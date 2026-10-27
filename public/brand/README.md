@@ -4,25 +4,25 @@ Ngày: 2026-10-21. Mở `preview.html` để xem bộ nhận diện trong trình
 
 ## File nên dùng
 
-| Nhu cầu | File |
-| --- | --- |
-| Logo trên nền tối | `merix-logo-on-dark.svg` |
-| Logo trên nền sáng | `merix-logo-on-light.svg` |
-| Logo đơn sắc trắng | `merix-logo-on-white.svg` (màu logo là trắng; đặt trên nền tối) |
-| Logo đơn sắc đen | `merix-logo-on-black.svg` (màu logo là đen; đặt trên nền sáng) |
-| Chỉ phần chữ MERIX | `merix-wordmark-on-*.svg` |
-| Biểu tượng không nền | `merix-mark-mint.svg`, `merix-mark-dark.svg`, `merix-mark-white.svg`, `merix-mark-black.svg` |
-| Avatar / app icon | `icon-512.png`, `icon-1024.png` |
-| App icon nền sáng | `icon-light-512.png` |
-| App icon 192 px | `icon-192.png` |
-| Icon có vùng an toàn cho mask | `icon-maskable-512.png` |
-| Apple touch icon | `apple-touch-icon.png` (180 × 180, nền đặc, để hệ điều hành cắt góc) |
-| Favicon | `favicon.svg`, `favicon.ico`, `favicon-16.png`, `favicon-32.png`, `favicon-48.png` |
-| Ảnh chia sẻ Open Graph | `merix-social.png` (1200 × 630) |
-| Nguồn ảnh chia sẻ chỉnh sửa được | `merix-social.svg` |
-| Bảng màu | `palette.json` |
-| Cấu hình HTML tham khảo | `metadata.example.html` |
-| Cấu hình ứng dụng tham khảo | `manifest.example.webmanifest` |
+| Nhu cầu                          | File                                                                                         |
+| -------------------------------- | -------------------------------------------------------------------------------------------- |
+| Logo trên nền tối                | `merix-logo-on-dark.svg`                                                                     |
+| Logo trên nền sáng               | `merix-logo-on-light.svg`                                                                    |
+| Logo đơn sắc trắng               | `merix-logo-on-white.svg` (màu logo là trắng; đặt trên nền tối)                              |
+| Logo đơn sắc đen                 | `merix-logo-on-black.svg` (màu logo là đen; đặt trên nền sáng)                               |
+| Chỉ phần chữ MERIX               | `merix-wordmark-on-*.svg`                                                                    |
+| Biểu tượng không nền             | `merix-mark-mint.svg`, `merix-mark-dark.svg`, `merix-mark-white.svg`, `merix-mark-black.svg` |
+| Avatar / app icon                | `icon-512.png`, `icon-1024.png`                                                              |
+| App icon nền sáng                | `icon-light-512.png`                                                                         |
+| App icon 192 px                  | `icon-192.png`                                                                               |
+| Icon có vùng an toàn cho mask    | `icon-maskable-512.png`                                                                      |
+| Apple touch icon                 | `apple-touch-icon.png` (180 × 180, nền đặc, để hệ điều hành cắt góc)                         |
+| Favicon                          | `favicon.svg`, `favicon.ico`, `favicon-16.png`, `favicon-32.png`, `favicon-48.png`           |
+| Ảnh chia sẻ Open Graph           | `merix-social.png` (1200 × 630)                                                              |
+| Nguồn ảnh chia sẻ chỉnh sửa được | `merix-social.svg`                                                                           |
+| Bảng màu                         | `palette.json`                                                                               |
+| Cấu hình HTML tham khảo          | `metadata.example.html`                                                                      |
+| Cấu hình ứng dụng tham khảo      | `manifest.example.webmanifest`                                                               |
 
 Logo ngang có thêm PNG nền trong suốt ở 1376 × 384 px. Biểu tượng rời có PNG nền trong suốt ở 840 × 800 px. SVG logo và wordmark là đường vector hoàn toàn, không phụ thuộc font hoặc ảnh bên ngoài. SVG ảnh chia sẻ sử dụng Segoe UI/Arial cho nội dung; PNG đi kèm đã chốt cách hiển thị.
 

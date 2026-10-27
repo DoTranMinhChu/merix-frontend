@@ -130,10 +130,7 @@ export function evidenceBlockHtml(ev: HorizonEvidence | null | undefined): strin
         ? `<p class="evidence-population" data-in-population="true">Mã này <strong>có</strong> trong nhóm đã đo.</p>`
         : `<p class="evidence-population evidence-warning" data-in-population="false"><strong>Bằng chứng không nói về mã này.</strong> Nhóm đã đo <strong>không bao gồm</strong> nó, nên mọi con số dưới đây là của nhóm khác.</p>`;
 
-    const soPhien =
-        ev.independentSessions === null
-            ? '—'
-            : `${ev.independentSessions}`;
+    const soPhien = ev.independentSessions === null ? '—' : `${ev.independentSessions}`;
 
     return `<section class="evidence" aria-label="Bằng chứng đo được"><h3>Bằng chứng của chính kỳ hạn này</h3>
 <p class="evidence-scope">Đo trên <strong>${p.assetCount}</strong> mã (cấp ${e(p.assetLevel)}), từ <strong>${e(p.from)}</strong> đến <strong>${e(p.to)}</strong>, kỳ <strong>${e(ev.period)}</strong>.</p>

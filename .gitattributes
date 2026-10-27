@@ -1,0 +1,13 @@
+# Mot kieu xuong dong duy nhat, tren moi may. Khong co file nay thi core.autocrlf cua tung
+# may quyet dinh, va Prettier (endOfLine: lf) se danh nhau voi git tren Windows.
+* text=auto eol=lf
+
+# Nhi phan — khong dung vao.
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+
+# Ban chup hop dong: sinh tu backend, so tung byte trong CI.
+contracts/openapi.json -text

@@ -1,12 +1,22 @@
 ---
 /**
+
  * `/admin` — job va canh bao.
+
  *
+
  * # Trang nay tra loi dung mot cau hoi: "he thong co dang chay dung khong?"
+
  *
+
  * Nen no dat ba thu canh nhau: lan chay job gan nhat, canh bao chua xu ly, va mot nut xep job.
+
  * Khong co bieu do; so dem va mau sac doc nhanh hon.
+
  */
+
+import { errorMessage, useTranslations } from '@core/i18n';
+
 import AdminLayout from '@layouts/AdminLayout.astro';
 import JobTable from '@modules/admin/JobTable.astro';
 import {
@@ -18,13 +28,9 @@ import {
     type JobRun,
     type Page,
 } from '@core/api/admin';
-import {
-    duongLogin,
-    layToken,
-    nguonGocHopLe,
-    tuChoiKhacNguon,
-    xoaPhien,
-} from '@core/api/session';
+import { duongLogin, layToken, nguonGocHopLe, tuChoiKhacNguon, xoaPhien } from '@core/api/session';
+
+const t = useTranslations(Astro.locals.locale);
 
 const token = layToken(Astro.cookies);
 if (!token) return Astro.redirect(duongLogin(Astro.url), 303);
@@ -72,7 +78,7 @@ if (Astro.request.method === 'POST') {
                                   ? `Đã xác nhận ${res.data.acknowledged} cảnh báo.`
                                   : 'Không có dòng nào đổi — các cảnh báo này đã được xác nhận.',
                       }
-                    : { ok: false, text: res.message };
+                    : { ok: false, text: errorMessage(t, res) };
         }
     } else {
         const jobType = String(form.get('jobType') ?? '');
@@ -98,7 +104,7 @@ if (Astro.request.method === 'POST') {
                           text: `${res.data.jobType} đã được xếp trong phút này rồi, không tạo thêm.`,
                       };
             } else {
-                thongBao = { ok: false, text: res.message };
+                thongBao = { ok: false, text: errorMessage(t, res) };
             }
         }
     }
@@ -177,151 +183,160 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
 <AdminLayout title="Job & cảnh báo">
-  {thongBao && (
-    <p
-      role="status"
-      class:list={[
-        'mb-6 text-sm rounded px-3 py-2 border',
-        thongBao.ok
-          ? 'border-[var(--color-up)] text-[var(--color-up)]'
-          : 'border-[var(--color-notup)] text-[var(--color-notup)]',
-      ]}
-    >
-      {thongBao.text}
-    </p>
-  )}
-
-  <section class="mb-10">
-    <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)] mb-3">Xếp job thủ công</h2>
-
-    <form method="post" class="flex flex-wrap items-end gap-3">
-      <label class="block">
-        <span class="block text-xs text-[var(--color-muted)] mb-1">Loại job</span>
-        <select
-          name="jobType"
-          required
-          class="bg-[var(--color-panel)] border border-[var(--color-control)] rounded px-3 py-2 text-sm"
+    {thongBao && (
+        <p
+            role="status"
+            class:list={[
+                'mb-6 text-sm rounded px-3 py-2 border',
+                thongBao.ok
+                    ? 'border-[var(--color-up)] text-[var(--color-up)]'
+                    : 'border-[var(--color-notup)] text-[var(--color-notup)]',
+            ]}
         >
-          {JOB_TYPES.map((t) => (
-            <option value={t}>{t} — {JOB_DESCRIPTIONS[t]}</option>
-          ))}
-        </select>
-      </label>
+            {thongBao.text}
+        </p>
+    )}
 
-      <button
-        type="submit"
-        class="bg-[var(--color-up)] text-[var(--color-surface)] font-semibold rounded
-               px-4 py-2 text-sm"
-      >
-        Xếp vào hàng đợi
-      </button>
+    <section class="mb-10">
+        <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)] mb-3">
+            Xếp job thủ công
+        </h2>
 
-      <p class="text-xs text-[var(--color-muted)] basis-full">
-        Bấm hai lần trong cùng một phút chỉ tạo một job — khoá chặn trùng gói cả phút hiện tại.
-        Job chạy bất đồng bộ; làm mới trang để xem trạng thái.
-      </p>
-    </form>
-  </section>
-
-  <section class="mb-10">
-    <div class="flex items-baseline justify-between mb-3 gap-4 flex-wrap">
-      <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)]">
-        Cảnh báo chưa xử lý
-      </h2>
-      <span class="text-xs text-[var(--color-muted)] tabular-nums">
-        {/* Con số là TỔNG, không phải số dòng đang hiện — nói "25" khi có 137 là nói sai. */}
-        {tongNghiemTrong !== null
-          ? `${tongNghiemTrong} mức cảnh báo trở lên`
-          : `${nghiemTrong.length} dòng`}
-        {tongInfo !== null && tongInfo > 0 && ` · ${tongInfo} mức INFO không hiện ở đây`}
-      </span>
-    </div>
-
-    {alertRes.kind === 'error' ? (
-      <p class="text-sm text-[var(--color-notup)]">
-        Không đọc được cảnh báo: {alertRes.message}
-      </p>
-    ) : nghiemTrong.length === 0 ? (
-      <p class="text-sm text-[var(--color-muted)]">
-        Không có cảnh báo mức WARNING trở lên nào đang chờ.
-        {tongInfo !== null && tongInfo > 0 && ` Còn ${tongInfo} dòng mức INFO.`}
-      </p>
-    ) : (
-      <ul class="space-y-2">
-        {nghiemTrong.map((a) => (
-          <li class="border border-[var(--color-line)] rounded px-3 py-2 text-sm">
-            <div class="flex flex-wrap items-baseline gap-2">
-              <span
-                class:list={[
-                  'text-[10px] uppercase tracking-widest font-semibold',
-                  SEVERITY_MAU[a.severity] ?? 'text-[var(--color-muted)]',
-                ]}
-              >
-                {a.severity}
-              </span>
-              <span class="font-mono text-xs">{a.code}</span>
-              {a.jobRunId !== null && (
-                <span class="text-xs text-[var(--color-muted)]">job #{a.jobRunId}</span>
-              )}
-              <span class="text-xs text-[var(--color-muted)] ml-auto tabular-nums">
-                {a.createdAt.slice(0, 16).replace('T', ' ')}
-              </span>
-            </div>
-            <p class="mt-1">{a.message}</p>
-
-            <div class="mt-2 flex flex-wrap gap-3 items-baseline">
-              <form method="post">
-                <input type="hidden" name="action" value="ack" />
-                <input type="hidden" name="alertId" value={a.alertId} />
-                <button
-                  type="submit"
-                  class="text-xs underline text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+        <form method="post" class="flex flex-wrap items-end gap-3">
+            <label class="block">
+                <span class="block text-xs text-[var(--color-muted)] mb-1">Loại job</span>
+                <select
+                    name="jobType"
+                    required
+                    class="bg-[var(--color-panel)] border border-[var(--color-control)] rounded px-3 py-2 text-sm"
                 >
-                  Đã xem
-                </button>
-              </form>
+                    {JOB_TYPES.map((t) => (
+                        <option value={t}>
+                            {t} — {JOB_DESCRIPTIONS[t]}
+                        </option>
+                    ))}
+                </select>
+            </label>
 
-              {/* Xác nhận cả nhóm: 137 cảnh báo phần lớn cùng một mã từ cùng một job, nên
+            <button
+                type="submit"
+                class="bg-[var(--color-up)] text-[var(--color-surface)] font-semibold rounded
+               px-4 py-2 text-sm"
+            >
+                Xếp vào hàng đợi
+            </button>
+
+            <p class="text-xs text-[var(--color-muted)] basis-full">
+                Bấm hai lần trong cùng một phút chỉ tạo một job — khoá chặn trùng gói cả phút hiện
+                tại. Job chạy bất đồng bộ; làm mới trang để xem trạng thái.
+            </p>
+        </form>
+    </section>
+
+    <section class="mb-10">
+        <div class="flex items-baseline justify-between mb-3 gap-4 flex-wrap">
+            <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)]">
+                Cảnh báo chưa xử lý
+            </h2>
+            <span class="text-xs text-[var(--color-muted)] tabular-nums">
+                {/* Con số là TỔNG, không phải số dòng đang hiện — nói "25" khi có 137 là nói sai. */}
+                {tongNghiemTrong !== null
+                    ? `${tongNghiemTrong} mức cảnh báo trở lên`
+                    : `${nghiemTrong.length} dòng`}
+                {tongInfo !== null && tongInfo > 0 && ` · ${tongInfo} mức INFO không hiện ở đây`}
+            </span>
+        </div>
+
+        {alertRes.kind === 'error' ? (
+            <p class="text-sm text-[var(--color-notup)]">
+                {t('load.alerts')}: {errorMessage(t, alertRes)}
+            </p>
+        ) : nghiemTrong.length === 0 ? (
+            <p class="text-sm text-[var(--color-muted)]">
+                Không có cảnh báo mức WARNING trở lên nào đang chờ.
+                {tongInfo !== null && tongInfo > 0 && ` Còn ${tongInfo} dòng mức INFO.`}
+            </p>
+        ) : (
+            <ul class="space-y-2">
+                {nghiemTrong.map((a) => (
+                    <li class="border border-[var(--color-line)] rounded px-3 py-2 text-sm">
+                        <div class="flex flex-wrap items-baseline gap-2">
+                            <span
+                                class:list={[
+                                    'text-[10px] uppercase tracking-widest font-semibold',
+                                    SEVERITY_MAU[a.severity] ?? 'text-[var(--color-muted)]',
+                                ]}
+                            >
+                                {a.severity}
+                            </span>
+                            <span class="font-mono text-xs">{a.code}</span>
+                            {a.jobRunId !== null && (
+                                <span class="text-xs text-[var(--color-muted)]">
+                                    job #{a.jobRunId}
+                                </span>
+                            )}
+                            <span class="text-xs text-[var(--color-muted)] ml-auto tabular-nums">
+                                {a.createdAt.slice(0, 16).replace('T', ' ')}
+                            </span>
+                        </div>
+                        <p class="mt-1">{a.message}</p>
+
+                        <div class="mt-2 flex flex-wrap gap-3 items-baseline">
+                            <form method="post">
+                                <input type="hidden" name="action" value="ack" />
+                                <input type="hidden" name="alertId" value={a.alertId} />
+                                <button
+                                    type="submit"
+                                    class="text-xs underline text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+                                >
+                                    Đã xem
+                                </button>
+                            </form>
+
+                            {/* Xác nhận cả nhóm: 137 cảnh báo phần lớn cùng một mã từ cùng một job, nên
                   bấm từng dòng nghĩa là không ai bấm. */}
-              {(theoMa.get(a.code) ?? 0) > 1 && (
-                <form method="post">
-                  <input type="hidden" name="action" value="ack" />
-                  <input type="hidden" name="code" value={a.code} />
-                  {a.jobRunId !== null && (
-                    <input type="hidden" name="jobRunId" value={a.jobRunId} />
-                  )}
-                  <button
-                    type="submit"
-                    class="text-xs underline text-[var(--color-muted)] hover:text-[var(--color-ink)]"
-                  >
-                    Đã xem cả {a.code}
-                    {a.jobRunId !== null && ` của job #${a.jobRunId}`}
-                  </button>
-                </form>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
-    )}
-  </section>
+                            {(theoMa.get(a.code) ?? 0) > 1 && (
+                                <form method="post">
+                                    <input type="hidden" name="action" value="ack" />
+                                    <input type="hidden" name="code" value={a.code} />
+                                    {a.jobRunId !== null && (
+                                        <input type="hidden" name="jobRunId" value={a.jobRunId} />
+                                    )}
+                                    <button
+                                        type="submit"
+                                        class="text-xs underline text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+                                    >
+                                        Đã xem cả {a.code}
+                                        {a.jobRunId !== null && ` của job #${a.jobRunId}`}
+                                    </button>
+                                </form>
+                            )}
+                        </div>
+                    </li>
+                ))}
+            </ul>
+        )}
+    </section>
 
-  <section>
-    <div class="flex items-baseline justify-between mb-3">
-      <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)]">
-        Lần chạy job gần nhất
-      </h2>
-      {tongJob !== null && (
-        <span class="text-xs text-[var(--color-muted)] tabular-nums">
-          {uocLuong ? '≈' : ''}{tongJob} lần chạy
-        </span>
-      )}
-    </div>
+    <section>
+        <div class="flex items-baseline justify-between mb-3">
+            <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)]">
+                Lần chạy job gần nhất
+            </h2>
+            {tongJob !== null && (
+                <span class="text-xs text-[var(--color-muted)] tabular-nums">
+                    {uocLuong ? '≈' : ''}
+                    {tongJob} lần chạy
+                </span>
+            )}
+        </div>
 
-    {jobRes.kind === 'error' ? (
-      <p class="text-sm text-[var(--color-notup)]">Không đọc được danh sách job: {jobRes.message}</p>
-    ) : (
-      <JobTable jobs={jobs} />
-    )}
-  </section>
+        {jobRes.kind === 'error' ? (
+            <p class="text-sm text-[var(--color-notup)]">
+                {t('load.jobs')}: {errorMessage(t, jobRes)}
+            </p>
+        ) : (
+            <JobTable jobs={jobs} />
+        )}
+    </section>
 </AdminLayout>

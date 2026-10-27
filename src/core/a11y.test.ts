@@ -29,7 +29,10 @@ function astroFiles(dir = SRC): string[] {
 }
 
 const files = astroFiles().map((p) => ({
-    path: p.slice(SRC.length + 1).split('\\').join('/'),
+    path: p
+        .slice(SRC.length + 1)
+        .split('\\')
+        .join('/'),
     src: readFileSync(p, 'utf8'),
 }));
 
@@ -79,15 +82,28 @@ describe('a11y tĩnh trong source .astro', () => {
 
         for (const f of layouts) {
             expect(f.src, `${f.path} thiếu .skip-link`).toContain('skip-link');
-            expect(f.src, `${f.path} thiếu <main id="noi-dung">`).toContain('id="noi-dung"');
-            // Liên kết bỏ qua phải trỏ đúng vào id đó.
-            expect(f.src, `${f.path}: liên kết bỏ qua trỏ sai đích`).toContain('href="#noi-dung"');
+
+            // Kiểm quan hệ, không kiểm một id cụ thể: ràng buộc a11y là "liên kết bỏ qua trỏ
+            // đúng vào landmark main", còn tên id là chuyện của người viết layout. Bản trước gõ
+            // cứng `noi-dung` nên đổi id sang tiếng Anh (ADR-033) làm test đỏ trong khi trang
+            // vẫn đúng y nguyên.
+            const main = /<main[^>]*\sid="([^"]+)"/.exec(f.src);
+            expect(main, `${f.path} thiếu <main id="…">`).not.toBeNull();
+            const id = main?.[1] ?? '';
+            expect(f.src, `${f.path}: liên kết bỏ qua không trỏ vào #${id}`).toContain(
+                `href="#${id}"`,
+            );
         }
     });
 
-    it('mọi layout khai lang cho tiếng Việt', () => {
+    it('mọi layout khai lang theo locale của request, không gõ cứng', () => {
         for (const f of files.filter((x) => x.src.includes('<html'))) {
-            expect(f.src, `${f.path} thiếu lang="vi"`).toContain('lang="vi"');
+            // ADR-035: `lang` phải đến từ `Astro.locals.locale`. Một layout gõ cứng `lang="vi"`
+            // sẽ nói dối trình đọc màn hình và công cụ dịch khi trang phục vụ bản tiếng Anh.
+            expect(f.src, `${f.path} gõ cứng lang="vi" thay vì dùng locale`).not.toContain(
+                'lang="vi"',
+            );
+            expect(f.src, `${f.path} không khai lang từ locale`).toMatch(/<html[^>]*\slang=\{/);
         }
     });
 
@@ -115,9 +131,16 @@ describe('a11y tĩnh trong source .astro', () => {
         expect(login).toBeDefined();
         const s = login?.src ?? '';
         // Hai ô nhập, mỗi ô một `aria-describedby` trỏ vào id của thông báo.
-        expect((s.match(/aria-describedby=\{loi \? "loi-dang-nhap"/g) ?? []).length).toBe(2);
+        //
+        // Khớp theo *ý nghĩa*, không theo nguyên văn: kiểu nháy và chỗ xuống dòng là việc của
+        // Prettier, còn ràng buộc a11y thì không đổi khi định dạng đổi. Bản trước khớp
+        // `aria-describedby={loi ? "loi-dang-nhap"` nguyên văn nên đỏ ngay lần chạy Prettier đầu
+        // tiên, trong khi markup vẫn đúng y nguyên.
+        const idThongBao = 'loi-dang-nhap';
+        const moTaBoi = new RegExp(String.raw`aria-describedby=\{[^}]*['"]${idThongBao}['"]`, 'g');
+        expect((s.match(moTaBoi) ?? []).length).toBe(2);
         expect((s.match(/aria-invalid=/g) ?? []).length).toBe(2);
-        expect(s).toContain('id="loi-dang-nhap"');
+        expect(s).toMatch(new RegExp(String.raw`id=['"]${idThongBao}['"]`));
     });
 
     it('viền của ô nhập dùng màu đạt 3:1, không dùng màu viền trang trí', () => {

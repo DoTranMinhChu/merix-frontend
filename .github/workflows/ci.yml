@@ -7,7 +7,7 @@ on:
   # Lệch hợp đồng có thể do một thay đổi CHỈ ở backend — khi đó không có push nào vào repo này để
   # kích hoạt CI. Chạy định kỳ để bản chụp lệch vẫn hiện ra trong một lần chạy có người nhìn thấy.
   schedule:
-    - cron: "17 3 * * *"
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 jobs:
@@ -19,10 +19,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: '22'
           cache: npm
 
       - run: npm ci
+      # Cổng định dạng, đối xứng với `cargo fmt --all --check` của backend. Trước khi có bước
+      # này, frontend không có formatter nào: 108 dòng vượt 200 ký tự và một dòng dài 6.474 ký
+      # tự, nên diff của những file ấy gần như không review được (ADR-033 §tooling).
+      - run: npm run format:check
       - run: npm run lint
       # Chạy test TRƯỚC build. Các test này giữ các ràng buộc nghiệp vụ: `formatProbability`
       # không bao giờ trả 0.5 thay cho `null`, `duongDanAnToan` chặn open redirect,
@@ -49,7 +53,7 @@ jobs:
           path: merix-backend
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: '22'
       # rust-toolchain.toml của backend ghim compiler; chạy cargo trong thư mục đó là đủ.
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2

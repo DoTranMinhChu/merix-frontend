@@ -77,7 +77,9 @@ function moTaLech(cu, moi) {
         const kb = Object.keys(b ?? {});
         const chiCu = ka.filter((k) => !kb.includes(k));
         const chiMoi = kb.filter((k) => !ka.includes(k));
-        const khac = ka.filter((k) => kb.includes(k) && JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+        const khac = ka.filter(
+            (k) => kb.includes(k) && JSON.stringify(a[k]) !== JSON.stringify(b[k]),
+        );
         if (chiCu.length) dong.push(`  ${nhan} chỉ có trong bản đã commit: ${chiCu.join(', ')}`);
         if (chiMoi.length) dong.push(`  ${nhan} chỉ có trong code nguồn: ${chiMoi.join(', ')}`);
         if (khac.length) dong.push(`  ${nhan} có nội dung khác: ${khac.join(', ')}`);

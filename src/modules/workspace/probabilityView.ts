@@ -7,7 +7,13 @@
  */
 import { evidenceBlockHtml, outOfPopulationNoteHtml } from '../forecast/evidenceView';
 import { escapeHtml as e, percent, stale, type SnapshotForecast } from '../../core/api/market';
-import { describeHorizon, pickHorizon, relativeHorizons, TARGET_ABSOLUTE, type HorizonView } from '../../core/api/target';
+import {
+    describeHorizon,
+    pickHorizon,
+    relativeHorizons,
+    TARGET_ABSOLUTE,
+    type HorizonView,
+} from '../../core/api/target';
 import {
     VALIDATION_LABELS,
     type ForecastResponse,

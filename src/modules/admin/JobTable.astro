@@ -57,58 +57,76 @@ function tomTat(j: JobRun): string | null {
 ---
 
 {jobs.length === 0 ? (
-  <p class="text-sm text-[var(--color-muted)]">Chưa có lần chạy job nào.</p>
+    <p class="text-sm text-[var(--color-muted)]">Chưa có lần chạy job nào.</p>
 ) : (
-  <table class="w-full text-sm border-collapse">
-    <caption class="sr-only">
-      Các lần chạy job gần nhất: loại job, trạng thái, thời điểm yêu cầu, thời gian chạy và kết quả
-    </caption>
-    <thead>
-      <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
-        <th scope="col" class="py-2 pr-3 font-medium">#</th>
-        <th scope="col" class="py-2 pr-3 font-medium">Loại job</th>
-        <th scope="col" class="py-2 pr-3 font-medium">Trạng thái</th>
-        <th scope="col" class="py-2 pr-3 font-medium">Yêu cầu</th>
-        <th scope="col" class="py-2 pr-3 font-medium">Thời gian</th>
-        <th scope="col" class="py-2 font-medium">Kết quả</th>
-      </tr>
-    </thead>
-    <tbody>
-      {jobs.map((j) => {
-        const canhBao = jobCanhBao(j);
-        const tt = tomTat(j);
-        return (
-          <tr class="border-b border-[var(--color-line)] last:border-0 align-top">
-            <td class="py-2 pr-3 tabular-nums text-[var(--color-muted)]">{j.jobRunId}</td>
-            <td class="py-2 pr-3 whitespace-nowrap font-mono text-xs">{j.jobType}</td>
-            <td class:list={['py-2 pr-3 whitespace-nowrap font-medium', MAU[j.status]]}>
-              {STATUS_LABELS[j.status] ?? j.status}
-              {j.attempts > 1 && (
-                <span class="text-[var(--color-muted)] font-normal"> ·{j.attempts} lần</span>
-              )}
-            </td>
-            <td class="py-2 pr-3 whitespace-nowrap tabular-nums text-[var(--color-muted)]">
-              {gio(j.requestedAt)}
-            </td>
-            <td class="py-2 pr-3 whitespace-nowrap tabular-nums text-[var(--color-muted)]">
-              {thoiLuong(j)}
-            </td>
-            <td class="py-2 text-xs">
-              {/* Cảnh báo đứng TRƯỚC tóm tắt: nó là thứ cần đọc, số đếm chỉ là bối cảnh. */}
-              {canhBao && (
-                <div class="text-[var(--color-warn)]">⚠ {canhBao}</div>
-              )}
-              {j.lastError && (
-                <div class="text-[var(--color-notup)] font-mono break-all">{j.lastError}</div>
-              )}
-              {tt && <div class="text-[var(--color-muted)] font-mono">{tt}</div>}
-              {!canhBao && !j.lastError && !tt && (
-                <span class="text-[var(--color-muted)]">—</span>
-              )}
-            </td>
-          </tr>
-        );
-      })}
-    </tbody>
-  </table>
+    <table class="w-full text-sm border-collapse">
+        <caption class="sr-only">
+            Các lần chạy job gần nhất: loại job, trạng thái, thời điểm yêu cầu, thời gian chạy và
+            kết quả
+        </caption>
+        <thead>
+            <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
+                <th scope="col" class="py-2 pr-3 font-medium">
+                    #
+                </th>
+                <th scope="col" class="py-2 pr-3 font-medium">
+                    Loại job
+                </th>
+                <th scope="col" class="py-2 pr-3 font-medium">
+                    Trạng thái
+                </th>
+                <th scope="col" class="py-2 pr-3 font-medium">
+                    Yêu cầu
+                </th>
+                <th scope="col" class="py-2 pr-3 font-medium">
+                    Thời gian
+                </th>
+                <th scope="col" class="py-2 font-medium">
+                    Kết quả
+                </th>
+            </tr>
+        </thead>
+        <tbody>
+            {jobs.map((j) => {
+                const canhBao = jobCanhBao(j);
+                const tt = tomTat(j);
+                return (
+                    <tr class="border-b border-[var(--color-line)] last:border-0 align-top">
+                        <td class="py-2 pr-3 tabular-nums text-[var(--color-muted)]">
+                            {j.jobRunId}
+                        </td>
+                        <td class="py-2 pr-3 whitespace-nowrap font-mono text-xs">{j.jobType}</td>
+                        <td class:list={['py-2 pr-3 whitespace-nowrap font-medium', MAU[j.status]]}>
+                            {STATUS_LABELS[j.status] ?? j.status}
+                            {j.attempts > 1 && (
+                                <span class="text-[var(--color-muted)] font-normal">
+                                    {' '}
+                                    ·{j.attempts} lần
+                                </span>
+                            )}
+                        </td>
+                        <td class="py-2 pr-3 whitespace-nowrap tabular-nums text-[var(--color-muted)]">
+                            {gio(j.requestedAt)}
+                        </td>
+                        <td class="py-2 pr-3 whitespace-nowrap tabular-nums text-[var(--color-muted)]">
+                            {thoiLuong(j)}
+                        </td>
+                        <td class="py-2 text-xs">
+                            {/* Cảnh báo đứng TRƯỚC tóm tắt: nó là thứ cần đọc, số đếm chỉ là bối cảnh. */}
+                            {canhBao && <div class="text-[var(--color-warn)]">⚠ {canhBao}</div>}
+                            {j.lastError && (
+                                <div class="text-[var(--color-notup)] font-mono break-all">
+                                    {j.lastError}
+                                </div>
+                            )}
+                            {tt && <div class="text-[var(--color-muted)] font-mono">{tt}</div>}
+                            {!canhBao && !j.lastError && !tt && (
+                                <span class="text-[var(--color-muted)]">—</span>
+                            )}
+                        </td>
+                    </tr>
+                );
+            })}
+        </tbody>
+    </table>
 )}

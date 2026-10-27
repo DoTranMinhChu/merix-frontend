@@ -28,7 +28,10 @@ import {
 } from './target';
 
 const openapi = JSON.parse(
-    readFileSync(fileURLToPath(new URL('../../../contracts/openapi.json', import.meta.url)), 'utf8'),
+    readFileSync(
+        fileURLToPath(new URL('../../../contracts/openapi.json', import.meta.url)),
+        'utf8',
+    ),
 );
 
 /**
@@ -39,7 +42,8 @@ const openapi = JSON.parse(
  */
 function enumValues(name: string): string[] {
     const schema = openapi?.components?.schemas?.[name];
-    if (!schema) throw new Error(`openapi.json khong co schema ${name} (chay: npm run gen:contract)`);
+    if (!schema)
+        throw new Error(`openapi.json khong co schema ${name} (chay: npm run gen:contract)`);
     if (!Array.isArray(schema.enum) || schema.enum.length === 0) {
         throw new Error(`schema ${name} co enum rong`);
     }

@@ -9,6 +9,8 @@
     "preview": "astro preview",
     "check": "astro check",
     "lint": "oxlint src",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "vitest run",
     "gen:contract": "node scripts/gen-contract.mjs",
     "check:contract": "node scripts/gen-contract.mjs --check"
@@ -26,6 +28,8 @@
   "devDependencies": {
     "@types/node": "^22.10.2",
     "oxlint": "^1.21.0",
+    "prettier": "^3.9.10",
+    "prettier-plugin-astro": "^1.1.2",
     "vitest": "^3.2.4"
   }
 }

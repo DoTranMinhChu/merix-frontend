@@ -1,16 +1,16 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
-  --color-surface: #0d1117;
-  --color-panel: #141b24;
-  --color-line: #25303c;
-  --color-ink: #edf1f6;
-  --color-muted: #a3b2c3;
-  --color-up: #69e6be;
-  --color-notup: #ed919e;
-  --color-warn: #d9bd82;
+    --color-surface: #0d1117;
+    --color-panel: #141b24;
+    --color-line: #25303c;
+    --color-ink: #edf1f6;
+    --color-muted: #a3b2c3;
+    --color-up: #69e6be;
+    --color-notup: #ed919e;
+    --color-warn: #d9bd82;
 
-  /*
+    /*
    * Viền của THÀNH PHẦN TƯƠNG TÁC — input, select, nút viền.
    *
    * Khác `--color-line` (viền trang trí, 1,33:1 trên panel) vì WCAG 1.4.11 đòi **3:1** cho
@@ -20,16 +20,16 @@
    * `--color-line` giữ nguyên cho đường kẻ bảng và vách ngăn — chúng trang trí, bỏ đi vẫn đọc
    * được nội dung, nên 3:1 không áp dụng.
    */
-  --color-control: #718590;
+    --color-control: #718590;
 }
 
 :root {
-  color-scheme: dark;
+    color-scheme: dark;
 }
 
 body {
-  background: var(--color-surface);
-  color: var(--color-ink);
+    background: var(--color-surface);
+    color: var(--color-ink);
 }
 
 /*
@@ -43,14 +43,14 @@ body {
  * cắt mất, và nó vẫn hiện trong chế độ tương phản cao của hệ điều hành.
  */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 3px solid var(--color-up);
-  outline-offset: 2px;
-  border-radius: 2px;
+    outline: 3px solid var(--color-up);
+    outline-offset: 2px;
+    border-radius: 2px;
 }
 
 /* Bỏ vành khi bấm chuột, nhưng KHÔNG bỏ `:focus-visible` ở trên. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus:not(:focus-visible) {
-  outline: none;
+    outline: none;
 }
 
 /*
@@ -60,33 +60,33 @@ body {
  * không nhận được focus, nên liên kết sẽ không bao giờ dùng được.
  */
 .skip-link {
-  position: absolute;
-  left: 0.5rem;
-  top: -3rem;
-  z-index: 50;
-  padding: 0.5rem 1rem;
-  background: var(--color-up);
-  color: var(--color-surface);
-  font-weight: 600;
-  border-radius: 0 0 0.375rem 0.375rem;
-  transition: top 120ms ease-out;
+    position: absolute;
+    left: 0.5rem;
+    top: -3rem;
+    z-index: 50;
+    padding: 0.5rem 1rem;
+    background: var(--color-up);
+    color: var(--color-surface);
+    font-weight: 600;
+    border-radius: 0 0 0.375rem 0.375rem;
+    transition: top 120ms ease-out;
 }
 
 .skip-link:focus {
-  top: 0;
+    top: 0;
 }
 
 /* Tôn trọng lựa chọn giảm hiệu ứng của hệ điều hành. */
 @media (prefers-reduced-motion: reduce) {
-  .skip-link {
-    transition: none;
-  }
+    .skip-link {
+        transition: none;
+    }
 
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
 }

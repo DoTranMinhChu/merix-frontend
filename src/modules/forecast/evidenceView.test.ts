@@ -10,7 +10,12 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { evidenceBlockHtml, reliabilityCurveHtml, evidenceCellHtml, outOfPopulationNoteHtml } from './evidenceView';
+import {
+    evidenceBlockHtml,
+    reliabilityCurveHtml,
+    evidenceCellHtml,
+    outOfPopulationNoteHtml,
+} from './evidenceView';
 import type { HorizonEvidence, ReliabilityBin } from '@core/api/types';
 
 /** Mot the trong chuoi HTML, lay theo `data-bin`. Khong dung DOM: du an khong co jsdom. */
@@ -188,9 +193,7 @@ describe('o bang chung cua bang nam ky han', () => {
             fileURLToPath(new URL('./ForecastTable.astro', import.meta.url)),
             'utf8',
         );
-        expect(src, 'template khong goi evidenceCellHtml').toContain(
-            'set:html={evidenceCellHtml(',
-        );
+        expect(src, 'template khong goi evidenceCellHtml').toContain('set:html={evidenceCellHtml(');
         // Khong con mot ban markup bang chung thu hai nam trong template.
         expect(src, 'markup bang chung viet tay da quay lai trong template').not.toMatch(
             /quan sát độc lập|Chưa đo|evidence-warning/,

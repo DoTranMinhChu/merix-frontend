@@ -26,7 +26,8 @@ const OPENAPI = join(import.meta.dirname, '../../../contracts/openapi.json');
 function enumValues(schemaName: string): string[] {
     const doc = JSON.parse(readFileSync(OPENAPI, 'utf8'));
     const schema = doc?.components?.schemas?.[schemaName];
-    if (!schema) throw new Error(`openapi.json khong co schema ${schemaName} (chay: npm run gen:contract)`);
+    if (!schema)
+        throw new Error(`openapi.json khong co schema ${schemaName} (chay: npm run gen:contract)`);
     if (!Array.isArray(schema.enum) || schema.enum.length === 0) {
         throw new Error(`schema ${schemaName} khong co enum`);
     }
@@ -104,7 +105,9 @@ describe('jobCanhBao', () => {
 
     it('keu lên khi moi du bao deu abstain', () => {
         // 105/105 abstain tung la mot job "thanh cong" khong ra san pham nao.
-        const c = jobCanhBao(job({ jobType: 'COMPUTE_FORECAST', stats: { abstained: 105, live: 0 } }));
+        const c = jobCanhBao(
+            job({ jobType: 'COMPUTE_FORECAST', stats: { abstained: 105, live: 0 } }),
+        );
         expect(c).toContain('abstain');
     });
 

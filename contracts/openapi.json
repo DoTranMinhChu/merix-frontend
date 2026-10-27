@@ -4270,7 +4270,7 @@
           "nForecasts",
           "trialsBefore",
           "ciAdjusted",
-          "oQuyetDinh",
+          "isDecisionCell",
           "createdAt"
         ],
         "properties": {
@@ -4324,12 +4324,24 @@
             "type": "string",
             "format": "date-time"
           },
+          "independentSessions": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Mẫu số THẬT của khoảng tin cậy: số phiên độc lập (S/h). Rỗng khi không đo được khoảng\nnào. Đây là con số trả lời \"có bao nhiêu bằng chứng\", không phải nForecasts."
+          },
           "inferredMembershipRatio": {
             "type": [
               "string",
               "null"
             ],
             "description": "ADR-010: tỷ lệ liên kết ngành là suy đoán. **Bắt buộc** có trong mọi báo cáo."
+          },
+          "isDecisionCell": {
+            "type": "boolean",
+            "description": "Ô của dòng này có nằm trong tập quyết định đăng ký trước không. Rỗng = thăm dò: con số\nvẫn dùng được, nhưng chọn chính nó để kết luận là chọn sau khi đã nhìn kết quả."
           },
           "jobRunId": {
             "type": [
@@ -4352,17 +4364,13 @@
           "nForecasts": {
             "type": "integer",
             "format": "int32",
-            "description": "Số dự báo thô đã chấm, CHƯA ghép cặp với baseline. Không phải bằng chứng: 1.700 mã\ndự báo trong cùng một phiên chia nhau một cú sốc thị trường, nên con số này lớn hơn\nlượng bằng chứng thật hàng nghìn lần. Nó chỉ dùng cho đúng một việc — nó là con số mà\nngưỡng NOT_VALIDATED so sánh. Lượng bằng chứng nằm ở soPhienDocLap."
+            "description": "Số dự báo thô đã chấm, CHƯA ghép cặp với baseline. Không phải bằng chứng: 1.700 mã\ndự báo trong cùng một phiên chia nhau một cú sốc thị trường, nên con số này lớn hơn\nlượng bằng chứng thật hàng nghìn lần. Nó chỉ dùng cho đúng một việc — nó là con số mà\nngưỡng NOT_VALIDATED so sánh. Lượng bằng chứng nằm ở independentSessions."
           },
           "notes": {
             "type": [
               "string",
               "null"
             ]
-          },
-          "oQuyetDinh": {
-            "type": "boolean",
-            "description": "Ô của dòng này có nằm trong tập quyết định đăng ký trước không. Rỗng = thăm dò: con số\nvẫn dùng được, nhưng chọn chính nó để kết luận là chọn sau khi đã nhìn kết quả."
           },
           "periodFrom": {
             "type": "string",
@@ -4371,14 +4379,6 @@
           "periodTo": {
             "type": "string",
             "format": "date"
-          },
-          "soPhienDocLap": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32",
-            "description": "Mẫu số THẬT của khoảng tin cậy: số phiên độc lập (S/h). Rỗng khi không đo được khoảng\nnào. Đây là con số trả lời \"có bao nhiêu bằng chứng\", không phải nForecasts."
           },
           "trialsBefore": {
             "type": "integer",

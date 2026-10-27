@@ -21,7 +21,10 @@ import {
 import type { HorizonEvidence, HorizonForecast } from './types';
 
 const openapi = JSON.parse(
-    readFileSync(fileURLToPath(new URL('../../../contracts/openapi.json', import.meta.url)), 'utf8'),
+    readFileSync(
+        fileURLToPath(new URL('../../../contracts/openapi.json', import.meta.url)),
+        'utf8',
+    ),
 );
 
 /** Bằng chứng mẫu: khoảng skill rộng 5,4 điểm, nên dải suy ra là 0,5·√(5,4/200) ≈ 0,0821. */
@@ -80,11 +83,19 @@ describe('pickHorizon', () => {
 
 describe('ba trang thai hien thi phan biet duoc', () => {
     it('tu choi: ABSTAINED co ly do', () => {
-        const s = classify(h({ predictionStatus: 'ABSTAINED', abstainReason: 'LOW_COVERAGE', probabilityUp: null }));
+        const s = classify(
+            h({
+                predictionStatus: 'ABSTAINED',
+                abstainReason: 'LOW_COVERAGE',
+                probabilityUp: null,
+            }),
+        );
         expect(s.kind).toBe('refused');
     });
     it('tu choi thang cuoc ca khi con so van con (khong de lot ra man hinh)', () => {
-        expect(classify(h({ predictionStatus: 'ABSTAINED', probabilityUp: 0.9 })).kind).toBe('refused');
+        expect(classify(h({ predictionStatus: 'ABSTAINED', probabilityUp: 0.9 })).kind).toBe(
+            'refused',
+        );
     });
     it('chua co co so: co con so nhung mo hinh chua kiem chung', () => {
         for (const v of ['NOT_VALIDATED', 'BASELINE_ONLY', 'DEGRADED'] as const) {
@@ -92,7 +103,9 @@ describe('ba trang thai hien thi phan biet duoc', () => {
         }
     });
     it('khong co tin hieu: mo hinh da kiem chung nhung con so nam trong dai', () => {
-        expect(classify(h({ validationStatus: 'VALIDATED_EXPLORATORY', probabilityUp: 0.51 })).kind).toBe('no-signal');
+        expect(
+            classify(h({ validationStatus: 'VALIDATED_EXPLORATORY', probabilityUp: 0.51 })).kind,
+        ).toBe('no-signal');
         expect(classify(h({ probabilityUp: 0.5 - DAI + 0.001 })).kind).toBe('no-signal');
     });
     it('co tin hieu khi ra khoi dai, o ca hai phia', () => {
@@ -106,16 +119,28 @@ describe('ba trang thai hien thi phan biet duoc', () => {
         }
     });
     it('chua kiem chung thang "khong co tin hieu": 0.51 chua kiem chung la chua co co so', () => {
-        expect(classify(h({ validationStatus: 'NOT_VALIDATED', probabilityUp: 0.51 })).kind).toBe('no-basis');
+        expect(classify(h({ validationStatus: 'NOT_VALIDATED', probabilityUp: 0.51 })).kind).toBe(
+            'no-basis',
+        );
     });
     it('UNAVAILABLE hoac xac suat null deu la tu choi, khong bao gio la 50%', () => {
-        expect(classify(h({ predictionStatus: 'UNAVAILABLE', probabilityUp: null })).kind).toBe('refused');
+        expect(classify(h({ predictionStatus: 'UNAVAILABLE', probabilityUp: null })).kind).toBe(
+            'refused',
+        );
         expect(classify(h({ probabilityUp: null })).kind).toBe('refused');
     });
     it('ba nhan hien thi khac nhau tung doi mot', () => {
-        const a = describeHorizon(h({ predictionStatus: 'ABSTAINED', abstainReason: 'LOW_COVERAGE', probabilityUp: null }));
+        const a = describeHorizon(
+            h({
+                predictionStatus: 'ABSTAINED',
+                abstainReason: 'LOW_COVERAGE',
+                probabilityUp: null,
+            }),
+        );
         const b = describeHorizon(h({ validationStatus: 'NOT_VALIDATED', probabilityUp: 0.58 }));
-        const c = describeHorizon(h({ validationStatus: 'VALIDATED_EXPLORATORY', probabilityUp: 0.51 }));
+        const c = describeHorizon(
+            h({ validationStatus: 'VALIDATED_EXPLORATORY', probabilityUp: 0.51 }),
+        );
         expect(a.stateLabel).toMatch(/Không phát dự báo/);
         expect(b.stateLabel).toMatch(/Chưa có cơ sở/);
         expect(c.stateLabel).toMatch(/Không có tín hiệu/);
@@ -136,9 +161,13 @@ describe('nhan muc tieu', () => {
         }
     });
     it('ba nhan khac nhau', () => {
-        const names = [TARGET_ABSOLUTE, TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR].map((t) => TARGET_LABELS[t].name);
+        const names = [TARGET_ABSOLUTE, TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR].map(
+            (t) => TARGET_LABELS[t].name,
+        );
         expect(new Set(names).size).toBe(3);
-        const css = [TARGET_ABSOLUTE, TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR].map((t) => TARGET_LABELS[t].css);
+        const css = [TARGET_ABSOLUTE, TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR].map(
+            (t) => TARGET_LABELS[t].css,
+        );
         expect(new Set(css).size).toBe(3);
     });
     it('dinh nghia muc tieu la mot dinh nghia la khong biet -> tu choi noi nang', () => {
@@ -158,7 +187,10 @@ describe('khop hop dong sinh tu backend', () => {
         for (const [, v] of snap) expect(v.required).toContain('targetDefinition');
     });
     it('market-snapshot nhan tham so horizon, khai dung khoang 1..252', () => {
-        const ps = openapi.paths['/api/v1/market-snapshot'].get.parameters as { name: string; schema: { minimum?: number; maximum?: number } }[];
+        const ps = openapi.paths['/api/v1/market-snapshot'].get.parameters as {
+            name: string;
+            schema: { minimum?: number; maximum?: number };
+        }[];
         const horizon = ps.find((p) => p.name === 'horizon');
         expect(horizon).toBeDefined();
         expect(horizon!.schema.minimum).toBe(1);

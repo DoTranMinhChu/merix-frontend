@@ -1,10 +1,18 @@
 ---
 /**
+
  * Dang nhap admin.
+
  *
+
  * Form POST that, khong JavaScript. Mat khau di qua mot request SSR roi khong bao gio quay lai
+
  * trinh duyet; token nhan duoc nam ngay vao cookie `HttpOnly` va cung khong ve client.
+
  */
+
+import { errorMessage, useTranslations } from '@core/i18n';
+
 import AdminLayout from '@layouts/AdminLayout.astro';
 import { login } from '@core/api/admin';
 import {
@@ -14,6 +22,8 @@ import {
     nguonGocHopLe,
     tuChoiKhacNguon,
 } from '@core/api/session';
+
+const t = useTranslations(Astro.locals.locale);
 
 const next = duongDanAnToan(Astro.url.searchParams.get('next'));
 
@@ -43,7 +53,7 @@ if (Astro.request.method === 'POST') {
             // 303 de lan F5 sau do khong gui lai mat khau.
             return Astro.redirect(duongDanAnToan(String(form.get('next') ?? '')), 303);
         }
-        loi = res.message;
+        loi = errorMessage(t, res);
     }
 }
 
@@ -52,64 +62,64 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
 <AdminLayout title="Đăng nhập" nav={false}>
-  {/* `h1` do AdminLayout dựng từ `title`, nên trang này không tự đặt thêm — hai h1 là một cây
+    {/* `h1` do AdminLayout dựng từ `title`, nên trang này không tự đặt thêm — hai h1 là một cây
       tiêu đề sai, và screen reader đọc cả hai. */}
-  <div class="max-w-sm mx-auto">
-    <p class="text-sm text-[var(--color-muted)] mb-6">
-      Khu vực vận hành: trạng thái job, cảnh báo, kết quả thẩm định.
-    </p>
+    <div class="max-w-sm mx-auto">
+        <p class="text-sm text-[var(--color-muted)] mb-6">
+            Khu vực vận hành: trạng thái job, cảnh báo, kết quả thẩm định.
+        </p>
 
-    {loi && (
-      <p
-        id="loi-dang-nhap"
-        role="alert"
-        class="mb-4 text-sm border border-[var(--color-notup)] text-[var(--color-notup)]
+        {loi && (
+            <p
+                id="loi-dang-nhap"
+                role="alert"
+                class="mb-4 text-sm border border-[var(--color-notup)] text-[var(--color-notup)]
                rounded px-3 py-2"
-      >
-        {loi}
-      </p>
-    )}
+            >
+                {loi}
+            </p>
+        )}
 
-    <form method="post" class="space-y-4">
-      <input type="hidden" name="next" value={next} />
+        <form method="post" class="space-y-4">
+            <input type="hidden" name="next" value={next} />
 
-      <label class="block">
-        <span class="block text-xs text-[var(--color-muted)] mb-1">Email</span>
-        <input
-          type="email"
-          name="email"
-          value={emailDaNhap}
-          required
-          autocomplete="username"
-          autofocus
-          aria-describedby={loi ? "loi-dang-nhap" : undefined}
-          aria-invalid={loi ? "true" : undefined}
-          class="w-full bg-[var(--color-panel)] border border-[var(--color-control)] rounded
+            <label class="block">
+                <span class="block text-xs text-[var(--color-muted)] mb-1">Email</span>
+                <input
+                    type="email"
+                    name="email"
+                    value={emailDaNhap}
+                    required
+                    autocomplete="username"
+                    autofocus
+                    aria-describedby={loi ? 'loi-dang-nhap' : undefined}
+                    aria-invalid={loi ? 'true' : undefined}
+                    class="w-full bg-[var(--color-panel)] border border-[var(--color-control)] rounded
                  px-3 py-2 text-sm"
-        />
-      </label>
+                />
+            </label>
 
-      <label class="block">
-        <span class="block text-xs text-[var(--color-muted)] mb-1">Mật khẩu</span>
-        <input
-          type="password"
-          name="password"
-          required
-          autocomplete="current-password"
-          aria-describedby={loi ? "loi-dang-nhap" : undefined}
-          aria-invalid={loi ? "true" : undefined}
-          class="w-full bg-[var(--color-panel)] border border-[var(--color-control)] rounded
+            <label class="block">
+                <span class="block text-xs text-[var(--color-muted)] mb-1">Mật khẩu</span>
+                <input
+                    type="password"
+                    name="password"
+                    required
+                    autocomplete="current-password"
+                    aria-describedby={loi ? 'loi-dang-nhap' : undefined}
+                    aria-invalid={loi ? 'true' : undefined}
+                    class="w-full bg-[var(--color-panel)] border border-[var(--color-control)] rounded
                  px-3 py-2 text-sm"
-        />
-      </label>
+                />
+            </label>
 
-      <button
-        type="submit"
-        class="w-full bg-[var(--color-up)] text-[var(--color-surface)] font-semibold
+            <button
+                type="submit"
+                class="w-full bg-[var(--color-up)] text-[var(--color-surface)] font-semibold
                rounded px-3 py-2 text-sm"
-      >
-        Đăng nhập
-      </button>
-    </form>
-  </div>
+            >
+                Đăng nhập
+            </button>
+        </form>
+    </div>
 </AdminLayout>

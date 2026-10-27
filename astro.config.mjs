@@ -12,6 +12,23 @@ export default defineConfig({
     adapter: node({ mode: 'standalone' }),
     integrations: [solid()],
 
+    // ADR-035. `prefixDefaultLocale: false` là điểm quan trọng: đường dẫn tiếng Việt hiện tại
+    // (`/`, `/asset/FPT`) KHÔNG đổi, nên không gãy liên kết cũ, không gãy SEO, không cần
+    // redirect. Tiếng Anh nằm dưới `/en/…`.
+    //
+    // `routing.fallbackType: 'rewrite'` để một trang chưa có bản `/en/` vẫn phục vụ được nội
+    // dung mặc định thay vì 404 — chữ trong trang vẫn dịch, vì chữ đến từ catalog chứ không từ
+    // file trang.
+    i18n: {
+        defaultLocale: 'vi',
+        locales: ['vi', 'en'],
+        routing: {
+            prefixDefaultLocale: false,
+            fallbackType: 'rewrite',
+        },
+        fallback: { en: 'vi' },
+    },
+
     vite: {
         plugins: [tailwindcss()],
         resolve: {

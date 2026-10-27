@@ -16,6 +16,7 @@
  * khong chay duoc ma, nen rui ro cua no thap hon han script inline.
  */
 import type { MiddlewareHandler } from 'astro';
+import { resolveLocale } from '@core/i18n';
 
 /** 2 nam, kem subdomain. Khong `preload` — xem ghi chu o `security_headers.rs` cua backend. */
 const HSTS = 'max-age=63072000; includeSubDomains';
@@ -36,6 +37,13 @@ const CSP = [
 ].join('; ');
 
 export const onRequest: MiddlewareHandler = async (context, next) => {
+    // Giải locale TRƯỚC `next()`: trang đọc `Astro.locals.locale` lúc render, nên đặt sau khi
+    // render xong thì mọi trang thấy `undefined` (ADR-035).
+    context.locals.locale = resolveLocale(
+        context.url,
+        context.request.headers.get('accept-language'),
+    );
+
     const res = await next();
 
     // Chi gan cho HTML. Tai nguyen tinh (`/_astro/*.css`, `*.js`) khong can CSP, va gan CSP cho

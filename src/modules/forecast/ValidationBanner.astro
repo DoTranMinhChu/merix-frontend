@@ -26,29 +26,25 @@ const GIAI_THICH: Record<ValidationStatus, string> = {
         'Mô hình này KHÔNG tốt hơn baseline (tần suất tăng trong quá khứ). Dùng nó thay cho baseline không có cơ sở.',
     VALIDATED_EXPLORATORY:
         'Đã kiểm chứng trên dữ liệu quá khứ, nhưng cùng dữ liệu đó đã được xem nhiều lần trong quá trình phát triển. Chưa có kiểm chứng tiến cứu.',
-    VALIDATED_PROSPECTIVE:
-        'Đã kiểm chứng tiến cứu: dự báo được phát ra trước khi biết kết quả.',
+    VALIDATED_PROSPECTIVE: 'Đã kiểm chứng tiến cứu: dự báo được phát ra trước khi biết kết quả.',
     DEGRADED:
         'Calibration của mô hình đã trôi khỏi mức chấp nhận được. Xác suất bên dưới có thể lệch hệ thống.',
 };
 ---
 
 <div
-  class:list={[
-    'rounded-xl border p-4 text-sm',
-    canhBao
-      ? 'border-[var(--color-warn)] bg-[var(--color-panel)]'
-      : 'border-[var(--color-line)] bg-[var(--color-panel)]',
-  ]}
+    class:list={[
+        'rounded-xl border p-4 text-sm',
+        canhBao
+            ? 'border-[var(--color-warn)] bg-[var(--color-panel)]'
+            : 'border-[var(--color-line)] bg-[var(--color-panel)]',
+    ]}
 >
-  <div class="flex items-baseline gap-2 flex-wrap">
-    <span
-      class:list={[
-        'font-semibold',
-        canhBao ? 'text-[var(--color-warn)]' : '',
-      ]}>{VALIDATION_LABELS[status]}</span
-    >
-    <code class="text-xs text-[var(--color-muted)]">{modelVersion}</code>
-  </div>
-  <p class="mt-2 text-[var(--color-muted)] leading-relaxed">{GIAI_THICH[status]}</p>
+    <div class="flex items-baseline gap-2 flex-wrap">
+        <span class:list={['font-semibold', canhBao ? 'text-[var(--color-warn)]' : '']}>
+            {VALIDATION_LABELS[status]}
+        </span>
+        <code class="text-xs text-[var(--color-muted)]">{modelVersion}</code>
+    </div>
+    <p class="mt-2 text-[var(--color-muted)] leading-relaxed">{GIAI_THICH[status]}</p>
 </div>

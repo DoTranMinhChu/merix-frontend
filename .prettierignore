@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.astro/
+package-lock.json
+
+# Ban chup hop dong sinh tu backend — khong duoc dinh dang lai, vi `check:contract`
+# so tung byte voi ban sinh ra tu `cargo run --example print_openapi`.
+contracts/openapi.json

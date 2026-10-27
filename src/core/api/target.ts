@@ -312,7 +312,10 @@ export interface HorizonView {
     stateNote: string;
 }
 
-export function describeHorizon(f: ForecastLike, fallbackValidation?: ValidationStatus): HorizonView {
+export function describeHorizon(
+    f: ForecastLike,
+    fallbackValidation?: ValidationStatus,
+): HorizonView {
     const target = targetInfo(f.targetDefinition);
     const state = classify(f, fallbackValidation);
     const validation = f.validationStatus ?? fallbackValidation ?? 'NOT_VALIDATED';

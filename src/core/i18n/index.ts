@@ -1,0 +1,123 @@
+/**
+ * i18n cho frontend (ADR-035).
+ *
+ * # Ba quy tắc
+ *
+ * 1. **Không chuỗi hiển thị nào được gõ cứng trong `.astro`/`.ts`.** Chúng nằm trong catalog.
+ * 2. **Backend không gửi chữ hiển thị.** Nó gửi `code`; [`errorMessage`] đổi mã thành chữ.
+ * 3. **Thiếu khoá là lỗi biên dịch**, không phải chuỗi rỗng lúc chạy — xem `en.ts`.
+ *
+ * # Vì sao `t` là hàm chứ không phải object tra thẳng
+ *
+ * Một mục trong catalog có thể là chuỗi hoặc hàm có tham số. `t` chuẩn hoá hai thứ đó thành một
+ * lời gọi, và quan trọng hơn: nó **ép kiểu tham số theo khoá**. Gọi `t('home.calendarLag')`
+ * thiếu tham số, hay truyền chuỗi vào chỗ cần số, là lỗi lúc `astro check` — không phải
+ * `undefined` hiện ra giữa trang.
+ */
+import { en } from './en';
+import { vi, type Catalog, type MessageKey } from './vi';
+
+export type { MessageKey } from './vi';
+
+/** Các locale được hỗ trợ. Thêm một locale = thêm một file catalog và một mục ở đây. */
+export const LOCALES = ['vi', 'en'] as const;
+export type Locale = (typeof LOCALES)[number];
+
+/**
+ * Locale mặc định.
+ *
+ * `prefixDefaultLocale: false` trong `astro.config.mjs` nghĩa là đường dẫn tiếng Việt hiện tại
+ * (`/`, `/asset/FPT`) **không đổi**. Không gãy liên kết cũ, không gãy SEO, không cần redirect.
+ */
+export const DEFAULT_LOCALE: Locale = 'vi';
+
+const CATALOGS: Record<Locale, Catalog> = { vi, en };
+
+export function isLocale(value: string | undefined | null): value is Locale {
+    return !!value && (LOCALES as readonly string[]).includes(value);
+}
+
+/**
+ * Locale của một request.
+ *
+ * Thứ tự: đoạn đầu của đường dẫn (`/en/...`) → `Accept-Language` → mặc định. Đường dẫn thắng vì
+ * nó là thứ người dùng **chọn**; header chỉ là suy đoán từ cấu hình trình duyệt.
+ */
+export function resolveLocale(url: URL, acceptLanguage?: string | null): Locale {
+    const first = url.pathname.split('/').filter(Boolean)[0];
+    if (isLocale(first)) return first;
+
+    for (const part of (acceptLanguage ?? '').split(',')) {
+        const tag = part.split(';')[0]?.trim().toLowerCase() ?? '';
+        const base = tag.split('-')[0];
+        if (isLocale(base)) return base;
+    }
+    return DEFAULT_LOCALE;
+}
+
+/** Tham số của một khoá: `[]` nếu mục là chuỗi, đúng tham số của hàm nếu là hàm. */
+type Args<K extends MessageKey> = Catalog[K] extends (...args: infer P) => string ? P : [];
+
+/**
+ * Hàm dịch của một locale.
+ *
+ * Dùng trong `.astro`: `const t = useTranslations(Astro.locals.locale);`
+ */
+export function useTranslations(locale: Locale) {
+    const catalog = CATALOGS[locale] ?? CATALOGS[DEFAULT_LOCALE];
+    return function t<K extends MessageKey>(key: K, ...args: Args<K>): string {
+        const entry = catalog[key];
+        return typeof entry === 'function'
+            ? (entry as (...a: unknown[]) => string)(...args)
+            : (entry as string);
+    };
+}
+
+export type Translate = ReturnType<typeof useTranslations>;
+
+/**
+ * Chữ hiển thị cho một lỗi từ backend.
+ *
+ * # Vì sao hàm này tồn tại thay vì render thẳng `message`
+ *
+ * Trước ADR-035, trang render thẳng trường `message` của backend ở 14 chỗ, trong khi `code` —
+ * thứ được thiết kế đúng để branch theo — bị bắt rồi vứt đi. Hệ quả: toàn bộ chữ lỗi người dùng
+ * thấy được sinh từ server Rust, nên thêm một ngôn ngữ nghĩa là deploy lại backend.
+ *
+ * Ở đây mã quyết định chữ. `message` của backend chỉ được dùng khi mã không có trong catalog, và
+ * khi đó nó vào ngoặc như một chi tiết kỹ thuật, không phải câu nói với người dùng.
+ */
+export function errorMessage(
+    t: Translate,
+    error: { code: string; status?: number; message?: string },
+    params?: { symbol?: string },
+): string {
+    if (error.code === 'FORECAST_NOT_READY' && params?.symbol) {
+        return t('error.FORECAST_NOT_READY', params.symbol);
+    }
+
+    const key = `error.${error.code}`;
+    // Tra khoá **động**, nên TypeScript không suy ra được danh sách tham số. Phép thu hẹp là
+    // `isPlainErrorKey`: nó khẳng định khoá có trong catalog **và** mục ấy là chuỗi, tức gọi
+    // không tham số là đúng. Mọi mã cần tham số (`FORECAST_NOT_READY`) đã xử lý ở trên.
+    if (isPlainErrorKey(key)) return t(key);
+
+    // Mã lạ: nói đúng những gì biết, không bịa.
+    if (typeof error.status === 'number' && error.status > 0) {
+        return t('error.httpStatus', error.status);
+    }
+    return t('error.UNKNOWN');
+}
+
+/** Khoá lỗi có thật trong catalog và không cần tham số. */
+type PlainErrorKey = {
+    [K in MessageKey]: K extends `error.${string}`
+        ? Catalog[K] extends string
+            ? K
+            : never
+        : never;
+}[MessageKey];
+
+function isPlainErrorKey(key: string): key is PlainErrorKey {
+    return key in vi && typeof vi[key as MessageKey] === 'string';
+}

@@ -1,8 +1,18 @@
 /**
- * HTTP client goi main-service.
+ * HTTP client gọi main-service.
  *
- * Chi dung o phia SSR (Astro frontmatter). Trinh duyet khong bao gio goi thang backend o Phase 1
- * — nho vay BACKEND_URL khong lo ra client va khong can cau hinh CORS cho user page.
+ * Chỉ dùng ở phía SSR (Astro frontmatter). Trình duyệt không bao giờ gọi thẳng backend ở Phase 1
+ * — nhờ vậy `BACKEND_URL` không lộ ra client và không cần cấu hình CORS cho user page.
+ *
+ * # Lỗi mang MÃ, không mang chữ hiển thị (ADR-035)
+ *
+ * Trước ADR-035, ba hàm gọi API ở hai file lặp lại cùng ~35 dòng `AbortController` / parse lỗi /
+ * `catch`, và mỗi bản tự đặt một câu tiếng Việt cho lỗi mạng. Hai hệ quả: sửa một chỗ sót hai
+ * chỗ, và chữ lỗi người dùng thấy nằm rải trong tầng mạng.
+ *
+ * Nay chỉ có **một** [`request`]. Nó trả `code`; chữ do [`errorMessage`] của i18n quyết định.
+ * `message` vẫn được giữ lại nhưng **không phải để hiển thị** — nó là chi tiết kỹ thuật cho log
+ * và cho trường hợp mã lạ.
  */
 import { BACKEND_URL } from 'astro:env/server';
 
@@ -17,40 +27,77 @@ export class ApiError extends Error {
     }
 }
 
-/** Trang thai duong truyen, tach biet voi trang thai du bao. */
+/** Trạng thái đường truyền, tách biệt với trạng thái dự báo. */
 export type FetchState<T> =
-    | { kind: 'ok'; data: T }
-    | { kind: 'error'; status: number; code: string; message: string };
+    { kind: 'ok'; data: T } | { kind: 'error'; status: number; code: string; message: string };
 
-export async function apiGet<T>(path: string, timeoutMs = 8000): Promise<FetchState<T>> {
+interface RequestOptions {
+    method?: 'GET' | 'POST';
+    /** Bearer token. Chỉ các endpoint admin dùng. */
+    token?: string;
+    /** Body JSON. Có body thì `method` mặc định là POST. */
+    body?: unknown;
+    timeoutMs?: number;
+}
+
+/**
+ * Một lượt gọi backend.
+ *
+ * Mọi hàm gọi API trong ứng dụng đi qua đây. Không nhân bản vòng `try/catch/finally` ở nơi khác:
+ * chính việc nhân bản là thứ đã làm ba bản xử lý lỗi lệch nhau.
+ */
+export async function request<T>(
+    path: string,
+    options: RequestOptions = {},
+): Promise<FetchState<T>> {
+    const { token, body, timeoutMs = body ? 15000 : 8000 } = options;
+    const method = options.method ?? (body === undefined ? 'GET' : 'POST');
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
+        const headers: Record<string, string> = { Accept: 'application/json' };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        if (body !== undefined) headers['Content-Type'] = 'application/json';
+
         const res = await fetch(`${BACKEND_URL}${path}`, {
-            headers: { Accept: 'application/json' },
+            method,
+            headers,
+            body: body === undefined ? undefined : JSON.stringify(body),
             signal: controller.signal,
         });
+
+        const parsed = (await res.json().catch(() => null)) as
+            ({ code?: string; message?: string } & Record<string, unknown>) | null;
+
         if (!res.ok) {
-            const body = (await res.json().catch(() => null)) as
-                | { code?: string; message?: string }
-                | null;
             return {
                 kind: 'error',
                 status: res.status,
-                code: body?.code ?? 'UNKNOWN',
-                message: body?.message ?? `Backend tra ve ${res.status}`,
+                // Mã của backend là thứ quyết định chữ hiển thị. Không có mã thì `UNKNOWN`, và
+                // `errorMessage` sẽ rơi về câu dựa trên mã trạng thái HTTP.
+                code: parsed?.code ?? 'UNKNOWN',
+                message: parsed?.message ?? `HTTP ${res.status}`,
             };
         }
-        return { kind: 'ok', data: (await res.json()) as T };
+        return { kind: 'ok', data: parsed as T };
     } catch (e) {
-        // Backend khong voi toi duoc. KHONG duoc im lang tra du lieu rong — trang phai noi ro.
+        // Backend không với tới được, hoặc quá hạn. KHÔNG được im lặng trả dữ liệu rỗng — trang
+        // phải nói rõ. Phân biệt hai nhánh vì người dùng xử lý khác nhau: hết hạn thì thử lại
+        // được, không kết nối được thì không.
+        const timedOut = e instanceof Error && e.name === 'AbortError';
         return {
             kind: 'error',
             status: 0,
-            code: 'BACKEND_UNREACHABLE',
-            message: e instanceof Error ? e.message : 'Khong ket noi duoc backend',
+            code: timedOut ? 'TIMEOUT' : 'BACKEND_UNREACHABLE',
+            message: e instanceof Error ? e.message : String(e),
         };
     } finally {
         clearTimeout(timer);
     }
+}
+
+/** GET công khai, không token. */
+export function apiGet<T>(path: string, timeoutMs = 8000): Promise<FetchState<T>> {
+    return request<T>(path, { timeoutMs });
 }

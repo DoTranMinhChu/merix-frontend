@@ -74,7 +74,13 @@ function fc(horizons: HorizonForecast[]): ForecastResponse {
 describe('probabilityBodyHtml: muc tieu', () => {
     it('chi co dong tuong doi thi KHONG co chu "xac suat tang" va khong hien con so lam xac suat tang', () => {
         const html = probabilityBodyHtml(
-            fc([h({ targetDefinition: TARGET_RELATIVE_SECTOR, probabilityUp: 0.6, probabilityNotUp: 0.4 })]),
+            fc([
+                h({
+                    targetDefinition: TARGET_RELATIVE_SECTOR,
+                    probabilityUp: 0.6,
+                    probabilityNotUp: 0.4,
+                }),
+            ]),
             21,
         );
         expect(text(html).toLowerCase()).not.toContain('xác suất tăng');
@@ -83,8 +89,16 @@ describe('probabilityBodyHtml: muc tieu', () => {
     it('dong tuyet doi la mac dinh du dong tuong doi dung truoc trong mang', () => {
         const html = probabilityBodyHtml(
             fc([
-                h({ targetDefinition: TARGET_RELATIVE_SECTOR, probabilityUp: 0.31, probabilityNotUp: 0.69 }),
-                h({ targetDefinition: TARGET_ABSOLUTE, probabilityUp: 0.62, probabilityNotUp: 0.38 }),
+                h({
+                    targetDefinition: TARGET_RELATIVE_SECTOR,
+                    probabilityUp: 0.31,
+                    probabilityNotUp: 0.69,
+                }),
+                h({
+                    targetDefinition: TARGET_ABSOLUTE,
+                    probabilityUp: 0.62,
+                    probabilityNotUp: 0.38,
+                }),
             ]),
             21,
         );
@@ -97,8 +111,16 @@ describe('probabilityBodyHtml: muc tieu', () => {
         const html = probabilityBodyHtml(
             fc([
                 h({}),
-                h({ targetDefinition: TARGET_RELATIVE_MARKET, probabilityUp: 0.7, probabilityNotUp: 0.3 }),
-                h({ targetDefinition: TARGET_RELATIVE_SECTOR, probabilityUp: 0.2, probabilityNotUp: 0.8 }),
+                h({
+                    targetDefinition: TARGET_RELATIVE_MARKET,
+                    probabilityUp: 0.7,
+                    probabilityNotUp: 0.3,
+                }),
+                h({
+                    targetDefinition: TARGET_RELATIVE_SECTOR,
+                    probabilityUp: 0.2,
+                    probabilityNotUp: 0.8,
+                }),
             ]),
             21,
         );
@@ -110,7 +132,10 @@ describe('probabilityBodyHtml: muc tieu', () => {
         expect(text(rel)).toContain('70,0%');
     });
     it('chi hien dong cua ky han dang chon', () => {
-        const html = probabilityBodyHtml(fc([h({}), h({ horizonSessions: 5, probabilityUp: 0.9, probabilityNotUp: 0.1 })]), 21);
+        const html = probabilityBodyHtml(
+            fc([h({}), h({ horizonSessions: 5, probabilityUp: 0.9, probabilityNotUp: 0.1 })]),
+            21,
+        );
         expect(text(html)).not.toContain('90,0%');
     });
 });
@@ -118,7 +143,14 @@ describe('probabilityBodyHtml: muc tieu', () => {
 describe('probabilityBodyHtml: ba trang thai', () => {
     it('tu choi', () => {
         const html = probabilityBodyHtml(
-            fc([h({ predictionStatus: 'ABSTAINED', abstainReason: 'LOW_COVERAGE', probabilityUp: null, probabilityNotUp: null })]),
+            fc([
+                h({
+                    predictionStatus: 'ABSTAINED',
+                    abstainReason: 'LOW_COVERAGE',
+                    probabilityUp: null,
+                    probabilityNotUp: null,
+                }),
+            ]),
             21,
         );
         expect(text(html)).toMatch(/Không phát dự báo/);
@@ -126,14 +158,29 @@ describe('probabilityBodyHtml: ba trang thai', () => {
         expect(html).not.toContain('probability-gauge');
     });
     it('chua co co so — co hien con so nhung khong ve dong ho do', () => {
-        const html = probabilityBodyHtml(fc([h({ validationStatus: 'NOT_VALIDATED', probabilityUp: 0.58, probabilityNotUp: 0.42 })]), 21);
+        const html = probabilityBodyHtml(
+            fc([
+                h({
+                    validationStatus: 'NOT_VALIDATED',
+                    probabilityUp: 0.58,
+                    probabilityNotUp: 0.42,
+                }),
+            ]),
+            21,
+        );
         expect(text(html)).toMatch(/Chưa có cơ sở/);
         expect(html).not.toContain('probability-gauge');
         expect(text(html)).toContain('58,0%');
     });
     it('khong co tin hieu', () => {
         const html = probabilityBodyHtml(
-            fc([h({ validationStatus: 'VALIDATED_EXPLORATORY', probabilityUp: 0.51, probabilityNotUp: 0.49 })]),
+            fc([
+                h({
+                    validationStatus: 'VALIDATED_EXPLORATORY',
+                    probabilityUp: 0.51,
+                    probabilityNotUp: 0.49,
+                }),
+            ]),
             21,
         );
         expect(text(html)).toMatch(/Không có tín hiệu/);
@@ -147,7 +194,13 @@ describe('probabilityBodyHtml: ba trang thai', () => {
             const html = probabilityBodyHtml(
                 fc([
                     h({}),
-                    h({ targetDefinition: TARGET_RELATIVE_SECTOR, predictionStatus: 'ABSTAINED', abstainReason: r, probabilityUp: null, probabilityNotUp: null }),
+                    h({
+                        targetDefinition: TARGET_RELATIVE_SECTOR,
+                        predictionStatus: 'ABSTAINED',
+                        abstainReason: r,
+                        probabilityUp: null,
+                        probabilityNotUp: null,
+                    }),
                 ]),
                 21,
             );
@@ -161,7 +214,10 @@ describe('probabilityBodyHtml: ba trang thai', () => {
         expect(text(html)).not.toContain('50');
     });
     it('thoat HTML trong chuoi tu API', () => {
-        const html = probabilityBodyHtml(fc([h({ modelVersion: '<img src=x onerror=alert(1)>' })]), 21);
+        const html = probabilityBodyHtml(
+            fc([h({ modelVersion: '<img src=x onerror=alert(1)>' })]),
+            21,
+        );
         expect(html).not.toContain('<img');
     });
 });
@@ -181,7 +237,11 @@ describe('compactProbabilityHtml (hang, the, o nganh)', () => {
     it('khong co dong tuyet doi va bi tu choi la HAI trang thai doc phan biet duoc bang chu', () => {
         const none = compactProbabilityHtml(null);
         const refused = compactProbabilityHtml(
-            snap({ predictionStatus: 'ABSTAINED', probabilityUp: null, abstainReason: 'LOW_COVERAGE' }),
+            snap({
+                predictionStatus: 'ABSTAINED',
+                probabilityUp: null,
+                abstainReason: 'LOW_COVERAGE',
+            }),
         );
         expect(text(none)).toMatch(/Chưa có dự báo/);
         expect(text(refused)).toMatch(/Không phát dự báo/);
@@ -191,12 +251,22 @@ describe('compactProbabilityHtml (hang, the, o nganh)', () => {
         for (const t of [text(none), text(refused)]) expect(t).not.toMatch(/0%|50/);
     });
     it('tu choi khong ro ly do van noi la khong ro ly do', () => {
-        const t = text(compactProbabilityHtml(snap({ predictionStatus: 'ABSTAINED', probabilityUp: null })));
+        const t = text(
+            compactProbabilityHtml(snap({ predictionStatus: 'ABSTAINED', probabilityUp: null })),
+        );
         expect(t).toMatch(/Không rõ lý do/);
     });
     it('chua co co so va khong co tin hieu mang nhan rieng', () => {
-        expect(text(compactProbabilityHtml(snap({ validationStatus: 'NOT_VALIDATED', probabilityUp: 0.58 })))).toMatch(/Chưa có cơ sở/);
-        expect(text(compactProbabilityHtml(snap({ probabilityUp: 0.51 })))).toMatch(/Không có tín hiệu/);
+        expect(
+            text(
+                compactProbabilityHtml(
+                    snap({ validationStatus: 'NOT_VALIDATED', probabilityUp: 0.58 }),
+                ),
+            ),
+        ).toMatch(/Chưa có cơ sở/);
+        expect(text(compactProbabilityHtml(snap({ probabilityUp: 0.51 })))).toMatch(
+            /Không có tín hiệu/,
+        );
     });
     it('co tin hieu hien so', () => {
         expect(text(compactProbabilityHtml(snap({})))).toContain('62,0%');

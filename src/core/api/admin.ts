@@ -1,139 +1,56 @@
 /**
- * Client goi cac endpoint admin.
+ * Client gọi các endpoint admin.
  *
- * # Token khong bao gio di vao JavaScript cua trinh duyet
+ * # Token không bao giờ đi vào JavaScript của trình duyệt
  *
- * Access token nam trong cookie `HttpOnly`, va **chi SSR doc duoc no**. Trinh duyet khong co
- * cach nao lay token ra, nen mot lo hong XSS o trang admin khong doi duoc thanh mot token bi
- * danh cap.
+ * Access token nằm trong cookie `HttpOnly`, và **chỉ SSR đọc được nó**. Trình duyệt không có
+ * cách nào lấy token ra, nên một lỗ hổng XSS ở trang admin không đổi được thành một token bị
+ * đánh cắp.
  *
- * Doi lai: moi lan goi API deu di qua SSR. Voi trang admin — vai nguoi dung, vai chuc request
- * moi phien — do la danh doi dung chieu.
+ * Đổi lại: mọi lần gọi API đều đi qua SSR. Với trang admin — vài người dùng, vài chục request
+ * mỗi phiên — đó là đánh đổi đúng chiều.
  *
- * Kieu va logic thuan nam o `admin-types.ts`, va duoc re-export tu day de cho goi chi phai
- * import mot cho.
+ * Kiểu và logic thuần nằm ở `admin-types.ts`, và được re-export từ đây để chỗ gọi chỉ phải
+ * import một chỗ.
+ *
+ * Ba hàm dưới đây từng chứa ba bản sao của cùng một vòng `fetch`/`catch`. Nay chúng chỉ đặt
+ * tham số cho `request` của `client.ts` (ADR-035).
  */
-import { BACKEND_URL } from 'astro:env/server';
-import type { FetchState } from './client';
+import { request, type FetchState } from './client';
 import type { TokenPair } from './admin-types';
 
 export * from './admin-types';
 
-/** GET co token. */
-export async function adminGet<T>(
-    path: string,
-    token: string,
-    timeoutMs = 8000,
-): Promise<FetchState<T>> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-        const res = await fetch(`${BACKEND_URL}${path}`, {
-            headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-            signal: controller.signal,
-        });
-        if (!res.ok) {
-            const body = (await res.json().catch(() => null)) as
-                | { code?: string; message?: string }
-                | null;
-            return {
-                kind: 'error',
-                status: res.status,
-                code: body?.code ?? 'UNKNOWN',
-                message: body?.message ?? `Backend tra ve ${res.status}`,
-            };
-        }
-        return { kind: 'ok', data: (await res.json()) as T };
-    } catch (e) {
-        return {
-            kind: 'error',
-            status: 0,
-            code: 'BACKEND_UNREACHABLE',
-            message: e instanceof Error ? e.message : 'Khong ket noi duoc backend',
-        };
-    } finally {
-        clearTimeout(timer);
-    }
+/** GET có token. */
+export function adminGet<T>(path: string, token: string, timeoutMs = 8000): Promise<FetchState<T>> {
+    return request<T>(path, { token, timeoutMs });
 }
 
-/** POST co token. */
-export async function adminPost<T>(
+/** POST có token. */
+export function adminPost<T>(
     path: string,
     token: string,
     body: unknown,
     timeoutMs = 15000,
 ): Promise<FetchState<T>> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-        const res = await fetch(`${BACKEND_URL}${path}`, {
-            method: 'POST',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify(body),
-            signal: controller.signal,
-        });
-        const parsed = (await res.json().catch(() => null)) as
-            | ({ code?: string; message?: string } & Record<string, unknown>)
-            | null;
-        if (!res.ok) {
-            return {
-                kind: 'error',
-                status: res.status,
-                code: parsed?.code ?? 'UNKNOWN',
-                message: parsed?.message ?? `Backend tra ve ${res.status}`,
-            };
-        }
-        return { kind: 'ok', data: parsed as T };
-    } catch (e) {
-        return {
-            kind: 'error',
-            status: 0,
-            code: 'BACKEND_UNREACHABLE',
-            message: e instanceof Error ? e.message : 'Khong ket noi duoc backend',
-        };
-    } finally {
-        clearTimeout(timer);
-    }
+    return request<T>(path, { method: 'POST', token, body, timeoutMs });
 }
 
-/** Dang nhap. Tra ve cap token, hoac loi. */
-export async function login(
-    email: string,
-    password: string,
-): Promise<FetchState<TokenPair>> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10000);
-    try {
-        const res = await fetch(`${BACKEND_URL}/api/v1/auth/login`, {
-            method: 'POST',
-            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password }),
-            signal: controller.signal,
-        });
-        if (!res.ok) {
-            // Backend tra cung mot ma cho moi nhanh that bai (email sai, mat khau sai, bi khoa).
-            // Khong doan them o day: doan se lam ro thong tin ma backend co y khong noi.
-            return {
-                kind: 'error',
-                status: res.status,
-                code: 'LOGIN_FAILED',
-                message: 'Email hoac mat khau khong dung.',
-            };
-        }
-        return { kind: 'ok', data: (await res.json()) as TokenPair };
-    } catch (e) {
-        return {
-            kind: 'error',
-            status: 0,
-            code: 'BACKEND_UNREACHABLE',
-            message: e instanceof Error ? e.message : 'Khong ket noi duoc backend',
-        };
-    } finally {
-        clearTimeout(timer);
+/**
+ * Đăng nhập. Trả về cặp token, hoặc lỗi.
+ *
+ * Backend trả cùng một mã cho mọi nhánh thất bại (email sai, mật khẩu sai, bị khoá). Không đoán
+ * thêm ở đây: đoán sẽ làm rò thông tin mà backend cố ý không nói. Nên mọi lỗi 4xx của đường này
+ * được quy về một mã duy nhất, và chữ của nó là .
+ */
+export async function login(email: string, password: string): Promise<FetchState<TokenPair>> {
+    const res = await request<TokenPair>('/api/v1/auth/login', {
+        method: 'POST',
+        body: { email, password },
+        timeoutMs: 10000,
+    });
+    if (res.kind === 'error' && res.status > 0) {
+        return { ...res, code: 'LOGIN_FAILED' };
     }
+    return res;
 }
-

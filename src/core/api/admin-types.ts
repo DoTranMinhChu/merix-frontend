@@ -68,7 +68,7 @@ export interface ValidationRun {
      * 1.700 ma du bao trong cung mot phien chia nhau MOT cu soc thi truong, nen con so nay lon
      * hon luong bang chung that hang nghin lan. No chi dung cho dung mot viec: no la con so ma
      * nguong `NOT_VALIDATED` so sanh. Hien thi no mot minh la noi qua - no phai dung canh
-     * `soPhienDocLap`.
+     * `independentSessions`.
      */
     nForecasts: number;
     /**
@@ -77,7 +77,7 @@ export interface ValidationRun {
      * Day la con so tra loi "co bao nhieu bang chung". Tren du lieu that no nho hon `nForecasts`
      * hang nghin lan.
      */
-    soPhienDocLap: number | null;
+    independentSessions: number | null;
     /**
      * So cau hinh da thu trong cung ho gia thuyet, dem ngay truoc khi ket luan (da gom ca cau
      * hinh cua chinh dong nay). Khoang tin cay duoc noi ra theo con so nay (Holm).
@@ -89,7 +89,7 @@ export interface ValidationRun {
      * O cua dong nay co nam trong tap quyet dinh dang ky truoc khong. `false` = tham do: con so
      * van dung duoc, nhung chon chinh no de ket luan la chon sau khi da nhin ket qua.
      */
-    oQuyetDinh: boolean;
+    isDecisionCell: boolean;
     brier: number | null;
     brierSkillPercent: number | null;
     /**
