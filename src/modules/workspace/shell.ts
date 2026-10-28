@@ -1,4 +1,7 @@
 import { readWatchlist } from '@core/api/market';
+import { clientTranslations } from '@core/i18n';
+
+const t = clientTranslations();
 const root = document.documentElement;
 try {
     root.classList.toggle('light', localStorage.getItem('merix-theme') === 'light');
@@ -25,7 +28,7 @@ document.querySelectorAll('[data-theme-toggle]').forEach((button) =>
         } catch {}
         button.setAttribute(
             'aria-label',
-            light ? 'Chuyển sang giao diện tối' : 'Chuyển sang giao diện sáng',
+            light ? t('theme.switchToDark') : t('theme.switchToLight'),
         );
     }),
 );

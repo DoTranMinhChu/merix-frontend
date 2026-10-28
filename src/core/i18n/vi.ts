@@ -139,6 +139,144 @@ export const vi = {
     'admin.areaNav': 'Khu vực quản trị',
     'admin.footerNote': 'Trang quản trị. Số liệu ở đây là trạng thái vận hành, không phải dự báo.',
 
+    // ── Admin · nguồn dữ liệu ──────────────────────────────────────────────────────────────
+    'admin.sources.title': 'Nguồn dữ liệu',
+    'admin.sources.intro':
+        'Thứ tự ưu tiên quyết định nguồn nào được hỏi trước cho cùng một năng lực. Giới hạn tốc độ là <strong>trên mỗi host</strong>, không phải trên mỗi job — ADR-029: một nguồn đã chặn toàn bộ IP sau khoảng 180 mã vì giới hạn đặt quá cao. Đổi các giá trị này bằng migration, không sửa trực tiếp từ trang này.',
+    'admin.sources.empty': 'Chưa khai nguồn dữ liệu nào.',
+    'admin.sources.caption':
+        'Nguồn dữ liệu: thứ tự ưu tiên, mã, tên, trạng thái, giới hạn tốc độ và ghi chú giấy phép',
+    'admin.sources.priority': 'Ưu tiên',
+    'admin.sources.code': 'Mã',
+    'admin.sources.name': 'Tên',
+    'admin.sources.status': 'Trạng thái',
+    'admin.sources.rateLimit': 'Giới hạn',
+    'admin.sources.licence': 'Giấy phép',
+    'admin.sources.enabled': 'Đang dùng',
+    'admin.sources.disabled': 'Đã tắt',
+    'admin.sources.perMinute': (n: number) => `${n}/phút`,
+    'admin.sources.derivedSource': 'nguồn dẫn xuất / nội bộ',
+
+    // ── Admin · job và cảnh báo ────────────────────────────────────────────────────────────
+    'admin.jobs.enqueueHeading': 'Xếp job thủ công',
+    'admin.jobs.jobType': 'Loại job',
+    'admin.jobs.enqueue': 'Xếp vào hàng đợi',
+    'admin.jobs.enqueueNote':
+        'Bấm hai lần trong cùng một phút chỉ tạo một job — khoá chặn trùng gói cả phút hiện tại. Job chạy bất đồng bộ; làm mới trang để xem trạng thái.',
+    'admin.jobs.recentHeading': 'Lần chạy job gần nhất',
+    'admin.jobs.runCount': (n: number) => `${n} lần chạy`,
+    'admin.jobs.invalidType': (jobType: string) => `Loại job không hợp lệ: ${jobType}`,
+    'admin.jobs.enqueued': (id: number, jobType: string) => `Đã xếp job #${id} · ${jobType}`,
+    'admin.jobs.alreadyEnqueued': (jobType: string) =>
+        `${jobType} đã được xếp trong phút này rồi, không tạo thêm.`,
+    'admin.alerts.heading': 'Cảnh báo chưa xử lý',
+    'admin.alerts.totalSevere': (n: number) => `${n} mức cảnh báo trở lên`,
+    'admin.alerts.rowCount': (n: number) => `${n} dòng`,
+    'admin.alerts.infoHidden': (n: number) => ` · ${n} mức INFO không hiện ở đây`,
+    'admin.alerts.noneWaiting': 'Không có cảnh báo mức WARNING trở lên nào đang chờ.',
+    'admin.alerts.infoRemaining': (n: number) => ` Còn ${n} dòng mức INFO.`,
+    'admin.alerts.noneSelected': 'Không có cảnh báo nào được chọn.',
+    'admin.alerts.acknowledged': (n: number) => `Đã xác nhận ${n} cảnh báo.`,
+    'admin.alerts.nothingChanged': 'Không có dòng nào đổi — các cảnh báo này đã được xác nhận.',
+    'admin.alerts.acknowledge': 'Đã xem',
+    'admin.alerts.acknowledgeGroup': (code: string) => `Đã xem cả ${code}`,
+    'admin.alerts.ofJob': (id: number) => ` của job #${id}`,
+    'admin.jobRun': (id: number) => `job #${id}`,
+
+    // ── Admin · mô tả loại job ─────────────────────────────────────────────────────────────
+    'jobType.INGEST_UNIVERSE': 'Đồng bộ danh sách mã niêm yết',
+    'jobType.INGEST_PRICE': 'Nạp giá OHLCV (chia lô theo ngày)',
+    'jobType.INGEST_CORPORATE_ACTIONS': 'Nạp sự kiện quyền',
+    'jobType.INGEST_INDUSTRY': 'Đồng bộ phân ngành',
+    'jobType.REBUILD_CALENDAR': 'Dựng lại lịch phiên từ dữ liệu giá',
+    'jobType.BUILD_SECTOR_INDEX': 'Dựng chỉ số ngành (bình quân đều)',
+    'jobType.COMPUTE_FEATURE': 'Tính đặc trưng và ghi bảng gold',
+    'jobType.COMPUTE_FORECAST': 'Chạy dự báo cho toàn bộ engine × kỳ hạn',
+    'jobType.EVALUATE_FORECAST': 'Đối chiếu dự báo đã đáo hạn với kết quả thật',
+    'jobType.RUN_VALIDATION': 'Tổng hợp Brier / skill theo phiên bản mô hình',
+
+    // ── Admin · trạng thái job ─────────────────────────────────────────────────────────────
+    'jobStatus.PENDING': 'Đang chờ',
+    'jobStatus.RUNNING': 'Đang chạy',
+    'jobStatus.SUCCEEDED': 'Thành công',
+    'jobStatus.FAILED': 'Thất bại',
+    'jobStatus.CANCELLED': 'Đã huỷ',
+
+    // ── Admin · job thành công nhưng có vấn đề (ADR-026) ───────────────────────────────────
+    'jobWarning.failed': (n: number) => `${n} mã lỗi`,
+    'jobWarning.empty': (n: number) => `${n} mã nguồn trả rỗng`,
+    'jobWarning.skipped': (n: number) => `${n} mã bị bỏ qua`,
+    'jobWarning.allAbstained': (n: number) => `${n} dự báo abstain, 0 phát được`,
+
+    // ── Admin · bảng lần chạy job ──────────────────────────────────────────────────────────
+    'jobTable.empty': 'Chưa có lần chạy job nào.',
+    'jobTable.caption':
+        'Các lần chạy job gần nhất: loại job, trạng thái, thời điểm yêu cầu, thời gian chạy và kết quả',
+    'jobTable.jobType': 'Loại job',
+    'jobTable.status': 'Trạng thái',
+    'jobTable.requestedAt': 'Yêu cầu',
+    'jobTable.duration': 'Thời gian',
+    'jobTable.result': 'Kết quả',
+    'jobTable.attempts': (n: number) => `·${n} lần`,
+
+    // ── Admin · thẩm định mô hình ──────────────────────────────────────────────────────────
+    'admin.validation.intro1':
+        'Skill dương nghĩa là mô hình tốt hơn dự báo khí hậu (tỷ lệ tăng trong quá khứ); skill âm nghĩa là <strong class="text-[var(--color-notup)]">tệ hơn</strong> dự báo khí hậu. Con số ở đây quyết định mô hình nào được phát ra trang người dùng, nên nó được hiển thị cả khi nó xấu.',
+    'admin.validation.intro2':
+        '<strong class="text-[var(--color-ink)]">Đọc khoảng tin cậy trước, đọc skill sau.</strong> Một mô hình chỉ được gán <code class="text-xs">VALIDATED_EXPLORATORY</code> khi <strong>biên dưới</strong> của khoảng dương — không phải khi điểm ước lượng dương. Khoảng chứa 0 nghĩa là không phân biệt được với dự báo khí hậu, dù skill có vẻ dương.',
+    'admin.validation.intro3':
+        'Khoảng được tính trên hiệu Brier <strong>ghép cặp</strong> với baseline, và mẫu số là <strong>số mốc độc lập</strong> <code class="text-xs">S/h</code> — không phải số dự báo. Hai lý do cộng lại: nhãn kỳ hạn <code class="text-xs">h</code> gối nhau theo thời gian, và hàng trăm mã dự báo ở <em>cùng một mốc</em> cùng chịu một cú sốc thị trường nên không phải hàng trăm bằng chứng độc lập. Vì vậy thêm mã vào một mốc <strong>không làm tăng mẫu số</strong>; chỉ thêm mốc mới làm được.',
+    'admin.validation.intro4':
+        '<code class="text-xs">S</code> lấy giá trị <strong>nhỏ hơn</strong> giữa số mốc ra quyết định và số phiên dữ liệu. Không cái nào là chặn trên: một mốc có thể sinh nhiều phiên khi mã kém thanh khoản có phiên cuối lệch nhau, và một phiên có thể phục vụ nhiều mốc khi nghỉ lễ — trên dữ liệu hiện tại, 70 nhóm nghiêng mỗi bên.',
+    'admin.validation.intro5':
+        'Khoảng dùng phân phối <code class="text-xs">t</code> với <code class="text-xs">S/h − 1</code> bậc tự do. Khi <code class="text-xs">S/h = 1</code> hệ thống <strong>không phát khoảng nào</strong>: một khối độc lập không đỡ nổi một phát biểu.',
+    'admin.validation.intro6':
+        'Khoảng <strong>có thể</strong> được nới thêm theo số cấu hình đã thử (Holm) — thử càng nhiều thì bằng chứng cần càng mạnh. Nhưng việc nới <em>không</em> áp dụng cho mọi dòng: một cấu hình <strong>không hơn baseline</strong> thì không tuyên bố gì, nên nó không tiêu một phát súng nào và khoảng của nó giữ nguyên. Cột <strong>Đã nới</strong> ở bảng dưới nói rõ từng dòng có thật sự bị nới hay không.',
+    'admin.validation.byFamily': 'Theo họ mô hình',
+    'admin.validation.noFamilyRuns': 'Chưa có lần thẩm định nào ghép được với phiên bản mô hình.',
+    'admin.validation.familyCaption':
+        'Kỹ năng theo họ mô hình: skill trung bình, skill xấu nhất, số lần thẩm định và kỳ hạn',
+    'admin.validation.family': 'Họ mô hình',
+    'admin.validation.meanSkill': 'Skill trung bình',
+    'admin.validation.worstSkill': 'Skill xấu nhất',
+    'admin.validation.runCount': 'Số lần thẩm định',
+    'admin.validation.rawN': 'n thô',
+    'admin.validation.rawNHelpFamily':
+        'Tổng số dự báo thô, chưa ghép cặp với baseline. KHÔNG phải lượng bằng chứng: cộng dồn chỉ làm nó to hơn sự thật. Mẫu số thật là cột bên cạnh.',
+    'admin.validation.independentMax': 'Mốc độc lập (lớn nhất)',
+    'admin.validation.independentMaxHelp':
+        'Mốc độc lập của lần chạy LỚN NHẤT trong họ, không phải tổng. Mẫu số là của từng lần chạy; cộng dồn lại thì cùng một phiên bị đếm nhiều lần và không khoảng tin cậy nào có mẫu số ấy.',
+    'admin.validation.horizon': 'Kỳ hạn',
+    'admin.validation.notMeasured': 'chưa đo được',
+    'admin.validation.someNotMeasured': (n: number) => ` (${n} chưa đo được)`,
+    'admin.validation.someRunsNotMeasured': ' (có lần chưa đo được)',
+    'admin.validation.eachRun': 'Từng lần thẩm định',
+    'admin.validation.rowCount': (n: number) => `${n} dòng`,
+    'admin.validation.noRuns': 'Chưa có lần thẩm định nào.',
+    'admin.validation.runCaption':
+        'Từng lần thẩm định: mô hình, kỳ hạn, giai đoạn, số dự báo thô và số mốc độc lập, số cấu hình đã thử, Brier, skill kèm khoảng tin cậy 95% đã hiệu chỉnh đa phép thử',
+    'admin.validation.model': 'Mô hình',
+    'admin.validation.period': 'Giai đoạn',
+    'admin.validation.rawNHelpRun':
+        'Số dự báo THÔ đã chấm, chưa ghép cặp. KHÔNG phải bằng chứng: cả rổ mã ở một mốc chia nhau một cú sốc thị trường. Chỉ dùng cho ngưỡng NOT_VALIDATED.',
+    'admin.validation.independent': 'Mốc độc lập',
+    'admin.validation.independentHelp':
+        "Số mốc độc lập (S/h) — mẫu số THẬT của khoảng tin cậy. S là giá trị nhỏ hơn giữa số mốc ra quyết định và số phiên dữ liệu, vì không cái nào là chặn trên. Đây là con số trả lời 'có bao nhiêu bằng chứng'.",
+    'admin.validation.trials': 'Đã thử',
+    'admin.validation.trialsHelp':
+        'Số cấu hình đã thử trong cùng họ giả thuyết. Khoảng tin cậy được nới ra theo con số này (hiệu chỉnh Holm).',
+    'admin.validation.brier': 'Brier',
+    'admin.validation.skill': 'Skill',
+    'admin.validation.confidenceInterval': 'Khoảng tin cậy 95%',
+    'admin.validation.logLoss': 'Log loss',
+    'admin.validation.accuracy': 'Chính xác',
+    'admin.validation.inferredSector': 'Suy đoán ngành',
+    'admin.validation.status': 'Trạng thái',
+    'admin.validation.widened': 'đã nới',
+    'admin.validation.widenedHelp':
+        'Khoảng tin cậy ở hàng này ĐÃ được nới ra theo số cấu hình đã thử.',
+    'admin.validation.containsZero': ' · chứa 0',
+
     'asset.lookup': 'Tra cứu',
     'asset.breadcrumbNav': 'Đường dẫn',
     'asset.backToOverview': '← Tổng quan thị trường',
@@ -178,6 +316,241 @@ export const vi = {
 
     // ── Đăng nhập ──────────────────────────────────────────────────────────────────────────
     'auth.badCredentials': 'Email hoặc mật khẩu không đúng.',
+    'auth.signIn': 'Đăng nhập',
+    'auth.email': 'Email',
+    'auth.password': 'Mật khẩu',
+    'auth.bothRequired': 'Nhập cả email và mật khẩu.',
+    'auth.adminAreaNote': 'Khu vực vận hành: trạng thái job, cảnh báo, kết quả thẩm định.',
+
+    // ── Kỳ hạn ─────────────────────────────────────────────────────────────────────────────
+    //
+    // Kỳ hạn tính bằng **phiên**, không phải ngày lịch. Nhãn `1 tháng` luôn đi kèm số phiên ở
+    // chỗ hiển thị, vì "1 tháng" một mình sẽ bị đọc thành tháng dương lịch.
+    'horizon.1': 'Phiên tới',
+    'horizon.5': '1 tuần',
+    'horizon.21': '1 tháng',
+    'horizon.63': '1 quý',
+    'horizon.252': '1 năm',
+    'horizon.sessions': (n: number) => `${n} phiên`,
+    'horizon.labelled': (label: string, n: number) => `${label} (${n} phiên)`,
+
+    // ── Trạng thái kiểm chứng ──────────────────────────────────────────────────────────────
+    'validation.NOT_VALIDATED': 'Chưa kiểm chứng',
+    'validation.BASELINE_ONLY': 'Không hơn baseline',
+    'validation.VALIDATED_EXPLORATORY': 'Kiểm chứng sơ bộ',
+    'validation.VALIDATED_PROSPECTIVE': 'Đã kiểm chứng',
+    'validation.DEGRADED': 'Calibration bị trôi',
+
+    // ── Lý do không phát dự báo ────────────────────────────────────────────────────────────
+    'abstain.INSUFFICIENT_HISTORY': 'Chưa đủ lịch sử giá',
+    'abstain.LOW_COVERAGE': 'Dữ liệu không đủ đầy đủ',
+    'abstain.INSUFFICIENT_TRAINING_DATA': 'Chưa đủ quan sát độc lập',
+    'abstain.PENDING_CORPORATE_ACTION': 'Đang chờ đồng bộ sự kiện doanh nghiệp',
+    'abstain.CALIBRATION_DEGRADED': 'Calibration bị trôi',
+    'abstain.TARGET_SESSION_UNKNOWN': 'Chưa xác định được phiên đích',
+    'abstain.NO_PARENT_SERIES': 'Chưa có chuỗi đối chiếu (thị trường/ngành) để so sánh',
+    'abstain.TARGET_AXIS_MISMATCH': 'Chuỗi đối chiếu lệch trục thời gian với tài sản',
+    'abstain.unknown': 'Không rõ lý do',
+
+    // ── Cấp tài sản ────────────────────────────────────────────────────────────────────────
+    'level.MARKET': 'Thị trường',
+    'level.SECTOR': 'Ngành',
+    'level.STOCK': 'Cổ phiếu',
+
+    // ── Mục tiêu: con số đang trả lời câu hỏi nào ──────────────────────────────────────────
+    //
+    // Bốn khoá cho mỗi mục tiêu vì bốn chỗ hiển thị khác nhau: huy hiệu (`name`), câu hỏi dưới
+    // tiêu đề (`question`), nhãn của chính con số (`headline`) và nhãn phần bù (`complement`).
+    // Gộp lại thành một sẽ buộc một trong bốn chỗ nói sai.
+    'target.absolute.name': 'Giá tuyệt đối',
+    'target.absolute.question': 'Giá có tăng không?',
+    'target.absolute.headline': 'Xác suất tăng',
+    'target.absolute.complement': 'Không tăng',
+    'target.market.name': 'So với thị trường',
+    'target.market.question': 'Có vượt thị trường không?',
+    'target.market.headline': 'Xác suất vượt thị trường',
+    'target.market.complement': 'Không vượt thị trường',
+    'target.sector.name': 'So với ngành',
+    'target.sector.question': 'Có vượt ngành không?',
+    'target.sector.headline': 'Xác suất vượt ngành',
+    'target.sector.complement': 'Không vượt ngành',
+    'target.unknown.name': 'Mục tiêu chưa rõ',
+    'target.unknown.question': 'Chưa rõ con số này trả lời câu hỏi nào',
+    'target.unknown.headline': 'Xác suất (mục tiêu chưa rõ)',
+    'target.unknown.complement': 'Phần bù',
+
+    // ── Trạng thái hiển thị của một con số ─────────────────────────────────────────────────
+    'state.refused': 'Không phát dự báo',
+    'state.noBasis': 'Chưa có cơ sở',
+    'state.noSignal': 'Không có tín hiệu',
+    'state.noBandNote':
+        'Chưa đo được khoảng tin cậy cho kỳ hạn này, nên chưa biết con số phải lệch bao nhiêu khỏi 50% mới đáng kể. Không có dải thì không gọi được đây là tín hiệu.',
+    'state.weakValidationNote': (status: string) =>
+        `Mô hình ở trạng thái “${status}”: chưa có cơ sở để tin con số này.`,
+    'state.noSignalNote': (band: string) =>
+        `Con số nằm trong vùng ±${band} điểm quanh 50% — dải suy từ khoảng tin cậy đo được của chính kỳ hạn này, nên chưa phân biệt được với tung đồng xu.`,
+
+    // ── Bằng chứng đo được ─────────────────────────────────────────────────────────────────
+    'evidence.label': 'Bằng chứng đo được',
+    'evidence.heading': 'Bằng chứng',
+    'evidence.headingThisHorizon': 'Bằng chứng của chính kỳ hạn này',
+    'evidence.none':
+        'Chưa có bằng chứng đo được cho kỳ hạn này. Chưa đo thì chưa nói — không có con số nào ở đây được suy từ kỳ hạn khác.',
+    'evidence.inPopulation': 'Mã này <strong>có</strong> trong nhóm đã đo.',
+    'evidence.outOfPopulation':
+        '<strong>Bằng chứng không nói về mã này.</strong> Nhóm đã đo <strong>không bao gồm</strong> nó, nên mọi con số dưới đây là của nhóm khác.',
+    'evidence.scope': (count: number, level: string, from: string, to: string, period: string) =>
+        `Đo trên <strong>${count}</strong> mã (cấp ${level}), từ <strong>${from}</strong> đến <strong>${to}</strong>, kỳ <strong>${period}</strong>.`,
+    'evidence.brierSkill': 'Brier skill',
+    'evidence.ciNote': (low: string, high: string, trials: number) =>
+        `(khoảng tin cậy ${low}% … ${high}%, đã nới theo ${trials} cấu hình đã thử)`,
+    'evidence.independentSessions': 'Quan sát độc lập',
+    'evidence.isTheEvidence': '— đây là lượng bằng chứng',
+    'evidence.scoredCount': 'Số lần chấm',
+    'evidence.scoredNotEvidence':
+        '— các lần chấm chồng lấn nhau theo kỳ hạn, nên con số này <strong>không</strong> phải lượng bằng chứng',
+    'evidence.summary': (sessions: string, assets: number, from: string, to: string) =>
+        `${sessions} quan sát độc lập · ${assets} mã, ${from} → ${to}`,
+    'evidence.binNoScores': 'không có lần chấm nào',
+    'evidence.binNoRate': (n: number) => `${n} lần chấm, nhưng không có tỷ lệ đo được`,
+    'evidence.binRate': (n: number, rate: string) => `${n} lần chấm, thực tế tăng ${rate}%`,
+    'evidence.notMeasured': 'Chưa đo',
+    'evidence.shortWarning': 'Bằng chứng không nói về mã này',
+    'evidence.curveAria': (filled: number, total: number) =>
+        `Đường hiệu chỉnh: mô hình nói bao nhiêu phần trăm thì thực tế tăng bao nhiêu phần trăm. ${filled} trên ${total} khoảng có dữ liệu.`,
+    'evidence.curveCaptionTail': 'khoảng có dữ liệu; khoảng rỗng để trống, không nối.',
+    'evidence.curveCaptionHead': 'Đường chéo là hiệu chỉnh hoàn hảo.',
+
+    // ── Khối xác suất ──────────────────────────────────────────────────────────────────────
+    'probability.up': 'Tăng',
+    'probability.modelSays': 'Con số mô hình trả ra:',
+    'probability.dataThrough': (session: string) => `Dữ liệu tới ${session}`,
+    'probability.stale': 'Dữ liệu đã cũ',
+    'probability.model': (version: string) => `Mô hình: ${version}`,
+    'probability.targetSession': (session: string) => `Phiên đích: ${session}`,
+    'probability.notDetermined': 'Chưa xác định',
+    'probability.seeAllHorizons': 'Xem đủ 5 kỳ hạn ↗',
+    'probability.noAbsoluteForHorizon': 'Chưa có dự báo tuyệt đối cho kỳ hạn này.',
+    'probability.noResultForHorizon': 'Chưa có kết quả cho kỳ hạn này.',
+    'probability.noForecast': 'Chưa có dự báo',
+    'probability.noForecastTitle': 'Chưa có dòng dự báo tuyệt đối cho tài sản này',
+    'probability.unknownTarget': 'Không rõ mục tiêu',
+
+    // ── Khối so với đối chiếu ──────────────────────────────────────────────────────────────
+    'relative.sectionLabel': 'So với thị trường hoặc ngành',
+    'relative.heading': 'So với đối chiếu',
+    'relative.note':
+        'Thông tin bổ sung. Không cho biết giá lên hay xuống, chỉ cho biết có vượt đối chiếu hay không.',
+
+    // ── Ghi chú về mô hình ─────────────────────────────────────────────────────────────────
+    'model.noteValidated': 'Đã kiểm chứng tiến cứu; vẫn có sai số.',
+    'model.noteBaselineOnly': 'Mô hình không tốt hơn tần suất tăng trong quá khứ.',
+    'model.noteUnvalidated':
+        'Chưa có bằng chứng kiểm chứng tiến cứu đáng tin cậy. Xác suất không phải mức độ chắc chắn.',
+
+    // ── Bảng danh sách ─────────────────────────────────────────────────────────────────────
+    'table.noPrice': 'Chưa có giá',
+    'table.noForecast': 'Chưa có dự báo',
+    'table.notEnoughResults': 'Chưa đủ kết quả',
+    'table.staleForecast': (session: string) => `Dự báo cũ · ${session}`,
+    'table.stalePrice': 'Giá đã cũ',
+    'table.watchAsset': (symbol: string) => `Theo dõi ${symbol}`,
+    'table.unwatchAsset': (symbol: string) => `Bỏ theo dõi ${symbol}`,
+
+    // ── Không gian làm việc (chạy trong trình duyệt) ───────────────────────────────────────
+    'load.stocks': 'Đang tải dữ liệu…',
+    'load.chart': 'Đang tải biểu đồ…',
+    'load.prices': 'Đang tải dữ liệu giá…',
+    'load.priceShort': 'Đang tải giá…',
+    'load.forecast': 'Đang tải dự báo…',
+    'load.failedData': 'Không tải được dữ liệu.',
+    'load.failedPrices': 'Không tải được giá.',
+    'load.failedForecast': 'Không tải được dự báo.',
+    'load.failedListHtml':
+        'Không thể tải danh sách. <button type="button" class="retry-button" id="retry-stocks">Thử lại</button>',
+    'load.pickRangeAgain': 'Chọn lại khoảng phiên để thử tải lại.',
+    'workspace.savedOnDevice': 'Danh sách được lưu trên thiết bị này.',
+    'workspace.watchlistEmpty': 'Chưa theo dõi mã nào. Nhấn ngôi sao cạnh cổ phiếu để lưu.',
+    'workspace.noMatch': 'Không có tài sản khớp bộ lọc.',
+    'workspace.indexPoints': 'Điểm chỉ số',
+    'workspace.watchlistFull': 'Danh sách theo dõi tối đa 100 mã.',
+    'workspace.watchlistAdded': (symbol: string) => `Đã thêm ${symbol} vào danh sách theo dõi.`,
+    'workspace.watchlistRemoved': (symbol: string) => `Đã bỏ ${symbol} khỏi danh sách theo dõi.`,
+    'workspace.watchlistNotSaved':
+        'Trình duyệt không cho lưu; lựa chọn chỉ tồn tại trong phiên này.',
+    'workspace.watching': '★ Đang theo dõi',
+    'workspace.watch': '☆ Theo dõi',
+    'workspace.watchAdded': 'Đã thêm vào danh sách theo dõi.',
+    'workspace.watchRemoved': 'Đã bỏ theo dõi.',
+    'workspace.watchNotSaved': 'Không lưu được trên trình duyệt; lựa chọn chỉ có trong phiên này.',
+
+    // ── Biểu đồ giá ────────────────────────────────────────────────────────────────────────
+    'chart.needTwoSessions': 'Chưa đủ hai phiên',
+    'chart.needTwoSessionsLong': 'Cần ít nhất hai phiên giá để vẽ biểu đồ.',
+    'chart.noPriceData': 'Chưa có dữ liệu giá',
+    'chart.sessionNote': (date: string) => `Phiên ${date} · Giá đã điều chỉnh`,
+    'chart.staleSuffix': ' · Dữ liệu đã cũ',
+    'chart.ariaLabel': (symbol: string) => `Giá đóng cửa đã điều chỉnh ${symbol}`,
+    'chart.title': (symbol: string) => `Diễn biến giá ${symbol}`,
+    'chart.hoverHint': 'Rê chuột hoặc chạm để xem từng phiên.',
+    'chart.pointLabel': (date: string, price: string, volume: string) =>
+        `${date} · ${price} · Khối lượng ${volume}`,
+
+    // ── Giao diện sáng / tối ───────────────────────────────────────────────────────────────
+    'theme.switchToDark': 'Chuyển sang giao diện tối',
+    'theme.switchToLight': 'Chuyển sang giao diện sáng',
+
+    // ── Bảng năm kỳ hạn ────────────────────────────────────────────────────────────────────
+    'forecastTable.caption':
+        'Xác suất theo từng kỳ hạn và từng mục tiêu dự báo (giá tuyệt đối, so với thị trường, so với ngành), kèm phiên đích',
+    'forecastTable.horizon': 'Kỳ hạn',
+    'forecastTable.target': 'Mục tiêu',
+    'forecastTable.probability': 'Xác suất',
+    'forecastTable.complement': 'Phần bù',
+    'forecastTable.targetDate': 'Phiên đích',
+    'forecastTable.validationAndData': 'Kiểm chứng / dữ liệu',
+    'forecastTable.evidence': 'Bằng chứng (khoảng skill)',
+    'forecastTable.noInfo': 'Chưa có thông tin',
+    'forecastTable.modelNumber': (value: string, headline: string) =>
+        `Con số mô hình: ${value} (${headline})`,
+    // ── Bảng biểu đồ giá ───────────────────────────────────────────────────────────────────
+    'priceChart.heading': 'Chuyển động thị trường',
+    'priceChart.subheading': 'Giá đóng cửa đã điều chỉnh & khối lượng',
+    'priceChart.sessionCountLabel': 'Số phiên trên biểu đồ',
+    'priceChart.adjustedClose': 'Giá đóng cửa đã điều chỉnh',
+    'priceChart.sessionLine': (date: string, note: string) => `Phiên ${date} · ${note}`,
+    'priceChart.ariaLabel': (symbol: string) => `Diễn biến giá điều chỉnh ${symbol}`,
+    'priceChart.title': (symbol: string) => `Giá đóng cửa đã điều chỉnh của ${symbol}`,
+    'priceChart.footLeft': 'Giá điều chỉnh · so sánh hai phiên gần nhất',
+    'priceChart.footRight': '21P = 21 phiên giao dịch',
+
+    // ── Bảng xác suất ──────────────────────────────────────────────────────────────────────
+    'probabilityPanel.heading': 'Lăng kính xác suất',
+    'probabilityPanel.methodLink': 'Tìm hiểu cách tính xác suất',
+    'probabilityPanel.subheadingPrefix': 'Khả năng giá tăng sau',
+    'probabilityPanel.horizonControl': 'Kỳ hạn dự báo',
+    'probabilityPanel.sessionsShort': 'phiên',
+    'probabilityPanel.methodAndLimits': 'Hiểu phương pháp & giới hạn',
+
+    // ── Thẻ meta ───────────────────────────────────────────────────────────────────────────
+    'meta.defaultDescription':
+        'Nghiên cứu xác suất tăng và không tăng của thị trường, ngành và cổ phiếu Việt Nam.',
+    'meta.ogImageAlt': 'MERIX — Một góc nhìn. Nhiều xác suất.',
+
+    // ── Cảnh báo mức kiểm chứng ────────────────────────────────────────────────────────────
+    'validationBanner.NOT_VALIDATED':
+        'Chưa có đủ dự báo đã chấm điểm để nói mô hình này tốt hay không. Con số bên dưới là kết quả tính toán, không phải kết quả đã được kiểm chứng.',
+    'validationBanner.BASELINE_ONLY':
+        'Mô hình này KHÔNG tốt hơn baseline (tần suất tăng trong quá khứ). Dùng nó thay cho baseline không có cơ sở.',
+    'validationBanner.VALIDATED_EXPLORATORY':
+        'Đã kiểm chứng trên dữ liệu quá khứ, nhưng cùng dữ liệu đó đã được xem nhiều lần trong quá trình phát triển. Chưa có kiểm chứng tiến cứu.',
+    'validationBanner.VALIDATED_PROSPECTIVE':
+        'Đã kiểm chứng tiến cứu: dự báo được phát ra trước khi biết kết quả.',
+    'validationBanner.DEGRADED':
+        'Calibration của mô hình đã trôi khỏi mức chấp nhận được. Xác suất bên dưới có thể lệch hệ thống.',
+
+    'forecastTable.footnote':
+        '<strong>"Không tăng" là phần bù của "tăng"</strong>, nên nó bao gồm cả trường hợp giá đi ngang. Đây <strong>không phải</strong> xác suất giảm. Dòng <strong>"So với thị trường"</strong> và <strong>"So với ngành"</strong> trả lời một câu hỏi khác (có vượt đối chiếu không) và <strong>không cho biết giá lên hay xuống</strong>; đừng đọc chúng như xác suất tăng. Phiên đích là ước lượng theo ngày làm việc; ngày chính xác phụ thuộc lịch nghỉ lễ chưa biết, và sẽ được ghi lại đúng khi dự báo được chấm điểm.',
 } as const;
 
 /**

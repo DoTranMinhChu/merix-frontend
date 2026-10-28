@@ -11,6 +11,7 @@
  * Doi chieu that nam o `src/core/api/types.test.ts` — no doc truc tiep
  * `contracts/openapi.json` (sinh tu backend) nen hai ben khong the lech nhau ma van xanh.
  */
+import type { MessageKey, Translate } from '@core/i18n';
 
 /** Cap tai san. SCREAMING_SNAKE theo ADR-019, khop enum `asset_level` cua Postgres. */
 export type AssetLevel = 'MARKET' | 'SECTOR' | 'STOCK';
@@ -165,14 +166,20 @@ export interface DataStatus {
 /** Du lieu cu hon nguong nay thi trang phai noi ro. */
 export const STALE_LAG_DAYS = 5;
 
-/** Nhan tieng Viet cho ky han, tinh bang PHIEN chu khong phai ngay lich. */
-export const HORIZON_LABELS: Record<number, string> = {
-    1: 'Phiên tới',
-    5: '1 tuần',
-    21: '1 tháng',
-    63: '1 quý',
-    252: '1 năm',
-};
+/**
+ * Những kỳ hạn có một tên gọi quen thuộc.
+ *
+ * Giá trị là **khoá dịch**, không phải chữ hiển thị (ADR-035). Một kỳ hạn không có trong bảng
+ * này vẫn hiển thị được — [`horizonLabel`] rơi về "N phiên" — nên thêm kỳ hạn mới ở backend
+ * không làm vỡ giao diện.
+ */
+const NAMED_HORIZONS = {
+    1: 'horizon.1',
+    5: 'horizon.5',
+    21: 'horizon.21',
+    63: 'horizon.63',
+    252: 'horizon.252',
+} as const satisfies Record<number, MessageKey>;
 
 /**
  * Chi `VALIDATED_PROSPECTIVE` moi duoc mien canh bao.
@@ -184,30 +191,27 @@ export function requiresWarning(s: ValidationStatus): boolean {
     return s !== 'VALIDATED_PROSPECTIVE';
 }
 
-export const VALIDATION_LABELS: Record<ValidationStatus, string> = {
-    NOT_VALIDATED: 'Chưa kiểm chứng',
-    BASELINE_ONLY: 'Không hơn baseline',
-    VALIDATED_EXPLORATORY: 'Kiểm chứng sơ bộ',
-    VALIDATED_PROSPECTIVE: 'Đã kiểm chứng',
-    DEGRADED: 'Calibration bị trôi',
-};
+/**
+ * Nhãn của một trạng thái kiểm chứng.
+ *
+ * Khoá dịch được **dựng từ chính mã** (`validation.${s}`) chứ không tra qua một bảng trung gian.
+ * Hệ quả là thêm một trạng thái ở backend sẽ làm `astro check` đỏ ngay tại đây — `ValidationStatus`
+ * là union đóng, nên `validation.${s}` phải nằm trong `MessageKey` — thay vì rơi ra một chuỗi
+ * rỗng lúc chạy.
+ */
+export function validationLabel(t: Translate, s: ValidationStatus): string {
+    return t(`validation.${s}`);
+}
 
-export const ABSTAIN_LABELS: Record<AbstainReason, string> = {
-    INSUFFICIENT_HISTORY: 'Chưa đủ lịch sử giá',
-    LOW_COVERAGE: 'Dữ liệu không đủ đầy đủ',
-    INSUFFICIENT_TRAINING_DATA: 'Chưa đủ quan sát độc lập',
-    PENDING_CORPORATE_ACTION: 'Đang chờ đồng bộ sự kiện doanh nghiệp',
-    CALIBRATION_DEGRADED: 'Calibration bị trôi',
-    TARGET_SESSION_UNKNOWN: 'Chưa xác định được phiên đích',
-    NO_PARENT_SERIES: 'Chưa có chuỗi đối chiếu (thị trường/ngành) để so sánh',
-    TARGET_AXIS_MISMATCH: 'Chuỗi đối chiếu lệch trục thời gian với tài sản',
-};
+/** Lý do không phát dự báo. Cùng khuôn với [`validationLabel`]. */
+export function abstainLabel(t: Translate, r: AbstainReason | null | undefined): string {
+    return r ? t(`abstain.${r}`) : t('abstain.unknown');
+}
 
-export const LEVEL_LABELS: Record<AssetLevel, string> = {
-    MARKET: 'Thị trường',
-    SECTOR: 'Ngành',
-    STOCK: 'Cổ phiếu',
-};
+/** Cấp tài sản. Cùng khuôn với [`validationLabel`]. */
+export function levelLabel(t: Translate, level: AssetLevel): string {
+    return t(`level.${level}`);
+}
 
 /**
  * Hien thi xac suat.
@@ -220,8 +224,8 @@ export function formatProbability(p: number | null): string | null {
     return `${(p * 100).toFixed(1)}%`;
 }
 
-/** Nhan ky han, co ghi ro so phien de "1 thang" khong bi hieu la thang duong lich. */
-export function horizonLabel(h: number): string {
-    const label = HORIZON_LABELS[h];
-    return label ? `${label} (${h} phiên)` : `${h} phiên`;
+/** Nhãn kỳ hạn, có ghi rõ số phiên để "1 tháng" không bị hiểu là tháng dương lịch. */
+export function horizonLabel(t: Translate, h: number): string {
+    const key = (NAMED_HORIZONS as Record<number, MessageKey | undefined>)[h];
+    return key ? t('horizon.labelled', t(key), h) : t('horizon.sessions', h);
 }

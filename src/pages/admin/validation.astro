@@ -1,24 +1,14 @@
 ---
 /**
-
- * `/admin/validation` — ket qua tham dinh mo hinh.
-
+ * `/admin/validation` — kết quả thẩm định mô hình.
  *
-
- * # Trang nay phai dam noi ra khi mo hinh KEM
-
+ * # Trang này phải dám nói ra khi mô hình KÉM
  *
-
- * Do duoc tren du lieu that: `logistic` co skill -2,67% — tuc **te hon** du bao khi hau. Mot trang
-
- * admin chi hien "da tham dinh" se che mat dieu do. Nen o day skill am duoc to do, va moi dong
-
- * mang theo `inferredMembershipRatio` theo ADR-010.
-
+ * Đo được trên dữ liệu thật: `logistic` có skill -2,67% — tức **tệ hơn** dự báo khí hậu. Một
+ * trang admin chỉ hiện "đã thẩm định" sẽ che mất điều đó. Nên ở đây skill âm được tô đỏ, và mọi
+ * dòng mang theo `inferredMembershipRatio` theo ADR-010.
  */
-
 import { errorMessage, useTranslations } from '@core/i18n';
-
 import AdminLayout from '@layouts/AdminLayout.astro';
 import {
     adminGet,
@@ -27,12 +17,13 @@ import {
     type Page,
     type ValidationRun,
 } from '@core/api/admin';
-import { duongLogin, layToken, xoaPhien } from '@core/api/session';
+import { validationLabel, type ValidationStatus } from '@core/api/types';
+import { loginUrl, readToken, clearSession } from '@core/api/session';
 
 const t = useTranslations(Astro.locals.locale);
 
-const token = layToken(Astro.cookies);
-if (!token) return Astro.redirect(duongLogin(Astro.url), 303);
+const token = readToken(Astro.cookies);
+if (!token) return Astro.redirect(loginUrl(Astro.url), 303);
 
 const [runRes, mvRes] = await Promise.all([
     adminGet<Page<ValidationRun>>(
@@ -43,13 +34,13 @@ const [runRes, mvRes] = await Promise.all([
 ]);
 
 if (runRes.kind === 'error' && runRes.status === 401) {
-    xoaPhien(Astro.cookies);
-    return Astro.redirect(duongLogin(Astro.url), 303);
+    clearSession(Astro.cookies);
+    return Astro.redirect(loginUrl(Astro.url), 303);
 }
 
 const runs = runRes.kind === 'ok' ? runRes.data.edges.map((e) => e.node) : [];
 const versions = mvRes.kind === 'ok' ? mvRes.data.edges.map((e) => e.node) : [];
-const theoId = new Map(versions.map((v) => [v.modelVersionId, v]));
+const byVersionId = new Map(versions.map((v) => [v.modelVersionId, v]));
 
 /**
  * Gop theo ho mo hinh, vi do la cau hoi that: "ho nao dang tot hon?"
@@ -57,14 +48,14 @@ const theoId = new Map(versions.map((v) => [v.modelVersionId, v]));
  * Trung binh KHONG co trong so: moi lan tham dinh la mot cua so walk-forward rieng, va lay trung
  * binh co trong so theo `nForecasts` se de ky han ngan — von nhieu du bao hon han — ap ca ket qua.
  */
-interface HoMo {
+interface FamilySummary {
     family: string;
-    soLan: number;
+    runCount: number;
     /**
      * Tong `nForecasts` — so du bao THO CHUA GHEP CAP. Khong phai luong bang chung, va cong
      * don lai chi lam no to hon su that. Luon hien kem `independentSessions` ben canh.
      */
-    soDuBao: number;
+    rawForecasts: number;
     /**
      * **LON NHAT** trong cac lan chay, khong phai tong.
      *
@@ -76,207 +67,176 @@ interface HoMo {
     independentSessionsMax: number;
     /** Co lan chay nao chua do duoc mau so khong — de khong trinh bay mot phan nhu toan bo. */
     missingIndependentSessions: boolean;
-    /** Tong skill cua cac lan DO DUOC; chia o buoc sau. */
-    tongSkill: number | null;
-    /** So lan do duoc skill. Mau so dung la day, khong phai `soLan`. */
-    soLanCoSkill: number;
-    skillXau: number | null;
-    kyHan: Set<number>;
+    /** Tổng skill của các lần ĐO ĐƯỢC; chia ở bước sau. */
+    skillSum: number | null;
+    /** Số lần đo được skill. Mẫu số đúng là đây, không phải `runCount`. */
+    measuredRuns: number;
+    worstSkill: number | null;
+    horizons: Set<number>;
 }
 
-const theoHo = new Map<string, HoMo>();
+const byFamily = new Map<string, FamilySummary>();
 for (const r of runs) {
-    const mv = theoId.get(r.modelVersionId);
+    const mv = byVersionId.get(r.modelVersionId);
     // Khong ghep duoc voi phien ban mo hinh thi khong biet no thuoc ho nao. Bo qua thay vi doan.
     if (!mv) continue;
 
-    const cur: HoMo = theoHo.get(mv.family) ?? {
+    const cur: FamilySummary = byFamily.get(mv.family) ?? {
         family: mv.family,
-        soLan: 0,
-        soDuBao: 0,
+        runCount: 0,
+        rawForecasts: 0,
         independentSessionsMax: 0,
         missingIndependentSessions: false,
-        tongSkill: null,
-        soLanCoSkill: 0,
-        skillXau: null,
-        kyHan: new Set<number>(),
+        skillSum: null,
+        measuredRuns: 0,
+        worstSkill: null,
+        horizons: new Set<number>(),
     };
 
-    cur.soLan += 1;
-    cur.soDuBao += r.nForecasts;
+    cur.runCount += 1;
+    cur.rawForecasts += r.nForecasts;
     if (r.independentSessions === null) {
         cur.missingIndependentSessions = true;
     } else {
         cur.independentSessionsMax = Math.max(cur.independentSessionsMax, r.independentSessions);
     }
-    cur.kyHan.add(mv.horizonSessions);
+    cur.horizons.add(mv.horizonSessions);
 
     if (r.brierSkillPercent !== null) {
-        cur.tongSkill = (cur.tongSkill ?? 0) + r.brierSkillPercent;
-        cur.soLanCoSkill += 1;
-        cur.skillXau =
-            cur.skillXau === null
+        cur.skillSum = (cur.skillSum ?? 0) + r.brierSkillPercent;
+        cur.measuredRuns += 1;
+        cur.worstSkill =
+            cur.worstSkill === null
                 ? r.brierSkillPercent
-                : Math.min(cur.skillXau, r.brierSkillPercent);
+                : Math.min(cur.worstSkill, r.brierSkillPercent);
     }
 
-    theoHo.set(mv.family, cur);
+    byFamily.set(mv.family, cur);
 }
 
-const hoMo = [...theoHo.values()]
+const families = [...byFamily.values()]
     .map((h) => ({
         ...h,
-        // Chia cho so lan CO skill. Mot lan abstain khong duoc keo trung binh ve 0 — "chua do
-        // duoc" khong phai "khong co ky nang".
-        skillTB: h.tongSkill === null ? null : h.tongSkill / h.soLanCoSkill,
+        // Chia cho số lần CÓ skill. Một lần abstain không được kéo trung bình về 0 — "chưa đo
+        // được" không phải "không có kỹ năng".
+        meanSkill: h.skillSum === null ? null : h.skillSum / h.measuredRuns,
     }))
-    // Ho chua do duoc skill xuong duoi, khong len dau.
+    // Họ chưa đo được skill xuống dưới, không lên đầu.
     .sort(
-        (a, b) => (b.skillTB ?? Number.NEGATIVE_INFINITY) - (a.skillTB ?? Number.NEGATIVE_INFINITY),
+        (a, b) =>
+            (b.meanSkill ?? Number.NEGATIVE_INFINITY) - (a.meanSkill ?? Number.NEGATIVE_INFINITY),
     );
 
-/** Mau theo dau cua skill. Am la mot ket luan do duoc, khong phai mot loi hien thi. */
-function mauSkill(v: number | null): string {
+/** Màu theo dấu của skill. Âm là một kết luận đo được, không phải một lỗi hiển thị. */
+function skillColour(v: number | null): string {
     if (v === null) return 'text-[var(--color-muted)]';
     if (v > 0) return 'text-[var(--color-up)]';
     if (v < 0) return 'text-[var(--color-notup)]';
     return 'text-[var(--color-muted)]';
 }
 
-const VALIDATION_LABELS: Record<string, string> = {
-    VALIDATED: 'Đã thẩm định',
-    PENDING: 'Chờ thẩm định',
-    FAILED: 'Thẩm định thất bại',
-    INSUFFICIENT_DATA: 'Không đủ dữ liệu',
-};
+// Bảng nhãn cục bộ đã bị xoá ở đây, và đó là một BẢN SỬA LỖI chứ không phải một phép dọn dẹp.
+//
+// Nó khai bốn mã — `VALIDATED`, `PENDING`, `FAILED`, `INSUFFICIENT_DATA` — mà không mã nào
+// thuộc enum `validation_status` của backend (`NOT_VALIDATED`, `BASELINE_ONLY`,
+// `VALIDATED_EXPLORATORY`, `VALIDATED_PROSPECTIVE`, `DEGRADED`). Nên phép tra luôn trượt, và
+// cột Trạng thái vẫn in ra SCREAMING_SNAKE thô suốt từ đầu: `?? mv.validationStatus` che mất
+// việc bảng này chưa bao giờ khớp.
+//
+// Nay nó dùng `validationLabel` — cùng nguồn với trang công khai, và `ValidationStatus` là union
+// đóng nên một mã lạ là lỗi biên dịch chứ không phải một ô hiện mã thô.
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
-<AdminLayout title="Thẩm định mô hình">
+<AdminLayout title={t('admin.modelValidation')}>
     <div class="text-sm text-[var(--color-muted)] mb-8 max-w-3xl space-y-3">
-        <p>
-            Skill dương nghĩa là mô hình tốt hơn dự báo khí hậu (tỷ lệ tăng trong quá khứ); skill âm
-            nghĩa là <strong class="text-[var(--color-notup)]">tệ hơn</strong> dự báo khí hậu. Con
-            số ở đây quyết định mô hình nào được phát ra trang người dùng, nên nó được hiển thị cả
-            khi nó xấu.
-        </p>
-        <p>
-            <strong class="text-[var(--color-ink)]">
-                Đọc khoảng tin cậy trước, đọc skill sau.
-            </strong>
-            Một mô hình chỉ được gán <code class="text-xs">VALIDATED_EXPLORATORY</code> khi
-            <strong>biên dưới</strong> của khoảng dương — không phải khi điểm ước lượng dương.
-            Khoảng chứa 0 nghĩa là không phân biệt được với dự báo khí hậu, dù skill có vẻ dương.
-        </p>
-        <p>
-            Khoảng được tính trên hiệu Brier <strong>ghép cặp</strong> với baseline, và mẫu số là
-            <strong>số mốc độc lập</strong> <code class="text-xs">S/h</code> — không phải số dự báo.
-            Hai lý do cộng lại: nhãn kỳ hạn <code class="text-xs">h</code> gối nhau theo thời gian,
-            và hàng trăm mã dự báo ở <em>cùng một mốc</em> cùng chịu một cú sốc thị trường nên không
-            phải hàng trăm bằng chứng độc lập. Vì vậy thêm mã vào một mốc{' '}
-            <strong>không làm tăng mẫu số</strong>; chỉ thêm mốc mới làm được.
-        </p>
-        <p>
-            <code class="text-xs">S</code> lấy giá trị <strong>nhỏ hơn</strong> giữa số mốc ra quyết
-            định và số phiên dữ liệu. Không cái nào là chặn trên: một mốc có thể sinh nhiều phiên
-            khi mã kém thanh khoản có phiên cuối lệch nhau, và một phiên có thể phục vụ nhiều mốc
-            khi nghỉ lễ — trên dữ liệu hiện tại, 70 nhóm nghiêng mỗi bên.
-        </p>
-        <p>
-            Khoảng dùng phân phối <code class="text-xs">t</code> với{' '}
-            <code class="text-xs">S/h − 1</code>
-            bậc tự do. Khi <code class="text-xs">S/h = 1</code> hệ thống{' '}
-            <strong>không phát khoảng nào</strong>: một khối độc lập không đỡ nổi một phát biểu.
-        </p>
-        <p>
-            Khoảng <strong>có thể</strong> được nới thêm theo số cấu hình đã thử (Holm) — thử càng
-            nhiều thì bằng chứng cần càng mạnh. Nhưng việc nới <em>không</em> áp dụng cho mọi dòng:
-            một cấu hình <strong>không hơn baseline</strong> thì không tuyên bố gì, nên nó không
-            tiêu một phát súng nào và khoảng của nó giữ nguyên. Cột <strong>Đã nới</strong> ở bảng
-            dưới nói rõ từng dòng có thật sự bị nới hay không.
-        </p>
+        <p set:html={t('admin.validation.intro1')} />
+        <p set:html={t('admin.validation.intro2')} />
+        <p set:html={t('admin.validation.intro3')} />
+        <p set:html={t('admin.validation.intro4')} />
+        <p set:html={t('admin.validation.intro5')} />
+        <p set:html={t('admin.validation.intro6')} />
     </div>
 
     <section class="mb-10">
         <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)] mb-3">
-            Theo họ mô hình
+            {t('admin.validation.byFamily')}
         </h2>
 
-        {hoMo.length === 0 ? (
-            <p class="text-sm text-[var(--color-muted)]">
-                Chưa có lần thẩm định nào ghép được với phiên bản mô hình.
-            </p>
+        {families.length === 0 ? (
+            <p class="text-sm text-[var(--color-muted)]">{t('admin.validation.noFamilyRuns')}</p>
         ) : (
             <table class="w-full text-sm border-collapse">
-                <caption class="sr-only">
-                    Kỹ năng theo họ mô hình: skill trung bình, skill xấu nhất, số lần thẩm định và
-                    kỳ hạn
-                </caption>
+                <caption class="sr-only">{t('admin.validation.familyCaption')}</caption>
                 <thead>
                     <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
                         <th scope="col" class="py-2 pr-4 font-medium">
-                            Họ mô hình
+                            {t('admin.validation.family')}
                         </th>
                         <th scope="col" class="py-2 pr-4 font-medium">
-                            Skill trung bình
+                            {t('admin.validation.meanSkill')}
                         </th>
                         <th scope="col" class="py-2 pr-4 font-medium">
-                            Skill xấu nhất
+                            {t('admin.validation.worstSkill')}
                         </th>
                         <th scope="col" class="py-2 pr-4 font-medium">
-                            Số lần thẩm định
+                            {t('admin.validation.runCount')}
                         </th>
                         <th scope="col" class="py-2 pr-4 font-medium text-[var(--color-muted)]">
-                            <abbr title="Tổng số dự báo thô, chưa ghép cặp với baseline. KHÔNG phải lượng bằng chứng: cộng dồn chỉ làm nó to hơn sự thật. Mẫu số thật là cột bên cạnh.">
-                                n thô
+                            <abbr title={t('admin.validation.rawNHelpFamily')}>
+                                {t('admin.validation.rawN')}
                             </abbr>
                         </th>
                         <th scope="col" class="py-2 pr-4 font-medium text-[var(--color-muted)]">
-                            <abbr title="Mốc độc lập của lần chạy LỚN NHẤT trong họ, không phải tổng. Mẫu số là của từng lần chạy; cộng dồn lại thì cùng một phiên bị đếm nhiều lần và không khoảng tin cậy nào có mẫu số ấy.">
-                                Mốc độc lập (lớn nhất)
+                            <abbr title={t('admin.validation.independentMaxHelp')}>
+                                {t('admin.validation.independentMax')}
                             </abbr>
                         </th>
                         <th scope="col" class="py-2 font-medium">
-                            Kỳ hạn
+                            {t('admin.validation.horizon')}
                         </th>
                     </tr>
                 </thead>
                 <tbody>
-                    {hoMo.map((h) => (
+                    {families.map((h) => (
                         <tr class="border-b border-[var(--color-line)] last:border-0">
                             <td class="py-2 pr-4 font-mono text-xs">{h.family}</td>
                             <td
                                 class:list={[
                                     'py-2 pr-4 tabular-nums font-semibold',
-                                    mauSkill(h.skillTB),
+                                    skillColour(h.meanSkill),
                                 ]}
                             >
-                                {skillLabel(h.skillTB) ?? 'chưa đo được'}
+                                {skillLabel(h.meanSkill) ?? t('admin.validation.notMeasured')}
                             </td>
-                            <td class:list={['py-2 pr-4 tabular-nums', mauSkill(h.skillXau)]}>
-                                {skillLabel(h.skillXau) ?? '—'}
+                            <td class:list={['py-2 pr-4 tabular-nums', skillColour(h.worstSkill)]}>
+                                {skillLabel(h.worstSkill) ?? '—'}
                             </td>
                             <td class="py-2 pr-4 tabular-nums text-[var(--color-muted)]">
-                                {h.soLan}
-                                {h.soLanCoSkill < h.soLan && (
+                                {h.runCount}
+                                {h.measuredRuns < h.runCount && (
                                     <span class="text-xs">
-                                        {' '}
-                                        ({h.soLan - h.soLanCoSkill} chưa đo được)
+                                        {t(
+                                            'admin.validation.someNotMeasured',
+                                            h.runCount - h.measuredRuns,
+                                        )}
                                     </span>
                                 )}
                             </td>
                             <td class="py-2 pr-4 tabular-nums text-[var(--color-muted)]">
-                                {h.soDuBao}
+                                {h.rawForecasts}
                             </td>
                             <td class="py-2 pr-4 tabular-nums text-[var(--color-muted)]">
                                 {h.independentSessionsMax > 0 ? h.independentSessionsMax : '—'}
                                 {h.missingIndependentSessions && h.independentSessionsMax > 0 && (
-                                    <span class="text-xs"> (có lần chưa đo được)</span>
+                                    <span class="text-xs">
+                                        {t('admin.validation.someRunsNotMeasured')}
+                                    </span>
                                 )}
                             </td>
                             <td class="py-2 text-xs text-[var(--color-muted)] tabular-nums">
-                                {[...h.kyHan].sort((a, b) => a - b).join(', ')}
+                                {[...h.horizons].sort((a, b) => a - b).join(', ')}
                             </td>
                         </tr>
                     ))}
@@ -288,9 +248,11 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     <section>
         <div class="flex items-baseline justify-between mb-3">
             <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)]">
-                Từng lần thẩm định
+                {t('admin.validation.eachRun')}
             </h2>
-            <span class="text-xs text-[var(--color-muted)] tabular-nums">{runs.length} dòng</span>
+            <span class="text-xs text-[var(--color-muted)] tabular-nums">
+                {t('admin.validation.rowCount', runs.length)}
+            </span>
         </div>
 
         {runRes.kind === 'error' ? (
@@ -298,79 +260,75 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                 {t('load.generic')}: {errorMessage(t, runRes)}
             </p>
         ) : runs.length === 0 ? (
-            <p class="text-sm text-[var(--color-muted)]">Chưa có lần thẩm định nào.</p>
+            <p class="text-sm text-[var(--color-muted)]">{t('admin.validation.noRuns')}</p>
         ) : (
             <div class="overflow-x-auto">
                 <table class="w-full text-sm border-collapse min-w-[64rem]">
-                    <caption class="sr-only">
-                        Từng lần thẩm định: mô hình, kỳ hạn, giai đoạn, số dự báo thô và số mốc độc
-                        lập, số cấu hình đã thử, Brier, skill kèm khoảng tin cậy 95% đã hiệu chỉnh
-                        đa phép thử
-                    </caption>
+                    <caption class="sr-only">{t('admin.validation.runCaption')}</caption>
                     <thead>
                         <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
                             <th scope="col" class="py-2 pr-3 font-medium">
-                                Mô hình
+                                {t('admin.validation.model')}
                             </th>
                             <th scope="col" class="py-2 pr-3 font-medium">
-                                Kỳ hạn
+                                {t('admin.validation.horizon')}
                             </th>
                             <th scope="col" class="py-2 pr-3 font-medium">
-                                Giai đoạn
+                                {t('admin.validation.period')}
                             </th>
                             {/* Hai cột cạnh nhau, có chủ ý: `n` là số dự báo thô, `mốc độc lập` là lượng
                   bằng chứng thật. Trên dữ liệu thật hai con số lệch nhau hàng nghìn lần, và chỉ
                   hiện `n` là nói quá. */}
                             <th scope="col" class="py-2 pr-3 font-medium">
                                 <abbr
-                                    title="Số dự báo THÔ đã chấm, chưa ghép cặp. KHÔNG phải bằng chứng: cả rổ mã ở một mốc chia nhau một cú sốc thị trường. Chỉ dùng cho ngưỡng NOT_VALIDATED."
+                                    title={t('admin.validation.rawNHelpRun')}
                                     class="cursor-help underline decoration-dotted"
                                 >
-                                    n thô
+                                    {t('admin.validation.rawN')}
                                 </abbr>
                             </th>
                             <th scope="col" class="py-2 pr-3 font-medium">
                                 <abbr
-                                    title="Số mốc độc lập (S/h) — mẫu số THẬT của khoảng tin cậy. S là giá trị nhỏ hơn giữa số mốc ra quyết định và số phiên dữ liệu, vì không cái nào là chặn trên. Đây là con số trả lời 'có bao nhiêu bằng chứng'."
+                                    title={t('admin.validation.independentHelp')}
                                     class="cursor-help underline decoration-dotted"
                                 >
-                                    Mốc độc lập
+                                    {t('admin.validation.independent')}
                                 </abbr>
                             </th>
                             <th scope="col" class="py-2 pr-3 font-medium">
                                 <abbr
-                                    title="Số cấu hình đã thử trong cùng họ giả thuyết. Khoảng tin cậy được nới ra theo con số này (hiệu chỉnh Holm)."
+                                    title={t('admin.validation.trialsHelp')}
                                     class="cursor-help underline decoration-dotted"
                                 >
-                                    Đã thử
+                                    {t('admin.validation.trials')}
                                 </abbr>
                             </th>
                             <th scope="col" class="py-2 pr-3 font-medium">
-                                Brier
+                                {t('admin.validation.brier')}
                             </th>
                             <th scope="col" class="py-2 pr-3 font-medium">
-                                Skill
+                                {t('admin.validation.skill')}
                             </th>
                             <th scope="col" class="py-2 pr-3 font-medium">
-                                Khoảng tin cậy 95%
+                                {t('admin.validation.confidenceInterval')}
                             </th>
                             <th scope="col" class="py-2 pr-3 font-medium">
-                                Log loss
+                                {t('admin.validation.logLoss')}
                             </th>
                             <th scope="col" class="py-2 pr-3 font-medium">
-                                Chính xác
+                                {t('admin.validation.accuracy')}
                             </th>
                             <th scope="col" class="py-2 pr-3 font-medium">
-                                Suy đoán ngành
+                                {t('admin.validation.inferredSector')}
                             </th>
                             <th scope="col" class="py-2 font-medium">
-                                Trạng thái
+                                {t('admin.validation.status')}
                             </th>
                         </tr>
                     </thead>
                     <tbody>
                         {runs.map((r) => {
-                            const mv = theoId.get(r.modelVersionId);
+                            const mv = byVersionId.get(r.modelVersionId);
                             return (
                                 <tr class="border-b border-[var(--color-line)] last:border-0">
                                     <td class="py-2 pr-3 font-mono text-xs whitespace-nowrap">
@@ -392,7 +350,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                     <td class="py-2 pr-3 tabular-nums font-semibold">
                                         {r.independentSessions === null ? (
                                             <span class="font-normal text-[var(--color-muted)]">
-                                                chưa đo được
+                                                {t('admin.validation.notMeasured')}
                                             </span>
                                         ) : (
                                             r.independentSessions
@@ -403,10 +361,10 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                         {r.ciAdjusted && ' ·'}
                                         {r.ciAdjusted && (
                                             <abbr
-                                                title="Khoảng tin cậy ở hàng này ĐÃ được nới ra theo số cấu hình đã thử."
+                                                title={t('admin.validation.widenedHelp')}
                                                 class="cursor-help text-[var(--color-warn)]"
                                             >
-                                                đã nới
+                                                {t('admin.validation.widened')}
                                             </abbr>
                                         )}
                                     </td>
@@ -416,7 +374,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                     <td
                                         class:list={[
                                             'py-2 pr-3 tabular-nums font-semibold',
-                                            mauSkill(r.brierSkillPercent),
+                                            skillColour(r.brierSkillPercent),
                                         ]}
                                     >
                                         {skillLabel(r.brierSkillPercent) ?? '—'}
@@ -427,7 +385,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                         {r.brierSkillCiLow === null ||
                                         r.brierSkillCiHigh === null ? (
                                             <span class="text-[var(--color-muted)]">
-                                                chưa đo được
+                                                {t('admin.validation.notMeasured')}
                                             </span>
                                         ) : (
                                             <span
@@ -443,7 +401,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                                 {r.brierSkillCiHigh.toFixed(2)}]
                                                 {r.brierSkillCiLow <= 0 &&
                                                     r.brierSkillCiHigh >= 0 &&
-                                                    ' · chứa 0'}
+                                                    t('admin.validation.containsZero')}
                                             </span>
                                         )}
                                     </td>
@@ -463,8 +421,10 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                     </td>
                                     <td class="py-2 text-xs text-[var(--color-muted)] whitespace-nowrap">
                                         {mv
-                                            ? (VALIDATION_LABELS[mv.validationStatus] ??
-                                              mv.validationStatus)
+                                            ? validationLabel(
+                                                  t,
+                                                  mv.validationStatus as ValidationStatus,
+                                              )
                                             : '—'}
                                     </td>
                                 </tr>

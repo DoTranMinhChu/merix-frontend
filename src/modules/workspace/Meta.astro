@@ -1,15 +1,14 @@
 ---
 import { PUBLIC_APP_NAME } from 'astro:env/client';
+import { LOCALES, useTranslations } from '@core/i18n';
+import { intlTag } from '@core/i18n/format';
 interface Props {
     title: string;
     description?: string;
     noindex?: boolean;
 }
-const {
-    title,
-    description = 'Nghiên cứu xác suất tăng và không tăng của thị trường, ngành và cổ phiếu Việt Nam.',
-    noindex = false,
-} = Astro.props;
+const t = useTranslations(Astro.locals.locale);
+const { title, description = t('meta.defaultDescription'), noindex = false } = Astro.props;
 const configured = import.meta.env.PUBLIC_SITE_URL as string | undefined;
 let site: URL | null = null;
 try {
@@ -21,6 +20,24 @@ try {
     /* Omit absolute metadata until deployment origin is configured. */
 }
 const canonical = site ? new URL(Astro.url.pathname, site).href : null;
+
+/**
+ * Đường dẫn của cùng trang này ở locale khác.
+ *
+ * Không có nó, mỗi trang chỉ tự khai bằng `og:locale`, và công cụ tìm kiếm không có cách nào
+ * biết hai bản là **một** trang ở hai ngôn ngữ — chúng cạnh tranh với nhau thay vì bổ sung.
+ *
+ * `vi` là locale mặc định nên nó **không** mang tiền tố (`prefixDefaultLocale: false`); các
+ * locale khác nằm dưới `/<mã>/`. Phép tách dưới đây lột tiền tố hiện có rồi gắn lại đúng một
+ * lần, nên nó đúng cho cả hai chiều.
+ */
+const bare = Astro.url.pathname.replace(/^\/(?:en)(?=\/|$)/, '') || '/';
+const alternates = site
+    ? LOCALES.map((code) => ({
+          code,
+          href: new URL(code === 'vi' ? bare : `/${code}${bare === '/' ? '' : bare}`, site!).href,
+      }))
+    : [];
 ---
 
 <title>{title} · {PUBLIC_APP_NAME}</title>
@@ -32,7 +49,7 @@ const canonical = site ? new URL(Astro.url.pathname, site).href : null;
 <meta name="theme-color" content="#0D1117" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content={PUBLIC_APP_NAME} />
-<meta property="og:locale" content="vi_VN" />
+<meta property="og:locale" content={intlTag(Astro.locals.locale).replace('-', '_')} />
 <meta property="og:title" content={`${title} · ${PUBLIC_APP_NAME}`} />
 <meta property="og:description" content={description} />
 {canonical && (
@@ -42,6 +59,9 @@ const canonical = site ? new URL(Astro.url.pathname, site).href : null;
         <meta property="og:image" content={new URL('/brand/merix-social.png', site!).href} />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content="MERIX — Một góc nhìn. Nhiều xác suất." />
+        <meta property="og:image:alt" content={t('meta.ogImageAlt')} />
     </>
 )}
+{alternates.map((a) => (
+    <link rel="alternate" hreflang={a.code} href={a.href} />
+))}

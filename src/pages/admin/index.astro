@@ -1,52 +1,49 @@
 ---
 /**
-
- * `/admin` — job va canh bao.
-
+ * `/admin` — job và cảnh báo.
  *
-
- * # Trang nay tra loi dung mot cau hoi: "he thong co dang chay dung khong?"
-
+ * # Trang này trả lời đúng một câu hỏi: "hệ thống có đang chạy đúng không?"
  *
-
- * Nen no dat ba thu canh nhau: lan chay job gan nhat, canh bao chua xu ly, va mot nut xep job.
-
- * Khong co bieu do; so dem va mau sac doc nhanh hon.
-
+ * Nên nó đặt ba thứ cạnh nhau: lần chạy job gần nhất, cảnh báo chưa xử lý, và một nút xếp job.
+ * Không có biểu đồ; số đếm và màu sắc đọc nhanh hơn.
  */
-
 import { errorMessage, useTranslations } from '@core/i18n';
-
 import AdminLayout from '@layouts/AdminLayout.astro';
 import JobTable from '@modules/admin/JobTable.astro';
 import {
     adminGet,
     adminPost,
-    JOB_DESCRIPTIONS,
+    jobTypeDescription,
     JOB_TYPES,
     type Alert,
     type JobRun,
     type Page,
 } from '@core/api/admin';
-import { duongLogin, layToken, nguonGocHopLe, tuChoiKhacNguon, xoaPhien } from '@core/api/session';
+import {
+    loginUrl,
+    readToken,
+    isSameOrigin,
+    rejectCrossOrigin,
+    clearSession,
+} from '@core/api/session';
 
 const t = useTranslations(Astro.locals.locale);
 
-const token = layToken(Astro.cookies);
-if (!token) return Astro.redirect(duongLogin(Astro.url), 303);
+const token = readToken(Astro.cookies);
+if (!token) return Astro.redirect(loginUrl(Astro.url), 303);
 
-let thongBao: { ok: boolean; text: string } | null = null;
+let notice: { ok: boolean; text: string } | null = null;
 
 if (Astro.request.method === 'POST') {
     // Lớp thứ hai sau `SameSite=Strict`: một form POST khởi phát từ site khác không được xếp job.
-    if (!nguonGocHopLe(Astro.request, Astro.url)) return tuChoiKhacNguon();
+    if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
 
     const form = await Astro.request.formData();
     // Trang có hai hành động ghi. Phân biệt bằng trường tường minh, không suy ra từ việc trường
     // nào có mặt — suy ra thì một form thiếu trường sẽ chạy nhầm hành động.
-    const hanhDong = String(form.get('action') ?? '');
+    const action = String(form.get('action') ?? '');
 
-    if (hanhDong === 'ack') {
+    if (action === 'ack') {
         const ids = String(form.get('alertId') ?? '').trim();
         const code = String(form.get('code') ?? '').trim();
         const jobRunId = String(form.get('jobRunId') ?? '').trim();
@@ -54,7 +51,7 @@ if (Astro.request.method === 'POST') {
         // Backend từ chối body không có tiêu chí, nhưng từ chối luôn ở đây thì tiết kiệm một
         // vòng gọi API và thông báo nói đúng ngữ cảnh của trang.
         if (!ids && !code) {
-            thongBao = { ok: false, text: 'Không có cảnh báo nào được chọn.' };
+            notice = { ok: false, text: t('admin.alerts.noneSelected') };
         } else {
             const body: Record<string, unknown> = {};
             if (ids) body.alertIds = [Number(ids)];
@@ -68,15 +65,15 @@ if (Astro.request.method === 'POST') {
                 token,
                 body,
             );
-            thongBao =
+            notice =
                 res.kind === 'ok'
                     ? {
                           ok: true,
                           // 0 dòng không phải lỗi: ai đó vừa xác nhận trước, hoặc F5 lại trang.
                           text:
                               res.data.acknowledged > 0
-                                  ? `Đã xác nhận ${res.data.acknowledged} cảnh báo.`
-                                  : 'Không có dòng nào đổi — các cảnh báo này đã được xác nhận.',
+                                  ? t('admin.alerts.acknowledged', res.data.acknowledged)
+                                  : t('admin.alerts.nothingChanged'),
                       }
                     : { ok: false, text: errorMessage(t, res) };
         }
@@ -86,7 +83,7 @@ if (Astro.request.method === 'POST') {
         // Kiem ca o day du backend cung kiem: gui mot gia tri khong co trong danh sach nghia la
         // form bi sua tay, va tu choi ngay o SSR thi khong ton mot vong goi API.
         if (!(JOB_TYPES as readonly string[]).includes(jobType)) {
-            thongBao = { ok: false, text: `Loại job không hợp lệ: ${jobType}` };
+            notice = { ok: false, text: t('admin.jobs.invalidType', jobType) };
         } else {
             const res = await adminPost<{
                 jobRunId: number | null;
@@ -96,15 +93,18 @@ if (Astro.request.method === 'POST') {
             }>('/api/v1/admin/job-runs', token, { jobType, params: {} });
 
             if (res.kind === 'ok') {
-                thongBao = res.data.created
-                    ? { ok: true, text: `Đã xếp job #${res.data.jobRunId} · ${res.data.jobType}` }
+                notice = res.data.created
+                    ? {
+                          ok: true,
+                          text: t('admin.jobs.enqueued', res.data.jobRunId ?? 0, res.data.jobType),
+                      }
                     : {
                           ok: true,
-                          // `created: false` KHONG phai loi — do la chong trung dang lam viec.
-                          text: `${res.data.jobType} đã được xếp trong phút này rồi, không tạo thêm.`,
+                          // `created: false` KHÔNG phải lỗi — đó là chống trùng đang làm việc.
+                          text: t('admin.jobs.alreadyEnqueued', res.data.jobType),
                       };
             } else {
-                thongBao = { ok: false, text: errorMessage(t, res) };
+                notice = { ok: false, text: errorMessage(t, res) };
             }
         }
     }
@@ -121,9 +121,9 @@ if (Astro.request.method === 'POST') {
  * Nen bay gio: loc `acknowledgedAt:isnull` + `severity:in:...` o server, va dem `INFO` rieng de
  * noi ra con bao nhieu dong khong hien.
  */
-const NGHIEM_TRONG = 'CRITICAL,ERROR,WARNING';
+const SEVERE = 'CRITICAL,ERROR,WARNING';
 // `isNull` camelCase theo ADR-019, giống mọi tên khác trong query string.
-const CHUA_XU_LY = 'filter=acknowledgedAt:isNull';
+const UNHANDLED = 'filter=acknowledgedAt:isNull';
 
 const [jobRes, alertRes, infoRes] = await Promise.all([
     adminGet<Page<JobRun>>(
@@ -131,13 +131,13 @@ const [jobRes, alertRes, infoRes] = await Promise.all([
         token,
     ),
     adminGet<Page<Alert>>(
-        `/api/v1/admin/alerts?${CHUA_XU_LY}&filter=severity:in:${NGHIEM_TRONG}` +
+        `/api/v1/admin/alerts?${UNHANDLED}&filter=severity:in:${SEVERE}` +
             '&limit=25&sort=createdAt:desc&withTotal=true',
         token,
     ),
     // `limit=1` vi chi can con so: `withTotal` dem toan bo tap khop filter, khong chi trang nay.
     adminGet<Page<Alert>>(
-        `/api/v1/admin/alerts?${CHUA_XU_LY}&filter=severity:eq:INFO&limit=1&withTotal=true`,
+        `/api/v1/admin/alerts?${UNHANDLED}&filter=severity:eq:INFO&limit=1&withTotal=true`,
         token,
     ),
 ]);
@@ -147,20 +147,20 @@ if (
     (jobRes.kind === 'error' && jobRes.status === 401) ||
     (alertRes.kind === 'error' && alertRes.status === 401)
 ) {
-    xoaPhien(Astro.cookies);
-    return Astro.redirect(duongLogin(Astro.url), 303);
+    clearSession(Astro.cookies);
+    return Astro.redirect(loginUrl(Astro.url), 303);
 }
 
 const jobs = jobRes.kind === 'ok' ? jobRes.data.edges.map((e) => e.node) : [];
 
 /** Cảnh báo nghiêm trọng chưa xử lý — đã lọc ở server, không lọc lại ở đây. */
-const nghiemTrong = alertRes.kind === 'ok' ? alertRes.data.edges.map((e) => e.node) : [];
+const severeAlerts = alertRes.kind === 'ok' ? alertRes.data.edges.map((e) => e.node) : [];
 /** Tổng số, kể cả phần không nằm trong 25 dòng đầu. `null` khi backend không đếm được. */
-const tongNghiemTrong = alertRes.kind === 'ok' ? alertRes.data.pageInfo.totalCount : null;
-const tongInfo = infoRes.kind === 'ok' ? infoRes.data.pageInfo.totalCount : null;
+const severeTotal = alertRes.kind === 'ok' ? alertRes.data.pageInfo.totalCount : null;
+const infoTotal = infoRes.kind === 'ok' ? infoRes.data.pageInfo.totalCount : null;
 
-const tongJob = jobRes.kind === 'ok' ? jobRes.data.pageInfo.totalCount : null;
-const uocLuong = jobRes.kind === 'ok' && jobRes.data.pageInfo.totalIsEstimate === true;
+const jobTotal = jobRes.kind === 'ok' ? jobRes.data.pageInfo.totalCount : null;
+const jobTotalIsEstimate = jobRes.kind === 'ok' && jobRes.data.pageInfo.totalIsEstimate === true;
 
 /**
  * Dem theo ma, trong so dong DANG HIEN.
@@ -169,10 +169,10 @@ const uocLuong = jobRes.kind === 'ok' && jobRes.data.pageInfo.totalIsEstimate ==
  * nhom khong them gi. Day **khong** phai tong so dong mang ma do — tong do nam o server, va nut
  * nhom xac nhan dung tong do, khong chi 25 dong dang hien.
  */
-const theoMa = new Map<string, number>();
-for (const a of nghiemTrong) theoMa.set(a.code, (theoMa.get(a.code) ?? 0) + 1);
+const byCode = new Map<string, number>();
+for (const a of severeAlerts) byCode.set(a.code, (byCode.get(a.code) ?? 0) + 1);
 
-const SEVERITY_MAU: Record<string, string> = {
+const SEVERITY_COLOUR: Record<string, string> = {
     CRITICAL: 'text-[var(--color-notup)]',
     ERROR: 'text-[var(--color-notup)]',
     WARNING: 'text-[var(--color-warn)]',
@@ -182,37 +182,39 @@ const SEVERITY_MAU: Record<string, string> = {
 Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
-<AdminLayout title="Job & cảnh báo">
-    {thongBao && (
+<AdminLayout title={t('admin.jobsAndAlerts')}>
+    {notice && (
         <p
             role="status"
             class:list={[
                 'mb-6 text-sm rounded px-3 py-2 border',
-                thongBao.ok
+                notice.ok
                     ? 'border-[var(--color-up)] text-[var(--color-up)]'
                     : 'border-[var(--color-notup)] text-[var(--color-notup)]',
             ]}
         >
-            {thongBao.text}
+            {notice.text}
         </p>
     )}
 
     <section class="mb-10">
         <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)] mb-3">
-            Xếp job thủ công
+            {t('admin.jobs.enqueueHeading')}
         </h2>
 
         <form method="post" class="flex flex-wrap items-end gap-3">
             <label class="block">
-                <span class="block text-xs text-[var(--color-muted)] mb-1">Loại job</span>
+                <span class="block text-xs text-[var(--color-muted)] mb-1">
+                    {t('admin.jobs.jobType')}
+                </span>
                 <select
                     name="jobType"
                     required
                     class="bg-[var(--color-panel)] border border-[var(--color-control)] rounded px-3 py-2 text-sm"
                 >
-                    {JOB_TYPES.map((t) => (
-                        <option value={t}>
-                            {t} — {JOB_DESCRIPTIONS[t]}
+                    {JOB_TYPES.map((jobType) => (
+                        <option value={jobType}>
+                            {jobType} — {jobTypeDescription(t, jobType)}
                         </option>
                     ))}
                 </select>
@@ -223,12 +225,11 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                 class="bg-[var(--color-up)] text-[var(--color-surface)] font-semibold rounded
                px-4 py-2 text-sm"
             >
-                Xếp vào hàng đợi
+                {t('admin.jobs.enqueue')}
             </button>
 
             <p class="text-xs text-[var(--color-muted)] basis-full">
-                Bấm hai lần trong cùng một phút chỉ tạo một job — khoá chặn trùng gói cả phút hiện
-                tại. Job chạy bất đồng bộ; làm mới trang để xem trạng thái.
+                {t('admin.jobs.enqueueNote')}
             </p>
         </form>
     </section>
@@ -236,14 +237,14 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     <section class="mb-10">
         <div class="flex items-baseline justify-between mb-3 gap-4 flex-wrap">
             <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)]">
-                Cảnh báo chưa xử lý
+                {t('admin.alerts.heading')}
             </h2>
             <span class="text-xs text-[var(--color-muted)] tabular-nums">
                 {/* Con số là TỔNG, không phải số dòng đang hiện — nói "25" khi có 137 là nói sai. */}
-                {tongNghiemTrong !== null
-                    ? `${tongNghiemTrong} mức cảnh báo trở lên`
-                    : `${nghiemTrong.length} dòng`}
-                {tongInfo !== null && tongInfo > 0 && ` · ${tongInfo} mức INFO không hiện ở đây`}
+                {severeTotal !== null
+                    ? t('admin.alerts.totalSevere', severeTotal)
+                    : t('admin.alerts.rowCount', severeAlerts.length)}
+                {infoTotal !== null && infoTotal > 0 && t('admin.alerts.infoHidden', infoTotal)}
             </span>
         </div>
 
@@ -251,20 +252,20 @@ Astro.response.headers.set('Cache-Control', 'no-store');
             <p class="text-sm text-[var(--color-notup)]">
                 {t('load.alerts')}: {errorMessage(t, alertRes)}
             </p>
-        ) : nghiemTrong.length === 0 ? (
+        ) : severeAlerts.length === 0 ? (
             <p class="text-sm text-[var(--color-muted)]">
-                Không có cảnh báo mức WARNING trở lên nào đang chờ.
-                {tongInfo !== null && tongInfo > 0 && ` Còn ${tongInfo} dòng mức INFO.`}
+                {t('admin.alerts.noneWaiting')}
+                {infoTotal !== null && infoTotal > 0 && t('admin.alerts.infoRemaining', infoTotal)}
             </p>
         ) : (
             <ul class="space-y-2">
-                {nghiemTrong.map((a) => (
+                {severeAlerts.map((a) => (
                     <li class="border border-[var(--color-line)] rounded px-3 py-2 text-sm">
                         <div class="flex flex-wrap items-baseline gap-2">
                             <span
                                 class:list={[
                                     'text-[10px] uppercase tracking-widest font-semibold',
-                                    SEVERITY_MAU[a.severity] ?? 'text-[var(--color-muted)]',
+                                    SEVERITY_COLOUR[a.severity] ?? 'text-[var(--color-muted)]',
                                 ]}
                             >
                                 {a.severity}
@@ -272,7 +273,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                             <span class="font-mono text-xs">{a.code}</span>
                             {a.jobRunId !== null && (
                                 <span class="text-xs text-[var(--color-muted)]">
-                                    job #{a.jobRunId}
+                                    {t('admin.jobRun', a.jobRunId)}
                                 </span>
                             )}
                             <span class="text-xs text-[var(--color-muted)] ml-auto tabular-nums">
@@ -289,13 +290,13 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                     type="submit"
                                     class="text-xs underline text-[var(--color-muted)] hover:text-[var(--color-ink)]"
                                 >
-                                    Đã xem
+                                    {t('admin.alerts.acknowledge')}
                                 </button>
                             </form>
 
                             {/* Xác nhận cả nhóm: 137 cảnh báo phần lớn cùng một mã từ cùng một job, nên
                   bấm từng dòng nghĩa là không ai bấm. */}
-                            {(theoMa.get(a.code) ?? 0) > 1 && (
+                            {(byCode.get(a.code) ?? 0) > 1 && (
                                 <form method="post">
                                     <input type="hidden" name="action" value="ack" />
                                     <input type="hidden" name="code" value={a.code} />
@@ -306,8 +307,8 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                         type="submit"
                                         class="text-xs underline text-[var(--color-muted)] hover:text-[var(--color-ink)]"
                                     >
-                                        Đã xem cả {a.code}
-                                        {a.jobRunId !== null && ` của job #${a.jobRunId}`}
+                                        {t('admin.alerts.acknowledgeGroup', a.code)}
+                                        {a.jobRunId !== null && t('admin.alerts.ofJob', a.jobRunId)}
                                     </button>
                                 </form>
                             )}
@@ -321,12 +322,12 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     <section>
         <div class="flex items-baseline justify-between mb-3">
             <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)]">
-                Lần chạy job gần nhất
+                {t('admin.jobs.recentHeading')}
             </h2>
-            {tongJob !== null && (
+            {jobTotal !== null && (
                 <span class="text-xs text-[var(--color-muted)] tabular-nums">
-                    {uocLuong ? '≈' : ''}
-                    {tongJob} lần chạy
+                    {jobTotalIsEstimate ? '≈' : ''}
+                    {t('admin.jobs.runCount', jobTotal)}
                 </span>
             )}
         </div>

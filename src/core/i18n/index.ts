@@ -62,18 +62,47 @@ type Args<K extends MessageKey> = Catalog[K] extends (...args: infer P) => strin
  * Hàm dịch của một locale.
  *
  * Dùng trong `.astro`: `const t = useTranslations(Astro.locals.locale);`
+ *
+ * # Vì sao `t.locale` tồn tại
+ *
+ * Chữ và **số** phải cùng một locale: một câu tiếng Anh kèm `0,5` (dấu phẩy thập phân) là sai ở
+ * cả hai phía. Nhưng những chỗ cần định dạng số lại nằm sâu trong các hàm dựng HTML thuần, và
+ * chuyền thêm một tham số `locale` song song với `t` xuống mọi tầng là mở đường cho hai thứ lệch
+ * nhau — một chỗ quên đổi là đủ.
+ *
+ * Nên locale đi **cùng** hàm dịch, không đi cạnh nó. Mọi chỗ đã có `t` thì đã có
+ * `formatDecimal(t.locale, …)`.
  */
 export function useTranslations(locale: Locale) {
     const catalog = CATALOGS[locale] ?? CATALOGS[DEFAULT_LOCALE];
-    return function t<K extends MessageKey>(key: K, ...args: Args<K>): string {
+    const t = function <K extends MessageKey>(key: K, ...args: Args<K>): string {
         const entry = catalog[key];
         return typeof entry === 'function'
             ? (entry as (...a: unknown[]) => string)(...args)
             : (entry as string);
     };
+    return Object.assign(t, { locale });
 }
 
 export type Translate = ReturnType<typeof useTranslations>;
+
+/**
+ * Hàm dịch cho mã chạy **trong trình duyệt**.
+ *
+ * # Vì sao đọc từ `<html lang>` chứ không từ payload
+ *
+ * Script phía client không có `Astro.locals`. Nhúng locale vào `data-initial` thì nó thành một
+ * bản sao thứ hai của cùng một sự thật — và hai bản sao sẽ lệch, đúng vào lúc một trang được
+ * cache ở locale này rồi phục vụ cho locale kia.
+ *
+ * `<html lang>` do layout đặt từ chính `Astro.locals.locale`, nên nó **là** locale của trang
+ * đang hiển thị, không phải một ghi chú về nó. Nó cũng là thứ trình đọc màn hình dùng, nên nếu
+ * nó sai thì trang đã sai ở chỗ nghiêm trọng hơn.
+ */
+export function clientTranslations(): Translate {
+    const lang = typeof document === 'undefined' ? '' : document.documentElement.lang;
+    return useTranslations(isLocale(lang) ? lang : DEFAULT_LOCALE);
+}
 
 /**
  * Chữ hiển thị cho một lỗi từ backend.

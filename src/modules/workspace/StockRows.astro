@@ -1,12 +1,14 @@
 ---
 import type { MarketAsset } from '@core/api/market';
 import { money, percent, priceChange, stale } from '@core/api/market';
-import { VALIDATION_LABELS, ABSTAIN_LABELS } from '@core/api/types';
+import { abstainLabel, validationLabel } from '@core/api/types';
 import { compactProbabilityHtml } from './probabilityView';
+import { useTranslations } from '@core/i18n';
 interface Props {
     items: MarketAsset[];
 }
 const { items } = Astro.props;
+const t = useTranslations(Astro.locals.locale);
 ---
 
 {items.map((a) => {
@@ -19,7 +21,7 @@ const { items } = Astro.props;
                 <button
                     class="star-button"
                     data-star={a.symbol}
-                    aria-label={`Theo dõi ${a.symbol}`}
+                    aria-label={t('table.watchAsset', a.symbol)}
                     aria-pressed="false"
                 >
                     ☆
@@ -39,28 +41,32 @@ const { items } = Astro.props;
                 <small class:list={['change', change !== null && change < 0 && 'negative']}>
                     {change === null ? '—' : `${change > 0 ? '+' : ''}${percent(change)}`}
                 </small>
-                <span class="table-status-date">{last?.date ?? 'Chưa có giá'}</span>
+                <span class="table-status-date">{last?.date ?? t('table.noPrice')}</span>
             </td>
             <td class="numeric">
-                <Fragment set:html={compactProbabilityHtml(f)} />
+                <Fragment set:html={compactProbabilityHtml(t, f)} />
             </td>
             <td>
                 <span class="stock-filter-label">{a.exchange ?? '—'}</span>
             </td>
             <td>
                 <span class="model-badge">
-                    {f ? VALIDATION_LABELS[f.validationStatus] : 'Chưa có dự báo'}
+                    {f ? validationLabel(t, f.validationStatus) : t('table.noForecast')}
                 </span>
                 {f?.probabilityUp == null && (
                     <small class="table-status-date">
-                        {f?.abstainReason ? ABSTAIN_LABELS[f.abstainReason] : 'Chưa đủ kết quả'}
+                        {f?.abstainReason
+                            ? abstainLabel(t, f.abstainReason)
+                            : t('table.notEnoughResults')}
                     </small>
                 )}
                 {f && (stale(f.dataThrough) || f.predictionStatus === 'STALE') && (
-                    <small class="table-status-date negative">Dự báo cũ · {f.dataThrough}</small>
+                    <small class="table-status-date negative">
+                        {t('table.staleForecast', f.dataThrough)}
+                    </small>
                 )}
                 {last && stale(last.date) && (
-                    <small class="table-status-date negative">Giá đã cũ</small>
+                    <small class="table-status-date negative">{t('table.stalePrice')}</small>
                 )}
             </td>
         </tr>

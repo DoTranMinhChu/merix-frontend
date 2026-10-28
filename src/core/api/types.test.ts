@@ -11,10 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-    ABSTAIN_LABELS,
-    LEVEL_LABELS,
     STALE_LAG_DAYS,
-    VALIDATION_LABELS,
     formatProbability,
     horizonLabel,
     requiresWarning,
@@ -22,10 +19,18 @@ import {
 } from './types';
 import {
     TARGET_ABSOLUTE,
-    TARGET_LABELS,
+    TARGET_KEYS,
     TARGET_RELATIVE_MARKET,
     TARGET_RELATIVE_SECTOR,
 } from './target';
+import { LOCALES, useTranslations } from '@core/i18n';
+import { vi } from '@core/i18n/vi';
+import { en } from '@core/i18n/en';
+
+const t = useTranslations('vi');
+
+/** Catalog của từng locale, để kiểm "mọi giá trị enum đều có nhãn **ở mọi ngôn ngữ**". */
+const CATALOGS: Record<(typeof LOCALES)[number], Record<string, unknown>> = { vi, en };
 
 const openapi = JSON.parse(
     readFileSync(
@@ -92,33 +97,64 @@ describe('requiresWarning', () => {
 describe('horizonLabel', () => {
     it('luon ghi ro so PHIEN', () => {
         // "1 thang" khong phai mot thang duong lich. Khong ghi so phien la mo duong cho hieu sai.
-        expect(horizonLabel(21)).toContain('21 phiên');
-        expect(horizonLabel(252)).toContain('252 phiên');
+        expect(horizonLabel(t, 21)).toContain('21 phiên');
+        expect(horizonLabel(t, 252)).toContain('252 phiên');
     });
 
     it('ky han la khong co nhan san thi van hien duoc', () => {
-        expect(horizonLabel(7)).toBe('7 phiên');
+        expect(horizonLabel(t, 7)).toBe('7 phiên');
     });
 
     it('moi ky han cua MERIX deu co nhan tieng Viet', () => {
         for (const h of [1, 5, 21, 63, 252]) {
-            expect(horizonLabel(h)).toMatch(/[A-Za-zÀ-ỹ]/);
-            expect(horizonLabel(h)).toContain(`${h} phiên`);
+            expect(horizonLabel(t, h)).toMatch(/[A-Za-zÀ-ỹ]/);
+            expect(horizonLabel(t, h)).toContain(`${h} phiên`);
         }
+    });
+
+    /**
+     * Số phiên phải ghi theo locale đang xem, không theo locale mặc định.
+     *
+     * Đây là chỗ một bản dịch dễ "xong một nửa": nhãn `1 tuần` dịch thành `1 week`, còn phần
+     * `(21 phiên)` thì không, vì nó sinh ra từ một template khác.
+     */
+    it('ban tieng Anh khong con chu "phien"', () => {
+        const en = useTranslations('en');
+        expect(horizonLabel(en, 21)).toContain('21 sessions');
+        expect(horizonLabel(en, 21)).not.toContain('phiên');
+        expect(horizonLabel(en, 7)).toBe('7 sessions');
     });
 });
 
 describe('doi chieu voi contracts/openapi.json', () => {
-    it('ValidationStatus khop hop dong', () => {
-        const want = enumValues('ValidationStatus').sort();
-        const got = Object.keys(VALIDATION_LABELS).sort();
-        expect(got).toEqual(want);
+    /**
+     * Mọi giá trị enum của hợp đồng phải có nhãn **ở mọi ngôn ngữ**.
+     *
+     * Trước ADR-035 phép kiểm này đọc một bảng `Record<Status, string>` trong TypeScript, nên nó
+     * chỉ chứng minh được *một* ngôn ngữ có nhãn. Giờ nhãn nằm trong catalog, và phép kiểm duyệt
+     * **từng locale** — thêm một trạng thái ở backend mà chỉ dịch tiếng Việt sẽ đỏ ở đây, thay vì
+     * hiện ra dưới dạng một ô trống trên bản tiếng Anh.
+     */
+    function expectLabelled(prefix: string, values: string[]) {
+        for (const [code, catalog] of Object.entries(CATALOGS)) {
+            for (const value of values) {
+                const key = `${prefix}.${value}`;
+                const entry = catalog[key];
+                expect(typeof entry, `${code} thieu khoa \`${key}\``).toBe('string');
+                expect(
+                    (entry as string).trim().length,
+                    `${code}: \`${key}\` de trong`,
+                ).toBeGreaterThan(0);
+            }
+        }
+    }
+
+    it('ValidationStatus khop hop dong va co nhan o moi ngon ngu', () => {
+        expectLabelled('validation', enumValues('ValidationStatus'));
     });
 
-    it('AbstainReason khop hop dong', () => {
-        const want = enumValues('AbstainReason').sort();
-        const got = Object.keys(ABSTAIN_LABELS).sort();
-        expect(got).toEqual(want);
+    it('AbstainReason khop hop dong va co nhan o moi ngon ngu', () => {
+        expectLabelled('abstain', enumValues('AbstainReason'));
     });
 
     it('TargetDefinition khop hop dong', () => {
@@ -126,25 +162,26 @@ describe('doi chieu voi contracts/openapi.json', () => {
         // la chuoi tu do, nen mot lan doi ten o backend khong lam gi do — phep so hinh dang cua
         // `check:contract` khong thay gi doi, va ba literal duoi day van "hop le" ve kieu.
         const want = enumValues('TargetDefinition').sort();
-        expect(Object.keys(TARGET_LABELS).sort(), 'TARGET_LABELS lech hop dong').toEqual(want);
+        expect(Object.keys(TARGET_KEYS).sort(), 'TARGET_KEYS lech hop dong').toEqual(want);
         expect(
             [TARGET_ABSOLUTE, TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR].sort(),
             'hang muc tieu trong target.ts lech hop dong',
         ).toEqual(want);
     });
 
-    it('AssetLevel khop hop dong', () => {
-        const want = enumValues('AssetLevel').sort();
-        const got = Object.keys(LEVEL_LABELS).sort();
-        expect(got).toEqual(want);
-    });
-
-    it('moi nhan deu co noi dung, khong de trong', () => {
-        for (const m of [VALIDATION_LABELS, ABSTAIN_LABELS, LEVEL_LABELS]) {
-            for (const [k, v] of Object.entries(m)) {
-                expect(v.trim().length, `nhan cua ${k} de trong`).toBeGreaterThan(0);
+    it('moi muc tieu co du bon nhan, o moi ngon ngu', () => {
+        for (const [code, catalog] of Object.entries(CATALOGS)) {
+            for (const { prefix } of Object.values(TARGET_KEYS)) {
+                for (const field of ['name', 'question', 'headline', 'complement']) {
+                    const key = `${prefix}.${field}`;
+                    expect(typeof catalog[key], `${code} thieu khoa \`${key}\``).toBe('string');
+                }
             }
         }
+    });
+
+    it('AssetLevel khop hop dong va co nhan o moi ngon ngu', () => {
+        expectLabelled('level', enumValues('AssetLevel'));
     });
 });
 

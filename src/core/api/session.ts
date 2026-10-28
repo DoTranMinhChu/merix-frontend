@@ -1,24 +1,24 @@
 /**
- * Phien dang nhap admin, giu trong cookie `HttpOnly`.
+ * Phiên đăng nhập admin, giữ trong cookie `HttpOnly`.
  *
- * # Vi sao khong dung localStorage
+ * # Vì sao không dùng localStorage
  *
- * Token trong `localStorage` doc duoc bang JavaScript, nen mot lo hong XSS o bat ky dau trong
- * trang admin deu doi duoc thanh mot access token bi danh cap. Cookie `HttpOnly` thi trinh duyet
- * khong cho JS doc — SSR doc duoc, trang khong.
+ * Token trong `localStorage` đọc được bằng JavaScript, nên một lỗ hổng XSS ở bất kỳ đâu trong
+ * trang admin đều đổi được thành một access token bị đánh cắp. Cookie `HttpOnly` thì trình duyệt
+ * không cho JS đọc — SSR đọc được, trang thì không.
  *
  * # `SameSite=Strict` thay cho CSRF token
  *
- * Trang admin dung form POST that (khong fetch), nen neu khong lam gi thi no bi CSRF: mot trang
- * khac co the submit form sang `/admin` va trinh duyet se kem cookie theo. `SameSite=Strict` chan
- * dung dieu do — cookie khong duoc gui kem cho request khoi phat tu site khac, ke ca dieu huong
- * top-level. Doi lai: vao `/admin` tu mot link ngoai se thay trang dang nhap o lan dau. Voi khu
- * vuc admin, do la danh doi dung chieu.
+ * Trang admin dùng form POST thật (không fetch), nên nếu không làm gì thì nó bị CSRF: một trang
+ * khác có thể submit form sang `/admin` và trình duyệt sẽ kèm cookie theo. `SameSite=Strict` chặn
+ * đúng điều đó — cookie không được gửi kèm cho request khởi phát từ site khác, kể cả điều hướng
+ * top-level. Đổi lại: vào `/admin` từ một link ngoài sẽ thấy trang đăng nhập ở lần đầu. Với khu
+ * vực admin, đó là đánh đổi đúng chiều.
  */
 import type { AstroCookies } from 'astro';
 import { REFRESH_COOKIE, TOKEN_COOKIE } from './admin-types';
 
-/** Cookie chi gui qua HTTPS khi dang chay that. Local HTTP thi khong the bat `secure`. */
+/** Cookie chỉ gửi qua HTTPS khi đang chạy thật. Local HTTP thì không thể bật `secure`. */
 function cookieOpts(url: URL, maxAge: number) {
     return {
         httpOnly: true,
@@ -29,72 +29,72 @@ function cookieOpts(url: URL, maxAge: number) {
     };
 }
 
-export function luuPhien(
+export function saveSession(
     cookies: AstroCookies,
     url: URL,
     tokens: { accessToken: string; refreshToken: string; expiresIn: number },
 ): void {
-    // Tru 30 giay: cookie nen het han truoc token, de khong bao gio gui mot token da chet.
+    // Trừ 30 giây: cookie nên hết hạn trước token, để không bao giờ gửi một token đã chết.
     const maxAge = Math.max(60, tokens.expiresIn - 30);
     cookies.set(TOKEN_COOKIE, tokens.accessToken, cookieOpts(url, maxAge));
-    // Refresh token song lau hon; o day chi can du cho mot phien lam viec.
+    // Refresh token sống lâu hơn; ở đây chỉ cần đủ cho một phiên làm việc.
     cookies.set(REFRESH_COOKIE, tokens.refreshToken, cookieOpts(url, 7 * 24 * 3600));
 }
 
-export function xoaPhien(cookies: AstroCookies): void {
+export function clearSession(cookies: AstroCookies): void {
     cookies.delete(TOKEN_COOKIE, { path: '/' });
     cookies.delete(REFRESH_COOKIE, { path: '/' });
 }
 
-/** Token hien tai, hoac `null`. */
-export function layToken(cookies: AstroCookies): string | null {
+/** Token hiện tại, hoặc `null`. */
+export function readToken(cookies: AstroCookies): string | null {
     return cookies.get(TOKEN_COOKIE)?.value ?? null;
 }
 
 /**
- * Duong dan de quay lai sau khi dang nhap.
+ * Đường dẫn để quay lại sau khi đăng nhập.
  *
- * Chi nhan duong dan **noi bo**: nhan URL tuyet doi o day la mot open redirect — ke tan cong gui
- * `?next=https://site-gia/` roi doi nguoi dung dang nhap xong bi day sang trang gia.
+ * Chỉ nhận đường dẫn **nội bộ**: nhận URL tuyệt đối ở đây là một open redirect — kẻ tấn công gửi
+ * `?next=https://site-gia/` rồi đợi người dùng đăng nhập xong bị đẩy sang trang giả.
  */
-export function duongDanAnToan(raw: string | null, macDinh = '/admin'): string {
-    if (!raw) return macDinh;
-    // Phai bat dau bang mot dau `/` va khong duoc bat dau bang `//` (`//host` la URL tuyet doi).
-    if (!raw.startsWith('/') || raw.startsWith('//')) return macDinh;
+export function safeRedirectPath(raw: string | null, fallback = '/admin'): string {
+    if (!raw) return fallback;
+    // Phải bắt đầu bằng một dấu `/` và không được bắt đầu bằng `//` (`//host` là URL tuyệt đối).
+    if (!raw.startsWith('/') || raw.startsWith('//')) return fallback;
     // Dấu `\` bị một số trình duyệt chuẩn hoá thành `/`, nên `/\evil.com` có thể thành `//evil.com`.
     // `\r`/`\n` là vật liệu để chèn header vào `Location`.
-    if (/[\\\r\n]/.test(raw)) return macDinh;
+    if (/[\\\r\n]/.test(raw)) return fallback;
     return raw;
 }
 
-/** URL dang nhap mang theo duong dan hien tai, de quay lai dung cho sau khi dang nhap. */
-export function duongLogin(url: URL): string {
+/** URL đăng nhập mang theo đường dẫn hiện tại, để quay lại đúng chỗ sau khi đăng nhập. */
+export function loginUrl(url: URL): string {
     const next = `${url.pathname}${url.search}`;
-    return `/admin/login?next=${encodeURIComponent(duongDanAnToan(next))}`;
+    return `/admin/login?next=${encodeURIComponent(safeRedirectPath(next))}`;
 }
 
 /**
- * Kiem nguon goc cua mot request ghi.
+ * Kiểm nguồn gốc của một request ghi.
  *
- * # Vi sao tu viet thay vi tin `security.checkOrigin` cua Astro
+ * # Vì sao tự viết thay vì tin `security.checkOrigin` của Astro
  *
- * Do duoc tren dev server: `POST /admin` voi `Origin: https://site-gia.example` di qua va chay
- * handler. Hai request CSRF trong lan thu dau khong tao job that — nhung do la nho khoa chan
- * trung gom ca phut hien tai, khong phai nho mot lop phong thu nao.
+ * Đo được trên dev server: `POST /admin` với `Origin: https://site-gia.example` đi qua và chạy
+ * handler. Hai request CSRF trong lần thử đầu không tạo job thật — nhưng đó là nhờ khoá chặn
+ * trùng gồm cả phút hiện tại, không phải nhờ một lớp phòng thủ nào.
  *
- * Cookie `SameSite=Strict` moi la lop chinh: trinh duyet that khong gui cookie kem mot form POST
- * khoi phat tu site khac, nen request se khong co phien va bi day ve trang dang nhap. Ham nay la
- * lop thu hai, va no o day vi no **test duoc** — khac voi mot mac dinh cua framework.
+ * Cookie `SameSite=Strict` mới là lớp chính: trình duyệt thật không gửi cookie kèm một form POST
+ * khởi phát từ site khác, nên request sẽ không có phiên và bị đẩy về trang đăng nhập. Hàm này là
+ * lớp thứ hai, và nó ở đây vì nó **test được** — khác với một mặc định của framework.
  *
- * Thieu ca `Origin` va `Referer` thi tu choi: moi trinh duyet deu gui `Origin` cho form POST khac
- * nguon, va cho cung nguon thi no cung gui. Mot request ghi khong co ca hai la mot cong cu dong
- * lenh, khong phai mot trang.
+ * Thiếu cả `Origin` lẫn `Referer` thì từ chối: mọi trình duyệt đều gửi `Origin` cho form POST
+ * khác nguồn, và cho cùng nguồn thì nó cũng gửi. Một request ghi không có cả hai là một công cụ
+ * dòng lệnh, không phải một trang.
  */
-export function nguonGocHopLe(request: Request, url: URL): boolean {
+export function isSameOrigin(request: Request, url: URL): boolean {
     const origin = request.headers.get('origin');
     if (origin !== null) return origin === url.origin;
 
-    // Vai trinh duyet cu khong gui `Origin` cho same-origin POST; `Referer` thay the duoc.
+    // Vài trình duyệt cũ không gửi `Origin` cho same-origin POST; `Referer` thay thế được.
     const referer = request.headers.get('referer');
     if (referer === null) return false;
     try {
@@ -104,9 +104,9 @@ export function nguonGocHopLe(request: Request, url: URL): boolean {
     }
 }
 
-/** 403 cho mot request ghi khac nguon. Khong tiet lo gi them. */
-export function tuChoiKhacNguon(): Response {
-    return new Response('Request bi tu choi: nguon goc khong khop.', {
+/** 403 cho một request ghi khác nguồn. Không tiết lộ gì thêm. */
+export function rejectCrossOrigin(): Response {
+    return new Response('Request rejected: origin mismatch.', {
         status: 403,
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });

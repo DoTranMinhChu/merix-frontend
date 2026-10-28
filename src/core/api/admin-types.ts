@@ -4,12 +4,14 @@
  * # Vi sao tach khoi `admin.ts`
  *
  * `admin.ts` import `astro:env/server`, nen no chi ton tai trong runtime cua Astro — test
- * khong load duoc no. Nhung `jobCanhBao` la cho logic nghiep vu dang nam, va do la cho CAN
+ * khong load duoc no. Nhung `jobNeedsAttention` la cho logic nghiep vu dang nam, va do la cho CAN
  * test nhat.
  *
  * Tach ra con dung huong tach lop: danh sach loai job va cach doc `stats` khong phu thuoc vao
  * chuyen ai goi HTTP nhu the nao.
  */
+
+import type { Translate } from '@core/i18n';
 
 /** Ten cookie giu access token. */
 export const TOKEN_COOKIE = 'merix_at';
@@ -121,13 +123,15 @@ export interface ModelVersion {
     trainedThrough: string | null;
 }
 
-export const STATUS_LABELS: Record<JobRun['status'], string> = {
-    PENDING: 'Đang chờ',
-    RUNNING: 'Đang chạy',
-    SUCCEEDED: 'Thành công',
-    FAILED: 'Thất bại',
-    CANCELLED: 'Đã huỷ',
-};
+/** Nhãn của một trạng thái job. Khoá dịch dựng từ chính mã — xem `types.ts::validationLabel`. */
+export function jobStatusLabel(t: Translate, status: JobRun['status']): string {
+    return t(`jobStatus.${status}`);
+}
+
+/** Mô tả một loại job, cho ô chọn ở trang admin. */
+export function jobTypeDescription(t: Translate, jobType: JobType): string {
+    return t(`jobType.${jobType}`);
+}
 
 /**
  * Mot job `SUCCEEDED` co the van co van de — `stats` cua no mang so ma loi.
@@ -136,29 +140,29 @@ export const STATUS_LABELS: Record<JobRun['status'], string> = {
  * so ma loi nam trong `stats` ma khong ai doc `stats` cua job thanh cong. Nen trang admin phai
  * **tu doc** `stats` va noi ra.
  */
-export function jobCanhBao(j: JobRun): string | null {
+export function jobNeedsAttention(t: Translate, j: JobRun): string | null {
     if (j.status === 'FAILED' || j.status === 'CANCELLED') return null;
     const s = j.stats;
     if (!s) return null;
 
-    const phan: string[] = [];
-    const soCua = (k: string): number => {
+    const parts: string[] = [];
+    const countOf = (k: string): number => {
         const v = s[k];
         return typeof v === 'number' && Number.isFinite(v) ? v : 0;
     };
-    const failed = soCua('failed');
-    const empty = soCua('empty');
-    const skipped = soCua('skipped');
-    const abstained = soCua('abstained');
-    const live = soCua('live');
+    const failed = countOf('failed');
+    const empty = countOf('empty');
+    const skipped = countOf('skipped');
+    const abstained = countOf('abstained');
+    const live = countOf('live');
 
-    if (failed > 0) phan.push(`${failed} mã lỗi`);
-    if (empty > 0) phan.push(`${empty} mã nguồn trả rỗng`);
-    if (skipped > 0) phan.push(`${skipped} mã bị bỏ qua`);
+    if (failed > 0) parts.push(t('jobWarning.failed', failed));
+    if (empty > 0) parts.push(t('jobWarning.empty', empty));
+    if (skipped > 0) parts.push(t('jobWarning.skipped', skipped));
     // Toàn bộ abstain mà không có dòng nào phát được: job "thành công" mà không ra sản phẩm.
-    if (abstained > 0 && live === 0) phan.push(`${abstained} dự báo abstain, 0 phát được`);
+    if (abstained > 0 && live === 0) parts.push(t('jobWarning.allAbstained', abstained));
 
-    return phan.length > 0 ? phan.join(' · ') : null;
+    return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 /**
@@ -184,19 +188,6 @@ export const JOB_TYPES = [
 export type JobType = (typeof JOB_TYPES)[number];
 
 /** Mo ta ngan tung loai job, de nguoi van hanh khong phai doan tu ten. */
-export const JOB_DESCRIPTIONS: Record<JobType, string> = {
-    INGEST_UNIVERSE: 'Đồng bộ danh sách mã niêm yết',
-    INGEST_PRICE: 'Nạp giá OHLCV (chia lô theo ngày)',
-    INGEST_CORPORATE_ACTIONS: 'Nạp sự kiện quyền',
-    INGEST_INDUSTRY: 'Đồng bộ phân ngành',
-    REBUILD_CALENDAR: 'Dựng lại lịch phiên từ dữ liệu giá',
-    BUILD_SECTOR_INDEX: 'Dựng chỉ số ngành (bình quân đều)',
-    COMPUTE_FEATURE: 'Tính đặc trưng và ghi bảng gold',
-    COMPUTE_FORECAST: 'Chạy dự báo cho toàn bộ engine × kỳ hạn',
-    EVALUATE_FORECAST: 'Đối chiếu dự báo đã đáo hạn với kết quả thật',
-    RUN_VALIDATION: 'Tổng hợp Brier / skill theo phiên bản mô hình',
-};
-
 export interface DataSource {
     sourceId: number;
     code: string;
@@ -217,6 +208,6 @@ export interface DataSource {
  */
 export function skillLabel(v: number | null): string | null {
     if (v === null || !Number.isFinite(v)) return null;
-    const dau = v > 0 ? '+' : '';
-    return `${dau}${v.toFixed(2)}%`;
+    const sign = v > 0 ? '+' : '';
+    return `${sign}${v.toFixed(2)}%`;
 }

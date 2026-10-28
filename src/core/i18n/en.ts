@@ -120,6 +120,137 @@ export const en: Catalog = {
     'admin.internal': 'Internal',
     'admin.signOut': 'Sign out',
     'admin.areaNav': 'Administration area',
+    'admin.sources.title': 'Data sources',
+    'admin.sources.intro':
+        'Priority decides which source is asked first for the same capability. The rate limit is <strong>per host</strong>, not per job — ADR-029: one source blocked the whole IP after about 180 symbols because the limit was set too high. Change these values with a migration, not from this page.',
+    'admin.sources.empty': 'No data source has been declared yet.',
+    'admin.sources.caption':
+        'Data sources: priority, code, name, status, rate limit and licence note',
+    'admin.sources.priority': 'Priority',
+    'admin.sources.code': 'Code',
+    'admin.sources.name': 'Name',
+    'admin.sources.status': 'Status',
+    'admin.sources.rateLimit': 'Rate limit',
+    'admin.sources.licence': 'Licence',
+    'admin.sources.enabled': 'In use',
+    'admin.sources.disabled': 'Disabled',
+    'admin.sources.perMinute': (n: number) => `${n}/min`,
+    'admin.sources.derivedSource': 'derived / internal source',
+
+    'admin.jobs.enqueueHeading': 'Enqueue a job by hand',
+    'admin.jobs.jobType': 'Job type',
+    'admin.jobs.enqueue': 'Add to the queue',
+    'admin.jobs.enqueueNote':
+        'Clicking twice within the same minute creates one job — the deduplication key includes the current minute. Jobs run asynchronously; reload the page to see the status.',
+    'admin.jobs.recentHeading': 'Recent job runs',
+    'admin.jobs.runCount': (n: number) => `${n} runs`,
+    'admin.jobs.invalidType': (jobType: string) => `Not a valid job type: ${jobType}`,
+    'admin.jobs.enqueued': (id: number, jobType: string) => `Enqueued job #${id} · ${jobType}`,
+    'admin.jobs.alreadyEnqueued': (jobType: string) =>
+        `${jobType} was already enqueued this minute; nothing further was created.`,
+    'admin.alerts.heading': 'Unhandled alerts',
+    'admin.alerts.totalSevere': (n: number) => `${n} at WARNING or above`,
+    'admin.alerts.rowCount': (n: number) => `${n} rows`,
+    'admin.alerts.infoHidden': (n: number) => ` · ${n} at INFO, not shown here`,
+    'admin.alerts.noneWaiting': 'Nothing at WARNING or above is waiting.',
+    'admin.alerts.infoRemaining': (n: number) => ` ${n} rows remain at INFO.`,
+    'admin.alerts.noneSelected': 'No alert was selected.',
+    'admin.alerts.acknowledged': (n: number) => `Acknowledged ${n} alerts.`,
+    'admin.alerts.nothingChanged': 'No row changed — these alerts were already acknowledged.',
+    'admin.alerts.acknowledge': 'Seen',
+    'admin.alerts.acknowledgeGroup': (code: string) => `Seen all ${code}`,
+    'admin.alerts.ofJob': (id: number) => ` from job #${id}`,
+    'admin.jobRun': (id: number) => `job #${id}`,
+
+    'jobType.INGEST_UNIVERSE': 'Sync the list of listed symbols',
+    'jobType.INGEST_PRICE': 'Load OHLCV prices (batched by day)',
+    'jobType.INGEST_CORPORATE_ACTIONS': 'Load corporate actions',
+    'jobType.INGEST_INDUSTRY': 'Sync sector classification',
+    'jobType.REBUILD_CALENDAR': 'Rebuild the session calendar from price data',
+    'jobType.BUILD_SECTOR_INDEX': 'Build sector indices (equal weighted)',
+    'jobType.COMPUTE_FEATURE': 'Compute features and write the gold tables',
+    'jobType.COMPUTE_FORECAST': 'Run forecasts across every engine × horizon',
+    'jobType.EVALUATE_FORECAST': 'Score matured forecasts against what happened',
+    'jobType.RUN_VALIDATION': 'Aggregate Brier / skill per model version',
+
+    'jobStatus.PENDING': 'Pending',
+    'jobStatus.RUNNING': 'Running',
+    'jobStatus.SUCCEEDED': 'Succeeded',
+    'jobStatus.FAILED': 'Failed',
+    'jobStatus.CANCELLED': 'Cancelled',
+
+    'jobWarning.failed': (n: number) => `${n} symbols failed`,
+    'jobWarning.empty': (n: number) => `${n} symbols came back empty`,
+    'jobWarning.skipped': (n: number) => `${n} symbols skipped`,
+    'jobWarning.allAbstained': (n: number) => `${n} forecasts abstained, 0 issued`,
+
+    'jobTable.empty': 'No job has run yet.',
+    'jobTable.caption':
+        'Recent job runs: job type, status, when it was requested, how long it ran and the result',
+    'jobTable.jobType': 'Job type',
+    'jobTable.status': 'Status',
+    'jobTable.requestedAt': 'Requested',
+    'jobTable.duration': 'Duration',
+    'jobTable.result': 'Result',
+    'jobTable.attempts': (n: number) => `·${n} attempts`,
+
+    'admin.validation.intro1':
+        'Positive skill means the model beats the climatological forecast (the historical rate of going up); negative skill means it is <strong class="text-[var(--color-notup)]">worse</strong> than climatology. This number decides which model reaches the user-facing page, so it is shown even when it is bad.',
+    'admin.validation.intro2':
+        '<strong class="text-[var(--color-ink)]">Read the confidence interval first, the skill second.</strong> A model is only marked <code class="text-xs">VALIDATED_EXPLORATORY</code> when the <strong>lower bound</strong> of the interval is positive — not when the point estimate is. An interval containing 0 means it is indistinguishable from climatology, however positive the skill looks.',
+    'admin.validation.intro3':
+        'The interval is computed on the <strong>paired</strong> Brier difference against the baseline, and the denominator is the <strong>number of independent decision points</strong> <code class="text-xs">S/h</code> — not the number of forecasts. Two reasons compound: horizon-<code class="text-xs">h</code> labels overlap in time, and hundreds of symbols forecast at the <em>same decision point</em> share one market shock, so they are not hundreds of independent observations. Adding symbols to one decision point therefore <strong>does not raise the denominator</strong>; only adding decision points does.',
+    'admin.validation.intro4':
+        '<code class="text-xs">S</code> takes the <strong>smaller</strong> of the number of decision points and the number of data sessions. Neither is an upper bound: one decision point can produce several sessions when illiquid symbols end on different days, and one session can serve several decision points around a holiday — on the current data, 70 groups lean each way.',
+    'admin.validation.intro5':
+        'The interval uses the <code class="text-xs">t</code> distribution with <code class="text-xs">S/h − 1</code> degrees of freedom. At <code class="text-xs">S/h = 1</code> the system issues <strong>no interval at all</strong>: a single independent block cannot carry a claim.',
+    'admin.validation.intro6':
+        'The interval <strong>may</strong> be widened for the number of configurations tried (Holm) — the more you try, the stronger the evidence has to be. But widening does <em>not</em> apply to every row: a configuration that is <strong>no better than the baseline</strong> claims nothing, so it spends no shot and its interval stays as measured. The <strong>Widened</strong> column below says, row by row, whether it actually was.',
+    'admin.validation.byFamily': 'By model family',
+    'admin.validation.noFamilyRuns': 'No validation run could be matched to a model version yet.',
+    'admin.validation.familyCaption':
+        'Skill by model family: mean skill, worst skill, number of validation runs and horizons',
+    'admin.validation.family': 'Model family',
+    'admin.validation.meanSkill': 'Mean skill',
+    'admin.validation.worstSkill': 'Worst skill',
+    'admin.validation.runCount': 'Validation runs',
+    'admin.validation.rawN': 'raw n',
+    'admin.validation.rawNHelpFamily':
+        'Total raw forecasts, before pairing with the baseline. NOT a measure of evidence: summing only makes it larger than the truth. The real denominator is the next column.',
+    'admin.validation.independentMax': 'Independent points (max)',
+    'admin.validation.independentMaxHelp':
+        'Independent decision points of the LARGEST run in the family, not the sum. The denominator belongs to each run; summing counts the same session several times, and no confidence interval has that denominator.',
+    'admin.validation.horizon': 'Horizon',
+    'admin.validation.notMeasured': 'not measured',
+    'admin.validation.someNotMeasured': (n: number) => ` (${n} not measured)`,
+    'admin.validation.someRunsNotMeasured': ' (some runs not measured)',
+    'admin.validation.eachRun': 'Individual validation runs',
+    'admin.validation.rowCount': (n: number) => `${n} rows`,
+    'admin.validation.noRuns': 'No validation run yet.',
+    'admin.validation.runCaption':
+        'Individual validation runs: model, horizon, period, raw forecast count and independent decision points, configurations tried, Brier, and skill with a 95% confidence interval corrected for multiple testing',
+    'admin.validation.model': 'Model',
+    'admin.validation.period': 'Period',
+    'admin.validation.rawNHelpRun':
+        'RAW scored forecasts, before pairing. NOT evidence: a whole basket of symbols at one decision point shares a single market shock. Used only for the NOT_VALIDATED threshold.',
+    'admin.validation.independent': 'Independent points',
+    'admin.validation.independentHelp':
+        "Independent decision points (S/h) — the TRUE denominator of the confidence interval. S is the smaller of the number of decision points and the number of data sessions, because neither is an upper bound. This is the number that answers 'how much evidence is there'.",
+    'admin.validation.trials': 'Tried',
+    'admin.validation.trialsHelp':
+        'Configurations tried within the same hypothesis family. The confidence interval is widened by this number (Holm correction).',
+    'admin.validation.brier': 'Brier',
+    'admin.validation.skill': 'Skill',
+    'admin.validation.confidenceInterval': '95% confidence interval',
+    'admin.validation.logLoss': 'Log loss',
+    'admin.validation.accuracy': 'Accuracy',
+    'admin.validation.inferredSector': 'Inferred sector',
+    'admin.validation.status': 'Status',
+    'admin.validation.widened': 'widened',
+    'admin.validation.widenedHelp':
+        'The confidence interval on this row HAS been widened for the number of configurations tried.',
+    'admin.validation.containsZero': ' · contains 0',
+
     'admin.footerNote': 'Administration page. These numbers are operational state, not forecasts.',
 
     'asset.lookup': 'Lookup',
@@ -155,4 +286,215 @@ export const en: Catalog = {
     'error.httpStatus': (status: number) => `The server returned error ${status}.`,
 
     'auth.badCredentials': 'Incorrect email or password.',
+    'auth.signIn': 'Sign in',
+    'auth.email': 'Email',
+    'auth.password': 'Password',
+    'auth.bothRequired': 'Enter both an email and a password.',
+    'auth.adminAreaNote': 'Operations area: job status, alerts, validation results.',
+
+    'horizon.1': 'Next session',
+    'horizon.5': '1 week',
+    'horizon.21': '1 month',
+    'horizon.63': '1 quarter',
+    'horizon.252': '1 year',
+    'horizon.sessions': (n: number) => `${n} sessions`,
+    'horizon.labelled': (label: string, n: number) => `${label} (${n} sessions)`,
+
+    'validation.NOT_VALIDATED': 'Not validated',
+    'validation.BASELINE_ONLY': 'No better than baseline',
+    'validation.VALIDATED_EXPLORATORY': 'Exploratory validation',
+    'validation.VALIDATED_PROSPECTIVE': 'Validated',
+    'validation.DEGRADED': 'Calibration has drifted',
+
+    'abstain.INSUFFICIENT_HISTORY': 'Not enough price history',
+    'abstain.LOW_COVERAGE': 'Data coverage is too thin',
+    'abstain.INSUFFICIENT_TRAINING_DATA': 'Not enough independent observations',
+    'abstain.PENDING_CORPORATE_ACTION': 'Waiting for corporate actions to sync',
+    'abstain.CALIBRATION_DEGRADED': 'Calibration has drifted',
+    'abstain.TARGET_SESSION_UNKNOWN': 'The target session is not yet known',
+    'abstain.NO_PARENT_SERIES': 'No benchmark series (market or sector) to compare against',
+    'abstain.TARGET_AXIS_MISMATCH': 'The benchmark series is on a different time axis',
+    'abstain.unknown': 'No reason recorded',
+
+    'level.MARKET': 'Market',
+    'level.SECTOR': 'Sector',
+    'level.STOCK': 'Stock',
+
+    'target.absolute.name': 'Absolute price',
+    'target.absolute.question': 'Does the price go up?',
+    'target.absolute.headline': 'Probability of going up',
+    'target.absolute.complement': 'Not up',
+    'target.market.name': 'Against the market',
+    'target.market.question': 'Does it beat the market?',
+    'target.market.headline': 'Probability of beating the market',
+    'target.market.complement': 'Does not beat the market',
+    'target.sector.name': 'Against the sector',
+    'target.sector.question': 'Does it beat the sector?',
+    'target.sector.headline': 'Probability of beating the sector',
+    'target.sector.complement': 'Does not beat the sector',
+    'target.unknown.name': 'Unknown target',
+    'target.unknown.question': 'It is not clear which question this number answers',
+    'target.unknown.headline': 'Probability (unknown target)',
+    'target.unknown.complement': 'Complement',
+
+    'state.refused': 'No forecast issued',
+    'state.noBasis': 'No basis yet',
+    'state.noSignal': 'No signal',
+    'state.noBandNote':
+        'No confidence interval has been measured for this horizon, so there is no way to say how far from 50% the number has to be before it means anything. Without a band this cannot be called a signal.',
+    'state.weakValidationNote': (status: string) =>
+        `The model is “${status}”: there is no basis yet for trusting this number.`,
+    'state.noSignalNote': (band: string) =>
+        `The number sits within ±${band} points of 50% - a band derived from the measured confidence interval of this very horizon, so it is not yet distinguishable from a coin flip.`,
+
+    'evidence.label': 'Measured evidence',
+    'evidence.heading': 'Evidence',
+    'evidence.headingThisHorizon': 'Evidence for this horizon',
+    'evidence.none':
+        'No evidence has been measured for this horizon yet. Nothing measured, nothing claimed - no number here is carried over from another horizon.',
+    'evidence.inPopulation': 'This asset <strong>is</strong> in the measured population.',
+    'evidence.outOfPopulation':
+        '<strong>This evidence is not about this asset.</strong> The measured population <strong>does not include</strong> it, so every number below belongs to a different group.',
+    'evidence.scope': (count: number, level: string, from: string, to: string, period: string) =>
+        `Measured over <strong>${count}</strong> assets (${level} level), from <strong>${from}</strong> to <strong>${to}</strong>, period <strong>${period}</strong>.`,
+    'evidence.brierSkill': 'Brier skill',
+    'evidence.ciNote': (low: string, high: string, trials: number) =>
+        `(confidence interval ${low}% … ${high}%, widened for ${trials} configurations tried)`,
+    'evidence.independentSessions': 'Independent observations',
+    'evidence.isTheEvidence': '— this is the amount of evidence',
+    'evidence.scoredCount': 'Scored forecasts',
+    'evidence.scoredNotEvidence':
+        '— scored forecasts overlap along the horizon, so this is <strong>not</strong> the amount of evidence',
+    'evidence.summary': (sessions: string, assets: number, from: string, to: string) =>
+        `${sessions} independent observations · ${assets} assets, ${from} → ${to}`,
+    'evidence.binNoScores': 'no scored forecasts',
+    'evidence.binNoRate': (n: number) => `${n} scored, but no measurable rate`,
+    'evidence.binRate': (n: number, rate: string) => `${n} scored, actually went up ${rate}%`,
+    'evidence.notMeasured': 'Not measured',
+    'evidence.shortWarning': 'This evidence is not about this asset',
+    'evidence.curveAria': (filled: number, total: number) =>
+        `Calibration curve: what the model said, against how often the price actually went up. ${filled} of ${total} bins have data.`,
+    'evidence.curveCaptionTail': 'bins have data; empty bins are left empty, not joined up.',
+    'evidence.curveCaptionHead': 'The diagonal is perfect calibration.',
+
+    'probability.up': 'Up',
+    'probability.modelSays': 'The model returned:',
+    'probability.dataThrough': (session: string) => `Data through ${session}`,
+    'probability.stale': 'The data is stale',
+    'probability.model': (version: string) => `Model: ${version}`,
+    'probability.targetSession': (session: string) => `Target session: ${session}`,
+    'probability.notDetermined': 'Not yet determined',
+    'probability.seeAllHorizons': 'See all 5 horizons ↗',
+    'probability.noAbsoluteForHorizon': 'No absolute-target forecast for this horizon yet.',
+    'probability.noResultForHorizon': 'No result for this horizon yet.',
+    'probability.noForecast': 'No forecast yet',
+    'probability.noForecastTitle': 'This asset has no absolute-target forecast row yet',
+    'probability.unknownTarget': 'Unknown target',
+
+    'relative.sectionLabel': 'Against the market or the sector',
+    'relative.heading': 'Against the benchmark',
+    'relative.note':
+        'Supplementary. It does not say whether the price rises or falls, only whether it beats the benchmark.',
+
+    'model.noteValidated': 'Prospectively validated; error remains.',
+    'model.noteBaselineOnly': 'The model is no better than the historical rate of going up.',
+    'model.noteUnvalidated':
+        'There is no trustworthy prospective validation yet. A probability is not a degree of certainty.',
+
+    'table.noPrice': 'No price yet',
+    'table.noForecast': 'No forecast yet',
+    'table.notEnoughResults': 'Not enough results yet',
+    'table.staleForecast': (session: string) => `Stale forecast · ${session}`,
+    'table.stalePrice': 'The price is stale',
+    'table.watchAsset': (symbol: string) => `Watch ${symbol}`,
+    'table.unwatchAsset': (symbol: string) => `Stop watching ${symbol}`,
+
+    'load.stocks': 'Loading data…',
+    'load.chart': 'Loading the chart…',
+    'load.prices': 'Loading price data…',
+    'load.priceShort': 'Loading prices…',
+    'load.forecast': 'Loading the forecast…',
+    'load.failedData': 'Could not load the data.',
+    'load.failedPrices': 'Could not load prices.',
+    'load.failedForecast': 'Could not load the forecast.',
+    'load.failedListHtml':
+        'Could not load the list. <button type="button" class="retry-button" id="retry-stocks">Try again</button>',
+    'load.pickRangeAgain': 'Pick the session range again to retry.',
+    'workspace.savedOnDevice': 'This list is stored on this device.',
+    'workspace.watchlistEmpty':
+        'Nothing on the watchlist yet. Tap the star beside a stock to save it.',
+    'workspace.noMatch': 'No asset matches the filter.',
+    'workspace.indexPoints': 'Index points',
+    'workspace.watchlistFull': 'The watchlist holds at most 100 assets.',
+    'workspace.watchlistAdded': (symbol: string) => `Added ${symbol} to the watchlist.`,
+    'workspace.watchlistRemoved': (symbol: string) => `Removed ${symbol} from the watchlist.`,
+    'workspace.watchlistNotSaved':
+        'The browser would not store it; this choice lasts only for this session.',
+    'workspace.watching': '★ Watching',
+    'workspace.watch': '☆ Watch',
+    'workspace.watchAdded': 'Added to the watchlist.',
+    'workspace.watchRemoved': 'Removed from the watchlist.',
+    'workspace.watchNotSaved':
+        'Could not store it in the browser; this choice lasts only for this session.',
+
+    'chart.needTwoSessions': 'Fewer than two sessions',
+    'chart.needTwoSessionsLong': 'At least two price sessions are needed to draw a chart.',
+    'chart.noPriceData': 'No price data yet',
+    'chart.sessionNote': (date: string) => `Session ${date} · Adjusted price`,
+    'chart.staleSuffix': ' · The data is stale',
+    'chart.ariaLabel': (symbol: string) => `Adjusted closing price of ${symbol}`,
+    'chart.title': (symbol: string) => `Price history of ${symbol}`,
+    'chart.hoverHint': 'Hover or tap to read a single session.',
+    'chart.pointLabel': (date: string, price: string, volume: string) =>
+        `${date} · ${price} · Volume ${volume}`,
+
+    'theme.switchToDark': 'Switch to the dark theme',
+    'theme.switchToLight': 'Switch to the light theme',
+
+    'forecastTable.caption':
+        'Probability per horizon and per forecast target (absolute price, against the market, against the sector), with the target session',
+    'forecastTable.horizon': 'Horizon',
+    'forecastTable.target': 'Target',
+    'forecastTable.probability': 'Probability',
+    'forecastTable.complement': 'Complement',
+    'forecastTable.targetDate': 'Target session',
+    'forecastTable.validationAndData': 'Validation / data',
+    'forecastTable.evidence': 'Evidence (skill interval)',
+    'forecastTable.noInfo': 'No information yet',
+    'forecastTable.modelNumber': (value: string, headline: string) =>
+        `Model returned: ${value} (${headline})`,
+    'priceChart.heading': 'Market movement',
+    'priceChart.subheading': 'Adjusted closing price & volume',
+    'priceChart.sessionCountLabel': 'Sessions on the chart',
+    'priceChart.adjustedClose': 'Adjusted closing price',
+    'priceChart.sessionLine': (date: string, note: string) => `Session ${date} · ${note}`,
+    'priceChart.ariaLabel': (symbol: string) => `Adjusted price history of ${symbol}`,
+    'priceChart.title': (symbol: string) => `Adjusted closing price of ${symbol}`,
+    'priceChart.footLeft': 'Adjusted price · comparing the two most recent sessions',
+    'priceChart.footRight': '21S = 21 trading sessions',
+
+    'probabilityPanel.heading': 'The probability lens',
+    'probabilityPanel.methodLink': 'Learn how the probability is computed',
+    'probabilityPanel.subheadingPrefix': 'Chance that the price goes up over',
+    'probabilityPanel.horizonControl': 'Forecast horizon',
+    'probabilityPanel.sessionsShort': 'sessions',
+    'probabilityPanel.methodAndLimits': 'Understand the method & its limits',
+
+    'meta.defaultDescription':
+        'Research into the probability that the Vietnamese market, its sectors and its stocks go up - or do not.',
+    'meta.ogImageAlt': 'MERIX — One perspective. Many probabilities.',
+
+    'validationBanner.NOT_VALIDATED':
+        'There are not yet enough scored forecasts to say whether this model is any good. The number below is a computed result, not a validated one.',
+    'validationBanner.BASELINE_ONLY':
+        'This model is NOT better than the baseline (the historical rate of going up). There is no basis for using it instead of the baseline.',
+    'validationBanner.VALIDATED_EXPLORATORY':
+        'Validated against historical data, but that same data was looked at many times during development. There is no prospective validation yet.',
+    'validationBanner.VALIDATED_PROSPECTIVE':
+        'Prospectively validated: the forecasts were issued before the outcome was known.',
+    'validationBanner.DEGRADED':
+        'The model’s calibration has drifted outside the acceptable range. The probability below may be systematically off.',
+
+    'forecastTable.footnote':
+        '<strong>"Not up" is the complement of "up"</strong>, so it includes a flat price. It is <strong>not</strong> the probability of a fall. The <strong>"Against the market"</strong> and <strong>"Against the sector"</strong> rows answer a different question (does it beat the benchmark) and <strong>say nothing about whether the price rises or falls</strong>; do not read them as a probability of going up. The target session is an estimate in business days; the exact date depends on holidays that are not yet known, and is recorded correctly once the forecast is scored.',
 };

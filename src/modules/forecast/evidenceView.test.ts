@@ -17,6 +17,9 @@ import {
     outOfPopulationNoteHtml,
 } from './evidenceView';
 import type { HorizonEvidence, ReliabilityBin } from '@core/api/types';
+import { useTranslations } from '@core/i18n';
+
+const t = useTranslations('vi');
 
 /** Mot the trong chuoi HTML, lay theo `data-bin`. Khong dung DOM: du an khong co jsdom. */
 function binEl(html: string, bin: string): string {
@@ -62,7 +65,7 @@ function evidence(over: Partial<HorizonEvidence> = {}): HorizonEvidence {
 
 describe('duong hieu chinh', () => {
     it('o rong khong duoc noi suy', () => {
-        const html = reliabilityCurveHtml(bins({ 7: { n: 0, observedRate: null } }));
+        const html = reliabilityCurveHtml(t, bins({ 7: { n: 0, observedRate: null } }));
         expect(binEl(html, '0.7-0.8')).toContain('data-empty="true"');
     });
 
@@ -70,12 +73,13 @@ describe('duong hieu chinh', () => {
         // 0,5–0,6 va 0,7–0,8 co mau; 0,6–0,7 o giua — dung cho mot phep noi suy "cho lien net"
         // se chen vao.
         const html = reliabilityCurveHtml(
+            t,
             bins({ 5: { n: 200, observedRate: 0.57 }, 7: { n: 40, observedRate: 0.62 } }),
         );
-        const giua = binEl(html, '0.6-0.7');
-        expect(giua).toContain('data-empty="true"');
-        expect(giua).not.toContain('<circle');
-        expect(giua).not.toMatch(/data-rate="[0-9]/);
+        const middle = binEl(html, '0.6-0.7');
+        expect(middle).toContain('data-empty="true"');
+        expect(middle).not.toContain('<circle');
+        expect(middle).not.toMatch(/data-rate="[0-9]/);
         // Hai o co mau thi ngc lai: co diem va co ty le.
         expect(binEl(html, '0.5-0.6')).toContain('data-empty="false"');
         expect(binEl(html, '0.5-0.6')).toContain('<circle');
@@ -83,7 +87,7 @@ describe('duong hieu chinh', () => {
     });
 
     it('ve du MUOI o, ke ca khi khong o nao co mau', () => {
-        const html = reliabilityCurveHtml(bins());
+        const html = reliabilityCurveHtml(t, bins());
         for (let i = 0; i < 10; i += 1) {
             expect(binEl(html, `${(i / 10).toFixed(1)}-${((i + 1) / 10).toFixed(1)}`)).toContain(
                 'data-empty="true"',
@@ -95,28 +99,29 @@ describe('duong hieu chinh', () => {
 
 describe('khoi bang chung', () => {
     it('noi ro bang chung do tren nhom ma nao, lay tu du lieu chu khong phai chuoi go cung', () => {
-        const html = evidenceBlockHtml(evidence());
+        const html = evidenceBlockHtml(t, evidence());
         expect(html).toContain('100');
         expect(html).toContain('2018-01-02');
         expect(html).toContain('2020-12-31');
     });
 
     it('ma KHONG nam trong nhom da do duoc canh bao bang CHU, khong chi bang mau', () => {
-        const trong = evidenceBlockHtml(
+        const inPopulation = evidenceBlockHtml(
+            t,
             evidence({
                 population: { ...evidence().population, includesThisAsset: true },
             }),
         );
-        const ngoai = evidenceBlockHtml(evidence());
-        expect(ngoai).toContain('data-in-population="false"');
-        expect(trong).toContain('data-in-population="true"');
+        const outOfPopulation = evidenceBlockHtml(t, evidence());
+        expect(outOfPopulation).toContain('data-in-population="false"');
+        expect(inPopulation).toContain('data-in-population="true"');
         // Khac nhau bang chu doc duoc, khong chi bang mot thuoc tinh CSS.
-        expect(ngoai).toMatch(/không nằm trong|không bao gồm|không nói về/);
-        expect(trong).not.toMatch(/không nằm trong|không bao gồm|không nói về/);
+        expect(outOfPopulation).toMatch(/không nằm inPopulation|không bao gồm|không nói về/);
+        expect(inPopulation).not.toMatch(/không nằm inPopulation|không bao gồm|không nói về/);
     });
 
     it('so phien doc lap dung TRUOC so lan cham, va cau dinh chinh di LIEN voi so lan cham', () => {
-        const html = evidenceBlockHtml(evidence());
+        const html = evidenceBlockHtml(t, evidence());
         const iSessions = html.indexOf('37');
         const iScored = html.indexOf('360');
         expect(iSessions).toBeGreaterThan(-1);
@@ -133,7 +138,7 @@ describe('khoi bang chung', () => {
 
     it('o co mau nhung KHONG co ty le thi khong duoc bia ra mot ty le', () => {
         // Backend cho phep dong nay: `n > 0` nhung `avg(realized_label)` la NULL.
-        const html = reliabilityCurveHtml([
+        const html = reliabilityCurveHtml(t, [
             { pLow: 0.4, pHigh: 0.5, n: 40, observedRate: null },
             { pLow: 0.5, pHigh: 0.6, n: 10, observedRate: 0.5 },
         ]);
@@ -147,25 +152,25 @@ describe('khoi bang chung', () => {
     });
 
     it('cau canh bao gon la mot CAU, va chi hien khi biet chac la ngoai nhom', () => {
-        expect(outOfPopulationNoteHtml(false)).toMatch(/không nói về mã này/);
-        expect(outOfPopulationNoteHtml(false)).toContain('data-in-population="false"');
-        expect(outOfPopulationNoteHtml(true)).toBe('');
+        expect(outOfPopulationNoteHtml(t, false)).toMatch(/không nói về mã này/);
+        expect(outOfPopulationNoteHtml(t, false)).toContain('data-in-population="false"');
+        expect(outOfPopulationNoteHtml(t, true)).toBe('');
         // Chua biet thi khong noi chac theo chieu nao.
-        expect(outOfPopulationNoteHtml(null)).toBe('');
-        expect(outOfPopulationNoteHtml(undefined)).toBe('');
+        expect(outOfPopulationNoteHtml(t, null)).toBe('');
+        expect(outOfPopulationNoteHtml(t, undefined)).toBe('');
     });
 });
 
 describe('o bang chung cua bang nam ky han', () => {
     it('dong chua do noi la chua do, khong muon so cua dong ben canh', () => {
-        expect(evidenceCellHtml(null)).toMatch(/Chưa đo/);
+        expect(evidenceCellHtml(t, null)).toMatch(/Chưa đo/);
         // Khong mot chu so nao: mot o "chua do" mang so la mot o da muon so cua cho khac.
-        expect(evidenceCellHtml(null).replace(/[^0-9]/g, '')).toBe('');
-        expect(evidenceCellHtml(undefined)).toMatch(/Chưa đo/);
+        expect(evidenceCellHtml(t, null).replace(/[^0-9]/g, '')).toBe('');
+        expect(evidenceCellHtml(t, undefined)).toMatch(/Chưa đo/);
     });
 
     it('dong co bang chung mang khoang, so quan sat doc lap va nhom ma', () => {
-        const html = evidenceCellHtml({
+        const html = evidenceCellHtml(t, {
             ...evidence(),
             population: { ...evidence().population, includesThisAsset: true },
         });
@@ -178,7 +183,7 @@ describe('o bang chung cua bang nam ky han', () => {
     });
 
     it('dong cua mot ma ngoai nhom do mang cau canh bao ngay trong o', () => {
-        expect(evidenceCellHtml(evidence())).toMatch(/không nói về mã này/);
+        expect(evidenceCellHtml(t, evidence())).toMatch(/không nói về mã này/);
     });
 
     /**
@@ -194,14 +199,21 @@ describe('o bang chung cua bang nam ky han', () => {
             'utf8',
         );
         expect(src, 'template khong goi evidenceCellHtml').toContain('set:html={evidenceCellHtml(');
-        // Khong con mot ban markup bang chung thu hai nam trong template.
-        expect(src, 'markup bang chung viet tay da quay lai trong template').not.toMatch(
+
+        // Chi quet phan TEMPLATE, khong quet frontmatter.
+        //
+        // Frontmatter la noi doc comment cua component song, va mot doc comment giai thich dung
+        // o nay ("mot dong chua do thi noi 'Chua do'") se khop mau duoi day. Phep kiem o day noi
+        // ve MARKUP, nen no phai nhin dung phan markup — neu khong, cach duy nhat giu no xanh la
+        // khong duoc viet tai lieu, va do la mot luat sai.
+        const template = src.replace(/^---[\s\S]*?\n---\n/, '');
+        expect(template, 'markup bang chung viet tay da quay lai trong template').not.toMatch(
             /quan sát độc lập|Chưa đo|evidence-warning/,
         );
     });
 
     it('khong co bang chung thi noi la khong co, khong ve mot duong cong rong nhu that', () => {
-        const html = evidenceBlockHtml(null);
+        const html = evidenceBlockHtml(t, null);
         expect(html).toMatch(/Chưa có bằng chứng/);
         expect(html).not.toContain('<circle');
     });

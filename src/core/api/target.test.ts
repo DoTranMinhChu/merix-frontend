@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import {
     DEFAULT_HORIZON,
     TARGET_ABSOLUTE,
-    TARGET_LABELS,
+    TARGET_KEYS,
     TARGET_RELATIVE_MARKET,
     TARGET_RELATIVE_SECTOR,
     classify,
@@ -19,6 +19,10 @@ import {
     pickHorizon,
 } from './target';
 import type { HorizonEvidence, HorizonForecast } from './types';
+import { useTranslations } from '@core/i18n';
+import { targetInfo } from './target';
+
+const t = useTranslations('vi');
 
 const openapi = JSON.parse(
     readFileSync(
@@ -28,7 +32,7 @@ const openapi = JSON.parse(
 );
 
 /** Bằng chứng mẫu: khoảng skill rộng 5,4 điểm, nên dải suy ra là 0,5·√(5,4/200) ≈ 0,0821. */
-const BANG_CHUNG: HorizonEvidence = {
+const EVIDENCE: HorizonEvidence = {
     brierSkill: 4.2,
     ciLow: 1.5,
     ciHigh: 6.9,
@@ -46,8 +50,8 @@ const BANG_CHUNG: HorizonEvidence = {
     },
 };
 
-/** Dải suy từ `BANG_CHUNG` — tính lại tại chỗ, không chép một con số vào test. */
-const DAI = noSignalBand(BANG_CHUNG) as number;
+/** Dải suy từ `EVIDENCE` — tính lại tại chỗ, không chép một con số vào test. */
+const BAND = noSignalBand(EVIDENCE) as number;
 
 function h(over: Partial<HorizonForecast>): HorizonForecast {
     return {
@@ -59,7 +63,7 @@ function h(over: Partial<HorizonForecast>): HorizonForecast {
         targetDate: null,
         abstainReason: null,
         validationStatus: 'VALIDATED_PROSPECTIVE',
-        evidence: BANG_CHUNG,
+        evidence: EVIDENCE,
         ...over,
     };
 }
@@ -106,14 +110,14 @@ describe('ba trang thai hien thi phan biet duoc', () => {
         expect(
             classify(h({ validationStatus: 'VALIDATED_EXPLORATORY', probabilityUp: 0.51 })).kind,
         ).toBe('no-signal');
-        expect(classify(h({ probabilityUp: 0.5 - DAI + 0.001 })).kind).toBe('no-signal');
+        expect(classify(h({ probabilityUp: 0.5 - BAND + 0.001 })).kind).toBe('no-signal');
     });
     it('co tin hieu khi ra khoi dai, o ca hai phia', () => {
-        expect(classify(h({ probabilityUp: 0.5 + DAI + 0.01 })).kind).toBe('signal');
-        expect(classify(h({ probabilityUp: 0.5 - DAI - 0.01 })).kind).toBe('signal');
+        expect(classify(h({ probabilityUp: 0.5 + BAND + 0.01 })).kind).toBe('signal');
+        expect(classify(h({ probabilityUp: 0.5 - BAND - 0.01 })).kind).toBe('signal');
     });
     it('thieu khoang tin cay thi KHONG roi ve mot dai go cung: khong co co so', () => {
-        for (const e of [null, { ...BANG_CHUNG, ciLow: null }, { ...BANG_CHUNG, ciHigh: null }]) {
+        for (const e of [null, { ...EVIDENCE, ciLow: null }, { ...EVIDENCE, ciHigh: null }]) {
             const s = classify(h({ evidence: e, probabilityUp: 0.9 }));
             expect(s.kind).toBe('no-basis');
         }
@@ -131,14 +135,16 @@ describe('ba trang thai hien thi phan biet duoc', () => {
     });
     it('ba nhan hien thi khac nhau tung doi mot', () => {
         const a = describeHorizon(
+            t,
             h({
                 predictionStatus: 'ABSTAINED',
                 abstainReason: 'LOW_COVERAGE',
                 probabilityUp: null,
             }),
         );
-        const b = describeHorizon(h({ validationStatus: 'NOT_VALIDATED', probabilityUp: 0.58 }));
+        const b = describeHorizon(t, h({ validationStatus: 'NOT_VALIDATED', probabilityUp: 0.58 }));
         const c = describeHorizon(
+            t,
             h({ validationStatus: 'VALIDATED_EXPLORATORY', probabilityUp: 0.51 }),
         );
         expect(a.stateLabel).toMatch(/Không phát dự báo/);
@@ -150,11 +156,11 @@ describe('ba trang thai hien thi phan biet duoc', () => {
 
 describe('nhan muc tieu', () => {
     it('muc tieu tuyet doi duoc goi la xac suat tang', () => {
-        expect(describeHorizon(h({})).headline).toBe('Xác suất tăng');
+        expect(describeHorizon(t, h({})).headline).toBe('Xác suất tăng');
     });
     it('KHONG BAO GIO dung chu "tang" cho muc tieu tuong doi', () => {
-        for (const t of [TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR]) {
-            const d = describeHorizon(h({ targetDefinition: t, probabilityUp: 0.6 }));
+        for (const target of [TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR]) {
+            const d = describeHorizon(t, h({ targetDefinition: target, probabilityUp: 0.6 }));
             const all = JSON.stringify(d).toLowerCase();
             expect(all).not.toContain('tăng');
             expect(d.headline.toLowerCase()).not.toContain('xác suất tăng');
@@ -162,16 +168,16 @@ describe('nhan muc tieu', () => {
     });
     it('ba nhan khac nhau', () => {
         const names = [TARGET_ABSOLUTE, TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR].map(
-            (t) => TARGET_LABELS[t].name,
+            (target) => targetInfo(t, target).name,
         );
         expect(new Set(names).size).toBe(3);
         const css = [TARGET_ABSOLUTE, TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR].map(
-            (t) => TARGET_LABELS[t].css,
+            (target) => TARGET_KEYS[target].css,
         );
         expect(new Set(css).size).toBe(3);
     });
     it('dinh nghia muc tieu la mot dinh nghia la khong biet -> tu choi noi nang', () => {
-        const d = describeHorizon(h({ targetDefinition: 'MYSTERY' as never }));
+        const d = describeHorizon(t, h({ targetDefinition: 'MYSTERY' as never }));
         expect(JSON.stringify(d).toLowerCase()).not.toContain('xác suất tăng');
     });
 });

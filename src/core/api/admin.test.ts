@@ -5,16 +5,25 @@
  *
  * 1. `JOB_TYPES` khop `contracts/openapi.json` (sinh tu backend) — chep tay giua nhieu noi thi hai
  *    ben lech ma test van xanh.
- * 2. `duongDanAnToan` chan open redirect.
- * 3. `jobCanhBao` doc `stats` cua job THANH CONG — phat hien ADR-026.
+ * 2. `safeRedirectPath` chan open redirect.
+ * 3. `jobNeedsAttention` doc `stats` cua job THANH CONG — phat hien ADR-026.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { JOB_DESCRIPTIONS, JOB_TYPES, jobCanhBao, skillLabel, type JobRun } from './admin-types';
-import { duongDanAnToan, nguonGocHopLe } from './session';
+import {
+    JOB_TYPES,
+    jobNeedsAttention,
+    jobTypeDescription,
+    skillLabel,
+    type JobRun,
+} from './admin-types';
+import { useTranslations } from '@core/i18n';
+import { safeRedirectPath, isSameOrigin } from './session';
 
 const OPENAPI = join(import.meta.dirname, '../../../contracts/openapi.json');
+
+const t = useTranslations('vi');
 
 /**
  * Các giá trị của một schema enum trong hợp đồng sinh từ backend (`contracts/openapi.json`).
@@ -42,10 +51,16 @@ describe('JOB_TYPES', () => {
         expect([...JOB_TYPES].sort()).toEqual([...declared].sort());
     });
 
-    it('moi loai job deu co mo ta', () => {
+    it('moi loai job deu co mo ta, o moi ngon ngu', () => {
         // Mot <option> chi co ten SCREAMING_SNAKE buoc nguoi van hanh phai doan.
-        for (const t of JOB_TYPES) {
-            expect(JOB_DESCRIPTIONS[t], `thieu mo ta cho ${t}`).toBeTruthy();
+        for (const locale of ['vi', 'en'] as const) {
+            const translate = useTranslations(locale);
+            for (const jobType of JOB_TYPES) {
+                const described = jobTypeDescription(translate, jobType);
+                expect(described, `${locale} thieu mo ta cho ${jobType}`).toBeTruthy();
+                // Khoa thieu thi `t` tra `undefined`; mot mo ta bang chinh ma job la mo ta rong.
+                expect(described).not.toBe(jobType);
+            }
         }
     });
 
@@ -54,30 +69,30 @@ describe('JOB_TYPES', () => {
     });
 });
 
-describe('duongDanAnToan', () => {
+describe('safeRedirectPath', () => {
     it('nhan duong dan noi bo', () => {
-        expect(duongDanAnToan('/admin/validation')).toBe('/admin/validation');
-        expect(duongDanAnToan('/admin?x=1')).toBe('/admin?x=1');
+        expect(safeRedirectPath('/admin/validation')).toBe('/admin/validation');
+        expect(safeRedirectPath('/admin?x=1')).toBe('/admin?x=1');
     });
 
     it('chan URL tuyet doi — day la open redirect', () => {
-        expect(duongDanAnToan('https://site-gia/')).toBe('/admin');
-        expect(duongDanAnToan('http://site-gia/')).toBe('/admin');
+        expect(safeRedirectPath('https://site-gia/')).toBe('/admin');
+        expect(safeRedirectPath('http://site-gia/')).toBe('/admin');
     });
 
     it('chan `//host` — dau cheo doi cung la URL tuyet doi', () => {
         // `//evil.com` trong Location header duoc trinh duyet hieu la `https://evil.com`.
-        expect(duongDanAnToan('//site-gia/')).toBe('/admin');
+        expect(safeRedirectPath('//site-gia/')).toBe('/admin');
     });
 
     it('chan ky tu dieu khien dung de chen header', () => {
-        expect(duongDanAnToan('/admin\r\nSet-Cookie: a=b')).toBe('/admin');
-        expect(duongDanAnToan('/admin\\..\\x')).toBe('/admin');
+        expect(safeRedirectPath('/admin\r\nSet-Cookie: a=b')).toBe('/admin');
+        expect(safeRedirectPath('/admin\\..\\x')).toBe('/admin');
     });
 
     it('rong hoac null thi ve mac dinh', () => {
-        expect(duongDanAnToan(null)).toBe('/admin');
-        expect(duongDanAnToan('')).toBe('/admin');
+        expect(safeRedirectPath(null)).toBe('/admin');
+        expect(safeRedirectPath('')).toBe('/admin');
     });
 });
 
@@ -96,38 +111,42 @@ function job(over: Partial<JobRun> = {}): JobRun {
     };
 }
 
-describe('jobCanhBao', () => {
+describe('jobNeedsAttention', () => {
     it('keu lên khi job THANH CONG nhung co ma loi — ADR-026', () => {
         // Dung hinh dang cua su co that: 1.754 ma, 1.433 loi, job van SUCCEEDED.
-        const c = jobCanhBao(job({ stats: { symbols: 1754, failed: 1433, inserted: 321 } }));
+        const c = jobNeedsAttention(
+            t,
+            job({ stats: { symbols: 1754, failed: 1433, inserted: 321 } }),
+        );
         expect(c).toContain('1433');
     });
 
     it('keu lên khi moi du bao deu abstain', () => {
         // 105/105 abstain tung la mot job "thanh cong" khong ra san pham nao.
-        const c = jobCanhBao(
+        const c = jobNeedsAttention(
+            t,
             job({ jobType: 'COMPUTE_FORECAST', stats: { abstained: 105, live: 0 } }),
         );
         expect(c).toContain('abstain');
     });
 
     it('im lang khi job that su on', () => {
-        expect(jobCanhBao(job({ stats: { inserted: 4918306, failed: 0 } }))).toBeNull();
-        expect(jobCanhBao(job({ stats: { live: 2674, abstained: 105 } }))).toBeNull();
+        expect(jobNeedsAttention(t, job({ stats: { inserted: 4918306, failed: 0 } }))).toBeNull();
+        expect(jobNeedsAttention(t, job({ stats: { live: 2674, abstained: 105 } }))).toBeNull();
     });
 
     it('khong keu them khi job da FAILED', () => {
         // Trang thai FAILED da do san; mot canh bao vang ben canh chi lam nhieu.
-        expect(jobCanhBao(job({ status: 'FAILED', stats: { failed: 9 } }))).toBeNull();
+        expect(jobNeedsAttention(t, job({ status: 'FAILED', stats: { failed: 9 } }))).toBeNull();
     });
 
     it('khong co stats thi khong doan', () => {
-        expect(jobCanhBao(job({ stats: null }))).toBeNull();
+        expect(jobNeedsAttention(t, job({ stats: null }))).toBeNull();
     });
 
     it('bo qua gia tri khong phai so trong stats', () => {
         // `stats` la JSON tu do; mot chuoi o cho so khong duoc thanh "NaN ma loi".
-        expect(jobCanhBao(job({ stats: { failed: 'nhieu' } }))).toBeNull();
+        expect(jobNeedsAttention(t, job({ stats: { failed: 'nhieu' } }))).toBeNull();
     });
 });
 
@@ -149,34 +168,34 @@ describe('skillLabel', () => {
     });
 });
 
-describe('nguonGocHopLe', () => {
+describe('isSameOrigin', () => {
     const url = new URL('http://localhost:4322/admin');
     const req = (h: Record<string, string>) => new Request(url, { method: 'POST', headers: h });
 
     it('nhan Origin cung nguon', () => {
-        expect(nguonGocHopLe(req({ origin: 'http://localhost:4322' }), url)).toBe(true);
+        expect(isSameOrigin(req({ origin: 'http://localhost:4322' }), url)).toBe(true);
     });
 
     it('tu choi Origin khac nguon', () => {
         // Do duoc truoc khi co ham nay: POST nay di qua va chay handler.
-        expect(nguonGocHopLe(req({ origin: 'https://site-gia.example' }), url)).toBe(false);
+        expect(isSameOrigin(req({ origin: 'https://site-gia.example' }), url)).toBe(false);
     });
 
     it('tu choi cung host khac cong hoac khac scheme', () => {
         // `url.origin` gom ca scheme va cong, nen hai truong hop nay khac nguon.
-        expect(nguonGocHopLe(req({ origin: 'http://localhost:4321' }), url)).toBe(false);
-        expect(nguonGocHopLe(req({ origin: 'https://localhost:4322' }), url)).toBe(false);
+        expect(isSameOrigin(req({ origin: 'http://localhost:4321' }), url)).toBe(false);
+        expect(isSameOrigin(req({ origin: 'https://localhost:4322' }), url)).toBe(false);
     });
 
     it('dung Referer khi khong co Origin', () => {
-        expect(nguonGocHopLe(req({ referer: 'http://localhost:4322/admin' }), url)).toBe(true);
-        expect(nguonGocHopLe(req({ referer: 'https://site-gia.example/x' }), url)).toBe(false);
+        expect(isSameOrigin(req({ referer: 'http://localhost:4322/admin' }), url)).toBe(true);
+        expect(isSameOrigin(req({ referer: 'https://site-gia.example/x' }), url)).toBe(false);
     });
 
     it('Origin co mat thi KHONG xet Referer nua', () => {
         // Neu khong, mot Origin xau kem mot Referer dep se di qua.
         expect(
-            nguonGocHopLe(
+            isSameOrigin(
                 req({ origin: 'https://site-gia.example', referer: 'http://localhost:4322/admin' }),
                 url,
             ),
@@ -184,10 +203,10 @@ describe('nguonGocHopLe', () => {
     });
 
     it('khong co ca hai thi tu choi', () => {
-        expect(nguonGocHopLe(req({}), url)).toBe(false);
+        expect(isSameOrigin(req({}), url)).toBe(false);
     });
 
     it('Referer rac thi tu choi, khong nem loi', () => {
-        expect(nguonGocHopLe(req({ referer: 'khong-phai-url' }), url)).toBe(false);
+        expect(isSameOrigin(req({ referer: 'khong-phai-url' }), url)).toBe(false);
     });
 });

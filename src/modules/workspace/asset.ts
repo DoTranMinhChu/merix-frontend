@@ -2,6 +2,9 @@ import type { ForecastResponse } from '@core/api/types';
 import { readWatchlist, type MarketSeries } from '@core/api/market';
 import { getData, renderChart, renderProbability, toast } from './charts';
 import { DEFAULT_HORIZON } from '@core/api/target';
+import { clientTranslations } from '@core/i18n';
+
+const t = clientTranslations();
 const root = document.querySelector<HTMLElement>('#asset-workspace');
 if (root) {
     const initial = JSON.parse(root.dataset.initial!) as {
@@ -32,7 +35,7 @@ if (root) {
                 b.classList.toggle('active', b === button);
                 b.setAttribute('aria-pressed', String(b === button));
             });
-            renderChart(null, 'Đang tải giá…');
+            renderChart(null, t('load.priceShort'));
             try {
                 const series = await getData<MarketSeries>(
                     'series',
@@ -44,7 +47,7 @@ if (root) {
                 if (!current.signal.aborted)
                     renderChart(
                         null,
-                        error instanceof Error ? error.message : 'Không tải được giá.',
+                        error instanceof Error ? error.message : t('load.failedPrices'),
                     );
             }
         }),
@@ -57,7 +60,7 @@ if (root) {
     function update() {
         if (button) {
             const active = saved.includes(initial.symbol);
-            button.textContent = active ? '★ Đang theo dõi' : '☆ Theo dõi';
+            button.textContent = active ? t('workspace.watching') : t('workspace.watch');
             button.setAttribute('aria-pressed', String(active));
         }
     }
@@ -65,15 +68,15 @@ if (root) {
     button?.addEventListener('click', () => {
         const active = saved.includes(initial.symbol);
         if (!active && saved.length >= 100) {
-            toast('Danh sách theo dõi tối đa 100 mã.');
+            toast(t('workspace.watchlistFull'));
             return;
         }
         saved = active ? saved.filter((s) => s !== initial.symbol) : [...saved, initial.symbol];
         try {
             localStorage.setItem('merix-watchlist', JSON.stringify(saved));
-            toast(active ? 'Đã bỏ theo dõi.' : 'Đã thêm vào danh sách theo dõi.');
+            toast(active ? t('workspace.watchRemoved') : t('workspace.watchAdded'));
         } catch {
-            toast('Không lưu được trên trình duyệt; lựa chọn chỉ có trong phiên này.');
+            toast(t('workspace.watchNotSaved'));
         }
         update();
         window.dispatchEvent(new Event('merix-watchlist'));

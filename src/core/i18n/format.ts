@@ -30,6 +30,23 @@ export function formatDecimal(locale: Locale, value: number, digits = 2): string
 }
 
 /**
+ * Số thập phân với **đúng** `digits` chữ số, kể cả khi phần lẻ là 0.
+ *
+ * Khác [`formatDecimal`] ở chỗ nó không rút gọn: một cột số đo xếp thẳng hàng chỉ thẳng hàng khi
+ * mọi ô có cùng số chữ số. `12,3` và `12,30` nằm cạnh nhau trong cùng một cột là một bảng khó
+ * đọc, và với một khoảng tin cậy thì nó còn gợi ý sai về độ chính xác.
+ *
+ * `null`/`undefined`/`NaN` trả về `em dash`: không có số thì nói là không có, không in `0,00`.
+ */
+export function formatFixed(locale: Locale, value: number | null | undefined, digits = 2): string {
+    if (value === null || value === undefined || !Number.isFinite(value)) return '—';
+    return value.toLocaleString(intlTag(locale), {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+    });
+}
+
+/**
  * Phần trăm từ một tỷ lệ (`0.0734` → `7,3%`).
  *
  * Nhân 100 ở đây chứ không ở chỗ gọi: nửa số chỗ gọi quên nhân là một lớp lỗi có thật, và nó

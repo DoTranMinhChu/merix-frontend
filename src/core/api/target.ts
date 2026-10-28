@@ -24,14 +24,16 @@ import type {
     TargetDefinition,
     ValidationStatus,
 } from './types';
-import { ABSTAIN_LABELS, VALIDATION_LABELS } from './types';
+import { abstainLabel, validationLabel } from './types';
 import { percent } from './market';
+import type { Translate } from '@core/i18n';
+import { formatDecimal } from '@core/i18n/format';
 
 /**
  * Ba gia tri cua `targetDefinition`.
  *
  * Hop dong (`contracts/openapi.json`, sinh tu backend) nay khai chung thanh mot `enum`, nen
- * `types.test.ts` doi chieu DUNG ba hang nay VA cac khoa cua `TARGET_LABELS` voi enum do. TypeScript
+ * `types.test.ts` doi chieu DUNG ba hang nay VA cac khoa cua `TARGET_KEYS` voi enum do. TypeScript
  * khong suy duoc kieu literal tu mot file JSON nhap vao, nen day van la ba literal viet tay — nhung
  * chung khong con co the troi ma khong ai thay.
  */
@@ -173,41 +175,34 @@ export interface TargetInfo {
     css: 'target-absolute' | 'target-market' | 'target-sector' | 'target-unknown';
 }
 
-export const TARGET_LABELS: Record<TargetDefinition, TargetInfo> = {
-    LOG_RETURN_ABSOLUTE_TOTAL_RETURN: {
-        name: 'Giá tuyệt đối',
-        question: 'Giá có tăng không?',
-        headline: 'Xác suất tăng',
-        complement: 'Không tăng',
-        css: 'target-absolute',
-    },
-    LOG_RETURN_RELATIVE_TO_MARKET: {
-        name: 'So với thị trường',
-        question: 'Có vượt thị trường không?',
-        headline: 'Xác suất vượt thị trường',
-        complement: 'Không vượt thị trường',
-        css: 'target-market',
-    },
-    LOG_RETURN_RELATIVE_TO_SECTOR: {
-        name: 'So với ngành',
-        question: 'Có vượt ngành không?',
-        headline: 'Xác suất vượt ngành',
-        complement: 'Không vượt ngành',
-        css: 'target-sector',
-    },
-};
+/**
+ * Mỗi mục tiêu: tiền tố khoá dịch, cộng lớp CSS.
+ *
+ * Ở đây **không có chữ hiển thị nào** (ADR-035). Bốn nhãn của một mục tiêu nằm trong catalog
+ * dưới `target.<tên>.{name,question,headline,complement}`, và `targetInfo` dựng chúng bằng một
+ * literal type — nên thiếu một khoá là lỗi `astro check`, không phải chuỗi rỗng lúc chạy.
+ */
+export const TARGET_KEYS = {
+    LOG_RETURN_ABSOLUTE_TOTAL_RETURN: { prefix: 'target.absolute', css: 'target-absolute' },
+    LOG_RETURN_RELATIVE_TO_MARKET: { prefix: 'target.market', css: 'target-market' },
+    LOG_RETURN_RELATIVE_TO_SECTOR: { prefix: 'target.sector', css: 'target-sector' },
+} as const satisfies Record<TargetDefinition, { prefix: string; css: TargetInfo['css'] }>;
 
-/** Dinh nghia la (backend them engine moi ma giao dien chua biet): noi that, khong doan. */
-const TARGET_UNKNOWN: TargetInfo = {
-    name: 'Mục tiêu chưa rõ',
-    question: 'Chưa rõ con số này trả lời câu hỏi nào',
-    headline: 'Xác suất (mục tiêu chưa rõ)',
-    complement: 'Phần bù',
-    css: 'target-unknown',
-};
+/** Định nghĩa lạ (backend thêm engine mới mà giao diện chưa biết): nói thật, không đoán. */
+const TARGET_UNKNOWN = { prefix: 'target.unknown', css: 'target-unknown' } as const;
 
-export function targetInfo(t: string): TargetInfo {
-    return (TARGET_LABELS as Record<string, TargetInfo | undefined>)[t] ?? TARGET_UNKNOWN;
+export function targetInfo(t: Translate, definition: string): TargetInfo {
+    const k =
+        (TARGET_KEYS as Record<string, (typeof TARGET_KEYS)[TargetDefinition] | undefined>)[
+            definition
+        ] ?? TARGET_UNKNOWN;
+    return {
+        name: t(`${k.prefix}.name`),
+        question: t(`${k.prefix}.question`),
+        headline: t(`${k.prefix}.headline`),
+        complement: t(`${k.prefix}.complement`),
+        css: k.css,
+    };
 }
 
 /**
@@ -313,29 +308,30 @@ export interface HorizonView {
 }
 
 export function describeHorizon(
+    t: Translate,
     f: ForecastLike,
     fallbackValidation?: ValidationStatus,
 ): HorizonView {
-    const target = targetInfo(f.targetDefinition);
+    const target = targetInfo(t, f.targetDefinition);
     const state = classify(f, fallbackValidation);
     const validation = f.validationStatus ?? fallbackValidation ?? 'NOT_VALIDATED';
     let stateLabel = '';
     let stateNote = '';
     switch (state.kind) {
         case 'refused':
-            stateLabel = 'Không phát dự báo';
-            stateNote = state.reason ? ABSTAIN_LABELS[state.reason] : 'Không rõ lý do';
+            stateLabel = t('state.refused');
+            stateNote = abstainLabel(t, state.reason);
             break;
         case 'no-basis':
-            stateLabel = 'Chưa có cơ sở';
+            stateLabel = t('state.noBasis');
             stateNote =
                 state.why === 'khong-suy-duoc-dai'
-                    ? 'Chưa đo được khoảng tin cậy cho kỳ hạn này, nên chưa biết con số phải lệch bao nhiêu khỏi 50% mới đáng kể. Không có dải thì không gọi được đây là tín hiệu.'
-                    : `Mô hình ở trạng thái “${VALIDATION_LABELS[validation]}”: chưa có cơ sở để tin con số này.`;
+                    ? t('state.noBandNote')
+                    : t('state.weakValidationNote', validationLabel(t, validation));
             break;
         case 'no-signal':
-            stateLabel = 'Không có tín hiệu';
-            stateNote = `Con số nằm trong vùng ±${(state.band * 100).toFixed(1).replace('.', ',')} điểm quanh 50% — dải suy từ khoảng tin cậy đo được của chính kỳ hạn này, nên chưa phân biệt được với tung đồng xu.`;
+            stateLabel = t('state.noSignal');
+            stateNote = t('state.noSignalNote', formatDecimal(t.locale, state.band * 100, 1));
             break;
         case 'signal':
             break;

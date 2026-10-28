@@ -1,9 +1,15 @@
 /**
- * Dung HTML cho khoi xac suat. Thuan chuoi: khong cham DOM, nen chay duoc o ca may chu
- * (`Probability.astro`) lan trinh duyet (`charts.ts`) va test duoc bang gia tri cu the.
+ * Dựng HTML cho khối xác suất. Thuần chuỗi: không chạm DOM, nên chạy được ở cả máy chủ
+ * (`Probability.astro`) lẫn trình duyệt (`charts.ts`) và test được bằng giá trị cụ thể.
  *
- * Muc tieu TUYET DOI la khung chinh. Muc tieu tuong doi chi hien trong khoi `relative-block`
- * rieng, voi huy hieu rieng — khong bao gio duoi chu "xac suat tang". Xem `core/api/target.ts`.
+ * Mục tiêu TUYỆT ĐỐI là khung chính. Mục tiêu tương đối chỉ hiện trong khối `relative-block`
+ * riêng, với huy hiệu riêng — không bao giờ dưới chữ "xác suất tăng". Xem `core/api/target.ts`.
+ *
+ * # Vì sao mọi hàm ở đây nhận `t`
+ *
+ * Chúng dựng chữ người dùng đọc, nên chúng là một phần của giao diện chứ không phải một tiện ích
+ * thuần tuý. Giữ `t` ở tham số đầu — thay vì đọc một locale toàn cục — làm chúng vẫn test được
+ * bằng một catalog cụ thể, và làm `astro check` chỉ ra ngay chỗ nào quên.
  */
 import { evidenceBlockHtml, outOfPopulationNoteHtml } from '../forecast/evidenceView';
 import { escapeHtml as e, percent, stale, type SnapshotForecast } from '../../core/api/market';
@@ -15,38 +21,39 @@ import {
     type HorizonView,
 } from '../../core/api/target';
 import {
-    VALIDATION_LABELS,
+    validationLabel,
     type ForecastResponse,
     type HorizonForecast,
     type ValidationStatus,
 } from '../../core/api/types';
+import type { Translate } from '../../core/i18n';
 
 const badge = (v: HorizonView) =>
     `<span class="target-badge ${v.target.css}" title="${e(v.target.question)}">${e(v.target.name)}</span>`;
 
-function gauge(p: number, v: HorizonView) {
-    return `<div class="probability-gauge"><svg viewBox="0 0 250 145" aria-hidden="true"><path d="M25 125 A100 100 0 0 1 225 125" class="gauge-track"/><path d="M25 125 A100 100 0 0 1 225 125" class="gauge-value" pathLength="100" stroke-dasharray="${p * 100} 100"/><text x="18" y="144">0%</text><text x="209" y="144">100%</text></svg><div><span>${percent(p)}</span><small>${e(v.headline)}</small></div></div><div class="probability-breakdown"><span>Tăng <strong>${percent(p)}</strong></span><span>${e(v.complementLabel)} <strong>${e(v.complementText ?? '—')}</strong></span></div>`;
+function gauge(t: Translate, p: number, v: HorizonView) {
+    return `<div class="probability-gauge"><svg viewBox="0 0 250 145" aria-hidden="true"><path d="M25 125 A100 100 0 0 1 225 125" class="gauge-track"/><path d="M25 125 A100 100 0 0 1 225 125" class="gauge-value" pathLength="100" stroke-dasharray="${p * 100} 100"/><text x="18" y="144">0%</text><text x="209" y="144">100%</text></svg><div><span>${percent(p)}</span><small>${e(v.headline)}</small></div></div><div class="probability-breakdown"><span>${e(t('probability.up'))} <strong>${percent(p)}</strong></span><span>${e(v.complementLabel)} <strong>${e(v.complementText ?? '—')}</strong></span></div>`;
 }
 
-/** Khung chinh cua mot dong, theo trang thai. Chi goi cho muc tieu TUYET DOI (dong ho noi "Tang"). */
-function mainBlock(h: HorizonForecast, fallback: ValidationStatus): string {
-    const v = describeHorizon(h, fallback);
+/** Khung chính của một dòng, theo trạng thái. Chỉ gọi cho mục tiêu TUYỆT ĐỐI (đồng hồ nói "Tăng"). */
+function mainBlock(t: Translate, h: HorizonForecast, fallback: ValidationStatus): string {
+    const v = describeHorizon(t, h, fallback);
     switch (v.state.kind) {
         case 'signal':
-            return gauge(h.probabilityUp!, v);
+            return gauge(t, h.probabilityUp!, v);
         case 'refused':
             return `<p class="panel-empty state-refused"><strong>${e(v.stateLabel)}</strong><br>${e(v.stateNote)}</p>`;
         default:
-            // Co con so nhung khong duoc de no trong nhu mot du bao: khong dong ho, so lam mo.
-            return `<div class="state-block state-${v.state.kind}"><strong>${e(v.stateLabel)}</strong><p>${e(v.stateNote)}</p><small>Con số mô hình trả ra: <span class="state-number">${e(v.valueText ?? '—')}</span> (${e(v.headline.toLowerCase())})</small></div>`;
+            // Có con số nhưng không được để nó trông như một dự báo: không đồng hồ, số làm mờ.
+            return `<div class="state-block state-${v.state.kind}"><strong>${e(v.stateLabel)}</strong><p>${e(v.stateNote)}</p><small>${e(t('probability.modelSays'))} <span class="state-number">${e(v.valueText ?? '—')}</span> (${e(v.headline.toLowerCase())})</small></div>`;
     }
 }
 
-function relativeBlock(rows: HorizonForecast[], fallback: ValidationStatus): string {
+function relativeBlock(t: Translate, rows: HorizonForecast[], fallback: ValidationStatus): string {
     if (!rows.length) return '';
     const items = rows
         .map((h) => {
-            const v = describeHorizon(h, fallback);
+            const v = describeHorizon(t, h, fallback);
             const body =
                 v.state.kind === 'signal'
                     ? `${e(v.headline)} <strong>${e(v.valueText ?? '—')}</strong>`
@@ -54,22 +61,23 @@ function relativeBlock(rows: HorizonForecast[], fallback: ValidationStatus): str
             return `<li class="target-row state-${v.state.kind}">${badge(v)}<span>${body}</span></li>`;
         })
         .join('');
-    return `<section class="relative-block" aria-label="So với thị trường hoặc ngành"><h3>So với đối chiếu</h3><p class="muted">Thông tin bổ sung. Không cho biết giá lên hay xuống, chỉ cho biết có vượt đối chiếu hay không.</p><ul>${items}</ul></section>`;
+    return `<section class="relative-block" aria-label="${e(t('relative.sectionLabel'))}"><h3>${e(t('relative.heading'))}</h3><p class="muted">${e(t('relative.note'))}</p><ul>${items}</ul></section>`;
 }
 
-function modelNote(validation: ValidationStatus): string {
+function modelNote(t: Translate, validation: ValidationStatus): string {
     return validation === 'VALIDATED_PROSPECTIVE'
-        ? 'Đã kiểm chứng tiến cứu; vẫn có sai số.'
+        ? t('model.noteValidated')
         : validation === 'BASELINE_ONLY'
-          ? 'Mô hình không tốt hơn tần suất tăng trong quá khứ.'
-          : 'Chưa có bằng chứng kiểm chứng tiến cứu đáng tin cậy. Xác suất không phải mức độ chắc chắn.';
+          ? t('model.noteBaselineOnly')
+          : t('model.noteUnvalidated');
 }
 
 /**
- * Noi dung `#probability-body`. `forecast = null` kem `error` la trang thai dang tai / loi.
- * `withDetailLink`: them lien ket "Xem du 5 ky han" (trang tong quan co, trang chi tiet khong).
+ * Nội dung `#probability-body`. `forecast = null` kèm `error` là trạng thái đang tải / lỗi.
+ * `withDetailLink`: thêm liên kết "Xem đủ 5 kỳ hạn" (trang tổng quan có, trang chi tiết không).
  */
 export function probabilityBodyHtml(
+    t: Translate,
     forecast: ForecastResponse | null,
     horizon: number,
     error?: string,
@@ -79,51 +87,64 @@ export function probabilityBodyHtml(
     const fallback = forecast?.validationStatus ?? 'NOT_VALIDATED';
     let html: string;
     if (abs) {
-        const v = describeHorizon(abs, fallback);
-        // Bang chung di NGAY SAU con so, trong cung mot khoi, truoc moi thu khac. Bản thiết kế
-        // §10: canh con so, khong o trang khac — va khong o cuoi trang, noi khong ai cuon toi.
-        html = `<p class="target-line">${badge(v)}<small>${e(v.target.question)}</small></p>${mainBlock(abs, fallback)}${evidenceBlockHtml(abs.evidence)}`;
+        const v = describeHorizon(t, abs, fallback);
+        // Bằng chứng đi NGAY SAU con số, trong cùng một khối, trước mọi thứ khác. Bản thiết kế
+        // §10: cạnh con số, không ở trang khác — và không ở cuối trang, nơi không ai cuộn tới.
+        html = `<p class="target-line">${badge(v)}<small>${e(v.target.question)}</small></p>${mainBlock(t, abs, fallback)}${evidenceBlockHtml(t, abs.evidence)}`;
     } else {
-        html = `<p class="panel-empty">${e(error ?? (forecast ? 'Chưa có dự báo tuyệt đối cho kỳ hạn này.' : 'Chưa có kết quả cho kỳ hạn này.'))}</p>`;
+        const fallbackText = forecast
+            ? t('probability.noAbsoluteForHorizon')
+            : t('probability.noResultForHorizon');
+        html = `<p class="panel-empty">${e(error ?? fallbackText)}</p>`;
     }
     if (!forecast) return html;
-    html += relativeBlock(relativeHorizons(forecast.horizons, horizon), fallback);
+    html += relativeBlock(t, relativeHorizons(forecast.horizons, horizon), fallback);
     const validation = abs?.validationStatus ?? forecast.validationStatus;
     const through = abs?.dataThrough ?? forecast.dataThrough;
     const old = stale(through) || abs?.predictionStatus === 'STALE';
-    html += `<div class="model-note"><div><strong>${e(VALIDATION_LABELS[validation])}</strong><p>${e(modelNote(validation))}</p></div></div><p class="probability-meta">Dữ liệu tới ${e(through)}${old ? ' · Dữ liệu đã cũ' : ''}<br>Mô hình: ${e(abs?.modelVersion ?? forecast.modelVersion)}<br>Phiên đích: ${e(abs?.targetDate ?? 'Chưa xác định')}${withDetailLink ? `<br><a href="/asset/${encodeURIComponent(forecast.asset.symbol)}">Xem đủ 5 kỳ hạn ↗</a>` : ''}</p>`;
+    const detailLink = withDetailLink
+        ? `<br><a href="/asset/${encodeURIComponent(forecast.asset.symbol)}">${e(t('probability.seeAllHorizons'))}</a>`
+        : '';
+    html +=
+        `<div class="model-note"><div><strong>${e(validationLabel(t, validation))}</strong>` +
+        `<p>${e(modelNote(t, validation))}</p></div></div>` +
+        `<p class="probability-meta">${e(t('probability.dataThrough', through))}` +
+        `${old ? ` · ${e(t('probability.stale'))}` : ''}<br>` +
+        `${e(t('probability.model', abs?.modelVersion ?? forecast.modelVersion))}<br>` +
+        `${e(t('probability.targetSession', abs?.targetDate ?? t('probability.notDetermined')))}` +
+        `${detailLink}</p>`;
     return html;
 }
 
 /**
- * O xac suat gon (hang co phieu, the thi truong, o nganh). `snapshot` chi mang muc tieu tuyet
- * doi; neu backend tra muc tieu khac thi KHONG hien con so — thà trong con hon sai nhan.
+ * Ô xác suất gọn (hàng cổ phiếu, thẻ thị trường, ô ngành). `snapshot` chỉ mang mục tiêu tuyệt
+ * đối; nếu backend trả mục tiêu khác thì KHÔNG hiện con số — thà trống còn hơn sai nhãn.
  */
-export function compactProbabilityHtml(f: SnapshotForecast | null): string {
-    // Hai trang thai ma backend giu rieng: khong co dong tuyet doi (null) khac voi dong bi tu choi.
-    // Khac nhau bang CHU (mau khong phai su khac biet ma nguoi doc goi ten duoc).
+export function compactProbabilityHtml(t: Translate, f: SnapshotForecast | null): string {
+    // Hai trạng thái mà backend giữ riêng: không có dòng tuyệt đối (null) khác với dòng bị từ
+    // chối. Khác nhau bằng CHỮ (màu không phải sự khác biệt mà người đọc gọi tên được).
     if (!f) {
-        return '<span class="state-label state-none" title="Chưa có dòng dự báo tuyệt đối cho tài sản này">Chưa có dự báo</span>';
+        return `<span class="state-label state-none" title="${e(t('probability.noForecastTitle'))}">${e(t('probability.noForecast'))}</span>`;
     }
     if (f.targetDefinition !== TARGET_ABSOLUTE) {
-        return '<span class="state-label state-refused">Không rõ mục tiêu</span>';
+        return `<span class="state-label state-refused">${e(t('probability.unknownTarget'))}</span>`;
     }
-    const v = describeHorizon(f);
-    // Ban thiet ke §10: bang chung nam CANH con so — ke ca o day, noi con so chi rong mot o bang.
+    const v = describeHorizon(t, f);
+    // Bản thiết kế §10: bằng chứng nằm CẠNH con số — kể cả ở đây, nơi con số chỉ rộng một ô bảng.
     //
-    // Nguoi chu quet danh sach TRUOC, va hanh dong theo mot luat duy nhat ("bo qua duoi 70%, can
-    // nhac tren 70%"). Mot ma nho doc 72% o day ma khong co dau hieu gi la mot quyet dinh da
-    // xong truoc khi trang chi tiet kip noi "bang chung do tren nhom ma khac".
+    // Người chủ quét danh sách TRƯỚC, và hành động theo một luật duy nhất ("bỏ qua dưới 70%, cân
+    // nhắc trên 70%"). Một mã nhỏ đọc 72% ở đây mà không có dấu hiệu gì là một quyết định đã
+    // xong trước khi trang chi tiết kịp nói "bằng chứng đo trên nhóm mã khác".
     //
-    // Snapshot khong cho noi ca nhom (mot luot goi toi 100 dong), nhung no cho mot co — va cai
-    // co do o day thanh mot CAU, khong phai mot mau.
-    const canh_bao = outOfPopulationNoteHtml(f.evidence?.includesThisAsset);
+    // Snapshot không chở nổi cả nhóm (một lượt gọi tới 100 dòng), nhưng nó chở một cờ — và cái
+    // cờ đó ở đây thành một CÂU, không phải một màu.
+    const warning = outOfPopulationNoteHtml(t, f.evidence?.includesThisAsset);
     switch (v.state.kind) {
         case 'refused':
             return `<span class="state-label state-refused" title="${e(v.stateNote)}">${e(v.stateLabel)}</span><small class="state-number">${e(v.stateNote)}</small>`;
         case 'signal':
-            return `<strong class="table-probability${f.probabilityUp! < 0.5 ? ' negative' : ''}">${e(v.valueText ?? '—')}</strong>${canh_bao}`;
+            return `<strong class="table-probability${f.probabilityUp! < 0.5 ? ' negative' : ''}">${e(v.valueText ?? '—')}</strong>${warning}`;
         default:
-            return `<span class="state-label state-${v.state.kind}">${e(v.stateLabel)}</span><small class="state-number">${e(v.valueText ?? '—')}</small>${canh_bao}`;
+            return `<span class="state-label state-${v.state.kind}">${e(v.stateLabel)}</span><small class="state-number">${e(v.valueText ?? '—')}</small>${warning}`;
     }
 }

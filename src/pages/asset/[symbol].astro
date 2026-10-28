@@ -3,7 +3,7 @@ import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, useTranslations } from '@core/i18n';
 import { apiGet } from '@core/api/client';
 import type { ForecastResponse } from '@core/api/types';
-import { LEVEL_LABELS } from '@core/api/types';
+import { levelLabel } from '@core/api/types';
 import type { MarketSeries } from '@core/api/market';
 import { stale } from '@core/api/market';
 import PriceChart from '@modules/workspace/PriceChart.astro';
@@ -42,7 +42,7 @@ const notReady = res.kind === 'error' && res.code === 'FORECAST_NOT_READY';
                     {forecast &&
                         t(
                             'asset.subtitle',
-                            LEVEL_LABELS[forecast.asset.level],
+                            levelLabel(t, forecast.asset.level),
                             forecast.asset.exchange ?? t('home.indexLabel'),
                         )}
                 </p>

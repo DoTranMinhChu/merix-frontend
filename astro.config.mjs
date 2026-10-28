@@ -32,6 +32,8 @@ export default defineConfig({
     vite: {
         plugins: [tailwindcss()],
         resolve: {
+            // `vitest.config.ts` dựng cấu hình của nó từ chính file này qua `getViteConfig`,
+            // nên bí danh chỉ khai một lần và test resolve giống hệt ứng dụng.
             alias: {
                 '@': '/src',
                 '@core': '/src/core',

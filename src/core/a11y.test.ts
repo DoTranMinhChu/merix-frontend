@@ -134,13 +134,13 @@ describe('a11y tĩnh trong source .astro', () => {
         //
         // Khớp theo *ý nghĩa*, không theo nguyên văn: kiểu nháy và chỗ xuống dòng là việc của
         // Prettier, còn ràng buộc a11y thì không đổi khi định dạng đổi. Bản trước khớp
-        // `aria-describedby={loi ? "loi-dang-nhap"` nguyên văn nên đỏ ngay lần chạy Prettier đầu
+        // `aria-describedby={error ? "login-error"` nguyên văn nên đỏ ngay lần chạy Prettier đầu
         // tiên, trong khi markup vẫn đúng y nguyên.
-        const idThongBao = 'loi-dang-nhap';
-        const moTaBoi = new RegExp(String.raw`aria-describedby=\{[^}]*['"]${idThongBao}['"]`, 'g');
+        const messageId = 'login-error';
+        const moTaBoi = new RegExp(String.raw`aria-describedby=\{[^}]*['"]${messageId}['"]`, 'g');
         expect((s.match(moTaBoi) ?? []).length).toBe(2);
         expect((s.match(/aria-invalid=/g) ?? []).length).toBe(2);
-        expect(s).toMatch(new RegExp(String.raw`id=['"]${idThongBao}['"]`));
+        expect(s).toMatch(new RegExp(String.raw`id=['"]${messageId}['"]`));
     });
 
     it('viền của ô nhập dùng màu đạt 3:1, không dùng màu viền trang trí', () => {

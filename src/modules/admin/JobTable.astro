@@ -9,14 +9,16 @@
  *
  * Nen bang nay doc `stats` thay nguoi dung va keu lên: mot dong xanh co canh bao vang ben canh.
  */
-import { jobCanhBao, STATUS_LABELS, type JobRun } from '@core/api/admin';
+import { jobNeedsAttention, jobStatusLabel, type JobRun } from '@core/api/admin';
+import { useTranslations } from '@core/i18n';
 
 interface Props {
     jobs: JobRun[];
 }
 const { jobs } = Astro.props;
+const t = useTranslations(Astro.locals.locale);
 
-const MAU: Record<JobRun['status'], string> = {
+const STATUS_COLOUR: Record<JobRun['status'], string> = {
     PENDING: 'text-[var(--color-muted)]',
     RUNNING: 'text-[var(--color-warn)]',
     SUCCEEDED: 'text-[var(--color-up)]',
@@ -24,8 +26,8 @@ const MAU: Record<JobRun['status'], string> = {
     CANCELLED: 'text-[var(--color-muted)]',
 };
 
-/** `2026-10-20T09:15:00Z` -> `20/10 09:15`. Chuoi ISO day du khong doc duoc bang mat. */
-function gio(iso: string | null): string {
+/** `2026-10-20T09:15:00Z` -> `20/10 09:15`. Chuỗi ISO đầy đủ không đọc được bằng mắt. */
+function clockTime(iso: string | null): string {
     if (!iso) return '—';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
@@ -33,94 +35,112 @@ function gio(iso: string | null): string {
     return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-/** Thoi gian chay, tinh tu `startedAt`. Job chua chay thi khong co gi de do. */
-function thoiLuong(j: JobRun): string {
+/** Thời gian chạy, tính từ `startedAt`. Job chưa chạy thì không có gì để đo. */
+function duration(j: JobRun): string {
     if (!j.startedAt) return '—';
-    const tu = new Date(j.startedAt).getTime();
-    const den = j.finishedAt ? new Date(j.finishedAt).getTime() : Date.now();
-    const giay = Math.round((den - tu) / 1000);
-    if (!Number.isFinite(giay) || giay < 0) return '—';
-    if (giay < 60) return `${giay}s`;
-    if (giay < 3600) return `${Math.floor(giay / 60)}m${String(giay % 60).padStart(2, '0')}s`;
-    return `${Math.floor(giay / 3600)}h${String(Math.floor((giay % 3600) / 60)).padStart(2, '0')}m`;
+    const from = new Date(j.startedAt).getTime();
+    const to = j.finishedAt ? new Date(j.finishedAt).getTime() : Date.now();
+    const seconds = Math.round((to - from) / 1000);
+    if (!Number.isFinite(seconds) || seconds < 0) return '—';
+    if (seconds < 60) return `${seconds}s`;
+    if (seconds < 3600)
+        return `${Math.floor(seconds / 60)}m${String(seconds % 60).padStart(2, '0')}s`;
+    return `${Math.floor(seconds / 3600)}h${String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')}m`;
 }
 
-/** Vai so dang chu y trong `stats`, de khong phai mo JSON ra doc. */
-function tomTat(j: JobRun): string | null {
+/**
+ * Vài số đáng chú ý trong `stats`, để không phải mở JSON ra đọc.
+ *
+ * Các khoá này là **tên trường của backend**, không phải chữ hiển thị: `inserted=1754` đọc được
+ * ở mọi ngôn ngữ, và dịch chúng sẽ cắt đứt sợi dây giữa màn hình này và `stats` trong DB.
+ */
+function statsSummary(j: JobRun): string | null {
     if (!j.stats) return null;
-    const uu = ['inserted', 'updated', 'live', 'abstained', 'evaluated', 'symbols', 'rows'];
-    const phan = uu
+    const interesting = [
+        'inserted',
+        'updated',
+        'live',
+        'abstained',
+        'evaluated',
+        'symbols',
+        'rows',
+    ];
+    const parts = interesting
         .filter((k) => typeof j.stats?.[k] === 'number')
         .map((k) => `${k}=${j.stats?.[k] as number}`);
-    return phan.length > 0 ? phan.join(' ') : null;
+    return parts.length > 0 ? parts.join(' ') : null;
 }
 ---
 
 {jobs.length === 0 ? (
-    <p class="text-sm text-[var(--color-muted)]">Chưa có lần chạy job nào.</p>
+    <p class="text-sm text-[var(--color-muted)]">{t('jobTable.empty')}</p>
 ) : (
     <table class="w-full text-sm border-collapse">
-        <caption class="sr-only">
-            Các lần chạy job gần nhất: loại job, trạng thái, thời điểm yêu cầu, thời gian chạy và
-            kết quả
-        </caption>
+        <caption class="sr-only">{t('jobTable.caption')}</caption>
         <thead>
             <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
                 <th scope="col" class="py-2 pr-3 font-medium">
                     #
                 </th>
                 <th scope="col" class="py-2 pr-3 font-medium">
-                    Loại job
+                    {t('jobTable.jobType')}
                 </th>
                 <th scope="col" class="py-2 pr-3 font-medium">
-                    Trạng thái
+                    {t('jobTable.status')}
                 </th>
                 <th scope="col" class="py-2 pr-3 font-medium">
-                    Yêu cầu
+                    {t('jobTable.requestedAt')}
                 </th>
                 <th scope="col" class="py-2 pr-3 font-medium">
-                    Thời gian
+                    {t('jobTable.duration')}
                 </th>
                 <th scope="col" class="py-2 font-medium">
-                    Kết quả
+                    {t('jobTable.result')}
                 </th>
             </tr>
         </thead>
         <tbody>
             {jobs.map((j) => {
-                const canhBao = jobCanhBao(j);
-                const tt = tomTat(j);
+                const warning = jobNeedsAttention(t, j);
+                const summary = statsSummary(j);
                 return (
                     <tr class="border-b border-[var(--color-line)] last:border-0 align-top">
                         <td class="py-2 pr-3 tabular-nums text-[var(--color-muted)]">
                             {j.jobRunId}
                         </td>
                         <td class="py-2 pr-3 whitespace-nowrap font-mono text-xs">{j.jobType}</td>
-                        <td class:list={['py-2 pr-3 whitespace-nowrap font-medium', MAU[j.status]]}>
-                            {STATUS_LABELS[j.status] ?? j.status}
+                        <td
+                            class:list={[
+                                'py-2 pr-3 whitespace-nowrap font-medium',
+                                STATUS_COLOUR[j.status],
+                            ]}
+                        >
+                            {jobStatusLabel(t, j.status)}
                             {j.attempts > 1 && (
                                 <span class="text-[var(--color-muted)] font-normal">
                                     {' '}
-                                    ·{j.attempts} lần
+                                    {t('jobTable.attempts', j.attempts)}
                                 </span>
                             )}
                         </td>
                         <td class="py-2 pr-3 whitespace-nowrap tabular-nums text-[var(--color-muted)]">
-                            {gio(j.requestedAt)}
+                            {clockTime(j.requestedAt)}
                         </td>
                         <td class="py-2 pr-3 whitespace-nowrap tabular-nums text-[var(--color-muted)]">
-                            {thoiLuong(j)}
+                            {duration(j)}
                         </td>
                         <td class="py-2 text-xs">
                             {/* Cảnh báo đứng TRƯỚC tóm tắt: nó là thứ cần đọc, số đếm chỉ là bối cảnh. */}
-                            {canhBao && <div class="text-[var(--color-warn)]">⚠ {canhBao}</div>}
+                            {warning && <div class="text-[var(--color-warn)]">⚠ {warning}</div>}
                             {j.lastError && (
                                 <div class="text-[var(--color-notup)] font-mono break-all">
                                     {j.lastError}
                                 </div>
                             )}
-                            {tt && <div class="text-[var(--color-muted)] font-mono">{tt}</div>}
-                            {!canhBao && !j.lastError && !tt && (
+                            {summary && (
+                                <div class="text-[var(--color-muted)] font-mono">{summary}</div>
+                            )}
+                            {!warning && !j.lastError && !summary && (
                                 <span class="text-[var(--color-muted)]">—</span>
                             )}
                         </td>

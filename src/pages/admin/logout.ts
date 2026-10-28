@@ -5,14 +5,14 @@
  * nao cung day duoc nguoi dung ra khoi phien.
  */
 import type { APIRoute } from 'astro';
-import { nguonGocHopLe, tuChoiKhacNguon, xoaPhien } from '@core/api/session';
+import { isSameOrigin, rejectCrossOrigin, clearSession } from '@core/api/session';
 
 export const POST: APIRoute = ({ cookies, redirect, request, url }) => {
     // Đăng xuất cưỡng bức từ site khác không gây mất dữ liệu, nhưng nó là một cách làm người
     // vận hành mất phiên giữa lúc đang xử lý sự cố. Không có lý do gì để cho phép.
-    if (!nguonGocHopLe(request, url)) return tuChoiKhacNguon();
+    if (!isSameOrigin(request, url)) return rejectCrossOrigin();
 
-    xoaPhien(cookies);
+    clearSession(cookies);
     return redirect('/admin/login', 303);
 };
 

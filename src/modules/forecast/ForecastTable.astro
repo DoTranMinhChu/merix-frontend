@@ -1,82 +1,84 @@
 ---
 /**
- * Bang xac suat theo ky han.
+ * Bảng xác suất theo kỳ hạn.
  *
- * # Ba rang buoc nghiep vu nam o day
+ * # Năm ràng buộc nghiệp vụ nằm ở đây
  *
- * 1. `probabilityUp = null` hien thanh mot cau giai thich, KHONG thanh "50%" hay "0%".
- * 2. `probabilityNotUp` goi dung ten: "khong tang", khong bao gio "giam". No gom ca gia di ngang.
- * 3. Moi dong abstain phai noi VI SAO. Mot o trong khong giai thich duoc gi.
- * 4. Moi ky han co the xuat hien nhieu lan (muc tuyet doi + hai muc tuong doi). Moi dong mang
- *    huy hieu muc tieu; dong tuyet doi luon dung truoc; ten con so lay tu `describeHorizon`
- *    nen muc tuong doi khong bao gio duoc goi la "xac suat tang".
- * 5. Moi dong mang BANG CHUNG CUA CHINH NO (ban thiet ke §10): khoang tin cay skill, so quan sat
- *    doc lap, va nhom ma da do. Mot dong chua do duoc thi noi "Chua do" — khong muon so cua
- *    dong ben canh.
+ * 1. `probabilityUp = null` hiện thành một câu giải thích, KHÔNG thành "50%" hay "0%".
+ * 2. `probabilityNotUp` gọi đúng tên: "không tăng", không bao giờ "giảm". Nó gồm cả giá đi ngang.
+ * 3. Mỗi dòng abstain phải nói VÌ SAO. Một ô trống không giải thích được gì.
+ * 4. Mỗi kỳ hạn có thể xuất hiện nhiều lần (mục tuyệt đối + hai mục tương đối). Mỗi dòng mang
+ *    huy hiệu mục tiêu; dòng tuyệt đối luôn đứng trước; tên con số lấy từ `describeHorizon`
+ *    nên mục tương đối không bao giờ được gọi là "xác suất tăng".
+ * 5. Mỗi dòng mang BẰNG CHỨNG CỦA CHÍNH NÓ (bản thiết kế §10): khoảng tin cậy skill, số quan sát
+ *    độc lập, và nhóm mã đã đo. Một dòng chưa đo được thì nói "Chưa đo" — không mượn số của
+ *    dòng bên cạnh.
  *
- * Component nay khong goi API. No nhan du lieu da fetch, nen no test duoc bang gia tri cu the.
+ * Component này không gọi API. Nó nhận dữ liệu đã fetch, nên nó test được bằng giá trị cụ thể.
  */
 import { evidenceCellHtml } from './evidenceView';
 import type { HorizonForecast } from '@core/api/types';
-import { VALIDATION_LABELS, horizonLabel } from '@core/api/types';
+import { validationLabel, horizonLabel } from '@core/api/types';
 import { TARGET_ABSOLUTE, TARGET_RELATIVE_MARKET, describeHorizon } from '@core/api/target';
+import { useTranslations } from '@core/i18n';
 
 interface Props {
     horizons: HorizonForecast[];
 }
 const { horizons } = Astro.props;
+const t = useTranslations(Astro.locals.locale);
 
-// Thu tu tuong minh: ky han, roi tuyet doi < thi truong < nganh. Khong dua vao bang chu cai.
-const thuTu = (t: string) => (t === TARGET_ABSOLUTE ? 0 : t === TARGET_RELATIVE_MARKET ? 1 : 2);
+// Thứ tự tường minh: kỳ hạn, rồi tuyệt đối < thị trường < ngành. Không dựa vào bảng chữ cái.
+const sortOrder = (target: string) =>
+    target === TARGET_ABSOLUTE ? 0 : target === TARGET_RELATIVE_MARKET ? 1 : 2;
 const sorted = [...horizons].sort(
     (a, b) =>
         a.horizonSessions - b.horizonSessions ||
-        thuTu(a.targetDefinition) - thuTu(b.targetDefinition),
+        sortOrder(a.targetDefinition) - sortOrder(b.targetDefinition),
 );
 ---
 
 <table class="w-full text-sm border-collapse">
-    <caption class="sr-only">
-        Xác suất theo từng kỳ hạn và từng mục tiêu dự báo (giá tuyệt đối, so với thị trường, so với
-        ngành), kèm phiên đích
-    </caption>
+    <caption class="sr-only">{t('forecastTable.caption')}</caption>
     <thead>
         <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
             <th scope="col" class="py-2 pr-4 font-medium">
-                Kỳ hạn
+                {t('forecastTable.horizon')}
             </th>
             <th scope="col" class="py-2 pr-4 font-medium">
-                Mục tiêu
+                {t('forecastTable.target')}
             </th>
             <th scope="col" class="py-2 pr-4 font-medium">
-                Xác suất
+                {t('forecastTable.probability')}
             </th>
             <th scope="col" class="py-2 pr-4 font-medium">
-                Phần bù
+                {t('forecastTable.complement')}
             </th>
             <th scope="col" class="py-2 font-medium">
-                Phiên đích
+                {t('forecastTable.targetDate')}
             </th>
             <th scope="col" class="py-2 font-medium">
-                Kiểm chứng / dữ liệu
+                {t('forecastTable.validationAndData')}
             </th>
             <th scope="col" class="py-2 font-medium">
-                Bằng chứng (khoảng skill)
+                {t('forecastTable.evidence')}
             </th>
         </tr>
     </thead>
     <tbody>
         {sorted.map((h) => {
-            const v = describeHorizon(h);
-            const tuyetDoi = h.targetDefinition === TARGET_ABSOLUTE;
+            const v = describeHorizon(t, h);
+            const absolute = h.targetDefinition === TARGET_ABSOLUTE;
             return (
                 <tr
                     class:list={[
                         'border-b border-[var(--color-line)] last:border-0',
-                        !tuyetDoi && 'target-row-relative',
+                        !absolute && 'target-row-relative',
                     ]}
                 >
-                    <td class="py-3 pr-4 whitespace-nowrap">{horizonLabel(h.horizonSessions)}</td>
+                    <td class="py-3 pr-4 whitespace-nowrap">
+                        {horizonLabel(t, h.horizonSessions)}
+                    </td>
                     <td class="py-3 pr-4 whitespace-nowrap">
                         <span class={`target-badge ${v.target.css}`} title={v.target.question}>
                             {v.target.name}
@@ -100,7 +102,11 @@ const sorted = [...horizons].sort(
                             {v.stateNote}
                             {v.state.kind !== 'refused' && (
                                 <small class="table-status-date">
-                                    Con số mô hình: {v.valueText} ({v.headline.toLowerCase()})
+                                    {t(
+                                        'forecastTable.modelNumber',
+                                        v.valueText ?? '—',
+                                        v.headline.toLowerCase(),
+                                    )}
                                 </small>
                             )}
                         </td>
@@ -110,13 +116,13 @@ const sorted = [...horizons].sort(
                     </td>
                     <td class="py-3 text-[var(--color-muted)]">
                         {h.validationStatus
-                            ? VALIDATION_LABELS[h.validationStatus]
-                            : 'Chưa có thông tin'}
+                            ? validationLabel(t, h.validationStatus)
+                            : t('forecastTable.noInfo')}
                         <small class="table-status-date">{h.dataThrough ?? '—'}</small>
                     </td>
                     <td
                         class="py-3 text-[var(--color-muted)]"
-                        set:html={evidenceCellHtml(h.evidence)}
+                        set:html={evidenceCellHtml(t, h.evidence)}
                     />
                 </tr>
             );
@@ -124,11 +130,7 @@ const sorted = [...horizons].sort(
     </tbody>
 </table>
 
-<p class="mt-4 text-xs text-[var(--color-muted)] leading-relaxed">
-    <strong>"Không tăng" là phần bù của "tăng"</strong>, nên nó bao gồm cả trường hợp giá đi ngang.
-    Đây <strong>không phải</strong> xác suất giảm. Dòng <strong>"So với thị trường"</strong> và{' '}
-    <strong>"So với ngành"</strong> trả lời một câu hỏi khác (có vượt đối chiếu không) và{' '}
-    <strong>không cho biết giá lên hay xuống</strong>; đừng đọc chúng như xác suất tăng. Phiên đích
-    là ước lượng theo ngày làm việc; ngày chính xác phụ thuộc lịch nghỉ lễ chưa biết, và sẽ được ghi
-    lại đúng khi dự báo được chấm điểm.
-</p>
+<p
+    class="mt-4 text-xs text-[var(--color-muted)] leading-relaxed"
+    set:html={t('forecastTable.footnote')}
+/>

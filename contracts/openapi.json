@@ -2,13 +2,13 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MERIX API",
-    "description": "Nền tảng dự báo **xác suất** tăng / không tăng cho thị trường, ngành và cổ phiếu Việt Nam.\n\n## Ràng buộc không thương lượng\n\n1. Đầu ra chỉ gồm `probabilityUp` và `probabilityNotUp`. Không có khuyến nghị mua/bán.\n2. `probabilityNotUp` là **phần bù**, gồm cả giá đi ngang — không đồng nhất với \"giảm\".\n3. Thiếu dữ liệu thì `predictionStatus` là `UNAVAILABLE` kèm lý do. Không bao giờ trả `0.5` thay cho \"không biết\".\n4. Mọi phản hồi dự báo mang `validationStatus`. Hiện chưa có mô hình nào được kiểm chứng cho kỳ hạn ngày ở Việt Nam, nên `NOT_VALIDATED` / `BASELINE_ONLY` là trạng thái bình thường.\n\n## Quy ước\n\nKhoá JSON và query param dùng **camelCase**; giá trị enum dùng **SCREAMING_SNAKE**; đường dẫn dùng **kebab-case**.\n\nTài liệu này được **sinh từ chính định nghĩa entity** — danh sách cột lọc/sort được trong mỗi endpoint lấy thẳng từ whitelist đang có hiệu lực, không phải chép tay.",
+    "description": "Forecasts the **probability** that the Vietnamese market, a sector or a stock goes up - or does not - over a stated horizon.\n\n## Non-negotiable constraints\n\n1. The output is `probabilityUp` and `probabilityNotUp`. There is no buy or sell advice.\n2. `probabilityNotUp` is the **complement**. It includes a flat price, so it does not mean \"down\".\n3. When data is missing, `predictionStatus` is `UNAVAILABLE` and carries a reason. `0.5` is never returned in place of \"we do not know\".\n4. Every forecast response carries a `validationStatus`. No model has yet been validated for a daily horizon in this market, so `NOT_VALIDATED` and `BASELINE_ONLY` are the normal states.\n\n## Conventions\n\nJSON keys and query parameters are **camelCase**; enum values are **SCREAMING_SNAKE**; URL paths are **kebab-case**.\n\nThis document is **generated from the entity definitions themselves**. The filterable and sortable columns listed on each endpoint are read from the whitelist currently in force, not copied by hand.",
     "version": "0.1.0"
   },
   "servers": [
     {
       "url": "http://localhost:8080",
-      "description": "Phát triển local"
+      "description": "Local development"
     }
   ],
   "paths": {
@@ -17,14 +17,14 @@
         "tags": [
           "alert"
         ],
-        "summary": "Danh sách alert",
-        "description": "Phân trang cursor hoặc offset. Dùng `after`/`before` cho cursor, `page` cho offset. Cursor mang theo trường sort đã sinh ra nó, nên đổi `sort` giữa hai trang sẽ bị từ chối thay vì trả kết quả sai lệch âm thầm.",
+        "summary": "List alert",
+        "description": "Cursor or offset pagination. Use `after`/`before` for cursor mode, `page` for offset mode. A cursor carries the sort field that produced it, so changing `sort` between two pages is rejected rather than silently returning skewed results.",
         "operationId": "listAlert",
         "parameters": [
           {
             "name": "page",
             "in": "query",
-            "description": "Trang, dùng với chế độ offset. Bắt đầu từ 1.",
+            "description": "Page number, for offset mode. Starts at 1.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -34,7 +34,7 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "Số bản ghi mỗi trang. Tối đa 200.",
+            "description": "Records per page. At most 200.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -44,7 +44,7 @@
           {
             "name": "after",
             "in": "query",
-            "description": "Cursor để lấy trang kế tiếp.",
+            "description": "Cursor for the next page.",
             "required": false,
             "schema": {
               "type": "string"
@@ -53,7 +53,7 @@
           {
             "name": "before",
             "in": "query",
-            "description": "Cursor để lấy trang trước đó.",
+            "description": "Cursor for the previous page.",
             "required": false,
             "schema": {
               "type": "string"
@@ -62,7 +62,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Sắp xếp: `field` hoặc `field:asc` / `field:desc`. Cột cho phép: `severity`, `code`, `message`, `assetId`, `jobRunId`, `createdAt`, `acknowledgedAt`.",
+            "description": "Sort by `field`, `field:asc` or `field:desc`. Allowed columns: `severity`, `code`, `message`, `assetId`, `jobRunId`, `createdAt`, `acknowledgedAt`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -71,7 +71,7 @@
           {
             "name": "filter",
             "in": "query",
-            "description": "Lọc, dạng `field:op:value`. Lặp lại được để AND nhiều điều kiện. Toán tử: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Cột cho phép: `severity`, `code`, `message`, `assetId`, `jobRunId`, `createdAt`, `acknowledgedAt`.",
+            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `severity`, `code`, `message`, `assetId`, `jobRunId`, `createdAt`, `acknowledgedAt`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -80,7 +80,7 @@
           {
             "name": "search",
             "in": "query",
-            "description": "Tìm kiếm chuỗi, không phân biệt hoa thường.",
+            "description": "Case-insensitive substring search.",
             "required": false,
             "schema": {
               "type": "string"
@@ -89,7 +89,7 @@
           {
             "name": "searchFields",
             "in": "query",
-            "description": "Giới hạn cột tìm kiếm. Cho phép: `code`, `message`.",
+            "description": "Narrow the search to these columns. Allowed: `code`, `message`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -98,7 +98,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Danh sách",
+            "description": "A page of records",
             "content": {
               "application/json": {
                 "schema": {
@@ -108,7 +108,7 @@
             }
           },
           "400": {
-            "description": "Tham số lọc hoặc sort không hợp lệ",
+            "description": "Invalid filter or sort parameter",
             "content": {
               "application/json": {
                 "schema": {
@@ -118,7 +118,7 @@
             }
           },
           "401": {
-            "description": "Chưa xác thực",
+            "description": "Not authenticated",
             "content": {
               "application/json": {
                 "schema": {
@@ -128,7 +128,7 @@
             }
           },
           "403": {
-            "description": "Cần vai trò: admin.",
+            "description": "Requires one of these roles: admin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -164,7 +164,7 @@
         },
         "responses": {
           "200": {
-            "description": "So dong da xac nhan",
+            "description": "How many alerts were acknowledged",
             "content": {
               "application/json": {
                 "schema": {
@@ -174,10 +174,10 @@
             }
           },
           "400": {
-            "description": "Khong co tieu chi chon"
+            "description": "The body selects nothing"
           },
           "401": {
-            "description": "Thieu hoac sai token"
+            "description": "Missing or invalid token"
           }
         }
       }
@@ -187,13 +187,13 @@
         "tags": [
           "alert"
         ],
-        "summary": "Lấy một Alert",
+        "summary": "Get one Alert",
         "operationId": "getAlert",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Khoá chính của bản ghi.",
+            "description": "Primary key of the record.",
             "required": true,
             "schema": {
               "type": "string"
@@ -202,7 +202,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Bản ghi",
+            "description": "The record",
             "content": {
               "application/json": {
                 "schema": {
@@ -212,7 +212,7 @@
             }
           },
           "400": {
-            "description": "Id sai định dạng",
+            "description": "Malformed id",
             "content": {
               "application/json": {
                 "schema": {
@@ -222,7 +222,7 @@
             }
           },
           "404": {
-            "description": "Không tìm thấy, hoặc nằm ngoài phạm vi truy cập",
+            "description": "Not found, or outside the caller's access scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -239,14 +239,14 @@
         "tags": [
           "data_source"
         ],
-        "summary": "Danh sách data_source",
-        "description": "Phân trang cursor hoặc offset. Dùng `after`/`before` cho cursor, `page` cho offset. Cursor mang theo trường sort đã sinh ra nó, nên đổi `sort` giữa hai trang sẽ bị từ chối thay vì trả kết quả sai lệch âm thầm.",
+        "summary": "List data_source",
+        "description": "Cursor or offset pagination. Use `after`/`before` for cursor mode, `page` for offset mode. A cursor carries the sort field that produced it, so changing `sort` between two pages is rejected rather than silently returning skewed results.",
         "operationId": "listDataSource",
         "parameters": [
           {
             "name": "page",
             "in": "query",
-            "description": "Trang, dùng với chế độ offset. Bắt đầu từ 1.",
+            "description": "Page number, for offset mode. Starts at 1.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -256,7 +256,7 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "Số bản ghi mỗi trang. Tối đa 200.",
+            "description": "Records per page. At most 200.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -266,7 +266,7 @@
           {
             "name": "after",
             "in": "query",
-            "description": "Cursor để lấy trang kế tiếp.",
+            "description": "Cursor for the next page.",
             "required": false,
             "schema": {
               "type": "string"
@@ -275,7 +275,7 @@
           {
             "name": "before",
             "in": "query",
-            "description": "Cursor để lấy trang trước đó.",
+            "description": "Cursor for the previous page.",
             "required": false,
             "schema": {
               "type": "string"
@@ -284,7 +284,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Sắp xếp: `field` hoặc `field:asc` / `field:desc`. Cột cho phép: `code`, `displayName`, `priority`, `enabled`.",
+            "description": "Sort by `field`, `field:asc` or `field:desc`. Allowed columns: `code`, `displayName`, `priority`, `enabled`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -293,7 +293,7 @@
           {
             "name": "filter",
             "in": "query",
-            "description": "Lọc, dạng `field:op:value`. Lặp lại được để AND nhiều điều kiện. Toán tử: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Cột cho phép: `code`, `displayName`, `priority`, `enabled`.",
+            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `code`, `displayName`, `priority`, `enabled`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -302,7 +302,7 @@
           {
             "name": "search",
             "in": "query",
-            "description": "Tìm kiếm chuỗi, không phân biệt hoa thường.",
+            "description": "Case-insensitive substring search.",
             "required": false,
             "schema": {
               "type": "string"
@@ -311,7 +311,7 @@
           {
             "name": "searchFields",
             "in": "query",
-            "description": "Giới hạn cột tìm kiếm. Cho phép: `code`, `displayName`.",
+            "description": "Narrow the search to these columns. Allowed: `code`, `displayName`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -320,7 +320,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Danh sách",
+            "description": "A page of records",
             "content": {
               "application/json": {
                 "schema": {
@@ -330,7 +330,7 @@
             }
           },
           "400": {
-            "description": "Tham số lọc hoặc sort không hợp lệ",
+            "description": "Invalid filter or sort parameter",
             "content": {
               "application/json": {
                 "schema": {
@@ -345,7 +345,7 @@
         "tags": [
           "data_source"
         ],
-        "summary": "Tạo DataSource",
+        "summary": "Create DataSource",
         "operationId": "createDataSource",
         "requestBody": {
           "content": {
@@ -359,7 +359,7 @@
         },
         "responses": {
           "201": {
-            "description": "Đã tạo",
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -369,7 +369,7 @@
             }
           },
           "400": {
-            "description": "Payload không hợp lệ",
+            "description": "Invalid payload",
             "content": {
               "application/json": {
                 "schema": {
@@ -379,7 +379,7 @@
             }
           },
           "401": {
-            "description": "Chưa xác thực",
+            "description": "Not authenticated",
             "content": {
               "application/json": {
                 "schema": {
@@ -389,7 +389,7 @@
             }
           },
           "403": {
-            "description": "Cần vai trò: admin.",
+            "description": "Requires one of these roles: admin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -411,13 +411,13 @@
         "tags": [
           "data_source"
         ],
-        "summary": "Lấy một DataSource",
+        "summary": "Get one DataSource",
         "operationId": "getDataSource",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Khoá chính của bản ghi.",
+            "description": "Primary key of the record.",
             "required": true,
             "schema": {
               "type": "string"
@@ -426,7 +426,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Bản ghi",
+            "description": "The record",
             "content": {
               "application/json": {
                 "schema": {
@@ -436,7 +436,7 @@
             }
           },
           "400": {
-            "description": "Id sai định dạng",
+            "description": "Malformed id",
             "content": {
               "application/json": {
                 "schema": {
@@ -446,7 +446,7 @@
             }
           },
           "404": {
-            "description": "Không tìm thấy, hoặc nằm ngoài phạm vi truy cập",
+            "description": "Not found, or outside the caller's access scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -461,14 +461,14 @@
         "tags": [
           "data_source"
         ],
-        "summary": "Cập nhật DataSource",
-        "description": "Partial update: chỉ field có mặt trong payload mới bị thay đổi. Field lạ bị từ chối thay vì bỏ qua âm thầm.",
+        "summary": "Update DataSource",
+        "description": "Partial update: only fields present in the payload change. An unknown field is rejected rather than silently ignored.",
         "operationId": "updateDataSource",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Khoá chính của bản ghi.",
+            "description": "Primary key of the record.",
             "required": true,
             "schema": {
               "type": "string"
@@ -487,7 +487,7 @@
         },
         "responses": {
           "200": {
-            "description": "Đã cập nhật",
+            "description": "Updated",
             "content": {
               "application/json": {
                 "schema": {
@@ -497,7 +497,7 @@
             }
           },
           "401": {
-            "description": "Chưa xác thực",
+            "description": "Not authenticated",
             "content": {
               "application/json": {
                 "schema": {
@@ -507,7 +507,7 @@
             }
           },
           "403": {
-            "description": "Cần vai trò: admin.",
+            "description": "Requires one of these roles: admin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -517,7 +517,7 @@
             }
           },
           "404": {
-            "description": "Không tìm thấy",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -527,7 +527,7 @@
             }
           },
           "422": {
-            "description": "Payload chứa field không được phép sửa",
+            "description": "Payload contains a field that may not be changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -549,14 +549,14 @@
         "tags": [
           "forecast"
         ],
-        "summary": "Danh sách forecast",
-        "description": "Phân trang cursor hoặc offset. Dùng `after`/`before` cho cursor, `page` cho offset. Cursor mang theo trường sort đã sinh ra nó, nên đổi `sort` giữa hai trang sẽ bị từ chối thay vì trả kết quả sai lệch âm thầm.",
+        "summary": "List forecast",
+        "description": "Cursor or offset pagination. Use `after`/`before` for cursor mode, `page` for offset mode. A cursor carries the sort field that produced it, so changing `sort` between two pages is rejected rather than silently returning skewed results.",
         "operationId": "listForecast",
         "parameters": [
           {
             "name": "page",
             "in": "query",
-            "description": "Trang, dùng với chế độ offset. Bắt đầu từ 1.",
+            "description": "Page number, for offset mode. Starts at 1.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -566,7 +566,7 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "Số bản ghi mỗi trang. Tối đa 200.",
+            "description": "Records per page. At most 200.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -576,7 +576,7 @@
           {
             "name": "after",
             "in": "query",
-            "description": "Cursor để lấy trang kế tiếp.",
+            "description": "Cursor for the next page.",
             "required": false,
             "schema": {
               "type": "string"
@@ -585,7 +585,7 @@
           {
             "name": "before",
             "in": "query",
-            "description": "Cursor để lấy trang trước đó.",
+            "description": "Cursor for the previous page.",
             "required": false,
             "schema": {
               "type": "string"
@@ -594,7 +594,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Sắp xếp: `field` hoặc `field:asc` / `field:desc`. Cột cho phép: `assetId`, `horizonSessions`, `asofAt`, `dataThrough`, `predictionStatus`, `modelVersionId`, `validationStatus`.",
+            "description": "Sort by `field`, `field:asc` or `field:desc`. Allowed columns: `assetId`, `horizonSessions`, `asofAt`, `dataThrough`, `predictionStatus`, `modelVersionId`, `validationStatus`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -603,7 +603,7 @@
           {
             "name": "filter",
             "in": "query",
-            "description": "Lọc, dạng `field:op:value`. Lặp lại được để AND nhiều điều kiện. Toán tử: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Cột cho phép: `assetId`, `horizonSessions`, `asofAt`, `dataThrough`, `predictionStatus`, `modelVersionId`, `validationStatus`.",
+            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `assetId`, `horizonSessions`, `asofAt`, `dataThrough`, `predictionStatus`, `modelVersionId`, `validationStatus`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -612,7 +612,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Danh sách",
+            "description": "A page of records",
             "content": {
               "application/json": {
                 "schema": {
@@ -622,7 +622,7 @@
             }
           },
           "400": {
-            "description": "Tham số lọc hoặc sort không hợp lệ",
+            "description": "Invalid filter or sort parameter",
             "content": {
               "application/json": {
                 "schema": {
@@ -639,13 +639,13 @@
         "tags": [
           "forecast"
         ],
-        "summary": "Lấy một Forecast",
+        "summary": "Get one Forecast",
         "operationId": "getForecast",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Khoá chính của bản ghi.",
+            "description": "Primary key of the record.",
             "required": true,
             "schema": {
               "type": "string"
@@ -654,7 +654,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Bản ghi",
+            "description": "The record",
             "content": {
               "application/json": {
                 "schema": {
@@ -664,7 +664,7 @@
             }
           },
           "400": {
-            "description": "Id sai định dạng",
+            "description": "Malformed id",
             "content": {
               "application/json": {
                 "schema": {
@@ -674,7 +674,7 @@
             }
           },
           "404": {
-            "description": "Không tìm thấy, hoặc nằm ngoài phạm vi truy cập",
+            "description": "Not found, or outside the caller's access scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -691,14 +691,14 @@
         "tags": [
           "job_run"
         ],
-        "summary": "Danh sách job_run",
-        "description": "Phân trang cursor hoặc offset. Dùng `after`/`before` cho cursor, `page` cho offset. Cursor mang theo trường sort đã sinh ra nó, nên đổi `sort` giữa hai trang sẽ bị từ chối thay vì trả kết quả sai lệch âm thầm.",
+        "summary": "List job_run",
+        "description": "Cursor or offset pagination. Use `after`/`before` for cursor mode, `page` for offset mode. A cursor carries the sort field that produced it, so changing `sort` between two pages is rejected rather than silently returning skewed results.",
         "operationId": "listJobRun",
         "parameters": [
           {
             "name": "page",
             "in": "query",
-            "description": "Trang, dùng với chế độ offset. Bắt đầu từ 1.",
+            "description": "Page number, for offset mode. Starts at 1.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -708,7 +708,7 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "Số bản ghi mỗi trang. Tối đa 200.",
+            "description": "Records per page. At most 200.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -718,7 +718,7 @@
           {
             "name": "after",
             "in": "query",
-            "description": "Cursor để lấy trang kế tiếp.",
+            "description": "Cursor for the next page.",
             "required": false,
             "schema": {
               "type": "string"
@@ -727,7 +727,7 @@
           {
             "name": "before",
             "in": "query",
-            "description": "Cursor để lấy trang trước đó.",
+            "description": "Cursor for the previous page.",
             "required": false,
             "schema": {
               "type": "string"
@@ -736,7 +736,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Sắp xếp: `field` hoặc `field:asc` / `field:desc`. Cột cho phép: `jobType`, `status`, `requestedAt`, `idempotencyKey`.",
+            "description": "Sort by `field`, `field:asc` or `field:desc`. Allowed columns: `jobType`, `status`, `requestedAt`, `idempotencyKey`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -745,7 +745,7 @@
           {
             "name": "filter",
             "in": "query",
-            "description": "Lọc, dạng `field:op:value`. Lặp lại được để AND nhiều điều kiện. Toán tử: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Cột cho phép: `jobType`, `status`, `requestedAt`, `idempotencyKey`.",
+            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `jobType`, `status`, `requestedAt`, `idempotencyKey`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -754,7 +754,7 @@
           {
             "name": "search",
             "in": "query",
-            "description": "Tìm kiếm chuỗi, không phân biệt hoa thường.",
+            "description": "Case-insensitive substring search.",
             "required": false,
             "schema": {
               "type": "string"
@@ -763,7 +763,7 @@
           {
             "name": "searchFields",
             "in": "query",
-            "description": "Giới hạn cột tìm kiếm. Cho phép: `jobType`.",
+            "description": "Narrow the search to these columns. Allowed: `jobType`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -772,7 +772,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Danh sách",
+            "description": "A page of records",
             "content": {
               "application/json": {
                 "schema": {
@@ -782,7 +782,7 @@
             }
           },
           "400": {
-            "description": "Tham số lọc hoặc sort không hợp lệ",
+            "description": "Invalid filter or sort parameter",
             "content": {
               "application/json": {
                 "schema": {
@@ -792,7 +792,7 @@
             }
           },
           "401": {
-            "description": "Chưa xác thực",
+            "description": "Not authenticated",
             "content": {
               "application/json": {
                 "schema": {
@@ -802,7 +802,7 @@
             }
           },
           "403": {
-            "description": "Cần vai trò: admin.",
+            "description": "Requires one of these roles: admin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -836,7 +836,7 @@
         },
         "responses": {
           "200": {
-            "description": "Da xep job, hoac job da ton tai",
+            "description": "Job enqueued, or an identical job already existed",
             "content": {
               "application/json": {
                 "schema": {
@@ -846,10 +846,10 @@
             }
           },
           "400": {
-            "description": "job_type khong co handler"
+            "description": "No handler is registered for this job type"
           },
           "401": {
-            "description": "Thieu hoac sai token"
+            "description": "Missing or invalid token"
           }
         }
       }
@@ -859,13 +859,13 @@
         "tags": [
           "job_run"
         ],
-        "summary": "Lấy một JobRun",
+        "summary": "Get one JobRun",
         "operationId": "getJobRun",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Khoá chính của bản ghi.",
+            "description": "Primary key of the record.",
             "required": true,
             "schema": {
               "type": "string"
@@ -874,7 +874,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Bản ghi",
+            "description": "The record",
             "content": {
               "application/json": {
                 "schema": {
@@ -884,7 +884,7 @@
             }
           },
           "400": {
-            "description": "Id sai định dạng",
+            "description": "Malformed id",
             "content": {
               "application/json": {
                 "schema": {
@@ -894,7 +894,7 @@
             }
           },
           "404": {
-            "description": "Không tìm thấy, hoặc nằm ngoài phạm vi truy cập",
+            "description": "Not found, or outside the caller's access scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -911,14 +911,14 @@
         "tags": [
           "admin_user"
         ],
-        "summary": "Danh sách admin_user",
-        "description": "Phân trang cursor hoặc offset. Dùng `after`/`before` cho cursor, `page` cho offset. Cursor mang theo trường sort đã sinh ra nó, nên đổi `sort` giữa hai trang sẽ bị từ chối thay vì trả kết quả sai lệch âm thầm.",
+        "summary": "List admin_user",
+        "description": "Cursor or offset pagination. Use `after`/`before` for cursor mode, `page` for offset mode. A cursor carries the sort field that produced it, so changing `sort` between two pages is rejected rather than silently returning skewed results.",
         "operationId": "listAdminUser",
         "parameters": [
           {
             "name": "page",
             "in": "query",
-            "description": "Trang, dùng với chế độ offset. Bắt đầu từ 1.",
+            "description": "Page number, for offset mode. Starts at 1.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -928,7 +928,7 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "Số bản ghi mỗi trang. Tối đa 200.",
+            "description": "Records per page. At most 200.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -938,7 +938,7 @@
           {
             "name": "after",
             "in": "query",
-            "description": "Cursor để lấy trang kế tiếp.",
+            "description": "Cursor for the next page.",
             "required": false,
             "schema": {
               "type": "string"
@@ -947,7 +947,7 @@
           {
             "name": "before",
             "in": "query",
-            "description": "Cursor để lấy trang trước đó.",
+            "description": "Cursor for the previous page.",
             "required": false,
             "schema": {
               "type": "string"
@@ -956,7 +956,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Sắp xếp: `field` hoặc `field:asc` / `field:desc`. Cột cho phép: `email`, `displayName`, `isActive`.",
+            "description": "Sort by `field`, `field:asc` or `field:desc`. Allowed columns: `email`, `displayName`, `isActive`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -965,7 +965,7 @@
           {
             "name": "filter",
             "in": "query",
-            "description": "Lọc, dạng `field:op:value`. Lặp lại được để AND nhiều điều kiện. Toán tử: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Cột cho phép: `email`, `displayName`, `isActive`.",
+            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `email`, `displayName`, `isActive`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -974,7 +974,7 @@
           {
             "name": "search",
             "in": "query",
-            "description": "Tìm kiếm chuỗi, không phân biệt hoa thường.",
+            "description": "Case-insensitive substring search.",
             "required": false,
             "schema": {
               "type": "string"
@@ -983,7 +983,7 @@
           {
             "name": "searchFields",
             "in": "query",
-            "description": "Giới hạn cột tìm kiếm. Cho phép: `email`, `displayName`.",
+            "description": "Narrow the search to these columns. Allowed: `email`, `displayName`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -992,7 +992,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Danh sách",
+            "description": "A page of records",
             "content": {
               "application/json": {
                 "schema": {
@@ -1002,7 +1002,7 @@
             }
           },
           "400": {
-            "description": "Tham số lọc hoặc sort không hợp lệ",
+            "description": "Invalid filter or sort parameter",
             "content": {
               "application/json": {
                 "schema": {
@@ -1012,7 +1012,7 @@
             }
           },
           "401": {
-            "description": "Chưa xác thực",
+            "description": "Not authenticated",
             "content": {
               "application/json": {
                 "schema": {
@@ -1022,7 +1022,7 @@
             }
           },
           "403": {
-            "description": "Cần vai trò: admin.",
+            "description": "Requires one of these roles: admin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1044,13 +1044,13 @@
         "tags": [
           "admin_user"
         ],
-        "summary": "Lấy một AdminUser",
+        "summary": "Get one AdminUser",
         "operationId": "getAdminUser",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Khoá chính của bản ghi.",
+            "description": "Primary key of the record.",
             "required": true,
             "schema": {
               "type": "string"
@@ -1059,7 +1059,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Bản ghi",
+            "description": "The record",
             "content": {
               "application/json": {
                 "schema": {
@@ -1069,7 +1069,7 @@
             }
           },
           "400": {
-            "description": "Id sai định dạng",
+            "description": "Malformed id",
             "content": {
               "application/json": {
                 "schema": {
@@ -1079,7 +1079,7 @@
             }
           },
           "404": {
-            "description": "Không tìm thấy, hoặc nằm ngoài phạm vi truy cập",
+            "description": "Not found, or outside the caller's access scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -1094,13 +1094,13 @@
         "tags": [
           "admin_user"
         ],
-        "summary": "Xoá mềm admin_user",
+        "summary": "Soft-delete admin_user",
         "operationId": "deleteAdminUser",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Khoá chính của bản ghi.",
+            "description": "Primary key of the record.",
             "required": true,
             "schema": {
               "type": "string"
@@ -1109,10 +1109,10 @@
         ],
         "responses": {
           "204": {
-            "description": "Đã xoá"
+            "description": "Deleted"
           },
           "401": {
-            "description": "Chưa xác thực",
+            "description": "Not authenticated",
             "content": {
               "application/json": {
                 "schema": {
@@ -1122,7 +1122,7 @@
             }
           },
           "403": {
-            "description": "Cần vai trò: admin.",
+            "description": "Requires one of these roles: admin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1132,7 +1132,7 @@
             }
           },
           "404": {
-            "description": "Không tìm thấy",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -1152,14 +1152,14 @@
         "tags": [
           "admin_user"
         ],
-        "summary": "Cập nhật AdminUser",
-        "description": "Partial update: chỉ field có mặt trong payload mới bị thay đổi. Field lạ bị từ chối thay vì bỏ qua âm thầm.",
+        "summary": "Update AdminUser",
+        "description": "Partial update: only fields present in the payload change. An unknown field is rejected rather than silently ignored.",
         "operationId": "updateAdminUser",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Khoá chính của bản ghi.",
+            "description": "Primary key of the record.",
             "required": true,
             "schema": {
               "type": "string"
@@ -1178,7 +1178,7 @@
         },
         "responses": {
           "200": {
-            "description": "Đã cập nhật",
+            "description": "Updated",
             "content": {
               "application/json": {
                 "schema": {
@@ -1188,7 +1188,7 @@
             }
           },
           "401": {
-            "description": "Chưa xác thực",
+            "description": "Not authenticated",
             "content": {
               "application/json": {
                 "schema": {
@@ -1198,7 +1198,7 @@
             }
           },
           "403": {
-            "description": "Cần vai trò: admin.",
+            "description": "Requires one of these roles: admin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1208,7 +1208,7 @@
             }
           },
           "404": {
-            "description": "Không tìm thấy",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -1218,7 +1218,7 @@
             }
           },
           "422": {
-            "description": "Payload chứa field không được phép sửa",
+            "description": "Payload contains a field that may not be changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -1240,14 +1240,14 @@
         "tags": [
           "validation_run"
         ],
-        "summary": "Danh sách validation_run",
-        "description": "Phân trang cursor hoặc offset. Dùng `after`/`before` cho cursor, `page` cho offset. Cursor mang theo trường sort đã sinh ra nó, nên đổi `sort` giữa hai trang sẽ bị từ chối thay vì trả kết quả sai lệch âm thầm.",
+        "summary": "List validation_run",
+        "description": "Cursor or offset pagination. Use `after`/`before` for cursor mode, `page` for offset mode. A cursor carries the sort field that produced it, so changing `sort` between two pages is rejected rather than silently returning skewed results.",
         "operationId": "listValidationRun",
         "parameters": [
           {
             "name": "page",
             "in": "query",
-            "description": "Trang, dùng với chế độ offset. Bắt đầu từ 1.",
+            "description": "Page number, for offset mode. Starts at 1.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -1257,7 +1257,7 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "Số bản ghi mỗi trang. Tối đa 200.",
+            "description": "Records per page. At most 200.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -1267,7 +1267,7 @@
           {
             "name": "after",
             "in": "query",
-            "description": "Cursor để lấy trang kế tiếp.",
+            "description": "Cursor for the next page.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1276,7 +1276,7 @@
           {
             "name": "before",
             "in": "query",
-            "description": "Cursor để lấy trang trước đó.",
+            "description": "Cursor for the previous page.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1285,7 +1285,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Sắp xếp: `field` hoặc `field:asc` / `field:desc`. Cột cho phép: `modelVersionId`, `jobRunId`, `nForecasts`, `createdAt`.",
+            "description": "Sort by `field`, `field:asc` or `field:desc`. Allowed columns: `modelVersionId`, `jobRunId`, `nForecasts`, `createdAt`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1294,7 +1294,7 @@
           {
             "name": "filter",
             "in": "query",
-            "description": "Lọc, dạng `field:op:value`. Lặp lại được để AND nhiều điều kiện. Toán tử: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Cột cho phép: `modelVersionId`, `jobRunId`, `nForecasts`, `createdAt`.",
+            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `modelVersionId`, `jobRunId`, `nForecasts`, `createdAt`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1303,7 +1303,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Danh sách",
+            "description": "A page of records",
             "content": {
               "application/json": {
                 "schema": {
@@ -1313,7 +1313,7 @@
             }
           },
           "400": {
-            "description": "Tham số lọc hoặc sort không hợp lệ",
+            "description": "Invalid filter or sort parameter",
             "content": {
               "application/json": {
                 "schema": {
@@ -1323,7 +1323,7 @@
             }
           },
           "401": {
-            "description": "Chưa xác thực",
+            "description": "Not authenticated",
             "content": {
               "application/json": {
                 "schema": {
@@ -1333,7 +1333,7 @@
             }
           },
           "403": {
-            "description": "Cần vai trò: admin.",
+            "description": "Requires one of these roles: admin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1355,13 +1355,13 @@
         "tags": [
           "validation_run"
         ],
-        "summary": "Lấy một ValidationRun",
+        "summary": "Get one ValidationRun",
         "operationId": "getValidationRun",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Khoá chính của bản ghi.",
+            "description": "Primary key of the record.",
             "required": true,
             "schema": {
               "type": "string"
@@ -1370,7 +1370,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Bản ghi",
+            "description": "The record",
             "content": {
               "application/json": {
                 "schema": {
@@ -1380,7 +1380,7 @@
             }
           },
           "400": {
-            "description": "Id sai định dạng",
+            "description": "Malformed id",
             "content": {
               "application/json": {
                 "schema": {
@@ -1390,7 +1390,7 @@
             }
           },
           "404": {
-            "description": "Không tìm thấy, hoặc nằm ngoài phạm vi truy cập",
+            "description": "Not found, or outside the caller's access scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -1407,14 +1407,14 @@
         "tags": [
           "asset"
         ],
-        "summary": "Danh sách asset",
-        "description": "Phân trang cursor hoặc offset. Dùng `after`/`before` cho cursor, `page` cho offset. Cursor mang theo trường sort đã sinh ra nó, nên đổi `sort` giữa hai trang sẽ bị từ chối thay vì trả kết quả sai lệch âm thầm.",
+        "summary": "List asset",
+        "description": "Cursor or offset pagination. Use `after`/`before` for cursor mode, `page` for offset mode. A cursor carries the sort field that produced it, so changing `sort` between two pages is rejected rather than silently returning skewed results.",
         "operationId": "listAsset",
         "parameters": [
           {
             "name": "page",
             "in": "query",
-            "description": "Trang, dùng với chế độ offset. Bắt đầu từ 1.",
+            "description": "Page number, for offset mode. Starts at 1.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -1424,7 +1424,7 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "Số bản ghi mỗi trang. Tối đa 200.",
+            "description": "Records per page. At most 200.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -1434,7 +1434,7 @@
           {
             "name": "after",
             "in": "query",
-            "description": "Cursor để lấy trang kế tiếp.",
+            "description": "Cursor for the next page.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1443,7 +1443,7 @@
           {
             "name": "before",
             "in": "query",
-            "description": "Cursor để lấy trang trước đó.",
+            "description": "Cursor for the previous page.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1452,7 +1452,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Sắp xếp: `field` hoặc `field:asc` / `field:desc`. Cột cho phép: `assetClass`, `assetLevel`, `symbol`, `exchange`, `name`, `icbCode`, `status`.",
+            "description": "Sort by `field`, `field:asc` or `field:desc`. Allowed columns: `assetClass`, `assetLevel`, `symbol`, `exchange`, `name`, `icbCode`, `status`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1461,7 +1461,7 @@
           {
             "name": "filter",
             "in": "query",
-            "description": "Lọc, dạng `field:op:value`. Lặp lại được để AND nhiều điều kiện. Toán tử: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Cột cho phép: `assetClass`, `assetLevel`, `symbol`, `exchange`, `name`, `icbCode`, `status`.",
+            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `assetClass`, `assetLevel`, `symbol`, `exchange`, `name`, `icbCode`, `status`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1470,7 +1470,7 @@
           {
             "name": "search",
             "in": "query",
-            "description": "Tìm kiếm chuỗi, không phân biệt hoa thường.",
+            "description": "Case-insensitive substring search.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1479,7 +1479,7 @@
           {
             "name": "searchFields",
             "in": "query",
-            "description": "Giới hạn cột tìm kiếm. Cho phép: `symbol`, `name`.",
+            "description": "Narrow the search to these columns. Allowed: `symbol`, `name`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1488,7 +1488,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Danh sách",
+            "description": "A page of records",
             "content": {
               "application/json": {
                 "schema": {
@@ -1498,7 +1498,7 @@
             }
           },
           "400": {
-            "description": "Tham số lọc hoặc sort không hợp lệ",
+            "description": "Invalid filter or sort parameter",
             "content": {
               "application/json": {
                 "schema": {
@@ -1515,13 +1515,13 @@
         "tags": [
           "asset"
         ],
-        "summary": "Lấy một Asset",
+        "summary": "Get one Asset",
         "operationId": "getAsset",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Khoá chính của bản ghi.",
+            "description": "Primary key of the record.",
             "required": true,
             "schema": {
               "type": "string"
@@ -1530,7 +1530,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Bản ghi",
+            "description": "The record",
             "content": {
               "application/json": {
                 "schema": {
@@ -1540,7 +1540,7 @@
             }
           },
           "400": {
-            "description": "Id sai định dạng",
+            "description": "Malformed id",
             "content": {
               "application/json": {
                 "schema": {
@@ -1550,7 +1550,7 @@
             }
           },
           "404": {
-            "description": "Không tìm thấy, hoặc nằm ngoài phạm vi truy cập",
+            "description": "Not found, or outside the caller's access scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -1565,14 +1565,14 @@
         "tags": [
           "asset"
         ],
-        "summary": "Cập nhật Asset",
-        "description": "Partial update: chỉ field có mặt trong payload mới bị thay đổi. Field lạ bị từ chối thay vì bỏ qua âm thầm.",
+        "summary": "Update Asset",
+        "description": "Partial update: only fields present in the payload change. An unknown field is rejected rather than silently ignored.",
         "operationId": "updateAsset",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Khoá chính của bản ghi.",
+            "description": "Primary key of the record.",
             "required": true,
             "schema": {
               "type": "string"
@@ -1591,7 +1591,7 @@
         },
         "responses": {
           "200": {
-            "description": "Đã cập nhật",
+            "description": "Updated",
             "content": {
               "application/json": {
                 "schema": {
@@ -1601,7 +1601,7 @@
             }
           },
           "401": {
-            "description": "Chưa xác thực",
+            "description": "Not authenticated",
             "content": {
               "application/json": {
                 "schema": {
@@ -1611,7 +1611,7 @@
             }
           },
           "403": {
-            "description": "Cần vai trò: admin.",
+            "description": "Requires one of these roles: admin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1621,7 +1621,7 @@
             }
           },
           "404": {
-            "description": "Không tìm thấy",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -1631,7 +1631,7 @@
             }
           },
           "422": {
-            "description": "Payload chứa field không được phép sửa",
+            "description": "Payload contains a field that may not be changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -1667,7 +1667,7 @@
         },
         "responses": {
           "200": {
-            "description": "Cap token",
+            "description": "A fresh token pair",
             "content": {
               "application/json": {
                 "schema": {
@@ -1677,7 +1677,7 @@
             }
           },
           "401": {
-            "description": "Email hoac mat khau khong dung. MOT ma cho moi nhanh that bai: noi ro nhanh nao la xac nhan email do co ton tai."
+            "description": "Wrong email or wrong password. ONE code for every failing branch: naming the branch would confirm that the email exists."
           }
         }
       }
@@ -1701,10 +1701,10 @@
         },
         "responses": {
           "204": {
-            "description": "Da thu hoi. Tra 204 ke ca khi token khong ton tai: noi \"token nay khong co\" la xac nhan token khac thi co."
+            "description": "Revoked. 204 is returned even when the token does not exist: saying \"no such token\" would confirm that another one does."
           },
           "400": {
-            "description": "Body khong parse duoc hoac thieu `refreshToken`. Day la nhanh 4xx duy nhat: token sai van tra 204, co y."
+            "description": "The body does not parse, or `refreshToken` is missing. This is the only 4xx branch - a wrong token still returns 204, deliberately."
           }
         }
       }
@@ -1728,7 +1728,7 @@
         },
         "responses": {
           "200": {
-            "description": "Cap token moi; token cu bi thu hoi",
+            "description": "A new token pair; the old one is revoked",
             "content": {
               "application/json": {
                 "schema": {
@@ -1738,7 +1738,7 @@
             }
           },
           "401": {
-            "description": "Refresh token khong hop le hoac da dung"
+            "description": "The refresh token is invalid or already spent"
           }
         }
       }
@@ -1752,7 +1752,7 @@
         "operationId": "data_status",
         "responses": {
           "200": {
-            "description": "Tinh trang du lieu",
+            "description": "How current the data is",
             "content": {
               "application/json": {
                 "schema": {
@@ -1775,7 +1775,7 @@
           {
             "name": "symbol",
             "in": "query",
-            "description": "Mã cần xem, mặc định VNINDEX",
+            "description": "Asset to read; defaults to VNINDEX",
             "required": false,
             "schema": {
               "type": "string"
@@ -1793,7 +1793,7 @@
           {
             "name": "family",
             "in": "query",
-            "description": "Họ mô hình, mặc định equal_ensemble",
+            "description": "Model family; defaults to equal_ensemble",
             "required": false,
             "schema": {
               "type": "string"
@@ -1802,7 +1802,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Dự báo mới nhất của một tài sản",
+            "description": "The latest forecast for one asset",
             "content": {
               "application/json": {
                 "schema": {
@@ -1812,7 +1812,7 @@
             }
           },
           "404": {
-            "description": "Không có mã đó, hoặc chưa có dự báo nào"
+            "description": "No such asset, or no forecast has been produced yet"
           }
         }
       }
@@ -1962,14 +1962,14 @@
         "tags": [
           "model_version"
         ],
-        "summary": "Danh sách model_version",
-        "description": "Phân trang cursor hoặc offset. Dùng `after`/`before` cho cursor, `page` cho offset. Cursor mang theo trường sort đã sinh ra nó, nên đổi `sort` giữa hai trang sẽ bị từ chối thay vì trả kết quả sai lệch âm thầm.",
+        "summary": "List model_version",
+        "description": "Cursor or offset pagination. Use `after`/`before` for cursor mode, `page` for offset mode. A cursor carries the sort field that produced it, so changing `sort` between two pages is rejected rather than silently returning skewed results.",
         "operationId": "listModelVersion",
         "parameters": [
           {
             "name": "page",
             "in": "query",
-            "description": "Trang, dùng với chế độ offset. Bắt đầu từ 1.",
+            "description": "Page number, for offset mode. Starts at 1.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -1979,7 +1979,7 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "Số bản ghi mỗi trang. Tối đa 200.",
+            "description": "Records per page. At most 200.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -1989,7 +1989,7 @@
           {
             "name": "after",
             "in": "query",
-            "description": "Cursor để lấy trang kế tiếp.",
+            "description": "Cursor for the next page.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1998,7 +1998,7 @@
           {
             "name": "before",
             "in": "query",
-            "description": "Cursor để lấy trang trước đó.",
+            "description": "Cursor for the previous page.",
             "required": false,
             "schema": {
               "type": "string"
@@ -2007,7 +2007,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Sắp xếp: `field` hoặc `field:asc` / `field:desc`. Cột cho phép: `code`, `family`, `assetLevel`, `horizonSessions`, `featureSetVersion`, `status`, `validationStatus`.",
+            "description": "Sort by `field`, `field:asc` or `field:desc`. Allowed columns: `code`, `family`, `assetLevel`, `horizonSessions`, `featureSetVersion`, `status`, `validationStatus`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -2016,7 +2016,7 @@
           {
             "name": "filter",
             "in": "query",
-            "description": "Lọc, dạng `field:op:value`. Lặp lại được để AND nhiều điều kiện. Toán tử: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Cột cho phép: `code`, `family`, `assetLevel`, `horizonSessions`, `featureSetVersion`, `status`, `validationStatus`.",
+            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `code`, `family`, `assetLevel`, `horizonSessions`, `featureSetVersion`, `status`, `validationStatus`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -2025,7 +2025,7 @@
           {
             "name": "search",
             "in": "query",
-            "description": "Tìm kiếm chuỗi, không phân biệt hoa thường.",
+            "description": "Case-insensitive substring search.",
             "required": false,
             "schema": {
               "type": "string"
@@ -2034,7 +2034,7 @@
           {
             "name": "searchFields",
             "in": "query",
-            "description": "Giới hạn cột tìm kiếm. Cho phép: `code`.",
+            "description": "Narrow the search to these columns. Allowed: `code`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -2043,7 +2043,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Danh sách",
+            "description": "A page of records",
             "content": {
               "application/json": {
                 "schema": {
@@ -2053,7 +2053,7 @@
             }
           },
           "400": {
-            "description": "Tham số lọc hoặc sort không hợp lệ",
+            "description": "Invalid filter or sort parameter",
             "content": {
               "application/json": {
                 "schema": {
@@ -2070,13 +2070,13 @@
         "tags": [
           "model_version"
         ],
-        "summary": "Lấy một ModelVersion",
+        "summary": "Get one ModelVersion",
         "operationId": "getModelVersion",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Khoá chính của bản ghi.",
+            "description": "Primary key of the record.",
             "required": true,
             "schema": {
               "type": "string"
@@ -2085,7 +2085,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Bản ghi",
+            "description": "The record",
             "content": {
               "application/json": {
                 "schema": {
@@ -2095,7 +2095,7 @@
             }
           },
           "400": {
-            "description": "Id sai định dạng",
+            "description": "Malformed id",
             "content": {
               "application/json": {
                 "schema": {
@@ -2105,7 +2105,7 @@
             }
           },
           "404": {
-            "description": "Không tìm thấy, hoặc nằm ngoài phạm vi truy cập",
+            "description": "Not found, or outside the caller's access scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -2120,14 +2120,14 @@
         "tags": [
           "model_version"
         ],
-        "summary": "Cập nhật ModelVersion",
-        "description": "Partial update: chỉ field có mặt trong payload mới bị thay đổi. Field lạ bị từ chối thay vì bỏ qua âm thầm.",
+        "summary": "Update ModelVersion",
+        "description": "Partial update: only fields present in the payload change. An unknown field is rejected rather than silently ignored.",
         "operationId": "updateModelVersion",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Khoá chính của bản ghi.",
+            "description": "Primary key of the record.",
             "required": true,
             "schema": {
               "type": "string"
@@ -2146,7 +2146,7 @@
         },
         "responses": {
           "200": {
-            "description": "Đã cập nhật",
+            "description": "Updated",
             "content": {
               "application/json": {
                 "schema": {
@@ -2156,7 +2156,7 @@
             }
           },
           "401": {
-            "description": "Chưa xác thực",
+            "description": "Not authenticated",
             "content": {
               "application/json": {
                 "schema": {
@@ -2166,7 +2166,7 @@
             }
           },
           "403": {
-            "description": "Cần vai trò: admin.",
+            "description": "Requires one of these roles: admin.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2176,7 +2176,7 @@
             }
           },
           "404": {
-            "description": "Không tìm thấy",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -2186,7 +2186,7 @@
             }
           },
           "422": {
-            "description": "Payload chứa field không được phép sửa",
+            "description": "Payload contains a field that may not be changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -2260,7 +2260,7 @@
     "schemas": {
       "AbstainReason": {
         "type": "string",
-        "description": "Lý do một dự báo không được phát ra — giá trị của `abstainReason`.\n\nĐây là bản **mô tả cho hợp đồng**: giá trị thật đi từ cột `forecast.abstain_reason` (chuỗi),\nnên trường trong phản hồi vẫn là `String` ở phía Rust. Enum này tồn tại để `/openapi.json`\nkhai danh sách giá trị hợp lệ. Enum này viết tay, nên được giữ khớp `merix_registry::AbstainReason`\nbằng hai phép kiểm: độ dài `ALL` gắn với `COUNT` của registry (lệch số lượng là lỗi biên dịch)\nvà test `abstain_reason_schema_khop_registry` (lệch tên là test đỏ).",
+        "description": "Why a forecast was withheld - the values `abstainReason` can take.\n\nThis type exists **for the contract**. The real value comes from the `forecast.abstain_reason`\ncolumn as a string, so the response field stays a `String` on the Rust side; this enum is\nwhat makes `/openapi.json` declare the list of valid values. It is written by hand, so two\nchecks keep it aligned with `merix_registry::AbstainReason`: the length of `ALL` is tied to\nthe registry's `COUNT` (a count mismatch fails to compile) and the test\n`abstain_reason_schema_matches_registry` (a name mismatch turns the test red).",
         "enum": [
           "INSUFFICIENT_HISTORY",
           "LOW_COVERAGE",
@@ -2274,7 +2274,7 @@
       },
       "AcknowledgeInput": {
         "type": "object",
-        "description": "Chọn cảnh báo để xác nhận.\n\n# Vì sao không chỉ nhận một `alert_id`\n\nĐo trên dữ liệu thật: 137 cảnh báo `WARNING` chưa xử lý, phần lớn là `PRICE_EMPTY` và\n`PRICE_WARNING` sinh từ **một** lần chạy ingest. Bắt người vận hành bấm 137 lần nghĩa là họ\nsẽ không bấm lần nào — và một danh sách không ai xoá được là một danh sách không ai đọc.\n\nNên có hai cách chọn: danh sách id tường minh, hoặc theo `code` (tuỳ chọn thêm `jobRunId`).",
+        "description": "Selects which alerts to acknowledge.\n\n# Why this does not take a single `alertId`\n\nMeasured against real data: 137 unhandled `WARNING` alerts, most of them `PRICE_EMPTY` and\n`PRICE_WARNING` raised by **one** ingest run. Making an operator click 137 times means they\nclick zero times - and a list nobody can clear is a list nobody reads.\n\nSo there are two ways to select: an explicit list of ids, or a `code` (optionally narrowed\nby `jobRunId`).",
         "properties": {
           "alertIds": {
             "type": "array",
@@ -2282,14 +2282,14 @@
               "type": "integer",
               "format": "int64"
             },
-            "description": "Danh sách id cụ thể."
+            "description": "Acknowledge these specific alerts."
           },
           "code": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Xác nhận mọi cảnh báo mang mã này."
+            "description": "Acknowledge every alert carrying this code."
           },
           "jobRunId": {
             "type": [
@@ -2297,14 +2297,14 @@
               "null"
             ],
             "format": "int64",
-            "description": "Giới hạn trong một lần chạy job. Chỉ có nghĩa khi đi cùng `code`."
+            "description": "Narrow to one job run. Only meaningful together with `code`."
           },
           "note": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Ghi chú tuỳ chọn, gắn vào `context` để sau này còn biết vì sao đã xác nhận."
+            "description": "Optional note, stored in `context` so the reason for acknowledging survives."
           }
         }
       },
@@ -2317,7 +2317,7 @@
           "acknowledged": {
             "type": "integer",
             "format": "int64",
-            "description": "Số dòng lần gọi này thực sự đổi. Gọi lại cho cùng tập trả `0` — **không phải lỗi**.",
+            "description": "How many rows this call actually changed. Calling again for the same set returns `0`.\n**Not an error.**",
             "minimum": 0
           }
         }
@@ -2365,7 +2365,7 @@
       },
       "AdminUserPage": {
         "type": "object",
-        "description": "Trang kết quả của AdminUser.",
+        "description": "One page of AdminUser records.",
         "required": [
           "edges",
           "pageInfo"
@@ -2420,7 +2420,7 @@
       },
       "Alert": {
         "type": "object",
-        "description": "Cảnh báo do job sinh ra.\n\n# Vì sao `alert` là bảng chứ không phải chỉ là log\n\nLog bị cuộn đi. Một cảnh báo \"35 mã nguồn trả 0 phiên\" cần tồn tại tới khi có người xem,\nvà cần truy được về `job_run_id` đã sinh ra nó.",
+        "description": "An alert raised by a job.\n\n# Why `alert` is a table and not just a log line\n\nLogs roll away. An alert saying \"35 symbols came back with 0 sessions\" has to survive\nuntil somebody reads it, and has to stay traceable to the `job_run_id` that raised it.",
         "required": [
           "alertId",
           "severity",
@@ -2435,7 +2435,7 @@
               "null"
             ],
             "format": "date-time",
-            "description": "`NULL` = chưa ai xem.\n\n**Phải filterable.** Không có nó, trang admin chỉ lấy được N dòng mới nhất rồi tự lọc\nphía client — và đo được trên dữ liệu thật là nó dối: 20 dòng mới nhất toàn `INFO`,\ntrang báo \"20/20 cảnh báo\", trong khi 137 cảnh báo `WARNING` nằm ngoài cửa sổ đó."
+            "description": "`NULL` means nobody has looked at it yet.\n\n**Must stay filterable.** Without it the admin page can only fetch the newest N rows\nand filter client-side - and measured against real data that lies: the 20 newest rows\nwere all `INFO`, the page reported \"20/20 alerts\", while 137 `WARNING` alerts sat\noutside the window."
           },
           "acknowledgedBy": {
             "type": [
@@ -2443,7 +2443,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "Ai đã xác nhận. Lấy từ token của lượt gọi `acknowledge`, không từ body."
+            "description": "Who acknowledged it. Taken from the token on the `acknowledge` call, not from the\nbody."
           },
           "alertId": {
             "type": "integer",
@@ -2480,7 +2480,7 @@
       },
       "AlertPage": {
         "type": "object",
-        "description": "Trang kết quả của Alert.",
+        "description": "One page of Alert records.",
         "required": [
           "edges",
           "pageInfo"
@@ -2582,7 +2582,7 @@
               "string",
               "null"
             ],
-            "description": "Mã ngành ICB. `filterable` để trang ngành lọc được danh sách cổ phiếu thành viên."
+            "description": "ICB sector code. `filterable` so the sector page can list its member stocks."
           },
           "listedFrom": {
             "type": [
@@ -2597,7 +2597,7 @@
               "null"
             ],
             "format": "date",
-            "description": "Khác `None` nghĩa là đã hủy niêm yết. Giữ lại bản ghi là cố ý: xoá mã đã hủy chính là\ncách tạo ra survivorship bias."
+            "description": "Anything other than `None` means the asset has been delisted. Keeping the record is\ndeliberate: deleting delisted symbols is exactly how survivorship bias is created."
           },
           "name": {
             "type": "string"
@@ -2616,7 +2616,7 @@
       },
       "AssetClass": {
         "type": "string",
-        "description": "Lớp tài sản. Có sẵn `Crypto` và `EquityIntl` từ ngày đầu để mở rộng về sau chỉ cần thêm một\nprovider, không phải migration (ADR-005).",
+        "description": "The asset class. `Crypto` and `EquityIntl` exist from day one so that expanding later needs\nonly a new provider, not a migration (ADR-005).",
         "enum": [
           "EQUITY_VN",
           "CRYPTO",
@@ -2625,7 +2625,7 @@
       },
       "AssetLevel": {
         "type": "string",
-        "description": "Ba cấp tài sản. Khớp enum `asset_level` của Postgres.",
+        "description": "The three asset levels. Mirrors the Postgres `asset_level` enum.",
         "enum": [
           "MARKET",
           "SECTOR",
@@ -2634,7 +2634,7 @@
       },
       "AssetPage": {
         "type": "object",
-        "description": "Trang kết quả của Asset.",
+        "description": "One page of Asset records.",
         "required": [
           "edges",
           "pageInfo"
@@ -2725,7 +2725,7 @@
       },
       "CreateDataSourceInput": {
         "type": "object",
-        "description": "Input tạo mới `data_source`. Sinh bởi `#[derive(CrudResource)]`.",
+        "description": "Payload for creating a `data_source`. Generated by `#[derive(CrudResource)]`.",
         "required": [
           "code",
           "displayName",
@@ -2776,11 +2776,11 @@
         "properties": {
           "baseUrl": {
             "type": "string",
-            "description": "Không `filterable`: lọc theo chuỗi URL dài bằng `startsWith` là cách dò nội dung từng ký tự."
+            "description": "Deliberately not `filterable`: `startsWith` over a long URL is a way to probe its content\none character at a time."
           },
           "code": {
             "type": "string",
-            "description": "Định danh nguồn. `immutable` vì `symbol_mapping` và provider registry tham chiếu tới nó —\nđổi nó là đổi danh tính của nguồn, không phải cập nhật thuộc tính."
+            "description": "The source identifier. `immutable` because `symbol_mapping` and the provider registry\nboth point at it - changing it changes the source's identity, it does not update an\nattribute."
           },
           "createdAt": {
             "type": "string",
@@ -2791,16 +2791,16 @@
           },
           "enabled": {
             "type": "boolean",
-            "description": "Nguồn mới mặc định TẮT: bật một nguồn là hành động có chủ ý, không phải mặc định."
+            "description": "A new source is OFF by default: enabling one is a deliberate act, not a default."
           },
           "licenceNote": {
             "type": "string",
-            "description": "Tình trạng pháp lý. `NOT NULL` ở DB và không có default ở đây ⇒ quên là lỗi deserialize\nrõ ràng, không phải lỗi `NOT NULL` khó hiểu từ Postgres (ADR-011)."
+            "description": "Licensing status. `NOT NULL` in the database and no default here, so forgetting it is a\nclear deserialization error rather than an opaque `NOT NULL` from Postgres (ADR-011)."
           },
           "priority": {
             "type": "integer",
             "format": "int32",
-            "description": "Thấp hơn = ưu tiên hơn khi nhiều nguồn cùng làm được một việc."
+            "description": "Lower wins when several sources can do the same job."
           },
           "rateLimitPerMin": {
             "type": "integer",
@@ -2818,7 +2818,7 @@
       },
       "DataSourcePage": {
         "type": "object",
-        "description": "Trang kết quả của DataSource.",
+        "description": "One page of DataSource records.",
         "required": [
           "edges",
           "pageInfo"
@@ -2873,7 +2873,7 @@
       },
       "DataStatus": {
         "type": "object",
-        "description": "Tình trạng dữ liệu, để trang người dùng nói thật khi dữ liệu cũ.",
+        "description": "How current the data is, so the user-facing page can be honest when it is stale.",
         "required": [
           "assetsWithPrices",
           "priceRows",
@@ -2894,7 +2894,7 @@
           },
           "corporateActionCoverage": {
             "type": "string",
-            "description": "Số mã đã nạp sự kiện doanh nghiệp trên tổng số cổ phiếu — coverage thật, không phỏng đoán."
+            "description": "Assets with corporate actions loaded, over the total number of stocks - measured\ncoverage, not an estimate."
           },
           "disclaimer": {
             "type": "string"
@@ -2908,21 +2908,21 @@
               "null"
             ],
             "format": "int64",
-            "description": "Số ngày lịch từ phiên đó tới hôm nay. Lớn nghĩa là dữ liệu đang cũ."
+            "description": "Calendar days from that session to today. A large value means the data is stale."
           },
           "latestForecastAt": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Lần sinh dự báo gần nhất."
+            "description": "When forecasts were last generated."
           },
           "latestTradingDate": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Phiên giao dịch mới nhất đã có giá."
+            "description": "The most recent trading session that has prices."
           },
           "liveForecasts": {
             "type": "integer",
@@ -2962,13 +2962,13 @@
               "string",
               "null"
             ],
-            "description": "Khoá chặn trùng. Không truyền thì sinh tự động theo phút."
+            "description": "Deduplication key. When omitted, one is derived from the job type, the parameters and\nthe current minute."
           },
           "jobType": {
             "$ref": "#/components/schemas/JobType"
           },
           "params": {
-            "description": "Tham số job. Mặc định `{}`."
+            "description": "Job parameters. Defaults to `{}`."
           }
         }
       },
@@ -2982,7 +2982,7 @@
         "properties": {
           "created": {
             "type": "boolean",
-            "description": "`true` khi lần gọi này thực sự tạo job mới."
+            "description": "`true` when this call actually created a new job."
           },
           "idempotencyKey": {
             "type": "string"
@@ -2993,7 +2993,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "`None` khi job đã tồn tại với cùng `idempotencyKey` — **không phải lỗi**."
+            "description": "`None` when a job with the same `idempotencyKey` already existed. **Not an error.**"
           },
           "jobType": {
             "$ref": "#/components/schemas/JobType"
@@ -3002,7 +3002,7 @@
       },
       "ErrorBody": {
         "type": "object",
-        "description": "Lỗi. Với `INTERNAL_ERROR`, `message` luôn là chuỗi chung chung — chi tiết chỉ nằm trong log phía server.",
+        "description": "An error. For `INTERNAL_ERROR`, `message` is always a generic sentence; the detail stays in the server-side log.",
         "required": [
           "code",
           "message"
@@ -3010,7 +3010,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "Mã lỗi ổn định. Kernel sinh `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `INTERNAL_ERROR`. Module có thể thêm mã riêng cho cùng mã HTTP — ví dụ `FORECAST_NOT_READY` là 404 nghĩa là \"mã có thật, chưa có dự báo\", khác với `NOT_FOUND` nghĩa là \"không có mã này\"."
+            "description": "A stable error code. The kernel emits `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` and `INTERNAL_ERROR`. A module may add its own code under the same HTTP status - for example `FORECAST_NOT_READY` is a 404 meaning \"the symbol exists, no forecast yet\", as opposed to `NOT_FOUND`, which means \"no such symbol\"."
           },
           "message": {
             "type": "string"
@@ -3019,7 +3019,7 @@
       },
       "EvidencePopulation": {
         "type": "object",
-        "description": "Nhóm mã mà bằng chứng được đo trên đó — và mã đang xem có nằm trong nhóm đó không.\n\n# Vì sao đây không phải một câu chữ viết sẵn\n\nBằng chứng hiện được đo trên một nhóm hẹp (các mã có dự báo đã chấm trong kỳ), còn trang\nngười dùng mở được **mọi** mã. Người xem một mã nhỏ, ít thanh khoản, phải thấy ngay rằng con\nsố bên cạnh được đo trên một nhóm khác chứ không phải trên mã của họ. Một chuỗi gõ cứng kiểu\n\"đo trên 100 mã thanh khoản nhất\" sẽ đúng hôm nay và sai lặng lẽ từ lượt chấm điểm sau, nên cả\nbốn trường dưới đây đều đếm từ dữ liệu.",
+        "description": "The population the evidence was measured over - and whether the asset being viewed belongs\nto it.\n\n# Why this is not a fixed sentence\n\nEvidence is measured over a narrow population today (the assets with scored forecasts in the\nperiod), while the user-facing page opens for **every** asset. Somebody looking at a small,\nilliquid symbol has to see straight away that the number beside it was measured on a\ndifferent group, not on theirs. A hardcoded string such as \"measured over the 100 most\nliquid symbols\" would be true today and quietly wrong from the next scoring run, so all four\nfields below are counted from the data.",
         "required": [
           "assetLevel",
           "assetCount",
@@ -3031,23 +3031,23 @@
           "assetCount": {
             "type": "integer",
             "format": "int64",
-            "description": "Số mã **riêng biệt** có dự báo đã chấm trong kỳ, cho đúng mô hình này."
+            "description": "How many **distinct** assets had a scored forecast in the period, for this exact model."
           },
           "assetLevel": {
             "type": "string",
-            "description": "`MARKET` · `SECTOR` · `STOCK` — cấp của mô hình đã đo."
+            "description": "`MARKET`, `SECTOR` or `STOCK` - the level of the model that was measured."
           },
           "from": {
             "type": "string",
-            "description": "Mép dưới của mẫu đo (ngày)."
+            "description": "Lower edge of the measured sample (a date)."
           },
           "includesThisAsset": {
             "type": "boolean",
-            "description": "Mã đang xem có nằm trong nhóm đã đo không. `false` nghĩa là bằng chứng **không nói về nó**."
+            "description": "Whether the asset being viewed is inside the measured population. `false` means the\nevidence **does not speak about it**."
           },
           "to": {
             "type": "string",
-            "description": "Mép trên của mẫu đo (ngày)."
+            "description": "Upper edge of the measured sample (a date)."
           }
         }
       },
@@ -3077,7 +3077,7 @@
           "asofAt": {
             "type": "string",
             "format": "date-time",
-            "description": "Thời điểm ra quyết định: mọi feature chỉ dùng dữ liệu có `available_at <= mốc này`."
+            "description": "The decision moment: every feature may only use data with `available_at <= this`."
           },
           "assetId": {
             "type": "integer",
@@ -3094,7 +3094,7 @@
           "dataThrough": {
             "type": "string",
             "format": "date",
-            "description": "Phiên giao dịch mới nhất mà dữ liệu đã tới. Khác `asof_at` khi nguồn trễ."
+            "description": "The latest trading session the data actually reaches. Differs from `asof_at` when the\nsource runs late."
           },
           "featureSnapshotSha256": {
             "type": "string"
@@ -3124,7 +3124,7 @@
               "null"
             ],
             "format": "double",
-            "description": "Phần bù của `p_up`, **gồm cả giá đi ngang** — không phải xác suất giảm."
+            "description": "The complement of `p_up`. It **includes a flat price**, so it is not the probability of\na fall."
           },
           "pUp": {
             "type": [
@@ -3132,7 +3132,7 @@
               "null"
             ],
             "format": "double",
-            "description": "`None` khi `prediction_status` không phải LIVE/STALE. Ràng buộc DB bảo đảm điều đó."
+            "description": "`None` unless `prediction_status` is LIVE or STALE. A database constraint guarantees it."
           },
           "predictionStatus": {
             "$ref": "#/components/schemas/PredictionStatus"
@@ -3143,11 +3143,11 @@
               "null"
             ],
             "format": "date",
-            "description": "Phiên đích sau `horizon_sessions` phiên. `None` khi chưa xác định được."
+            "description": "The target session, `horizon_sessions` sessions ahead. `None` when it cannot yet be\ndetermined."
           },
           "targetDefinition": {
             "type": "string",
-            "description": "Ví dụ `close_adj(t+21)>close_adj(t)`. Ghi rõ để người đọc biết nhãn nghĩa là gì."
+            "description": "For example `close_adj(t+21)>close_adj(t)`. Spelled out so the reader knows what the\nlabel means."
           },
           "validationStatus": {
             "$ref": "#/components/schemas/ValidationStatus"
@@ -3156,7 +3156,7 @@
       },
       "ForecastPage": {
         "type": "object",
-        "description": "Trang kết quả của Forecast.",
+        "description": "One page of Forecast records.",
         "required": [
           "edges",
           "pageInfo"
@@ -3232,7 +3232,7 @@
           },
           "disclaimer": {
             "type": "string",
-            "description": "Câu này luôn có mặt: ràng buộc \"mọi trang đều có disclaimer\" nằm trong dữ liệu."
+            "description": "Always present. The rule \"every page carries a disclaimer\" lives in the data, not in the\ntemplates."
           },
           "horizons": {
             "type": "array",
@@ -3242,7 +3242,7 @@
           },
           "modelVersion": {
             "type": "string",
-            "description": "`{ho mo hinh}.{phien ban tap feature}` — phan DUNG CHUNG cho moi ky han.\n\nKHONG dung `model_version.code`: code co chua `h21`, nen hien thi no ben canh mot mang 5 ky\nhan la noi sai ve mo hinh nao da sinh ra ky han nao."
+            "description": "`{model family}.{feature set version}` - the part that is SHARED across every horizon.\n\nDeliberately NOT `model_version.code`: that code embeds `h21`, so showing it beside an\narray of five horizons would misstate which model produced which horizon."
           },
           "validationStatus": {
             "type": "string"
@@ -3251,7 +3251,7 @@
       },
       "HorizonEvidence": {
         "type": "object",
-        "description": "Bằng chứng đo được của một `(kỳ hạn, mục tiêu, cấp)`, lấy từ kỳ `validation`.",
+        "description": "Measured evidence for one `(horizon, target, level)`, taken from the `validation` period.",
         "required": [
           "scoredCount",
           "trialsBefore",
@@ -3266,7 +3266,7 @@
               "null"
             ],
             "format": "double",
-            "description": "Brier của **baseline** trên chính các cặp đã dựng nên khoảng trên.\n\nGiao diện đảo ngược phép đổi \"hiệu Brier ↔ phần trăm skill\" để suy dải \"không có tín\nhiệu\", nên nó cần đúng mẫu số đã dùng ở đây. `null` nghĩa là chưa đo được (mọi dòng có\ntrước migration 021), và khi đó giao diện dùng cận trên `0,25`."
+            "description": "The **baseline's** Brier score over the very pairs that produced the interval above.\n\nThe interface inverts the \"Brier difference to skill percentage\" conversion to derive\nthe \"no signal\" band, so it needs the exact denominator used here. `null` means it was\nnever measured (every row written before migration 021), and the interface then falls\nback to an upper bound of `0.25`."
           },
           "brierSkill": {
             "type": [
@@ -3274,7 +3274,7 @@
               "null"
             ],
             "format": "double",
-            "description": "Brier skill so với baseline `history`, điểm phần trăm. Dương là tốt hơn baseline."
+            "description": "Brier skill against the `history` baseline, in percentage points. Positive beats the\nbaseline."
           },
           "ciHigh": {
             "type": [
@@ -3282,7 +3282,7 @@
               "null"
             ],
             "format": "double",
-            "description": "Biên trên khoảng tin cậy 95% đã nới theo số cấu hình đã thử, điểm phần trăm."
+            "description": "Upper bound of the 95% confidence interval, widened for the number of configurations\ntried, in percentage points."
           },
           "ciLow": {
             "type": [
@@ -3290,7 +3290,7 @@
               "null"
             ],
             "format": "double",
-            "description": "Biên dưới khoảng tin cậy 95% đã nới theo số cấu hình đã thử, điểm phần trăm."
+            "description": "Lower bound of the 95% confidence interval, widened for the number of configurations\ntried, in percentage points."
           },
           "independentSessions": {
             "type": [
@@ -3298,11 +3298,11 @@
               "null"
             ],
             "format": "int32",
-            "description": "Số quan sát **độc lập**: số mốc ra quyết định riêng biệt, đã trừ hao chồng lấn kỳ hạn.\nĐây là mẫu số thật của khoảng tin cậy."
+            "description": "The number of **independent** observations: distinct decision points, discounted for\nhorizon overlap. This is the true denominator of the confidence interval."
           },
           "period": {
             "type": "string",
-            "description": "Kỳ đã đo. Luôn là `validation`: kỳ duy nhất được phép quyết định. Không bao giờ là\n`train` (trong mẫu) hay `holdout` (niêm phong)."
+            "description": "The period that was measured. Always `validation`: the only period allowed to decide\nanything. Never `train` (in-sample) or `holdout` (sealed)."
           },
           "population": {
             "$ref": "#/components/schemas/EvidencePopulation"
@@ -3312,17 +3312,17 @@
             "items": {
               "$ref": "#/components/schemas/ReliabilityBin"
             },
-            "description": "Đường hiệu chỉnh, **luôn đủ mười ô** từ `[0; 0,1)` tới `[0,9; 1]`, theo thứ tự."
+            "description": "The calibration curve, **always a full ten bins** from `[0, 0.1)` to `[0.9, 1]`, in\norder."
           },
           "scoredCount": {
             "type": "integer",
             "format": "int64",
-            "description": "Số lần chấm dựng nên **đường hiệu chỉnh** bên cạnh — bằng đúng tổng `n` của mười ô.\n\nĐây **không** phải lượng bằng chứng. Các lần chấm chồng lấn nhau theo kỳ hạn, nên con số\nnày lớn hơn số quan sát độc lập hàng nghìn lần. Nó ở đây chỉ để nói đường cong bên cạnh\ndựng trên bao nhiêu điểm; lượng bằng chứng là `independentSessions`."
+            "description": "How many scored forecasts built the **calibration curve** beside it - exactly the sum of\n`n` across the ten bins.\n\nThis is **not** a measure of evidence. Scored forecasts overlap along the horizon, so\nthis number runs thousands of times larger than the count of independent observations.\nIt is here only to say how many points the curve rests on; the amount of evidence is\n`independentSessions`."
           },
           "trialsBefore": {
             "type": "integer",
             "format": "int32",
-            "description": "Số cấu hình đã thử trong cùng một họ trước khi đọc kết luận này. Khoảng tin cậy ở trên đã\nđược nới theo con số này."
+            "description": "How many configurations had been tried within the same family before this conclusion was\nread. The interval above is widened by this number."
           }
         }
       },
@@ -3362,7 +3362,7 @@
               },
               {
                 "$ref": "#/components/schemas/HorizonEvidence",
-                "description": "Bằng chứng đo được của **chính kỳ hạn này**. `null` khi chưa đo được kỳ hạn này.\n\nBản thiết kế §10: bằng chứng nằm cạnh con số, không ở trang khác. Một con số mà bằng\nchứng của nó cách một cú nhấp chuột là một con số người ta hành động theo mà không đọc\nbằng chứng."
+                "description": "Measured evidence for **this horizon specifically**. `null` when this horizon has not\nbeen measured yet.\n\nDesign §10: evidence sits next to the number, not on another page. A number whose\nevidence is one click away is a number people act on without reading the evidence."
               }
             ]
           },
@@ -3382,7 +3382,7 @@
               "null"
             ],
             "format": "double",
-            "description": "Phần bù của `probabilityUp`, **gồm cả giá đi ngang**. Không phải xác suất giảm."
+            "description": "The complement of `probabilityUp`. It **includes a flat price**, so it is not the\nprobability of a fall."
           },
           "probabilityUp": {
             "type": [
@@ -3390,7 +3390,7 @@
               "null"
             ],
             "format": "double",
-            "description": "`None` khi không phát được. **Không bao giờ là 0.5 để thay cho \"không biết\"**."
+            "description": "`None` when no forecast could be issued. **Never 0.5 standing in for \"we do not know\".**"
           },
           "targetDate": {
             "type": [
@@ -3400,7 +3400,7 @@
           },
           "targetDefinition": {
             "$ref": "#/components/schemas/TargetDefinition",
-            "description": "Con số `probabilityUp` trả lời câu hỏi nào. Mỗi cấp tài sản có hai engine với mục tiêu khác\nnhau nên một kỳ hạn có thể xuất hiện hai lần: `LOG_RETURN_ABSOLUTE_TOTAL_RETURN` là \"giá có\ntăng không\", `LOG_RETURN_RELATIVE_TO_*` là \"có thắng đối chiếu không\". Hai xác suất này\n**không so sánh được với nhau**, nên trường đi theo từng kỳ hạn chứ không ở đầu phản hồi."
+            "description": "Which question `probabilityUp` answers. Each asset level has two engines with different\ntargets, so one horizon can appear twice: `LOG_RETURN_ABSOLUTE_TOTAL_RETURN` is \"does the\nprice go up\", `LOG_RETURN_RELATIVE_TO_*` is \"does it beat its benchmark\". The two\nprobabilities are **not comparable with each other**, which is why this field sits on\neach horizon rather than at the top of the response."
           },
           "validationStatus": {
             "type": "string"
@@ -3476,7 +3476,7 @@
               },
               {
                 "$ref": "#/components/schemas/Value",
-                "description": "Kết quả job tự báo. Đây là chỗ `failed`/`empty` của ingest nằm — xem ADR-026."
+                "description": "What the job reports about itself. This is where ingest puts `failed` and `empty`;\nsee ADR-026."
               }
             ]
           },
@@ -3487,7 +3487,7 @@
       },
       "JobRunPage": {
         "type": "object",
-        "description": "Trang kết quả của JobRun.",
+        "description": "One page of JobRun records.",
         "required": [
           "edges",
           "pageInfo"
@@ -3542,7 +3542,7 @@
       },
       "JobStatus": {
         "type": "string",
-        "description": "Trạng thái một lần chạy job.",
+        "description": "The state of one job run.",
         "enum": [
           "PENDING",
           "RUNNING",
@@ -3553,7 +3553,7 @@
       },
       "JobType": {
         "type": "string",
-        "description": "Bản mô tả `KNOWN_JOB_TYPES` cho hợp đồng OpenAPI (schema `JobType`).",
+        "description": "The OpenAPI face of `KNOWN_JOB_TYPES` (the `JobType` schema).",
         "enum": [
           "INGEST_UNIVERSE",
           "INGEST_PRICE",
@@ -3772,7 +3772,7 @@
           },
           "featureSetVersion": {
             "type": "string",
-            "description": "Hash tự sinh từ tập FeatureSpec đang đăng ký. Mô hình chỉ dùng được với đúng tập feature\nđã huấn luyện cùng nó (ADR-016)."
+            "description": "A hash derived from the registered FeatureSpec set. A model is only usable with the\nexact feature set it was trained against (ADR-016)."
           },
           "horizonSessions": {
             "type": "integer",
@@ -3806,7 +3806,7 @@
       },
       "ModelVersionPage": {
         "type": "object",
-        "description": "Trang kết quả của ModelVersion.",
+        "description": "One page of ModelVersion records.",
         "required": [
           "edges",
           "pageInfo"
@@ -3861,7 +3861,7 @@
       },
       "PredictionStatus": {
         "type": "string",
-        "description": "Trạng thái ở cấp **kỳ hạn**: một mã có thể đủ dữ liệu cho h=1 nhưng không đủ cho h=252.",
+        "description": "Status at the **horizon** level: an asset can have enough data for h=1 and not enough for\nh=252.",
         "enum": [
           "LIVE",
           "STALE",
@@ -3925,7 +3925,7 @@
       },
       "ReliabilityBin": {
         "type": "object",
-        "description": "Một ô của đường hiệu chỉnh: trong các lần mô hình nói `p ∈ [pLow, pHigh)`, thực tế tăng bao\nnhiêu phần?",
+        "description": "One bin of the calibration curve: of the times the model said `p` is in `[pLow, pHigh)`, how\noften did the price actually go up?",
         "required": [
           "pLow",
           "pHigh",
@@ -3935,7 +3935,7 @@
           "n": {
             "type": "integer",
             "format": "int64",
-            "description": "Số lần đã chấm rơi vào ô này. `0` nghĩa là chưa đo được gì trong ô này."
+            "description": "How many scored forecasts landed in this bin. `0` means nothing has been measured here."
           },
           "observedRate": {
             "type": [
@@ -3943,7 +3943,7 @@
               "null"
             ],
             "format": "double",
-            "description": "Tần suất tăng thật trong ô. **`null` khi `n = 0`.**\n\nMột ô rỗng không có tỷ lệ nào để báo. Lấy giá trị của ô bên cạnh cho đường cong liền nét\nlà bịa ra một phép đo chưa từng xảy ra, đúng ở chỗ người đọc tin nhất."
+            "description": "The observed rate of going up inside this bin. **`null` when `n = 0`.**\n\nAn empty bin has no rate to report. Borrowing the neighbouring bin's value to keep the\ncurve unbroken invents a measurement that never happened, exactly where the reader trusts\nit most."
           },
           "pHigh": {
             "type": "number",
@@ -3957,7 +3957,7 @@
       },
       "SkillInterval": {
         "type": "object",
-        "description": "Khoảng tin cậy 95% của Brier skill (đơn vị: điểm phần trăm), đã nới theo số cấu hình đã thử.\n\nĐây là hai con số mà dải \"không có tín hiệu\" quanh 50% được suy ra từ đó. Chúng đi kèm cả ở\nđường chi tiết lẫn ở snapshot, vì chỗ nào in một xác suất thì chỗ đó phải biết dải của nó.\n\n`null` ở cả hai biên nghĩa là **không có khoảng nào** — không phải một khoảng rộng vô hạn và\ncũng không phải một khoảng hẹp. Nó xảy ra thật: bậc tự do bằng 0 (chỉ một mốc quyết định) hoặc\nđộ lệch chuẩn bằng 0 thì phép tính không cho ra khoảng nào cả.",
+        "description": "The 95% confidence interval of Brier skill, in percentage points, widened for the number of\nconfigurations tried.\n\nThese are the two numbers the \"no signal\" band around 50% is derived from. They travel with\nboth the detail route and the snapshot, because wherever a probability is printed, that place\nhas to know its band.\n\n`null` on both bounds means there is **no interval at all** - not an infinitely wide one and\nnot a narrow one. It genuinely happens: zero degrees of freedom (a single decision point) or\na standard deviation of zero both leave the calculation with no interval to report.",
         "properties": {
           "baselineBrier": {
             "type": [
@@ -3965,7 +3965,7 @@
               "null"
             ],
             "format": "double",
-            "description": "Brier của **baseline** trên chính các cặp đã dựng nên khoảng trên.\n\nMẫu số thật của phép đổi \"hiệu Brier ↔ phần trăm skill\". `null` khi chưa đo được, và khi\nđó giao diện dùng cận trên `0,25`. Xem migration 021 về việc vì sao cận trên ấy chỉ an\ntoàn một chiều với một baseline hiệu chỉnh đúng."
+            "description": "The **baseline's** Brier score over the very pairs that produced the interval above.\n\nIt is the true denominator when converting between a Brier difference and a skill\npercentage. `null` when it has not been measured, in which case the interface falls back\nto an upper bound of `0.25`. Migration 021 explains why that bound is only safe in one\ndirection, and only against a properly calibrated baseline."
           },
           "ciHigh": {
             "type": [
@@ -3973,7 +3973,7 @@
               "null"
             ],
             "format": "double",
-            "description": "Biên trên, điểm phần trăm."
+            "description": "Upper bound, percentage points."
           },
           "ciLow": {
             "type": [
@@ -3981,14 +3981,14 @@
               "null"
             ],
             "format": "double",
-            "description": "Biên dưới, điểm phần trăm. Đây là con số quyết định `validationStatus`."
+            "description": "Lower bound, percentage points. This is the number that decides `validationStatus`."
           },
           "includesThisAsset": {
             "type": [
               "boolean",
               "null"
             ],
-            "description": "Bằng chứng này có nói về **mã đang xem** không.\n\nỞ trang chi tiết, câu trả lời đi kèm cả nhóm mã đầy đủ\n(`evidence.population` của `/api/v1/forecasts`). Ở màn hình danh sách thì không có chỗ\ncho cả nhóm — nhưng câu\n\"bằng chứng không nói về mã này\" **không được** đợi tới khi người ta bấm vào mã. Người\nchủ quét danh sách trước, và hành động theo một luật duy nhất.\n\n`null` ở đường chi tiết (nơi `includesThisAsset` của `population` là chỗ đúng để đọc),\ncó giá trị ở snapshot."
+            "description": "Whether this evidence says anything about **the asset being viewed**.\n\nOn the detail route the answer arrives with the full population\n(`evidence.population` of `/api/v1/forecasts`). A list screen has no room for the whole\npopulation - but \"this evidence is not about this asset\" **must not** wait until somebody\nclicks through. People scan the list first, and act on a single rule.\n\n`null` on the detail route, where `population.includesThisAsset` is the right place to\nread it; populated on the snapshot."
           }
         }
       },
@@ -4026,7 +4026,7 @@
               },
               {
                 "$ref": "#/components/schemas/SkillInterval",
-                "description": "Hai biên của khoảng tin cậy Brier skill, để ô xác suất gọn biết dải \"không có tín hiệu\"\ncủa **chính nó**.\n\nSnapshot cố ý **không** mang cả khối bằng chứng: một lượt gọi trả về tới 100 tài sản, và\nđường hiệu chỉnh lẫn số mã của mẫu đo chỉ đọc được khi người dùng đã mở một mã. Chúng nằm\nở `HorizonEvidence` của `/api/v1/forecasts`. Nhưng dải thì **mọi** chỗ in một xác suất đều\ncần, nếu không ô gọn sẽ phải đoán — và đoán ở đây đúng là thứ task này xoá bỏ.\n\n`null` nghĩa là chưa đo được: giao diện nói \"chưa có cơ sở\", không rơi về một dải mặc định."
+                "description": "The two bounds of the Brier skill confidence interval, so a compact probability tile\nknows **its own** \"no signal\" band.\n\nThe snapshot deliberately does **not** carry the whole evidence block: one call returns\nup to 100 assets, and neither the calibration curve nor the population count can be read\nuntil somebody opens a single asset. Those live in `HorizonEvidence` on\n`/api/v1/forecasts`. The band, though, is needed **wherever** a probability is printed;\nwithout it the compact tile has to guess, and guessing here is exactly what this field\nremoves.\n\n`null` means it has not been measured: the interface says \"no basis yet\" rather than\nfalling back to a default band."
               }
             ]
           },
@@ -4052,7 +4052,7 @@
           },
           "targetDefinition": {
             "$ref": "#/components/schemas/TargetDefinition",
-            "description": "Mục tiêu mà `probabilityUp` trả lời. Snapshot luôn là mục tiêu tuyệt đối (\"giá có tăng không\")."
+            "description": "Which question `probabilityUp` answers. The snapshot always uses the absolute target\n(\"does the price go up\")."
           },
           "validationStatus": {
             "type": "string"
@@ -4061,7 +4061,7 @@
       },
       "TargetDefinition": {
         "type": "string",
-        "description": "Con số `probabilityUp` trả lời câu hỏi nào — giá trị của `targetDefinition`.\n\nCùng khuôn với `AbstainReason` ngay trên, và cùng lý do. Trường trong phản hồi vẫn là\n`String` phía Rust (giá trị đi thẳng từ cột `forecast.target_definition`); enum này tồn tại để\n`/openapi.json` **khai danh sách giá trị hợp lệ**, thay vì `{\"type\":\"string\"}`.\n\n# Vì sao một chuỗi tự do là không đủ\n\n`targetDefinition` là trường đầu đề của cả hệ: nó nói con số đang trả lời câu hỏi nào. Khi\nhợp đồng khai nó là chuỗi tự do thì **không CI nào bắt được một lần đổi tên** — bản chụp\n`contracts/openapi.json` so theo hình dạng, mà hình dạng của một chuỗi tự do không đổi khi\ngiá trị đổi. Frontend chép tay ba literal và sẽ im lặng rơi về nhãn \"mục tiêu chưa rõ\".\n\nEnum này viết tay (tên biến thể sinh ra chuỗi qua `SCREAMING_SNAKE_CASE`), nên được giữ khớp\n`merix_registry::TargetDefinition` bằng hai phép kiểm: độ dài `ALL` gắn với `COUNT` của\nregistry (lệch số lượng là lỗi biên dịch) và test `target_definition_schema_khop_registry`\n(lệch tên là test đỏ).",
+        "description": "Which question `probabilityUp` answers - the values `targetDefinition` can take.\n\nSame shape as `AbstainReason` above, and for the same reason. The response field stays a\n`String` on the Rust side (the value comes straight from the `forecast.target_definition`\ncolumn); this enum exists so `/openapi.json` **declares the list of valid values** instead\nof `{\"type\":\"string\"}`.\n\n# Why a free-form string is not enough\n\n`targetDefinition` is the headline field of the whole system: it says which question the\nnumber is answering. When the contract declares it a free-form string, **no CI run can catch\na rename** - the `contracts/openapi.json` snapshot compares shape, and the shape of a\nfree-form string does not change when its values do. The frontend copies three literals by\nhand and would quietly fall back to an \"unknown target\" label.\n\nThe enum is written by hand (the variant names produce the strings via\n`SCREAMING_SNAKE_CASE`), so two checks keep it aligned with\n`merix_registry::TargetDefinition`: the length of `ALL` is tied to the registry's `COUNT` (a\ncount mismatch fails to compile) and the test `target_definition_schema_matches_registry`\n(a name mismatch turns the test red).",
         "enum": [
           "LOG_RETURN_ABSOLUTE_TOTAL_RETURN",
           "LOG_RETURN_RELATIVE_TO_MARKET",
@@ -4082,7 +4082,7 @@
           "expiresIn": {
             "type": "integer",
             "format": "int64",
-            "description": "Số giây access token còn hiệu lực.",
+            "description": "How many seconds the access token remains valid.",
             "minimum": 0
           },
           "refreshToken": {
@@ -4092,7 +4092,7 @@
       },
       "UpdateAdminUserInput": {
         "type": "object",
-        "description": "Input cập nhật `admin_user`. Mọi field `Option` ⇒ ngữ nghĩa partial update (PATCH).",
+        "description": "Payload for updating a `admin_user`. Every field is `Option`, which gives PATCH its partial-update meaning.",
         "properties": {
           "displayName": {
             "type": [
@@ -4111,7 +4111,7 @@
       },
       "UpdateAssetInput": {
         "type": "object",
-        "description": "Input cập nhật `asset`. Mọi field `Option` ⇒ ngữ nghĩa partial update (PATCH).",
+        "description": "Payload for updating a `asset`. Every field is `Option`, which gives PATCH its partial-update meaning.",
         "properties": {
           "assetClass": {
             "oneOf": [
@@ -4182,7 +4182,7 @@
       },
       "UpdateDataSourceInput": {
         "type": "object",
-        "description": "Input cập nhật `data_source`. Mọi field `Option` ⇒ ngữ nghĩa partial update (PATCH).",
+        "description": "Payload for updating a `data_source`. Every field is `Option`, which gives PATCH its partial-update meaning.",
         "properties": {
           "baseUrl": {
             "type": [
@@ -4227,7 +4227,7 @@
       },
       "UpdateModelVersionInput": {
         "type": "object",
-        "description": "Input cập nhật `model_version`. Mọi field `Option` ⇒ ngữ nghĩa partial update (PATCH).",
+        "description": "Payload for updating a `model_version`. Every field is `Option`, which gives PATCH its partial-update meaning.",
         "properties": {
           "activatedAt": {
             "type": [
@@ -4261,7 +4261,7 @@
       },
       "ValidationRun": {
         "type": "object",
-        "description": "Kết quả một lần kiểm chứng mô hình.\n\n`inferred_membership_ratio` là cột **bắt buộc báo cáo** theo ADR-010: kết quả cấp ngành và\ncấp cổ phiếu kém tin cậy hơn cấp thị trường đúng bằng mức này.",
+        "description": "The result of one validation run.\n\nADR-010 makes `inferred_membership_ratio` a **mandatory** part of every report: sector\nand stock level results are less trustworthy than market level results by exactly this\nmuch.",
         "required": [
           "validationRunId",
           "modelVersionId",
@@ -4318,7 +4318,7 @@
           },
           "ciAdjusted": {
             "type": "boolean",
-            "description": "Khoảng trên dòng này đã BỊ NỚI RA so với khoảng thô chưa. Rỗng nghĩa là phép hiệu\nchỉnh đã chạy và không nới gì, hoặc không đo được khoảng nào."
+            "description": "Whether this row's interval has been WIDENED relative to the raw one. False means\neither that the correction ran and widened nothing, or that no interval could be\nmeasured."
           },
           "createdAt": {
             "type": "string",
@@ -4330,18 +4330,18 @@
               "null"
             ],
             "format": "int32",
-            "description": "Mẫu số THẬT của khoảng tin cậy: số phiên độc lập (S/h). Rỗng khi không đo được khoảng\nnào. Đây là con số trả lời \"có bao nhiêu bằng chứng\", không phải nForecasts."
+            "description": "The TRUE denominator of the confidence interval: the number of independent sessions\n(S/h). Empty when no interval could be measured. This, not `nForecasts`, answers\n\"how much evidence is there\"."
           },
           "inferredMembershipRatio": {
             "type": [
               "string",
               "null"
             ],
-            "description": "ADR-010: tỷ lệ liên kết ngành là suy đoán. **Bắt buộc** có trong mọi báo cáo."
+            "description": "ADR-010: sector membership is inferred, not given. **Mandatory** in every report."
           },
           "isDecisionCell": {
             "type": "boolean",
-            "description": "Ô của dòng này có nằm trong tập quyết định đăng ký trước không. Rỗng = thăm dò: con số\nvẫn dùng được, nhưng chọn chính nó để kết luận là chọn sau khi đã nhìn kết quả."
+            "description": "Whether this row's cell belongs to the pre-registered decision set. False means\nexploratory: the number is still usable, but picking it to conclude from is picking\nafter having seen the result."
           },
           "jobRunId": {
             "type": [
@@ -4364,7 +4364,7 @@
           "nForecasts": {
             "type": "integer",
             "format": "int32",
-            "description": "Số dự báo thô đã chấm, CHƯA ghép cặp với baseline. Không phải bằng chứng: 1.700 mã\ndự báo trong cùng một phiên chia nhau một cú sốc thị trường, nên con số này lớn hơn\nlượng bằng chứng thật hàng nghìn lần. Nó chỉ dùng cho đúng một việc — nó là con số mà\nngưỡng NOT_VALIDATED so sánh. Lượng bằng chứng nằm ở independentSessions."
+            "description": "How many raw forecasts were scored, BEFORE pairing with the baseline. This is not a\nmeasure of evidence: 1,700 symbols forecast in the same session share one market\nshock, so this number runs thousands of times larger than the real evidence. It has\nexactly one use - it is the number the NOT_VALIDATED threshold compares against. The\namount of evidence is `independentSessions`."
           },
           "notes": {
             "type": [
@@ -4383,7 +4383,7 @@
           "trialsBefore": {
             "type": "integer",
             "format": "int32",
-            "description": "Số cấu hình đã thử trong cùng họ giả thuyết, đếm ngay trước khi kết luận (đã gồm cả\ncấu hình của chính dòng này). Khoảng tin cậy được nới ra theo con số này (Holm)."
+            "description": "How many configurations had been tried within the same hypothesis family, counted\njust before the conclusion was drawn (this row's own configuration included). The\nconfidence interval is widened by this number (Holm)."
           },
           "validationRunId": {
             "type": "integer",
@@ -4393,7 +4393,7 @@
       },
       "ValidationRunPage": {
         "type": "object",
-        "description": "Trang kết quả của ValidationRun.",
+        "description": "One page of ValidationRun records.",
         "required": [
           "edges",
           "pageInfo"
@@ -4448,7 +4448,7 @@
       },
       "ValidationStatus": {
         "type": "string",
-        "description": "Mức độ kiểm chứng. Khớp enum `validation_status` của Postgres và\n`merix_kernel::ValidationStatus`.",
+        "description": "How far validation has got. Mirrors the Postgres `validation_status` enum and\n`merix_kernel::ValidationStatus`.",
         "enum": [
           "NOT_VALIDATED",
           "BASELINE_ONLY",

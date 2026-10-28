@@ -1,38 +1,25 @@
 ---
 /**
-
- * `/admin/sources` — nguon du lieu.
-
+ * `/admin/sources` — nguồn dữ liệu.
  *
-
- * # Trang nay chi doc, co y
-
+ * # Trang này chỉ đọc, có ý
  *
-
- * `data_source` cho phep `update` voi vai tro admin, nhung sua `rateLimitPerMin` hay `enabled` tu
-
- * mot o input la cach nhanh nhat de lam hong ingestion: ADR-029 ghi lai mot host chan toan bo IP
-
- * sau ~180 ma vi gioi han bi dat qua cao. Doi gioi han la mot quyet dinh can doc lai ADR, khong
-
- * phai mot o input.
-
+ * `data_source` cho phép `update` với vai trò admin, nhưng sửa `rateLimitPerMin` hay `enabled`
+ * từ một ô input là cách nhanh nhất để làm hỏng ingestion: ADR-029 ghi lại một host chặn toàn bộ
+ * IP sau ~180 mã vì giới hạn bị đặt quá cao. Đổi giới hạn là một quyết định cần đọc lại ADR,
+ * không phải một ô input.
  *
-
- * Nen o day hien du de chan doan, va chi duong dan sua: migration.
-
+ * Nên ở đây hiện đủ để chẩn đoán, và chỉ đường dẫn sửa: migration.
  */
-
 import { errorMessage, useTranslations } from '@core/i18n';
-
 import AdminLayout from '@layouts/AdminLayout.astro';
 import { adminGet, type DataSource, type Page } from '@core/api/admin';
-import { duongLogin, layToken, xoaPhien } from '@core/api/session';
+import { loginUrl, readToken, clearSession } from '@core/api/session';
 
 const t = useTranslations(Astro.locals.locale);
 
-const token = layToken(Astro.cookies);
-if (!token) return Astro.redirect(duongLogin(Astro.url), 303);
+const token = readToken(Astro.cookies);
+if (!token) return Astro.redirect(loginUrl(Astro.url), 303);
 
 const res = await adminGet<Page<DataSource>>(
     '/api/v1/admin/data-sources?limit=50&sort=priority:asc',
@@ -40,8 +27,8 @@ const res = await adminGet<Page<DataSource>>(
 );
 
 if (res.kind === 'error' && res.status === 401) {
-    xoaPhien(Astro.cookies);
-    return Astro.redirect(duongLogin(Astro.url), 303);
+    clearSession(Astro.cookies);
+    return Astro.redirect(loginUrl(Astro.url), 303);
 }
 
 const sources = res.kind === 'ok' ? res.data.edges.map((e) => e.node) : [];
@@ -49,46 +36,41 @@ const sources = res.kind === 'ok' ? res.data.edges.map((e) => e.node) : [];
 Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
-<AdminLayout title="Nguồn dữ liệu">
-    <p class="text-sm text-[var(--color-muted)] mb-8 max-w-3xl">
-        Thứ tự ưu tiên quyết định nguồn nào được hỏi trước cho cùng một năng lực. Giới hạn tốc độ là
-        <strong>trên mỗi host</strong>, không phải trên mỗi job — ADR-029: một nguồn đã chặn toàn bộ
-        IP sau khoảng 180 mã vì giới hạn đặt quá cao. Đổi các giá trị này bằng migration, không sửa
-        trực tiếp từ trang này.
-    </p>
+<AdminLayout title={t('admin.sources.title')}>
+    <p
+        class="text-sm text-[var(--color-muted)] mb-8 max-w-3xl"
+        set:html={t('admin.sources.intro')}
+    />
 
     {res.kind === 'error' ? (
         <p class="text-sm text-[var(--color-notup)]">
             {t('load.sources')}: {errorMessage(t, res)}
         </p>
     ) : sources.length === 0 ? (
-        <p class="text-sm text-[var(--color-muted)]">Chưa khai nguồn dữ liệu nào.</p>
+        <p class="text-sm text-[var(--color-muted)]">{t('admin.sources.empty')}</p>
     ) : (
         <div class="overflow-x-auto">
             <table class="w-full text-sm border-collapse min-w-[44rem]">
-                <caption class="sr-only">
-                    Nguồn dữ liệu: thứ tự ưu tiên, mã, tên, trạng thái, giới hạn tốc độ và ghi chú
-                    giấy phép
-                </caption>
+                <caption class="sr-only">{t('admin.sources.caption')}</caption>
                 <thead>
                     <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
                         <th scope="col" class="py-2 pr-3 font-medium">
-                            Ưu tiên
+                            {t('admin.sources.priority')}
                         </th>
                         <th scope="col" class="py-2 pr-3 font-medium">
-                            Mã
+                            {t('admin.sources.code')}
                         </th>
                         <th scope="col" class="py-2 pr-3 font-medium">
-                            Tên
+                            {t('admin.sources.name')}
                         </th>
                         <th scope="col" class="py-2 pr-3 font-medium">
-                            Trạng thái
+                            {t('admin.sources.status')}
                         </th>
                         <th scope="col" class="py-2 pr-3 font-medium">
-                            Giới hạn
+                            {t('admin.sources.rateLimit')}
                         </th>
                         <th scope="col" class="py-2 font-medium">
-                            Giấy phép
+                            {t('admin.sources.licence')}
                         </th>
                     </tr>
                 </thead>
@@ -113,15 +95,17 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                         : 'text-[var(--color-muted)]',
                                 ]}
                             >
-                                {s.enabled ? 'Đang dùng' : 'Đã tắt'}
+                                {s.enabled
+                                    ? t('admin.sources.enabled')
+                                    : t('admin.sources.disabled')}
                             </td>
                             <td class="py-2 pr-3 tabular-nums whitespace-nowrap">
-                                {s.rateLimitPerMin}/phút
+                                {t('admin.sources.perMinute', s.rateLimitPerMin)}
                                 {/* 1/phút là giá trị đặt có ý thức cho nguồn nội bộ, không phải lỗi cấu hình:
                     CHECK data_source_rate_limit_positive không cho ghi 0. */}
                                 {s.rateLimitPerMin <= 1 && (
                                     <div class="text-xs text-[var(--color-muted)]">
-                                        nguồn dẫn xuất / nội bộ
+                                        {t('admin.sources.derivedSource')}
                                     </div>
                                 )}
                             </td>

@@ -4,7 +4,7 @@ import { errorMessage, useTranslations } from '@core/i18n';
 import { formatCount } from '@core/i18n/format';
 import { apiGet } from '@core/api/client';
 import type { DataStatus, ForecastResponse } from '@core/api/types';
-import { VALIDATION_LABELS } from '@core/api/types';
+import { validationLabel } from '@core/api/types';
 import { DEFAULT_HORIZON, classify } from '@core/api/target';
 import { compactProbabilityHtml } from '@modules/workspace/probabilityView';
 import {
@@ -123,11 +123,11 @@ const disclaimer =
                         </div>
                         <div class="market-card-bottom">
                             <span>{t('home.probUpOverHorizon', DEFAULT_HORIZON)}</span>
-                            <Fragment set:html={compactProbabilityHtml(a.forecast)} />
+                            <Fragment set:html={compactProbabilityHtml(t, a.forecast)} />
                         </div>
                         <p class="market-state">
                             {a.forecast
-                                ? VALIDATION_LABELS[a.forecast.validationStatus]
+                                ? validationLabel(t, a.forecast.validationStatus)
                                 : t('home.noForecast')}{' '}
                             · {a.prices.at(-1)?.date ?? t('home.noPrice')}
                             {stale(a.prices.at(-1)?.date) && ` · ${t('home.stalePrice')}`}
@@ -251,10 +251,10 @@ const disclaimer =
                             style={`--tile-alpha:${s.forecast && classify(s.forecast).kind === 'signal' ? 0.1 + s.forecast.probabilityUp! * 0.25 : 0.08}`}
                         >
                             <span>{s.name}</span>
-                            <Fragment set:html={compactProbabilityHtml(s.forecast)} />
+                            <Fragment set:html={compactProbabilityHtml(t, s.forecast)} />
                             <small class="sector-validity">
                                 {s.forecast
-                                    ? VALIDATION_LABELS[s.forecast.validationStatus]
+                                    ? validationLabel(t, s.forecast.validationStatus)
                                     : t('home.noForecast')}
                                 {s.forecast &&
                                     stale(s.forecast.dataThrough) &&

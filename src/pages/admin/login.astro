@@ -1,59 +1,52 @@
 ---
 /**
-
- * Dang nhap admin.
-
+ * Đăng nhập admin.
  *
-
- * Form POST that, khong JavaScript. Mat khau di qua mot request SSR roi khong bao gio quay lai
-
- * trinh duyet; token nhan duoc nam ngay vao cookie `HttpOnly` va cung khong ve client.
-
+ * Form POST thật, không JavaScript. Mật khẩu đi qua một request SSR rồi không bao giờ quay lại
+ * trình duyệt; token nhận được nằm ngay vào cookie `HttpOnly` và cũng không về client.
  */
-
 import { errorMessage, useTranslations } from '@core/i18n';
-
 import AdminLayout from '@layouts/AdminLayout.astro';
 import { login } from '@core/api/admin';
 import {
-    duongDanAnToan,
-    layToken,
-    luuPhien,
-    nguonGocHopLe,
-    tuChoiKhacNguon,
+    safeRedirectPath,
+    readToken,
+    saveSession,
+    isSameOrigin,
+    rejectCrossOrigin,
 } from '@core/api/session';
 
 const t = useTranslations(Astro.locals.locale);
 
-const next = duongDanAnToan(Astro.url.searchParams.get('next'));
+const next = safeRedirectPath(Astro.url.searchParams.get('next'));
 
 // Da co phien thi di luon. Dang nhap lai khong them gi ngoai mot co hoi go sai mat khau.
-if (Astro.request.method === 'GET' && layToken(Astro.cookies)) {
+if (Astro.request.method === 'GET' && readToken(Astro.cookies)) {
     return Astro.redirect(next, 303);
 }
 
-let loi: string | null = null;
-let emailDaNhap = '';
+let error: string | null = null;
+let submittedEmail = '';
 
 if (Astro.request.method === 'POST') {
     // Login CSRF cũng là CSRF: một form POST từ site khác có thể đăng nhập người dùng vào tài
     // khoản của kẻ tấn công, rồi mọi việc họ làm sau đó rơi vào phiên của kẻ đó.
-    if (!nguonGocHopLe(Astro.request, Astro.url)) return tuChoiKhacNguon();
+    if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
 
     const form = await Astro.request.formData();
-    emailDaNhap = String(form.get('email') ?? '').trim();
+    submittedEmail = String(form.get('email') ?? '').trim();
     const password = String(form.get('password') ?? '');
 
-    if (!emailDaNhap || !password) {
-        loi = 'Nhập cả email và mật khẩu.';
+    if (!submittedEmail || !password) {
+        error = t('auth.bothRequired');
     } else {
-        const res = await login(emailDaNhap, password);
+        const res = await login(submittedEmail, password);
         if (res.kind === 'ok') {
-            luuPhien(Astro.cookies, Astro.url, res.data);
+            saveSession(Astro.cookies, Astro.url, res.data);
             // 303 de lan F5 sau do khong gui lai mat khau.
-            return Astro.redirect(duongDanAnToan(String(form.get('next') ?? '')), 303);
+            return Astro.redirect(safeRedirectPath(String(form.get('next') ?? '')), 303);
         }
-        loi = errorMessage(t, res);
+        error = errorMessage(t, res);
     }
 }
 
@@ -61,22 +54,20 @@ if (Astro.request.method === 'POST') {
 Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
-<AdminLayout title="Đăng nhập" nav={false}>
+<AdminLayout title={t('auth.signIn')} nav={false}>
     {/* `h1` do AdminLayout dựng từ `title`, nên trang này không tự đặt thêm — hai h1 là một cây
       tiêu đề sai, và screen reader đọc cả hai. */}
     <div class="max-w-sm mx-auto">
-        <p class="text-sm text-[var(--color-muted)] mb-6">
-            Khu vực vận hành: trạng thái job, cảnh báo, kết quả thẩm định.
-        </p>
+        <p class="text-sm text-[var(--color-muted)] mb-6">{t('auth.adminAreaNote')}</p>
 
-        {loi && (
+        {error && (
             <p
-                id="loi-dang-nhap"
+                id="login-error"
                 role="alert"
                 class="mb-4 text-sm border border-[var(--color-notup)] text-[var(--color-notup)]
                rounded px-3 py-2"
             >
-                {loi}
+                {error}
             </p>
         )}
 
@@ -84,30 +75,32 @@ Astro.response.headers.set('Cache-Control', 'no-store');
             <input type="hidden" name="next" value={next} />
 
             <label class="block">
-                <span class="block text-xs text-[var(--color-muted)] mb-1">Email</span>
+                <span class="block text-xs text-[var(--color-muted)] mb-1">{t('auth.email')}</span>
                 <input
                     type="email"
                     name="email"
-                    value={emailDaNhap}
+                    value={submittedEmail}
                     required
                     autocomplete="username"
                     autofocus
-                    aria-describedby={loi ? 'loi-dang-nhap' : undefined}
-                    aria-invalid={loi ? 'true' : undefined}
+                    aria-describedby={error ? 'login-error' : undefined}
+                    aria-invalid={error ? 'true' : undefined}
                     class="w-full bg-[var(--color-panel)] border border-[var(--color-control)] rounded
                  px-3 py-2 text-sm"
                 />
             </label>
 
             <label class="block">
-                <span class="block text-xs text-[var(--color-muted)] mb-1">Mật khẩu</span>
+                <span class="block text-xs text-[var(--color-muted)] mb-1">
+                    {t('auth.password')}
+                </span>
                 <input
                     type="password"
                     name="password"
                     required
                     autocomplete="current-password"
-                    aria-describedby={loi ? 'loi-dang-nhap' : undefined}
-                    aria-invalid={loi ? 'true' : undefined}
+                    aria-describedby={error ? 'login-error' : undefined}
+                    aria-invalid={error ? 'true' : undefined}
                     class="w-full bg-[var(--color-panel)] border border-[var(--color-control)] rounded
                  px-3 py-2 text-sm"
                 />
@@ -118,7 +111,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                 class="w-full bg-[var(--color-up)] text-[var(--color-surface)] font-semibold
                rounded px-3 py-2 text-sm"
             >
-                Đăng nhập
+                {t('auth.signIn')}
             </button>
         </form>
     </div>

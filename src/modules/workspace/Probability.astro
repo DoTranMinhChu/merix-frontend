@@ -2,24 +2,27 @@
 import type { ForecastResponse } from '@core/api/types';
 import { DEFAULT_HORIZON } from '@core/api/target';
 import { probabilityBodyHtml } from './probabilityView';
+import { useTranslations } from '@core/i18n';
 interface Props {
     forecast: ForecastResponse | null;
     error?: string;
 }
 const { forecast, error } = Astro.props;
+const t = useTranslations(Astro.locals.locale);
 ---
 
 <section class="panel probability-panel" aria-labelledby="prob-title" id="probability-panel">
     <div class="panel-heading">
-        <h2 id="prob-title">Lăng kính xác suất</h2>
-        <a href="/methodology" aria-label="Tìm hiểu cách tính xác suất">
+        <h2 id="prob-title">{t('probabilityPanel.heading')}</h2>
+        <a href="/methodology" aria-label={t('probabilityPanel.methodLink')}>
             ⓘ
         </a>
     </div>
     <p class="muted">
-        Khả năng giá tăng sau <strong id="horizon-label">{DEFAULT_HORIZON} phiên</strong>
+        {t('probabilityPanel.subheadingPrefix')}
+        <strong id="horizon-label">{t('horizon.sessions', DEFAULT_HORIZON)}</strong>
     </p>
-    <div class="horizon-control" aria-label="Kỳ hạn dự báo">
+    <div class="horizon-control" aria-label={t('probabilityPanel.horizonControl')}>
         {[1, 5, 21, 63, 252].map((n) => (
             <button
                 type="button"
@@ -28,15 +31,15 @@ const { forecast, error } = Astro.props;
                 aria-pressed={n === DEFAULT_HORIZON}
             >
                 {n}
-                <small>phiên</small>
+                <small>{t('probabilityPanel.sessionsShort')}</small>
             </button>
         ))}
     </div>
     <div
         id="probability-body"
-        set:html={probabilityBodyHtml(forecast, DEFAULT_HORIZON, error, false)}
+        set:html={probabilityBodyHtml(t, forecast, DEFAULT_HORIZON, error, false)}
     />
     <a class="text-button" href="/methodology">
-        Hiểu phương pháp & giới hạn <span>↗</span>
+        {t('probabilityPanel.methodAndLimits')} <span>↗</span>
     </a>
 </section>

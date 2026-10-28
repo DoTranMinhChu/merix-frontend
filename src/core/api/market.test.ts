@@ -110,13 +110,13 @@ describe('snapshot: hai bien khoang la thu quyet dinh o nay noi gi', () => {
     });
 
     it('`includesThisAsset` di theo tung dong va KHONG doi trang thai cua o', () => {
-        const trong = snap({ ciLow: 1.5, ciHigh: 6.9, includesThisAsset: true });
-        const ngoai = snap({ ciLow: 1.5, ciHigh: 6.9, includesThisAsset: false });
+        const inPopulation = snap({ ciLow: 1.5, ciHigh: 6.9, includesThisAsset: true });
+        const outOfPopulation = snap({ ciLow: 1.5, ciHigh: 6.9, includesThisAsset: false });
         // Cung mo hinh, cung khoang ⇒ cung trang thai. Co nay KHONG duoc lam mo hinh "yeu di";
         // no noi mot chuyen khac han: bang chung do tren nhom nao. Tron hai chuyen lai la noi sai.
-        expect(classify(trong).kind).toBe('signal');
-        expect(classify(ngoai).kind).toBe('signal');
+        expect(classify(inPopulation).kind).toBe('signal');
+        expect(classify(outOfPopulation).kind).toBe('signal');
         // Cau canh bao duoc kiem o cho no duoc ve ra: `probabilityView.test.ts`.
-        expect(ngoai.evidence?.includesThisAsset).toBe(false);
+        expect(outOfPopulation.evidence?.includesThisAsset).toBe(false);
     });
 });

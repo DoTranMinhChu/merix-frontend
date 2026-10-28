@@ -9,6 +9,9 @@ import {
 } from '@core/api/market';
 import type { ForecastResponse } from '@core/api/types';
 import { probabilityBodyHtml } from './probabilityView';
+import { clientTranslations } from '@core/i18n';
+
+const t = clientTranslations();
 export async function getData<T>(
     kind: string,
     params: Record<string, string>,
@@ -20,7 +23,7 @@ export async function getData<T>(
         headers: { Accept: 'application/json' },
     });
     const body = await response.json();
-    if (!response.ok) throw new Error(body.message ?? 'Không tải được dữ liệu.');
+    if (!response.ok) throw new Error(body.message ?? t('load.failedData'));
     return body as T;
 }
 export function renderChart(series: MarketSeries | null, error?: string) {
@@ -30,11 +33,11 @@ export function renderChart(series: MarketSeries | null, error?: string) {
     const latest = points.at(-1);
     const change = priceChange(points);
     const g = chartGeometry(points);
-    body.innerHTML = `<div class="chart-metric"><span>${money(latest?.close)}</span><span class="change ${change !== null && change < 0 ? 'negative' : ''}">${change === null ? 'Chưa đủ hai phiên' : `${change > 0 ? '+' : ''}${percent(change)}`}</span><small>${latest ? `Phiên ${e(latest.date)} · Giá đã điều chỉnh${stale(latest.date) ? ' · Dữ liệu đã cũ' : ''}` : 'Chưa có dữ liệu giá'}</small></div>`;
+    body.innerHTML = `<div class="chart-metric"><span>${money(latest?.close)}</span><span class="change ${change !== null && change < 0 ? 'negative' : ''}">${change === null ? e(t('chart.needTwoSessions')) : `${change > 0 ? '+' : ''}${percent(change)}`}</span><small>${latest ? e(t('chart.sessionNote', latest.date) + (stale(latest.date) ? t('chart.staleSuffix') : '')) : e(t('chart.noPriceData'))}</small></div>`;
     if (!g) {
         body.insertAdjacentHTML(
             'beforeend',
-            `<p class="chart-empty">${e(error ?? 'Cần ít nhất hai phiên giá để vẽ biểu đồ.')}</p>`,
+            `<p class="chart-empty">${e(error ?? t('chart.needTwoSessionsLong'))}</p>`,
         );
         return;
     }
@@ -49,7 +52,7 @@ export function renderChart(series: MarketSeries | null, error?: string) {
         .join('');
     body.insertAdjacentHTML(
         'beforeend',
-        `<div class="chart-container"><svg id="live-chart" viewBox="-5 0 805 270" role="img" aria-label="Giá đóng cửa đã điều chỉnh ${e(series?.symbol)}"><title>Diễn biến giá ${e(series?.symbol)}</title>${[0, 1, 2, 3, 4].map((i) => `<line x1="0" x2="720" y1="${15 + i * 52.5}" y2="${15 + i * 52.5}" class="grid-line"/><text x="735" y="${19 + i * 52.5}" class="axis-text">${money(g.max - ((g.max - g.min) * i) / 4)}</text>`).join('')}${bars}<path d="${g.path} L720 245 L0 245Z" fill="var(--mint)" opacity=".04"/><path d="${g.path}" fill="none" stroke="var(--mint)" stroke-width="2.5"/><g id="chart-cursor" visibility="hidden"><line y1="5" y2="245" stroke="var(--muted)" stroke-dasharray="4 4"/><circle r="4" fill="var(--mint)"/></g></svg><div class="chart-dates"><span>${e(points[0].date)}</span><span>${e(latest!.date)}</span></div><p class="chart-point-label" id="chart-point-label">Rê chuột hoặc chạm để xem từng phiên.</p></div>`,
+        `<div class="chart-container"><svg id="live-chart" viewBox="-5 0 805 270" role="img" aria-label="${e(t('chart.ariaLabel', series?.symbol ?? ''))}"><title>${e(t('chart.title', series?.symbol ?? ''))}</title>${[0, 1, 2, 3, 4].map((i) => `<line x1="0" x2="720" y1="${15 + i * 52.5}" y2="${15 + i * 52.5}" class="grid-line"/><text x="735" y="${19 + i * 52.5}" class="axis-text">${money(g.max - ((g.max - g.min) * i) / 4)}</text>`).join('')}${bars}<path d="${g.path} L720 245 L0 245Z" fill="var(--mint)" opacity=".04"/><path d="${g.path}" fill="none" stroke="var(--mint)" stroke-width="2.5"/><g id="chart-cursor" visibility="hidden"><line y1="5" y2="245" stroke="var(--muted)" stroke-dasharray="4 4"/><circle r="4" fill="var(--mint)"/></g></svg><div class="chart-dates"><span>${e(points[0].date)}</span><span>${e(latest!.date)}</span></div><p class="chart-point-label" id="chart-point-label">${e(t('chart.hoverHint'))}</p></div>`,
     );
     const svg = document.querySelector<SVGSVGElement>('#live-chart')!;
     svg.addEventListener('pointermove', (event) => {
@@ -70,8 +73,12 @@ export function renderChart(series: MarketSeries | null, error?: string) {
         const circle = cursor.querySelector('circle')!;
         circle.setAttribute('cx', String(selected.x));
         circle.setAttribute('cy', String(selected.y));
-        document.querySelector('#chart-point-label')!.textContent =
-            `${selected.point.date} · ${money(selected.point.close)} · Khối lượng ${money(selected.point.volume)}`;
+        document.querySelector('#chart-point-label')!.textContent = t(
+            'chart.pointLabel',
+            selected.point.date,
+            money(selected.point.close),
+            money(selected.point.volume),
+        );
     });
     svg.addEventListener('pointerleave', () =>
         svg.querySelector('#chart-cursor')?.setAttribute('visibility', 'hidden'),
@@ -84,9 +91,9 @@ export function renderProbability(
 ) {
     const target = document.querySelector('#probability-body');
     if (!target) return;
-    document.querySelector('#horizon-label')!.textContent = `${horizon} phiên`;
+    document.querySelector('#horizon-label')!.textContent = t('horizon.sessions', horizon);
     // Chon dong va dat ten con so deu o probabilityView/target: day khong tu `find` theo ky han.
-    target.innerHTML = probabilityBodyHtml(forecast, horizon, error);
+    target.innerHTML = probabilityBodyHtml(t, forecast, horizon, error);
 }
 export function toast(message: string) {
     const element = document.querySelector<HTMLElement>('#app-toast');

@@ -8,7 +8,7 @@
  * - một mã lỗi backend không có khoá tương ứng;
  * - một chuỗi hiển thị bị gõ cứng trở lại trong `.astro`.
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -138,6 +138,29 @@ describe('chữ của lỗi đến từ MÃ, không từ message của backend',
 });
 
 /**
+ * Xoá nội dung comment, **giữ nguyên số dòng**.
+ *
+ * Ba dạng comment tồn tại trong một file `.astro`, và phép dò cũ chỉ biết hai:
+ *
+ * - `// …` và `/* … *\/` trong frontmatter;
+ * - `{/* … *\/}` trong **template** — comment của chính Astro, không bao giờ tới trình duyệt.
+ *
+ * Dạng thứ ba là dạng bị bỏ sót, và nó chiếm toàn bộ 15 dòng cuối cùng của mốc admin: mười lăm
+ * lời giải thích *vì sao một cột được trình bày như vậy*, bị đếm như thể chúng là chữ hiển thị.
+ * Hệ quả nếu không sửa: cách duy nhất để hạ mốc về 0 là **xoá tài liệu**, và một phép đo thưởng
+ * cho việc xoá tài liệu là một phép đo sai.
+ *
+ * Thay bằng khoảng trắng thay vì cắt bỏ, để số dòng trong thông báo vẫn trỏ đúng chỗ.
+ */
+function stripComments(src: string): string {
+    const blank = (m: string) => m.replace(/[^\n]/g, ' ');
+    return src
+        .replace(/\{\/\*[\s\S]*?\*\/\}/g, blank)
+        .replace(/\/\*[\s\S]*?\*\//g, blank)
+        .replace(/(^|[^:])\/\/.*$/gm, (_m, lead: string) => lead);
+}
+
+/**
  * Đếm dòng có chữ tiếng Việt **ngoài comment** trong một tập file.
  *
  * Comment tiếng Việt có dấu được ADR-033 cho phép; thứ bị cấm là chữ **hiển thị** gõ thẳng.
@@ -145,9 +168,8 @@ describe('chữ của lỗi đến từ MÃ, không từ message của backend',
 function hardcodedLines(files: { path: string; src: string }[]): string[] {
     const out: string[] = [];
     for (const f of files) {
-        for (const [i, line] of f.src.split('\n').entries()) {
-            const code = line.replace(/^\s*(\/\/|\*|\/\*).*/, '');
-            if (DIACRITIC.test(code)) out.push(`${f.path}:${i + 1}`);
+        for (const [i, line] of stripComments(f.src).split('\n').entries()) {
+            if (DIACRITIC.test(line)) out.push(`${f.path}:${i + 1}`);
         }
     }
     return out;
@@ -181,41 +203,67 @@ describe('không gõ cứng chuỗi hiển thị trong trang', () => {
     });
 
     /**
-     * Khu vực admin: **bánh cóc**, không phải luật cứng.
+     * Khu vực admin: **luật cứng**, không còn bánh cóc.
      *
-     * Người đọc trang admin là đội vận hành, và bản tiếng Anh của nó không chặn việc gì. Nên nợ
-     * này được ghi sổ và siết dần, thay vì chiếm chỗ của trang công khai. Mốc chỉ đi xuống.
+     * Trước đây mốc là 142 dòng, và nó là một bánh cóc vì món nợ quá lớn để trả trong một lượt.
+     * Nay nó bằng 0, nên không còn lý do giữ một phép đo chỉ chặn việc *tăng*: một luật cứng nói
+     * đúng điều ta muốn, và nó không cần ai nhớ hạ mốc.
      */
-    const ADMIN_BASELINE = 142;
-
-    it('khu vực admin: chữ gõ cứng không được tăng', () => {
+    it('khu vực admin: không một chữ hiển thị nào gõ thẳng', () => {
         const admin = pages.filter((f) => f.path.includes('pages/admin/'));
-        const found = hardcodedLines(admin).length;
+        expect(admin.length).toBeGreaterThan(2);
         expect(
-            found,
-            `chữ gõ cứng ở admin TĂNG: ${found} dòng, mốc ${ADMIN_BASELINE}. ` +
-                'Chuỗi mới phải vào catalog (ADR-035).',
-        ).toBeLessThanOrEqual(ADMIN_BASELINE);
-        expect(
-            found,
-            `chữ gõ cứng ở admin giảm còn ${found}; hạ ADMIN_BASELINE xuống ${found}.`,
-        ).toBeGreaterThan(ADMIN_BASELINE - 20);
+            hardcodedLines(admin),
+            'chuỗi hiển thị của trang admin phải nằm trong catalog i18n (ADR-035)',
+        ).toEqual([]);
     });
 
     /**
-     * `methodology.astro` nằm ngoài cả hai luật, và đó là một quyết định chứ không phải bỏ sót.
+     * Component dựng HTML cũng là giao diện.
      *
-     * Nó là **văn xuôi dài** — vài trăm từ giải thích phương pháp, có cấu trúc đoạn và nhấn mạnh
-     * riêng. Nhét một trang như vậy vào catalog khoá–giá trị cho ra hàng chục khoá
-     * `methodology.para17` mà không ai đọc nổi, và bản dịch sẽ mất mạch vì dịch theo từng mảnh.
-     * Dạng đúng cho nó là **một file nội dung cho mỗi locale** (`methodology.vi.md` /
-     * `methodology.en.md` qua content collection), và đó là một việc riêng.
+     * Hai test trên chỉ nhìn `pages/` và `layouts/`, nên chúng từng xanh trong khi
+     * `modules/forecast/evidenceView.ts` và `modules/workspace/probabilityView.ts` dựng hàng
+     * chục câu tiếng Việt vào đúng những trang ấy. Một trang "không gõ cứng chữ nào" mà gọi một
+     * hàm gõ cứng cả khối thì vẫn là một trang chỉ đọc được bằng tiếng Việt.
      */
-    it('trang phương pháp vẫn là một trang, chưa tách nội dung theo locale', () => {
-        const methodology = pages.find((f) => f.path.endsWith('pages/methodology.astro'));
+    it('modules: không một chữ hiển thị nào gõ thẳng', () => {
+        const modules = sourceFiles(join(SRC, 'modules')).filter(
+            (f) => !f.path.endsWith('.test.ts'),
+        );
+        expect(modules.length).toBeGreaterThan(5);
         expect(
-            methodology,
-            'methodology.astro đã bị đổi tên hoặc xoá — xem lại ghi chú trên',
-        ).toBeDefined();
+            hardcodedLines(modules),
+            'chuỗi hiển thị trong modules phải nằm trong catalog i18n (ADR-035)',
+        ).toEqual([]);
+    });
+
+    /**
+     * Mỗi locale phải có một file nội dung cho trang phương pháp.
+     *
+     * Trang này là **văn xuôi dài**, nên nó không nằm trong catalog khoá–giá trị (xem
+     * `src/content.config.ts`). Nhưng "không nằm trong catalog" dễ trượt thành "không được dịch":
+     * `methodology.astro` ném lỗi khi thiếu file, mà lỗi ấy chỉ nổ khi **có người mở trang ở
+     * locale đó**. Phép kiểm này bắt nó sớm hơn, ở vòng test.
+     */
+    it('trang phương pháp có một file nội dung cho mỗi locale', () => {
+        for (const locale of LOCALES) {
+            const file = join(SRC, 'content', 'methodology', `${locale}.md`);
+            expect(existsSync(file), `thiếu ${locale}.md cho trang phương pháp`).toBe(true);
+
+            // Mục của bài phải khớp nhau giữa các locale: một bản dịch thiếu hẳn một mục là một
+            // bản dịch nói ít hơn bản gốc, và không có gì khác bắt được điều đó.
+            const headings = readFileSync(file, 'utf8')
+                .split('\n')
+                .filter((l) => l.startsWith('## ')).length;
+            expect(headings, `${locale}.md không có mục nào`).toBeGreaterThan(5);
+        }
+
+        const counts = LOCALES.map(
+            (locale) =>
+                readFileSync(join(SRC, 'content', 'methodology', `${locale}.md`), 'utf8')
+                    .split('\n')
+                    .filter((l) => l.startsWith('## ')).length,
+        );
+        expect(new Set(counts).size, 'các locale có số mục khác nhau').toBe(1);
     });
 });

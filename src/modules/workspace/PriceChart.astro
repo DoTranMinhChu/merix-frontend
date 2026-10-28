@@ -7,12 +7,14 @@ import {
     stale,
     type MarketSeries,
 } from '@core/api/market';
+import { useTranslations } from '@core/i18n';
 interface Props {
     series: MarketSeries | null;
     symbol: string;
     error?: string;
 }
 const { series, symbol, error } = Astro.props;
+const t = useTranslations(Astro.locals.locale);
 const points = series?.prices ?? [];
 const geometry = chartGeometry(points);
 const latest = points.at(-1);
@@ -22,18 +24,18 @@ const change = priceChange(points);
 <section class="panel chart-panel" aria-labelledby="chart-title" id="chart-panel">
     <div class="panel-heading">
         <div>
-            <h2 id="chart-title">Chuyển động thị trường</h2>
-            <p>Giá đóng cửa đã điều chỉnh & khối lượng</p>
+            <h2 id="chart-title">{t('priceChart.heading')}</h2>
+            <p>{t('priceChart.subheading')}</p>
         </div>
     </div>
     <div class="chart-toolbar">
         <div>
             <strong id="chart-symbol">{symbol}</strong>
             <span id="chart-unit">
-                {series?.level === 'STOCK' ? series.currency : 'Điểm chỉ số'}
+                {series?.level === 'STOCK' ? series.currency : t('workspace.indexPoints')}
             </span>
         </div>
-        <div class="segmented" aria-label="Số phiên trên biểu đồ">
+        <div class="segmented" aria-label={t('priceChart.sessionCountLabel')}>
             {[21, 63, 126, 252].map((n, i) => (
                 <button
                     type="button"
@@ -51,13 +53,19 @@ const change = priceChange(points);
             <span>{money(latest?.close)}</span>
             <span class:list={['change', change !== null && change < 0 && 'negative']}>
                 {change === null
-                    ? 'Chưa đủ hai phiên'
+                    ? t('chart.needTwoSessions')
                     : `${change > 0 ? '+' : ''}${percent(change)}`}
             </span>
             <small>
                 {latest
-                    ? `Phiên ${latest.date} · ${stale(latest.date) ? 'Dữ liệu đã cũ' : 'Giá đóng cửa đã điều chỉnh'}`
-                    : 'Chưa có dữ liệu giá'}
+                    ? t(
+                          'priceChart.sessionLine',
+                          latest.date,
+                          stale(latest.date)
+                              ? t('probability.stale')
+                              : t('priceChart.adjustedClose'),
+                      )
+                    : t('chart.noPriceData')}
             </small>
         </div>
         {geometry ? (
@@ -65,9 +73,9 @@ const change = priceChange(points);
                 <svg
                     viewBox="-5 0 805 270"
                     role="img"
-                    aria-label={`Diễn biến giá điều chỉnh ${symbol}`}
+                    aria-label={t('priceChart.ariaLabel', symbol)}
                 >
-                    <title>Giá đóng cửa đã điều chỉnh của {symbol}</title>
+                    <title>{t('priceChart.title', symbol)}</title>
                     {[0, 1, 2, 3, 4].map((i) => (
                         <g>
                             <line
@@ -90,12 +98,12 @@ const change = priceChange(points);
                 </div>
             </div>
         ) : (
-            <p class="chart-empty">{error ?? 'Cần ít nhất hai phiên giá để vẽ biểu đồ.'}</p>
+            <p class="chart-empty">{error ?? t('chart.needTwoSessionsLong')}</p>
         )}
     </div>
     <p class="data-loading-message" id="chart-message" role="status"></p>
     <div class="chart-footer">
-        <span>Giá điều chỉnh · so sánh hai phiên gần nhất</span>
-        <span>21P = 21 phiên giao dịch</span>
+        <span>{t('priceChart.footLeft')}</span>
+        <span>{t('priceChart.footRight')}</span>
     </div>
 </section>
