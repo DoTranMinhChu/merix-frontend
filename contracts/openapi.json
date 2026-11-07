@@ -3600,6 +3600,7 @@
           "BUILD_CANONICAL_PRICES",
           "RECONCILE_SOURCES",
           "CHECK_COVERAGE",
+          "INGEST_NEWS_FEEDS",
           "REBUILD_CALENDAR",
           "BUILD_SECTOR_INDEX",
           "COMPUTE_FEATURE",

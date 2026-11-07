@@ -191,6 +191,7 @@ export const en: Catalog = {
     'jobType.BUILD_CANONICAL_PRICES': 'Build canonical daily prices',
     'jobType.RECONCILE_SOURCES': 'Reconcile data sources',
     'jobType.CHECK_COVERAGE': 'Check ingestion coverage',
+    'jobType.INGEST_NEWS_FEEDS': 'Load news from RSS feeds',
     'jobType.REBUILD_CALENDAR': 'Rebuild the session calendar from price data',
     'jobType.BUILD_SECTOR_INDEX': 'Build sector indices (equal weighted)',
     'jobType.COMPUTE_FEATURE': 'Compute features and write the gold tables',
