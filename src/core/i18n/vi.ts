@@ -170,6 +170,7 @@ export const vi = {
     'admin.sources.lastSuccess': 'Thành công gần nhất',
     'admin.sources.lastError': 'Lỗi gần nhất',
     'admin.sources.never': 'chưa có',
+    'admin.sources.routeState.sourceDisabled': 'Nguồn đã tắt',
     'admin.sources.routeState.disabled': 'Đã tắt',
     'admin.sources.routeState.open': 'Cầu dao mở',
     'admin.sources.routeState.failing': 'Đang lỗi',

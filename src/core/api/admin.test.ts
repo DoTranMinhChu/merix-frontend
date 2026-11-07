@@ -83,6 +83,7 @@ describe('SourceRouteHealth', () => {
             capability: true,
             priority: true,
             enabled: true,
+            sourceEnabled: true,
             consecutiveFailures: true,
             openUntil: true,
             lastSuccessAt: true,
@@ -100,6 +101,7 @@ describe('routeState', () => {
         capability: 'dailyOhlcv',
         priority: 10,
         enabled: true,
+        sourceEnabled: true,
         consecutiveFailures: 0,
         openUntil: null,
         lastSuccessAt: '2026-11-07T09:00:00Z',
@@ -107,6 +109,7 @@ describe('routeState', () => {
     };
 
     it('phan biet du nam trang thai', () => {
+        expect(routeState({ ...base, sourceEnabled: false }, now)).toBe('sourceDisabled');
         expect(routeState({ ...base, enabled: false }, now)).toBe('disabled');
         expect(routeState({ ...base, openUntil: '2026-11-07T10:05:00Z' }, now)).toBe('open');
         expect(routeState({ ...base, consecutiveFailures: 2 }, now)).toBe('failing');
@@ -117,6 +120,17 @@ describe('routeState', () => {
     it('cau dao da het han khong con la open', () => {
         const r = { ...base, openUntil: '2026-11-07T09:55:00Z', consecutiveFailures: 3 };
         expect(routeState(r, now)).toBe('failing');
+    });
+
+    it('a source switched off globally never shows as ok', () => {
+        expect(routeState({ ...base, sourceEnabled: false }, now)).toBe('sourceDisabled');
+        const r = {
+            ...base,
+            sourceEnabled: false,
+            enabled: false,
+            openUntil: '2026-11-07T10:05:00Z',
+        };
+        expect(routeState(r, now)).toBe('sourceDisabled');
     });
 
     it('route bi tat thang moi thu', () => {

@@ -208,7 +208,13 @@ export interface SourceRouteHealth {
     capability: string;
     /** Nhỏ hơn thì được hỏi trước. */
     priority: number;
+    /** Công tắc của route (`data_source_capability.enabled`). */
     enabled: boolean;
+    /**
+     * Công tắc tổng của nguồn (`data_source.enabled`). Tắt thì route không bao giờ được thử, dù
+     * `enabled` nói gì.
+     */
+    sourceEnabled: boolean;
     /** `0` cho route chưa từng được thử. */
     consecutiveFailures: number;
     openUntil: string | null;
@@ -216,17 +222,19 @@ export interface SourceRouteHealth {
     lastError: string | null;
 }
 
-export type RouteState = 'disabled' | 'open' | 'failing' | 'ok' | 'untried';
+export type RouteState = 'sourceDisabled' | 'disabled' | 'open' | 'failing' | 'ok' | 'untried';
 
 /**
  * Trạng thái hiển thị của một route.
  *
- * Thứ tự kiểm là thứ tự quan trọng: route bị tắt thì mọi thứ khác không còn ý nghĩa; cầu dao đang
- * mở (`openUntil` còn ở tương lai) nghĩa là route đang bị bỏ qua dù đã đến lượt; thất bại liên
- * tiếp mà cầu dao chưa mở là "đang xấu đi"; chưa có lần thành công nào và chưa thất bại là
- * "chưa thử" — khác với "ổn", vì chưa ai chứng minh nó chạy được.
+ * Thứ tự kiểm là thứ tự quan trọng: nguồn bị tắt ở công tắc tổng thì route của nó không bao giờ
+ * được thử, nên không được hiện là "ổn" dù sức khoẻ cũ còn tốt; route bị tắt thì mọi thứ khác
+ * không còn ý nghĩa; cầu dao đang mở (`openUntil` còn ở tương lai) nghĩa là route đang bị bỏ
+ * qua dù đã đến lượt; thất bại liên tiếp mà cầu dao chưa mở là "đang xấu đi"; chưa có lần thành
+ * công nào và chưa thất bại là "chưa thử" — khác với "ổn", vì chưa ai chứng minh nó chạy được.
  */
 export function routeState(r: SourceRouteHealth, now: Date = new Date()): RouteState {
+    if (!r.sourceEnabled) return 'sourceDisabled';
     if (!r.enabled) return 'disabled';
     if (r.openUntil !== null && new Date(r.openUntil).getTime() > now.getTime()) return 'open';
     if (r.consecutiveFailures > 0) return 'failing';

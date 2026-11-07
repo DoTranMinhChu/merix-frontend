@@ -4105,6 +4105,7 @@
           "capability",
           "priority",
           "enabled",
+          "sourceEnabled",
           "consecutiveFailures"
         ],
         "properties": {
@@ -4117,7 +4118,8 @@
             "description": "`0` for a route that has never been probed (no health row yet)."
           },
           "enabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "The route switch (`data_source_capability.enabled`)."
           },
           "lastError": {
             "type": [
@@ -4147,6 +4149,10 @@
           },
           "sourceCode": {
             "type": "string"
+          },
+          "sourceEnabled": {
+            "type": "boolean",
+            "description": "The source master switch (`data_source.enabled`). When false the route is never tried,\nwhatever `enabled` says, so a client must not show it as usable."
           }
         }
       },

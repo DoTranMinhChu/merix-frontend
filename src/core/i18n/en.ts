@@ -150,6 +150,7 @@ export const en: Catalog = {
     'admin.sources.lastSuccess': 'Last success',
     'admin.sources.lastError': 'Last error',
     'admin.sources.never': 'never',
+    'admin.sources.routeState.sourceDisabled': 'Source disabled',
     'admin.sources.routeState.disabled': 'Disabled',
     'admin.sources.routeState.open': 'Circuit open',
     'admin.sources.routeState.failing': 'Failing',
