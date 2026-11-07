@@ -7,7 +7,7 @@
  * trang admin đều đổi được thành một access token bị đánh cắp. Cookie `HttpOnly` thì trình duyệt
  * không cho JS đọc — SSR đọc được, trang thì không.
  *
- * # `SameSite=Strict` thay cho CSRF token
+ * # `SameSite=Strict` là lớp đầu; token CSRF (`csrf.ts`) là lớp sau
  *
  * Trang admin dùng form POST thật (không fetch), nên nếu không làm gì thì nó bị CSRF: một trang
  * khác có thể submit form sang `/admin` và trình duyệt sẽ kèm cookie theo. `SameSite=Strict` chặn

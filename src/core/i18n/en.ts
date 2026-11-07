@@ -78,6 +78,7 @@ export const en: Catalog = {
     'load.alerts': 'Could not read alerts',
     'load.jobs': 'Could not read the job list',
     'load.sources': 'Could not read the source list',
+    'load.sourceHealth': 'Could not read the source route health',
     'load.generic': 'Could not read',
 
     // ── Bổ sung cho trang chủ và bảng cổ phiếu ─────────────────────────────────────────────
@@ -136,6 +137,24 @@ export const en: Catalog = {
     'admin.sources.disabled': 'Disabled',
     'admin.sources.perMinute': (n: number) => `${n}/min`,
     'admin.sources.derivedSource': 'derived / internal source',
+    'admin.sources.routesHeading': 'Source routes per capability, and their health',
+    'admin.sources.routesIntro':
+        'Each row is one (source, capability) pair. For the same capability, the lower order is asked first; while its circuit is open, the system moves to the next row.',
+    'admin.sources.routesEmpty': 'No source route has been declared yet.',
+    'admin.sources.routesCaption':
+        'Source routes: capability, order, source, state, consecutive failures, when the circuit closes again, last success and last error',
+    'admin.sources.capability': 'Capability',
+    'admin.sources.order': 'Order',
+    'admin.sources.failures': 'Consecutive failures',
+    'admin.sources.openUntil': 'Circuit open until',
+    'admin.sources.lastSuccess': 'Last success',
+    'admin.sources.lastError': 'Last error',
+    'admin.sources.never': 'never',
+    'admin.sources.routeState.disabled': 'Disabled',
+    'admin.sources.routeState.open': 'Circuit open',
+    'admin.sources.routeState.failing': 'Failing',
+    'admin.sources.routeState.ok': 'Healthy',
+    'admin.sources.routeState.untried': 'Not tried yet',
 
     'admin.jobs.enqueueHeading': 'Enqueue a job by hand',
     'admin.jobs.jobType': 'Job type',
@@ -166,6 +185,8 @@ export const en: Catalog = {
     'jobType.INGEST_PRICE': 'Load OHLCV prices (batched by day)',
     'jobType.INGEST_CORPORATE_ACTIONS': 'Load corporate actions',
     'jobType.INGEST_INDUSTRY': 'Sync sector classification',
+    'jobType.INGEST_FOREIGN_TRADING': 'Load foreign investor trading',
+    'jobType.INGEST_PROP_TRADING': 'Load proprietary trading',
     'jobType.REBUILD_CALENDAR': 'Rebuild the session calendar from price data',
     'jobType.BUILD_SECTOR_INDEX': 'Build sector indices (equal weighted)',
     'jobType.COMPUTE_FEATURE': 'Compute features and write the gold tables',

@@ -15,8 +15,10 @@ import {
     JOB_TYPES,
     jobNeedsAttention,
     jobTypeDescription,
+    routeState,
     skillLabel,
     type JobRun,
+    type SourceRouteHealth,
 } from './admin-types';
 import { useTranslations } from '@core/i18n';
 import { safeRedirectPath, isSameOrigin } from './session';
@@ -66,6 +68,60 @@ describe('JOB_TYPES', () => {
 
     it('dung SCREAMING_SNAKE theo ADR-019', () => {
         for (const t of JOB_TYPES) expect(t).toMatch(/^[A-Z][A-Z_]*$/);
+    });
+});
+
+describe('SourceRouteHealth', () => {
+    it('khop hai chieu voi schema SourceRouteHealth trong openapi.json', () => {
+        const doc = JSON.parse(readFileSync(OPENAPI, 'utf8'));
+        const schema = doc?.components?.schemas?.SourceRouteHealth;
+        if (!schema) throw new Error('thieu schema SourceRouteHealth (chay: npm run gen:contract)');
+        const declared = Object.keys(schema.properties).sort();
+        // Mot doi tuong day du theo kieu TypeScript: thieu hay thua khoa deu la loi bien dich.
+        const sample: Record<keyof SourceRouteHealth, true> = {
+            sourceCode: true,
+            capability: true,
+            priority: true,
+            enabled: true,
+            consecutiveFailures: true,
+            openUntil: true,
+            lastSuccessAt: true,
+            lastError: true,
+        };
+        expect(Object.keys(sample).sort()).toEqual(declared);
+        expect(doc.paths['/api/v1/admin/source-health']?.get).toBeTruthy();
+    });
+});
+
+describe('routeState', () => {
+    const now = new Date('2026-11-07T10:00:00Z');
+    const base: SourceRouteHealth = {
+        sourceCode: 'VCI',
+        capability: 'dailyOhlcv',
+        priority: 10,
+        enabled: true,
+        consecutiveFailures: 0,
+        openUntil: null,
+        lastSuccessAt: '2026-11-07T09:00:00Z',
+        lastError: null,
+    };
+
+    it('phan biet du nam trang thai', () => {
+        expect(routeState({ ...base, enabled: false }, now)).toBe('disabled');
+        expect(routeState({ ...base, openUntil: '2026-11-07T10:05:00Z' }, now)).toBe('open');
+        expect(routeState({ ...base, consecutiveFailures: 2 }, now)).toBe('failing');
+        expect(routeState({ ...base, lastSuccessAt: null }, now)).toBe('untried');
+        expect(routeState(base, now)).toBe('ok');
+    });
+
+    it('cau dao da het han khong con la open', () => {
+        const r = { ...base, openUntil: '2026-11-07T09:55:00Z', consecutiveFailures: 3 };
+        expect(routeState(r, now)).toBe('failing');
+    });
+
+    it('route bi tat thang moi thu', () => {
+        const r = { ...base, enabled: false, openUntil: '2026-11-07T10:05:00Z' };
+        expect(routeState(r, now)).toBe('disabled');
     });
 });
 

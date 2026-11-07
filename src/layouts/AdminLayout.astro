@@ -9,6 +9,7 @@
 import '@core/styles/global.css';
 import '@core/styles/workspace.css';
 import Meta from '@modules/workspace/Meta.astro';
+import CsrfField from '@modules/admin/CsrfField.astro';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
 import { useTranslations } from '@core/i18n';
 
@@ -73,6 +74,7 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/admin';
                 </span>
                 {nav && (
                     <form method="post" action="/admin/logout" class="ml-auto">
+                        <CsrfField />
                         <button
                             type="submit"
                             class="text-xs text-[var(--color-muted)] underline hover:text-[var(--color-ink)]"

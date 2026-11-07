@@ -178,6 +178,9 @@
           },
           "401": {
             "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "The caller is not an admin"
           }
         }
       }
@@ -850,6 +853,9 @@
           },
           "401": {
             "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "The caller is not an admin"
           }
         }
       }
@@ -902,6 +908,36 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/source-health": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`GET /api/v1/admin/source-health`",
+        "operationId": "source_health",
+        "responses": {
+          "200": {
+            "description": "Every source route with its health",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SourceRouteHealth"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "The caller is not an admin"
           }
         }
       }
@@ -3010,7 +3046,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "A stable error code. The kernel emits `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` and `INTERNAL_ERROR`. A module may add its own code under the same HTTP status - for example `FORECAST_NOT_READY` is a 404 meaning \"the symbol exists, no forecast yet\", as opposed to `NOT_FOUND`, which means \"no such symbol\"."
+            "description": "A stable error code. The kernel emits `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `ADMIN_REQUIRED`, `NOT_FOUND`, `CONFLICT` and `INTERNAL_ERROR`. A module may add its own code under the same HTTP status - for example `FORECAST_NOT_READY` is a 404 meaning \"the symbol exists, no forecast yet\", as opposed to `NOT_FOUND`, which means \"no such symbol\"."
           },
           "message": {
             "type": "string"
@@ -3559,6 +3595,8 @@
           "INGEST_PRICE",
           "INGEST_CORPORATE_ACTIONS",
           "INGEST_INDUSTRY",
+          "INGEST_FOREIGN_TRADING",
+          "INGEST_PROP_TRADING",
           "REBUILD_CALENDAR",
           "BUILD_SECTOR_INDEX",
           "COMPUTE_FEATURE",
@@ -4055,6 +4093,59 @@
             "description": "Which question `probabilityUp` answers. The snapshot always uses the absolute target\n(\"does the price go up\")."
           },
           "validationStatus": {
+            "type": "string"
+          }
+        }
+      },
+      "SourceRouteHealth": {
+        "type": "object",
+        "description": "One `(source, capability)` route together with its circuit-breaker state.",
+        "required": [
+          "sourceCode",
+          "capability",
+          "priority",
+          "enabled",
+          "consecutiveFailures"
+        ],
+        "properties": {
+          "capability": {
+            "type": "string"
+          },
+          "consecutiveFailures": {
+            "type": "integer",
+            "format": "int32",
+            "description": "`0` for a route that has never been probed (no health row yet)."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "lastError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastSuccessAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "openUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "While in the future the circuit is open and the route is skipped."
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lower is tried first."
+          },
+          "sourceCode": {
             "type": "string"
           }
         }

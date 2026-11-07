@@ -95,6 +95,7 @@ export const vi = {
     'load.alerts': 'Không đọc được cảnh báo',
     'load.jobs': 'Không đọc được danh sách job',
     'load.sources': 'Không đọc được danh sách nguồn',
+    'load.sourceHealth': 'Không đọc được sức khoẻ tuyến nguồn',
     'load.generic': 'Không đọc được',
 
     // ── Bổ sung cho trang chủ và bảng cổ phiếu ─────────────────────────────────────────────
@@ -156,6 +157,24 @@ export const vi = {
     'admin.sources.disabled': 'Đã tắt',
     'admin.sources.perMinute': (n: number) => `${n}/phút`,
     'admin.sources.derivedSource': 'nguồn dẫn xuất / nội bộ',
+    'admin.sources.routesHeading': 'Tuyến nguồn theo năng lực và sức khoẻ',
+    'admin.sources.routesIntro':
+        'Mỗi dòng là một cặp (nguồn, năng lực). Với cùng một năng lực, nguồn có thứ tự nhỏ hơn được hỏi trước; khi cầu dao của nó đang mở, hệ thống chuyển sang dòng kế tiếp.',
+    'admin.sources.routesEmpty': 'Chưa có tuyến nguồn nào.',
+    'admin.sources.routesCaption':
+        'Tuyến nguồn: năng lực, thứ tự, nguồn, trạng thái, số lần thất bại liên tiếp, thời điểm cầu dao đóng lại, lần thành công gần nhất và lỗi gần nhất',
+    'admin.sources.capability': 'Năng lực',
+    'admin.sources.order': 'Thứ tự',
+    'admin.sources.failures': 'Thất bại liên tiếp',
+    'admin.sources.openUntil': 'Cầu dao mở đến',
+    'admin.sources.lastSuccess': 'Thành công gần nhất',
+    'admin.sources.lastError': 'Lỗi gần nhất',
+    'admin.sources.never': 'chưa có',
+    'admin.sources.routeState.disabled': 'Đã tắt',
+    'admin.sources.routeState.open': 'Cầu dao mở',
+    'admin.sources.routeState.failing': 'Đang lỗi',
+    'admin.sources.routeState.ok': 'Ổn',
+    'admin.sources.routeState.untried': 'Chưa thử',
 
     // ── Admin · job và cảnh báo ────────────────────────────────────────────────────────────
     'admin.jobs.enqueueHeading': 'Xếp job thủ công',
@@ -188,6 +207,8 @@ export const vi = {
     'jobType.INGEST_PRICE': 'Nạp giá OHLCV (chia lô theo ngày)',
     'jobType.INGEST_CORPORATE_ACTIONS': 'Nạp sự kiện quyền',
     'jobType.INGEST_INDUSTRY': 'Đồng bộ phân ngành',
+    'jobType.INGEST_FOREIGN_TRADING': 'Nạp giao dịch khối ngoại',
+    'jobType.INGEST_PROP_TRADING': 'Nạp giao dịch tự doanh',
     'jobType.REBUILD_CALENDAR': 'Dựng lại lịch phiên từ dữ liệu giá',
     'jobType.BUILD_SECTOR_INDEX': 'Dựng chỉ số ngành (bình quân đều)',
     'jobType.COMPUTE_FEATURE': 'Tính đặc trưng và ghi bảng gold',

@@ -10,5 +10,10 @@ declare namespace App {
          * dùng báo.
          */
         locale: import('@core/i18n').Locale;
+        /**
+         * Token CSRF của request, chỉ có dưới `/admin` (xem `middleware.ts`). Form POST chèn nó
+         * vào trường ẩn `_csrf` qua `CsrfField.astro`.
+         */
+        csrfToken?: string;
     }
 }

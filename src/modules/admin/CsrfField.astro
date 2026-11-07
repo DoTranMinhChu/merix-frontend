@@ -1,0 +1,9 @@
+---
+/**
+ * Trường ẩn mang token CSRF. Mọi `<form method="post">` dưới `/admin` phải có nó: middleware
+ * chặn POST thiếu token trước khi trang chạy.
+ */
+import { CSRF_FIELD } from '@core/api/csrf';
+---
+
+<input type="hidden" name={CSRF_FIELD} value={Astro.locals.csrfToken ?? ''} />

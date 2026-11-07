@@ -17,6 +17,12 @@
  */
 import type { MiddlewareHandler } from 'astro';
 import { resolveLocale } from '@core/i18n';
+import { CSRF_COOKIE, isWellFormedToken, newCsrfToken, requestHasValidCsrf } from '@core/api/csrf';
+
+/** `/admin` và mọi đường dẫn con, nhưng không phải `/administrator`. */
+function isAdminPath(pathname: string): boolean {
+    return pathname === '/admin' || pathname.startsWith('/admin/');
+}
 
 /** 2 nam, kem subdomain. Khong `preload` — xem ghi chu o `security_headers.rs` cua backend. */
 const HSTS = 'max-age=63072000; includeSubDomains';
@@ -44,6 +50,37 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
         context.request.headers.get('accept-language'),
     );
 
+    // CSRF double-submit cho khu vực admin. Token được cấp ở lần GET đầu tiên và đưa vào
+    // `locals` để form chèn vào trường ẩn; POST không mang đúng token bị chặn TRƯỚC khi handler
+    // của trang chạy, nên không trang admin nào quên được việc kiểm.
+    if (isAdminPath(context.url.pathname)) {
+        const existing = context.cookies.get(CSRF_COOKIE)?.value;
+        if (context.request.method === 'POST') {
+            if (!(await requestHasValidCsrf(context.request, existing))) {
+                return new Response('Request rejected: invalid CSRF token.', {
+                    status: 403,
+                    headers: {
+                        'Content-Type': 'text/plain; charset=utf-8',
+                        'Cache-Control': 'no-store',
+                    },
+                });
+            }
+            context.locals.csrfToken = existing as string;
+        } else if (isWellFormedToken(existing)) {
+            context.locals.csrfToken = existing;
+        } else {
+            const token = newCsrfToken();
+            context.cookies.set(CSRF_COOKIE, token, {
+                // Cố ý không HttpOnly — xem `core/api/csrf.ts`.
+                httpOnly: false,
+                secure: context.url.protocol === 'https:',
+                sameSite: 'strict',
+                path: '/',
+            });
+            context.locals.csrfToken = token;
+        }
+    }
+
     const res = await next();
 
     // Chi gan cho HTML. Tai nguyen tinh (`/_astro/*.css`, `*.js`) khong can CSP, va gan CSP cho
@@ -65,7 +102,7 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 
     // Khu vuc admin khong duoc nam trong bat ky cache nao: mot proxy giu lai trang /admin la mot
     // nguoi dung khac doc duoc danh sach job va canh bao.
-    if (context.url.pathname.startsWith('/admin')) {
+    if (isAdminPath(context.url.pathname)) {
         res.headers.set('cache-control', 'no-store, no-cache, must-revalidate, private');
     }
 

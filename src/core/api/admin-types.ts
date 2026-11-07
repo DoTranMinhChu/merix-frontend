@@ -177,6 +177,8 @@ export const JOB_TYPES = [
     'INGEST_PRICE',
     'INGEST_CORPORATE_ACTIONS',
     'INGEST_INDUSTRY',
+    'INGEST_FOREIGN_TRADING',
+    'INGEST_PROP_TRADING',
     'REBUILD_CALENDAR',
     'BUILD_SECTOR_INDEX',
     'COMPUTE_FEATURE',
@@ -198,6 +200,38 @@ export interface DataSource {
     rateLimitPerMin: number;
     enabled: boolean;
     updatedAt: string;
+}
+
+/** Một route `(nguồn, năng lực)` kèm trạng thái cầu dao — `GET /api/v1/admin/source-health`. */
+export interface SourceRouteHealth {
+    sourceCode: string;
+    capability: string;
+    /** Nhỏ hơn thì được hỏi trước. */
+    priority: number;
+    enabled: boolean;
+    /** `0` cho route chưa từng được thử. */
+    consecutiveFailures: number;
+    openUntil: string | null;
+    lastSuccessAt: string | null;
+    lastError: string | null;
+}
+
+export type RouteState = 'disabled' | 'open' | 'failing' | 'ok' | 'untried';
+
+/**
+ * Trạng thái hiển thị của một route.
+ *
+ * Thứ tự kiểm là thứ tự quan trọng: route bị tắt thì mọi thứ khác không còn ý nghĩa; cầu dao đang
+ * mở (`openUntil` còn ở tương lai) nghĩa là route đang bị bỏ qua dù đã đến lượt; thất bại liên
+ * tiếp mà cầu dao chưa mở là "đang xấu đi"; chưa có lần thành công nào và chưa thất bại là
+ * "chưa thử" — khác với "ổn", vì chưa ai chứng minh nó chạy được.
+ */
+export function routeState(r: SourceRouteHealth, now: Date = new Date()): RouteState {
+    if (!r.enabled) return 'disabled';
+    if (r.openUntil !== null && new Date(r.openUntil).getTime() > now.getTime()) return 'open';
+    if (r.consecutiveFailures > 0) return 'failing';
+    if (r.lastSuccessAt === null) return 'untried';
+    return 'ok';
 }
 
 /**

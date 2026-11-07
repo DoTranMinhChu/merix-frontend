@@ -13,7 +13,13 @@
  */
 import { errorMessage, useTranslations } from '@core/i18n';
 import AdminLayout from '@layouts/AdminLayout.astro';
-import { adminGet, type DataSource, type Page } from '@core/api/admin';
+import {
+    adminGet,
+    routeState,
+    type DataSource,
+    type Page,
+    type SourceRouteHealth,
+} from '@core/api/admin';
 import { loginUrl, readToken, clearSession } from '@core/api/session';
 
 const t = useTranslations(Astro.locals.locale);
@@ -21,17 +27,33 @@ const t = useTranslations(Astro.locals.locale);
 const token = readToken(Astro.cookies);
 if (!token) return Astro.redirect(loginUrl(Astro.url), 303);
 
-const res = await adminGet<Page<DataSource>>(
-    '/api/v1/admin/data-sources?limit=50&sort=priority:asc',
-    token,
-);
+const [res, healthRes] = await Promise.all([
+    adminGet<Page<DataSource>>('/api/v1/admin/data-sources?limit=50&sort=priority:asc', token),
+    adminGet<SourceRouteHealth[]>('/api/v1/admin/source-health', token),
+]);
 
-if (res.kind === 'error' && res.status === 401) {
+if (
+    (res.kind === 'error' && res.status === 401) ||
+    (healthRes.kind === 'error' && healthRes.status === 401)
+) {
     clearSession(Astro.cookies);
     return Astro.redirect(loginUrl(Astro.url), 303);
 }
 
 const sources = res.kind === 'ok' ? res.data.edges.map((e) => e.node) : [];
+const routes = healthRes.kind === 'ok' ? healthRes.data : [];
+const now = new Date();
+
+const STATE_COLOUR: Record<string, string> = {
+    ok: 'text-[var(--color-up)]',
+    failing: 'text-[var(--color-warn)]',
+    open: 'text-[var(--color-notup)]',
+    disabled: 'text-[var(--color-muted)]',
+    untried: 'text-[var(--color-muted)]',
+};
+
+/** Thời điểm theo UTC, đến phút — cùng dạng với các bảng khác của trang admin. */
+const when = (iso: string | null) => (iso ? iso.slice(0, 16).replace('T', ' ') : null);
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 ---
@@ -118,4 +140,90 @@ Astro.response.headers.set('Cache-Control', 'no-store');
             </table>
         </div>
     )}
+    <section class="mt-12">
+        <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)] mb-3">
+            {t('admin.sources.routesHeading')}
+        </h2>
+        <p class="text-sm text-[var(--color-muted)] mb-6 max-w-3xl">
+            {t('admin.sources.routesIntro')}
+        </p>
+
+        {healthRes.kind === 'error' ? (
+            <p class="text-sm text-[var(--color-notup)]">
+                {t('load.sourceHealth')}: {errorMessage(t, healthRes)}
+            </p>
+        ) : routes.length === 0 ? (
+            <p class="text-sm text-[var(--color-muted)]">{t('admin.sources.routesEmpty')}</p>
+        ) : (
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm border-collapse min-w-[52rem]">
+                    <caption class="sr-only">{t('admin.sources.routesCaption')}</caption>
+                    <thead>
+                        <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.sources.capability')}
+                            </th>
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.sources.order')}
+                            </th>
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.sources.code')}
+                            </th>
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.sources.status')}
+                            </th>
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.sources.failures')}
+                            </th>
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.sources.openUntil')}
+                            </th>
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.sources.lastSuccess')}
+                            </th>
+                            <th scope="col" class="py-2 font-medium">
+                                {t('admin.sources.lastError')}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {routes.map((r) => {
+                            const state = routeState(r, now);
+                            return (
+                                <tr class="border-b border-[var(--color-line)] last:border-0 align-top">
+                                    <td class="py-2 pr-3 font-mono text-xs whitespace-nowrap">
+                                        {r.capability}
+                                    </td>
+                                    <td class="py-2 pr-3 tabular-nums text-[var(--color-muted)]">
+                                        {r.priority}
+                                    </td>
+                                    <td class="py-2 pr-3 font-mono text-xs whitespace-nowrap">
+                                        {r.sourceCode}
+                                    </td>
+                                    <td
+                                        class:list={[
+                                            'py-2 pr-3 whitespace-nowrap font-medium',
+                                            STATE_COLOUR[state],
+                                        ]}
+                                    >
+                                        {t(`admin.sources.routeState.${state}`)}
+                                    </td>
+                                    <td class="py-2 pr-3 tabular-nums">{r.consecutiveFailures}</td>
+                                    <td class="py-2 pr-3 tabular-nums whitespace-nowrap">
+                                        {when(r.openUntil) ?? '—'}
+                                    </td>
+                                    <td class="py-2 pr-3 tabular-nums whitespace-nowrap">
+                                        {when(r.lastSuccessAt) ?? t('admin.sources.never')}
+                                    </td>
+                                    <td class="py-2 text-xs text-[var(--color-muted)] max-w-xs break-words">
+                                        {r.lastError ?? '—'}
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+            </div>
+        )}
+    </section>
 </AdminLayout>
