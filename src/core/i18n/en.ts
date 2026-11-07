@@ -190,6 +190,7 @@ export const en: Catalog = {
     'jobType.INGEST_PROP_TRADING': 'Load proprietary trading',
     'jobType.BUILD_CANONICAL_PRICES': 'Build canonical daily prices',
     'jobType.RECONCILE_SOURCES': 'Reconcile data sources',
+    'jobType.CHECK_COVERAGE': 'Check ingestion coverage',
     'jobType.REBUILD_CALENDAR': 'Rebuild the session calendar from price data',
     'jobType.BUILD_SECTOR_INDEX': 'Build sector indices (equal weighted)',
     'jobType.COMPUTE_FEATURE': 'Compute features and write the gold tables',

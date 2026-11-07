@@ -212,6 +212,7 @@ export const vi = {
     'jobType.INGEST_PROP_TRADING': 'Nạp giao dịch tự doanh',
     'jobType.BUILD_CANONICAL_PRICES': 'Dựng giá chuẩn hoá theo ngày',
     'jobType.RECONCILE_SOURCES': 'Đối chiếu các nguồn dữ liệu',
+    'jobType.CHECK_COVERAGE': 'Kiểm tra độ phủ nạp dữ liệu',
     'jobType.REBUILD_CALENDAR': 'Dựng lại lịch phiên từ dữ liệu giá',
     'jobType.BUILD_SECTOR_INDEX': 'Dựng chỉ số ngành (bình quân đều)',
     'jobType.COMPUTE_FEATURE': 'Tính đặc trưng và ghi bảng gold',

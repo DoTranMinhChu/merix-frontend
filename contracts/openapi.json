@@ -3599,6 +3599,7 @@
           "INGEST_PROP_TRADING",
           "BUILD_CANONICAL_PRICES",
           "RECONCILE_SOURCES",
+          "CHECK_COVERAGE",
           "REBUILD_CALENDAR",
           "BUILD_SECTOR_INDEX",
           "COMPUTE_FEATURE",
