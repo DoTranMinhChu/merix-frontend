@@ -3598,6 +3598,7 @@
           "INGEST_FOREIGN_TRADING",
           "INGEST_PROP_TRADING",
           "BUILD_CANONICAL_PRICES",
+          "RECONCILE_SOURCES",
           "REBUILD_CALENDAR",
           "BUILD_SECTOR_INDEX",
           "COMPUTE_FEATURE",
