@@ -1,0 +1,423 @@
+---
+/**
+ * `/admin/monitor` — độ phủ, đối chiếu chéo và kho tin.
+ *
+ * Ba phần chỉ đọc, mỗi phần có một form GET riêng; các tham số còn lại được giữ bằng input ẩn
+ * để lọc một phần không làm mất lựa chọn của phần khác. Giá trị lọc được kiểm dạng trước khi
+ * chuyển tiếp cho backend: backend vẫn kiểm lại, nhưng trang không nên gửi rác lên.
+ */
+import { errorMessage, useTranslations } from '@core/i18n';
+import AdminLayout from '@layouts/AdminLayout.astro';
+import {
+    RECONCILIATION_CHECKS,
+    adminGet,
+    coverageTone,
+    formatNumber,
+    formatPublished,
+    formatUtcMinute,
+    reconciliationTone,
+    type BadgeTone,
+    type CoverageResponse,
+    type NewsResponse,
+    type ReconciliationResponse,
+} from '@core/api/admin';
+import { loginUrl, readToken, clearSession } from '@core/api/session';
+
+const t = useTranslations(Astro.locals.locale);
+
+const token = readToken(Astro.cookies);
+if (!token) return Astro.redirect(loginUrl(Astro.url), 303);
+
+const params = Astro.url.searchParams;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TICKER_RE = /^[A-Za-z0-9._-]{1,20}$/;
+const pick = (name: string) => (params.get(name) ?? '').trim();
+
+const coverageDate = DATE_RE.test(pick('coverageDate')) ? pick('coverageDate') : '';
+const reconDate = DATE_RE.test(pick('reconDate')) ? pick('reconDate') : '';
+const check = (RECONCILIATION_CHECKS as readonly string[]).includes(pick('check'))
+    ? pick('check')
+    : '';
+const ticker = TICKER_RE.test(pick('ticker')) ? pick('ticker').toUpperCase() : '';
+
+const query = (entries: Record<string, string>) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(entries)) if (v) q.set(k, v);
+    const s = q.toString();
+    return s ? `?${s}` : '';
+};
+
+const [coverageRes, reconRes, newsRes] = await Promise.all([
+    adminGet<CoverageResponse>(`/api/v1/admin/coverage${query({ date: coverageDate })}`, token),
+    adminGet<ReconciliationResponse>(
+        `/api/v1/admin/reconciliation${query({ checkCode: check, date: reconDate })}`,
+        token,
+    ),
+    adminGet<NewsResponse>(`/api/v1/admin/news${query({ limit: '50', ticker })}`, token),
+]);
+
+if ([coverageRes, reconRes, newsRes].some((r) => r.kind === 'error' && r.status === 401)) {
+    clearSession(Astro.cookies);
+    return Astro.redirect(loginUrl(Astro.url), 303);
+}
+
+const TONE_CLASS: Record<BadgeTone, string> = {
+    good: 'text-[var(--color-up)]',
+    warn: 'text-[var(--color-warn)]',
+    bad: 'text-[var(--color-notup)]',
+    muted: 'text-[var(--color-muted)]',
+};
+
+/** Các tham số của phần khác, giữ lại qua form này. */
+const keep = {
+    coverageDate,
+    reconDate,
+    check,
+    ticker,
+};
+const hidden = (except: string[]) =>
+    Object.entries(keep).filter(([k, v]) => v && !except.includes(k));
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+
+<AdminLayout title={t('admin.monitor.title')}>
+    <p class="text-sm text-[var(--color-muted)] mb-8 max-w-3xl">{t('admin.monitor.intro')}</p>
+
+    <section>
+        <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)] mb-3">
+            {t('admin.monitor.coverage.heading')}
+        </h2>
+        <p class="text-sm text-[var(--color-muted)] mb-4 max-w-3xl">
+            {t('admin.monitor.coverage.intro')}
+        </p>
+        <form method="get" class="flex flex-wrap items-end gap-3 mb-4 text-sm">
+            {hidden(['coverageDate']).map(([k, v]) => (
+                <input type="hidden" name={k} value={v} />
+            ))}
+            <label class="flex flex-col gap-1">
+                {t('admin.monitor.date')}
+                <input
+                    type="date"
+                    name="coverageDate"
+                    value={coverageRes.kind === 'ok' ? (coverageRes.data.date ?? '') : coverageDate}
+                    class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1"
+                />
+            </label>
+            <button type="submit" class="border border-[var(--color-control)] rounded px-3 py-1">
+                {t('admin.monitor.apply')}
+            </button>
+        </form>
+
+        {coverageRes.kind === 'error' ? (
+            <p class="text-sm text-[var(--color-notup)]">
+                {t('load.coverage')}: {errorMessage(t, coverageRes)}
+            </p>
+        ) : coverageRes.data.items.length === 0 ? (
+            <p class="text-sm text-[var(--color-muted)]">{t('admin.monitor.coverage.empty')}</p>
+        ) : (
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm border-collapse min-w-[44rem]">
+                    <caption class="sr-only">{t('admin.monitor.coverage.caption')}</caption>
+                    <thead>
+                        <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.monitor.coverage.source')}
+                            </th>
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.monitor.coverage.capability')}
+                            </th>
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.monitor.coverage.rows')}
+                            </th>
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.monitor.coverage.attempted')}
+                            </th>
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.monitor.coverage.failed')}
+                            </th>
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.monitor.coverage.expected')}
+                            </th>
+                            <th scope="col" class="py-2 font-medium">
+                                {t('admin.monitor.coverage.status')}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {coverageRes.data.items.map((r) => (
+                            <tr class="border-b border-[var(--color-line)] last:border-0">
+                                <td class="py-2 pr-3 font-mono text-xs whitespace-nowrap">
+                                    {r.sourceCode}
+                                </td>
+                                <td class="py-2 pr-3 font-mono text-xs whitespace-nowrap">
+                                    {r.capability}
+                                </td>
+                                <td class="py-2 pr-3 tabular-nums">{r.rowsWritten}</td>
+                                <td class="py-2 pr-3 tabular-nums">{r.targetsAttempted}</td>
+                                <td class="py-2 pr-3 tabular-nums">{r.targetsFailed}</td>
+                                <td class="py-2 pr-3 tabular-nums">{r.expectedRowsLow ?? '—'}</td>
+                                <td
+                                    class:list={[
+                                        'py-2 whitespace-nowrap font-medium',
+                                        TONE_CLASS[coverageTone(r.status)],
+                                    ]}
+                                >
+                                    {t(`admin.monitor.coverage.status.${r.status}`)}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        )}
+    </section>
+
+    <section class="mt-12">
+        <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)] mb-3">
+            {t('admin.monitor.recon.heading')}
+        </h2>
+        <p class="text-sm text-[var(--color-muted)] mb-4 max-w-3xl">
+            {t('admin.monitor.recon.intro')}
+        </p>
+        <form method="get" class="flex flex-wrap items-end gap-3 mb-4 text-sm">
+            {hidden(['reconDate', 'check']).map(([k, v]) => (
+                <input type="hidden" name={k} value={v} />
+            ))}
+            <label class="flex flex-col gap-1">
+                {t('admin.monitor.date')}
+                <input
+                    type="date"
+                    name="reconDate"
+                    value={reconRes.kind === 'ok' ? (reconRes.data.date ?? '') : reconDate}
+                    class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1"
+                />
+            </label>
+            <label class="flex flex-col gap-1">
+                {t('admin.monitor.check')}
+                <select
+                    name="check"
+                    class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1"
+                >
+                    <option value="" selected={check === ''}>
+                        {t('admin.monitor.allChecks')}
+                    </option>
+                    {RECONCILIATION_CHECKS.map((c) => (
+                        <option value={c} selected={check === c}>
+                            {t(`admin.monitor.recon.check.${c}`)}
+                        </option>
+                    ))}
+                </select>
+            </label>
+            <button type="submit" class="border border-[var(--color-control)] rounded px-3 py-1">
+                {t('admin.monitor.apply')}
+            </button>
+        </form>
+
+        {reconRes.kind === 'error' ? (
+            <p class="text-sm text-[var(--color-notup)]">
+                {t('load.reconciliation')}: {errorMessage(t, reconRes)}
+            </p>
+        ) : reconRes.data.items.length === 0 ? (
+            <p class="text-sm text-[var(--color-muted)]">{t('admin.monitor.recon.empty')}</p>
+        ) : (
+            <>
+                <div class="mb-4 text-sm">
+                    <div class="text-[var(--color-muted)] mb-1">
+                        {t('admin.monitor.recon.counts')}
+                        {reconRes.data.date ? ` · ${reconRes.data.date}` : ''}
+                    </div>
+                    <ul class="flex flex-wrap gap-x-6 gap-y-1">
+                        {reconRes.data.counts.map((c) => (
+                            <li class="tabular-nums">
+                                <span class="font-mono text-xs">{c.checkCode}</span>{' '}
+                                <span class={TONE_CLASS[reconciliationTone(c.status)]}>
+                                    {t(`admin.monitor.recon.status.${c.status}`)}
+                                </span>{' '}
+                                {c.count}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm border-collapse min-w-[48rem]">
+                        <caption class="sr-only">{t('admin.monitor.recon.caption')}</caption>
+                        <thead>
+                            <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
+                                <th scope="col" class="py-2 pr-3 font-medium">
+                                    {t('admin.monitor.recon.symbol')}
+                                </th>
+                                <th scope="col" class="py-2 pr-3 font-medium">
+                                    {t('admin.monitor.check')}
+                                </th>
+                                <th scope="col" class="py-2 pr-3 font-medium">
+                                    {t('admin.monitor.recon.left')}
+                                </th>
+                                <th scope="col" class="py-2 pr-3 font-medium">
+                                    {t('admin.monitor.recon.right')}
+                                </th>
+                                <th scope="col" class="py-2 pr-3 font-medium">
+                                    {t('admin.monitor.recon.diff')}
+                                </th>
+                                <th scope="col" class="py-2 font-medium">
+                                    {t('admin.monitor.recon.status')}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {reconRes.data.items.map((r) => (
+                                <tr class="border-b border-[var(--color-line)] last:border-0">
+                                    <td class="py-2 pr-3 font-mono text-xs whitespace-nowrap">
+                                        {r.symbol}
+                                    </td>
+                                    <td class="py-2 pr-3 text-xs whitespace-nowrap">
+                                        {t(`admin.monitor.recon.check.${r.checkCode}`)}
+                                    </td>
+                                    <td class="py-2 pr-3 tabular-nums whitespace-nowrap">
+                                        <span class="font-mono text-xs text-[var(--color-muted)]">
+                                            {r.leftSourceCode}
+                                        </span>{' '}
+                                        {formatNumber(r.leftValue)}
+                                    </td>
+                                    <td class="py-2 pr-3 tabular-nums whitespace-nowrap">
+                                        <span class="font-mono text-xs text-[var(--color-muted)]">
+                                            {r.rightSourceCode}
+                                        </span>{' '}
+                                        {formatNumber(r.rightValue)}
+                                    </td>
+                                    <td class="py-2 pr-3 tabular-nums">
+                                        {formatNumber(r.relativeDiff)}
+                                    </td>
+                                    <td
+                                        class:list={[
+                                            'py-2 whitespace-nowrap font-medium',
+                                            TONE_CLASS[reconciliationTone(r.status)],
+                                        ]}
+                                    >
+                                        {t(`admin.monitor.recon.status.${r.status}`)}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </>
+        )}
+    </section>
+
+    <section class="mt-12">
+        <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)] mb-3">
+            {t('admin.monitor.news.heading')}
+        </h2>
+        <p class="text-sm text-[var(--color-muted)] mb-4 max-w-3xl">
+            {t('admin.monitor.news.intro')}
+        </p>
+        <form method="get" class="flex flex-wrap items-end gap-3 mb-4 text-sm">
+            {hidden(['ticker']).map(([k, v]) => (
+                <input type="hidden" name={k} value={v} />
+            ))}
+            <label class="flex flex-col gap-1">
+                {t('admin.monitor.ticker')}
+                <input
+                    type="text"
+                    name="ticker"
+                    value={ticker}
+                    maxlength="20"
+                    class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1 font-mono uppercase"
+                />
+            </label>
+            <button type="submit" class="border border-[var(--color-control)] rounded px-3 py-1">
+                {t('admin.monitor.apply')}
+            </button>
+        </form>
+
+        {newsRes.kind === 'error' ? (
+            <p class="text-sm text-[var(--color-notup)]">
+                {t('load.news')}: {errorMessage(t, newsRes)}
+            </p>
+        ) : newsRes.data.items.length === 0 ? (
+            <p class="text-sm text-[var(--color-muted)]">{t('admin.monitor.news.empty')}</p>
+        ) : (
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm border-collapse min-w-[52rem]">
+                    <caption class="sr-only">{t('admin.monitor.news.caption')}</caption>
+                    <thead>
+                        <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.monitor.news.firstSeen')}
+                            </th>
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.monitor.news.title')}
+                            </th>
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.monitor.news.published')}
+                            </th>
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.monitor.news.firstSource')}
+                            </th>
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t('admin.monitor.news.sightings')}
+                            </th>
+                            <th scope="col" class="py-2 font-medium">
+                                {t('admin.monitor.news.tickers')}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {newsRes.data.items.map((n) => {
+                            const published = formatPublished(n.publishedAt, n.timeKnown);
+                            return (
+                                <tr class="border-b border-[var(--color-line)] last:border-0 align-top">
+                                    <td class="py-2 pr-3 tabular-nums whitespace-nowrap">
+                                        {formatUtcMinute(n.firstSeenAt)}
+                                    </td>
+                                    <td class="py-2 pr-3 max-w-md break-words">
+                                        <a
+                                            href={n.url}
+                                            rel="noopener noreferrer nofollow"
+                                            target="_blank"
+                                            class="underline"
+                                        >
+                                            {n.title}
+                                        </a>
+                                    </td>
+                                    <td class="py-2 pr-3 tabular-nums whitespace-nowrap">
+                                        {published ? (
+                                            <>
+                                                {published.text}
+                                                {published.dateOnly && (
+                                                    <span class="text-xs text-[var(--color-muted)]">
+                                                        {' '}
+                                                        ({t('admin.monitor.news.dateOnly')})
+                                                    </span>
+                                                )}
+                                            </>
+                                        ) : (
+                                            '—'
+                                        )}
+                                    </td>
+                                    <td class="py-2 pr-3 font-mono text-xs whitespace-nowrap">
+                                        {n.firstSourceCode}
+                                    </td>
+                                    <td class="py-2 pr-3 text-xs">
+                                        {n.sightings.map((s) => (
+                                            <div class="whitespace-nowrap">
+                                                <span class="font-mono">{s.sourceCode}</span>{' '}
+                                                <span class="tabular-nums text-[var(--color-muted)]">
+                                                    {formatUtcMinute(s.seenAt)}
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </td>
+                                    <td class="py-2 font-mono text-xs">
+                                        {n.tickers.join(', ') || '—'}
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+            </div>
+        )}
+    </section>
+</AdminLayout>

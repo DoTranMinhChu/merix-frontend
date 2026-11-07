@@ -237,6 +237,47 @@
         }
       }
     },
+    "/api/v1/admin/coverage": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`GET /api/v1/admin/coverage`",
+        "operationId": "coverage",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "description": "YYYY-MM-DD; default the latest date with coverage rows",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Coverage rows of one date, MISSING first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "The caller is not an admin"
+          }
+        }
+      }
+    },
     "/api/v1/admin/data-sources": {
       "get": {
         "tags": [
@@ -908,6 +949,109 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/news": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`GET /api/v1/admin/news`",
+        "operationId": "news",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1-200; default 50; a larger value is capped",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "ticker",
+            "in": "query",
+            "description": "Keep articles whose own or any sighting tickers contain it",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest articles with their sightings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid ticker"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "The caller is not an admin"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reconciliation": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`GET /api/v1/admin/reconciliation`",
+        "operationId": "reconciliation",
+        "parameters": [
+          {
+            "name": "checkCode",
+            "in": "query",
+            "description": "RAW_CLOSE, ADJ_RETURN, MATCHED_VOLUME or FOREIGN_NET_VALUE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "description": "YYYY-MM-DD; default the latest trading date with rows",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cross-source comparison of one date, disagreements first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date or unknown check code"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "The caller is not an admin"
           }
         }
       }
@@ -2759,6 +2903,76 @@
           }
         }
       },
+      "CoverageResponse": {
+        "type": "object",
+        "description": "Coverage of one date.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The date shown; null when no coverage row exists at all."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoverageRow"
+            }
+          }
+        }
+      },
+      "CoverageRow": {
+        "type": "object",
+        "description": "One `(source, capability)` coverage row for a single date.",
+        "required": [
+          "sourceCode",
+          "sourceName",
+          "capability",
+          "rowsWritten",
+          "targetsAttempted",
+          "targetsFailed",
+          "status"
+        ],
+        "properties": {
+          "capability": {
+            "type": "string"
+          },
+          "expectedRowsLow": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "rowsWritten": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sourceCode": {
+            "type": "string"
+          },
+          "sourceName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "`OK`, `LOW` or `MISSING`."
+          },
+          "targetsAttempted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "targetsFailed": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "CreateDataSourceInput": {
         "type": "object",
         "description": "Payload for creating a `data_source`. Generated by `#[derive(CrudResource)]`.",
@@ -3902,6 +4116,97 @@
           }
         }
       },
+      "NewsItem": {
+        "type": "object",
+        "description": "An archived article with every source that served it.",
+        "required": [
+          "title",
+          "url",
+          "timeKnown",
+          "firstSeenAt",
+          "firstSourceCode",
+          "sightings",
+          "tickers"
+        ],
+        "properties": {
+          "firstSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "firstSourceCode": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "sightings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewsSighting"
+            }
+          },
+          "tickers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Union of the article tickers and its sightings' tickers; display only."
+          },
+          "timeKnown": {
+            "type": "boolean",
+            "description": "False when `publishedAt` is only a date (00:00 of that day), not a real time."
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "NewsResponse": {
+        "type": "object",
+        "description": "Latest archived articles.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewsItem"
+            }
+          }
+        }
+      },
+      "NewsSighting": {
+        "type": "object",
+        "description": "One time a source served an article.",
+        "required": [
+          "sourceCode",
+          "seenAt",
+          "tickers"
+        ],
+        "properties": {
+          "seenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sourceCode": {
+            "type": "string"
+          },
+          "tickers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "PredictionStatus": {
         "type": "string",
         "description": "Status at the **horizon** level: an asset can have enough data for h=1 and not enough for\nh=252.",
@@ -3950,6 +4255,116 @@
             "type": "string"
           },
           "status": {
+            "type": "string"
+          }
+        }
+      },
+      "ReconciliationCount": {
+        "type": "object",
+        "description": "How many rows of one check have one status on the date.",
+        "required": [
+          "checkCode",
+          "status",
+          "count"
+        ],
+        "properties": {
+          "checkCode": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "ReconciliationResponse": {
+        "type": "object",
+        "description": "Reconciliation of one date.",
+        "required": [
+          "counts",
+          "items"
+        ],
+        "properties": {
+          "checkCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "counts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReconciliationCount"
+            },
+            "description": "Status counts of every check on the date, whatever `checkCode` filters the list to."
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The date shown; null when no reconciliation row exists."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReconciliationRow"
+            },
+            "description": "At most 200 rows, disagreements first."
+          }
+        }
+      },
+      "ReconciliationRow": {
+        "type": "object",
+        "description": "One compared quantity of one asset on one session.",
+        "required": [
+          "symbol",
+          "checkCode",
+          "leftSourceCode",
+          "rightSourceCode",
+          "status"
+        ],
+        "properties": {
+          "checkCode": {
+            "type": "string"
+          },
+          "leftSourceCode": {
+            "type": "string"
+          },
+          "leftValue": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "relativeDiff": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Relative difference; the absolute difference for `ADJ_RETURN`."
+          },
+          "rightSourceCode": {
+            "type": "string"
+          },
+          "rightValue": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "status": {
+            "type": "string",
+            "description": "`AGREE`, `DISAGREE`, `MISSING_LEFT` or `MISSING_RIGHT`."
+          },
+          "symbol": {
             "type": "string"
           }
         }

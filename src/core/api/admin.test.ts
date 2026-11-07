@@ -13,6 +13,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     JOB_TYPES,
+    coverageTone,
+    formatNumber,
+    formatPublished,
+    reconciliationTone,
     jobNeedsAttention,
     jobTypeDescription,
     routeState,
@@ -278,5 +282,45 @@ describe('isSameOrigin', () => {
 
     it('Referer rac thi tu choi, khong nem loi', () => {
         expect(isSameOrigin(req({ referer: 'khong-phai-url' }), url)).toBe(false);
+    });
+});
+
+describe('monitor helpers', () => {
+    it('maps coverage statuses to badge tones', () => {
+        expect(coverageTone('MISSING')).toBe('bad');
+        expect(coverageTone('LOW')).toBe('warn');
+        expect(coverageTone('OK')).toBe('good');
+    });
+
+    it('maps reconciliation statuses to badge tones, a one-sided gap is not an alarm', () => {
+        expect(reconciliationTone('DISAGREE')).toBe('bad');
+        expect(reconciliationTone('AGREE')).toBe('good');
+        expect(reconciliationTone('MISSING_LEFT')).toBe('muted');
+        expect(reconciliationTone('MISSING_RIGHT')).toBe('muted');
+    });
+
+    it('shows a known publish time to the minute in UTC', () => {
+        expect(formatPublished('2026-11-07T09:30:15Z', true)).toEqual({
+            text: '2026-11-07 09:30',
+            dateOnly: false,
+        });
+    });
+
+    it('shows a date-only publish time as the Vietnam calendar date with a marker', () => {
+        // 00:00 ICT of 7 November is 17:00 UTC of 6 November.
+        expect(formatPublished('2026-11-06T17:00:00Z', false)).toEqual({
+            text: '2026-11-07',
+            dateOnly: true,
+        });
+    });
+
+    it('returns null for a missing publish time', () => {
+        expect(formatPublished(null, false)).toBeNull();
+    });
+
+    it('formats numbers and a missing side', () => {
+        expect(formatNumber(null)).toBe('—');
+        expect(formatNumber(12345.6)).toBe('12,346');
+        expect(formatNumber(0.123456789)).toBe('0.123457');
     });
 });

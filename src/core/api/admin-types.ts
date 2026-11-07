@@ -258,3 +258,121 @@ export function skillLabel(v: number | null): string | null {
     const sign = v > 0 ? '+' : '';
     return `${sign}${v.toFixed(2)}%`;
 }
+
+/** Một dòng độ phủ của một cặp (nguồn, năng lực) trong một ngày. */
+export interface CoverageRow {
+    sourceCode: string;
+    sourceName: string;
+    capability: string;
+    rowsWritten: number;
+    targetsAttempted: number;
+    targetsFailed: number;
+    expectedRowsLow: number | null;
+    status: 'OK' | 'LOW' | 'MISSING';
+}
+
+export interface CoverageResponse {
+    date: string | null;
+    items: CoverageRow[];
+}
+
+export type ReconciliationStatus = 'AGREE' | 'DISAGREE' | 'MISSING_LEFT' | 'MISSING_RIGHT';
+
+export const RECONCILIATION_CHECKS = [
+    'RAW_CLOSE',
+    'ADJ_RETURN',
+    'MATCHED_VOLUME',
+    'FOREIGN_NET_VALUE',
+] as const;
+
+export type ReconciliationCheck = (typeof RECONCILIATION_CHECKS)[number];
+
+export interface ReconciliationRow {
+    symbol: string;
+    checkCode: ReconciliationCheck;
+    leftSourceCode: string;
+    rightSourceCode: string;
+    leftValue: number | null;
+    rightValue: number | null;
+    relativeDiff: number | null;
+    status: ReconciliationStatus;
+}
+
+export interface ReconciliationCount {
+    checkCode: ReconciliationCheck;
+    status: ReconciliationStatus;
+    count: number;
+}
+
+export interface ReconciliationResponse {
+    date: string | null;
+    checkCode: string | null;
+    counts: ReconciliationCount[];
+    items: ReconciliationRow[];
+}
+
+export interface NewsSighting {
+    sourceCode: string;
+    seenAt: string;
+    tickers: string[];
+}
+
+export interface NewsItem {
+    title: string;
+    url: string;
+    publishedAt: string | null;
+    timeKnown: boolean;
+    firstSeenAt: string;
+    firstSourceCode: string;
+    sightings: NewsSighting[];
+    tickers: string[];
+}
+
+export interface NewsResponse {
+    items: NewsItem[];
+}
+
+/** Mức nghiêm trọng của một trạng thái giám sát, để chọn màu huy hiệu. */
+export type BadgeTone = 'good' | 'warn' | 'bad' | 'muted';
+
+/** Màu huy hiệu của trạng thái độ phủ: thiếu là xấu nhất, thấp là cảnh báo. */
+export function coverageTone(status: CoverageRow['status']): BadgeTone {
+    if (status === 'MISSING') return 'bad';
+    if (status === 'LOW') return 'warn';
+    return 'good';
+}
+
+/** Màu huy hiệu của trạng thái đối chiếu; thiếu một phía chỉ ghi nhận, không báo động. */
+export function reconciliationTone(status: ReconciliationStatus): BadgeTone {
+    if (status === 'DISAGREE') return 'bad';
+    if (status === 'AGREE') return 'good';
+    return 'muted';
+}
+
+/** Giờ UTC đến phút, dạng `2026-11-07 09:30`. */
+export function formatUtcMinute(iso: string): string {
+    return iso.slice(0, 16).replace('T', ' ');
+}
+
+/**
+ * Giờ đăng của một bài. Khi `timeKnown` là false thì `publishedAt` chỉ là 00:00 giờ Việt Nam
+ * của ngày đó (17:00 UTC hôm trước), nên chỉ hiện ngày, tính theo giờ Việt Nam, kèm cờ
+ * `dateOnly` để giao diện đánh dấu.
+ */
+export function formatPublished(
+    publishedAt: string | null,
+    timeKnown: boolean,
+): { text: string; dateOnly: boolean } | null {
+    if (publishedAt === null) return null;
+    if (timeKnown) return { text: formatUtcMinute(publishedAt), dateOnly: false };
+    const vn = new Date(new Date(publishedAt).getTime() + 7 * 3600_000);
+    return { text: vn.toISOString().slice(0, 10), dateOnly: true };
+}
+
+/** Giá trị đối chiếu để hiển thị; thiếu một phía thì là dấu gạch. */
+export function formatNumber(v: number | null): string {
+    if (v === null || !Number.isFinite(v)) return '—';
+    return Math.abs(v) >= 1000
+        ? Math.round(v).toLocaleString('en-US')
+        : String(Number(v.toPrecision(6)));
+}
