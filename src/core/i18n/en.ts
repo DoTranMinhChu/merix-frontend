@@ -192,6 +192,7 @@ export const en: Catalog = {
     'jobType.RECONCILE_SOURCES': 'Reconcile data sources',
     'jobType.CHECK_COVERAGE': 'Check ingestion coverage',
     'jobType.INGEST_NEWS_FEEDS': 'Load news from RSS feeds',
+    'jobType.INGEST_COMPANY_NEWS': 'Load company news and filings',
     'jobType.REBUILD_CALENDAR': 'Rebuild the session calendar from price data',
     'jobType.BUILD_SECTOR_INDEX': 'Build sector indices (equal weighted)',
     'jobType.COMPUTE_FEATURE': 'Compute features and write the gold tables',

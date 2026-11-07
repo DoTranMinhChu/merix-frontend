@@ -3601,6 +3601,7 @@
           "RECONCILE_SOURCES",
           "CHECK_COVERAGE",
           "INGEST_NEWS_FEEDS",
+          "INGEST_COMPANY_NEWS",
           "REBUILD_CALENDAR",
           "BUILD_SECTOR_INDEX",
           "COMPUTE_FEATURE",
