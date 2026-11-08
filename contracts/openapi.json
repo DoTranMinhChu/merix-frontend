@@ -248,7 +248,7 @@
           {
             "name": "date",
             "in": "query",
-            "description": "YYYY-MM-DD; default the latest date with coverage rows",
+            "description": "YYYY-MM-DD; default the latest trading session on or before today (Vietnam time)",
             "required": false,
             "schema": {
               "type": "string"
@@ -2916,7 +2916,7 @@
               "null"
             ],
             "format": "date",
-            "description": "The date shown; null when no coverage row exists at all."
+            "description": "The date shown; null only when there is neither a trading session nor any coverage row."
           },
           "items": {
             "type": "array",
