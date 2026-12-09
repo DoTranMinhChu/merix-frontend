@@ -308,7 +308,7 @@ describe('bằng chứng nằm cạnh con số', () => {
         const iNote = html.indexOf('model-note');
         expect(iGauge).toBeGreaterThan(-1);
         expect(iEvidence, 'không có khối bằng chứng cạnh con số').toBeGreaterThan(iGauge);
-        expect(iNote, 'bang chung bi day xuong sau chu thich mo hinh').toBeGreaterThan(iEvidence);
+        expect(iNote, 'bằng chứng bị đẩy xuống sau chú thích mô hình').toBeGreaterThan(iEvidence);
     });
 
     it('người xem một mã ngoài nhóm đã đo thấy cảnh báo bằng CHỮ, ngay cạnh con số', () => {

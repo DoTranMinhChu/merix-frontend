@@ -117,10 +117,10 @@ describe('chữ của lỗi đến từ MÃ, không từ message của backend',
         const out = errorMessage(t, {
             code: 'NOT_FOUND',
             status: 404,
-            message: 'khong co ma `XYZ`',
+            message: 'không có mã `XYZ`',
         });
         expect(out).toBe(vi['error.NOT_FOUND']);
-        expect(out).not.toContain('khong co ma');
+        expect(out).not.toContain('không có mã');
     });
 
     it('mã lạ rơi về câu dựa trên mã trạng thái, không rơi về chuỗi rỗng', () => {

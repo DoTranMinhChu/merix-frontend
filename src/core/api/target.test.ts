@@ -244,9 +244,9 @@ describe('không gõ cứng kỳ hạn', () => {
             'utf8',
         );
         const goi = [...src.matchAll(/renderProbability\(([^)]*)\)/g)].map((m) => m[1]);
-        expect(goi.length, 'asset.ts phai co it nhat mot lan render').toBeGreaterThan(0);
+        expect(goi.length, 'asset.ts phải có ít nhất một lần render').toBeGreaterThan(0);
         for (const tham_so of goi) {
-            expect(tham_so, `tham so ky han go cung: renderProbability(${tham_so})`).not.toMatch(
+            expect(tham_so, `tham số kỳ hạn gõ cứng: renderProbability(${tham_so})`).not.toMatch(
                 /,\s*\d+\s*$/,
             );
         }

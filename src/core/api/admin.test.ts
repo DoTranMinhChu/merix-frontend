@@ -217,7 +217,7 @@ function job(over: Partial<JobRun> = {}): JobRun {
 }
 
 describe('jobNeedsAttention', () => {
-    it('keu lên khi job THANH CONG nhung co ma loi — ADR-026', () => {
+    it('kêu lên khi job THÀNH CÔNG nhưng có mã lỗi — ADR-026', () => {
         // Dung hinh dang cua su co that: 1.754 ma, 1.433 loi, job van SUCCEEDED.
         const c = jobNeedsAttention(
             t,

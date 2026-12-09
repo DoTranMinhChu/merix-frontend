@@ -207,7 +207,7 @@ describe('ô bằng chứng của bảng năm kỳ hạn', () => {
         // ve MARKUP, nen no phai nhin dung phan markup — neu khong, cach duy nhat giu no xanh la
         // khong duoc viet tai lieu, va do la mot luat sai.
         const template = src.replace(/^---[\s\S]*?\n---\n/, '');
-        expect(template, 'markup bang chung viet tay da quay lai trong template').not.toMatch(
+        expect(template, 'markup bằng chứng viết tay đã quay lại trong template').not.toMatch(
             /quan sát độc lập|Chưa đo|evidence-warning/,
         );
     });

@@ -50,7 +50,7 @@ function enumValues(name: string): string[] {
     if (!schema)
         throw new Error(`openapi.json không có schema ${name} (chạy: npm run gen:contract)`);
     if (!Array.isArray(schema.enum) || schema.enum.length === 0) {
-        throw new Error(`schema ${name} co enum rong`);
+        throw new Error(`schema ${name} có enum rỗng`);
     }
     return schema.enum.map(String);
 }
@@ -143,7 +143,7 @@ describe('đối chiếu với contracts/openapi.json', () => {
                 expect(typeof entry, `${code} thiếu khoá \`${key}\``).toBe('string');
                 expect(
                     (entry as string).trim().length,
-                    `${code}: \`${key}\` de trong`,
+                    `${code}: \`${key}\` để trống`,
                 ).toBeGreaterThan(0);
             }
         }
@@ -162,10 +162,10 @@ describe('đối chiếu với contracts/openapi.json', () => {
         // la chuoi tu do, nen mot lan doi ten o backend khong lam gi do — phep so hinh dang cua
         // `check:contract` khong thay gi doi, va ba literal duoi day van "hop le" ve kieu.
         const want = enumValues('TargetDefinition').sort();
-        expect(Object.keys(TARGET_KEYS).sort(), 'TARGET_KEYS lech hop dong').toEqual(want);
+        expect(Object.keys(TARGET_KEYS).sort(), 'TARGET_KEYS lệch hợp đồng').toEqual(want);
         expect(
             [TARGET_ABSOLUTE, TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR].sort(),
-            'hang muc tieu trong target.ts lech hop dong',
+            'hạng mục tiêu trong target.ts lệch hợp đồng',
         ).toEqual(want);
     });
 
