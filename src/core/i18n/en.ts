@@ -261,6 +261,8 @@ export const en: Catalog = {
     'jobType.INGEST_COMPANY_NEWS': 'Load company news and filings',
     'jobType.INGEST_DRIVERS':
         'Load foreign driver closes (S&P 500, VIX, VNM ETF, US 10-year yield)',
+    'jobType.SNAPSHOT_DRIVERS':
+        'Snapshot Asian indices and US futures at 08:40 (KOSPI, Nikkei, HSI, ES, NQ)',
     'jobType.REBUILD_CALENDAR': 'Rebuild the session calendar from price data',
     'jobType.BUILD_SECTOR_INDEX': 'Build sector indices (equal weighted)',
     'jobType.COMPUTE_FEATURE': 'Compute features and write the gold tables',

@@ -283,6 +283,8 @@ export const vi = {
     'jobType.INGEST_COMPANY_NEWS': 'Nạp tin và công bố theo mã',
     'jobType.INGEST_DRIVERS':
         'Nạp giá đóng cửa các biến dẫn dắt nước ngoài (S&P 500, VIX, ETF VNM, lợi suất trái phiếu Mỹ 10 năm)',
+    'jobType.SNAPSHOT_DRIVERS':
+        'Chụp giá chỉ số châu Á và hợp đồng tương lai Mỹ lúc 08:40 (KOSPI, Nikkei, HSI, ES, NQ)',
     'jobType.REBUILD_CALENDAR': 'Dựng lại lịch phiên từ dữ liệu giá',
     'jobType.BUILD_SECTOR_INDEX': 'Dựng chỉ số ngành (bình quân đều)',
     'jobType.COMPUTE_FEATURE': 'Tính đặc trưng và ghi bảng gold',
