@@ -3816,6 +3816,7 @@
           "CHECK_COVERAGE",
           "INGEST_NEWS_FEEDS",
           "INGEST_COMPANY_NEWS",
+          "INGEST_DRIVERS",
           "REBUILD_CALENDAR",
           "BUILD_SECTOR_INDEX",
           "COMPUTE_FEATURE",

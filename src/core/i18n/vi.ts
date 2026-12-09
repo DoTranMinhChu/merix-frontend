@@ -281,6 +281,8 @@ export const vi = {
     'jobType.CHECK_COVERAGE': 'Kiểm tra độ phủ nạp dữ liệu',
     'jobType.INGEST_NEWS_FEEDS': 'Nạp tin tức từ các feed RSS',
     'jobType.INGEST_COMPANY_NEWS': 'Nạp tin và công bố theo mã',
+    'jobType.INGEST_DRIVERS':
+        'Nạp giá đóng cửa các biến dẫn dắt nước ngoài (S&P 500, VIX, ETF VNM, lợi suất trái phiếu Mỹ 10 năm)',
     'jobType.REBUILD_CALENDAR': 'Dựng lại lịch phiên từ dữ liệu giá',
     'jobType.BUILD_SECTOR_INDEX': 'Dựng chỉ số ngành (bình quân đều)',
     'jobType.COMPUTE_FEATURE': 'Tính đặc trưng và ghi bảng gold',
