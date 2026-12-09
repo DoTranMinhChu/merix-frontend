@@ -16,6 +16,7 @@ import AdminLayout from '@layouts/AdminLayout.astro';
 import {
     adminGet,
     routeState,
+    singleSourceCapabilities,
     type DataSource,
     type Page,
     type SourceRouteHealth,
@@ -43,6 +44,7 @@ if (
 const sources = res.kind === 'ok' ? res.data.edges.map((e) => e.node) : [];
 const routes = healthRes.kind === 'ok' ? healthRes.data : [];
 const now = new Date();
+const single = singleSourceCapabilities(routes);
 
 const STATE_COLOUR: Record<string, string> = {
     ok: 'text-[var(--color-up)]',
@@ -194,6 +196,13 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                 <tr class="border-b border-[var(--color-line)] last:border-0 align-top">
                                     <td class="py-2 pr-3 font-mono text-xs whitespace-nowrap">
                                         {r.capability}
+                                        {single.has(r.capability) &&
+                                            r.enabled &&
+                                            r.sourceEnabled && (
+                                                <div class="mt-1 inline-block rounded border border-[var(--color-warn)] px-1.5 text-xs font-sans text-[var(--color-warn)]">
+                                                    {t('admin.sources.singleSource')}
+                                                </div>
+                                            )}
                                     </td>
                                     <td class="py-2 pr-3 tabular-nums text-[var(--color-muted)]">
                                         {r.priority}

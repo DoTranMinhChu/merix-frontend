@@ -58,7 +58,7 @@ describe('research data presentation', () => {
  * trang danh sách thành "Chưa có cơ sở" mà không gì đỏ. Đo được ở backend: thay `ciLow` bằng
  * `NULL` trong truy vấn snapshot, 39/39 test `--test api` vẫn xanh.
  */
-describe('snapshot: hai bien khoang la thu quyet dinh o nay noi gi', () => {
+describe('snapshot: hai biên khoảng là thứ quyết định ô này nói gì', () => {
     const snap = (evidence: unknown): SnapshotForecast =>
         ({
             targetDefinition: TARGET_ABSOLUTE,
@@ -73,7 +73,7 @@ describe('snapshot: hai bien khoang la thu quyet dinh o nay noi gi', () => {
             evidence,
         }) as never;
 
-    it('co khoang thi o gon noi duoc co tin hieu hay khong', () => {
+    it('có khoảng thì ô gọn nói được có tín hiệu hay không', () => {
         // w = 5,4 ⇒ dai ≈ 0,0822. 0,62 lech 0,12 — ngoai dai.
         expect(classify(snap({ ciLow: 1.5, ciHigh: 6.9 })).kind).toBe('signal');
         // Cung khoang ay, 0,55 lech 0,05 — TRONG dai.
@@ -82,7 +82,7 @@ describe('snapshot: hai bien khoang la thu quyet dinh o nay noi gi', () => {
         );
     });
 
-    it('thieu khoang thi o gon noi CHUA CO CO SO, khong roi ve mot dai mac dinh', () => {
+    it('thiếu khoảng thì ô gọn nói CHƯA CÓ CƠ SỞ, không rơi về một dải mặc định', () => {
         for (const e of [
             null,
             undefined,
@@ -95,7 +95,7 @@ describe('snapshot: hai bien khoang la thu quyet dinh o nay noi gi', () => {
         }
     });
 
-    it('dai cua o gon suy tu CHINH khoang cua no, khong phai mot hang so', () => {
+    it('dải của ô gọn suy từ CHÍNH khoảng của nó, không phải một hằng số', () => {
         const hep = classify({
             ...snap({ ciLow: 0.4, ciHigh: 2.2 }),
             probabilityUp: 0.56,
@@ -109,7 +109,7 @@ describe('snapshot: hai bien khoang la thu quyet dinh o nay noi gi', () => {
         expect(rong.kind).toBe('no-signal');
     });
 
-    it('`includesThisAsset` di theo tung dong va KHONG doi trang thai cua o', () => {
+    it('`includesThisAsset` đi theo từng dòng và KHÔNG đổi trạng thái của ô', () => {
         const inPopulation = snap({ ciLow: 1.5, ciHigh: 6.9, includesThisAsset: true });
         const outOfPopulation = snap({ ciLow: 1.5, ciHigh: 6.9, includesThisAsset: false });
         // Cung mo hinh, cung khoang ⇒ cung trang thai. Co nay KHONG duoc lam mo hinh "yeu di";

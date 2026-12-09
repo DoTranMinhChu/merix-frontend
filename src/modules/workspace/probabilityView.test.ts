@@ -19,7 +19,7 @@ const t = useTranslations('vi');
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 
 /**
- * Bang chung mau. Khoang skill rong 5,4 diem ⇒ dai "khong co tin hieu" ≈ 0,0821.
+ * Bang chung mau. Khoang skill rong 5,4 diem ⇒ dai "không có tín hiệu" ≈ 0,0821.
  *
  * Fixture nay BAT BUOC phai co: khong co khoang tin cay thi `classify` tra "chua co co so" —
  * dung nhu thiet ke — nen mot fixture thieu no se lam moi test "co tin hieu" doi vi mot ly do
@@ -74,8 +74,8 @@ function fc(horizons: HorizonForecast[]): ForecastResponse {
     };
 }
 
-describe('probabilityBodyHtml: muc tieu', () => {
-    it('chi co dong tuong doi thi KHONG co chu "xac suat tang" va khong hien con so lam xac suat tang', () => {
+describe('probabilityBodyHtml: mục tiêu', () => {
+    it('chỉ có dòng tương đối thì KHÔNG có chữ "xác suất tăng" và không hiện con số làm xác suất tăng', () => {
         const html = probabilityBodyHtml(
             t,
             fc([
@@ -90,7 +90,7 @@ describe('probabilityBodyHtml: muc tieu', () => {
         expect(text(html).toLowerCase()).not.toContain('xác suất tăng');
         expect(text(html)).toMatch(/Chưa có dự báo tuyệt đối/);
     });
-    it('dong tuyet doi la mac dinh du dong tuong doi dung truoc trong mang', () => {
+    it('dòng tuyệt đối là mặc định dù dòng tương đối đứng trước trong mảng', () => {
         const html = probabilityBodyHtml(
             t,
             fc([
@@ -112,7 +112,7 @@ describe('probabilityBodyHtml: muc tieu', () => {
         expect(text(main)).toMatch(/Xác suất tăng/);
         expect(text(main)).not.toContain('31,0%');
     });
-    it('phan tuong doi nam trong khoi rieng, co nhan, va khong dung chu "tang"', () => {
+    it('phần tương đối nằm trong khối riêng, có nhãn, và không dùng chữ "tăng"', () => {
         const html = probabilityBodyHtml(
             t,
             fc([
@@ -137,7 +137,7 @@ describe('probabilityBodyHtml: muc tieu', () => {
         expect(text(rel)).toContain('So với ngành');
         expect(text(rel)).toContain('70,0%');
     });
-    it('chi hien dong cua ky han dang chon', () => {
+    it('chỉ hiện dòng của kỳ hạn đang chọn', () => {
         const html = probabilityBodyHtml(
             t,
             fc([h({}), h({ horizonSessions: 5, probabilityUp: 0.9, probabilityNotUp: 0.1 })]),
@@ -147,8 +147,8 @@ describe('probabilityBodyHtml: muc tieu', () => {
     });
 });
 
-describe('probabilityBodyHtml: ba trang thai', () => {
-    it('tu choi', () => {
+describe('probabilityBodyHtml: ba trạng thái', () => {
+    it('từ chối', () => {
         const html = probabilityBodyHtml(
             t,
             fc([
@@ -165,7 +165,7 @@ describe('probabilityBodyHtml: ba trang thai', () => {
         expect(text(html)).toMatch(/Dữ liệu không đủ đầy đủ/);
         expect(html).not.toContain('probability-gauge');
     });
-    it('chua co co so — co hien con so nhung khong ve dong ho do', () => {
+    it('chưa có cơ sở — có hiện con số nhưng không vẽ đồng hồ đo', () => {
         const html = probabilityBodyHtml(
             t,
             fc([
@@ -181,7 +181,7 @@ describe('probabilityBodyHtml: ba trang thai', () => {
         expect(html).not.toContain('probability-gauge');
         expect(text(html)).toContain('58,0%');
     });
-    it('khong co tin hieu', () => {
+    it('không có tín hiệu', () => {
         const html = probabilityBodyHtml(
             t,
             fc([
@@ -196,10 +196,10 @@ describe('probabilityBodyHtml: ba trang thai', () => {
         expect(text(html)).toMatch(/Không có tín hiệu/);
         expect(html).not.toContain('probability-gauge');
     });
-    it('co tin hieu thi ve dong ho', () => {
+    it('có tín hiệu thì vẽ đồng hồ', () => {
         expect(probabilityBodyHtml(t, fc([h({})]), 21)).toContain('probability-gauge');
     });
-    it('hai ly do tu choi moi (NO_PARENT_SERIES, TARGET_AXIS_MISMATCH) co loi giai thich', () => {
+    it('hai lý do từ chối mới (NO_PARENT_SERIES, TARGET_AXIS_MISMATCH) có lời giải thích', () => {
         for (const r of ['NO_PARENT_SERIES', 'TARGET_AXIS_MISMATCH'] as const) {
             const html = probabilityBodyHtml(
                 t,
@@ -219,12 +219,12 @@ describe('probabilityBodyHtml: ba trang thai', () => {
             expect(text(html)).toMatch(r === 'NO_PARENT_SERIES' ? /chuỗi đối chiếu/ : /lệch trục/);
         }
     });
-    it('loi tai du lieu hien thong diep loi, khong hien 50%', () => {
+    it('lỗi tải dữ liệu hiện thông điệp lỗi, không hiện 50%', () => {
         const html = probabilityBodyHtml(t, null, 21, 'Đang tải dự báo…');
         expect(text(html)).toContain('Đang tải dự báo…');
         expect(text(html)).not.toContain('50');
     });
-    it('thoat HTML trong chuoi tu API', () => {
+    it('thoát HTML trong chuỗi từ API', () => {
         const html = probabilityBodyHtml(
             t,
             fc([h({ modelVersion: '<img src=x onerror=alert(1)>' })]),
@@ -234,7 +234,7 @@ describe('probabilityBodyHtml: ba trang thai', () => {
     });
 });
 
-describe('compactProbabilityHtml (hang, the, o nganh)', () => {
+describe('compactProbabilityHtml (hàng, thẻ, ô ngành)', () => {
     const snap = (o: object) =>
         ({
             targetDefinition: TARGET_ABSOLUTE,
@@ -246,7 +246,7 @@ describe('compactProbabilityHtml (hang, the, o nganh)', () => {
             evidence: { ciLow: 1.5, ciHigh: 6.9 },
             ...o,
         }) as never;
-    it('khong co dong tuyet doi va bi tu choi la HAI trang thai doc phan biet duoc bang chu', () => {
+    it('không có dòng tuyệt đối và bị từ chối là HAI trạng thái đọc phân biệt được bằng chữ', () => {
         const none = compactProbabilityHtml(t, null);
         const refused = compactProbabilityHtml(
             t,
@@ -263,13 +263,13 @@ describe('compactProbabilityHtml (hang, the, o nganh)', () => {
         expect(text(none)).not.toBe(text(refused));
         for (const shown of [text(none), text(refused)]) expect(shown).not.toMatch(/0%|50/);
     });
-    it('tu choi khong ro ly do van noi la khong ro ly do', () => {
+    it('từ chối không rõ lý do vẫn nói là không rõ lý do', () => {
         const shown = text(
             compactProbabilityHtml(t, snap({ predictionStatus: 'ABSTAINED', probabilityUp: null })),
         );
         expect(shown).toMatch(/Không rõ lý do/);
     });
-    it('chua co co so va khong co tin hieu mang nhan rieng', () => {
+    it('chưa có cơ sở và không có tín hiệu mang nhãn riêng', () => {
         expect(
             text(
                 compactProbabilityHtml(
@@ -282,10 +282,10 @@ describe('compactProbabilityHtml (hang, the, o nganh)', () => {
             /Không có tín hiệu/,
         );
     });
-    it('co tin hieu hien so', () => {
+    it('có tín hiệu hiện số', () => {
         expect(text(compactProbabilityHtml(t, snap({})))).toContain('62,0%');
     });
-    it('snapshot khong phai muc tieu tuyet doi thi khong bao gio duoc hien nhu xac suat tang', () => {
+    it('snapshot không phải mục tiêu tuyệt đối thì không bao giờ được hiện như xác suất tăng', () => {
         const shown = text(
             compactProbabilityHtml(t, snap({ targetDefinition: TARGET_RELATIVE_SECTOR })),
         );
@@ -300,18 +300,18 @@ describe('compactProbabilityHtml (hang, the, o nganh)', () => {
  * trong cung mot lan render voi dong ho, va phai dung TRUOC phan chu thich mo hinh — tuc trong
  * tam mat khi nguoi dung doc con so, khong phai o cuoi trang noi khong ai cuon toi.
  */
-describe('bang chung nam canh con so', () => {
-    it('khoi bang chung di ngay sau dong ho, truoc chu thich mo hinh', () => {
+describe('bằng chứng nằm cạnh con số', () => {
+    it('khối bằng chứng đi ngay sau đồng hồ, trước chú thích mô hình', () => {
         const html = probabilityBodyHtml(t, fc([h({})]), 21);
         const iGauge = html.indexOf('probability-gauge');
         const iEvidence = html.indexOf('class="evidence"');
         const iNote = html.indexOf('model-note');
         expect(iGauge).toBeGreaterThan(-1);
-        expect(iEvidence, 'khong co khoi bang chung canh con so').toBeGreaterThan(iGauge);
+        expect(iEvidence, 'không có khối bằng chứng cạnh con số').toBeGreaterThan(iGauge);
         expect(iNote, 'bang chung bi day xuong sau chu thich mo hinh').toBeGreaterThan(iEvidence);
     });
 
-    it('nguoi xem mot ma ngoai nhom da do thay canh bao bang CHU, ngay canh con so', () => {
+    it('người xem một mã ngoài nhóm đã đo thấy cảnh báo bằng CHỮ, ngay cạnh con số', () => {
         const outOfPopulation = probabilityBodyHtml(
             t,
             fc([
@@ -331,13 +331,13 @@ describe('bang chung nam canh con so', () => {
         expect(text(probabilityBodyHtml(t, fc([h({})]), 21))).not.toMatch(/không nói về mã này/);
     });
 
-    it('o rong cua duong hieu chinh di qua tang hien thi van la o rong', () => {
+    it('ô rỗng của đường hiệu chỉnh đi qua tầng hiển thị vẫn là ô rỗng', () => {
         const html = probabilityBodyHtml(t, fc([h({})]), 21);
         expect(html).toContain('data-bin="0.6-0.7" data-empty="true"');
         expect(html).toContain('data-bin="0.5-0.6" data-empty="false"');
     });
 
-    it('khong co bang chung thi noi la chua co, va con so KHONG duoc goi la tin hieu', () => {
+    it('không có bằng chứng thì nói là chưa có, và con số KHÔNG được gọi là tín hiệu', () => {
         const html = probabilityBodyHtml(t, fc([h({ evidence: null })]), 21);
         expect(text(html)).toMatch(/Chưa có bằng chứng đo được/);
         expect(html).not.toContain('probability-gauge');
@@ -357,7 +357,7 @@ describe('bang chung nam canh con so', () => {
  * test vẫn xanh — vì test cũ chỉ gọi thẳng `outOfPopulationNoteHtml`, không kiểm rằng ô gọn
  * thật sự vẽ nó ra.
  */
-describe('o gon mang canh bao ngoai nhom do', () => {
+describe('ô gọn mang cảnh báo ngoài nhóm đo', () => {
     const snapE = (ev: unknown, p = 0.72) =>
         ({
             targetDefinition: TARGET_ABSOLUTE,
@@ -369,7 +369,7 @@ describe('o gon mang canh bao ngoai nhom do', () => {
             evidence: ev,
         }) as never;
 
-    it('nhanh CO TIN HIEU — cho nguy hiem nhat — van mang cau canh bao', () => {
+    it('nhánh CÓ TÍN HIỆU — chỗ nguy hiểm nhất — vẫn mang câu cảnh báo', () => {
         const html = compactProbabilityHtml(
             t,
             snapE({ ciLow: 1.5, ciHigh: 6.9, includesThisAsset: false }),
@@ -377,12 +377,12 @@ describe('o gon mang canh bao ngoai nhom do', () => {
         // Dung la nhanh "co tin hieu": con so duoc in dam, khong co nhan trang thai.
         expect(html).toContain('table-probability');
         expect(text(html)).toContain('72,0%');
-        expect(text(html), 'o gon khong noi gi ve viec bang chung do tren nhom khac').toMatch(
+        expect(text(html), 'ô gọn không nói gì về việc bằng chứng đo trên nhóm khác').toMatch(
             /không nói về mã này/,
         );
     });
 
-    it('ma TRONG nhom do khong mang cau do — khac biet phai co ca hai chieu', () => {
+    it('mã TRONG nhóm đo không mang câu đó — khác biệt phải có cả hai chiều', () => {
         const html = compactProbabilityHtml(
             t,
             snapE({ ciLow: 1.5, ciHigh: 6.9, includesThisAsset: true }),
@@ -391,7 +391,7 @@ describe('o gon mang canh bao ngoai nhom do', () => {
         expect(text(html)).not.toMatch(/không nói về mã này/);
     });
 
-    it('nhanh KHONG CO TIN HIEU cung mang cau do', () => {
+    it('nhánh KHÔNG CÓ TÍN HIỆU cũng mang câu đó', () => {
         const html = compactProbabilityHtml(
             t,
             snapE({ ciLow: 1.5, ciHigh: 6.9, includesThisAsset: false }, 0.51),
@@ -400,7 +400,7 @@ describe('o gon mang canh bao ngoai nhom do', () => {
         expect(text(html)).toMatch(/không nói về mã này/);
     });
 
-    it('chua biet thi khong noi chac theo chieu nao', () => {
+    it('chưa biết thì không nói chắc theo chiều nào', () => {
         for (const ev of [{ ciLow: 1.5, ciHigh: 6.9 }, null]) {
             expect(text(compactProbabilityHtml(t, snapE(ev)))).not.toMatch(/không nói về mã này/);
         }

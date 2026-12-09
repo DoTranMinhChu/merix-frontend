@@ -13,6 +13,8 @@
 
 /** Tên cookie giữ token. */
 export const CSRF_COOKIE = 'merix_csrf';
+/** Header thay cho trường form: kiểm được mà không phải đọc body. */
+export const CSRF_HEADER = 'x-csrf-token';
 /** Tên trường ẩn trong form. */
 export const CSRF_FIELD = '_csrf';
 
@@ -51,6 +53,9 @@ export async function requestHasValidCsrf(
     cookie: string | undefined,
 ): Promise<boolean> {
     if (!isWellFormedToken(cookie)) return false;
+    // Header trước: có thì quyết định luôn, không buffer body.
+    const header = request.headers.get(CSRF_HEADER);
+    if (header !== null) return csrfMatches(cookie, header);
     try {
         const form = await request.clone().formData();
         const field = form.get(CSRF_FIELD);

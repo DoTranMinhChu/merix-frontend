@@ -227,6 +227,15 @@ export interface SourceRouteHealth {
     lastError: string | null;
 }
 
+/** Các năng lực chỉ còn đúng một route đang chạy được (route bật và nguồn bật): không có dự phòng. */
+export function singleSourceCapabilities(routes: SourceRouteHealth[]): Set<string> {
+    const live = new Map<string, number>();
+    for (const r of routes) {
+        if (r.enabled && r.sourceEnabled) live.set(r.capability, (live.get(r.capability) ?? 0) + 1);
+    }
+    return new Set([...live].filter(([, n]) => n === 1).map(([cap]) => cap));
+}
+
 export type RouteState = 'sourceDisabled' | 'disabled' | 'open' | 'failing' | 'ok' | 'untried';
 
 /**

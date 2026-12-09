@@ -17,12 +17,16 @@
  */
 import type { MiddlewareHandler } from 'astro';
 import { resolveLocale } from '@core/i18n';
+import { isSecureRequest } from '@core/api/session';
 import { CSRF_COOKIE, isWellFormedToken, newCsrfToken, requestHasValidCsrf } from '@core/api/csrf';
 
 /** `/admin` và mọi đường dẫn con, nhưng không phải `/administrator`. */
 function isAdminPath(pathname: string): boolean {
     return pathname === '/admin' || pathname.startsWith('/admin/');
 }
+
+/** Phương thức không đổi trạng thái; mọi phương thức khác đều phải mang token CSRF. */
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /** 2 nam, kem subdomain. Khong `preload` — xem ghi chu o `security_headers.rs` cua backend. */
 const HSTS = 'max-age=63072000; includeSubDomains';
@@ -51,11 +55,11 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
     );
 
     // CSRF double-submit cho khu vực admin. Token được cấp ở lần GET đầu tiên và đưa vào
-    // `locals` để form chèn vào trường ẩn; POST không mang đúng token bị chặn TRƯỚC khi handler
+    // `locals` để form chèn vào trường ẩn; request ghi không mang đúng token bị chặn TRƯỚC khi handler
     // của trang chạy, nên không trang admin nào quên được việc kiểm.
     if (isAdminPath(context.url.pathname)) {
         const existing = context.cookies.get(CSRF_COOKIE)?.value;
-        if (context.request.method === 'POST') {
+        if (!SAFE_METHODS.has(context.request.method)) {
             if (!(await requestHasValidCsrf(context.request, existing))) {
                 return new Response('Request rejected: invalid CSRF token.', {
                     status: 403,
@@ -73,7 +77,7 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
             context.cookies.set(CSRF_COOKIE, token, {
                 // Cố ý không HttpOnly — xem `core/api/csrf.ts`.
                 httpOnly: false,
-                secure: context.url.protocol === 'https:',
+                secure: isSecureRequest(context.request, context.url),
                 sameSite: 'strict',
                 path: '/',
             });

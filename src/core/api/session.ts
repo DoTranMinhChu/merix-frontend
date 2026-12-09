@@ -18,11 +18,21 @@
 import type { AstroCookies } from 'astro';
 import { REFRESH_COOKIE, TOKEN_COOKIE } from './admin-types';
 
+/**
+ * Request này đến qua HTTPS không. Sau proxy TLS, `url.protocol` là `http:` còn
+ * `X-Forwarded-Proto` mới nói đúng; có header thì tin header (giá trị đầu nếu là danh sách).
+ */
+export function isSecureRequest(request: Request, url: URL): boolean {
+    const fwd = request.headers.get('x-forwarded-proto');
+    if (fwd !== null) return fwd.split(',')[0].trim().toLowerCase() === 'https';
+    return url.protocol === 'https:';
+}
+
 /** Cookie chỉ gửi qua HTTPS khi đang chạy thật. Local HTTP thì không thể bật `secure`. */
-function cookieOpts(url: URL, maxAge: number) {
+function cookieOpts(secure: boolean, maxAge: number) {
     return {
         httpOnly: true,
-        secure: url.protocol === 'https:',
+        secure,
         sameSite: 'strict' as const,
         path: '/',
         maxAge,
@@ -31,14 +41,14 @@ function cookieOpts(url: URL, maxAge: number) {
 
 export function saveSession(
     cookies: AstroCookies,
-    url: URL,
+    secure: boolean,
     tokens: { accessToken: string; refreshToken: string; expiresIn: number },
 ): void {
     // Trừ 30 giây: cookie nên hết hạn trước token, để không bao giờ gửi một token đã chết.
     const maxAge = Math.max(60, tokens.expiresIn - 30);
-    cookies.set(TOKEN_COOKIE, tokens.accessToken, cookieOpts(url, maxAge));
+    cookies.set(TOKEN_COOKIE, tokens.accessToken, cookieOpts(secure, maxAge));
     // Refresh token sống lâu hơn; ở đây chỉ cần đủ cho một phiên làm việc.
-    cookies.set(REFRESH_COOKIE, tokens.refreshToken, cookieOpts(url, 7 * 24 * 3600));
+    cookies.set(REFRESH_COOKIE, tokens.refreshToken, cookieOpts(secure, 7 * 24 * 3600));
 }
 
 export function clearSession(cookies: AstroCookies): void {

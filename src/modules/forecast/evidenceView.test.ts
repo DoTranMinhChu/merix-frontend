@@ -24,11 +24,11 @@ const t = useTranslations('vi');
 /** Mot the trong chuoi HTML, lay theo `data-bin`. Khong dung DOM: du an khong co jsdom. */
 function binEl(html: string, bin: string): string {
     const i = html.indexOf(`data-bin="${bin}"`);
-    expect(i, `khong thay o ${bin} trong ${html}`).toBeGreaterThan(-1);
+    expect(i, `không thấy ô ${bin} trong ${html}`).toBeGreaterThan(-1);
     const start = html.lastIndexOf('<', i);
     // Het the `<g ...>...</g>` cua chinh o nay.
     const end = html.indexOf('</g>', i);
-    expect(end, `o ${bin} khong dong the`).toBeGreaterThan(-1);
+    expect(end, `ô ${bin} không đóng thẻ`).toBeGreaterThan(-1);
     return html.slice(start, end + 4);
 }
 
@@ -63,13 +63,13 @@ function evidence(over: Partial<HorizonEvidence> = {}): HorizonEvidence {
     };
 }
 
-describe('duong hieu chinh', () => {
-    it('o rong khong duoc noi suy', () => {
+describe('đường hiệu chỉnh', () => {
+    it('ô rỗng không được nội suy', () => {
         const html = reliabilityCurveHtml(t, bins({ 7: { n: 0, observedRate: null } }));
         expect(binEl(html, '0.7-0.8')).toContain('data-empty="true"');
     });
 
-    it('o rong ke giua hai o co mau van la o rong, khong co diem nao duoc ve', () => {
+    it('ô rỗng kẹp giữa hai ô có mẫu vẫn là ô rỗng, không có điểm nào được vẽ', () => {
         // 0,5–0,6 va 0,7–0,8 co mau; 0,6–0,7 o giua — dung cho mot phep noi suy "cho lien net"
         // se chen vao.
         const html = reliabilityCurveHtml(
@@ -86,7 +86,7 @@ describe('duong hieu chinh', () => {
         expect(binEl(html, '0.7-0.8')).toContain('<circle');
     });
 
-    it('ve du MUOI o, ke ca khi khong o nao co mau', () => {
+    it('vẽ đủ MƯỜI ô, kể cả khi không ô nào có mẫu', () => {
         const html = reliabilityCurveHtml(t, bins());
         for (let i = 0; i < 10; i += 1) {
             expect(binEl(html, `${(i / 10).toFixed(1)}-${((i + 1) / 10).toFixed(1)}`)).toContain(
@@ -97,15 +97,15 @@ describe('duong hieu chinh', () => {
     });
 });
 
-describe('khoi bang chung', () => {
-    it('noi ro bang chung do tren nhom ma nao, lay tu du lieu chu khong phai chuoi go cung', () => {
+describe('khối bằng chứng', () => {
+    it('nói rõ bằng chứng đo trên nhóm mã nào, lấy từ dữ liệu chứ không phải chuỗi gõ cứng', () => {
         const html = evidenceBlockHtml(t, evidence());
         expect(html).toContain('100');
         expect(html).toContain('2018-01-02');
         expect(html).toContain('2020-12-31');
     });
 
-    it('ma KHONG nam trong nhom da do duoc canh bao bang CHU, khong chi bang mau', () => {
+    it('mã KHÔNG nằm trong nhóm đã đo được cảnh báo bằng CHỮ, không chỉ bằng màu', () => {
         const inPopulation = evidenceBlockHtml(
             t,
             evidence({
@@ -120,7 +120,7 @@ describe('khoi bang chung', () => {
         expect(inPopulation).not.toMatch(/không nằm inPopulation|không bao gồm|không nói về/);
     });
 
-    it('so phien doc lap dung TRUOC so lan cham, va cau dinh chinh di LIEN voi so lan cham', () => {
+    it('số phiên độc lập đứng TRƯỚC số lần chạm, và câu đính chính đi LIỀN với số lần chạm', () => {
         const html = evidenceBlockHtml(t, evidence());
         const iSessions = html.indexOf('37');
         const iScored = html.indexOf('360');
@@ -132,11 +132,11 @@ describe('khoi bang chung', () => {
         // Cau dinh chinh phai di LIEN voi `360`, khong phai "co mat o dau do tren trang": mot
         // cau canh bao troi sang khoi khac la mot cau khong ai doc cung con so no noi ve.
         const sau = html.slice(iScored, iScored + 320);
-        expect(sau, 'cau "chong lan" khong con di kem so lan cham').toMatch(/chồng lấn/);
+        expect(sau, 'câu "chồng lấn" không còn đi kèm số lần chạm').toMatch(/chồng lấn/);
         expect(sau).toMatch(/phải lượng bằng chứng/);
     });
 
-    it('o co mau nhung KHONG co ty le thi khong duoc bia ra mot ty le', () => {
+    it('ô có mẫu nhưng KHÔNG có tỷ lệ thì không được bịa ra một tỷ lệ', () => {
         // Backend cho phep dong nay: `n > 0` nhung `avg(realized_label)` la NULL.
         const html = reliabilityCurveHtml(t, [
             { pLow: 0.4, pHigh: 0.5, n: 40, observedRate: null },
@@ -151,7 +151,7 @@ describe('khoi bang chung', () => {
         expect(o).toMatch(/40 lần chấm/);
     });
 
-    it('cau canh bao gon la mot CAU, va chi hien khi biet chac la ngoai nhom', () => {
+    it('câu cảnh báo gọn là một CÂU, và chỉ hiện khi biết chắc là ngoài nhóm', () => {
         expect(outOfPopulationNoteHtml(t, false)).toMatch(/không nói về mã này/);
         expect(outOfPopulationNoteHtml(t, false)).toContain('data-in-population="false"');
         expect(outOfPopulationNoteHtml(t, true)).toBe('');
@@ -161,15 +161,15 @@ describe('khoi bang chung', () => {
     });
 });
 
-describe('o bang chung cua bang nam ky han', () => {
-    it('dong chua do noi la chua do, khong muon so cua dong ben canh', () => {
+describe('ô bằng chứng của bảng năm kỳ hạn', () => {
+    it('dòng chưa đo nói là chưa đo, không mượn số của dòng bên cạnh', () => {
         expect(evidenceCellHtml(t, null)).toMatch(/Chưa đo/);
         // Khong mot chu so nao: mot o "chua do" mang so la mot o da muon so cua cho khac.
         expect(evidenceCellHtml(t, null).replace(/[^0-9]/g, '')).toBe('');
         expect(evidenceCellHtml(t, undefined)).toMatch(/Chưa đo/);
     });
 
-    it('dong co bang chung mang khoang, so quan sat doc lap va nhom ma', () => {
+    it('dòng có bằng chứng mang khoảng, số quan sát độc lập và nhóm mã', () => {
         const html = evidenceCellHtml(t, {
             ...evidence(),
             population: { ...evidence().population, includesThisAsset: true },
@@ -182,7 +182,7 @@ describe('o bang chung cua bang nam ky han', () => {
         expect(html).not.toMatch(/không nói về mã này/);
     });
 
-    it('dong cua mot ma ngoai nhom do mang cau canh bao ngay trong o', () => {
+    it('dòng của một mã ngoài nhóm đo mang câu cảnh báo ngay trong ô', () => {
         expect(evidenceCellHtml(t, evidence())).toMatch(/không nói về mã này/);
     });
 
@@ -193,12 +193,12 @@ describe('o bang chung cua bang nam ky han', () => {
      * dung cai lo da lam phep dot bien `F10` xanh o cho khac. Khong co harness nao render
      * `.astro`, nen khoa o muc ma nguon, giong `target.test.ts` da lam voi `renderProbability`.
      */
-    it('ForecastTable.astro ve o bang `evidenceCellHtml`, khong tu dung markup rieng', () => {
+    it('ForecastTable.astro vẽ ô bằng `evidenceCellHtml`, không tự dựng markup riêng', () => {
         const src = readFileSync(
             fileURLToPath(new URL('./ForecastTable.astro', import.meta.url)),
             'utf8',
         );
-        expect(src, 'template khong goi evidenceCellHtml').toContain('set:html={evidenceCellHtml(');
+        expect(src, 'template không gọi evidenceCellHtml').toContain('set:html={evidenceCellHtml(');
 
         // Chi quet phan TEMPLATE, khong quet frontmatter.
         //
@@ -212,7 +212,7 @@ describe('o bang chung cua bang nam ky han', () => {
         );
     });
 
-    it('khong co bang chung thi noi la khong co, khong ve mot duong cong rong nhu that', () => {
+    it('không có bằng chứng thì nói là không có, không vẽ một đường cong rỗng như thật', () => {
         const html = evidenceBlockHtml(t, null);
         expect(html).toMatch(/Chưa có bằng chứng/);
         expect(html).not.toContain('<circle');

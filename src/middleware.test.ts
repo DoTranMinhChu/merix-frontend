@@ -20,9 +20,17 @@ interface Ctx {
     sent: { name: string; value: string; opts: Record<string, unknown> }[];
 }
 
-function ctx(path: string, init: { method?: string; body?: string; cookie?: string } = {}): Ctx {
+function ctx(
+    path: string,
+    init: {
+        method?: string;
+        body?: string;
+        cookie?: string;
+        headers?: Record<string, string>;
+    } = {},
+): Ctx {
     const sent: Ctx['sent'] = [];
-    const headers = new Headers({ origin: ORIGIN });
+    const headers = new Headers({ origin: ORIGIN, ...init.headers });
     if (init.body !== undefined) headers.set('content-type', 'application/x-www-form-urlencoded');
     return {
         url: new URL(path, ORIGIN),
@@ -116,6 +124,81 @@ describe('CSRF cho POST dưới /admin', () => {
         await run(c);
         expect(c.sent).toHaveLength(0);
         expect(c.locals.csrfToken).toBe(token);
+    });
+});
+
+describe('CSRF cho mọi phương thức ghi', () => {
+    it.each(['PUT', 'PATCH', 'DELETE'])('chặn %s không có token', async (method) => {
+        const { res, reached } = await run(ctx('/admin/x', { method, body: 'x=1' }));
+        expect(res.status).toBe(403);
+        expect(reached).toBe(false);
+    });
+
+    it.each(['PUT', 'PATCH', 'DELETE'])('cho qua %s có token khớp', async (method) => {
+        const token = newCsrfToken();
+        const { reached } = await run(
+            ctx('/admin/x', { method, body: `${CSRF_FIELD}=${token}`, cookie: token }),
+        );
+        expect(reached).toBe(true);
+    });
+
+    it.each(['HEAD', 'OPTIONS'])('không kiểm %s', async (method) => {
+        const { reached } = await run(ctx('/admin/x', { method }));
+        expect(reached).toBe(true);
+    });
+
+    it('nhận token từ header mà không cần đọc body', async () => {
+        const token = newCsrfToken();
+        const c = ctx('/admin/x', {
+            method: 'DELETE',
+            cookie: token,
+            headers: { 'x-csrf-token': token },
+        });
+        const { reached } = await run(c);
+        expect(reached).toBe(true);
+        expect(c.request.bodyUsed).toBe(false);
+    });
+
+    it('header sai bị chặn dù form đúng', async () => {
+        const token = newCsrfToken();
+        const { res } = await run(
+            ctx('/admin/x', {
+                method: 'POST',
+                body: `${CSRF_FIELD}=${token}`,
+                cookie: token,
+                headers: { 'x-csrf-token': newCsrfToken() },
+            }),
+        );
+        expect(res.status).toBe(403);
+    });
+
+    it('cookie hỏng thì chặn mà không đọc body', async () => {
+        const c = ctx('/admin/x', { method: 'POST', body: 'a=1', cookie: 'abc' });
+        c.request.clone = () => {
+            throw new Error('body bị đọc');
+        };
+        const { res } = await run(c);
+        expect(res.status).toBe(403);
+    });
+});
+
+describe('cờ secure sau proxy TLS', () => {
+    it('X-Forwarded-Proto: https bật secure dù url là http', async () => {
+        const c = ctx('/admin', { headers: { 'x-forwarded-proto': 'https' } });
+        await run(c);
+        expect(c.sent[0].opts.secure).toBe(true);
+    });
+
+    it('X-Forwarded-Proto: http tắt secure', async () => {
+        const c = ctx('/admin', { headers: { 'x-forwarded-proto': 'http' } });
+        await run(c);
+        expect(c.sent[0].opts.secure).toBe(false);
+    });
+
+    it('không có header thì theo url.protocol', async () => {
+        const c = ctx('/admin');
+        await run(c);
+        expect(c.sent[0].opts.secure).toBe(false);
     });
 });
 

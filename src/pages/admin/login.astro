@@ -13,6 +13,7 @@ import {
     safeRedirectPath,
     readToken,
     saveSession,
+    isSecureRequest,
     isSameOrigin,
     rejectCrossOrigin,
 } from '@core/api/session';
@@ -43,7 +44,7 @@ if (Astro.request.method === 'POST') {
     } else {
         const res = await login(submittedEmail, password);
         if (res.kind === 'ok') {
-            saveSession(Astro.cookies, Astro.url, res.data);
+            saveSession(Astro.cookies, isSecureRequest(Astro.request, Astro.url), res.data);
             // 303 de lan F5 sau do khong gui lai mat khau.
             return Astro.redirect(safeRedirectPath(String(form.get('next') ?? '')), 303);
         }
