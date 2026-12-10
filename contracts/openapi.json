@@ -328,7 +328,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Sort by `field`, `field:asc` or `field:desc`. Allowed columns: `code`, `displayName`, `priority`, `enabled`.",
+            "description": "Sort by `field`, `field:asc` or `field:desc`. Allowed columns: `code`, `displayName`, `priority`, `enabled`, `servesAdjustedReads`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -337,7 +337,7 @@
           {
             "name": "filter",
             "in": "query",
-            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `code`, `displayName`, `priority`, `enabled`.",
+            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `code`, `displayName`, `priority`, `enabled`, `servesAdjustedReads`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1136,7 +1136,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Sort by `field`, `field:asc` or `field:desc`. Allowed columns: `email`, `displayName`, `isActive`.",
+            "description": "Sort by `field`, `field:asc` or `field:desc`. Allowed columns: `email`, `displayName`, `isActive`, `role`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1145,7 +1145,7 @@
           {
             "name": "filter",
             "in": "query",
-            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `email`, `displayName`, `isActive`.",
+            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `email`, `displayName`, `isActive`, `role`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -2509,6 +2509,7 @@
           "email",
           "displayName",
           "isActive",
+          "role",
           "createdAt",
           "updatedAt"
         ],
@@ -2536,6 +2537,10 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "role": {
+            "type": "string",
+            "description": "`admin` hoặc `viewer` (CHECK ở DB). Chỉ admin đổi được, qua `update = \"roles:admin\"`; token\nđọc lại cột này ở lần refresh kế tiếp."
           },
           "updatedAt": {
             "type": "string",
@@ -3005,6 +3010,9 @@
           "rateLimitPerMin": {
             "type": "integer",
             "format": "int32"
+          },
+          "servesAdjustedReads": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -3020,6 +3028,7 @@
           "priority",
           "rateLimitPerMin",
           "enabled",
+          "servesAdjustedReads",
           "createdAt",
           "updatedAt"
         ],
@@ -3055,6 +3064,10 @@
           "rateLimitPerMin": {
             "type": "integer",
             "format": "int32"
+          },
+          "servesAdjustedReads": {
+            "type": "boolean",
+            "description": "Nguồn này phục vụ chuỗi giá điều chỉnh cho biểu đồ và mô hình (VCI, DERIVED). Nguồn thô\n(CAFEF, VNDIRECT) thì không. Đổi cờ này đổi nguồn mà mọi lượt đọc giá lấy dữ liệu từ đó."
           },
           "sourceId": {
             "type": "integer",
@@ -4624,6 +4637,12 @@
               "boolean",
               "null"
             ]
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "additionalProperties": false
@@ -4740,6 +4759,12 @@
               "null"
             ],
             "format": "int32"
+          },
+          "servesAdjustedReads": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "additionalProperties": false

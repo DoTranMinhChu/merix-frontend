@@ -1,11 +1,11 @@
 /**
- * Test cac rang buoc nghiep vu o phia frontend, va doi chieu kieu voi hop dong OpenAPI sinh tu backend.
+ * Test các ràng buộc nghiệp vụ ở phía frontend, và đối chiếu kiểu với hợp đồng OpenAPI sinh từ backend.
  *
- * # Vi sao frontend can test rieng cho nhung dieu nay
+ * # Vì sao frontend cần test riêng cho những điều này
  *
- * Backend da bao dam `probabilityNotUp = 1 - probabilityUp` va `null` khi abstain. Nhung cach
- * **hien thi** chung lai la quyet dinh cua frontend, va do la cho rang buoc de bi pha nhat:
- * mot `?? 0` hay `|| 50` vo tinh se bien "khong biet" thanh mot con so.
+ * Backend đã bảo đảm `probabilityNotUp = 1 - probabilityUp` và `null` khi abstain. Nhưng cách
+ * **hiển thị** chúng lại là quyết định của frontend, và đó là chỗ ràng buộc dễ bị phá nhất:
+ * một `?? 0` hay `|| 50` vô tình sẽ biến "không biết" thành một con số.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -57,8 +57,8 @@ function enumValues(name: string): string[] {
 
 describe('formatProbability', () => {
     it('null KHÔNG được hiện thành 0% hay 50%', () => {
-        // Day la rang buoc trung tam: 50% la mot du bao CO NOI DUNG (can bang that), khac han
-        // "khong biet". Tra null de cho goi phai tu quyet dinh cach noi.
+        // Đây là ràng buộc trung tâm: 50% là một dự báo CÓ NỘI DUNG (cân bằng thật), khác hẳn
+        // "không biết". Trả null để chỗ gọi phải tự quyết định cách nói.
         expect(formatProbability(null)).toBeNull();
     });
 
@@ -74,7 +74,7 @@ describe('formatProbability', () => {
     });
 
     it('0 thực sự khác null', () => {
-        // Mot mo hinh phat p = 0.00001 (bien kep) khong giong mot mo hinh khong phat gi.
+        // Một mô hình phát p = 0.00001 (biên kẹp) không giống một mô hình không phát gì.
         expect(formatProbability(0.00001)).toBe('0.0%');
         expect(formatProbability(null)).toBeNull();
     });
@@ -96,7 +96,7 @@ describe('requiresWarning', () => {
 
 describe('horizonLabel', () => {
     it('luôn ghi rõ số PHIÊN', () => {
-        // "1 thang" khong phai mot thang duong lich. Khong ghi so phien la mo duong cho hieu sai.
+        // "1 tháng" không phải một tháng dương lịch. Không ghi số phiên là mở đường cho hiểu sai.
         expect(horizonLabel(t, 21)).toContain('21 phiên');
         expect(horizonLabel(t, 252)).toContain('252 phiên');
     });
@@ -158,9 +158,9 @@ describe('đối chiếu với contracts/openapi.json', () => {
     });
 
     it('TargetDefinition khớp hợp đồng', () => {
-        // Truong dau de cua ca he: no noi con so dang tra loi cau hoi nao. Hop dong tung khai no
-        // la chuoi tu do, nen mot lan doi ten o backend khong lam gi do — phep so hinh dang cua
-        // `check:contract` khong thay gi doi, va ba literal duoi day van "hop le" ve kieu.
+        // Trường đầu đề của cả hệ: nó nói con số đang trả lời câu hỏi nào. Hợp đồng từng khai nó
+        // là chuỗi tự do, nên một lần đổi tên ở backend không làm gì đỏ — phép so hình dạng của
+        // `check:contract` không thấy gì đổi, và ba literal dưới đây vẫn "hợp lệ" về kiểu.
         const want = enumValues('TargetDefinition').sort();
         expect(Object.keys(TARGET_KEYS).sort(), 'TARGET_KEYS lệch hợp đồng').toEqual(want);
         expect(
@@ -188,7 +188,7 @@ describe('đối chiếu với contracts/openapi.json', () => {
 describe('ngưỡng dữ liệu cũ', () => {
     it('đường và đủ nhỏ để phát hiện được trễ thực tế', () => {
         expect(STALE_LAG_DAYS).toBeGreaterThan(0);
-        // Nghi Tet dai nhat o VN khoang 9 ngay lich. Nguong tren muc do se khong bao gio bao.
+        // Nghỉ Tết dài nhất ở VN khoảng 9 ngày lịch. Ngưỡng trên mức đó sẽ không bao giờ báo.
         expect(STALE_LAG_DAYS).toBeLessThanOrEqual(10);
     });
 });

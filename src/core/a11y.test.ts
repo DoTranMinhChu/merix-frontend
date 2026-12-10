@@ -1,15 +1,15 @@
 /**
- * Kiem accessibility bang cach doc chinh source `.astro`.
+ * Kiểm accessibility bằng cách đọc chính source `.astro`.
  *
- * # Vi sao test tinh chu khong dung axe-core tren trinh duyet
+ * # Vì sao test tĩnh chứ không dùng axe-core trên trình duyệt
  *
- * axe-core kiem duoc nhieu hon, nhung no can mot trang da render, tuc can server + trinh duyet
- * trong CI. Nhung loi a11y hay quay lai nhat o du an nay lai la loai **doc duoc tu source**:
- * mot `<th>` moi khong co `scope`, mot bang moi khong co `<caption>`, mot layout moi khong co
- * lien ket bo qua. Test nay chay trong 10ms va chan dung loai do.
+ * axe-core kiểm được nhiều hơn, nhưng nó cần một trang đã render, tức cần server + trình duyệt
+ * trong CI. Nhưng lỗi a11y hay quay lại nhất ở dự án này lại là loại **đọc được từ source**:
+ * một `<th>` mới không có `scope`, một bảng mới không có `<caption>`, một layout mới không có
+ * liên kết bỏ qua. Test này chạy trong 10ms và chặn đúng loại đó.
  *
- * Phan con lai — thu tu focus, thong bao cua screen reader — van can kiem bang tay, va muc
- * 12.7 cua ARCHITECTURE.md noi ro dieu do thay vi de nguoi doc tuong la da phu het.
+ * Phần còn lại — thứ tự focus, thông báo của screen reader — vẫn cần kiểm bằng tay, và mục
+ * 12.7 của ARCHITECTURE.md nói rõ điều đó thay vì để người đọc tưởng là đã phủ hết.
  */
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';

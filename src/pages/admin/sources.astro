@@ -2,31 +2,77 @@
 /**
  * `/admin/sources` — nguồn dữ liệu.
  *
- * # Trang này chỉ đọc, có ý
+ * # Trang này chỉ đọc, có ý — trừ một công tắc
  *
  * `data_source` cho phép `update` với vai trò admin, nhưng sửa `rateLimitPerMin` hay `enabled`
  * từ một ô input là cách nhanh nhất để làm hỏng ingestion: ADR-029 ghi lại một host chặn toàn bộ
  * IP sau ~180 mã vì giới hạn bị đặt quá cao. Đổi giới hạn là một quyết định cần đọc lại ADR,
  * không phải một ô input.
  *
- * Nên ở đây hiện đủ để chẩn đoán, và chỉ đường dẫn sửa: migration.
+ * Nên ở đây hiện đủ để chẩn đoán, và chỉ đường dẫn sửa: migration. Ngoại lệ duy nhất là công
+ * tắc `servesAdjustedReads`: nó chọn nguồn nào cấp chuỗi giá điều chỉnh, một lựa chọn vận hành
+ * chứ không phải một con số tốc độ, và một công tắc bật/tắt không thể gõ nhầm thành giá trị lạ.
  */
 import { errorMessage, useTranslations } from '@core/i18n';
 import AdminLayout from '@layouts/AdminLayout.astro';
+import CsrfField from '@modules/admin/CsrfField.astro';
 import {
     adminGet,
+    adminPatch,
     routeState,
     singleSourceCapabilities,
     type DataSource,
     type Page,
     type SourceRouteHealth,
 } from '@core/api/admin';
-import { loginUrl, readToken, clearSession } from '@core/api/session';
+import {
+    loginUrl,
+    readToken,
+    clearSession,
+    isSameOrigin,
+    rejectCrossOrigin,
+} from '@core/api/session';
 
 const t = useTranslations(Astro.locals.locale);
 
 const token = readToken(Astro.cookies);
 if (!token) return Astro.redirect(loginUrl(Astro.url), 303);
+
+let notice: { ok: boolean; text: string } | null = null;
+
+if (Astro.request.method === 'POST') {
+    // Lớp thứ hai sau `SameSite=Strict` và token CSRF của middleware.
+    if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
+
+    const form = await Astro.request.formData();
+    const sourceId = String(form.get('sourceId') ?? '');
+    const value = String(form.get('value') ?? '');
+    // Kiểm dạng ở SSR: form bị sửa tay thì từ chối luôn, đỡ một vòng gọi API.
+    if (!/^\d{1,18}$/.test(sourceId) || (value !== 'true' && value !== 'false')) {
+        notice = { ok: false, text: t('admin.sources.adjustedReadsInvalid') };
+    } else {
+        const patched = await adminPatch<DataSource>(
+            `/api/v1/admin/data-sources/${sourceId}`,
+            token,
+            { servesAdjustedReads: value === 'true' },
+        );
+        if (patched.kind === 'error' && patched.status === 401) {
+            clearSession(Astro.cookies);
+            return Astro.redirect(loginUrl(Astro.url), 303);
+        }
+        notice =
+            patched.kind === 'ok'
+                ? {
+                      ok: true,
+                      text: t(
+                          'admin.sources.adjustedReadsSaved',
+                          patched.data.code,
+                          patched.data.servesAdjustedReads,
+                      ),
+                  }
+                : { ok: false, text: errorMessage(t, patched) };
+    }
+}
 
 const [res, healthRes] = await Promise.all([
     adminGet<Page<DataSource>>('/api/v1/admin/data-sources?limit=50&sort=priority:asc', token),
@@ -62,6 +108,17 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
 <AdminLayout title={t('admin.sources.title')}>
+    {notice && (
+        <p
+            role={notice.ok ? 'status' : 'alert'}
+            class:list={[
+                'text-sm mb-6',
+                notice.ok ? 'text-[var(--color-up)]' : 'text-[var(--color-notup)]',
+            ]}
+        >
+            {notice.text}
+        </p>
+    )}
     <p
         class="text-sm text-[var(--color-muted)] mb-8 max-w-3xl"
         set:html={t('admin.sources.intro')}
@@ -93,6 +150,9 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                         </th>
                         <th scope="col" class="py-2 pr-3 font-medium">
                             {t('admin.sources.rateLimit')}
+                        </th>
+                        <th scope="col" class="py-2 pr-3 font-medium">
+                            {t('admin.sources.adjustedReads')}
                         </th>
                         <th scope="col" class="py-2 font-medium">
                             {t('admin.sources.licence')}
@@ -133,6 +193,43 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                         {t('admin.sources.derivedSource')}
                                     </div>
                                 )}
+                            </td>
+                            <td class="py-2 pr-3">
+                                <form method="post">
+                                    <CsrfField />
+                                    <input type="hidden" name="sourceId" value={s.sourceId} />
+                                    <input
+                                        type="hidden"
+                                        name="value"
+                                        value={String(!s.servesAdjustedReads)}
+                                    />
+                                    <button
+                                        type="submit"
+                                        role="switch"
+                                        aria-checked={s.servesAdjustedReads}
+                                        aria-label={
+                                            s.servesAdjustedReads
+                                                ? t('admin.sources.adjustedReadsOn', s.code)
+                                                : t('admin.sources.adjustedReadsOff', s.code)
+                                        }
+                                        class:list={[
+                                            'relative inline-block h-5 w-9 rounded-full border border-[var(--color-control)]',
+                                            s.servesAdjustedReads
+                                                ? 'bg-[var(--color-up)]'
+                                                : 'bg-[var(--color-panel)]',
+                                        ]}
+                                    >
+                                        <span
+                                            aria-hidden="true"
+                                            class:list={[
+                                                'absolute top-0.5 h-3.5 w-3.5 rounded-full bg-[var(--color-ink)]',
+                                                s.servesAdjustedReads
+                                                    ? 'left-[1.1rem]'
+                                                    : 'left-0.5',
+                                            ]}
+                                        ></span>
+                                    </button>
+                                </form>
                             </td>
                             <td class="py-2 text-xs text-[var(--color-muted)] max-w-xs">
                                 {s.licenceNote}

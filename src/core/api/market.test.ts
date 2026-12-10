@@ -74,9 +74,9 @@ describe('snapshot: hai biên khoảng là thứ quyết định ô này nói g�
         }) as never;
 
     it('có khoảng thì ô gọn nói được có tín hiệu hay không', () => {
-        // w = 5,4 ⇒ dai ≈ 0,0822. 0,62 lech 0,12 — ngoai dai.
+        // w = 5,4 ⇒ dải ≈ 0,0822. 0,62 lệch 0,12 — ngoài dải.
         expect(classify(snap({ ciLow: 1.5, ciHigh: 6.9 })).kind).toBe('signal');
-        // Cung khoang ay, 0,55 lech 0,05 — TRONG dai.
+        // Cùng khoảng ấy, 0,55 lệch 0,05 — TRONG dải.
         expect(classify({ ...snap({ ciLow: 1.5, ciHigh: 6.9 }), probabilityUp: 0.55 }).kind).toBe(
             'no-signal',
         );
@@ -104,7 +104,7 @@ describe('snapshot: hai biên khoảng là thứ quyết định ô này nói g�
             ...snap({ ciLow: -8, ciHigh: 12 }),
             probabilityUp: 0.56,
         });
-        // Cung mot xac suat, hai khoang khac nhau ⇒ hai ket luan khac nhau.
+        // Cùng một xác suất, hai khoảng khác nhau ⇒ hai kết luận khác nhau.
         expect(hep.kind).toBe('signal');
         expect(rong.kind).toBe('no-signal');
     });
@@ -112,11 +112,11 @@ describe('snapshot: hai biên khoảng là thứ quyết định ô này nói g�
     it('`includesThisAsset` đi theo từng dòng và KHÔNG đổi trạng thái của ô', () => {
         const inPopulation = snap({ ciLow: 1.5, ciHigh: 6.9, includesThisAsset: true });
         const outOfPopulation = snap({ ciLow: 1.5, ciHigh: 6.9, includesThisAsset: false });
-        // Cung mo hinh, cung khoang ⇒ cung trang thai. Co nay KHONG duoc lam mo hinh "yeu di";
-        // no noi mot chuyen khac han: bang chung do tren nhom nao. Tron hai chuyen lai la noi sai.
+        // Cùng mô hình, cùng khoảng ⇒ cùng trạng thái. Cờ này KHÔNG được làm mô hình "yếu đi";
+        // nó nói một chuyện khác hẳn: bằng chứng đo trên nhóm nào. Trộn hai chuyện lại là nói sai.
         expect(classify(inPopulation).kind).toBe('signal');
         expect(classify(outOfPopulation).kind).toBe('signal');
-        // Cau canh bao duoc kiem o cho no duoc ve ra: `probabilityView.test.ts`.
+        // Câu cảnh báo được kiểm ở chỗ nó được vẽ ra: `probabilityView.test.ts`.
         expect(outOfPopulation.evidence?.includesThisAsset).toBe(false);
     });
 });

@@ -206,6 +206,22 @@ export interface DataSource {
     priority: number;
     rateLimitPerMin: number;
     enabled: boolean;
+    /** Nguồn này phục vụ chuỗi giá điều chỉnh cho biểu đồ và mô hình (VCI); nguồn thô thì không. */
+    servesAdjustedReads: boolean;
+    updatedAt: string;
+}
+
+/** Vai trò của tài khoản quản trị. Khớp CHECK `admin_user_role_check` ở backend. */
+export const USER_ROLES = ['admin', 'viewer'] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+/** Một tài khoản quản trị — `GET /api/v1/admin/users`. Không bao giờ có băm mật khẩu. */
+export interface AdminUser {
+    adminUserId: number;
+    email: string;
+    displayName: string;
+    isActive: boolean;
+    role: UserRole;
     updatedAt: string;
 }
 

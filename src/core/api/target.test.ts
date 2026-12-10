@@ -1,8 +1,8 @@
 /**
- * Test "con so nay dang noi ve cai gi".
+ * Test "con số này đang nói về cái gì".
  *
- * Loi goc cua ca chuong trinh: engine cap co phieu tra loi "co phieu co thang nganh khong?",
- * con giao dien in con so do duoi chu "xac suat tang". Cac test nay khoa de loi do khong quay lai.
+ * Lỗi gốc của cả chương trình: engine cấp cổ phiếu trả lời "cổ phiếu có thắng ngành không?",
+ * còn giao diện in con số đó dưới chữ "xác suất tăng". Các test này khoá để lỗi đó không quay lại.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -72,7 +72,7 @@ describe('pickHorizon', () => {
     it('chọn đúng mục tiêu, không phụ thuộc thứ tự mảng', () => {
         const abs = h({ probabilityUp: 0.7 });
         const rel = h({ targetDefinition: TARGET_RELATIVE_SECTOR, probabilityUp: 0.2 });
-        // Thu tu dao: dong tuong doi dung truoc. Truoc day `find` theo ky han se chon nham no.
+        // Thứ tự đảo: dòng tương đối đứng trước. Trước đây `find` theo kỳ hạn sẽ chọn nhầm nó.
         expect(pickHorizon([rel, abs], 21)).toBe(abs);
         expect(pickHorizon([rel, abs], 21, TARGET_RELATIVE_SECTOR)).toBe(rel);
     });
@@ -204,15 +204,15 @@ describe('khớp hợp đồng sinh từ backend', () => {
     });
 
     /**
-     * Ky han mac dinh cua giao dien phai la ky han mac dinh cua backend.
+     * Kỳ hạn mặc định của giao diện phải là kỳ hạn mặc định của backend.
      *
-     * Giao dien tung mac dinh 21 trong khi backend mac dinh 5 va ghi ro do la "uu tien cua chu so
-     * huu". Hai ly le mau thuan cung nam trong ma nguon, va ky han nguoi dung thay dau tien vua la
-     * ky han khong ai hoi vua la ky han tra loi "khong" cho mot phan ba thi truong (996/1518 co
-     * mot con so o h=21, 1188 o h=5).
+     * Giao diện từng mặc định 21 trong khi backend mặc định 5 và ghi rõ đó là "ưu tiên của chủ sở
+     * hữu". Hai lý lẽ mâu thuẫn cùng nằm trong mã nguồn, và kỳ hạn người dùng thấy đầu tiên vừa là
+     * kỳ hạn không ai hỏi vừa là kỳ hạn trả lời "không" cho một phần ba thị trường (996/1518 có
+     * một con số ở h=21, 1188 ở h=5).
      *
-     * `utoipa` khong cho khai `default` cho tham so truy van, nen kenh duy nhat la phan
-     * `description` do backend viet — doc no bang regex, va bat luon ca viec no doi cach viet.
+     * `utoipa` không cho khai `default` cho tham số truy vấn, nên kênh duy nhất là phần
+     * `description` do backend viết — đọc nó bằng regex, và bắt luôn cả việc nó đổi cách viết.
      */
     it('kỳ hạn mặc định của giao diện bằng mặc định của backend', () => {
         const ps = openapi.paths['/api/v1/market-snapshot'].get.parameters as {
@@ -231,11 +231,11 @@ describe('khớp hợp đồng sinh từ backend', () => {
 });
 
 /**
- * Khong module nao duoc go cung mot ky han du bao.
+ * Không module nào được gỡ cùng một kỳ hạn dự báo.
  *
- * `asset.ts` tung goi `renderProbability(initial.forecast, 21)` trong khi `Probability.astro` danh
- * dau nut `DEFAULT_HORIZON` la dang chon: nhan noi mot ky han, con so noi mot ky han khac. Loi
- * nay khong the thay bang test don vi vi hai ben o hai file khac loai, nen khoa o muc ma nguon.
+ * `asset.ts` từng gọi `renderProbability(initial.forecast, 21)` trong khi `Probability.astro` đánh
+ * dấu nút `DEFAULT_HORIZON` là đang chọn: nhãn nói một kỳ hạn, con số nói một kỳ hạn khác. Lỗi
+ * này không thể thấy bằng test đơn vị vì hai bên ở hai file khác loại, nên khoá ở mức mã nguồn.
  */
 describe('không gõ cứng kỳ hạn', () => {
     it('mỗi lần gọi renderProbability đều dùng hằng, không dùng số', () => {
@@ -256,9 +256,9 @@ describe('không gõ cứng kỳ hạn', () => {
 /**
  * Dai "không có tín hiệu" suy tu khoang tin cay cua CHINH bo ba do, khong phai mot hang so.
  *
- * Giai doan 1 de lai `NO_SIGNAL_BAND = 0.03` voi ghi chu "chua co co so thong ke". Giai doan 2
- * do duoc khoang tin cay cua Brier skill cho tung o, nen dai nay nay suy duoc. Cac test duoi day
- * khoa ba dieu: cong thuc dung, huong bien thien dung, va hang so tam KHONG con song o dau ca.
+ * Giai đoạn 1 để lại `NO_SIGNAL_BAND = 0.03` với ghi chú "chưa có cơ sở thống kê". Giai đoạn 2
+ * đo được khoảng tin cậy của Brier skill cho từng ô, nên dải này suy được. Các test dưới đây
+ * khoá ba điều: công thức đúng, hướng biến thiên đúng, và hằng số tạm KHÔNG còn sống ở đâu cả.
  */
 describe('dải không có tín hiệu suy từ số đo', () => {
     it('đúng đúng công thức 0,5·sqrt(w/200) với w là độ rộng khoảng (điểm phần trăm)', () => {
@@ -279,8 +279,8 @@ describe('dải không có tín hiệu suy từ số đo', () => {
         expect(noSignalBand(undefined)).toBeNull();
         expect(noSignalBand({ ciLow: null, ciHigh: 6.9 })).toBeNull();
         expect(noSignalBand({ ciLow: 1.5, ciHigh: null })).toBeNull();
-        // Khoang rong bang 0 la khong co do bat dinh nao — khong the xay ra tu mot phep do that,
-        // nen no la du lieu hong chu khong phai mot dai hep.
+        // Khoảng rộng bằng 0 là không có độ bất định nào — không thể xảy ra từ một phép đo thật,
+        // nên nó là dữ liệu hỏng chứ không phải một dải hẹp.
         expect(noSignalBand({ ciLow: 3.0, ciHigh: 3.0 })).toBeNull();
         expect(noSignalBand({ ciLow: 9.0, ciHigh: 1.0 })).toBeNull();
         expect(noSignalBand({ ciLow: Number.NaN, ciHigh: 1.0 })).toBeNull();
@@ -323,8 +323,8 @@ describe('baselineBrier đo được thắng cận trên 0,25', () => {
         const doDuoc = noSignalBand({ ciLow: 1.5, ciHigh: 6.9, baselineBrier: 0.34 })!;
         const thayThe = noSignalBand({ ciLow: 1.5, ciHigh: 6.9 })!;
         expect(doDuoc).toBeGreaterThan(thayThe);
-        // Day chinh la truong hop `0,25` lam dai HEP lai: neu ham bo qua so do duoc, no se bao
-        // "co tin hieu" cho mot do lech nam trong nhieu that.
+        // Đây chính là trường hợp `0,25` làm dải HẸP lại: nếu hàm bỏ qua số đo được, nó sẽ báo
+        // "có tín hiệu" cho một độ lệch nằm trong nhiễu thật.
         expect(thayThe).toBeLessThan(doDuoc);
     });
 
@@ -368,9 +368,9 @@ describe('không có sàn 0,03', () => {
         expect(noSignalBand({ ciLow: 0, ciHigh: 0.72 })).toBeCloseTo(0.03, 12);
     });
     it('mã nguồn không có `Math.max(0.03` nào', () => {
-        // Chi nhin phan MA, khong nhin chu thich: chinh doc cua `noSignalBand` giai thich vi
-        // sao khong co san, nen no co nhac toi hinh dang ay. Mot test doc ca chu thich se do vi
-        // loi giai thich — tuc do vi dung ly do nguoc.
+        // Chỉ nhìn phần MÃ, không nhìn chú thích: chính doc của `noSignalBand` giải thích vì
+        // sao không có sẵn, nên nó có nhắc tới hình dạng ấy. Một test đọc cả chú thích sẽ đỏ vì
+        // lời giải thích — tức đỏ vì đúng lý do ngược.
         const ma = readFileSync(fileURLToPath(new URL('./target.ts', import.meta.url)), 'utf8')
             .split('\n')
             .filter((d) => !/^\s*(\/\/|\*|\/\*)/.test(d))

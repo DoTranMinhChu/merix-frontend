@@ -36,6 +36,16 @@ export function adminPost<T>(
     return request<T>(path, { method: 'POST', token, body, timeoutMs });
 }
 
+/** PATCH có token: cập nhật một phần, chỉ các trường có mặt trong `body` đổi. */
+export function adminPatch<T>(
+    path: string,
+    token: string,
+    body: unknown,
+    timeoutMs = 15000,
+): Promise<FetchState<T>> {
+    return request<T>(path, { method: 'PATCH', token, body, timeoutMs });
+}
+
 /**
  * Đăng nhập. Trả về cặp token, hoặc lỗi.
  *

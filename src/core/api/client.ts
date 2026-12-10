@@ -32,7 +32,7 @@ export type FetchState<T> =
     { kind: 'ok'; data: T } | { kind: 'error'; status: number; code: string; message: string };
 
 interface RequestOptions {
-    method?: 'GET' | 'POST';
+    method?: 'GET' | 'POST' | 'PATCH';
     /** Bearer token. Chỉ các endpoint admin dùng. */
     token?: string;
     /** Body JSON. Có body thì `method` mặc định là POST. */

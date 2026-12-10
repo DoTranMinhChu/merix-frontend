@@ -1,8 +1,8 @@
 /**
- * Test phan HIEN THI: cung mot du lieu, man hinh noi gi.
+ * Test phần HIỂN THỊ: cùng một dữ liệu, màn hình nói gì.
  *
- * Day la cho loi goc xay ra — con so tuong doi bi in duoi chu "xac suat tang" — nen test nhin
- * vao chinh chuoi HTML nguoi dung se doc, khong chi vao ham phan loai.
+ * Đây là chỗ lỗi gốc xảy ra — con số tương đối bị in dưới chữ "xác suất tăng" — nên test nhìn
+ * vào chính chuỗi HTML người dùng sẽ đọc, không chỉ vào hàm phân loại.
  */
 import { describe, expect, it } from 'vitest';
 import { compactProbabilityHtml, probabilityBodyHtml } from './probabilityView';
@@ -21,9 +21,9 @@ const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '
 /**
  * Bang chung mau. Khoang skill rong 5,4 diem ⇒ dai "không có tín hiệu" ≈ 0,0821.
  *
- * Fixture nay BAT BUOC phai co: khong co khoang tin cay thi `classify` tra "chua co co so" —
- * dung nhu thiet ke — nen mot fixture thieu no se lam moi test "co tin hieu" doi vi mot ly do
- * khong lien quan den thu no dinh kiem.
+ * Fixture này BẮT BUỘC phải có: không có khoảng tin cậy thì `classify` trả "chưa có cơ sở" —
+ * đúng như thiết kế — nên một fixture thiếu nó sẽ làm mọi test "có tín hiệu" đỏ vì một lý do
+ * không liên quan đến thứ nó định kiểm.
  */
 const EVIDENCE: HorizonEvidence = {
     brierSkill: 4.2,
@@ -294,11 +294,11 @@ describe('compactProbabilityHtml (hàng, thẻ, ô ngành)', () => {
 });
 
 /**
- * Ban thiet ke §10: bang chung nam CANH con so.
+ * Bản thiết kế §10: bằng chứng nằm CẠNH con số.
  *
- * "Canh" o day la mot rang buoc kiem duoc, khong phai mot cach noi: khoi bang chung phai nam
- * trong cung mot lan render voi dong ho, va phai dung TRUOC phan chu thich mo hinh — tuc trong
- * tam mat khi nguoi dung doc con so, khong phai o cuoi trang noi khong ai cuon toi.
+ * "Cạnh" ở đây là một ràng buộc kiểm được, không phải một cách nói: khối bằng chứng phải nằm
+ * trong cùng một lần render với đồng hồ, và phải đứng TRƯỚC phần chú thích mô hình — tức trong
+ * tầm mắt khi người dùng đọc con số, không phải ở cuối trang nơi không ai cuộn tới.
  */
 describe('bằng chứng nằm cạnh con số', () => {
     it('khối bằng chứng đi ngay sau đồng hồ, trước chú thích mô hình', () => {
@@ -327,7 +327,7 @@ describe('bằng chứng nằm cạnh con số', () => {
         expect(text(outOfPopulation)).toMatch(/không nói về mã này/);
         expect(text(outOfPopulation)).toContain('100');
         expect(text(outOfPopulation)).toContain('2018-01-02');
-        // Ma trong nhom thi KHONG duoc mang cau canh bao do.
+        // Mã trong nhóm thì KHÔNG được mang câu cảnh báo đó.
         expect(text(probabilityBodyHtml(t, fc([h({})]), 21))).not.toMatch(/không nói về mã này/);
     });
 
@@ -374,7 +374,7 @@ describe('ô gọn mang cảnh báo ngoài nhóm đo', () => {
             t,
             snapE({ ciLow: 1.5, ciHigh: 6.9, includesThisAsset: false }),
         );
-        // Dung la nhanh "co tin hieu": con so duoc in dam, khong co nhan trang thai.
+        // Đúng là nhánh "có tín hiệu": con số được in đậm, không có nhãn trạng thái.
         expect(html).toContain('table-probability');
         expect(text(html)).toContain('72,0%');
         expect(text(html), 'ô gọn không nói gì về việc bằng chứng đo trên nhóm khác').toMatch(

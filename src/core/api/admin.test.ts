@@ -1,18 +1,19 @@
 /**
- * Test cho lop admin.
+ * Test cho lớp admin.
  *
- * Ba thu duoc kiem o day, vi ca ba deu la cho ma mot loi im lang se tru lau:
+ * Ba thứ được kiểm ở đây, vì cả ba đều là chỗ mà một lỗi im lặng sẽ trụ lâu:
  *
- * 1. `JOB_TYPES` khop `contracts/openapi.json` (sinh tu backend) — chep tay giua nhieu noi thi hai
- *    ben lech ma test van xanh.
- * 2. `safeRedirectPath` chan open redirect.
- * 3. `jobNeedsAttention` doc `stats` cua job THANH CONG — phat hien ADR-026.
+ * 1. `JOB_TYPES` khớp `contracts/openapi.json` (sinh từ backend) — chép tay giữa nhiều nơi thì hai
+ *    bên lệch mà test vẫn xanh.
+ * 2. `safeRedirectPath` chặn open redirect.
+ * 3. `jobNeedsAttention` đọc `stats` của job THÀNH CÔNG — phát hiện ADR-026.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     JOB_TYPES,
+    USER_ROLES,
     coverageTone,
     formatNumber,
     formatPublished,
@@ -50,22 +51,43 @@ function enumValues(schemaName: string): string[] {
     return schema.enum.map(String);
 }
 
+/** Tên thuộc tính của một schema trong hợp đồng; ném lỗi nếu schema không có. */
+function schemaProperties(schemaName: string): string[] {
+    const doc = JSON.parse(readFileSync(OPENAPI, 'utf8'));
+    const schema = doc?.components?.schemas?.[schemaName];
+    if (!schema?.properties) throw new Error(`openapi.json không có schema ${schemaName}`);
+    return Object.keys(schema.properties);
+}
+
+describe('trường mà trang admin ghi', () => {
+    it('servesAdjustedReads và role có trong hợp đồng, ở cả bản đọc lẫn bản cập nhật', () => {
+        expect(schemaProperties('DataSource')).toContain('servesAdjustedReads');
+        expect(schemaProperties('UpdateDataSourceInput')).toContain('servesAdjustedReads');
+        expect(schemaProperties('AdminUser')).toContain('role');
+        expect(schemaProperties('UpdateAdminUserInput')).toContain('role');
+    });
+
+    it('danh sách vai trò khớp CHECK của backend', () => {
+        expect([...USER_ROLES]).toEqual(['admin', 'viewer']);
+    });
+});
+
 describe('JOB_TYPES', () => {
     it('khớp hai chiều với openapi.json', () => {
         const declared = enumValues('JobType');
         expect(declared.length).toBeGreaterThanOrEqual(10);
-        // Hai chieu: thieu o ben nao cung la lech hop dong.
+        // Hai chiều: thiếu ở bên nào cũng là lệch hợp đồng.
         expect([...JOB_TYPES].sort()).toEqual([...declared].sort());
     });
 
     it('mỗi loại job đều có mô tả, ở mọi ngôn ngữ', () => {
-        // Mot <option> chi co ten SCREAMING_SNAKE buoc nguoi van hanh phai doan.
+        // Một <option> chỉ có tên SCREAMING_SNAKE buộc người vận hành phải đoán.
         for (const locale of ['vi', 'en'] as const) {
             const translate = useTranslations(locale);
             for (const jobType of JOB_TYPES) {
                 const described = jobTypeDescription(translate, jobType);
                 expect(described, `${locale} thiếu mô tả cho ${jobType}`).toBeTruthy();
-                // Khoa thieu thi `t` tra `undefined`; mot mo ta bang chinh ma job la mo ta rong.
+                // Khoá thiếu thì `t` trả `undefined`; một mô tả bằng chính mã job là mô tả rỗng.
                 expect(described).not.toBe(jobType);
             }
         }
@@ -82,7 +104,7 @@ describe('SourceRouteHealth', () => {
         const schema = doc?.components?.schemas?.SourceRouteHealth;
         if (!schema) throw new Error('thiếu schema SourceRouteHealth (chạy: npm run gen:contract)');
         const declared = Object.keys(schema.properties).sort();
-        // Mot doi tuong day du theo kieu TypeScript: thieu hay thua khoa deu la loi bien dich.
+        // Một đối tượng đầy đủ theo kiểu TypeScript: thiếu hay thừa khoá đều là lỗi biên dịch.
         const sample: Record<keyof SourceRouteHealth, true> = {
             sourceCode: true,
             capability: true,
@@ -186,7 +208,7 @@ describe('safeRedirectPath', () => {
     });
 
     it('chặn `//host` — dấu chéo đôi cũng là URL tuyệt đối', () => {
-        // `//evil.com` trong Location header duoc trinh duyet hieu la `https://evil.com`.
+        // `//evil.com` trong Location header được trình duyệt hiểu là `https://evil.com`.
         expect(safeRedirectPath('//site-gia/')).toBe('/admin');
     });
 
@@ -218,7 +240,7 @@ function job(over: Partial<JobRun> = {}): JobRun {
 
 describe('jobNeedsAttention', () => {
     it('kêu lên khi job THÀNH CÔNG nhưng có mã lỗi — ADR-026', () => {
-        // Dung hinh dang cua su co that: 1.754 ma, 1.433 loi, job van SUCCEEDED.
+        // Đúng hình dạng của sự cố thật: 1.754 mã, 1.433 lỗi, job vẫn SUCCEEDED.
         const c = jobNeedsAttention(
             t,
             job({ stats: { symbols: 1754, failed: 1433, inserted: 321 } }),
@@ -227,7 +249,7 @@ describe('jobNeedsAttention', () => {
     });
 
     it('kêu lên khi mọi dự báo đều abstain', () => {
-        // 105/105 abstain tung la mot job "thanh cong" khong ra san pham nao.
+        // 105/105 abstain từng là một job "thành công" không ra sản phẩm nào.
         const c = jobNeedsAttention(
             t,
             job({ jobType: 'COMPUTE_FORECAST', stats: { abstained: 105, live: 0 } }),
@@ -241,7 +263,7 @@ describe('jobNeedsAttention', () => {
     });
 
     it('không kêu thêm khi job đã FAILED', () => {
-        // Trang thai FAILED da do san; mot canh bao vang ben canh chi lam nhieu.
+        // Trạng thái FAILED đã đỏ sẵn; một cảnh báo vàng bên cạnh chỉ làm nhiễu.
         expect(jobNeedsAttention(t, job({ status: 'FAILED', stats: { failed: 9 } }))).toBeNull();
     });
 
@@ -250,20 +272,20 @@ describe('jobNeedsAttention', () => {
     });
 
     it('bỏ qua giá trị không phải số trong stats', () => {
-        // `stats` la JSON tu do; mot chuoi o cho so khong duoc thanh "NaN ma loi".
+        // `stats` là JSON tự do; một chuỗi ở chỗ số không được thành "NaN mà lỗi".
         expect(jobNeedsAttention(t, job({ stats: { failed: 'nhieu' } }))).toBeNull();
     });
 });
 
 describe('skillLabel', () => {
     it('giữ dấu của skill âm — đó là kết luận, không phải lỗi', () => {
-        // `logistic` do duoc -2,67%: te hon du bao khi hau.
+        // `logistic` đo được -2,67%: tệ hơn dự báo khí hậu.
         expect(skillLabel(-2.67)).toBe('-2.67%');
         expect(skillLabel(0.22)).toBe('+0.22%');
     });
 
     it('null thì trả null, KHÔNG trả 0%', () => {
-        // 0% nghia la "khong hon khi hau" — mot ket luan that, khac han "chua do duoc".
+        // 0% nghĩa là "không hơn khí hậu" — một kết luận thật, khác hẳn "chưa đo được".
         expect(skillLabel(null)).toBeNull();
         expect(skillLabel(Number.NaN)).toBeNull();
     });
@@ -282,12 +304,12 @@ describe('isSameOrigin', () => {
     });
 
     it('từ chối Origin khác nguồn', () => {
-        // Do duoc truoc khi co ham nay: POST nay di qua va chay handler.
+        // Đo được trước khi có hàm này: POST này đi qua và chạy handler.
         expect(isSameOrigin(req({ origin: 'https://site-gia.example' }), url)).toBe(false);
     });
 
     it('từ chối cùng host khác cổng hoặc khác scheme', () => {
-        // `url.origin` gom ca scheme va cong, nen hai truong hop nay khac nguon.
+        // `url.origin` gồm cả scheme và cổng, nên hai trường hợp này khác nguồn.
         expect(isSameOrigin(req({ origin: 'http://localhost:4321' }), url)).toBe(false);
         expect(isSameOrigin(req({ origin: 'https://localhost:4322' }), url)).toBe(false);
     });
@@ -298,7 +320,7 @@ describe('isSameOrigin', () => {
     });
 
     it('Origin có mặt thì KHÔNG xét Referer nữa', () => {
-        // Neu khong, mot Origin xau kem mot Referer dep se di qua.
+        // Nếu không, một Origin xấu kèm một Referer đẹp sẽ đi qua.
         expect(
             isSameOrigin(
                 req({ origin: 'https://site-gia.example', referer: 'http://localhost:4322/admin' }),
