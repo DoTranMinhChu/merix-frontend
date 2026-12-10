@@ -254,7 +254,7 @@ describe('không gõ cứng kỳ hạn', () => {
 });
 
 /**
- * Dai "không có tín hiệu" suy tu khoang tin cay cua CHINH bo ba do, khong phai mot hang so.
+ * Dải "không có tín hiệu" suy từ khoảng tin cậy của CHÍNH bộ ba đó, không phải một hằng số.
  *
  * Giai đoạn 1 để lại `NO_SIGNAL_BAND = 0.03` với ghi chú "chưa có cơ sở thống kê". Giai đoạn 2
  * đo được khoảng tin cậy của Brier skill cho từng ô, nên dải này suy được. Các test dưới đây

@@ -142,6 +142,10 @@ export const en: Catalog = {
     'admin.sources.adjustedReadsOff': (code: string) => `Let ${code} serve adjusted prices`,
     'admin.sources.adjustedReadsSaved': (code: string, on: boolean) =>
         `${code}: serving adjusted prices is now ${on ? 'on' : 'off'}.`,
+    'admin.sources.adjustedConfirm': (code: string, on: boolean) =>
+        `Turn ${on ? 'on' : 'off'} adjusted-price serving for ${code}? This changes which sources every adjusted price read and the canonical rebuild use.`,
+    'admin.sources.adjustedConfirmYes': 'Confirm',
+    'admin.sources.adjustedConfirmNo': 'Cancel',
     'admin.sources.adjustedReadsInvalid': 'The adjusted-prices change request is not valid.',
     'admin.users': 'Accounts',
     'admin.users.title': 'Admin accounts',

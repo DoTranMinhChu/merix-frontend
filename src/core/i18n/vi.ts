@@ -162,6 +162,10 @@ export const vi = {
     'admin.sources.adjustedReadsOff': (code: string) => `Bật phục vụ giá điều chỉnh của ${code}`,
     'admin.sources.adjustedReadsSaved': (code: string, on: boolean) =>
         `${code}: ${on ? 'đã bật' : 'đã tắt'} phục vụ giá điều chỉnh.`,
+    'admin.sources.adjustedConfirm': (code: string, on: boolean) =>
+        `${on ? 'Bật' : 'Tắt'} phục vụ giá điều chỉnh của ${code}? Việc này đổi nguồn mà mọi lần đọc giá điều chỉnh và lần dựng lại giá chuẩn hoá sử dụng.`,
+    'admin.sources.adjustedConfirmYes': 'Xác nhận',
+    'admin.sources.adjustedConfirmNo': 'Huỷ',
     'admin.sources.adjustedReadsInvalid': 'Yêu cầu đổi cờ giá điều chỉnh không hợp lệ.',
     'admin.users': 'Tài khoản',
     'admin.users.title': 'Tài khoản quản trị',

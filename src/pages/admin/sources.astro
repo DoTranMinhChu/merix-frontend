@@ -39,6 +39,8 @@ const token = readToken(Astro.cookies);
 if (!token) return Astro.redirect(loginUrl(Astro.url), 303);
 
 let notice: { ok: boolean; text: string } | null = null;
+/** Bước xác nhận: công tắc đổi nguồn của mọi lần đọc giá điều chỉnh, nên không đổi ngay ở lần bấm đầu. */
+let pending: { sourceId: string; value: 'true' | 'false' } | null = null;
 
 if (Astro.request.method === 'POST') {
     // Lớp thứ hai sau `SameSite=Strict` và token CSRF của middleware.
@@ -50,6 +52,8 @@ if (Astro.request.method === 'POST') {
     // Kiểm dạng ở SSR: form bị sửa tay thì từ chối luôn, đỡ một vòng gọi API.
     if (!/^\d{1,18}$/.test(sourceId) || (value !== 'true' && value !== 'false')) {
         notice = { ok: false, text: t('admin.sources.adjustedReadsInvalid') };
+    } else if (form.get('confirm') !== 'yes') {
+        pending = { sourceId, value: value as 'true' | 'false' };
     } else {
         const patched = await adminPatch<DataSource>(
             `/api/v1/admin/data-sources/${sourceId}`,
@@ -108,6 +112,36 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
 <AdminLayout title={t('admin.sources.title')}>
+    {pending && (
+        <form
+            method="post"
+            role="alertdialog"
+            aria-labelledby="adjusted-confirm"
+            class="mb-6 max-w-3xl rounded border border-[var(--color-warn)] p-4 text-sm"
+        >
+            <CsrfField />
+            <input type="hidden" name="sourceId" value={pending.sourceId} />
+            <input type="hidden" name="value" value={pending.value} />
+            <input type="hidden" name="confirm" value="yes" />
+            <p id="adjusted-confirm" class="mb-3">
+                {t(
+                    'admin.sources.adjustedConfirm',
+                    sources.find((x) => String(x.sourceId) === pending!.sourceId)?.code ??
+                        pending.sourceId,
+                    pending.value === 'true',
+                )}
+            </p>
+            <button
+                type="submit"
+                class="border border-[var(--color-control)] rounded px-3 py-1 mr-2"
+            >
+                {t('admin.sources.adjustedConfirmYes')}
+            </button>
+            <a href="/admin/sources" class="underline">
+                {t('admin.sources.adjustedConfirmNo')}
+            </a>
+        </form>
+    )}
     {notice && (
         <p
             role={notice.ok ? 'status' : 'alert'}
