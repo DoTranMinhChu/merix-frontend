@@ -160,6 +160,8 @@ export interface DataStatus {
     /** Dang `"229/1754"` — ty le that, khong phai phan tram lam tron. */
     corporateActionCoverage: string;
     featureSetVersion: string;
+    /** When the counts were computed (off the request path); null if never. */
+    refreshedAt: string | null;
     disclaimer: string;
 }
 

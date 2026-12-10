@@ -3239,6 +3239,13 @@
           "priceRows": {
             "type": "integer",
             "format": "int64"
+          },
+          "refreshedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When the counts above were computed. They are maintained off the request path, so they\nare as of this instant; null when they have never been computed."
           }
         }
       },
