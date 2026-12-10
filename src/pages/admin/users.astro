@@ -1,0 +1,154 @@
+---
+/**
+ * `/admin/users` — tài khoản quản trị và vai trò.
+ *
+ * Chỉ một thứ ghi được: `role`. Tạo tài khoản, đổi mật khẩu, khoá tài khoản đi qua đường khác có
+ * chủ đích (băm mật khẩu ở backend), không qua trang này. Vai trò là lựa chọn trong danh sách đóng
+ * `USER_ROLES`, kiểm lại ở SSR và ở CHECK của DB.
+ */
+import { errorMessage, useTranslations } from '@core/i18n';
+import AdminLayout from '@layouts/AdminLayout.astro';
+import CsrfField from '@modules/admin/CsrfField.astro';
+import { USER_ROLES, adminGet, adminPatch, type AdminUser, type Page } from '@core/api/admin';
+import {
+    loginUrl,
+    readToken,
+    clearSession,
+    tokenSubject,
+    isSameOrigin,
+    rejectCrossOrigin,
+} from '@core/api/session';
+
+const t = useTranslations(Astro.locals.locale);
+
+const token = readToken(Astro.cookies);
+if (!token) return Astro.redirect(loginUrl(Astro.url), 303);
+
+const selfId = tokenSubject(token);
+let notice: { ok: boolean; text: string } | null = null;
+
+if (Astro.request.method === 'POST') {
+    if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
+
+    const form = await Astro.request.formData();
+    const userId = String(form.get('userId') ?? '');
+    const role = String(form.get('role') ?? '');
+    if (!/^\d{1,18}$/.test(userId) || !(USER_ROLES as readonly string[]).includes(role)) {
+        notice = { ok: false, text: t('admin.users.invalid') };
+    } else {
+        const patched = await adminPatch<null>(`/api/v1/admin/user-roles/${userId}`, token, {
+            role,
+        });
+        if (patched.kind === 'error' && patched.status === 401) {
+            clearSession(Astro.cookies);
+            return Astro.redirect(loginUrl(Astro.url), 303);
+        }
+        notice =
+            patched.kind === 'ok'
+                ? {
+                      ok: true,
+                      text: t(
+                          'admin.users.saved',
+                          String(form.get('email') ?? userId),
+                          t(`admin.users.role.${role as 'admin' | 'viewer'}`),
+                      ),
+                  }
+                : { ok: false, text: errorMessage(t, patched) };
+    }
+}
+
+const res = await adminGet<Page<AdminUser>>('/api/v1/admin/users?limit=100&sort=email:asc', token);
+if (res.kind === 'error' && res.status === 401) {
+    clearSession(Astro.cookies);
+    return Astro.redirect(loginUrl(Astro.url), 303);
+}
+const users = res.kind === 'ok' ? res.data.edges.map((e) => e.node) : [];
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+
+<AdminLayout title={t('admin.users.title')}>
+    <p class="text-sm text-[var(--color-muted)] mb-8 max-w-3xl" set:html={t('admin.users.intro')} />
+
+    {notice && (
+        <p
+            role={notice.ok ? 'status' : 'alert'}
+            class:list={[
+                'text-sm mb-6',
+                notice.ok ? 'text-[var(--color-up)]' : 'text-[var(--color-notup)]',
+            ]}
+        >
+            {notice.text}
+        </p>
+    )}
+
+    {res.kind === 'error' ? (
+        <p class="text-sm text-[var(--color-notup)]">{errorMessage(t, res)}</p>
+    ) : users.length === 0 ? (
+        <p class="text-sm text-[var(--color-muted)]">{t('admin.users.empty')}</p>
+    ) : (
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm border-collapse min-w-[40rem]">
+                <caption class="sr-only">{t('admin.users.caption')}</caption>
+                <thead>
+                    <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
+                        <th scope="col" class="py-2 pr-3 font-medium">
+                            {t('admin.users.email')}
+                        </th>
+                        <th scope="col" class="py-2 pr-3 font-medium">
+                            {t('admin.users.name')}
+                        </th>
+                        <th scope="col" class="py-2 pr-3 font-medium">
+                            {t('admin.users.status')}
+                        </th>
+                        <th scope="col" class="py-2 font-medium">
+                            {t('admin.users.role')}
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {users.map((u) => (
+                        <tr class="border-b border-[var(--color-line)] last:border-0 align-middle">
+                            <td class="py-2 pr-3 font-mono text-xs">{u.email}</td>
+                            <td class="py-2 pr-3">{u.displayName}</td>
+                            <td class="py-2 pr-3 whitespace-nowrap">
+                                {u.isActive ? t('admin.users.active') : t('admin.users.inactive')}
+                            </td>
+                            <td class="py-2">
+                                <form method="post" class="flex items-center gap-2">
+                                    <CsrfField />
+                                    <input type="hidden" name="userId" value={u.adminUserId} />
+                                    <input type="hidden" name="email" value={u.email} />
+                                    <select
+                                        name="role"
+                                        disabled={u.adminUserId === selfId}
+                                        title={
+                                            u.adminUserId === selfId
+                                                ? t('admin.users.selfLocked')
+                                                : undefined
+                                        }
+                                        aria-label={t('admin.users.roleFor', u.email)}
+                                        class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1"
+                                    >
+                                        {USER_ROLES.map((r) => (
+                                            <option value={r} selected={r === u.role}>
+                                                {t(`admin.users.role.${r}`)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <button
+                                        type="submit"
+                                        disabled={u.adminUserId === selfId}
+                                        class="border border-[var(--color-control)] rounded px-3 py-1 disabled:opacity-50"
+                                    >
+                                        {t('admin.users.save')}
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    )}
+</AdminLayout>

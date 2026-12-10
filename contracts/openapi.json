@@ -1086,6 +1086,51 @@
         }
       }
     },
+    "/api/v1/admin/user-roles/{id}": {
+      "patch": {
+        "tags": [
+          "admin_user"
+        ],
+        "summary": "`PATCH /api/v1/admin/user-roles/{id}`",
+        "operationId": "set_role",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Account to change.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRoleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Role changed"
+          },
+          "400": {
+            "description": "Unknown role, or an admin tried to change their own role"
+          },
+          "403": {
+            "description": "Requires one of these roles: admin."
+          },
+          "404": {
+            "description": "No such account"
+          }
+        }
+      }
+    },
     "/api/v1/admin/users": {
       "get": {
         "tags": [
@@ -2540,7 +2585,7 @@
           },
           "role": {
             "type": "string",
-            "description": "`admin` or `viewer` (enforced by a CHECK in the database). Only an admin can change it;\nthe token re-reads this column at the account's next refresh."
+            "description": "`admin` or `viewer` (enforced by a CHECK in the database). Changed only through\n`PATCH /api/v1/admin/user-roles/{id}`, which forbids changing one's own role; the token re-reads this column at the account's next refresh."
           },
           "updatedAt": {
             "type": "string",
@@ -4428,6 +4473,20 @@
           }
         }
       },
+      "SetRoleInput": {
+        "type": "object",
+        "description": "Đầu vào đổi vai trò một tài khoản.",
+        "required": [
+          "role"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "description": "`admin` or `viewer`."
+          }
+        },
+        "additionalProperties": false
+      },
       "SkillInterval": {
         "type": "object",
         "description": "The 95% confidence interval of Brier skill, in percentage points, widened for the number of\nconfigurations tried.\n\nThese are the two numbers the \"no signal\" band around 50% is derived from. They travel with\nboth the detail route and the snapshot, because wherever a probability is printed, that place\nhas to know its band.\n\n`null` on both bounds means there is **no interval at all** - not an infinitely wide one and\nnot a narrow one. It genuinely happens: zero degrees of freedom (a single decision point) or\na standard deviation of zero both leave the calculation with no interval to report.",
@@ -4635,12 +4694,6 @@
           "isActive": {
             "type": [
               "boolean",
-              "null"
-            ]
-          },
-          "role": {
-            "type": [
-              "string",
               "null"
             ]
           }

@@ -121,3 +121,19 @@ export function rejectCrossOrigin(): Response {
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });
 }
+
+/**
+ * `sub` của access token (id tài khoản), hoặc `null` nếu token không đọc được.
+ *
+ * Không kiểm chữ ký: chỉ dùng để tắt một ô trên giao diện. Backend vẫn là nơi cưỡng chế.
+ */
+export function tokenSubject(token: string): number | null {
+    try {
+        const part = token.split('.')[1] ?? '';
+        const json = Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString();
+        const sub = Number((JSON.parse(json) as { sub?: unknown }).sub);
+        return Number.isInteger(sub) ? sub : null;
+    } catch {
+        return null;
+    }
+}

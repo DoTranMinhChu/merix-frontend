@@ -159,6 +159,7 @@ export const en: Catalog = {
     'admin.users.role.admin': 'Admin',
     'admin.users.role.viewer': 'Viewer',
     'admin.users.save': 'Save',
+    'admin.users.selfLocked': 'You cannot change your own role.',
     'admin.users.saved': (email: string, role: string) => `${email}: role changed to ${role}.`,
     'admin.users.invalid': 'The role or the account is not valid.',
     'admin.sources.routesHeading': 'Source routes per capability, and their health',

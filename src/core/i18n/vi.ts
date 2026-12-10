@@ -179,6 +179,7 @@ export const vi = {
     'admin.users.role.admin': 'Quản trị',
     'admin.users.role.viewer': 'Chỉ xem',
     'admin.users.save': 'Lưu',
+    'admin.users.selfLocked': 'Không tự đổi vai trò của chính mình.',
     'admin.users.saved': (email: string, role: string) => `${email}: vai trò đã đổi thành ${role}.`,
     'admin.users.invalid': 'Vai trò hoặc tài khoản không hợp lệ.',
     'admin.sources.routesHeading': 'Tuyến nguồn theo năng lực và sức khoẻ',

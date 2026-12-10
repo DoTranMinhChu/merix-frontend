@@ -27,7 +27,7 @@ import {
     type SourceRouteHealth,
 } from './admin-types';
 import { useTranslations } from '@core/i18n';
-import { safeRedirectPath, isSameOrigin } from './session';
+import { safeRedirectPath, isSameOrigin, tokenSubject } from './session';
 
 const OPENAPI = join(import.meta.dirname, '../../../contracts/openapi.json');
 
@@ -64,7 +64,9 @@ describe('trường mà trang admin ghi', () => {
         expect(schemaProperties('DataSource')).toContain('servesAdjustedReads');
         expect(schemaProperties('UpdateDataSourceInput')).toContain('servesAdjustedReads');
         expect(schemaProperties('AdminUser')).toContain('role');
-        expect(schemaProperties('UpdateAdminUserInput')).toContain('role');
+        // Role goes through `user-roles` (self-change guard), not the generic update.
+        expect(schemaProperties('UpdateAdminUserInput')).not.toContain('role');
+        expect(schemaProperties('SetRoleInput')).toContain('role');
     });
 
     it('danh sách vai trò khớp CHECK của backend', () => {
@@ -375,5 +377,14 @@ describe('monitor helpers', () => {
         expect(formatNumber(null)).toBe('—');
         expect(formatNumber(12345.6)).toBe('12,346');
         expect(formatNumber(0.123456789)).toBe('0.123457');
+    });
+});
+
+describe('tokenSubject', () => {
+    it('đọc sub của token và trả null khi token hỏng', () => {
+        const body = Buffer.from(JSON.stringify({ sub: '42' })).toString('base64url');
+        expect(tokenSubject(`h.${body}.s`)).toBe(42);
+        expect(tokenSubject('rac')).toBeNull();
+        expect(tokenSubject('h.!!.s')).toBeNull();
     });
 });
