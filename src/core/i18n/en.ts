@@ -54,6 +54,7 @@ export const en: Catalog = {
     'home.statWithProbability': 'Records with a probability',
     'home.statAbstained': 'Records with no forecast issued',
     'home.statCorporateActions': 'Corporate action coverage',
+    'home.statRefreshedAt': 'Counts as of',
 
     'home.title': 'Overview',
     'home.metaDescription':

@@ -14,7 +14,20 @@ import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_LOCALE, LOCALES, errorMessage, resolveLocale, useTranslations } from './index';
 import { en } from './en';
+import { formatDateTime } from './format';
 import { vi } from './vi';
+
+describe('formatDateTime', () => {
+    it('hiện giờ Việt Nam, không phải giờ UTC của máy chủ', () => {
+        // 18:14 UTC ngày 10 là 01:14 sáng ngày 11 ở Việt Nam.
+        const s = formatDateTime('en', '2026-12-10T18:14:42Z') ?? '';
+        expect(s).toContain('11');
+        expect(s).toContain('01:14');
+    });
+    it('không có mốc thì trả null để trang nói "chưa có"', () => {
+        expect(formatDateTime('vi', null)).toBeNull();
+    });
+});
 
 const SRC = new URL('../../', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 

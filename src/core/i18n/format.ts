@@ -59,6 +59,27 @@ export function formatPercent(locale: Locale, ratio: number, digits = 1): string
     })}%`;
 }
 
+/**
+ * Mốc thời gian ISO → ngày giờ đọc được của locale, theo giờ Việt Nam.
+ *
+ * Giờ Việt Nam chứ không giờ của máy chủ: trang được dựng ở máy chủ, và giờ thị trường là thứ
+ * người đọc dùng để so ("đếm lúc 21:00, sau phiên chiều").
+ */
+export function formatDateTime(locale: Locale, iso: string | null | undefined): string | null {
+    if (!iso) return null;
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime())
+        ? iso
+        : d.toLocaleString(intlTag(locale), {
+              timeZone: 'Asia/Ho_Chi_Minh',
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+          });
+}
+
 /** Ngày dạng ISO (`2026-10-28`) → dạng đọc được của locale. */
 export function formatDate(locale: Locale, iso: string | null | undefined): string | null {
     if (!iso) return null;

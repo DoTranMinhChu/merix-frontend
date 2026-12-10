@@ -1,7 +1,7 @@
 ---
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, useTranslations } from '@core/i18n';
-import { formatCount } from '@core/i18n/format';
+import { formatCount, formatDateTime } from '@core/i18n/format';
 import { apiGet } from '@core/api/client';
 import type { DataStatus, ForecastResponse } from '@core/api/types';
 import { validationLabel } from '@core/api/types';
@@ -288,6 +288,13 @@ const disclaimer =
                 <div>
                     <dt>{t('home.statCorporateActions')}</dt>
                     <dd>{status.data.corporateActionCoverage}</dd>
+                </div>
+                <div>
+                    <dt>{t('home.statRefreshedAt')}</dt>
+                    <dd>
+                        {formatDateTime(locale, status.data.refreshedAt) ??
+                            t('common.notAvailable')}
+                    </dd>
                 </div>
             </dl>
         )}

@@ -68,6 +68,7 @@ export const vi = {
     'home.statWithProbability': 'Bản ghi có xác suất',
     'home.statAbstained': 'Bản ghi không phát dự báo',
     'home.statCorporateActions': 'Bao phủ sự kiện doanh nghiệp',
+    'home.statRefreshedAt': 'Số liệu tính lúc',
 
     // ── Trang chủ: phần đầu ────────────────────────────────────────────────────────────────
     'home.title': 'Tổng quan',
