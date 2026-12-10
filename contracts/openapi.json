@@ -2540,7 +2540,7 @@
           },
           "role": {
             "type": "string",
-            "description": "`admin` hoặc `viewer` (CHECK ở DB). Chỉ admin đổi được, qua `update = \"roles:admin\"`; token\nđọc lại cột này ở lần refresh kế tiếp."
+            "description": "`admin` or `viewer` (enforced by a CHECK in the database). Only an admin can change it;\nthe token re-reads this column at the account's next refresh."
           },
           "updatedAt": {
             "type": "string",
@@ -3067,7 +3067,7 @@
           },
           "servesAdjustedReads": {
             "type": "boolean",
-            "description": "Nguồn này phục vụ chuỗi giá điều chỉnh cho biểu đồ và mô hình (VCI, DERIVED). Nguồn thô\n(CAFEF, VNDIRECT) thì không. Đổi cờ này đổi nguồn mà mọi lượt đọc giá lấy dữ liệu từ đó."
+            "description": "Whether this source serves the adjusted price series read by charts and models (VCI,\nDERIVED). Raw sources (CAFEF, VNDIRECT) do not. Changing it changes which sources every\nprice read draws from."
           },
           "sourceId": {
             "type": "integer",
