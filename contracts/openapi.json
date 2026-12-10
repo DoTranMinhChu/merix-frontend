@@ -4475,7 +4475,7 @@
       },
       "SetRoleInput": {
         "type": "object",
-        "description": "Đầu vào đổi vai trò một tài khoản.",
+        "description": "Input for changing an account's role.",
         "required": [
           "role"
         ],
