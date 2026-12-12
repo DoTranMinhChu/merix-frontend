@@ -1,7 +1,8 @@
 ---
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, useTranslations } from '@core/i18n';
-import { apiGet } from '@core/api/client';
+import { SSR_BUDGET_MS } from '@core/api/client';
+import { cachedApiGet } from '@core/api/cache';
 import type { ForecastResponse } from '@core/api/types';
 import { levelLabel } from '@core/api/types';
 import type { MarketSeries } from '@core/api/market';
@@ -12,9 +13,13 @@ import ForecastTable from '@modules/forecast/ForecastTable.astro';
 import ValidationBanner from '@modules/forecast/ValidationBanner.astro';
 const t = useTranslations(Astro.locals.locale);
 const ma = (Astro.params.symbol ?? '').trim().toUpperCase();
+const core = { timeoutMs: SSR_BUDGET_MS.core, clientIp: Astro.clientAddress };
 const [res, series] = await Promise.all([
-    apiGet<ForecastResponse>(`/api/v1/forecasts?symbol=${encodeURIComponent(ma)}`),
-    apiGet<MarketSeries>(`/api/v1/market-series?symbol=${encodeURIComponent(ma)}&limit=63`),
+    cachedApiGet<ForecastResponse>(`/api/v1/forecasts?symbol=${encodeURIComponent(ma)}`, core),
+    cachedApiGet<MarketSeries>(
+        `/api/v1/market-series?symbol=${encodeURIComponent(ma)}&limit=63`,
+        core,
+    ),
 ]);
 if (res.kind === 'error' && res.status === 404) Astro.response.status = 404;
 const title =

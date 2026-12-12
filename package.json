@@ -7,11 +7,13 @@
     "dev": "astro dev",
     "build": "astro check && astro build",
     "preview": "astro preview",
+    "start": "node server.mjs",
     "check": "astro check",
     "lint": "oxlint src",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "smoke:ssr": "node scripts/smoke-ssr.mjs",
     "gen:contract": "node scripts/gen-contract.mjs",
     "check:contract": "node scripts/gen-contract.mjs --check"
   },

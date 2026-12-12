@@ -4,7 +4,7 @@
  * Gọi thẳng `onRequest` với một context giả, nên test này đi qua đúng đường mà request thật đi.
  */
 import { describe, expect, it } from 'vitest';
-import { onRequest } from './middleware';
+import { localeRewriteTarget, onRequest } from './middleware';
 import { CSRF_COOKIE, CSRF_FIELD, csrfMatches, newCsrfToken } from '@core/api/csrf';
 
 const ORIGIN = 'http://localhost:4321';
@@ -199,6 +199,32 @@ describe('cờ secure sau proxy TLS', () => {
         const c = ctx('/admin');
         await run(c);
         expect(c.sent[0].opts.secure).toBe(false);
+    });
+});
+
+describe('localeRewriteTarget', () => {
+    it('localeRewriteTarget maps /en paths and leaves others', () => {
+        expect(localeRewriteTarget('/en')).toBe('/');
+        expect(localeRewriteTarget('/en/')).toBe('/');
+        expect(localeRewriteTarget('/en/asset/VCB')).toBe('/asset/VCB');
+        expect(localeRewriteTarget('/')).toBeNull();
+        expect(localeRewriteTarget('/asset/VCB')).toBeNull();
+        expect(localeRewriteTarget('/english')).toBeNull();
+    });
+});
+
+describe('/en/admin gets the /admin protections', () => {
+    it('rejects a POST without a CSRF token', async () => {
+        const { res, reached } = await run(ctx('/en/admin/login', { method: 'POST', body: 'x=1' }));
+        expect(res.status).toBe(403);
+        expect(reached).toBe(false);
+    });
+
+    it('sets no-store on a GET and issues the CSRF cookie', async () => {
+        const c = ctx('/en/admin');
+        const { res } = await run(c);
+        expect(res.headers.get('cache-control')).toContain('no-store');
+        expect(c.sent).toHaveLength(1);
     });
 });
 

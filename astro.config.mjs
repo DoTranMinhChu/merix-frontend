@@ -16,17 +16,15 @@ export default defineConfig({
     // (`/`, `/asset/FPT`) KHÔNG đổi, nên không gãy liên kết cũ, không gãy SEO, không cần
     // redirect. Tiếng Anh nằm dưới `/en/…`.
     //
-    // `routing.fallbackType: 'rewrite'` để một trang chưa có bản `/en/` vẫn phục vụ được nội
-    // dung mặc định thay vì 404 — chữ trong trang vẫn dịch, vì chữ đến từ catalog chứ không từ
-    // file trang.
+    // Không dùng `i18n.fallback`: nó làm `/en/` render hai lần (một lần 404, một lần rewrite).
+    // `src/middleware.ts` rewrite `/en/…` sang trang mặc định một lần; chữ vẫn dịch vì đến từ
+    // catalog chứ không từ file trang.
     i18n: {
         defaultLocale: 'vi',
         locales: ['vi', 'en'],
         routing: {
             prefixDefaultLocale: false,
-            fallbackType: 'rewrite',
         },
-        fallback: { en: 'vi' },
     },
 
     vite: {

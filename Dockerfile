@@ -1,7 +1,7 @@
 # ⚠ CHUA KIEM CHUNG BANG CACH CHAY: may dev khong co Docker (docs/DECISIONS.md ADR-018).
 # Cac thu KIEM DUOC bang mat da doi chieu voi repo:
 #   - `dist/server/entry.mjs` la duong dan that sau `npm run build` (adapter node mode standalone)
-#   - `package.json` co `"type": "module"`, nen `node ./dist/server/entry.mjs` chay dung
+#   - `package.json` co `"type": "module"`, nen `node ./server.mjs` (nap `./dist/server/entry.mjs`) chay dung
 #   - adapter node doc HOST/PORT, va docker-compose.yml dat ca hai
 
 # syntax=docker/dockerfile:1.7
@@ -28,7 +28,9 @@ WORKDIR /app
 COPY --from=builder /build/dist ./dist
 COPY --from=deps /deps/node_modules ./node_modules
 COPY --from=builder /build/package.json ./
+# `server.mjs` bỏ X-Forwarded-For do client gửi; bỏ qua nó thì client giả mạo được IP rate limit.
+COPY --from=builder /build/server.mjs ./
 USER merix
 ENV HOST=0.0.0.0 PORT=4321 NODE_ENV=production
 EXPOSE 4321
-CMD ["node", "./dist/server/entry.mjs"]
+CMD ["node", "./server.mjs"]

@@ -2,7 +2,8 @@
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, useTranslations } from '@core/i18n';
 import { formatCount, formatDateTime } from '@core/i18n/format';
-import { apiGet } from '@core/api/client';
+import { SSR_BUDGET_MS } from '@core/api/client';
+import { cachedApiGet } from '@core/api/cache';
 import type { DataStatus, ForecastResponse } from '@core/api/types';
 import { validationLabel } from '@core/api/types';
 import { DEFAULT_HORIZON, classify } from '@core/api/target';
@@ -30,17 +31,22 @@ const params = new URLSearchParams({
 });
 if (search) params.set('search', search);
 if (sector) params.set('sector', sector);
+const clientIp = Astro.clientAddress;
+const core = { timeoutMs: SSR_BUDGET_MS.core, clientIp };
+// Mỗi lời gọi tự có hạn; `Promise.all` chỉ nối các lời gọi đã bị chặn thời gian.
 const [status, markets, sectors, stocks, series, forecast] = await Promise.all([
-    apiGet<DataStatus>('/api/v1/data-status'),
-    apiGet<MarketSnapshot>(
+    cachedApiGet<DataStatus>('/api/v1/data-status', { ...core, timeoutMs: SSR_BUDGET_MS.optional }),
+    cachedApiGet<MarketSnapshot>(
         `/api/v1/market-snapshot?level=MARKET&limit=100&horizon=${DEFAULT_HORIZON}`,
+        core,
     ),
-    apiGet<MarketSnapshot>(
+    cachedApiGet<MarketSnapshot>(
         `/api/v1/market-snapshot?level=SECTOR&limit=100&horizon=${DEFAULT_HORIZON}`,
+        core,
     ),
-    apiGet<MarketSnapshot>(`/api/v1/market-snapshot?${params}`),
-    apiGet<MarketSeries>('/api/v1/market-series?symbol=VNINDEX&limit=63'),
-    apiGet<ForecastResponse>('/api/v1/forecasts?symbol=VNINDEX'),
+    cachedApiGet<MarketSnapshot>(`/api/v1/market-snapshot?${params}`, core),
+    cachedApiGet<MarketSeries>('/api/v1/market-series?symbol=VNINDEX&limit=63', core),
+    cachedApiGet<ForecastResponse>('/api/v1/forecasts?symbol=VNINDEX', core),
 ]);
 const state: WorkspaceData = {
     markets: markets.kind === 'ok' ? markets.data.items : [],

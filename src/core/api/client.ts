@@ -38,6 +38,8 @@ interface RequestOptions {
     /** Body JSON. Có body thì `method` mặc định là POST. */
     body?: unknown;
     timeoutMs?: number;
+    /** IP trình duyệt, gửi làm `X-Forwarded-For` để rate limit đếm theo người dùng, không theo SSR. */
+    clientIp?: string;
 }
 
 /**
@@ -58,6 +60,8 @@ export async function request<T>(
     try {
         const headers: Record<string, string> = { Accept: 'application/json' };
         if (token) headers.Authorization = `Bearer ${token}`;
+        // Đúng một IP, lấy từ socket qua `clientAddress`; không bao giờ chuyển tiếp header của client.
+        if (options.clientIp) headers['X-Forwarded-For'] = options.clientIp;
         if (body !== undefined) headers['Content-Type'] = 'application/json';
 
         const res = await fetch(`${BACKEND_URL}${path}`, {
@@ -98,6 +102,13 @@ export async function request<T>(
 }
 
 /** GET công khai, không token. */
-export function apiGet<T>(path: string, timeoutMs = 8000): Promise<FetchState<T>> {
-    return request<T>(path, { timeoutMs });
+export function apiGet<T>(
+    path: string,
+    timeoutMs = 3000,
+    clientIp?: string,
+): Promise<FetchState<T>> {
+    return request<T>(path, { timeoutMs, clientIp });
 }
+
+/** Hạn riêng cho từng lời gọi backend khi SSR: phần phụ 1,5 s, phần lõi 3 s. */
+export const SSR_BUDGET_MS = { optional: 1500, core: 3000 } as const;

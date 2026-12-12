@@ -46,6 +46,12 @@ const CSP = [
     "object-src 'none'",
 ].join('; ');
 
+/** `/en` → `/`, `/en/asset/VCB` → `/asset/VCB`; đường dẫn khác → null (không rewrite). */
+export function localeRewriteTarget(pathname: string): string | null {
+    if (pathname === '/en' || pathname === '/en/') return '/';
+    return pathname.startsWith('/en/') ? pathname.slice(3) : null;
+}
+
 export const onRequest: MiddlewareHandler = async (context, next) => {
     // Giải locale TRƯỚC `next()`: trang đọc `Astro.locals.locale` lúc render, nên đặt sau khi
     // render xong thì mọi trang thấy `undefined` (ADR-035).
@@ -57,7 +63,10 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
     // CSRF double-submit cho khu vực admin. Token được cấp ở lần GET đầu tiên và đưa vào
     // `locals` để form chèn vào trường ẩn; request ghi không mang đúng token bị chặn TRƯỚC khi handler
     // của trang chạy, nên không trang admin nào quên được việc kiểm.
-    if (isAdminPath(context.url.pathname)) {
+    // Mọi kiểm tra theo đường dẫn chạy trên đích rewrite, để `/en/admin/…` được bảo vệ như `/admin/…`.
+    const target = localeRewriteTarget(context.url.pathname);
+    const effectivePath = target ?? context.url.pathname;
+    if (isAdminPath(effectivePath)) {
         const existing = context.cookies.get(CSRF_COOKIE)?.value;
         if (!SAFE_METHODS.has(context.request.method)) {
             if (!(await requestHasValidCsrf(context.request, existing))) {
@@ -85,7 +94,7 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
         }
     }
 
-    const res = await next();
+    const res = await (target === null ? next() : next(target + context.url.search));
 
     // Chi gan cho HTML. Tai nguyen tinh (`/_astro/*.css`, `*.js`) khong can CSP, va gan CSP cho
     // chung lam trinh duyet phai parse mot header dai o moi file.
@@ -106,7 +115,7 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 
     // Khu vuc admin khong duoc nam trong bat ky cache nao: mot proxy giu lai trang /admin la mot
     // nguoi dung khac doc duoc danh sach job va canh bao.
-    if (isAdminPath(context.url.pathname)) {
+    if (isAdminPath(effectivePath)) {
         res.headers.set('cache-control', 'no-store, no-cache, must-revalidate, private');
     }
 

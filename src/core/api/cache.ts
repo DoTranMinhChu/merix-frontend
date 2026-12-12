@@ -1,0 +1,42 @@
+/**
+ * Cache 60 s cho GET công khai ẩn danh (market-snapshot, market-series, forecasts, data-status…).
+ *
+ * KHÔNG được dùng cho request mang cookie phiên hay Authorization: khoá chỉ là `path`, nên một
+ * phản hồi theo người dùng sẽ bị trả cho người khác. Admin dùng `request`, không qua đây.
+ * Chỉ lưu `kind: 'ok'`; lỗi luôn được gọi lại. Các lần miss đồng thời cùng khoá dùng chung một
+ * lời gọi (không dồn dập backend); khi đầy thì bỏ mục cũ nhất theo thứ tự chèn của Map.
+ */
+import { apiGet, type FetchState } from './client';
+
+const MAX_ENTRIES = 500;
+const store = new Map<string, { at: number; value: FetchState<unknown> }>();
+const inflight = new Map<string, Promise<FetchState<unknown>>>();
+
+export function clearApiCache(): void {
+    store.clear();
+    inflight.clear();
+}
+
+export async function cachedApiGet<T>(
+    path: string,
+    opts: { timeoutMs: number; clientIp?: string; ttlMs?: number },
+): Promise<FetchState<T>> {
+    const ttl = opts.ttlMs ?? 60_000;
+    const hit = store.get(path);
+    if (hit && Date.now() - hit.at < ttl) return hit.value as FetchState<T>;
+    const pending = inflight.get(path);
+    if (pending) return pending as Promise<FetchState<T>>;
+
+    const call = apiGet<T>(path, opts.timeoutMs, opts.clientIp)
+        .then((value) => {
+            if (value.kind === 'ok') {
+                store.delete(path); // đưa khoá về cuối thứ tự chèn
+                if (store.size >= MAX_ENTRIES) store.delete(store.keys().next().value as string);
+                store.set(path, { at: Date.now(), value });
+            }
+            return value;
+        })
+        .finally(() => inflight.delete(path));
+    inflight.set(path, call);
+    return call;
+}
