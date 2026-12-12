@@ -321,6 +321,8 @@ export const vi = {
     'jobType.COMPUTE_FORECAST': 'Chạy dự báo cho toàn bộ engine × kỳ hạn',
     'jobType.EVALUATE_FORECAST': 'Đối chiếu dự báo đã đáo hạn với kết quả thật',
     'jobType.RUN_VALIDATION': 'Tổng hợp Brier / skill theo phiên bản mô hình',
+    'jobType.ARCHIVE_RAW_PAYLOADS':
+        'Lưu trữ ra file các tháng phản hồi thô cũ hơn 90 ngày rồi gỡ khỏi cơ sở dữ liệu',
 
     // ── Admin · trạng thái job ─────────────────────────────────────────────────────────────
     'jobStatus.PENDING': 'Đang chờ',

@@ -3922,7 +3922,8 @@
           "COMPUTE_FEATURE",
           "COMPUTE_FORECAST",
           "EVALUATE_FORECAST",
-          "RUN_VALIDATION"
+          "RUN_VALIDATION",
+          "ARCHIVE_RAW_PAYLOADS"
         ]
       },
       "LivenessBody": {

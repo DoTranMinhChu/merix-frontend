@@ -299,6 +299,8 @@ export const en: Catalog = {
     'jobType.COMPUTE_FORECAST': 'Run forecasts across every engine × horizon',
     'jobType.EVALUATE_FORECAST': 'Score matured forecasts against what happened',
     'jobType.RUN_VALIDATION': 'Aggregate Brier / skill per model version',
+    'jobType.ARCHIVE_RAW_PAYLOADS':
+        'Archive raw payload months older than 90 days to files and drop them',
 
     'jobStatus.PENDING': 'Pending',
     'jobStatus.RUNNING': 'Running',

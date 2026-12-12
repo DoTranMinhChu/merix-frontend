@@ -198,6 +198,7 @@ export const JOB_TYPES = [
     'COMPUTE_FORECAST',
     'EVALUATE_FORECAST',
     'RUN_VALIDATION',
+    'ARCHIVE_RAW_PAYLOADS',
 ] as const;
 
 export type JobType = (typeof JOB_TYPES)[number];
