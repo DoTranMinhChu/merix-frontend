@@ -27,6 +27,7 @@ const t = useTranslations(Astro.locals.locale);
 
 const token = readToken(Astro.cookies);
 if (!token) return Astro.redirect(loginUrl(Astro.url), 303);
+const caller = { token, clientIp: Astro.clientAddress };
 
 const params = Astro.url.searchParams;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -48,12 +49,12 @@ const query = (entries: Record<string, string>) => {
 };
 
 const [coverageRes, reconRes, newsRes] = await Promise.all([
-    adminGet<CoverageResponse>(`/api/v1/admin/coverage${query({ date: coverageDate })}`, token),
+    adminGet<CoverageResponse>(`/api/v1/admin/coverage${query({ date: coverageDate })}`, caller),
     adminGet<ReconciliationResponse>(
         `/api/v1/admin/reconciliation${query({ checkCode: check, date: reconDate })}`,
-        token,
+        caller,
     ),
-    adminGet<NewsResponse>(`/api/v1/admin/news${query({ limit: '50', ticker })}`, token),
+    adminGet<NewsResponse>(`/api/v1/admin/news${query({ limit: '50', ticker })}`, caller),
 ]);
 
 if ([coverageRes, reconRes, newsRes].some((r) => r.kind === 'error' && r.status === 401)) {

@@ -42,7 +42,7 @@ if (Astro.request.method === 'POST') {
     if (!submittedEmail || !password) {
         error = t('auth.bothRequired');
     } else {
-        const res = await login(submittedEmail, password);
+        const res = await login(submittedEmail, password, Astro.clientAddress);
         if (res.kind === 'ok') {
             saveSession(Astro.cookies, isSecureRequest(Astro.request, Astro.url), res.data);
             // 303 de lan F5 sau do khong gui lai mat khau.

@@ -65,6 +65,13 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
     // của trang chạy, nên không trang admin nào quên được việc kiểm.
     // Mọi kiểm tra theo đường dẫn chạy trên đích rewrite, để `/en/admin/…` được bảo vệ như `/admin/…`.
     const target = localeRewriteTarget(context.url.pathname);
+    // `/en//evil.test/admin` rewrite thành `//evil.test/admin`, một URL khác host: chặn trước mọi thứ.
+    if (target && /^\/[/\\]/.test(target)) {
+        return new Response('Not found.', {
+            status: 404,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+        });
+    }
     const effectivePath = target ?? context.url.pathname;
     if (isAdminPath(effectivePath)) {
         const existing = context.cookies.get(CSRF_COOKIE)?.value;

@@ -1,8 +1,8 @@
-# ⚠ CHUA KIEM CHUNG BANG CACH CHAY: may dev khong co Docker (docs/DECISIONS.md ADR-018).
-# Cac thu KIEM DUOC bang mat da doi chieu voi repo:
-#   - `dist/server/entry.mjs` la duong dan that sau `npm run build` (adapter node mode standalone)
-#   - `package.json` co `"type": "module"`, nen `node ./server.mjs` (nap `./dist/server/entry.mjs`) chay dung
-#   - adapter node doc HOST/PORT, va docker-compose.yml dat ca hai
+# ⚠ CHƯA KIỂM CHỨNG BẰNG CÁCH CHẠY: máy dev không có Docker (docs/DECISIONS.md ADR-018).
+# Các thứ KIỂM ĐƯỢC bằng mắt đã đối chiếu với repo:
+#   - `dist/server/entry.mjs` là đường dẫn thật sau `npm run build` (adapter node mode standalone)
+#   - `package.json` có `"type": "module"`, nên `node ./server.mjs` (nạp `./dist/server/entry.mjs`) chạy đúng
+#   - adapter node đọc HOST/PORT, và docker-compose.yml đặt cả hai
 
 # syntax=docker/dockerfile:1.7
 FROM node:22-slim AS builder

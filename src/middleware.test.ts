@@ -210,6 +210,15 @@ describe('localeRewriteTarget', () => {
         expect(localeRewriteTarget('/')).toBeNull();
         expect(localeRewriteTarget('/asset/VCB')).toBeNull();
         expect(localeRewriteTarget('/english')).toBeNull();
+        // Hàm thuần không lọc; `onRequest` mới là chỗ chặn (test dưới).
+        expect(localeRewriteTarget('/en//evil.test/admin')).toBe('//evil.test/admin');
+    });
+
+    it.each(['GET', 'POST'])('rejects %s to a protocol-relative rewrite target', async (method) => {
+        const { res, reached } = await run(ctx('/en//evil.test/admin', { method }));
+        expect(res.status).toBe(404);
+        expect(res.headers.get('cache-control')).toContain('no-store');
+        expect(reached).toBe(false);
     });
 });
 

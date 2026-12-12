@@ -37,6 +37,7 @@ const t = useTranslations(Astro.locals.locale);
 
 const token = readToken(Astro.cookies);
 if (!token) return Astro.redirect(loginUrl(Astro.url), 303);
+const caller = { token, clientIp: Astro.clientAddress };
 
 let notice: { ok: boolean; text: string } | null = null;
 /** Bước xác nhận: công tắc đổi nguồn của mọi lần đọc giá điều chỉnh, nên không đổi ngay ở lần bấm đầu. */
@@ -57,7 +58,7 @@ if (Astro.request.method === 'POST') {
     } else {
         const patched = await adminPatch<DataSource>(
             `/api/v1/admin/data-sources/${sourceId}`,
-            token,
+            caller,
             { servesAdjustedReads: value === 'true' },
         );
         if (patched.kind === 'error' && patched.status === 401) {
@@ -79,8 +80,8 @@ if (Astro.request.method === 'POST') {
 }
 
 const [res, healthRes] = await Promise.all([
-    adminGet<Page<DataSource>>('/api/v1/admin/data-sources?limit=50&sort=priority:asc', token),
-    adminGet<SourceRouteHealth[]>('/api/v1/admin/source-health', token),
+    adminGet<Page<DataSource>>('/api/v1/admin/data-sources?limit=50&sort=priority:asc', caller),
+    adminGet<SourceRouteHealth[]>('/api/v1/admin/source-health', caller),
 ]);
 
 if (

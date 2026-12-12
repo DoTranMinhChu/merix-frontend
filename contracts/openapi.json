@@ -71,7 +71,7 @@
           {
             "name": "filter",
             "in": "query",
-            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `severity`, `code`, `message`, `acknowledgedAt`.",
+            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `severity`, `needsAttention`, `code`, `acknowledgedAt`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -824,24 +824,6 @@
             "name": "filter",
             "in": "query",
             "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `jobType`, `status`.",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "search",
-            "in": "query",
-            "description": "Case-insensitive substring search.",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "searchFields",
-            "in": "query",
-            "description": "Narrow the search to these columns. Allowed: `jobType`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -2688,6 +2670,7 @@
         "required": [
           "alertId",
           "severity",
+          "needsAttention",
           "code",
           "message",
           "createdAt"
@@ -2736,6 +2719,10 @@
           },
           "message": {
             "type": "string"
+          },
+          "needsAttention": {
+            "type": "boolean",
+            "description": "`severity` is CRITICAL, ERROR or WARNING (a stored generated column). The admin page\nfilters on it with `acknowledgedAt:isNull`: `alert_open_attention_idx` reads that set\nin page order, where `severity:in:...` would walk past every open INFO alert."
           },
           "severity": {
             "type": "string"

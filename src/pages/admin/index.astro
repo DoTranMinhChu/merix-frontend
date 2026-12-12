@@ -33,6 +33,7 @@ const t = useTranslations(Astro.locals.locale);
 
 const token = readToken(Astro.cookies);
 if (!token) return Astro.redirect(loginUrl(Astro.url), 303);
+const caller = { token, clientIp: Astro.clientAddress };
 
 let notice: { ok: boolean; text: string } | null = null;
 
@@ -64,7 +65,7 @@ if (Astro.request.method === 'POST') {
 
             const res = await adminPost<{ acknowledged: number }>(
                 '/api/v1/admin/alerts/acknowledge',
-                token,
+                caller,
                 body,
             );
             notice =
@@ -92,7 +93,7 @@ if (Astro.request.method === 'POST') {
                 jobType: string;
                 idempotencyKey: string;
                 created: boolean;
-            }>('/api/v1/admin/job-runs', token, { jobType, params: {} });
+            }>('/api/v1/admin/job-runs', caller, { jobType, params: {} });
 
             if (res.kind === 'ok') {
                 notice = res.data.created
@@ -120,25 +121,26 @@ if (Astro.request.method === 'POST') {
  * `WARNING` nằm ngoài cửa sổ đó. Một trang vận hành nói "mọi thứ ổn" trong khi không ổn là đúng
  * cái hỏng mà dự án này tồn tại để chống.
  *
- * Nên bây giờ: lọc `acknowledgedAt:isNull` + `severity:in:...` ở server. Tổng số theo mức (cả
- * `INFO` không hiện) đọc từ `open-counts`, số chính xác mà backend giữ lúc ghi, thay vì
- * `withTotal` đếm lại cả tập mỗi lần tải trang.
+ * Nên bây giờ: lọc `acknowledgedAt:isNull` + `needsAttention:eq:true` (CRITICAL, ERROR, WARNING)
+ * ở server. Không dùng `severity:in:...`: backend không đọc được danh sách mức theo thứ tự thời
+ * gian từ chỉ mục, nên phải đi qua mọi cảnh báo `INFO` chưa xác nhận; `needsAttention` là cột
+ * sinh sẵn có chỉ mục riêng. Tổng số theo mức (cả `INFO` không hiện) đọc từ `open-counts`, số
+ * chính xác mà backend giữ lúc ghi, thay vì `withTotal` đếm lại cả tập mỗi lần tải trang.
  */
-const SEVERE = 'CRITICAL,ERROR,WARNING';
+const SEVERE = 'filter=needsAttention:eq:true';
 // `isNull` camelCase theo ADR-019, giống mọi tên khác trong query string.
 const UNHANDLED = 'filter=acknowledgedAt:isNull';
 
 const [jobRes, alertRes, countsRes] = await Promise.all([
     adminGet<Page<JobRun>>(
         '/api/v1/admin/job-runs?limit=25&sort=requestedAt:desc&withTotal=true',
-        token,
+        caller,
     ),
     adminGet<Page<Alert>>(
-        `/api/v1/admin/alerts?${UNHANDLED}&filter=severity:in:${SEVERE}` +
-            '&limit=25&sort=createdAt:desc',
-        token,
+        `/api/v1/admin/alerts?${UNHANDLED}&${SEVERE}&limit=25&sort=createdAt:desc`,
+        caller,
     ),
-    getOpenAlertCounts(token),
+    getOpenAlertCounts(caller),
 ]);
 
 // Token het han giua phien: xoa cookie roi bat dang nhap lai, thay vi hien mot trang trong.

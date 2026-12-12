@@ -23,6 +23,7 @@ const t = useTranslations(Astro.locals.locale);
 
 const token = readToken(Astro.cookies);
 if (!token) return Astro.redirect(loginUrl(Astro.url), 303);
+const caller = { token, clientIp: Astro.clientAddress };
 
 const selfId = tokenSubject(token);
 let notice: { ok: boolean; text: string } | null = null;
@@ -36,7 +37,7 @@ if (Astro.request.method === 'POST') {
     if (!/^\d{1,18}$/.test(userId) || !(USER_ROLES as readonly string[]).includes(role)) {
         notice = { ok: false, text: t('admin.users.invalid') };
     } else {
-        const patched = await adminPatch<null>(`/api/v1/admin/user-roles/${userId}`, token, {
+        const patched = await adminPatch<null>(`/api/v1/admin/user-roles/${userId}`, caller, {
             role,
         });
         if (patched.kind === 'error' && patched.status === 401) {
@@ -57,7 +58,7 @@ if (Astro.request.method === 'POST') {
     }
 }
 
-const res = await adminGet<Page<AdminUser>>('/api/v1/admin/users?limit=100&sort=email:asc', token);
+const res = await adminGet<Page<AdminUser>>('/api/v1/admin/users?limit=100&sort=email:asc', caller);
 if (res.kind === 'error' && res.status === 401) {
     clearSession(Astro.cookies);
     return Astro.redirect(loginUrl(Astro.url), 303);

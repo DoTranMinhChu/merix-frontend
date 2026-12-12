@@ -51,6 +51,8 @@ export interface JobRun {
 export interface Alert {
     alertId: number;
     severity: string;
+    /** CRITICAL, ERROR hoặc WARNING: cột sinh từ `severity`. */
+    needsAttention: boolean;
     code: string;
     message: string;
     assetId: number | null;

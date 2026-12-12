@@ -24,13 +24,14 @@ const t = useTranslations(Astro.locals.locale);
 
 const token = readToken(Astro.cookies);
 if (!token) return Astro.redirect(loginUrl(Astro.url), 303);
+const caller = { token, clientIp: Astro.clientAddress };
 
 const [runRes, mvRes] = await Promise.all([
     adminGet<Page<ValidationRun>>(
         '/api/v1/admin/validation-runs?limit=100&sort=createdAt:desc',
-        token,
+        caller,
     ),
-    adminGet<Page<ModelVersion>>('/api/v1/model-versions?limit=200&sort=code:asc', token),
+    adminGet<Page<ModelVersion>>('/api/v1/model-versions?limit=200&sort=code:asc', caller),
 ]);
 
 if (runRes.kind === 'error' && runRes.status === 401) {
