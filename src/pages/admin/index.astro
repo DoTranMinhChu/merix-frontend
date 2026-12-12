@@ -14,6 +14,7 @@ import CsrfField from '@modules/admin/CsrfField.astro';
 import {
     adminGet,
     adminPost,
+    getOpenAlertCounts,
     jobTypeDescription,
     JOB_TYPES,
     type Alert,
@@ -112,35 +113,32 @@ if (Astro.request.method === 'POST') {
 }
 
 /**
- * Canh bao duoc hoi theo MUC, khong phai theo thoi gian.
+ * Cảnh báo được hỏi theo MỨC, không phải theo thời gian.
  *
- * Lan dau trang nay goi `?limit=20&sort=createdAt:desc` roi tu loc phia client. Do tren du lieu
- * that: 20 dong moi nhat toan `INFO`, trang bao "20/20 canh bao", trong khi 137 canh bao
- * `WARNING` nam ngoai cua so do. Mot trang van hanh noi "moi thu on" trong khi khong on la dung
- * cai hong ma du an nay ton tai de chong.
+ * Lần đầu trang này gọi `?limit=20&sort=createdAt:desc` rồi tự lọc phía client. Đo trên dữ liệu
+ * thật: 20 dòng mới nhất toàn `INFO`, trang báo "20/20 cảnh báo", trong khi 137 cảnh báo
+ * `WARNING` nằm ngoài cửa sổ đó. Một trang vận hành nói "mọi thứ ổn" trong khi không ổn là đúng
+ * cái hỏng mà dự án này tồn tại để chống.
  *
- * Nen bay gio: loc `acknowledgedAt:isnull` + `severity:in:...` o server, va dem `INFO` rieng de
- * noi ra con bao nhieu dong khong hien.
+ * Nên bây giờ: lọc `acknowledgedAt:isNull` + `severity:in:...` ở server. Tổng số theo mức (cả
+ * `INFO` không hiện) đọc từ `open-counts`, số chính xác mà backend giữ lúc ghi, thay vì
+ * `withTotal` đếm lại cả tập mỗi lần tải trang.
  */
 const SEVERE = 'CRITICAL,ERROR,WARNING';
 // `isNull` camelCase theo ADR-019, giống mọi tên khác trong query string.
 const UNHANDLED = 'filter=acknowledgedAt:isNull';
 
-const [jobRes, alertRes, infoRes] = await Promise.all([
+const [jobRes, alertRes, countsRes] = await Promise.all([
     adminGet<Page<JobRun>>(
         '/api/v1/admin/job-runs?limit=25&sort=requestedAt:desc&withTotal=true',
         token,
     ),
     adminGet<Page<Alert>>(
         `/api/v1/admin/alerts?${UNHANDLED}&filter=severity:in:${SEVERE}` +
-            '&limit=25&sort=createdAt:desc&withTotal=true',
+            '&limit=25&sort=createdAt:desc',
         token,
     ),
-    // `limit=1` vi chi can con so: `withTotal` dem toan bo tap khop filter, khong chi trang nay.
-    adminGet<Page<Alert>>(
-        `/api/v1/admin/alerts?${UNHANDLED}&filter=severity:eq:INFO&limit=1&withTotal=true`,
-        token,
-    ),
+    getOpenAlertCounts(token),
 ]);
 
 // Token het han giua phien: xoa cookie roi bat dang nhap lai, thay vi hien mot trang trong.
@@ -157,8 +155,9 @@ const jobs = jobRes.kind === 'ok' ? jobRes.data.edges.map((e) => e.node) : [];
 /** Cảnh báo nghiêm trọng chưa xử lý — đã lọc ở server, không lọc lại ở đây. */
 const severeAlerts = alertRes.kind === 'ok' ? alertRes.data.edges.map((e) => e.node) : [];
 /** Tổng số, kể cả phần không nằm trong 25 dòng đầu. `null` khi backend không đếm được. */
-const severeTotal = alertRes.kind === 'ok' ? alertRes.data.pageInfo.totalCount : null;
-const infoTotal = infoRes.kind === 'ok' ? infoRes.data.pageInfo.totalCount : null;
+const counts = countsRes.kind === 'ok' ? countsRes.data : null;
+const severeTotal = counts ? counts.CRITICAL + counts.ERROR + counts.WARNING : null;
+const infoTotal = counts ? counts.INFO : null;
 
 const jobTotal = jobRes.kind === 'ok' ? jobRes.data.pageInfo.totalCount : null;
 const jobTotalIsEstimate = jobRes.kind === 'ok' && jobRes.data.pageInfo.totalIsEstimate === true;

@@ -28,6 +28,7 @@ import {
 } from './admin-types';
 import { useTranslations } from '@core/i18n';
 import { safeRedirectPath, isSameOrigin, tokenSubject } from './session';
+import { OPEN_ALERT_COUNTS_PATH } from './admin';
 
 const OPENAPI = join(import.meta.dirname, '../../../contracts/openapi.json');
 
@@ -97,6 +98,17 @@ describe('JOB_TYPES', () => {
 
     it('dùng SCREAMING_SNAKE theo ADR-019', () => {
         for (const t of JOB_TYPES) expect(t).toMatch(/^[A-Z][A-Z_]*$/);
+    });
+});
+
+describe('OpenAlertCounts', () => {
+    it('đường open-counts có trong hợp đồng và trả một map số', () => {
+        const doc = JSON.parse(readFileSync(OPENAPI, 'utf8'));
+        const get = doc.paths[OPEN_ALERT_COUNTS_PATH]?.get;
+        if (!get) throw new Error('thiếu GET open-counts (chạy: npm run gen:contract)');
+        const schema = get.responses['200'].content['application/json'].schema;
+        expect(schema.type).toBe('object');
+        expect(schema.additionalProperties.type).toBe('integer');
     });
 });
 

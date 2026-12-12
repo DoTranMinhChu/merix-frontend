@@ -17,13 +17,20 @@
  * tham số cho `request` của `client.ts` (ADR-035).
  */
 import { request, type FetchState } from './client';
-import type { TokenPair } from './admin-types';
+import type { OpenAlertCounts, TokenPair } from './admin-types';
 
 export * from './admin-types';
 
 /** GET có token. */
 export function adminGet<T>(path: string, token: string, timeoutMs = 8000): Promise<FetchState<T>> {
     return request<T>(path, { token, timeoutMs });
+}
+
+export const OPEN_ALERT_COUNTS_PATH = '/api/v1/admin/alerts/open-counts';
+
+/** Số cảnh báo chưa xác nhận theo mức (xem {@link OpenAlertCounts}). */
+export function getOpenAlertCounts(token: string): Promise<FetchState<OpenAlertCounts>> {
+    return adminGet<OpenAlertCounts>(OPEN_ALERT_COUNTS_PATH, token);
 }
 
 /** POST có token. */

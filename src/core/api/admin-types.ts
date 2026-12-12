@@ -59,6 +59,12 @@ export interface Alert {
     acknowledgedAt: string | null;
 }
 
+/**
+ * `GET /api/v1/admin/alerts/open-counts`: cảnh báo chưa xác nhận theo mức, luôn đủ bốn khoá.
+ * Số chính xác — backend giữ nó lúc ghi, không đếm lại mỗi lần tải trang.
+ */
+export type OpenAlertCounts = Record<'INFO' | 'WARNING' | 'ERROR' | 'CRITICAL', number>;
+
 export interface ValidationRun {
     validationRunId: number;
     modelVersionId: number;
