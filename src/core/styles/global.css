@@ -1,26 +1,36 @@
 @import 'tailwindcss';
 
+/*
+ * Bảng màu bảng giao dịch nền tối (thiết kế §5.1). Màu giá theo quy ước bảng giá Việt Nam:
+ * xanh lá tăng, đỏ giảm, vàng tham chiếu, tím trần, xanh lơ sàn. Mọi màu chữ đạt 4,5:1 trên
+ * `surface` và `panel` — `a11y.test.ts` đọc thẳng từ đây.
+ */
 @theme {
-    --color-surface: #0d1117;
-    --color-panel: #141b24;
-    --color-line: #25303c;
-    --color-ink: #edf1f6;
-    --color-muted: #a3b2c3;
-    --color-up: #69e6be;
-    --color-notup: #ed919e;
-    --color-warn: #d9bd82;
+    --color-surface: #0a0d13;
+    --color-panel: #121621;
+    --color-panel2: #171c28;
+    --color-line: #232a38;
+    --color-ink: #e6e9ef;
+    --color-muted: #8e97ab;
+    --color-up: #16c784;
+    --color-notup: #f0435b;
+    --color-ref: #f2b705;
+    --color-ceil: #c77dff;
+    --color-floor: #22c7e5;
+    --color-accent: #3d8bfd;
+    --color-warn: #f2b705;
 
     /*
    * Viền của THÀNH PHẦN TƯƠNG TÁC — input, select, nút viền.
    *
-   * Khác `--color-line` (viền trang trí, 1,33:1 trên panel) vì WCAG 1.4.11 đòi **3:1** cho
+   * Khác `--color-line` (viền trang trí, 1,26:1 trên panel) vì WCAG 1.4.11 đòi **3:1** cho
    * ranh giới của một thành phần giao diện: với một ô nhập, cái viền là thứ duy nhất cho biết
-   * ô đó ở đâu. Đo được: `#718590` cho 3,39:1 trên panel và 3,74:1 trên surface.
+   * ô đó ở đâu. Đo được: `#5f6a7e` cho 3,31:1 trên panel và 3,56:1 trên surface.
    *
    * `--color-line` giữ nguyên cho đường kẻ bảng và vách ngăn — chúng trang trí, bỏ đi vẫn đọc
    * được nội dung, nên 3:1 không áp dụng.
    */
-    --color-control: #718590;
+    --color-control: #5f6a7e;
 }
 
 :root {
@@ -30,6 +40,48 @@
 body {
     background: var(--color-surface);
     color: var(--color-ink);
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+    /* Số thẳng cột: giá và phần trăm trong bảng không nhảy ngang khi đổi chữ số. */
+    font-variant-numeric: tabular-nums;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* Khung số liệu: `.pn` là khung, `.ph` đầu khung, `.pb` thân khung. */
+.pn {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+}
+
+.ph {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--color-line);
+}
+
+.ph h2 {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.pb {
+    flex: 1;
+    min-height: 0;
+    padding: 10px 12px;
 }
 
 /*

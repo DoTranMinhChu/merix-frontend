@@ -215,16 +215,23 @@ describe('tương phản màu WCAG', () => {
     const surface = mau('surface');
     const panel = mau('panel');
 
-    it.each([['ink'], ['muted'], ['up'], ['notup'], ['warn']])(
-        'màu chữ %s đạt AA 4.5:1 trên cả hai nền',
-        (ten) => {
-            const c = mau(ten);
-            const xau = Math.min(ratio(c, surface), ratio(c, panel));
-            expect(xau, `--color-${ten} = ${c} chỉ đạt ${xau.toFixed(2)}:1`).toBeGreaterThanOrEqual(
-                4.5,
-            );
-        },
-    );
+    it.each([
+        ['ink'],
+        ['muted'],
+        ['up'],
+        ['notup'],
+        ['ref'],
+        ['ceil'],
+        ['floor'],
+        ['accent'],
+        ['warn'],
+    ])('màu chữ %s đạt AA 4.5:1 trên cả hai nền', (ten) => {
+        const c = mau(ten);
+        const xau = Math.min(ratio(c, surface), ratio(c, panel));
+        expect(xau, `--color-${ten} = ${c} chỉ đạt ${xau.toFixed(2)}:1`).toBeGreaterThanOrEqual(
+            4.5,
+        );
+    });
 
     it('màu viền của ô nhập đạt 3:1 cho thành phần giao diện', () => {
         const c = mau('control');

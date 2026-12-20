@@ -24,7 +24,7 @@ const { Content } = await render(entry);
 const { title, description, eyebrow, heading, lede, backLink } = entry.data;
 ---
 
-<PublicLayout title={title} description={description}>
+<PublicLayout title={title} description={description} active="method">
     <header class="public-intro">
         <div class="eyebrow">{eyebrow}</div>
         <h1>{heading}</h1>

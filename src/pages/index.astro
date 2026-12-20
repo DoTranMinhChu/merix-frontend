@@ -68,7 +68,12 @@ const disclaimer =
           : t('common.notAdvice');
 ---
 
-<PublicLayout title={t('home.title')} description={t('home.metaDescription')}>
+<PublicLayout
+    title={t('home.title')}
+    description={t('home.metaDescription')}
+    dataThrough={status.kind === 'ok' ? status.data.latestTradingDate : null}
+    active={Astro.url.searchParams.get('view') === 'watchlist' ? 'watchlist' : 'market'}
+>
     <div id="workspace-data" data-initial={JSON.stringify(state)}>
         <div class="page-heading public-intro">
             <div>

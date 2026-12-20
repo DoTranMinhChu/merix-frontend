@@ -9,40 +9,22 @@ import type { Catalog } from './vi';
 
 export const en: Catalog = {
     'nav.skipToContent': 'Skip to main content',
-    'nav.navigation': 'Navigation',
     'nav.mainNavigation': 'Main navigation',
-    'nav.openNavigation': 'Open navigation',
-    'nav.overview': 'Overview',
-    'nav.exploreMarket': 'Explore the market',
-    'nav.sectorAnalysis': 'Sector analysis',
-    'nav.watchlist': 'Watchlist',
-    'nav.methodology': 'Methodology',
-    'nav.administration': 'Administration',
-    'nav.analysisWorkspace': 'Analysis workspace',
-    'nav.analysisWorkspaceLabel': 'ANALYSIS WORKSPACE',
-    'nav.researchLabel': 'RESEARCH',
-    'nav.researchWorkspace': 'Research workspace',
-    'nav.vietnamMarket': 'Vietnam market',
-    'nav.personalWorkspace': 'Personal workspace',
-    'nav.trackedOnThisDevice': 'Tracked on this device',
     'nav.brandHome': (app: string) => `${app} — Overview`,
+
+    'shell.market': 'Market',
+    'shell.watchlist': 'Watchlist',
+    'shell.method': (app: string) => `How ${app} forecasts`,
+    'shell.dataThrough': 'Data through',
 
     'search.placeholder': 'Search ticker or company name…',
     'search.labelStock': 'Search stocks',
-    'search.submit': 'Search',
 
     'theme.toggleLabel': 'Switch between light and dark theme',
-    'theme.toggleTitle': 'Switch light / dark theme',
-
-    'promo.behindEveryProbability': 'Behind every probability',
-    'promo.isAMethod': 'there is a method.',
-    'promo.learnMore': 'Learn about the model, the data, and the limits of these results.',
-    'promo.learnModel': 'Learn about the model',
 
     'common.notAdvice': 'Research information, not investment advice.',
     'common.notAvailable': 'not available',
     'common.emptyValue': '—',
-    'common.tagline': 'Probability, with perspective.',
 
     'home.dataStale': 'Data is stale.',
     'home.dataStatus': 'Data status',

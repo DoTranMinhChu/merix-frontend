@@ -1,0 +1,251 @@
+/*
+ * Thành phần của trang công khai kiểu bảng giao dịch, chuyển từ bản mẫu đã duyệt
+ * (`deep-analys/plans/ui-redesign-mockup/common.css`). Chỉ `PublicLayout` nạp file này;
+ * trang quản trị vẫn dùng `workspace.css`. Khung `.pn/.ph/.pb` và bảng màu nằm ở `global.css`.
+ */
+
+/* ── Thanh trên ──────────────────────────────────────────────────────────────────────────── */
+.top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-height: 48px;
+    padding: 6px 12px;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-line);
+}
+
+.logo {
+    display: flex;
+    align-items: center;
+    margin-right: 14px;
+}
+
+.tabs-top {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.tabs-top a {
+    padding: 7px 12px;
+    border-radius: 6px;
+    color: var(--color-muted);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.tabs-top a:hover,
+.tabs-top a[aria-current='page'] {
+    color: var(--color-ink);
+}
+
+.tabs-top a[aria-current='page'] {
+    background: var(--color-panel2);
+}
+
+.tabs-top .count {
+    margin-left: 6px;
+    color: var(--color-muted);
+    font-size: 12px;
+}
+
+.top .sp {
+    flex: 1;
+}
+
+.search {
+    position: relative;
+    width: 240px;
+}
+
+.search input {
+    width: 100%;
+    height: 32px;
+    padding: 0 10px 0 30px;
+    border: 1px solid var(--color-control);
+    border-radius: 6px;
+    background: var(--color-panel);
+    color: var(--color-ink);
+}
+
+.search input::placeholder {
+    color: var(--color-muted);
+}
+
+.search svg {
+    position: absolute;
+    top: 9px;
+    left: 10px;
+    color: var(--color-muted);
+    pointer-events: none;
+}
+
+.clock {
+    padding-left: 12px;
+    color: var(--color-muted);
+    font-size: 12px;
+}
+
+.clock b {
+    color: var(--color-ink);
+    font-weight: 600;
+}
+
+/* ── Lưới khung và chân trang ────────────────────────────────────────────────────────────── */
+.board {
+    display: grid;
+    gap: 6px;
+    padding: 6px;
+}
+
+.foot {
+    padding: 10px 12px;
+    border-top: 1px solid var(--color-line);
+    color: var(--color-muted);
+    font-size: 12px;
+}
+
+.ph .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--color-accent);
+}
+
+.ph .r {
+    margin-left: auto;
+}
+
+/* ── Màu giá theo quy ước bảng giá ───────────────────────────────────────────────────────── */
+.up {
+    color: var(--color-up);
+}
+.down {
+    color: var(--color-notup);
+}
+.ref {
+    color: var(--color-ref);
+}
+.ceil {
+    color: var(--color-ceil);
+}
+.floor {
+    color: var(--color-floor);
+}
+.mute {
+    color: var(--color-muted);
+}
+
+/* ── Nút chọn, vạch đo, nhãn ─────────────────────────────────────────────────────────────── */
+.chip {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 9px;
+    border: 1px solid var(--color-control);
+    border-radius: 4px;
+    background: var(--color-panel2);
+    color: var(--color-ink);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 25%, var(--color-panel));
+}
+
+.seg {
+    display: inline-flex;
+    gap: 2px;
+    vertical-align: middle;
+}
+
+.seg i {
+    width: 5px;
+    height: 12px;
+    border-radius: 1px;
+    background: var(--color-line);
+}
+
+.seg i.on {
+    background: var(--color-accent);
+}
+
+.tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.tag-test {
+    background: color-mix(in srgb, var(--color-warn) 18%, var(--color-panel));
+    color: var(--color-warn);
+}
+
+.tag-none {
+    background: var(--color-line);
+    color: var(--color-ink);
+}
+
+/* ── Bảng trong khung: cuộn ngang khi hẹp ────────────────────────────────────────────────── */
+.pn .scroll {
+    overflow-x: auto;
+}
+
+.pn table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.pn th {
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-panel);
+    color: var(--color-muted);
+    font-size: 11.5px;
+    font-weight: 500;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.pn td {
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--color-line);
+    text-align: right;
+    white-space: nowrap;
+}
+
+.pn th:first-child,
+.pn td:first-child,
+.pn .l {
+    text-align: left;
+}
+
+.pn tr:hover td {
+    background: var(--color-panel2);
+}
+
+.tick {
+    font-weight: 700;
+}
+
+@media (max-width: 1180px) {
+    .board {
+        grid-template-columns: 1fr !important;
+        grid-template-areas: none !important;
+    }
+
+    .board > * {
+        grid-area: auto !important;
+    }
+
+    .search {
+        flex: 1 1 100%;
+        width: auto;
+    }
+}

@@ -34,9 +34,10 @@ const HSTS = 'max-age=63072000; includeSubDomains';
 const CSP = [
     "default-src 'self'",
     "script-src 'self'",
-    "style-src 'self' 'unsafe-inline'",
+    // Phông Inter nạp từ Google Fonts (thiết kế §5.1): CSS ở googleapis, file phông ở gstatic.
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data:",
-    "font-src 'self'",
+    "font-src 'self' https://fonts.gstatic.com",
     // Trinh duyet KHONG goi backend truc tiep: moi lan goi API deu qua SSR. Nen `connect-src`
     // chi can `'self'`, va dieu do cung co nghia BACKEND_URL khong bao gio lo ra client.
     "connect-src 'self'",

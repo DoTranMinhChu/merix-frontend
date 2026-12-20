@@ -3,10 +3,14 @@ import { clientTranslations } from '@core/i18n';
 
 const t = clientTranslations();
 const root = document.documentElement;
-try {
-    root.classList.toggle('light', localStorage.getItem('merix-theme') === 'light');
-} catch {
-    /* Defaults remain usable when storage is disabled. */
+// Chỉ trang quản trị còn nút đổi giao diện; trang công khai luôn nền tối (thiết kế §2).
+const toggles = document.querySelectorAll('[data-theme-toggle]');
+if (toggles.length) {
+    try {
+        root.classList.toggle('light', localStorage.getItem('merix-theme') === 'light');
+    } catch {
+        /* Defaults remain usable when storage is disabled. */
+    }
 }
 function count() {
     let saved: string[] = [];
@@ -20,7 +24,7 @@ function count() {
 count();
 window.addEventListener('merix-watchlist', count);
 window.addEventListener('storage', count);
-document.querySelectorAll('[data-theme-toggle]').forEach((button) =>
+toggles.forEach((button) =>
     button.addEventListener('click', () => {
         const light = root.classList.toggle('light');
         try {
@@ -32,26 +36,7 @@ document.querySelectorAll('[data-theme-toggle]').forEach((button) =>
         );
     }),
 );
-const menu = document.querySelector<HTMLButtonElement>('#menu-toggle');
-const sidebar = document.querySelector<HTMLElement>('#app-sidebar');
-function closeMenu() {
-    sidebar?.classList.remove('open');
-    menu?.setAttribute('aria-expanded', 'false');
-}
-menu?.addEventListener('click', () => {
-    const open = sidebar?.classList.toggle('open') ?? false;
-    menu.setAttribute('aria-expanded', String(open));
-});
-document.addEventListener('click', (event) => {
-    const el = event.target as Element;
-    if (!el.closest('#app-sidebar') && !el.closest('#menu-toggle')) closeMenu();
-});
-sidebar?.querySelectorAll('a').forEach((a) => a.addEventListener('click', closeMenu));
 document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-        closeMenu();
-        menu?.focus();
-    }
     if (
         event.key === '/' &&
         !(event.target instanceof HTMLInputElement) &&

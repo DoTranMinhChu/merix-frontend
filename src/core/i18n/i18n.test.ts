@@ -197,13 +197,10 @@ describe('không gõ cứng chuỗi hiển thị trong trang', () => {
      *
      * Đây là chỗ người ngoài tổ chức đọc, và là chỗ bản tiếng Anh phải đúng ngay ngày đầu. Không
      * có ngoại lệ nào ở đây.
-     *
-     * `wireframe` nằm ngoài: nó là bản phác dùng lúc thiết kế, không phục vụ ai.
      */
     it('trang công khai và layout: không một chữ hiển thị nào gõ thẳng', () => {
         const scope = [...pages, ...layouts].filter(
             (f) =>
-                !f.path.includes('wireframe') &&
                 !f.path.includes('pages/admin/') &&
                 // Văn xuôi dài — xem ghi chú ở test cuối describe này.
                 !f.path.endsWith('pages/methodology.astro'),

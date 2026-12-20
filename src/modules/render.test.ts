@@ -29,6 +29,8 @@ import ValidationBanner from './forecast/ValidationBanner.astro';
 import StockRows from './workspace/StockRows.astro';
 import PriceChart from './workspace/PriceChart.astro';
 import JobTable from './admin/JobTable.astro';
+import PublicLayout from '../layouts/PublicLayout.astro';
+import AdminLayout from '../layouts/AdminLayout.astro';
 import type { HorizonForecast } from '@core/api/types';
 import type { MarketAsset, MarketSeries } from '@core/api/market';
 import type { JobRun } from '@core/api/admin';
@@ -145,6 +147,12 @@ const CASES = [
     ],
     ['StockRows', StockRows, { items: [asset()] }],
     ['JobTable', JobTable, { jobs: [jobRun()] }],
+    [
+        'PublicLayout',
+        PublicLayout,
+        { title: 'FPT', dataThrough: '2026-01-15', active: 'watchlist' },
+    ],
+    ['AdminLayout', AdminLayout, { title: 'FPT' }],
 ] as const;
 
 describe('component .astro render được, ở cả hai locale', () => {
@@ -184,6 +192,26 @@ describe('component .astro render được, ở cả hai locale', () => {
             }
         });
     }
+});
+
+describe('khung trang công khai', () => {
+    it('thanh trên có ô tìm kiếm, tab đang mở và ngày dữ liệu; không còn thanh bên', async () => {
+        const html = await render(
+            PublicLayout,
+            { title: 'FPT', dataThrough: '2026-01-15', active: 'watchlist' },
+            'vi',
+        );
+        expect(html).toContain('id="global-search"');
+        expect(html).toMatch(/href="\/\?view=watchlist"[^>]*aria-current="page"/);
+        expect((html.match(/aria-current=/g) ?? []).length).toBe(1);
+        expect(html).toContain('id="main-content"');
+        expect(html).toContain('id="app-toast"');
+        expect(html).toContain('data-watch-count');
+        expect(html).toContain('2026');
+        expect(html).not.toContain('app-sidebar');
+        expect(html).not.toContain('data-theme-toggle');
+        expect(html).not.toContain('href="/admin"');
+    });
 });
 
 describe('bằng chứng đi cùng con số, trong HTML thật', () => {

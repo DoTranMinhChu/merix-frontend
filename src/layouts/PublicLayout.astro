@@ -1,36 +1,35 @@
 ---
+/**
+ * Khung trang công khai kiểu bảng giao dịch (thiết kế §5.2): một thanh trên cao 48px thay cho
+ * thanh bên. `workspace.css` còn nạp vì thân trang cũ vẫn dùng lớp của nó cho tới khi các trang
+ * được dựng lại trên `terminal.css`.
+ */
 import '@core/styles/global.css';
 import '@core/styles/workspace.css';
+import '@core/styles/terminal.css';
 import { useTranslations } from '@core/i18n';
+import { formatDate } from '@core/i18n/format';
 import Meta from '@modules/workspace/Meta.astro';
-import Icon from '@modules/workspace/Icon.astro';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
 
 interface Props {
     title: string;
     description?: string;
+    /** Ngày dữ liệu giá mới nhất (`YYYY-MM-DD`); không có thì thanh trên không hiện dòng ngày. */
+    dataThrough?: string | null;
+    /** Tab đang mở trên thanh trên. */
+    active?: 'market' | 'watchlist' | 'method';
 }
-const { title, description } = Astro.props;
+const { title, description, dataThrough, active } = Astro.props;
 const locale = Astro.locals.locale;
 const t = useTranslations(locale);
+const through = formatDate(locale, dataThrough);
 
-const view = Astro.url.searchParams.get('view');
-const links = [
-    {
-        href: '/',
-        label: t('nav.overview'),
-        icon: 'grid',
-        active: Astro.url.pathname === '/' && !view,
-    },
-    { href: '/#stocks-section', label: t('nav.exploreMarket'), icon: 'chart' },
-    { href: '/#sectors-section', label: t('nav.sectorAnalysis'), icon: 'layers' },
-    {
-        href: '/?view=watchlist#stocks-section',
-        label: t('nav.watchlist'),
-        icon: 'star',
-        active: view === 'watchlist',
-    },
-];
+const tabs = [
+    { key: 'market', href: '/', label: t('shell.market') },
+    { key: 'watchlist', href: '/?view=watchlist', label: t('shell.watchlist') },
+    { key: 'method', href: '/methodology', label: t('shell.method', PUBLIC_APP_NAME) },
+] as const;
 ---
 
 <!doctype html>
@@ -44,49 +43,24 @@ const links = [
             noindex={(Astro.response.status ?? 200) >= 400 || !!Astro.url.search}
         />
     </head>
-    <body class="workspace-app">
+    <body>
         <a href="#main-content" class="skip-link">
             {t('nav.skipToContent')}
         </a>
-        <aside class="sidebar" id="app-sidebar" aria-label={t('nav.navigation')}>
-            <a
-                href="/"
-                class="brand production-brand"
-                aria-label={t('nav.brandHome', PUBLIC_APP_NAME)}
-            >
+        <header class="top">
+            <a href="/" class="logo" aria-label={t('nav.brandHome', PUBLIC_APP_NAME)}>
                 <img
-                    class="logo-dark"
                     src="/brand/merix-logo-on-dark.svg"
                     alt={PUBLIC_APP_NAME}
-                    width="172"
-                    height="48"
-                />
-                <img
-                    class="logo-light"
-                    src="/brand/merix-logo-on-light.svg"
-                    alt={PUBLIC_APP_NAME}
-                    width="172"
-                    height="48"
+                    width="86"
+                    height="24"
                 />
             </a>
-            <div class="workspace">
-                <span class="workspace-icon">M</span>
-                <span>
-                    {t('nav.researchWorkspace')}
-                    <small>{t('nav.vietnamMarket')}</small>
-                </span>
-            </div>
-            <p class="nav-label">{t('nav.analysisWorkspaceLabel')}</p>
-            <nav aria-label={t('nav.mainNavigation')}>
-                {links.map((l) => (
-                    <a
-                        class:list={['nav-item', l.active && 'active']}
-                        href={l.href}
-                        aria-current={l.active ? 'page' : undefined}
-                    >
-                        <Icon name={l.icon} />
-                        {l.label}
-                        {l.icon === 'star' && (
+            <nav class="tabs-top" aria-label={t('nav.mainNavigation')}>
+                {tabs.map((tab) => (
+                    <a href={tab.href} aria-current={active === tab.key ? 'page' : undefined}>
+                        {tab.label}
+                        {tab.key === 'watchlist' && (
                             <span class="count" data-watch-count>
                                 0
                             </span>
@@ -94,90 +68,46 @@ const links = [
                     </a>
                 ))}
             </nav>
-            <p class="nav-label secondary-label">{t('nav.researchLabel')}</p>
-            <a
-                class:list={['nav-item', Astro.url.pathname === '/methodology' && 'active']}
-                href="/methodology"
-            >
-                <Icon name="book" />
-                {t('nav.methodology')}
-            </a>
-            <a class="nav-item" href="/admin">
-                <Icon name="layers" />
-                {t('nav.administration')}
-            </a>
-            <div class="sidebar-bottom">
-                <div class="system-card">
-                    <strong>
-                        {t('promo.behindEveryProbability')}
-                        <br />
-                        {t('promo.isAMethod')}
-                    </strong>
-                    <p>{t('promo.learnMore')}</p>
-                    <a href="/methodology" class="text-button">
-                        {t('promo.learnModel')} <span>↗</span>
-                    </a>
-                </div>
-                <div class="profile">
-                    <span class="avatar">M</span>
-                    <span>
-                        {t('nav.personalWorkspace')}
-                        <small>{t('nav.trackedOnThisDevice')}</small>
-                    </span>
-                    <button
-                        data-theme-toggle
-                        aria-label={t('theme.toggleLabel')}
-                        title={t('theme.toggleTitle')}
-                    >
-                        <Icon name="sun" />
-                    </button>
-                </div>
-            </div>
-        </aside>
-        <div class="app">
-            <header class="topbar">
-                <button
-                    id="menu-toggle"
-                    aria-controls="app-sidebar"
-                    aria-expanded="false"
-                    aria-label={t('nav.openNavigation')}
-                >
-                    <Icon name="menu" />
-                </button>
-                <div class="breadcrumb">
-                    {t('nav.analysisWorkspace')} <span>/</span>
-                    <strong>{title}</strong>
-                </div>
-                <form class="global-search" method="get" action="/" role="search">
-                    <Icon name="search" />
-                    <input
-                        id="global-search"
-                        name="search"
-                        type="search"
-                        placeholder={t('search.placeholder')}
-                        aria-label={t('search.labelStock')}
-                        maxlength="120"
-                        value={Astro.url.searchParams.get('search') ?? ''}
-                    />
-                    <button type="submit" aria-label={t('search.submit')}>
-                        ↵
-                    </button>
-                    <kbd>/</kbd>
-                </form>
-            </header>
-            <main id="main-content" tabindex="-1">
-                <slot />
-                <footer class="page-footer">
-                    <span>
-                        <img src="/brand/merix-mark-mint.svg" width="19" height="19" alt="" />
-                        {PUBLIC_APP_NAME} · {t('common.tagline')}
-                    </span>
-                    <p>
-                        <slot name="disclaimer">{t('common.notAdvice')}</slot>
-                    </p>
-                </footer>
-            </main>
-        </div>
+            <span class="sp"></span>
+            <form class="search" method="get" action="/" role="search">
+                <svg width="14" height="14" viewBox="0 0 18 18" aria-hidden="true">
+                    <circle
+                        cx="8"
+                        cy="8"
+                        r="6"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        fill="none"
+                    ></circle>
+                    <path
+                        d="M12.5 12.5L16 16"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                    ></path>
+                </svg>
+                <input
+                    id="global-search"
+                    name="search"
+                    type="search"
+                    placeholder={t('search.placeholder')}
+                    aria-label={t('search.labelStock')}
+                    maxlength="120"
+                    value={Astro.url.searchParams.get('search') ?? ''}
+                />
+            </form>
+            {through && (
+                <span class="clock">
+                    {t('shell.dataThrough')} <b>{through}</b>
+                </span>
+            )}
+        </header>
+        <main id="main-content" tabindex="-1">
+            <slot />
+        </main>
+        <footer class="foot">
+            <slot name="disclaimer">{t('common.notAdvice')}</slot>
+        </footer>
         <div id="app-toast" role="status" aria-live="polite"></div>
         <script src="../modules/workspace/shell.ts"></script>
     </body>

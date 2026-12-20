@@ -18,44 +18,26 @@
 export const vi = {
     // ── Điều hướng và khung trang ──────────────────────────────────────────────────────────
     'nav.skipToContent': 'Bỏ qua, tới nội dung chính',
-    'nav.navigation': 'Điều hướng',
     'nav.mainNavigation': 'Điều hướng chính',
-    'nav.openNavigation': 'Mở điều hướng',
-    'nav.overview': 'Tổng quan',
-    'nav.exploreMarket': 'Khám phá thị trường',
-    'nav.sectorAnalysis': 'Phân tích ngành',
-    'nav.watchlist': 'Danh sách theo dõi',
-    'nav.methodology': 'Phương pháp luận',
-    'nav.administration': 'Quản trị hệ thống',
-    'nav.analysisWorkspace': 'Không gian phân tích',
-    'nav.analysisWorkspaceLabel': 'KHÔNG GIAN PHÂN TÍCH',
-    'nav.researchLabel': 'NGHIÊN CỨU',
-    'nav.researchWorkspace': 'Không gian nghiên cứu',
-    'nav.vietnamMarket': 'Thị trường Việt Nam',
-    'nav.personalWorkspace': 'Không gian cá nhân',
-    'nav.trackedOnThisDevice': 'Theo dõi trên thiết bị này',
     'nav.brandHome': (app: string) => `${app} — Tổng quan`,
+
+    // ── Thanh trên của trang công khai ─────────────────────────────────────────────────────
+    'shell.market': 'Thị trường',
+    'shell.watchlist': 'Danh mục theo dõi',
+    'shell.method': (app: string) => `Cách ${app} dự báo`,
+    'shell.dataThrough': 'Dữ liệu đến',
 
     // ── Tìm kiếm ───────────────────────────────────────────────────────────────────────────
     'search.placeholder': 'Tìm mã cổ phiếu, tên công ty…',
     'search.labelStock': 'Tìm cổ phiếu',
-    'search.submit': 'Tìm kiếm',
 
     // ── Giao diện ──────────────────────────────────────────────────────────────────────────
     'theme.toggleLabel': 'Chuyển giao diện sáng hoặc tối',
-    'theme.toggleTitle': 'Chuyển giao diện sáng / tối',
-
-    // ── Thẻ giới thiệu phương pháp ─────────────────────────────────────────────────────────
-    'promo.behindEveryProbability': 'Đằng sau mỗi xác suất',
-    'promo.isAMethod': 'là một phương pháp.',
-    'promo.learnMore': 'Tìm hiểu mô hình, dữ liệu và giới hạn của kết quả nghiên cứu.',
-    'promo.learnModel': 'Tìm hiểu mô hình',
 
     // ── Chung ──────────────────────────────────────────────────────────────────────────────
     'common.notAdvice': 'Thông tin nghiên cứu, không phải tư vấn đầu tư.',
     'common.notAvailable': 'chưa có',
     'common.emptyValue': '—',
-    'common.tagline': 'Probability, with perspective.',
 
     // ── Trang chủ: tình trạng dữ liệu ──────────────────────────────────────────────────────
     'home.dataStale': 'Dữ liệu đã cũ.',
