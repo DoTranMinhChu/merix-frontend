@@ -644,6 +644,11 @@ describe('khung độ tin cậy', () => {
         expect(text(reliabilityPanelHtml(t, out))).toMatch(/không nói về mã này/);
         expect(text(reliabilityPanelHtml(t, h({})))).not.toMatch(/không nói về mã này/);
     });
+    it('dòng so với ngành: khung gọi tên mục tiêu, để không ai đọc nó là "giá tăng"', () => {
+        const shown = text(reliabilityPanelHtml(t, fpt()[6]));
+        expect(shown).toMatch(/^\s*So với ngành/);
+        expect(text(reliabilityPanelHtml(t, h({})))).not.toContain('So với');
+    });
     it('nhãn mức theo bốn trạng thái', () => {
         expect(text(reliabilityPanelHtml(t, h({})))).toContain('Đã kiểm chứng');
         expect(text(reliabilityPanelHtml(t, fpt()[6]))).toContain('Thử nghiệm');

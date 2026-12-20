@@ -140,6 +140,16 @@ export function formatBoardVolume(locale: Locale, v: number | null): string {
     return String(Math.round(v));
 }
 
+/**
+ * Ngày phiên ngắn cho trục và bảng lịch sử: `18/12` ở `vi`, `12/18` ở `en`. Ghép tay từ chuỗi
+ * ISO chứ không qua `Intl`: ICU của Node in `vi-VN` thành `18-12`, trình duyệt in `18/12`.
+ */
+export function formatBoardDate(locale: Locale, iso: string): string {
+    const m = /^\d{4}-(\d{2})-(\d{2})/.exec(iso);
+    if (!m) return iso;
+    return locale === 'en' ? `${m[1]}/${m[2]}` : `${m[2]}/${m[1]}`;
+}
+
 /** Xác suất làm tròn nguyên; không có thì `—`, không bao giờ 50%. */
 export function formatProbabilityInt(p: number | null): string {
     if (p === null || !Number.isFinite(p)) return '—';

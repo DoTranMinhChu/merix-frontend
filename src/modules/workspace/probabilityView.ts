@@ -289,7 +289,12 @@ function barHtml(label: string, width: number, value: string, css: string): stri
 export function reliabilityPanelHtml(t: Translate, f: HorizonForecast): string {
     const s = classify(f);
     const ev = f.evidence;
-    let html = `<p><span class="tag ${s.kind === 'no-basis' ? 'tag-test' : 'tag-none'}">${e(t(`reliability.level.${s.kind}`))}</span></p>`;
+    // Dòng tương đối phải gọi tên mục tiêu, kẻo "vượt ngành" bị đọc thành "giá tăng".
+    const about =
+        f.targetDefinition === TARGET_ABSOLUTE
+            ? ''
+            : `<span class="mute">${e(targetInfo(t, f.targetDefinition).name)} · </span>`;
+    let html = `<p>${about}<span class="tag ${s.kind === 'no-basis' ? 'tag-test' : 'tag-none'}">${e(t(`reliability.level.${s.kind}`))}</span></p>`;
     if (!ev) {
         html += `<p>${e(t('reliability.notMeasured'))}</p>`;
     } else if (s.kind !== 'refused') {

@@ -1,0 +1,95 @@
+---
+/**
+ * Thanh giá của trang mã (bản thiết kế §5.3 mục 1): mã, tên, sàn; giá cuối và thay đổi so với
+ * tham chiếu; tham chiếu, trần, sàn (chỉ cổ phiếu); mở/cao/thấp/khối lượng phiên cuối; nút
+ * "Theo dõi" (`asset.ts` nối nút với danh sách lưu trên trình duyệt).
+ *
+ * Tham chiếu là giá đóng cửa đã điều chỉnh của phiên liền trước (`boardQuote`). Chỉ số và ngành
+ * không có `exchange` nên không có trần/sàn.
+ */
+import type { PricePoint } from '@core/api/market';
+import type { AssetLevel } from '@core/api/types';
+import { boardQuote, exchangeLabel, priceTone } from '@core/api/board';
+import {
+    formatBoardChange,
+    formatBoardPct,
+    formatBoardPrice,
+    formatBoardVolume,
+} from '@core/i18n/format';
+import { useTranslations } from '@core/i18n';
+interface Props {
+    symbol: string;
+    name: string | null;
+    level: AssetLevel;
+    exchange: string | null;
+    prices: PricePoint[];
+    /** Dòng cảnh báo ngắn khi dữ liệu đã cũ. */
+    notice?: string | null;
+}
+const { symbol, name, level, exchange, prices, notice } = Astro.props;
+const t = useTranslations(Astro.locals.locale);
+const q = boardQuote({ level, exchange, prices });
+const last = prices.at(-1);
+const market = exchangeLabel(exchange);
+// Nguồn đôi khi trả 0 cho phiên thiếu mở/cao/thấp: coi như không có, không in "0.00".
+const known = (v: number | null | undefined) =>
+    v != null && Number.isFinite(v) && v > 0 ? v : null;
+// Màu của một mức giá so với tham chiếu; không có giá hoặc tham chiếu thì không tô.
+const tone = (v: number | null) =>
+    v === null || q.ref === null ? undefined : priceTone(v, q.ref, q.limits);
+const session = [
+    [t('priceBar.open'), known(last?.open)],
+    [t('priceBar.high'), known(last?.high)],
+    [t('priceBar.low'), known(last?.low)],
+] as const;
+---
+
+<section class="pn pbar" aria-label={t('priceBar.label', symbol)}>
+    <div>
+        <h1 class="sym">{symbol}</h1>
+        {market && <span class="tag tag-none">{market}</span>}
+        {name && <p class="mute pbar-name">{name}</p>}
+    </div>
+    <div>
+        <p class:list={['big num', q.tone]}>{formatBoardPrice(q.price, level)}</p>
+        <p class:list={['num pbar-change', q.tone]}>
+            {formatBoardChange(q.change, level)} ({formatBoardPct(q.changePct)})
+        </p>
+    </div>
+    <span class="vr"></span>
+    <div class="kv">
+        <span>{t('priceBar.ref')}</span>
+        <b class="num ref">{formatBoardPrice(q.ref, level)}</b>
+    </div>
+    {q.limits && (
+        <>
+            <div class="kv">
+                <span>{t('priceBar.ceil')}</span>
+                <b class="num ceil">{formatBoardPrice(q.limits.ceil, level)}</b>
+            </div>
+            <div class="kv">
+                <span>{t('priceBar.floor')}</span>
+                <b class="num floor">{formatBoardPrice(q.limits.floor, level)}</b>
+            </div>
+        </>
+    )}
+    <span class="vr"></span>
+    {session.map(([label, v]) => (
+        <div class="kv">
+            <span>{label}</span>
+            <b class:list={['num', tone(v)]}>{formatBoardPrice(v, level)}</b>
+        </div>
+    ))}
+    <div class="kv">
+        <span>{t('priceBar.volume')}</span>
+        <b class="num">{formatBoardVolume(t.locale, q.volume)}</b>
+    </div>
+    <button type="button" class="star" id="asset-watch" data-symbol={symbol} aria-pressed="false">
+        {t('workspace.watch')}
+    </button>
+    {notice && (
+        <p class="pbar-notice" role="status">
+            {notice}
+        </p>
+    )}
+</section>

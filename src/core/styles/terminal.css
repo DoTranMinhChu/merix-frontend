@@ -333,6 +333,299 @@
     font-size: 12px;
 }
 
+/* ── Trang mã: lưới ba cột của bản mẫu `fpt.html` ───────────────────────────────────────── */
+
+/* `workspace.css` (còn nạp tới Task 9) đặt lề cho `main` và chữ bảng 10px; trang mã thì không. */
+main:has(> .asset-grid) {
+    max-width: none;
+    padding: 0;
+}
+
+.pn table {
+    font-size: 13px;
+}
+
+/* Ô bị từ chối mang cả lý do: cho xuống dòng để cột so với ngành không bị đẩy khỏi khung. */
+.fc-board td {
+    white-space: normal;
+}
+
+.fc-board td small {
+    display: block;
+}
+
+.fc-board .fc-state {
+    white-space: nowrap;
+}
+
+.fc-board .seg i {
+    width: 3px;
+}
+
+.asset-grid {
+    grid-template-columns: minmax(0, 1fr) 380px 330px;
+    grid-template-areas:
+        'bar bar bar'
+        'chart fc hist'
+        'board trust hist'
+        'board trust stat';
+}
+
+.asset-grid .pbar {
+    grid-area: bar;
+}
+.asset-grid .candle-panel {
+    grid-area: chart;
+}
+.asset-grid .fc-panel {
+    grid-area: fc;
+}
+.asset-grid .fc-trust {
+    grid-area: trust;
+}
+.asset-grid .hist-panel {
+    grid-area: hist;
+}
+.asset-grid .stat-panel {
+    grid-area: stat;
+}
+.asset-grid .watch-panel {
+    grid-area: board;
+}
+
+.pbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 22px;
+    padding: 10px 14px;
+}
+
+.pbar .sym {
+    display: inline;
+    margin: 0 6px 0 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+
+.pbar-name {
+    font-size: 12px;
+}
+
+.pbar .big {
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.pbar-change {
+    font-weight: 600;
+}
+
+.kv {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    font-size: 12px;
+}
+
+.kv span:first-child {
+    color: var(--color-muted);
+    font-size: 11px;
+}
+
+.kv b {
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.vr {
+    width: 1px;
+    height: 32px;
+    background: var(--color-line);
+}
+
+.star {
+    height: 32px;
+    margin-left: auto;
+    padding: 0 14px;
+    border: 1px solid var(--color-control);
+    border-radius: 6px;
+    background: var(--color-panel2);
+    color: var(--color-ink);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.star[aria-pressed='true'] {
+    border-color: var(--color-ref);
+    color: var(--color-ref);
+}
+
+.pbar-notice {
+    flex-basis: 100%;
+    color: var(--color-warn);
+    font-size: 12px;
+}
+
+.chips {
+    display: flex;
+    gap: 4px;
+}
+
+.chips .chip {
+    white-space: nowrap;
+}
+
+.pn td[colspan] {
+    white-space: normal;
+}
+
+.cw {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 54px;
+    height: 420px;
+}
+
+.cw-plot svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.cw line {
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1;
+}
+
+.cw .grid {
+    stroke: var(--color-line);
+}
+
+.cw .ref {
+    stroke: var(--color-ref);
+}
+
+.cw g line {
+    stroke: currentColor;
+}
+
+.cw g rect {
+    fill: currentColor;
+}
+
+.cw .tick-partial {
+    stroke: var(--color-muted);
+    stroke-width: 2;
+}
+
+.cw .vol {
+    fill: var(--color-muted);
+    opacity: 0.45;
+}
+.cw .vol[data-tone='up'] {
+    fill: var(--color-up);
+}
+.cw .vol[data-tone='down'] {
+    fill: var(--color-notup);
+}
+
+.cw .axis {
+    position: relative;
+    color: var(--color-muted);
+    font-size: 11px;
+}
+
+.cw .axis span {
+    position: absolute;
+    left: 6px;
+    transform: translateY(-50%);
+}
+
+.cw .axis .last {
+    left: 4px;
+    padding: 1px 4px;
+    border-radius: 2px;
+    background: var(--color-ref);
+    color: var(--color-surface);
+    font-weight: 600;
+}
+.cw .axis .last[data-tone='up'] {
+    background: var(--color-up);
+}
+.cw .axis .last[data-tone='down'] {
+    background: var(--color-notup);
+}
+
+.dates {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 54px 0 0;
+    color: var(--color-muted);
+    font-size: 11px;
+}
+
+.cw-note,
+.cw-hover {
+    margin-top: 6px;
+    font-size: 11.5px;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+}
+
+/* Ô đầu dòng là `th scope="row"` cho trình đọc màn hình, nhưng trông như một ô số liệu. */
+.hist-panel tbody th,
+.watch-panel tbody th {
+    color: var(--color-ink);
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.watch-panel tbody th.tick {
+    font-weight: 700;
+}
+
+.watch-panel tbody th.up {
+    color: var(--color-up);
+}
+.watch-panel tbody th.down {
+    color: var(--color-notup);
+}
+.watch-panel tbody th.ref {
+    color: var(--color-ref);
+}
+.watch-panel tbody th.ceil {
+    color: var(--color-ceil);
+}
+.watch-panel tbody th.floor {
+    color: var(--color-floor);
+}
+
+.tick a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.spark-cell {
+    width: 96px;
+}
+
+.spark {
+    display: block;
+    width: 90px;
+    height: 22px;
+}
+
+@media (max-width: 1180px) {
+    .cw {
+        height: 320px;
+    }
+}
+
 @media (max-width: 1180px) {
     .board {
         grid-template-columns: 1fr !important;

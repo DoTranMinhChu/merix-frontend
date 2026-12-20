@@ -1,16 +1,27 @@
 ---
+/**
+ * Trang mã (bản thiết kế §5.3): lưới ba cột của bản mẫu `fpt.html`. Thanh giá, lịch sử và thống
+ * kê dựng từ series 63 phiên của lượt tải trang; nút khoảng thời gian chỉ đổi biểu đồ.
+ */
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, useTranslations } from '@core/i18n';
 import { SSR_BUDGET_MS } from '@core/api/client';
 import { cachedApiGet } from '@core/api/cache';
 import type { ForecastResponse } from '@core/api/types';
-import { levelLabel } from '@core/api/types';
 import type { MarketSeries } from '@core/api/market';
 import { stale } from '@core/api/market';
-import PriceChart from '@modules/workspace/PriceChart.astro';
-import Probability from '@modules/workspace/Probability.astro';
-import ForecastTable from '@modules/forecast/ForecastTable.astro';
-import ValidationBanner from '@modules/forecast/ValidationBanner.astro';
+import { boardQuote, priceTone } from '@core/api/board';
+import {
+    formatBoardChange,
+    formatBoardDate,
+    formatBoardPct,
+    formatBoardPrice,
+    formatBoardVolume,
+} from '@core/i18n/format';
+import PriceBar from '@modules/workspace/PriceBar.astro';
+import CandleChart from '@modules/workspace/CandleChart.astro';
+import ForecastBoard from '@modules/workspace/ForecastBoard.astro';
+import { priceStats } from '@modules/workspace/candles';
 const t = useTranslations(Astro.locals.locale);
 const ma = (Astro.params.symbol ?? '').trim().toUpperCase();
 const core = { timeoutMs: SSR_BUDGET_MS.core, clientIp: Astro.clientAddress };
@@ -27,90 +38,199 @@ const title =
         ? `${res.data.asset.symbol} — ${res.data.asset.name}`
         : ma || t('asset.lookup');
 const forecast = res.kind === 'ok' ? res.data : null;
-const initial = { symbol: ma, forecast, series: series.kind === 'ok' ? series.data : null };
+const prices = series.kind === 'ok' ? series.data.prices : [];
+const level = forecast?.asset.level ?? (series.kind === 'ok' ? series.data.level : 'STOCK');
+const exchange = forecast?.asset.exchange ?? null;
+const ref = boardQuote({ level, exchange, prices }).ref;
 const notReady = res.kind === 'error' && res.code === 'FORECAST_NOT_READY';
+// Không có cả dự báo lẫn giá thì không có gì để dựng khung: chỉ còn thông báo lỗi.
+const nothing = !forecast && series.kind === 'error';
+const staleNote =
+    forecast && stale(forecast.dataThrough) ? t('asset.staleForecast', forecast.dataThrough) : null;
+
+// Lịch sử: 12 phiên mới nhất, mới nhất ở trên, so với phiên liền trước.
+const valid = prices.filter((p) => Number.isFinite(p.close) && p.close > 0);
+const history = valid
+    .slice(-13)
+    .map((p, i, rows) => {
+        const prev = i ? rows[i - 1].close : null;
+        return {
+            p,
+            change: prev === null ? null : p.close - prev,
+            pct: prev === null ? null : (p.close - prev) / prev,
+            tone: prev === null ? undefined : priceTone(p.close, prev, null),
+        };
+    })
+    .slice(valid.length > 12 ? 1 : 0)
+    .reverse();
+const stats = priceStats(prices);
+const statItems = stats
+    ? ([
+          [t('priceBar.high'), formatBoardPrice(stats.high, level), 'up'],
+          [t('priceBar.low'), formatBoardPrice(stats.low, level), 'down'],
+          [
+              t('stats.change'),
+              formatBoardPct(stats.change),
+              stats.change === null
+                  ? undefined
+                  : stats.change > 0
+                    ? 'up'
+                    : stats.change < 0
+                      ? 'down'
+                      : 'ref',
+          ],
+          [t('stats.avgVolume'), formatBoardVolume(t.locale, stats.avgVolume), undefined],
+          [t('stats.up'), String(stats.up), 'up'],
+          [t('stats.down'), String(stats.down), 'down'],
+      ] as const)
+    : [];
+const initial = { symbol: ma, level, ref, prices };
 ---
 
-<PublicLayout title={title} description={t('asset.metaDescription', ma)}>
-    <div id="asset-workspace" data-initial={JSON.stringify(initial)}>
-        <nav aria-label={t('asset.breadcrumbNav')} class="mb-6">
-            <a class="text-[var(--color-muted)]" href="/">
-                {t('asset.backToOverview')}
-            </a>
-        </nav>
-        <div class="detail-heading">
-            <div>
-                <h1>{ma}</h1>
-                <p>
-                    {forecast?.asset.name ??
-                        (notReady ? t('asset.noForecastYet') : t('asset.details'))}
-                    {forecast &&
-                        t(
-                            'asset.subtitle',
-                            levelLabel(t, forecast.asset.level),
-                            forecast.asset.exchange ?? t('home.indexLabel'),
-                        )}
-                </p>
-            </div>
-            {(forecast || series.kind === 'ok') && (
-                <button id="asset-watch" data-symbol={ma} aria-pressed="false">
-                    {t('asset.watch')}
-                </button>
-            )}
-        </div>
-        {res.kind === 'error' && (
-            <section class="data-notice error">
-                <h2>
-                    {notReady
-                        ? t('asset.forecastNotReady')
-                        : res.status === 404
-                          ? t('asset.symbolNotFound')
-                          : t('asset.forecastUnavailable')}
-                </h2>
-                <p>{errorMessage(t, res, { symbol: ma })}</p>
-                {notReady && <p>{t('asset.notReadyExplanation')}</p>}
-            </section>
-        )}
-        {forecast && stale(forecast.dataThrough) && (
-            <p class="data-notice warning">{t('asset.staleForecast', forecast.dataThrough)}</p>
-        )}
-        <div class="analysis-grid detail-chart">
-            <PriceChart
-                series={initial.series}
-                symbol={ma}
-                error={series.kind === 'error' ? errorMessage(t, series) : undefined}
-            />
-            <Probability
-                forecast={forecast}
-                error={res.kind === 'error' ? errorMessage(t, res, { symbol: ma }) : undefined}
-            />
-        </div>
-        {forecast && (
+<PublicLayout
+    title={title}
+    description={t('asset.metaDescription', ma)}
+    dataThrough={prices.at(-1)?.date ?? forecast?.dataThrough ?? null}
+>
+    <div class="board asset-grid" id="asset-workspace" data-initial={JSON.stringify(initial)}>
+        {!nothing && (
             <>
-                <ValidationBanner
-                    status={forecast.validationStatus}
-                    modelVersion={forecast.modelVersion}
+                <PriceBar
+                    symbol={ma}
+                    name={forecast?.asset.name ?? null}
+                    level={level}
+                    exchange={exchange}
+                    prices={prices}
+                    notice={staleNote}
                 />
-                <section class="panel detail-table">
-                    <ForecastTable horizons={forecast.horizons} />
+                <CandleChart
+                    prices={prices}
+                    level={level}
+                    ref={ref}
+                    error={series.kind === 'error' ? errorMessage(t, series) : undefined}
+                />
+            </>
+        )}
+        {forecast ? (
+            <ForecastBoard forecasts={forecast.horizons} />
+        ) : (
+            res.kind === 'error' && (
+                <section class="pn fc-panel" aria-labelledby="asset-error">
+                    <div class="ph">
+                        <span class="dot" />
+                        <h2 id="asset-error">
+                            {notReady
+                                ? t('asset.forecastNotReady')
+                                : res.status === 404
+                                  ? t('asset.symbolNotFound')
+                                  : t('asset.forecastUnavailable')}
+                        </h2>
+                    </div>
+                    <div class="pb">
+                        <p>{errorMessage(t, res, { symbol: ma })}</p>
+                        {notReady && <p class="mute">{t('asset.notReadyExplanation')}</p>}
+                    </div>
                 </section>
-                <section class="panel detail-evidence p-6">
-                    <h2>{t('asset.basisHeading')}</h2>
-                    <dl>
-                        <dt>{t('asset.decisionTime')}</dt>
-                        <dd>{forecast.asOf}</dd>
-                        <dt>{t('asset.dataThrough')}</dt>
-                        <dd>{forecast.dataThrough}</dd>
-                        <dt>{t('asset.model')}</dt>
-                        <dd>{forecast.modelVersion}</dd>
-                    </dl>
-                    <p class="text-sm text-[var(--color-muted)]">{t('asset.basisNote')}</p>
-                    <a class="text-button" href="/methodology">
-                        {t('asset.learnMethod')}
-                    </a>
+            )
+        )}
+        {!nothing && (
+            <>
+                <section class="pn hist-panel" aria-labelledby="hist-title">
+                    <div class="ph">
+                        <span class="dot" />
+                        <h2 id="hist-title">{t('history.heading')}</h2>
+                    </div>
+                    <div class="scroll">
+                        <table>
+                            <caption class="sr-only">{t('history.caption')}</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">{t('history.date')}</th>
+                                    <th scope="col">{t('history.close')}</th>
+                                    <th scope="col">{t('board.change')}</th>
+                                    <th scope="col">{t('board.pct')}</th>
+                                    <th scope="col">{t('board.volume')}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {history.map((r) => (
+                                    <tr>
+                                        <th scope="row" class="num">
+                                            {formatBoardDate(t.locale, r.p.date)}
+                                        </th>
+                                        <td class:list={['num', r.tone]}>
+                                            {formatBoardPrice(r.p.close, level)}
+                                        </td>
+                                        <td class:list={['num', r.tone]}>
+                                            {formatBoardChange(r.change, level)}
+                                        </td>
+                                        <td class:list={['num', r.tone]}>
+                                            {formatBoardPct(r.pct)}
+                                        </td>
+                                        <td class="num">
+                                            {formatBoardVolume(t.locale, r.p.volume)}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+                <section class="pn stat-panel" aria-labelledby="stat-title">
+                    <div class="ph">
+                        <span class="dot" />
+                        <h2 id="stat-title">{t('stats.heading')}</h2>
+                    </div>
+                    <div class="pb stats num">
+                        {statItems.length ? (
+                            statItems.map(([k, v, tone]) => (
+                                <div class="kv">
+                                    <span>{k}</span>
+                                    <b class={tone}>{v}</b>
+                                </div>
+                            ))
+                        ) : (
+                            <p class="mute">{t('chart.noPriceData')}</p>
+                        )}
+                    </div>
                 </section>
             </>
         )}
+        <section class="pn watch-panel" aria-labelledby="watch-title">
+            <div class="ph">
+                <span class="dot" />
+                <h2 id="watch-title">{t('watchBoard.heading')}</h2>
+                <span class="r mute">{t('board.unit')}</span>
+            </div>
+            <div class="scroll">
+                <table>
+                    <caption class="sr-only">{t('watchBoard.caption')}</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">{t('board.code')}</th>
+                            <th scope="col">{t('board.ref')}</th>
+                            <th scope="col">{t('board.price')}</th>
+                            <th scope="col">{t('board.change')}</th>
+                            <th scope="col">{t('board.pct')}</th>
+                            <th scope="col">{t('board.volume')}</th>
+                            <th scope="col" class="l">
+                                {t('board.spark')}
+                            </th>
+                            <th scope="col" class="l">
+                                {t('board.forecast')}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody id="watch-rows">
+                        <tr>
+                            <td colspan="8" class="l mute">
+                                {t('load.priceShort')}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </div>
     <p slot="disclaimer">{forecast?.disclaimer ?? t('common.notAdvice')}</p>
     <script src="../../modules/workspace/asset.ts"></script>

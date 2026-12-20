@@ -1,9 +1,16 @@
-import type { ForecastResponse, HorizonForecast } from '@core/api/types';
-import { readWatchlist, type MarketSeries } from '@core/api/market';
-import { getData, renderChart, renderProbability, toast } from './charts';
+import type { AssetLevel, HorizonForecast } from '@core/api/types';
+import {
+    readWatchlist,
+    type MarketSeries,
+    type MarketSnapshot,
+    type PricePoint,
+} from '@core/api/market';
 import { DEFAULT_HORIZON } from '@core/api/target';
+import { getData, toast } from './charts';
 import { clientTranslations } from '@core/i18n';
 import { focusRow, forecastSummaryHtml, reliabilityPanelHtml } from './probabilityView';
+import { mountPriceChart, toChartBars } from './candles';
+import { watchRowsHtml } from './boardView';
 
 const t = clientTranslations();
 
@@ -41,46 +48,47 @@ const root = document.querySelector<HTMLElement>('#asset-workspace');
 if (root) {
     const initial = JSON.parse(root.dataset.initial!) as {
         symbol: string;
-        forecast: ForecastResponse | null;
-        series: MarketSeries | null;
+        level: AssetLevel;
+        ref: number | null;
+        prices: PricePoint[];
     };
+    // Biểu đồ chỉ được chạm qua `mountPriceChart` / `toChartBars` (ranh giới để thay engine).
+    const body = root.querySelector<HTMLElement>('#candle-body');
+    const status = root.querySelector<HTMLElement>('#candle-status');
+    const chart =
+        body && initial.prices.length
+            ? mountPriceChart(body, toChartBars(initial.prices), {
+                  ref: initial.ref,
+                  level: initial.level,
+              })
+            : null;
     let controller: AbortController | undefined;
-    renderChart(initial.series);
-    // Phai la DEFAULT_HORIZON, khong phai mot so viet tay: `Probability.astro` danh dau nut
-    // `DEFAULT_HORIZON` la dang chon, nen mot hang khac o day lam nhan va con so noi hai ky han.
-    renderProbability(initial.forecast, DEFAULT_HORIZON);
-    root.querySelectorAll<HTMLButtonElement>('[data-horizon]').forEach((button) =>
-        button.addEventListener('click', () => {
-            root.querySelectorAll('[data-horizon]').forEach((b) => {
-                b.classList.toggle('active', b === button);
-                b.setAttribute('aria-pressed', String(b === button));
-            });
-            renderProbability(initial.forecast, Number(button.dataset.horizon));
-        }),
-    );
     root.querySelectorAll<HTMLButtonElement>('[data-period]').forEach((button) =>
         button.addEventListener('click', async () => {
+            if (!chart) return;
             controller?.abort();
             const current = new AbortController();
             controller = current;
-            root.querySelectorAll('[data-period]').forEach((b) => {
-                b.classList.toggle('active', b === button);
-                b.setAttribute('aria-pressed', String(b === button));
-            });
-            renderChart(null, t('load.priceShort'));
+            root.querySelectorAll('[data-period]').forEach((b) =>
+                b.setAttribute('aria-pressed', String(b === button)),
+            );
+            if (status) status.textContent = t('load.priceShort');
             try {
                 const series = await getData<MarketSeries>(
                     'series',
                     { symbol: initial.symbol, limit: button.dataset.period! },
                     current.signal,
                 );
-                if (!current.signal.aborted) renderChart(series);
+                if (current.signal.aborted) return;
+                chart.update(toChartBars(series.prices));
+                if (status) status.textContent = '';
             } catch (error) {
-                if (!current.signal.aborted)
-                    renderChart(
-                        null,
-                        error instanceof Error ? error.message : t('load.failedPrices'),
-                    );
+                if (current.signal.aborted) return;
+                // Giữ nút đang bấm thì không được để biểu đồ cũ trông như khoảng mới.
+                chart.update([]);
+                if (status)
+                    status.textContent =
+                        error instanceof Error ? error.message : t('load.failedPrices');
             }
         }),
     );
@@ -89,12 +97,42 @@ if (root) {
         saved = readWatchlist(localStorage.getItem('merix-watchlist'));
     } catch {}
     const button = root.querySelector<HTMLButtonElement>('#asset-watch');
+    const rows = root.querySelector<HTMLElement>('#watch-rows');
+    let boardController: AbortController | undefined;
+    // Bảng theo dõi: snapshot `symbols=` của danh sách lưu; rỗng thì một dòng hướng dẫn.
+    async function loadBoard() {
+        if (!rows) return;
+        boardController?.abort();
+        const current = new AbortController();
+        boardController = current;
+        if (!saved.length) {
+            rows.innerHTML = watchRowsHtml(t, []);
+            return;
+        }
+        try {
+            const snapshot = await getData<MarketSnapshot>(
+                'snapshot',
+                { symbols: saved.join(','), limit: '100', horizon: String(DEFAULT_HORIZON) },
+                current.signal,
+            );
+            if (!current.signal.aborted) rows.innerHTML = watchRowsHtml(t, snapshot.items);
+        } catch (error) {
+            if (current.signal.aborted) return;
+            const cell = document.createElement('td');
+            cell.colSpan = 8;
+            cell.className = 'l mute';
+            cell.textContent = error instanceof Error ? error.message : t('load.failedData');
+            rows.replaceChildren(document.createElement('tr'));
+            rows.firstElementChild!.append(cell);
+        }
+    }
     function update() {
         if (button) {
             const active = saved.includes(initial.symbol);
             button.textContent = active ? t('workspace.watching') : t('workspace.watch');
             button.setAttribute('aria-pressed', String(active));
         }
+        void loadBoard();
     }
     update();
     button?.addEventListener('click', () => {

@@ -20,6 +20,56 @@ const stub = http.createServer((req, res) => {
     // Lỗi không được cache: lần render thứ hai của `/en/` sẽ hiện ra như một lời gọi thứ hai.
     if (url.includes('search=a2')) return send(503, { code: 'STUB_UNAVAILABLE', message: 'stub' });
     if (url.startsWith('/api/v1/market-snapshot')) return send(200, { items: [] });
+    // Trang mã VCB: hai phiên giá (một phiên thiếu mở/cao/thấp) và một dòng dự báo bị từ chối.
+    if (url.startsWith('/api/v1/market-series?symbol=VCB'))
+        return send(200, {
+            symbol: 'VCB',
+            level: 'STOCK',
+            currency: 'VND',
+            prices: [
+                {
+                    date: '2026-12-17',
+                    open: null,
+                    high: null,
+                    low: null,
+                    close: 47250,
+                    volume: null,
+                },
+                {
+                    date: '2026-12-18',
+                    open: 47300,
+                    high: 47500,
+                    low: 46700,
+                    close: 46700,
+                    volume: 1200000,
+                },
+            ],
+        });
+    if (url.startsWith('/api/v1/forecasts?symbol=VCB'))
+        return send(200, {
+            asset: { level: 'STOCK', symbol: 'VCB', name: 'Vietcombank', exchange: 'HSX' },
+            asOf: '2026-12-18T02:00:00Z',
+            dataThrough: '2026-12-18',
+            modelVersion: 'stub',
+            validationStatus: 'NOT_VALIDATED',
+            disclaimer: 'stub',
+            horizons: [
+                {
+                    horizonSessions: 5,
+                    targetDefinition: 'LOG_RETURN_ABSOLUTE_TOTAL_RETURN',
+                    asOf: '2026-12-18T02:00:00Z',
+                    dataThrough: '2026-12-18',
+                    modelVersion: 'stub',
+                    validationStatus: 'NOT_VALIDATED',
+                    predictionStatus: 'ABSTAINED',
+                    probabilityUp: null,
+                    probabilityNotUp: null,
+                    targetDate: null,
+                    abstainReason: 'TARGET_SESSION_UNKNOWN',
+                    evidence: null,
+                },
+            ],
+        });
     send(503, { code: 'STUB_UNAVAILABLE', message: 'stub' });
 });
 await new Promise((ok) => stub.listen(STUB_PORT, '127.0.0.1', ok));
@@ -61,6 +111,25 @@ try {
         assert.equal(r.status, 200, `${path} status`);
         assert.ok(r.ms < 2500, `${path} took ${r.ms} ms`);
         en[path] = r;
+    }
+    // Mốc của trang mã: thanh giá (trần 50.50 = 47.250 × 1,07 làm tròn xuống bước 100đ), biểu
+    // đồ nến có vạch xám, bảng dự báo, lịch sử, thống kê và bảng theo dõi; không NaN ở đâu.
+    for (const path of ['/asset/VCB', '/en/asset/VCB']) {
+        const html = en[path].html;
+        for (const mark of [
+            'class="pn pbar"',
+            '>46.70<',
+            '>50.50<',
+            'id="candle-body"',
+            'class="tick-partial"',
+            'id="forecast-board"',
+            'id="reliability-body"',
+            'class="pn hist-panel"',
+            'class="pn stat-panel"',
+            'id="watch-rows"',
+        ])
+            assert.ok(html.includes(mark), `${path} lacks ${mark}`);
+        assert.ok(!html.includes('NaN'), `${path} prints NaN`);
     }
     const renders = calls.filter(
         (c) => c.url.startsWith('/api/v1/market-snapshot') && c.url.includes('search=a2'),

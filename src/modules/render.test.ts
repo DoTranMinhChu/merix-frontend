@@ -29,6 +29,8 @@ import ValidationBanner from './forecast/ValidationBanner.astro';
 import ForecastBoard from './workspace/ForecastBoard.astro';
 import StockRows from './workspace/StockRows.astro';
 import PriceChart from './workspace/PriceChart.astro';
+import PriceBar from './workspace/PriceBar.astro';
+import CandleChart from './workspace/CandleChart.astro';
 import JobTable from './admin/JobTable.astro';
 import PublicLayout from '../layouts/PublicLayout.astro';
 import AdminLayout from '../layouts/AdminLayout.astro';
@@ -137,8 +139,34 @@ function series(): MarketSeries {
     } as MarketSeries;
 }
 
+/** Thanh giá của một cổ phiếu HOSE: tham chiếu 47.750đ, giá cuối 47.050đ (đơn vị lưu: đồng). */
+const STOCK_BAR = {
+    symbol: 'FPT',
+    name: 'FPT Corporation',
+    level: 'STOCK',
+    exchange: 'HSX',
+    prices: [
+        { date: '2026-12-17', open: 47800, high: 48400, low: 47650, close: 47750, volume: 7018800 },
+        { date: '2026-12-18', open: 48000, high: 48350, low: 47050, close: 47050, volume: 8097600 },
+    ],
+};
+
+/** Thanh giá của một chỉ số: không sàn, không trần, không chia 1.000. */
+const MARKET_BAR = {
+    symbol: 'VNINDEX',
+    name: 'VN-Index',
+    level: 'MARKET',
+    exchange: null,
+    prices: [
+        { date: '2026-12-17', open: null, high: null, low: null, close: 1648.63, volume: null },
+        { date: '2026-12-18', open: null, high: null, low: null, close: 1643.33, volume: null },
+    ],
+};
+
 /** Mỗi mục: tên, component, props. */
 const CASES = [
+    ['PriceBar', PriceBar, STOCK_BAR],
+    ['CandleChart', CandleChart, { prices: STOCK_BAR.prices, level: 'STOCK', ref: 47750 }],
     ['ForecastTable', ForecastTable, { horizons: [horizon()] }],
     [
         'ForecastBoard',
@@ -234,6 +262,27 @@ describe('khung trang công khai', () => {
         expect(html).not.toContain('app-sidebar');
         expect(html).not.toContain('data-theme-toggle');
         expect(html).not.toContain('href="/admin"');
+    });
+});
+
+describe('thanh giá', () => {
+    it('chỉ số: không có trần/sàn, giá giữ nguyên đơn vị điểm', async () => {
+        const html = await render(PriceBar, MARKET_BAR, 'vi');
+        const shown = text(html);
+        expect(shown).toContain('1,643.33');
+        expect(shown).not.toContain('Trần');
+        expect(shown).not.toContain('Sàn');
+        expect(html).not.toMatch(/class="[^"]*\b(ceil|floor)\b/);
+        expect(shown).not.toContain('NaN');
+    });
+    it('cổ phiếu HOSE: giá theo nghìn đồng, trần làm tròn xuống theo bước giá', async () => {
+        const shown = text(await render(PriceBar, STOCK_BAR, 'vi'));
+        expect(shown).toContain('47.05');
+        expect(shown).toContain('51.00');
+        expect(shown).toContain('44.45');
+        expect(shown).toContain('HOSE');
+        expect(shown).toContain('−0.70');
+        expect(shown).toContain('−1.47%');
     });
 });
 
