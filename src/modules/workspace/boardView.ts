@@ -13,6 +13,17 @@ import {
 } from '../../core/i18n/format';
 import { compactProbabilityHtml } from './probabilityView';
 
+const MAIN_INDICES = ['VNINDEX', 'HNXINDEX', 'UPCOMINDEX'];
+
+/** Thứ tự dải chỉ số: ba sàn theo thứ tự quen thuộc, chỉ số khác theo sau, giữ thứ tự API (A–Z). */
+export function indexOrder<T extends { symbol: string }>(items: readonly T[]): T[] {
+    const rank = (s: string) => {
+        const i = MAIN_INDICES.indexOf(s.toUpperCase());
+        return i < 0 ? MAIN_INDICES.length : i;
+    };
+    return [...items].sort((a, b) => rank(a.symbol) - rank(b.symbol));
+}
+
 /** Biểu đồ nhỏ của giá đóng cửa; dưới hai phiên thì "—". Màu theo phiên cuối so với phiên đầu. */
 export function sparkSvg(values: readonly number[]): string {
     const v = values.filter((x) => Number.isFinite(x) && x > 0);

@@ -1,9 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { boardRowsHtml, sparkSvg, watchRowsHtml } from './boardView';
+import { boardRowsHtml, indexOrder, sparkSvg, watchRowsHtml } from './boardView';
 import type { MarketAsset } from '../../core/api/market';
 import { useTranslations } from '@core/i18n';
 
 const t = useTranslations('vi');
+
+describe('dải chỉ số', () => {
+    it('VN-Index đứng đầu, rồi HNX, UPCoM; chỉ số khác giữ thứ tự sau cùng', () => {
+        const items = ['HNXINDEX', 'UPCOMINDEX', 'VN30', 'VNINDEX'].map(
+            (symbol) => ({ symbol }) as MarketAsset,
+        );
+        expect(indexOrder(items).map((a) => a.symbol)).toEqual([
+            'VNINDEX',
+            'HNXINDEX',
+            'UPCOMINDEX',
+            'VN30',
+        ]);
+    });
+});
 
 describe('bảng theo dõi', () => {
     it('danh sách rỗng là một dòng hướng dẫn', () => {

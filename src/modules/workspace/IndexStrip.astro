@@ -8,7 +8,7 @@ import type { MarketAsset } from '@core/api/market';
 import { boardQuote } from '@core/api/board';
 import { useTranslations } from '@core/i18n';
 import { formatBoardChange, formatBoardPct, formatBoardPrice } from '@core/i18n/format';
-import { sparkSvg } from './boardView';
+import { indexOrder, sparkSvg } from './boardView';
 import { compactProbabilityHtml } from './probabilityView';
 interface Props {
     items: MarketAsset[];
@@ -17,7 +17,7 @@ const { items } = Astro.props;
 const t = useTranslations(Astro.locals.locale);
 ---
 
-{items.map((a) => {
+{indexOrder(items).map((a) => {
     const q = boardQuote(a);
     return (
         <a class="pn ix" href={`/asset/${encodeURIComponent(a.symbol)}`}>
