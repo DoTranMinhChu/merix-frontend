@@ -94,7 +94,7 @@ if (root) {
             if (search) params.search = search;
             if (sector) params.sector = sector;
             if (filter === 'watchlist') params.symbols = saved.join(',');
-            if (append && cursor !== null) params.after = String(cursor);
+            if (append && cursor !== null) params.after = cursor;
             const result = await getData<MarketSnapshot>('snapshot', params, controller.signal);
             if (controller.signal.aborted) return;
             items = append

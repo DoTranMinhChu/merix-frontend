@@ -47,7 +47,7 @@ export interface MarketAsset {
 }
 export interface MarketSnapshot {
     items: MarketAsset[];
-    nextCursor: number | null;
+    nextCursor: string | null;
     horizonSessions: number;
     disclaimer: string;
 }

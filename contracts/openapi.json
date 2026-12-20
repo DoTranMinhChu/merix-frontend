@@ -2171,11 +2171,10 @@
           {
             "name": "after",
             "in": "query",
-            "description": "Exclusive asset ID cursor; reset when filters change",
+            "description": "Opaque cursor from nextCursor (<SYMBOL>:<assetId>); items are ordered by symbol A-Z; reset when filters change",
             "required": false,
             "schema": {
-              "type": "integer",
-              "format": "int64"
+              "type": "string"
             }
           },
           {
@@ -4151,10 +4150,10 @@
           },
           "nextCursor": {
             "type": [
-              "integer",
+              "string",
               "null"
             ],
-            "format": "int64"
+            "description": "Opaque cursor `<SYMBOL>:<assetId>` of the last item; pass it as `after`. Null on the last page."
           }
         }
       },
