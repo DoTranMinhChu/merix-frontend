@@ -77,7 +77,7 @@ function asset(over: Partial<MarketAsset> = {}): MarketAsset {
         name: 'FPT Corporation',
         exchange: 'HOSE',
         level: 'STOCK',
-        prices: [{ date: '2026-01-15', close: 100, volume: 1000 }],
+        prices: [{ date: '2026-01-15', open: null, high: null, low: null, close: 100, volume: 1000 }],
         forecast: null,
         ...over,
     } as MarketAsset;
@@ -111,9 +111,9 @@ function series(): MarketSeries {
         level: 'MARKET',
         currency: 'VND',
         prices: [
-            { date: '2026-01-14', close: 1200, volume: 1_000_000 },
-            { date: '2026-01-15', close: 1215, volume: 1_100_000 },
-            { date: '2026-01-16', close: 1230, volume: 900_000 },
+            { date: '2026-01-14', open: null, high: null, low: null, close: 1200, volume: 1_000_000 },
+            { date: '2026-01-15', open: null, high: null, low: null, close: 1215, volume: 1_100_000 },
+            { date: '2026-01-16', open: null, high: null, low: null, close: 1230, volume: 900_000 },
         ],
     } as MarketSeries;
 }

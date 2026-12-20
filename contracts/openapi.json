@@ -4320,6 +4320,28 @@
           "date": {
             "type": "string"
           },
+          "high": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "low": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "open": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Adjusted open/high/low; null when the source has no intraday range for the session."
+          },
           "volume": {
             "type": [
               "number",

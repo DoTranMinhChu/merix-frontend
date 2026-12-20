@@ -11,10 +11,10 @@ describe('research data presentation', () => {
     });
     it('handles flat and short price series without invalid SVG coordinates', () => {
         expect(chartGeometry([])).toBeNull();
-        expect(chartGeometry([{ date: '2026-01-01', close: 100, volume: null }])).toBeNull();
+        expect(chartGeometry([{ date: '2026-01-01', open: null, high: null, low: null, close: 100, volume: null }])).toBeNull();
         const g = chartGeometry([
-            { date: '2026-01-01', close: 100, volume: null },
-            { date: '2026-01-02', close: 100, volume: 0 },
+            { date: '2026-01-01', open: null, high: null, low: null, close: 100, volume: null },
+            { date: '2026-01-02', open: null, high: null, low: null, close: 100, volume: 0 },
         ]);
         expect(g?.path).not.toMatch(/NaN|Infinity/);
         expect(g?.positions[0].y).toBe(g?.positions[1].y);
@@ -23,8 +23,8 @@ describe('research data presentation', () => {
         expect(priceChange([])).toBeNull();
         expect(
             priceChange([
-                { date: '1', close: 100, volume: 0 },
-                { date: '2', close: 110, volume: 0 },
+                { date: '1', open: null, high: null, low: null, close: 100, volume: 0 },
+                { date: '2', open: null, high: null, low: null, close: 110, volume: 0 },
             ]),
         ).toBeCloseTo(0.1);
     });
