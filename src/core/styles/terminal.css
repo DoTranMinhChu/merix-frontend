@@ -152,7 +152,8 @@
     cursor: pointer;
 }
 
-.chip[aria-pressed='true'] {
+.chip[aria-pressed='true'],
+.chip[aria-selected='true'] {
     border-color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 25%, var(--color-panel));
 }
@@ -335,13 +336,13 @@
 
 /* ── Trang mã: lưới ba cột của bản mẫu `fpt.html` ───────────────────────────────────────── */
 
-/* `workspace.css` (còn nạp tới Task 9) đặt lề cho `main` và chữ bảng 10px; trang mã thì không. */
-main:has(> .asset-grid) {
+/* `workspace.css` (còn nạp tới Task 9) đặt lề cho `main` và chữ bảng 10px; lưới khung thì không. */
+main:has(> .board) {
     max-width: none;
     padding: 0;
 }
 
-.asset-grid .pn table {
+.board .pn table {
     font-size: 13px;
 }
 
@@ -599,29 +600,30 @@ main:has(> .asset-grid) {
 
 /* Ô đầu dòng là `th scope="row"` cho trình đọc màn hình, nhưng trông như một ô số liệu. */
 .hist-panel tbody th,
-.watch-panel tbody th {
+.pn tbody th.tick {
     color: var(--color-ink);
     font-size: 13px;
     font-weight: 400;
 }
 
-.watch-panel tbody th.tick {
+.pn tbody th.tick {
     font-weight: 700;
+    text-align: left;
 }
 
-.watch-panel tbody th.up {
+.pn tbody th.up {
     color: var(--color-up);
 }
-.watch-panel tbody th.down {
+.pn tbody th.down {
     color: var(--color-notup);
 }
-.watch-panel tbody th.ref {
+.pn tbody th.ref {
     color: var(--color-ref);
 }
-.watch-panel tbody th.ceil {
+.pn tbody th.ceil {
     color: var(--color-ceil);
 }
-.watch-panel tbody th.floor {
+.pn tbody th.floor {
     color: var(--color-floor);
 }
 
@@ -634,10 +636,209 @@ main:has(> .asset-grid) {
     width: 96px;
 }
 
+/* `position`/`opacity`: gỡ kiểu `.spark` cũ của `workspace.css` (thẻ thị trường đã bỏ). */
 .spark {
+    position: static;
     display: block;
     width: 90px;
     height: 22px;
+    opacity: 1;
+}
+
+/* ── Trang Thị trường: lưới ba cột của bản mẫu `index.html` ─────────────────────────────── */
+
+/* Cột phải (độ rộng, top tăng/giảm) đứng trước bảng giá trong mã nguồn để trên điện thoại nó
+   lên trước; `dense` đưa bảng giá về lại hai cột trái cùng hàng. */
+.home-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-flow: row dense;
+}
+
+.home-grid > p,
+.home-grid > noscript {
+    grid-column: 1 / -1;
+}
+
+.home-grid > .board-panel {
+    grid-column: 1 / span 2;
+    align-self: start;
+}
+
+.home-side {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    grid-column: 3;
+    align-self: start;
+    min-width: 0;
+}
+
+.stale-line {
+    padding: 6px 10px;
+    border: 1px solid var(--color-warn);
+    border-radius: 6px;
+    color: var(--color-warn);
+    font-size: 12px;
+}
+
+.ix {
+    color: inherit;
+    text-decoration: none;
+}
+
+.ix:hover {
+    border-color: var(--color-control);
+}
+
+.ix .pb {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 130px;
+    align-items: center;
+    gap: 2px 12px;
+}
+
+.ix .v {
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.ix-spark {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+}
+
+.ix-spark .spark {
+    width: 130px;
+    height: 46px;
+}
+
+.ix-chg {
+    font-weight: 600;
+}
+
+.nx {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-line);
+}
+
+/* Chữ trạng thái của dải chỉ số đứng tách ở mép phải, như nhãn của bản mẫu. */
+.nx-fc {
+    display: contents;
+}
+
+.nx .fc-state {
+    margin-left: auto;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: var(--color-panel2);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.br {
+    display: flex;
+    height: 14px;
+    margin: 6px 0 10px;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.br i {
+    display: block;
+    height: 100%;
+}
+
+.br-up {
+    background: var(--color-up);
+}
+.br-same {
+    background: var(--color-control);
+}
+.br-down {
+    background: var(--color-notup);
+}
+
+.leg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.leg b {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+#movers-body caption {
+    padding: 8px 12px 4px;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: left;
+}
+
+.tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--color-line);
+}
+
+.tools select {
+    height: 24px;
+    padding: 0 6px;
+    border: 1px solid var(--color-control);
+    border-radius: 4px;
+    background: var(--color-panel2);
+    color: var(--color-ink);
+    font-size: 12px;
+}
+
+.tools p {
+    font-size: 12px;
+}
+
+.board-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 8px 12px;
+    font-size: 12px;
+}
+
+.board-foot .r {
+    margin-left: auto;
+}
+
+/* Tên đầy đủ nằm trong `title`; cắt ngắn để bảng giá vừa hai cột ở 1440px. */
+.name-cell {
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Ô xác suất của dòng bị từ chối mang cả lý do: cho xuống dòng thay vì tràn khỏi khung. */
+.board-panel td:last-child {
+    min-width: 210px;
+    white-space: normal;
+}
+
+.board-panel .star-button {
+    padding: 0 2px;
+    color: var(--color-muted);
+    font-size: 14px;
+}
+
+.board-panel .star-button.saved {
+    color: var(--color-ref);
 }
 
 @media (max-width: 1180px) {

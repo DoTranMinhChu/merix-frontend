@@ -83,7 +83,7 @@ export const vi = {
 
     // ── Bổ sung cho trang chủ và bảng cổ phiếu ─────────────────────────────────────────────
     'home.noscriptNote':
-        'Bạn đang xem dữ liệu được dựng từ máy chủ. Bật JavaScript để đổi biểu đồ, kỳ hạn và lưu danh sách theo dõi. Có thể tìm tài sản bằng ô tìm kiếm và xem đầy đủ kỳ hạn trong trang chi tiết.',
+        'Bật JavaScript để đổi sàn của bảng tăng/giảm, xem thêm mã và lưu danh sách theo dõi. Không có JavaScript vẫn tìm được mã bằng ô tìm kiếm.',
     'home.marketIndices': 'Chỉ số thị trường',
     'home.indexLabel': 'Chỉ số',
     'home.noForecast': 'Chưa có dự báo',
@@ -714,6 +714,28 @@ export const vi = {
     'watchBoard.heading': 'Bảng giá theo dõi',
     'watchBoard.caption': 'Các mã bạn đang theo dõi, giá phiên gần nhất',
     'watchBoard.empty': 'Chưa theo dõi mã nào. Bấm “Theo dõi” ở trên để thêm mã này vào bảng.',
+
+    // ── Trang Thị trường: dải chỉ số, bảng giá, độ rộng, top tăng/giảm ─────────────────────
+    'home.nextWeek': '1 tuần tới',
+    'home.chanceUp': 'khả năng tăng',
+    'home.staleWarning': (date: string, days: number) =>
+        `Dữ liệu giá mới đến ${date}, cũ hơn ${days} ngày. Bảng dưới không phải giá hôm nay.`,
+    'home.boardHeading': 'Bảng giá',
+    'home.boardCaption':
+        'Cổ phiếu: giá phiên gần nhất theo nghìn đồng, thay đổi so với tham chiếu, khối lượng và khả năng giá tăng trong 1 tuần',
+    'board.name': 'Công ty',
+    'breadth.heading': 'Độ rộng thị trường',
+    'breadth.scope': (exchanges: number, date: string) => `${exchanges} sàn · ${date}`,
+    'breadth.up': 'Tăng',
+    'breadth.unchanged': 'Đứng giá',
+    'breadth.down': 'Giảm',
+    'breadth.bar': (up: number, same: number, down: number) =>
+        `${up} mã tăng, ${same} mã đứng giá, ${down} mã giảm`,
+    'breadth.empty': 'Chưa có số liệu phiên',
+    'movers.heading': 'Biến động mạnh nhất',
+    'movers.exchange': 'Chọn sàn',
+    'movers.gainers': (exchange: string) => `Tăng mạnh nhất · ${exchange}`,
+    'movers.losers': (exchange: string) => `Giảm mạnh nhất · ${exchange}`,
 
     // ── Giao diện sáng / tối ───────────────────────────────────────────────────────────────
     'theme.switchToDark': 'Chuyển sang giao diện tối',

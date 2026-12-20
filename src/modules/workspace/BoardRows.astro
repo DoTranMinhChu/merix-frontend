@@ -1,0 +1,15 @@
+---
+/** Thân bảng giá trang chủ ở máy chủ: cùng `boardRowsHtml` mà `dashboard.ts` dùng khi tải lại. */
+import type { MarketAsset } from '@core/api/market';
+import { useTranslations } from '@core/i18n';
+import { boardRowsHtml } from './boardView';
+interface Props {
+    items: MarketAsset[];
+    /** Chữ của dòng duy nhất khi `items` rỗng. */
+    empty?: string;
+}
+const t = useTranslations(Astro.locals.locale);
+const { items, empty = t('workspace.noMatch') } = Astro.props;
+---
+
+<Fragment set:html={boardRowsHtml(t, items, empty)} />

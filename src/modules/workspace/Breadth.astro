@@ -1,0 +1,63 @@
+---
+/**
+ * Độ rộng thị trường (thiết kế §5.4): số mã tăng / đứng giá / giảm cộng qua các sàn có mặt, kèm
+ * ngày phiên. Không có sàn nào (`items: []`) thì một dòng chữ, không vẽ thanh rỗng.
+ */
+import type { MarketBreadth } from '@core/api/market';
+import { useTranslations } from '@core/i18n';
+import { formatBoardDate, formatCount } from '@core/i18n/format';
+interface Props {
+    breadth: MarketBreadth;
+}
+const { breadth } = Astro.props;
+const t = useTranslations(Astro.locals.locale);
+const sum = (k: 'advancers' | 'unchanged' | 'decliners') =>
+    breadth.items.reduce((s, i) => s + i[k], 0);
+const up = sum('advancers');
+const same = sum('unchanged');
+const down = sum('decliners');
+const total = up + same + down;
+const date = breadth.items
+    .map((i) => i.tradingDate)
+    .sort()
+    .at(-1);
+const width = (n: number) => `width:${((n / total) * 100).toFixed(1)}%`;
+const legend = [
+    [t('breadth.up'), up, 'up'],
+    [t('breadth.unchanged'), same, 'ref'],
+    [t('breadth.down'), down, 'down'],
+] as const;
+---
+
+<section class="pn breadth-panel" aria-labelledby="breadth-title">
+    <div class="ph">
+        <span class="dot"></span>
+        <h2 id="breadth-title">{t('breadth.heading')}</h2>
+        {date && (
+            <span class="r mute">
+                {t('breadth.scope', breadth.items.length, formatBoardDate(t.locale, date))}
+            </span>
+        )}
+    </div>
+    <div class="pb">
+        {total > 0 ? (
+            <>
+                <div class="br" role="img" aria-label={t('breadth.bar', up, same, down)}>
+                    <i class="br-up" style={width(up)} />
+                    <i class="br-same" style={width(same)} />
+                    <i class="br-down" style={width(down)} />
+                </div>
+                <div class="leg num">
+                    {legend.map(([label, n, tone]) => (
+                        <div class="kv">
+                            <span>{label}</span>
+                            <b class={tone}>{formatCount(t.locale, n)}</b>
+                        </div>
+                    ))}
+                </div>
+            </>
+        ) : (
+            <p class="mute">{t('breadth.empty')}</p>
+        )}
+    </div>
+</section>

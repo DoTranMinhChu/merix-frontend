@@ -132,8 +132,13 @@ export function probabilityBodyHtml(
 /**
  * Ô xác suất gọn (hàng cổ phiếu, thẻ thị trường, ô ngành). `snapshot` chỉ mang mục tiêu tuyệt
  * đối; nếu backend trả mục tiêu khác thì KHÔNG hiện con số — thà trống còn hơn sai nhãn.
+ * `upWord` (dải chỉ số: "khả năng tăng") đứng sau con số, chỉ khi có con số.
  */
-export function compactProbabilityHtml(t: Translate, f: SnapshotForecast | null): string {
+export function compactProbabilityHtml(
+    t: Translate,
+    f: SnapshotForecast | null,
+    upWord = '',
+): string {
     // Hai trạng thái mà backend giữ riêng: không có dòng tuyệt đối (null) khác với dòng bị từ
     // chối. Khác nhau bằng CHỮ: dòng bị từ chối luôn kèm lý do, dòng vắng thì không có gì để nói.
     if (!f) {
@@ -155,7 +160,7 @@ export function compactProbabilityHtml(t: Translate, f: SnapshotForecast | null)
         classify(f).kind === 'refused'
             ? ''
             : outOfPopulationNoteHtml(t, f.evidence?.includesThisAsset);
-    return cellHtml(t, f) + warning;
+    return cellHtml(t, f, upWord) + warning;
 }
 
 /** Từ khoá của mỗi mục tiêu trong catalog `forecast.*`. Thiếu một mục tiêu là lỗi biên dịch. */
@@ -190,13 +195,14 @@ export function summaryVerdict(t: Translate, f: ForecastLike): string {
 }
 
 /** Một ô của bảng: vạch đo, % nguyên, nhãn; dòng bị từ chối kèm lý do. Vắng dòng thì "—". */
-function cellHtml(t: Translate, f: ForecastLike | undefined): string {
+function cellHtml(t: Translate, f: ForecastLike | undefined, upWord = ''): string {
     if (!f) return `<span class="mute">${e(t('common.emptyValue'))}</span>`;
     const s = classify(f);
     const p = s.kind === 'refused' ? null : f.probabilityUp;
     const reason =
         s.kind === 'refused' ? ` <small class="mute">${e(abstainLabel(t, s.reason))}</small>` : '';
-    return `${meterHtml(p, s.kind === 'signal')} <b class="fc-num${s.kind === 'signal' ? '' : ' mute'}">${formatProbabilityInt(p)}</b> <span class="fc-state fc-${s.kind}">${e(summaryVerdict(t, f))}</span>${reason}`;
+    const word = p !== null && upWord ? `<span class="mute">${e(upWord)}</span> ` : '';
+    return `${meterHtml(p, s.kind === 'signal')} <b class="fc-num${s.kind === 'signal' ? '' : ' mute'}">${formatProbabilityInt(p)}</b> ${word}<span class="fc-state fc-${s.kind}">${e(summaryVerdict(t, f))}</span>${reason}`;
 }
 
 /** Cột của bảng: "Giá tăng" luôn có và đứng đầu; cột tương đối chỉ khi dữ liệu có. */

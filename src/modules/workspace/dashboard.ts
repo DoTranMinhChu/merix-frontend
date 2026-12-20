@@ -1,47 +1,41 @@
+/**
+ * Trang Thị trường ở trình duyệt: bảng giá (tìm kiếm, lọc ngành, tab Tất cả / Đang theo dõi, sao,
+ * "Xem thêm" theo con trỏ, đồng bộ giữa các tab) và nút chọn sàn của top tăng/giảm.
+ */
 import {
-    escapeHtml as e,
-    money,
-    percent,
-    priceChange,
     readWatchlist,
-    stale,
-    type MarketAsset,
+    type MarketBreadth,
     type MarketSnapshot,
-    type MarketSeries,
     type WorkspaceData,
 } from '@core/api/market';
-import { abstainLabel, validationLabel, type ForecastResponse } from '@core/api/types';
-import { getData, renderChart, renderProbability, toast } from './charts';
-import { compactProbabilityHtml } from './probabilityView';
+import { getData, toast } from './charts';
+import { boardRowsHtml } from './boardView';
+import { moversHtml } from './moversView';
 import { DEFAULT_HORIZON } from '@core/api/target';
 import { clientTranslations } from '@core/i18n';
 
 const t = clientTranslations();
+const PAGE = '50';
 const root = document.querySelector<HTMLElement>('#workspace-data');
 if (root) {
     const data = JSON.parse(root.dataset.initial!) as WorkspaceData;
     const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
         document.querySelector<T>(selector)!;
-    let symbol = data.selected,
-        horizon = DEFAULT_HORIZON,
-        period = 63,
-        forecast = data.forecast;
     let items = data.stocks?.items ?? [],
         cursor = data.stocks?.nextCursor ?? null,
         filter =
-            new URLSearchParams(location.search).get('view') === 'watchlist' ? 'watchlist' : 'all';
+            new URLSearchParams(location.search).get('view') === 'watchlist' ||
+            location.hash === '#watchlist'
+                ? 'watchlist'
+                : 'all';
     let saved: string[] = [];
     try {
         saved = readWatchlist(localStorage.getItem('merix-watchlist'));
     } catch {}
-    let stockController: AbortController | undefined,
-        chartController: AbortController | undefined,
-        forecastController: AbortController | undefined;
+    let stockController: AbortController | undefined;
     let search = data.search,
         sector = data.sector,
         busy = false;
-    renderChart(data.series);
-    renderProbability(forecast, horizon);
     function updateStars() {
         document.querySelectorAll<HTMLButtonElement>('[data-star]').forEach((button) => {
             const active = saved.includes(button.dataset.star!);
@@ -59,36 +53,17 @@ if (root) {
             .querySelectorAll('[data-watch-count]')
             .forEach((el) => (el.textContent = String(saved.length)));
     }
-    function row(a: MarketAsset) {
-        const last = a.prices.at(-1),
-            c = priceChange(a.prices),
-            f = a.forecast;
-        const statusBadge = f ? validationLabel(t, f.validationStatus) : t('table.noForecast');
-        const abstainNote =
-            f?.probabilityUp == null
-                ? `<small class="table-status-date">${e(f?.abstainReason ? abstainLabel(t, f.abstainReason) : t('table.notEnoughResults'))}</small>`
-                : '';
-        const staleForecast =
-            f && (stale(f.dataThrough) || f.predictionStatus === 'STALE')
-                ? `<small class="table-status-date negative">${e(t('table.staleForecast', f.dataThrough))}</small>`
-                : '';
-        const stalePrice =
-            last && stale(last.date)
-                ? `<small class="table-status-date negative">${e(t('table.stalePrice'))}</small>`
-                : '';
-        return `<tr data-stock="${e(a.symbol)}"><td><button class="star-button" data-star="${e(a.symbol)}" aria-label="${e(t('table.watchAsset', a.symbol))}" aria-pressed="false">☆</button></td><th scope="row"><a class="asset-button" href="/asset/${encodeURIComponent(a.symbol)}"><span class="asset-avatar">${e(a.symbol[0])}</span><span>${e(a.symbol)}<small>${e(a.name)}</small></span></a></th><td class="numeric price-cell">${money(last?.close)}<small class="change ${c !== null && c < 0 ? 'negative' : ''}">${c === null ? '—' : `${c > 0 ? '+' : ''}${percent(c)}`}</small><span class="table-status-date">${e(last?.date ?? t('table.noPrice'))}</span></td><td class="numeric">${compactProbabilityHtml(t, f)}</td><td><span class="stock-filter-label">${e(a.exchange ?? '—')}</span></td><td><span class="model-badge">${e(statusBadge)}</span>${abstainNote}${staleForecast}${stalePrice}</td></tr>`;
-    }
     function renderRows() {
-        $('#stocks-body').innerHTML = items.map(row).join('');
-        $('#results-count').textContent = t('home.showingAssets', items.length);
-        $('#empty-state').hidden = items.length > 0;
-        $('#empty-state').textContent =
+        $('#stocks-body').innerHTML = boardRowsHtml(
+            t,
+            items,
             filter === 'watchlist' && !saved.length
                 ? t('workspace.watchlistEmpty')
-                : t('workspace.noMatch');
+                : t('workspace.noMatch'),
+        );
+        $('#results-count').textContent = t('home.showingAssets', items.length);
         $('#load-more').hidden = cursor === null;
         document.querySelectorAll<HTMLElement>('[data-filter]').forEach((b) => {
-            b.classList.toggle('active', b.dataset.filter === filter);
             b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
         });
         updateStars();
@@ -104,20 +79,16 @@ if (root) {
         if (!append) {
             items = [];
             cursor = null;
-            renderRows();
-            $('#empty-state').hidden = true;
         }
         try {
             if (filter === 'watchlist' && !saved.length) {
-                items = [];
-                cursor = null;
                 renderRows();
                 $('#stocks-message').textContent = t('workspace.savedOnDevice');
                 return;
             }
             const params: Record<string, string> = {
                 level: 'STOCK',
-                limit: '24',
+                limit: PAGE,
                 horizon: String(DEFAULT_HORIZON),
             };
             if (search) params.search = search;
@@ -144,8 +115,8 @@ if (root) {
             $('#stocks-message').textContent =
                 error instanceof Error ? error.message : t('load.failedData');
             if (!append) {
-                $('#empty-state').hidden = false;
-                $('#empty-state').innerHTML = t('load.failedListHtml');
+                $('#stocks-body').innerHTML =
+                    `<tr><td colspan="10" class="l mute">${t('load.failedListHtml')}</td></tr>`;
             }
         } finally {
             if (!controller.signal.aborted) {
@@ -155,85 +126,9 @@ if (root) {
             }
         }
     }
-    async function loadChart() {
-        chartController?.abort();
-        const controller = new AbortController();
-        chartController = controller;
-        $('#chart-symbol').textContent = symbol;
-        $('#chart-message').textContent = t('load.chart');
-        renderChart(null, t('load.prices'));
-        try {
-            const result = await getData<MarketSeries>(
-                'series',
-                { symbol, limit: String(period) },
-                controller.signal,
-            );
-            if (controller.signal.aborted) return;
-            renderChart(result);
-            $('#chart-unit').textContent =
-                result.level === 'STOCK' ? result.currency : t('workspace.indexPoints');
-            $('#chart-message').textContent = '';
-        } catch (error) {
-            if (controller.signal.aborted) return;
-            renderChart(null, error instanceof Error ? error.message : t('load.failedPrices'));
-            $('#chart-message').textContent = t('load.pickRangeAgain');
-        }
-    }
-    async function selectMarket(next: string) {
-        symbol = next;
-        forecast = null;
-        renderProbability(null, horizon, t('load.forecast'));
-        document.querySelectorAll<HTMLElement>('[data-market]').forEach((b) => {
-            b.classList.toggle('selected', b.dataset.market === symbol);
-            b.setAttribute('aria-pressed', String(b.dataset.market === symbol));
-        });
-        void loadChart();
-        forecastController?.abort();
-        const controller = new AbortController();
-        forecastController = controller;
-        try {
-            const result = await getData<ForecastResponse>(
-                'forecast',
-                { symbol },
-                controller.signal,
-            );
-            if (controller.signal.aborted) return;
-            forecast = result;
-            renderProbability(forecast, horizon);
-        } catch (error) {
-            if (controller.signal.aborted) return;
-            renderProbability(
-                null,
-                horizon,
-                error instanceof Error ? error.message : t('load.failedForecast'),
-            );
-        }
-    }
     root.addEventListener('click', (event) => {
         const button = (event.target as Element).closest<HTMLButtonElement>('button');
         if (!button) return;
-        if (button.dataset.market) {
-            void selectMarket(button.dataset.market);
-            return;
-        }
-        if (button.dataset.period) {
-            period = Number(button.dataset.period);
-            document.querySelectorAll('[data-period]').forEach((b) => {
-                b.classList.toggle('active', b === button);
-                b.setAttribute('aria-pressed', String(b === button));
-            });
-            void loadChart();
-            return;
-        }
-        if (button.dataset.horizon) {
-            horizon = Number(button.dataset.horizon);
-            document.querySelectorAll('[data-horizon]').forEach((b) => {
-                b.classList.toggle('active', b === button);
-                b.setAttribute('aria-pressed', String(b === button));
-            });
-            renderProbability(forecast, horizon);
-            return;
-        }
         if (button.dataset.star) {
             const symbol = button.dataset.star;
             const had = saved.includes(symbol);
@@ -263,16 +158,6 @@ if (root) {
         if (button.dataset.filter) {
             filter = button.dataset.filter;
             void loadStocks();
-            return;
-        }
-        if (button.dataset.sector) {
-            sector = button.dataset.sector;
-            filter = 'all';
-            search = '';
-            $<HTMLInputElement>('#global-search').value = '';
-            $<HTMLSelectElement>('#sector-filter').value = sector;
-            void loadStocks();
-            $('#stocks-section').scrollIntoView({ block: 'start' });
             return;
         }
         if (button.id === 'load-more' && !busy) void loadStocks(true);
@@ -307,4 +192,31 @@ if (root) {
     });
     updateStars();
     if (filter === 'watchlist') void loadStocks();
+}
+
+// Nút chọn sàn của top tăng/giảm: một `tablist`, mũi tên trái/phải chuyển sàn như mọi tab.
+const movers = document.querySelector<HTMLElement>('#movers-panel[data-breadth]');
+if (movers) {
+    const breadth = JSON.parse(movers.dataset.breadth!) as MarketBreadth;
+    const body = movers.querySelector<HTMLElement>('#movers-body')!;
+    const tabs = [...movers.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const select = (tab: HTMLButtonElement) => {
+        for (const b of tabs) {
+            b.setAttribute('aria-selected', String(b === tab));
+            b.tabIndex = b === tab ? 0 : -1;
+        }
+        body.setAttribute('aria-labelledby', tab.id);
+        body.innerHTML = moversHtml(t, breadth, tab.dataset.exchange!);
+    };
+    tabs.forEach((tab, i) => {
+        tab.addEventListener('click', () => select(tab));
+        tab.addEventListener('keydown', (event) => {
+            const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+            if (!step) return;
+            event.preventDefault();
+            const next = tabs[(i + step + tabs.length) % tabs.length];
+            next.focus();
+            select(next);
+        });
+    });
 }

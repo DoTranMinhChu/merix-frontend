@@ -66,7 +66,7 @@ export const en: Catalog = {
 
     // ── Bổ sung cho trang chủ và bảng cổ phiếu ─────────────────────────────────────────────
     'home.noscriptNote':
-        'You are viewing server-rendered data. Enable JavaScript to change the chart, the horizon, and to save a watchlist. You can still search assets and see every horizon on the detail page.',
+        'Enable JavaScript to switch the exchange of the gainers and losers, load more stocks and save a watchlist. Search still works without it.',
     'home.marketIndices': 'Market indices',
     'home.indexLabel': 'Index',
     'home.noForecast': 'No forecast yet',
@@ -662,6 +662,28 @@ export const en: Catalog = {
     'watchBoard.heading': 'Watchlist board',
     'watchBoard.caption': 'The assets you watch, latest session prices',
     'watchBoard.empty': 'You are not watching anything yet. Press “Watch” above to add this asset.',
+
+    'home.nextWeek': 'Next week',
+    'home.chanceUp': 'chance of a rise',
+    'home.staleWarning': (date: string, days: number) =>
+        `Prices only run to ${date}, more than ${days} days old. The board below is not today's prices.`,
+    'home.boardHeading': 'Price board',
+    'home.boardCaption':
+        'Stocks: latest session price in thousand VND, change against the reference, volume and the chance of a rise within 1 week',
+    'board.name': 'Company',
+    'breadth.heading': 'Market breadth',
+    'breadth.scope': (exchanges: number, date: string) =>
+        `${exchanges} ${exchanges === 1 ? 'exchange' : 'exchanges'} · ${date}`,
+    'breadth.up': 'Up',
+    'breadth.unchanged': 'Unchanged',
+    'breadth.down': 'Down',
+    'breadth.bar': (up: number, same: number, down: number) =>
+        `${up} up, ${same} unchanged, ${down} down`,
+    'breadth.empty': 'No session data yet',
+    'movers.heading': 'Biggest moves',
+    'movers.exchange': 'Choose an exchange',
+    'movers.gainers': (exchange: string) => `Top gainers · ${exchange}`,
+    'movers.losers': (exchange: string) => `Top losers · ${exchange}`,
 
     'theme.switchToDark': 'Switch to the dark theme',
     'theme.switchToLight': 'Switch to the light theme',

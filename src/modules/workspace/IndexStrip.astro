@@ -1,0 +1,44 @@
+---
+/**
+ * Dải chỉ số của trang chủ (thiết kế §5.4): mỗi chỉ số một khung, cả khung là liên kết tới trang
+ * mã. Giá, thay đổi và biểu đồ nhỏ tính từ 8 phiên snapshot; xác suất là trường `forecast` mà
+ * snapshot đã trả cho kỳ 5 phiên — không gọi thêm.
+ */
+import type { MarketAsset } from '@core/api/market';
+import { boardQuote } from '@core/api/board';
+import { useTranslations } from '@core/i18n';
+import { formatBoardChange, formatBoardPct, formatBoardPrice } from '@core/i18n/format';
+import { sparkSvg } from './boardView';
+import { compactProbabilityHtml } from './probabilityView';
+interface Props {
+    items: MarketAsset[];
+}
+const { items } = Astro.props;
+const t = useTranslations(Astro.locals.locale);
+---
+
+{items.map((a) => {
+    const q = boardQuote(a);
+    return (
+        <a class="pn ix" href={`/asset/${encodeURIComponent(a.symbol)}`}>
+            <div class="ph">
+                <h2>{a.name}</h2>
+                <span class="mute">{a.symbol}</span>
+            </div>
+            <div class="pb">
+                <span class:list={['v num', q.tone]}>{formatBoardPrice(q.price, a.level)}</span>
+                <span class="ix-spark" set:html={sparkSvg(a.prices.map((p) => p.close))} />
+                <span class:list={['num ix-chg', q.tone]}>
+                    {formatBoardChange(q.change, a.level)} ({formatBoardPct(q.changePct)})
+                </span>
+                <div class="nx">
+                    <span class="mute">{t('home.nextWeek')}</span>
+                    <span
+                        class="nx-fc"
+                        set:html={compactProbabilityHtml(t, a.forecast, t('home.chanceUp'))}
+                    />
+                </div>
+            </div>
+        </a>
+    );
+})}

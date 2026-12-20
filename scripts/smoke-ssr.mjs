@@ -20,6 +20,9 @@ const stub = http.createServer((req, res) => {
     // Lỗi không được cache: lần render thứ hai của `/en/` sẽ hiện ra như một lời gọi thứ hai.
     if (url.includes('search=a2')) return send(503, { code: 'STUB_UNAVAILABLE', message: 'stub' });
     if (url.startsWith('/api/v1/market-snapshot')) return send(200, { items: [] });
+    // Chưa có phiên nào: trang chủ phải hiện dòng trống, không vỡ.
+    if (url.startsWith('/api/v1/market-breadth'))
+        return send(200, { items: [], refreshedAt: null });
     // Trang mã VCB: hai phiên giá (một phiên thiếu mở/cao/thấp) và một dòng dự báo bị từ chối.
     if (url.startsWith('/api/v1/market-series?symbol=VCB'))
         return send(200, {
@@ -131,6 +134,14 @@ try {
             assert.ok(html.includes(mark), `${path} lacks ${mark}`);
         assert.ok(!html.includes('NaN'), `${path} prints NaN`);
     }
+    // Trang chủ với độ rộng rỗng: khung độ rộng và top tăng/giảm có dòng trống, nút chọn sàn còn.
+    for (const path of ['/?search=a1', '/en/?search=a2']) {
+        const html = en[path].html;
+        for (const mark of ['class="pn breadth-panel"', 'id="movers-body"', 'role="tablist"'])
+            assert.ok(html.includes(mark), `${path} lacks ${mark}`);
+        assert.ok(!html.includes('NaN'), `${path} prints NaN`);
+    }
+    assert.ok(en['/?search=a1'].html.includes('Chưa có số liệu phiên'), 'no empty breadth line');
     const renders = calls.filter(
         (c) => c.url.startsWith('/api/v1/market-snapshot') && c.url.includes('search=a2'),
     );

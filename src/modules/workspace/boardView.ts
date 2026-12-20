@@ -29,25 +29,41 @@ export function sparkSvg(values: readonly number[]): string {
     return `<svg class="spark ${tone}" viewBox="0 0 90 22" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
+/** Một dòng bảng giá: mã (màu theo `boardQuote`), [tên], tham chiếu … ô xác suất gọn. */
+function quoteRow(t: Translate, a: MarketAsset, withName: boolean): string {
+    const q = boardQuote(a);
+    const tone = q.tone ?? '';
+    return (
+        `<th scope="row" class="tick ${tone}"><a href="/asset/${encodeURIComponent(a.symbol)}">${e(a.symbol)}</a></th>` +
+        (withName ? `<td class="l mute name-cell" title="${e(a.name)}">${e(a.name)}</td>` : '') +
+        `<td class="num ref">${formatBoardPrice(q.ref, a.level)}</td>` +
+        `<td class="num ${tone}"><b>${formatBoardPrice(q.price, a.level)}</b></td>` +
+        `<td class="num ${tone}">${formatBoardChange(q.change, a.level)}</td>` +
+        `<td class="num ${tone}">${formatBoardPct(q.changePct)}</td>` +
+        `<td class="num">${e(formatBoardVolume(t.locale, q.volume))}</td>` +
+        `<td class="l spark-cell">${sparkSvg(a.prices.map((p) => p.close))}</td>` +
+        `<td class="l">${compactProbabilityHtml(t, a.forecast)}</td>`
+    );
+}
+
 /** Thân bảng theo dõi. Danh sách rỗng là một dòng hướng dẫn. */
 export function watchRowsHtml(t: Translate, items: readonly MarketAsset[]): string {
     if (!items.length) {
         return `<tr><td colspan="8" class="l mute">${e(t('watchBoard.empty'))}</td></tr>`;
     }
+    return items.map((a) => `<tr>${quoteRow(t, a, false)}</tr>`).join('');
+}
+
+/**
+ * Thân bảng giá trang chủ: thêm cột sao ở đầu và cột tên sau mã. Sao luôn vẽ rỗng; `dashboard.ts`
+ * tô lại theo danh sách lưu trên trình duyệt. Danh sách rỗng là một dòng chữ `empty`.
+ */
+export function boardRowsHtml(t: Translate, items: readonly MarketAsset[], empty: string): string {
+    if (!items.length) return `<tr><td colspan="10" class="l mute">${e(empty)}</td></tr>`;
     return items
-        .map((a) => {
-            const q = boardQuote(a);
-            const tone = q.tone ?? '';
-            return (
-                `<tr><th scope="row" class="tick ${tone}"><a href="/asset/${encodeURIComponent(a.symbol)}">${e(a.symbol)}</a></th>` +
-                `<td class="num ref">${formatBoardPrice(q.ref, a.level)}</td>` +
-                `<td class="num ${tone}"><b>${formatBoardPrice(q.price, a.level)}</b></td>` +
-                `<td class="num ${tone}">${formatBoardChange(q.change, a.level)}</td>` +
-                `<td class="num ${tone}">${formatBoardPct(q.changePct)}</td>` +
-                `<td class="num">${e(formatBoardVolume(t.locale, q.volume))}</td>` +
-                `<td class="l spark-cell">${sparkSvg(a.prices.map((p) => p.close))}</td>` +
-                `<td class="l">${compactProbabilityHtml(t, a.forecast)}</td></tr>`
-            );
-        })
+        .map(
+            (a) =>
+                `<tr><td><button type="button" class="star-button" data-star="${e(a.symbol)}" aria-label="${e(t('table.watchAsset', a.symbol))}" aria-pressed="false">☆</button></td>${quoteRow(t, a, true)}</tr>`,
+        )
         .join('');
 }

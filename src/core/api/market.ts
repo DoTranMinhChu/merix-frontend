@@ -1,6 +1,5 @@
 import type {
     AssetLevel,
-    ForecastResponse,
     PredictionStatus,
     ValidationStatus,
     AbstainReason,
@@ -80,17 +79,11 @@ export interface MarketBreadth {
     items: ExchangeBreadth[];
     refreshedAt: string | null;
 }
+/** Trạng thái đầu của bảng giá trang chủ mà máy chủ nhúng cho `dashboard.ts`. */
 export interface WorkspaceData {
-    markets: MarketAsset[];
-    sectors: MarketAsset[];
     stocks: MarketSnapshot | null;
-    series: MarketSeries | null;
-    forecast: ForecastResponse | null;
-    selected: string;
-    errors: string[];
     search: string;
     sector: string;
-    stockError: string | null;
 }
 export const money = (value: number | null | undefined) =>
     value == null || !Number.isFinite(value)

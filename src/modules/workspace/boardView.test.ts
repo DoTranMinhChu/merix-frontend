@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sparkSvg, watchRowsHtml } from './boardView';
+import { boardRowsHtml, sparkSvg, watchRowsHtml } from './boardView';
 import type { MarketAsset } from '../../core/api/market';
 import { useTranslations } from '@core/i18n';
 
@@ -36,6 +36,26 @@ describe('bảng theo dõi', () => {
         expect(html).toContain('−1.47%');
         expect(html).not.toContain('NaN');
         expect(html).toContain('Chưa có dự báo');
+    });
+    it('bảng giá trang chủ: thêm cột sao và tên; rỗng thì dòng chữ đã truyền vào', () => {
+        const a = {
+            symbol: 'FPT',
+            name: 'FPT Corporation',
+            level: 'STOCK',
+            exchange: 'HSX',
+            prices: [
+                { date: '2026-12-17', open: null, high: null, low: null, close: 47750, volume: 1 },
+                { date: '2026-12-18', open: null, high: null, low: null, close: 47050, volume: 9 },
+            ],
+            forecast: null,
+        } as unknown as MarketAsset;
+        const html = boardRowsHtml(t, [a], 'rỗng');
+        expect(html).toContain('data-star="FPT"');
+        expect(html).toContain('FPT Corporation');
+        expect(html).toMatch(/<th scope="row" class="tick down"><a href="\/asset\/FPT">/);
+        expect(html.match(/<td/g)).toHaveLength(9);
+        const empty = boardRowsHtml(t, [], 'Chưa theo dõi mã nào');
+        expect(empty).toBe('<tr><td colspan="10" class="l mute">Chưa theo dõi mã nào</td></tr>');
     });
     it('biểu đồ nhỏ dưới hai phiên thì không vẽ', () => {
         expect(sparkSvg([47050])).not.toContain('<svg');

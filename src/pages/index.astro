@@ -1,314 +1,220 @@
 ---
+/**
+ * Trang Thị trường (thiết kế §5.4): lưới ba cột của bản mẫu `index.html` — dải chỉ số, bảng giá,
+ * độ rộng thị trường và top tăng/giảm theo sàn. Mọi số liệu đến từ năm lượt gọi song song dưới.
+ */
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, useTranslations } from '@core/i18n';
-import { formatCount, formatDateTime } from '@core/i18n/format';
+import { formatDate } from '@core/i18n/format';
 import { SSR_BUDGET_MS } from '@core/api/client';
 import { cachedApiGet } from '@core/api/cache';
-import type { DataStatus, ForecastResponse } from '@core/api/types';
-import { validationLabel } from '@core/api/types';
-import { DEFAULT_HORIZON, classify } from '@core/api/target';
-import { compactProbabilityHtml } from '@modules/workspace/probabilityView';
+import { STALE_LAG_DAYS, type DataStatus } from '@core/api/types';
+import { DEFAULT_HORIZON } from '@core/api/target';
 import {
-    money,
-    percent,
-    priceChange,
     stale,
+    type MarketBreadth,
     type MarketSnapshot,
-    type MarketSeries,
     type WorkspaceData,
 } from '@core/api/market';
-import PriceChart from '@modules/workspace/PriceChart.astro';
-import Probability from '@modules/workspace/Probability.astro';
-import StockRows from '@modules/workspace/StockRows.astro';
+import { exchangeLabel } from '@core/api/board';
+import IndexStrip from '@modules/workspace/IndexStrip.astro';
+import BoardRows from '@modules/workspace/BoardRows.astro';
+import Breadth from '@modules/workspace/Breadth.astro';
+import { MOVER_EXCHANGES, moversHtml } from '@modules/workspace/moversView';
 const locale = Astro.locals.locale;
 const t = useTranslations(locale);
 const search = (Astro.url.searchParams.get('search') ?? '').trim().slice(0, 120);
 const sector = (Astro.url.searchParams.get('sector') ?? '').trim().slice(0, 20);
+const watchlist = Astro.url.searchParams.get('view') === 'watchlist';
 const params = new URLSearchParams({
     level: 'STOCK',
-    limit: '24',
+    limit: '50',
     horizon: String(DEFAULT_HORIZON),
 });
 if (search) params.set('search', search);
 if (sector) params.set('sector', sector);
 const clientIp = Astro.clientAddress;
 const core = { timeoutMs: SSR_BUDGET_MS.core, clientIp };
+const optional = { ...core, timeoutMs: SSR_BUDGET_MS.optional };
 // Mỗi lời gọi tự có hạn; `Promise.all` chỉ nối các lời gọi đã bị chặn thời gian.
-const [status, markets, sectors, stocks, series, forecast] = await Promise.all([
-    cachedApiGet<DataStatus>('/api/v1/data-status', { ...core, timeoutMs: SSR_BUDGET_MS.optional }),
+const [status, markets, sectors, stocks, breadthRes] = await Promise.all([
+    cachedApiGet<DataStatus>('/api/v1/data-status', optional),
     cachedApiGet<MarketSnapshot>(
         `/api/v1/market-snapshot?level=MARKET&limit=100&horizon=${DEFAULT_HORIZON}`,
         core,
     ),
+    // Chỉ để có danh sách ngành cho ô lọc.
     cachedApiGet<MarketSnapshot>(
         `/api/v1/market-snapshot?level=SECTOR&limit=100&horizon=${DEFAULT_HORIZON}`,
         core,
     ),
     cachedApiGet<MarketSnapshot>(`/api/v1/market-snapshot?${params}`, core),
-    cachedApiGet<MarketSeries>('/api/v1/market-series?symbol=VNINDEX&limit=63', core),
-    cachedApiGet<ForecastResponse>('/api/v1/forecasts?symbol=VNINDEX', core),
+    cachedApiGet<MarketBreadth>('/api/v1/market-breadth', core),
 ]);
 const state: WorkspaceData = {
-    markets: markets.kind === 'ok' ? markets.data.items : [],
-    sectors: sectors.kind === 'ok' ? sectors.data.items : [],
     stocks: stocks.kind === 'ok' ? stocks.data : null,
-    series: series.kind === 'ok' ? series.data : null,
-    forecast: forecast.kind === 'ok' ? forecast.data : null,
-    selected: 'VNINDEX',
-    errors: [],
     search,
     sector,
-    stockError: stocks.kind === 'error' ? stocks.message : null,
 };
-const disclaimer =
-    status.kind === 'ok'
-        ? status.data.disclaimer
-        : forecast.kind === 'ok'
-          ? forecast.data.disclaimer
-          : t('common.notAdvice');
+const sectorItems = sectors.kind === 'ok' ? sectors.data.items : [];
+const breadth: MarketBreadth =
+    breadthRes.kind === 'ok' ? breadthRes.data : { items: [], refreshedAt: null };
+const latest = status.kind === 'ok' ? status.data.latestTradingDate : null;
+const staleData = status.kind === 'ok' && stale(latest);
+// Danh mục theo dõi nằm ở trình duyệt: máy chủ không biết, nên để `dashboard.ts` tải.
+const rows = watchlist ? [] : (state.stocks?.items ?? []);
+const emptyRow = watchlist
+    ? t('load.stocks')
+    : stocks.kind === 'error'
+      ? errorMessage(t, stocks)
+      : t('workspace.noMatch');
+const disclaimer = status.kind === 'ok' ? status.data.disclaimer : t('common.notAdvice');
 ---
 
 <PublicLayout
     title={t('home.title')}
     description={t('home.metaDescription')}
-    dataThrough={status.kind === 'ok' ? status.data.latestTradingDate : null}
-    active={Astro.url.searchParams.get('view') === 'watchlist' ? 'watchlist' : 'market'}
+    dataThrough={latest}
+    active={watchlist ? 'watchlist' : 'market'}
 >
-    <div id="workspace-data" data-initial={JSON.stringify(state)}>
-        <div class="page-heading public-intro">
-            <div>
-                <div class="eyebrow">{t('home.eyebrow')}</div>
-                <h1>{t('home.headline')}</h1>
-                <p>{t('home.subhead')}</p>
-            </div>
-            <div class="session">
-                {t('home.latestSession')}
-                <small>
-                    {status.kind === 'ok'
-                        ? (status.data.latestTradingDate ?? t('home.noneYet'))
-                        : t('home.notConnected')}
-                </small>
-            </div>
-        </div>
-        {status.kind === 'ok' ? (
-            <div class:list={['data-notice', stale(status.data.latestTradingDate) && 'warning']}>
-                <strong>
-                    {stale(status.data.latestTradingDate)
-                        ? t('home.dataStale')
-                        : t('home.dataStatus')}
-                </strong>{' '}
-                {t('home.pricesThrough', status.data.latestTradingDate ?? t('common.notAvailable'))}{' '}
-                · {t('home.assetsWithPrices', formatCount(locale, status.data.assetsWithPrices))} ·{' '}
-                {t('home.notRealtime')}{' '}
-                {status.data.lagDays !== null && t('home.calendarLag', status.data.lagDays)}
-            </div>
-        ) : (
-            <div class="data-notice error" role="status">
-                {t('load.dataStatus')}: {errorMessage(t, status)}
-            </div>
+    <div class="board home-grid" id="workspace-data" data-initial={JSON.stringify(state)}>
+        {staleData && (
+            <p class="stale-line" role="status">
+                {t(
+                    'home.staleWarning',
+                    formatDate(locale, latest) ?? t('common.notAvailable'),
+                    STALE_LAG_DAYS,
+                )}
+            </p>
         )}
         <noscript>
-            <p class="noscript-note">{t('home.noscriptNote')}</p>
+            <p class="stale-line">{t('home.noscriptNote')}</p>
         </noscript>
-        <section class="market-cards" aria-label={t('home.marketIndices')}>
-            {state.markets.map((a) => {
-                const c = priceChange(a.prices);
-                return (
-                    <button
-                        class:list={['market-card', a.symbol === 'VNINDEX' && 'selected']}
-                        data-market={a.symbol}
-                        aria-pressed={a.symbol === 'VNINDEX'}
-                    >
-                        <div class="market-card-top">
-                            <span class="index-symbol">
-                                {a.symbol}
-                                <span class="exchange">{a.exchange ?? t('home.indexLabel')}</span>
-                            </span>
-                            <span>↗</span>
-                        </div>
-                        <div class="market-price">
-                            <strong>{money(a.prices.at(-1)?.close)}</strong>
-                            <span class:list={['change', c !== null && c < 0 && 'negative']}>
-                                {c === null ? '—' : `${c > 0 ? '+' : ''}${percent(c)}`}
-                            </span>
-                        </div>
-                        <div class="market-card-bottom">
-                            <span>{t('home.probUpOverHorizon', DEFAULT_HORIZON)}</span>
-                            <Fragment set:html={compactProbabilityHtml(t, a.forecast)} />
-                        </div>
-                        <p class="market-state">
-                            {a.forecast
-                                ? validationLabel(t, a.forecast.validationStatus)
-                                : t('home.noForecast')}{' '}
-                            · {a.prices.at(-1)?.date ?? t('home.noPrice')}
-                            {stale(a.prices.at(-1)?.date) && ` · ${t('home.stalePrice')}`}
-                        </p>
-                    </button>
-                );
-            })}
-        </section>
+        <IndexStrip items={markets.kind === 'ok' ? markets.data.items : []} />
         {markets.kind === 'error' && (
-            <p class="data-notice error">
+            <p class="stale-line">
                 {t('load.marketIndices')}: {errorMessage(t, markets)}
             </p>
         )}
-        <div class="analysis-grid">
-            <PriceChart
-                series={state.series}
-                symbol="VNINDEX"
-                error={series.kind === 'error' ? series.message : undefined}
-            />
-            <Probability
-                forecast={state.forecast}
-                error={forecast.kind === 'error' ? forecast.message : undefined}
-            />
+        <div class="home-side">
+            <Breadth breadth={breadth} />
+            <section
+                class="pn"
+                id="movers-panel"
+                aria-labelledby="movers-title"
+                data-breadth={JSON.stringify(breadth)}
+            >
+                <div class="ph">
+                    <span class="dot"></span>
+                    <h2 id="movers-title">{t('movers.heading')}</h2>
+                    <div class="chips r" role="tablist" aria-label={t('movers.exchange')}>
+                        {MOVER_EXCHANGES.map((x) => (
+                            <button
+                                type="button"
+                                role="tab"
+                                class="chip"
+                                id={`movers-tab-${x}`}
+                                data-exchange={x}
+                                aria-selected={x === 'HSX'}
+                                aria-controls="movers-body"
+                                tabindex={x === 'HSX' ? 0 : -1}
+                            >
+                                {exchangeLabel(x)}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+                <div
+                    id="movers-body"
+                    role="tabpanel"
+                    aria-labelledby="movers-tab-HSX"
+                    set:html={moversHtml(t, breadth, 'HSX')}
+                />
+            </section>
         </div>
-        <div class="bottom-grid">
-            <section class="panel stock-panel" id="stocks-section" aria-labelledby="stocks-title">
-                <div class="panel-heading">
-                    <div>
-                        <h2 id="stocks-title">{t('home.exploreStocks')}</h2>
-                        <p>{t('home.exploreStocksNote')}</p>
-                    </div>
-                    <span class="table-period">{t('home.sessions', DEFAULT_HORIZON)}</span>
-                </div>
-                <div class="table-controls">
-                    <div class="table-tabs">
-                        <button data-filter="all" class="active" aria-pressed="true">
-                            {t('home.allStocks')}
-                        </button>
-                        <button data-filter="watchlist" aria-pressed="false">
-                            {t('home.watching')}
-                        </button>
-                    </div>
-                    <label class="sector-select">
-                        <span class="sr-only">{t('home.filterBySector')}</span>
-                        <select id="sector-filter">
-                            <option value="">{t('home.allSectors')}</option>
-                            {state.sectors.map((s) => (
-                                <option
-                                    value={s.sector ?? s.symbol.replace(/^ICB/, '')}
-                                    selected={sector === (s.sector ?? s.symbol.replace(/^ICB/, ''))}
-                                >
-                                    {s.name}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-                </div>
-                <p class="data-loading-message" id="stocks-message" role="status">
-                    {search && t('home.searchResultsFor', search)}
-                </p>
-                <div class="table-scroll">
-                    <table>
-                        <caption class="sr-only">{t('home.tableCaption', DEFAULT_HORIZON)}</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col">
-                                    <span class="sr-only">{t('table.watch')}</span>
-                                </th>
-                                <th scope="col">{t('table.asset')}</th>
-                                <th scope="col" class="numeric">
-                                    {t('table.priceVnd')}
-                                </th>
-                                <th scope="col" class="numeric">
-                                    {t('table.probUpShort')}
-                                </th>
-                                <th scope="col">{t('table.exchange')}</th>
-                                <th scope="col">{t('table.status')}</th>
-                            </tr>
-                        </thead>
-                        <tbody id="stocks-body">
-                            <StockRows items={state.stocks?.items ?? []} />
-                        </tbody>
-                    </table>
-                    <p id="empty-state" hidden={!!state.stocks?.items.length}>
-                        {state.stockError ?? t('home.noMatchingAssets')}
-                    </p>
-                </div>
-                <div class="table-footer">
-                    <span id="results-count">
-                        {t('home.showingAssets', state.stocks?.items.length ?? 0)}
-                    </span>
-                    <button id="load-more" class="load-more" hidden={!state.stocks?.nextCursor}>
-                        {t('home.showMore')}
+        <section class="pn board-panel" id="stocks-section" aria-labelledby="stocks-title">
+            <div class="ph">
+                <span class="dot"></span>
+                <h2 id="stocks-title">{t('home.boardHeading')}</h2>
+                <span class="r mute">{t('board.unit')}</span>
+            </div>
+            <div class="tools">
+                <div class="chips">
+                    <button type="button" class="chip" data-filter="all" aria-pressed={!watchlist}>
+                        {t('home.allStocks')}
+                    </button>
+                    <button
+                        type="button"
+                        class="chip"
+                        data-filter="watchlist"
+                        aria-pressed={watchlist}
+                    >
+                        {t('home.watching')}
                     </button>
                 </div>
-                <p class="sector-caption">{t('home.watchlistNote')}</p>
-            </section>
-            <section
-                class="panel sector-panel"
-                id="sectors-section"
-                aria-labelledby="sectors-title"
-            >
-                <div class="panel-heading">
-                    <div>
-                        <h2 id="sectors-title">{t('home.sectorPulse')}</h2>
-                        <p>{t('home.probUpOverHorizon', DEFAULT_HORIZON)} · equal_ensemble</p>
-                    </div>
-                </div>
-                <div class="sector-map">
-                    {state.sectors.map((s) => (
-                        <button
-                            class:list={[
-                                'sector-tile',
-                                (!s.forecast || classify(s.forecast).kind !== 'signal') && 'empty',
-                                s.forecast &&
-                                    classify(s.forecast).kind === 'signal' &&
-                                    s.forecast.probabilityUp! < 0.5 &&
-                                    'cool',
-                            ]}
-                            data-sector={s.sector ?? s.symbol.replace(/^ICB/, '')}
-                            style={`--tile-alpha:${s.forecast && classify(s.forecast).kind === 'signal' ? 0.1 + s.forecast.probabilityUp! * 0.25 : 0.08}`}
-                        >
-                            <span>{s.name}</span>
-                            <Fragment set:html={compactProbabilityHtml(t, s.forecast)} />
-                            <small class="sector-validity">
-                                {s.forecast
-                                    ? validationLabel(t, s.forecast.validationStatus)
-                                    : t('home.noForecast')}
-                                {s.forecast &&
-                                    stale(s.forecast.dataThrough) &&
-                                    ` · ${t('home.staleData')}`}
-                            </small>
-                        </button>
-                    ))}
-                </div>
-                {sectors.kind === 'error' && (
-                    <p class="panel-empty">
-                        {t('home.sectorLoadFailed')}: {errorMessage(t, sectors)}
-                    </p>
-                )}
-                <p class="sector-caption">{t('home.sectorNote')}</p>
-            </section>
-        </div>
-        {status.kind === 'ok' && (
-            <dl class="data-stats">
-                <div>
-                    <dt>{t('home.statPriceRows')}</dt>
-                    <dd>{formatCount(locale, status.data.priceRows)}</dd>
-                </div>
-                <div>
-                    <dt>{t('home.statWithProbability')}</dt>
-                    <dd>{formatCount(locale, status.data.liveForecasts)}</dd>
-                </div>
-                <div>
-                    <dt>{t('home.statAbstained')}</dt>
-                    <dd>{formatCount(locale, status.data.abstainedForecasts)}</dd>
-                </div>
-                <div>
-                    <dt>{t('home.statCorporateActions')}</dt>
-                    <dd>{status.data.corporateActionCoverage}</dd>
-                </div>
-                <div>
-                    <dt>{t('home.statRefreshedAt')}</dt>
-                    <dd>
-                        {formatDateTime(locale, status.data.refreshedAt) ??
-                            t('common.notAvailable')}
-                    </dd>
-                </div>
-            </dl>
-        )}
+                <label>
+                    <span class="sr-only">{t('home.filterBySector')}</span>
+                    <select id="sector-filter">
+                        <option value="">{t('home.allSectors')}</option>
+                        {sectorItems.map((s) => (
+                            <option
+                                value={s.sector ?? s.symbol.replace(/^ICB/, '')}
+                                selected={sector === (s.sector ?? s.symbol.replace(/^ICB/, ''))}
+                            >
+                                {s.name}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                <p class="mute" id="stocks-message" role="status">
+                    {search && t('home.searchResultsFor', search)}
+                </p>
+            </div>
+            <div class="scroll">
+                <table>
+                    <caption class="sr-only">{t('home.boardCaption')}</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">
+                                <span class="sr-only">{t('table.watch')}</span>
+                            </th>
+                            <th scope="col" class="l">
+                                {t('board.code')}
+                            </th>
+                            <th scope="col" class="l">
+                                {t('board.name')}
+                            </th>
+                            <th scope="col">{t('board.ref')}</th>
+                            <th scope="col">{t('board.price')}</th>
+                            <th scope="col">{t('board.change')}</th>
+                            <th scope="col">{t('board.pct')}</th>
+                            <th scope="col">{t('board.volume')}</th>
+                            <th scope="col" class="l">
+                                {t('board.spark')}
+                            </th>
+                            <th scope="col" class="l">
+                                {t('board.forecast')}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody id="stocks-body">
+                        <BoardRows items={rows} empty={emptyRow} />
+                    </tbody>
+                </table>
+            </div>
+            <div class="board-foot mute">
+                <span id="results-count">{t('home.showingAssets', rows.length)}</span>
+                <button
+                    type="button"
+                    id="load-more"
+                    class="chip"
+                    hidden={watchlist || !state.stocks?.nextCursor}
+                >
+                    {t('home.showMore')}
+                </button>
+                <span class="r">{t('home.watchlistNote')}</span>
+            </div>
+        </section>
     </div>
     <p slot="disclaimer">{disclaimer}</p>
     <script src="../modules/workspace/dashboard.ts"></script>

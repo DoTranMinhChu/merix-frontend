@@ -27,7 +27,9 @@ import { describe, expect, it } from 'vitest';
 import ForecastTable from './forecast/ForecastTable.astro';
 import ValidationBanner from './forecast/ValidationBanner.astro';
 import ForecastBoard from './workspace/ForecastBoard.astro';
-import StockRows from './workspace/StockRows.astro';
+import BoardRows from './workspace/BoardRows.astro';
+import Breadth from './workspace/Breadth.astro';
+import IndexStrip from './workspace/IndexStrip.astro';
 import PriceChart from './workspace/PriceChart.astro';
 import PriceBar from './workspace/PriceBar.astro';
 import CandleChart from './workspace/CandleChart.astro';
@@ -35,7 +37,7 @@ import JobTable from './admin/JobTable.astro';
 import PublicLayout from '../layouts/PublicLayout.astro';
 import AdminLayout from '../layouts/AdminLayout.astro';
 import type { HorizonForecast } from '@core/api/types';
-import type { MarketAsset, MarketSeries } from '@core/api/market';
+import type { MarketAsset, MarketBreadth, MarketSeries } from '@core/api/market';
 import type { JobRun } from '@core/api/admin';
 
 const DIACRITIC =
@@ -163,6 +165,44 @@ const MARKET_BAR = {
     ],
 };
 
+/** Độ rộng thị trường của `merix_dev` ngày 18/12, chỉ sàn HOSE. */
+const BREADTH: MarketBreadth = {
+    refreshedAt: '2026-12-18T09:00:00Z',
+    items: [
+        {
+            exchange: 'HSX',
+            tradingDate: '2026-12-18',
+            prevTradingDate: '2026-12-17',
+            advancers: 127,
+            decliners: 199,
+            unchanged: 46,
+            gainers: [],
+            losers: [],
+        },
+    ],
+};
+
+/** Chỉ số có dòng dự báo bị từ chối: xác suất `null`, không bao giờ được thành 50%. */
+const INDEX_REFUSED = asset({
+    symbol: 'VNINDEX',
+    name: 'VN-Index',
+    level: 'MARKET',
+    exchange: null,
+    prices: MARKET_BAR.prices,
+    forecast: {
+        targetDefinition: 'LOG_RETURN_ABSOLUTE_TOTAL_RETURN',
+        probabilityUp: null,
+        probabilityNotUp: null,
+        predictionStatus: 'ABSTAINED',
+        validationStatus: 'NOT_VALIDATED',
+        abstainReason: 'TARGET_SESSION_UNKNOWN',
+        dataThrough: '2026-12-18',
+        asOf: '2026-12-18T02:00:00Z',
+        modelVersion: 'stub',
+        evidence: null,
+    },
+});
+
 /** Mỗi mục: tên, component, props. */
 const CASES = [
     ['PriceBar', PriceBar, STOCK_BAR],
@@ -196,7 +236,9 @@ const CASES = [
         ValidationBanner,
         { status: 'NOT_VALIDATED', modelVersion: 'equal_ensemble.fs1' },
     ],
-    ['StockRows', StockRows, { items: [asset()] }],
+    ['BoardRows', BoardRows, { items: [asset()] }],
+    ['Breadth', Breadth, { breadth: BREADTH }],
+    ['IndexStrip', IndexStrip, { items: [INDEX_REFUSED] }],
     ['JobTable', JobTable, { jobs: [jobRun()] }],
     [
         'PublicLayout',
@@ -315,5 +357,32 @@ describe('bằng chứng đi cùng con số, trong HTML thật', () => {
         // ADR-026: job đi hết 1.754 mã với 1.433 mã lỗi vẫn kết thúc `SUCCEEDED`.
         const html = await render(JobTable, { jobs: [jobRun()] }, 'en');
         expect(text(html)).toContain('1433');
+    });
+});
+
+describe('trang chủ: độ rộng thị trường và dải chỉ số', () => {
+    it('độ rộng rỗng là một dòng chữ, ở cả hai locale', async () => {
+        const empty = { breadth: { items: [], refreshedAt: null } };
+        const vi = text(await render(Breadth, empty, 'vi'));
+        expect(vi).toContain('Chưa có số liệu phiên');
+        expect(vi).not.toContain('NaN');
+        expect(text(await render(Breadth, empty, 'en'))).toContain('No session data yet');
+    });
+    it('độ rộng một sàn: ba con số và ngày phiên', async () => {
+        for (const locale of ['vi', 'en'] as const) {
+            const html = await render(Breadth, { breadth: BREADTH }, locale);
+            for (const n of ['127', '199', '46']) expect(text(html)).toContain(n);
+            expect(html).toContain('role="img"');
+        }
+        expect(text(await render(Breadth, { breadth: BREADTH }, 'vi'))).toContain('18/12');
+    });
+    it('khung chỉ số là liên kết tới trang mã; xác suất null là "—", không bao giờ 50%', async () => {
+        for (const locale of ['vi', 'en'] as const) {
+            const html = await render(IndexStrip, { items: [INDEX_REFUSED] }, locale);
+            expect(html).toMatch(/<a[^>]*href="\/asset\/VNINDEX"/);
+            expect(text(html)).toContain('—');
+            expect(text(html)).not.toMatch(/50\s*%/);
+            expect(text(html)).toContain('1,643.33');
+        }
     });
 });
