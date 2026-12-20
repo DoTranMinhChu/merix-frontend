@@ -13,6 +13,7 @@ export const GET: APIRoute = async ({ url, clientAddress: clientIp }) => {
             params: ['level', 'search', 'sector', 'symbols', 'after', 'limit', 'horizon'],
         },
         series: { path: '/api/v1/market-series', params: ['symbol', 'limit'] },
+        breadth: { path: '/api/v1/market-breadth', params: [] },
         forecast: { path: '/api/v1/forecasts', params: ['symbol'] },
     };
     const route = kind ? routes[kind] : undefined;

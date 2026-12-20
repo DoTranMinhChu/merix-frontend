@@ -2058,6 +2058,26 @@
         }
       }
     },
+    "/api/v1/market-breadth": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "operationId": "breadth",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketBreadth"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/market-series": {
       "get": {
         "tags": [
@@ -3387,6 +3407,55 @@
           }
         }
       },
+      "ExchangeBreadth": {
+        "type": "object",
+        "description": "Độ rộng thị trường của một sàn ở phiên mới nhất của sàn đó.",
+        "required": [
+          "exchange",
+          "tradingDate",
+          "prevTradingDate",
+          "advancers",
+          "decliners",
+          "unchanged",
+          "gainers",
+          "losers"
+        ],
+        "properties": {
+          "advancers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "decliners": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "exchange": {
+            "type": "string"
+          },
+          "gainers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Mover"
+            }
+          },
+          "losers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Mover"
+            }
+          },
+          "prevTradingDate": {
+            "type": "string"
+          },
+          "tradingDate": {
+            "type": "string"
+          },
+          "unchanged": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "Forecast": {
         "type": "object",
         "required": [
@@ -4011,6 +4080,28 @@
           }
         }
       },
+      "MarketBreadth": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExchangeBreadth"
+            },
+            "description": "Thứ tự HSX, HNX, UPCOM; sàn chưa có dữ liệu thì vắng mặt."
+          },
+          "refreshedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Lúc làm mới gần nhất (RFC 3339); `null` khi bảng còn rỗng."
+          }
+        }
+      },
       "MarketSeries": {
         "type": "object",
         "required": [
@@ -4202,6 +4293,35 @@
                 "type": "integer"
               }
             }
+          }
+        }
+      },
+      "Mover": {
+        "type": "object",
+        "description": "Một mã trong top tăng/giảm mạnh của sàn.",
+        "required": [
+          "symbol",
+          "close",
+          "changePct",
+          "volume"
+        ],
+        "properties": {
+          "changePct": {
+            "type": "number",
+            "format": "double",
+            "description": "Thay đổi so với phiên liền trước, đơn vị điểm phần trăm."
+          },
+          "close": {
+            "type": "number",
+            "format": "double",
+            "description": "Giá đóng cửa, đơn vị đồng."
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "volume": {
+            "type": "number",
+            "format": "double"
           }
         }
       },

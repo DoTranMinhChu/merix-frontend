@@ -58,6 +58,28 @@ export interface MarketSeries {
     currency: string;
     prices: PricePoint[];
 }
+/** Một mã trong top tăng/giảm mạnh: `close` tính bằng đồng, `changePct` bằng điểm phần trăm. */
+export interface Mover {
+    symbol: string;
+    close: number;
+    changePct: number;
+    volume: number;
+}
+export interface ExchangeBreadth {
+    exchange: string;
+    tradingDate: string;
+    prevTradingDate: string;
+    advancers: number;
+    decliners: number;
+    unchanged: number;
+    gainers: Mover[];
+    losers: Mover[];
+}
+/** `items` theo thứ tự HSX, HNX, UPCOM; `refreshedAt` null khi chưa có dữ liệu. */
+export interface MarketBreadth {
+    items: ExchangeBreadth[];
+    refreshedAt: string | null;
+}
 export interface WorkspaceData {
     markets: MarketAsset[];
     sectors: MarketAsset[];
