@@ -15,6 +15,7 @@ import {
     reliabilityCurveHtml,
     evidenceCellHtml,
     outOfPopulationNoteHtml,
+    reliabilityBinFor,
 } from './evidenceView';
 import type { HorizonEvidence, ReliabilityBin } from '@core/api/types';
 import { useTranslations } from '@core/i18n';
@@ -216,5 +217,23 @@ describe('ô bằng chứng của bảng năm kỳ hạn', () => {
         const html = evidenceBlockHtml(t, null);
         expect(html).toMatch(/Chưa có bằng chứng/);
         expect(html).not.toContain('<circle');
+    });
+});
+
+describe('reliabilityBinFor', () => {
+    const bin = (pLow: number, pHigh: number, n: number): ReliabilityBin => ({
+        pLow,
+        pHigh,
+        n,
+        observedRate: 0.5,
+    });
+    const bins = [bin(0.0, 0.5, 3), bin(0.5, 1.0, 0)];
+    it('cạnh dưới thuộc ô trên, p = 1 thuộc ô cuối, ô n = 0 vẫn trả về', () => {
+        expect(reliabilityBinFor(bins, 0.5)).toBe(bins[1]);
+        expect(reliabilityBinFor(bins, 0.25)).toBe(bins[0]);
+        expect(reliabilityBinFor(bins, 1)).toBe(bins[1]);
+    });
+    it('rỗng thì null', () => {
+        expect(reliabilityBinFor([], 0.5)).toBeNull();
     });
 });

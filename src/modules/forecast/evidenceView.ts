@@ -152,3 +152,11 @@ ${populationNote}
 <dl class="evidence-figures"><div><dt>${e(t('evidence.brierSkill'))}</dt><dd>${formatFixed(t.locale, ev.brierSkill)}% <small>${e(ciNote)}</small></dd></div><div><dt>${e(t('evidence.independentSessions'))}</dt><dd>${sessions} <small>${e(t('evidence.isTheEvidence'))}</small></dd></div><div><dt>${e(t('evidence.scoredCount'))}</dt><dd>${ev.scoredCount} <small>${t('evidence.scoredNotEvidence')}</small></dd></div></dl>
 ${reliabilityCurveHtml(t, ev.reliabilityBins)}</section>`;
 }
+
+/** Ô hiệu chỉnh chứa `p` (`pLow <= p < pHigh`); `p = 1` rơi vào ô có `pHigh` bằng 1. Ô `n = 0` vẫn trả về. */
+export function reliabilityBinFor(
+    bins: readonly ReliabilityBin[],
+    p: number,
+): ReliabilityBin | null {
+    return bins.find((b) => (p >= b.pLow && p < b.pHigh) || (p === 1 && b.pHigh === 1)) ?? null;
+}

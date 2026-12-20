@@ -7,6 +7,7 @@
  * hiện dấu phân cách kiểu Việt — và vì nó *chạy được*, không ai phát hiện cho tới khi người dùng
  * báo. Ở đây locale đến từ ngữ cảnh request, nên không có đường nào gõ cứng mà vẫn biên dịch.
  */
+import type { AssetLevel } from '../api/types';
 import { DEFAULT_LOCALE, type Locale } from './index';
 
 /** BCP-47 tag cho `Intl`. Locale nội bộ là mã hai chữ; `Intl` cần tag đầy đủ. */
@@ -91,4 +92,56 @@ export function formatDate(locale: Locale, iso: string | null | undefined): stri
               month: 'short',
               day: 'numeric',
           });
+}
+
+// ── Định dạng bảng giá: chữ số KHÔNG theo locale (bảng giá Việt Nam luôn 47.05 và 1,643.33).
+// Chỉ hậu tố khối lượng đổi theo locale.
+
+const MINUS = '\u2212';
+
+function boardScaled(value: number, level: AssetLevel): number {
+    return level === 'STOCK' ? value / 1000 : value;
+}
+
+function boardFixed(value: number, level: AssetLevel): string {
+    const scaled = boardScaled(value, level);
+    // Cổ phiếu: không phân cách nghìn (47.05); chỉ số: en-US (1,643.33).
+    return scaled.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+        useGrouping: level !== 'STOCK',
+    });
+}
+
+export function formatBoardPrice(value: number | null, level: AssetLevel): string {
+    if (value === null || !Number.isFinite(value)) return '—';
+    return boardFixed(value, level);
+}
+
+/** Có dấu: `+0.70`, `−0.70` (U+2212), `0.00`. */
+export function formatBoardChange(value: number | null, level: AssetLevel): string {
+    if (value === null || !Number.isFinite(value)) return '—';
+    const s = boardFixed(Math.abs(value), level);
+    if (Number(s.replace(/,/g, '')) === 0) return s;
+    return (value > 0 ? '+' : MINUS) + s;
+}
+
+export function formatBoardPct(ratio: number | null): string {
+    if (ratio === null || !Number.isFinite(ratio)) return '—';
+    const s = Math.abs(ratio * 100).toFixed(2);
+    if (Number(s) === 0) return '0.00%';
+    return `${ratio > 0 ? '+' : MINUS}${s}%`;
+}
+
+export function formatBoardVolume(locale: Locale, v: number | null): string {
+    if (v === null || !Number.isFinite(v)) return '—';
+    if (v >= 1e6) return `${(v / 1e6).toFixed(2)}${locale === 'vi' ? 'tr' : 'M'}`;
+    if (v >= 1e3) return `${(v / 1e3).toFixed(1)}${locale === 'vi' ? 'k' : 'K'}`;
+    return String(Math.round(v));
+}
+
+/** Xác suất làm tròn nguyên; không có thì `—`, không bao giờ 50%. */
+export function formatProbabilityInt(p: number | null): string {
+    if (p === null || !Number.isFinite(p)) return '—';
+    return `${Math.round(p * 100)}%`;
 }
