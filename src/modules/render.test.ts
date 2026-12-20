@@ -24,20 +24,17 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { describe, expect, it } from 'vitest';
 
-import ForecastTable from './forecast/ForecastTable.astro';
-import ValidationBanner from './forecast/ValidationBanner.astro';
 import ForecastBoard from './workspace/ForecastBoard.astro';
 import BoardRows from './workspace/BoardRows.astro';
 import Breadth from './workspace/Breadth.astro';
 import IndexStrip from './workspace/IndexStrip.astro';
-import PriceChart from './workspace/PriceChart.astro';
 import PriceBar from './workspace/PriceBar.astro';
 import CandleChart from './workspace/CandleChart.astro';
 import JobTable from './admin/JobTable.astro';
 import PublicLayout from '../layouts/PublicLayout.astro';
 import AdminLayout from '../layouts/AdminLayout.astro';
 import type { HorizonForecast } from '@core/api/types';
-import type { MarketAsset, MarketBreadth, MarketSeries } from '@core/api/market';
+import type { MarketAsset, MarketBreadth } from '@core/api/market';
 import type { JobRun } from '@core/api/admin';
 
 const DIACRITIC =
@@ -107,40 +104,6 @@ function jobRun(over: Partial<JobRun> = {}): JobRun {
     } as JobRun;
 }
 
-/**
- * Chuỗi giá **đủ dài để vẽ được biểu đồ**.
- *
- * Hai phiên là ngưỡng: dưới ngưỡng `chartGeometry` trả `null` và component đi vào nhánh rỗng —
- * nhánh ấy không chạm `<svg>`, nên một fixture thiếu dữ liệu sẽ để toàn bộ nhãn của biểu đồ
- * **không được kiểm**. Đây đúng là chỗ một lần smoke test trên dữ liệu rỗng đã bỏ sót.
- */
-function series(): MarketSeries {
-    return {
-        symbol: 'VNINDEX',
-        level: 'MARKET',
-        currency: 'VND',
-        prices: [
-            {
-                date: '2026-01-14',
-                open: null,
-                high: null,
-                low: null,
-                close: 1200,
-                volume: 1_000_000,
-            },
-            {
-                date: '2026-01-15',
-                open: null,
-                high: null,
-                low: null,
-                close: 1215,
-                volume: 1_100_000,
-            },
-            { date: '2026-01-16', open: null, high: null, low: null, close: 1230, volume: 900_000 },
-        ],
-    } as MarketSeries;
-}
-
 /** Thanh giá của một cổ phiếu HOSE: tham chiếu 47.750đ, giá cuối 47.050đ (đơn vị lưu: đồng). */
 const STOCK_BAR = {
     symbol: 'FPT',
@@ -207,7 +170,6 @@ const INDEX_REFUSED = asset({
 const CASES = [
     ['PriceBar', PriceBar, STOCK_BAR],
     ['CandleChart', CandleChart, { prices: STOCK_BAR.prices, level: 'STOCK', ref: 47750 }],
-    ['ForecastTable', ForecastTable, { horizons: [horizon()] }],
     [
         'ForecastBoard',
         ForecastBoard,
@@ -229,12 +191,6 @@ const CASES = [
                 }),
             ],
         },
-    ],
-    ['PriceChart', PriceChart, { series: series(), symbol: 'VNINDEX' }],
-    [
-        'ValidationBanner',
-        ValidationBanner,
-        { status: 'NOT_VALIDATED', modelVersion: 'equal_ensemble.fs1' },
     ],
     ['BoardRows', BoardRows, { items: [asset()] }],
     ['Breadth', Breadth, { breadth: BREADTH }],
@@ -328,31 +284,7 @@ describe('thanh giá', () => {
     });
 });
 
-describe('bằng chứng đi cùng con số, trong HTML thật', () => {
-    /**
-     * Ràng buộc §10 của bản thiết kế, kiểm trên HTML đã render chứ không trên mã nguồn.
-     *
-     * Một dòng chưa đo được bằng chứng phải **nói ra** điều đó, không để ô trống: ô trống đọc
-     * giống hệt "không có vấn đề gì".
-     */
-    it('kỳ hạn chưa có bằng chứng thì nói là chưa đo', async () => {
-        const html = await render(ForecastTable, { horizons: [horizon()] }, 'vi');
-        expect(text(html)).toContain('Chưa đo');
-    });
-
-    /**
-     * Biểu đồ phải **thực sự vẽ** trong fixture này.
-     *
-     * Không có phép kiểm này, một ngày nào đó `series()` mất một phiên và cả ba test ở trên vẫn
-     * xanh — vì nhánh rỗng cũng không có dấu tiếng Việt. Một test xanh vì nó không đi qua chỗ
-     * cần kiểm là một test nói dối.
-     */
-    it('fixture của PriceChart thật sự vẽ được svg', async () => {
-        const html = await render(PriceChart, { series: series(), symbol: 'VNINDEX' }, 'en');
-        expect(html).toContain('<svg');
-        expect(html).toContain('<title>');
-    });
-
+describe('bảng job, trong HTML thật', () => {
     it('cảnh báo của job SUCCEEDED có mã lỗi vẫn hiện ra', async () => {
         // ADR-026: job đi hết 1.754 mã với 1.433 mã lỗi vẫn kết thúc `SUCCEEDED`.
         const html = await render(JobTable, { jobs: [jobRun()] }, 'en');

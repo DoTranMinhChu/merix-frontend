@@ -25,13 +25,21 @@ const { title, description, eyebrow, heading, lede, backLink } = entry.data;
 ---
 
 <PublicLayout title={title} description={description} active="method">
-    <header class="public-intro">
-        <div class="eyebrow">{eyebrow}</div>
-        <h1>{heading}</h1>
-        <p>{lede}</p>
-    </header>
-    <article class="research-copy">
-        <Content />
-        <a href="/">{backLink}</a>
-    </article>
+    <div class="board">
+        <article class="pn method">
+            <div class="pb">
+                <header class="method-intro">
+                    <p class="method-eyebrow">{eyebrow}</p>
+                    <h1>{heading}</h1>
+                    <p>{lede}</p>
+                </header>
+                <div class="method-copy">
+                    <Content />
+                </div>
+                <a class="method-back" href="/">
+                    {backLink}
+                </a>
+            </div>
+        </article>
+    </div>
 </PublicLayout>

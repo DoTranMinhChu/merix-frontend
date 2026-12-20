@@ -26,28 +26,10 @@ export const en: Catalog = {
     'common.notAvailable': 'not available',
     'common.emptyValue': '—',
 
-    'home.dataStale': 'Data is stale.',
-    'home.dataStatus': 'Data status',
-    'home.pricesThrough': (date: string) => `Prices through ${date}`,
-    'home.assetsWithPrices': (count: string) => `${count} assets with prices`,
-    'home.notRealtime': 'This is not a real-time quote board.',
-    'home.calendarLag': (days: number) => `${days} calendar days behind.`,
-    'home.statPriceRows': 'Price rows stored',
-    'home.statWithProbability': 'Records with a probability',
-    'home.statAbstained': 'Records with no forecast issued',
-    'home.statCorporateActions': 'Corporate action coverage',
-    'home.statRefreshedAt': 'Counts as of',
-
     'home.title': 'Overview',
     'home.metaDescription':
         'A quantitative research workspace for the Vietnam market: price action, probabilities ' +
         'by horizon, and validation status.',
-    'home.eyebrow': 'VIETNAM MARKET · QUANTITATIVE RESEARCH',
-    'home.headline': 'One perspective. Many probabilities.',
-    'home.subhead': 'Read market movement through the lens of data.',
-    'home.latestSession': 'Latest data session',
-    'home.noneYet': 'Not yet',
-    'home.notConnected': 'Not connected',
 
     'asset.forecastNotReady': 'No forecast for this symbol yet',
     'asset.symbolNotFound': 'Symbol not found',
@@ -56,7 +38,6 @@ export const en: Catalog = {
         'This symbol exists in the system. Forecasts are computed in batches; insufficient data ' +
         'is never replaced with an assumed probability.',
 
-    'load.dataStatus': 'Could not read the data status',
     'load.marketIndices': 'Could not load market indices',
     'load.alerts': 'Could not read alerts',
     'load.jobs': 'Could not read the job list',
@@ -67,36 +48,15 @@ export const en: Catalog = {
     // ── Bổ sung cho trang chủ và bảng cổ phiếu ─────────────────────────────────────────────
     'home.noscriptNote':
         'Enable JavaScript to switch the exchange of the gainers and losers, load more stocks and save a watchlist. Search still works without it.',
-    'home.marketIndices': 'Market indices',
-    'home.indexLabel': 'Index',
-    'home.noForecast': 'No forecast yet',
-    'home.noPrice': 'No price yet',
-    'home.stalePrice': 'Stale price',
-    'home.staleData': 'Stale data',
     'home.allStocks': 'All stocks',
     'home.watching': 'Watching',
     'home.filterBySector': 'Filter by sector',
     'home.allSectors': 'All sectors',
-    'home.noMatchingAssets': 'No assets match the filter.',
     'home.showMore': 'Show more',
     'home.watchlistNote': 'The watchlist is stored in this browser, up to 100 symbols.',
-    'home.sectorPulse': 'Sector pulse',
-    'home.sectorNote': 'Pick a sector to filter stocks. A probability is not investment advice.',
-    'home.sectorLoadFailed': 'Could not load sector data',
-    'home.exploreStocks': 'Explore stocks',
-    'home.exploreStocksNote': 'Adjusted prices · probabilities from the equal_ensemble model',
     'table.watch': 'Watch',
-    'table.asset': 'Asset',
-    'table.priceVnd': 'Price / VND',
-    'table.probUpShort': 'P(up)',
-    'table.exchange': 'Exchange',
-    'table.status': 'Status',
-    'home.sessions': (n: number) => `${n} sessions`,
-    'home.probUpOverHorizon': (n: number) => `P(up) · ${n} sessions`,
     'home.searchResultsFor': (q: string) => `Results for “${q}”`,
     'home.showingAssets': (n: number) => `Showing ${n} assets`,
-    'home.tableCaption': (n: number) =>
-        `Stocks, adjusted prices, probability of a rise over ${n} sessions, and validation status`,
 
     'admin.jobsAndAlerts': 'Jobs & alerts',
     'admin.modelValidation': 'Model validation',
@@ -280,7 +240,7 @@ export const en: Catalog = {
     'jobType.COMPUTE_FEATURE': 'Compute features and write the gold tables',
     'jobType.COMPUTE_FORECAST': 'Run forecasts across every engine × horizon',
     'jobType.EVALUATE_FORECAST': 'Score matured forecasts against what happened',
-    'jobType.RUN_VALIDATION': 'Aggregate Brier / skill per model version',
+    'jobType.RUN_VALIDATION': 'Aggregate validation scores (Brier, skill) per model version',
     'jobType.ARCHIVE_RAW_PAYLOADS':
         'Archive raw payload months older than 90 days to files and drop them',
 
@@ -293,7 +253,7 @@ export const en: Catalog = {
     'jobWarning.failed': (n: number) => `${n} symbols failed`,
     'jobWarning.empty': (n: number) => `${n} symbols came back empty`,
     'jobWarning.skipped': (n: number) => `${n} symbols skipped`,
-    'jobWarning.allAbstained': (n: number) => `${n} forecasts abstained, 0 issued`,
+    'jobWarning.allAbstained': (n: number) => `${n} rows without a forecast, 0 issued`,
 
     'jobTable.empty': 'No job has run yet.',
     'jobTable.caption':
@@ -365,21 +325,8 @@ export const en: Catalog = {
     'admin.footerNote': 'Administration page. These numbers are operational state, not forecasts.',
 
     'asset.lookup': 'Lookup',
-    'asset.breadcrumbNav': 'Breadcrumb',
-    'asset.backToOverview': '← Market overview',
-    'asset.noForecastYet': 'No forecast for this asset yet',
-    'asset.details': 'Asset details',
-    'asset.watch': '☆ Watch',
-    'asset.basisHeading': 'What is this forecast based on?',
-    'asset.decisionTime': 'Decision time',
-    'asset.dataThrough': 'Data through session',
-    'asset.model': 'Model',
-    'asset.basisNote':
-        'Decision time is the point at which the data was already available before computation. Data through session is the latest trading day used. “Not up” includes flat prices.',
-    'asset.learnMethod': 'Learn the method and its limits ↗',
     'asset.metaDescription': (symbol: string) =>
         `Adjusted prices and probability of up / not up for ${symbol} across 5 trading horizons.`,
-    'asset.subtitle': (level: string, exchange: string) => ` · ${level} · ${exchange}`,
     'asset.staleForecast': (session: string) =>
         `This forecast is stale: data runs through ${session}. It is not based on today's price.`,
 
@@ -396,7 +343,6 @@ export const en: Catalog = {
     'error.UNKNOWN': 'Something went wrong.',
     'error.httpStatus': (status: number) => `The server returned error ${status}.`,
 
-    'auth.badCredentials': 'Incorrect email or password.',
     'auth.signIn': 'Sign in',
     'auth.email': 'Email',
     'auth.password': 'Password',
@@ -412,10 +358,10 @@ export const en: Catalog = {
     'horizon.labelled': (label: string, n: number) => `${label} (${n} sessions)`,
 
     'validation.NOT_VALIDATED': 'Not validated',
-    'validation.BASELINE_ONLY': 'No better than baseline',
+    'validation.BASELINE_ONLY': 'No better than the past rate of rises',
     'validation.VALIDATED_EXPLORATORY': 'Exploratory validation',
     'validation.VALIDATED_PROSPECTIVE': 'Validated',
-    'validation.DEGRADED': 'Calibration has drifted',
+    'validation.DEGRADED': 'Drifting away from what happens',
 
     'abstain.INSUFFICIENT_HISTORY': 'there is not enough price history yet',
     'abstain.LOW_COVERAGE': 'too many sessions are missing from the price data',
@@ -428,10 +374,6 @@ export const en: Catalog = {
     'abstain.NO_PARENT_SERIES': 'there are no market or sector figures to compare against',
     'abstain.TARGET_AXIS_MISMATCH': 'the market or sector figures are on different dates',
     'abstain.unknown': 'the reason is not known',
-
-    'level.MARKET': 'Market',
-    'level.SECTOR': 'Sector',
-    'level.STOCK': 'Stock',
 
     'target.absolute.name': 'Absolute price',
     'target.absolute.question': 'Does the price go up?',
@@ -522,84 +464,27 @@ export const en: Catalog = {
     'reliability.tech.dataThrough': 'Data through',
     'reliability.tech.targetDate': 'Target session',
 
-    'evidence.label': 'Measured evidence',
-    'evidence.heading': 'Evidence',
-    'evidence.headingThisHorizon': 'Evidence for this horizon',
-    'evidence.none':
-        'No evidence has been measured for this horizon yet. Nothing measured, nothing claimed - no number here is carried over from another horizon.',
-    'evidence.inPopulation': 'This asset <strong>is</strong> in the measured population.',
-    'evidence.outOfPopulation':
-        '<strong>This evidence is not about this asset.</strong> The measured population <strong>does not include</strong> it, so every number below belongs to a different group.',
-    'evidence.scope': (count: number, level: string, from: string, to: string, period: string) =>
-        `Measured over <strong>${count}</strong> assets (${level} level), from <strong>${from}</strong> to <strong>${to}</strong>, period <strong>${period}</strong>.`,
-    'evidence.brierSkill': 'Brier skill',
-    'evidence.ciNote': (low: string, high: string, trials: number) =>
-        `(confidence interval ${low}% … ${high}%, widened for ${trials} configurations tried)`,
-    'evidence.independentSessions': 'Independent observations',
-    'evidence.isTheEvidence': '— this is the amount of evidence',
-    'evidence.scoredCount': 'Scored forecasts',
-    'evidence.scoredNotEvidence':
-        '— scored forecasts overlap along the horizon, so this is <strong>not</strong> the amount of evidence',
-    'evidence.summary': (sessions: string, assets: number, from: string, to: string) =>
-        `${sessions} independent observations · ${assets} assets, ${from} → ${to}`,
-    'evidence.binNoScores': 'no scored forecasts',
     'evidence.binNoRate': (n: number) => `${n} scored, but no measurable rate`,
-    'evidence.binRate': (n: number, rate: string) => `${n} scored, actually went up ${rate}%`,
-    'evidence.notMeasured': 'Not measured',
     'evidence.shortWarning': 'This evidence is not about this asset',
-    'evidence.curveAria': (filled: number, total: number) =>
-        `Calibration curve: what the model said, against how often the price actually went up. ${filled} of ${total} bins have data.`,
-    'evidence.curveCaptionTail': 'bins have data; empty bins are left empty, not joined up.',
-    'evidence.curveCaptionHead': 'The diagonal is perfect calibration.',
 
-    'probability.up': 'Up',
-    'probability.modelSays': 'The model returned:',
-    'probability.dataThrough': (session: string) => `Data through ${session}`,
-    'probability.stale': 'The data is stale',
-    'probability.model': (version: string) => `Model: ${version}`,
-    'probability.targetSession': (session: string) => `Target session: ${session}`,
-    'probability.notDetermined': 'Not yet determined',
-    'probability.seeAllHorizons': 'See all 5 horizons ↗',
-    'probability.noAbsoluteForHorizon': 'No absolute-target forecast for this horizon yet.',
     'probability.noResultForHorizon': 'No result for this horizon yet.',
     'probability.noForecast': 'No forecast yet',
     'probability.noForecastTitle': 'This asset has no absolute-target forecast row yet',
     'probability.unknownTarget': 'Unknown target',
 
-    'relative.sectionLabel': 'Against the market or the sector',
-    'relative.heading': 'Against the benchmark',
-    'relative.note':
-        'Supplementary. It does not say whether the price rises or falls, only whether it beats the benchmark.',
-
-    'model.noteValidated': 'Prospectively validated; error remains.',
-    'model.noteBaselineOnly': 'The model is no better than the historical rate of going up.',
-    'model.noteUnvalidated':
-        'There is no trustworthy prospective validation yet. A probability is not a degree of certainty.',
-
-    'table.noPrice': 'No price yet',
-    'table.noForecast': 'No forecast yet',
-    'table.notEnoughResults': 'Not enough results yet',
-    'table.staleForecast': (session: string) => `Stale forecast · ${session}`,
-    'table.stalePrice': 'The price is stale',
     'table.watchAsset': (symbol: string) => `Watch ${symbol}`,
     'table.unwatchAsset': (symbol: string) => `Stop watching ${symbol}`,
 
     'load.stocks': 'Loading data…',
-    'load.chart': 'Loading the chart…',
-    'load.prices': 'Loading price data…',
     'load.priceShort': 'Loading prices…',
-    'load.forecast': 'Loading the forecast…',
     'load.failedData': 'Could not load the data.',
     'load.failedPrices': 'Could not load prices.',
-    'load.failedForecast': 'Could not load the forecast.',
     'load.failedListHtml':
-        'Could not load the list. <button type="button" class="retry-button" id="retry-stocks">Try again</button>',
-    'load.pickRangeAgain': 'Pick the session range again to retry.',
+        'Could not load the list. <button type="button" class="chip" id="retry-stocks">Try again</button>',
     'workspace.savedOnDevice': 'This list is stored on this device.',
     'workspace.watchlistEmpty':
         'Nothing on the watchlist yet. Tap the star beside a stock to save it.',
     'workspace.noMatch': 'No asset matches the filter.',
-    'workspace.indexPoints': 'Index points',
     'workspace.watchlistFull': 'The watchlist holds at most 100 assets.',
     'workspace.watchlistAdded': (symbol: string) => `Added ${symbol} to the watchlist.`,
     'workspace.watchlistRemoved': (symbol: string) => `Removed ${symbol} from the watchlist.`,
@@ -612,13 +497,8 @@ export const en: Catalog = {
     'workspace.watchNotSaved':
         'Could not store it in the browser; this choice lasts only for this session.',
 
-    'chart.needTwoSessions': 'Fewer than two sessions',
     'chart.needTwoSessionsLong': 'At least two price sessions are needed to draw a chart.',
     'chart.noPriceData': 'No price data yet',
-    'chart.sessionNote': (date: string) => `Session ${date} · Adjusted price`,
-    'chart.staleSuffix': ' · The data is stale',
-    'chart.ariaLabel': (symbol: string) => `Adjusted closing price of ${symbol}`,
-    'chart.title': (symbol: string) => `Price history of ${symbol}`,
     'chart.hoverHint': 'Hover or tap to read a single session.',
     'chart.pointLabel': (date: string, price: string, volume: string) =>
         `${date} · ${price} · Volume ${volume}`,
@@ -688,50 +568,7 @@ export const en: Catalog = {
     'theme.switchToDark': 'Switch to the dark theme',
     'theme.switchToLight': 'Switch to the light theme',
 
-    'forecastTable.caption':
-        'Probability per horizon and per forecast target (absolute price, against the market, against the sector), with the target session',
-    'forecastTable.horizon': 'Horizon',
-    'forecastTable.target': 'Target',
-    'forecastTable.probability': 'Probability',
-    'forecastTable.complement': 'Complement',
-    'forecastTable.targetDate': 'Target session',
-    'forecastTable.validationAndData': 'Validation / data',
-    'forecastTable.evidence': 'Evidence (skill interval)',
-    'forecastTable.noInfo': 'No information yet',
-    'forecastTable.modelNumber': (value: string, headline: string) =>
-        `Model returned: ${value} (${headline})`,
-    'priceChart.heading': 'Market movement',
-    'priceChart.subheading': 'Adjusted closing price & volume',
-    'priceChart.sessionCountLabel': 'Sessions on the chart',
-    'priceChart.adjustedClose': 'Adjusted closing price',
-    'priceChart.sessionLine': (date: string, note: string) => `Session ${date} · ${note}`,
-    'priceChart.ariaLabel': (symbol: string) => `Adjusted price history of ${symbol}`,
-    'priceChart.title': (symbol: string) => `Adjusted closing price of ${symbol}`,
-    'priceChart.footLeft': 'Adjusted price · comparing the two most recent sessions',
-    'priceChart.footRight': '21S = 21 trading sessions',
-
-    'probabilityPanel.heading': 'The probability lens',
-    'probabilityPanel.methodLink': 'Learn how the probability is computed',
-    'probabilityPanel.subheadingPrefix': 'Chance that the price goes up over',
-    'probabilityPanel.horizonControl': 'Forecast horizon',
-    'probabilityPanel.sessionsShort': 'sessions',
-    'probabilityPanel.methodAndLimits': 'Understand the method & its limits',
-
     'meta.defaultDescription':
         'Research into the probability that the Vietnamese market, its sectors and its stocks go up - or do not.',
     'meta.ogImageAlt': 'MERIX — One perspective. Many probabilities.',
-
-    'validationBanner.NOT_VALIDATED':
-        'There are not yet enough scored forecasts to say whether this model is any good. The number below is a computed result, not a validated one.',
-    'validationBanner.BASELINE_ONLY':
-        'This model is NOT better than the baseline (the historical rate of going up). There is no basis for using it instead of the baseline.',
-    'validationBanner.VALIDATED_EXPLORATORY':
-        'Validated against historical data, but that same data was looked at many times during development. There is no prospective validation yet.',
-    'validationBanner.VALIDATED_PROSPECTIVE':
-        'Prospectively validated: the forecasts were issued before the outcome was known.',
-    'validationBanner.DEGRADED':
-        'The model’s calibration has drifted outside the acceptable range. The probability below may be systematically off.',
-
-    'forecastTable.footnote':
-        '<strong>"Not up" is the complement of "up"</strong>, so it includes a flat price. It is <strong>not</strong> the probability of a fall. The <strong>"Against the market"</strong> and <strong>"Against the sector"</strong> rows answer a different question (does it beat the benchmark) and <strong>say nothing about whether the price rises or falls</strong>; do not read them as a probability of going up. The target session is an estimate in business days; the exact date depends on holidays that are not yet known, and is recorded correctly once the forecast is scored.',
 };

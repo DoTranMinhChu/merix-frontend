@@ -39,30 +39,11 @@ export const vi = {
     'common.notAvailable': 'chưa có',
     'common.emptyValue': '—',
 
-    // ── Trang chủ: tình trạng dữ liệu ──────────────────────────────────────────────────────
-    'home.dataStale': 'Dữ liệu đã cũ.',
-    'home.dataStatus': 'Tình trạng dữ liệu',
-    'home.pricesThrough': (date: string) => `Giá tới ${date}`,
-    'home.assetsWithPrices': (count: string) => `${count} tài sản có giá`,
-    'home.notRealtime': 'Không phải bảng giá thời gian thực.',
-    'home.calendarLag': (days: number) => `Trễ ${days} ngày lịch.`,
-    'home.statPriceRows': 'Dòng giá đã lưu',
-    'home.statWithProbability': 'Bản ghi có xác suất',
-    'home.statAbstained': 'Bản ghi không phát dự báo',
-    'home.statCorporateActions': 'Bao phủ sự kiện doanh nghiệp',
-    'home.statRefreshedAt': 'Số liệu tính lúc',
-
     // ── Trang chủ: phần đầu ────────────────────────────────────────────────────────────────
     'home.title': 'Tổng quan',
     'home.metaDescription':
         'Không gian nghiên cứu định lượng thị trường Việt Nam: diễn biến giá, xác suất theo kỳ ' +
         'hạn và tình trạng kiểm chứng.',
-    'home.eyebrow': 'THỊ TRƯỜNG VIỆT NAM · QUANTITATIVE RESEARCH',
-    'home.headline': 'Một góc nhìn. Nhiều xác suất.',
-    'home.subhead': 'Đọc chuyển động thị trường qua lăng kính dữ liệu.',
-    'home.latestSession': 'Phiên dữ liệu gần nhất',
-    'home.noneYet': 'Chưa có',
-    'home.notConnected': 'Không kết nối',
 
     // ── Trang chi tiết mã ──────────────────────────────────────────────────────────────────
     'asset.forecastNotReady': 'Chưa có dự báo cho mã này',
@@ -73,7 +54,6 @@ export const vi = {
         'bằng một xác suất giả định.',
 
     // ── Lỗi tải dữ liệu ────────────────────────────────────────────────────────────────────
-    'load.dataStatus': 'Không đọc được trạng thái dữ liệu',
     'load.marketIndices': 'Không tải được chỉ số thị trường',
     'load.alerts': 'Không đọc được cảnh báo',
     'load.jobs': 'Không đọc được danh sách job',
@@ -84,36 +64,16 @@ export const vi = {
     // ── Bổ sung cho trang chủ và bảng cổ phiếu ─────────────────────────────────────────────
     'home.noscriptNote':
         'Bật JavaScript để đổi sàn của bảng tăng/giảm, xem thêm mã và lưu danh sách theo dõi. Không có JavaScript vẫn tìm được mã bằng ô tìm kiếm.',
-    'home.marketIndices': 'Chỉ số thị trường',
-    'home.indexLabel': 'Chỉ số',
-    'home.noForecast': 'Chưa có dự báo',
-    'home.noPrice': 'Chưa có giá',
-    'home.stalePrice': 'Giá cũ',
-    'home.staleData': 'Dữ liệu cũ',
     'home.allStocks': 'Tất cả cổ phiếu',
     'home.watching': 'Đang theo dõi',
     'home.filterBySector': 'Lọc theo ngành',
     'home.allSectors': 'Tất cả ngành',
-    'home.noMatchingAssets': 'Không có tài sản khớp bộ lọc.',
     'home.showMore': 'Xem thêm',
     'home.watchlistNote': 'Danh sách theo dõi được lưu trên trình duyệt này, tối đa 100 mã.',
-    'home.sectorPulse': 'Nhịp đập ngành',
-    'home.sectorNote': 'Chọn ngành để lọc cổ phiếu. Xác suất không phải khuyến nghị đầu tư.',
-    'home.sectorLoadFailed': 'Không tải được dữ liệu ngành',
-    'home.exploreStocks': 'Khám phá cổ phiếu',
-    'home.exploreStocksNote': 'Giá điều chỉnh · xác suất từ mô hình equal_ensemble',
     'table.watch': 'Theo dõi',
-    'table.asset': 'Tài sản',
-    'table.priceVnd': 'Giá / VND',
-    'table.probUpShort': 'XS tăng',
-    'table.exchange': 'Sàn',
-    'table.status': 'Trạng thái',
-    'home.sessions': (n: number) => `${n} phiên`,
-    'home.probUpOverHorizon': (n: number) => `Xác suất tăng · ${n} phiên`,
     'home.searchResultsFor': (q: string) => `Kết quả cho “${q}”`,
     'home.showingAssets': (n: number) => `Hiển thị ${n} tài sản`,
-    'home.tableCaption': (n: number) =>
-        `Cổ phiếu, giá điều chỉnh, xác suất tăng sau ${n} phiên và trạng thái kiểm chứng`,
+
     // ── Khu vực quản trị ───────────────────────────────────────────────────────────────────
     'admin.jobsAndAlerts': 'Job & cảnh báo',
     'admin.modelValidation': 'Thẩm định mô hình',
@@ -302,7 +262,7 @@ export const vi = {
     'jobType.COMPUTE_FEATURE': 'Tính đặc trưng và ghi bảng gold',
     'jobType.COMPUTE_FORECAST': 'Chạy dự báo cho toàn bộ engine × kỳ hạn',
     'jobType.EVALUATE_FORECAST': 'Đối chiếu dự báo đã đáo hạn với kết quả thật',
-    'jobType.RUN_VALIDATION': 'Tổng hợp Brier / skill theo phiên bản mô hình',
+    'jobType.RUN_VALIDATION': 'Tổng hợp điểm kiểm chứng (Brier, skill) theo phiên bản mô hình',
     'jobType.ARCHIVE_RAW_PAYLOADS':
         'Lưu trữ ra file các tháng phản hồi thô cũ hơn 90 ngày rồi gỡ khỏi cơ sở dữ liệu',
 
@@ -317,7 +277,7 @@ export const vi = {
     'jobWarning.failed': (n: number) => `${n} mã lỗi`,
     'jobWarning.empty': (n: number) => `${n} mã nguồn trả rỗng`,
     'jobWarning.skipped': (n: number) => `${n} mã bị bỏ qua`,
-    'jobWarning.allAbstained': (n: number) => `${n} dự báo abstain, 0 phát được`,
+    'jobWarning.allAbstained': (n: number) => `${n} dòng chưa có dự báo, 0 dòng phát được`,
 
     // ── Admin · bảng lần chạy job ──────────────────────────────────────────────────────────
     'jobTable.empty': 'Chưa có lần chạy job nào.',
@@ -389,21 +349,8 @@ export const vi = {
     'admin.validation.containsZero': ' · chứa 0',
 
     'asset.lookup': 'Tra cứu',
-    'asset.breadcrumbNav': 'Đường dẫn',
-    'asset.backToOverview': '← Tổng quan thị trường',
-    'asset.noForecastYet': 'Tài sản chưa có dự báo',
-    'asset.details': 'Chi tiết tài sản',
-    'asset.watch': '☆ Theo dõi',
-    'asset.basisHeading': 'Dự báo này dựa trên gì?',
-    'asset.decisionTime': 'Thời điểm ra quyết định',
-    'asset.dataThrough': 'Dữ liệu tới phiên',
-    'asset.model': 'Mô hình',
-    'asset.basisNote':
-        'Thời điểm ra quyết định là mốc dữ liệu đã khả dụng trước khi tính toán. Dữ liệu tới phiên là ngày giao dịch mới nhất được dùng. “Không tăng” bao gồm cả giá đi ngang.',
-    'asset.learnMethod': 'Tìm hiểu phương pháp và giới hạn ↗',
     'asset.metaDescription': (symbol: string) =>
         `Giá điều chỉnh và xác suất tăng / không tăng của ${symbol} ở 5 kỳ hạn giao dịch.`,
-    'asset.subtitle': (level: string, exchange: string) => ` · ${level} · ${exchange}`,
     'asset.staleForecast': (session: string) =>
         `Dữ liệu dự báo đã cũ, tới phiên ${session}. Đây không phải dự báo dựa trên giá hôm nay.`,
 
@@ -426,7 +373,6 @@ export const vi = {
     'error.httpStatus': (status: number) => `Máy chủ trả về lỗi ${status}.`,
 
     // ── Đăng nhập ──────────────────────────────────────────────────────────────────────────
-    'auth.badCredentials': 'Email hoặc mật khẩu không đúng.',
     'auth.signIn': 'Đăng nhập',
     'auth.email': 'Email',
     'auth.password': 'Mật khẩu',
@@ -447,10 +393,10 @@ export const vi = {
 
     // ── Trạng thái kiểm chứng ──────────────────────────────────────────────────────────────
     'validation.NOT_VALIDATED': 'Chưa kiểm chứng',
-    'validation.BASELINE_ONLY': 'Không hơn baseline',
+    'validation.BASELINE_ONLY': 'Không hơn tần suất tăng trong quá khứ',
     'validation.VALIDATED_EXPLORATORY': 'Kiểm chứng sơ bộ',
     'validation.VALIDATED_PROSPECTIVE': 'Đã kiểm chứng',
-    'validation.DEGRADED': 'Calibration bị trôi',
+    'validation.DEGRADED': 'Đang lệch so với thực tế',
 
     // ── Lý do chưa có dự báo ───────────────────────────────────────────────────────────────
     //
@@ -465,11 +411,6 @@ export const vi = {
     'abstain.NO_PARENT_SERIES': 'chưa có số liệu thị trường hoặc ngành để so sánh',
     'abstain.TARGET_AXIS_MISMATCH': 'số liệu thị trường hoặc ngành lệch ngày với mã này',
     'abstain.unknown': 'chưa rõ lý do',
-
-    // ── Cấp tài sản ────────────────────────────────────────────────────────────────────────
-    'level.MARKET': 'Thị trường',
-    'level.SECTOR': 'Ngành',
-    'level.STOCK': 'Cổ phiếu',
 
     // ── Mục tiêu: con số đang trả lời câu hỏi nào ──────────────────────────────────────────
     //
@@ -569,88 +510,29 @@ export const vi = {
     'reliability.tech.targetDate': 'Phiên mục tiêu',
 
     // ── Bằng chứng đo được ─────────────────────────────────────────────────────────────────
-    'evidence.label': 'Bằng chứng đo được',
-    'evidence.heading': 'Bằng chứng',
-    'evidence.headingThisHorizon': 'Bằng chứng của chính kỳ hạn này',
-    'evidence.none':
-        'Chưa có bằng chứng đo được cho kỳ hạn này. Chưa đo thì chưa nói — không có con số nào ở đây được suy từ kỳ hạn khác.',
-    'evidence.inPopulation': 'Mã này <strong>có</strong> trong nhóm đã đo.',
-    'evidence.outOfPopulation':
-        '<strong>Bằng chứng không nói về mã này.</strong> Nhóm đã đo <strong>không bao gồm</strong> nó, nên mọi con số dưới đây là của nhóm khác.',
-    'evidence.scope': (count: number, level: string, from: string, to: string, period: string) =>
-        `Đo trên <strong>${count}</strong> mã (cấp ${level}), từ <strong>${from}</strong> đến <strong>${to}</strong>, kỳ <strong>${period}</strong>.`,
-    'evidence.brierSkill': 'Brier skill',
-    'evidence.ciNote': (low: string, high: string, trials: number) =>
-        `(khoảng tin cậy ${low}% … ${high}%, đã nới theo ${trials} cấu hình đã thử)`,
-    'evidence.independentSessions': 'Quan sát độc lập',
-    'evidence.isTheEvidence': '— đây là lượng bằng chứng',
-    'evidence.scoredCount': 'Số lần chấm',
-    'evidence.scoredNotEvidence':
-        '— các lần chấm chồng lấn nhau theo kỳ hạn, nên con số này <strong>không</strong> phải lượng bằng chứng',
-    'evidence.summary': (sessions: string, assets: number, from: string, to: string) =>
-        `${sessions} quan sát độc lập · ${assets} mã, ${from} → ${to}`,
-    'evidence.binNoScores': 'không có lần chấm nào',
     'evidence.binNoRate': (n: number) => `${n} lần chấm, nhưng không có tỷ lệ đo được`,
-    'evidence.binRate': (n: number, rate: string) => `${n} lần chấm, thực tế tăng ${rate}%`,
-    'evidence.notMeasured': 'Chưa đo',
     'evidence.shortWarning': 'Bằng chứng không nói về mã này',
-    'evidence.curveAria': (filled: number, total: number) =>
-        `Đường hiệu chỉnh: mô hình nói bao nhiêu phần trăm thì thực tế tăng bao nhiêu phần trăm. ${filled} trên ${total} khoảng có dữ liệu.`,
-    'evidence.curveCaptionTail': 'khoảng có dữ liệu; khoảng rỗng để trống, không nối.',
-    'evidence.curveCaptionHead': 'Đường chéo là hiệu chỉnh hoàn hảo.',
 
     // ── Khối xác suất ──────────────────────────────────────────────────────────────────────
-    'probability.up': 'Tăng',
-    'probability.modelSays': 'Con số mô hình trả ra:',
-    'probability.dataThrough': (session: string) => `Dữ liệu tới ${session}`,
-    'probability.stale': 'Dữ liệu đã cũ',
-    'probability.model': (version: string) => `Mô hình: ${version}`,
-    'probability.targetSession': (session: string) => `Phiên đích: ${session}`,
-    'probability.notDetermined': 'Chưa xác định',
-    'probability.seeAllHorizons': 'Xem đủ 5 kỳ hạn ↗',
-    'probability.noAbsoluteForHorizon': 'Chưa có dự báo tuyệt đối cho kỳ hạn này.',
     'probability.noResultForHorizon': 'Chưa có kết quả cho kỳ hạn này.',
     'probability.noForecast': 'Chưa có dự báo',
     'probability.noForecastTitle': 'Chưa có dòng dự báo tuyệt đối cho tài sản này',
     'probability.unknownTarget': 'Không rõ mục tiêu',
 
-    // ── Khối so với đối chiếu ──────────────────────────────────────────────────────────────
-    'relative.sectionLabel': 'So với thị trường hoặc ngành',
-    'relative.heading': 'So với đối chiếu',
-    'relative.note':
-        'Thông tin bổ sung. Không cho biết giá lên hay xuống, chỉ cho biết có vượt đối chiếu hay không.',
-
-    // ── Ghi chú về mô hình ─────────────────────────────────────────────────────────────────
-    'model.noteValidated': 'Đã kiểm chứng tiến cứu; vẫn có sai số.',
-    'model.noteBaselineOnly': 'Mô hình không tốt hơn tần suất tăng trong quá khứ.',
-    'model.noteUnvalidated':
-        'Chưa có bằng chứng kiểm chứng tiến cứu đáng tin cậy. Xác suất không phải mức độ chắc chắn.',
-
     // ── Bảng danh sách ─────────────────────────────────────────────────────────────────────
-    'table.noPrice': 'Chưa có giá',
-    'table.noForecast': 'Chưa có dự báo',
-    'table.notEnoughResults': 'Chưa đủ kết quả',
-    'table.staleForecast': (session: string) => `Dự báo cũ · ${session}`,
-    'table.stalePrice': 'Giá đã cũ',
     'table.watchAsset': (symbol: string) => `Theo dõi ${symbol}`,
     'table.unwatchAsset': (symbol: string) => `Bỏ theo dõi ${symbol}`,
 
     // ── Không gian làm việc (chạy trong trình duyệt) ───────────────────────────────────────
     'load.stocks': 'Đang tải dữ liệu…',
-    'load.chart': 'Đang tải biểu đồ…',
-    'load.prices': 'Đang tải dữ liệu giá…',
     'load.priceShort': 'Đang tải giá…',
-    'load.forecast': 'Đang tải dự báo…',
     'load.failedData': 'Không tải được dữ liệu.',
     'load.failedPrices': 'Không tải được giá.',
-    'load.failedForecast': 'Không tải được dự báo.',
     'load.failedListHtml':
-        'Không thể tải danh sách. <button type="button" class="retry-button" id="retry-stocks">Thử lại</button>',
-    'load.pickRangeAgain': 'Chọn lại khoảng phiên để thử tải lại.',
+        'Không thể tải danh sách. <button type="button" class="chip" id="retry-stocks">Thử lại</button>',
     'workspace.savedOnDevice': 'Danh sách được lưu trên thiết bị này.',
     'workspace.watchlistEmpty': 'Chưa theo dõi mã nào. Nhấn ngôi sao cạnh cổ phiếu để lưu.',
     'workspace.noMatch': 'Không có tài sản khớp bộ lọc.',
-    'workspace.indexPoints': 'Điểm chỉ số',
     'workspace.watchlistFull': 'Danh sách theo dõi tối đa 100 mã.',
     'workspace.watchlistAdded': (symbol: string) => `Đã thêm ${symbol} vào danh sách theo dõi.`,
     'workspace.watchlistRemoved': (symbol: string) => `Đã bỏ ${symbol} khỏi danh sách theo dõi.`,
@@ -663,13 +545,8 @@ export const vi = {
     'workspace.watchNotSaved': 'Không lưu được trên trình duyệt; lựa chọn chỉ có trong phiên này.',
 
     // ── Biểu đồ giá ────────────────────────────────────────────────────────────────────────
-    'chart.needTwoSessions': 'Chưa đủ hai phiên',
     'chart.needTwoSessionsLong': 'Cần ít nhất hai phiên giá để vẽ biểu đồ.',
     'chart.noPriceData': 'Chưa có dữ liệu giá',
-    'chart.sessionNote': (date: string) => `Phiên ${date} · Giá đã điều chỉnh`,
-    'chart.staleSuffix': ' · Dữ liệu đã cũ',
-    'chart.ariaLabel': (symbol: string) => `Giá đóng cửa đã điều chỉnh ${symbol}`,
-    'chart.title': (symbol: string) => `Diễn biến giá ${symbol}`,
     'chart.hoverHint': 'Rê chuột hoặc chạm để xem từng phiên.',
     'chart.pointLabel': (date: string, price: string, volume: string) =>
         `${date} · ${price} · Khối lượng ${volume}`,
@@ -741,57 +618,10 @@ export const vi = {
     'theme.switchToDark': 'Chuyển sang giao diện tối',
     'theme.switchToLight': 'Chuyển sang giao diện sáng',
 
-    // ── Bảng năm kỳ hạn ────────────────────────────────────────────────────────────────────
-    'forecastTable.caption':
-        'Xác suất theo từng kỳ hạn và từng mục tiêu dự báo (giá tuyệt đối, so với thị trường, so với ngành), kèm phiên đích',
-    'forecastTable.horizon': 'Kỳ hạn',
-    'forecastTable.target': 'Mục tiêu',
-    'forecastTable.probability': 'Xác suất',
-    'forecastTable.complement': 'Phần bù',
-    'forecastTable.targetDate': 'Phiên đích',
-    'forecastTable.validationAndData': 'Kiểm chứng / dữ liệu',
-    'forecastTable.evidence': 'Bằng chứng (khoảng skill)',
-    'forecastTable.noInfo': 'Chưa có thông tin',
-    'forecastTable.modelNumber': (value: string, headline: string) =>
-        `Con số mô hình: ${value} (${headline})`,
-    // ── Bảng biểu đồ giá ───────────────────────────────────────────────────────────────────
-    'priceChart.heading': 'Chuyển động thị trường',
-    'priceChart.subheading': 'Giá đóng cửa đã điều chỉnh & khối lượng',
-    'priceChart.sessionCountLabel': 'Số phiên trên biểu đồ',
-    'priceChart.adjustedClose': 'Giá đóng cửa đã điều chỉnh',
-    'priceChart.sessionLine': (date: string, note: string) => `Phiên ${date} · ${note}`,
-    'priceChart.ariaLabel': (symbol: string) => `Diễn biến giá điều chỉnh ${symbol}`,
-    'priceChart.title': (symbol: string) => `Giá đóng cửa đã điều chỉnh của ${symbol}`,
-    'priceChart.footLeft': 'Giá điều chỉnh · so sánh hai phiên gần nhất',
-    'priceChart.footRight': '21P = 21 phiên giao dịch',
-
-    // ── Bảng xác suất ──────────────────────────────────────────────────────────────────────
-    'probabilityPanel.heading': 'Lăng kính xác suất',
-    'probabilityPanel.methodLink': 'Tìm hiểu cách tính xác suất',
-    'probabilityPanel.subheadingPrefix': 'Khả năng giá tăng sau',
-    'probabilityPanel.horizonControl': 'Kỳ hạn dự báo',
-    'probabilityPanel.sessionsShort': 'phiên',
-    'probabilityPanel.methodAndLimits': 'Hiểu phương pháp & giới hạn',
-
     // ── Thẻ meta ───────────────────────────────────────────────────────────────────────────
     'meta.defaultDescription':
         'Nghiên cứu xác suất tăng và không tăng của thị trường, ngành và cổ phiếu Việt Nam.',
     'meta.ogImageAlt': 'MERIX — Một góc nhìn. Nhiều xác suất.',
-
-    // ── Cảnh báo mức kiểm chứng ────────────────────────────────────────────────────────────
-    'validationBanner.NOT_VALIDATED':
-        'Chưa có đủ dự báo đã chấm điểm để nói mô hình này tốt hay không. Con số bên dưới là kết quả tính toán, không phải kết quả đã được kiểm chứng.',
-    'validationBanner.BASELINE_ONLY':
-        'Mô hình này KHÔNG tốt hơn baseline (tần suất tăng trong quá khứ). Dùng nó thay cho baseline không có cơ sở.',
-    'validationBanner.VALIDATED_EXPLORATORY':
-        'Đã kiểm chứng trên dữ liệu quá khứ, nhưng cùng dữ liệu đó đã được xem nhiều lần trong quá trình phát triển. Chưa có kiểm chứng tiến cứu.',
-    'validationBanner.VALIDATED_PROSPECTIVE':
-        'Đã kiểm chứng tiến cứu: dự báo được phát ra trước khi biết kết quả.',
-    'validationBanner.DEGRADED':
-        'Calibration của mô hình đã trôi khỏi mức chấp nhận được. Xác suất bên dưới có thể lệch hệ thống.',
-
-    'forecastTable.footnote':
-        '<strong>"Không tăng" là phần bù của "tăng"</strong>, nên nó bao gồm cả trường hợp giá đi ngang. Đây <strong>không phải</strong> xác suất giảm. Dòng <strong>"So với thị trường"</strong> và <strong>"So với ngành"</strong> trả lời một câu hỏi khác (có vượt đối chiếu không) và <strong>không cho biết giá lên hay xuống</strong>; đừng đọc chúng như xác suất tăng. Phiên đích là ước lượng theo ngày làm việc; ngày chính xác phụ thuộc lịch nghỉ lễ chưa biết, và sẽ được ghi lại đúng khi dự báo được chấm điểm.',
 } as const;
 
 /**

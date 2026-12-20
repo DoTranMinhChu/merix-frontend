@@ -184,16 +184,6 @@ const NAMED_HORIZONS = {
 } as const satisfies Record<number, MessageKey>;
 
 /**
- * Chi `VALIDATED_PROSPECTIVE` moi duoc mien canh bao.
- *
- * Khop `ValidationStatus::requires_warning` o Rust. Moi trang thai khac deu phai co canh bao
- * nhin thay duoc — rang buoc "khong hien xac suat tu tin khi chua kiem chung" cua de bai.
- */
-export function requiresWarning(s: ValidationStatus): boolean {
-    return s !== 'VALIDATED_PROSPECTIVE';
-}
-
-/**
  * Nhãn của một trạng thái kiểm chứng.
  *
  * Khoá dịch được **dựng từ chính mã** (`validation.${s}`) chứ không tra qua một bảng trung gian.
@@ -208,22 +198,6 @@ export function validationLabel(t: Translate, s: ValidationStatus): string {
 /** Lý do không phát dự báo. Cùng khuôn với [`validationLabel`]. */
 export function abstainLabel(t: Translate, r: AbstainReason | null | undefined): string {
     return r ? t(`abstain.${r}`) : t('abstain.unknown');
-}
-
-/** Cấp tài sản. Cùng khuôn với [`validationLabel`]. */
-export function levelLabel(t: Translate, level: AssetLevel): string {
-    return t(`level.${level}`);
-}
-
-/**
- * Hien thi xac suat.
- *
- * `null` KHONG duoc hien thanh "50%" hay "0%" — tra ve `null` de cho goi tu quyet dinh cach noi
- * "khong co so". Day la rang buoc nghiep vu, khong phai lua chon thiet ke.
- */
-export function formatProbability(p: number | null): string | null {
-    if (p === null || !Number.isFinite(p)) return null;
-    return `${(p * 100).toFixed(1)}%`;
 }
 
 /** Nhãn kỳ hạn, có ghi rõ số phiên để "1 tháng" không bị hiểu là tháng dương lịch. */

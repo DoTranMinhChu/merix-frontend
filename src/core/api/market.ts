@@ -85,19 +85,6 @@ export interface WorkspaceData {
     search: string;
     sector: string;
 }
-export const money = (value: number | null | undefined) =>
-    value == null || !Number.isFinite(value)
-        ? '—'
-        : value.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
-export const percent = (value: number | null | undefined) =>
-    value == null || !Number.isFinite(value)
-        ? '—'
-        : `${(value * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
-export function priceChange(prices: PricePoint[]): number | null {
-    if (prices.length < 2) return null;
-    const previous = prices.at(-2)!.close;
-    return previous > 0 ? prices.at(-1)!.close / previous - 1 : null;
-}
 export function stale(date: string | null | undefined, now = Date.now()): boolean {
     if (!date) return true;
     const time = Date.parse(date);
@@ -108,29 +95,6 @@ export function escapeHtml(value: unknown): string {
         /[&<>"']/g,
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
     );
-}
-export function chartGeometry(points: PricePoint[], width = 720, height = 210) {
-    const valid = points.filter((p) => Number.isFinite(p.close) && p.close > 0);
-    if (valid.length < 2) return null;
-    const values = valid.map((p) => p.close);
-    const lo = Math.min(...values),
-        hi = Math.max(...values);
-    const pad = Math.max((hi - lo) * 0.12, hi * 0.002);
-    const min = lo - pad,
-        max = hi + pad;
-    const positions = valid.map((p, i) => ({
-        x: (i / (valid.length - 1)) * width,
-        y: 15 + ((max - p.close) / (max - min)) * height,
-        point: p,
-    }));
-    return {
-        positions,
-        min,
-        max,
-        path: positions
-            .map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(2)},${p.y.toFixed(2)}`)
-            .join(' '),
-    };
 }
 export function readWatchlist(raw: string | null): string[] {
     try {

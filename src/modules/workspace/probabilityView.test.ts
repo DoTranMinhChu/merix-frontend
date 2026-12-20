@@ -10,7 +10,6 @@ import {
     forecastBoardHtml,
     forecastSummaryHtml,
     meterHtml,
-    probabilityBodyHtml,
     reliabilityPanelHtml,
     summaryVerdict,
 } from './probabilityView';
@@ -20,7 +19,7 @@ import {
     TARGET_RELATIVE_MARKET,
     TARGET_RELATIVE_SECTOR,
 } from '../../core/api/target';
-import type { ForecastResponse, HorizonEvidence, HorizonForecast } from '../../core/api/types';
+import type { HorizonEvidence, HorizonForecast } from '../../core/api/types';
 import { useTranslations } from '@core/i18n';
 
 const t = useTranslations('vi');
@@ -71,177 +70,6 @@ function h(over: Partial<HorizonForecast>): HorizonForecast {
         ...over,
     };
 }
-function fc(horizons: HorizonForecast[]): ForecastResponse {
-    return {
-        asset: { level: 'STOCK', symbol: 'FPT', name: 'FPT', exchange: 'HOSE' },
-        asOf: '2026-10-23',
-        dataThrough: '2026-10-23',
-        modelVersion: 'equal_ensemble.v1',
-        validationStatus: 'VALIDATED_PROSPECTIVE',
-        disclaimer: '',
-        horizons,
-    };
-}
-
-describe('probabilityBodyHtml: mục tiêu', () => {
-    it('chỉ có dòng tương đối thì KHÔNG có chữ "xác suất tăng" và không hiện con số làm xác suất tăng', () => {
-        const html = probabilityBodyHtml(
-            t,
-            fc([
-                h({
-                    targetDefinition: TARGET_RELATIVE_SECTOR,
-                    probabilityUp: 0.6,
-                    probabilityNotUp: 0.4,
-                }),
-            ]),
-            21,
-        );
-        expect(text(html).toLowerCase()).not.toContain('xác suất tăng');
-        expect(text(html)).toMatch(/Chưa có dự báo tuyệt đối/);
-    });
-    it('dòng tuyệt đối là mặc định dù dòng tương đối đứng trước trong mảng', () => {
-        const html = probabilityBodyHtml(
-            t,
-            fc([
-                h({
-                    targetDefinition: TARGET_RELATIVE_SECTOR,
-                    probabilityUp: 0.31,
-                    probabilityNotUp: 0.69,
-                }),
-                h({
-                    targetDefinition: TARGET_ABSOLUTE,
-                    probabilityUp: 0.62,
-                    probabilityNotUp: 0.38,
-                }),
-            ]),
-            21,
-        );
-        const main = html.split('relative-block')[0];
-        expect(text(main)).toContain('62,0%');
-        expect(text(main)).toMatch(/Xác suất tăng/);
-        expect(text(main)).not.toContain('31,0%');
-    });
-    it('phần tương đối nằm trong khối riêng, có nhãn, và không dùng chữ "tăng"', () => {
-        const html = probabilityBodyHtml(
-            t,
-            fc([
-                h({}),
-                h({
-                    targetDefinition: TARGET_RELATIVE_MARKET,
-                    probabilityUp: 0.7,
-                    probabilityNotUp: 0.3,
-                }),
-                h({
-                    targetDefinition: TARGET_RELATIVE_SECTOR,
-                    probabilityUp: 0.2,
-                    probabilityNotUp: 0.8,
-                }),
-            ]),
-            21,
-        );
-        const [, rel] = html.split('relative-block');
-        expect(rel).toBeDefined();
-        expect(text(rel).toLowerCase()).not.toContain('tăng');
-        expect(text(rel)).toContain('So với thị trường');
-        expect(text(rel)).toContain('So với ngành');
-        expect(text(rel)).toContain('70,0%');
-    });
-    it('chỉ hiện dòng của kỳ hạn đang chọn', () => {
-        const html = probabilityBodyHtml(
-            t,
-            fc([h({}), h({ horizonSessions: 5, probabilityUp: 0.9, probabilityNotUp: 0.1 })]),
-            21,
-        );
-        expect(text(html)).not.toContain('90,0%');
-    });
-});
-
-describe('probabilityBodyHtml: ba trạng thái', () => {
-    it('từ chối', () => {
-        const html = probabilityBodyHtml(
-            t,
-            fc([
-                h({
-                    predictionStatus: 'ABSTAINED',
-                    abstainReason: 'LOW_COVERAGE',
-                    probabilityUp: null,
-                    probabilityNotUp: null,
-                }),
-            ]),
-            21,
-        );
-        expect(text(html)).toMatch(/Chưa có dự báo/);
-        expect(text(html)).toMatch(/dữ liệu giá còn thiếu nhiều phiên/);
-        expect(html).not.toContain('probability-gauge');
-    });
-    it('chưa có cơ sở — có hiện con số nhưng không vẽ đồng hồ đo', () => {
-        const html = probabilityBodyHtml(
-            t,
-            fc([
-                h({
-                    validationStatus: 'NOT_VALIDATED',
-                    probabilityUp: 0.58,
-                    probabilityNotUp: 0.42,
-                }),
-            ]),
-            21,
-        );
-        expect(text(html)).toMatch(/Chưa đủ cơ sở/);
-        expect(html).not.toContain('probability-gauge');
-        expect(text(html)).toContain('58,0%');
-    });
-    it('không có tín hiệu', () => {
-        const html = probabilityBodyHtml(
-            t,
-            fc([
-                h({
-                    validationStatus: 'VALIDATED_EXPLORATORY',
-                    probabilityUp: 0.51,
-                    probabilityNotUp: 0.49,
-                }),
-            ]),
-            21,
-        );
-        expect(text(html)).toMatch(/Không khác đoán 50\/50/);
-        expect(html).not.toContain('probability-gauge');
-    });
-    it('có tín hiệu thì vẽ đồng hồ', () => {
-        expect(probabilityBodyHtml(t, fc([h({})]), 21)).toContain('probability-gauge');
-    });
-    it('hai lý do từ chối mới (NO_PARENT_SERIES, TARGET_AXIS_MISMATCH) có lời giải thích', () => {
-        for (const r of ['NO_PARENT_SERIES', 'TARGET_AXIS_MISMATCH'] as const) {
-            const html = probabilityBodyHtml(
-                t,
-                fc([
-                    h({}),
-                    h({
-                        targetDefinition: TARGET_RELATIVE_SECTOR,
-                        predictionStatus: 'ABSTAINED',
-                        abstainReason: r,
-                        probabilityUp: null,
-                        probabilityNotUp: null,
-                    }),
-                ]),
-                21,
-            );
-            expect(text(html)).not.toContain('undefined');
-            expect(text(html)).toMatch(r === 'NO_PARENT_SERIES' ? /để so sánh/ : /lệch ngày/);
-        }
-    });
-    it('lỗi tải dữ liệu hiện thông điệp lỗi, không hiện 50%', () => {
-        const html = probabilityBodyHtml(t, null, 21, 'Đang tải dự báo…');
-        expect(text(html)).toContain('Đang tải dự báo…');
-        expect(text(html)).not.toContain('50');
-    });
-    it('thoát HTML trong chuỗi từ API', () => {
-        const html = probabilityBodyHtml(
-            t,
-            fc([h({ modelVersion: '<img src=x onerror=alert(1)>' })]),
-            21,
-        );
-        expect(html).not.toContain('<img');
-    });
-});
 
 describe('compactProbabilityHtml (hàng, thẻ, ô ngành)', () => {
     const snap = (o: object) =>
@@ -303,58 +131,6 @@ describe('compactProbabilityHtml (hàng, thẻ, ô ngành)', () => {
             compactProbabilityHtml(t, snap({ targetDefinition: TARGET_RELATIVE_SECTOR })),
         );
         expect(shown).not.toContain('62');
-    });
-});
-
-/**
- * Bản thiết kế §10: bằng chứng nằm CẠNH con số.
- *
- * "Cạnh" ở đây là một ràng buộc kiểm được, không phải một cách nói: khối bằng chứng phải nằm
- * trong cùng một lần render với đồng hồ, và phải đứng TRƯỚC phần chú thích mô hình — tức trong
- * tầm mắt khi người dùng đọc con số, không phải ở cuối trang nơi không ai cuộn tới.
- */
-describe('bằng chứng nằm cạnh con số', () => {
-    it('khối bằng chứng đi ngay sau đồng hồ, trước chú thích mô hình', () => {
-        const html = probabilityBodyHtml(t, fc([h({})]), 21);
-        const iGauge = html.indexOf('probability-gauge');
-        const iEvidence = html.indexOf('class="evidence"');
-        const iNote = html.indexOf('model-note');
-        expect(iGauge).toBeGreaterThan(-1);
-        expect(iEvidence, 'không có khối bằng chứng cạnh con số').toBeGreaterThan(iGauge);
-        expect(iNote, 'bằng chứng bị đẩy xuống sau chú thích mô hình').toBeGreaterThan(iEvidence);
-    });
-
-    it('người xem một mã ngoài nhóm đã đo thấy cảnh báo bằng CHỮ, ngay cạnh con số', () => {
-        const outOfPopulation = probabilityBodyHtml(
-            t,
-            fc([
-                h({
-                    evidence: {
-                        ...EVIDENCE,
-                        population: { ...EVIDENCE.population, includesThisAsset: false },
-                    },
-                }),
-            ]),
-            21,
-        );
-        expect(text(outOfPopulation)).toMatch(/không nói về mã này/);
-        expect(text(outOfPopulation)).toContain('100');
-        expect(text(outOfPopulation)).toContain('2018-01-02');
-        // Mã trong nhóm thì KHÔNG được mang câu cảnh báo đó.
-        expect(text(probabilityBodyHtml(t, fc([h({})]), 21))).not.toMatch(/không nói về mã này/);
-    });
-
-    it('ô rỗng của đường hiệu chỉnh đi qua tầng hiển thị vẫn là ô rỗng', () => {
-        const html = probabilityBodyHtml(t, fc([h({})]), 21);
-        expect(html).toContain('data-bin="0.6-0.7" data-empty="true"');
-        expect(html).toContain('data-bin="0.5-0.6" data-empty="false"');
-    });
-
-    it('không có bằng chứng thì nói là chưa có, và con số KHÔNG được gọi là tín hiệu', () => {
-        const html = probabilityBodyHtml(t, fc([h({ evidence: null })]), 21);
-        expect(text(html)).toMatch(/Chưa có bằng chứng đo được/);
-        expect(html).not.toContain('probability-gauge');
-        expect(text(html)).toMatch(/Chưa đủ cơ sở/);
     });
 });
 

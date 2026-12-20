@@ -1,11 +1,10 @@
 ---
 /**
  * Khung trang công khai kiểu bảng giao dịch (thiết kế §5.2): một thanh trên cao 48px thay cho
- * thanh bên. `workspace.css` còn nạp vì thân trang cũ vẫn dùng lớp của nó cho tới khi các trang
- * được dựng lại trên `terminal.css`.
+ * thanh bên. Trang công khai chỉ dùng `global.css` và `terminal.css`; `workspace.css` là của
+ * trang quản trị.
  */
 import '@core/styles/global.css';
-import '@core/styles/workspace.css';
 import '@core/styles/terminal.css';
 import { useTranslations } from '@core/i18n';
 import { formatDate } from '@core/i18n/format';

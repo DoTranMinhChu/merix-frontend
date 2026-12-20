@@ -71,6 +71,51 @@ describe('catalog i18n', () => {
         }
     });
 
+    it('vi catalog has no English jargon outside parentheses', () => {
+        // Thuật ngữ chỉ được đứng trong ngoặc, sau tên tiếng Việt. Thêm từ là thêm một dòng.
+        const JARGON = [
+            'Brier',
+            'skill',
+            'horizon',
+            'model',
+            'baseline',
+            'calibration',
+            'validation',
+            'validated',
+            'status',
+            'label',
+            'source',
+            'signal',
+            'abstain',
+            'ensemble',
+            'CI',
+            'snapshot',
+            'dashboard',
+            'workspace',
+        ];
+        const re = new RegExp(`\\b(${JARGON.join('|')})\\b`, 'i');
+        const offenders: string[] = [];
+        for (const [key, entry] of Object.entries(vi)) {
+            if (key.startsWith('admin.')) continue;
+            const fn = entry as unknown as (...a: unknown[]) => string;
+            const values =
+                typeof entry === 'function'
+                    ? [fn(...Array(fn.length).fill('X')), fn(...Array(fn.length).fill(1))]
+                    : [entry as string];
+            for (const v of values) {
+                let s = v;
+                // Bỏ từng lớp ngoặc từ trong ra ngoài.
+                while (/\([^()]*\)/.test(s)) s = s.replace(/\([^()]*\)/g, '');
+                const m = re.exec(s);
+                if (m) {
+                    offenders.push(`${key}: ${m[0]}`);
+                    break;
+                }
+            }
+        }
+        expect(offenders).toEqual([]);
+    });
+
     it('t() trả chuỗi không rỗng cho mọi khoá, ở mọi locale', () => {
         for (const locale of LOCALES) {
             const t = useTranslations(locale);

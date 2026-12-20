@@ -10,7 +10,7 @@
  * # Vì sao `t` là hàm chứ không phải object tra thẳng
  *
  * Một mục trong catalog có thể là chuỗi hoặc hàm có tham số. `t` chuẩn hoá hai thứ đó thành một
- * lời gọi, và quan trọng hơn: nó **ép kiểu tham số theo khoá**. Gọi `t('home.calendarLag')`
+ * lời gọi, và quan trọng hơn: nó **ép kiểu tham số theo khoá**. Gọi `t('home.staleWarning')`
  * thiếu tham số, hay truyền chuỗi vào chỗ cần số, là lỗi lúc `astro check` — không phải
  * `undefined` hiện ra giữa trang.
  */

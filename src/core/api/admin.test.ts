@@ -268,7 +268,7 @@ describe('jobNeedsAttention', () => {
             t,
             job({ jobType: 'COMPUTE_FORECAST', stats: { abstained: 105, live: 0 } }),
         );
-        expect(c).toContain('abstain');
+        expect(c).toContain('chưa có dự báo');
     });
 
     it('im lặng khi job thật sự ổn', () => {

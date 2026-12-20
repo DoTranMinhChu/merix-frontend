@@ -124,4 +124,10 @@ describe('định dạng bảng giá', () => {
         expect(formatProbabilityInt(0.542)).toBe('54%');
         expect(formatProbabilityInt(null)).toBe('—');
     });
+    it('xác suất chưa chắc chắn không bao giờ đọc thành 0% hay 100%', () => {
+        expect(formatProbabilityInt(0.995)).toBe('99%');
+        expect(formatProbabilityInt(0.004)).toBe('1%');
+        expect(formatProbabilityInt(0)).toBe('0%');
+        expect(formatProbabilityInt(1)).toBe('100%');
+    });
 });

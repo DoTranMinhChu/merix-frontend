@@ -25,7 +25,6 @@ import type {
     ValidationStatus,
 } from './types';
 import { abstainLabel, validationLabel } from './types';
-import { percent } from './market';
 import type { Translate } from '@core/i18n';
 import { formatDecimal } from '@core/i18n/format';
 
@@ -52,9 +51,8 @@ export const TARGET_RELATIVE_SECTOR: TargetDefinition = 'LOG_RETURN_RELATIVE_TO_
  *   dau tien khong duoc dong thoi la ky han khong ai hoi VA ky han tra loi "khong" cho mot phan
  *   ba thi truong.
  *
- * Doi o day la doi MOI noi: `dashboard.ts`, `Probability.astro`, `asset.ts` va `index.astro` deu
- * doc hang nay. Con so 21 con lai trong ma nguon la do DAI BIEU DO (`PriceChart.astro`) va nhan
- * ky han (`types.ts`) — hai thu khac, khong phai mac dinh cua man hinh.
+ * Đổi ở đây là đổi MỌI nơi: `dashboard.ts`, `ForecastBoard.astro`, `asset.ts` và `index.astro`
+ * đều đọc hằng này.
  */
 export const DEFAULT_HORIZON = 5;
 
@@ -298,9 +296,6 @@ export interface HorizonView {
     /** Ten cua con so, vd "Xac suat tang" hoac "Xac suat vuot nganh". */
     headline: string;
     complementLabel: string;
-    /** `null` khi tu choi. Voi hai trang thai "yeu" van co so, nhung giao dien phai lam mo no. */
-    valueText: string | null;
-    complementText: string | null;
     /** Nhan cua trang thai; rong khi `signal`. */
     stateLabel: string;
     /** Giai thich ngan cua trang thai. */
@@ -336,14 +331,11 @@ export function describeHorizon(
         case 'signal':
             break;
     }
-    const refused = state.kind === 'refused';
     return {
         target,
         state,
         headline: target.headline,
         complementLabel: target.complement,
-        valueText: refused ? null : percent(f.probabilityUp),
-        complementText: refused ? null : percent(f.probabilityNotUp ?? null),
         stateLabel,
         stateNote,
     };

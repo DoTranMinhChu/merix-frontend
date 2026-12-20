@@ -10,13 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import {
-    STALE_LAG_DAYS,
-    formatProbability,
-    horizonLabel,
-    requiresWarning,
-    type ValidationStatus,
-} from './types';
+import { STALE_LAG_DAYS, horizonLabel } from './types';
 import {
     TARGET_ABSOLUTE,
     TARGET_KEYS,
@@ -54,45 +48,6 @@ function enumValues(name: string): string[] {
     }
     return schema.enum.map(String);
 }
-
-describe('formatProbability', () => {
-    it('null KHÔNG được hiện thành 0% hay 50%', () => {
-        // Đây là ràng buộc trung tâm: 50% là một dự báo CÓ NỘI DUNG (cân bằng thật), khác hẳn
-        // "không biết". Trả null để chỗ gọi phải tự quyết định cách nói.
-        expect(formatProbability(null)).toBeNull();
-    });
-
-    it('giá trị không hữu hạn cũng trả null', () => {
-        expect(formatProbability(Number.NaN)).toBeNull();
-        expect(formatProbability(Number.POSITIVE_INFINITY)).toBeNull();
-    });
-
-    it('làm tròn một chữ số thập phân', () => {
-        expect(formatProbability(0.5219954695)).toBe('52.2%');
-        expect(formatProbability(0)).toBe('0.0%');
-        expect(formatProbability(1)).toBe('100.0%');
-    });
-
-    it('0 thực sự khác null', () => {
-        // Một mô hình phát p = 0.00001 (biên kẹp) không giống một mô hình không phát gì.
-        expect(formatProbability(0.00001)).toBe('0.0%');
-        expect(formatProbability(null)).toBeNull();
-    });
-});
-
-describe('requiresWarning', () => {
-    it('chỉ VALIDATED_PROSPECTIVE được miễn cảnh báo', () => {
-        expect(requiresWarning('VALIDATED_PROSPECTIVE')).toBe(false);
-        for (const s of [
-            'NOT_VALIDATED',
-            'BASELINE_ONLY',
-            'VALIDATED_EXPLORATORY',
-            'DEGRADED',
-        ] as ValidationStatus[]) {
-            expect(requiresWarning(s)).toBe(true);
-        }
-    });
-});
 
 describe('horizonLabel', () => {
     it('luôn ghi rõ số PHIÊN', () => {
@@ -178,10 +133,6 @@ describe('đối chiếu với contracts/openapi.json', () => {
                 }
             }
         }
-    });
-
-    it('AssetLevel khớp hợp đồng và có nhãn ở mọi ngôn ngữ', () => {
-        expectLabelled('level', enumValues('AssetLevel'));
     });
 });
 

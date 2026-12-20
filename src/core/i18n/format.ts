@@ -153,5 +153,7 @@ export function formatBoardDate(locale: Locale, iso: string): string {
 /** Xác suất làm tròn nguyên; không có thì `—`, không bao giờ 50%. */
 export function formatProbabilityInt(p: number | null): string {
     if (p === null || !Number.isFinite(p)) return '—';
-    return `${Math.round(p * 100)}%`;
+    // Chỉ 0 và 1 đúng nghĩa mới được đọc là chắc chắn; một dự báo 0,995 không phải "100%".
+    const n = Math.round(p * 100);
+    return `${p > 0 && p < 1 ? Math.min(99, Math.max(1, n)) : n}%`;
 }
