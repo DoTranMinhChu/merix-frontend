@@ -147,9 +147,9 @@ describe('ba trạng thái hiển thị phân biệt được', () => {
             t,
             h({ validationStatus: 'VALIDATED_EXPLORATORY', probabilityUp: 0.51 }),
         );
-        expect(a.stateLabel).toMatch(/Không phát dự báo/);
-        expect(b.stateLabel).toMatch(/Chưa có cơ sở/);
-        expect(c.stateLabel).toMatch(/Không có tín hiệu/);
+        expect(a.stateLabel).toMatch(/Chưa có dự báo/);
+        expect(b.stateLabel).toMatch(/Chưa đủ cơ sở/);
+        expect(c.stateLabel).toMatch(/Không khác đoán 50\/50/);
         expect(new Set([a.stateLabel, b.stateLabel, c.stateLabel]).size).toBe(3);
     });
 });

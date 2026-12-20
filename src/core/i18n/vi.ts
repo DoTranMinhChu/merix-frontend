@@ -452,16 +452,19 @@ export const vi = {
     'validation.VALIDATED_PROSPECTIVE': 'Đã kiểm chứng',
     'validation.DEGRADED': 'Calibration bị trôi',
 
-    // ── Lý do không phát dự báo ────────────────────────────────────────────────────────────
-    'abstain.INSUFFICIENT_HISTORY': 'Chưa đủ lịch sử giá',
-    'abstain.LOW_COVERAGE': 'Dữ liệu không đủ đầy đủ',
-    'abstain.INSUFFICIENT_TRAINING_DATA': 'Chưa đủ quan sát độc lập',
-    'abstain.PENDING_CORPORATE_ACTION': 'Đang chờ đồng bộ sự kiện doanh nghiệp',
-    'abstain.CALIBRATION_DEGRADED': 'Calibration bị trôi',
-    'abstain.TARGET_SESSION_UNKNOWN': 'Chưa xác định được phiên đích',
-    'abstain.NO_PARENT_SERIES': 'Chưa có chuỗi đối chiếu (thị trường/ngành) để so sánh',
-    'abstain.TARGET_AXIS_MISMATCH': 'Chuỗi đối chiếu lệch trục thời gian với tài sản',
-    'abstain.unknown': 'Không rõ lý do',
+    // ── Lý do chưa có dự báo ───────────────────────────────────────────────────────────────
+    //
+    // Viết thường, để đứng được sau "Chưa có dự báo, vì …".
+    'abstain.INSUFFICIENT_HISTORY': 'chưa đủ lịch sử giá',
+    'abstain.LOW_COVERAGE': 'dữ liệu giá còn thiếu nhiều phiên',
+    'abstain.INSUFFICIENT_TRAINING_DATA': 'chưa đủ dữ liệu nhiều năm',
+    'abstain.PENDING_CORPORATE_ACTION':
+        'đang chờ xử lý sự kiện doanh nghiệp (chia cổ tức, tách cổ phiếu)',
+    'abstain.CALIBRATION_DEGRADED': 'các dự báo gần đây lệch so với thực tế, đang chờ chỉnh lại',
+    'abstain.TARGET_SESSION_UNKNOWN': 'lịch phiên tới chưa được xác nhận',
+    'abstain.NO_PARENT_SERIES': 'chưa có số liệu thị trường hoặc ngành để so sánh',
+    'abstain.TARGET_AXIS_MISMATCH': 'số liệu thị trường hoặc ngành lệch ngày với mã này',
+    'abstain.unknown': 'chưa rõ lý do',
 
     // ── Cấp tài sản ────────────────────────────────────────────────────────────────────────
     'level.MARKET': 'Thị trường',
@@ -491,15 +494,79 @@ export const vi = {
     'target.unknown.complement': 'Phần bù',
 
     // ── Trạng thái hiển thị của một con số ─────────────────────────────────────────────────
-    'state.refused': 'Không phát dự báo',
-    'state.noBasis': 'Chưa có cơ sở',
-    'state.noSignal': 'Không có tín hiệu',
+    'state.refused': 'Chưa có dự báo',
+    'state.noBasis': 'Chưa đủ cơ sở',
+    'state.noSignal': 'Không khác đoán 50/50',
     'state.noBandNote':
-        'Chưa đo được khoảng tin cậy cho kỳ hạn này, nên chưa biết con số phải lệch bao nhiêu khỏi 50% mới đáng kể. Không có dải thì không gọi được đây là tín hiệu.',
+        'Chưa đo được độ dao động của kết quả ở mức nắm giữ này, nên chưa biết con số phải cách 50% bao xa mới đáng kể.',
     'state.weakValidationNote': (status: string) =>
-        `Mô hình ở trạng thái “${status}”: chưa có cơ sở để tin con số này.`,
+        `Hệ thống đang ở mức “${status}”, nên chưa đủ cơ sở để tin con số này.`,
     'state.noSignalNote': (band: string) =>
-        `Con số nằm trong vùng ±${band} điểm quanh 50% — dải suy từ khoảng tin cậy đo được của chính kỳ hạn này, nên chưa phân biệt được với tung đồng xu.`,
+        `Con số nằm trong khoảng ±${band} điểm quanh 50%, nên chưa khác đoán 50/50.`,
+
+    // ── Khung "Dự báo" của trang mã ────────────────────────────────────────────────────────
+    //
+    // Ba mục tiêu nói ba câu khác nhau. Cột và câu của mục tiêu so với thị trường hoặc ngành
+    // không bao giờ dùng chữ "tăng", và phần bù của "tăng" là "không tăng", không phải "giảm".
+    'forecast.heading': (app: string) => `Dự báo ${app}`,
+    'forecast.caption':
+        'Khả năng theo thời gian nắm giữ. Cột “Giá tăng” nói về giá của chính mã này; cột “Vượt …” so với thị trường hoặc ngành, không cho biết giá lên hay xuống.',
+    'forecast.holdingColumn': 'Nắm giữ',
+    'forecast.column.absolute': 'Giá tăng',
+    'forecast.column.market': 'Vượt thị trường',
+    'forecast.column.sector': 'Vượt ngành',
+    'forecast.holding': (label: string) => `Nắm giữ ${label}`,
+    'forecast.leanUp.absolute': 'Nghiêng về tăng',
+    'forecast.leanUp.market': 'Nghiêng về vượt thị trường',
+    'forecast.leanUp.sector': 'Nghiêng về vượt ngành',
+    'forecast.leanUp.unknown': 'Nghiêng lên trên 50/50 (chưa rõ so với gì)',
+    'forecast.leanNotUp.absolute': 'Nghiêng về không tăng',
+    'forecast.leanNotUp.market': 'Nghiêng về kém thị trường',
+    'forecast.leanNotUp.sector': 'Nghiêng về kém ngành',
+    'forecast.leanNotUp.unknown': 'Nghiêng xuống dưới 50/50 (chưa rõ so với gì)',
+    'forecast.often.absolute': (k: number) =>
+        `Khoảng ${k}/10 lần giá tăng trong tình huống tương tự.`,
+    'forecast.often.market': (k: number) =>
+        `Khoảng ${k}/10 lần mã này vượt thị trường trong tình huống tương tự.`,
+    'forecast.often.sector': (k: number) =>
+        `Khoảng ${k}/10 lần mã này vượt ngành trong tình huống tương tự.`,
+    'forecast.often.unknown': (k: number) =>
+        `Khoảng ${k}/10 lần trong tình huống tương tự (chưa rõ con số này đo điều gì).`,
+    'forecast.because': (reason: string) => `Vì ${reason}.`,
+    'forecast.absoluteRefused': (reason: string) => `Giá tự thân chưa có dự báo, vì ${reason}.`,
+    'forecast.absoluteMissing': 'Giá tự thân chưa có dự báo.',
+    'forecast.trial': 'Thử nghiệm',
+    'forecast.empty': 'Chưa có dự báo nào cho mã này.',
+
+    // ── Khung "Độ tin cậy" của trang mã ────────────────────────────────────────────────────
+    'reliability.heading': 'Độ tin cậy',
+    'reliability.level.signal': 'Đã kiểm chứng',
+    'reliability.level.no-signal': 'Không khác 50/50',
+    'reliability.level.no-basis': 'Thử nghiệm',
+    'reliability.level.refused': 'Chưa có',
+    'reliability.intro': 'Những lần trước hệ thống đưa ra mức tương tự:',
+    'reliability.said': 'Hệ thống nói',
+    'reliability.happened': 'Thực tế xảy ra',
+    'reliability.cases': (n: string, assets: string) => `(${n} lần, trên nhóm ${assets} mã)`,
+    'reliability.noCases': 'Chưa có lần nào ở mức này.',
+    'reliability.notMeasured': 'Chưa đo. Chưa có số liệu đối chiếu với thực tế cho dòng này.',
+    'reliability.conclusion.signal':
+        'Đã kiểm chứng: con số này khác đoán 50/50 một cách rõ ràng. Vẫn có sai số, không phải điều chắc chắn.',
+    'reliability.conclusion.no-signal':
+        'Đã kiểm chứng, nhưng con số này còn quá gần 50/50 để mang ý nghĩa.',
+    'reliability.conclusion.no-basis':
+        'Chưa chứng minh được là tốt hơn đoán 50/50. Chỉ nên xem như tham khảo.',
+    'reliability.conclusion.refused':
+        'Chưa có dự báo cho thời gian nắm giữ này, nên chưa có gì để đối chiếu.',
+    'reliability.tech.summary': 'Chi tiết kỹ thuật',
+    'reliability.tech.caption': 'Số đo của dòng đang chọn',
+    'reliability.tech.skill': 'Điểm so với đoán 50/50 (Brier skill)',
+    'reliability.tech.ci': 'Khoảng dao động 95% (CI)',
+    'reliability.tech.scored': 'Số lần đã chấm điểm',
+    'reliability.tech.independent': 'Số giai đoạn không chồng lấn',
+    'reliability.tech.period': 'Giai đoạn đo',
+    'reliability.tech.dataThrough': 'Dữ liệu tính đến',
+    'reliability.tech.targetDate': 'Phiên mục tiêu',
 
     // ── Bằng chứng đo được ─────────────────────────────────────────────────────────────────
     'evidence.label': 'Bằng chứng đo được',

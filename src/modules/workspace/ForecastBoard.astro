@@ -1,0 +1,55 @@
+---
+/**
+ * Khung "Dự báo" và khung "Độ tin cậy" của trang mã (bản thiết kế §5.3 mục 3 và 4).
+ *
+ * Dựng sẵn ở máy chủ cho kỳ hạn mặc định. `asset.ts` đọc lại `data-forecasts` để vẽ lại ô tóm
+ * tắt và khung độ tin cậy khi người đọc chọn dòng khác, bằng chính các hàm dựng HTML này.
+ */
+import { PUBLIC_APP_NAME } from 'astro:env/client';
+import type { HorizonForecast } from '@core/api/types';
+import { DEFAULT_HORIZON } from '@core/api/target';
+import {
+    focusRow,
+    forecastBoardHtml,
+    forecastSummaryHtml,
+    reliabilityPanelHtml,
+} from './probabilityView';
+import { useTranslations } from '@core/i18n';
+interface Props {
+    forecasts: HorizonForecast[];
+}
+const { forecasts } = Astro.props;
+const t = useTranslations(Astro.locals.locale);
+// Thiếu kỳ hạn mặc định thì chọn kỳ hạn ngắn nhất có mặt, để luôn có một dòng được chọn.
+const selected = forecasts.some((f) => f.horizonSessions === DEFAULT_HORIZON)
+    ? DEFAULT_HORIZON
+    : Math.min(...forecasts.map((f) => f.horizonSessions));
+const focus = focusRow(forecasts, selected);
+---
+
+<section
+    class="pn fc-panel"
+    aria-labelledby="fc-title"
+    id="forecast-board"
+    data-forecasts={JSON.stringify(forecasts)}
+>
+    <div class="ph">
+        <span class="dot"></span>
+        <h2 id="fc-title">{t('forecast.heading', PUBLIC_APP_NAME)}</h2>
+    </div>
+    <div class="pb">
+        <div class="scroll" set:html={forecastBoardHtml(t, forecasts, selected)} />
+        <div
+            id="forecast-summary"
+            aria-live="polite"
+            set:html={forecastSummaryHtml(t, forecasts, selected)}
+        />
+    </div>
+</section>
+<section class="pn fc-trust" aria-labelledby="fc-trust-title">
+    <div class="ph">
+        <span class="dot"></span>
+        <h2 id="fc-trust-title">{t('reliability.heading')}</h2>
+    </div>
+    <div class="pb" id="reliability-body" set:html={focus ? reliabilityPanelHtml(t, focus) : ''} />
+</section>

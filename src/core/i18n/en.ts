@@ -417,15 +417,17 @@ export const en: Catalog = {
     'validation.VALIDATED_PROSPECTIVE': 'Validated',
     'validation.DEGRADED': 'Calibration has drifted',
 
-    'abstain.INSUFFICIENT_HISTORY': 'Not enough price history',
-    'abstain.LOW_COVERAGE': 'Data coverage is too thin',
-    'abstain.INSUFFICIENT_TRAINING_DATA': 'Not enough independent observations',
-    'abstain.PENDING_CORPORATE_ACTION': 'Waiting for corporate actions to sync',
-    'abstain.CALIBRATION_DEGRADED': 'Calibration has drifted',
-    'abstain.TARGET_SESSION_UNKNOWN': 'The target session is not yet known',
-    'abstain.NO_PARENT_SERIES': 'No benchmark series (market or sector) to compare against',
-    'abstain.TARGET_AXIS_MISMATCH': 'The benchmark series is on a different time axis',
-    'abstain.unknown': 'No reason recorded',
+    'abstain.INSUFFICIENT_HISTORY': 'there is not enough price history yet',
+    'abstain.LOW_COVERAGE': 'too many sessions are missing from the price data',
+    'abstain.INSUFFICIENT_TRAINING_DATA': 'there are not yet enough years of data',
+    'abstain.PENDING_CORPORATE_ACTION':
+        'a corporate action (dividend, stock split) is still being processed',
+    'abstain.CALIBRATION_DEGRADED':
+        'recent forecasts drifted away from what happened and are being corrected',
+    'abstain.TARGET_SESSION_UNKNOWN': 'the upcoming trading calendar is not confirmed yet',
+    'abstain.NO_PARENT_SERIES': 'there are no market or sector figures to compare against',
+    'abstain.TARGET_AXIS_MISMATCH': 'the market or sector figures are on different dates',
+    'abstain.unknown': 'the reason is not known',
 
     'level.MARKET': 'Market',
     'level.SECTOR': 'Sector',
@@ -448,15 +450,77 @@ export const en: Catalog = {
     'target.unknown.headline': 'Probability (unknown target)',
     'target.unknown.complement': 'Complement',
 
-    'state.refused': 'No forecast issued',
-    'state.noBasis': 'No basis yet',
-    'state.noSignal': 'No signal',
+    'state.refused': 'No forecast yet',
+    'state.noBasis': 'Not enough basis',
+    'state.noSignal': 'No different from a 50/50 guess',
     'state.noBandNote':
-        'No confidence interval has been measured for this horizon, so there is no way to say how far from 50% the number has to be before it means anything. Without a band this cannot be called a signal.',
+        'How much the results vary has not been measured for this holding period, so there is no way to say how far from 50% the number must be to matter.',
     'state.weakValidationNote': (status: string) =>
-        `The model is “${status}”: there is no basis yet for trusting this number.`,
+        `The system is at “${status}”, so there is not enough basis to trust this number.`,
     'state.noSignalNote': (band: string) =>
-        `The number sits within ±${band} points of 50% - a band derived from the measured confidence interval of this very horizon, so it is not yet distinguishable from a coin flip.`,
+        `The number is within ±${band} points of 50%, so it is no different from a 50/50 guess.`,
+
+    'forecast.heading': (app: string) => `${app} forecast`,
+    'forecast.caption':
+        'Chances by holding period. The “Price up” column is about this asset’s own price; the “Beat …” columns compare it with the market or its sector and say nothing about whether the price rises or falls.',
+    'forecast.holdingColumn': 'Holding',
+    'forecast.column.absolute': 'Price up',
+    'forecast.column.market': 'Beat the market',
+    'forecast.column.sector': 'Beat the sector',
+    'forecast.holding': (label: string) => `Holding ${label}`,
+    'forecast.leanUp.absolute': 'Leans towards up',
+    'forecast.leanUp.market': 'Leans towards beating the market',
+    'forecast.leanUp.sector': 'Leans towards beating the sector',
+    'forecast.leanUp.unknown': 'Leans above 50/50 (compared with what is unclear)',
+    'forecast.leanNotUp.absolute': 'Leans towards not up',
+    'forecast.leanNotUp.market': 'Leans towards trailing the market',
+    'forecast.leanNotUp.sector': 'Leans towards trailing the sector',
+    'forecast.leanNotUp.unknown': 'Leans below 50/50 (compared with what is unclear)',
+    'forecast.often.absolute': (k: number) =>
+        `About ${k} times in 10 the price went up in similar situations.`,
+    'forecast.often.market': (k: number) =>
+        `About ${k} times in 10 this asset beat the market in similar situations.`,
+    'forecast.often.sector': (k: number) =>
+        `About ${k} times in 10 this asset beat its sector in similar situations.`,
+    'forecast.often.unknown': (k: number) =>
+        `About ${k} times in 10 in similar situations (it is unclear what this number measures).`,
+    'forecast.because': (reason: string) => `Because ${reason}.`,
+    'forecast.absoluteRefused': (reason: string) =>
+        `No forecast for the price itself yet, because ${reason}.`,
+    'forecast.absoluteMissing': 'No forecast for the price itself yet.',
+    'forecast.trial': 'Experimental',
+    'forecast.empty': 'There is no forecast for this asset yet.',
+
+    'reliability.heading': 'Reliability',
+    'reliability.level.signal': 'Verified',
+    'reliability.level.no-signal': 'No different from 50/50',
+    'reliability.level.no-basis': 'Experimental',
+    'reliability.level.refused': 'None yet',
+    'reliability.intro': 'Past times the system gave a similar level:',
+    'reliability.said': 'System said',
+    'reliability.happened': 'Actually happened',
+    'reliability.cases': (n: string, assets: string) =>
+        `(${n} times, across a group of ${assets} assets)`,
+    'reliability.noCases': 'It has never given this level before.',
+    'reliability.notMeasured':
+        'Not measured. Nothing has been checked against reality for this row yet.',
+    'reliability.conclusion.signal':
+        'Verified: this number is clearly different from a 50/50 guess. It can still be wrong; it is not a certainty.',
+    'reliability.conclusion.no-signal':
+        'Verified, but this number is still too close to 50/50 to mean anything.',
+    'reliability.conclusion.no-basis':
+        'Not yet shown to beat a 50/50 guess. Treat it as reference only.',
+    'reliability.conclusion.refused':
+        'There is no forecast for this holding period, so there is nothing to check.',
+    'reliability.tech.summary': 'Technical details',
+    'reliability.tech.caption': 'Measurements for the selected row',
+    'reliability.tech.skill': 'Score against a 50/50 guess (Brier skill)',
+    'reliability.tech.ci': '95% range (CI)',
+    'reliability.tech.scored': 'Forecasts scored',
+    'reliability.tech.independent': 'Non-overlapping periods',
+    'reliability.tech.period': 'Measurement period',
+    'reliability.tech.dataThrough': 'Data through',
+    'reliability.tech.targetDate': 'Target session',
 
     'evidence.label': 'Measured evidence',
     'evidence.heading': 'Evidence',

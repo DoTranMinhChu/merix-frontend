@@ -174,6 +174,11 @@
     background: var(--color-accent);
 }
 
+/* Vạch đo chỉ tô màu nhấn khi có tín hiệu; các trạng thái khác tô mờ. */
+.seg.weak i.on {
+    background: var(--color-muted);
+}
+
 .tag {
     display: inline-block;
     padding: 1px 6px;
@@ -232,6 +237,100 @@
 
 .tick {
     font-weight: 700;
+}
+
+/* ── Khung dự báo và độ tin cậy của trang mã ─────────────────────────────────────────────── */
+.fc-board caption,
+.fc-tech caption {
+    padding-bottom: 6px;
+    color: var(--color-muted);
+    font-size: 12px;
+    text-align: left;
+    white-space: normal;
+}
+
+.fc-board th[scope='row'] {
+    color: var(--color-ink);
+    font-size: 13px;
+}
+
+.fc-board button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.fc-board tr[aria-selected='true'] > * {
+    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-panel));
+}
+
+.fc-num {
+    margin: 0 4px;
+    font-weight: 600;
+}
+
+.fc-sum {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 6px;
+    background: var(--color-panel2);
+}
+
+.fc-sum .v {
+    font-size: 18px;
+}
+
+.fc-trust .pb > p + p {
+    margin-top: 8px;
+}
+
+.cal {
+    display: grid;
+    grid-template-columns: 100px 1fr 64px;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.cal .b {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--color-line);
+    overflow: hidden;
+}
+
+.cal .b i {
+    display: block;
+    height: 100%;
+    background: var(--color-accent);
+}
+
+.cal.real .b i {
+    background: var(--color-ref);
+}
+
+.cal b {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.fc-tech summary {
+    margin-top: 12px;
+    color: var(--color-accent);
+    cursor: pointer;
+}
+
+.fc-tech th,
+.fc-tech td {
+    border: 0;
+    padding: 4px 0;
+    font-size: 12px;
 }
 
 @media (max-width: 1180px) {

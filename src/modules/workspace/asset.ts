@@ -1,10 +1,42 @@
-import type { ForecastResponse } from '@core/api/types';
+import type { ForecastResponse, HorizonForecast } from '@core/api/types';
 import { readWatchlist, type MarketSeries } from '@core/api/market';
 import { getData, renderChart, renderProbability, toast } from './charts';
 import { DEFAULT_HORIZON } from '@core/api/target';
 import { clientTranslations } from '@core/i18n';
+import { focusRow, forecastSummaryHtml, reliabilityPanelHtml } from './probabilityView';
 
 const t = clientTranslations();
+
+// Bảng dự báo (`ForecastBoard.astro`): chọn dòng bằng nút hoặc phím mũi tên lên/xuống, rồi vẽ
+// lại ô tóm tắt và khung độ tin cậy từ chính dữ liệu đã nhúng. Không có bảng thì không làm gì.
+const board = document.querySelector<HTMLElement>('#forecast-board[data-forecasts]');
+if (board) {
+    const forecasts = JSON.parse(board.dataset.forecasts!) as HorizonForecast[];
+    const buttons = [...board.querySelectorAll<HTMLButtonElement>('button[data-horizon]')];
+    const select = (button: HTMLButtonElement) => {
+        for (const b of buttons) {
+            b.setAttribute('aria-pressed', String(b === button));
+            b.closest('tr')?.setAttribute('aria-selected', String(b === button));
+        }
+        const horizon = Number(button.dataset.horizon);
+        const summary = document.querySelector('#forecast-summary');
+        if (summary) summary.innerHTML = forecastSummaryHtml(t, forecasts, horizon);
+        const reliability = document.querySelector('#reliability-body');
+        const focus = focusRow(forecasts, horizon);
+        if (reliability) reliability.innerHTML = focus ? reliabilityPanelHtml(t, focus) : '';
+    };
+    buttons.forEach((button, i) => {
+        button.addEventListener('click', () => select(button));
+        button.addEventListener('keydown', (event) => {
+            const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+            if (!step) return;
+            event.preventDefault();
+            const next = buttons[(i + step + buttons.length) % buttons.length];
+            next.focus();
+            select(next);
+        });
+    });
+}
 const root = document.querySelector<HTMLElement>('#asset-workspace');
 if (root) {
     const initial = JSON.parse(root.dataset.initial!) as {

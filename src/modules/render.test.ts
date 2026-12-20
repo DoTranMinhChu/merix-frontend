@@ -26,6 +26,7 @@ import { describe, expect, it } from 'vitest';
 
 import ForecastTable from './forecast/ForecastTable.astro';
 import ValidationBanner from './forecast/ValidationBanner.astro';
+import ForecastBoard from './workspace/ForecastBoard.astro';
 import StockRows from './workspace/StockRows.astro';
 import PriceChart from './workspace/PriceChart.astro';
 import JobTable from './admin/JobTable.astro';
@@ -139,6 +140,28 @@ function series(): MarketSeries {
 /** Mỗi mục: tên, component, props. */
 const CASES = [
     ['ForecastTable', ForecastTable, { horizons: [horizon()] }],
+    [
+        'ForecastBoard',
+        ForecastBoard,
+        {
+            forecasts: [
+                horizon({
+                    horizonSessions: 5,
+                    predictionStatus: 'ABSTAINED',
+                    probabilityUp: null,
+                    probabilityNotUp: null,
+                    abstainReason: 'TARGET_SESSION_UNKNOWN',
+                }),
+                horizon({
+                    horizonSessions: 5,
+                    targetDefinition: 'LOG_RETURN_RELATIVE_TO_SECTOR',
+                    validationStatus: 'NOT_VALIDATED',
+                    probabilityUp: 0.524,
+                    probabilityNotUp: 0.476,
+                }),
+            ],
+        },
+    ],
     ['PriceChart', PriceChart, { series: series(), symbol: 'VNINDEX' }],
     [
         'ValidationBanner',
