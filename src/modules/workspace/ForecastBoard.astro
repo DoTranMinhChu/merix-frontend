@@ -38,6 +38,11 @@ const focus = focusRow(forecasts, selected);
         <h2 id="fc-title">{t('forecast.heading', PUBLIC_APP_NAME)}</h2>
     </div>
     <div class="pb">
+        {/* Lời dẫn hiện ngoài `.scroll`: caption rộng đúng bằng bảng nên bị cắt khi bảng tràn.
+            Caption (ẩn) vẫn giữ cho trình đọc màn hình, nên bản hiện này `aria-hidden`. */}
+        <p class="mute fc-intro" aria-hidden="true">
+            {t('forecast.caption')}
+        </p>
         <div class="scroll" set:html={forecastBoardHtml(t, forecasts, selected)} />
         <div
             id="forecast-summary"

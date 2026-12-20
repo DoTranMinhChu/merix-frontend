@@ -341,13 +341,24 @@ main:has(> .asset-grid) {
     padding: 0;
 }
 
-.pn table {
+.asset-grid .pn table {
     font-size: 13px;
 }
 
-/* Ô bị từ chối mang cả lý do: cho xuống dòng để cột so với ngành không bị đẩy khỏi khung. */
-.fc-board td {
+.fc-intro {
+    margin-bottom: 6px;
+    font-size: 12px;
+}
+
+/* Ô bị từ chối mang cả lý do, nhãn nắm giữ dài: cho xuống dòng để bảng vừa cột 380px. */
+.fc-board td,
+.fc-board th[scope='row'] {
     white-space: normal;
+}
+
+/* Đủ cho "1 tháng" trên một dòng; phần "(21 phiên)" xuống dòng dưới. */
+.fc-board th[scope='row'] {
+    min-width: 84px;
 }
 
 .fc-board td small {
@@ -481,10 +492,19 @@ main:has(> .asset-grid) {
     white-space: normal;
 }
 
+/* Biểu đồ giãn theo ô lưới: hàng của nó cao bằng khung dự báo bên cạnh, không để khoảng trống. */
+.candle-panel .pb,
+#candle-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
 .cw {
     display: grid;
+    flex: 1;
     grid-template-columns: minmax(0, 1fr) 54px;
-    height: 420px;
+    min-height: 420px;
 }
 
 .cw-plot svg {
@@ -622,7 +642,7 @@ main:has(> .asset-grid) {
 
 @media (max-width: 1180px) {
     .cw {
-        height: 320px;
+        min-height: 320px;
     }
 }
 

@@ -230,7 +230,7 @@ export function forecastBoardHtml(
             return `<tr aria-selected="${on}"><th scope="row"><button type="button" data-horizon="${n}" aria-pressed="${on}">${e(horizonLabel(t, n))}</button></th>${cells}</tr>`;
         })
         .join('');
-    return `<table class="fc-board"><caption>${e(t('forecast.caption'))}</caption><thead><tr><th scope="col">${e(t('forecast.holdingColumn'))}</th>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+    return `<table class="fc-board"><caption class="sr-only">${e(t('forecast.caption'))}</caption><thead><tr><th scope="col">${e(t('forecast.holdingColumn'))}</th>${head}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 /**
