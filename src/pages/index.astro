@@ -96,42 +96,6 @@ const disclaimer = status.kind === 'ok' ? status.data.disclaimer : t('common.not
                 {t('load.marketIndices')}: {errorMessage(t, markets)}
             </p>
         )}
-        <div class="home-side">
-            <Breadth breadth={breadth} />
-            <section
-                class="pn"
-                id="movers-panel"
-                aria-labelledby="movers-title"
-                data-breadth={JSON.stringify(breadth)}
-            >
-                <div class="ph">
-                    <span class="dot"></span>
-                    <h2 id="movers-title">{t('movers.heading')}</h2>
-                    <div class="chips r" role="tablist" aria-label={t('movers.exchange')}>
-                        {MOVER_EXCHANGES.map((x) => (
-                            <button
-                                type="button"
-                                role="tab"
-                                class="chip"
-                                id={`movers-tab-${x}`}
-                                data-exchange={x}
-                                aria-selected={x === 'HSX'}
-                                aria-controls="movers-body"
-                                tabindex={x === 'HSX' ? 0 : -1}
-                            >
-                                {exchangeLabel(x)}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-                <div
-                    id="movers-body"
-                    role="tabpanel"
-                    aria-labelledby="movers-tab-HSX"
-                    set:html={moversHtml(t, breadth, 'HSX')}
-                />
-            </section>
-        </div>
         <section class="pn board-panel" id="stocks-section" aria-labelledby="stocks-title">
             <div class="ph">
                 <span class="dot"></span>
@@ -215,6 +179,42 @@ const disclaimer = status.kind === 'ok' ? status.data.disclaimer : t('common.not
                 <span class="r">{t('home.watchlistNote')}</span>
             </div>
         </section>
+        <div class="home-side">
+            <Breadth breadth={breadth} />
+            <section
+                class="pn"
+                id="movers-panel"
+                aria-labelledby="movers-title"
+                data-breadth={JSON.stringify(breadth)}
+            >
+                <div class="ph">
+                    <span class="dot"></span>
+                    <h2 id="movers-title">{t('movers.heading')}</h2>
+                    <div class="chips r" role="tablist" aria-label={t('movers.exchange')}>
+                        {MOVER_EXCHANGES.map((x) => (
+                            <button
+                                type="button"
+                                role="tab"
+                                class="chip"
+                                id={`movers-tab-${x}`}
+                                data-exchange={x}
+                                aria-selected={x === 'HSX'}
+                                aria-controls="movers-body"
+                                tabindex={x === 'HSX' ? 0 : -1}
+                            >
+                                {exchangeLabel(x)}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+                <div
+                    id="movers-body"
+                    role="tabpanel"
+                    aria-labelledby="movers-tab-HSX"
+                    set:html={moversHtml(t, breadth, 'HSX')}
+                />
+            </section>
+        </div>
     </div>
     <p slot="disclaimer">{disclaimer}</p>
     <script src="../modules/workspace/dashboard.ts"></script>

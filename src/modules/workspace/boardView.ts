@@ -35,7 +35,9 @@ function quoteRow(t: Translate, a: MarketAsset, withName: boolean): string {
     const tone = q.tone ?? '';
     return (
         `<th scope="row" class="tick ${tone}"><a href="/asset/${encodeURIComponent(a.symbol)}">${e(a.symbol)}</a></th>` +
-        (withName ? `<td class="l mute name-cell" title="${e(a.name)}">${e(a.name)}</td>` : '') +
+        (withName
+            ? `<td class="l mute name-cell"><span title="${e(a.name)}">${e(a.name)}</span></td>`
+            : '') +
         `<td class="num ref">${formatBoardPrice(q.ref, a.level)}</td>` +
         `<td class="num ${tone}"><b>${formatBoardPrice(q.price, a.level)}</b></td>` +
         `<td class="num ${tone}">${formatBoardChange(q.change, a.level)}</td>` +
