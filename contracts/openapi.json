@@ -3409,7 +3409,7 @@
       },
       "ExchangeBreadth": {
         "type": "object",
-        "description": "Độ rộng thị trường của một sàn ở phiên mới nhất của sàn đó.",
+        "description": "Market breadth of one exchange for its latest session.",
         "required": [
           "exchange",
           "tradingDate",
@@ -4091,14 +4091,14 @@
             "items": {
               "$ref": "#/components/schemas/ExchangeBreadth"
             },
-            "description": "Thứ tự HSX, HNX, UPCOM; sàn chưa có dữ liệu thì vắng mặt."
+            "description": "Ordered HSX, HNX, UPCOM; an exchange without data is absent."
           },
           "refreshedAt": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Lúc làm mới gần nhất (RFC 3339); `null` khi bảng còn rỗng."
+            "description": "Latest refresh time (RFC 3339); null when the table is empty."
           }
         }
       },
@@ -4298,7 +4298,7 @@
       },
       "Mover": {
         "type": "object",
-        "description": "Một mã trong top tăng/giảm mạnh của sàn.",
+        "description": "One of the top gainers or losers of an exchange.",
         "required": [
           "symbol",
           "close",
@@ -4309,12 +4309,12 @@
           "changePct": {
             "type": "number",
             "format": "double",
-            "description": "Thay đổi so với phiên liền trước, đơn vị điểm phần trăm."
+            "description": "Change against the previous session, in percentage points."
           },
           "close": {
             "type": "number",
             "format": "double",
-            "description": "Giá đóng cửa, đơn vị đồng."
+            "description": "Closing price in dong."
           },
           "symbol": {
             "type": "string"
