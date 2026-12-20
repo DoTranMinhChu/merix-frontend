@@ -11,7 +11,11 @@ describe('research data presentation', () => {
     });
     it('handles flat and short price series without invalid SVG coordinates', () => {
         expect(chartGeometry([])).toBeNull();
-        expect(chartGeometry([{ date: '2026-01-01', open: null, high: null, low: null, close: 100, volume: null }])).toBeNull();
+        expect(
+            chartGeometry([
+                { date: '2026-01-01', open: null, high: null, low: null, close: 100, volume: null },
+            ]),
+        ).toBeNull();
         const g = chartGeometry([
             { date: '2026-01-01', open: null, high: null, low: null, close: 100, volume: null },
             { date: '2026-01-02', open: null, high: null, low: null, close: 100, volume: 0 },
