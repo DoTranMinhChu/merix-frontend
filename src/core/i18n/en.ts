@@ -326,7 +326,7 @@ export const en: Catalog = {
 
     'asset.lookup': 'Lookup',
     'asset.metaDescription': (symbol: string) =>
-        `Adjusted prices and probability of up / not up for ${symbol} across 5 trading horizons.`,
+        `Adjusted prices and probability of up / not up for ${symbol} over 5 holding periods.`,
     'asset.staleForecast': (session: string) =>
         `This forecast is stale: data runs through ${session}. It is not based on today's price.`,
 
@@ -354,8 +354,9 @@ export const en: Catalog = {
     'horizon.21': '1 month',
     'horizon.63': '1 quarter',
     'horizon.252': '1 year',
-    'horizon.sessions': (n: number) => `${n} sessions`,
-    'horizon.labelled': (label: string, n: number) => `${label} (${n} sessions)`,
+    'horizon.sessions': (n: number) => `${n} ${n === 1 ? 'session' : 'sessions'}`,
+    'horizon.labelled': (label: string, n: number) =>
+        `${label} (${n} ${n === 1 ? 'session' : 'sessions'})`,
 
     'validation.NOT_VALIDATED': 'Not validated',
     'validation.BASELINE_ONLY': 'No better than the past rate of rises',
@@ -447,9 +448,10 @@ export const en: Catalog = {
     'reliability.notMeasured':
         'Not measured. Nothing has been checked against reality for this row yet.',
     'reliability.conclusion.signal':
-        'Verified: this number is clearly different from a 50/50 guess. It can still be wrong; it is not a certainty.',
-    'reliability.conclusion.no-signal':
-        'Verified, but this number is still too close to 50/50 to mean anything.',
+        'This number is clearly different from a 50/50 guess. It can still be wrong; it is not a certainty.',
+    'reliability.conclusion.no-signal': 'This number is still too close to 50/50 to mean anything.',
+    'reliability.preliminary':
+        'So far only checked against past data, not yet confirmed by forecasts made before the outcome was known.',
     'reliability.conclusion.no-basis':
         'Not yet shown to beat a 50/50 guess. Treat it as reference only.',
     'reliability.conclusion.refused':
@@ -467,7 +469,7 @@ export const en: Catalog = {
     'evidence.binNoRate': (n: number) => `${n} scored, but no measurable rate`,
     'evidence.shortWarning': 'This evidence is not about this asset',
 
-    'probability.noResultForHorizon': 'No result for this horizon yet.',
+    'probability.noResultForHorizon': 'No result for this holding period yet.',
     'probability.noForecast': 'No forecast yet',
     'probability.noForecastTitle': 'This asset has no absolute-target forecast row yet',
     'probability.unknownTarget': 'Unknown target',
@@ -541,7 +543,9 @@ export const en: Catalog = {
     'board.unit': 'Price: thousand VND',
     'watchBoard.heading': 'Watchlist board',
     'watchBoard.caption': 'The assets you watch, latest session prices',
-    'watchBoard.empty': 'You are not watching anything yet. Press “Watch” above to add this asset.',
+    'watchBoard.empty':
+        'You are not watching anything yet. Press “Watch” on a stock’s page to add it here.',
+    'watchBoard.noData': 'No price data for the assets you are watching.',
 
     'home.nextWeek': 'Next week',
     'home.chanceUp': 'chance of a rise',

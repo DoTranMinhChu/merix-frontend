@@ -272,6 +272,8 @@ describe('thanh giá', () => {
         expect(shown).not.toContain('Sàn');
         expect(html).not.toMatch(/class="[^"]*\b(ceil|floor)\b/);
         expect(shown).not.toContain('NaN');
+        // Bảng theo dõi chỉ tải cổ phiếu, nên chỉ số không có nút "Theo dõi".
+        expect(html).not.toContain('id="asset-watch"');
     });
     it('cổ phiếu HOSE: giá theo nghìn đồng, trần làm tròn xuống theo bước giá', async () => {
         const shown = text(await render(PriceBar, STOCK_BAR, 'vi'));
@@ -281,6 +283,7 @@ describe('thanh giá', () => {
         expect(shown).toContain('HOSE');
         expect(shown).toContain('−0.70');
         expect(shown).toContain('−1.47%');
+        expect(await render(PriceBar, STOCK_BAR, 'vi')).toContain('id="asset-watch"');
     });
 });
 
@@ -299,6 +302,12 @@ describe('trang chủ: độ rộng thị trường và dải chỉ số', () =>
         expect(vi).toContain('Chưa có số liệu phiên');
         expect(vi).not.toContain('NaN');
         expect(text(await render(Breadth, empty, 'en'))).toContain('No session data yet');
+    });
+    it('tải độ rộng lỗi thì một dòng báo lỗi, không nói "chưa có số liệu phiên"', async () => {
+        const failed = { breadth: { items: [], refreshedAt: null }, error: 'Hết thời gian chờ.' };
+        const vi = text(await render(Breadth, failed, 'vi'));
+        expect(vi).toContain('Hết thời gian chờ.');
+        expect(vi).not.toContain('Chưa có số liệu phiên');
     });
     it('độ rộng một sàn: ba con số và ngày phiên', async () => {
         for (const locale of ['vi', 'en'] as const) {

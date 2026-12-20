@@ -59,6 +59,8 @@ const state: WorkspaceData = {
 const sectorItems = sectors.kind === 'ok' ? sectors.data.items : [];
 const breadth: MarketBreadth =
     breadthRes.kind === 'ok' ? breadthRes.data : { items: [], refreshedAt: null };
+// Tải lỗi khác với "chưa có số liệu phiên": nói là lỗi, không nói là rỗng.
+const breadthError = breadthRes.kind === 'error' ? errorMessage(t, breadthRes) : undefined;
 const latest = status.kind === 'ok' ? status.data.latestTradingDate : null;
 const staleData = status.kind === 'ok' && stale(latest);
 // Danh mục theo dõi nằm ở trình duyệt: máy chủ không biết, nên để `dashboard.ts` tải.
@@ -80,11 +82,13 @@ const disclaimer = status.kind === 'ok' ? status.data.disclaimer : t('common.not
     <div class="board home-grid" id="workspace-data" data-initial={JSON.stringify(state)}>
         {staleData && (
             <p class="stale-line" role="status">
-                {t(
-                    'home.staleWarning',
-                    formatDate(locale, latest) ?? t('common.notAvailable'),
-                    STALE_LAG_DAYS,
-                )}
+                {latest
+                    ? t(
+                          'home.staleWarning',
+                          formatDate(locale, latest) ?? t('common.notAvailable'),
+                          STALE_LAG_DAYS,
+                      )
+                    : t('chart.noPriceData')}
             </p>
         )}
         <noscript>
@@ -180,12 +184,13 @@ const disclaimer = status.kind === 'ok' ? status.data.disclaimer : t('common.not
             </div>
         </section>
         <div class="home-side">
-            <Breadth breadth={breadth} />
+            <Breadth breadth={breadth} error={breadthError} />
             <section
                 class="pn"
                 id="movers-panel"
                 aria-labelledby="movers-title"
                 data-breadth={JSON.stringify(breadth)}
+                data-breadth-error={breadthError}
             >
                 <div class="ph">
                     <span class="dot"></span>
@@ -211,7 +216,7 @@ const disclaimer = status.kind === 'ok' ? status.data.disclaimer : t('common.not
                     id="movers-body"
                     role="tabpanel"
                     aria-labelledby="movers-tab-HSX"
-                    set:html={moversHtml(t, breadth, 'HSX')}
+                    set:html={moversHtml(t, breadth, 'HSX', breadthError)}
                 />
             </section>
         </div>

@@ -1,3 +1,4 @@
+import { STALE_LAG_DAYS } from './types';
 import type {
     AssetLevel,
     PredictionStatus,
@@ -88,7 +89,7 @@ export interface WorkspaceData {
 export function stale(date: string | null | undefined, now = Date.now()): boolean {
     if (!date) return true;
     const time = Date.parse(date);
-    return !Number.isFinite(time) || now - time > 5 * 86400000;
+    return !Number.isFinite(time) || now - time > STALE_LAG_DAYS * 86400000;
 }
 export function escapeHtml(value: unknown): string {
     return String(value ?? '').replace(

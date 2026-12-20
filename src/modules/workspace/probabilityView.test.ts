@@ -211,6 +211,50 @@ describe('meterHtml', () => {
         expect(meterHtml(0.62, false)).toContain('seg weak');
         expect(meterHtml(null, false)).not.toContain('class="on"');
     });
+    it('0 < p < 1 không bao giờ tô đủ 10 hay 0 nấc; đúng 0 và 1 thì giữ nguyên', () => {
+        const on = (p: number) => (meterHtml(p, true).match(/class="on"/g) ?? []).length;
+        expect(on(0.97)).toBe(9);
+        expect(on(0.03)).toBe(1);
+        expect(on(1)).toBe(10);
+        expect(on(0)).toBe(0);
+    });
+});
+
+describe('câu tần suất không nói "10/10" khi con số chưa chắc chắn', () => {
+    it('p = 0,97 đọc "9/10", p = 0,03 đọc "1/10"', () => {
+        const at = (p: number) =>
+            text(forecastSummaryHtml(t, [h({ probabilityUp: p, probabilityNotUp: 1 - p })], 21));
+        expect(at(0.97)).toContain('Khoảng 9/10 lần');
+        expect(at(0.03)).toContain('Khoảng 1/10 lần');
+    });
+});
+
+describe('kiểm chứng sơ bộ không được đọc thành đã kiểm chứng', () => {
+    const CAVEAT = /Mới kiểm tra trên số liệu quá khứ/;
+    it('tín hiệu chỉ kiểm chứng sơ bộ: nhãn "Kiểm chứng sơ bộ", có câu lưu ý ở cả hai khung', () => {
+        const rows = [h({ validationStatus: 'VALIDATED_EXPLORATORY' })];
+        const panel = text(reliabilityPanelHtml(t, rows[0]));
+        const summary = text(forecastSummaryHtml(t, rows, 21));
+        expect(panel).toContain('Kiểm chứng sơ bộ');
+        for (const shown of [panel, summary]) {
+            expect(shown).not.toContain('Đã kiểm chứng');
+            expect(shown).toMatch(CAVEAT);
+        }
+    });
+    it('không tín hiệu, chỉ kiểm chứng sơ bộ: cũng có câu lưu ý', () => {
+        const row = h({ validationStatus: 'VALIDATED_EXPLORATORY', probabilityUp: 0.51 });
+        const panel = text(reliabilityPanelHtml(t, row));
+        expect(panel).toContain('Kiểm chứng sơ bộ');
+        expect(panel).not.toContain('Đã kiểm chứng');
+        expect(panel).toMatch(CAVEAT);
+    });
+    it('tín hiệu đã kiểm chứng tiến cứu: nhãn "Đã kiểm chứng", không có câu lưu ý', () => {
+        const rows = [h({ validationStatus: 'VALIDATED_PROSPECTIVE' })];
+        const panel = text(reliabilityPanelHtml(t, rows[0]));
+        expect(panel).toContain('Đã kiểm chứng');
+        expect(panel).not.toMatch(CAVEAT);
+        expect(text(forecastSummaryHtml(t, rows, 21))).not.toMatch(CAVEAT);
+    });
 });
 
 describe('summaryVerdict: 4 trạng thái × 2 hướng × tuyệt đối/tương đối', () => {

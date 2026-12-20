@@ -34,8 +34,17 @@ function tableHtml(t: Translate, caption: string, rows: readonly Mover[], exchan
     );
 }
 
-/** Nội dung khung top tăng/giảm cho `exchange`. Sàn vắng mặt cho hai bảng có một dòng chữ. */
-export function moversHtml(t: Translate, breadth: MarketBreadth, exchange: string): string {
+/**
+ * Nội dung khung top tăng/giảm cho `exchange`. Sàn vắng mặt cho hai bảng có một dòng chữ; tải lỗi
+ * (`error`) thì chỉ một dòng báo lỗi.
+ */
+export function moversHtml(
+    t: Translate,
+    breadth: MarketBreadth,
+    exchange: string,
+    error?: string,
+): string {
+    if (error) return `<p class="mute">${e(error)}</p>`;
     const item = breadth.items.find((i) => i.exchange === exchange);
     const name = exchangeLabel(exchange);
     return (

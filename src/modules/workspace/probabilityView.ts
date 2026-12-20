@@ -23,13 +23,17 @@ import {
     TARGET_ABSOLUTE,
     TARGET_RELATIVE_MARKET,
     TARGET_RELATIVE_SECTOR,
+    type DisplayState,
     type ForecastLike,
 } from '../../core/api/target';
 import {
     abstainLabel,
     horizonLabel,
+    requiresWarning,
+    validationLabel,
     type HorizonForecast,
     type TargetDefinition,
+    type ValidationStatus,
 } from '../../core/api/types';
 import type { Translate } from '../../core/i18n';
 import { formatCount, formatDate, formatFixed, formatProbabilityInt } from '../../core/i18n/format';
@@ -79,11 +83,32 @@ const wordOf = (definition: string): TargetWord =>
     (TARGET_WORD as Record<string, TargetWord | undefined>)[definition] ?? 'unknown';
 
 /**
- * Vạch đo 10 nấc, tô `round(p·10)` nấc. Chỉ để nhìn (`aria-hidden`): con số % đứng ngay cạnh.
+ * Số phần mười để nói ("Khoảng k/10 lần") và để tô vạch đo. Với 0 < p < 1 kẹp vào 1–9: con số %
+ * đã kẹp 1–99% (`formatProbabilityInt`), câu và vạch không được nói "10/10" hay "0/10" cạnh nó.
+ */
+function tenths(p: number): number {
+    const k = Math.round(p * 10);
+    return p > 0 && p < 1 ? Math.min(9, Math.max(1, k)) : k;
+}
+
+/**
+ * Trạng thái kiểm chứng cần lưu ý của một dòng `signal` / `no-signal`, hoặc `null`.
+ *
+ * `classify` gộp kiểm chứng sơ bộ vào "đã kiểm chứng"; chỉ kiểm chứng tiến cứu mới được miễn
+ * cảnh báo (`requiresWarning`). Dòng sơ bộ vì thế mang nhãn của chính trạng thái ấy và một câu lưu ý.
+ */
+function preliminaryStatus(f: ForecastLike, s: DisplayState): ValidationStatus | null {
+    if (s.kind !== 'signal' && s.kind !== 'no-signal') return null;
+    const v = f.validationStatus ?? 'NOT_VALIDATED';
+    return requiresWarning(v) ? v : null;
+}
+
+/**
+ * Vạch đo 10 nấc, tô `tenths(p)` nấc. Chỉ để nhìn (`aria-hidden`): con số % đứng ngay cạnh.
  * `strong` (chỉ khi `signal`) tô màu nhấn; các trạng thái khác tô mờ. `null` là vạch rỗng.
  */
 export function meterHtml(p: number | null, strong: boolean): string {
-    const on = p === null || !Number.isFinite(p) ? 0 : Math.round(p * 10);
+    const on = p === null || !Number.isFinite(p) ? 0 : tenths(p);
     const cells = Array.from({ length: 10 }, (_, i) => (i < on ? '<i class="on"></i>' : '<i></i>'));
     return `<span class="seg${strong ? '' : ' weak'}" aria-hidden="true">${cells.join('')}</span>`;
 }
@@ -180,7 +205,7 @@ export function forecastSummaryHtml(
     html +=
         s.kind === 'refused'
             ? `<span>${e(t('forecast.because', abstainLabel(t, s.reason)))}</span>`
-            : `<span>${e(t(`forecast.often.${wordOf(f.targetDefinition)}`, Math.round(f.probabilityUp! * 10)))}</span>`;
+            : `<span>${e(t(`forecast.often.${wordOf(f.targetDefinition)}`, tenths(f.probabilityUp!)))}</span>`;
     if (relative) {
         const abs = pickHorizon(forecasts, horizon);
         const note = abs
@@ -188,6 +213,8 @@ export function forecastSummaryHtml(
             : t('forecast.absoluteMissing');
         html += `<span class="mute">${e(note)}</span>`;
     }
+    if (preliminaryStatus(f, s))
+        html += `<span class="mute">${e(t('reliability.preliminary'))}</span>`;
     return `<div class="fc-sum">${html}</div>`;
 }
 
@@ -205,7 +232,9 @@ export function reliabilityPanelHtml(t: Translate, f: HorizonForecast): string {
         f.targetDefinition === TARGET_ABSOLUTE
             ? ''
             : `<span class="mute">${e(targetInfo(t, f.targetDefinition).name)} · </span>`;
-    let html = `<p>${about}<span class="tag ${s.kind === 'no-basis' ? 'tag-test' : 'tag-none'}">${e(t(`reliability.level.${s.kind}`))}</span></p>`;
+    const weak = preliminaryStatus(f, s);
+    const level = weak ? validationLabel(t, weak) : t(`reliability.level.${s.kind}`);
+    let html = `<p>${about}<span class="tag ${s.kind === 'no-basis' ? 'tag-test' : 'tag-none'}">${e(level)}</span></p>`;
     if (!ev) {
         html += `<p>${e(t('reliability.notMeasured'))}</p>`;
     } else if (s.kind !== 'refused') {
@@ -229,6 +258,7 @@ export function reliabilityPanelHtml(t: Translate, f: HorizonForecast): string {
         }
     }
     html += `<p>${e(t(`reliability.conclusion.${s.kind}`))}</p>`;
+    if (weak) html += `<p>${e(t('reliability.preliminary'))}</p>`;
     html += outOfPopulationNoteHtml(t, ev?.population.includesThisAsset);
     const pct = (v: number | null | undefined) =>
         v == null ? t('common.emptyValue') : `${formatFixed(t.locale, v, 1)}%`;

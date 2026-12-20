@@ -21,7 +21,7 @@ import {
 import PriceBar from '@modules/workspace/PriceBar.astro';
 import CandleChart from '@modules/workspace/CandleChart.astro';
 import ForecastBoard from '@modules/workspace/ForecastBoard.astro';
-import { priceStats } from '@modules/workspace/candles';
+import { positiveOrNull, priceStats } from '@modules/workspace/candles';
 const t = useTranslations(Astro.locals.locale);
 const ma = (Astro.params.symbol ?? '').trim().toUpperCase();
 const core = { timeoutMs: SSR_BUDGET_MS.core, clientIp: Astro.clientAddress };
@@ -41,7 +41,7 @@ const forecast = res.kind === 'ok' ? res.data : null;
 const prices = series.kind === 'ok' ? series.data.prices : [];
 const level = forecast?.asset.level ?? (series.kind === 'ok' ? series.data.level : 'STOCK');
 const exchange = forecast?.asset.exchange ?? null;
-const ref = boardQuote({ level, exchange, prices }).ref;
+const { ref, limits } = boardQuote({ level, exchange, prices });
 const notReady = res.kind === 'error' && res.code === 'FORECAST_NOT_READY';
 // Không có cả dự báo lẫn giá thì không có gì để dựng khung: chỉ còn thông báo lỗi.
 const nothing = !forecast && series.kind === 'error';
@@ -49,7 +49,7 @@ const staleNote =
     forecast && stale(forecast.dataThrough) ? t('asset.staleForecast', forecast.dataThrough) : null;
 
 // Lịch sử: 12 phiên mới nhất, mới nhất ở trên, so với phiên liền trước.
-const valid = prices.filter((p) => Number.isFinite(p.close) && p.close > 0);
+const valid = prices.filter((p) => positiveOrNull(p.close) !== null);
 const history = valid
     .slice(-13)
     .map((p, i, rows) => {
@@ -84,7 +84,7 @@ const statItems = stats
           [t('stats.down'), String(stats.down), 'down'],
       ] as const)
     : [];
-const initial = { symbol: ma, level, ref, prices };
+const initial = { symbol: ma, level, ref, limits, prices };
 ---
 
 <PublicLayout
@@ -107,6 +107,7 @@ const initial = { symbol: ma, level, ref, prices };
                     prices={prices}
                     level={level}
                     ref={ref}
+                    limits={limits}
                     error={series.kind === 'error' ? errorMessage(t, series) : undefined}
                 />
             </>

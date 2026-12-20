@@ -10,7 +10,7 @@
  */
 import type { PricePoint } from '../../core/api/market';
 import { escapeHtml as e } from '../../core/api/market';
-import { priceTone } from '../../core/api/board';
+import { priceTone, type BoardQuote } from '../../core/api/board';
 import type { AssetLevel } from '../../core/api/types';
 import { clientTranslations, type Translate } from '../../core/i18n';
 import { formatBoardDate, formatBoardPrice, formatBoardVolume } from '../../core/i18n/format';
@@ -41,11 +41,12 @@ export interface Candle {
     point: PricePoint;
 }
 
-/** Giá hợp lệ hoặc `null`: nguồn đôi khi trả 0 hay số hỏng cho phiên thiếu dữ liệu. */
-const valid = (v: number | null | undefined): number | null =>
+/** Số dương hữu hạn hoặc `null` (giá, khối lượng): nguồn đôi khi trả 0 hay số hỏng cho phiên thiếu dữ liệu. */
+export const positiveOrNull = (v: number | null | undefined): number | null =>
     v != null && Number.isFinite(v) && v > 0 ? v : null;
 
-const usable = (points: readonly PricePoint[]) => points.filter((p) => valid(p.close) !== null);
+const usable = (points: readonly PricePoint[]) =>
+    points.filter((p) => positiveOrNull(p.close) !== null);
 
 /**
  * Toạ độ nến trong khung `width` × `height` (chỉ phần giá; cột khối lượng do người vẽ tự đặt).
@@ -63,9 +64,9 @@ export function candleGeometry(
     let hi = -Infinity;
     let volMax = 0;
     for (const p of rows) {
-        hi = Math.max(hi, p.close, valid(p.high) ?? p.close);
-        lo = Math.min(lo, p.close, valid(p.low) ?? p.close);
-        volMax = Math.max(volMax, valid(p.volume) ?? 0);
+        hi = Math.max(hi, p.close, positiveOrNull(p.high) ?? p.close);
+        lo = Math.min(lo, p.close, positiveOrNull(p.low) ?? p.close);
+        volMax = Math.max(volMax, positiveOrNull(p.volume) ?? 0);
     }
     const pad = (hi - lo) * 0.05 || hi * 0.01;
     const min = lo - pad;
@@ -74,16 +75,17 @@ export function candleGeometry(
     const cw = width / rows.length;
     let partialCount = 0;
     const candles = rows.map((p, i): Candle => {
-        const open = valid(p.open);
-        const partial = open === null || valid(p.high) === null || valid(p.low) === null;
+        const open = positiveOrNull(p.open);
+        const partial =
+            open === null || positiveOrNull(p.high) === null || positiveOrNull(p.low) === null;
         if (partial) partialCount++;
         const before = open ?? rows[i - 1]?.close ?? p.close;
         return {
             x: i * cw + cw / 2,
             w: cw * 0.7,
             yOpen: y(open),
-            yHigh: y(valid(p.high)),
-            yLow: y(valid(p.low)),
+            yHigh: y(positiveOrNull(p.high)),
+            yLow: y(positiveOrNull(p.low)),
             yClose: y(p.close)!,
             up: p.close >= before,
             partial,
@@ -102,7 +104,8 @@ const f2 = (v: number) => v.toFixed(2);
 /**
  * Toàn bộ thân biểu đồ dưới dạng chuỗi HTML: nến kèm cột khối lượng, đường tham chiếu nét đứt,
  * nhãn giá cuối ở trục phải, vạch xám cho phiên thiếu kèm một dòng ghi chú, và dòng hiện phiên
- * khi di chuột. SVG giãn theo khung (`preserveAspectRatio="none"`); chữ trục nằm ngoài SVG để
+ * khi di chuột. `limits` là trần/sàn của thanh giá (`boardQuote`), để nhãn giá cuối cùng màu với
+ * thanh giá. SVG giãn theo khung (`preserveAspectRatio="none"`); chữ trục nằm ngoài SVG để
  * không bị kéo méo.
  */
 export function candleChartSvg(
@@ -110,6 +113,7 @@ export function candleChartSvg(
     points: readonly PricePoint[],
     ref: number | null,
     level: AssetLevel,
+    limits: BoardQuote['limits'],
 ): string {
     const g = candleGeometry(points, W, PRICE_H);
     if (!g) return `<p class="mute cw-empty">${e(t('chart.needTwoSessionsLong'))}</p>`;
@@ -120,7 +124,7 @@ export function candleChartSvg(
         const gy = f2((PRICE_H * k) / 4);
         s += `<line class="grid" x1="0" x2="${W}" y1="${gy}" y2="${gy}"/>`;
     }
-    if (valid(ref) !== null && ref! >= min && ref! <= max) {
+    if (positiveOrNull(ref) !== null && ref! >= min && ref! <= max) {
         const ry = f2(y(ref!));
         s += `<line class="ref" x1="0" x2="${W}" y1="${ry}" y2="${ry}" stroke-dasharray="4 4"/>`;
     }
@@ -134,7 +138,7 @@ export function candleChartSvg(
             const body = Math.max(1, Math.abs(c.yOpen! - c.yClose));
             s += `<g class="${tone}"><line x1="${f2(c.x)}" x2="${f2(c.x)}" y1="${f2(c.yHigh!)}" y2="${f2(c.yLow!)}"/><rect x="${left}" y="${f2(top)}" width="${f2(c.w)}" height="${f2(body)}"/></g>`;
         }
-        const vh = volMax > 0 ? ((valid(c.point.volume) ?? 0) / volMax) * VOL_H : 0;
+        const vh = volMax > 0 ? ((positiveOrNull(c.point.volume) ?? 0) / volMax) * VOL_H : 0;
         s += `<rect class="vol" x="${left}" y="${f2(H - vh)}" width="${f2(c.w)}" height="${f2(vh)}" data-tone="${tone}"/>`;
     }
     const pct = (v: number) => `${((v / H) * 100).toFixed(2)}%`;
@@ -146,7 +150,7 @@ export function candleChartSvg(
         .join('');
     const first = candles[0].point;
     const last = candles.at(-1)!.point;
-    const lastTone = valid(ref) === null ? 'ref' : priceTone(last.close, ref!, null);
+    const lastTone = positiveOrNull(ref) === null ? 'ref' : priceTone(last.close, ref!, limits);
     const n = candles.length;
     const dates = [0, 0.25, 0.5, 0.75, 1]
         .map(
@@ -177,8 +181,11 @@ export function candleChartSvg(
 /** Bộ chuyển sang hình dạng `Bar` của engine. Phiên thiếu mở/cao/thấp lấy giá đóng cửa cho cả ba. */
 export function toChartBars(points: readonly PricePoint[]): ChartBar[] {
     return usable(points).map((p) => {
-        const partial = valid(p.open) === null || valid(p.high) === null || valid(p.low) === null;
-        const volume = valid(p.volume) ?? undefined;
+        const partial =
+            positiveOrNull(p.open) === null ||
+            positiveOrNull(p.high) === null ||
+            positiveOrNull(p.low) === null;
+        const volume = positiveOrNull(p.volume) ?? undefined;
         return {
             time: Date.parse(p.date),
             open: partial ? p.close : p.open!,
@@ -211,13 +218,13 @@ function toPoints(bars: readonly ChartBar[]): PricePoint[] {
 export function mountPriceChart(
     el: HTMLElement,
     bars: readonly ChartBar[],
-    opts: { ref: number | null; level: AssetLevel },
+    opts: { ref: number | null; level: AssetLevel; limits: BoardQuote['limits'] },
 ): { update(bars: readonly ChartBar[]): void; destroy(): void } {
     const t = clientTranslations();
     let shown: PricePoint[] = [];
     const update = (next: readonly ChartBar[]) => {
         shown = toPoints(next);
-        el.innerHTML = candleChartSvg(t, shown, opts.ref, opts.level);
+        el.innerHTML = candleChartSvg(t, shown, opts.ref, opts.level, opts.limits);
     };
     const move = (event: PointerEvent) => {
         const plot = el.querySelector('svg');
@@ -276,8 +283,8 @@ export function priceStats(points: readonly PricePoint[]): {
         .map((p) => p.volume)
         .filter((v): v is number => v !== null && Number.isFinite(v));
     return {
-        high: Math.max(...rows.map((p) => Math.max(p.close, valid(p.high) ?? p.close))),
-        low: Math.min(...rows.map((p) => Math.min(p.close, valid(p.low) ?? p.close))),
+        high: Math.max(...rows.map((p) => Math.max(p.close, positiveOrNull(p.high) ?? p.close))),
+        low: Math.min(...rows.map((p) => Math.min(p.close, positiveOrNull(p.low) ?? p.close))),
         change: rows.length > 1 ? rows.at(-1)!.close / rows[0].close - 1 : null,
         avgVolume: vols.length ? vols.reduce((a, b) => a + b, 0) / vols.length : null,
         up,

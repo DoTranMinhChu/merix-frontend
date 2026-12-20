@@ -66,6 +66,17 @@ describe('top tăng/giảm theo sàn', () => {
             /class="tick ceil"[^>]*><a href="\/asset\/BAB"/,
         );
     });
+    it('tải lỗi thì một dòng báo lỗi, không nói "chưa có số liệu phiên"', () => {
+        const html = moversHtml(
+            vi,
+            { items: [], refreshedAt: null },
+            'HSX',
+            'Không tải được dữ liệu.',
+        );
+        expect(html).toContain('Không tải được dữ liệu.');
+        expect(html).not.toContain('Chưa có số liệu phiên');
+        expect(html).not.toContain('<table');
+    });
     it('sàn vắng mặt hoặc danh sách rỗng thì là một dòng trống có chữ, không vỡ', () => {
         const upcom = moversHtml(vi, BREADTH, 'UPCOM');
         expect(upcom.match(/<tr><td colspan="4"/g)).toHaveLength(2);

@@ -184,6 +184,15 @@ const NAMED_HORIZONS = {
 } as const satisfies Record<number, MessageKey>;
 
 /**
+ * Chỉ `VALIDATED_PROSPECTIVE` được miễn cảnh báo — khớp `ValidationStatus::requires_warning` ở
+ * backend. `classify` coi cả kiểm chứng sơ bộ là "đã kiểm chứng", nên chỗ hiển thị phải hỏi thêm
+ * hàm này để không đọc một dòng sơ bộ thành "Đã kiểm chứng".
+ */
+export function requiresWarning(s: ValidationStatus): boolean {
+    return s !== 'VALIDATED_PROSPECTIVE';
+}
+
+/**
  * Nhãn của một trạng thái kiểm chứng.
  *
  * Khoá dịch được **dựng từ chính mã** (`validation.${s}`) chứ không tra qua một bảng trung gian.

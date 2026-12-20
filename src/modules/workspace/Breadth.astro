@@ -8,8 +8,10 @@ import { useTranslations } from '@core/i18n';
 import { formatBoardDate, formatCount } from '@core/i18n/format';
 interface Props {
     breadth: MarketBreadth;
+    /** Lỗi khi tải; có thì hiện thay cho dòng "chưa có số liệu". */
+    error?: string;
 }
-const { breadth } = Astro.props;
+const { breadth, error } = Astro.props;
 const t = useTranslations(Astro.locals.locale);
 const sum = (k: 'advancers' | 'unchanged' | 'decliners') =>
     breadth.items.reduce((s, i) => s + i[k], 0);
@@ -57,7 +59,7 @@ const legend = [
                 </div>
             </>
         ) : (
-            <p class="mute">{t('breadth.empty')}</p>
+            <p class="mute">{error ?? t('breadth.empty')}</p>
         )}
     </div>
 </section>

@@ -6,16 +6,19 @@
  */
 import type { PricePoint } from '@core/api/market';
 import type { AssetLevel } from '@core/api/types';
+import type { BoardQuote } from '@core/api/board';
 import { candleChartSvg } from './candles';
 import { useTranslations } from '@core/i18n';
 interface Props {
     prices: PricePoint[];
     level: AssetLevel;
     ref: number | null;
+    /** Trần/sàn của thanh giá; chỉ cổ phiếu có. */
+    limits: BoardQuote['limits'];
     /** Lỗi khi tải series; có thì hiện thay cho biểu đồ. */
     error?: string;
 }
-const { prices, level, ref, error } = Astro.props;
+const { prices, level, ref, limits, error } = Astro.props;
 const t = useTranslations(Astro.locals.locale);
 const PERIODS = [21, 63, 126, 252] as const;
 ---
@@ -42,7 +45,7 @@ const PERIODS = [21, 63, 126, 252] as const;
             {error ? (
                 <p class="mute cw-empty">{error}</p>
             ) : (
-                <Fragment set:html={candleChartSvg(t, prices, ref, level)} />
+                <Fragment set:html={candleChartSvg(t, prices, ref, level, limits)} />
             )}
         </div>
         <p class="mute" id="candle-status" role="status"></p>

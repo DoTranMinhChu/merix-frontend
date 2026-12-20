@@ -6,6 +6,7 @@ import {
     type PricePoint,
 } from '@core/api/market';
 import { DEFAULT_HORIZON } from '@core/api/target';
+import type { BoardQuote } from '@core/api/board';
 import { getData, toast } from './charts';
 import { clientTranslations } from '@core/i18n';
 import { focusRow, forecastSummaryHtml, reliabilityPanelHtml } from './probabilityView';
@@ -50,6 +51,7 @@ if (root) {
         symbol: string;
         level: AssetLevel;
         ref: number | null;
+        limits: BoardQuote['limits'];
         prices: PricePoint[];
     };
     // Biểu đồ chỉ được chạm qua `mountPriceChart` / `toChartBars` (ranh giới để thay engine).
@@ -60,6 +62,7 @@ if (root) {
             ? mountPriceChart(body, toChartBars(initial.prices), {
                   ref: initial.ref,
                   level: initial.level,
+                  limits: initial.limits,
               })
             : null;
     let controller: AbortController | undefined;
@@ -106,7 +109,7 @@ if (root) {
         const current = new AbortController();
         boardController = current;
         if (!saved.length) {
-            rows.innerHTML = watchRowsHtml(t, []);
+            rows.innerHTML = watchRowsHtml(t, [], 0);
             return;
         }
         try {
@@ -115,7 +118,8 @@ if (root) {
                 { symbols: saved.join(','), limit: '100', horizon: String(DEFAULT_HORIZON) },
                 current.signal,
             );
-            if (!current.signal.aborted) rows.innerHTML = watchRowsHtml(t, snapshot.items);
+            if (!current.signal.aborted)
+                rows.innerHTML = watchRowsHtml(t, snapshot.items, saved.length);
         } catch (error) {
             if (current.signal.aborted) return;
             const cell = document.createElement('td');

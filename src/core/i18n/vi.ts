@@ -350,7 +350,7 @@ export const vi = {
 
     'asset.lookup': 'Tra cứu',
     'asset.metaDescription': (symbol: string) =>
-        `Giá điều chỉnh và xác suất tăng / không tăng của ${symbol} ở 5 kỳ hạn giao dịch.`,
+        `Giá điều chỉnh và xác suất tăng / không tăng của ${symbol} theo 5 mức thời gian nắm giữ.`,
     'asset.staleForecast': (session: string) =>
         `Dữ liệu dự báo đã cũ, tới phiên ${session}. Đây không phải dự báo dựa trên giá hôm nay.`,
 
@@ -492,9 +492,11 @@ export const vi = {
     'reliability.noCases': 'Chưa có lần nào ở mức này.',
     'reliability.notMeasured': 'Chưa đo. Chưa có số liệu đối chiếu với thực tế cho dòng này.',
     'reliability.conclusion.signal':
-        'Đã kiểm chứng: con số này khác đoán 50/50 một cách rõ ràng. Vẫn có sai số, không phải điều chắc chắn.',
-    'reliability.conclusion.no-signal':
-        'Đã kiểm chứng, nhưng con số này còn quá gần 50/50 để mang ý nghĩa.',
+        'Con số này khác đoán 50/50 một cách rõ ràng. Vẫn có sai số, không phải điều chắc chắn.',
+    'reliability.conclusion.no-signal': 'Con số này còn quá gần 50/50 để mang ý nghĩa.',
+    // Chỉ cho dòng kiểm chứng sơ bộ: `classify` coi nó là đã kiểm chứng, câu này nói rõ mức độ.
+    'reliability.preliminary':
+        'Mới kiểm tra trên số liệu quá khứ, chưa được xác nhận bằng các dự báo đưa ra trước khi biết kết quả.',
     'reliability.conclusion.no-basis':
         'Chưa chứng minh được là tốt hơn đoán 50/50. Chỉ nên xem như tham khảo.',
     'reliability.conclusion.refused':
@@ -514,7 +516,7 @@ export const vi = {
     'evidence.shortWarning': 'Bằng chứng không nói về mã này',
 
     // ── Khối xác suất ──────────────────────────────────────────────────────────────────────
-    'probability.noResultForHorizon': 'Chưa có kết quả cho kỳ hạn này.',
+    'probability.noResultForHorizon': 'Chưa có kết quả cho thời gian nắm giữ này.',
     'probability.noForecast': 'Chưa có dự báo',
     'probability.noForecastTitle': 'Chưa có dòng dự báo tuyệt đối cho tài sản này',
     'probability.unknownTarget': 'Không rõ mục tiêu',
@@ -590,7 +592,9 @@ export const vi = {
     'board.unit': 'Giá: nghìn đồng',
     'watchBoard.heading': 'Bảng giá theo dõi',
     'watchBoard.caption': 'Các mã bạn đang theo dõi, giá phiên gần nhất',
-    'watchBoard.empty': 'Chưa theo dõi mã nào. Bấm “Theo dõi” ở trên để thêm mã này vào bảng.',
+    'watchBoard.empty':
+        'Chưa theo dõi mã nào. Bấm “Theo dõi” trên trang của một cổ phiếu để thêm vào bảng.',
+    'watchBoard.noData': 'Không có số liệu giá cho các mã đang theo dõi.',
 
     // ── Trang Thị trường: dải chỉ số, bảng giá, độ rộng, top tăng/giảm ─────────────────────
     'home.nextWeek': '1 tuần tới',

@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { candleChartSvg, candleGeometry, priceStats, toChartBars } from './candles';
 import type { PricePoint } from '../../core/api/market';
+import { priceLimits } from '../../core/api/board';
 import { useTranslations } from '@core/i18n';
 
 const t = useTranslations('vi');
@@ -54,7 +55,7 @@ describe('candleGeometry', () => {
 });
 
 describe('candleChartSvg', () => {
-    const svg = candleChartSvg(t, FPT, 47750, 'STOCK');
+    const svg = candleChartSvg(t, FPT, 47750, 'STOCK', null);
 
     it('FPT: không có NaN, có nhãn giá cuối, đường tham chiếu và dòng ghi chú phiên thiếu', () => {
         expect(svg).not.toContain('NaN');
@@ -73,7 +74,7 @@ describe('candleChartSvg', () => {
     });
     it('khối lượng null cho cột cao 0, không NaN', () => {
         const rows = [...FPT.slice(0, -1), { ...FPT.at(-1)!, volume: null }];
-        const out = candleChartSvg(t, rows, 47750, 'STOCK');
+        const out = candleChartSvg(t, rows, 47750, 'STOCK', null);
         expect(out).not.toContain('NaN');
         const heights = [...out.matchAll(/<rect class="vol"[^>]*height="([^"]+)"/g)].map(
             (m) => m[1],
@@ -90,12 +91,21 @@ describe('candleChartSvg', () => {
             ],
             1648.63,
             'MARKET',
+            null,
         );
         expect(idx).toContain('1,643.33');
         expect(idx).not.toContain('NaN');
     });
+    it('giá cuối chạm trần: nhãn trục cùng màu trần với thanh giá', () => {
+        const rows = [
+            full('2026-12-17', 47800, 48400, 47650, 47750, 1),
+            full('2026-12-18', 48000, 51000, 48000, 51000, 1),
+        ];
+        const out = candleChartSvg(t, rows, 47750, 'STOCK', priceLimits(47750, 'HSX'));
+        expect(out).toMatch(/class="last" data-tone="ceil"/);
+    });
     it('dưới hai phiên thì nói rõ, không vẽ', () => {
-        const one = candleChartSvg(t, [FPT[0]], null, 'STOCK');
+        const one = candleChartSvg(t, [FPT[0]], null, 'STOCK', null);
         expect(one).not.toContain('<svg');
         expect(one).toContain('Cần ít nhất hai phiên');
     });

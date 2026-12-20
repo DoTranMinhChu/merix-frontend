@@ -2,7 +2,7 @@
 /**
  * Thanh giá của trang mã (bản thiết kế §5.3 mục 1): mã, tên, sàn; giá cuối và thay đổi so với
  * tham chiếu; tham chiếu, trần, sàn (chỉ cổ phiếu); mở/cao/thấp/khối lượng phiên cuối; nút
- * "Theo dõi" (`asset.ts` nối nút với danh sách lưu trên trình duyệt).
+ * "Theo dõi" chỉ cho cổ phiếu (`asset.ts` nối nút với danh sách lưu trên trình duyệt).
  *
  * Tham chiếu là giá đóng cửa đã điều chỉnh của phiên liền trước (`boardQuote`). Chỉ số và ngành
  * không có `exchange` nên không có trần/sàn.
@@ -17,6 +17,7 @@ import {
     formatBoardVolume,
 } from '@core/i18n/format';
 import { useTranslations } from '@core/i18n';
+import { positiveOrNull } from './candles';
 interface Props {
     symbol: string;
     name: string | null;
@@ -31,16 +32,13 @@ const t = useTranslations(Astro.locals.locale);
 const q = boardQuote({ level, exchange, prices });
 const last = prices.at(-1);
 const market = exchangeLabel(exchange);
-// Nguồn đôi khi trả 0 cho phiên thiếu mở/cao/thấp: coi như không có, không in "0.00".
-const known = (v: number | null | undefined) =>
-    v != null && Number.isFinite(v) && v > 0 ? v : null;
 // Màu của một mức giá so với tham chiếu; không có giá hoặc tham chiếu thì không tô.
 const tone = (v: number | null) =>
     v === null || q.ref === null ? undefined : priceTone(v, q.ref, q.limits);
 const session = [
-    [t('priceBar.open'), known(last?.open)],
-    [t('priceBar.high'), known(last?.high)],
-    [t('priceBar.low'), known(last?.low)],
+    [t('priceBar.open'), positiveOrNull(last?.open)],
+    [t('priceBar.high'), positiveOrNull(last?.high)],
+    [t('priceBar.low'), positiveOrNull(last?.low)],
 ] as const;
 ---
 
@@ -84,9 +82,18 @@ const session = [
         <span>{t('priceBar.volume')}</span>
         <b class="num">{formatBoardVolume(t.locale, q.volume)}</b>
     </div>
-    <button type="button" class="star" id="asset-watch" data-symbol={symbol} aria-pressed="false">
-        {t('workspace.watch')}
-    </button>
+    {/* Bảng theo dõi chỉ tải cổ phiếu, nên chỉ cổ phiếu mới có nút "Theo dõi". */}
+    {level === 'STOCK' && (
+        <button
+            type="button"
+            class="star"
+            id="asset-watch"
+            data-symbol={symbol}
+            aria-pressed="false"
+        >
+            {t('workspace.watch')}
+        </button>
+    )}
     {notice && (
         <p class="pbar-notice" role="status">
             {notice}

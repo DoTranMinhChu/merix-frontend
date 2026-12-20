@@ -231,23 +231,16 @@ describe('khớp hợp đồng sinh từ backend', () => {
 });
 
 /**
- * Không module nào được gỡ cùng một kỳ hạn dự báo.
- *
- * `asset.ts` từng gọi `renderProbability(initial.forecast, 21)` trong khi `Probability.astro` đánh
- * dấu nút `DEFAULT_HORIZON` là đang chọn: nhãn nói một kỳ hạn, con số nói một kỳ hạn khác. Lỗi
- * này không thể thấy bằng test đơn vị vì hai bên ở hai file khác loại, nên khoá ở mức mã nguồn.
- *
- * Nay trang mã chỉ còn một nơi chọn dòng mặc định: `ForecastBoard.astro`. `asset.ts` vẽ lại từ
- * chính nút được bấm, không tự chọn kỳ hạn nào.
+ * Trang mã chỉ có một nơi chọn dòng mặc định: `ForecastBoard.astro`, và nó phải dùng
+ * `DEFAULT_HORIZON` chứ không gõ cứng một kỳ hạn. `asset.ts` vẽ lại từ chính nút được bấm.
  */
 describe('không gõ cứng kỳ hạn', () => {
     const read = (path: string) =>
         readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
-    it('bảng dự báo chọn sẵn DEFAULT_HORIZON; asset.ts không còn đường vẽ cũ', () => {
+    it('bảng dự báo chọn sẵn DEFAULT_HORIZON', () => {
         expect(read('../../modules/workspace/ForecastBoard.astro')).toMatch(
             /\? DEFAULT_HORIZON\s*:/,
         );
-        expect(read('../../modules/workspace/asset.ts')).not.toMatch(/renderProbability\(/);
     });
 });
 

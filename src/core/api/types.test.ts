@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { STALE_LAG_DAYS, horizonLabel } from './types';
+import { STALE_LAG_DAYS, horizonLabel, requiresWarning, type ValidationStatus } from './types';
 import {
     TARGET_ABSOLUTE,
     TARGET_KEYS,
@@ -78,6 +78,7 @@ describe('horizonLabel', () => {
         expect(horizonLabel(en, 21)).toContain('21 sessions');
         expect(horizonLabel(en, 21)).not.toContain('phiên');
         expect(horizonLabel(en, 7)).toBe('7 sessions');
+        expect(horizonLabel(en, 1)).toContain('(1 session)');
     });
 });
 
@@ -106,6 +107,17 @@ describe('đối chiếu với contracts/openapi.json', () => {
 
     it('ValidationStatus khớp hợp đồng và có nhãn ở mọi ngôn ngữ', () => {
         expectLabelled('validation', enumValues('ValidationStatus'));
+    });
+
+    it('requiresWarning: trong mọi trạng thái của hợp đồng, chỉ VALIDATED_PROSPECTIVE được miễn', () => {
+        // Khớp `ValidationStatus::requires_warning` ở backend (kernel/status.rs).
+        for (const s of enumValues('ValidationStatus')) {
+            expect(requiresWarning(s as ValidationStatus), s).toBe(s !== 'VALIDATED_PROSPECTIVE');
+        }
+    });
+
+    it('AssetLevel khớp hợp đồng', () => {
+        expect(enumValues('AssetLevel').sort()).toEqual(['MARKET', 'SECTOR', 'STOCK']);
     });
 
     it('AbstainReason khớp hợp đồng và có nhãn ở mọi ngôn ngữ', () => {

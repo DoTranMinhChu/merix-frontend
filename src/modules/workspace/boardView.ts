@@ -48,10 +48,14 @@ function quoteRow(t: Translate, a: MarketAsset, withName: boolean): string {
     );
 }
 
-/** Thân bảng theo dõi. Danh sách rỗng là một dòng hướng dẫn. */
-export function watchRowsHtml(t: Translate, items: readonly MarketAsset[]): string {
+/**
+ * Thân bảng theo dõi. `saved` là số mã trong danh sách lưu: chưa lưu mã nào thì một dòng hướng
+ * dẫn; đã lưu mà backend không trả dòng nào thì nói thẳng là không có số liệu.
+ */
+export function watchRowsHtml(t: Translate, items: readonly MarketAsset[], saved: number): string {
     if (!items.length) {
-        return `<tr><td colspan="8" class="l mute">${e(t('watchBoard.empty'))}</td></tr>`;
+        const msg = saved ? t('watchBoard.noData') : t('watchBoard.empty');
+        return `<tr><td colspan="8" class="l mute">${e(msg)}</td></tr>`;
     }
     return items.map((a) => `<tr>${quoteRow(t, a, false)}</tr>`).join('');
 }

@@ -7,9 +7,15 @@ const t = useTranslations('vi');
 
 describe('bảng theo dõi', () => {
     it('danh sách rỗng là một dòng hướng dẫn', () => {
-        const html = watchRowsHtml(t, []);
+        const html = watchRowsHtml(t, [], 0);
         expect(html.match(/<tr>/g)).toHaveLength(1);
         expect(html).toContain('Chưa theo dõi mã nào');
+    });
+    it('đang theo dõi mà không có dòng nào trả về thì không nói "chưa theo dõi"', () => {
+        const html = watchRowsHtml(t, [], 2);
+        expect(html.match(/<tr>/g)).toHaveLength(1);
+        expect(html).not.toContain('Chưa theo dõi mã nào');
+        expect(html).toContain('Không có số liệu giá cho các mã đang theo dõi');
     });
     it('một mã: giá theo nghìn đồng, tô theo tham chiếu, liên kết tới trang mã', () => {
         const a = {
@@ -29,7 +35,7 @@ describe('bảng theo dõi', () => {
             ],
             forecast: null,
         } as unknown as MarketAsset;
-        const html = watchRowsHtml(t, [a]);
+        const html = watchRowsHtml(t, [a], 1);
         expect(html).toContain('href="/asset/FPT"');
         expect(html).toContain('47.75');
         expect(html).toContain('class="num down"><b>47.05</b>');

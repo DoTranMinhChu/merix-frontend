@@ -206,7 +206,7 @@ if (movers) {
             b.tabIndex = b === tab ? 0 : -1;
         }
         body.setAttribute('aria-labelledby', tab.id);
-        body.innerHTML = moversHtml(t, breadth, tab.dataset.exchange!);
+        body.innerHTML = moversHtml(t, breadth, tab.dataset.exchange!, movers.dataset.breadthError);
     };
     tabs.forEach((tab, i) => {
         tab.addEventListener('click', () => select(tab));
