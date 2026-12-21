@@ -53,6 +53,9 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     const [readout, setReadout] = createSignal<CellReadout>(NO_READOUT);
     // Ô đang hiện khoảng của ô khác: không mốc nào đúng, thanh mốc không sáng nút nào. Không lưu.
     const [linkedView, setLinkedView] = createSignal(false);
+    // Khung giá chính và bề rộng khung biểu đồ: chú giải và nút phóng to chừa đúng chỗ trục giá.
+    const [pane, setPane] = createSignal({ rect: { x: 0, y: 0, width: 0, height: 0 }, width: 0 });
+    const axisWidth = () => pane().width - pane().rect.x - pane().rect.width;
     let host: HTMLDivElement | undefined;
     let cell: Cell | undefined;
     let prev = snapshot(props.slot);
@@ -60,6 +63,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     onMount(() => {
         const c = mountChartCell(host!, { state: prev, locale: props.locale });
         cell = c;
+        const layout = () => setPane({ rect: c.chart.paneRect('main'), width: host!.clientWidth });
+        layout();
         // Nến chú giải đọc: dưới con trỏ của chính ô, không thì dưới con trỏ liên kết, không thì nến
         // cuối. Giữ thời gian, không giữ chỉ số: tải lùi nối nến cũ vào đầu thì chỉ số đổi.
         let own: number | null = null;
@@ -83,6 +88,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         };
 
         const offs = [
+            c.chart.subscribeLayoutChange(layout),
             c.onStatus((s) => {
                 setStatus(s);
                 refresh();
@@ -178,6 +184,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     unit={ready()?.unit ?? null}
                     locale={props.locale}
                     onRemoveQuick={(id) => props.actions.toggleQuick(props.index, id)}
+                    paneRect={pane().rect}
+                    containerWidth={pane().width}
                 />
             </div>
             <Show when={props.zoom}>
@@ -185,6 +193,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     <button
                         type="button"
                         class="chart-maximize"
+                        style={{ right: `${axisWidth() + 4}px` }}
                         title={tt(`layout.${zoom()}`)}
                         aria-label={tt(`layout.${zoom()}`)}
                         onClick={toggleMaximize}

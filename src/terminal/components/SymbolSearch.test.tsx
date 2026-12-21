@@ -133,6 +133,44 @@ describe('SymbolSearch', () => {
         expect(screen.getByRole('status').textContent).toContain('50');
     });
 
+    it('aria-expanded follows the list', async () => {
+        const { input } = setup();
+        expect(input.getAttribute('aria-expanded')).toBe('false');
+        type(input, 'fpt');
+        await vi.advanceTimersByTimeAsync(200);
+        expect(input.getAttribute('aria-expanded')).toBe('true');
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(input.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('aria-controls names the listbox', async () => {
+        const { input } = setup();
+        const controlled = () => document.getElementById(input.getAttribute('aria-controls')!);
+        expect(controlled()?.getAttribute('role')).toBe('listbox');
+        type(input, 'fpt');
+        await vi.advanceTimersByTimeAsync(200);
+        expect(controlled()?.getAttribute('role')).toBe('listbox');
+    });
+
+    it('no button inside an option', async () => {
+        const { input } = setup();
+        type(input, 'fpt');
+        await vi.advanceTimersByTimeAsync(200);
+        const listbox = screen.getByRole('listbox');
+        expect(listbox.querySelectorAll('[role=option]').length).toBe(1);
+        expect(listbox.querySelectorAll('[role=option] button').length).toBe(0);
+    });
+
+    it('Shift+Enter stars the active option', async () => {
+        const { input, acts, onPick } = setup();
+        expect(input.getAttribute('aria-keyshortcuts')).toBe('Shift+Enter');
+        type(input, 'fpt');
+        await vi.advanceTimersByTimeAsync(200);
+        fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
+        expect(acts.toggleFavourite).toHaveBeenCalledWith('FPT');
+        expect(onPick).not.toHaveBeenCalled();
+    });
+
     it('the sector filter shows on the stocks tab and narrows the lookup', async () => {
         fetchMock.mockImplementation(async (url: string) => {
             const p = new URL(url, 'http://x').searchParams;

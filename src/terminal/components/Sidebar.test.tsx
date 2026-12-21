@@ -155,6 +155,18 @@ describe('Sidebar', () => {
         expect(document.activeElement).toBe(opener);
     });
 
+    it('closing the drawer focuses its toggle', () => {
+        setup(() => 'tablet');
+        const opener = page('Danh mục theo dõi');
+        // iPad: chạm không đặt tiêu điểm lên nút, nên lúc mở tiêu điểm vẫn ở `body`.
+        fireEvent.pointerDown(opener);
+        fireEvent.click(opener);
+        expect(document.activeElement).not.toBe(opener);
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(document.querySelector('.sidebar')).toBeNull();
+        expect(document.activeElement).toBe(opener);
+    });
+
     it('drawer: Esc closes unless a control inside already took it', () => {
         setup(() => 'tablet');
         fireEvent.click(page('Danh mục theo dõi'));

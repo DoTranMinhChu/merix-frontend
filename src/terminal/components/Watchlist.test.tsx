@@ -86,8 +86,20 @@ const row = (symbol: string) =>
     )!;
 const order = () =>
     [...document.querySelectorAll('.watchlist-row .ticker')].map((r) => r.textContent);
-const openMenu = () =>
-    fireEvent.click(screen.getByRole('button', { name: /Thao tác danh mục|List actions/ }));
+const menuButton = () => screen.getByRole('button', { name: /Thao tác danh mục|List actions/ });
+const openMenu = () => fireEvent.click(menuButton());
+const useSymbols = (symbols: string[]) =>
+    storage.setItem(
+        WATCHLISTS_KEY,
+        JSON.stringify({
+            version: 1,
+            lists: [{ id: 'default', name: '', symbols, sort: null }],
+            active: 0,
+            columns: null,
+        }),
+    );
+const removeRow = (symbol: string) =>
+    fireEvent.click(row(symbol).parentElement!.querySelector('.watchlist-remove')!);
 
 describe('Watchlist', () => {
     it('shows prices in thousands with the locale marks and a signed change', () => {
@@ -190,6 +202,40 @@ describe('Watchlist', () => {
         expect(screen.getByRole('status')).toBe(region);
         expect(region.textContent).toBe('Không lưu được thay đổi trên trình duyệt này');
         expect(actions.setSymbol).not.toHaveBeenCalled();
+    });
+
+    it('focus moves to the next row after removing one', () => {
+        useSymbols(['FPT', 'VCB', 'HPG']);
+        setup();
+        removeRow('VCB');
+        expect(row('HPG').parentElement!.contains(document.activeElement)).toBe(true);
+        // Dòng cuối thì về dòng trước.
+        removeRow('HPG');
+        expect(row('FPT').parentElement!.contains(document.activeElement)).toBe(true);
+        // Danh mục rỗng thì về nút menu.
+        removeRow('FPT');
+        expect(document.activeElement).toBe(menuButton());
+    });
+
+    it('focus returns to the menu button after renaming', async () => {
+        setup();
+        openMenu();
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Danh mục mới' }));
+        await Promise.resolve();
+        const input = screen.getByRole('textbox', { name: 'Tên danh mục' }) as HTMLInputElement;
+        expect(document.activeElement).toBe(input);
+        input.value = 'Banks';
+        fireEvent.submit(input.form!);
+        expect(document.activeElement).toBe(menuButton());
+
+        openMenu();
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Đổi tên danh mục' }));
+        await Promise.resolve();
+        const rename = screen.getByRole('textbox', { name: 'Tên danh mục' }) as HTMLInputElement;
+        expect(document.activeElement).toBe(rename);
+        rename.value = 'Ngân hàng';
+        fireEvent.submit(rename.form!);
+        expect(document.activeElement).toBe(menuButton());
     });
 
     it('exports CSV as raw numbers in display units', () => {

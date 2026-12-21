@@ -29,7 +29,11 @@ vi.mock('../chartCell', () => ({
         cells.push(cell);
         const off = () => () => {};
         return {
-            chart: { bars: () => [] },
+            chart: {
+                bars: () => [],
+                paneRect: () => ({ x: 0, y: 0, width: 700, height: 400 }),
+                subscribeLayoutChange: () => () => {},
+            },
             setState: cell.setState,
             destroy: cell.destroy,
             readout: () => ({ bar: null, prevClose: null, quick: [] }),

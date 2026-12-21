@@ -20,9 +20,12 @@ export interface WidgetBarProps {
     page: SidebarPage;
     collapsed: boolean;
     locale: Locale;
-    /** Mở trang này; hỏi lại đúng trang đang mở thì thu gọn thanh bên. */
-    onPage(page: SidebarPage): void;
-    onToggle(): void;
+    /**
+     * Mở trang này; hỏi lại đúng trang đang mở thì thu gọn thanh bên. `button` là nút được bấm:
+     * chạm trên iPad không đặt tiêu điểm lên nút, nên người gọi giữ nó để trả tiêu điểm về.
+     */
+    onPage(page: SidebarPage, button: HTMLButtonElement): void;
+    onToggle(button: HTMLButtonElement): void;
 }
 
 export function WidgetBar(props: WidgetBarProps): JSX.Element {
@@ -40,7 +43,7 @@ export function WidgetBar(props: WidgetBarProps): JSX.Element {
                             aria-pressed={on()}
                             title={tt(PAGES[page].label)}
                             aria-label={tt(PAGES[page].label)}
-                            onClick={() => props.onPage(page)}
+                            onClick={(event) => props.onPage(page, event.currentTarget)}
                         >
                             <Icon name={PAGES[page].icon} size={20} />
                         </button>
@@ -54,7 +57,7 @@ export function WidgetBar(props: WidgetBarProps): JSX.Element {
                 title={tt(props.collapsed ? 'sidebar.expand' : 'sidebar.collapse')}
                 aria-label={tt(props.collapsed ? 'sidebar.expand' : 'sidebar.collapse')}
                 aria-expanded={!props.collapsed}
-                onClick={() => props.onToggle()}
+                onClick={(event) => props.onToggle(event.currentTarget)}
             >
                 <Icon name={props.collapsed ? 'chevronLeft' : 'chevronRight'} />
             </button>

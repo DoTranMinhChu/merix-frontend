@@ -5,6 +5,7 @@
  * (`750b1eb`), chỉ phần 1b: không ẩn hiện, không cài đặt, không cửa sổ dữ liệu.
  */
 import { Index, Show, type JSX } from 'solid-js';
+import type { Rect } from '@merix/chart';
 import type { DailyTimeframe } from '@merix/market';
 import { useTranslations, type Locale } from '@core/i18n';
 import { formatBoardDate } from '@core/i18n/format';
@@ -21,7 +22,13 @@ export interface LegendProps {
     unit: 'VND' | 'POINT' | null;
     locale: Locale;
     onRemoveQuick(id: QuickId): void;
+    /** Khung giá chính (`chart.paneRect('main')`) và bề rộng khung biểu đồ chứa nó. */
+    paneRect: Rect;
+    containerWidth: number;
 }
+
+/** Khung giá thấp hơn mức này thì bỏ khối lượng: dòng đầu xuống hàng sẽ đè lên nến. */
+const SMALL_PANE = 220;
 
 export function Legend(props: LegendProps): JSX.Element {
     const t = useTranslations(props.locale);
@@ -50,7 +57,13 @@ export function Legend(props: LegendProps): JSX.Element {
     );
 
     return (
-        <div class="chart-legend">
+        // Chừa bên phải đúng phần không thuộc khung giá (trục giá), đo chứ không đoán độ rộng.
+        <div
+            class="chart-legend"
+            style={{
+                'margin-right': `${props.containerWidth - props.paneRect.x - props.paneRect.width}px`,
+            }}
+        >
             <div class="chart-header">
                 <span class="chart-symbol">{props.symbol}</span>
                 <span class="legend-sep">·</span>
@@ -91,7 +104,12 @@ export function Legend(props: LegendProps): JSX.Element {
                                 >
                                     {field(tt('legend.rawClose'), price(b().raw.close!), '')}
                                 </Show>
-                                <Show when={b().volume !== undefined}>
+                                <Show
+                                    when={
+                                        b().volume !== undefined &&
+                                        props.paneRect.height >= SMALL_PANE
+                                    }
+                                >
                                     {field(
                                         tt('legend.volume'),
                                         formatNumber(b().volume!, props.locale, { compact: true }),

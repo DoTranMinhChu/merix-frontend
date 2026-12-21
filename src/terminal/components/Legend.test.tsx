@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
+import type { Rect } from '@merix/chart';
 import type { Locale } from '@core/i18n';
 import type { CellReadout } from '../chartCell';
 import type { MerixBar } from '../data/merixBars';
@@ -24,7 +25,14 @@ const bar = (patch: Partial<Pick<MerixBar, 'ohlcFilled' | 'raw'>> = {}): MerixBa
     ...patch,
 });
 
-function show(readout: Partial<CellReadout>, locale: Locale = 'vi', onRemoveQuick = vi.fn()) {
+const PANE: Rect = { x: 0, y: 0, width: 700, height: 400 };
+
+function show(
+    readout: Partial<CellReadout>,
+    locale: Locale = 'vi',
+    onRemoveQuick = vi.fn(),
+    paneRect = PANE,
+) {
     render(() => (
         <Legend
             readout={{ bar: bar(), prevClose: 46.5, quick: [], ...readout }}
@@ -33,6 +41,8 @@ function show(readout: Partial<CellReadout>, locale: Locale = 'vi', onRemoveQuic
             unit="VND"
             locale={locale}
             onRemoveQuick={onRemoveQuick}
+            paneRect={paneRect}
+            containerWidth={764}
         />
     ));
     return document.querySelector('.chart-legend')!.textContent!;
@@ -92,6 +102,19 @@ describe('Legend', () => {
         expect(onRemoveQuick).toHaveBeenCalledWith('ma20');
     });
 
+    it('small cell hides the volume line and uses the pane width', () => {
+        const volume = terminalT('vi')('legend.volume');
+        expect(labels()).toEqual([]);
+        show({});
+        expect(labels()).toContain(volume);
+        cleanup();
+        show({}, 'vi', vi.fn(), { x: 0, y: 0, width: 712, height: 180 });
+        expect(labels()).not.toContain(volume);
+        // Lề phải là phần khung không thuộc vùng giá: trục giá, đo thật chứ không đoán.
+        const legend = document.querySelector<HTMLElement>('.chart-legend')!;
+        expect(legend.style.marginRight).toBe(`${764 - 0 - 712}px`);
+    });
+
     it('keeps the focused remove button across a refresh', () => {
         const quick = (value: number): CellReadout['quick'] => [
             { id: 'ma20', values: [{ color: '#60A5FA', value }] },
@@ -109,6 +132,8 @@ describe('Legend', () => {
                 unit="VND"
                 locale="vi"
                 onRemoveQuick={() => {}}
+                paneRect={PANE}
+                containerWidth={764}
             />
         ));
         const button = screen.getByRole('button', { name: 'Gỡ bỏ MA20' });

@@ -47,7 +47,11 @@ vi.mock('../chartCell', () => ({
                 return () => set.delete(cb);
             };
         return {
-            chart: { bars: () => cell.bars },
+            chart: {
+                bars: () => cell.bars,
+                paneRect: () => ({ x: 0, y: 0, width: 700, height: 400 }),
+                subscribeLayoutChange: () => () => {},
+            },
             setState: cell.setState,
             showLinkedCrosshair: cell.showLinkedCrosshair,
             setVisibleTimeRange: cell.setVisibleTimeRange,

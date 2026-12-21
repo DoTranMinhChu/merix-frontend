@@ -15,7 +15,11 @@ vi.mock('../chartCell', () => ({
         mount(opts.state.symbol);
         const off = () => () => {};
         return {
-            chart: { bars: () => [] },
+            chart: {
+                bars: () => [],
+                paneRect: () => ({ x: 0, y: 0, width: 700, height: 400 }),
+                subscribeLayoutChange: () => () => {},
+            },
             setState: async () => {},
             destroy: () => destroyed.push(opts.state.symbol),
             readout: () => ({ bar: null, prevClose: null, quick: [] }),

@@ -2,7 +2,8 @@
  * Ô tìm mã của thanh trên. Dựa trên phần `symbolSearch` của broker_intelligence
  * `components/TopBar.tsx` (`750b1eb`); đã sửa: lọc ở máy chủ (`searchSymbols`, chờ 200 ms, lượt
  * trước bị huỷ), thẻ loại thay ô chọn loại, ô chọn ngành chỉ ở thẻ Cổ phiếu, sao ưa thích trên
- * từng dòng. Ô trống ở thẻ Tất cả thì hiện mã ưa thích rồi mã gần đây, không gọi mạng.
+ * từng dòng (Shift+Enter cho dòng đang chọn). Ô trống ở thẻ Tất cả thì hiện mã ưa thích rồi mã
+ * gần đây, không gọi mạng.
  */
 import {
     createEffect,
@@ -208,6 +209,7 @@ export function SymbolSearch(props: SymbolSearchProps): JSX.Element {
                     props.onPick(row.id.toUpperCase());
                 }}
                 onClose={props.onClose}
+                onAction={(row) => toggleStar(row.id)}
                 renderItem={(row) => (
                     <>
                         <span class="search-label">{row.label}</span>
@@ -220,6 +222,8 @@ export function SymbolSearch(props: SymbolSearchProps): JSX.Element {
                     return (
                         <button
                             type="button"
+                            // Bàn phím dùng Shift+Enter trên ô nhập; Tab không dừng ở từng sao.
+                            tabIndex={-1}
                             class="search-star"
                             classList={{ on: on() }}
                             aria-pressed={on()}

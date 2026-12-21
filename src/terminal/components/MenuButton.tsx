@@ -21,6 +21,8 @@ export interface MenuButtonProps {
     pressed?: boolean;
     disabled?: boolean;
     class?: string;
+    /** Nhận nút, để người gọi trả tiêu điểm về đó. */
+    ref?: (el: HTMLButtonElement) => void;
 }
 
 const OPEN_EVENT = 'merix:menu-open';
@@ -131,7 +133,10 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
     return (
         <>
             <button
-                ref={(el) => (button = el)}
+                ref={(el) => {
+                    button = el;
+                    props.ref?.(el);
+                }}
                 type="button"
                 class={['menu-button', props.class, open() && 'open'].filter(Boolean).join(' ')}
                 title={props.label}

@@ -95,7 +95,7 @@
     border-radius: 4px;
 }
 
-.search-option > button:first-child {
+.search-choice {
     display: grid;
     flex: 1 1 auto;
     grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;

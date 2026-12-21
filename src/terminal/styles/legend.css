@@ -4,12 +4,12 @@
  */
 
 /* Chú giải nổi trên góc trái khung giá. Chỉ các dòng nhận con trỏ: chỗ trống bên cạnh vẫn kéo
-   được biểu đồ. Chừa bên phải cho trục giá và nút phóng to. */
+   được biểu đồ. Chừa bên phải cho nút phóng to; phần trục giá do chú giải tự chừa theo khung đo. */
 .chart-overlay {
     position: absolute;
     top: 6px;
     left: 8px;
-    right: 96px;
+    right: 32px;
     z-index: 4;
     pointer-events: none;
 }
@@ -142,7 +142,8 @@
     }
 }
 
-/* Nút phóng to ở góc phải, trước trục giá; như BI chỉ hiện khi rê lên ô (cảm ứng: luôn hiện). */
+/* Nút phóng to ở góc phải, ngay trước trục giá (`right` đặt theo khung đo trong `ChartCell`); như
+   BI chỉ hiện khi rê lên ô (cảm ứng: luôn hiện). */
 .chart-maximize {
     position: absolute;
     top: 4px;

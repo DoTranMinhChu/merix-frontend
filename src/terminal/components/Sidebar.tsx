@@ -61,12 +61,17 @@ export function Sidebar(props: SidebarProps): JSX.Element {
         props.actions.setSidebar(patch, !drawer());
     };
     const close = () => set({ collapsed: true });
-    const onPage = (page: SidebarPage) =>
+    // Nút cột icon đã mở ngăn kéo, giữ tường minh: chạm trên iPad không đặt tiêu điểm lên nút, nên
+    // `document.activeElement` lúc mở chỉ là `body`.
+    let opener: HTMLElement | null = null;
+    const onPage = (page: SidebarPage, button: HTMLElement) => {
+        opener = button;
         set(
             !sb().collapsed && sb().page === page
                 ? { collapsed: true }
                 : { page, collapsed: false },
         );
+    };
 
     // Ngăn kéo: chọn một mã thì đóng, để thấy biểu đồ vừa đổi.
     const actions: WorkspaceActions = {
@@ -88,15 +93,12 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     // Tiêu điểm như ngăn "Thêm": mở thì vào ngăn kéo; đóng (✕, Esc, chọn mã) thì về nút đã mở nó.
     // Điện thoại là thẻ "Theo dõi", vì chạm thường không đặt tiêu điểm lên nút.
     let panel: HTMLElement | undefined;
-    let opener: HTMLElement | null = null;
     createEffect(
         on(
             () => drawer() && !sb().collapsed,
             (open, was) => {
-                if (open) {
-                    opener = document.activeElement as HTMLElement | null;
-                    panel?.focus();
-                } else if (
+                if (open) panel?.focus();
+                else if (
                     was &&
                     (!document.activeElement || document.activeElement === document.body)
                 ) {
@@ -179,7 +181,10 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                 collapsed={sb().collapsed}
                 locale={props.locale}
                 onPage={onPage}
-                onToggle={() => set({ collapsed: !sb().collapsed })}
+                onToggle={(button) => {
+                    opener = button;
+                    set({ collapsed: !sb().collapsed });
+                }}
             />
         </>
     );

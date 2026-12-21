@@ -32,7 +32,7 @@ import { getMarket } from '../data/merixBars';
 import { sectorName } from '../data/symbols';
 import { terminalT } from '../i18n';
 import { formatNumber } from '../i18n/numbers';
-import { signed } from './Watchlist';
+import { signed } from '../format';
 
 export interface SymbolInfoProps {
     symbol: string;

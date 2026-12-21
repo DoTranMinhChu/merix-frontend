@@ -28,7 +28,10 @@ export interface SearchPickerProps<T extends { id: string; label: string }> {
     /** Chữ khi danh sách trống; người gọi chọn theo ngữ cảnh (chưa gõ, không khớp, lỗi). */
     emptyText: string;
     renderItem?(item: T): JSX.Element;
+    /** Nút phụ của dòng (sao ưa thích); nằm ngoài `role="option"`, không nhận Tab. */
     renderAction?(item: T): JSX.Element;
+    /** Việc phụ của dòng đang chọn, gọi bằng Shift+Enter (thường là việc của `renderAction`). */
+    onAction?(item: T): void;
     onQuery?(q: string): void;
 }
 
@@ -37,6 +40,8 @@ export function SearchPicker<T extends { id: string; label: string }>(
 ): JSX.Element {
     const [query, setQuery] = createSignal('');
     const [highlighted, setHighlighted] = createSignal(0);
+    // Esc thu danh sách lại; gõ tiếp thì mở ra.
+    const [open, setOpen] = createSignal(true);
     const listId = createUniqueId();
     let input: HTMLInputElement | undefined;
     let root: HTMLDivElement | undefined;
@@ -50,6 +55,7 @@ export function SearchPicker<T extends { id: string; label: string }>(
             ? props.items
             : props.items.filter((item) => item.label.toLowerCase().includes(needle));
     });
+    const expanded = () => open() && matches().length > 0;
     // Danh sách mới (kết quả tìm về) thì vạch sáng về dòng đầu, kẻo Enter chọn một dòng khuất.
     createEffect(() => {
         matches();
@@ -83,11 +89,15 @@ export function SearchPicker<T extends { id: string; label: string }>(
             setHighlighted((current) => (current + step + n) % n);
         } else if (event.key === 'Enter') {
             event.preventDefault();
-            choose(highlighted());
+            const item = matches()[highlighted()];
+            if (event.shiftKey && props.onAction) {
+                if (item !== undefined) props.onAction(item);
+            } else choose(highlighted());
         } else if (event.key === 'Escape') {
             // Esc đóng ô tìm thôi, không tới ngăn kéo hay menu đang chứa nó.
             event.preventDefault();
             event.stopPropagation();
+            setOpen(false);
             props.onClose();
         }
     };
@@ -100,50 +110,61 @@ export function SearchPicker<T extends { id: string; label: string }>(
                 class="search-input"
                 role="combobox"
                 aria-label={props.label}
-                aria-expanded="true"
+                aria-expanded={expanded()}
                 aria-autocomplete="list"
                 aria-controls={listId}
                 aria-activedescendant={
-                    matches()[highlighted()] === undefined ? undefined : optionId(highlighted())
+                    expanded() && matches()[highlighted()] !== undefined
+                        ? optionId(highlighted())
+                        : undefined
                 }
+                aria-keyshortcuts={props.onAction ? 'Shift+Enter' : undefined}
                 placeholder={props.placeholder}
                 value={query()}
                 onInput={(event) => {
                     setQuery(event.currentTarget.value);
                     setHighlighted(0);
+                    setOpen(true);
                     props.onQuery?.(event.currentTarget.value);
                 }}
                 onKeyDown={onKeyDown}
             />
-            <Show
-                when={matches().length > 0}
-                fallback={
-                    <Show when={props.emptyText !== ''}>
-                        <p class="search-empty">{props.emptyText}</p>
-                    </Show>
-                }
+            <Show when={matches().length === 0 && props.emptyText !== ''}>
+                <p class="search-empty">{props.emptyText}</p>
+            </Show>
+            {/* Luôn có trong cây để `aria-controls` trỏ tới; thu lại thì ẩn. */}
+            <ul
+                class="search-options"
+                id={listId}
+                role="listbox"
+                aria-label={props.label}
+                hidden={!expanded()}
             >
-                <ul class="search-options" id={listId} role="listbox" aria-label={props.label}>
-                    <For each={matches()}>
-                        {(item, index) => (
-                            <li
+                <For each={matches()}>
+                    {(item, index) => (
+                        <li
+                            class="search-option"
+                            classList={{ active: index() === highlighted() }}
+                            role="presentation"
+                        >
+                            {/* Nhấn chuột không lấy tiêu điểm của ô nhập: phím vẫn đi tiếp được. */}
+                            <div
                                 id={optionId(index())}
-                                class="search-option"
-                                classList={{ active: index() === highlighted() }}
+                                class="search-choice"
                                 role="option"
                                 aria-selected={index() === highlighted()}
+                                onMouseDown={(event) => event.preventDefault()}
+                                onClick={() => choose(index())}
                             >
-                                <button type="button" tabIndex={-1} onClick={() => choose(index())}>
-                                    {props.renderItem?.(item) ?? (
-                                        <span class="search-label">{item.label}</span>
-                                    )}
-                                </button>
-                                {props.renderAction?.(item)}
-                            </li>
-                        )}
-                    </For>
-                </ul>
-            </Show>
+                                {props.renderItem?.(item) ?? (
+                                    <span class="search-label">{item.label}</span>
+                                )}
+                            </div>
+                            {props.renderAction?.(item)}
+                        </li>
+                    )}
+                </For>
+            </ul>
         </div>
     );
 }
