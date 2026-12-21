@@ -15,7 +15,12 @@ import type { MarketAsset } from '@core/api/market';
 import type { Locale } from '@core/i18n';
 import { fetchQuotes } from '../data/symbols';
 import { terminalT } from '../i18n';
-import { importListName, MAX_IMPORT_BYTES, parseWatchlist } from '../watchlist/io';
+import {
+    importListName,
+    MAX_IMPORT_BYTES,
+    MAX_IMPORT_SYMBOLS,
+    parseWatchlist,
+} from '../watchlist/io';
 import type { WatchlistSort } from '../watchlist/sort';
 import type { LayoutMode } from '../workspace/layout-mode';
 import { freeName, nameError, type NameError } from '../workspace/names';
@@ -62,7 +67,7 @@ export interface WatchlistActions {
     importFile(
         fileName: string,
         text: string,
-    ): Promise<{ added: readonly string[]; skipped: readonly string[] }>;
+    ): Promise<{ added: readonly string[]; skipped: readonly string[]; truncated: number }>;
     /** Hoàn tác lần xoá hết mã / xoá danh mục vừa rồi, nếu còn. */
     undo(): void;
 }
@@ -195,12 +200,14 @@ export function createWatchlistStore(
             if (new Blob([text]).size > MAX_IMPORT_BYTES) throw refusal('TOO_LARGE');
             if (cur().lists.length >= MAX_LISTS) throw refusal('LISTS_FULL');
             const parsed = parseWatchlist(text);
+            const symbols = parsed.symbols.slice(0, MAX_IMPORT_SYMBOLS);
+            const truncated = parsed.symbols.length - symbols.length;
             const added: string[] = [];
             const unknown: string[] = [];
             // Hỏi từng lượt 100 mã, dừng khi đủ 100 mã có thật: tệp cả sàn không thành vài chục lượt gọi.
             let at = 0;
-            for (; at < parsed.symbols.length && added.length < MAX_LIST_SYMBOLS; at += 100) {
-                const chunk = parsed.symbols.slice(at, at + 100);
+            for (; at < symbols.length && added.length < MAX_LIST_SYMBOLS; at += 100) {
+                const chunk = symbols.slice(at, at + 100);
                 const quotes = await fetchQuotes(chunk);
                 for (const s of chunk) {
                     if (!quotes.has(s)) unknown.push(s);
@@ -208,7 +215,7 @@ export function createWatchlistStore(
                     else unknown.push(s);
                 }
             }
-            const skipped = [...parsed.skipped, ...unknown, ...parsed.symbols.slice(at)];
+            const skipped = [...parsed.skipped, ...unknown, ...symbols.slice(at)];
             if (added.length > 0) {
                 const name = freeName(
                     importListName(fileName, tt('watchlist.importName')),
@@ -216,7 +223,7 @@ export function createWatchlistStore(
                 );
                 commit(addImportedList(cur(), name, added));
             }
-            return { added, skipped };
+            return { added, skipped, truncated };
         },
     };
     return {
@@ -231,10 +238,14 @@ export interface QuoteStore {
     quote(symbol: string): MarketAsset | undefined;
     /**
      * Tải giá các mã chưa có, khi tập mã đổi (đổi thứ tự thì không) và chỉ lúc `active()` đúng
-     * (thanh bên đang mở); lượt cũ bị huỷ. Gọi trong một owner của Solid.
+     * (thanh bên đang mở); lượt cũ bị huỷ. Giá cũ hơn `QUOTES_STALE_MS` thì hỏi lại cả tập khi
+     * trang hiện lại và mỗi `QUOTES_STALE_MS` lúc trang đang hiện. Gọi trong một owner của Solid.
      */
     watch(symbols: Accessor<readonly string[]>, active?: Accessor<boolean>): void;
 }
+
+/** Giá cũ hơn mức này thì hỏi lại cả danh mục đang mở, khi trang đang hiện. */
+export const QUOTES_STALE_MS = 5 * 60_000;
 
 export function createQuoteStore(): QuoteStore {
     const [quotes, setQuotes] = createSignal<ReadonlyMap<string, MarketAsset>>(new Map());
@@ -242,27 +253,45 @@ export function createQuoteStore(): QuoteStore {
         quote: (symbol) => quotes().get(symbol),
         watch(symbols, active = () => true) {
             let controller: AbortController | undefined;
-            createEffect(
-                on(
-                    () => (active() ? [...new Set(symbols())].sort().join(',') : null),
-                    (key) => {
-                        if (key === null) return;
-                        // Giá ngày ít đổi: mã đã có giá thì không hỏi lại.
-                        const missing = key.split(',').filter((s) => s && !quotes().has(s));
-                        if (missing.length === 0) return;
-                        controller?.abort();
-                        const c = (controller = new AbortController());
-                        fetchQuotes(missing, c.signal).then(
-                            // Gộp chứ không thay: dòng đang có số không nháy về "—" khi danh sách đổi.
-                            (got) => c.signal.aborted || setQuotes(new Map([...quotes(), ...got])),
-                            () => {
-                                /* Lỗi mạng: dòng giữ "—", lần đổi danh sách sau hỏi lại. */
-                            },
-                        );
+            /** Lần hỏi giá gần nhất cho cả danh mục (không tính lượt chỉ hỏi mã mới thêm). */
+            let fetchedAt = 0;
+            const load = (list: string[]) => {
+                controller?.abort();
+                const c = (controller = new AbortController());
+                fetchQuotes(list, c.signal).then(
+                    // Gộp chứ không thay: dòng đang có số không nháy về "—" khi danh sách đổi.
+                    (got) => c.signal.aborted || setQuotes(new Map([...quotes(), ...got])),
+                    () => {
+                        /* Lỗi mạng: dòng giữ "—", lần đổi danh sách hay lần làm mới sau hỏi lại. */
                     },
-                ),
+                );
+            };
+            const key = () => (active() ? [...new Set(symbols())].sort().join(',') : null);
+            createEffect(
+                on(key, (key) => {
+                    if (key === null) return;
+                    // Giá ngày ít đổi: mã đã có giá thì không hỏi lại, trừ khi đã cũ (`refresh`).
+                    const all = key.split(',').filter(Boolean);
+                    const missing = all.filter((s) => !quotes().has(s));
+                    if (missing.length === 0) return;
+                    if (missing.length === all.length) fetchedAt = Date.now();
+                    load(missing);
+                }),
             );
-            onCleanup(() => controller?.abort());
+            const refresh = () => {
+                const all = key()?.split(',').filter(Boolean) ?? [];
+                if (all.length === 0 || document.visibilityState !== 'visible') return;
+                if (Date.now() - fetchedAt < QUOTES_STALE_MS) return;
+                fetchedAt = Date.now();
+                load(all);
+            };
+            document.addEventListener('visibilitychange', refresh);
+            const timer = setInterval(refresh, QUOTES_STALE_MS);
+            onCleanup(() => {
+                controller?.abort();
+                document.removeEventListener('visibilitychange', refresh);
+                clearInterval(timer);
+            });
         },
     };
 }

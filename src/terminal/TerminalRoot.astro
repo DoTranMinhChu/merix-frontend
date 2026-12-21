@@ -1,0 +1,22 @@
+---
+/**
+ * Khung gắn terminal và script của nó. Tách khỏi trang để trang chỉ render component này ở nhánh
+ * có terminal: Astro không xử lý `<script>` đặt trong biểu thức, nên trang 404 vẫn tải gói nếu
+ * script nằm ở trang.
+ */
+interface Props {
+    symbol: string;
+    locale: string;
+    label: string;
+}
+const { symbol, locale, label } = Astro.props;
+---
+
+<div
+    id="terminal-root"
+    role="region"
+    data-symbol={symbol}
+    data-locale={locale}
+    aria-label={label}
+></div>
+<script src="./main.ts"></script>

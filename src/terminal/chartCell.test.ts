@@ -210,7 +210,7 @@ describe('mountChartCell', () => {
     });
 
     it('events re-shown when older bars arrive', async () => {
-        // 700 phiên: trang đầu 500 nến (501 phiên), sự kiện nằm trong các phiên cũ nhất của trang 2.
+        // 700 phiên: trang đầu 499 nến (500 phiên), sự kiện nằm trong các phiên cũ nhất của trang 2.
         data.FPT = sessions('2024-03-01', '2026-12-18', 100_500).slice(-700);
         const oldest = data.FPT[10]!.date;
         eventItems = [{ exDate: oldest, code: 'DIV', valuePerShare: 1000, ratio: null }];
@@ -218,7 +218,7 @@ describe('mountChartCell', () => {
         const cell = mount();
         await vi.waitFor(() => expect(gates).toHaveLength(1));
         gates[0]!.release();
-        await vi.waitFor(() => expect(cell.chart.bars()).toHaveLength(500));
+        await vi.waitFor(() => expect(cell.chart.bars()).toHaveLength(499));
         await vi.waitFor(() => expect(lastEvents(cell.chart)).toHaveLength(1));
 
         // Engine tự tải trang 2 khi khung đang thấy gần nến cũ nhất.

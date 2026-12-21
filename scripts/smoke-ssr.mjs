@@ -184,15 +184,27 @@ try {
     const chartEn = (await get('/en/chart/FPT')).html;
     assert.match(chartEn, /<html lang="en"/);
     assert.ok(chartEn.includes('data-locale="en"'), '/en/chart/FPT lacks data-locale="en"');
+    // Chunk của terminal: script của trang biểu đồ không thuộc layout (thanh trên dùng chung).
+    const scripts = (html) => [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
+    const terminalChunks = {};
+    for (const path of ['/chart/FPT', '/en/chart/FPT']) {
+        terminalChunks[path] = scripts((await get(path)).html).filter(
+            (src) => !/Layout\.astro/.test(src),
+        );
+        assert.ok(terminalChunks[path].length > 0, `${path} lacks the terminal script`);
+    }
     // Liên kết phải nằm trong khung báo mã lạ: thẻ "Biểu đồ" trên thanh trên cũng trỏ VNINDEX.
-    for (const [path, href] of [
-        ['/chart/NOPE123', '/chart/VNINDEX'],
-        ['/en/chart/NOPE123', '/en/chart/VNINDEX'],
+    // Trang 404 không tải gói terminal.
+    for (const [path, href, page] of [
+        ['/chart/NOPE123', '/chart/VNINDEX', '/chart/FPT'],
+        ['/en/chart/NOPE123', '/en/chart/VNINDEX', '/en/chart/FPT'],
     ]) {
         const nope = await get(path);
         assert.equal(nope.status, 404, `${path} status`);
         const missing = nope.html.match(/<section class="chart-missing"[\s\S]*?<\/section>/);
         assert.ok(missing?.[0].includes(`href="${href}"`), `${path} lacks a ${href} link`);
+        const loaded = scripts(nope.html).filter((src) => terminalChunks[page].includes(src));
+        assert.deepEqual(loaded, [], `${path} loads the terminal bundle`);
     }
     const bad = await get('/chart/%3Cx%3E');
     assert.equal(bad.status, 404, '/chart/%3Cx%3E status');

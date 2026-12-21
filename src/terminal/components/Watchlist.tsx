@@ -176,8 +176,11 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
         file.text()
             .then((text) => act().importFile(file.name, text))
             .then(
-                ({ added, skipped }) => {
-                    if (added.length === 0) return setNotice(tt('watchlist.importEmpty'));
+                ({ added, skipped, truncated }) => {
+                    const over = truncated
+                        ? ` · ${tt('watchlist.importTruncated', { count: truncated })}`
+                        : '';
+                    if (added.length === 0) return setNotice(tt('watchlist.importEmpty') + over);
                     const done =
                         added.length === 1
                             ? tt('watchlist.importedOne')
@@ -185,7 +188,7 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
                     const rest = skipped.length
                         ? ` · ${tt('watchlist.skipped', { count: skipped.length, list: shortList(skipped) })}`
                         : '';
-                    setNotice(done + rest);
+                    setNotice(done + rest + over);
                 },
                 (error: { code?: string; message?: string }) =>
                     setNotice(

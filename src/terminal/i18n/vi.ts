@@ -104,6 +104,7 @@ export const vi = {
     'watchlist.importName': 'Danh mục nhập',
     'watchlist.importTooLarge': 'Tệp quá lớn để là danh mục theo dõi (trên 1 MB)',
     'watchlist.importEmpty': 'Tệp không có mã nào hệ thống đang có',
+    'watchlist.importTruncated': 'Đã bỏ qua {count} mã vượt giới hạn',
     'watchlist.copyName': '{name} (bản sao)',
     'watchlist.defaultName': 'Danh mục của tôi',
     'watchlist.full': 'Danh mục đã đủ {count} mã. Bỏ bớt một mã để thêm mã mới.',

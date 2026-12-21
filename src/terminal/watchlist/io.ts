@@ -1,4 +1,4 @@
-// Dựa trên broker_intelligence `frontend/src/watchlist/io.ts` (`750b1eb`); đã sửa: `parseWatchlist` chỉ kiểm dạng mã (MERIX không có danh mục mã ở trình duyệt).
+// Dựa trên broker_intelligence `frontend/src/watchlist/io.ts` (`750b1eb`); đã sửa: `parseWatchlist` chỉ kiểm dạng mã (MERIX không có danh mục mã ở trình duyệt); thêm `MAX_IMPORT_SYMBOLS`; `download` huỷ URL ở lượt kế.
 
 import { SYMBOL_PATTERN } from '../workspace/watchlists';
 
@@ -65,6 +65,9 @@ export function parseWatchlist(text: string): {
 /** The biggest file an import reads: far past any exchange's whole list. */
 export const MAX_IMPORT_BYTES = 1_000_000;
 
+/** Số mã đầu tiên của tệp được hỏi giá; phần sau bị bỏ, kẻo tệp toàn mã lạ thành hàng nghìn lượt gọi. */
+export const MAX_IMPORT_SYMBOLS = 2000;
+
 /** A few of `items` for a toast, then an ellipsis: never the whole list. */
 export function shortList(items: readonly string[], shown = 5): string {
     return items.slice(0, shown).join(', ') + (items.length > shown ? '…' : '');
@@ -83,5 +86,6 @@ export function download(name: string, text: string, type: string): void {
     link.href = url;
     link.download = name;
     link.click();
-    URL.revokeObjectURL(url);
+    // Huỷ ngay thì vài bản Firefox, Safari huỷ luôn lượt tải: đợi sang lượt kế.
+    setTimeout(() => URL.revokeObjectURL(url), 0);
 }

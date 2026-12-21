@@ -3,6 +3,8 @@
 // (`750b1eb`); đã sửa: bỏ khoá ô, tách danh mục theo dõi sang `watchlists.ts`.
 // Đọc chịu mọi dữ liệu hỏng, từng trường hỏng về mặc định của chính nó. Hàm ở đây không bao giờ
 // ghi; chỉ người gọi ghi, và chỉ khi người dùng đổi gì đó.
+// Hai tab cùng ghi `merix.workspace` thì tab ghi sau thắng (giống BI): bố cục là chuyện của từng
+// cửa sổ, nên không đọc theo tab khác; đồng bộ theo tài khoản là việc của dự án 2.
 import type { DailyTimeframe } from '@merix/market';
 import { DAILY_TIMEFRAMES } from '@merix/market';
 import { DEFAULT_ASSET_CHART_STATE, RANGES, SERIES_TYPES } from '../assetChart';
@@ -32,7 +34,6 @@ export const UI_SCALES = [0.9, 1, 1.15, 1.3] as const;
 export type UiScale = (typeof UI_SCALES)[number];
 export const SIDEBAR_PAGES = ['watchlist', 'details'] as const;
 export type SidebarPage = (typeof SIDEBAR_PAGES)[number];
-// Trục "hình vẽ" thuộc kế hoạch 1c.
 export const SYNC_AXES = ['symbol', 'timeframe', 'crosshair', 'timeRange'] as const;
 export type SyncAxis = (typeof SYNC_AXES)[number];
 export const MIN_SIDEBAR_WIDTH = 260;

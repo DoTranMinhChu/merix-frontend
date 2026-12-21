@@ -1,7 +1,7 @@
 // Dựa trên broker_intelligence `frontend/test/watchlist-io.test.ts` (`750b1eb`); đã sửa: test
 // "tickers it does not carry" thành kiểm dạng mã.
-import { describe, expect, it } from 'vitest';
-import { exportCsv, exportTxt, importListName, parseWatchlist, shortList } from './io';
+import { describe, expect, it, vi } from 'vitest';
+import { download, exportCsv, exportTxt, importListName, parseWatchlist, shortList } from './io';
 
 describe('watchlist files', () => {
     it('writes one ticker per line', () => {
@@ -76,5 +76,25 @@ describe('watchlist files', () => {
         expect(importListName('Banks.txt', 'Imported')).toBe('Banks');
         expect(importListName('   .txt', 'Imported')).toBe('Imported');
         expect(importListName('x'.repeat(60) + '.csv', 'Imported')).toHaveLength(40);
+    });
+
+    it('download revokes the URL later', () => {
+        vi.useFakeTimers();
+        const click = vi.fn();
+        vi.stubGlobal('document', { createElement: () => ({ click }) });
+        const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+        try {
+            download('a.txt', 'FPT\n', 'text/plain');
+            expect(click).toHaveBeenCalledOnce();
+            // Huỷ ngay thì vài bản Firefox, Safari huỷ luôn lượt tải.
+            expect(revoke).not.toHaveBeenCalled();
+            vi.runAllTimers();
+            expect(revoke).toHaveBeenCalledWith('blob:x');
+        } finally {
+            vi.restoreAllMocks();
+            vi.unstubAllGlobals();
+            vi.useRealTimers();
+        }
     });
 });

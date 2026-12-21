@@ -173,10 +173,12 @@ export function mountChartCell(
         const base = { instrumentId: symbol, timeframe };
         history = dailyHistory(symbol);
         const source = createMerixDataSource(history, timeframe, current.signal);
+        // Nguồn xin thêm một nến cho nhóm cũ nhất bị bỏ: trừ nến ấy để lượt đầu không quá
+        // `FIRST_PAGE_SESSIONS` phiên (trước đây 1D xin 501).
         const first = source.loadHistory({
             ...base,
             to: Infinity,
-            count: Math.ceil(FIRST_PAGE_SESSIONS / perBar),
+            count: Math.floor(FIRST_PAGE_SESSIONS / perBar) - 1,
         });
         // Huỷ lượt cũ sau khi lượt mới đã xếp hàng: cùng mã (chỉ đổi khung) thì lượt mới chờ chung
         // trang đang bay nên trang ấy không bị huỷ; khác mã thì lượt cũ hết người chờ và bị huỷ.

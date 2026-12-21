@@ -84,7 +84,7 @@ describe('fetchQuotes', () => {
         serve({ STOCK: ['FPT'], MARKET: ['VNINDEX'] });
         const quotes = await fetchQuotes(['FPT', 'VNINDEX']);
         expect(urls()).toHaveLength(3);
-        for (const u of urls()) expect(u).toContain('symbols=FPT%2CVNINDEX&limit=100&horizon=5');
+        for (const u of urls()) expect(u).toContain('symbols=FPT%2CVNINDEX&limit=90&horizon=5');
         expect([...quotes.keys()].sort()).toEqual(['FPT', 'VNINDEX']);
     });
 
@@ -93,14 +93,24 @@ describe('fetchQuotes', () => {
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('150 symbols go in two batches per level', async () => {
+    it('150 symbols go in batches of 90 per level', async () => {
         const many = Array.from({ length: 150 }, (_, i) => `S${i}`);
         await fetchQuotes(many);
         expect(urls()).toHaveLength(6);
         const counts = urls().map(
             (u) => new URL(u, 'http://x').searchParams.get('symbols')!.split(',').length,
         );
-        expect(counts.sort((a, b) => a - b)).toEqual([50, 50, 50, 100, 100, 100]);
+        expect(counts.sort((a, b) => a - b)).toEqual([60, 60, 60, 90, 90, 90]);
+    });
+
+    it('quote batches fit the proxy limit', async () => {
+        // Mã dài nhất `SYMBOL_PATTERN` cho phép là 20 ký tự; proxy từ chối tham số dài quá 2.000.
+        const long = Array.from({ length: 200 }, (_, i) => `S${String(i).padStart(19, '0')}`);
+        await fetchQuotes(long);
+        const lengths = urls().map(
+            (u) => new URL(u, 'http://x').searchParams.get('symbols')!.length,
+        );
+        expect(Math.max(...lengths)).toBeLessThanOrEqual(2000);
     });
 });
 

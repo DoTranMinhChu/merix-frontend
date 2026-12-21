@@ -93,7 +93,7 @@ describe('createWatchlistStore', () => {
     it('importFile keeps real symbols in a new list named after the file', async () => {
         const { state, actions } = make(memoryStorage());
         const result = await actions.importFile('Banks.csv', 'Symbol\nVCB\nXYZ\nBID\n');
-        expect(result).toEqual({ added: ['VCB', 'BID'], skipped: ['XYZ'] });
+        expect(result).toEqual({ added: ['VCB', 'BID'], skipped: ['XYZ'], truncated: 0 });
         expect(state.lists).toHaveLength(2);
         expect(state.lists[1]).toMatchObject({ name: 'Banks', symbols: ['VCB', 'BID'] });
         expect(state.active).toBe(1);
@@ -111,6 +111,27 @@ describe('createWatchlistStore', () => {
         expect(state.lists[1]!.symbols).toHaveLength(100);
     });
 
+    it('import caps at 2000 symbols', async () => {
+        // Toàn mã lạ: không cap thì tệp lớn thành hàng nghìn lượt gọi nối tiếp.
+        fetchQuotes.mockImplementation(async () => new Map());
+        const { state, actions } = make(memoryStorage());
+        const symbols = Array.from({ length: 2050 }, (_v, i) => `S${i}`);
+        const result = await actions.importFile('big.txt', symbols.join('\n'));
+        expect(result.truncated).toBe(50);
+        const asked = fetchQuotes.mock.calls.flatMap(([chunk]) => chunk as string[]);
+        expect(asked).toEqual(symbols.slice(0, 2000));
+        expect(result.skipped).toEqual(symbols.slice(0, 2000));
+        expect(state.lists).toHaveLength(1);
+
+        // Mã có thật trong 2.000 mã đầu vẫn vào danh mục (tối đa `MAX_LIST_SYMBOLS`).
+        fetchQuotes.mockImplementation(
+            async (chunk: string[]) => new Map(chunk.map((s) => [s, asset(s)])),
+        );
+        const full = await actions.importFile('big.txt', symbols.join('\n'));
+        expect(full.truncated).toBe(50);
+        expect(state.lists[1]!.symbols).toEqual(symbols.slice(0, 100));
+    });
+
     it('importFile refuses a text over MAX_IMPORT_BYTES and makes no list', async () => {
         const storage = memoryStorage();
         const { state, actions } = make(storage);
@@ -124,7 +145,11 @@ describe('createWatchlistStore', () => {
 
     it('importFile with no real symbol makes no list', async () => {
         const { state, actions } = make(memoryStorage());
-        expect(await actions.importFile('x.txt', 'XYZ\n')).toEqual({ added: [], skipped: ['XYZ'] });
+        expect(await actions.importFile('x.txt', 'XYZ\n')).toEqual({
+            added: [],
+            skipped: ['XYZ'],
+            truncated: 0,
+        });
         expect(state.lists).toHaveLength(1);
     });
 
@@ -269,6 +294,44 @@ describe('createWatchlistStore: tabs, undo, saving', () => {
 });
 
 describe('createQuoteStore', () => {
+    it('quotes refresh when stale and visible', async () => {
+        vi.useFakeTimers();
+        const visibility = (state: DocumentVisibilityState) => {
+            Object.defineProperty(document, 'visibilityState', {
+                value: state,
+                configurable: true,
+            });
+            document.dispatchEvent(new Event('visibilitychange'));
+        };
+        try {
+            createRoot((d) => {
+                dispose = d;
+                createQuoteStore().watch(() => ['FPT', 'VCB']);
+            });
+            expect(fetchQuotes).toHaveBeenCalledTimes(1);
+            const minutes = (n: number) => vi.advanceTimersByTimeAsync(n * 60_000);
+            await minutes(4);
+            visibility('visible');
+            expect(fetchQuotes).toHaveBeenCalledTimes(1);
+            await minutes(2);
+            visibility('visible');
+            expect(fetchQuotes).toHaveBeenCalledTimes(2);
+            expect(fetchQuotes).toHaveBeenLastCalledWith(['FPT', 'VCB'], expect.any(AbortSignal));
+            // Trang ẩn: bộ đếm 5 phút không gọi; hiện lại khi giá đã cũ thì gọi ngay.
+            visibility('hidden');
+            await minutes(20);
+            expect(fetchQuotes).toHaveBeenCalledTimes(2);
+            visibility('visible');
+            expect(fetchQuotes).toHaveBeenCalledTimes(3);
+        } finally {
+            Object.defineProperty(document, 'visibilityState', {
+                value: 'visible',
+                configurable: true,
+            });
+            vi.useRealTimers();
+        }
+    });
+
     it('loads only missing symbols, ignores reorders, and waits until the panel is open', async () => {
         const [symbols, setSymbols] = createSignal<readonly string[]>(['FPT', 'VCB']);
         const [open, setOpen] = createSignal(false);

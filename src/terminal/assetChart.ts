@@ -106,12 +106,12 @@ export function mountAssetChart(
     const day = (iso: string) => `${formatBoardDate(t.locale, iso)}/${iso.slice(0, 4)}`;
     const offStatus = cell.onStatus((status) => {
         if (opts.status) opts.status.textContent = statusText(t, status);
-        if (opts.caption && status.kind === 'ready')
-            opts.caption.textContent = t(
-                'chart.captionLoaded',
-                day(status.first),
-                day(status.last),
-            );
+        // Chú thích SSR nói "đang tải": trống hay lỗi cũng phải thay, không chỉ khi có nến.
+        if (opts.caption && status.kind !== 'loading')
+            opts.caption.textContent =
+                status.kind === 'ready'
+                    ? t('chart.captionLoaded', day(status.first), day(status.last))
+                    : statusText(t, status);
     });
 
     return {

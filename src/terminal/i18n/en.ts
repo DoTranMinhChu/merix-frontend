@@ -100,6 +100,7 @@ export const en: Record<TerminalKey, string> = {
     'watchlist.importName': 'Imported list',
     'watchlist.importTooLarge': 'That file is too large to be a watchlist (over 1 MB)',
     'watchlist.importEmpty': 'That file names no symbol the terminal carries',
+    'watchlist.importTruncated': 'Skipped {count} symbols over the limit',
     'watchlist.copyName': '{name} copy',
     'watchlist.defaultName': 'My watchlist',
     'watchlist.full':

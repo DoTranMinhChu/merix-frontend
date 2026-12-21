@@ -11,6 +11,7 @@ import { SSR_BUDGET_MS } from '@core/api/client';
 import { cachedApiGet } from '@core/api/cache';
 import type { MarketSeries } from '@core/api/market';
 import { SYMBOL_PATTERN } from '../../terminal/workspace/storage';
+import TerminalRoot from '../../terminal/TerminalRoot.astro';
 
 const locale = Astro.locals.locale;
 const t = useTranslations(locale);
@@ -36,13 +37,6 @@ const dataThrough = series?.kind === 'ok' ? (series.data.prices.at(-1)?.date ?? 
             <a href={localePath(locale, '/chart/VNINDEX')}>{t('chart.openDefault')}</a>
         </section>
     ) : (
-        <div
-            id="terminal-root"
-            role="region"
-            data-symbol={ma}
-            data-locale={locale}
-            aria-label={t('chart.terminal')}
-        />
+        <TerminalRoot symbol={ma} locale={locale} label={t('chart.terminal')} />
     )}
-    <script src="../../terminal/main.ts"></script>
 </ChartLayout>

@@ -4,7 +4,7 @@ import type { IChart } from '@merix/chart';
 import { aggregateBars, sessionTime } from '@merix/market';
 import type { ChartBarDto, ChartBars, ChartEventDto } from '@core/api/types';
 import { vi as viCatalog } from '@core/i18n/vi';
-import { clearDailyHistory, toEngineBars } from './data/merixBars';
+import { clearDailyHistory, FIRST_PAGE_SESSIONS, toEngineBars } from './data/merixBars';
 import { mountAssetChart, readAssetChartState } from './assetChart';
 
 // happy-dom không có canvas thật: bọc `createChart` để cấp canvas giả, khung tay, kích thước cố
@@ -235,6 +235,42 @@ describe('mountAssetChart', () => {
         );
     });
 
+    it('caption follows an empty and an error state', async () => {
+        barsPage = page([]);
+        const caption = document.createElement('p');
+        caption.textContent = viCatalog['load.priceShort'];
+        await mountAssetChart(document.createElement('div'), { ...stockOpts, caption }).setState(
+            {},
+        );
+        expect(caption.textContent).toBe(viCatalog['chart.noPriceData']);
+
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => Response.json({ code: 'TIMEOUT' }, { status: 504 })),
+        );
+        const failed = document.createElement('p');
+        failed.textContent = viCatalog['load.priceShort'];
+        await mountAssetChart(document.createElement('div'), {
+            ...stockOpts,
+            symbol: 'HPG',
+            caption: failed,
+        }).setState({});
+        expect(failed.textContent).toBe(viCatalog['error.TIMEOUT']);
+        await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+        warn.mockRestore();
+    });
+
+    it('first page is small', async () => {
+        barsPage = { ...page(dtos(600)), nextBefore: '2026-11-02' };
+        await mountAssetChart(document.createElement('div'), stockOpts).setState({});
+        const bars = vi
+            .mocked(fetch)
+            .mock.calls.map(([url]) => new URL(String(url), 'http://x').searchParams)
+            .filter((q) => q.get('kind') === 'bars');
+        expect(Number(bars[0]!.get('limit'))).toBeLessThanOrEqual(FIRST_PAGE_SESSIONS);
+    });
+
     it('tải lần đầu từ mạng: đang tải rồi xoá dòng trạng thái; mã không có thì chưa có dữ liệu', async () => {
         const status = document.createElement('p');
         const mounted = mountAssetChart(document.createElement('div'), {
@@ -299,7 +335,7 @@ describe('mountAssetChart', () => {
     });
 
     it('trang lịch sử cũ hỏng: bấm vào biểu đồ thì tải lại và xoá dòng lỗi', async () => {
-        // Trang mới nhất có 600 phiên, đủ cho trang đầu (FIRST_PAGE_SESSIONS + 1 phiên), nên lần
+        // Trang mới nhất có 600 phiên, đủ cho trang đầu (FIRST_PAGE_SESSIONS phiên), nên lần
         // tải đầu không xin trang cũ; trang cũ chỉ được xin khi engine tải lùi, và trang ấy hỏng.
         barsPage = { ...page(dtos(600)), nextBefore: '2026-11-02' };
         let older = 0;
@@ -317,7 +353,7 @@ describe('mountAssetChart', () => {
         const el = document.createElement('div');
         const status = document.createElement('p');
         await mountAssetChart(el, { ...stockOpts, status }).setState({});
-        expect(made.charts[0]!.bars()).toHaveLength(500);
+        expect(made.charts[0]!.bars()).toHaveLength(499);
         await vi.waitFor(() => expect(status.textContent).toBe(viCatalog['error.TIMEOUT']));
 
         el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
