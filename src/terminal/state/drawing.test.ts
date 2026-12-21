@@ -403,6 +403,33 @@ describe('createDrawingStore', () => {
         );
     });
 
+    it('properties close when the drawing goes, the symbol changes or another cell is chosen', async () => {
+        const { store, a, b } = setup();
+        a.drawings.replaceAll([line('d-1'), line('d-2')]);
+        b.drawings.replaceAll([line('d-1')]);
+        await settle();
+        store.actions.openProperties('d-1');
+        a.drawings.edit(line('d-3'));
+        await settle();
+        expect(store.view.propertiesId).toBe('d-1');
+        store.actions.remove('d-1');
+        await settle();
+        expect(store.view.propertiesId).toBeNull();
+
+        // Đổi mã: tài liệu của mã mới thay mọi hình của ô.
+        store.actions.openProperties('d-2');
+        a.drawings.replaceAll([line('d-9')]);
+        await settle();
+        expect(store.view.propertiesId).toBeNull();
+
+        // Sang ô khác, dù ô ấy có hình cùng id (cùng mã).
+        a.drawings.replaceAll([line('d-1')]);
+        await settle();
+        store.actions.openProperties('d-1');
+        store.actions.activateOn(1);
+        expect(store.view.propertiesId).toBeNull();
+    });
+
     it('unregistering a cell stops listening to it', async () => {
         const { store, a } = setup();
         a.off();

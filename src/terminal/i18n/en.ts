@@ -348,4 +348,8 @@ export const en: Record<TerminalKey, string> = {
     'objects.otherTimeframe': 'On another timeframe',
     'menu.group': 'Group',
     'menu.ungroup': 'Ungroup',
+    'indicator.input.rows': 'Rows',
+    'indicator.input.valueArea': 'Value area (%)',
+    'drawing.close': 'Close properties',
+    'style.hex': 'Colour (hex)',
 };

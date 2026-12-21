@@ -58,7 +58,10 @@ export interface DrawingView {
     /** Công cụ dùng gần nhất của mỗi nhóm (`ToolGroup.id`), cho nút nhóm trên thanh công cụ. */
     readonly lastInGroup: Record<string, DrawingKind>;
     readonly clipboardSize: number;
-    /** Hình đang mở bảng thuộc tính (nút bánh răng, mục "Thuộc tính" của menu); null là đóng. */
+    /**
+     * Hình đang mở bảng thuộc tính (nút bánh răng, mục "Thuộc tính" của menu, nhấn đúp); null là
+     * đóng. Tự về null khi hình mất khỏi ô (xoá, đổi mã) hay khi chọn ô khác.
+     */
     readonly propertiesId: string | null;
 }
 
@@ -167,15 +170,18 @@ export function createDrawingStore(deps: {
         queued = false;
         const d = entry()?.drawings;
         const engineTool = d?.active() ?? null;
+        const objects = d ? [...d.all()].reverse() : [];
         batch(() => {
             // Engine đã bỏ công cụ (vẽ xong một hình, ô bị khoá): thanh công cụ bỏ theo.
             if (view.tool !== null && engineTool === null) setView('tool', null);
+            // Hình của bảng thuộc tính đã mất (bị xoá, ô đổi mã): bảng đóng.
+            if (!objects.some((x) => x.id === view.propertiesId)) setView('propertiesId', null);
             setView({
                 canUndo: d?.canUndo() ?? false,
                 canRedo: d?.canRedo() ?? false,
                 allLocked: d ? every(d, (x) => x.locked) : false,
                 allHidden: d ? every(d, (x) => !x.visible) : false,
-                objects: d ? [...d.all()].reverse() : [],
+                objects,
                 selectedIds: [...(d?.selectedIds() ?? [])],
                 docState: entry()?.binding.state() ?? 'idle',
                 placing: engineTool !== null,
@@ -206,6 +212,8 @@ export function createDrawingStore(deps: {
 
     let measureOff: (() => void) | undefined;
     function follow(): void {
+        // Bảng thuộc tính thuộc về ô đang chọn: sang ô khác thì đóng.
+        setView('propertiesId', null);
         applyTool();
         measureOff?.();
         measureOff = entry()?.cell.chart.subscribeMeasure((m) => setView('measure', m));

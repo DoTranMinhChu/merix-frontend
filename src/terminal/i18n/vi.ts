@@ -350,6 +350,11 @@ export const vi = {
     'objects.otherTimeframe': 'Ở khung khác',
     'menu.group': 'Nhóm lại',
     'menu.ungroup': 'Bỏ nhóm',
+    // Bảng thuộc tính: hai khoá hồ sơ khối lượng giữ tên và chữ BI, hai khoá sau là của MERIX.
+    'indicator.input.rows': 'Số hàng',
+    'indicator.input.valueArea': 'Vùng giá trị (%)',
+    'drawing.close': 'Đóng bảng thuộc tính',
+    'style.hex': 'Mã màu (hex)',
 } as const satisfies Record<string, string>;
 
 export type TerminalKey = keyof typeof vi;

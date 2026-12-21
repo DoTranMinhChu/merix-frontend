@@ -5,9 +5,20 @@
  * `chartCell.ts`. Con trỏ và khoảng thời gian liên kết đi qua `ChartLink`, theo thời gian nến.
  * Phần vẽ: ô đăng ký engine vào store vẽ, bấm lên ô khác thì công cụ sang ô đó trước engine, tẩy xoá
  * hình dưới chỗ bấm, kết quả đo và nút "Xong · Huỷ" của đường nhiều điểm hiện trên ô đang chọn. Ô
- * đang chọn còn có thanh chọn nhanh và ô sửa chữ tại chỗ; mỗi ô có menu chuột phải của mình.
+ * đang chọn còn có thanh chọn nhanh, ô sửa chữ tại chỗ và bảng thuộc tính (nạp chậm); mỗi ô có menu
+ * chuột phải của mình.
  */
-import { createEffect, createSignal, onCleanup, onMount, Show, type JSX } from 'solid-js';
+import {
+    createComputed,
+    createEffect,
+    createSignal,
+    lazy,
+    on,
+    onCleanup,
+    onMount,
+    Show,
+    type JSX,
+} from 'solid-js';
 import { isStrokeKind, isVariableAnchorKind } from '@merix/chart';
 import { useTranslations, type Locale } from '@core/i18n';
 import { statusText } from '../assetChart';
@@ -26,6 +37,7 @@ import type { DrawingStore } from '../state/drawing';
 import type { WorkspaceActions } from '../state/workspace';
 import type { ChartLink } from '../workspace/link';
 import type { ChartSlot, RangeId, SyncState } from '../workspace/storage';
+import { browserStorage } from '../workspace/watchlists';
 import { ContextMenu } from './drawing/ContextMenu';
 import { DonePill } from './drawing/DonePill';
 import { MeasureReadout } from './drawing/MeasureReadout';
@@ -50,6 +62,11 @@ export interface ChartCellProps {
     drawing?: DrawingStore;
     children?: JSX.Element;
 }
+
+// Bảng thuộc tính luôn nạp chậm: chunk riêng, tải lần đầu mở bảng (ngân sách tải của `/chart`).
+const DrawingProperties = lazy(() =>
+    import('./drawing/DrawingProperties').then((m) => ({ default: m.DrawingProperties })),
+);
 
 const KEYS = ['symbol', 'timeframe', 'seriesType', 'range'] as const;
 const NO_READOUT: CellReadout = { bar: null, prevClose: null, quick: [] };
@@ -84,6 +101,26 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     });
     let prev = snapshot(props.slot);
     const store = props.drawing;
+    // Chỗ mở bảng thuộc tính, ghi ngay lúc mở (trước khi thanh chọn nhanh ẩn nút bánh răng); bảng
+    // đóng thì tiêu điểm về đó nếu còn thấy, không thì về biểu đồ.
+    let opener: HTMLElement | null = null;
+    createComputed(
+        on(
+            () => store?.view.propertiesId ?? null,
+            (id, before) => {
+                if (id !== null && !before) opener = document.activeElement as HTMLElement | null;
+            },
+        ),
+    );
+    const restoreFocus = () =>
+        (opener?.isConnected && !opener.closest('[hidden]') ? opener : host)?.focus();
+    // Bảng đặt phía ô trống hơn: hình ở nửa phải thì bảng sang trái, kẻo che hình đang sửa.
+    const panelStyle = (id: string): JSX.CSSProperties => {
+        const b = mounted()?.chart.drawings().bounds(id);
+        return b && b.x + b.width / 2 > (host?.clientWidth ?? 0) / 2
+            ? { left: '8px' }
+            : { right: `${axisWidth() + 8}px` };
+    };
 
     onMount(() => {
         const c = mountChartCell(host!, { state: prev, locale: props.locale, drawingId, groupId });
@@ -91,11 +128,16 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         const drawn = props.docs ? bindCellDrawings(c, props.docs) : null;
         drawn?.setSymbol(prev.symbol);
         const unregister = store && drawn ? store.register(props.index, c, drawn) : undefined;
-        // Hình chữ vừa đặt hay được nhấn đúp: hỏi chữ ngay tại hình, khi tài liệu sửa được.
+        // Hình chữ vừa đặt hay được nhấn đúp: hỏi chữ ngay tại hình, khi tài liệu sửa được. Nhấn
+        // đúp lên hình khác mở bảng thuộc tính của nó.
+        const editable = () => props.active && store!.view.docState === 'ready';
         const offText = unregister
-            ? watchTextEdits(c.chart.drawings(), host!, (id) => {
-                  if (props.active && store!.view.docState === 'ready') setEditing(id);
-              })
+            ? watchTextEdits(
+                  c.chart.drawings(),
+                  host!,
+                  (id) => editable() && setEditing(id),
+                  (id) => editable() && store!.actions.openProperties(id),
+              )
             : undefined;
         setMounted(c);
 
@@ -294,6 +336,22 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                             t={tt}
                         />
                     </>
+                )}
+            </Show>
+            <Show when={props.active && store?.view.propertiesId}>
+                {(id) => (
+                    <DrawingProperties
+                        store={store!}
+                        drawingId={id()}
+                        timeframe={props.slot.timeframe}
+                        variant="panel"
+                        style={panelStyle(id())}
+                        onClose={() => store!.actions.openProperties(null)}
+                        restoreFocus={restoreFocus}
+                        t={tt}
+                        locale={props.locale}
+                        storage={browserStorage()}
+                    />
                 )}
             </Show>
             <Show when={props.active && store?.view.measure}>

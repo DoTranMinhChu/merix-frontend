@@ -1,0 +1,150 @@
+// @vitest-environment happy-dom
+// Ca kiểm chép từ broker_intelligence `test/fib-levels-ui.test.tsx` (`750b1eb`), viết lại bằng
+// `@solidjs/testing-library`; nhãn tiếng Anh như bản BI.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import { createSignal } from 'solid-js';
+import type { Drawing, FibLevel } from '@merix/chart';
+import { en, terminalT } from '../../i18n';
+import { FibLevels } from './FibLevels';
+
+const FIB: Drawing = {
+    id: 'fib-1',
+    kind: 'fib',
+    anchors: [
+        { time: 1, price: 100 },
+        { time: 2, price: 200 },
+    ],
+    style: {
+        color: '#60A5FA',
+        lineWidth: 1.5,
+        lineStyle: 'solid',
+        opacity: 1,
+        fill: true,
+        fontSize: 12,
+    },
+    locked: false,
+    visible: true,
+};
+
+describe('the fib level editor', () => {
+    /** What the panel asked the store to write, in order. */
+    let written: (readonly FibLevel[] | null)[];
+
+    beforeEach(() => {
+        written = [];
+        const [drawing, setDrawing] = createSignal(FIB);
+        render(() => (
+            <FibLevels
+                drawing={drawing()}
+                locale="en"
+                t={terminalT('en')}
+                disabled={false}
+                onLevels={(levels) => {
+                    written.push(levels);
+                    const next = { ...drawing() };
+                    if (levels === null) delete (next as { levels?: unknown }).levels;
+                    else next.levels = [...levels];
+                    setDrawing(next);
+                }}
+            />
+        ));
+    });
+    afterEach(cleanup);
+
+    const rows = () => [...document.querySelectorAll('.fib-level')];
+    const ratios = () =>
+        rows().map((row) => row.querySelector<HTMLInputElement>('input[type="number"]')!.value);
+    const byLabel = (label: string) => screen.getByLabelText(label);
+
+    it('opens on the levels the drawing is actually using', () => {
+        expect(ratios()).toEqual(['0', '0.236', '0.382', '0.5', '0.618', '0.786', '1']);
+        // Giá của mức theo hai neo, hai chữ số lẻ.
+        expect(rows()[4]!.querySelector('.fib-price')!.textContent).toBe('161.80');
+    });
+
+    it('adds a level', () => {
+        fireEvent.click(byLabel(en['fib.add']));
+        expect(written.at(-1)).toHaveLength(8);
+        expect(rows()).toHaveLength(8);
+    });
+
+    it('removes the level that was asked about', () => {
+        fireEvent.click(byLabel(`${en['fib.remove']} 0.5`));
+        expect(written.at(-1)?.map((level) => level.ratio)).not.toContain(0.5);
+        expect(written.at(-1)).toHaveLength(6);
+    });
+
+    it('changes a ratio', () => {
+        const field = rows()[4]!.querySelector<HTMLInputElement>('input[type="number"]')!;
+        field.value = '0.705';
+        fireEvent.change(field);
+        expect(written.at(-1)?.map((level) => level.ratio)).toContain(0.705);
+        // Không phải số: không ghi.
+        field.value = '';
+        fireEvent.change(field);
+        expect(written).toHaveLength(1);
+    });
+
+    it('switches a level off without losing it', () => {
+        const toggle = byLabel(`${en['fib.visible']} 0.236`);
+        expect(toggle.getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(toggle);
+        const level = written.at(-1)?.find((candidate) => candidate.ratio === 0.236);
+        expect(level?.visible).toBe(false);
+        expect(byLabel(`${en['fib.visible']} 0.236`).getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('recolours one level', () => {
+        const swatches = rows()[4]!.querySelectorAll<HTMLButtonElement>('.swatch');
+        fireEvent.click(swatches[2]!);
+        const level = written.at(-1)?.find((candidate) => candidate.ratio === 0.618);
+        expect(level?.color).toBe('#EF4444');
+    });
+
+    it('labels one level', () => {
+        const field = rows()[4]!.querySelector<HTMLInputElement>('input[type="text"]')!;
+        field.value = 'Golden';
+        fireEvent.change(field);
+        const level = written.at(-1)?.find((candidate) => candidate.ratio === 0.618);
+        expect(level?.label).toBe('Golden');
+    });
+
+    it('hands the whole set back to the defaults', () => {
+        fireEvent.click(byLabel(en['fib.add']));
+        fireEvent.click(byLabel(en['fib.reset']));
+        expect(written.at(-1)).toBeNull();
+        expect(rows()).toHaveLength(7);
+    });
+
+    it('refuses to leave a fib with no levels at all', () => {
+        for (const ratio of ['0', '0.236', '0.382', '0.5', '0.618', '0.786']) {
+            fireEvent.click(byLabel(`${en['fib.remove']} ${ratio}`));
+        }
+        expect(rows()).toHaveLength(1);
+        expect(screen.queryByLabelText(`${en['fib.remove']} 1`)).toBeNull();
+    });
+});
+
+describe('a locked fib', () => {
+    afterEach(cleanup);
+
+    it('shows its levels but every control is off', () => {
+        render(() => (
+            <FibLevels
+                drawing={FIB}
+                locale="vi"
+                t={terminalT('vi')}
+                disabled
+                onLevels={() => {
+                    throw new Error('no write');
+                }}
+            />
+        ));
+        // Nhãn theo số của tiếng Việt.
+        expect(screen.getByLabelText('Bỏ mức 0,5')).toBeDefined();
+        const controls = [...document.querySelectorAll<HTMLButtonElement>('button, input')];
+        expect(controls.length).toBeGreaterThan(10);
+        expect(controls.every((c) => c.disabled)).toBe(true);
+    });
+});

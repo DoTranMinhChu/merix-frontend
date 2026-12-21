@@ -2,7 +2,7 @@
  * Phần vẽ: thanh công cụ trái, bảng con của nó, kết quả đo, nút xong, thanh chọn nhanh và ô sửa
  * chữ. Từ các mục "drawing rail", "drawing rail, grouped", "drawing-done-pill", "selection-toolbar"
  * và "note-editor" của broker_intelligence `styles.css` (`750b1eb`), đổi biến sang token MERIX, bỏ
- * chủ đề sáng. Rail rộng 40px (BI 48px).
+ * chủ đề sáng. Rail rộng 40px (BI 48px). Bảng thuộc tính ở cuối file là kiểu viết mới.
  */
 
 /* ------------------------------------------------------- the rail */
@@ -379,4 +379,267 @@
     resize: none;
     outline: none;
     field-sizing: content;
+}
+
+/* ------------------------------------------------- properties panel */
+
+/* Bảng thuộc tính (nạp chậm): hộp thoại trong ô, phía ô trống hơn của hình. Kiểu viết mới, không
+   chép mục "drawing-properties" của BI (dải ngang nổi). */
+.drawing-properties {
+    position: absolute;
+    top: 36px;
+    z-index: 9;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 280px;
+    max-height: calc(100% - 76px);
+    padding: 10px 12px 12px;
+    overflow-y: auto;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+    color: var(--color-ink);
+}
+
+.drawing-properties:focus {
+    outline: none;
+}
+
+/* Điện thoại: cùng nội dung, là tấm ở đáy màn hình (trên ngăn kéo, dưới thông báo và menu). */
+.drawing-properties.sheet {
+    position: fixed;
+    inset: auto 0 0;
+    top: auto;
+    z-index: 32;
+    width: auto;
+    max-height: 55vh;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    border-radius: 12px 12px 0 0;
+}
+
+.props-head {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.props-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.props-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.props-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+/* Hai ô cạnh nhau (độ mờ và cỡ chữ) chia đều dòng; trong cột thì ô theo chiều cao của nó. */
+.props-row > .props-field {
+    flex: 1 1 100px;
+}
+
+.props-label {
+    color: var(--color-muted);
+    font-size: 12px;
+}
+
+.drawing-properties input[type='text'],
+.drawing-properties input[type='number'],
+.drawing-properties select {
+    min-width: 0;
+    padding: 4px 6px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-control);
+    border-radius: 4px;
+    color: var(--color-ink);
+    font: inherit;
+}
+
+.drawing-properties input[aria-invalid='true'] {
+    border-color: var(--color-notup);
+}
+
+.drawing-properties :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+}
+
+.drawing-properties :disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
+.props-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.props-check input {
+    margin: 0;
+    accent-color: var(--color-accent);
+}
+
+.props-scope {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* Nút chọn (độ dày, kiểu nét, đậm nghiêng): viền 3:1, đang chọn viền và chữ màu nhấn. */
+.props-choice,
+.props-icon,
+.props-text-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 30px;
+    height: 28px;
+    padding: 0 8px;
+    background: transparent;
+    border: 1px solid var(--color-control);
+    border-radius: 5px;
+    color: var(--color-ink);
+    font: inherit;
+    cursor: pointer;
+}
+
+.props-icon {
+    min-width: 28px;
+    padding: 0;
+    border-color: transparent;
+}
+
+.props-choice:hover:enabled,
+.props-icon:hover:enabled,
+.props-text-button:hover:enabled {
+    background: var(--color-line);
+}
+
+.props-choice[aria-pressed='true'],
+.props-icon[aria-pressed='true'],
+.props-text-button[aria-pressed='true'],
+.props-text-button[aria-expanded='true'] {
+    color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+    border-color: var(--color-accent);
+}
+
+.props-icon.danger {
+    color: var(--color-notup);
+}
+
+.props-text-button {
+    align-self: flex-start;
+    white-space: nowrap;
+}
+
+.props-choice.bold {
+    font-weight: 700;
+}
+
+.props-choice.italic {
+    font-style: italic;
+}
+
+.swatch.small {
+    width: 22px;
+    height: 22px;
+}
+
+.swatch[aria-pressed='true'] {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+}
+
+/* "Không nền": ô trống gạch chéo. */
+.swatch.none {
+    background: linear-gradient(
+        to top right,
+        transparent 45%,
+        var(--color-notup) 45% 55%,
+        transparent 55%
+    );
+}
+
+.drawing-properties .name-field {
+    margin: 0;
+}
+
+.template-row {
+    display: flex;
+    align-items: center;
+}
+
+.template-row .flyout-item {
+    flex: 1 1 auto;
+}
+
+/* Bảng mức Fibonacci: mỗi mức một dòng, tám ô màu xuống dòng dưới. */
+.fib-levels {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.fib-levels-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.fib-levels-head .props-label {
+    flex: 1 1 auto;
+}
+
+.fib-level-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.fib-level {
+    display: grid;
+    grid-template-columns: 28px 72px 44px minmax(0, 1fr) 24px;
+    align-items: center;
+    gap: 4px;
+}
+
+.fib-price {
+    color: var(--color-muted);
+    font-size: 12px;
+    text-align: right;
+}
+
+.fib-swatches {
+    display: flex;
+    grid-column: 2 / -1;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.fib-swatches .swatch.small {
+    width: 18px;
+    height: 18px;
 }

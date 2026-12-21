@@ -172,6 +172,20 @@ describe('SelectionToolbar', () => {
         fireEvent.click(button(t('menu.properties')));
         expect(store.view.propertiesId).toBe('a');
     });
+
+    it('hides while the properties panel is open, and comes back with the same gear', async () => {
+        const { store } = toolbar([shape('a')]);
+        store.actions.select('a', 'replace');
+        await settle();
+        const gear = button(t('menu.properties'));
+        fireEvent.click(gear);
+        const bar = document.querySelector<HTMLElement>('.selection-toolbar')!;
+        expect(bar.hidden).toBe(true);
+        store.actions.openProperties(null);
+        expect(bar.hidden).toBe(false);
+        // Cùng nút: bảng đóng trả tiêu điểm về đúng nút bánh răng.
+        expect(button(t('menu.properties'))).toBe(gear);
+    });
 });
 
 describe('NoteEditor', () => {
@@ -294,5 +308,24 @@ describe('NoteEditor', () => {
         off();
         host.dispatchEvent(new MouseEvent('dblclick'));
         expect(open).toHaveBeenCalledTimes(2);
+    });
+
+    it('a double-click on any other drawing, or a locked note, opens its properties', () => {
+        const drawings = fakeDrawings([shape('a'), shape('L', { kind: 'text', locked: true })]);
+        const host = document.createElement('div');
+        const open = vi.fn();
+        const properties = vi.fn();
+        const off = watchTextEdits(drawings, host, open, properties);
+        drawings.drawingAt = () => 'a';
+        host.dispatchEvent(new MouseEvent('dblclick'));
+        expect(properties).toHaveBeenLastCalledWith('a');
+        drawings.drawingAt = () => 'L';
+        host.dispatchEvent(new MouseEvent('dblclick'));
+        expect(properties).toHaveBeenLastCalledWith('L');
+        drawings.drawingAt = () => null;
+        host.dispatchEvent(new MouseEvent('dblclick'));
+        expect(properties).toHaveBeenCalledTimes(2);
+        expect(open).not.toHaveBeenCalled();
+        off();
     });
 });

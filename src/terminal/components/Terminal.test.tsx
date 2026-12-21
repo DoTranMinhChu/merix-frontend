@@ -21,6 +21,13 @@ interface FakeCell {
 }
 const cells: FakeCell[] = [];
 
+// Đếm số lần module bảng thuộc tính được nạp: nó phải nằm ngoài lần tải đầu của trang.
+const panelLoads = vi.hoisted(() => ({ count: 0 }));
+vi.mock('./drawing/DrawingProperties', async (importOriginal) => {
+    panelLoads.count++;
+    return importOriginal();
+});
+
 vi.mock('../chartCell', async () => {
     const { fakeDrawings } = await import('../drawings/fakeDrawings');
     return {
@@ -303,6 +310,27 @@ describe('Terminal drawing', () => {
         expect(press(0)).toBe(false);
         expect(d.all()).toHaveLength(0);
         expect(d.canUndo()).toBe(true);
+    });
+
+    it('the properties panel is loaded only when it opens', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const d = cells[0]!.drawings;
+        d.edit(line('d-1'));
+        await Promise.resolve();
+        expect(panelLoads.count).toBe(0);
+
+        // Nhấn đúp lên một hình không phải chữ mở bảng thuộc tính của nó.
+        d.drawingAt = () => 'd-1';
+        fireEvent.dblClick(cells[0]!.host);
+        const dialog = await screen.findByRole('dialog');
+        expect(panelLoads.count).toBe(1);
+        expect(dialog.closest('[data-slot="0"]')).not.toBeNull();
+        fireEvent.click(within(dialog).getByRole('button', { name: '#EF4444' }));
+        expect(d.get('d-1')!.style.color).toBe('#EF4444');
+
+        fireEvent.keyDown(dialog, { key: 'Escape' });
+        expect(screen.queryByRole('dialog')).toBeNull();
     });
 });
 

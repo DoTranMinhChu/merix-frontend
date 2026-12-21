@@ -20,12 +20,14 @@ const MIN_WIDTH = 150;
 
 /**
  * Gọi `open(id)` khi một hình chữ trống vừa được đặt (engine thêm hình rồi chọn nó), hay khi nhấn
- * đúp lên một hình chữ không khoá. Trả hàm gỡ.
+ * đúp lên một hình chữ không khoá; nhấn đúp lên hình khác (kể cả chữ đã khoá) gọi `properties(id)`.
+ * Trả hàm gỡ.
  */
 export function watchTextEdits(
     d: IDrawings,
     host: HTMLElement,
     open: (id: string) => void,
+    properties?: (id: string) => void,
 ): () => void {
     let known = new Set(d.all().map((x) => x.id));
     let fresh: readonly string[] = [];
@@ -45,7 +47,9 @@ export function watchTextEdits(
         const r = host.getBoundingClientRect();
         const id = d.drawingAt({ x: e.clientX - r.left, y: e.clientY - r.top });
         const x = id === null ? undefined : d.get(id);
-        if (x && TEXT_KINDS.has(x.kind) && !x.locked) open(x.id);
+        if (!x) return;
+        if (TEXT_KINDS.has(x.kind) && !x.locked) open(x.id);
+        else properties?.(x.id);
     };
     host.addEventListener('dblclick', onDouble);
     return () => {

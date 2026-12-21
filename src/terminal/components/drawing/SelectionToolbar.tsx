@@ -129,6 +129,8 @@ export function SelectionToolbar(props: SelectionToolbarProps): JSX.Element {
                         node.addEventListener('click', guard, true);
                     }}
                     class="selection-toolbar"
+                    // Ẩn chứ không gỡ khi bảng thuộc tính mở: bảng đóng trả tiêu điểm về đúng nút.
+                    hidden={view.propertiesId !== null}
                     role="toolbar"
                     aria-label={t('drawing.properties')}
                     style={{ left: `${p().left}px`, top: `${p().top}px` }}
