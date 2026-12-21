@@ -150,3 +150,8 @@ type PlainErrorKey = {
 function isPlainErrorKey(key: string): key is PlainErrorKey {
     return key in vi && typeof vi[key as MessageKey] === 'string';
 }
+
+/** Đường dẫn theo locale: tiếng Việt không tiền tố, tiếng Anh thêm `/en`. `path` bắt đầu bằng `/`. */
+export function localePath(locale: Locale, path: string): string {
+    return locale === DEFAULT_LOCALE ? path : `/${locale}${path}`;
+}

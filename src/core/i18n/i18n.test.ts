@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_LOCALE, LOCALES, errorMessage, resolveLocale, useTranslations } from './index';
 import { en } from './en';
 import { formatDateTime } from './format';
+import { DIACRITIC, hardcodedLines } from './hardcoded';
 import { vi } from './vi';
 
 describe('formatDateTime', () => {
@@ -45,8 +46,6 @@ function sourceFiles(dir: string, out: { path: string; src: string }[] = []) {
     }
     return out;
 }
-
-const DIACRITIC = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
 
 describe('catalog i18n', () => {
     it('hai catalog có đúng cùng tập khoá', () => {
@@ -194,44 +193,6 @@ describe('chữ của lỗi đến từ MÃ, không từ message của backend',
         expect(errorMessage(t, { code: 'FORECAST_NOT_READY' }, { symbol: 'FPT' })).toContain('FPT');
     });
 });
-
-/**
- * Xoá nội dung comment, **giữ nguyên số dòng**.
- *
- * Ba dạng comment tồn tại trong một file `.astro`, và phép dò cũ chỉ biết hai:
- *
- * - `// …` và `/* … *\/` trong frontmatter;
- * - `{/* … *\/}` trong **template** — comment của chính Astro, không bao giờ tới trình duyệt.
- *
- * Dạng thứ ba là dạng bị bỏ sót, và nó chiếm toàn bộ 15 dòng cuối cùng của mốc admin: mười lăm
- * lời giải thích *vì sao một cột được trình bày như vậy*, bị đếm như thể chúng là chữ hiển thị.
- * Hệ quả nếu không sửa: cách duy nhất để hạ mốc về 0 là **xoá tài liệu**, và một phép đo thưởng
- * cho việc xoá tài liệu là một phép đo sai.
- *
- * Thay bằng khoảng trắng thay vì cắt bỏ, để số dòng trong thông báo vẫn trỏ đúng chỗ.
- */
-function stripComments(src: string): string {
-    const blank = (m: string) => m.replace(/[^\n]/g, ' ');
-    return src
-        .replace(/\{\/\*[\s\S]*?\*\/\}/g, blank)
-        .replace(/\/\*[\s\S]*?\*\//g, blank)
-        .replace(/(^|[^:])\/\/.*$/gm, (_m, lead: string) => lead);
-}
-
-/**
- * Đếm dòng có chữ tiếng Việt **ngoài comment** trong một tập file.
- *
- * Comment tiếng Việt có dấu được ADR-033 cho phép; thứ bị cấm là chữ **hiển thị** gõ thẳng.
- */
-function hardcodedLines(files: { path: string; src: string }[]): string[] {
-    const out: string[] = [];
-    for (const f of files) {
-        for (const [i, line] of stripComments(f.src).split('\n').entries()) {
-            if (DIACRITIC.test(line)) out.push(`${f.path}:${i + 1}`);
-        }
-    }
-    return out;
-}
 
 describe('không gõ cứng chuỗi hiển thị trong trang', () => {
     const pages = sourceFiles(join(SRC, 'pages'));
