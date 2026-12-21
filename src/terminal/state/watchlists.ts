@@ -13,7 +13,7 @@ import { createEffect, createSignal, getOwner, on, onCleanup, type Accessor } fr
 import { createStore, reconcile, unwrap } from 'solid-js/store';
 import type { MarketAsset } from '@core/api/market';
 import type { Locale } from '@core/i18n';
-import { fetchQuotes } from '../data/symbols';
+import { BATCH, fetchQuotes } from '../data/symbols';
 import { terminalT } from '../i18n';
 import {
     importListName,
@@ -204,10 +204,11 @@ export function createWatchlistStore(
             const truncated = parsed.symbols.length - symbols.length;
             const added: string[] = [];
             const unknown: string[] = [];
-            // Hỏi từng lượt 100 mã, dừng khi đủ 100 mã có thật: tệp cả sàn không thành vài chục lượt gọi.
+            // Hỏi từng lô `BATCH` mã (một lượt gọi mỗi level), dừng khi đủ 100 mã có thật: tệp cả
+            // sàn không thành vài chục lượt gọi.
             let at = 0;
-            for (; at < symbols.length && added.length < MAX_LIST_SYMBOLS; at += 100) {
-                const chunk = symbols.slice(at, at + 100);
+            for (; at < symbols.length && added.length < MAX_LIST_SYMBOLS; at += BATCH) {
+                const chunk = symbols.slice(at, at + BATCH);
                 const quotes = await fetchQuotes(chunk);
                 for (const s of chunk) {
                     if (!quotes.has(s)) unknown.push(s);
@@ -239,7 +240,7 @@ export interface QuoteStore {
     /**
      * Tải giá các mã chưa có, khi tập mã đổi (đổi thứ tự thì không) và chỉ lúc `active()` đúng
      * (thanh bên đang mở); lượt cũ bị huỷ. Giá cũ hơn `QUOTES_STALE_MS` thì hỏi lại cả tập khi
-     * trang hiện lại và mỗi `QUOTES_STALE_MS` lúc trang đang hiện. Gọi trong một owner của Solid.
+     * trang hiện lại, và trong vòng một phút sau khi cũ lúc trang đang hiện. Gọi trong một owner của Solid.
      */
     watch(symbols: Accessor<readonly string[]>, active?: Accessor<boolean>): void;
 }
@@ -286,7 +287,8 @@ export function createQuoteStore(): QuoteStore {
                 load(all);
             };
             document.addEventListener('visibilitychange', refresh);
-            const timer = setInterval(refresh, QUOTES_STALE_MS);
+            // Nhịp một phút, `refresh` tự xét độ cũ: giá được làm mới chậm nhất một phút sau khi cũ.
+            const timer = setInterval(refresh, 60_000);
             onCleanup(() => {
                 controller?.abort();
                 document.removeEventListener('visibilitychange', refresh);

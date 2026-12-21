@@ -26,7 +26,7 @@ export interface SymbolHit {
 const LEVELS: readonly SymbolKind[] = ['MARKET', 'STOCK', 'SECTOR'];
 const MAX_QUERY = 120;
 // 90 mã × 21 ký tự (mã dài nhất 20 và dấu phẩy) < 2.000 ký tự, giới hạn mỗi tham số của proxy `/api/market`.
-const BATCH = 90;
+export const BATCH = 90;
 
 const snapshot = (params: Record<string, string>, signal?: AbortSignal) =>
     getMarket<MarketSnapshot>(new URLSearchParams({ kind: 'snapshot', ...params }), signal);

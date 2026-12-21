@@ -6,7 +6,7 @@ import { WATCHLISTS_KEY } from '../workspace/watchlists';
 import { createQuoteStore, createWatchlistStore, defaultWatchColumns } from './watchlists';
 
 const fetchQuotes = vi.hoisted(() => vi.fn());
-vi.mock('../data/symbols', () => ({ fetchQuotes }));
+vi.mock('../data/symbols', () => ({ BATCH: 90, fetchQuotes }));
 
 function memoryStorage() {
     const data = new Map<string, string>();
@@ -120,6 +120,8 @@ describe('createWatchlistStore', () => {
         expect(result.truncated).toBe(50);
         const asked = fetchQuotes.mock.calls.flatMap(([chunk]) => chunk as string[]);
         expect(asked).toEqual(symbols.slice(0, 2000));
+        // Lô nhập bằng lô giá (`BATCH` 90): mỗi lô đúng một lượt `fetchQuotes` không bị chia nhỏ.
+        expect(fetchQuotes).toHaveBeenCalledTimes(Math.ceil(2000 / 90));
         expect(result.skipped).toEqual(symbols.slice(0, 2000));
         expect(state.lists).toHaveLength(1);
 
@@ -304,17 +306,21 @@ describe('createQuoteStore', () => {
             document.dispatchEvent(new Event('visibilitychange'));
         };
         try {
+            const [open, setOpen] = createSignal(false);
             createRoot((d) => {
                 dispose = d;
-                createQuoteStore().watch(() => ['FPT', 'VCB']);
+                createQuoteStore().watch(() => ['FPT', 'VCB'], open);
             });
-            expect(fetchQuotes).toHaveBeenCalledTimes(1);
             const minutes = (n: number) => vi.advanceTimersByTimeAsync(n * 60_000);
+            // Giá nạp lúc t0, lệch pha với bộ đếm (gắn từ 30 giây trước).
+            await vi.advanceTimersByTimeAsync(30_000);
+            setOpen(true);
+            expect(fetchQuotes).toHaveBeenCalledTimes(1);
             await minutes(4);
             visibility('visible');
             expect(fetchQuotes).toHaveBeenCalledTimes(1);
+            // Tới t0 + 6 phút, chỉ nhờ bộ đếm: đã làm mới đúng một lần.
             await minutes(2);
-            visibility('visible');
             expect(fetchQuotes).toHaveBeenCalledTimes(2);
             expect(fetchQuotes).toHaveBeenLastCalledWith(['FPT', 'VCB'], expect.any(AbortSignal));
             // Trang ẩn: bộ đếm 5 phút không gọi; hiện lại khi giá đã cũ thì gọi ngay.
