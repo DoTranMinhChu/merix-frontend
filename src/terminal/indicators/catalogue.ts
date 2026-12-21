@@ -1,5 +1,7 @@
-// Chép nguyên từ broker_intelligence `frontend/src/indicators/catalogue.ts` ở commit `750b1eb`
-// ngày 21/12/2026 (chỉ định dạng lại theo prettier của MERIX); từ đây MERIX phát triển riêng.
+// Dựa trên broker_intelligence `frontend/src/indicators/catalogue.ts` (`750b1eb`), chép ngày
+// 21/12/2026 và định dạng theo prettier của MERIX; đã sửa (kế hoạch 1d): xoá `VWAP` (trên nến ngày
+// luôn trống), `PIVOTS` lấy mốc tháng dương lịch trước thay phiên trước, thêm `ENVELOPE`, `AROON`,
+// `STOCH_RSI`, `CMF`.
 
 /**
  * The built-in indicators, written in the product's own formula language.
@@ -161,17 +163,6 @@ hline(80, title = "Overbought", color = "#64748B", lineStyle = "dashed")
 hline(20, title = "Oversold", color = "#64748B", lineStyle = "dashed")
 `;
 
-/*
- * Anchored to the session. A daily bar is a whole session, so on 1D and up
- * there is nothing to average: the volume summed is zero and the line absent.
- */
-export const VWAP = `indicator("VWAP", overlay = true)
-start = isFirstBarOfSession()
-tp = (high + low + close) / 3
-traded = sumSince(start, iif(interval() < 1440, volume, 0))
-plot(sumSince(start, tp * volume) / traded, title = "VWAP", color = "#E879F9")
-`;
-
 export const CCI = `indicator("CCI", overlay = false)
 input length = int(20, min = 2)
 plot(cci((high + low + close) / 3, length), title = "CCI", color = "#2DD4BF")
@@ -267,9 +258,14 @@ input excludeAuction = bool(false)
  * Standard floor pivots from the previous session's high, low and close. A
  * session's high so far restarts at its first bar; read one bar back at the
  * next session's first bar, it is the whole previous session's.
+ *
+ * MERIX: "phiên" ở đây là tháng dương lịch (như chế độ "Auto" của TradingView cho khung ngày),
+ * vì trên nến ngày phiên trước chỉ là nến trước. `start` đúng ở nến đầu chuỗi (`nz` thay tháng
+ * trước còn thiếu bằng 0) để cao, thấp tích luỹ từ đó; tháng đầu chuỗi vì vậy chưa có mốc. Trên
+ * khung tuần, một tháng là các tuần bắt đầu trong tháng đó.
  */
 export const PIVOTS = `indicator("Pivot Points", overlay = true)
-start = isFirstBarOfSession()
+start = month() != nz(ref(month(), 1))
 ph = valueWhen(start, ref(highestSince(start, high), 1))
 pl = valueWhen(start, ref(lowestSince(start, low), 1))
 pc = valueWhen(start, ref(close, 1))
@@ -281,4 +277,57 @@ plot(p, title = "P", color = "#FBBF24", style = "stepLine")
 plot(2 * p - ph, title = "S1", color = "#22C55E", style = "stepLine")
 plot(p - (ph - pl), title = "S2", color = "#22C55E", style = "stepLine")
 plot(pl - 2 * (ph - p), title = "S3", color = "#22C55E", style = "stepLine")
+`;
+
+/*
+ * Bốn chỉ báo MERIX thêm (kế hoạch 1d), đều có nghĩa trên nến ngày. Chia cho 0 là khoảng trống,
+ * do runtime công thức coi mọi giá trị không hữu hạn là thiếu.
+ */
+
+/** Dải bao: SMA cộng, trừ một tỉ lệ phần trăm cố định. */
+export const ENVELOPE = `indicator("Envelope", overlay = true)
+input length = int(20, min = 1)
+input percent = float(2.5, min = 0.1)
+input src = source(close)
+basis = sma(src, length)
+upper = basis * (1 + percent / 100)
+lower = basis * (1 - percent / 100)
+plot(upper, title = "Upper", color = "#60A5FA")
+plot(basis, title = "Basis", color = "#FBBF24")
+plot(lower, title = "Lower", color = "#60A5FA")
+fill(lower, upper, color = "#60A5FA", opacity = 0.06, title = "Band")
+`;
+
+/** Số nến kể từ đỉnh (đáy) trong `length + 1` nến gần nhất, đổi ra 100 ở nến đỉnh và 0 sau `length` nến. */
+export const AROON = `indicator("Aroon", overlay = false)
+input length = int(14, min = 1)
+plot(100 * (length - highestBars(high, length + 1)) / length, title = "Aroon Up", color = "#22C55E", pane = "aroon")
+plot(100 * (length - lowestBars(low, length + 1)) / length, title = "Aroon Down", color = "#EF4444", pane = "aroon")
+`;
+
+/** Stochastic của RSI: RSI nằm ở đâu trong khoảng cao–thấp của chính nó. RSI phẳng là khoảng trống. */
+export const STOCH_RSI = `indicator("Stochastic RSI", overlay = false)
+input rsiLength = int(14, min = 1)
+input stochLength = int(14, min = 1)
+input k = int(3, min = 1)
+input d = int(3, min = 1)
+r = rsi(close, rsiLength)
+bottom = lowest(r, stochLength)
+top = highest(r, stochLength)
+kLine = sma(100 * (r - bottom) / (top - bottom), k)
+plot(kLine, title = "%K", color = "#60A5FA", pane = "stochRsi")
+plot(sma(kLine, d), title = "%D", color = "#F472B6", pane = "stochRsi")
+hline(80, title = "Overbought", color = "#64748B", lineStyle = "dashed", pane = "stochRsi")
+hline(20, title = "Oversold", color = "#64748B", lineStyle = "dashed", pane = "stochRsi")
+`;
+
+/**
+ * Dòng tiền Chaikin. Nến có cao bằng thấp (phiên chỉ có giá đóng) không có vị trí đóng cửa trong
+ * biên độ nên hệ số bằng 0: khối lượng của nó vẫn vào mẫu số nhưng không đẩy dòng tiền.
+ */
+export const CMF = `indicator("Chaikin Money Flow", overlay = false)
+input length = int(20, min = 1)
+mfm = iif(high == low, 0, ((close - low) - (high - close)) / (high - low))
+plot(sum(mfm * volume, length) / sum(volume, length), title = "CMF", color = "#2DD4BF", pane = "cmf")
+hline(0, title = "Zero", color = "#64748B", pane = "cmf")
 `;
