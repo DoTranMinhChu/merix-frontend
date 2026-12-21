@@ -1,6 +1,6 @@
 /**
  * Dựa trên broker_intelligence `components/icons.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid và
- * chỉ giữ các hình thanh trên 1b dùng.
+ * chỉ giữ các hình thanh trên và thanh bên 1b dùng.
  *
  * Line-art icons, drawn rather than typed. Each is a 16×16 stroke path on
  * `currentColor`, so hover and active states come from CSS rather than from a
@@ -55,6 +55,18 @@ const PATHS = {
         </>
     ),
     star: () => <path d="M8 2l1.7 3.6 4 .5-2.9 2.8.7 4-3.5-1.9-3.5 1.9.7-4-2.9-2.8 4-.5z" />,
+    list: () => <path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.5M2.5 8h.5M2.5 12h.5" />,
+    info: () => (
+        <>
+            <circle cx="8" cy="8" r="6" />
+            <path d="M8 7.2V11M8 5v.3" />
+        </>
+    ),
+    plus: () => <path d="M8 3v10M3 8h10" />,
+    more: () => <path d="M3.5 8h.5M7.75 8h.5M12 8h.5" />,
+    close: () => <path d="M4 4l8 8M12 4l-8 8" />,
+    chevronLeft: () => <path d="M10 3.5L5.5 8l4.5 4.5" />,
+    chevronRight: () => <path d="M6 3.5l4.5 4.5L6 12.5" />,
 };
 
 // Hàm chứ không phải nút sẵn: một nút DOM chỉ ở được một chỗ. Tên kiểu nến trùng `SeriesType`.

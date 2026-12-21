@@ -1,0 +1,250 @@
+/*
+ * Thanh bên phải, từ các mục "sidebar", "widget bar", "the sidebar as a drawer" và "resizers" của
+ * broker_intelligence `styles.css` (`750b1eb`), đổi biến sang token MERIX, bỏ chủ đề sáng.
+ */
+
+.terminal-body {
+    --widgetbar-width: calc(42px * var(--ui-scale));
+}
+
+/* ------------------------------------------------------------- sidebar */
+
+.sidebar {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: var(--sidebar-shown);
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--color-panel);
+}
+
+/* Một trang của bảng mỗi lúc; trang dài hơn bảng thì cuộn bên trong. */
+.sidebar-page {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/* ------------------------------------------------------------ widget bar
+   Cột icon dọc mép phải như TradingView: mỗi lúc một bảng, bảng đang mở tô màu nhấn. */
+
+.widget-bar {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: var(--widgetbar-width);
+    min-height: 0;
+    padding: 4px 0 6px;
+    background: var(--color-panel);
+}
+
+.widget-button {
+    display: grid;
+    place-items: center;
+    width: calc(38px * var(--ui-scale));
+    height: calc(38px * var(--ui-scale));
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    color: var(--color-ink);
+    cursor: pointer;
+}
+
+.widget-button .icon {
+    width: calc(20px * var(--ui-scale));
+    height: calc(20px * var(--ui-scale));
+}
+
+.widget-button:hover {
+    background: var(--color-line);
+}
+
+.widget-button.active {
+    color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+.widget-spacer {
+    flex: 1 1 auto;
+}
+
+/* --------------------------------------------- the sidebar as a drawer
+   Máy tính bảng và điện thoại: phủ lên biểu đồ, sát cột icon, cao hết vùng làm việc. Độ rộng đã
+   lưu vẫn dùng nhưng luôn chừa 160px biểu đồ bên cạnh; giá trị đã lưu không bị sửa. Không có mép
+   kéo: ngăn kéo rộng hết mức màn hình cho phép. */
+
+.sidebar.drawer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: calc(var(--widgetbar-width) + 4px);
+    z-index: 20;
+    width: min(var(--sidebar-shown), 100% - var(--widgetbar-width) - 8px - 160px);
+    box-shadow: -8px 0 24px rgb(0 0 0 / 35%);
+}
+
+/* Tiêu đề riêng của ngăn kéo: trang nào, và một lối ra không cần tìm cột icon. */
+.drawer-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 4px 4px 14px;
+    border-bottom: 1px solid var(--color-line);
+}
+
+.drawer-title {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.drawer-close {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    color: var(--color-ink);
+    cursor: pointer;
+}
+
+.drawer-close:hover {
+    background: var(--color-line);
+}
+
+/* Làm tối biểu đồ dưới ngăn kéo đang mở; chạm vào đó thì đóng. */
+.sidebar-backdrop {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: calc(var(--widgetbar-width) + 4px);
+    z-index: 19;
+    background: rgb(0 0 0 / 35%);
+}
+
+/* ---------------------------------------------------------- resizers
+   Kéo bằng ngón tay phải vẫn là đổi rộng: thiếu dòng này trình duyệt coi nó là cuộn và huỷ lượt
+   kéo sau vài điểm ảnh. Mép nằm trong khe 4px giữa lưới và thanh bên. */
+
+.sidebar-resizer {
+    flex: none;
+    width: 6px;
+    margin: 0 -5px 0 -5px;
+    z-index: 5;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.sidebar-resizer:hover,
+.sidebar-resizer:focus-visible {
+    background: color-mix(in srgb, var(--color-accent) 50%, transparent);
+    outline: none;
+}
+
+/* ----------------------------------------------------- symbol details */
+
+.symbol-info {
+    display: flex;
+    flex-direction: column;
+    padding: 10px 0 12px;
+}
+
+.detail-name {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    min-width: 0;
+    padding: 0 12px 4px;
+}
+
+.detail-name .muted {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Giá đứng đầu và to nhất, như bảng chi tiết của TradingView. */
+.detail-quote {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: baseline;
+    padding: 0 12px 6px;
+}
+
+.detail-last {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.detail-change {
+    font-size: 12px;
+}
+
+.detail-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 1px 12px;
+    font-size: 12px;
+}
+
+.detail-label,
+.symbol-info .muted {
+    color: var(--color-muted);
+}
+
+.detail-value {
+    text-align: right;
+}
+
+.symbol-forecast {
+    margin-top: 12px;
+    padding: 10px 12px 0;
+    border-top: 1px solid var(--color-line);
+}
+
+.detail-heading {
+    margin: 10px 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.symbol-forecast .fc-sum {
+    margin-top: 0;
+}
+
+/* Bảng độ tin cậy của trang mã rộng 380px; thanh bên hẹp hơn nên cột nhãn thu lại. */
+.symbol-forecast .cal {
+    grid-template-columns: 80px 1fr 48px;
+    gap: 8px;
+}
+
+.forecast-error {
+    color: var(--color-warn);
+}
+
+.symbol-disclaimer {
+    margin-top: 10px;
+    font-size: 11px;
+}
+
+.detail-link {
+    margin: 12px 12px 0;
+    color: var(--color-accent);
+}

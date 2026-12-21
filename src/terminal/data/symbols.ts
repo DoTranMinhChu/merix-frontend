@@ -125,6 +125,21 @@ export async function listSectors(
     }));
 }
 
+// Bảng mã ngành → tên ngành, nạp một lần cho cả phiên; lỗi thì không nhớ, lần sau hỏi lại.
+let sectors: Promise<ReadonlyMap<string, string>> | null = null;
+
+/** Tên ngành của mã ICB (`9500`); rỗng khi không biết. */
+export function sectorName(code: string): Promise<string> {
+    sectors ??= listSectors().then(
+        (list) => new Map(list.map((s) => [s.code, s.name])),
+        () => {
+            sectors = null;
+            return new Map();
+        },
+    );
+    return sectors.then((map) => map.get(code) ?? '');
+}
+
 /**
  * Favourites first, then recents, then the rest.
  *

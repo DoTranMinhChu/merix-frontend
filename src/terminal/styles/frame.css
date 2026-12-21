@@ -42,6 +42,16 @@
     font-size: calc(13px * var(--ui-scale));
 }
 
-.terminal > .chart-grid {
+/* Dưới thanh trên: lưới biểu đồ, rồi thanh bên và cột icon ở mép phải. */
+.terminal-body {
+    position: relative;
+    display: flex;
     flex: 1 1 0;
+    gap: 4px;
+    min-height: 0;
+}
+
+.terminal-body > .chart-grid {
+    flex: 1 1 0;
+    min-width: 0;
 }

@@ -101,12 +101,17 @@ export const en: Record<TerminalKey, string> = {
     'watchlist.importEmpty': 'That file names no symbol the terminal carries',
     'watchlist.copyName': '{name} copy',
     'watchlist.defaultName': 'My watchlist',
-    'watchlist.full': 'This watchlist is full',
+    'watchlist.full':
+        'This watchlist has {count} symbols, the most it can hold. Remove one to add another.',
+    'watchlist.listsFull':
+        'You have {count} watchlists, the most there can be. Delete one to make another.',
     'watchlist.notSaved': 'Changes could not be saved in this browser',
 
     'names.empty': 'Enter a name',
     'names.long': 'At most 40 characters',
     'names.taken': 'That name is already used',
+    'names.save': 'Save',
+    'names.cancel': 'Cancel',
 
     'details.title': 'Symbol details',
     'details.exchange': 'Exchange',

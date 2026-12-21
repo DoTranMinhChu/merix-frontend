@@ -1,6 +1,6 @@
 /**
  * Gốc của terminal `/chart/[symbol]`: đọc không gian làm việc đã lưu, đưa mã trên URL vào ô đang
- * chọn, rồi dựng lưới ô. Kho trình duyệt hỏng hay bị chặn thì chạy trong bộ nhớ.
+ * chọn, rồi dựng lưới ô và thanh bên phải. Kho trình duyệt hỏng hay bị chặn thì chạy trong bộ nhớ.
  */
 import { createSignal, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
@@ -10,6 +10,7 @@ import { ChartLink } from '../workspace/link';
 import { LAST_SYMBOL_KEY, openSymbol, readWorkspace, WORKSPACE_KEY } from '../workspace/storage';
 import { browserStorage } from '../workspace/watchlists';
 import { ChartGrid } from './ChartGrid';
+import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 
 export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element {
@@ -50,7 +51,22 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
             <Show when={root()}>
                 {(el) => <TopBar ws={ws} actions={actions} locale={props.locale} root={el()} />}
             </Show>
-            <ChartGrid ws={ws} actions={actions} link={link} mode={mode} locale={props.locale} />
+            <div class="terminal-body">
+                <ChartGrid
+                    ws={ws}
+                    actions={actions}
+                    link={link}
+                    mode={mode}
+                    locale={props.locale}
+                />
+                <Sidebar
+                    ws={ws}
+                    actions={actions}
+                    locale={props.locale}
+                    mode={mode}
+                    storage={storage}
+                />
+            </div>
         </div>
     );
 }

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@solidjs/testing-library';
+import { cleanup, render, within } from '@solidjs/testing-library';
 import { createRoot } from 'solid-js';
 import type { CellStatus } from '../chartCell';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
@@ -101,7 +101,10 @@ describe('Terminal', () => {
 
     it('shows the status line until the cell is ready', () => {
         render(() => <Terminal symbol="NOPE" locale="vi" />);
-        const status = screen.getByRole('status');
+        // Thanh bên cũng có dòng trạng thái (thông báo của danh mục): chỉ lấy dòng của ô.
+        const status = within(document.querySelector<HTMLElement>('.chart-grid')!).getByRole(
+            'status',
+        );
         cells[0]!.status({ kind: 'empty' });
         expect(status.textContent).toBe('Chưa có dữ liệu giá');
         cells[0]!.status({ kind: 'ready', first: '2026-01-02', last: '2026-12-18', unit: 'VND' });

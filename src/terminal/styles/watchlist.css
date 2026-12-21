@@ -1,0 +1,293 @@
+/*
+ * Danh mục theo dõi, từ các mục "sidebar" (phần watchlist) và "editing the watchlist" của
+ * broker_intelligence `styles.css` (`750b1eb`), đổi biến sang token MERIX, bỏ chủ đề sáng và phần
+ * kéo thả.
+ */
+
+.watchlist {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* Ô chọn danh mục là tiêu đề của bảng, như TradingView: đậm, không viền, có mũi tên riêng. */
+.watchlist-lists {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    height: 44px;
+    padding: 0 8px 0 6px;
+}
+
+.watchlist-lists select {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    padding: 0 22px 0 8px;
+    appearance: none;
+    background-color: transparent;
+    background-image:
+        linear-gradient(45deg, transparent 50%, var(--color-ink) 50%),
+        linear-gradient(-45deg, transparent 50%, var(--color-ink) 50%);
+    background-position:
+        calc(100% - 12px) 55%,
+        calc(100% - 8px) 55%;
+    background-size: 4px 4px;
+    background-repeat: no-repeat;
+    border: 0;
+    border-radius: 4px;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.watchlist-lists select:hover {
+    background-color: var(--color-line);
+}
+
+.watchlist-lists option {
+    background: var(--color-panel);
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.panel-action {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    color: var(--color-ink);
+    cursor: pointer;
+}
+
+.panel-action:hover,
+.panel-action.open,
+.panel-action[aria-expanded='true'] {
+    background: var(--color-line);
+}
+
+.menu-heading {
+    padding: 4px 14px 2px;
+    color: var(--color-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.flyout-item:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
+/* Ô đặt tên danh mục và lý do tên không dùng được, ngay dưới nó. */
+.name-field {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0 12px 6px;
+}
+
+.name-field input {
+    flex: 1 1 140px;
+    min-width: 0;
+    padding: 4px 6px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-accent);
+    border-radius: 4px;
+    color: var(--color-ink);
+    font: inherit;
+}
+
+.name-field input[aria-invalid='true'] {
+    border-color: var(--color-notup);
+}
+
+.name-actions {
+    display: flex;
+    gap: 4px;
+}
+
+.name-button {
+    padding: 4px 8px;
+    background: var(--color-line);
+    border: 0;
+    border-radius: 4px;
+    color: var(--color-ink);
+    font: inherit;
+    cursor: pointer;
+}
+
+.name-error {
+    flex-basis: 100%;
+    color: var(--color-notup);
+    font-size: 12px;
+}
+
+.watchlist-picker {
+    margin: 0 8px 8px;
+    padding-top: 6px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+}
+
+.watchlist-notice {
+    margin: 0 12px;
+    color: var(--color-warn);
+    font-size: 12px;
+}
+
+.watchlist-notice:empty {
+    display: none;
+}
+
+/* Tiêu đề cột bấm để sắp: tăng, giảm, rồi về thứ tự của người dùng. */
+.watchlist-head {
+    display: grid;
+    flex: none;
+    gap: 8px;
+    padding: 4px 14px 6px;
+    border-bottom: 1px solid var(--color-line);
+    color: var(--color-muted);
+    font-size: 12px;
+}
+
+.watchlist-sort {
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.watchlist-sort.num {
+    text-align: right;
+}
+
+.watchlist-sort:hover {
+    color: var(--color-ink);
+}
+
+.sort-arrow {
+    color: var(--color-accent);
+    font-size: 9px;
+}
+
+.watchlist-rows {
+    margin: 0;
+    padding: 0 0 8px;
+    list-style: none;
+}
+
+/* Nút gỡ phủ lên mép phải dòng thay vì chiếm một cột: giá mới là thứ bảng này dùng để đọc. */
+.watchlist-rows li {
+    position: relative;
+}
+
+.watchlist-row {
+    display: grid;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 32px;
+    padding: 0 14px;
+    background: transparent;
+    border: 0;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: calc(13px * var(--ui-scale));
+    text-align: left;
+    cursor: pointer;
+}
+
+.watchlist-row:hover {
+    background: var(--color-line);
+}
+
+.watchlist-row.selected {
+    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+}
+
+.watchlist-row .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.watchlist-row .muted {
+    overflow: hidden;
+    color: var(--color-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ticker {
+    font-weight: 600;
+}
+
+.row-button {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    background: var(--color-panel);
+    border: 0;
+    border-radius: 4px;
+    color: var(--color-muted);
+    cursor: pointer;
+}
+
+.row-button:hover {
+    color: var(--color-ink);
+    background: var(--color-line);
+}
+
+.watchlist-remove {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+    opacity: 0;
+}
+
+.watchlist-remove:focus-visible {
+    opacity: 1;
+}
+
+/* Chỉ hiện dưới con trỏ chuột; màn cảm ứng thì luôn hiện, vì không có "rê". */
+@media (hover: hover) {
+    .watchlist-rows li:hover .watchlist-remove {
+        opacity: 1;
+    }
+}
+
+@media (hover: none) {
+    .watchlist-remove {
+        opacity: 1;
+    }
+
+    .watchlist-row {
+        padding-right: 34px;
+    }
+}
+
+.watchlist-empty {
+    padding: 12px 14px;
+    color: var(--color-muted);
+}

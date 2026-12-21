@@ -1,0 +1,179 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import type { MarketAsset } from '@core/api/market';
+import type { Locale } from '@core/i18n';
+import { download } from '../watchlist/io';
+import { createWatchlistStore, type WatchlistStore } from '../state/watchlists';
+import type { WorkspaceActions } from '../state/workspace';
+import { DEFAULT_WORKSPACE } from '../workspace/storage';
+import { WATCHLISTS_KEY } from '../workspace/watchlists';
+import { Watchlist } from './Watchlist';
+
+vi.mock('../watchlist/io', async (orig) => ({
+    ...(await orig<typeof import('../watchlist/io')>()),
+    download: vi.fn(),
+}));
+
+const price = (date: string, close: number) => ({
+    date,
+    open: close,
+    high: close,
+    low: close,
+    close,
+    volume: 1_234_567,
+});
+const QUOTES = new Map<string, MarketAsset>([
+    [
+        'FPT',
+        {
+            symbol: 'FPT',
+            name: 'FPT Corp',
+            level: 'STOCK',
+            exchange: 'HSX',
+            sector: '9500',
+            prices: [price('2026-12-18', 46700), price('2026-12-19', 47050)],
+        } as MarketAsset,
+    ],
+    ['VCB', { symbol: 'VCB', name: 'VCB', level: 'STOCK', exchange: 'HSX', prices: [] } as never],
+]);
+
+let storage: Storage;
+beforeEach(() => {
+    const data = new Map<string, string>([
+        [
+            WATCHLISTS_KEY,
+            JSON.stringify({
+                version: 1,
+                lists: [{ id: 'default', name: '', symbols: ['FPT', 'VCB'], sort: null }],
+                active: 0,
+                columns: null,
+            }),
+        ],
+    ]);
+    storage = {
+        getItem: (k: string) => data.get(k) ?? null,
+        setItem: (k: string, v: string) => void data.set(k, v),
+        removeItem: (k: string) => void data.delete(k),
+    } as Storage;
+});
+afterEach(() => {
+    cleanup();
+    vi.mocked(download).mockClear();
+});
+
+function setup(locale: Locale = 'vi') {
+    const actions = { setSymbol: vi.fn() } as unknown as WorkspaceActions;
+    let lists!: WatchlistStore;
+    render(() => {
+        lists = createWatchlistStore(storage, locale);
+        return (
+            <Watchlist
+                lists={lists}
+                quotes={{ quote: (s) => QUOTES.get(s) }}
+                ws={DEFAULT_WORKSPACE}
+                actions={actions}
+                locale={locale}
+                mode={() => 'desktop'}
+            />
+        );
+    });
+    return { actions, lists };
+}
+const row = (symbol: string) =>
+    [...document.querySelectorAll<HTMLElement>('.watchlist-row')].find(
+        (r) => r.querySelector('.ticker')?.textContent === symbol,
+    )!;
+const order = () =>
+    [...document.querySelectorAll('.watchlist-row .ticker')].map((r) => r.textContent);
+const openMenu = () =>
+    fireEvent.click(screen.getByRole('button', { name: /Thao tác danh mục|List actions/ }));
+
+describe('Watchlist', () => {
+    it('shows prices in thousands with the locale marks and a signed change', () => {
+        setup('vi');
+        expect(row('FPT').textContent).toContain('47,05');
+        expect(row('FPT').textContent).toContain('+0,35');
+        expect(row('FPT').textContent).toContain('+0,75%');
+        // Không có số liệu thì gạch ngang, không phải 0.
+        expect(row('VCB').textContent).not.toMatch(/\d/);
+        cleanup();
+        setup('en');
+        expect(row('FPT').textContent).toContain('47.05');
+    });
+
+    it('sorts by a column header, symbols without data last', () => {
+        setup();
+        // Đưa VCB (không số liệu) lên đầu trước, để phép sắp thật sự phải đẩy nó xuống.
+        fireEvent.keyDown(row('VCB'), { key: 'ArrowUp', altKey: true });
+        expect(order()).toEqual(['VCB', 'FPT']);
+        const header = screen.getByRole('button', { name: /^Thay đổi %/ });
+        fireEvent.click(header);
+        expect(order()).toEqual(['FPT', 'VCB']);
+        fireEvent.click(header);
+        expect(order()).toEqual(['FPT', 'VCB']);
+        expect(header.textContent).toContain('▼');
+    });
+
+    it('drops a column the reader unticks', () => {
+        const { lists } = setup();
+        const spy = vi.spyOn(lists.actions, 'setColumns');
+        expect(screen.getByRole('button', { name: /^Thay đổi$/ })).toBeTruthy();
+        openMenu();
+        fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /^Thay đổi$/ }));
+        expect(spy).toHaveBeenCalledWith(['last', 'changePercent']);
+        expect(screen.queryByRole('button', { name: /^Thay đổi$/ })).toBeNull();
+        expect(row('FPT').textContent).not.toContain('+0,35');
+    });
+
+    it('a row opens its symbol in the active chart', () => {
+        const { actions } = setup();
+        fireEvent.click(row('VCB'));
+        expect(actions.setSymbol).toHaveBeenCalledWith(0, 'VCB');
+    });
+
+    it('Alt+ArrowDown moves a row while the list is in its own order', () => {
+        const { lists } = setup();
+        fireEvent.keyDown(row('FPT'), { key: 'ArrowDown', altKey: true });
+        expect(lists.state.lists[0]!.symbols).toEqual(['VCB', 'FPT']);
+    });
+
+    it('the default list cannot be deleted or renamed', () => {
+        setup();
+        openMenu();
+        expect(screen.queryByRole('menuitem', { name: 'Xoá danh mục' })).toBeNull();
+        expect(screen.queryByRole('menuitem', { name: 'Đổi tên danh mục' })).toBeNull();
+        expect(screen.getByRole('menuitem', { name: 'Danh mục mới' })).toBeTruthy();
+        // Danh mục mặc định hiện bằng tên của giao diện.
+        expect(screen.getByRole('combobox', { name: 'Danh mục theo dõi' }).textContent).toBe(
+            'Danh mục của tôi',
+        );
+    });
+
+    it('a new list is named in place; a taken name is refused with a reason', () => {
+        const { lists } = setup();
+        openMenu();
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Danh mục mới' }));
+        const input = screen.getByRole('textbox', { name: 'Tên danh mục' }) as HTMLInputElement;
+        input.value = 'Danh mục của tôi';
+        fireEvent.submit(input.form!);
+        expect(screen.getByText('Tên này đã được dùng')).toBeTruthy();
+        input.value = 'Banks';
+        fireEvent.submit(input.form!);
+        expect(lists.state.lists.map((l) => l.name)).toEqual(['', 'Banks']);
+        expect(screen.queryByRole('textbox', { name: 'Tên danh mục' })).toBeNull();
+    });
+
+    it('exports CSV as raw numbers in display units', () => {
+        setup('vi');
+        openMenu();
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Xuất .csv' }));
+        const [name, text, type] = vi.mocked(download).mock.calls[0]!;
+        expect(name).toBe('Danh mục của tôi.csv');
+        expect(type).toBe('text/csv');
+        const lines = text.split('\n');
+        expect(lines[0]).toBe('Mã,Giá,Thay đổi,Thay đổi %');
+        expect(lines[1]).toBe('FPT,47.05,0.35,0.75');
+        expect(lines[2]).toBe('VCB,,,');
+    });
+});

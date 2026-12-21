@@ -1,0 +1,149 @@
+/**
+ * Thanh bên phải của terminal: mép kéo, bảng (danh mục theo dõi hoặc chi tiết mã) và cột icon.
+ * Viết bằng Solid theo cách broker_intelligence (`750b1eb`) dựng thanh bên: một trang mỗi lúc,
+ * chọn từ cột icon; ngăn kéo theo mục "the sidebar as a drawer" của `styles.css`.
+ *
+ * Máy tính bảng và điện thoại (`isDrawerMode`): bảng là ngăn kéo phủ lên biểu đồ, mở đầu ở trạng
+ * thái thu gọn. Mở/đóng ngăn kéo không được lưu (`setSidebar(patch, false)`); về màn rộng thì
+ * thanh bên trở lại đúng trạng thái người dùng đã chọn ở đó.
+ */
+import { createEffect, on, onCleanup, Show, type Accessor, type JSX } from 'solid-js';
+import type { Locale } from '@core/i18n';
+import { terminalT } from '../i18n';
+import { createQuoteStore, createWatchlistStore } from '../state/watchlists';
+import type { WorkspaceActions } from '../state/workspace';
+import { isDrawerMode, type LayoutMode } from '../workspace/layout-mode';
+import type { SidebarPage, SidebarState, TerminalWorkspace } from '../workspace/storage';
+import { Icon } from './icons';
+import { Resizer } from './Resizer';
+import { SymbolInfo } from './SymbolInfo';
+import { Watchlist } from './Watchlist';
+import { WidgetBar } from './WidgetBar';
+
+export interface SidebarProps {
+    ws: TerminalWorkspace;
+    actions: WorkspaceActions;
+    locale: Locale;
+    mode: Accessor<LayoutMode>;
+    storage: Storage | null;
+}
+
+export function Sidebar(props: SidebarProps): JSX.Element {
+    const tt = terminalT(props.locale);
+    const lists = createWatchlistStore(props.storage, props.locale);
+    const quotes = createQuoteStore();
+    const symbol = () => props.ws.slots[props.ws.activeSlot]!.symbol;
+    // Giá cho các dòng của danh mục đang mở, và cho mã đang xem (trang chi tiết).
+    quotes.watch(() => {
+        const list = lists.state.lists[lists.state.active];
+        return [...new Set([...(list?.symbols ?? []), symbol()])];
+    });
+
+    const sb = () => props.ws.sidebar;
+    const drawer = () => isDrawerMode(props.mode());
+    // Trạng thái thu gọn người dùng chọn ở màn rộng; ngăn kéo không chạm tới nó.
+    let docked = props.ws.sidebar.collapsed;
+    createEffect(
+        on(drawer, (isDrawer, was) => {
+            if (isDrawer) props.actions.setSidebar({ collapsed: true }, false);
+            else if (was) props.actions.setSidebar({ collapsed: docked }, false);
+        }),
+    );
+
+    const set = (patch: Partial<SidebarState>) => {
+        if (!drawer() && patch.collapsed !== undefined) docked = patch.collapsed;
+        props.actions.setSidebar(patch, !drawer());
+    };
+    const close = () => set({ collapsed: true });
+    const onPage = (page: SidebarPage) =>
+        set(
+            !sb().collapsed && sb().page === page
+                ? { collapsed: true }
+                : { page, collapsed: false },
+        );
+
+    // Ngăn kéo: chọn một mã thì đóng, để thấy biểu đồ vừa đổi.
+    const actions: WorkspaceActions = {
+        ...props.actions,
+        setSymbol: (index, s) => {
+            props.actions.setSymbol(index, s);
+            if (drawer()) close();
+        },
+    };
+
+    // Esc đóng ngăn kéo, trừ khi một ô bên trong (menu, ô tìm, ô tên) đã nhận nó (`defaultPrevented`).
+    const onEscape = (event: KeyboardEvent) => {
+        if (event.key === 'Escape' && !event.defaultPrevented && drawer() && !sb().collapsed)
+            close();
+    };
+    document.addEventListener('keydown', onEscape);
+    onCleanup(() => document.removeEventListener('keydown', onEscape));
+
+    const title = () => tt(sb().page === 'details' ? 'widget.details' : 'widget.watchlist');
+
+    return (
+        <>
+            <Show when={drawer() && !sb().collapsed}>
+                <div class="sidebar-backdrop" onClick={close} />
+            </Show>
+            <Show when={!drawer() && !sb().collapsed}>
+                <Resizer
+                    width={sb().width}
+                    label={tt('sidebar.resize')}
+                    onResize={(width, persist) => props.actions.setSidebar({ width }, persist)}
+                />
+            </Show>
+            <Show when={!sb().collapsed}>
+                <aside
+                    class="sidebar"
+                    classList={{ drawer: drawer() }}
+                    style={{ '--sidebar-shown': `${sb().width}px` }}
+                    aria-label={title()}
+                >
+                    <Show when={drawer()}>
+                        <div class="drawer-bar">
+                            <span class="drawer-title">{title()}</span>
+                            <button
+                                type="button"
+                                class="drawer-close"
+                                title={tt('drawer.close')}
+                                aria-label={tt('drawer.close')}
+                                onClick={close}
+                            >
+                                <Icon name="close" />
+                            </button>
+                        </div>
+                    </Show>
+                    <div class="sidebar-page">
+                        <Show
+                            when={sb().page === 'details'}
+                            fallback={
+                                <Watchlist
+                                    lists={lists}
+                                    quotes={quotes}
+                                    ws={props.ws}
+                                    actions={actions}
+                                    locale={props.locale}
+                                    mode={props.mode}
+                                />
+                            }
+                        >
+                            <SymbolInfo
+                                symbol={symbol()}
+                                quote={quotes.quote(symbol())}
+                                locale={props.locale}
+                            />
+                        </Show>
+                    </div>
+                </aside>
+            </Show>
+            <WidgetBar
+                page={sb().page}
+                collapsed={sb().collapsed}
+                locale={props.locale}
+                onPage={onPage}
+                onToggle={() => set({ collapsed: !sb().collapsed })}
+            />
+        </>
+    );
+}
