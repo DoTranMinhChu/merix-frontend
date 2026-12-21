@@ -4,7 +4,7 @@
  */
 import type { Bar, ChartDataSource, HistoryRequest } from '@merix/chart';
 import { aggregateBars, sessionTime, toDisplayUnit, type DailyTimeframe } from '@merix/market';
-import type { ChartBars, ChartEventDto, ChartEvents } from '@core/api/types';
+import type { ChartAdjustments, ChartBars, ChartEventDto, ChartEvents } from '@core/api/types';
 
 /** Số phiên ngày mỗi trang mà trang mã nên xin engine. */
 export const PAGE_SIZE = 1500;
@@ -99,6 +99,17 @@ export async function fetchEvents(symbol: string): Promise<ChartEventDto[]> {
     return (await getMarket<ChartEvents>(new URLSearchParams({ kind: 'events', symbol }))).items;
 }
 
+/** Các lần tính lại giá điều chỉnh của mã sau mốc `since` (null: mọi lần). */
+export async function fetchAdjustments(
+    symbol: string,
+    since: string | null,
+    signal?: AbortSignal,
+): Promise<ChartAdjustments> {
+    const query = new URLSearchParams({ kind: 'adjustments', symbol });
+    if (since !== null) query.set('since', since);
+    return getMarket<ChartAdjustments>(query, signal);
+}
+
 /** Ngày giờ Việt Nam `YYYY-MM-DD` của một mốc epoch ms (`Bar.time`, `Date.now()`). */
 export function dayOf(time: number): string {
     return new Date(time + VN_OFFSET_MS).toISOString().slice(0, 10);
@@ -117,6 +128,8 @@ export interface DailyHistory {
     readonly exhausted: boolean;
     /** null khi chưa tải trang nào. */
     readonly unit: 'VND' | 'POINT' | null;
+    /** `priceBasis` của trang nến đầu tiên; null khi chưa tải hoặc mã chưa từng tính lại. */
+    readonly priceBasis: string | null;
     /**
      * Xong khi đã có ít nhất `sessions` phiên với `time < before` (`Infinity`: tính từ phiên mới
      * nhất), hoặc khi đã hết lịch sử.
@@ -144,6 +157,7 @@ function createDailyHistory(symbol: string): CachedHistory {
     let bars: MerixBar[] = [];
     let exhausted = false;
     let unit: 'VND' | 'POINT' | null = null;
+    let priceBasis: string | null = null;
     /** Lượt tải đang bay, dùng chung cho mọi người gọi `ensure`. */
     let inflight: Load | null = null;
     /** Ngày giờ Việt Nam của lượt tải đầu tiên; null khi chưa tải. */
@@ -160,6 +174,7 @@ function createDailyHistory(symbol: string): CachedHistory {
                 .then((page) => {
                     // Lượt đã huỷ có thể đã có lượt mới thay chỗ: ghép vào sẽ trùng phiên.
                     if (controller.signal.aborted) return;
+                    if (bars.length === 0) priceBasis = page.priceBasis;
                     bars = [...page.bars, ...bars];
                     unit = page.unit;
                     // Trang rỗng mà vẫn còn con trỏ cũng coi là hết, để không gọi mạng mãi.
@@ -217,6 +232,9 @@ function createDailyHistory(symbol: string): CachedHistory {
         },
         get unit() {
             return unit;
+        },
+        get priceBasis() {
+            return priceBasis;
         },
         staleOn: (today) => loadedOn !== null && loadedOn < today && inflight === null,
         async ensure(before, sessions, signal) {

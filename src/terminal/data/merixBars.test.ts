@@ -9,6 +9,7 @@ import {
     clearDailyHistory,
     createMerixDataSource,
     dailyHistory,
+    fetchAdjustments,
     fetchBarsPage,
     fetchEvents,
     toEngineBars,
@@ -158,6 +159,25 @@ describe('fetchEvents', () => {
             symbol: 'FPT',
         });
         expect(items.map((e) => e.code)).toEqual(['DIV']);
+    });
+});
+
+describe('fetchAdjustments', () => {
+    it('gửi since khi có, không gửi khi null', async () => {
+        const body = { basis: '2026-12-09T14:20:42.089724Z', items: [] };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) => {
+                calls.push(url);
+                return Response.json(body);
+            }),
+        );
+        expect(await fetchAdjustments('FPT', '2026-01-01T00:00:00Z')).toEqual(body);
+        await fetchAdjustments('FPT', null);
+        expect(calls.map((c) => Object.fromEntries(new URL(c, 'http://x').searchParams))).toEqual([
+            { kind: 'adjustments', symbol: 'FPT', since: '2026-01-01T00:00:00Z' },
+            { kind: 'adjustments', symbol: 'FPT' },
+        ]);
     });
 });
 
@@ -449,6 +469,20 @@ describe('dailyHistory', () => {
         await history.ensure(Infinity, 1);
         expect(calls).toHaveLength(2);
         expect(history.bars()).toHaveLength(1);
+    });
+
+    it('priceBasis là priceBasis của trang đầu', async () => {
+        pages.push(
+            { ...page([bar('2026-12-10', 1)], '2026-12-10'), priceBasis: 'T2' },
+            { ...page([bar('2026-12-09', 1)], null), priceBasis: 'T3' },
+        );
+        const history = dailyHistory('FPT');
+        expect(history.priceBasis).toBeNull();
+        await history.ensure(Infinity, 1);
+        expect(history.priceBasis).toBe('T2');
+        await history.ensure(Infinity, 2);
+        expect(calls).toHaveLength(2);
+        expect(history.priceBasis).toBe('T2');
     });
 
     it('cache', () => {
