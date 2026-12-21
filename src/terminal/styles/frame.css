@@ -80,6 +80,9 @@ body:has(> .chart-main) {
 }
 
 .terminal-notices p {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin: 0;
     padding: 6px 10px;
     border: 1px solid var(--color-line);
@@ -87,4 +90,9 @@ body:has(> .chart-main) {
     background: var(--color-panel);
     color: var(--color-warn);
     font-size: 12px;
+}
+
+/* Vùng không nhận chuột để không che biểu đồ; riêng nút của thông báo thì bấm được. */
+.terminal-notices button {
+    pointer-events: auto;
 }

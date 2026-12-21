@@ -6,7 +6,7 @@
  * Trang "Theo dõi" chính là thanh bên ở dạng ngăn kéo, phủ toàn màn hình (`phone.css`): thẻ đang
  * mở suy ra từ trạng thái thanh bên và ngăn "Thêm", không lưu riêng.
  */
-import { createSignal, For, onCleanup, Show, type JSX } from 'solid-js';
+import { createSignal, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { fetchAdjustments } from '../data/merixBars';
 import { createDrawingDocs } from '../drawings/docs';
@@ -21,6 +21,7 @@ import { browserStorage } from '../workspace/watchlists';
 import { ChartGrid } from './ChartGrid';
 import { MobileTabBar, type PhoneTab } from './MobileTabBar';
 import { MoreDrawer } from './MoreDrawer';
+import { NoticeRegion } from './NoticeRegion';
 import { Sidebar } from './Sidebar';
 import { SymbolInfo } from './SymbolInfo';
 import { FullscreenButton, LayoutMenu, SeriesTypeMenu, TopBar, UiScaleMenu } from './TopBar';
@@ -137,11 +138,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                 </MoreDrawer>
                 <MobileTabBar active={tab()} onTab={onTab} t={tt} />
             </Show>
-            {/* Vùng đọc to luôn có mặt, như của danh mục: câu báo gắn cùng lúc với vùng thì trình đọc
-                màn hình có thể bỏ qua. */}
-            <div class="terminal-notices" role="status" aria-atomic="false">
-                <For each={notices.list()}>{(n) => <p>{tt(n.key, n.params)}</p>}</For>
-            </div>
+            <NoticeRegion notices={notices} t={tt} />
         </div>
     );
 }

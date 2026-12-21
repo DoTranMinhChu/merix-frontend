@@ -57,6 +57,27 @@ describe('catalog terminal', () => {
         );
     });
 
+    it('drawing keys: BI names, BI texts, and the ones MERIX adds', () => {
+        const pairs = (key: TerminalKey) => [vi[key], en[key]];
+        expect(pairs('drawing.thisTimeframe')).toEqual([
+            'Chỉ khung thời gian này',
+            'This timeframe only',
+        ]);
+        expect(pairs('drawing.allTimeframes')).toEqual(['Mọi khung', 'All timeframes']);
+        expect(pairs('objects.group')).toEqual(['Nhóm ({count})', 'Group ({count})']);
+        expect(pairs('objects.otherTimeframe')).toEqual(['Ở khung khác', 'On another timeframe']);
+        expect(pairs('menu.group')).toEqual(['Nhóm lại', 'Group']);
+        expect(pairs('menu.ungroup')).toEqual(['Bỏ nhóm', 'Ungroup']);
+        expect(pairs('menu.clearDrawings')).toEqual(['Xoá mọi hình vẽ', 'Remove all drawings']);
+        expect(pairs('menu.paste')).toEqual(['Dán', 'Paste']);
+        expect(pairs('menu.resetView')).toEqual(['Đặt lại khung nhìn', 'Reset view']);
+        expect(pairs('tool.undo')).toEqual(['Hoàn tác', 'Undo']);
+        expect(pairs('tool.redo')).toEqual(['Làm lại', 'Redo']);
+        expect(pairs('toast.undo')).toEqual(['Hoàn tác', 'Undo']);
+        expect(pairs('toolbar.drawing')).toEqual(['Công cụ vẽ', 'Drawing tools']);
+        expect(terminalT('en')('phone.drawingWith', { tool: 'Ray' })).toBe('Drawing: Ray');
+    });
+
     it('terminalT fills params', () => {
         expect(terminalT('vi')('watchlist.removed', { symbol: 'FPT' })).toBe('Đã bỏ FPT');
         expect(terminalT('en')('phone.slot', { n: 2, count: 8 })).toBe('Chart 2/8');

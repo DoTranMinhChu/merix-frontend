@@ -12,11 +12,18 @@ export interface Notice {
     readonly id: number;
     readonly key: TerminalKey;
     readonly params?: Readonly<Record<string, string | number>>;
+    /** Nút kèm thông báo (hoàn tác sau khi xoá hết hình); bấm xong thông báo tắt. */
+    readonly action?: NoticeAction;
+}
+
+export interface NoticeAction {
+    readonly labelKey: TerminalKey;
+    run(): void;
 }
 
 export interface NoticeStore {
     list: Accessor<readonly Notice[]>;
-    push(key: TerminalKey, params?: Notice['params']): void;
+    push(key: TerminalKey, params?: Notice['params'], action?: NoticeAction): void;
     dismiss(id: number): void;
 }
 
@@ -43,12 +50,21 @@ export function createNotices(): NoticeStore {
 
     return {
         list,
-        push(key, params) {
+        push(key, params, action) {
             const same = list().find(
                 (n) => n.key === key && JSON.stringify(n.params) === JSON.stringify(params),
             );
-            if (same) return expire(same.id);
-            const notice: Notice = params ? { id: ++next, key, params } : { id: ++next, key };
+            if (same) {
+                // Nút của lần báo mới nhất: hoàn tác phải nhắm lần xoá vừa rồi, không lần trước.
+                if (action) setList((all) => all.map((n) => (n === same ? { ...n, action } : n)));
+                return expire(same.id);
+            }
+            const notice: Notice = {
+                id: ++next,
+                key,
+                ...(params && { params }),
+                ...(action && { action }),
+            };
             setList((all) => [...all, notice]);
             expire(notice.id);
         },

@@ -73,6 +73,15 @@ const PATHS = {
 export type IconName = keyof typeof PATHS;
 
 export function Icon(props: { name: IconName; size?: number; class?: string }): JSX.Element {
+    return <IconFrame size={props.size} class={props.class} paths={PATHS[props.name]} />;
+}
+
+/** Khung SVG chung cho mọi bộ hình (`toolIcons.tsx` dùng lại). */
+export function IconFrame(props: {
+    paths: () => JSX.Element;
+    size?: number;
+    class?: string;
+}): JSX.Element {
     return (
         <svg
             class={props.class === undefined ? 'icon' : `icon ${props.class}`}
@@ -86,7 +95,7 @@ export function Icon(props: { name: IconName; size?: number; class?: string }): 
             stroke-linejoin="round"
             aria-hidden="true"
         >
-            {PATHS[props.name]()}
+            {props.paths()}
         </svg>
     );
 }

@@ -173,6 +173,46 @@ describe('chart drawings', () => {
             chart.drawings().clear();
             expect(chart.drawings().all()).toHaveLength(0);
         });
+
+        it('not interactive: a press neither grabs nor deletes a drawing, the chart pans', () => {
+            const drawings = chart.drawings();
+            const before = drawings.all()[0]!;
+            const range = chart.timeScale().visibleLogicalRange();
+            drawings.setInteractive(false);
+            dragDraw([300, 250], [350, 300]);
+            container.dispatchEvent(
+                new window.KeyboardEvent('keydown', { key: 'Delete', bubbles: true }),
+            );
+            expect(drawings.all()).toEqual([before]);
+            expect(chart.timeScale().visibleLogicalRange().from).not.toBeCloseTo(range.from, 6);
+
+            drawings.setInteractive(true);
+            container.dispatchEvent(
+                new window.KeyboardEvent('keydown', { key: 'Delete', bubbles: true }),
+            );
+            expect(drawings.all()).toHaveLength(0);
+        });
+
+        it('turning interaction off drops a drag in flight and the armed tool', () => {
+            const drawings = chart.drawings();
+            const before = drawings.all()[0]!;
+            pointer('pointerdown', 300, 250);
+            pointer('pointermove', 340, 290);
+            expect(drawings.all()[0]!.anchors).not.toEqual(before.anchors);
+            drawings.setInteractive(false);
+            expect(drawings.all()).toEqual([before]);
+            pointer('pointermove', 380, 330);
+            pointer('pointerup', 380, 330);
+            expect(drawings.all()).toEqual([before]);
+            // Bước hoàn tác duy nhất là lần vẽ: lần kéo dở không thành bước nào.
+            drawings.undo();
+            expect(drawings.all()).toHaveLength(0);
+
+            drawings.setInteractive(true);
+            drawings.activate('ray');
+            drawings.setInteractive(false);
+            expect(drawings.active()).toBeNull();
+        });
     });
 
     describe('anchoring', () => {

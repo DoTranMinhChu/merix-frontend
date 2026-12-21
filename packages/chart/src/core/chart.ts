@@ -340,6 +340,12 @@ export interface IDrawings {
     /** Keep the tool armed after each shape. */
     setStayInDrawingMode(on: boolean): void;
     stayInDrawingMode(): boolean;
+    /**
+     * Tắt thì con trỏ không cầm, kéo hay tạo hình (thao tác trên hình thành kéo biểu đồ) và Delete,
+     * Backspace, Enter không đụng hình; lần kéo đang dở bị huỷ, công cụ đang cầm bị bỏ. API vẫn sửa
+     * được hình: host tự chặn. Terminal tắt khi tài liệu hình vẽ của ô chưa `ready`.
+     */
+    setInteractive(on: boolean): void;
     /** Pull new anchors onto nearby open, high, low or close values. */
     setMagnet(on: boolean): void;
     magnet(): boolean;
@@ -1037,6 +1043,8 @@ class Chart implements IChart {
     #magnetStrength: MagnetStrength = 'off';
     /** Which chart this is, for the drawings pinned to one. */
     #drawingContext: DrawingContext | null = null;
+    /** Con trỏ và phím (Delete, Enter) có được chạm vào hình vẽ không; xem `setInteractive`. */
+    #drawingsInteractive = true;
     /** A crosshair borrowed from another chart in the layout. */
     #linkedCrosshairTime: number | null = null;
     #gridStyle: GridStyle;
@@ -1173,7 +1181,8 @@ class Chart implements IChart {
                 // A drawing tool, or a drawing under the pointer, claims the gesture:
                 // dragging a trendline must not also pan the chart underneath it.
                 shouldHandle: (point) =>
-                    this.#tools.active() !== null || this.#drawingAt(point) !== null,
+                    this.#drawingsInteractive &&
+                    (this.#tools.active() !== null || this.#drawingAt(point) !== null),
                 backgroundClick: () => {
                     // Clicking empty chart ends the selection, as it does in every
                     // product a broker has used. The drawing layer declines to
@@ -1204,7 +1213,11 @@ class Chart implements IChart {
                 longPress: (point) => {
                     // With a tool armed a hold is part of drawing; only a drawing
                     // already on the chart has a menu to show (TradingView mobile).
-                    if (this.#tools.active() !== null || this.#drawingAt(point) === null)
+                    if (
+                        !this.#drawingsInteractive ||
+                        this.#tools.active() !== null ||
+                        this.#drawingAt(point) === null
+                    )
                         return false;
                     // The press began a drag of the drawing; a hold means the menu,
                     // so whatever it moved goes back first.
@@ -1215,6 +1228,7 @@ class Chart implements IChart {
                 },
                 contextMenu: (point) => this.#openContextMenu(point),
                 key: (key) => {
+                    if (!this.#drawingsInteractive) return false;
                     // Backspace as well as Delete: on a Mac keyboard there is no
                     // Delete key, and expecting one is how a feature looks broken.
                     if (key === 'Delete' || key === 'Backspace') {
@@ -2822,6 +2836,13 @@ class Chart implements IChart {
             },
             setStayInDrawingMode: (on) => tools.setStayInDrawingMode(on),
             stayInDrawingMode: () => tools.stayInDrawingMode(),
+            setInteractive: (on) => {
+                this.#drawingsInteractive = on;
+                if (on) return;
+                // Lần kéo đang dở trả hình về chỗ cũ, công cụ đang cầm bị bỏ.
+                tools.cancel();
+                this.#invalidateDrawings();
+            },
             setMagnet: (on) => {
                 this.#magnetStrength = on ? 'weak' : 'off';
             },
