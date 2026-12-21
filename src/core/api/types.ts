@@ -189,6 +189,11 @@ export interface ChartBars {
     level: AssetLevel;
     exchange: string | null;
     unit: 'VND' | 'POINT';
+    /**
+     * Lúc giá điều chỉnh của mã bị tính lại lần gần nhất (RFC3339 UTC, sáu chữ số phần giây, ví dụ
+     * `2026-12-09T14:20:31.123456Z`): giá đã điều chỉnh tính theo mốc này. Null khi mã chưa từng
+     * bị tính lại.
+     */
     priceBasis: string | null;
     bars: ChartBarDto[];
     /** Truyền làm `before` để lấy trang cũ hơn; null là hết lịch sử. */
@@ -207,13 +212,23 @@ export interface ChartEvents {
     items: ChartEventDto[];
 }
 
-/** Mọi giá trước `date` trong chuỗi đã điều chỉnh đã được chia cho `ratio`. */
+/**
+ * Một đoạn phiên bị tính lại cùng hệ số: với mọi phiên trong [`from`, `to`] bị tính lại sau
+ * `since`, giá điều chỉnh hiện tại = giá tại `since` × `factor`. Neo có thời gian trong
+ * [sessionTime(from), sessionTime(to) + 1 ngày) nhân với `factor`; ngoài mọi đoạn thì giữ nguyên.
+ */
 export interface ChartAdjustmentDto {
-    date: string;
-    ratio: number;
+    /** Phiên đầu của đoạn, YYYY-MM-DD. */
+    from: string;
+    /** Phiên cuối của đoạn (bao gồm), YYYY-MM-DD. */
+    to: string;
+    factor: number;
 }
 
+/** Các lần tính lại giá điều chỉnh sau một mốc, tăng dần theo `from`. */
 export interface ChartAdjustments {
+    /** `priceBasis` hiện tại, đọc cùng một lần với `items`. */
+    basis: string | null;
     items: ChartAdjustmentDto[];
 }
 

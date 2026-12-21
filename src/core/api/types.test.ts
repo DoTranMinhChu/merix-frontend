@@ -200,11 +200,14 @@ describe('kiểu dữ liệu biểu đồ khớp hai chiều với hợp đồng
             ratio: true,
         } satisfies Record<keyof ChartEventDto, true>,
         ChartEvents: { items: true } satisfies Record<keyof ChartEvents, true>,
-        ChartAdjustmentDto: { date: true, ratio: true } satisfies Record<
+        ChartAdjustmentDto: { from: true, to: true, factor: true } satisfies Record<
             keyof ChartAdjustmentDto,
             true
         >,
-        ChartAdjustments: { items: true } satisfies Record<keyof ChartAdjustments, true>,
+        ChartAdjustments: { basis: true, items: true } satisfies Record<
+            keyof ChartAdjustments,
+            true
+        >,
     };
 
     for (const [name, sample] of Object.entries(samples)) {

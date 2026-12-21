@@ -2003,7 +2003,7 @@
           {
             "name": "since",
             "in": "query",
-            "description": "YYYY-MM-DD; only adjustments strictly after this date",
+            "description": "RFC3339 time, a priceBasis received earlier; only rewrites strictly after it. Omitted: before every stored rewrite",
             "required": false,
             "schema": {
               "type": "string"
@@ -3152,34 +3152,48 @@
       },
       "ChartAdjustmentDto": {
         "type": "object",
-        "description": "One price adjustment: every price of the sessions before `date` has been divided by `ratio`\nin the adjusted series.",
+        "description": "A run of sessions rewritten by the same factor: for every session from `from` to `to`\n(both included) that was rewritten after `since`, the current adjusted close equals the\nadjusted close as of `since` times `factor`. A client multiplies the price of every anchor\nwhose time t satisfies sessionTime(`from`) <= t < sessionTime(`to`) + 1 day by `factor`;\nprices outside every segment are unchanged.",
         "required": [
-          "date",
-          "ratio"
+          "from",
+          "to",
+          "factor"
         ],
         "properties": {
-          "date": {
-            "type": "string",
-            "description": "Date of the adjustment event, YYYY-MM-DD."
-          },
-          "ratio": {
+          "factor": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Current adjusted close divided by the adjusted close as of `since` (median over the\nsegment: the source rounds prices to the dong)."
+          },
+          "from": {
+            "type": "string",
+            "description": "First session of the segment, YYYY-MM-DD."
+          },
+          "to": {
+            "type": "string",
+            "description": "Last session of the segment, YYYY-MM-DD (inclusive)."
           }
         }
       },
       "ChartAdjustments": {
         "type": "object",
-        "description": "Price adjustments, ascending by date.",
+        "description": "Rewrites of the adjusted closes since a price basis.",
         "required": [
           "items"
         ],
         "properties": {
+          "basis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The current price basis (as `priceBasis` of the bars), read in the same snapshot as\n`items`: prices rebased by `items` are as of it. Null when the asset was never rewritten."
+          },
           "items": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ChartAdjustmentDto"
-            }
+            },
+            "description": "Segments ascending by `from`."
           }
         }
       },
@@ -3304,7 +3318,7 @@
               "string",
               "null"
             ],
-            "description": "Date of the latest price adjustment event, YYYY-MM-DD: adjusted prices are relative to it.\nNull when the asset has no adjustment event."
+            "description": "Time of the latest rewrite of the adjusted closes (RFC3339 UTC, microseconds, e.g.\n`2026-12-09T14:20:31.123456Z`): adjusted prices are as of it. Pass it as `since` to\n`/adjustments` later to rebase prices saved now. Null when the asset was never rewritten."
           },
           "symbol": {
             "type": "string"
