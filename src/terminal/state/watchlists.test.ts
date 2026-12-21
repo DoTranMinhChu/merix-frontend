@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRoot } from 'solid-js';
+import { createRoot, createSignal } from 'solid-js';
 import type { MarketAsset } from '@core/api/market';
 import { WATCHLISTS_KEY } from '../workspace/watchlists';
-import { createWatchlistStore, defaultWatchColumns } from './watchlists';
+import { createQuoteStore, createWatchlistStore, defaultWatchColumns } from './watchlists';
 
 const fetchQuotes = vi.hoisted(() => vi.fn());
 vi.mock('../data/symbols', () => ({ fetchQuotes }));
@@ -147,5 +147,135 @@ describe('createWatchlistStore', () => {
         expect(defaultWatchColumns('phone')).toEqual(['last', 'changePercent']);
         expect(defaultWatchColumns('desktop')).toEqual(['last', 'change', 'changePercent']);
         expect(defaultWatchColumns('tablet')).toEqual(['last', 'change', 'changePercent']);
+    });
+});
+
+const list = (id: string, name: string, symbols: string[] = []) => ({
+    id,
+    name,
+    symbols,
+    sort: null,
+});
+const stateOf = (lists: ReturnType<typeof list>[], active: number, columns: string[] | null) =>
+    JSON.stringify({ version: 1, lists, active, columns });
+
+describe('createWatchlistStore: tabs, undo, saving', () => {
+    it('a change from another tab keeps this tab on its own open list and columns', () => {
+        const storage = memoryStorage();
+        storage.data.set(
+            WATCHLISTS_KEY,
+            stateOf(
+                [list('default', ''), list('l2', 'Banks', ['VCB']), list('l3', 'Tech', ['FPT'])],
+                2,
+                ['last'],
+            ),
+        );
+        const { state, actions } = make(storage);
+        // Tab kia xoá "Banks", thêm HPG vào "Tech" và đang mở danh mục mặc định.
+        const newValue = stateOf(
+            [list('default', '', ['SSI']), list('l3', 'Tech', ['FPT', 'HPG'])],
+            0,
+            null,
+        );
+        window.dispatchEvent(new StorageEvent('storage', { key: WATCHLISTS_KEY, newValue }));
+        expect(state.active).toBe(1);
+        expect(state.lists[1]).toMatchObject({ id: 'l3', symbols: ['FPT', 'HPG'] });
+        expect(state.columns).toEqual(['last']);
+        actions.add('VCB');
+        expect(state.lists[1]!.symbols).toEqual(['FPT', 'HPG', 'VCB']);
+        expect(state.lists[0]!.symbols).toEqual(['SSI']);
+        // Danh mục đang mở bị tab kia xoá: về danh mục mặc định.
+        const gone = stateOf([list('default', '', ['SSI'])], 0, null);
+        window.dispatchEvent(new StorageEvent('storage', { key: WATCHLISTS_KEY, newValue: gone }));
+        expect(state.active).toBe(0);
+    });
+
+    it('clear can be undone, and the undo is saved', () => {
+        const storage = memoryStorage();
+        const store = make(storage);
+        store.actions.add('FPT');
+        store.actions.add('VCB');
+        store.actions.clear();
+        expect(store.state.lists[0]!.symbols).toEqual([]);
+        expect(store.undoNotice()).toBe('Đã xoá hết mã');
+        store.actions.undo();
+        expect(store.state.lists[0]!.symbols).toEqual(['FPT', 'VCB']);
+        expect(JSON.parse(storage.data.get(WATCHLISTS_KEY)!).lists[0].symbols).toEqual([
+            'FPT',
+            'VCB',
+        ]);
+        expect(store.undoNotice()).toBeNull();
+    });
+
+    it('a deleted list comes back in its place and opens', () => {
+        const store = make(memoryStorage());
+        store.actions.newList('Banks');
+        store.actions.add('VCB');
+        store.actions.newList('Tech');
+        store.actions.removeList(1);
+        expect(store.state.lists.map((l) => l.name)).toEqual(['', 'Tech']);
+        expect(store.undoNotice()).toBe('Đã xoá danh mục “Banks”');
+        store.actions.undo();
+        expect(store.state.lists.map((l) => l.name)).toEqual(['', 'Banks', 'Tech']);
+        expect(store.state.lists[1]!.symbols).toEqual(['VCB']);
+        expect(store.state.active).toBe(1);
+    });
+
+    it('the undo goes after a few seconds or on the next change', () => {
+        vi.useFakeTimers();
+        try {
+            const store = make(memoryStorage());
+            store.actions.add('FPT');
+            store.actions.clear();
+            vi.advanceTimersByTime(8000);
+            expect(store.undoNotice()).toBeNull();
+            store.actions.add('FPT');
+            store.actions.clear();
+            store.actions.add('HPG');
+            expect(store.undoNotice()).toBeNull();
+            store.actions.undo();
+            expect(store.state.lists[0]!.symbols).toEqual(['HPG']);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('says so when the browser will not save', () => {
+        const storage = memoryStorage();
+        storage.setItem.mockImplementation(() => {
+            throw new DOMException('full', 'QuotaExceededError');
+        });
+        const store = make(storage);
+        expect(store.notSaved()).toBe(false);
+        store.actions.add('FPT');
+        expect(store.notSaved()).toBe(true);
+        storage.setItem.mockImplementation((k: string, v: string) => void storage.data.set(k, v));
+        store.actions.add('VCB');
+        expect(store.notSaved()).toBe(false);
+    });
+});
+
+describe('createQuoteStore', () => {
+    it('loads only missing symbols, ignores reorders, and waits until the panel is open', async () => {
+        const [symbols, setSymbols] = createSignal<readonly string[]>(['FPT', 'VCB']);
+        const [open, setOpen] = createSignal(false);
+        const store = createRoot((d) => {
+            dispose = d;
+            const s = createQuoteStore();
+            s.watch(symbols, open);
+            return s;
+        });
+        await Promise.resolve();
+        expect(fetchQuotes).not.toHaveBeenCalled();
+        setOpen(true);
+        expect(fetchQuotes).toHaveBeenLastCalledWith(['FPT', 'VCB'], expect.any(AbortSignal));
+        await vi.waitFor(() => expect(store.quote('VCB')).toBeTruthy());
+        setSymbols(['VCB', 'FPT']);
+        setOpen(false);
+        setOpen(true);
+        expect(fetchQuotes).toHaveBeenCalledTimes(1);
+        setSymbols(['VCB', 'FPT', 'HPG']);
+        expect(fetchQuotes).toHaveBeenLastCalledWith(['HPG'], expect.any(AbortSignal));
+        expect(fetchQuotes).toHaveBeenCalledTimes(2);
     });
 });

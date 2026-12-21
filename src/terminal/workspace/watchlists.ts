@@ -271,6 +271,26 @@ export function removeList(state: WatchlistState, index: number): WatchlistState
     return { ...state, lists: state.lists.filter((_l, i) => i !== index), active };
 }
 
+/** Hoàn tác "xoá hết mã": trả lại mã cho danh mục ở `index`. */
+export const setListSymbols = (
+    state: WatchlistState,
+    index: number,
+    symbols: readonly string[],
+): WatchlistState => mapList(state, index, (l) => ({ ...l, symbols: cleanSymbols(symbols) }));
+
+/** Hoàn tác "xoá danh mục": đặt lại danh mục ở `index` (không trước mặc định) và mở nó. */
+export function insertList(
+    state: WatchlistState,
+    index: number,
+    list: NamedWatchlist,
+): WatchlistState {
+    if (state.lists.length >= MAX_LISTS || state.lists.some((l) => l.id === list.id)) return state;
+    const at = Math.max(1, Math.min(index, state.lists.length));
+    const lists = [...state.lists];
+    lists.splice(at, 0, list);
+    return { ...state, lists, active: at };
+}
+
 export const setSort = (state: WatchlistState, sort: WatchlistSort | null): WatchlistState =>
     mapList(state, state.active, (l) => ({ ...l, sort }));
 

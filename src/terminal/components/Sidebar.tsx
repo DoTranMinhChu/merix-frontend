@@ -34,10 +34,14 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     const quotes = createQuoteStore();
     const symbol = () => props.ws.slots[props.ws.activeSlot]!.symbol;
     // Giá cho các dòng của danh mục đang mở, và cho mã đang xem (trang chi tiết).
-    quotes.watch(() => {
-        const list = lists.state.lists[lists.state.active];
-        return [...new Set([...(list?.symbols ?? []), symbol()])];
-    });
+    // Thu gọn thì không tải; mở ra mới hỏi các mã chưa có giá.
+    quotes.watch(
+        () => {
+            const list = lists.state.lists[lists.state.active];
+            return [...(list?.symbols ?? []), symbol()];
+        },
+        () => !props.ws.sidebar.collapsed,
+    );
 
     const sb = () => props.ws.sidebar;
     const drawer = () => isDrawerMode(props.mode());

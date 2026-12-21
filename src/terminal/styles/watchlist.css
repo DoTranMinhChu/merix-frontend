@@ -291,3 +291,13 @@
     padding: 12px 14px;
     color: var(--color-muted);
 }
+
+/* Lượt hoàn tác của lần xoá vừa rồi: câu báo và nút, trên một dòng. */
+.watchlist-undo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 12px 6px;
+    font-size: 12px;
+}

@@ -97,6 +97,7 @@ export const vi = {
     'watchlist.removed': 'Đã bỏ {symbol}',
     'watchlist.listDeleted': 'Đã xoá danh mục “{name}”',
     'watchlist.cleared': 'Đã xoá hết mã',
+    'watchlist.undo': 'Hoàn tác',
     'watchlist.imported': 'Đã nhập {count} mã',
     'watchlist.skipped': 'bỏ qua {count}: {list}',
     'watchlist.importedOne': 'Đã nhập 1 mã',

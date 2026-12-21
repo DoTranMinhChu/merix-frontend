@@ -3,7 +3,10 @@
  *
  * Mỗi action tính trạng thái mới bằng hàm thuần của `workspace/watchlists.ts`, đưa vào store
  * bằng `reconcile`, ghi `merix.watchlists` rồi phát `merix-watchlist` (thanh điều hướng đếm lại).
- * Tab khác ghi khoá đó thì store đọc theo qua sự kiện `storage`, không ghi lại.
+ * Tab khác ghi khoá đó thì store đọc theo qua sự kiện `storage`, không ghi lại; tab này vẫn giữ
+ * danh mục đang mở (theo `id`) và cột của nó.
+ *
+ * "Xoá hết mã" và "Xoá danh mục" có một lượt hoàn tác: mất sau vài giây hoặc ở thay đổi kế tiếp.
  */
 import { createEffect, createSignal, getOwner, on, onCleanup, type Accessor } from 'solid-js';
 import { createStore, reconcile, unwrap } from 'solid-js/store';
@@ -25,6 +28,7 @@ import {
     loadWatchlists,
     MAX_LIST_SYMBOLS,
     MAX_LISTS,
+    insertList,
     moveSymbol,
     readWatchlists,
     removeList,
@@ -33,6 +37,7 @@ import {
     saveWatchlists,
     selectList,
     setColumns,
+    setListSymbols,
     setSort,
     WATCHLISTS_KEY,
     type WatchColumn,
@@ -57,12 +62,21 @@ export interface WatchlistActions {
         fileName: string,
         text: string,
     ): Promise<{ added: readonly string[]; skipped: readonly string[] }>;
+    /** Hoàn tác lần xoá hết mã / xoá danh mục vừa rồi, nếu còn. */
+    undo(): void;
 }
 
 export interface WatchlistStore {
     state: WatchlistState;
     actions: WatchlistActions;
+    /** Câu báo của lần xoá có thể hoàn tác, hoặc null. */
+    undoNotice: Accessor<string | null>;
+    /** Lần ghi gần nhất không vào được kho trình duyệt (bị chặn hay đầy). */
+    notSaved: Accessor<boolean>;
 }
+
+/** Lượt hoàn tác sống bao lâu. */
+export const UNDO_MS = 6000;
 
 export function defaultWatchColumns(mode: LayoutMode): readonly WatchColumn[] {
     return mode === 'phone' ? ['last', 'changePercent'] : ['last', 'change', 'changePercent'];
@@ -79,12 +93,26 @@ export function createWatchlistStore(
         structuredClone(loadWatchlists(storage)) as WatchlistState,
     );
     const cur = () => unwrap(state);
-    const commit = (next: WatchlistState) => {
+    const [notSaved, setNotSaved] = createSignal(false);
+    const [pending, setPending] = createSignal<{ message: string; undo(): void } | null>(null);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const offer = (undo: { message: string; undo(): void } | null) => {
+        clearTimeout(timer);
+        setPending(undo);
+        if (undo) timer = setTimeout(() => setPending(null), UNDO_MS);
+    };
+    /** Mọi thay đổi bỏ lượt hoàn tác cũ; chỉ lần xoá vừa rồi mang lượt mới. */
+    const commit = (
+        next: WatchlistState,
+        undo: { message: string; undo(): void } | null = null,
+    ) => {
         if (next === cur()) return;
+        offer(undo);
         setState(reconcile(next));
-        saveWatchlists(next, storage);
+        setNotSaved(!saveWatchlists(next, storage));
         window.dispatchEvent(new Event('merix-watchlist'));
     };
+    const indexOf = (id: string) => cur().lists.findIndex((l) => l.id === id);
     /** Tên như người dùng thấy: danh mục mặc định mang tên của giao diện. */
     const shownNames = () =>
         cur().lists.map((l, i) =>
@@ -94,10 +122,17 @@ export function createWatchlistStore(
     const onStorage = (event: StorageEvent) => {
         if (event.key !== WATCHLISTS_KEY || event.newValue === null) return;
         const { state: next, source } = readWatchlists(event.newValue, null);
-        if (source === 'stored') setState(reconcile(next));
+        if (source !== 'stored') return;
+        // Danh mục đang mở là của tab này: tab kia sửa danh mục khác thì không kéo tab này theo.
+        const open = next.lists.findIndex((l) => l.id === cur().lists[cur().active]?.id);
+        setState(reconcile({ ...next, active: Math.max(0, open), columns: cur().columns }));
     };
     window.addEventListener('storage', onStorage);
-    if (getOwner()) onCleanup(() => window.removeEventListener('storage', onStorage));
+    if (getOwner())
+        onCleanup(() => {
+            window.removeEventListener('storage', onStorage);
+            clearTimeout(timer);
+        });
 
     const actions: WatchlistActions = {
         select: (index) => commit(selectList(cur(), index)),
@@ -127,8 +162,30 @@ export function createWatchlistStore(
             if (error === null) commit(duplicateList(cur(), index, name));
             return error;
         },
-        clear: () => commit(clearList(cur())),
-        removeList: (index) => commit(removeList(cur(), index)),
+        clear: () => {
+            // Bản sao: `reconcile` sửa tại chỗ các mảng của store, bản giữ lại sẽ bị xoá theo.
+            const { id, symbols } = structuredClone(cur().lists[cur().active]!);
+            commit(clearList(cur()), {
+                message: tt('watchlist.cleared'),
+                undo: () => {
+                    const at = indexOf(id);
+                    if (at >= 0) commit(setListSymbols(cur(), at, symbols));
+                },
+            });
+        },
+        removeList: (index) => {
+            const list = structuredClone(cur().lists[index]);
+            if (!list) return;
+            commit(removeList(cur(), index), {
+                message: tt('watchlist.listDeleted', { name: list.name }),
+                undo: () => commit(insertList(cur(), index, list)),
+            });
+        },
+        undo: () => {
+            const undo = pending();
+            offer(null);
+            undo?.undo();
+        },
         setSort: (sort) => commit(setSort(cur(), sort)),
         setColumns: (columns) => commit(setColumns(cur(), columns)),
         importFile: async (fileName, text) => {
@@ -159,30 +216,40 @@ export function createWatchlistStore(
             return { added, skipped };
         },
     };
-    return { state, actions };
+    return {
+        state,
+        actions,
+        undoNotice: () => pending()?.message ?? null,
+        notSaved,
+    };
 }
 
 export interface QuoteStore {
     quote(symbol: string): MarketAsset | undefined;
-    /** Tải khi danh sách đổi; lượt cũ bị huỷ. Gọi trong một owner của Solid. */
-    watch(symbols: Accessor<readonly string[]>): void;
+    /**
+     * Tải giá các mã chưa có, khi tập mã đổi (đổi thứ tự thì không) và chỉ lúc `active()` đúng
+     * (thanh bên đang mở); lượt cũ bị huỷ. Gọi trong một owner của Solid.
+     */
+    watch(symbols: Accessor<readonly string[]>, active?: Accessor<boolean>): void;
 }
 
 export function createQuoteStore(): QuoteStore {
     const [quotes, setQuotes] = createSignal<ReadonlyMap<string, MarketAsset>>(new Map());
     return {
         quote: (symbol) => quotes().get(symbol),
-        watch(symbols) {
+        watch(symbols, active = () => true) {
             let controller: AbortController | undefined;
             createEffect(
                 on(
-                    () => symbols().join(','),
-                    () => {
+                    () => (active() ? [...new Set(symbols())].sort().join(',') : null),
+                    (key) => {
+                        if (key === null) return;
+                        // Giá ngày ít đổi: mã đã có giá thì không hỏi lại.
+                        const missing = key.split(',').filter((s) => s && !quotes().has(s));
+                        if (missing.length === 0) return;
                         controller?.abort();
-                        const list = symbols();
-                        if (list.length === 0) return;
                         const c = (controller = new AbortController());
-                        fetchQuotes(list, c.signal).then(
+                        fetchQuotes(missing, c.signal).then(
                             // Gộp chứ không thay: dòng đang có số không nháy về "—" khi danh sách đổi.
                             (got) => c.signal.aborted || setQuotes(new Map([...quotes(), ...got])),
                             () => {

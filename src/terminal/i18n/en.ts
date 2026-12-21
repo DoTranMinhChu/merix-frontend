@@ -93,6 +93,7 @@ export const en: Record<TerminalKey, string> = {
     'watchlist.removed': '{symbol} removed',
     'watchlist.listDeleted': 'Watchlist “{name}” deleted',
     'watchlist.cleared': 'Watchlist cleared',
+    'watchlist.undo': 'Undo',
     'watchlist.imported': 'Imported {count} symbols',
     'watchlist.skipped': 'skipped {count}: {list}',
     'watchlist.importedOne': 'Imported 1 symbol',

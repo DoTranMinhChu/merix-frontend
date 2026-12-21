@@ -409,6 +409,19 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
             <p class="watchlist-notice" role="status">
                 {notice()}
             </p>
+            <Show when={props.lists.undoNotice()}>
+                {(message) => (
+                    <p class="watchlist-undo" role="status">
+                        <span>{message()}</span>
+                        <button type="button" class="name-button" onClick={() => act().undo()}>
+                            {tt('watchlist.undo')}
+                        </button>
+                    </p>
+                )}
+            </Show>
+            <Show when={props.lists.notSaved()}>
+                <p class="watchlist-notice">{tt('watchlist.notSaved')}</p>
+            </Show>
 
             <div class="watchlist-head" style={{ 'grid-template-columns': grid() }}>
                 {header('symbol', tt('watchlist.symbol'))}

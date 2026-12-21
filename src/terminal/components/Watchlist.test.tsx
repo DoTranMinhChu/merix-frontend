@@ -164,6 +164,28 @@ describe('Watchlist', () => {
         expect(screen.queryByRole('textbox', { name: 'Tên danh mục' })).toBeNull();
     });
 
+    it('clearing the list offers an undo that brings the symbols back', () => {
+        const { lists } = setup();
+        openMenu();
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Xoá hết mã' }));
+        expect(lists.state.lists[0]!.symbols).toEqual([]);
+        expect(screen.getByText('Đã xoá hết mã')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
+        expect(lists.state.lists[0]!.symbols).toEqual(['FPT', 'VCB']);
+        expect(screen.queryByRole('button', { name: 'Hoàn tác' })).toBeNull();
+    });
+
+    it('tells the reader when the browser will not save', () => {
+        storage.setItem = () => {
+            throw new DOMException('blocked', 'SecurityError');
+        };
+        const { actions } = setup();
+        expect(screen.queryByText('Không lưu được thay đổi trên trình duyệt này')).toBeNull();
+        fireEvent.keyDown(row('FPT'), { key: 'ArrowDown', altKey: true });
+        expect(screen.getByText('Không lưu được thay đổi trên trình duyệt này')).toBeTruthy();
+        expect(actions.setSymbol).not.toHaveBeenCalled();
+    });
+
     it('exports CSV as raw numbers in display units', () => {
         setup('vi');
         openMenu();
