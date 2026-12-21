@@ -27,9 +27,16 @@ vi.mock('../chartCell', () => ({
             status: (s) => listeners.forEach((cb) => cb(s)),
         };
         cells.push(cell);
+        const off = () => () => {};
         return {
+            chart: { bars: () => [] },
             setState: cell.setState,
             destroy: cell.destroy,
+            readout: () => ({ bar: null, prevClose: null, quick: [] }),
+            onCrosshair: off,
+            onVisibleRange: off,
+            showLinkedCrosshair() {},
+            setVisibleTimeRange() {},
             onStatus(cb: (s: CellStatus) => void) {
                 listeners.add(cb);
                 cb({ kind: 'loading' });

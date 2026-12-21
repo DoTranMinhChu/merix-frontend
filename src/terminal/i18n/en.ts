@@ -38,6 +38,11 @@ export const en: Record<TerminalKey, string> = {
     'sync.crosshair': 'Crosshair',
     'sync.timeRange': 'Time range',
 
+    'chart.open': 'O',
+    'chart.high': 'H',
+    'chart.low': 'L',
+    'chart.close': 'C',
+
     'legend.closeOnly': 'Close only',
     'legend.rawClose': 'Raw close',
     'legend.remove': 'Remove',

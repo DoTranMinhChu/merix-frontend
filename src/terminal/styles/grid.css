@@ -50,7 +50,7 @@
 }
 
 .chart-cell {
-    /* Dòng trạng thái (và chú giải ở task 8) đặt theo khung này. */
+    /* Dòng trạng thái, chú giải và nút phóng to đặt theo khung này. */
     position: relative;
     display: flex;
     flex-direction: column;

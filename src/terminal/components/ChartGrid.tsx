@@ -8,7 +8,7 @@ import type { Locale } from '@core/i18n';
 import type { WorkspaceActions } from '../state/workspace';
 import type { LayoutMode } from '../workspace/layout-mode';
 import type { ChartLink } from '../workspace/link';
-import { visibleSlots, type TerminalWorkspace } from '../workspace/storage';
+import { SLOTS_PER_LAYOUT, visibleSlots, type TerminalWorkspace } from '../workspace/storage';
 import { ChartCell } from './ChartCell';
 
 export interface ChartGridProps {
@@ -21,6 +21,13 @@ export interface ChartGridProps {
 
 export function ChartGrid(props: ChartGridProps): JSX.Element {
     const shown = createMemo(() => visibleSlots(props.ws, props.mode()));
+    // Một ô (bố cục đơn, hay điện thoại vốn chỉ gắn một ô) thì không có gì để phóng to.
+    const zoom = (index: number) =>
+        props.mode() === 'phone' || SLOTS_PER_LAYOUT[props.ws.layout] === 1
+            ? undefined
+            : props.ws.maximizedSlot === index
+              ? 'restore'
+              : 'maximize';
     return (
         <div class={`chart-grid layout-${shown().length > 1 ? props.ws.layout : 'single'}`}>
             {/* Khoá theo chỉ số ô, không theo mã: đổi mã cập nhật ô tại chỗ, không dựng lại engine. */}
@@ -30,10 +37,11 @@ export function ChartGrid(props: ChartGridProps): JSX.Element {
                         index={index}
                         slot={props.ws.slots[index]!}
                         active={props.ws.activeSlot === index}
+                        zoom={zoom(index)}
                         link={props.link}
                         sync={props.ws.sync}
                         locale={props.locale}
-                        onFocus={() => props.actions.focusSlot(index)}
+                        actions={props.actions}
                     />
                 )}
             </For>

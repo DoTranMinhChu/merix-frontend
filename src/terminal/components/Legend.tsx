@@ -1,0 +1,135 @@
+/**
+ * Chú giải của một ô: dòng đầu là mã, khung, ngày và giá của nến đang đọc (nến dưới con trỏ, của
+ * ô này hay ô liên kết, không thì nến cuối); dưới là một dòng mỗi chỉ báo nhanh. Dựa trên
+ * broker_intelligence `components/ChartLegend.tsx` và dòng trạng thái của `ChartPanel.tsx`
+ * (`750b1eb`), chỉ phần 1b: không ẩn hiện, không cài đặt, không cửa sổ dữ liệu.
+ */
+import { For, Show, type JSX } from 'solid-js';
+import type { DailyTimeframe } from '@merix/market';
+import { useTranslations, type Locale } from '@core/i18n';
+import { formatBoardDate } from '@core/i18n/format';
+import type { CellReadout } from '../chartCell';
+import { dayOf } from '../data/merixBars';
+import { terminalT } from '../i18n';
+import { formatNumber } from '../i18n/numbers';
+import { QUICK_INDICATORS, type QuickId } from '../indicators/quick';
+
+export interface LegendProps {
+    readout: CellReadout;
+    symbol: string;
+    timeframe: DailyTimeframe;
+    unit: 'VND' | 'POINT' | null;
+    locale: Locale;
+    onRemoveQuick(id: QuickId): void;
+}
+
+export function Legend(props: LegendProps): JSX.Element {
+    const t = useTranslations(props.locale);
+    const tt = terminalT(props.locale);
+    const price = (v: number) => formatNumber(v, props.locale, { precision: 2 });
+    const value = (v: number | null) =>
+        v === null ? '—' : formatNumber(v, props.locale, { precision: 2, compact: true });
+    const bar = () => props.readout.bar;
+    // Mọi giá theo chiều của nến, như chú giải của TradingView.
+    const tone = () => {
+        const b = bar();
+        return b && b.close < b.open ? 'down' : 'up';
+    };
+    const change = () => {
+        const b = bar();
+        const prev = props.readout.prevClose;
+        return b && prev ? ((b.close - prev) / prev) * 100 : null;
+    };
+    const name = (id: QuickId) =>
+        id === 'volume' ? t('chart.volume') : QUICK_INDICATORS.find((q) => q.id === id)!.short;
+    const field = (label: string, text: string, cls = tone()) => (
+        <span class="field">
+            <span class="field-label">{label}</span>
+            <span class={`field-value ${cls}`}>{text}</span>
+        </span>
+    );
+
+    return (
+        <div class="chart-legend">
+            <div class="chart-header">
+                <span class="chart-symbol">{props.symbol}</span>
+                <span class="legend-sep">·</span>
+                <span class="chart-meta">{t(`chart.tf.${props.timeframe}`)}</span>
+                <Show when={bar()}>
+                    {(b) => (
+                        <>
+                            <span class="legend-sep">·</span>
+                            <span class="chart-meta">
+                                {formatBoardDate(props.locale, dayOf(b().time))}
+                            </span>
+                            {/* Cổ phiếu tính theo nghìn đồng: nói rõ khi rê chuột lên giá. */}
+                            <span
+                                class="chart-fields"
+                                title={props.unit === 'VND' ? t('board.unit') : undefined}
+                            >
+                                <Show
+                                    when={!b().ohlcFilled}
+                                    fallback={
+                                        <span class="chart-hint">{tt('legend.closeOnly')}</span>
+                                    }
+                                >
+                                    {field(tt('chart.open'), price(b().open))}
+                                    {field(tt('chart.high'), price(b().high))}
+                                    {field(tt('chart.low'), price(b().low))}
+                                </Show>
+                                {field(tt('chart.close'), price(b().close))}
+                                <Show when={change() !== null}>
+                                    <span class={`field-value ${change()! < 0 ? 'down' : 'up'}`}>
+                                        {`${change()! > 0 ? '+' : ''}${price(change()!)}%`}
+                                    </span>
+                                </Show>
+                                <Show
+                                    when={
+                                        b().raw.close !== null &&
+                                        Math.abs(b().raw.close! - b().close) > 1e-9
+                                    }
+                                >
+                                    {field(tt('legend.rawClose'), price(b().raw.close!), '')}
+                                </Show>
+                                <Show when={b().volume !== undefined}>
+                                    {field(
+                                        tt('legend.volume'),
+                                        formatNumber(b().volume!, props.locale, { compact: true }),
+                                        '',
+                                    )}
+                                </Show>
+                            </span>
+                        </>
+                    )}
+                </Show>
+            </div>
+            <For each={props.readout.quick}>
+                {(row) => (
+                    <div class="legend-row">
+                        <span
+                            class="legend-swatch"
+                            style={{ background: row.values[0]?.color ?? 'transparent' }}
+                        />
+                        <span class="legend-name">{name(row.id)}</span>
+                        <For each={row.values}>
+                            {(each) => (
+                                <span class="legend-value" style={{ color: each.color }}>
+                                    {value(each.value)}
+                                </span>
+                            )}
+                        </For>
+                        <button
+                            type="button"
+                            class="legend-button danger"
+                            title={tt('legend.remove')}
+                            aria-label={`${tt('legend.remove')} ${name(row.id)}`}
+                            onClick={() => props.onRemoveQuick(row.id)}
+                        >
+                            <span aria-hidden="true">×</span>
+                        </button>
+                    </div>
+                )}
+            </For>
+        </div>
+    );
+}

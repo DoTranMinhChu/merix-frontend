@@ -1,27 +1,41 @@
 /**
- * Một ô của lưới: khung có sẵn chiều cao để `mountChartCell` gắn engine, và dòng trạng thái khi ô
- * đang tải, chưa có dữ liệu giá hay lỗi. Dựa trên broker_intelligence `components/ChartPanel.tsx`
- * (`750b1eb`), chỉ phần 1b; phần engine nằm trong `chartCell.ts`.
+ * Một ô của lưới: khung có sẵn chiều cao để `mountChartCell` gắn engine, chú giải, thanh mốc thời
+ * gian, nút phóng to, và dòng trạng thái khi ô đang tải, chưa có dữ liệu giá hay lỗi. Dựa trên
+ * broker_intelligence `components/ChartPanel.tsx` (`750b1eb`), chỉ phần 1b; phần engine nằm trong
+ * `chartCell.ts`. Con trỏ và khoảng thời gian liên kết đi qua `ChartLink`, theo thời gian nến.
  */
-import { createEffect, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
+import { createEffect, createSignal, onCleanup, onMount, Show, type JSX } from 'solid-js';
 import { useTranslations, type Locale } from '@core/i18n';
 import { statusText } from '../assetChart';
-import { mountChartCell, type CellState, type CellStatus } from '../chartCell';
+import {
+    mountChartCell,
+    type CellReadout,
+    type CellState,
+    type CellStatus,
+    type ChartCell as Cell,
+} from '../chartCell';
+import { terminalT } from '../i18n';
+import type { WorkspaceActions } from '../state/workspace';
 import type { ChartLink } from '../workspace/link';
-import type { ChartSlot, SyncState } from '../workspace/storage';
+import type { ChartSlot, RangeId, SyncState } from '../workspace/storage';
+import { Legend } from './Legend';
+import { RangeBar } from './RangeBar';
 
 export interface ChartCellProps {
     index: number;
     slot: ChartSlot;
     active: boolean;
+    /** Nút phóng to hay thu về; không có khi lưới chỉ một ô. */
+    zoom?: 'maximize' | 'restore';
     link: ChartLink;
     sync: SyncState;
     locale: Locale;
-    onFocus(): void;
+    actions: WorkspaceActions;
     children?: JSX.Element;
 }
 
 const KEYS = ['symbol', 'timeframe', 'seriesType', 'range'] as const;
+const NO_READOUT: CellReadout = { bar: null, prevClose: null, quick: [] };
 
 /** Bản chụp thuần: store sửa ô tại chỗ, nên phải giữ giá trị chứ không giữ tham chiếu. */
 const snapshot = (slot: ChartSlot): CellState => ({
@@ -34,15 +48,68 @@ const snapshot = (slot: ChartSlot): CellState => ({
 
 export function ChartCell(props: ChartCellProps): JSX.Element {
     const t = useTranslations(props.locale);
+    const tt = terminalT(props.locale);
     const [status, setStatus] = createSignal<CellStatus>({ kind: 'loading' });
+    const [readout, setReadout] = createSignal<CellReadout>(NO_READOUT);
     let host: HTMLDivElement | undefined;
+    let cell: Cell | undefined;
+    let prev = snapshot(props.slot);
 
     onMount(() => {
-        let prev = snapshot(props.slot);
-        const cell = mountChartCell(host!, { state: prev, locale: props.locale });
-        const offStatus = cell.onStatus(setStatus);
-        // Đồng bộ con trỏ và khoảng thời gian qua `props.link` là việc của task 8;
-        // `cell.setVisibleTimeRange` đã kẹp một khoảng nằm ngoài nến của chính ô.
+        const c = mountChartCell(host!, { state: prev, locale: props.locale });
+        cell = c;
+        // Nến chú giải đọc: dưới con trỏ của chính ô, không thì dưới con trỏ liên kết, không thì nến cuối.
+        let own: number | null = null;
+        let linked: number | null = null;
+        const refresh = () => setReadout(c.readout(own ?? linked));
+        // Đang áp dụng con trỏ hay khoảng của ô khác: engine báo lại ngay, và lời báo ấy không
+        // được phát đi lần nữa, kẻo hai ô đẩy qua đẩy lại.
+        let applying = false;
+        const apply = (fn: () => void) => {
+            applying = true;
+            try {
+                fn();
+            } finally {
+                applying = false;
+            }
+        };
+
+        const offs = [
+            c.onStatus((s) => {
+                setStatus(s);
+                refresh();
+            }),
+            c.onCrosshair((time, index) => {
+                own = index;
+                refresh();
+                if (props.sync.crosshair && !applying)
+                    props.link.publishCrosshair({ source: props.index, time });
+            }),
+            props.link.onCrosshair(({ source, time }) => {
+                if (source === props.index || !props.sync.crosshair) return;
+                apply(() => c.showLinkedCrosshair(time));
+                // Nến cuối có `time <= mốc` của chính ô: hai mã có thể khác ngày giao dịch.
+                const i = time === null ? -1 : c.chart.bars().findLastIndex((b) => b.time <= time);
+                linked = i < 0 ? null : i;
+                refresh();
+            }),
+            c.onVisibleRange(({ from, to }) => {
+                if (props.sync.timeRange && !applying)
+                    props.link.publishRange({ source: props.index, from, to });
+            }),
+            // `setVisibleTimeRange` kẹp khoảng nằm ngoài nến của chính ô về nến đầu hay nến cuối.
+            props.link.onRange(({ source, from, to }) => {
+                if (source !== props.index && props.sync.timeRange)
+                    apply(() => c.setVisibleTimeRange({ from, to }));
+            }),
+        ];
+        // Tắt liên kết con trỏ thì xoá đường con trỏ của ô khác còn để lại.
+        createEffect(() => {
+            if (props.sync.crosshair) return;
+            linked = null;
+            c.showLinkedCrosshair(null);
+            refresh();
+        });
         createEffect(() => {
             const next = snapshot(props.slot);
             const patch: Partial<CellState> = Object.fromEntries(
@@ -51,13 +118,29 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             if (next.quick.join() !== prev.quick.join())
                 Object.assign(patch, { quick: next.quick });
             prev = next;
-            if (Object.keys(patch).length > 0) void cell.setState(patch);
+            if (Object.keys(patch).length === 0) return;
+            void c.setState(patch);
+            // Chỉ báo được gắn ngay trong `setState`: chú giải đọc lại để có dòng mới.
+            refresh();
         });
         onCleanup(() => {
-            offStatus();
-            cell.destroy();
+            for (const off of offs) off();
+            c.destroy();
         });
     });
+
+    const onRange = (range: RangeId) => {
+        // Áp dụng thẳng (bấm lại mốc đang chọn vẫn đặt lại khung), rồi báo store; hiệu ứng trên
+        // không áp dụng lần hai.
+        prev = { ...prev, range };
+        props.actions.setSlot(props.index, { range });
+        return cell?.setState({ range }) ?? Promise.resolve();
+    };
+    const toggleMaximize = () => props.actions.toggleMaximize(props.index);
+    const ready = () => {
+        const s = status();
+        return s.kind === 'ready' ? s : null;
+    };
 
     return (
         <section
@@ -66,13 +149,43 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             data-slot={props.index}
             data-symbol={props.slot.symbol}
             data-active={props.active ? 'true' : 'false'}
-            data-ready={status().kind === 'ready' ? 'true' : undefined}
+            data-ready={ready() ? 'true' : undefined}
             aria-label={props.slot.symbol}
-            onPointerDown={() => props.onFocus()}
-            onFocusIn={() => props.onFocus()}
+            onPointerDown={() => props.actions.focusSlot(props.index)}
+            onFocusIn={() => props.actions.focusSlot(props.index)}
         >
             {props.children}
             <div class="chart-host" ref={(el) => (host = el)} />
+            {/* Bấm đúp lên thanh tiêu đề (chú giải) phóng to ô, như BI; nút trong đó thì không. */}
+            <div
+                class="chart-overlay"
+                onDblClick={(e) => {
+                    if (props.zoom && !(e.target as Element).closest('button')) toggleMaximize();
+                }}
+            >
+                <Legend
+                    readout={readout()}
+                    symbol={props.slot.symbol}
+                    timeframe={props.slot.timeframe}
+                    unit={ready()?.unit ?? null}
+                    locale={props.locale}
+                    onRemoveQuick={(id) => props.actions.toggleQuick(props.index, id)}
+                />
+            </div>
+            <Show when={props.zoom}>
+                {(zoom) => (
+                    <button
+                        type="button"
+                        class="chart-maximize"
+                        title={tt(`layout.${zoom()}`)}
+                        aria-label={tt(`layout.${zoom()}`)}
+                        onClick={toggleMaximize}
+                    >
+                        <span aria-hidden="true">{zoom() === 'restore' ? '⤡' : '⤢'}</span>
+                    </button>
+                )}
+            </Show>
+            <RangeBar range={props.slot.range} locale={props.locale} onRange={onRange} />
             {/* Vùng thông báo luôn có mặt để trình đọc màn hình nghe được lần đổi; `ready` thì rỗng. */}
             <p class="cell-status" role="status">
                 {statusText(t, status())}

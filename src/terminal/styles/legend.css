@@ -1,0 +1,224 @@
+/*
+ * Chú giải, nút phóng to và thanh mốc của một ô, từ mục "chart panel" (phần legend) và "ranges"
+ * của broker_intelligence `styles.css` (`750b1eb`), đổi biến sang token MERIX. Chỉ phần 1b.
+ */
+
+/* Chú giải nổi trên góc trái khung giá. Chỉ các dòng nhận con trỏ: chỗ trống bên cạnh vẫn kéo
+   được biểu đồ. Chừa bên phải cho trục giá và nút phóng to. */
+.chart-overlay {
+    position: absolute;
+    top: 6px;
+    left: 8px;
+    right: 96px;
+    z-index: 4;
+    pointer-events: none;
+}
+
+.chart-legend {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+}
+
+.chart-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    padding: 0 4px;
+    border-radius: 4px;
+    pointer-events: auto;
+    user-select: none;
+}
+
+.chart-symbol {
+    font-weight: 600;
+    color: var(--color-ink);
+}
+
+.chart-meta {
+    color: var(--color-ink);
+}
+
+.legend-sep,
+.chart-hint {
+    color: var(--color-muted);
+}
+
+.chart-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    margin-left: 6px;
+    font-variant-numeric: tabular-nums;
+}
+
+.field {
+    display: inline-flex;
+    gap: 2px;
+}
+
+.field-label {
+    color: var(--color-muted);
+}
+
+.field-value {
+    color: var(--color-ink);
+}
+
+.field-value.up {
+    color: var(--color-up);
+}
+
+.field-value.down {
+    color: var(--color-notup);
+}
+
+.legend-row {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    height: 22px;
+    padding: 0 4px;
+    color: var(--color-muted);
+    border: 1px solid transparent;
+    border-radius: 4px;
+    pointer-events: auto;
+}
+
+/* Chỉ dưới chuột: ngón tay chạm để lại :hover dính trên dòng. */
+@media (hover: hover) {
+    .legend-row:hover {
+        border-color: var(--color-line);
+        background: color-mix(in srgb, var(--color-panel) 85%, transparent);
+    }
+}
+
+.legend-swatch {
+    width: 10px;
+    height: 2px;
+    border-radius: 1px;
+}
+
+.legend-name {
+    color: var(--color-ink);
+}
+
+.legend-value {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Nút gỡ ẩn tới khi rê, chạm hay đưa tiêu điểm vào dòng; cảm ứng thì luôn hiện. */
+.legend-button {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    color: var(--color-ink);
+    background: transparent;
+    border: 0;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.legend-button:hover {
+    background: var(--color-line);
+}
+
+.legend-button.danger:hover {
+    color: var(--color-notup);
+}
+
+@media (hover: hover) {
+    .legend-row .legend-button {
+        opacity: 0;
+    }
+
+    .legend-row:hover .legend-button,
+    .legend-row:focus-within .legend-button {
+        opacity: 1;
+    }
+}
+
+/* Nút phóng to ở góc phải, trước trục giá; như BI chỉ hiện khi rê lên ô (cảm ứng: luôn hiện). */
+.chart-maximize {
+    position: absolute;
+    top: 4px;
+    right: 68px;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    color: var(--color-muted);
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.chart-maximize:hover {
+    background: var(--color-line);
+    color: var(--color-ink);
+}
+
+@media (hover: hover) {
+    .chart-maximize {
+        opacity: 0;
+    }
+
+    .chart-cell:hover .chart-maximize,
+    .chart-maximize:focus-visible {
+        opacity: 1;
+    }
+}
+
+/* Thanh mốc dưới mỗi ô, như thanh dưới của TradingView; cuộn ngang khi ô hẹp. */
+.range-bar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
+    height: 28px;
+    padding: 0 4px;
+    border-top: 1px solid var(--color-line);
+    background: var(--color-panel);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.range-bar::-webkit-scrollbar {
+    display: none;
+}
+
+.range-preset {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    height: 22px;
+    min-width: 26px;
+    padding: 0 6px;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    color: var(--color-ink);
+    font: inherit;
+    cursor: pointer;
+}
+
+.range-preset:hover:not(:disabled) {
+    background: var(--color-line);
+}
+
+.range-preset.on {
+    color: var(--color-accent);
+}
+
+.range-preset:disabled {
+    cursor: progress;
+    opacity: 0.6;
+}

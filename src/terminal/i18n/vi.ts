@@ -42,6 +42,11 @@ export const vi = {
     'sync.crosshair': 'Chữ thập',
     'sync.timeRange': 'Khoảng thời gian',
 
+    'chart.open': 'M',
+    'chart.high': 'C',
+    'chart.low': 'T',
+    'chart.close': 'Đ',
+
     'legend.closeOnly': 'Chỉ giá đóng cửa',
     'legend.rawClose': 'Đóng cửa gốc',
     'legend.remove': 'Gỡ bỏ',
