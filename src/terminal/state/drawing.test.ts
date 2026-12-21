@@ -236,6 +236,32 @@ describe('createDrawingStore', () => {
         expect(a.drawings.all().map((d) => d.id)).toEqual(['d-1']);
     });
 
+    it('selectMany selects exactly those drawings, only when ready', () => {
+        const { store, a } = setup();
+        a.drawings.replaceAll([line('d-1'), line('d-2'), line('d-3')]);
+        store.actions.select('d-2', 'replace');
+        store.actions.selectMany(['d-3', 'd-1']);
+        expect([...a.drawings.selectedIds()].sort()).toEqual(['d-1', 'd-3']);
+        a.binding.set('loading');
+        store.actions.selectMany(['d-2']);
+        expect([...a.drawings.selectedIds()].sort()).toEqual(['d-1', 'd-3']);
+    });
+
+    it('the highlight goes off on the cell that lit it, also when the active cell changes', () => {
+        const { store, a, b } = setup();
+        a.drawings.replaceAll([line('d-1')]);
+        b.drawings.replaceAll([line('d-2')]);
+        store.actions.highlight('d-1');
+        expect(a.drawings.highlightedId()).toBe('d-1');
+        store.actions.activateOn(1);
+        expect(a.drawings.highlightedId()).toBeNull();
+        store.actions.highlight('d-2');
+        store.actions.activateOn(0);
+        // Rời hàng sau khi ô đổi: lần tắt tới đúng ô đã sáng.
+        store.actions.highlight(null);
+        expect(b.drawings.highlightedId()).toBeNull();
+    });
+
     it('clear all can be undone from the notice', () => {
         const { store, notify, a } = setup();
         a.drawings.replaceAll([line('d-1'), line('d-2')]);

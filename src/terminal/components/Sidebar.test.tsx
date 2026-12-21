@@ -51,6 +51,9 @@ afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    // Ca hỏng giữa chừng không để cờ lại cho ca sau.
+    treeLoads.fail = false;
+    treeLoads.count = 0;
 });
 
 function setup(mode: () => LayoutMode, initial: Partial<TerminalWorkspace> = {}) {
@@ -103,13 +106,14 @@ describe('Sidebar', () => {
     // Chạy trước ca nạp được: module đã nạp xong thì import sau không hỏng nữa.
     it('objects page that fails to load goes back to the watchlist with a notice', async () => {
         treeLoads.fail = true;
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
         const { notices } = setup(() => 'desktop');
         fireEvent.click(page('Cây đối tượng'));
         await vi.waitFor(() => expect(document.querySelector('.watchlist')).toBeTruthy());
         expect(savedSidebar()).toMatchObject({ page: 'watchlist', collapsed: false });
         expect(notices.list().map((n) => n.key)).toEqual(['panel.loadFailed']);
-        treeLoads.fail = false;
-        treeLoads.count = 0;
+        // Lỗi thật được in ra để còn lần nguyên do.
+        expect(logged).toHaveBeenCalled();
     });
 
     it('objects page is lazy', async () => {

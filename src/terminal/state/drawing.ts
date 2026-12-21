@@ -84,6 +84,8 @@ export interface DrawingActions {
     toggleHideAll(): void;
     toggleFavourite(kind: DrawingKind): void;
     select(id: string, mode: 'replace' | 'toggle' | 'range'): void;
+    /** Chọn đúng các hình này, bỏ các hình khác (dải Shift của cây đối tượng, theo thứ tự hiển thị). */
+    selectMany(ids: readonly string[]): void;
     update(id: string, patch: DrawingPatch): void;
     /** Sửa nhiều hình (cả nhóm) trong một bước hoàn tác. */
     updateMany(ids: readonly string[], patch: DrawingPatch): void;
@@ -213,9 +215,13 @@ export function createDrawingStore(deps: {
         });
 
     let measureOff: (() => void) | undefined;
+    /** Engine đang làm sáng một hình cho cây đối tượng. */
+    let lit: IDrawings | undefined;
     function follow(): void {
-        // Bảng thuộc tính thuộc về ô đang chọn: sang ô khác thì đóng.
+        // Bảng thuộc tính và hình đang sáng thuộc về ô đang chọn: sang ô khác thì đóng, tắt.
         setView('propertiesId', null);
+        lit?.highlight(null);
+        lit = undefined;
         applyTool();
         measureOff?.();
         measureOff = entry()?.cell.chart.subscribeMeasure((m) => setView('measure', m));
@@ -337,6 +343,10 @@ export function createDrawingStore(deps: {
                 d.selectWithin((x) => span.has(x.id));
             });
         },
+        selectMany(ids) {
+            const set = new Set(ids);
+            edit((d) => d.selectWithin((x) => set.has(x.id)));
+        },
         update: (id, patch) => void edit((d) => d.update(id, patch)),
         updateMany: (ids, patch) => void edit((d) => d.updateMany(ids, patch)),
         setLevels: (id, levels) => void edit((d) => d.setLevels(id, levels)),
@@ -366,8 +376,12 @@ export function createDrawingStore(deps: {
             schedule();
         },
         openProperties: (id) => setView('propertiesId', id),
-        // Không sửa hình nên không cần `ready`.
-        highlight: (id) => entry()?.drawings.highlight(id),
+        // Không sửa hình nên không cần `ready`. Tắt ở đúng engine đã sáng, dù ô đang chọn đã đổi.
+        highlight(id) {
+            lit?.highlight(null);
+            lit = id === null ? undefined : entry()?.drawings;
+            lit?.highlight(id);
+        },
         run(command) {
             if (typeof command === 'object') {
                 if (!editable()) return false;

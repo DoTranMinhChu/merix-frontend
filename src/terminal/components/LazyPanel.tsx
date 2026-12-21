@@ -15,8 +15,9 @@ export function LazyPanel(props: {
 }): JSX.Element {
     return (
         <ErrorBoundary
-            // Có tham số thì Solid (bản dev) không in lỗi ra console: thông báo đã nói thay.
-            fallback={(_error) => {
+            fallback={(error: unknown) => {
+                // Mọi lỗi dựng bảng tới đây, không chỉ chunk hỏng: in ra để còn lần được nguyên do.
+                console.error(error);
                 // Sau lượt cập nhật đang chạy: `onFail` gỡ chính khung này.
                 queueMicrotask(() => {
                     props.onFail();

@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-lib
 import { Show, createSignal } from 'solid-js';
 import type { Drawing } from '@merix/chart';
 import type { ChartCell } from '../../chartCell';
-import type { CellDrawings } from '../../drawings/bind';
+import type { CellDrawings, CellDrawingState } from '../../drawings/bind';
 import { fakeDrawings } from '../../drawings/fakeDrawings';
 import { drawingLabel } from '../../drawings/label';
 import { terminalT } from '../../i18n';
@@ -42,11 +42,16 @@ const shape = (id: string, extra: Partial<Drawing> = {}): Drawing => ({
 });
 
 /** Một ô sẵn sàng với các hình cho sẵn (phần tử cuối nằm trên cùng), cây gắn trong một `Show`. */
-function setup(initial: readonly Drawing[]) {
+function setup(initial: readonly Drawing[], state: CellDrawingState = 'ready') {
     const drawings = fakeDrawings(initial);
+    let current = state;
+    const listeners = new Set<(s: CellDrawingState) => void>();
     const binding: CellDrawings = {
-        state: () => 'ready',
-        onState: () => () => {},
+        state: () => current,
+        onState(cb) {
+            listeners.add(cb);
+            return () => void listeners.delete(cb);
+        },
         setSymbol: () => {},
         flush: () => {},
         destroy: () => {},
@@ -59,6 +64,7 @@ function setup(initial: readonly Drawing[]) {
         },
     } as unknown as ChartCell;
     const [shown, setShown] = createSignal(true);
+    const [timeframe, setTimeframe] = createSignal('1D');
     let store!: ReturnType<typeof createDrawingStore>;
     render(() => {
         const workspace = createWorkspaceStore({
@@ -70,15 +76,20 @@ function setup(initial: readonly Drawing[]) {
         store.register(0, cell, binding);
         return (
             <Show when={shown()}>
-                <ObjectTree store={store} t={t} locale="vi" timeframe="1D" />
+                <ObjectTree store={store} t={t} locale="vi" timeframe={timeframe()} />
             </Show>
         );
     });
-    return { drawings, store, hide: () => setShown(false) };
+    const setState = (next: CellDrawingState) => {
+        current = next;
+        for (const cb of listeners) cb(next);
+    };
+    return { drawings, store, setState, setTimeframe, hide: () => setShown(false) };
 }
 
 const options = () => screen.getAllByRole('option');
-const option = (name: string) => screen.getByRole('option', { name: new RegExp(name) });
+// Tên chính xác: tên của hàng không được gộp nhãn các nút trong hàng.
+const option = (name: string) => screen.getByRole('option', { name });
 const ids = () => options().map((o) => o.dataset.id);
 const selected = () => options().filter((o) => o.getAttribute('aria-selected') === 'true');
 
@@ -120,10 +131,14 @@ describe('ObjectTree', () => {
         await settle();
         expect(s.drawings.selectedIds()).toEqual(['a']);
 
-        // Shift: từ hình chọn sau cùng (a) tới d, theo thứ tự danh sách.
+        // Shift: từ hàng neo (lần bấm Cmd sau cùng, c) tới d, theo thứ tự danh sách.
         fireEvent.click(options()[0]!, { shiftKey: true });
         await settle();
-        expect(selected().map((o) => o.dataset.id)).toEqual(['d', 'c', 'b', 'a']);
+        expect(selected().map((o) => o.dataset.id)).toEqual(['d', 'c']);
+        // Neo đứng yên qua các lần Shift.
+        fireEvent.click(options()[3]!, { shiftKey: true });
+        await settle();
+        expect(selected().map((o) => o.dataset.id)).toEqual(['c', 'b', 'a']);
 
         // Space thêm bớt hàng đang có tiêu điểm.
         fireEvent.click(options()[0]!);
@@ -131,6 +146,43 @@ describe('ObjectTree', () => {
         fireEvent.keyDown(options()[2]!, { key: ' ' });
         await settle();
         expect(selected().map((o) => o.dataset.id)).toEqual(['d', 'b']);
+    });
+
+    it('shift-click follows the order shown and keeps groups whole', async () => {
+        // Thứ tự vẽ từ dưới lên: x, a(g1), c, b(g1), y. Hiện: y, [Nhóm], b, a, c, x.
+        const s = setup([
+            shape('x'),
+            shape('a', { groupId: 'g1' }),
+            shape('c'),
+            shape('b', { groupId: 'g1' }),
+            shape('y'),
+        ]);
+        await settle();
+        expect(ids()).toEqual(['y', 'group:g1', 'b', 'a', 'c', 'x']);
+        const row = (id: string) => options().find((o) => o.dataset.id === id)!;
+        const shown = () => selected().map((o) => o.dataset.id);
+
+        fireEvent.click(row('y'));
+        fireEvent.click(row('a'), { shiftKey: true });
+        await settle();
+        // Không có c, dù trong thứ tự vẽ c nằm giữa b và a.
+        expect(shown()).toEqual(['y', 'group:g1', 'b', 'a']);
+        expect([...s.drawings.selectedIds()].sort()).toEqual(['a', 'b', 'y']);
+
+        // Dải chạm một thành viên thì lấy cả nhóm, không tách a khỏi b.
+        fireEvent.click(row('c'));
+        fireEvent.click(row('x'), { shiftKey: true });
+        await settle();
+        expect(shown()).toEqual(['c', 'x']);
+        fireEvent.click(row('a'), { shiftKey: true });
+        await settle();
+        expect(shown()).toEqual(['group:g1', 'b', 'a', 'c']);
+
+        // Shift+bấm hàng tiêu đề cũng là một dải.
+        fireEvent.click(row('x'));
+        fireEvent.click(row('group:g1'), { shiftKey: true });
+        await settle();
+        expect(shown()).toEqual(['group:g1', 'b', 'a', 'c', 'x']);
     });
 
     it('group rows gather members and ungroup', async () => {
@@ -142,7 +194,7 @@ describe('ObjectTree', () => {
         await settle();
         // Hàng tiêu đề nằm ở chỗ của thành viên trên cùng, mọi thành viên ngay dưới nó.
         expect(ids()).toEqual(['group:g-1', 'b', 'a', 'c']);
-        const head = option(t('objects.group', { count: 2 }).replace(/[()]/g, '\\$&'));
+        const head = option(t('objects.group', { count: 2 }));
         expect(head.dataset.id).toBe('group:g-1');
 
         fireEvent.click(head);
@@ -278,7 +330,11 @@ describe('ObjectTree', () => {
     });
 
     it('elsewhere rows are marked', async () => {
-        setup([shape('a', { timeframes: ['1W'] }), shape('b', { timeframes: ['1D'] }), shape('c')]);
+        const s = setup([
+            shape('a', { timeframes: ['1W'] }),
+            shape('b', { timeframes: ['1D'] }),
+            shape('c'),
+        ]);
         await settle();
         const [c, b, a] = options();
         expect(a!.classList.contains('is-elsewhere')).toBe(true);
@@ -287,5 +343,104 @@ describe('ObjectTree', () => {
             expect(row.classList.contains('is-elsewhere')).toBe(false);
             expect(row.hasAttribute('aria-description')).toBe(false);
         }
+        // Đổi khung của ô: dấu đi theo ngay, không cần store làm mới.
+        s.setTimeframe('1W');
+        expect(a!.classList.contains('is-elsewhere')).toBe(false);
+        expect(b!.classList.contains('is-elsewhere')).toBe(true);
+    });
+
+    it('row names are the drawing names only', async () => {
+        setup([shape('a', { name: 'Hỗ trợ', groupId: 'g1' }), shape('b', { groupId: 'g1' })]);
+        await settle();
+        expect(option('Hỗ trợ').dataset.id).toBe('a');
+        expect(option(drawingLabel(shape('b'), 'vi')).dataset.id).toBe('b');
+        expect(option(t('objects.group', { count: 2 })).dataset.id).toBe('group:g1');
+        // Tên đặt thẳng trên hàng: không tính từ nội dung (gồm nhãn các nút "Khoá …", "Xoá …").
+        expect(options().map((o) => o.getAttribute('aria-label'))).toEqual([
+            t('objects.group', { count: 2 }),
+            drawingLabel(shape('b'), 'vi'),
+            'Hỗ trợ',
+        ]);
+    });
+
+    it('the delete button moves focus to the next row, the last row to the empty text', async () => {
+        setup([shape('a', { name: 'A' }), shape('b', { name: 'B' })]);
+        await settle();
+        // Phím Tab tới nút xoá của hàng đang giữ tiêu điểm rồi bấm.
+        option('B').focus();
+        within(option('B'))
+            .getByRole('button', { name: `${t('objects.remove')} B` })
+            .click();
+        await settle();
+        expect(document.activeElement).toBe(option('A'));
+        within(option('A'))
+            .getByRole('button', { name: `${t('objects.remove')} A` })
+            .click();
+        await settle();
+        const empty = screen.getByText(t('objects.empty'));
+        expect(document.activeElement).toBe(empty);
+    });
+
+    it('ungroup focuses the first member; an emptied group gives focus to the row above', async () => {
+        // Hiện: [Nhóm g2], q, p, x, y, [Nhóm g], b.
+        setup([
+            shape('b', { name: 'B', groupId: 'g' }),
+            shape('y', { name: 'Y' }),
+            shape('x', { name: 'X' }),
+            shape('p', { name: 'P', groupId: 'g2' }),
+            shape('q', { name: 'Q', groupId: 'g2' }),
+        ]);
+        await settle();
+        expect(ids()).toEqual(['group:g2', 'q', 'p', 'x', 'y', 'group:g', 'b']);
+        within(options()[0]!)
+            .getByRole('button', { name: t('menu.ungroup') })
+            .click();
+        await settle();
+        expect(ids()).toEqual(['q', 'p', 'x', 'y', 'group:g', 'b']);
+        expect((document.activeElement as HTMLElement).dataset.id).toBe('q');
+
+        // Xoá thành viên cuối của nhóm g: hàng tiêu đề cũng mất, tiêu điểm lên y chứ không về đầu.
+        option('B').focus();
+        fireEvent.keyDown(option('B'), { key: 'Delete' });
+        await settle();
+        expect((document.activeElement as HTMLElement).dataset.id).toBe('y');
+    });
+
+    it('Home and End go to the first and last rows', async () => {
+        setup([shape('a'), shape('b'), shape('c')]);
+        await settle();
+        options()[1]!.focus();
+        fireEvent.keyDown(options()[1]!, { key: 'End' });
+        expect((document.activeElement as HTMLElement).dataset.id).toBe('a');
+        fireEvent.keyDown(document.activeElement!, { key: 'Home' });
+        expect((document.activeElement as HTMLElement).dataset.id).toBe('c');
+    });
+
+    it('a cell that is not ready turns the row controls off and F2 opens nothing', async () => {
+        const s = setup([shape('a')], 'loading');
+        await settle();
+        const row = options()[0]!;
+        for (const button of within(row).getAllByRole('button'))
+            expect((button as HTMLButtonElement).disabled).toBe(true);
+        fireEvent.keyDown(row, { key: 'F2' });
+        expect(screen.queryByRole('textbox')).toBeNull();
+        s.setState('ready');
+        await settle();
+        expect(
+            within(row)
+                .getAllByRole('button')
+                .some((b) => (b as HTMLButtonElement).disabled),
+        ).toBe(false);
+    });
+
+    it('a click in the rename field does not select the row', async () => {
+        const s = setup([shape('a', { name: 'A' }), shape('b', { name: 'B' })]);
+        await settle();
+        fireEvent.click(option('B'));
+        await settle();
+        fireEvent.keyDown(option('A'), { key: 'F2' });
+        fireEvent.click(screen.getByRole('textbox'));
+        await settle();
+        expect(s.drawings.selectedIds()).toEqual(['b']);
     });
 });

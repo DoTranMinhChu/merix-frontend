@@ -2,15 +2,18 @@
  * Cây đối tượng: trang `objects` của thanh bên, luôn nạp chậm. Dựa trên broker_intelligence
  * `frontend/src/components/ObjectTree.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, chỉ phần hình
  * vẽ (chỉ báo để kế hoạch 1d, không có so sánh mã), thêm hàng tiêu đề nhóm, danh sách là `listbox`
- * nhiều lựa chọn có phím (↑/↓, Space, Delete, F2, Alt+↑/↓), và hàng của hình không thuộc khung đang
- * xem được đánh dấu.
+ * nhiều lựa chọn có phím (↑/↓, Home/End, Space, Delete, F2, Alt+↑/↓), và hàng của hình không thuộc
+ * khung đang xem được đánh dấu.
  *
  * - Hàng theo thứ tự vẽ, trên cùng trước. Hình cùng `groupId` nằm ngay dưới một hàng tiêu đề, đặt ở
  *   chỗ thành viên trên cùng.
  * - Mọi thay đổi đi qua `actions` của store (kiểm `ready`, khoá). Hàng giữ khoá theo id (chuỗi), nên
- *   sửa một hình không dựng lại hàng và tiêu điểm không rơi.
+ *   sửa một hình không dựng lại hàng và tiêu điểm không rơi. Hàng mất đi (xoá, bỏ nhóm) thì tiêu điểm
+ *   sang hàng gần nhất còn lại, hết hàng thì sang dòng "chưa có gì".
  * - Roving tabindex: một hàng trong thứ tự Tab; các nút của hàng đó (khoá, ẩn, xoá, bỏ nhóm) nằm ngay
- *   sau nó, nút của hàng khác thì không.
+ *   sau nó, nút của hàng khác thì không. Tên truy cập của hàng chỉ là tên hình (`aria-label`).
+ * - Shift+bấm chọn dải theo thứ tự đang hiện (như `rangeTo` của BI), từ hàng neo của cây; nhóm trong
+ *   dải được chọn trọn.
  */
 import { createMemo, createSignal, For, onCleanup, Show, untrack, type JSX } from 'solid-js';
 import type { Drawing } from '@merix/chart';
@@ -26,6 +29,7 @@ const GROUP = 'group:';
 type Mode = 'replace' | 'toggle' | 'range';
 const modeOf = (e: MouseEvent): Mode =>
     e.shiftKey ? 'range' : e.ctrlKey || e.metaKey ? 'toggle' : 'replace';
+const inRename = (e: Event) => (e.target as Element).closest('.object-rename') !== null;
 
 export interface ObjectTreeProps {
     store: DrawingStore;
@@ -53,8 +57,11 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
         return out;
     });
     const isSelected = (id: string) => view.selectedIds.includes(id);
+    // Tài liệu của ô chưa sửa được (đang tải, đang tính lại giá, hỏng): nút tắt, F2 không mở ô tên.
+    const live = () => view.docState === 'ready';
 
     const rows = new Map<string, HTMLElement>();
+    let empty: HTMLElement | undefined;
     const [current, setCurrent] = createSignal<string | null>(null);
     const tabbable = () => {
         const c = current();
@@ -67,20 +74,50 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
     };
     // Sau lượt `refresh` của store (cũng xếp hàng bằng microtask, và xếp trước): hàng đã ở chỗ mới.
     const later = (fn: () => void) => queueMicrotask(fn);
+    /** Hàng `list[at]` vừa mất: tiêu điểm sang hàng sau gần nhất còn lại, không có thì hàng trước. */
+    const refocus = (list: readonly string[], at: number) =>
+        later(() => {
+            const alive = keys();
+            const next = [...list.slice(at + 1), ...list.slice(0, at).reverse()].find((k) =>
+                alive.includes(k),
+            );
+            if (next !== undefined) focusKey(next);
+            else empty?.focus();
+        });
+    const removeRow = (id: string) => {
+        const list = keys();
+        // Hình khoá: store từ chối, tiêu điểm ở yên.
+        if (actions.remove(id)) refocus(list, list.indexOf(id));
+    };
 
     // Hàng bị gỡ khi còn dưới con trỏ thì không bao giờ báo "rời": tắt sáng khi cây bị gỡ (BI M-5).
     onCleanup(() => actions.highlight(null));
 
+    /** Các hình một hàng đại diện: cả nhóm với hàng tiêu đề hay thành viên, không thì chính nó. */
+    const idsOf = (key: string): string[] => {
+        const groupId = key.startsWith(GROUP) ? key.slice(GROUP.length) : byId().get(key)?.groupId;
+        return groupId === undefined ? [key] : members(groupId).map((m) => m.id);
+    };
+    // Hàng neo của dải Shift: đặt ở lần bấm thường, Ctrl hay Space; dải không dời nó.
+    let anchor: string | null = null;
     const select = (key: string, mode: Mode) => {
-        if (key.startsWith(GROUP)) {
-            const first = members(key.slice(GROUP.length))[0];
-            // Engine chọn một thành viên là chọn cả nhóm.
-            if (first) actions.select(first.id, mode === 'toggle' ? 'toggle' : 'replace');
-        } else actions.select(key, mode);
+        const list = keys();
+        const from = anchor === null ? -1 : list.indexOf(anchor);
+        if (mode === 'range' && from >= 0) {
+            const to = list.indexOf(key);
+            const run = list.slice(Math.min(from, to), Math.max(from, to) + 1);
+            actions.selectMany([...new Set(run.flatMap(idsOf))]);
+            return;
+        }
+        anchor = key;
+        const id = idsOf(key)[0];
+        // Engine chọn một thành viên là chọn cả nhóm.
+        if (id !== undefined) actions.select(id, mode === 'toggle' ? 'toggle' : 'replace');
     };
 
     const [renaming, setRenaming] = createSignal<string | null>(null);
     const startRename = (id: string) => {
+        if (!live()) return;
         setRenaming(id);
         const input = rows.get(id)?.querySelector('input');
         input?.focus();
@@ -108,13 +145,11 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                 else actions.sendToBack(id);
                 later(() => focusKey(id));
             } else return;
-        } else if (e.key === ' ') select(key, 'toggle');
-        else if (e.key === 'Delete' && id !== null) {
-            const next = list[at + 1] ?? list[at - 1];
-            // Hình khoá: store từ chối, tiêu điểm ở yên.
-            if (actions.remove(id))
-                later(() => focusKey(keys().includes(next!) ? next : keys()[0]));
-        } else if (e.key === 'F2' && id !== null) startRename(id);
+        } else if (e.key === 'Home') focusKey(list[0]);
+        else if (e.key === 'End') focusKey(list.at(-1));
+        else if (e.key === ' ') select(key, 'toggle');
+        else if (e.key === 'Delete' && id !== null) removeRow(id);
+        else if (e.key === 'F2' && id !== null && live()) startRename(id);
         else return;
         e.preventDefault();
     };
@@ -137,7 +172,7 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
             title={p.label}
             aria-label={p.label}
             aria-pressed={p.pressed}
-            disabled={p.disabled}
+            disabled={p.disabled === true || !live()}
             onClick={(e) => {
                 e.stopPropagation();
                 p.onClick();
@@ -147,68 +182,70 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
         </button>
     );
 
-    const DrawingRow = (p: { id: string; d: () => Drawing }) => {
-        const name = () => drawingLabel(p.d(), props.locale);
-        return (
-            <>
-                <Show
-                    when={renaming() === p.id}
-                    fallback={
-                        <span class="object-name" title={name()}>
-                            {name()}
-                        </span>
-                    }
-                >
-                    <input
-                        class="object-rename"
-                        type="text"
-                        aria-label={t('objects.renameField')}
-                        // Bắt đầu từ tên riêng; nhãn tự sinh chỉ là gợi ý (BI M-1).
-                        value={untrack(() => p.d().name ?? '')}
-                        placeholder={untrack(name)}
-                        onKeyDown={(e) => {
-                            if (e.key !== 'Enter' && e.key !== 'Escape') return;
-                            // Esc thuộc ô nhập: ngăn kéo của thanh bên không đóng theo.
-                            e.preventDefault();
-                            stopRename(p.id, e.key === 'Enter' ? e.currentTarget.value : null);
-                        }}
-                        onBlur={(e) => stopRename(p.id, e.currentTarget.value)}
-                    />
-                </Show>
-                <span class="object-controls">
-                    <RowButton
-                        key={p.id}
-                        label={`${t('objects.lock')} ${name()}`}
-                        icon={p.d().locked ? 'lock' : 'unlock'}
-                        pressed={p.d().locked}
-                        onClick={() => actions.update(p.id, { locked: !p.d().locked })}
-                    />
-                    <RowButton
-                        key={p.id}
-                        label={`${t('objects.hide')} ${name()}`}
-                        icon={p.d().visible ? 'eye' : 'eyeOff'}
-                        pressed={!p.d().visible}
-                        onClick={() => actions.update(p.id, { visible: !p.d().visible })}
-                    />
-                    <RowButton
-                        key={p.id}
-                        label={`${t('objects.remove')} ${name()}`}
-                        icon="trash"
-                        danger
-                        disabled={p.d().locked}
-                        onClick={() => actions.remove(p.id)}
-                    />
-                </span>
-            </>
-        );
-    };
+    const DrawingRow = (p: { id: string; d: () => Drawing; name: () => string }) => (
+        <>
+            <Show
+                when={renaming() === p.id}
+                fallback={
+                    <span class="object-name" title={p.name()}>
+                        {p.name()}
+                    </span>
+                }
+            >
+                <input
+                    class="object-rename"
+                    type="text"
+                    aria-label={t('objects.renameField')}
+                    // Bắt đầu từ tên riêng; nhãn tự sinh chỉ là gợi ý (BI M-1).
+                    value={untrack(() => p.d().name ?? '')}
+                    placeholder={untrack(p.name)}
+                    onKeyDown={(e) => {
+                        if (e.key !== 'Enter' && e.key !== 'Escape') return;
+                        // Esc thuộc ô nhập: ngăn kéo của thanh bên không đóng theo.
+                        e.preventDefault();
+                        stopRename(p.id, e.key === 'Enter' ? e.currentTarget.value : null);
+                    }}
+                    onBlur={(e) => stopRename(p.id, e.currentTarget.value)}
+                />
+            </Show>
+            <span class="object-controls">
+                <RowButton
+                    key={p.id}
+                    label={`${t('objects.lock')} ${p.name()}`}
+                    icon={p.d().locked ? 'lock' : 'unlock'}
+                    pressed={p.d().locked}
+                    onClick={() => actions.update(p.id, { locked: !p.d().locked })}
+                />
+                <RowButton
+                    key={p.id}
+                    label={`${t('objects.hide')} ${p.name()}`}
+                    icon={p.d().visible ? 'eye' : 'eyeOff'}
+                    pressed={!p.d().visible}
+                    onClick={() => actions.update(p.id, { visible: !p.d().visible })}
+                />
+                <RowButton
+                    key={p.id}
+                    label={`${t('objects.remove')} ${p.name()}`}
+                    icon="trash"
+                    danger
+                    disabled={p.d().locked}
+                    onClick={() => removeRow(p.id)}
+                />
+            </span>
+        </>
+    );
 
     return (
         <section class="object-tree">
             <h2 class="object-tree-title">{t('objects.title')}</h2>
             <Show
                 when={keys().length > 0}
-                fallback={<p class="object-empty">{t('objects.empty')}</p>}
+                fallback={
+                    // Nhận tiêu điểm khi hàng cuối vừa mất, kẻo tiêu điểm rơi xuống `body`.
+                    <p ref={(el) => (empty = el)} class="object-empty" tabIndex={-1}>
+                        {t('objects.empty')}
+                    </p>
+                }
             >
                 <ul
                     class="object-rows"
@@ -220,6 +257,14 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                         {(key) => {
                             const group = key.startsWith(GROUP) ? key.slice(GROUP.length) : null;
                             const d = () => byId().get(key);
+                            const name = () => {
+                                const x = d();
+                                return group !== null
+                                    ? t('objects.group', { count: members(group).length })
+                                    : x
+                                      ? drawingLabel(x, props.locale)
+                                      : '';
+                            };
                             const elsewhere = () => {
                                 const tf = d()?.timeframes ?? [];
                                 return tf.length > 0 && !tf.includes(props.timeframe);
@@ -242,12 +287,16 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                     role="option"
                                     data-id={key}
                                     tabIndex={tabbable() === key ? 0 : -1}
+                                    // Tên của hàng chỉ là tên hình, không gộp nhãn của các nút.
+                                    aria-label={name()}
                                     aria-selected={selected()}
                                     aria-description={
                                         elsewhere() ? t('objects.otherTimeframe') : undefined
                                     }
-                                    onClick={(e) => select(key, modeOf(e))}
-                                    onDblClick={() => group === null && startRename(key)}
+                                    onClick={(e) => !inRename(e) && select(key, modeOf(e))}
+                                    onDblClick={(e) =>
+                                        group === null && !inRename(e) && startRename(key)
+                                    }
                                     onKeyDown={(e) => onKey(e, key)}
                                     onFocus={(e) => {
                                         if (e.target !== e.currentTarget) return;
@@ -262,25 +311,26 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                         when={group}
                                         fallback={
                                             <Show when={d()}>
-                                                {(drawing) => <DrawingRow id={key} d={drawing} />}
+                                                {(drawing) => (
+                                                    <DrawingRow id={key} d={drawing} name={name} />
+                                                )}
                                             </Show>
                                         }
                                     >
                                         {(g) => (
                                             <>
-                                                <span class="object-name">
-                                                    {t('objects.group', {
-                                                        count: members(g()).length,
-                                                    })}
-                                                </span>
+                                                <span class="object-name">{name()}</span>
                                                 <span class="object-controls">
                                                     <RowButton
                                                         key={key}
                                                         label={t('menu.ungroup')}
                                                         icon="close"
                                                         onClick={() => {
-                                                            const first = members(g())[0];
-                                                            if (first) actions.ungroup(first.id);
+                                                            const first = members(g())[0]?.id;
+                                                            if (first === undefined) return;
+                                                            actions.ungroup(first);
+                                                            // Hàng tiêu đề mất: tiêu điểm sang thành viên đầu.
+                                                            later(() => focusKey(first));
                                                         }}
                                                     />
                                                 </span>

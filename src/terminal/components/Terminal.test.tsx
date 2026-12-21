@@ -100,6 +100,10 @@ beforeEach(() => {
 afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    // Ca hỏng giữa chừng không để cờ lại cho ca sau.
+    panelLoads.fail = false;
+    panelLoads.count = 0;
 });
 
 describe('Terminal', () => {
@@ -316,6 +320,7 @@ describe('Terminal drawing', () => {
     // Chạy trước ca nạp được: module đã nạp xong thì import sau không hỏng nữa.
     it('a properties panel that fails to load closes and says so', async () => {
         panelLoads.fail = true;
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
         render(() => <Terminal symbol="FPT" locale="vi" />);
         await readyCell(0);
         const d = cells[0]!.drawings;
@@ -334,8 +339,7 @@ describe('Terminal drawing', () => {
         fireEvent.dblClick(cells[0]!.host);
         await vi.waitFor(() => expect(panelLoads.count).toBe(2));
         await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-        panelLoads.fail = false;
-        panelLoads.count = 0;
+        expect(logged).toHaveBeenCalled();
     });
 
     it('the properties panel is loaded only when it opens', async () => {
