@@ -8,4 +8,12 @@ describe('màu MERIX', () => {
         expect(s.candle.upColor).toBe('#16c784');
         expect(s.candle.downColor).toBe('#f0435b');
     });
+
+    it('lưới, trục và nhãn con trỏ có màu khác nhau', () => {
+        const s = themeStyles('dark');
+        expect(new Set([s.grid.color, s.axis.lineColor, s.axisLabel.background]).size).toBe(3);
+        expect(s.grid.color).toBe('#181e2a');
+        expect(s.axisLabel.background).toBe('#3a4357');
+        expect(s.crosshair.color).toBe('#5f6a7e');
+    });
 });

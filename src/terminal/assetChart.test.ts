@@ -244,6 +244,7 @@ describe('mountAssetChart', () => {
         expect(status.textContent).toBe('');
         expect(made.charts[0]!.bars()).toHaveLength(30);
 
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         vi.stubGlobal(
             'fetch',
             vi.fn(async () => Response.json({ code: 'NOT_FOUND' }, { status: 404 })),
@@ -268,6 +269,8 @@ describe('mountAssetChart', () => {
             status: failed,
         }).setState({});
         expect(failed.textContent).toBe(viCatalog['error.TIMEOUT']);
+        await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(2));
+        warn.mockRestore();
     });
 
     it('sự kiện ở khung tuần/tháng nằm trên nến của kỳ chứa nó, kể cả kỳ đang chạy', async () => {
@@ -322,6 +325,7 @@ describe('mountAssetChart', () => {
     });
 
     it('lỗi không phải object (null) vẫn ra dòng lỗi, không ném', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         vi.stubGlobal(
             'fetch',
             vi.fn(async () => ({
@@ -338,6 +342,8 @@ describe('mountAssetChart', () => {
             status,
         }).setState({});
         expect(status.textContent).toBe(viCatalog['error.UNKNOWN']);
+        await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+        warn.mockRestore();
     });
 
     it('tải sự kiện hỏng: biểu đồ vẫn chạy, có cảnh báo trên console', async () => {

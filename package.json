@@ -18,7 +18,7 @@
     "check:contract": "node scripts/gen-contract.mjs --check",
     "test:e2e": "playwright test",
     "budget": "node scripts/bundle-budget.mjs",
-    "check:packages": "tsc -p packages/chart/tsconfig.json --noEmit && tsc -p packages/formula/tsconfig.json --noEmit && tsc -p packages/market/tsconfig.json --noEmit"
+    "check:packages": "tsc -p packages/chart/tsconfig.test.json --noEmit && tsc -p packages/formula/tsconfig.test.json --noEmit && tsc -p packages/market/tsconfig.test.json --noEmit"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.4",
@@ -32,6 +32,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@solidjs/testing-library": "^0.8.10",
     "@types/node": "^22.10.2",
     "happy-dom": "^21.0.4",
     "oxlint": "^1.21.0",

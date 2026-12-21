@@ -13,8 +13,11 @@
  */
 import { getViteConfig } from 'astro/config';
 
+// Test component Solid cần bản trình duyệt của solid-js (không phải bản máy chủ).
 export default getViteConfig({
+    resolve: { conditions: ['browser', 'development'] },
     test: {
-        include: ['src/**/*.test.ts', 'packages/*/test/**/*.test.ts'],
+        server: { deps: { inline: [/solid-js/, /@solidjs/] } },
+        include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'packages/*/test/**/*.test.ts'],
     },
 });

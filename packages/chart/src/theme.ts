@@ -33,7 +33,10 @@ const UP = '#16c784';
 const DOWN = '#f0435b';
 const TEXT = '#e6e9ef';
 const TEXT_MUTED = '#8e97ab';
-const GRID = '#232a38';
+const GRID = '#181e2a';
+const AXIS = '#232a38';
+const LABEL_BG = '#3a4357';
+const CROSSHAIR = '#5f6a7e';
 const REFERENCE = '#f2b705';
 const ACCENT = '#3d8bfd';
 
@@ -65,15 +68,15 @@ const LINE: LineStyle = {
 const NO_TICKS = { tickLength: 0, labelPadding: 8 } as const;
 
 export const DARK_THEME: ChartStyleSet = {
-    axis: { textColor: TEXT_MUTED, lineColor: GRID, font: SHARED_FONT, ...NO_TICKS },
-    crosshair: { color: TEXT_MUTED, lineWidth: 1, dash: [6, 6], mode: 'cross' },
+    axis: { textColor: TEXT_MUTED, lineColor: AXIS, font: SHARED_FONT, ...NO_TICKS },
+    crosshair: { color: CROSSHAIR, lineWidth: 1, dash: [6, 6], mode: 'cross' },
     line: LINE,
     candle: CANDLE,
     volume: VOLUME,
     grid: { color: GRID, lineWidth: 1 },
     axisLabel: {
-        // Ô nhãn theo con trỏ dùng màu lưới làm nền: màu panel gần như trùng nền biểu đồ.
-        background: GRID,
+        // Nền nhãn con trỏ phải tách khỏi lưới và trục để đọc được.
+        background: LABEL_BG,
         textColor: TEXT,
         font: SHARED_FONT,
         paddingX: 8,
