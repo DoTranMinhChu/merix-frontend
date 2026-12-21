@@ -171,6 +171,31 @@ describe('SymbolSearch', () => {
         expect(onPick).not.toHaveBeenCalled();
     });
 
+    it('clicking a star keeps focus on the input', async () => {
+        const { input, acts } = setup();
+        type(input, 'fpt');
+        await vi.advanceTimersByTimeAsync(200);
+        expect(document.activeElement).toBe(input);
+        const star = screen.getByRole('button', { name: /ưa thích FPT/ });
+        // `false`: trình duyệt không chuyển tiêu điểm sang nút sao.
+        expect(fireEvent.mouseDown(star)).toBe(false);
+        fireEvent.click(star);
+        expect(acts.toggleFavourite).toHaveBeenCalledWith('FPT');
+        expect(document.activeElement).toBe(input);
+    });
+
+    it('Enter does nothing while the list is collapsed', async () => {
+        const { input, onPick, acts } = setup();
+        type(input, 'fpt');
+        await vi.advanceTimersByTimeAsync(200);
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(input.getAttribute('aria-expanded')).toBe('false');
+        fireEvent.keyDown(input, { key: 'Enter' });
+        fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
+        expect(onPick).not.toHaveBeenCalled();
+        expect(acts.toggleFavourite).not.toHaveBeenCalled();
+    });
+
     it('the sector filter shows on the stocks tab and narrows the lookup', async () => {
         fetchMock.mockImplementation(async (url: string) => {
             const p = new URL(url, 'http://x').searchParams;

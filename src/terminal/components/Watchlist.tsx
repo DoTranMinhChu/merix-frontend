@@ -46,10 +46,11 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
         );
     });
     const activeSymbol = () => props.ws.slots[props.ws.activeSlot]?.symbol;
-    // Cột mã lấy phần còn lại nhưng không hẹp hơn 7 ký tự (đủ cho mã và tiêu đề "Mã", "Symbol");
-    // mỗi cột số chọn một phần cố định, để các dòng thẳng hàng.
+    // Cột mã lấy phần còn lại nhưng không hẹp hơn 8ch: `ch` là chữ số thường, mã in đậm 7 chữ
+    // ("VNINDEX") cần hơn 7ch; đủ cả cho "Symbol ▲". Mỗi cột số chọn một phần cố định, để các dòng
+    // thẳng hàng.
     const grid = () =>
-        `minmax(7ch, 1fr) ${columns()
+        `minmax(8ch, 1fr) ${columns()
             .map(() => 'minmax(0, 78px)')
             .join(' ')}`;
 

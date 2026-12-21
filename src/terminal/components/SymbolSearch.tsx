@@ -229,6 +229,8 @@ export function SymbolSearch(props: SymbolSearchProps): JSX.Element {
                             aria-pressed={on()}
                             aria-label={`${tt('search.toggleFavourite')} ${row.id}`}
                             title={tt('search.toggleFavourite')}
+                            // Như dòng: nhấn chuột không lấy tiêu điểm của ô nhập.
+                            onMouseDown={(event) => event.preventDefault()}
                             onClick={() => toggleStar(row.id)}
                         >
                             <Icon name="star" />

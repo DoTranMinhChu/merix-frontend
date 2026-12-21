@@ -89,6 +89,7 @@ export function SearchPicker<T extends { id: string; label: string }>(
             setHighlighted((current) => (current + step + n) % n);
         } else if (event.key === 'Enter') {
             event.preventDefault();
+            if (!expanded()) return; // Danh sách đã thu: không chọn dòng người đọc không thấy.
             const item = matches()[highlighted()];
             if (event.shiftKey && props.onAction) {
                 if (item !== undefined) props.onAction(item);

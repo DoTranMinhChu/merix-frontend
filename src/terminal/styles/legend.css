@@ -32,6 +32,25 @@
     user-select: none;
 }
 
+/* Ô hẹp: dòng đầu một hàng, phần thừa cắt bằng dấu ba chấm thay vì xuống hàng đè lên nến. Dấu ba
+   chấm chỉ có ở khối thường, nên hàng này thôi là flex; khoảng cách giữ bằng lề. */
+.chart-header.one-line {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.chart-header.one-line > * + *,
+.chart-header.one-line .chart-fields > * + * {
+    margin-left: 6px;
+}
+
+.chart-header.one-line .chart-fields {
+    display: inline;
+}
+
 .chart-symbol {
     font-weight: 600;
     color: var(--color-ink);

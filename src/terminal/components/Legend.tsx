@@ -29,6 +29,8 @@ export interface LegendProps {
 
 /** Khung giá thấp hơn mức này thì bỏ khối lượng: dòng đầu xuống hàng sẽ đè lên nến. */
 const SMALL_PANE = 220;
+/** Khung giá hẹp hơn mức này thì dòng đầu gọn một hàng, cắt bằng dấu ba chấm, và bỏ khối lượng. */
+const NARROW_PANE = 360;
 
 export function Legend(props: LegendProps): JSX.Element {
     const t = useTranslations(props.locale);
@@ -49,6 +51,12 @@ export function Legend(props: LegendProps): JSX.Element {
     };
     const name = (id: QuickId) =>
         id === 'volume' ? t('chart.volume') : QUICK_INDICATORS.find((q) => q.id === id)!.short;
+    const narrow = () => props.paneRect.width < NARROW_PANE;
+    // Dòng chỉ báo `volume` đã có số khối lượng: dòng đầu không nhắc lại.
+    const showVolume = () =>
+        props.paneRect.height >= SMALL_PANE &&
+        !narrow() &&
+        !props.readout.quick.some((q) => q.id === 'volume');
     const field = (label: string, text: string, cls = tone()) => (
         <span class="field">
             <span class="field-label">{label}</span>
@@ -64,7 +72,7 @@ export function Legend(props: LegendProps): JSX.Element {
                 'margin-right': `${props.containerWidth - props.paneRect.x - props.paneRect.width}px`,
             }}
         >
-            <div class="chart-header">
+            <div class="chart-header" classList={{ 'one-line': narrow() }}>
                 <span class="chart-symbol">{props.symbol}</span>
                 <span class="legend-sep">·</span>
                 <span class="chart-meta">{t(`chart.tf.${props.timeframe}`)}</span>
@@ -104,12 +112,7 @@ export function Legend(props: LegendProps): JSX.Element {
                                 >
                                     {field(tt('legend.rawClose'), price(b().raw.close!), '')}
                                 </Show>
-                                <Show
-                                    when={
-                                        b().volume !== undefined &&
-                                        props.paneRect.height >= SMALL_PANE
-                                    }
-                                >
+                                <Show when={b().volume !== undefined && showVolume()}>
                                     {field(
                                         tt('legend.volume'),
                                         formatNumber(b().volume!, props.locale, { compact: true }),

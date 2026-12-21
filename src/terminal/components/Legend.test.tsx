@@ -115,6 +115,23 @@ describe('Legend', () => {
         expect(legend.style.marginRight).toBe(`${764 - 0 - 712}px`);
     });
 
+    it('narrow cell keeps the header on one line without the volume field', () => {
+        const volume = terminalT('vi')('legend.volume');
+        show({});
+        expect(document.querySelector('.chart-header')!.classList.contains('one-line')).toBe(false);
+        cleanup();
+        show({}, 'vi', vi.fn(), { x: 0, y: 0, width: 300, height: 400 });
+        expect(document.querySelector('.chart-header')!.classList.contains('one-line')).toBe(true);
+        expect(labels()).not.toContain(volume);
+    });
+
+    it('a volume quick row hides the header volume field at any size', () => {
+        show({ quick: [{ id: 'volume', values: [{ color: '#16c784', value: 1_234_567 }] }] });
+        expect(labels()).not.toContain(terminalT('vi')('legend.volume'));
+        // Số khối lượng vẫn còn, ở dòng chỉ báo.
+        expect(document.querySelector('.legend-row')!.textContent).toContain('Khối lượng');
+    });
+
     it('keeps the focused remove button across a refresh', () => {
         const quick = (value: number): CellReadout['quick'] => [
             { id: 'ma20', values: [{ color: '#60A5FA', value }] },
