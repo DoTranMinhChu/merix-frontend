@@ -5,6 +5,7 @@
  * phản hồi theo người dùng sẽ bị trả cho người khác. Admin dùng `request`, không qua đây.
  * Chỉ lưu `kind: 'ok'`; lỗi luôn được gọi lại. Các lần miss đồng thời cùng khoá dùng chung một
  * lời gọi (không dồn dập backend); khi đầy thì bỏ mục cũ nhất theo thứ tự chèn của Map.
+ * Chỉ giới hạn số mục, không giới hạn cỡ: đừng dùng cho phản hồi lớn như trang nến của biểu đồ.
  */
 import { apiGet, type FetchState } from './client';
 

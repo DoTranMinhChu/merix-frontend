@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { SSR_BUDGET_MS } from '@core/api/client';
+import { apiGet, SSR_BUDGET_MS } from '@core/api/client';
 import { cachedApiGet } from '@core/api/cache';
 
 // Route nay tra MA, khong tra chu hien thi (ADR-035): no la mot API, va chu cua no do
@@ -7,16 +7,26 @@ import { cachedApiGet } from '@core/api/cache';
 // Fixed upstream allowlist: never proxy arbitrary URLs or admin endpoints.
 export const GET: APIRoute = async ({ url, clientAddress: clientIp }) => {
     const kind = url.searchParams.get('kind');
-    const routes: Record<string, { path: string; params: string[] }> = {
+    // `uncached`: phản hồi của biểu đồ lớn (một trang nến tới ~1 MB), mà cache phản hồi chỉ giới
+    // hạn số mục chứ không giới hạn cỡ, nên khách ẩn danh có thể làm đầy bộ nhớ tiến trình SSR.
+    const routes: Record<string, { path: string; params: string[]; uncached?: true }> = {
         snapshot: {
             path: '/api/v1/market-snapshot',
             params: ['level', 'search', 'sector', 'symbols', 'after', 'limit', 'horizon'],
         },
         breadth: { path: '/api/v1/market-breadth', params: [] },
         forecast: { path: '/api/v1/forecasts', params: ['symbol'] },
-        bars: { path: '/api/v1/chart/{symbol}/bars', params: ['adjust', 'before', 'limit'] },
-        events: { path: '/api/v1/chart/{symbol}/events', params: ['from', 'to'] },
-        adjustments: { path: '/api/v1/chart/{symbol}/adjustments', params: ['since'] },
+        bars: {
+            path: '/api/v1/chart/{symbol}/bars',
+            params: ['adjust', 'before', 'limit'],
+            uncached: true,
+        },
+        events: { path: '/api/v1/chart/{symbol}/events', params: ['from', 'to'], uncached: true },
+        adjustments: {
+            path: '/api/v1/chart/{symbol}/adjustments',
+            params: ['since'],
+            uncached: true,
+        },
     };
     const route = kind ? routes[kind] : undefined;
     if (!route) return Response.json({ code: 'BAD_REQUEST' }, { status: 400 });
@@ -36,10 +46,10 @@ export const GET: APIRoute = async ({ url, clientAddress: clientIp }) => {
             params.set(key, value);
         }
     }
-    const result = await cachedApiGet<unknown>(`${path}?${params}`, {
-        timeoutMs: SSR_BUDGET_MS.core,
-        clientIp,
-    });
+    const target = `${path}?${params}`;
+    const result = route.uncached
+        ? await apiGet<unknown>(target, SSR_BUDGET_MS.core, clientIp)
+        : await cachedApiGet<unknown>(target, { timeoutMs: SSR_BUDGET_MS.core, clientIp });
     return result.kind === 'ok'
         ? Response.json(result.data, { headers: { 'Cache-Control': 'no-store' } })
         : Response.json(

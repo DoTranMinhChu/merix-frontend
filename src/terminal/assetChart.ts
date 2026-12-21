@@ -7,11 +7,12 @@ import { createChart, type Bar } from '@merix/chart';
 import {
     aggregateBars,
     DAILY_TIMEFRAMES,
+    periodStart,
     sessionTime,
     toDisplayUnit,
     type DailyTimeframe,
 } from '@merix/market';
-import type { AssetLevel } from '@core/api/types';
+import type { AssetLevel, ChartEventDto } from '@core/api/types';
 import type { BoardQuote } from '@core/api/board';
 import { errorMessage, useTranslations, type Locale } from '@core/i18n';
 import {
@@ -88,7 +89,7 @@ export function mountAssetChart(
         if (opts.status) opts.status.textContent = text;
     };
     const failure = (error: unknown) => {
-        const code = (error as { code?: string }).code ?? 'UNKNOWN';
+        const code = (error as { code?: string } | null | undefined)?.code ?? 'UNKNOWN';
         // Mã không có trên API nến (404) cũng là "chưa có dữ liệu giá" với người xem.
         return code === 'NOT_FOUND' ? t('chart.noPriceData') : errorMessage(t, { code });
     };
@@ -134,25 +135,44 @@ export function mountAssetChart(
         const bars = chart.bars();
         for (const each of mounted.values()) each.update(bars);
     });
+    // Engine ngừng tải lùi sau một trang hỏng cho tới khi được bảo thử lại: lần bấm hay cuộn kế
+    // tiếp trên biểu đồ là lời bảo ấy. Dòng lỗi xoá khi trạng thái hết lỗi (thử lại, trang tới).
+    let historyFailed = false;
     const offHistory = chart.subscribeHistoryState((history) => {
         if (history.error) say(failure(history.error));
+        else if (historyFailed) say('');
+        historyFailed = history.error !== null;
     });
+    const retry = () => {
+        if (chart.historyState()?.error) chart.retryHistory();
+    };
+    const listening = new AbortController();
+    el.addEventListener('pointerdown', retry, { signal: listening.signal });
+    el.addEventListener('wheel', retry, { signal: listening.signal, passive: true });
     syncQuick();
 
     let dead = false;
+    let events: ChartEventDto[] = [];
+    // Nến tuần/tháng mang `time` của phiên đầu kỳ, mà engine đặt dấu lên nến đầu tiên có
+    // `time >= event.time`: đưa sự kiện về đầu kỳ thì dấu nằm đúng nến của kỳ chứa nó.
+    // shortcut: kỳ của nến cũ nhất đang có mà không mở đầu bằng thứ Hai hay ngày 1 thì dấu của kỳ
+    // ấy bị engine bỏ (mốc sớm hơn nến); nâng cấp khi engine cho gắn sự kiện theo kỳ.
+    const showEvents = () =>
+        chart.setEvents(
+            events.map((each) => ({
+                time: periodStart(sessionTime(each.exDate), state.timeframe),
+                label: t(`chart.event.${each.code}`),
+                color: REF_COLOR,
+            })),
+        );
     fetchEvents(opts.symbol)
         .then((items) => {
             if (dead) return;
-            chart.setEvents(
-                items.map((each) => ({
-                    time: sessionTime(each.exDate),
-                    label: t(`chart.event.${each.code}`),
-                    color: REF_COLOR,
-                })),
-            );
+            events = items;
+            showEvents();
         })
-        // Dấu sự kiện là phần phụ: thiếu thì biểu đồ vẫn đủ, không cần báo người xem.
-        .catch(() => {});
+        // Dấu sự kiện là phần phụ: thiếu thì biểu đồ vẫn đủ, chỉ ghi lại cho người phát triển.
+        .catch((error: unknown) => console.warn(`Chart events ${opts.symbol}:`, error));
 
     let daily = opts.initial;
     let ticket = 0;
@@ -160,6 +180,7 @@ export function mountAssetChart(
     async function load(): Promise<void> {
         const mine = ++ticket;
         chart.setDataSource(null);
+        showEvents();
         const timeframe = state.timeframe;
         const base = { instrumentId: opts.symbol, timeframe };
         // Mỗi trang khoảng PAGE_SIZE phiên ngày, ở khung nào cũng vậy.
@@ -219,6 +240,7 @@ export function mountAssetChart(
             ticket++;
             offData();
             offHistory();
+            listening.abort();
             chart.setDataSource(null);
             chart.destroy();
         },

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Bar } from '@merix/chart';
-import { aggregateBars, isDailyTimeframe, sessionTime, toDisplayUnit } from '../src/index.js';
+import {
+    aggregateBars,
+    isDailyTimeframe,
+    periodStart,
+    sessionTime,
+    toDisplayUnit,
+} from '../src/index.js';
 
 const bar = (date: string, o: number, h: number, l: number, c: number, volume?: number): Bar => ({
     time: sessionTime(date),
@@ -75,5 +81,21 @@ describe('daily', () => {
         );
         expect(none[0]!.volume).toBeUndefined();
         expect('volume' in none[0]!).toBe(false);
+    });
+
+    it('periodStart: thứ Hai đầu tuần, ngày 1 của tháng, theo lịch giờ Việt Nam; 1D giữ nguyên', () => {
+        const thursday = sessionTime('2026-12-17');
+        expect(periodStart(thursday, '1D')).toBe(thursday);
+        expect(periodStart(thursday, '1W')).toBe(sessionTime('2026-12-14'));
+        expect(periodStart(sessionTime('2026-12-20'), '1W')).toBe(sessionTime('2026-12-14'));
+        expect(periodStart(thursday, '1M')).toBe(sessionTime('2026-12-01'));
+        expect(periodStart(sessionTime('2026-01-15'), '1M')).toBe(sessionTime('2026-01-01'));
+        // 00:30 thứ Hai 21/12 giờ Việt Nam vẫn là chủ nhật theo UTC: phải ra tuần mới.
+        const mondayVn = sessionTime('2026-12-21') + 30 * 60_000;
+        expect(periodStart(mondayVn, '1W')).toBe(sessionTime('2026-12-21'));
+        // 00:30 ngày 01/12 giờ Việt Nam vẫn là 30/11 theo UTC: phải ra tháng 12.
+        expect(periodStart(sessionTime('2026-12-01') + 30 * 60_000, '1M')).toBe(
+            sessionTime('2026-12-01'),
+        );
     });
 });

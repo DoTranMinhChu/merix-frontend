@@ -1,14 +1,14 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IChart } from '@merix/chart';
-import { aggregateBars } from '@merix/market';
-import type { ChartBarDto, ChartBars } from '@core/api/types';
+import { aggregateBars, sessionTime } from '@merix/market';
+import type { ChartBarDto, ChartBars, ChartEventDto } from '@core/api/types';
 import { vi as viCatalog } from '@core/i18n/vi';
 import { toEngineBars } from './data/merixBars';
 import { mountAssetChart, readAssetChartState } from './assetChart';
 
 // happy-dom không có canvas thật: bọc `createChart` để cấp canvas giả, khung tay, kích thước cố
-// định, và theo dõi `addPriceLine` (engine không có hàm đọc lại đường giá).
+// định, và theo dõi `addPriceLine`, `setEvents` (engine không có hàm đọc lại đường giá, sự kiện).
 const made = vi.hoisted(() => ({ charts: [] as IChart[] }));
 vi.mock('@merix/chart', async (importOriginal) => {
     const real = await importOriginal<typeof import('@merix/chart')>();
@@ -38,6 +38,7 @@ vi.mock('@merix/chart', async (importOriginal) => {
                 contextFactory: ctx,
             });
             vi.spyOn(chart, 'addPriceLine');
+            vi.spyOn(chart, 'setEvents');
             made.charts.push(chart);
             return chart;
         },
@@ -83,8 +84,10 @@ function page(bars: ChartBarDto[], unit: 'VND' | 'POINT' = 'VND'): ChartBars {
 }
 
 let barsPage: ChartBars;
+let eventItems: ChartEventDto[];
 
 beforeEach(() => {
+    eventItems = [];
     made.charts.length = 0;
     // Node 22+ có `localStorage` toàn cục riêng (rỗng khi thiếu --localstorage-file), che mất
     // bản của happy-dom: cấp một kho trong bộ nhớ cho từng test.
@@ -98,7 +101,7 @@ beforeEach(() => {
         'fetch',
         vi.fn(async (url: string) => {
             const query = new URL(url, 'http://x').searchParams;
-            if (query.get('kind') === 'events') return Response.json({ items: [] });
+            if (query.get('kind') === 'events') return Response.json({ items: eventItems });
             // Như backend: chỉ trả phiên trước `before`, nên trang cũ hơn là rỗng.
             const before = query.get('before');
             return Response.json({
@@ -120,6 +123,18 @@ const stockOpts = {
 
 const priceLines = (chart: IChart) =>
     vi.mocked(chart.addPriceLine).mock.calls.map(([options]) => options);
+
+/**
+ * `time` của nến mang từng dấu sự kiện, theo đúng cách `#eventMarkers` của engine chọn: bỏ sự kiện
+ * ngoài khoảng nến đang có, còn lại lấy nến đầu tiên có `time >= event.time`.
+ */
+const markedBars = (chart: IChart) => {
+    const bars = chart.bars();
+    const events = vi.mocked(chart.setEvents).mock.calls.at(-1)?.[0] ?? [];
+    return events
+        .filter((e) => e.time >= bars[0]!.time && e.time <= bars[bars.length - 1]!.time)
+        .map((e) => bars.find((b) => b.time >= e.time)!.time);
+};
 
 describe('readAssetChartState', () => {
     const defaults = {
@@ -193,6 +208,7 @@ describe('mountAssetChart', () => {
         });
         const chart = made.charts[0]!;
         expect(chart.bars()[0]!.close).toBe(47000);
+        expect(chart.panes().map((p) => p.id)).toContain('volume');
         expect(priceLines(chart)).toEqual([
             expect.objectContaining({ price: 1648.63, color: '#f2b705' }),
         ]);
@@ -252,5 +268,94 @@ describe('mountAssetChart', () => {
             status: failed,
         }).setState({});
         expect(failed.textContent).toBe(viCatalog['error.TIMEOUT']);
+    });
+
+    it('sự kiện ở khung tuần/tháng nằm trên nến của kỳ chứa nó, kể cả kỳ đang chạy', async () => {
+        // Thứ Tư giữa tuần 16/11, và thứ Năm 10/12 trong tuần, tháng cuối cùng của dữ liệu.
+        eventItems = [
+            { exDate: '2026-11-18', code: 'DIV', valuePerShare: 2000, ratio: null },
+            { exDate: '2026-12-10', code: 'ISS', valuePerShare: null, ratio: 0.1 },
+        ];
+        const mounted = mountAssetChart(document.createElement('div'), {
+            ...stockOpts,
+            initial: toEngineBars(barsPage),
+        });
+        const chart = made.charts[0]!;
+        await vi.waitFor(() =>
+            expect(markedBars(chart)).toEqual([
+                sessionTime('2026-11-18'),
+                sessionTime('2026-12-10'),
+            ]),
+        );
+
+        await mounted.setState({ timeframe: '1W' });
+        expect(markedBars(chart)).toEqual([sessionTime('2026-11-16'), sessionTime('2026-12-07')]);
+
+        await mounted.setState({ timeframe: '1M' });
+        // Nến tháng 11 là nến cũ nhất, bắt đầu từ thứ Hai 02/11; tháng 12 từ thứ Ba 01/12.
+        expect(markedBars(chart)).toEqual([sessionTime('2026-12-01')]);
+    });
+
+    it('trang lịch sử cũ hỏng: bấm vào biểu đồ thì tải lại và xoá dòng lỗi', async () => {
+        barsPage = { ...barsPage, nextBefore: '2026-11-02' };
+        let older = 0;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) => {
+                const query = new URL(url, 'http://x').searchParams;
+                if (query.get('kind') === 'events') return Response.json({ items: [] });
+                if (query.get('before') === null) return Response.json(barsPage);
+                // Lần đầu xin trang cũ hơn thì hỏng, lần sau thì hết lịch sử.
+                if (++older === 1) return Response.json({ code: 'TIMEOUT' }, { status: 504 });
+                return Response.json({ ...barsPage, bars: [], nextBefore: null });
+            }),
+        );
+        const el = document.createElement('div');
+        const status = document.createElement('p');
+        await mountAssetChart(el, { ...stockOpts, initial: null, status }).setState({});
+        await vi.waitFor(() => expect(status.textContent).toBe(viCatalog['error.TIMEOUT']));
+
+        el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        await vi.waitFor(() => expect(older).toBe(2));
+        await vi.waitFor(() => expect(made.charts[0]!.historyState()?.exhausted).toBe(true));
+        expect(status.textContent).toBe('');
+    });
+
+    it('lỗi không phải object (null) vẫn ra dòng lỗi, không ném', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ({
+                json: async () => ({}),
+                get ok(): boolean {
+                    throw null;
+                },
+            })),
+        );
+        const status = document.createElement('p');
+        await mountAssetChart(document.createElement('div'), {
+            ...stockOpts,
+            initial: null,
+            status,
+        }).setState({});
+        expect(status.textContent).toBe(viCatalog['error.UNKNOWN']);
+    });
+
+    it('tải sự kiện hỏng: biểu đồ vẫn chạy, có cảnh báo trên console', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) =>
+                new URL(url, 'http://x').searchParams.get('kind') === 'events'
+                    ? Response.json({ code: 'TIMEOUT' }, { status: 504 })
+                    : Response.json(barsPage),
+            ),
+        );
+        mountAssetChart(document.createElement('div'), {
+            ...stockOpts,
+            initial: toEngineBars(barsPage),
+        });
+        await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+        expect(made.charts[0]!.bars()).toHaveLength(30);
+        warn.mockRestore();
     });
 });

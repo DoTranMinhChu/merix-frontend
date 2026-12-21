@@ -34,6 +34,17 @@ function groupKey(time: number, tf: '1W' | '1M'): number {
     return day - ((day + 3) % 7);
 }
 
+/**
+ * Nửa đêm giờ Việt Nam của thứ Hai đầu tuần, hay ngày 1 của tháng, chứa `time`; `1D` giữ nguyên.
+ * Nến gộp lấy `time` của phiên đầu kỳ, nên mốc này không muộn hơn nến của kỳ đó.
+ */
+export function periodStart(time: number, tf: DailyTimeframe): number {
+    if (tf === '1D') return time;
+    const key = groupKey(time, tf);
+    const day = tf === '1M' ? Date.UTC(Math.floor(key / 12), key % 12, 1) : key * DAY_MS;
+    return day - VN_OFFSET_MS;
+}
+
 function merge(group: readonly Bar[]): Bar {
     const first = group[0]!;
     const withVolume = group.filter((b) => b.volume !== undefined);
