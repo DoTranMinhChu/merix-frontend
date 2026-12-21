@@ -7,12 +7,16 @@
  * hình dưới chỗ bấm, kết quả đo và nút "Xong · Huỷ" của đường nhiều điểm hiện trên ô đang chọn. Ô
  * đang chọn còn có thanh chọn nhanh, ô sửa chữ tại chỗ và bảng thuộc tính (nạp chậm); mỗi ô có menu
  * chuột phải của mình.
+ *
+ * Điện thoại (`phone`): ô đang chọn có nút bút mở bảng công cụ vẽ (ngăn kéo của `Terminal`), dải
+ * "đang vẽ" khi cầm công cụ, và bảng thuộc tính là tấm ở đáy màn hình mà Back đóng được.
  */
 import {
     createComputed,
     createEffect,
     createSignal,
     lazy,
+    type Accessor,
     on,
     onCleanup,
     onMount,
@@ -41,12 +45,21 @@ import type { ChartSlot, RangeId, SyncState } from '../workspace/storage';
 import { browserStorage } from '../workspace/watchlists';
 import { ContextMenu } from './drawing/ContextMenu';
 import { DonePill } from './drawing/DonePill';
+import { DrawingChip } from './drawing/DrawingChip';
 import { MeasureReadout } from './drawing/MeasureReadout';
 import { NoteEditor, watchTextEdits } from './drawing/NoteEditor';
 import { SelectionToolbar } from './drawing/SelectionToolbar';
+import { Icon } from './icons';
 import { LazyPanel } from './LazyPanel';
 import { Legend } from './Legend';
+import { closeOnBack } from './MoreDrawer';
 import { RangeBar } from './RangeBar';
+
+/** Bố cục điện thoại: bảng công cụ vẽ nằm ở `Terminal`, nút bút nằm trên ô. */
+export interface PhoneDrawing {
+    paletteOpen: Accessor<boolean>;
+    openPalette(): void;
+}
 
 export interface ChartCellProps {
     index: number;
@@ -64,6 +77,8 @@ export interface ChartCellProps {
     drawing?: DrawingStore;
     /** Thông báo của trang: nút hoàn tác khi xoá mẫu kiểu, bảng thuộc tính không tải được. */
     notices?: Pick<NoticeStore, 'push'>;
+    /** Chỉ có ở bố cục điện thoại: nút bút, dải "đang vẽ", bảng thuộc tính dạng tấm. */
+    phone?: PhoneDrawing;
     children?: JSX.Element;
 }
 
@@ -74,6 +89,8 @@ const DrawingProperties = lazy(() =>
 
 const KEYS = ['symbol', 'timeframe', 'seriesType', 'range'] as const;
 const NO_READOUT: CellReadout = { bar: null, prevClose: null, quick: [] };
+/** Cạnh nút bút (px), khớp `.draw-fab` của `phone.css`. */
+const PENCIL = 48;
 
 /** Bản chụp thuần: store sửa ô tại chỗ, nên phải giữ giá trị chứ không giữ tham chiếu. */
 const snapshot = (slot: ChartSlot): CellState => ({
@@ -121,6 +138,18 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             ? opener
             : host
         )?.focus();
+    // Điện thoại: bảng thuộc tính là tấm ở đáy màn hình, Back đóng nó như ngăn "Thêm".
+    const sheet = () => props.phone !== undefined && props.active;
+    closeOnBack(
+        () => sheet() && (store?.view.propertiesId ?? null) !== null,
+        () => store!.actions.openProperties(null),
+    );
+    // Nút bút ở góc dưới phải của khung giá chính, trái trục giá; chừa 28px đáy khung cho hàng dấu
+    // sự kiện (P, C).
+    const pencilStyle = (): JSX.CSSProperties => ({
+        top: `${(host?.offsetTop ?? 0) + pane().rect.y + pane().rect.height - PENCIL - 28}px`,
+        right: `${axisWidth() + 12}px`,
+    });
     // Bảng đặt phía ô trống hơn: hình ở nửa phải thì bảng sang trái, kẻo che hình đang sửa.
     const panelStyle = (id: string): JSX.CSSProperties => {
         const b = mounted()?.chart.drawings().bounds(id);
@@ -308,12 +337,36 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         >
             {props.children}
             <div class="chart-host" ref={(el) => (host = el)} />
-            <Show when={finishable()}>
+            <Show
+                when={finishable()}
+                fallback={
+                    <Show when={store && props.phone && props.active}>
+                        <DrawingChip store={store!} t={tt} />
+                    </Show>
+                }
+            >
                 <DonePill
                     t={tt}
                     onDone={() => store!.actions.finish()}
                     onCancel={() => store!.actions.cancel()}
                 />
+            </Show>
+            <Show when={store && props.active && props.phone}>
+                {(phone) => (
+                    <button
+                        type="button"
+                        class="draw-fab"
+                        classList={{ active: store!.view.tool !== null }}
+                        style={pencilStyle()}
+                        title={tt('toolbar.drawing')}
+                        aria-label={tt('toolbar.drawing')}
+                        aria-haspopup="dialog"
+                        aria-expanded={phone().paletteOpen()}
+                        onClick={() => phone().openPalette()}
+                    >
+                        <Icon name="pencil" size={22} />
+                    </button>
+                )}
             </Show>
             <Show when={store && mounted()}>
                 {(c) => (
@@ -363,7 +416,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                             store={store!}
                             drawingId={id()}
                             timeframe={props.slot.timeframe}
-                            variant="panel"
+                            variant={sheet() ? 'sheet' : 'panel'}
                             style={panelStyle(id())}
                             onClose={() => store!.actions.openProperties(null)}
                             restoreFocus={restoreFocus}

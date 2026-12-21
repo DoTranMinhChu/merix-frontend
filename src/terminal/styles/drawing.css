@@ -760,3 +760,126 @@
     padding: 12px 14px;
     color: var(--color-muted);
 }
+
+/* ------------------------------------------------- phone drawing palette */
+
+/* Bảng công cụ của điện thoại (nạp chậm, trong ngăn kéo): từ mục "drawing palette" của BI, đổi biến
+   sang token MERIX. Một vùng cuộn là các nhóm; hàng tiện ích luôn ở đáy, trong tầm nhìn. */
+.drawing-palette {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.palette-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 8px 8px;
+    overflow-y: auto;
+}
+
+.palette-heading {
+    margin: 12px 4px 6px;
+    color: var(--color-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.palette-tools {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 4px;
+}
+
+.palette-cell {
+    display: flex;
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+}
+
+.palette-cell:has(.palette-tool.active) {
+    border-color: var(--color-accent);
+}
+
+.palette-tool {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px 10px;
+    background: transparent;
+    border: 0;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.2;
+    text-align: left;
+    cursor: pointer;
+}
+
+.palette-tool .icon {
+    flex: none;
+}
+
+.palette-tool.active {
+    color: var(--color-accent);
+}
+
+.palette-tool:disabled,
+.palette-utility:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+/* Sao có dải riêng cạnh ô, không ở góc ô: chạm gần góc là cầm công cụ. */
+.palette-star {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-left: 1px solid var(--color-line);
+    color: var(--color-muted);
+    cursor: pointer;
+}
+
+.palette-star.active {
+    color: var(--color-warn);
+}
+
+.palette-star.active .icon {
+    fill: currentColor;
+}
+
+.palette-utilities {
+    display: flex;
+    flex: none;
+    justify-content: space-around;
+    gap: 4px;
+    padding: 4px 8px;
+    border-top: 1px solid var(--color-line);
+}
+
+.palette-utility {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    color: var(--color-ink);
+    cursor: pointer;
+}
+
+.palette-utility.active {
+    color: var(--color-accent);
+}

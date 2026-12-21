@@ -1,11 +1,13 @@
 /**
- * Ngăn "Thêm" của điện thoại: một trang phủ màn hình phía trên thanh thẻ. Dựa trên
- * broker_intelligence `components/Sheet.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, bản gọn chỉ
- * có ✕, Esc và nút Back của điện thoại (không vuốt, không nhốt Tab vì thanh thẻ vẫn dùng được).
+ * Ngăn kéo của điện thoại ("Thêm", bảng công cụ vẽ): một trang phủ màn hình phía trên thanh thẻ.
+ * Dựa trên broker_intelligence `components/Sheet.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, bản
+ * gọn chỉ có ✕, Esc và nút Back của điện thoại (không vuốt, không nhốt Tab vì thanh thẻ vẫn dùng
+ * được).
  *
  * Mở thì đẩy một mục lịch sử `{ merixSheet: SHEET }` để Back đóng ngăn thay vì rời trang. Đóng theo
  * lối khác (✕, Esc, sang thẻ khác) thì trả lại mục đó bằng `history.back()`, nhưng chỉ khi đỉnh
- * lịch sử đúng là mục của ngăn: mở đóng bao nhiêu lần cũng không chồng mục lịch sử.
+ * lịch sử đúng là mục của ngăn: mở đóng bao nhiêu lần cũng không chồng mục lịch sử. Bảng thuộc tính
+ * dạng tấm của điện thoại dùng cùng cơ chế (`closeOnBack`).
  */
 import { createEffect, on, onCleanup, Show, type JSX } from 'solid-js';
 import type { TerminalT } from '../i18n';
@@ -18,35 +20,51 @@ const SHEET = Math.random().toString(36).slice(2);
 const isSheet = (state: unknown) =>
     (state as { merixSheet?: unknown } | null)?.merixSheet === SHEET;
 
+/** Khi `open()` đúng: Back của điện thoại gọi `onClose` thay vì rời trang (gọi trong component). */
+export function closeOnBack(open: () => boolean, onClose: () => void): void {
+    createEffect(
+        on(open, (isOpen) => {
+            if (!isOpen) return;
+            if (!isSheet(history.state)) history.pushState({ merixSheet: SHEET }, '');
+            const onPop = () => onClose();
+            window.addEventListener('popstate', onPop);
+            onCleanup(() => {
+                window.removeEventListener('popstate', onPop);
+                // Đóng bằng Back thì trình duyệt đã bỏ mục này; đỉnh không còn là của ngăn.
+                if (isSheet(history.state)) history.back();
+            });
+        }),
+    );
+}
+
 export function MoreDrawer(props: {
     open: boolean;
     onClose(): void;
     t: TerminalT;
+    /** Tên của ngăn; mặc định là "Thêm". */
+    label?: string;
     children: JSX.Element;
 }): JSX.Element {
     let panel: HTMLDivElement | undefined;
+    const label = () => props.label ?? props.t('phone.tab.more');
+    closeOnBack(
+        () => props.open,
+        () => props.onClose(),
+    );
     createEffect(
         on(
             () => props.open,
             (open) => {
                 if (!open) return;
-                if (!isSheet(history.state)) history.pushState({ merixSheet: SHEET }, '');
-                const onPop = () => props.onClose();
                 // Esc đã có người nhận (ô tìm, menu, ô tên đặt `defaultPrevented`) thì để yên.
                 const onKey = (event: KeyboardEvent) => {
                     if (event.key !== 'Escape' || event.defaultPrevented) return;
                     event.preventDefault();
                     props.onClose();
                 };
-                window.addEventListener('popstate', onPop);
                 document.addEventListener('keydown', onKey);
                 panel?.focus();
-                onCleanup(() => {
-                    window.removeEventListener('popstate', onPop);
-                    document.removeEventListener('keydown', onKey);
-                    // Đóng bằng Back thì trình duyệt đã bỏ mục này; đỉnh không còn là của ngăn.
-                    if (isSheet(history.state)) history.back();
-                });
+                onCleanup(() => document.removeEventListener('keydown', onKey));
             },
         ),
     );
@@ -57,11 +75,11 @@ export function MoreDrawer(props: {
                 ref={(el) => (panel = el)}
                 class="phone-page more-drawer"
                 role="dialog"
-                aria-label={props.t('phone.tab.more')}
+                aria-label={label()}
                 tabIndex={-1}
             >
                 <div class="drawer-bar">
-                    <span class="drawer-title">{props.t('phone.tab.more')}</span>
+                    <span class="drawer-title">{label()}</span>
                     <button
                         type="button"
                         class="drawer-close"

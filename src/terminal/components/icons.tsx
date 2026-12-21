@@ -1,6 +1,7 @@
 /**
  * Dựa trên broker_intelligence `components/icons.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid và
- * chỉ giữ các hình thanh trên, thanh bên và các nút điều khiển của thanh công cụ vẽ dùng.
+ * chỉ giữ các hình thanh trên, thanh bên, các nút điều khiển của thanh công cụ vẽ và nút bút của
+ * điện thoại dùng.
  *
  * Line-art icons, drawn rather than typed. Each is a 16×16 stroke path on
  * `currentColor`, so hover and active states come from CSS rather than from a
@@ -131,6 +132,12 @@ const PATHS = {
         <>
             <circle cx="8" cy="8" r="2.4" />
             <path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4" />
+        </>
+    ),
+    pencil: () => (
+        <>
+            <path d="M10.5 3l2.5 2.5L5.5 13H3v-2.5z" />
+            <path d="M9 4.5l2.5 2.5" />
         </>
     ),
     trash: () => (

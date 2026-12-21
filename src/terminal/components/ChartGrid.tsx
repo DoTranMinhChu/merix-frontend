@@ -12,7 +12,7 @@ import type { WorkspaceActions } from '../state/workspace';
 import type { LayoutMode } from '../workspace/layout-mode';
 import type { ChartLink } from '../workspace/link';
 import { SLOTS_PER_LAYOUT, visibleSlots, type TerminalWorkspace } from '../workspace/storage';
-import { ChartCell } from './ChartCell';
+import { ChartCell, type PhoneDrawing } from './ChartCell';
 
 export interface ChartGridProps {
     ws: TerminalWorkspace;
@@ -24,6 +24,8 @@ export interface ChartGridProps {
     drawing?: DrawingStore;
     /** Thông báo của trang (nút hoàn tác khi xoá mẫu kiểu trong bảng thuộc tính). */
     notices?: Pick<NoticeStore, 'push'>;
+    /** Bố cục điện thoại: nút bút và bảng thuộc tính dạng tấm trên ô đang chọn. */
+    phone?: PhoneDrawing;
 }
 
 export function ChartGrid(props: ChartGridProps): JSX.Element {
@@ -52,6 +54,7 @@ export function ChartGrid(props: ChartGridProps): JSX.Element {
                         docs={props.docs}
                         drawing={props.drawing}
                         notices={props.notices}
+                        phone={props.phone}
                     />
                 )}
             </For>

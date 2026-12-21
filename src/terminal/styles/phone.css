@@ -60,6 +60,69 @@
     position: static;
 }
 
+/* Nút bút ("draw-fab" của BI): góc dưới phải khung giá chính, trên trục thời gian, trái trục giá
+   (`ChartCell` đặt `top`, `right`). Cạnh 48px khớp hằng `PENCIL`. */
+.draw-fab {
+    position: absolute;
+    z-index: 6;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 50%;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 45%);
+    color: var(--color-ink);
+    cursor: pointer;
+}
+
+.draw-fab.active {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+}
+
+/* Dải "Đang vẽ: …" ("armed-chip" của BI): chỗ của nút "Xong · Huỷ", đứng thay nhau. */
+.drawing-chip {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    z-index: 7;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    max-width: calc(100% - 24px);
+    height: 40px;
+    padding: 0 0 0 14px;
+    background: var(--color-accent);
+    border-radius: 20px;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 45%);
+    /* Chữ tối trên nền nhấn (đạt AA), như nút "Xong". */
+    color: var(--color-surface);
+    font-weight: 600;
+    white-space: nowrap;
+    transform: translateX(-50%);
+}
+
+.drawing-chip > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.drawing-chip-stop {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+}
+
 /* Cột icon và lớp làm tối của ngăn kéo không dùng trên điện thoại: thanh thẻ thay chúng. */
 .terminal[data-layout='phone'] .widget-bar,
 .terminal[data-layout='phone'] .sidebar-backdrop {

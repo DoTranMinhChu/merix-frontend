@@ -5,9 +5,10 @@
  *
  * Điện thoại: thanh trên rút gọn, một engine (ô đang chọn), thanh thẻ "Theo dõi / Biểu đồ / Thêm".
  * Trang "Theo dõi" chính là thanh bên ở dạng ngăn kéo, phủ toàn màn hình (`phone.css`): thẻ đang
- * mở suy ra từ trạng thái thanh bên và ngăn "Thêm", không lưu riêng.
+ * mở suy ra từ trạng thái thanh bên và ngăn "Thêm", không lưu riêng. Vẽ qua nút bút trên ô: bảng
+ * công cụ (luôn nạp chậm) mở trong một ngăn kéo cùng kiểu "Thêm", Back đóng nó.
  */
-import { createSignal, onCleanup, Show, type JSX } from 'solid-js';
+import { createSignal, lazy, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { fetchAdjustments } from '../data/merixBars';
 import { createDrawingDocs } from '../drawings/docs';
@@ -23,12 +24,18 @@ import { LAST_SYMBOL_KEY, openSymbol, readWorkspace, WORKSPACE_KEY } from '../wo
 import { browserStorage } from '../workspace/watchlists';
 import { ChartGrid } from './ChartGrid';
 import { DrawingRail } from './drawing/DrawingRail';
+import { LazyPanel } from './LazyPanel';
 import { MobileTabBar, type PhoneTab } from './MobileTabBar';
 import { MoreDrawer } from './MoreDrawer';
 import { NoticeRegion } from './NoticeRegion';
 import { Sidebar } from './Sidebar';
 import { SymbolInfo } from './SymbolInfo';
 import { FullscreenButton, LayoutMenu, SeriesTypeMenu, TopBar, UiScaleMenu } from './TopBar';
+
+// Bảng công cụ của điện thoại luôn nạp chậm: chunk riêng, tải lần đầu bấm nút bút.
+const DrawingPalette = lazy(() =>
+    import('./drawing/DrawingPalette').then((m) => ({ default: m.DrawingPalette })),
+);
 
 export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element {
     let storage = browserStorage();
@@ -67,11 +74,16 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     const [mode, setMode] = createSignal(currentLayoutMode());
     // --- Điện thoại: thẻ đang mở, ngăn "Thêm" và giá cho phần chi tiết mã trong ngăn.
     const [more, setMore] = createSignal(false);
+    // Ngăn bảng công cụ vẽ (nút bút).
+    const [palette, setPalette] = createSignal(false);
     onCleanup(
         watchLayoutMode((next) => {
             setMode(next);
-            // Rời bố cục điện thoại thì ngăn "Thêm" đóng theo, không tự mở lại khi quay về.
-            if (next !== 'phone') setMore(false);
+            // Rời bố cục điện thoại thì các ngăn đóng theo, không tự mở lại khi quay về.
+            if (next !== 'phone') {
+                setMore(false);
+                setPalette(false);
+            }
         }),
     );
     const tt = terminalT(props.locale);
@@ -80,6 +92,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     const tab = (): PhoneTab => (more() ? 'more' : ws.sidebar.collapsed ? 'chart' : 'watchlist');
     const onTab = (next: PhoneTab) => {
         setMore(next === 'more');
+        setPalette(false);
         // Như ngăn kéo máy tính bảng: mở đóng trang "Theo dõi" không được lưu.
         actions.setSidebar(
             next === 'watchlist' ? { page: 'watchlist', collapsed: false } : { collapsed: true },
@@ -91,6 +104,11 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
 
     // Thanh trên cần chính phần tử `.terminal` (toàn màn hình): dựng nó sau khi phần tử có.
     const [root, setRoot] = createSignal<HTMLElement>();
+    const phoneDrawing = { paletteOpen: palette, openPalette: () => setPalette(true) };
+    const closePalette = () => {
+        setPalette(false);
+        root()?.querySelector<HTMLElement>('.draw-fab')?.focus();
+    };
 
     return (
         <div
@@ -125,6 +143,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     docs={docs}
                     drawing={drawing}
                     notices={notices}
+                    phone={mode() === 'phone' ? phoneDrawing : undefined}
                 />
                 <Sidebar
                     ws={ws}
@@ -156,6 +175,16 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     <LayoutMenu ws={ws} actions={actions} locale={props.locale} labelled />
                     <UiScaleMenu ws={ws} actions={actions} locale={props.locale} labelled />
                     <FullscreenButton root={root()!} locale={props.locale} labelled />
+                </MoreDrawer>
+                <MoreDrawer
+                    open={palette()}
+                    t={tt}
+                    label={tt('toolbar.drawing')}
+                    onClose={closePalette}
+                >
+                    <LazyPanel onFail={closePalette} notices={notices}>
+                        <DrawingPalette store={drawing} t={tt} onPicked={closePalette} />
+                    </LazyPanel>
                 </MoreDrawer>
                 <MobileTabBar active={tab()} onTab={onTab} t={tt} />
             </Show>
