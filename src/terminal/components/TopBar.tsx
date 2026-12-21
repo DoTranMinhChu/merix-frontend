@@ -17,7 +17,7 @@ import { Portal } from 'solid-js/web';
 import { DAILY_TIMEFRAMES } from '@merix/market';
 import { useTranslations, type Locale } from '@core/i18n';
 import { SERIES_TYPES } from '../assetChart';
-import { fetchQuotes } from '../data/symbols';
+import { symbolName } from '../data/symbols';
 import { terminalT } from '../i18n';
 import { QUICK_INDICATORS } from '../indicators/quick';
 import type { WorkspaceActions } from '../state/workspace';
@@ -45,11 +45,13 @@ export function TopBar(props: TopBarProps): JSX.Element {
     const slot = () => props.ws.slots[index()]!;
     const percent = (scale: number) => `${Math.round(scale * 100)}%`;
 
-    // Tên mã trên nút; không lấy được thì nút chỉ hiện mã.
-    const [name] = createResource(
+    // Tên mã trên nút; không lấy được thì nút chỉ hiện mã. Kết quả mang theo mã của nó: lúc mã
+    // mới còn đang hỏi, tên của mã cũ không được hiện cạnh mã mới.
+    const [named] = createResource(
         () => slot().symbol,
-        async (symbol) => (await fetchQuotes([symbol]).catch(() => null))?.get(symbol)?.name ?? '',
+        async (symbol) => ({ symbol, name: await symbolName(symbol) }),
     );
+    const name = () => (named.latest?.symbol === slot().symbol ? named.latest.name : '');
 
     // --- Ô tìm mã: đặt dưới nút mã, kẹp trong khung nhìn; bấm ra ngoài, đổi cỡ, cuộn thì đóng.
     let symbolButton: HTMLButtonElement | undefined;
@@ -118,7 +120,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
                 ref={(el) => (symbolButton = el)}
                 type="button"
                 class="symbol-select"
-                aria-label={tt('search.symbol')}
+                aria-label={`${tt('search.symbol')}: ${slot().symbol}`}
                 title={tt('search.symbol')}
                 aria-haspopup="dialog"
                 aria-expanded={search() !== null}

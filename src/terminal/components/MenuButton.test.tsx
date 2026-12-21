@@ -144,6 +144,27 @@ describe('MenuButton', () => {
         expect(screen.queryByRole('menu')).toBeNull();
     });
 
+    it('picking an item gives focus back to the button', () => {
+        render(() => (
+            <MenuButton
+                label="Khung"
+                menu={(close) => (
+                    <button role="menuitem" onClick={close}>
+                        a
+                    </button>
+                )}
+            >
+                K
+            </MenuButton>
+        ));
+        const button = screen.getByRole('button', { name: 'Khung' });
+        fireEvent.click(button);
+        const entry = screen.getByRole('menuitem');
+        expect(document.activeElement).toBe(entry);
+        fireEvent.click(entry);
+        expect(document.activeElement).toBe(button);
+    });
+
     it('one menu at a time', () => {
         render(() => (
             <>

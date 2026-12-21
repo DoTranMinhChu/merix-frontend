@@ -35,7 +35,8 @@ export interface WatchlistState {
     readonly columns: readonly WatchColumn[] | null;
 }
 
-export const SYMBOL_PATTERN = /^[A-Z0-9._-]{1,20}$/;
+// Ký tự đầu là chữ hay số: `.`, `..`, `-x` không bao giờ thành mã, đường dẫn hay khoá lưu.
+export const SYMBOL_PATTERN = /^[A-Z0-9][A-Z0-9._-]{0,19}$/;
 /**
  * Mã mở gần nhất trên `/chart/[symbol]`. Đặt ở đây chứ không ở `storage.ts` vì `shell.ts` chạy
  * trên mọi trang: nhập `storage.ts` kéo theo cả chunk engine biểu đồ vào trang chủ.

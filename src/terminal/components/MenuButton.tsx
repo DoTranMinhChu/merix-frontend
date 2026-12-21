@@ -36,6 +36,12 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
     const close = (): void => {
         setOpen(false);
     };
+    // Chọn một mục: mục có tiêu điểm sắp bị gỡ, trả tiêu điểm về nút kẻo nó rơi xuống `body`.
+    const pickClose = (): void => {
+        const refocus = menu?.contains(document.activeElement) === true;
+        close();
+        if (refocus) button?.focus();
+    };
 
     const items = () =>
         [...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])].filter(
@@ -148,7 +154,7 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
                         style={{ position: 'fixed' }}
                         onKeyDown={onMenuKey}
                     >
-                        {props.menu(close)}
+                        {props.menu(pickClose)}
                     </div>
                 </Portal>
             )}

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import { createStore } from 'solid-js/store';
 import type { WorkspaceActions } from '../state/workspace';
 import { DEFAULT_WORKSPACE, type TerminalWorkspace } from '../workspace/storage';
 import { Terminal } from './Terminal';
@@ -123,6 +124,49 @@ describe('TopBar', () => {
         setup();
         expect(screen.queryByRole('button', { name: 'Toàn màn hình' })).toBeNull();
         Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true });
+    });
+});
+
+describe('TopBar symbol button', () => {
+    it('names the ticker, and never shows the previous symbol’s name', async () => {
+        const pending: Record<string, (body: unknown) => void> = {};
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) => {
+                const p = new URL(url, 'http://x').searchParams;
+                const symbol = p.get('symbols')!;
+                if (p.get('level') !== 'STOCK')
+                    return Promise.resolve(new Response(JSON.stringify({ items: [] })));
+                return new Promise<Response>((resolve) => {
+                    pending[symbol] = (items) => resolve(new Response(JSON.stringify({ items })));
+                });
+            }),
+        );
+        const [ws, setWs] = createStore<TerminalWorkspace>(structuredClone(DEFAULT_WORKSPACE));
+        const setSymbol = (symbol: string) =>
+            setWs((w) => ({
+                ...w,
+                slots: w.slots.map((s, i) => (i === 0 ? { ...s, symbol } : s)),
+            }));
+        setSymbol('ACB');
+        render(() => (
+            <TopBar
+                ws={ws}
+                actions={fakeActions() as unknown as WorkspaceActions}
+                locale="vi"
+                root={document.createElement('div')}
+            />
+        ));
+        const button = () => screen.getByRole('button', { name: /^Tìm mã: / });
+        expect(button().getAttribute('aria-label')).toBe('Tìm mã: ACB');
+        pending.ACB!([{ symbol: 'ACB', name: 'Ngân hàng ACB' }]);
+        await vi.waitFor(() => expect(button().textContent).toContain('Ngân hàng ACB'));
+        setSymbol('SSI');
+        expect(button().getAttribute('aria-label')).toBe('Tìm mã: SSI');
+        expect(button().textContent).not.toContain('Ngân hàng ACB');
+        // Tên của mã mới hiện khi về.
+        pending.SSI!([{ symbol: 'SSI', name: 'Chứng khoán SSI' }]);
+        await vi.waitFor(() => expect(button().textContent).toContain('Chứng khoán SSI'));
     });
 });
 

@@ -4,6 +4,7 @@ import {
     LEGACY_WATCHLIST_KEY,
     MAX_LISTS,
     MAX_LIST_SYMBOLS,
+    SYMBOL_PATTERN,
     WATCHLISTS_KEY,
     addImportedList,
     addList,
@@ -223,5 +224,14 @@ describe('operations', () => {
         expect(selectList(s, 7)).toBe(s);
         expect(setColumns(s, ['last']).columns).toEqual(['last']);
         expect(addImportedList(s, 'I', ['A', 'A', '<x>']).lists[2]!.symbols).toEqual(['A']);
+    });
+});
+
+describe('SYMBOL_PATTERN', () => {
+    it('starts with a letter or digit, so dots alone are never a symbol', () => {
+        for (const ok of ['FPT', 'E1VFVN30', 'BRK.B', 'A', 'X'.repeat(20)])
+            expect(SYMBOL_PATTERN.test(ok)).toBe(true);
+        for (const bad of ['.', '..', '-X', '_A', '.FPT', 'fpt', '', 'X'.repeat(21)])
+            expect(SYMBOL_PATTERN.test(bad)).toBe(false);
     });
 });

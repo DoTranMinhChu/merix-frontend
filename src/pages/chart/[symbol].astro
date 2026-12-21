@@ -15,8 +15,8 @@ import { SYMBOL_PATTERN } from '../../terminal/workspace/storage';
 const locale = Astro.locals.locale;
 const t = useTranslations(locale);
 const ma = (Astro.params.symbol ?? '').trim().toUpperCase();
-// Mẫu mã cho phép dấu chấm, nhưng `.` hay `..` là đường dẫn, không phải mã.
-const wellFormed = SYMBOL_PATTERN.test(ma) && !/^\.+$/.test(ma);
+// Mẫu mã đòi ký tự đầu là chữ hay số, nên `.` hay `..` (đường dẫn) không lọt.
+const wellFormed = SYMBOL_PATTERN.test(ma);
 const core = { timeoutMs: SSR_BUDGET_MS.core, clientIp: Astro.clientAddress };
 const series = wellFormed
     ? await cachedApiGet<MarketSeries>('/api/v1/market-series?symbol=' + ma + '&limit=2', core)

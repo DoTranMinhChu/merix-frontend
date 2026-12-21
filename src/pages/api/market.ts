@@ -33,8 +33,9 @@ export const GET: APIRoute = async ({ url, clientAddress: clientIp }) => {
     let path = route.path;
     if (path.includes('{symbol}')) {
         const symbol = url.searchParams.get('symbol') ?? '';
-        // Chuỗi toàn dấu chấm ('..') lọt qua regex nhưng là một bước lùi thư mục trong đường dẫn.
-        if (!/^[A-Za-z0-9._-]{1,20}$/.test(symbol) || /^\.+$/.test(symbol))
+        // Cùng mẫu với `SYMBOL_PATTERN` (không phân biệt hoa thường): ký tự đầu là chữ hay số, nên
+        // chuỗi dấu chấm ('..', một bước lùi thư mục trong đường dẫn) không lọt.
+        if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$/.test(symbol))
             return Response.json({ code: 'BAD_REQUEST' }, { status: 400 });
         path = path.replace('{symbol}', encodeURIComponent(symbol));
     }

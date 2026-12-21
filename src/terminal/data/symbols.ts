@@ -90,6 +90,30 @@ export async function fetchQuotes(
     return quotes;
 }
 
+// Tên công ty ít đổi: nhớ cho cả phiên, một mã đã gặp không tốn lượt gọi nào.
+const names = new Map<string, Promise<string>>();
+
+/** Tên đầy đủ của một mã (rỗng nếu không có); lỗi thì không nhớ, lần sau hỏi lại. */
+export function symbolName(symbol: string): Promise<string> {
+    let name = names.get(symbol);
+    if (name === undefined) {
+        name = fetchQuotes([symbol]).then(
+            (quotes) => quotes.get(symbol)?.name ?? '',
+            () => {
+                names.delete(symbol);
+                return '';
+            },
+        );
+        names.set(symbol, name);
+    }
+    return name;
+}
+
+/** Ghi tên đã biết (từ kết quả tìm) để nút mã khỏi hỏi lại. */
+export function rememberName(symbol: string, name: string): void {
+    names.set(symbol, Promise.resolve(name));
+}
+
 export async function listSectors(
     signal?: AbortSignal,
 ): Promise<readonly { code: string; name: string }[]> {

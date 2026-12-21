@@ -17,6 +17,7 @@ import {
 import { errorMessage, useTranslations, type Locale } from '@core/i18n';
 import {
     rankRecent,
+    rememberName,
     listSectors,
     searchSymbols,
     type SymbolHit,
@@ -134,8 +135,9 @@ export function SymbolSearch(props: SymbolSearchProps): JSX.Element {
         }));
         if (result.key === lookupKey()) return hits;
         // Kết quả chưa về (hay của lượt cũ): mã vừa gõ đứng đầu, để Enter mở đúng mã đó ngay.
+        // Chữ không giống mã (tên công ty) thì chưa hiện dòng nào, kẻo Enter mở một kết quả cũ.
         const typed = query().trim().toUpperCase();
-        if (!SYMBOL_PATTERN.test(typed)) return hits;
+        if (!SYMBOL_PATTERN.test(typed)) return [];
         return [
             { id: typed, label: typed, name: '', meta: '' },
             ...hits.filter((h) => h.id !== typed),
@@ -200,7 +202,11 @@ export function SymbolSearch(props: SymbolSearchProps): JSX.Element {
                 placeholder={tt('search.symbol')}
                 emptyText={emptyText()}
                 onQuery={setQuery}
-                onChoose={(row) => props.onPick(row.id.toUpperCase())}
+                onChoose={(row) => {
+                    // Tên đã có trong kết quả: nút mã khỏi phải hỏi lại.
+                    if (row.name) rememberName(row.id, row.name);
+                    props.onPick(row.id.toUpperCase());
+                }}
                 onClose={props.onClose}
                 renderItem={(row) => (
                     <>

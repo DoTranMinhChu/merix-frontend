@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchQuotes, listSectors, rankRecent, searchSymbols } from './symbols';
+import {
+    fetchQuotes,
+    listSectors,
+    rankRecent,
+    rememberName,
+    searchSymbols,
+    symbolName,
+} from './symbols';
 
 const asset = (symbol: string, level: string, extra: Record<string, unknown> = {}) => ({
     assetId: 1,
@@ -128,5 +135,27 @@ describe('rankRecent', () => {
             'B',
             'A',
         ]);
+    });
+});
+
+describe('symbolName', () => {
+    it('asks once per symbol, and not at all for one seen in a search', async () => {
+        serve({ STOCK: ['FPT'] });
+        expect(await symbolName('FPT')).toBe('FPT name');
+        expect(await symbolName('FPT')).toBe('FPT name');
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+        rememberName('HPG', 'HPG Corp');
+        expect(await symbolName('HPG')).toBe('HPG Corp');
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('a failed lookup is not kept', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => new Response('{}', { status: 503 })),
+        );
+        expect(await symbolName('VCB')).toBe('');
+        serve({ STOCK: ['VCB'] });
+        expect(await symbolName('VCB')).toBe('VCB name');
     });
 });

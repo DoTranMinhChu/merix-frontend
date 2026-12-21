@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import { symbolName } from '../data/symbols';
 import type { WorkspaceActions } from '../state/workspace';
 import { DEFAULT_WORKSPACE, type TerminalWorkspace } from '../workspace/storage';
 import { SymbolSearch } from './SymbolSearch';
@@ -85,6 +86,10 @@ describe('SymbolSearch', () => {
         expect(rows()).toEqual(['FPT']);
         fireEvent.keyDown(input, { key: 'Enter' });
         expect(onPick).toHaveBeenCalledWith('FPT');
+        // Tên trong kết quả được nhớ: nút mã không phải hỏi lại.
+        const before = fetchMock.mock.calls.length;
+        expect(await symbolName('FPT')).toBe('FPT Corp');
+        expect(fetchMock).toHaveBeenCalledTimes(before);
     });
 
     it('Enter before the results arrive opens the typed ticker', () => {
@@ -92,6 +97,16 @@ describe('SymbolSearch', () => {
         type(input, 'hpg');
         fireEvent.keyDown(input, { key: 'Enter' });
         expect(onPick).toHaveBeenCalledWith('HPG');
+    });
+
+    it('Enter while a name lookup is pending opens nothing stale', async () => {
+        const { input, onPick } = setup();
+        type(input, 'hoa');
+        await vi.advanceTimersByTimeAsync(200);
+        expect(rows()).toEqual(['FPT']);
+        type(input, 'hoa phat');
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(onPick).not.toHaveBeenCalled();
     });
 
     it('Escape closes', () => {
