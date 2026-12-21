@@ -1984,6 +1984,73 @@
         }
       }
     },
+    "/api/v1/chart/{symbol}/bars": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "operationId": "bars",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "description": "Asset symbol",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "adjust",
+            "in": "query",
+            "description": "true (default): adjusted prices; false: raw prices where the session has them",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "YYYY-MM-DD; only sessions strictly before this date. Pass nextBefore of the previous page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Sessions per page, 1–5000; default 1500",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 5000,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChartBars"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query"
+          },
+          "404": {
+            "description": "Unknown asset"
+          }
+        }
+      }
+    },
     "/api/v1/data-status": {
       "get": {
         "tags": [
@@ -2979,6 +3046,138 @@
           },
           "symbol": {
             "type": "string"
+          }
+        }
+      },
+      "ChartBarDto": {
+        "type": "object",
+        "description": "One daily session of the chart.",
+        "required": [
+          "date",
+          "open",
+          "high",
+          "low",
+          "close",
+          "ohlcFilled"
+        ],
+        "properties": {
+          "close": {
+            "type": "number",
+            "format": "double"
+          },
+          "closeRaw": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "date": {
+            "type": "string",
+            "description": "Trading date, YYYY-MM-DD."
+          },
+          "high": {
+            "type": "number",
+            "format": "double"
+          },
+          "highRaw": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "low": {
+            "type": "number",
+            "format": "double"
+          },
+          "lowRaw": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ohlcFilled": {
+            "type": "boolean",
+            "description": "Open/high/low were filled with close because the source has only a closing price."
+          },
+          "open": {
+            "type": "number",
+            "format": "double",
+            "description": "OHLC per `adjust`. A session without open/high/low has all three equal to close and\n`ohlcFilled` true."
+          },
+          "openRaw": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Raw (unadjusted) prices of the session; null when there are none. With `adjust=false` a\nsession without raw prices keeps the adjusted OHLC above."
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Matched traded value in dong; null when the session has no raw price row."
+          },
+          "volume": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "ChartBars": {
+        "type": "object",
+        "description": "One page of daily bars, oldest first.",
+        "required": [
+          "symbol",
+          "level",
+          "unit",
+          "bars"
+        ],
+        "properties": {
+          "bars": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChartBarDto"
+            }
+          },
+          "exchange": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level": {
+            "type": "string",
+            "description": "STOCK, MARKET or SECTOR."
+          },
+          "nextBefore": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `before` to fetch the next older page; null when the history is exhausted."
+          },
+          "priceBasis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date of the latest price adjustment event, YYYY-MM-DD: adjusted prices are relative to it.\nNull when the asset has no adjustment event."
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "description": "VND for stocks (prices in dong), POINT for indices and sectors."
           }
         }
       },
