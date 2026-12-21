@@ -1,0 +1,63 @@
+import type { Bar } from '@merix/chart';
+
+/** Các khung thời gian MERIX có: chỉ có giá ngày, nên chỉ ngày/tuần/tháng. */
+export const DAILY_TIMEFRAMES = ['1D', '1W', '1M'] as const;
+export type DailyTimeframe = (typeof DAILY_TIMEFRAMES)[number];
+
+export function isDailyTimeframe(tf: string): tf is DailyTimeframe {
+    return (DAILY_TIMEFRAMES as readonly string[]).includes(tf);
+}
+
+const VN_OFFSET_MS = 7 * 3600 * 1000;
+const DAY_MS = 86_400_000;
+
+/** Nửa đêm giờ Việt Nam (UTC+7) của ngày giao dịch `YYYY-MM-DD`. */
+export function sessionTime(date: string): number {
+    const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+    return Date.UTC(y, m - 1, d) - VN_OFFSET_MS;
+}
+
+/** Cổ phiếu API trả theo đồng, hiển thị theo nghìn đồng; chỉ số giữ nguyên điểm. */
+export function toDisplayUnit(value: number, unit: 'VND' | 'POINT'): number {
+    return unit === 'VND' ? value / 1000 : value;
+}
+
+/** Khoá nhóm theo lịch giờ Việt Nam: thứ Hai đầu tuần, hoặc tháng dương lịch. */
+function groupKey(time: number, tf: '1W' | '1M'): number {
+    const local = time + VN_OFFSET_MS;
+    if (tf === '1M') {
+        const d = new Date(local);
+        return d.getUTCFullYear() * 12 + d.getUTCMonth();
+    }
+    const day = Math.floor(local / DAY_MS);
+    // Ngày 0 (01/01/1970) là thứ Năm, nên (day + 3) % 7 = 0 ứng với thứ Hai.
+    return day - ((day + 3) % 7);
+}
+
+function merge(group: readonly Bar[]): Bar {
+    const first = group[0]!;
+    const withVolume = group.filter((b) => b.volume !== undefined);
+    return {
+        time: first.time,
+        open: first.open,
+        high: Math.max(...group.map((b) => b.high)),
+        low: Math.min(...group.map((b) => b.low)),
+        close: group[group.length - 1]!.close,
+        ...(withVolume.length > 0 ? { volume: withVolume.reduce((s, b) => s + b.volume!, 0) } : {}),
+        isClosed: true,
+    };
+}
+
+/** Gộp nến ngày (đã sắp tăng dần) thành tuần/tháng; `1D` trả nguyên mảng. */
+export function aggregateBars(bars: readonly Bar[], tf: DailyTimeframe): Bar[] {
+    if (tf === '1D') return bars as Bar[];
+    const groups: Bar[][] = [];
+    let lastKey: number | null = null;
+    for (const b of bars) {
+        const key = groupKey(b.time, tf);
+        if (key !== lastKey) groups.push([]);
+        groups[groups.length - 1]!.push(b);
+        lastKey = key;
+    }
+    return groups.map(merge);
+}

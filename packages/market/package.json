@@ -1,0 +1,12 @@
+{
+  "name": "@merix/market",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Khung thời gian, đơn vị và gộp tuần/tháng cho giá ngày.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

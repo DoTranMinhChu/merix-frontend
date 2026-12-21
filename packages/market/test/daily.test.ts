@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import type { Bar } from '@merix/chart';
+import { aggregateBars, isDailyTimeframe, sessionTime, toDisplayUnit } from '../src/index.js';
+
+const bar = (date: string, o: number, h: number, l: number, c: number, volume?: number): Bar => ({
+    time: sessionTime(date),
+    open: o,
+    high: h,
+    low: l,
+    close: c,
+    ...(volume === undefined ? {} : { volume }),
+    isClosed: true,
+});
+
+describe('daily', () => {
+    it('sessionTime là nửa đêm UTC+7', () => {
+        expect(sessionTime('2026-12-18')).toBe(Date.UTC(2026, 11, 18) - 7 * 3600 * 1000);
+    });
+
+    it('toDisplayUnit chia nghìn cho VND, giữ nguyên điểm', () => {
+        expect(toDisplayUnit(47050, 'VND')).toBe(47.05);
+        expect(toDisplayUnit(1643.33, 'POINT')).toBe(1643.33);
+    });
+
+    it('isDailyTimeframe', () => {
+        expect(isDailyTimeframe('5m')).toBe(false);
+        expect(isDailyTimeframe('1W')).toBe(true);
+    });
+
+    it('1D trả nguyên mảng, mảng rỗng trả rỗng', () => {
+        const bars = [bar('2026-12-18', 1, 2, 1, 2)];
+        expect(aggregateBars(bars, '1D')).toBe(bars);
+        expect(aggregateBars([], '1W')).toEqual([]);
+    });
+
+    it('tuần cắt ngang năm (nghỉ 01/01) gộp thành một nến', () => {
+        const bars = [
+            bar('2025-12-29', 10, 12, 9, 11, 100),
+            bar('2025-12-30', 11, 15, 10, 14, 200),
+            bar('2025-12-31', 14, 14, 8, 9, 300),
+            bar('2026-01-02', 9, 13, 9, 12, 400),
+            bar('2026-01-05', 12, 20, 12, 19, 500),
+        ];
+        const weekly = aggregateBars(bars, '1W');
+        expect(weekly).toHaveLength(2);
+        expect(weekly[0]).toEqual({
+            time: sessionTime('2025-12-29'),
+            open: 10,
+            high: 15,
+            low: 8,
+            close: 12,
+            volume: 1000,
+            isClosed: true,
+        });
+        expect(weekly[1]!.time).toBe(sessionTime('2026-01-05'));
+    });
+
+    it('tháng chỉ có một phiên: nến gộp bằng chính phiên đó', () => {
+        const one = bar('2026-03-10', 5, 6, 4, 5.5, 10);
+        const bars = [bar('2026-02-27', 1, 2, 1, 2, 1), one];
+        const monthly = aggregateBars(bars, '1M');
+        expect(monthly).toHaveLength(2);
+        expect(monthly[1]).toEqual(one);
+    });
+
+    it('volume: chỉ cộng phiên có volume; không phiên nào có thì undefined', () => {
+        const mixed = aggregateBars(
+            [bar('2026-12-14', 1, 2, 1, 2), bar('2026-12-15', 2, 3, 2, 3, 50)],
+            '1W',
+        );
+        expect(mixed[0]!.volume).toBe(50);
+        const none = aggregateBars(
+            [bar('2026-12-14', 1, 2, 1, 2), bar('2026-12-15', 2, 3, 2, 3)],
+            '1W',
+        );
+        expect(none[0]!.volume).toBeUndefined();
+        expect('volume' in none[0]!).toBe(false);
+    });
+});

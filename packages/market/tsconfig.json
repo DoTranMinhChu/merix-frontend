@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "baseUrl": "../..",
+    "paths": { "@merix/chart": ["packages/chart/src/index.ts"] }
+  },
+  "include": ["src/**/*.ts"]
+}

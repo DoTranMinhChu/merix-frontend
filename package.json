@@ -16,7 +16,7 @@
     "smoke:ssr": "node scripts/smoke-ssr.mjs",
     "gen:contract": "node scripts/gen-contract.mjs",
     "check:contract": "node scripts/gen-contract.mjs --check",
-    "check:packages": "tsc -p packages/chart/tsconfig.json --noEmit && tsc -p packages/formula/tsconfig.json --noEmit"
+    "check:packages": "tsc -p packages/chart/tsconfig.json --noEmit && tsc -p packages/formula/tsconfig.json --noEmit && tsc -p packages/market/tsconfig.json --noEmit"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.4",
