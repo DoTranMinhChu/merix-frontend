@@ -165,6 +165,58 @@ export interface DataStatus {
     disclaimer: string;
 }
 
+/** Một phiên ngày của biểu đồ engine (`GET /api/v1/chart/{symbol}/bars`). */
+export interface ChartBarDto {
+    date: string;
+    /** OHLC theo `adjust`; phiên chỉ có giá đóng cửa thì open/high/low bằng close và `ohlcFilled`. */
+    open: number;
+    high: number;
+    low: number;
+    close: number;
+    volume: number | null;
+    value: number | null;
+    /** Giá gốc chưa điều chỉnh; null là phiên không có giá gốc, không phải giá 0. */
+    openRaw: number | null;
+    highRaw: number | null;
+    lowRaw: number | null;
+    closeRaw: number | null;
+    ohlcFilled: boolean;
+}
+
+/** Một trang nến ngày, cũ trước mới sau. Cổ phiếu tính bằng đồng, chỉ số và ngành bằng điểm. */
+export interface ChartBars {
+    symbol: string;
+    level: AssetLevel;
+    exchange: string | null;
+    unit: 'VND' | 'POINT';
+    priceBasis: string | null;
+    bars: ChartBarDto[];
+    /** Truyền làm `before` để lấy trang cũ hơn; null là hết lịch sử. */
+    nextBefore: string | null;
+}
+
+/** Sự kiện làm đổi giá ở ngày giao dịch không hưởng quyền. */
+export interface ChartEventDto {
+    exDate: string;
+    code: 'DIV' | 'ISS';
+    valuePerShare: number | null;
+    ratio: number | null;
+}
+
+export interface ChartEvents {
+    items: ChartEventDto[];
+}
+
+/** Mọi giá trước `date` trong chuỗi đã điều chỉnh đã được chia cho `ratio`. */
+export interface ChartAdjustmentDto {
+    date: string;
+    ratio: number;
+}
+
+export interface ChartAdjustments {
+    items: ChartAdjustmentDto[];
+}
+
 /** Du lieu cu hon nguong nay thi trang phai noi ro. */
 export const STALE_LAG_DAYS = 5;
 
