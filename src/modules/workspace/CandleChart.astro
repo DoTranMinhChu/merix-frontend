@@ -2,33 +2,19 @@
 /**
  * Khung "Biểu đồ giá" của trang mã: thanh công cụ gọn và một khung trống có sẵn chiều cao.
  * Máy chủ không vẽ gì; `asset.ts` gắn engine (`mountPriceChart`) vào `#candle-body`, tải nến qua
- * API nến, và nối thanh công cụ với `setState`. Canvas bị ẩn với trình đọc màn hình, nên khung
- * mang một chú thích lấy từ `priceStats` của series 63 phiên mà trang đã tải.
+ * API nến, và nối thanh công cụ (`chartToolbar.ts`) với `setState`. Canvas bị ẩn với trình đọc
+ * màn hình, nên khung mang một chú thích: máy chủ ghi "đang tải", client viết lại theo khoảng nến
+ * đã tải (`chart.captionLoaded`).
  */
-import type { PricePoint } from '@core/api/market';
-import type { AssetLevel } from '@core/api/types';
 import { DAILY_TIMEFRAMES } from '@merix/market';
-import { formatBoardDate, formatBoardPrice } from '@core/i18n/format';
-import { useTranslations } from '@core/i18n';
-import { priceStats } from './candles';
+import { localePath, useTranslations } from '@core/i18n';
 import { DEFAULT_ASSET_CHART_STATE as D, RANGES, SERIES_TYPES } from '../../terminal/assetChart';
 import { QUICK_INDICATORS } from '../../terminal/indicators/quick';
 interface Props {
-    prices: PricePoint[];
-    level: AssetLevel;
+    symbol: string;
 }
-const { prices, level } = Astro.props;
+const { symbol } = Astro.props;
 const t = useTranslations(Astro.locals.locale);
-const stats = priceStats(prices);
-const caption = stats
-    ? t(
-          'chart.caption',
-          formatBoardDate(t.locale, stats.first.date),
-          formatBoardDate(t.locale, stats.last.date),
-          formatBoardPrice(stats.first.close, level),
-          formatBoardPrice(stats.last.close, level),
-      )
-    : t('chart.noPriceData');
 ---
 
 <section class="pn candle-panel" aria-labelledby="candle-title">
@@ -87,10 +73,16 @@ const caption = stats
                 ))}
             </fieldset>
         </details>
+        <a
+            class="chip ctb-full"
+            href={localePath(t.locale, '/chart/' + encodeURIComponent(symbol))}
+        >
+            {t('chart.openFull')}
+        </a>
     </div>
     <div class="pb">
         <p class="sr-only" id="candle-caption">
-            {caption}
+            {t('load.priceShort')}
         </p>
         <div id="candle-body" role="img" aria-labelledby="candle-caption"></div>
         <p class="mute" id="candle-status" role="status"></p>

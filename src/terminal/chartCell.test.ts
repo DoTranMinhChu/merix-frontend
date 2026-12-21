@@ -1,0 +1,357 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { IChart } from '@merix/chart';
+import { sessionTime } from '@merix/market';
+import type { ChartBarDto, ChartEventDto } from '@core/api/types';
+import { errorMessage, useTranslations } from '@core/i18n';
+import { clearDailyHistory } from './data/merixBars';
+import { computeQuick } from './indicators/quick';
+import { mountChartCell, type CellState, type CellStatus } from './chartCell';
+
+// happy-dom không có canvas thật: bọc `createChart` để cấp canvas giả, khung tay, kích thước cố
+// định, và theo dõi `setEvents` (engine không có hàm đọc lại sự kiện).
+vi.mock('@merix/chart', async (importOriginal) => {
+    const real = await importOriginal<typeof import('@merix/chart')>();
+    const ctx = () =>
+        new Proxy({} as Record<string, unknown>, {
+            get(target, prop) {
+                if (typeof prop === 'symbol' || prop === 'then') return undefined;
+                if (prop in target) return target[prop];
+                if (prop === 'measureText') return (text: string) => ({ width: text.length * 7 });
+                return () => {};
+            },
+            set(target, prop, value) {
+                if (typeof prop === 'string') target[prop] = value;
+                return true;
+            },
+        }) as unknown as CanvasRenderingContext2D;
+    return {
+        ...real,
+        createChart: (el: HTMLElement, opts: Parameters<typeof real.createChart>[1]) => {
+            const chart = real.createChart(el, {
+                ...opts,
+                autoSize: false,
+                width: 800,
+                height: 500,
+                requestFrame: () => 0,
+                cancelFrame: () => {},
+                contextFactory: ctx,
+            });
+            vi.spyOn(chart, 'setEvents');
+            return chart;
+        },
+    };
+});
+
+/** Các phiên thứ Hai tới thứ Sáu từ `from` tới `to`, giá đóng cửa `close` đồng. */
+function sessions(from: string, to: string, close: number): ChartBarDto[] {
+    const out: ChartBarDto[] = [];
+    for (let day = new Date(`${from}T00:00:00Z`); day <= new Date(`${to}T00:00:00Z`);) {
+        if (day.getUTCDay() % 6 !== 0)
+            out.push({
+                date: day.toISOString().slice(0, 10),
+                open: close,
+                high: close + 100,
+                low: close - 100,
+                close,
+                volume: 1000 + out.length,
+                value: null,
+                openRaw: close,
+                highRaw: close + 100,
+                lowRaw: close - 100,
+                closeRaw: close,
+                ohlcFilled: false,
+            });
+        day = new Date(day.getTime() + 86_400_000);
+    }
+    return out;
+}
+
+/** Nến của từng mã; mã không có thì 404 như backend. */
+let data: Record<string, ChartBarDto[]>;
+let eventItems: ChartEventDto[];
+/** Mã mà lượt xin nến bị giữ lại tới khi test thả. */
+let held: Set<string>;
+const gates: { symbol: string; signal: AbortSignal | undefined; release: () => void }[] = [];
+let failWith: number | null;
+
+/** Như backend: các phiên trước `before`, lấy `limit` phiên mới nhất, kèm con trỏ trang sau. */
+function respond(symbol: string, query: URLSearchParams): Response {
+    if (failWith !== null)
+        return Response.json(
+            { code: failWith === 404 ? 'NOT_FOUND' : 'TIMEOUT' },
+            { status: failWith },
+        );
+    const all = data[symbol];
+    if (!all) return Response.json({ code: 'NOT_FOUND' }, { status: 404 });
+    const before = query.get('before');
+    const older = all.filter((b) => before === null || b.date < before);
+    const bars = older.slice(-Number(query.get('limit')));
+    return Response.json({
+        symbol,
+        level: 'STOCK',
+        exchange: 'HOSE',
+        unit: 'VND',
+        priceBasis: null,
+        bars,
+        nextBefore: bars.length < older.length ? bars[0]!.date : null,
+    });
+}
+
+const barCalls = () =>
+    vi
+        .mocked(fetch)
+        .mock.calls.filter(
+            ([url]) => new URL(String(url), 'http://x').searchParams.get('kind') === 'bars',
+        );
+
+beforeEach(() => {
+    clearDailyHistory();
+    data = {
+        FPT: sessions('2026-11-03', '2026-12-18', 100_500),
+        HPG: sessions('2026-11-03', '2026-12-18', 20_500),
+    };
+    eventItems = [];
+    held = new Set();
+    gates.length = 0;
+    failWith = null;
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string, init?: RequestInit) => {
+            const query = new URL(url, 'http://x').searchParams;
+            const symbol = query.get('symbol')!;
+            if (query.get('kind') === 'events')
+                return failWith === null && data[symbol]
+                    ? Response.json({ items: eventItems })
+                    : Response.json({ code: 'TIMEOUT' }, { status: failWith ?? 404 });
+            if (held.has(symbol))
+                await new Promise<void>((release) =>
+                    gates.push({ symbol, signal: init?.signal ?? undefined, release }),
+                );
+            return respond(symbol, query);
+        }),
+    );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const state = (patch: Partial<CellState> = {}): CellState => ({
+    symbol: 'FPT',
+    timeframe: '1D',
+    seriesType: 'candlestick',
+    range: '6M',
+    quick: [],
+    ...patch,
+});
+
+const mount = (patch: Partial<CellState> = {}, locale: 'vi' | 'en' = 'vi') =>
+    mountChartCell(document.createElement('div'), { state: state(patch), locale });
+
+const lastEvents = (chart: IChart) => vi.mocked(chart.setEvents).mock.calls.at(-1)?.[0] ?? [];
+
+describe('mountChartCell', () => {
+    it('switching symbol mid-load aborts the old page', async () => {
+        held = new Set(['FPT', 'HPG']);
+        const cell = mount();
+        const statuses: CellStatus[] = [];
+        cell.onStatus((s) => statuses.push(s));
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+
+        const switching = cell.setState({ symbol: 'HPG' });
+        expect(gates[0]!.signal?.aborted).toBe(true);
+        await vi.waitFor(() => expect(gates).toHaveLength(2));
+        for (const gate of gates) gate.release();
+        await switching;
+
+        expect(cell.chart.bars().at(-1)!.close).toBe(20.5);
+        expect(statuses.at(-1)).toMatchObject({ kind: 'ready', unit: 'VND' });
+        cell.destroy();
+    });
+
+    it('a load shared with another cell is not aborted when one cell switches', async () => {
+        held = new Set(['FPT']);
+        const a = mount();
+        const b = mount();
+        const statuses: CellStatus[] = [];
+        b.onStatus((s) => statuses.push(s));
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+
+        await a.setState({ symbol: 'HPG' });
+        expect(gates[0]!.signal?.aborted).toBe(false);
+        gates[0]!.release();
+        await b.setState({});
+
+        expect(b.chart.bars().at(-1)!.close).toBe(100.5);
+        expect(statuses.at(-1)?.kind).toBe('ready');
+        expect(barCalls()).toHaveLength(2);
+    });
+
+    it('D→W→D fetches daily bars once', async () => {
+        const cell = mount();
+        await cell.setState({ timeframe: '1W' });
+        await cell.setState({ timeframe: '1D' });
+        expect(barCalls()).toHaveLength(1);
+        expect(cell.chart.bars()).toHaveLength(data.FPT!.length);
+    });
+
+    it('event labels', async () => {
+        eventItems = [
+            { exDate: '2026-11-18', code: 'DIV', valuePerShare: 2000, ratio: null },
+            { exDate: '2026-12-10', code: 'ISS', valuePerShare: null, ratio: 0.1 },
+        ];
+        const vi_ = mount();
+        const en = mount({}, 'en');
+        await vi.waitFor(() =>
+            expect(lastEvents(vi_.chart).map((e) => e.label)).toEqual(['C', 'P']),
+        );
+        await vi.waitFor(() =>
+            expect(lastEvents(en.chart).map((e) => e.label)).toEqual(['D', 'I']),
+        );
+        expect(lastEvents(vi_.chart)[0]!.time).toBe(sessionTime('2026-11-18'));
+    });
+
+    it('events re-shown when older bars arrive', async () => {
+        // 700 phiên: trang đầu 500 nến (501 phiên), sự kiện nằm trong các phiên cũ nhất của trang 2.
+        data.FPT = sessions('2024-03-01', '2026-12-18', 100_500).slice(-700);
+        const oldest = data.FPT[10]!.date;
+        eventItems = [{ exDate: oldest, code: 'DIV', valuePerShare: 1000, ratio: null }];
+        held = new Set(['FPT']);
+        const cell = mount();
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+        gates[0]!.release();
+        await vi.waitFor(() => expect(cell.chart.bars()).toHaveLength(500));
+        await vi.waitFor(() => expect(lastEvents(cell.chart)).toHaveLength(1));
+
+        // Engine tự tải trang 2 khi khung đang thấy gần nến cũ nhất.
+        const shown = vi.mocked(cell.chart.setEvents).mock.calls.length;
+        await vi.waitFor(() => expect(gates).toHaveLength(2));
+        gates[1]!.release();
+        await vi.waitFor(() => expect(cell.chart.bars()).toHaveLength(700));
+        expect(vi.mocked(cell.chart.setEvents).mock.calls.length).toBeGreaterThan(shown);
+        expect(lastEvents(cell.chart)[0]!.time).toBe(sessionTime(oldest));
+    });
+
+    it('readout', async () => {
+        data.FPT!.at(-1)!.ohlcFilled = true;
+        const cell = mount({ quick: ['ma20'] });
+        await cell.setState({});
+        const bars = cell.chart.bars();
+
+        const last = cell.readout(null);
+        expect(last.bar?.time).toBe(bars.at(-1)!.time);
+        expect(last.bar?.ohlcFilled).toBe(true);
+        expect(last.prevClose).toBe(bars.at(-2)!.close);
+
+        const i = 25;
+        const expected = computeQuick('ma20', bars).plots[0]!.values[i];
+        expect(expected).not.toBeNull();
+        expect(cell.readout(i).quick).toEqual([
+            { id: 'ma20', values: [expect.objectContaining({ value: expected })] },
+        ]);
+        expect(cell.readout(i).bar?.time).toBe(bars[i]!.time);
+    });
+
+    it('status: loading then ready with the first and last session', async () => {
+        const cell = mount();
+        const statuses: CellStatus[] = [];
+        cell.onStatus((s) => statuses.push(s));
+        await cell.setState({});
+        expect(statuses).toEqual([
+            { kind: 'loading' },
+            { kind: 'ready', first: '2026-11-03', last: '2026-12-18', unit: 'VND' },
+        ]);
+    });
+
+    it('status: 404 is empty, 504 is an error from the main catalog', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const missing = mount({ symbol: 'NOPE' });
+        const statuses: CellStatus[] = [];
+        missing.onStatus((s) => statuses.push(s));
+        await missing.setState({});
+        expect(statuses.at(-1)).toEqual({ kind: 'empty' });
+
+        failWith = 504;
+        const failed = mount({ symbol: 'HPG' });
+        let last: CellStatus | null = null;
+        failed.onStatus((s) => (last = s));
+        await failed.setState({});
+        expect(last).toEqual({
+            kind: 'error',
+            message: errorMessage(useTranslations('vi'), { code: 'TIMEOUT' }),
+        });
+        // Sự kiện của NOPE và HPG hỏng theo: chỉ cảnh báo trên console.
+        await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(2));
+        warn.mockRestore();
+    });
+
+    it('destroy mid-load is silent and never reports an error', async () => {
+        held = new Set(['FPT']);
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const cell = mount();
+        const statuses: CellStatus[] = [];
+        cell.onStatus((s) => statuses.push(s));
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+        cell.destroy();
+        expect(gates[0]!.signal?.aborted).toBe(true);
+        gates[0]!.release();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(statuses).toEqual([{ kind: 'loading' }]);
+        expect(error).not.toHaveBeenCalled();
+        expect(warn).not.toHaveBeenCalled();
+        error.mockRestore();
+        warn.mockRestore();
+    });
+
+    it('setVisibleTimeRange', async () => {
+        data.FPT = sessions('2026-01-01', '2026-12-18', 100_500);
+        const cell = mount();
+        await cell.setState({});
+        cell.setVisibleTimeRange({
+            from: sessionTime('2026-06-01'),
+            to: sessionTime('2026-06-30'),
+        });
+        const bars = cell.chart.bars();
+        const { from, to } = cell.chart.timeScale().visibleLogicalRange();
+        const june = (i: number) =>
+            [-1, 0, 1].some((d) =>
+                new Date(bars[Math.round(i) + d]!.time + 7 * 3600_000)
+                    .toISOString()
+                    .startsWith('2026-06'),
+            );
+        expect(june(from)).toBe(true);
+        expect(june(to)).toBe(true);
+    });
+
+    it('onVisibleRange reports times, not bar indices', async () => {
+        const cell = mount();
+        await cell.setState({});
+        const ranges: { from: number; to: number }[] = [];
+        cell.onVisibleRange((r) => ranges.push(r));
+        cell.setVisibleTimeRange({
+            from: sessionTime('2026-11-16'),
+            to: sessionTime('2026-11-27'),
+        });
+        expect(ranges.at(-1)).toEqual({
+            from: sessionTime('2026-11-16'),
+            to: sessionTime('2026-11-27'),
+        });
+    });
+
+    it('range ALL resolves after full history', async () => {
+        data.FPT = sessions('2024-03-01', '2026-12-18', 100_500).slice(-700);
+        const cell = mount();
+        await cell.setState({ range: 'ALL' });
+        expect(barCalls()).toHaveLength(2);
+        expect(cell.chart.bars()).toHaveLength(700);
+    });
+
+    it('marks the first chart frame once per page', async () => {
+        vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+            cb(0);
+            return 0;
+        });
+        performance.clearMarks('merix:first-chart-frame');
+        await Promise.all([mount().setState({}), mount({ symbol: 'HPG' }).setState({})]);
+        expect(performance.getEntriesByName('merix:first-chart-frame')).toHaveLength(1);
+    });
+});

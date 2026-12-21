@@ -1,0 +1,299 @@
+/**
+ * Một ô biểu đồ, dùng chung cho trang mã (`assetChart.ts`) và terminal (`/chart/[symbol]`):
+ * engine `@merix/chart`, nến tải lùi từng trang từ lịch sử ngày dùng chung (`merixBars.ts`), chỉ
+ * báo nhanh, dấu sự kiện doanh nghiệp, và trạng thái tải để bên ngoài hiện thành chữ.
+ */
+import { createChart, type Bar, type IChart } from '@merix/chart';
+import { periodStart, sessionTime } from '@merix/market';
+import type { ChartEventDto } from '@core/api/types';
+import { errorMessage, useTranslations, type Locale } from '@core/i18n';
+import {
+    createMerixDataSource,
+    dailyHistory,
+    dayOf,
+    fetchEvents,
+    FIRST_PAGE_SESSIONS,
+    PAGE_SIZE,
+    SESSIONS_PER_BAR,
+    type DailyHistory,
+    type MerixBar,
+} from './data/merixBars';
+import { mountQuick, type QuickId, type QuickValue } from './indicators/quick';
+import type { ChartSlot } from './workspace/storage';
+
+export type CellState = Pick<ChartSlot, 'symbol' | 'timeframe' | 'seriesType' | 'range' | 'quick'>;
+export type CellStatus =
+    | { kind: 'loading' }
+    // YYYY-MM-DD của nến đầu và cuối đang có; `unit` là đơn vị giá của API (đồng hay điểm).
+    | { kind: 'ready'; first: string; last: string; unit: 'VND' | 'POINT' }
+    | { kind: 'empty' }
+    | { kind: 'error'; message: string };
+export interface CellReadout {
+    bar: MerixBar | null;
+    prevClose: number | null;
+    quick: readonly { id: QuickId; values: readonly QuickValue[] }[];
+}
+export interface ChartCell {
+    readonly chart: IChart;
+    setState(patch: Partial<CellState>): Promise<void>;
+    /** null = nến cuối. */
+    readout(index: number | null): CellReadout;
+    onStatus(cb: (s: CellStatus) => void): () => void;
+    onCrosshair(cb: (time: number | null, index: number | null) => void): () => void;
+    onVisibleRange(cb: (range: { from: number; to: number }) => void): () => void;
+    showLinkedCrosshair(time: number | null): void;
+    setVisibleTimeRange(range: { from: number; to: number }): void;
+    destroy(): void;
+}
+
+/** Màu tham chiếu của MERIX, cho dấu sự kiện. */
+const EVENT_COLOR = '#f2b705';
+const FIRST_FRAME = 'merix:first-chart-frame';
+/** Nến tuần/tháng gộp từ nến ngày không mang giá gốc. */
+const NO_RAW: MerixBar['raw'] = { open: null, high: null, low: null, close: null };
+
+/** Huỷ khi đổi mã hay gỡ ô là việc của chính ô, không phải lỗi để báo. */
+const isAbort = (error: unknown) =>
+    (error as { name?: unknown } | null | undefined)?.name === 'AbortError';
+
+export function mountChartCell(
+    el: HTMLElement,
+    opts: { state: CellState; locale: Locale },
+): ChartCell {
+    const t = useTranslations(opts.locale);
+    let state = opts.state;
+
+    const chart = createChart(el, {
+        theme: 'dark',
+        locale: opts.locale === 'vi' ? 'vi-VN' : 'en-US',
+        timeZone: 'Asia/Ho_Chi_Minh',
+        autoSize: true,
+    });
+    const series = chart.addCandlestickSeries();
+    chart.setSeriesType(state.seriesType);
+
+    let status: CellStatus = { kind: 'loading' };
+    const statusListeners = new Set<(s: CellStatus) => void>();
+    const emit = (next: CellStatus) => {
+        status = next;
+        for (const cb of statusListeners) cb(next);
+    };
+    const codeOf = (error: unknown) =>
+        (error as { code?: string } | null | undefined)?.code ?? 'UNKNOWN';
+    let history: DailyHistory = dailyHistory(state.symbol);
+    const ready = () => {
+        const bars = chart.bars();
+        if (bars.length === 0) return;
+        emit({
+            kind: 'ready',
+            first: dayOf(bars[0]!.time),
+            last: dayOf(bars[bars.length - 1]!.time),
+            unit: history.unit ?? 'VND',
+        });
+    };
+
+    const mounted = new Map<QuickId, ReturnType<typeof mountQuick>>();
+    const syncQuick = () => {
+        for (const [id, each] of mounted)
+            if (!state.quick.includes(id)) {
+                each.remove();
+                mounted.delete(id);
+            }
+        for (const id of state.quick)
+            if (!mounted.has(id)) mounted.set(id, mountQuick(chart, id, chart.bars()));
+    };
+
+    let dead = false;
+    let events: ChartEventDto[] = [];
+    // Nến tuần/tháng mang `time` của phiên đầu kỳ, mà engine đặt dấu lên nến đầu tiên có
+    // `time >= event.time`: đưa sự kiện về đầu kỳ thì dấu nằm đúng nến của kỳ chứa nó.
+    // shortcut: kỳ của nến cũ nhất đang có mà không mở đầu bằng thứ Hai hay ngày 1 thì dấu của kỳ
+    // ấy bị engine bỏ (mốc sớm hơn nến); nâng cấp khi engine cho gắn sự kiện theo kỳ.
+    const showEvents = () =>
+        chart.setEvents(
+            events.map((each) => ({
+                time: periodStart(sessionTime(each.exDate), state.timeframe),
+                label: t(`chart.event.${each.code}`),
+                color: EVENT_COLOR,
+            })),
+        );
+    const loadEvents = () => {
+        const symbol = state.symbol;
+        events = [];
+        fetchEvents(symbol)
+            .then((items) => {
+                if (dead || state.symbol !== symbol) return;
+                events = items;
+                showEvents();
+            })
+            // Dấu sự kiện là phần phụ: thiếu thì biểu đồ vẫn đủ, chỉ ghi lại cho người phát triển.
+            .catch((error: unknown) => console.warn(`Chart events ${symbol}:`, error));
+    };
+
+    // Mỗi lần thay dữ liệu hay nối trang cũ, chỉ số nến đổi: tính lại chỉ báo, đặt lại dấu sự kiện.
+    const offData = chart.subscribeDataChange(() => {
+        const bars = chart.bars();
+        for (const each of mounted.values()) each.update(bars);
+        showEvents();
+        if (status.kind === 'ready') ready();
+    });
+    // Engine ngừng tải lùi sau một trang hỏng cho tới khi được bảo thử lại: lần bấm hay cuộn kế
+    // tiếp trên biểu đồ là lời bảo ấy. Trạng thái về `ready` khi hết lỗi (thử lại, trang tới).
+    let historyFailed = false;
+    const offHistory = chart.subscribeHistoryState((h) => {
+        const error = h.error && !isAbort(h.error) ? h.error : null;
+        if (error) emit({ kind: 'error', message: errorMessage(t, { code: codeOf(error) }) });
+        else if (historyFailed) ready();
+        historyFailed = error !== null;
+    });
+    const retry = () => {
+        if (chart.historyState()?.error) chart.retryHistory();
+    };
+    const listening = new AbortController();
+    el.addEventListener('pointerdown', retry, { signal: listening.signal });
+    el.addEventListener('wheel', retry, { signal: listening.signal, passive: true });
+    syncQuick();
+    loadEvents();
+
+    let ticket = 0;
+    let controller: AbortController | null = null;
+    /** Tải trang đầu của mã và khung hiện tại bằng một nguồn mới, rồi cho engine tải lùi tiếp. */
+    async function load(clear: boolean): Promise<void> {
+        const mine = ++ticket;
+        const previous = controller;
+        const current = new AbortController();
+        controller = current;
+        chart.setDataSource(null);
+        // Nến của mã cũ không được đứng dưới tên mã mới trong lúc chờ.
+        if (clear) series.setData([]);
+        historyFailed = false;
+        emit({ kind: 'loading' });
+        const { symbol, timeframe } = state;
+        const perBar = SESSIONS_PER_BAR[timeframe];
+        const base = { instrumentId: symbol, timeframe };
+        history = dailyHistory(symbol);
+        const source = createMerixDataSource(history, timeframe, current.signal);
+        const first = source.loadHistory({
+            ...base,
+            to: Infinity,
+            count: Math.ceil(FIRST_PAGE_SESSIONS / perBar),
+        });
+        // Huỷ lượt cũ sau khi lượt mới đã xếp hàng: cùng mã (chỉ đổi khung) thì lượt mới chờ chung
+        // trang đang bay nên trang ấy không bị huỷ; khác mã thì lượt cũ hết người chờ và bị huỷ.
+        previous?.abort();
+        try {
+            const bars: readonly Bar[] = await first;
+            if (mine !== ticket) return;
+            // Engine ném lỗi với nến hỏng: phải báo, không để trạng thái "đang tải" treo mãi.
+            series.setData(bars);
+        } catch (error) {
+            if (mine !== ticket || isAbort(error)) return;
+            series.setData([]);
+            // Mã không có trên API nến (404) cũng là "chưa có dữ liệu giá" với người xem.
+            const code = codeOf(error);
+            emit(
+                code === 'NOT_FOUND'
+                    ? { kind: 'empty' }
+                    : { kind: 'error', message: errorMessage(t, { code }) },
+            );
+            return;
+        }
+        if (chart.bars().length === 0) {
+            emit({ kind: 'empty' });
+            return;
+        }
+        // Mốc cho phép đo khung đầu tiên (task 12), một lần mỗi trang dù có tám ô.
+        requestAnimationFrame(() => {
+            if (performance.getEntriesByName(FIRST_FRAME).length === 0)
+                performance.mark(FIRST_FRAME);
+        });
+        ready();
+        chart.setDataSource(source, base, Math.ceil(PAGE_SIZE / perBar));
+        // Engine tự tải thêm trang tới khi phủ mốc; `ALL` thì tới hết lịch sử.
+        await chart.applyRangePreset(state.range);
+    }
+    let loading = load(false);
+
+    return {
+        chart,
+        async setState(patch) {
+            const before = state;
+            state = { ...state, ...patch };
+            if (state.seriesType !== before.seriesType) chart.setSeriesType(state.seriesType);
+            if (patch.quick) syncQuick();
+            const newSymbol = state.symbol !== before.symbol;
+            if (newSymbol) loadEvents();
+            if (newSymbol || state.timeframe !== before.timeframe) {
+                loading = load(newSymbol);
+                return loading;
+            }
+            await loading;
+            // Mốc là một thao tác: kéo hay phóng xong, bấm lại mốc đang chọn vẫn đặt lại khung.
+            if (patch.range !== undefined) await chart.applyRangePreset(state.range);
+        },
+        readout(index) {
+            const bars = chart.bars() as readonly (Bar & Partial<MerixBar>)[];
+            if (bars.length === 0) return { bar: null, prevClose: null, quick: [] };
+            const i =
+                index === null
+                    ? bars.length - 1
+                    : Math.min(Math.max(Math.round(index), 0), bars.length - 1);
+            const bar = bars[i]!;
+            return {
+                bar: bar.raw ? (bar as MerixBar) : { ...bar, ohlcFilled: false, raw: NO_RAW },
+                prevClose: bars[i - 1]?.close ?? null,
+                quick: state.quick.flatMap((id) => {
+                    const each = mounted.get(id);
+                    return each ? [{ id, values: each.valuesAt(i) }] : [];
+                }),
+            };
+        },
+        onStatus(cb) {
+            statusListeners.add(cb);
+            cb(status);
+            return () => void statusListeners.delete(cb);
+        },
+        onCrosshair(cb) {
+            return chart.subscribeCrosshairMove((p) => cb(p?.time ?? null, p?.index ?? null));
+        },
+        onVisibleRange(cb) {
+            const scale = chart.timeScale();
+            const off = scale.onChange((cause) => {
+                // Nối trang cũ chỉ đánh số lại nến: thời gian đang thấy không đổi.
+                if (cause === 'renumber') return;
+                const bars = chart.bars();
+                if (bars.length === 0) return;
+                const { from, to } = scale.visibleLogicalRange();
+                const at = (i: number) => bars[Math.min(Math.max(i, 0), bars.length - 1)]!.time;
+                // Nến có tâm nằm trong khung: mép trái làm tròn lên, mép phải làm tròn xuống.
+                cb({ from: at(Math.ceil(from)), to: at(Math.floor(to)) });
+            });
+            return () => void off();
+        },
+        showLinkedCrosshair(time) {
+            chart.setLinkedCrosshair(time);
+        },
+        setVisibleTimeRange({ from, to }) {
+            const bars = chart.bars();
+            if (bars.length === 0) return;
+            // Nến cuối có `time <= mốc`; mốc trước nến đầu thì lấy nến đầu.
+            const at = (time: number) =>
+                Math.max(
+                    0,
+                    bars.findLastIndex((b) => b.time <= time),
+                );
+            chart.timeScale().setVisibleLogicalRange({ from: at(from) - 0.5, to: at(to) + 0.5 });
+        },
+        destroy() {
+            dead = true;
+            ticket++;
+            controller?.abort();
+            statusListeners.clear();
+            offData();
+            offHistory();
+            listening.abort();
+            chart.setDataSource(null);
+            chart.destroy();
+        },
+    };
+}

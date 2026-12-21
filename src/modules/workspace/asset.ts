@@ -16,7 +16,7 @@ import { clientTranslations } from '@core/i18n';
 import { focusRow, forecastSummaryHtml, reliabilityPanelHtml } from './probabilityView';
 import { mountPriceChart } from './candles';
 import { ASSET_CHART_KEY, readAssetChartState } from '../../terminal/assetChart';
-import type { QuickId } from '../../terminal/indicators/quick';
+import { wireChartToolbar } from './chartToolbar';
 import { watchRowsHtml } from './boardView';
 
 const t = clientTranslations();
@@ -65,44 +65,14 @@ if (root) {
         const chart = mountPriceChart(body, {
             ...initial,
             locale: t.locale,
-            initial: null,
             status: root.querySelector<HTMLElement>('#candle-status'),
+            caption: root.querySelector<HTMLElement>('#candle-caption'),
         });
         let state = readAssetChartState(null);
         try {
             state = readAssetChartState(localStorage.getItem(ASSET_CHART_KEY));
         } catch {}
-        // Nhóm nút một lựa chọn: bấm hay mũi tên trái/phải (vòng quanh) như nút chọn sàn.
-        for (const group of root.querySelectorAll<HTMLElement>('[data-chart]')) {
-            const key = group.dataset.chart as 'timeframe' | 'seriesType' | 'range';
-            const buttons = [...group.querySelectorAll<HTMLButtonElement>('button')];
-            const select = (button: HTMLButtonElement) => {
-                for (const b of buttons) b.setAttribute('aria-pressed', String(b === button));
-                void chart.setState({ [key]: button.dataset.value });
-            };
-            buttons.forEach((button, i) => {
-                button.setAttribute('aria-pressed', String(button.dataset.value === state[key]));
-                button.addEventListener('click', () => select(button));
-                button.addEventListener('keydown', (event) => {
-                    const step =
-                        event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-                    if (!step) return;
-                    event.preventDefault();
-                    const next = buttons[(i + step + buttons.length) % buttons.length];
-                    next.focus();
-                    select(next);
-                });
-            });
-        }
-        const boxes = [...root.querySelectorAll<HTMLInputElement>('input[data-quick]')];
-        for (const box of boxes) {
-            box.checked = state.quick.includes(box.dataset.quick as QuickId);
-            box.addEventListener('change', () => {
-                void chart.setState({
-                    quick: boxes.filter((b) => b.checked).map((b) => b.dataset.quick as QuickId),
-                });
-            });
-        }
+        wireChartToolbar(root, chart, state);
     }
     let saved: readonly string[] = defaultSymbols(loadWatchlists(browserStorage()));
     const button = root.querySelector<HTMLButtonElement>('#asset-watch');

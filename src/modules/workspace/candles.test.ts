@@ -36,9 +36,6 @@ describe('priceStats', () => {
         expect(s.change).toBeCloseTo(47050 / 44672 - 1, 10);
         expect(s.up).toBe(4);
         expect(s.down).toBe(5);
-        // Cho chú thích đọc màn hình của biểu đồ: phiên đầu và phiên cuối của khoảng.
-        expect(s.first).toEqual(FPT[0]);
-        expect(s.last.date).toBe('2026-12-18');
         const vols = rows.map((r) => r.volume).filter((v): v is number => v !== null);
         expect(s.avgVolume).toBeCloseTo(vols.reduce((a, b) => a + b, 0) / vols.length, 6);
     });

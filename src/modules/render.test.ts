@@ -169,7 +169,7 @@ const INDEX_REFUSED = asset({
 /** Mỗi mục: tên, component, props. */
 const CASES = [
     ['PriceBar', PriceBar, STOCK_BAR],
-    ['CandleChart', CandleChart, { prices: STOCK_BAR.prices, level: 'STOCK' }],
+    ['CandleChart', CandleChart, { symbol: 'FPT' }],
     [
         'ForecastBoard',
         ForecastBoard,
@@ -265,7 +265,7 @@ describe('khung trang công khai', () => {
 
 describe('khung biểu đồ giá', () => {
     it('máy chủ không vẽ: khung trống, thanh công cụ có aria-pressed, chú thích đọc màn hình', async () => {
-        const html = await render(CandleChart, { prices: STOCK_BAR.prices, level: 'STOCK' }, 'vi');
+        const html = await render(CandleChart, { symbol: 'FPT' }, 'vi');
         expect(html).not.toContain('<svg');
         expect(html).toMatch(
             /<div id="candle-body"[^>]*aria-labelledby="candle-caption"[^>]*><\/div>/,
@@ -273,18 +273,20 @@ describe('khung biểu đồ giá', () => {
         expect(html).toMatch(/data-value="1D"[^>]*aria-pressed="true"/);
         expect(html).toMatch(/data-value="6M"[^>]*aria-pressed="true"/);
         expect((html.match(/data-quick=/g) ?? []).length).toBe(7);
+        // Máy chủ chưa có nến: chú thích nói đang tải, client viết lại khi nến về.
         const caption = /id="candle-caption"[^>]*>([^<]+)</.exec(html)?.[1] ?? '';
-        expect(caption).toContain('17/12');
-        expect(caption).toContain('18/12');
-        expect(caption).toContain('47.75');
-        expect(caption).toContain('47.05');
+        expect(caption.trim()).toBe('Đang tải giá…');
         expect(text(html)).toContain('Khối lượng');
         expect(text(html)).not.toContain('Vol');
     });
 
-    it('chưa có phiên nào: chú thích nói chưa có dữ liệu giá', async () => {
-        const html = await render(CandleChart, { prices: [], level: 'STOCK' }, 'vi');
-        expect(html).toContain('Chưa có dữ liệu giá');
+    it('liên kết "Mở biểu đồ đầy đủ" theo ngôn ngữ', async () => {
+        expect(await render(CandleChart, { symbol: 'FPT' }, 'vi')).toMatch(
+            /<a class="chip ctb-full" href="\/chart\/FPT"[^>]*>\s*Mở biểu đồ đầy đủ\s*<\/a>/,
+        );
+        expect(await render(CandleChart, { symbol: 'FPT' }, 'en')).toMatch(
+            /<a class="chip ctb-full" href="\/en\/chart\/FPT"[^>]*>\s*Open full chart\s*<\/a>/,
+        );
     });
 });
 

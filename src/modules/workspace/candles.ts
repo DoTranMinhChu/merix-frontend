@@ -2,8 +2,8 @@
  * Ranh giới biểu đồ của trang mã (bản thiết kế 20/12 §5.3 mục 2, và 21/12 §7.1).
  *
  * Biểu đồ SVG tạm đã được thay bằng engine `@merix/chart` ở đúng ranh giới cũ: `mountPriceChart`
- * nay là `mountAssetChart` (`src/terminal/assetChart.ts`). `priceStats` vẫn nuôi khung thống kê
- * và chú thích đọc màn hình.
+ * nay là `mountAssetChart` (`src/terminal/assetChart.ts`). `priceStats` vẫn nuôi khung thống kê;
+ * chú thích đọc màn hình nay theo khoảng nến engine đã tải.
  */
 import type { PricePoint } from '../../core/api/market';
 import { mountAssetChart } from '../../terminal/assetChart';
@@ -22,7 +22,6 @@ export const mountPriceChart = mountAssetChart;
  * Thống kê của 63 phiên cuối (bản thiết kế §5.3 mục 6). Cao/thấp bỏ giá trị null; phiên thiếu
  * cao/thấp vẫn góp giá đóng cửa, vì đó cũng là một mức giá đã khớp. Khối lượng trung bình tính
  * trên 20 phiên cuối, bỏ phiên không có khối lượng; không còn phiên nào thì `null`, không phải 0.
- * `first`/`last` là phiên đầu và cuối của khoảng, cho chú thích đọc màn hình của biểu đồ.
  */
 export function priceStats(points: readonly PricePoint[]): {
     high: number;
@@ -31,8 +30,6 @@ export function priceStats(points: readonly PricePoint[]): {
     avgVolume: number | null;
     up: number;
     down: number;
-    first: PricePoint;
-    last: PricePoint;
 } | null {
     const rows = usable(points).slice(-63);
     if (!rows.length) return null;
@@ -53,7 +50,5 @@ export function priceStats(points: readonly PricePoint[]): {
         avgVolume: vols.length ? vols.reduce((a, b) => a + b, 0) / vols.length : null,
         up,
         down,
-        first: rows[0],
-        last: rows.at(-1)!,
     };
 }

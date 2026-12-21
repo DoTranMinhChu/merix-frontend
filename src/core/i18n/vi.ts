@@ -548,8 +548,8 @@ export const vi = {
 
     // ── Biểu đồ giá ────────────────────────────────────────────────────────────────────────
     'chart.noPriceData': 'Chưa có dữ liệu giá',
-    'chart.caption': (from: string, to: string, first: string, last: string) =>
-        `Biểu đồ giá. Từ ${from} đến ${to}, giá đóng cửa đi từ ${first} tới ${last}.`,
+    'chart.captionLoaded': (first: string, last: string) => `Biểu đồ giá từ ${first} đến ${last}`,
+    'chart.openFull': 'Mở biểu đồ đầy đủ',
     'chart.timeframes': 'Khung nến',
     'chart.tf.1D': 'D',
     'chart.tf.1W': 'T',

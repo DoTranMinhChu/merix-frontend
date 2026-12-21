@@ -457,6 +457,35 @@ describe('dailyHistory', () => {
         for (let i = 0; i < 16; i++) dailyHistory(`S${i}`);
         expect(dailyHistory('FPT')).not.toBe(first);
     });
+
+    it('lịch sử tải từ ngày trước được thay, trừ khi còn lượt tải đang bay', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            // 23:00 giờ Việt Nam ngày 18/12.
+            vi.setSystemTime(new Date('2026-12-18T16:00:00Z'));
+            pages.push(page([bar('2026-12-17', 1)], null));
+            const first = dailyHistory('FPT');
+            await first.ensure(Infinity, 1);
+            vi.setSystemTime(new Date('2026-12-18T16:59:59Z'));
+            expect(dailyHistory('FPT')).toBe(first);
+
+            // Sang 19/12 giờ Việt Nam (vẫn 18/12 theo UTC): tải lại, không giữ nến hôm qua.
+            vi.setSystemTime(new Date('2026-12-18T17:00:00Z'));
+            const second = dailyHistory('FPT');
+            expect(second).not.toBe(first);
+
+            // Lượt tải bắt đầu hôm trước mà còn đang bay thì giữ: người đang chờ dùng chung nó.
+            pages.push(page([bar('2026-12-18', 2)], null));
+            const loading = second.ensure(Infinity, 1);
+            vi.setSystemTime(new Date('2026-12-19T17:00:00Z'));
+            expect(dailyHistory('FPT')).toBe(second);
+            await loading;
+            expect(dailyHistory('FPT')).not.toBe(second);
+            expect(calls).toHaveLength(2);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 });
 
 describe('proxy /api/market cho biểu đồ', () => {

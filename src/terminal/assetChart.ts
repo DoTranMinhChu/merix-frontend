@@ -1,29 +1,15 @@
 /**
- * Biểu đồ của trang mã (`/asset/[symbol]`): engine `@merix/chart`, nến tải lùi từng trang qua
- * `createMerixDataSource`, chỉ báo nhanh của `quick.ts`, sự kiện doanh nghiệp, và đường tham
- * chiếu, trần, sàn của thanh giá. Thanh công cụ ở `CandleChart.astro`, gắn sự kiện ở `asset.ts`.
+ * Biểu đồ của trang mã (`/asset/[symbol]`): một ô biểu đồ (`chartCell.ts`) cộng đường tham chiếu,
+ * trần, sàn của thanh giá, dòng trạng thái, chú thích đọc màn hình, và trạng thái lưu ở
+ * `merix.assetChart`. Thanh công cụ ở `CandleChart.astro`, gắn sự kiện ở `chartToolbar.ts`.
  */
-import { createChart, type Bar } from '@merix/chart';
-import {
-    aggregateBars,
-    DAILY_TIMEFRAMES,
-    periodStart,
-    sessionTime,
-    toDisplayUnit,
-    type DailyTimeframe,
-} from '@merix/market';
-import type { AssetLevel, ChartEventDto } from '@core/api/types';
+import { DAILY_TIMEFRAMES, toDisplayUnit, type DailyTimeframe } from '@merix/market';
+import type { AssetLevel } from '@core/api/types';
 import type { BoardQuote } from '@core/api/board';
-import { errorMessage, useTranslations, type Locale } from '@core/i18n';
-import {
-    createMerixDataSource,
-    dailyHistory,
-    fetchEvents,
-    PAGE_SIZE,
-    SESSIONS_PER_BAR,
-    type MerixBar,
-} from './data/merixBars';
-import { mountQuick, QUICK_INDICATORS, type QuickId } from './indicators/quick';
+import { useTranslations, type Locale, type Translate } from '@core/i18n';
+import { formatBoardDate } from '@core/i18n/format';
+import { mountChartCell, type CellStatus } from './chartCell';
+import { QUICK_INDICATORS, type QuickId } from './indicators/quick';
 
 export const SERIES_TYPES = ['candlestick', 'bar', 'line', 'area'] as const;
 export const RANGES = ['1M', '3M', '6M', '1Y', '5Y', 'ALL'] as const;
@@ -71,6 +57,13 @@ export function readAssetChartState(raw: string | null): AssetChartState {
     };
 }
 
+/** Chữ của dòng `#candle-status` cho từng trạng thái của ô biểu đồ; `ready` thì xoá dòng. */
+function statusText(t: Translate, status: CellStatus): string {
+    if (status.kind === 'loading') return t('load.priceShort');
+    if (status.kind === 'empty') return t('chart.noPriceData');
+    return status.kind === 'error' ? status.message : '';
+}
+
 export function mountAssetChart(
     el: HTMLElement,
     opts: {
@@ -79,21 +72,13 @@ export function mountAssetChart(
         locale: Locale;
         limits: BoardQuote['limits'];
         ref: number | null;
-        /** Nến ngày có sẵn; null thì tải trang đầu qua mạng. */
-        initial: MerixBar[] | null;
         /** Dòng `#candle-status`: đang tải, chưa có dữ liệu, hay lỗi. */
         status?: HTMLElement | null;
+        /** Chú thích đọc màn hình `#candle-caption`, viết lại theo khoảng nến đã tải. */
+        caption?: HTMLElement | null;
     },
 ): { setState(s: Partial<AssetChartState>): Promise<void>; destroy(): void } {
     const t = useTranslations(opts.locale);
-    const say = (text: string) => {
-        if (opts.status) opts.status.textContent = text;
-    };
-    const failure = (error: unknown) => {
-        const code = (error as { code?: string } | null | undefined)?.code ?? 'UNKNOWN';
-        // Mã không có trên API nến (404) cũng là "chưa có dữ liệu giá" với người xem.
-        return code === 'NOT_FOUND' ? t('chart.noPriceData') : errorMessage(t, { code });
-    };
     let state = (() => {
         try {
             return readAssetChartState(localStorage.getItem(ASSET_CHART_KEY));
@@ -101,149 +86,45 @@ export function mountAssetChart(
             return readAssetChartState(null);
         }
     })();
-
-    const chart = createChart(el, {
-        theme: 'dark',
-        locale: opts.locale === 'vi' ? 'vi-VN' : 'en-US',
-        timeZone: 'Asia/Ho_Chi_Minh',
-        autoSize: true,
+    const cell = mountChartCell(el, {
+        state: { ...state, symbol: opts.symbol },
+        locale: opts.locale,
     });
-    const series = chart.addCandlestickSeries();
-    chart.setSeriesType(state.seriesType);
 
     // Thanh giá theo đồng (cổ phiếu) hay điểm; biểu đồ theo nghìn đồng hay điểm.
     const unit = opts.level === 'STOCK' ? 'VND' : 'POINT';
     const priceLine = (price: number, color: string, label: string) =>
-        chart.addPriceLine({ price: toDisplayUnit(price, unit), color, label });
+        cell.chart.addPriceLine({ price: toDisplayUnit(price, unit), color, label });
     if (opts.ref !== null) priceLine(opts.ref, REF_COLOR, t('priceBar.ref'));
     if (opts.limits) {
         priceLine(opts.limits.ceil, CEIL_COLOR, t('priceBar.ceil'));
         priceLine(opts.limits.floor, FLOOR_COLOR, t('priceBar.floor'));
     }
 
-    const mounted = new Map<QuickId, ReturnType<typeof mountQuick>>();
-    const syncQuick = () => {
-        for (const [id, each] of mounted)
-            if (!state.quick.includes(id)) {
-                each.remove();
-                mounted.delete(id);
-            }
-        for (const id of state.quick)
-            if (!mounted.has(id)) mounted.set(id, mountQuick(chart, id, chart.bars()));
-    };
-    // Mỗi lần thay dữ liệu hay nối trang cũ, chỉ số nến đổi: tính lại mọi chỉ báo.
-    const offData = chart.subscribeDataChange(() => {
-        const bars = chart.bars();
-        for (const each of mounted.values()) each.update(bars);
+    // Nến tải lùi nhiều năm: ngày bảng giá (`18/12`) thiếu năm thì "từ 12/12 đến 18/12" đọc như
+    // sáu ngày, nên ghép thêm năm.
+    const day = (iso: string) => `${formatBoardDate(t.locale, iso)}/${iso.slice(0, 4)}`;
+    const offStatus = cell.onStatus((status) => {
+        if (opts.status) opts.status.textContent = statusText(t, status);
+        if (opts.caption && status.kind === 'ready')
+            opts.caption.textContent = t(
+                'chart.captionLoaded',
+                day(status.first),
+                day(status.last),
+            );
     });
-    // Engine ngừng tải lùi sau một trang hỏng cho tới khi được bảo thử lại: lần bấm hay cuộn kế
-    // tiếp trên biểu đồ là lời bảo ấy. Dòng lỗi xoá khi trạng thái hết lỗi (thử lại, trang tới).
-    let historyFailed = false;
-    const offHistory = chart.subscribeHistoryState((history) => {
-        if (history.error) say(failure(history.error));
-        else if (historyFailed) say('');
-        historyFailed = history.error !== null;
-    });
-    const retry = () => {
-        if (chart.historyState()?.error) chart.retryHistory();
-    };
-    const listening = new AbortController();
-    el.addEventListener('pointerdown', retry, { signal: listening.signal });
-    el.addEventListener('wheel', retry, { signal: listening.signal, passive: true });
-    syncQuick();
-
-    let dead = false;
-    let events: ChartEventDto[] = [];
-    // Nến tuần/tháng mang `time` của phiên đầu kỳ, mà engine đặt dấu lên nến đầu tiên có
-    // `time >= event.time`: đưa sự kiện về đầu kỳ thì dấu nằm đúng nến của kỳ chứa nó.
-    // shortcut: kỳ của nến cũ nhất đang có mà không mở đầu bằng thứ Hai hay ngày 1 thì dấu của kỳ
-    // ấy bị engine bỏ (mốc sớm hơn nến); nâng cấp khi engine cho gắn sự kiện theo kỳ.
-    const showEvents = () =>
-        chart.setEvents(
-            events.map((each) => ({
-                time: periodStart(sessionTime(each.exDate), state.timeframe),
-                label: t(`chart.event.${each.code}`),
-                color: REF_COLOR,
-            })),
-        );
-    fetchEvents(opts.symbol)
-        .then((items) => {
-            if (dead) return;
-            events = items;
-            showEvents();
-        })
-        // Dấu sự kiện là phần phụ: thiếu thì biểu đồ vẫn đủ, chỉ ghi lại cho người phát triển.
-        .catch((error: unknown) => console.warn(`Chart events ${opts.symbol}:`, error));
-
-    let daily = opts.initial;
-    let ticket = 0;
-    /** Tải trang đầu của khung hiện tại bằng một nguồn mới, rồi cho engine tải lùi tiếp. */
-    async function load(): Promise<void> {
-        const mine = ++ticket;
-        chart.setDataSource(null);
-        showEvents();
-        const timeframe = state.timeframe;
-        const base = { instrumentId: opts.symbol, timeframe };
-        // Mỗi trang khoảng PAGE_SIZE phiên ngày, ở khung nào cũng vậy.
-        const pageSize = Math.ceil(PAGE_SIZE / SESSIONS_PER_BAR[timeframe]);
-        const source = createMerixDataSource(dailyHistory(opts.symbol), timeframe);
-        say(t('load.priceShort'));
-        let bars: readonly Bar[];
-        try {
-            // shortcut: nến có sẵn chỉ dùng cho lần tải đầu, và tuần/tháng cũ nhất của chúng có
-            // thể bị cắt ở chỗ nối với trang sau; trang mã luôn gửi null nên chưa gặp.
-            bars = daily
-                ? aggregateBars(daily, timeframe)
-                : await source.loadHistory({ ...base, to: Infinity, count: pageSize });
-            daily = null;
-            if (mine !== ticket) return;
-            // Engine ném lỗi với nến hỏng: phải báo, không để dòng "đang tải" treo mãi.
-            series.setData(bars);
-        } catch (error) {
-            if (mine !== ticket) return;
-            series.setData([]);
-            say(failure(error));
-            return;
-        }
-        if (bars.length === 0) {
-            say(t('chart.noPriceData'));
-            return;
-        }
-        say('');
-        // Đặt khung trước khi gắn nguồn: gắn lúc đang thấy nến cũ nhất thì engine tải thêm ngay.
-        await chart.applyRangePreset(state.range);
-        if (mine !== ticket) return;
-        chart.setDataSource(source, base, pageSize);
-        if (state.range === 'ALL') await chart.applyRangePreset('ALL');
-    }
-    let loading = load();
 
     return {
-        async setState(patch) {
-            await loading;
-            const before = state;
+        setState(patch) {
             state = { ...state, ...patch };
             try {
                 localStorage.setItem(ASSET_CHART_KEY, JSON.stringify(state));
             } catch {}
-            if (state.seriesType !== before.seriesType) chart.setSeriesType(state.seriesType);
-            if (patch.quick) syncQuick();
-            if (state.timeframe !== before.timeframe) {
-                loading = load();
-                await loading;
-            } else if (patch.range !== undefined) {
-                // Mốc là một thao tác: kéo hay phóng xong, bấm lại mốc đang chọn vẫn đặt lại khung.
-                await chart.applyRangePreset(state.range);
-            }
+            return cell.setState(patch);
         },
         destroy() {
-            dead = true;
-            ticket++;
-            offData();
-            offHistory();
-            listening.abort();
-            chart.setDataSource(null);
-            chart.destroy();
+            offStatus();
+            cell.destroy();
         },
     };
 }

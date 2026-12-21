@@ -500,8 +500,8 @@ export const en: Catalog = {
         'Could not store it in the browser; this choice lasts only for this session.',
 
     'chart.noPriceData': 'No price data yet',
-    'chart.caption': (from: string, to: string, first: string, last: string) =>
-        `Price chart. From ${from} to ${to}, the close went from ${first} to ${last}.`,
+    'chart.captionLoaded': (first: string, last: string) => `Price chart from ${first} to ${last}`,
+    'chart.openFull': 'Open full chart',
     'chart.timeframes': 'Timeframe',
     'chart.tf.1D': 'D',
     'chart.tf.1W': 'W',

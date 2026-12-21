@@ -68,15 +68,36 @@ export function computeQuick(id: QuickId, bars: readonly Bar[]): RunOutcome {
 const toPoints = (values: readonly (number | null)[]): LinePoint[] =>
     values.map((value, index) => ({ index, value }));
 
+/** Giá trị của một chỉ báo tại một nến, kèm màu đường của nó, cho chú giải. */
+export type QuickValue = { color: string; value: number | null };
+
 export function mountQuick(
     chart: IChart,
     id: QuickId,
     bars: readonly Bar[],
-): { update(bars: readonly Bar[]): void; remove(): void } {
+): {
+    update(bars: readonly Bar[]): void;
+    remove(): void;
+    valuesAt(index: number): readonly QuickValue[];
+} {
     if (id === 'volume') {
         chart.addVolumePane();
-        // Engine đọc khối lượng thẳng từ nến, nên không có gì để cập nhật.
-        return { update: () => {}, remove: () => chart.removePane(VOLUME_PANE) };
+        let held = bars;
+        return {
+            // Engine đọc khối lượng thẳng từ nến; chỉ giữ nến để chú giải đọc lại.
+            update: (next) => void (held = next),
+            remove: () => chart.removePane(VOLUME_PANE),
+            valuesAt: (index) => {
+                const bar = held[index];
+                const style = chart.volumeStyle();
+                return [
+                    {
+                        color: bar && bar.close < bar.open ? style.downColor : style.upColor,
+                        value: bar?.volume ?? null,
+                    },
+                ];
+            },
+        };
     }
 
     const own = QUICK_INDICATORS.find((each) => each.id === id)!.placement === 'own';
@@ -129,9 +150,18 @@ export function mountQuick(
         );
     };
     draw(first, bars.length);
+    let last = first;
 
     return {
-        update: (next) => draw(computeQuick(id, next), next.length),
+        update: (next) => {
+            last = computeQuick(id, next);
+            draw(last, next.length);
+        },
+        valuesAt: (index) =>
+            last.plots.map((plot) => ({
+                color: plot.style.color ?? FALLBACK_COLOR,
+                value: plot.values[index] ?? null,
+            })),
         remove: () => {
             for (const line of [...plots, ...levels, ...fills]) line.remove();
             if (own) chart.removePane(paneId);

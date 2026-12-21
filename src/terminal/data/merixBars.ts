@@ -99,8 +99,8 @@ export async function fetchEvents(symbol: string): Promise<ChartEventDto[]> {
     return (await getMarket<ChartEvents>(new URLSearchParams({ kind: 'events', symbol }))).items;
 }
 
-/** Ngày giờ Việt Nam `YYYY-MM-DD` của một `Bar.time`. */
-function dayOf(time: number): string {
+/** Ngày giờ Việt Nam `YYYY-MM-DD` của một mốc epoch ms (`Bar.time`, `Date.now()`). */
+export function dayOf(time: number): string {
     return new Date(time + VN_OFFSET_MS).toISOString().slice(0, 10);
 }
 
@@ -134,14 +134,23 @@ function abortError(): DOMException {
     return new DOMException('The operation was aborted.', 'AbortError');
 }
 
-function createDailyHistory(symbol: string): DailyHistory {
+/** Lịch sử kèm phép thử cũ, chỉ dùng trong bộ nhớ đệm của file này. */
+interface CachedHistory extends DailyHistory {
+    /** Tải lần đầu trước ngày `today` (giờ Việt Nam) và không còn lượt tải nào đang bay. */
+    staleOn(today: string): boolean;
+}
+
+function createDailyHistory(symbol: string): CachedHistory {
     let bars: MerixBar[] = [];
     let exhausted = false;
     let unit: 'VND' | 'POINT' | null = null;
     /** Lượt tải đang bay, dùng chung cho mọi người gọi `ensure`. */
     let inflight: Load | null = null;
+    /** Ngày giờ Việt Nam của lượt tải đầu tiên; null khi chưa tải. */
+    let loadedOn: string | null = null;
 
     function start(limit: number): Load {
+        loadedOn ??= dayOf(Date.now());
         const controller = new AbortController();
         const before = bars[0] ? dayOf(bars[0].time) : null;
         const load: Load = {
@@ -209,6 +218,7 @@ function createDailyHistory(symbol: string): DailyHistory {
         get unit() {
             return unit;
         },
+        staleOn: (today) => loadedOn !== null && loadedOn < today && inflight === null,
         async ensure(before, sessions, signal) {
             for (;;) {
                 if (signal?.aborted) throw abortError();
@@ -223,11 +233,16 @@ function createDailyHistory(symbol: string): DailyHistory {
     };
 }
 
-const histories = new Map<string, DailyHistory>();
+const histories = new Map<string, CachedHistory>();
 
-/** Lịch sử ngày của mã, giữ `HISTORY_CACHE_SIZE` mã dùng gần nhất. */
+/**
+ * Lịch sử ngày của mã, giữ `HISTORY_CACHE_SIZE` mã dùng gần nhất. Bản tải từ ngày trước được thay
+ * bằng bản mới, để terminal mở qua đêm không giữ nến của hôm qua làm nến cuối.
+ */
 export function dailyHistory(symbol: string): DailyHistory {
-    const history = histories.get(symbol) ?? createDailyHistory(symbol);
+    const cached = histories.get(symbol);
+    const history =
+        cached && !cached.staleOn(dayOf(Date.now())) ? cached : createDailyHistory(symbol);
     histories.delete(symbol);
     histories.set(symbol, history);
     if (histories.size > HISTORY_CACHE_SIZE) histories.delete(histories.keys().next().value!);

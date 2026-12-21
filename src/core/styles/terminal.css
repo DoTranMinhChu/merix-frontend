@@ -508,6 +508,12 @@
     position: relative;
 }
 
+/* Liên kết sang trang biểu đồ đầy đủ, dồn về cuối thanh. */
+.ctb-full {
+    margin-left: auto;
+    text-decoration: none;
+}
+
 .ctb-menu summary {
     list-style: none;
 }
