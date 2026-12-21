@@ -58,7 +58,7 @@ export function readAssetChartState(raw: string | null): AssetChartState {
 }
 
 /** Chữ của dòng `#candle-status` cho từng trạng thái của ô biểu đồ; `ready` thì xoá dòng. */
-function statusText(t: Translate, status: CellStatus): string {
+export function statusText(t: Translate, status: CellStatus): string {
     if (status.kind === 'loading') return t('load.priceShort');
     if (status.kind === 'empty') return t('chart.noPriceData');
     return status.kind === 'error' ? status.message : '';

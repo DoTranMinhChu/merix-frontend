@@ -1,0 +1,81 @@
+/*
+ * Lưới ô biểu đồ và một ô, từ các mục "chart area", "chart panel" và "multi-chart" của
+ * broker_intelligence `styles.css` (`750b1eb`). Cột `minmax(0, 1fr)` để canvas không đẩy cột rộng ra.
+ */
+
+/* Các ô cách nhau một đường mảnh màu nền trang, như lưới nhiều biểu đồ của TradingView. */
+.chart-grid {
+    display: grid;
+    min-height: 0;
+    gap: 2px;
+    grid-auto-rows: minmax(0, 1fr);
+    background: var(--color-surface);
+}
+
+.chart-grid.layout-single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.chart-grid.layout-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Ba ô cạnh nhau, không phải hai trên một dưới: bố cục lẻ để so ba mã ngang hàng. */
+.chart-grid.layout-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.chart-grid.layout-quad {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.chart-grid.layout-six {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.chart-grid.layout-eight {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* Máy tính bảng dọc: tối đa hai ô một hàng, mỗi hàng chia đều; không ô nào mất chiều cao. */
+@media (orientation: portrait) {
+    .terminal[data-layout='tablet'] .chart-grid.layout-three {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .terminal[data-layout='tablet'] .chart-grid.layout-six,
+    .terminal[data-layout='tablet'] .chart-grid.layout-eight {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.chart-cell {
+    /* Dòng trạng thái (và chú giải ở task 8) đặt theo khung này. */
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--color-panel);
+}
+
+/* Chỉ viền ô đang chọn khi có hơn một ô: một ô lẻ luôn là ô đang chọn. */
+.chart-grid:not(.layout-single) .chart-cell.active {
+    box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.chart-host {
+    flex: 1;
+    min-height: 0;
+    outline: none;
+    cursor: crosshair;
+}
+
+.cell-status {
+    position: absolute;
+    inset: 50% 0 auto;
+    margin: 0;
+    color: var(--color-muted);
+    text-align: center;
+    pointer-events: none;
+}

@@ -36,6 +36,11 @@ export interface WatchlistState {
 }
 
 export const SYMBOL_PATTERN = /^[A-Z0-9._-]{1,20}$/;
+/**
+ * Mã mở gần nhất trên `/chart/[symbol]`. Đặt ở đây chứ không ở `storage.ts` vì `shell.ts` chạy
+ * trên mọi trang: nhập `storage.ts` kéo theo cả chunk engine biểu đồ vào trang chủ.
+ */
+export const LAST_SYMBOL_KEY = 'merix.lastSymbol';
 const MAX_NAME = 40;
 
 const emptyDefault = (): NamedWatchlist => ({

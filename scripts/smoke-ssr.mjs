@@ -23,6 +23,19 @@ const stub = http.createServer((req, res) => {
     // Chưa có phiên nào: trang chủ phải hiện dòng trống, không vỡ.
     if (url.startsWith('/api/v1/market-breadth'))
         return send(200, { items: [], refreshedAt: null });
+    // Trang biểu đồ: FPT có giá, NOPE123 không có trên API.
+    if (url === '/api/v1/market-series?symbol=FPT&limit=2')
+        return send(200, {
+            symbol: 'FPT',
+            level: 'STOCK',
+            currency: 'VND',
+            prices: [
+                { date: '2026-12-17', open: 1, high: 1, low: 1, close: 1, volume: 1 },
+                { date: '2026-12-18', open: 1, high: 1, low: 1, close: 1, volume: 1 },
+            ],
+        });
+    if (url === '/api/v1/market-series?symbol=NOPE123&limit=2')
+        return send(404, { code: 'NOT_FOUND', message: 'stub' });
     // Trang mã VCB: hai phiên giá (một phiên thiếu mở/cao/thấp) và một dòng dự báo bị từ chối.
     if (url.startsWith('/api/v1/market-series?symbol=VCB'))
         return send(200, {
@@ -154,6 +167,30 @@ try {
         /<link rel="alternate" hreflang="vi" href="([^"]+)"/,
     );
     if (vi) assert.equal(new URL(vi[1]).pathname, '/', 'vi language link');
+    // Trang biểu đồ: khung terminal gắn bằng `<script src>` (CSP không cho script nội tuyến),
+    // luôn noindex, thẻ "Biểu đồ" trên thanh trên; mã lạ trả 404, mã sai dạng không tới backend.
+    for (const path of ['/chart/FPT', '/en/chart/FPT']) {
+        const { status, html } = await get(path);
+        console.log(`${path} -> ${status}`);
+        assert.equal(status, 200, `${path} status`);
+        for (const mark of [
+            'id="terminal-root"',
+            '<meta name="robots" content="noindex,nofollow">',
+            'data-nav="chart"',
+        ])
+            assert.ok(html.includes(mark), `${path} lacks ${mark}`);
+        assert.equal(html.match(/<script(?![^>]*\bsrc=)[^>]*>/g), null, `${path} inline script`);
+    }
+    const chartEn = (await get('/en/chart/FPT')).html;
+    assert.match(chartEn, /<html lang="en"/);
+    assert.ok(chartEn.includes('data-locale="en"'), '/en/chart/FPT lacks data-locale="en"');
+    const nope = await get('/chart/NOPE123');
+    assert.equal(nope.status, 404, '/chart/NOPE123 status');
+    assert.ok(nope.html.includes('href="/chart/VNINDEX"'), '/chart/NOPE123 lacks VNINDEX link');
+    const bad = await get('/chart/%3Cx%3E');
+    assert.equal(bad.status, 404, '/chart/%3Cx%3E status');
+    assert.ok(!calls.some((c) => /%3c|</i.test(c.url)), '/chart/%3Cx%3E reached the backend');
+
     // Client giả mạo X-Forwarded-For: backend phải thấy địa chỉ TCP thật, không bao giờ 6.6.6.6.
     const before = calls.length;
     const spoofed = await get('/?search=a3', { 'x-forwarded-for': '6.6.6.6' });

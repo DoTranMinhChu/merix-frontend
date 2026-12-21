@@ -1,0 +1,6 @@
+/*
+ * Kiểu của terminal `/chart/[symbol]`, chỉ `ChartLayout` nạp. Chuyển từ broker_intelligence
+ * `styles.css` (`750b1eb`), đổi biến sang token MERIX (`global.css`), bỏ chủ đề sáng.
+ */
+@import './frame.css';
+@import './grid.css';

@@ -26,6 +26,7 @@ export const vi = {
     'shell.watchlist': 'Danh mục theo dõi',
     'shell.method': (app: string) => `Cách ${app} dự báo`,
     'shell.dataThrough': 'Dữ liệu đến',
+    'shell.chart': 'Biểu đồ',
 
     // ── Tìm kiếm ───────────────────────────────────────────────────────────────────────────
     'search.placeholder': 'Tìm mã cổ phiếu, tên công ty…',
@@ -550,6 +551,10 @@ export const vi = {
     'chart.noPriceData': 'Chưa có dữ liệu giá',
     'chart.captionLoaded': (first: string, last: string) => `Biểu đồ giá từ ${first} đến ${last}`,
     'chart.openFull': 'Mở biểu đồ đầy đủ',
+    'chart.pageTitle': (s: string) => `Biểu đồ ${s}`,
+    'chart.unknownSymbol': (s: string) => `Không có mã ${s}`,
+    'chart.openDefault': 'Mở biểu đồ VNINDEX',
+    'chart.terminal': 'Vùng biểu đồ',
     'chart.timeframes': 'Khung nến',
     'chart.tf.1D': 'D',
     'chart.tf.1W': 'T',

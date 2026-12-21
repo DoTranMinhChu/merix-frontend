@@ -16,6 +16,7 @@ export const en: Catalog = {
     'shell.watchlist': 'Watchlist',
     'shell.method': (app: string) => `How ${app} forecasts`,
     'shell.dataThrough': 'Data through',
+    'shell.chart': 'Chart',
 
     'search.placeholder': 'Search ticker or company name…',
     'search.labelStock': 'Search stocks',
@@ -502,6 +503,10 @@ export const en: Catalog = {
     'chart.noPriceData': 'No price data yet',
     'chart.captionLoaded': (first: string, last: string) => `Price chart from ${first} to ${last}`,
     'chart.openFull': 'Open full chart',
+    'chart.pageTitle': (s: string) => `${s} chart`,
+    'chart.unknownSymbol': (s: string) => `No symbol ${s}`,
+    'chart.openDefault': 'Open the VNINDEX chart',
+    'chart.terminal': 'Chart area',
     'chart.timeframes': 'Timeframe',
     'chart.tf.1D': 'D',
     'chart.tf.1W': 'W',

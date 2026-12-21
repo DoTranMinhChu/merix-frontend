@@ -1,0 +1,42 @@
+---
+/**
+ * Khung trang biểu đồ `/chart/[symbol]`: thanh trên 48px của MERIX, phần còn lại của màn hình
+ * cho terminal, không chân trang. Trang luôn `noindex`: terminal là công cụ, không phải nội dung
+ * để tìm kiếm.
+ */
+import '@core/styles/global.css';
+import '@core/styles/terminal.css';
+import '../terminal/styles/index.css';
+import { useTranslations } from '@core/i18n';
+import Meta from '@modules/workspace/Meta.astro';
+import SiteTopBar from '@modules/workspace/SiteTopBar.astro';
+
+interface Props {
+    title: string;
+    /** Ngày dữ liệu giá mới nhất (`YYYY-MM-DD`) cho thanh trên. */
+    dataThrough?: string | null;
+}
+const { title, dataThrough } = Astro.props;
+const locale = Astro.locals.locale;
+const t = useTranslations(locale);
+---
+
+<!doctype html>
+<html lang={locale}>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <Meta title={title} noindex />
+    </head>
+    <body>
+        <a href="#main-content" class="skip-link">
+            {t('nav.skipToContent')}
+        </a>
+        <SiteTopBar dataThrough={dataThrough} active="chart" />
+        <main id="main-content" class="chart-main" tabindex="-1">
+            <slot />
+        </main>
+        <div id="app-toast" role="status" aria-live="polite"></div>
+        <script src="../modules/workspace/shell.ts"></script>
+    </body>
+</html>

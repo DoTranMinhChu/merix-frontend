@@ -1,0 +1,47 @@
+/*
+ * Khung terminal, từ mục "frame" của broker_intelligence `styles.css` (`750b1eb`). Mỗi vùng là
+ * một mặt riêng; màu nền trang lộ ra qua khe vài điểm ảnh giữa chúng thay cho đường kẻ.
+ */
+
+/* Thanh trên MERIX cao 48px; phần còn lại của màn hình là terminal, không cuộn trang. */
+.chart-main {
+    height: calc(100dvh - 48px);
+    overflow: clip;
+}
+
+.chart-missing {
+    display: grid;
+    gap: 12px;
+    justify-items: start;
+    padding: 24px;
+}
+
+.chart-missing h1 {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.chart-missing a {
+    color: var(--color-accent);
+}
+
+#terminal-root {
+    height: 100%;
+}
+
+.terminal {
+    /* Cỡ giao diện (`--ui-scale`) do terminal đặt trên chính phần tử này. */
+    --ui-scale: 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    height: 100%;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: calc(13px * var(--ui-scale));
+}
+
+.terminal > .chart-grid {
+    flex: 1 1 0;
+}

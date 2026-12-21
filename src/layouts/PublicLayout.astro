@@ -7,9 +7,8 @@
 import '@core/styles/global.css';
 import '@core/styles/terminal.css';
 import { useTranslations } from '@core/i18n';
-import { formatDate } from '@core/i18n/format';
 import Meta from '@modules/workspace/Meta.astro';
-import { PUBLIC_APP_NAME } from 'astro:env/client';
+import SiteTopBar from '@modules/workspace/SiteTopBar.astro';
 
 interface Props {
     title: string;
@@ -22,13 +21,6 @@ interface Props {
 const { title, description, dataThrough, active } = Astro.props;
 const locale = Astro.locals.locale;
 const t = useTranslations(locale);
-const through = formatDate(locale, dataThrough);
-
-const tabs = [
-    { key: 'market', href: '/', label: t('shell.market') },
-    { key: 'watchlist', href: '/?view=watchlist', label: t('shell.watchlist') },
-    { key: 'method', href: '/methodology', label: t('shell.method', PUBLIC_APP_NAME) },
-] as const;
 ---
 
 <!doctype html>
@@ -46,61 +38,7 @@ const tabs = [
         <a href="#main-content" class="skip-link">
             {t('nav.skipToContent')}
         </a>
-        <header class="top">
-            <a href="/" class="logo" aria-label={t('nav.brandHome', PUBLIC_APP_NAME)}>
-                <img
-                    src="/brand/merix-logo-on-dark.svg"
-                    alt={PUBLIC_APP_NAME}
-                    width="86"
-                    height="24"
-                />
-            </a>
-            <nav class="tabs-top" aria-label={t('nav.mainNavigation')}>
-                {tabs.map((tab) => (
-                    <a href={tab.href} aria-current={active === tab.key ? 'page' : undefined}>
-                        {tab.label}
-                        {tab.key === 'watchlist' && (
-                            <span class="count" data-watch-count>
-                                0
-                            </span>
-                        )}
-                    </a>
-                ))}
-            </nav>
-            <span class="sp"></span>
-            <form class="search" method="get" action="/" role="search">
-                <svg width="14" height="14" viewBox="0 0 18 18" aria-hidden="true">
-                    <circle
-                        cx="8"
-                        cy="8"
-                        r="6"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        fill="none"
-                    ></circle>
-                    <path
-                        d="M12.5 12.5L16 16"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                    ></path>
-                </svg>
-                <input
-                    id="global-search"
-                    name="search"
-                    type="search"
-                    placeholder={t('search.placeholder')}
-                    aria-label={t('search.labelStock')}
-                    maxlength="120"
-                    value={Astro.url.searchParams.get('search') ?? ''}
-                />
-            </form>
-            {through && (
-                <span class="clock">
-                    {t('shell.dataThrough')} <b>{through}</b>
-                </span>
-            )}
-        </header>
+        <SiteTopBar dataThrough={dataThrough} active={active} />
         <main id="main-content" tabindex="-1">
             <slot />
         </main>

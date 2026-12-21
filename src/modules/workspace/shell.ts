@@ -2,10 +2,21 @@ import {
     browserStorage,
     defaultSymbols,
     loadWatchlists,
+    LAST_SYMBOL_KEY,
+    SYMBOL_PATTERN,
 } from '../../terminal/workspace/watchlists';
-import { clientTranslations } from '@core/i18n';
+import { clientTranslations, localePath } from '@core/i18n';
 
 const t = clientTranslations();
+// Thẻ "Biểu đồ" mở lại mã xem gần nhất; khoá thiếu hay hỏng thì giữ VNINDEX của máy chủ.
+const chartNav = document.querySelector<HTMLAnchorElement>('a[data-nav="chart"]');
+try {
+    const last = localStorage.getItem(LAST_SYMBOL_KEY);
+    if (chartNav && last && SYMBOL_PATTERN.test(last))
+        chartNav.href = localePath(t.locale, '/chart/' + last);
+} catch {
+    /* Kho bị chặn: giữ liên kết mặc định. */
+}
 const root = document.documentElement;
 // Chỉ trang quản trị còn nút đổi giao diện; trang công khai luôn nền tối (thiết kế §2).
 const toggles = document.querySelectorAll('[data-theme-toggle]');

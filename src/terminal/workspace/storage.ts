@@ -7,13 +7,12 @@ import type { DailyTimeframe } from '@merix/market';
 import { DAILY_TIMEFRAMES } from '@merix/market';
 import { DEFAULT_ASSET_CHART_STATE, RANGES, SERIES_TYPES } from '../assetChart';
 import { QUICK_INDICATORS, type QuickId } from '../indicators/quick';
-import { SYMBOL_PATTERN } from './watchlists';
+import { LAST_SYMBOL_KEY, SYMBOL_PATTERN } from './watchlists';
 import type { LayoutMode } from './layout-mode';
 
-export { SYMBOL_PATTERN };
+export { LAST_SYMBOL_KEY, SYMBOL_PATTERN };
 
 export const WORKSPACE_KEY = 'merix.workspace';
-export const LAST_SYMBOL_KEY = 'merix.lastSymbol';
 export const WORKSPACE_VERSION = 1;
 export const DEFAULT_SYMBOL = 'VNINDEX';
 

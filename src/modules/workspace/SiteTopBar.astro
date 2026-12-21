@@ -1,0 +1,76 @@
+---
+/**
+ * Thanh trên 48px của trang công khai (thiết kế §5.2): logo, các thẻ, ô tìm kiếm và ngày dữ
+ * liệu. Dùng chung cho `PublicLayout` và `ChartLayout`. Thẻ "Biểu đồ" trỏ về VNINDEX; `shell.ts`
+ * đổi nó sang mã mở gần nhất (`merix.lastSymbol`).
+ */
+import { localePath, useTranslations } from '@core/i18n';
+import { formatDate } from '@core/i18n/format';
+import { PUBLIC_APP_NAME } from 'astro:env/client';
+
+interface Props {
+    /** Ngày dữ liệu giá mới nhất (`YYYY-MM-DD`); không có thì thanh trên không hiện dòng ngày. */
+    dataThrough?: string | null;
+    /** Tab đang mở trên thanh trên. */
+    active?: 'market' | 'watchlist' | 'chart' | 'method';
+}
+const { dataThrough, active } = Astro.props;
+const locale = Astro.locals.locale;
+const t = useTranslations(locale);
+const through = formatDate(locale, dataThrough);
+
+const tabs = [
+    { key: 'market', href: '/', label: t('shell.market') },
+    { key: 'watchlist', href: '/?view=watchlist', label: t('shell.watchlist') },
+    { key: 'chart', href: localePath(locale, '/chart/VNINDEX'), label: t('shell.chart') },
+    { key: 'method', href: '/methodology', label: t('shell.method', PUBLIC_APP_NAME) },
+] as const;
+---
+
+<header class="top">
+    <a href="/" class="logo" aria-label={t('nav.brandHome', PUBLIC_APP_NAME)}>
+        <img src="/brand/merix-logo-on-dark.svg" alt={PUBLIC_APP_NAME} width="86" height="24" />
+    </a>
+    <nav class="tabs-top" aria-label={t('nav.mainNavigation')}>
+        {tabs.map((tab) => (
+            <a
+                href={tab.href}
+                data-nav={tab.key}
+                aria-current={active === tab.key ? 'page' : undefined}
+            >
+                {tab.label}
+                {tab.key === 'watchlist' && (
+                    <span class="count" data-watch-count>
+                        0
+                    </span>
+                )}
+            </a>
+        ))}
+    </nav>
+    <span class="sp"></span>
+    <form class="search" method="get" action="/" role="search">
+        <svg width="14" height="14" viewBox="0 0 18 18" aria-hidden="true">
+            <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="2" fill="none"></circle>
+            <path
+                d="M12.5 12.5L16 16"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+            ></path>
+        </svg>
+        <input
+            id="global-search"
+            name="search"
+            type="search"
+            placeholder={t('search.placeholder')}
+            aria-label={t('search.labelStock')}
+            maxlength="120"
+            value={Astro.url.searchParams.get('search') ?? ''}
+        />
+    </form>
+    {through && (
+        <span class="clock">
+            {t('shell.dataThrough')} <b>{through}</b>
+        </span>
+    )}
+</header>
