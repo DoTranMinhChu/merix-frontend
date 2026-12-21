@@ -210,12 +210,12 @@ async function readyCell(i: number) {
 }
 
 /** `pointerdown` lên biểu đồ của ô `i`; trả về việc engine (lắng nghe trên khung) có nhận không. */
-function press(i: number): boolean {
+function press(i: number, button = 0): boolean {
     const host = cells[i]!.host;
     let reached = false;
     const seen = () => (reached = true);
     host.addEventListener('pointerdown', seen);
-    fireEvent.pointerDown(host, { pointerType: 'mouse', clientX: 50, clientY: 50 });
+    fireEvent.pointerDown(host, { pointerType: 'mouse', button, clientX: 50, clientY: 50 });
     host.removeEventListener('pointerdown', seen);
     return reached;
 }
@@ -289,7 +289,16 @@ describe('Terminal drawing', () => {
         expect(d.all()).toHaveLength(1);
 
         await readyCell(0);
+        // Hình khoá: tẩy bỏ qua, engine nhận lần bấm (chọn chứ không kéo).
+        d.edit({ ...line('d-1'), locked: true });
+        expect(press(0)).toBe(true);
+        expect(d.all()).toHaveLength(1);
+        // Chuột phải (menu ngữ cảnh) hay nút giữa không tẩy.
         d.edit(line('d-1'));
+        expect(press(0, 2)).toBe(true);
+        expect(press(0, 1)).toBe(true);
+        expect(d.all()).toHaveLength(1);
+
         expect(press(0)).toBe(false);
         expect(d.all()).toHaveLength(0);
         expect(d.canUndo()).toBe(true);

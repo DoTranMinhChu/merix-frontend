@@ -60,7 +60,9 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
         if (props.side === 'right') {
             menu.style.left = `${Math.min(r.right + GAP, window.innerWidth - m.width - MARGIN)}px`;
             const maxTop = window.innerHeight - m.height - MARGIN;
-            menu.style.top = `${Math.max(MARGIN, Math.min(r.top, maxTop))}px`;
+            // Mũi tên của rail nằm ở góc dưới nút nhóm: mép trên menu ngang mép trên cả nhóm.
+            const top = (button.closest('.tool-group') ?? button).getBoundingClientRect().top;
+            menu.style.top = `${Math.max(MARGIN, Math.min(top, maxTop))}px`;
             return;
         }
         const left = props.align === 'right' ? r.right - m.width : r.left;

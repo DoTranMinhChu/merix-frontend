@@ -67,6 +67,11 @@
     opacity: 0.35;
 }
 
+/* Rail là khung cuộn: vòng focus vẽ vào trong nút, không bị cắt hai bên. */
+.drawing-rail button:focus-visible {
+    outline-offset: -3px;
+}
+
 .rail-divider {
     flex: none;
     width: 24px;
@@ -243,5 +248,6 @@
 
 .drawing-done-pill > button.done {
     background: var(--color-accent);
-    color: var(--color-ink);
+    /* Chữ tối trên nền nhấn (~5,8:1, đạt AA), như liên kết bỏ qua của `global.css`. */
+    color: var(--color-surface);
 }

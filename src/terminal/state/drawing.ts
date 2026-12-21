@@ -81,7 +81,7 @@ export interface DrawingActions {
     select(id: string, mode: 'replace' | 'toggle' | 'range'): void;
     update(id: string, patch: DrawingPatch): void;
     setLevels(id: string, levels: readonly FibLevel[] | null): void;
-    /** false khi ô đang chọn bị khoá (tẩy để sự kiện đi tiếp tới engine). */
+    /** false khi ô đang chọn bị khoá hay hình bị khoá (tẩy để sự kiện đi tiếp tới engine). */
     remove(id: string): boolean;
     bringToFront(id: string): void;
     sendToBack(id: string): void;
@@ -322,7 +322,8 @@ export function createDrawingStore(deps: {
         },
         update: (id, patch) => void edit((d) => d.update(id, patch)),
         setLevels: (id, levels) => void edit((d) => d.setLevels(id, levels)),
-        remove: (id) => edit((d) => d.remove(id)),
+        // Hình khoá không xoá được, như `deleteSelected` của engine (tẩy, menu đều qua đây).
+        remove: (id) => entry()?.drawings.get(id)?.locked !== true && edit((d) => d.remove(id)),
         bringToFront: (id) => void edit((d) => d.bringToFront(id)),
         sendToBack: (id) => void edit((d) => d.sendToBack(id)),
         group: (ids) => void edit((d) => d.group(ids)),

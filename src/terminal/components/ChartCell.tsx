@@ -89,7 +89,9 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 if (store) store.actions.activateOn(props.index);
                 else props.actions.focusSlot(props.index);
             }
-            if (store?.view.cursor !== 'eraser' || !host!.contains(e.target as Node)) return;
+            // Chỉ nút chính (chuột trái, ngón tay, bút): chuột phải mở menu ngữ cảnh, không tẩy.
+            if (store?.view.cursor !== 'eraser' || e.button !== 0) return;
+            if (!host!.contains(e.target as Node)) return;
             // Chỗ bấm chứ không phải chỗ rê: ngón tay không rê (WP-03).
             const r = host!.getBoundingClientRect();
             const id = c.chart
@@ -98,10 +100,12 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     { x: e.clientX - r.left, y: e.clientY - r.top },
                     e.pointerType === 'touch' ? 'touch' : 'mouse',
                 );
-            // Qua store (kiểm `ready`, hoàn tác được); ô bị khoá thì lần bấm đi tiếp tới engine.
+            // Qua store (kiểm `ready` và khoá, hoàn tác được); không xoá thì lần bấm tới engine.
             if (id === null || !store.actions.remove(id)) return;
             e.preventDefault();
             e.stopPropagation();
+            // Lần bấm không tới `document` nữa: tự đóng menu đang mở như một lần bấm ra ngoài.
+            document.dispatchEvent(new CustomEvent('merix:menu-open'));
         };
         section!.addEventListener('pointerdown', onPress, true);
         const layout = () => setPane({ rect: c.chart.paneRect('main'), width: host!.clientWidth });

@@ -213,6 +213,15 @@ describe('createDrawingStore', () => {
         expect(a.drawings.all().map((d) => d.id)).toEqual(['d-2']);
     });
 
+    it('remove refuses a locked drawing', () => {
+        const { store, a } = setup();
+        a.drawings.replaceAll([line('d-1', { locked: true }), line('d-2')]);
+        expect(store.actions.remove('d-1')).toBe(false);
+        expect(a.drawings.all().map((d) => d.id)).toEqual(['d-1', 'd-2']);
+        expect(store.actions.remove('d-2')).toBe(true);
+        expect(a.drawings.all().map((d) => d.id)).toEqual(['d-1']);
+    });
+
     it('clear all can be undone from the notice', () => {
         const { store, notify, a } = setup();
         a.drawings.replaceAll([line('d-1'), line('d-2')]);

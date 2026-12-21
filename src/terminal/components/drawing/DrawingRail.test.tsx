@@ -100,14 +100,54 @@ describe('DrawingRail', () => {
         await settle();
         expect(screen.queryByRole('button', { name: t('toolgroup.favourites') })).toBeNull();
         fireEvent.click(button(t('toolgroup.lines')));
-        const star = button(`${t('tool.favourite')}: ${t('tool.ray')}`);
-        expect(star.getAttribute('aria-pressed')).toBe('false');
+        const star = screen.getByRole('menuitemcheckbox', {
+            name: `${t('tool.favourite')}: ${t('tool.ray')}`,
+        });
+        expect(star.getAttribute('aria-checked')).toBe('false');
         fireEvent.click(star);
         expect(store.view.favourites).toEqual(['ray']);
         expect(button(t('toolgroup.favourites'))).toBeTruthy();
         // Nhóm ★ đứng đầu, ngay sau nút con trỏ.
         const faces = [...document.querySelectorAll('.drawing-rail .tool-group')];
         expect(faces[1]!.classList.contains('favourites')).toBe(true);
+    });
+
+    it('arrow keys reach the stars of a flyout', async () => {
+        setup();
+        await settle();
+        fireEvent.click(button(t('toolgroup.lines')));
+        const first = screen.getByRole('menuitem', { name: t('tool.trendline') });
+        expect(document.activeElement).toBe(first);
+        fireEvent.keyDown(first, { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(
+            screen.getByRole('menuitemcheckbox', {
+                name: `${t('tool.favourite')}: ${t('tool.trendline')}`,
+            }),
+        );
+    });
+
+    it('unstarring inside the favourites flyout keeps focus', async () => {
+        const { store } = setup();
+        await settle();
+        store.actions.toggleFavourite('ray');
+        store.actions.toggleFavourite('vertical');
+        fireEvent.click(button(t('toolgroup.favourites')));
+        const menu = screen.getByRole('menu', { name: t('toolgroup.favourites') });
+        const unstar = (name: string) => {
+            const star = screen.getByRole('menuitemcheckbox', {
+                name: `${t('tool.unfavourite')}: ${name}`,
+            });
+            star.focus();
+            fireEvent.click(star);
+        };
+        // Hàng bỏ sao biến mất, bảng con vẫn mở và focus ở lại trong nó.
+        unstar(t('tool.ray'));
+        expect(screen.getByRole('menu')).toBe(menu);
+        expect(menu.contains(document.activeElement)).toBe(true);
+        // Bỏ sao cuối cùng: nhóm ★ mất, focus về mặt nhóm thật của công cụ ấy.
+        unstar(t('tool.vertical'));
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(document.activeElement?.closest('[data-group="lines"]')).not.toBeNull();
     });
 
     it('toggles report aria-pressed', async () => {

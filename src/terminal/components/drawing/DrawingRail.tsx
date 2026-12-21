@@ -35,15 +35,22 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
     /** Mặt của nhóm ★: công cụ chọn sau cùng từ bảng con của chính nhóm ấy. */
     const [favFace, setFavFace] = createSignal<DrawingKind | null>(null);
 
-    // The starred tools as a group of their own, first on the rail (K-86).
-    const groups = (): readonly ToolGroup[] => {
-        const starred = view.favourites
+    // The starred tools as a group of their own, first on the rail (K-86). Một đối tượng cố định,
+    // `tools` đọc lại mỗi lần: bỏ sao trong bảng con ★ không dựng lại nhóm (bảng con đang mở giữ nguyên).
+    const starred = () =>
+        view.favourites
             .map((kind) => toolEntry(kind)?.tool)
             .filter((tool): tool is ToolEntry => tool !== undefined);
-        return starred.length === 0
-            ? TOOL_GROUPS
-            : [{ id: FAVOURITES, key: 'toolgroup.favourites', tools: starred }, ...TOOL_GROUPS];
+    const favGroup: ToolGroup = {
+        id: FAVOURITES,
+        key: 'toolgroup.favourites',
+        get tools() {
+            return starred();
+        },
     };
+    const groups = (): readonly ToolGroup[] =>
+        starred().length === 0 ? TOOL_GROUPS : [favGroup, ...TOOL_GROUPS];
+    let nav: HTMLElement | undefined;
 
     function Group(p: { group: ToolGroup }): JSX.Element {
         const fav = p.group.id === FAVOURITES;
@@ -71,7 +78,7 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
         };
 
         return (
-            <div class="tool-group" classList={{ favourites: fav }}>
+            <div class="tool-group" classList={{ favourites: fav }} data-group={p.group.id}>
                 <button
                     type="button"
                     class="tool"
@@ -141,14 +148,29 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
                                             <ToolIcon name={tool.icon} />
                                             <span>{name}</span>
                                         </button>
+                                        {/* Mục của menu (mũi tên đi tới được), không đóng menu. */}
                                         <button
                                             type="button"
+                                            role="menuitemcheckbox"
                                             class="flyout-star"
                                             classList={{ active: starred() }}
-                                            aria-pressed={starred()}
+                                            aria-checked={starred()}
                                             aria-label={`${t(starKey())}: ${name}`}
                                             title={t(starKey())}
-                                            onClick={() => act.toggleFavourite(tool.kind)}
+                                            onClick={(e) => {
+                                                const menu =
+                                                    e.currentTarget.closest('[role="menu"]');
+                                                act.toggleFavourite(tool.kind);
+                                                if (!fav) return;
+                                                // Hàng vừa bỏ sao biến mất khỏi ★: focus sang mục đầu
+                                                // của bảng con, hay về mặt nhóm thật khi ★ mất hẳn.
+                                                const to = menu?.isConnected
+                                                    ? menu.querySelector('[role^="menuitem"]')
+                                                    : nav?.querySelector(
+                                                          `[data-group="${toolEntry(tool.kind)?.group.id}"] .tool`,
+                                                      );
+                                                (to as HTMLElement | null)?.focus();
+                                            }}
                                         >
                                             <Icon name="star" />
                                         </button>
@@ -182,7 +204,7 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
     }
 
     return (
-        <nav class="drawing-rail" aria-label={t('toolbar.drawing')}>
+        <nav ref={(el) => (nav = el)} class="drawing-rail" aria-label={t('toolbar.drawing')}>
             {/* One button to put the tool down, and a flyout for the pointer mode. */}
             <div class="tool-group">
                 <button
