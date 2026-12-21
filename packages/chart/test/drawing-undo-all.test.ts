@@ -177,7 +177,8 @@ describe('every drawing edit is undoable', () => {
         });
 
         it('does not merge into an edit that was undone', () => {
-            const stack = new CommandStack(10, () => 0);
+            let now = 0;
+            const stack = new CommandStack(10, () => now);
             let value = 0;
             const set = (next: number): void => {
                 const before = value;
@@ -187,11 +188,34 @@ describe('every drawing edit is undoable', () => {
                 );
             };
             set(1);
-            stack.undo();
+            now = 1_500;
             set(2);
             stack.undo();
-            expect(value).toBe(0);
-            expect(stack.canUndo()).toBe(false);
+            // Trong cửa sổ gộp của lần sửa vừa bị hoàn tác, nhưng không được gộp vào `set(1)`.
+            now = 1_600;
+            set(3);
+            stack.undo();
+            expect(value).toBe(1);
         });
+
+        it('coalesces quick level edits of one fib', () => {
+            const levels = (ratio: number) => [{ ratio, visible: true }];
+            drawings.setLevels('f', levels(0.1));
+            later(300);
+            drawings.setLevels('f', levels(0.2));
+            later(1_500);
+            drawings.setLevels('f', levels(0.3));
+
+            drawings.undo();
+            expect(drawings.get('f')!.levels).toEqual(levels(0.2));
+            drawings.undo();
+            expect(drawings.get('f')!.levels).toBeUndefined();
+            expect(drawings.canUndo()).toBe(false);
+        });
+    });
+
+    it('an update that changes nothing adds no step', () => {
+        drawings.update('a', { style: { color: drawings.get('a')!.style.color } });
+        expect(drawings.canUndo()).toBe(false);
     });
 });

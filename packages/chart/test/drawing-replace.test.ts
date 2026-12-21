@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createChart, DRAWING_KINDS } from '../src/index.js';
 import type { ChartOptions, IChart, IDrawings } from '../src/core/chart.js';
 import { isDrawingKind } from '../src/drawings/store.js';
-import type { Drawing } from '../src/drawings/types.js';
+import type { Drawing, DrawingKind } from '../src/drawings/types.js';
 import { createFakeRaf, createRecordingContext } from './helpers/recording-context.js';
 import { FIRST_BAR_TIME, ONE_DAY_MS, makeBars } from './helpers/fixtures.js';
 
@@ -51,10 +51,20 @@ describe('replaceAll and group ids', () => {
         drawings = chart.drawings();
     }
 
-    function pointer(type: string, x: number, y: number): void {
+    function pointer(type: string, x: number, y: number, ctrlKey = false): void {
         container.dispatchEvent(
-            new window.PointerEvent(type, { clientX: x, clientY: y, bubbles: true }),
+            new window.PointerEvent(type, { clientX: x, clientY: y, bubbles: true, ctrlKey }),
         );
+    }
+
+    /** Vẽ một đường xu hướng đi qua điểm (300, 250) và trả về nó. */
+    function drawLine(): Drawing {
+        drawings.activate('trendline');
+        pointer('pointerdown', 200, 200);
+        pointer('pointermove', 400, 300);
+        pointer('pointerup', 400, 300);
+        expect(drawings.all()).toHaveLength(1);
+        return drawings.all()[0]!;
     }
 
     beforeEach(() => make());
@@ -83,13 +93,49 @@ describe('replaceAll and group ids', () => {
         expect(drawings.selectedId()).toBe('b');
     });
 
-    it('a drag on a drawing that went away is dropped', () => {
-        drawings.activate('trendline');
-        pointer('pointerdown', 200, 200);
-        pointer('pointermove', 400, 300);
-        pointer('pointerup', 400, 300);
-        expect(drawings.all()).toHaveLength(1);
+    it('a ctrl-drag on a drawing that went away before the copy is dropped', () => {
+        drawLine();
+        pointer('pointerdown', 300, 250, true);
+        drawings.replaceAll([]);
+        expect(() => {
+            pointer('pointermove', 360, 290, true);
+            pointer('pointerup', 360, 290, true);
+        }).not.toThrow();
+        expect(drawings.all()).toEqual([]);
+        expect(drawings.canUndo()).toBe(false);
+    });
 
+    it('undoing a ctrl-drag copy whose source went away does not throw', () => {
+        const source = drawLine();
+        pointer('pointerdown', 300, 250, true);
+        pointer('pointermove', 330, 270, true);
+        expect(drawings.all()).toHaveLength(2);
+        drawings.replaceAll(drawings.all().filter((drawing) => drawing.id !== source.id));
+        pointer('pointerup', 360, 290, true);
+        expect(drawings.canUndo()).toBe(true);
+
+        expect(() => drawings.undo()).not.toThrow();
+        expect(drawings.all()).toEqual([]);
+        expect(drawings.selectedId()).toBeNull();
+        expect(drawings.canRedo()).toBe(true);
+    });
+
+    it('a drag on a drawing that became locked is dropped', () => {
+        const line = drawLine();
+        pointer('pointerdown', 300, 250);
+        pointer('pointermove', 330, 270);
+        const locked = { ...line, locked: true };
+        drawings.replaceAll([locked]);
+        expect(() => {
+            pointer('pointermove', 360, 290);
+            pointer('pointerup', 360, 290);
+        }).not.toThrow();
+        expect(drawings.all()).toEqual([locked]);
+        expect(drawings.canUndo()).toBe(false);
+    });
+
+    it('a drag on a drawing that went away is dropped', () => {
+        drawLine();
         pointer('pointerdown', 300, 250);
         pointer('pointermove', 330, 270);
         drawings.replaceAll([]);
@@ -128,6 +174,9 @@ describe('replaceAll and group ids', () => {
     it('DRAWING_KINDS lists every kind once', () => {
         expect(DRAWING_KINDS).toHaveLength(64);
         expect(new Set(DRAWING_KINDS).size).toBe(DRAWING_KINDS.length);
-        for (const kind of DRAWING_KINDS) expect(isDrawingKind(kind)).toBe(true);
+        // Host không sửa được danh sách của engine.
+        expect(Object.isFrozen(DRAWING_KINDS)).toBe(true);
+        expect(() => (DRAWING_KINDS as DrawingKind[]).push('nope' as DrawingKind)).toThrow();
+        expect(isDrawingKind('nope')).toBe(false);
     });
 });

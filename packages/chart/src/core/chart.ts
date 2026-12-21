@@ -2756,9 +2756,8 @@ class Chart implements IChart {
 
         this.#commands.execute({
             label: 'clear drawings',
-            // One by one rather than a restore of the rest: a restore resets the
-            // id counter, and a cleared drawing's id given to a new one would carry
-            // a drawing alert across to it (review M-1).
+            // Xoá từng hình. Id của hình đã xoá không bao giờ bị cấp lại, kể cả qua
+            // `restore` lúc hoàn tác, vì bộ đếm id không bao giờ giảm (review M-1).
             do: () => {
                 for (const id of gone) store.remove(id);
             },
@@ -2777,7 +2776,11 @@ class Chart implements IChart {
         const before = [...store.all()];
         change();
         const after = [...store.all()];
-        if (after.length === before.length && after.every((d, i) => d === before[i])) return;
+        // So cấu trúc chỉ với hình đổi tham chiếu: `update` luôn dựng đối tượng mới,
+        // kể cả khi patch không đổi giá trị nào (bảng thuộc tính áp lại màu cũ).
+        const same = (d: Drawing, i: number): boolean =>
+            d === before[i] || JSON.stringify(d) === JSON.stringify(before[i]);
+        if (after.length === before.length && after.every(same)) return;
 
         let first = true;
         this.#commands.execute(

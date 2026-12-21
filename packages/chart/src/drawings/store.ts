@@ -106,7 +106,10 @@ const ANCHOR_COUNTS: Record<DrawingKind, number> = {
 const VARIABLE_ANCHORS = new Set<DrawingKind>(['path', 'freehand', 'highlighter']);
 
 /** Every kind the engine draws, in the order of its anchor table. */
-export const DRAWING_KINDS: readonly DrawingKind[] = Object.keys(ANCHOR_COUNTS) as DrawingKind[];
+// Đóng băng: host nhận đúng mảng này, sửa nó sẽ làm hỏng danh sách của engine.
+export const DRAWING_KINDS: readonly DrawingKind[] = Object.freeze(
+    Object.keys(ANCHOR_COUNTS) as DrawingKind[],
+);
 
 /** Whether a string names a kind this engine draws: a saved payload's kind is only a string. */
 export function isDrawingKind(kind: string): kind is DrawingKind {

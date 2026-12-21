@@ -216,7 +216,8 @@ export class DrawingTools {
             // A half-made copy goes; a moved original goes back.
             if (gesture.cloneOf !== null && gesture.drawingId !== gesture.cloneOf.id) {
                 store.remove(gesture.drawingId);
-                store.select(gesture.cloneOf.id);
+                const source = gesture.cloneOf.id;
+                store.select(store.get(source) === undefined ? null : source);
             } else {
                 store.update(gesture.drawingId, { anchors: gesture.before });
             }
@@ -266,6 +267,7 @@ export class DrawingTools {
 
         if (gesture.mode === 'moving') {
             if (!gesture.dragging && distance(point, gesture.startedAt) < this.#slop()) return;
+            if (this.#dropIfGone(gesture)) return;
             if (!gesture.dragging && gesture.cloneOf !== null) this.#makeClone(gesture);
             gesture.dragging = true;
             const anchor = this.#toAnchor(point, this.#neighbour(gesture));
@@ -300,6 +302,7 @@ export class DrawingTools {
         }
 
         if (gesture.mode === 'moving') {
+            if (this.#dropIfGone(gesture)) return;
             const dragged = gesture.dragging || distance(point, gesture.startedAt) >= this.#slop();
             if (dragged && !gesture.dragging && gesture.cloneOf !== null) this.#makeClone(gesture);
             this.#commitMove(
@@ -645,9 +648,18 @@ export class DrawingTools {
         }));
     }
 
+    /**
+     * Bỏ thao tác kéo khi hình đang kéo (hay hình gốc, khi chưa kịp nhân bản) đã
+     * bị `replaceAll` hoặc hoàn tác lấy mất, hoặc vừa bị khoá ở ô khác.
+     */
+    #dropIfGone(gesture: Extract<Gesture, { mode: 'moving' }>): boolean {
+        const drawing = this.#deps.store.get(gesture.drawingId);
+        if (drawing !== undefined && !drawing.locked) return false;
+        this.#gesture = { mode: 'idle' };
+        return true;
+    }
+
     #applyMove(gesture: Extract<Gesture, { mode: 'moving' }>, to: DrawingAnchor): void {
-        // Hình có thể vừa bị `replaceAll` thay mất giữa lúc kéo.
-        if (this.#deps.store.get(gesture.drawingId) === undefined) return;
         this.#deps.store.update(gesture.drawingId, { anchors: this.#movedAnchors(gesture, to) });
     }
 
@@ -656,12 +668,8 @@ export class DrawingTools {
         const store = this.#deps.store;
         const before = gesture.before;
         const id = gesture.drawingId;
-        const drawing = store.get(id);
-        if (drawing === undefined) {
-            // Hình đã đi mất (bản mới từ ô khác): bỏ thao tác kéo, không ghi gì.
-            this.#gesture = { mode: 'idle' };
-            return;
-        }
+        // `pointerUp` đã bỏ thao tác kéo hình không còn qua `#dropIfGone`.
+        const drawing = store.get(id)!;
         const moved = to === null ? null : this.#movedAnchors(gesture, to);
         const settled =
             moved === null
@@ -716,7 +724,8 @@ export class DrawingTools {
             },
             undo: () => {
                 store.remove(copyId);
-                store.select(sourceId);
+                // Hình gốc có thể đã bị xoá sau khi nhân bản.
+                store.select(store.get(sourceId) === undefined ? null : sourceId);
             },
         });
     }
