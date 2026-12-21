@@ -1,0 +1,12 @@
+{
+  "name": "@merix/formula",
+  "version": "0.1.0",
+  "private": true,
+  "description": "First-party formula language. Compiles and interprets its own IR — no JavaScript is ever executed.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

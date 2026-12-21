@@ -37,6 +37,10 @@ export default defineConfig({
                 '@core': '/src/core',
                 '@layouts': '/src/layouts',
                 '@modules': '/src/modules',
+                // Package dùng mã nguồn trực tiếp, Vite tự biên dịch; chưa có bản `dist`.
+                '@merix/chart': '/packages/chart/src/index.ts',
+                '@merix/formula': '/packages/formula/src/index.ts',
+                '@merix/market': '/packages/market/src/index.ts',
             },
         },
     },

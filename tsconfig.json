@@ -8,7 +8,10 @@
       "@/*": ["src/*"],
       "@core/*": ["src/core/*"],
       "@layouts/*": ["src/layouts/*"],
-      "@modules/*": ["src/modules/*"]
+      "@modules/*": ["src/modules/*"],
+      "@merix/chart": ["packages/chart/src/index.ts"],
+      "@merix/formula": ["packages/formula/src/index.ts"],
+      "@merix/market": ["packages/market/src/index.ts"]
     }
   },
   "include": [".astro/types.d.ts", "src/**/*"],

@@ -1,0 +1,174 @@
+import type { PriceScale } from '../scales/price-scale.js';
+import type { TimeScale } from '../scales/time-scale.js';
+import type { Rect } from '../types.js';
+import { dashPattern, type LineStyle as DashStyle } from '../drawings/types.js';
+
+/**
+ * One plotted value, addressed by bar index.
+ *
+ * `null` is a gap, not a zero: an indicator inside its warm-up period, or a
+ * session with no value. The difference matters — drawing a null as zero puts
+ * a line through prices that never existed.
+ */
+export interface LinePoint {
+    readonly index: number;
+    readonly value: number | null;
+    /** This point's own colour, or absent to use the series' colour. */
+    readonly color?: string;
+}
+
+export interface LineStyle {
+    readonly color: string;
+    readonly lineWidth: number;
+    readonly areaTopColor?: string;
+    readonly areaBottomColor?: string;
+    /** Solid unless said: a formula's `hline(50, lineStyle = "dotted")`. */
+    readonly dash?: DashStyle;
+}
+
+export const DEFAULT_LINE_STYLE: LineStyle = {
+    color: '#2962FF',
+    lineWidth: 2,
+};
+
+export interface LineDrawArgs {
+    readonly points: readonly LinePoint[];
+    readonly timeScale: TimeScale;
+    readonly priceScale: PriceScale;
+    readonly rect: Rect;
+    readonly style: LineStyle;
+    readonly overscan?: number;
+}
+
+const DEFAULT_OVERSCAN = 2;
+
+/** Lowest array position whose index is >= `target`. Points are sorted by index. */
+function lowerBound(points: readonly LinePoint[], target: number): number {
+    let low = 0;
+    let high = points.length;
+    while (low < high) {
+        const mid = (low + high) >>> 1;
+        if (points[mid]!.index < target) low = mid + 1;
+        else high = mid;
+    }
+    return low;
+}
+
+/** Contiguous runs of non-null values inside the visible window. */
+function visibleRuns(args: LineDrawArgs): LinePoint[][] {
+    const { points, timeScale } = args;
+    const overscan = args.overscan ?? DEFAULT_OVERSCAN;
+
+    const visible = timeScale.visibleLogicalRange();
+    const first = Math.floor(visible.from) - overscan;
+    const last = Math.ceil(visible.to) + overscan;
+
+    const runs: LinePoint[][] = [];
+    let run: LinePoint[] = [];
+
+    // Binary search in, then walk only the visible span: cost follows the window,
+    // not the length of history.
+    for (let i = lowerBound(points, first); i < points.length; i += 1) {
+        const point = points[i]!;
+        if (point.index > last) break;
+
+        if (point.value === null || !Number.isFinite(point.value)) {
+            if (run.length > 1) runs.push(run);
+            run = [];
+            continue;
+        }
+        run.push(point);
+    }
+
+    if (run.length > 1) runs.push(run);
+    return runs;
+}
+
+function tracePath(
+    ctx: CanvasRenderingContext2D,
+    run: readonly LinePoint[],
+    args: LineDrawArgs,
+): void {
+    const { timeScale, priceScale, rect } = args;
+    ctx.beginPath();
+    run.forEach((point, i) => {
+        const x = rect.x + timeScale.indexToX(point.index);
+        const y = rect.y + priceScale.priceToY(point.value as number);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    });
+}
+
+function withClip(ctx: CanvasRenderingContext2D, rect: Rect, body: () => void): void {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(rect.x, rect.y, rect.width, rect.height);
+    ctx.clip();
+    body();
+    ctx.restore();
+}
+
+/** Draws a line series. A run of fewer than two points draws nothing. */
+export function drawLine(ctx: CanvasRenderingContext2D, args: LineDrawArgs): void {
+    const { rect, style } = args;
+    if (rect.width <= 0 || rect.height <= 0 || args.points.length === 0) return;
+
+    const runs = visibleRuns(args);
+    if (runs.length === 0) return;
+
+    withClip(ctx, rect, () => {
+        ctx.strokeStyle = style.color;
+        ctx.lineWidth = style.lineWidth;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = style.dash === 'dotted' ? 'butt' : 'round';
+        ctx.setLineDash(dashPattern(style.dash ?? 'solid', style.lineWidth));
+
+        for (const run of runs) {
+            // A run that shares one colour draws as a single stroke; a run with
+            // mixed colours draws one stroke per segment.
+            const colors = new Set(run.map((point) => point.color ?? style.color));
+            if (colors.size === 1) {
+                ctx.strokeStyle = [...colors][0] ?? style.color;
+                tracePath(ctx, run, args);
+                ctx.stroke();
+                continue;
+            }
+
+            for (let i = 1; i < run.length; i += 1) {
+                ctx.strokeStyle = run[i]!.color ?? style.color;
+                tracePath(ctx, [run[i - 1]!, run[i]!], args);
+                ctx.stroke();
+            }
+        }
+    });
+}
+
+/** Draw a line with the space beneath it filled down to the pane floor. */
+export function drawArea(ctx: CanvasRenderingContext2D, args: LineDrawArgs): void {
+    const { rect, style } = args;
+    if (rect.width <= 0 || rect.height <= 0 || args.points.length === 0) return;
+
+    const runs = visibleRuns(args);
+    if (runs.length === 0) return;
+
+    const floor = rect.y + rect.height;
+
+    withClip(ctx, rect, () => {
+        for (const run of runs) {
+            const startX = rect.x + args.timeScale.indexToX(run[0]!.index);
+            const endX = rect.x + args.timeScale.indexToX(run[run.length - 1]!.index);
+
+            tracePath(ctx, run, args);
+            ctx.lineTo(endX, floor);
+            ctx.lineTo(startX, floor);
+            ctx.closePath();
+            ctx.fillStyle = style.areaTopColor ?? style.color;
+            ctx.fill();
+
+            tracePath(ctx, run, args);
+            ctx.strokeStyle = style.color;
+            ctx.lineWidth = style.lineWidth;
+            ctx.stroke();
+        }
+    });
+}

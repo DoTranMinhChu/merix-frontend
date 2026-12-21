@@ -1,0 +1,12 @@
+{
+  "name": "@merix/chart",
+  "version": "0.1.0",
+  "private": true,
+  "description": "First-party financial charting engine. Framework-agnostic, Canvas 2D.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}
