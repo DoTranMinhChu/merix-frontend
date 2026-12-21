@@ -30,8 +30,10 @@ vi.mock('../chartCell', () => ({
 
 const tt = terminalT('vi');
 let data: Map<string, string>;
-/** Lịch sử giả: một chồng trạng thái; `back` bỏ đỉnh rồi phát `popstate` như trình duyệt. */
-let stack: unknown[];
+/** Lịch sử giả: một chồng mục (trạng thái, URL); `back` bỏ đỉnh rồi phát `popstate` như trình duyệt. */
+let stack: { state: unknown; url: string }[];
+const top = () => stack.at(-1)!;
+const states = () => stack.map((e) => e.state);
 
 beforeEach(() => {
     mount.mockClear();
@@ -63,15 +65,17 @@ beforeEach(() => {
         'fetch',
         vi.fn(async () => new Response(JSON.stringify({ items: [] }))),
     );
-    stack = [null];
-    vi.spyOn(history, 'state', 'get').mockImplementation(() => stack.at(-1));
-    vi.spyOn(history, 'pushState').mockImplementation((state) => void stack.push(state));
-    vi.spyOn(history, 'replaceState').mockImplementation((state) => {
-        stack[stack.length - 1] = state;
+    stack = [{ state: null, url: '/chart/' + DEFAULT_WORKSPACE.slots[0]!.symbol }];
+    vi.spyOn(history, 'state', 'get').mockImplementation(() => top().state);
+    vi.spyOn(history, 'pushState').mockImplementation(
+        (state, _t, url) => void stack.push({ state, url: String(url ?? top().url) }),
+    );
+    vi.spyOn(history, 'replaceState').mockImplementation((state, _t, url) => {
+        stack[stack.length - 1] = { state, url: String(url ?? top().url) };
     });
     vi.spyOn(history, 'back').mockImplementation(() => {
         stack.pop();
-        window.dispatchEvent(new PopStateEvent('popstate', { state: stack.at(-1) }));
+        window.dispatchEvent(new PopStateEvent('popstate', { state: top().state }));
     });
 });
 afterEach(() => {
@@ -87,7 +91,9 @@ const drawer = () => document.querySelector<HTMLElement>('.more-drawer');
 
 function open(layout: Partial<typeof DEFAULT_WORKSPACE> = {}) {
     data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, ...layout }));
-    render(() => <Terminal symbol={DEFAULT_WORKSPACE.slots[0]!.symbol} locale="vi" />);
+    const symbol = DEFAULT_WORKSPACE.slots[layout.activeSlot ?? 0]!.symbol;
+    top().url = '/chart/' + symbol;
+    render(() => <Terminal symbol={symbol} locale="vi" />);
 }
 
 describe('phone layout', () => {
@@ -145,7 +151,7 @@ describe('phone layout', () => {
     it('More pushes a history entry; Back closes it', () => {
         open();
         fireEvent.click(tab(tt('phone.tab.more')));
-        expect(history.pushState).toHaveBeenCalledWith({ merixSheet: true }, '');
+        expect(history.pushState).toHaveBeenCalledWith({ merixSheet: expect.any(String) }, '');
         expect(drawer()).toBeTruthy();
         expect(drawer()!.contains(document.activeElement)).toBe(true);
         // Nút Back của điện thoại: trình duyệt đã bỏ mục lịch sử rồi mới báo.
@@ -162,7 +168,7 @@ describe('phone layout', () => {
         fireEvent.keyDown(drawer()!, { key: 'Escape' });
         expect(drawer()).toBeNull();
         expect(document.activeElement).toBe(tab(tt('phone.tab.more')));
-        expect(stack).toEqual([null]);
+        expect(states()).toEqual([null]);
     });
 
     it('closing with the button many times leaves no history behind', () => {
@@ -172,14 +178,51 @@ describe('phone layout', () => {
             fireEvent.click(within(drawer()!).getByRole('button', { name: tt('phone.back') }));
             expect(drawer()).toBeNull();
         }
-        expect(stack).toEqual([null]);
+        expect(states()).toEqual([null]);
         expect(document.activeElement).toBe(tab(tt('phone.tab.more')));
         // Sang thẻ khác khi ngăn đang mở cũng trả mục lịch sử.
         fireEvent.click(tab(tt('phone.tab.more')));
         fireEvent.click(tab(tt('phone.tab.watchlist')));
         expect(drawer()).toBeNull();
-        expect(stack).toEqual([null]);
+        expect(states()).toEqual([null]);
     });
+
+    it.each(['button', 'escape', 'back'] as const)(
+        'the URL keeps the new symbol after More closes (%s)',
+        (how) => {
+            open({ layout: 'eight', activeSlot: 3 });
+            const before = slots()[0]!.dataset.symbol!;
+            fireEvent.click(tab(tt('phone.tab.more')));
+            // Lưới nhỏ hơn: ô 4 không còn, ô đang chọn về ô 1, mã đổi ngay trong ngăn.
+            fireEvent.click(
+                within(drawer()!).getByRole('button', { name: new RegExp(tt('toolbar.layout')) }),
+            );
+            fireEvent.click(screen.getByRole('menuitemradio', { name: tt('layout.single') }));
+            const now = slots()[0]!.dataset.symbol!;
+            expect(now).not.toBe(before);
+            if (how === 'button')
+                fireEvent.click(within(drawer()!).getByRole('button', { name: tt('phone.back') }));
+            else if (how === 'escape') fireEvent.keyDown(drawer()!, { key: 'Escape' });
+            else history.back();
+            expect(drawer()).toBeNull();
+            expect(states()).toEqual([null]);
+            expect(top().url).toBe('/chart/' + now);
+        },
+    );
+
+    it.each([true, 'old'])(
+        "a sheet marker from an earlier page load (%s) is not this drawer's",
+        (old) => {
+            open();
+            top().state = { merixSheet: old };
+            fireEvent.click(tab(tt('phone.tab.more')));
+            expect(history.pushState).toHaveBeenCalledTimes(1);
+            fireEvent.click(within(drawer()!).getByRole('button', { name: tt('phone.back') }));
+            // Chỉ bỏ mục của chính ngăn, không lùi khỏi trang.
+            expect(states()).toEqual([{ merixSheet: old }]);
+            expect(drawer()).toBeNull();
+        },
+    );
 
     it('Escape inside a menu in More closes only the menu', () => {
         open();

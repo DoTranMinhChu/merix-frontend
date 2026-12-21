@@ -3,6 +3,7 @@
  * hàm thuần của `workspace/storage.ts`, đưa vào store bằng `reconcile`, rồi ghi `merix.workspace`.
  * Mã của ô đang chọn đổi thì URL, `merix.lastSymbol` và tiêu đề trang đổi theo.
  */
+import { onCleanup } from 'solid-js';
 import { createStore, reconcile, unwrap } from 'solid-js/store';
 import type { DailyTimeframe } from '@merix/market';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
@@ -57,6 +58,16 @@ export function createWorkspaceStore(opts: {
     // Thanh bên đã lưu: lần mở/đóng ngăn kéo không lọt vào các lần ghi sau.
     let savedSidebar = opts.initial.sidebar;
 
+    const chartUrl = (symbol: string) => localePath(locale, '/chart/' + symbol);
+    // Store giữ URL. Terminal không đẩy mục lịch sử nào cho mã, nên mỗi `popstate` trong trang (đóng
+    // ngăn "Thêm" sau khi mã đổi trong ngăn) phải quay về đúng mã đang xem, không về mã cũ.
+    const onPop = () => {
+        const symbol = activeSymbol(unwrap(ws));
+        if (symbol !== undefined) history.replaceState(history.state, '', chartUrl(symbol));
+    };
+    window.addEventListener('popstate', onPop);
+    onCleanup(() => window.removeEventListener('popstate', onPop));
+
     const commit = (next: TerminalWorkspace, persist = true) => {
         const before = unwrap(ws);
         if (next === before) return;
@@ -65,7 +76,7 @@ export function createWorkspaceStore(opts: {
         if (persist) writeWorkspace({ ...next, sidebar: savedSidebar }, storage);
         const symbol = activeSymbol(next);
         if (symbol === undefined || symbol === symbolBefore) return;
-        const url = localePath(locale, '/chart/' + symbol);
+        const url = chartUrl(symbol);
         // Giữ trạng thái của mục hiện tại: mục `merixSheet` của ngăn "Thêm" vẫn nhận ra được.
         history.replaceState(history.state, '', url);
         // Thẻ "Biểu đồ" của thanh trên trỏ theo, kẻo bấm nó lại mở mã cũ.
