@@ -213,6 +213,20 @@ describe('createDrawingStore', () => {
         expect(a.drawings.all().map((d) => d.id)).toEqual(['d-2']);
     });
 
+    it('updateMany is one undo step, refused when not ready', () => {
+        const { store, a } = setup();
+        a.drawings.replaceAll([line('d-1'), line('d-2')]);
+        a.binding.set('loading');
+        const before = a.drawings.all();
+        store.actions.updateMany(['d-1', 'd-2'], { visible: false });
+        expect(a.drawings.all()).toBe(before);
+        a.binding.set('ready');
+        store.actions.updateMany(['d-1', 'd-2'], { visible: false });
+        expect(a.drawings.all().map((d) => d.visible)).toEqual([false, false]);
+        store.actions.undo();
+        expect(a.drawings.all().map((d) => d.visible)).toEqual([true, true]);
+    });
+
     it('remove refuses a locked drawing', () => {
         const { store, a } = setup();
         a.drawings.replaceAll([line('d-1', { locked: true }), line('d-2')]);

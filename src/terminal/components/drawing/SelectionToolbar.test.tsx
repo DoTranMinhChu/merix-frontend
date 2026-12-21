@@ -109,6 +109,14 @@ describe('SelectionToolbar', () => {
         store.actions.select('a', 'replace');
         store.actions.select('b', 'toggle');
         await settle();
+        fireEvent.click(button(t('style.colour')));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: '#EF4444' }));
+        expect(drawings.all().map((d) => d.style.color)).toEqual(['#EF4444', '#EF4444']);
+        // Một bước hoàn tác cho cả nhóm.
+        drawings.undo();
+        expect(drawings.all().map((d) => d.style.color)).toEqual(['#60A5FA', '#60A5FA']);
+        expect(drawings.canUndo()).toBe(false);
+        await settle();
         fireEvent.click(button(t('drawing.lock')));
         expect(drawings.all().map((d) => d.locked)).toEqual([true, true]);
     });
@@ -198,6 +206,38 @@ describe('NoteEditor', () => {
         fireEvent.blur(b.field);
         expect(b.drawings.get('n')!.text).toBe('cũ');
         expect(b.onDone).toHaveBeenCalledTimes(1);
+    });
+
+    it('Enter while the IME composes does not save', () => {
+        const { field, drawings, onDone } = editor([note('cũ')]);
+        field.value = 'mới';
+        fireEvent.input(field);
+        fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
+        expect(drawings.get('n')!.text).toBe('cũ');
+        expect(onDone).not.toHaveBeenCalled();
+    });
+
+    it("the placing tap's own mouse press does not take the field's focus", () => {
+        const { field, host, drawings } = editor([note()]);
+        // Sau lần chạm đặt ghi chú, trình duyệt gửi mousedown giả không có pointerdown mới.
+        expect(fireEvent.mouseDown(host)).toBe(false);
+        expect(document.activeElement).toBe(field);
+        expect(drawings.get('n')).toBeDefined();
+        // Một lần bấm thật (có pointerdown) thì lưu và để chuột đi tiếp.
+        fireEvent.pointerDown(host);
+        expect(fireEvent.mouseDown(host)).toBe(true);
+    });
+
+    it('a refused save still closes the editor', () => {
+        const { field, drawings, onDone } = editor([note('cũ')]);
+        // Tab khác khoá hình trong lúc gõ: engine từ chối đổi chữ của hình khoá.
+        drawings.update = () => {
+            throw new Error('locked');
+        };
+        field.value = 'mới';
+        fireEvent.input(field);
+        fireEvent.keyDown(field, { key: 'Enter' });
+        expect(onDone).toHaveBeenCalledTimes(1);
     });
 
     it('an empty new text note goes again', () => {

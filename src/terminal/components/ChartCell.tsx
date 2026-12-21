@@ -286,7 +286,13 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                                 )}
                             </Show>
                         </Show>
-                        <ContextMenu store={store!} cell={c()} host={host!} t={tt} />
+                        <ContextMenu
+                            store={store!}
+                            slot={props.index}
+                            cell={c()}
+                            host={host!}
+                            t={tt}
+                        />
                     </>
                 )}
             </Show>

@@ -5,8 +5,9 @@
  * dán; mọi mục sửa hình đi qua `actions` của store (kiểm `ready`). Trục giá và trục thời gian để 1e.
  *
  * Mỗi lúc một menu (sự kiện `merix:menu-open`, như `MenuButton`); mũi tên đi giữa các mục, Esc và
- * bấm ra ngoài đóng, đóng khi tiêu điểm đang trong menu thì trả về khung biểu đồ. Kẹp trong khung
- * nhìn.
+ * bấm ra ngoài đóng. Như `MenuButton`, chỉ Esc và chọn mục trả tiêu điểm về khung biểu đồ: lần bấm
+ * ra ngoài tự chuyển tiêu điểm, kéo về ô cũ sẽ chọn lại ô cũ. Chọn mục thì chọn ô của menu trước, nên
+ * mục luôn tác động lên đúng ô của nó. Kẹp trong khung nhìn.
  */
 import { createEffect, createSignal, For, onCleanup, Show, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
@@ -27,6 +28,8 @@ interface Item {
 
 export interface ContextMenuProps {
     store: DrawingStore;
+    /** Chỉ số ô của menu: chọn mục thì ô này thành ô đang chọn trước. */
+    slot: number;
     cell: ChartCell;
     /** Khung biểu đồ của ô: toạ độ của sự kiện tính theo nó, đóng menu thì tiêu điểm về đó. */
     host: HTMLElement;
@@ -45,9 +48,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
         const selected = [...d.selectedIds()];
         // Engine giữ lựa chọn có hình được bấm phải: nhiều hình rời nhau (hay nhiều nhóm) thì nhóm được.
         const groups = new Set(selected.map((x) => d.get(x)?.groupId ?? x));
-        const each = (patch: DrawingPatch) => {
-            for (const x of selected) act.update(x, patch);
-        };
+        const each = (patch: DrawingPatch) => act.updateMany(selected, patch);
         return [
             [
                 { key: 'menu.properties', run: () => act.openProperties(id) },
@@ -81,15 +82,26 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
         ];
     }
 
-    const emptyItems = (): Item[][] => [
-        [
-            ...(props.store.view.clipboardSize > 0
-                ? [{ key: 'menu.paste', run: () => void act.paste() } as const]
-                : []),
-            { key: 'menu.resetView', run: () => props.cell.chart.resetViewport() },
-        ],
-        [{ key: 'tool.clear', run: () => act.clearAll() }],
-    ];
+    const emptyItems = (): Item[][] => {
+        // Ô bị khoá (tài liệu chưa `ready`): store từ chối, nên mục tắt hẳn.
+        const locked = props.store.view.docState !== 'ready';
+        const empty = props.cell.chart.drawings().here().length === 0;
+        return [
+            [
+                ...(props.store.view.clipboardSize > 0
+                    ? [
+                          {
+                              key: 'menu.paste',
+                              run: () => void act.paste(),
+                              disabled: locked,
+                          } as const,
+                      ]
+                    : []),
+                { key: 'menu.resetView', run: () => props.cell.chart.resetViewport() },
+            ],
+            [{ key: 'tool.clear', run: () => act.clearAll(), disabled: locked || empty }],
+        ];
+    };
 
     onCleanup(
         props.cell.chart.subscribeContextMenu((e) => {
@@ -110,9 +122,12 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
     );
 
     const close = (): void => {
-        const refocus = menu?.contains(document.activeElement) === true;
         setAt(null);
-        if (refocus) props.host.focus();
+    };
+    /** Esc hay chọn mục: tiêu điểm đang trong menu sắp bị gỡ, trả về khung biểu đồ của ô. */
+    const closeToChart = (): void => {
+        close();
+        props.host.focus();
     };
     const items = () =>
         [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].filter(
@@ -131,7 +146,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
             // Esc chỉ đóng menu: hình vẫn được chọn, engine và ngăn kéo không nhận.
             event.preventDefault();
             event.stopImmediatePropagation();
-            close();
+            closeToChart();
         };
         const onOutside = (event: Event): void => {
             if (menu?.contains(event.target as Node) !== true) close();
@@ -198,8 +213,9 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
                                                 class="flyout-item"
                                                 disabled={item.disabled}
                                                 onClick={() => {
+                                                    act.activateOn(props.slot);
                                                     item.run();
-                                                    close();
+                                                    closeToChart();
                                                 }}
                                             >
                                                 {props.t(item.key)}

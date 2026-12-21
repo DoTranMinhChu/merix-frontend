@@ -419,6 +419,11 @@ export interface IDrawings {
     highlight(id: string | null): void;
     highlightedId(): string | null;
     update(id: string, patch: DrawingPatch): void;
+    /**
+     * `update` cho nhiều hình trong một bước hoàn tác (sửa cả nhóm); sửa liền tay cùng các id và
+     * cùng các trường thì gộp. Từ chối như `update` (ném lỗi) và khi đó không đổi hình nào.
+     */
+    updateMany(ids: readonly string[], patch: DrawingPatch): void;
     /** Replace a fib's level set, or hand it back to the defaults with `null`. A kind with no levels is left alone rather than refused. */
     setLevels(id: string, levels: readonly FibLevel[] | null): void;
     remove(id: string): void;
@@ -2921,6 +2926,20 @@ class Chart implements IChart {
                     'update drawing',
                     () => store.update(id, patch),
                     `update:${id}:${Object.keys(patch).sort().join(',')}`,
+                ),
+            updateMany: (ids, patch) =>
+                this.#edit(
+                    'update drawings',
+                    () => {
+                        const before = [...store.all()];
+                        try {
+                            for (const id of ids) store.update(id, patch);
+                        } catch (error) {
+                            store.restore(before);
+                            throw error;
+                        }
+                    },
+                    `update:${[...ids].sort().join(',')}:${Object.keys(patch).sort().join(',')}`,
                 ),
             setLevels: (id, levels) =>
                 this.#edit('set levels', () => store.setLevels(id, levels), `levels:${id}`),

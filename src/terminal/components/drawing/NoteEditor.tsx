@@ -14,6 +14,9 @@ import type { DrawingStore } from '../../state/drawing';
 
 /** How far above its anchor each kind writes its words (render.ts). */
 const RISE: Partial<Record<Drawing['kind'], number>> = { note: 18, signpost: 18, priceNote: 8 };
+/** Khoảng chừa với mép ô, và bề rộng nhỏ nhất của ô sửa (`min-width` 140px, đệm và viền). */
+const EDGE = 4;
+const MIN_WIDTH = 150;
 
 /**
  * Gọi `open(id)` khi một hình chữ trống vừa được đặt (engine thêm hình rồi chọn nó), hay khi nhấn
@@ -71,27 +74,43 @@ export function NoteEditor(props: NoteEditorProps): JSX.Element {
     const finish = (save: boolean) => {
         if (done) return;
         done = true;
-        // Hình có thể đã mất (bản mới từ ô khác): không sửa gì.
-        const now = d.get(props.id);
-        if (now && el) {
-            const text = save ? el.value : (now.text ?? '');
-            // Nothing typed: take back the placing rather than leave an invisible note.
-            if (now.kind === 'text' && text === '') props.store.actions.remove(props.id);
-            else if (text !== (now.text ?? '')) props.store.actions.update(props.id, { text });
+        try {
+            // Hình có thể đã mất (bản mới từ ô khác): không sửa gì.
+            const now = d.get(props.id);
+            if (now && el) {
+                const text = save ? el.value : (now.text ?? '');
+                // Nothing typed: take back the placing rather than leave an invisible note.
+                if (now.kind === 'text' && text === '') props.store.actions.remove(props.id);
+                else if (text !== (now.text ?? '')) props.store.actions.update(props.id, { text });
+            }
+        } catch {
+            // Tab khác vừa khoá hình: engine từ chối đổi chữ. Chữ đang gõ bỏ, ô sửa vẫn đóng.
+        } finally {
+            props.onDone();
         }
-        props.onDone();
     };
     // Bấm ra ngoài lưu trước khi lần bấm đổi ô đang chọn (pha capture của `document` đi trước pha
     // capture của ô): mọi action của store chạy trên ô đang chọn.
+    let pressed = false;
     const onOutside = (e: Event) => {
+        pressed = true;
         if (e.target !== el) finish(true);
+    };
+    // Lần chạm vừa đặt ghi chú còn gửi một mousedown giả sau khi ô sửa đã mở: nó kéo tiêu điểm về
+    // biểu đồ, `blur` lưu chữ rỗng và ghi chú mất. Mousedown thật luôn có pointerdown đi trước.
+    const onMouse = (e: MouseEvent) => {
+        if (!pressed) e.preventDefault();
     };
     onMount(() => {
         if (!at) return props.onDone();
         el?.focus();
         document.addEventListener('pointerdown', onOutside, true);
+        document.addEventListener('mousedown', onMouse, true);
     });
-    onCleanup(() => document.removeEventListener('pointerdown', onOutside, true));
+    onCleanup(() => {
+        document.removeEventListener('pointerdown', onOutside, true);
+        document.removeEventListener('mousedown', onMouse, true);
+    });
 
     const onKey = (e: KeyboardEvent) => {
         // Bộ gõ đang ghép chữ: Enter thuộc về bộ gõ.
@@ -110,6 +129,13 @@ export function NoteEditor(props: NoteEditorProps): JSX.Element {
     // The text's own left edge and vertical middle, as the renderer lays it out.
     const left = props.host.offsetLeft + at.x + (kind === 'text' ? 0 : kind === 'callout' ? 6 : 4);
     const middle = props.host.offsetTop + at.y - (kind === 'text' ? size / 2 : (RISE[kind] ?? 0));
+    // Kẹp trong ô lúc mở; ô sửa không theo hình khi biểu đồ cuộn hay phóng to trong lúc gõ.
+    const box = props.host.parentElement;
+    const x = Math.max(EDGE, Math.min(left - 5, (box?.clientWidth ?? 0) - MIN_WIDTH - EDGE));
+    const y = Math.max(
+        EDGE,
+        Math.min(middle - height / 2, (box?.clientHeight ?? 0) - height - EDGE),
+    );
     return (
         <textarea
             ref={(node) => (el = node)}
@@ -119,8 +145,8 @@ export function NoteEditor(props: NoteEditorProps): JSX.Element {
             placeholder={props.t('drawing.textPlaceholder')}
             value={drawing.text ?? ''}
             style={{
-                left: `${left - 5}px`,
-                top: `${middle - height / 2}px`,
+                left: `${x}px`,
+                top: `${y}px`,
                 'min-height': `${height}px`,
                 'font-size': `${size}px`,
                 'font-weight': drawing.style.bold === true ? 700 : 400,

@@ -78,6 +78,27 @@ describe('every drawing edit is undoable', () => {
         );
     });
 
+    it('updateMany is one step for every id, and quick repeats merge', () => {
+        const colours = () => drawings.all().map((d) => d.style.color);
+        drawings.updateMany(['a', 'b', 'f'], { style: { color: '#FF0000' } });
+        drawings.updateMany(['f', 'b', 'a'], { style: { color: '#00FF00' } });
+        expect(colours()).toEqual(['#00FF00', '#00FF00', '#00FF00']);
+        drawings.undo();
+        expect(colours()).toEqual(['#60A5FA', '#60A5FA', '#60A5FA']);
+        expect(drawings.canUndo()).toBe(false);
+        drawings.redo();
+        expect(colours()).toEqual(['#00FF00', '#00FF00', '#00FF00']);
+    });
+
+    it('updateMany refuses like update and changes nothing', () => {
+        drawings.update('b', { locked: true });
+        const before = structuredClone(drawings.all());
+        expect(() => drawings.updateMany(['a', 'b'], { text: 'x' })).toThrow();
+        expect(drawings.all()).toEqual(before);
+        drawings.undo();
+        expect(drawings.get('b')!.locked).toBe(false);
+    });
+
     it('setLevels', () => {
         roundTrip(
             () => drawings.setLevels('f', [{ ratio: 0.5, color: '#FF0000', visible: true }]),

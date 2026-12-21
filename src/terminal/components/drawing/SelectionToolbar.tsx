@@ -68,9 +68,8 @@ export function SelectionToolbar(props: SelectionToolbarProps): JSX.Element {
     );
     const first = () => target()![0]!;
     const locked = () => target()?.every((d) => d.locked) === true;
-    const set = (patch: DrawingPatch) => {
-        for (const d of target() ?? []) act.update(d.id, patch);
-    };
+    // Cả nhóm là một bước hoàn tác.
+    const set = (patch: DrawingPatch) => act.updateMany(target()?.map((d) => d.id) ?? [], patch);
 
     // Phía trên hình, không đủ chỗ thì phía dưới; ngang kẹp trong ô. Đo lại mỗi khung hình như BI:
     // kéo, phóng to thu nhỏ biểu đồ đổi chỗ hình mà không báo `onChange`.
@@ -251,7 +250,11 @@ export function SelectionToolbar(props: SelectionToolbarProps): JSX.Element {
                         title={t('drawing.delete')}
                         aria-label={t('drawing.delete')}
                         disabled={locked()}
-                        onClick={() => act.deleteSelected()}
+                        onClick={() => {
+                            act.deleteSelected();
+                            // Thanh (và nút đang có tiêu điểm) biến mất: tiêu điểm về biểu đồ.
+                            props.host.focus();
+                        }}
                     >
                         <Icon name="trash" />
                     </button>

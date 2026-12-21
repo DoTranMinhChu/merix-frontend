@@ -155,6 +155,7 @@ export function fakeDrawings(initial: readonly Drawing[] = []): FakeDrawings {
         },
         highlightedId: () => highlighted,
         update: (id, patch) => patchAll([id], patch),
+        updateMany: (ids, patch) => patchAll(ids, patch),
         setLevels: (id, levels) =>
             commit(
                 drawings.map((d) =>

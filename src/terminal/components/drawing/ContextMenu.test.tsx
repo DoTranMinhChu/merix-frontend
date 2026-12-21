@@ -37,7 +37,7 @@ const shape = (id: string, extra: Partial<Drawing> = {}): Drawing => ({
     ...extra,
 });
 
-function setup(initial: readonly Drawing[], state: CellDrawingState = 'ready') {
+function makeCell(initial: readonly Drawing[], state: CellDrawingState) {
     const drawings = fakeDrawings(initial);
     let listener: ((e: ContextMenuEvent) => void) | null = null;
     const resetViewport = vi.fn();
@@ -63,24 +63,41 @@ function setup(initial: readonly Drawing[], state: CellDrawingState = 'ready') {
     const host = document.createElement('div');
     host.tabIndex = 0;
     document.body.append(host);
-    let store!: ReturnType<typeof createDrawingStore>;
-    render(() => {
-        const workspace = createWorkspaceStore({
-            initial: structuredClone(DEFAULT_WORKSPACE),
-            storage: null,
-            locale: 'vi',
-        });
-        store = createDrawingStore({ workspace, storage: null, notices: createNotices() });
-        store.register(0, cell, binding);
-        return <ContextMenu store={store} cell={cell} host={host} t={t} />;
-    });
     /** Như engine: bấm phải lên hình chưa chọn thì chọn nó trước (giữ lựa chọn có nó). */
     const open = (drawingId: string | null, region: ContextMenuEvent['region'] = 'plot') => {
         if (drawingId !== null && !drawings.selectedIds().includes(drawingId))
             drawings.select(drawingId);
         listener!({ x: 40, y: 60, drawingId, region });
     };
-    return { store, drawings, host, open, resetViewport };
+    return { drawings, binding, cell, host, open, resetViewport };
+}
+
+/** Ô 0 (và ô 1 khi có `other`, lưới hai ô), mỗi ô một menu, chung một store. */
+function setup(
+    initial: readonly Drawing[],
+    state: CellDrawingState = 'ready',
+    other?: readonly Drawing[],
+) {
+    const a = makeCell(initial, state);
+    const b = other ? makeCell(other, 'ready') : undefined;
+    let store!: ReturnType<typeof createDrawingStore>;
+    render(() => {
+        const workspace = createWorkspaceStore({
+            initial: { ...structuredClone(DEFAULT_WORKSPACE), layout: other ? 'two' : 'single' },
+            storage: null,
+            locale: 'vi',
+        });
+        store = createDrawingStore({ workspace, storage: null, notices: createNotices() });
+        store.register(0, a.cell, a.binding);
+        if (b) store.register(1, b.cell, b.binding);
+        return (
+            <>
+                <ContextMenu store={store} slot={0} cell={a.cell} host={a.host} t={t} />
+                {b && <ContextMenu store={store} slot={1} cell={b.cell} host={b.host} t={t} />}
+            </>
+        );
+    });
+    return { store, ...a, b };
 }
 
 const items = () => screen.queryAllByRole('menuitem').map((el) => el.textContent);
@@ -121,6 +138,7 @@ describe('ContextMenu', () => {
         expect(drawings.get('a')!.visible).toBe(false);
         open('b');
         fireEvent.click(item('menu.bringToFront'));
+        expect(drawings.all().at(-1)!.id).toBe('b');
         open('b');
         fireEvent.click(item('menu.properties'));
         expect(store.view.propertiesId).toBe('b');
@@ -161,8 +179,9 @@ describe('ContextMenu', () => {
         expect(drawings.all().map((d) => d.groupId)).toEqual([undefined, undefined, undefined]);
     });
 
-    it('empty area menu', () => {
+    it('empty area menu', async () => {
         const { open, store, resetViewport, drawings } = setup([shape('a')]);
+        await settle();
         open(null);
         expect(items()).toEqual(names('menu.resetView', 'tool.clear'));
         fireEvent.click(item('menu.resetView'));
@@ -179,11 +198,20 @@ describe('ContextMenu', () => {
         expect(drawings.all()).toHaveLength(0);
     });
 
-    it('locked cell: the empty-area entries go through the store, which refuses them', () => {
-        const { open, drawings } = setup([shape('a')], 'loading');
+    it('locked cell: the empty-area entries are off, and the store refuses them anyway', async () => {
+        const { open, drawings, store } = setup([shape('a')], 'loading');
+        await settle();
         open(null);
-        fireEvent.click(item('tool.clear'));
+        expect((item('tool.clear') as HTMLButtonElement).disabled).toBe(true);
+        store.actions.clearAll();
         expect(drawings.all()).toHaveLength(1);
+    });
+
+    it('clear all is off on a chart with no drawings', async () => {
+        const { open } = setup([]);
+        await settle();
+        open(null);
+        expect((item('tool.clear') as HTMLButtonElement).disabled).toBe(true);
     });
 
     it('only the plot has this menu', () => {
@@ -203,10 +231,34 @@ describe('ContextMenu', () => {
         fireEvent.keyDown(list[1]!, { key: 'ArrowUp' });
         fireEvent.keyDown(list[0]!, { key: 'ArrowUp' });
         expect(document.activeElement).toBe(list.at(-1));
+        fireEvent.keyDown(document.activeElement!, { key: 'Home' });
+        expect(document.activeElement).toBe(list[0]);
+        fireEvent.keyDown(list[0]!, { key: 'End' });
+        expect(document.activeElement).toBe(list.at(-1));
         const esc = fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
         expect(esc).toBe(false);
         expect(screen.queryByRole('menu')).toBeNull();
         expect(document.activeElement).toBe(host);
+    });
+
+    it("a cell's menu acts on its own cell, and closing for another menu keeps focus", async () => {
+        const { open, drawings, host, b, store } = setup([shape('a')], 'ready', [shape('x')]);
+        open('a');
+        // Cell B's menu opens while A is still the active cell (a touch hold gives B no focus).
+        b!.open('x');
+        expect(screen.getAllByRole('menu')).toHaveLength(1);
+        expect(document.activeElement).not.toBe(host);
+        fireEvent.click(item('drawing.delete'));
+        expect(b!.drawings.all()).toHaveLength(0);
+        expect(drawings.all().map((d) => d.id)).toEqual(['a']);
+        expect(document.activeElement).toBe(b!.host);
+        await settle();
+        expect(store.view.objects.map((d) => d.id)).toEqual([]);
+        // Bấm ra ngoài không kéo tiêu điểm về ô cũ.
+        open('a');
+        fireEvent.pointerDown(b!.host);
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(document.activeElement).not.toBe(host);
     });
 
     it('a press outside or another menu closes it', () => {
