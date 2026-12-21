@@ -120,9 +120,17 @@ describe('Legend', () => {
         show({});
         expect(document.querySelector('.chart-header')!.classList.contains('one-line')).toBe(false);
         cleanup();
-        show({}, 'vi', vi.fn(), { x: 0, y: 0, width: 300, height: 400 });
+        const text = show({}, 'vi', vi.fn(), { x: 0, y: 0, width: 300, height: 400 });
         expect(document.querySelector('.chart-header')!.classList.contains('one-line')).toBe(true);
         expect(labels()).not.toContain(volume);
+        // Chỉ mã, giá đóng cửa và thay đổi %: không ngày, không giá mở cửa.
+        const t = terminalT('vi');
+        expect(text).toContain('FPT');
+        expect(labels()).toEqual([t('chart.close')]);
+        expect(text).toContain('47,05');
+        expect(text).toContain('+1,18%');
+        expect(text).not.toContain('18/12');
+        expect(text).not.toContain('47,1');
     });
 
     it('a volume quick row hides the header volume field at any size', () => {

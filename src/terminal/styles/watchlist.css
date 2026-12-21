@@ -223,7 +223,11 @@
     background: color-mix(in srgb, var(--color-accent) 15%, transparent);
 }
 
+/* Số căn phải; cột chật (thanh bên hẹp) thì số tràn sang trái, vào khe và phần trống của cột bên
+   trái, thay vì đè lên số của cột bên phải: flex-end tràn về phía đầu, `text-align` thì không. */
 .watchlist-row .num {
+    display: flex;
+    justify-content: flex-end;
     text-align: right;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;

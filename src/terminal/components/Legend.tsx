@@ -29,7 +29,10 @@ export interface LegendProps {
 
 /** Khung giá thấp hơn mức này thì bỏ khối lượng: dòng đầu xuống hàng sẽ đè lên nến. */
 const SMALL_PANE = 220;
-/** Khung giá hẹp hơn mức này thì dòng đầu gọn một hàng, cắt bằng dấu ba chấm, và bỏ khối lượng. */
+/**
+ * Khung giá hẹp hơn mức này thì dòng đầu gọn một hàng (thừa thì cắt bằng dấu ba chấm), chỉ còn mã,
+ * giá đóng cửa và thay đổi % của nến đang đọc.
+ */
 const NARROW_PANE = 360;
 
 export function Legend(props: LegendProps): JSX.Element {
@@ -74,24 +77,31 @@ export function Legend(props: LegendProps): JSX.Element {
         >
             <div class="chart-header" classList={{ 'one-line': narrow() }}>
                 <span class="chart-symbol">{props.symbol}</span>
-                <span class="legend-sep">·</span>
-                <span class="chart-meta">{t(`chart.tf.${props.timeframe}`)}</span>
+                {/* Ô hẹp chỉ giữ mã, giá đóng cửa và thay đổi %: phần còn lại cần chỗ rộng hơn. */}
+                <Show when={!narrow()}>
+                    <span class="legend-sep">·</span>
+                    <span class="chart-meta">{t(`chart.tf.${props.timeframe}`)}</span>
+                </Show>
                 <Show when={bar()}>
                     {(b) => (
                         <>
-                            <span class="legend-sep">·</span>
-                            <span class="chart-meta">
-                                {formatBoardDate(props.locale, dayOf(b().time))}
-                            </span>
+                            <Show when={!narrow()}>
+                                <span class="legend-sep">·</span>
+                                <span class="chart-meta">
+                                    {formatBoardDate(props.locale, dayOf(b().time))}
+                                </span>
+                            </Show>
                             {/* Cổ phiếu tính theo nghìn đồng: nói rõ khi rê chuột lên giá. */}
                             <span
                                 class="chart-fields"
                                 title={props.unit === 'VND' ? t('board.unit') : undefined}
                             >
                                 <Show
-                                    when={!b().ohlcFilled}
+                                    when={!b().ohlcFilled && !narrow()}
                                     fallback={
-                                        <span class="chart-hint">{tt('legend.closeOnly')}</span>
+                                        <Show when={!narrow()}>
+                                            <span class="chart-hint">{tt('legend.closeOnly')}</span>
+                                        </Show>
                                     }
                                 >
                                     {field(tt('chart.open'), price(b().open))}
@@ -106,6 +116,7 @@ export function Legend(props: LegendProps): JSX.Element {
                                 </Show>
                                 <Show
                                     when={
+                                        !narrow() &&
                                         b().raw.close !== null &&
                                         Math.abs(b().raw.close! - b().close) > 1e-9
                                     }
