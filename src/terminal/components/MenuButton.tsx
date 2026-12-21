@@ -2,6 +2,9 @@
  * Dựa trên broker_intelligence `components/MenuButton.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid
  * (signal thay `useState`, `onCleanup` gỡ listener), bỏ `placePopover`, `caret`, `MenuHeading`,
  * theo dõi chế độ bố cục, và dùng sự kiện `merix:menu-open` để mỗi lúc chỉ mở một menu.
+ *
+ * Menu kẹp trong khung nhìn, đóng khi cửa sổ đổi cỡ hay trang cuộn (khỏi phải đặt lại chỗ). Mở
+ * thì tiêu điểm vào mục đầu; mũi tên lên/xuống, Home, End đi giữa các mục `role="menuitem*"`.
  */
 import { createSignal, createEffect, onCleanup, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
@@ -21,22 +24,50 @@ export interface MenuButtonProps {
 }
 
 const OPEN_EVENT = 'merix:menu-open';
+/** Khoảng chừa với mép khung nhìn. */
+const MARGIN = 8;
+const GAP = 2;
 
 export function MenuButton(props: MenuButtonProps): JSX.Element {
-    const [rect, setRect] = createSignal<DOMRect | null>(null);
+    const [open, setOpen] = createSignal(false);
     let button: HTMLButtonElement | undefined;
     let menu: HTMLDivElement | undefined;
     const token = {};
     const close = (): void => {
-        setRect(null);
+        setOpen(false);
+    };
+
+    const items = () =>
+        [...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])].filter(
+            (el) => !(el as HTMLButtonElement).disabled,
+        );
+
+    /** Dưới nút nếu đủ chỗ, không thì trên nút; ngang thì kẹp trong khung nhìn. */
+    const place = (): void => {
+        if (!button || !menu) return;
+        const r = button.getBoundingClientRect();
+        const m = menu.getBoundingClientRect();
+        const left = props.align === 'right' ? r.right - m.width : r.left;
+        const maxLeft = window.innerWidth - m.width - MARGIN;
+        menu.style.left = `${Math.max(MARGIN, Math.min(left, maxLeft))}px`;
+        const below = r.bottom + GAP;
+        const top =
+            below + m.height <= window.innerHeight - MARGIN
+                ? below
+                : Math.max(MARGIN, r.top - m.height - GAP);
+        menu.style.top = `${top}px`;
     };
 
     createEffect(() => {
-        if (rect() === null) return;
+        if (!open()) return;
+        place();
+        items()[0]?.focus();
         const onEscape = (event: KeyboardEvent): void => {
             if (event.key !== 'Escape') return;
-            // Esc chỉ đóng menu, không kéo theo ngăn kéo chứa nó.
+            // Bắt ở pha capture của document rồi chặn hẳn: Esc chỉ đóng menu, không tới listener
+            // nào khác (ngăn kéo điện thoại chứa nó). `defaultPrevented` cũng báo cho ai cần kiểm.
             event.preventDefault();
+            event.stopImmediatePropagation();
             close();
             button?.focus();
         };
@@ -48,54 +79,74 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
         const onOther = (event: Event): void => {
             if ((event as CustomEvent).detail !== token) close();
         };
-        document.addEventListener('keydown', onEscape);
+        // Cuộn bên trong menu (menu dài) thì giữ; cuộn chỗ khác làm nút trôi đi nên đóng.
+        const onScroll = (event: Event): void => {
+            if (menu?.contains(event.target as Node) !== true) close();
+        };
+        document.addEventListener('keydown', onEscape, true);
         document.addEventListener('pointerdown', onOutside);
         document.addEventListener(OPEN_EVENT, onOther);
+        document.addEventListener('scroll', onScroll, true);
+        window.addEventListener('resize', close);
         onCleanup(() => {
-            document.removeEventListener('keydown', onEscape);
+            document.removeEventListener('keydown', onEscape, true);
             document.removeEventListener('pointerdown', onOutside);
             document.removeEventListener(OPEN_EVENT, onOther);
+            document.removeEventListener('scroll', onScroll, true);
+            window.removeEventListener('resize', close);
         });
     });
 
-    const open = (): void => {
-        if (button === undefined) return;
-        document.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: token }));
-        setRect(button.getBoundingClientRect());
+    const onMenuKey = (event: KeyboardEvent): void => {
+        const list = items();
+        if (list.length === 0) return;
+        const at = list.indexOf(document.activeElement as HTMLElement);
+        const next =
+            event.key === 'ArrowDown'
+                ? (at + 1) % list.length
+                : event.key === 'ArrowUp'
+                  ? (at - 1 + list.length) % list.length
+                  : event.key === 'Home'
+                    ? 0
+                    : event.key === 'End'
+                      ? list.length - 1
+                      : null;
+        if (next === null) return;
+        event.preventDefault();
+        list[next]!.focus();
     };
 
-    const placement = (): JSX.CSSProperties => {
-        const r = rect();
-        if (r === null) return {};
-        return props.align === 'right'
-            ? { position: 'fixed', top: `${r.bottom}px`, right: `${window.innerWidth - r.right}px` }
-            : { position: 'fixed', top: `${r.bottom}px`, left: `${r.left}px` };
+    const toggle = (): void => {
+        if (open()) return close();
+        document.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: token }));
+        setOpen(true);
     };
 
     return (
         <>
             <button
-                ref={button}
+                ref={(el) => (button = el)}
                 type="button"
-                class={`menu-button ${props.class ?? ''} ${rect() === null ? '' : 'open'}`.trim()}
+                class={['menu-button', props.class, open() && 'open'].filter(Boolean).join(' ')}
                 title={props.label}
                 aria-label={props.label}
                 aria-haspopup="menu"
-                aria-expanded={rect() !== null}
+                aria-expanded={open()}
                 aria-pressed={props.pressed}
                 disabled={props.disabled}
-                onClick={() => (rect() === null ? open() : close())}
+                onClick={toggle}
             >
                 {props.children}
             </button>
-            {rect() !== null && (
-                <Portal>
+            {open() && (
+                <Portal mount={(document.fullscreenElement as HTMLElement | null) ?? document.body}>
                     <div
-                        ref={menu}
+                        ref={(el) => (menu = el)}
                         class="tool-flyout menu"
                         role="menu"
                         aria-label={props.label}
-                        style={placement()}
+                        style={{ position: 'fixed' }}
+                        onKeyDown={onMenuKey}
                     >
                         {props.menu(close)}
                     </div>

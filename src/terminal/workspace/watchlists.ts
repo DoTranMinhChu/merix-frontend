@@ -264,7 +264,7 @@ export const clearList = (state: WatchlistState): WatchlistState =>
     mapList(state, state.active, (l) => ({ ...l, symbols: [] }));
 
 export function removeList(state: WatchlistState, index: number): WatchlistState {
-    if (index === 0 || index < 0 || index >= state.lists.length) return state;
+    if (index <= 0 || index >= state.lists.length) return state;
     const active =
         state.active > index ? state.active - 1 : state.active === index ? index - 1 : state.active;
     return { ...state, lists: state.lists.filter((_l, i) => i !== index), active };

@@ -65,6 +65,11 @@ beforeEach(() => {
         addEventListener() {},
         removeEventListener() {},
     }));
+    // Thanh trên hỏi tên mã: trả rỗng, khỏi gọi mạng thật.
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(JSON.stringify({ items: [] }))),
+    );
 });
 afterEach(() => {
     cleanup();

@@ -22,6 +22,9 @@ export const en: Record<TerminalKey, string> = {
     'search.typeStock': 'Stock',
     'search.typeIndex': 'Index',
     'search.typeSector': 'Sector',
+    'search.typeAll': 'All',
+    'search.favouritesFull': 'You already have {count} favourites. Remove one to add another.',
+    'toolbar.bar': 'Chart toolbar',
 
     'layout.single': '1 chart',
     'layout.two': '2 charts',

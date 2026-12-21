@@ -2,7 +2,7 @@
  * Gốc của terminal `/chart/[symbol]`: đọc không gian làm việc đã lưu, đưa mã trên URL vào ô đang
  * chọn, rồi dựng lưới ô. Kho trình duyệt hỏng hay bị chặn thì chạy trong bộ nhớ.
  */
-import { createSignal, onCleanup, type JSX } from 'solid-js';
+import { createSignal, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { createWorkspaceStore } from '../state/workspace';
 import { currentLayoutMode, watchLayoutMode } from '../workspace/layout-mode';
@@ -10,6 +10,7 @@ import { ChartLink } from '../workspace/link';
 import { LAST_SYMBOL_KEY, openSymbol, readWorkspace, WORKSPACE_KEY } from '../workspace/storage';
 import { browserStorage } from '../workspace/watchlists';
 import { ChartGrid } from './ChartGrid';
+import { TopBar } from './TopBar';
 
 export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element {
     let storage = browserStorage();
@@ -36,8 +37,19 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     const [mode, setMode] = createSignal(currentLayoutMode());
     onCleanup(watchLayoutMode(setMode));
 
+    // Thanh trên cần chính phần tử `.terminal` (toàn màn hình): dựng nó sau khi phần tử có.
+    const [root, setRoot] = createSignal<HTMLElement>();
+
     return (
-        <div class="terminal" data-layout={mode()} style={{ '--ui-scale': String(ws.uiScale) }}>
+        <div
+            ref={setRoot}
+            class="terminal"
+            data-layout={mode()}
+            style={{ '--ui-scale': String(ws.uiScale) }}
+        >
+            <Show when={root()}>
+                {(el) => <TopBar ws={ws} actions={actions} locale={props.locale} root={el()} />}
+            </Show>
             <ChartGrid ws={ws} actions={actions} link={link} mode={mode} locale={props.locale} />
         </div>
     );

@@ -1,0 +1,178 @@
+/*
+ * Ô tìm mã, từ mục "searching" của broker_intelligence `styles.css` (`750b1eb`), đổi biến sang
+ * token MERIX; thêm thẻ loại, ô chọn ngành và sao ưa thích trên từng dòng.
+ */
+
+.symbol-popover {
+    position: fixed;
+    z-index: 60;
+    padding: 8px;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+    color: var(--color-ink);
+    font-size: 13px;
+}
+
+.symbol-search {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.search-kinds {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.search-kind {
+    height: 26px;
+    padding: 0 10px;
+    background: transparent;
+    border: 1px solid var(--color-line);
+    border-radius: 13px;
+    color: var(--color-muted);
+    font: inherit;
+    cursor: pointer;
+}
+
+.search-kind:hover {
+    color: var(--color-ink);
+}
+
+.search-kind[aria-pressed='true'] {
+    color: var(--color-accent);
+    border-color: var(--color-accent);
+}
+
+.search-sector {
+    height: 26px;
+    margin-left: auto;
+    max-width: 50%;
+    padding: 0 6px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: 4px;
+    color: var(--color-ink);
+    font: inherit;
+}
+
+.search-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+}
+
+.search-input {
+    padding: 7px 10px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: 5px;
+    color: var(--color-ink);
+    font: inherit;
+}
+
+.search-input:focus-visible {
+    border-color: var(--color-accent);
+    outline: none;
+}
+
+.search-options {
+    max-height: min(320px, 60dvh);
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.search-option {
+    display: flex;
+    align-items: center;
+    border-radius: 4px;
+}
+
+.search-option > button:first-child {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: baseline;
+    min-width: 0;
+    padding: 5px 8px;
+    background: transparent;
+    border: 0;
+    color: var(--color-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.search-option.active,
+.search-option:hover {
+    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.search-label {
+    font-weight: 600;
+}
+
+.search-name {
+    overflow: hidden;
+    color: var(--color-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.search-meta {
+    color: var(--color-muted);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.search-star {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    color: var(--color-muted);
+    cursor: pointer;
+}
+
+.search-star:hover {
+    color: var(--color-ink);
+}
+
+.search-star.on {
+    color: var(--color-ref);
+}
+
+.search-star.on .icon {
+    fill: currentColor;
+}
+
+.search-empty,
+.search-notice {
+    margin: 0;
+    padding: 0 8px;
+    color: var(--color-muted);
+    font-size: 12px;
+}
+
+.search-empty {
+    padding: 8px;
+}
+
+.search-notice:empty {
+    display: none;
+}

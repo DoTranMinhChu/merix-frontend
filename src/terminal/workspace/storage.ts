@@ -39,7 +39,7 @@ export const MIN_SIDEBAR_WIDTH = 260;
 export const MAX_SIDEBAR_WIDTH = 560;
 const DEFAULT_SIDEBAR_WIDTH = 300;
 const RECENT_LIMIT = 8;
-const FAVOURITE_LIMIT = 50;
+export const FAVOURITE_LIMIT = 50;
 
 export type SeriesType = (typeof SERIES_TYPES)[number];
 export type RangeId = (typeof RANGES)[number];

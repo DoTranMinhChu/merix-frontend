@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { MenuButton } from './MenuButton';
 
@@ -51,6 +51,96 @@ describe('MenuButton', () => {
         ));
         fireEvent.click(screen.getByRole('button', { name: 'Khung' }));
         fireEvent.click(screen.getByRole('menuitem'));
+        expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('Escape stays with the menu: other document listeners never see it', () => {
+        const drawer = vi.fn();
+        // Đăng ký trước khi menu mở, như ngăn kéo điện thoại (task 11).
+        document.addEventListener('keydown', drawer);
+        render(() => (
+            <MenuButton label="Khung" menu={() => item('a')}>
+                K
+            </MenuButton>
+        ));
+        fireEvent.click(screen.getByRole('button', { name: 'Khung' }));
+        const event = new KeyboardEvent('keydown', {
+            key: 'Escape',
+            bubbles: true,
+            cancelable: true,
+        });
+        screen.getByRole('menuitem').dispatchEvent(event);
+        document.removeEventListener('keydown', drawer);
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(drawer).not.toHaveBeenCalled();
+        expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('focus goes into the menu; arrows walk the items, wrapping', () => {
+        render(() => (
+            <MenuButton
+                label="Khung"
+                menu={() => (
+                    <>
+                        {item('a')}
+                        <button role="menuitemcheckbox" disabled>
+                            off
+                        </button>
+                        {item('b')}
+                    </>
+                )}
+            >
+                K
+            </MenuButton>
+        ));
+        fireEvent.click(screen.getByRole('button', { name: 'Khung' }));
+        const [a, , b] = screen.getByRole('menu').querySelectorAll<HTMLElement>('button');
+        expect(document.activeElement).toBe(a);
+        fireEvent.keyDown(a!, { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(b);
+        fireEvent.keyDown(b!, { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(a);
+        fireEvent.keyDown(a!, { key: 'ArrowUp' });
+        expect(document.activeElement).toBe(b);
+        fireEvent.keyDown(b!, { key: 'Home' });
+        expect(document.activeElement).toBe(a);
+    });
+
+    it('stays inside the viewport', () => {
+        const rect = (left: number, top: number, width: number, height: number) =>
+            ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+            this: HTMLElement,
+        ) {
+            return this.getAttribute('role') === 'menu'
+                ? rect(0, 0, 200, 300)
+                : rect(window.innerWidth - 30, window.innerHeight - 40, 30, 30);
+        });
+        render(() => (
+            <MenuButton label="Khung" menu={() => item('a')}>
+                K
+            </MenuButton>
+        ));
+        fireEvent.click(screen.getByRole('button', { name: 'Khung' }));
+        const menu = screen.getByRole('menu');
+        vi.restoreAllMocks();
+        expect(parseFloat(menu.style.left)).toBe(window.innerWidth - 200 - 8);
+        // Không đủ chỗ dưới nút: mở lên trên nút.
+        expect(parseFloat(menu.style.top)).toBe(window.innerHeight - 40 - 300 - 2);
+    });
+
+    it('closes when the window resizes or the page scrolls', () => {
+        render(() => (
+            <MenuButton label="Khung" menu={() => item('a')}>
+                K
+            </MenuButton>
+        ));
+        const button = screen.getByRole('button', { name: 'Khung' });
+        fireEvent.click(button);
+        window.dispatchEvent(new Event('resize'));
+        expect(screen.queryByRole('menu')).toBeNull();
+        fireEvent.click(button);
+        document.dispatchEvent(new Event('scroll'));
         expect(screen.queryByRole('menu')).toBeNull();
     });
 

@@ -26,6 +26,9 @@ export const vi = {
     'search.typeStock': 'Cổ phiếu',
     'search.typeIndex': 'Chỉ số',
     'search.typeSector': 'Ngành',
+    'search.typeAll': 'Tất cả',
+    'search.favouritesFull': 'Đã đủ {count} mã ưa thích. Bỏ bớt một mã để thêm mã mới.',
+    'toolbar.bar': 'Thanh công cụ biểu đồ',
 
     'layout.single': '1 biểu đồ',
     'layout.two': '2 biểu đồ',

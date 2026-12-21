@@ -51,7 +51,7 @@ export function toEngineBars(dto: ChartBars): MerixBar[] {
 }
 
 /** Gọi proxy `/api/market`; lỗi luôn là `Error` mang `code` để tra catalog lỗi. */
-async function getMarket<T>(query: URLSearchParams, signal?: AbortSignal): Promise<T> {
+export async function getMarket<T>(query: URLSearchParams, signal?: AbortSignal): Promise<T> {
     const response = await fetch(`/api/market?${query}`, {
         ...(signal ? { signal } : {}),
         headers: { Accept: 'application/json' },

@@ -1,0 +1,255 @@
+/*
+ * Thanh trên và menu của terminal, từ các mục "top bar", "menus" và "interface size" của
+ * broker_intelligence `styles.css` (`750b1eb`), đổi biến sang token MERIX. Khác BI: thanh tràn
+ * thì cuộn ngang thay vì gập vào "Thêm"; menu gắn ra `body` nên không bị thanh cuộn cắt.
+ */
+
+.top-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    height: calc(38px * var(--ui-scale));
+    min-width: 0;
+    padding: 0 6px 0 2px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    background: var(--color-panel);
+    font-size: calc(14px * var(--ui-scale));
+}
+
+.top-bar::-webkit-scrollbar {
+    display: none;
+}
+
+/* Vạch mảnh giữa các cụm nút không liên quan nhau. */
+.top-bar-divider {
+    flex: none;
+    width: 1px;
+    height: 22px;
+    margin: 0 4px;
+    background: var(--color-line);
+}
+
+.top-bar-spacer {
+    flex: 1 1 auto;
+    min-width: 8px;
+}
+
+/* Mọi nút trên thanh một dáng: mặt không viền, sáng lên khi rê, như TradingView. */
+.top-bar .tb-button,
+.top-bar .symbol-select,
+.top-bar .segmented button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: calc(34px * var(--ui-scale));
+    min-width: calc(34px * var(--ui-scale));
+    padding: 0 6px;
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    color: var(--color-ink);
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.top-bar .tb-button:hover:enabled,
+.top-bar .tb-button.open,
+.top-bar .symbol-select:hover,
+.top-bar .segmented button:hover {
+    background: var(--color-line);
+}
+
+.top-bar .tb-button:disabled {
+    cursor: default;
+    opacity: 0.4;
+}
+
+.top-bar .tb-button[aria-pressed='true'],
+.top-bar .segmented button.active {
+    color: var(--color-accent);
+}
+
+.top-bar .tb-button.with-text {
+    padding: 0 10px 0 8px;
+}
+
+.top-bar .icon {
+    flex: none;
+    width: calc(18px * var(--ui-scale));
+    height: calc(18px * var(--ui-scale));
+}
+
+.top-bar .symbol-select {
+    justify-content: flex-start;
+    min-width: 96px;
+    padding: 0 10px 0 8px;
+    text-align: left;
+}
+
+.symbol-select .ticker {
+    color: var(--color-ink);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+
+/* Tên ngắn sau mã: cắt bằng dấu ba chấm; màn hẹp thì chỉ còn mã. */
+.symbol-select .symbol-name {
+    max-width: 18ch;
+    overflow: hidden;
+    color: var(--color-muted);
+    font-size: 0.9em;
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 700px) {
+    .symbol-select .symbol-name {
+        display: none;
+    }
+}
+
+.top-bar .segmented {
+    display: flex;
+    flex: none;
+    align-items: center;
+}
+
+.top-bar .segmented button {
+    min-width: 0;
+    padding: 0 8px;
+}
+
+/* ----------------------------------------------------------------- menus */
+
+.tool-flyout {
+    z-index: 60;
+    min-width: 180px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+    padding: 6px 0;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+    color: var(--color-ink);
+    font-size: 14px;
+}
+
+.flyout-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 34px;
+    padding: 6px 14px;
+    background: transparent;
+    border: 0;
+    color: var(--color-ink);
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.flyout-item:hover,
+.flyout-item:focus-visible {
+    background: var(--color-line);
+    outline: none;
+}
+
+.flyout-item.active {
+    color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.menu-separator {
+    height: 1px;
+    margin: 4px 0;
+    background: var(--color-line);
+}
+
+.menu-check {
+    display: inline-block;
+    width: 14px;
+    color: var(--color-accent);
+    text-align: center;
+}
+
+/* Lưới: sáu ô chọn, mỗi ô vẽ chính lưới nó tạo ra. */
+.layout-options {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 2px;
+    padding: 4px 8px;
+}
+
+.layout-option {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    color: var(--color-muted);
+    cursor: pointer;
+}
+
+.layout-option:hover,
+.layout-option:focus-visible {
+    background: var(--color-line);
+    color: var(--color-ink);
+    outline: none;
+}
+
+.layout-option.active {
+    color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+.layout-glyph {
+    display: grid;
+    gap: 2px;
+    width: 22px;
+    height: 18px;
+}
+
+.layout-glyph > span {
+    border: 1.5px solid currentColor;
+    border-radius: 2px;
+}
+
+.layout-glyph-two {
+    grid-template-columns: 1fr 1fr;
+}
+
+.layout-glyph-three {
+    grid-template-columns: 1fr 1fr 1fr;
+}
+
+.layout-glyph-quad {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+}
+
+.layout-glyph-six {
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+}
+
+.layout-glyph-eight {
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: 1fr 1fr;
+}
+
+.layout-glyph-six > span,
+.layout-glyph-eight > span {
+    border-width: 1px;
+}
