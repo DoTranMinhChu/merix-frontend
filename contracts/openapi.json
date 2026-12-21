@@ -1984,6 +1984,52 @@
         }
       }
     },
+    "/api/v1/chart/{symbol}/adjustments": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "operationId": "adjustments",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "description": "Asset symbol",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "description": "YYYY-MM-DD; only adjustments strictly after this date",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChartAdjustments"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query"
+          },
+          "404": {
+            "description": "Unknown asset"
+          }
+        }
+      }
+    },
     "/api/v1/chart/{symbol}/bars": {
       "get": {
         "tags": [
@@ -2038,6 +2084,61 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ChartBars"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query"
+          },
+          "404": {
+            "description": "Unknown asset"
+          }
+        }
+      }
+    },
+    "/api/v1/chart/{symbol}/events": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "operationId": "events",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "description": "Asset symbol",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "YYYY-MM-DD; ex-date on or after",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "YYYY-MM-DD; ex-date on or before",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChartEvents"
                 }
               }
             }
@@ -3049,6 +3150,39 @@
           }
         }
       },
+      "ChartAdjustmentDto": {
+        "type": "object",
+        "description": "One price adjustment: every price of the sessions before `date` has been divided by `ratio`\nin the adjusted series.",
+        "required": [
+          "date",
+          "ratio"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Date of the adjustment event, YYYY-MM-DD."
+          },
+          "ratio": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "ChartAdjustments": {
+        "type": "object",
+        "description": "Price adjustments, ascending by date.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChartAdjustmentDto"
+            }
+          }
+        }
+      },
       "ChartBarDto": {
         "type": "object",
         "description": "One daily session of the chart.",
@@ -3178,6 +3312,55 @@
           "unit": {
             "type": "string",
             "description": "VND for stocks (prices in dong), POINT for indices and sectors."
+          }
+        }
+      },
+      "ChartEventDto": {
+        "type": "object",
+        "description": "A dividend or share issue that changes the price on its ex-date.",
+        "required": [
+          "exDate",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "DIV (cash dividend) or ISS (share issue); other corporate actions do not change the price."
+          },
+          "exDate": {
+            "type": "string",
+            "description": "Ex-rights date, YYYY-MM-DD."
+          },
+          "ratio": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Exercise ratio (ISS)."
+          },
+          "valuePerShare": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Cash per share in dong (DIV)."
+          }
+        }
+      },
+      "ChartEvents": {
+        "type": "object",
+        "description": "Price-changing corporate events, ascending by ex-date.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChartEventDto"
+            }
           }
         }
       },
