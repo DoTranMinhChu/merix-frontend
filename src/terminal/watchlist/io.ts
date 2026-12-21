@@ -1,7 +1,7 @@
 // Dựa trên broker_intelligence `frontend/src/watchlist/io.ts` (`750b1eb`); đã sửa: `parseWatchlist` chỉ kiểm dạng mã (MERIX không có danh mục mã ở trình duyệt).
 
-/** Dạng mã hợp lệ, trùng `SYMBOL_PATTERN` của terminal (PF2). */
-const SYMBOL_PATTERN = /^[A-Z0-9._-]{1,20}$/u;
+import { SYMBOL_PATTERN } from '../workspace/watchlists';
+
 /**
  * Watchlists as files.
  *

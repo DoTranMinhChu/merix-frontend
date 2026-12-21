@@ -1,6 +1,7 @@
 // Danh mục theo dõi có tên (khoá `merix.watchlists`), dựa trên phần danh mục của
 // broker_intelligence `workspace/storage.ts` (`750b1eb`) nhưng tách thành khoá riêng.
-// Đọc chịu mọi dữ liệu hỏng; chỉ ghi khi người dùng đổi hoặc khi chuyển khoá cũ.
+// Đọc chịu mọi dữ liệu hỏng; chỉ ghi khi người dùng đổi, hoặc khi chuyển khoá cũ mà khoá mới
+// hoàn toàn vắng mặt. Khoá mới hỏng thì không bao giờ bị ghi đè hay làm mất khoá cũ.
 import type { WatchlistSort } from '../watchlist/sort';
 
 export const WATCHLISTS_KEY = 'merix.watchlists';
@@ -34,7 +35,7 @@ export interface WatchlistState {
     readonly columns: readonly WatchColumn[] | null;
 }
 
-const SYMBOL_PATTERN = /^[A-Z0-9._-]{1,20}$/;
+export const SYMBOL_PATTERN = /^[A-Z0-9._-]{1,20}$/;
 const MAX_NAME = 40;
 
 const emptyDefault = (): NamedWatchlist => ({
@@ -150,6 +151,8 @@ export function loadWatchlists(storage: Storage | null): WatchlistState {
         return defaultState();
     }
     const { state, source } = readWatchlists(raw, legacy);
+    // Khoá mới có mặt mà hỏng/phiên bản lạ: trả trạng thái từ khoá cũ trong bộ nhớ, không ghi, không xoá.
+    if (raw !== null && source === 'legacy') return state;
     if (storage && legacy !== null && source !== 'default') {
         try {
             // Khoá cũ chỉ bị xoá khi khoá mới đã nằm đó (không mất dữ liệu nếu ghi lỗi).

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { stale, readWatchlist, escapeHtml } from './market';
+import { stale, escapeHtml } from './market';
 import type { SnapshotForecast } from './market';
 import { TARGET_ABSOLUTE, classify } from './target';
 describe('research data presentation', () => {
@@ -8,14 +8,6 @@ describe('research data presentation', () => {
         expect(stale('2026-10-21', now)).toBe(false);
         expect(stale('2026-10-01', now)).toBe(true);
         expect(stale(null, now)).toBe(true);
-    });
-    it('bounds and sanitizes persisted watchlists', () => {
-        expect(readWatchlist('invalid')).toEqual([]);
-        expect(readWatchlist('{"x":1}')).toEqual([]);
-        expect(readWatchlist('["FPT","FPT","<script>",null,"VCB"]')).toEqual(['FPT', 'VCB']);
-        expect(
-            readWatchlist(JSON.stringify(Array.from({ length: 150 }, (_, i) => `X${i}`))),
-        ).toHaveLength(100);
     });
     it('escapes hostile names before inserting dynamic HTML', () => {
         expect(escapeHtml('<img src=x onerror="x">')).toBe(

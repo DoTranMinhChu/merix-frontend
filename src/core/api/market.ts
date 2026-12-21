@@ -97,20 +97,3 @@ export function escapeHtml(value: unknown): string {
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
     );
 }
-export function readWatchlist(raw: string | null): string[] {
-    try {
-        const parsed: unknown = JSON.parse(raw ?? '[]');
-        return Array.isArray(parsed)
-            ? [
-                  ...new Set(
-                      parsed.filter(
-                          (v): v is string =>
-                              typeof v === 'string' && /^[A-Z0-9._-]{1,40}$/.test(v),
-                      ),
-                  ),
-              ].slice(0, 100)
-            : [];
-    } catch {
-        return [];
-    }
-}

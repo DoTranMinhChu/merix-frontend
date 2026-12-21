@@ -142,6 +142,11 @@ describe('loadWatchlists', () => {
     it('uses legacy when the new key is corrupt', () => {
         const f = fakeStorage({ [WATCHLISTS_KEY]: '{', [LEGACY_WATCHLIST_KEY]: '["HPG"]' });
         expect(defaultSymbols(loadWatchlists(f.storage))).toEqual(['HPG']);
+        // Khoá mới hỏng hoặc phiên bản lạ: chỉ đọc khoá cũ trong bộ nhớ, không ghi, không xoá.
+        expect(f.sets).toEqual([]);
+        expect(f.removes).toEqual([]);
+        expect(f.map.get(WATCHLISTS_KEY)).toBe('{');
+        expect(f.map.get(LEGACY_WATCHLIST_KEY)).toBe('["HPG"]');
     });
 
     it('never overwrites a corrupt key when there is nothing to move', () => {
