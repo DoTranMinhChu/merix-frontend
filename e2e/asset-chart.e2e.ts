@@ -76,6 +76,23 @@ test('indicator menu closes on Escape and outside click', async ({ page }) => {
     await expect(menu).not.toHaveAttribute('open');
 });
 
+test('no drawing tools on the asset page', async ({ page }) => {
+    await page.goto('/asset/FPT');
+    await expect(page.locator('#candle-body canvas').first()).toBeVisible();
+    await expect(page.locator('.drawing-rail')).toHaveCount(0);
+    const box = (await page.locator('#candle-body').boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.mouse.click(box.x + box.width * 0.3, y);
+    await page.mouse.move(box.x + box.width * 0.3, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.7, y, { steps: 5 });
+    await page.mouse.up();
+    const keys = await page.evaluate(() =>
+        Object.keys(localStorage).filter((k) => k.startsWith('merix.drawings')),
+    );
+    expect(keys).toEqual([]);
+});
+
 test('open full chart link', async ({ page }) => {
     await page.goto('/asset/FPT');
     await page.locator('a.ctb-full').click();
