@@ -2,23 +2,11 @@
  * Ranh giới biểu đồ của trang mã (bản thiết kế 20/12 §5.3 mục 2, và 21/12 §7.1).
  *
  * Biểu đồ SVG tạm đã được thay bằng engine `@merix/chart` ở đúng ranh giới cũ: `mountPriceChart`
- * nay là `mountAssetChart` (`src/terminal/assetChart.ts`). `toChartBars` và `ChartBar` giữ lại
- * theo kế hoạch 1a; `priceStats` vẫn nuôi khung thống kê và chú thích đọc màn hình.
+ * nay là `mountAssetChart` (`src/terminal/assetChart.ts`). `priceStats` vẫn nuôi khung thống kê
+ * và chú thích đọc màn hình.
  */
 import type { PricePoint } from '../../core/api/market';
 import { mountAssetChart } from '../../terminal/assetChart';
-
-/** `Bar` của engine (`time` là epoch ms UTC), cộng cờ `partial` cho phiên thiếu mở/cao/thấp. */
-export interface ChartBar {
-    readonly time: number;
-    readonly open: number;
-    readonly high: number;
-    readonly low: number;
-    readonly close: number;
-    readonly volume?: number;
-    readonly isClosed: true;
-    readonly partial: boolean;
-}
 
 /** Số dương hữu hạn hoặc `null` (giá, khối lượng): nguồn đôi khi trả 0 hay số hỏng cho phiên thiếu dữ liệu. */
 export const positiveOrNull = (v: number | null | undefined): number | null =>
@@ -26,27 +14,6 @@ export const positiveOrNull = (v: number | null | undefined): number | null =>
 
 const usable = (points: readonly PricePoint[]) =>
     points.filter((p) => positiveOrNull(p.close) !== null);
-
-/** Bộ chuyển sang hình dạng `Bar` của engine. Phiên thiếu mở/cao/thấp lấy giá đóng cửa cho cả ba. */
-export function toChartBars(points: readonly PricePoint[]): ChartBar[] {
-    return usable(points).map((p) => {
-        const partial =
-            positiveOrNull(p.open) === null ||
-            positiveOrNull(p.high) === null ||
-            positiveOrNull(p.low) === null;
-        const volume = positiveOrNull(p.volume) ?? undefined;
-        return {
-            time: Date.parse(p.date),
-            open: partial ? p.close : p.open!,
-            high: partial ? p.close : p.high!,
-            low: partial ? p.close : p.low!,
-            close: p.close,
-            ...(volume === undefined ? {} : { volume }),
-            isClosed: true,
-            partial,
-        };
-    });
-}
 
 /** Ranh giới thay được: gắn biểu đồ vào một khung trống. */
 export const mountPriceChart = mountAssetChart;

@@ -1,12 +1,11 @@
 /**
- * Phần còn lại của `candles.ts` sau khi biểu đồ chuyển sang engine: bộ chuyển sang `ChartBar` và
- * thống kê.
+ * Phần còn lại của `candles.ts` sau khi biểu đồ chuyển sang engine: thống kê.
  *
  * Fixture lấy hình dạng từ FPT trên `merix_dev`: năm phiên 23–30/11 thiếu giá mở cửa, cao nhất,
  * thấp nhất. Những phiên đó không được kéo thống kê về 0.
  */
 import { describe, expect, it } from 'vitest';
-import { priceStats, toChartBars } from './candles';
+import { priceStats } from './candles';
 import type { PricePoint } from '../../core/api/market';
 
 const full = (date: string, o: number, h: number, l: number, c: number, v: number | null) =>
@@ -27,25 +26,6 @@ const FPT: PricePoint[] = [
     full('2026-12-17', 47800, 48400, 47650, 47750, 7018800),
     full('2026-12-18', 48000, 48350, 47050, 47050, 8097600),
 ];
-
-describe('toChartBars', () => {
-    it('giữ hình dạng Bar của engine: phiên thiếu lấy giá đóng cửa cho mở/cao/thấp', () => {
-        const bars = toChartBars([FPT[2], { ...FPT[0], volume: null }]);
-        expect(bars[0]).toEqual({
-            time: Date.UTC(2026, 10, 23),
-            open: 45800,
-            high: 45800,
-            low: 45800,
-            close: 45800,
-            volume: 16985400,
-            isClosed: true,
-            partial: true,
-        });
-        expect(bars[1].partial).toBe(false);
-        expect(bars[1].open).toBe(45894);
-        expect(bars[1].volume).toBeUndefined();
-    });
-});
 
 describe('priceStats', () => {
     it('cao/thấp bỏ qua giá trị null, đếm phiên tăng/giảm, khối lượng trung bình bỏ null', () => {

@@ -209,7 +209,8 @@ export function mountAssetChart(
             if (state.timeframe !== before.timeframe) {
                 loading = load();
                 await loading;
-            } else if (state.range !== before.range) {
+            } else if (patch.range !== undefined) {
+                // Mốc là một thao tác: kéo hay phóng xong, bấm lại mốc đang chọn vẫn đặt lại khung.
                 await chart.applyRangePreset(state.range);
             }
         },

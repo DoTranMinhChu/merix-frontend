@@ -169,6 +169,17 @@ describe('mountAssetChart', () => {
         });
     });
 
+    it('bấm lại mốc đang chọn vẫn đặt lại khung (mốc là một thao tác)', async () => {
+        const mounted = mountAssetChart(document.createElement('div'), {
+            ...stockOpts,
+            initial: toEngineBars(barsPage),
+        });
+        await mounted.setState({});
+        const apply = vi.spyOn(made.charts[0]!, 'applyRangePreset');
+        await mounted.setState({ range: '6M' });
+        expect(apply).toHaveBeenCalledWith('6M');
+    });
+
     it('chỉ số: chỉ đường tham chiếu, giữ đơn vị điểm, không trần và sàn', () => {
         barsPage = page(dtos(), 'POINT');
         const el = document.createElement('div');
