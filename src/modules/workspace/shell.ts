@@ -1,4 +1,8 @@
-import { readWatchlist } from '@core/api/market';
+import {
+    browserStorage,
+    defaultSymbols,
+    loadWatchlists,
+} from '../../terminal/workspace/watchlists';
 import { clientTranslations } from '@core/i18n';
 
 const t = clientTranslations();
@@ -13,10 +17,7 @@ if (toggles.length) {
     }
 }
 function count() {
-    let saved: string[] = [];
-    try {
-        saved = readWatchlist(localStorage.getItem('merix-watchlist'));
-    } catch {}
+    const saved = defaultSymbols(loadWatchlists(browserStorage()));
     document
         .querySelectorAll('[data-watch-count]')
         .forEach((el) => (el.textContent = String(saved.length)));

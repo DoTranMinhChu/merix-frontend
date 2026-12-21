@@ -2,12 +2,16 @@
  * Trang Thị trường ở trình duyệt: bảng giá (tìm kiếm, lọc ngành, tab Tất cả / Đang theo dõi, sao,
  * "Xem thêm" theo con trỏ, đồng bộ giữa các tab) và nút chọn sàn của top tăng/giảm.
  */
+import { type MarketBreadth, type MarketSnapshot, type WorkspaceData } from '@core/api/market';
 import {
-    readWatchlist,
-    type MarketBreadth,
-    type MarketSnapshot,
-    type WorkspaceData,
-} from '@core/api/market';
+    MAX_LIST_SYMBOLS,
+    WATCHLISTS_KEY,
+    browserStorage,
+    defaultSymbols,
+    loadWatchlists,
+    saveWatchlists,
+    withDefaultSymbols,
+} from '../../terminal/workspace/watchlists';
 import { getData, toast } from './charts';
 import { boardRowsHtml } from './boardView';
 import { moversHtml } from './moversView';
@@ -28,10 +32,7 @@ if (root) {
             location.hash === '#watchlist'
                 ? 'watchlist'
                 : 'all';
-    let saved: string[] = [];
-    try {
-        saved = readWatchlist(localStorage.getItem('merix-watchlist'));
-    } catch {}
+    let saved: readonly string[] = defaultSymbols(loadWatchlists(browserStorage()));
     let stockController: AbortController | undefined;
     let search = data.search,
         sector = data.sector,
@@ -132,17 +133,16 @@ if (root) {
         if (button.dataset.star) {
             const symbol = button.dataset.star;
             const had = saved.includes(symbol);
-            if (!had && saved.length >= 100) {
+            if (!had && saved.length >= MAX_LIST_SYMBOLS) {
                 toast(t('workspace.watchlistFull'));
                 return;
             }
             saved = had ? saved.filter((s) => s !== symbol) : [...saved, symbol];
-            let persisted = true;
-            try {
-                localStorage.setItem('merix-watchlist', JSON.stringify(saved));
-            } catch {
-                persisted = false;
-            }
+            const storage = browserStorage();
+            const persisted = saveWatchlists(
+                withDefaultSymbols(loadWatchlists(storage), saved),
+                storage,
+            );
             updateStars();
             window.dispatchEvent(new Event('merix-watchlist'));
             toast(
@@ -185,8 +185,8 @@ if (root) {
         $('#stocks-section').scrollIntoView({ block: 'start' });
     });
     window.addEventListener('storage', (event) => {
-        if (event.key !== 'merix-watchlist') return;
-        saved = readWatchlist(event.newValue);
+        if (event.key !== WATCHLISTS_KEY) return;
+        saved = defaultSymbols(loadWatchlists(browserStorage()));
         updateStars();
         if (filter === 'watchlist') void loadStocks();
     });

@@ -1,5 +1,14 @@
 import type { AssetLevel, HorizonForecast } from '@core/api/types';
-import { readWatchlist, type MarketSnapshot } from '@core/api/market';
+import type { MarketSnapshot } from '@core/api/market';
+import {
+    MAX_LIST_SYMBOLS,
+    WATCHLISTS_KEY,
+    browserStorage,
+    defaultSymbols,
+    loadWatchlists,
+    saveWatchlists,
+    withDefaultSymbols,
+} from '../../terminal/workspace/watchlists';
 import { DEFAULT_HORIZON } from '@core/api/target';
 import type { BoardQuote } from '@core/api/board';
 import { getData, toast } from './charts';
@@ -95,10 +104,7 @@ if (root) {
             });
         }
     }
-    let saved: string[] = [];
-    try {
-        saved = readWatchlist(localStorage.getItem('merix-watchlist'));
-    } catch {}
+    let saved: readonly string[] = defaultSymbols(loadWatchlists(browserStorage()));
     const button = root.querySelector<HTMLButtonElement>('#asset-watch');
     const rows = root.querySelector<HTMLElement>('#watch-rows');
     let boardController: AbortController | undefined;
@@ -141,23 +147,24 @@ if (root) {
     update();
     button?.addEventListener('click', () => {
         const active = saved.includes(initial.symbol);
-        if (!active && saved.length >= 100) {
+        if (!active && saved.length >= MAX_LIST_SYMBOLS) {
             toast(t('workspace.watchlistFull'));
             return;
         }
         saved = active ? saved.filter((s) => s !== initial.symbol) : [...saved, initial.symbol];
-        try {
-            localStorage.setItem('merix-watchlist', JSON.stringify(saved));
+        // Đọc lại trước khi ghi để không đè thay đổi từ tab khác lên các danh mục còn lại.
+        const storage = browserStorage();
+        if (saveWatchlists(withDefaultSymbols(loadWatchlists(storage), saved), storage)) {
             toast(active ? t('workspace.watchRemoved') : t('workspace.watchAdded'));
-        } catch {
+        } else {
             toast(t('workspace.watchNotSaved'));
         }
         update();
         window.dispatchEvent(new Event('merix-watchlist'));
     });
     window.addEventListener('storage', (event) => {
-        if (event.key === 'merix-watchlist') {
-            saved = readWatchlist(event.newValue);
+        if (event.key === WATCHLISTS_KEY) {
+            saved = defaultSymbols(loadWatchlists(browserStorage()));
             update();
         }
     });
