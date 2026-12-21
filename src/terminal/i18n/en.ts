@@ -354,4 +354,13 @@ export const en: Record<TerminalKey, string> = {
     'indicator.input.valueArea': 'Value area (%)',
     'drawing.close': 'Close properties',
     'style.hex': 'Colour (hex)',
+    'drawing.tooLarge': "Drawings could not be saved: this symbol's drawings exceed 1 MB",
+    'colour.blue': 'Blue',
+    'colour.green': 'Green',
+    'colour.red': 'Red',
+    'colour.amber': 'Amber',
+    'colour.violet': 'Violet',
+    'colour.pink': 'Pink',
+    'colour.teal': 'Teal',
+    'colour.white': 'White',
 };

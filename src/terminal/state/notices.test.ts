@@ -63,6 +63,29 @@ describe('createNotices', () => {
         });
     });
 
+    it('an action hears once when its notice closes, by timer or by hand', () => {
+        withNotices((n) => {
+            const expired = vi.fn();
+            const closed = vi.fn();
+            n.push(
+                'drawing.cleared',
+                { count: 2 },
+                { labelKey: 'toast.undo', run() {}, onClose: expired },
+            );
+            const id = n.push('drawing.clearedOne', undefined, {
+                labelKey: 'toast.undo',
+                run() {},
+                onClose: closed,
+            });
+            n.dismiss(id);
+            n.dismiss(id);
+            expect(closed).toHaveBeenCalledOnce();
+            expect(expired).not.toHaveBeenCalled();
+            vi.advanceTimersByTime(NOTICE_ACTION_MS);
+            expect(expired).toHaveBeenCalledOnce();
+        });
+    });
+
     it('the same notice again restarts its time instead of stacking', () => {
         withNotices((n) => {
             n.push('drawing.notSaved');

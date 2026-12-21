@@ -24,7 +24,7 @@ export interface DrawingDoc {
 }
 
 export type DocState = 'loading' | 'ready' | 'failed';
-export type DocNotice = 'drawing.notSaved' | 'drawing.rebaseFailed';
+export type DocNotice = 'drawing.notSaved' | 'drawing.tooLarge' | 'drawing.rebaseFailed';
 
 export interface DocSink {
     apply(drawings: readonly Drawing[]): void;
@@ -147,7 +147,11 @@ export function createDrawingDocs(deps: {
             drawings: entry.drawings,
         };
         const json = JSON.stringify(doc);
-        if (!storage || entry.unread || new TextEncoder().encode(json).length > MAX_DOC_BYTES) {
+        if (new TextEncoder().encode(json).length > MAX_DOC_BYTES) {
+            notify('drawing.tooLarge');
+            return;
+        }
+        if (!storage || entry.unread) {
             notify('drawing.notSaved');
             return;
         }

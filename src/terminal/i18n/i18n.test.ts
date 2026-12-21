@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { localePath } from '../../core/i18n';
 import { DIACRITIC, hardcodedLines } from '../../core/i18n/hardcoded';
+import { colourName, PALETTE } from '../drawings/palette';
 import { en, terminalT, vi, type TerminalKey } from './index';
 import { formatNumber } from './numbers';
 
@@ -55,6 +56,22 @@ describe('catalog terminal', () => {
         expect(terminalT('vi')('drawing.rebaseFailed')).toBe(
             'Chưa tính lại được hình vẽ theo giá điều chỉnh mới; tải lại trang để thử lại',
         );
+        expect(terminalT('vi')('drawing.tooLarge')).toBe(
+            'Chưa lưu được hình vẽ: hình vẽ của mã này vượt quá 1 MB',
+        );
+        expect(terminalT('en')('drawing.tooLarge')).toBe(
+            "Drawings could not be saved: this symbol's drawings exceed 1 MB",
+        );
+    });
+
+    it('swatches are named, not read out as hex codes', () => {
+        for (const locale of ['vi', 'en'] as const) {
+            const names = PALETTE.map((c) => terminalT(locale)(colourName(c)));
+            expect(new Set(names).size).toBe(PALETTE.length);
+            for (const name of names) expect(name).not.toMatch(/^#|^colour\./);
+        }
+        expect(terminalT('vi')(colourName('#60A5FA'))).toBe('Xanh dương');
+        expect(terminalT('en')(colourName('#EF4444'))).toBe('Red');
     });
 
     it('drawing keys: BI names, BI texts, and the ones MERIX adds', () => {

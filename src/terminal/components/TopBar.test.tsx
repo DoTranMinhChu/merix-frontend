@@ -121,7 +121,11 @@ describe('TopBar', () => {
     });
 
     it('undo and redo follow the store', () => {
-        const [view, setView] = createStore({ canUndo: false, canRedo: false });
+        const [view, setView] = createStore({
+            canUndo: false,
+            canRedo: false,
+            docState: 'ready' as string,
+        });
         const undo = vi.fn();
         const redo = vi.fn();
         const drawing = { view, actions: { undo, redo } } as unknown as DrawingStore;
@@ -146,6 +150,9 @@ describe('TopBar', () => {
         fireEvent.click(redoButton);
         expect(redo).toHaveBeenCalledOnce();
         expect(undoButton.disabled).toBe(true);
+        // Tài liệu của ô chưa `ready` (đang tải, đang tính lại giá, hỏng): như mọi nút vẽ khác.
+        setView({ canUndo: true, canRedo: true, docState: 'loading' });
+        expect(undoButton.disabled && redoButton.disabled).toBe(true);
     });
 
     it('no fullscreen button where fullscreen is off', () => {

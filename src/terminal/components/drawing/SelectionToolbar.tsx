@@ -9,7 +9,7 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX } from 'solid-js';
 import type { DrawingLineStyle, DrawingPatch, Rect } from '@merix/chart';
 import type { ChartCell } from '../../chartCell';
-import { PALETTE } from '../../drawings/palette';
+import { colourName, PALETTE } from '../../drawings/palette';
 import type { TerminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import type { DrawingStore } from '../../state/drawing';
@@ -96,6 +96,8 @@ export function SelectionToolbar(props: SelectionToolbarProps): JSX.Element {
     createEffect(() => {
         const ids = key();
         if (ids === '') return setPos(null);
+        // Đang ẩn sau bảng thuộc tính: giữ chỗ cũ, không đo mỗi khung hình; bảng đóng thì đo lại.
+        if (view.propertiesId !== null) return;
         let frame = 0;
         const tick = () => {
             setPos(place(ids.split(' ')));
@@ -148,7 +150,7 @@ export function SelectionToolbar(props: SelectionToolbarProps): JSX.Element {
                                             type="button"
                                             role="menuitemradio"
                                             class="swatch"
-                                            aria-label={color}
+                                            aria-label={t(colourName(color))}
                                             aria-checked={color === first().style.color}
                                             style={{ background: color }}
                                             onClick={() => {

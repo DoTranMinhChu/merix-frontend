@@ -10,6 +10,7 @@
  * - Tài liệu theo `priceBasis` khác nến của ô (tab khác đã ghi basis mới hơn) thì ô khoá và tải lại
  *   nến; lần `ready` sau mang basis mới và gắn lại như thường, còn mang basis cũ hay lỗi thì ô
  *   chuyển sang `failed` và báo `drawing.rebaseFailed`.
+ * - Ô `failed` thử gắn lại khi mạng có lại (`online`) hay tab hiện lại (`visibilitychange`).
  */
 import type { CellStatus, ChartCell } from '../chartCell';
 import { signature, type DocSink, type DocState, type DrawingDocs } from './docs';
@@ -69,6 +70,11 @@ export function bindCellDrawings(
             clearTimeout(timer);
             timer = undefined;
             drawings.cancel();
+        } else if (state !== 'ready' && sink && signature(drawings.all()) !== applied) {
+            // Lượt `loading` đã huỷ hẹn ghi mà bản nhận về không đè lên (tính lại không đổi gì):
+            // hình đang hiện thì phải được ghi, nên hẹn ghi lại.
+            clearTimeout(timer);
+            timer = setTimeout(flush, debounceMs);
         }
         if (next === state) return;
         state = next;
@@ -187,8 +193,24 @@ export function bindCellDrawings(
         });
     }
 
+    /**
+     * Tài liệu hỏng (API điều chỉnh giá lỗi, nến tải lại vẫn theo basis cũ): mạng có lại hay tab
+     * hiện lại thì gắn lại một lần; hỏng nữa thì chờ lần sau.
+     */
+    function retry(): void {
+        if (dead || state !== 'failed' || globalThis.document?.visibilityState === 'hidden') return;
+        if (last.kind === 'ready' && last.symbol === symbol) attach(last.priceBasis);
+    }
+
     const offStatus = cell.onStatus(consider);
+    /** Các hình (theo tham chiếu) lúc đổi trước: engine thay hình khi sửa, không sửa tại chỗ. */
+    let seen: readonly unknown[] = [];
     const offChange = drawings.onChange(() => {
+        // Rê chuột, chọn, làm sáng cũng báo đổi: không hình nào đổi thì khỏi hẹn ghi (ghi phải
+        // tuần tự hoá cả tài liệu chỉ để thấy không có gì mới).
+        const all = drawings.all();
+        if (all.length === seen.length && all.every((d, i) => d === seen[i])) return;
+        seen = [...all];
         if (state !== 'ready') return;
         clearTimeout(timer);
         timer = setTimeout(flush, debounceMs);
@@ -196,6 +218,8 @@ export function bindCellDrawings(
     // Điện thoại có thể huỷ tab ở nền mà không phát `pagehide`: ghi luôn khi trang bị ẩn.
     target.addEventListener('pagehide', flush);
     target.addEventListener('visibilitychange', flush);
+    target.addEventListener('visibilitychange', retry);
+    target.addEventListener('online', retry);
 
     return {
         setSymbol(next) {
@@ -224,6 +248,8 @@ export function bindCellDrawings(
             offChange();
             target.removeEventListener('pagehide', flush);
             target.removeEventListener('visibilitychange', flush);
+            target.removeEventListener('visibilitychange', retry);
+            target.removeEventListener('online', retry);
             listeners.clear();
         },
     };

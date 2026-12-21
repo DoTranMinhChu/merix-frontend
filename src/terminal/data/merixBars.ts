@@ -115,6 +115,12 @@ export function dayOf(time: number): string {
     return new Date(time + VN_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/**
+ * Mã lỗi khi một trang cũ hơn mang `priceBasis` khác các nến đã có (giá được tính lại giữa hai
+ * trang): lịch sử đã bị bỏ, người gọi tải lại từ đầu.
+ */
+export const BASIS_CHANGED = 'BASIS_CHANGED';
+
 /** Trang đầu nhỏ để khung đầu tiên hiện nhanh; các trang sau theo `PAGE_SIZE`. */
 export const FIRST_PAGE_SESSIONS = 500;
 /** Số mã giữ lịch sử ngày trong bộ nhớ. */
@@ -128,7 +134,10 @@ export interface DailyHistory {
     readonly exhausted: boolean;
     /** null khi chưa tải trang nào. */
     readonly unit: 'VND' | 'POINT' | null;
-    /** `priceBasis` của trang nến đầu tiên; null khi chưa tải hoặc mã chưa từng tính lại. */
+    /**
+     * `priceBasis` của mọi nến đang có (trang theo basis khác không được nối, xem `BASIS_CHANGED`);
+     * null khi chưa tải hoặc mã chưa từng tính lại.
+     */
     readonly priceBasis: string | null;
     /**
      * Xong khi đã có ít nhất `sessions` phiên với `time < before` (`Infinity`: tính từ phiên mới
@@ -174,6 +183,14 @@ function createDailyHistory(symbol: string): CachedHistory {
                 .then((page) => {
                     // Lượt đã huỷ có thể đã có lượt mới thay chỗ: ghép vào sẽ trùng phiên.
                     if (controller.signal.aborted) return;
+                    // Giá đã được tính lại giữa hai trang: trang này theo đơn vị khác các nến đang
+                    // có. Không nối; bỏ lịch sử để ô tải lại từ đầu theo basis mới.
+                    if (bars.length > 0 && page.priceBasis !== priceBasis) {
+                        forgetDailyHistory(history);
+                        throw Object.assign(new Error('Price basis changed'), {
+                            code: BASIS_CHANGED,
+                        });
+                    }
                     if (bars.length === 0) priceBasis = page.priceBasis;
                     bars = [...page.bars, ...bars];
                     unit = page.unit;
@@ -224,7 +241,7 @@ function createDailyHistory(symbol: string): CachedHistory {
         });
     }
 
-    return {
+    const history: CachedHistory = {
         symbol,
         bars: () => bars,
         get exhausted() {
@@ -249,6 +266,7 @@ function createDailyHistory(symbol: string): CachedHistory {
             }
         },
     };
+    return history;
 }
 
 const histories = new Map<string, CachedHistory>();

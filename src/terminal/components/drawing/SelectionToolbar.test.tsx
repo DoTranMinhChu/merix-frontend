@@ -17,7 +17,10 @@ import { SelectionToolbar } from './SelectionToolbar';
 const t = terminalT('vi');
 const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+});
 
 const shape = (id: string, extra: Partial<Drawing> = {}): Drawing => ({
     id,
@@ -111,7 +114,7 @@ describe('SelectionToolbar', () => {
         await settle();
         expect([...drawings.selectedIds()].sort()).toEqual(['a', 'b']);
         fireEvent.click(button(t('style.colour')));
-        fireEvent.click(screen.getByRole('menuitemradio', { name: '#EF4444' }));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: t('colour.red') }));
         expect(drawings.all().map((d) => d.style.color)).toEqual(['#EF4444', '#EF4444']);
         // Một bước hoàn tác cho cả nhóm.
         drawings.undo();
@@ -127,7 +130,7 @@ describe('SelectionToolbar', () => {
         store.actions.select('a', 'replace');
         await settle();
         fireEvent.click(button(t('style.colour')));
-        fireEvent.click(screen.getByRole('menuitemradio', { name: '#EF4444' }));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: t('colour.red') }));
         expect(drawings.get('a')!.style.color).toBe('#EF4444');
         expect(screen.queryByRole('menu')).toBeNull();
     });
@@ -186,6 +189,32 @@ describe('SelectionToolbar', () => {
         expect(bar.hidden).toBe(false);
         // Cùng nút: bảng đóng trả tiêu điểm về đúng nút bánh răng.
         expect(button(t('menu.properties'))).toBe(gear);
+    });
+
+    it('stops measuring every frame while hidden behind the properties panel', async () => {
+        let next = 0;
+        const queued = new Map<number, FrameRequestCallback>();
+        vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+            queued.set(++next, cb);
+            return next;
+        });
+        vi.stubGlobal('cancelAnimationFrame', (id: number) => queued.delete(id));
+        const tick = () => {
+            const due = [...queued.values()];
+            queued.clear();
+            for (const cb of due) cb(0);
+        };
+        const { store } = toolbar([shape('a')]);
+        store.actions.select('a', 'replace');
+        await settle();
+        tick();
+        expect(queued.size).toBe(1);
+        fireEvent.click(button(t('menu.properties')));
+        tick();
+        expect(queued.size).toBe(0);
+        expect(document.querySelector<HTMLElement>('.selection-toolbar')!.hidden).toBe(true);
+        store.actions.openProperties(null);
+        expect(queued.size).toBe(1);
     });
 });
 

@@ -297,6 +297,9 @@ export function createDrawingStore(deps: {
             // Lần xoá vẫn là thay đổi sau cùng của ô: chưa vẽ thêm, chưa hoàn tác, lịch sử còn. Có gì
             // vẽ thêm thì hoàn tác sẽ lấy mất cái đó chứ không đem lại hình đã xoá.
             const last = () => d.canUndo() && signature(d.all()) === after;
+            // Như BI: hình đổi sau lần xoá thì nút thành thừa, tắt thông báo luôn. Chọn hay rê
+            // chuột không đổi hình nên không tắt. Thông báo tắt (hết giờ, bấm) thì thôi theo dõi.
+            let off = () => {};
             // Hoàn tác thay cho hỏi lại (K-92), trên đúng ô vừa xoá dù ô đang chọn đã đổi.
             const id = deps.notices.push(
                 count === 1 ? 'drawing.clearedOne' : 'drawing.cleared',
@@ -309,11 +312,10 @@ export function createDrawingStore(deps: {
                         d.undo();
                         schedule();
                     },
+                    onClose: () => off(),
                 },
             );
-            // Như BI: hình đổi sau lần xoá thì nút thành thừa, tắt thông báo luôn. Chọn hay rê
-            // chuột không đổi hình nên không tắt.
-            const off = d.onChange(() => {
+            off = d.onChange(() => {
                 if (last()) return;
                 off();
                 deps.notices.dismiss(id);

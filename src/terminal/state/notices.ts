@@ -22,6 +22,8 @@ export interface Notice {
 export interface NoticeAction {
     readonly labelKey: TerminalKey;
     run(): void;
+    /** Thông báo đã tắt (hết giờ, bấm nút, hay bị tắt sớm): gỡ những gì nút còn theo dõi. */
+    onClose?(): void;
 }
 
 export interface NoticeStore {
@@ -41,7 +43,9 @@ export function createNotices(): NoticeStore {
     const dismiss = (id: number) => {
         clearTimeout(timers.get(id));
         timers.delete(id);
+        const gone = list().find((n) => n.id === id);
         setList((all) => all.filter((n) => n.id !== id));
+        gone?.action?.onClose?.();
     };
     /** Người đọc đang trỏ chuột hay focus vào vùng: mọi đồng hồ dừng. */
     let held = false;

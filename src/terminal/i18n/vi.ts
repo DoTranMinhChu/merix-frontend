@@ -358,6 +358,16 @@ export const vi = {
     'indicator.input.valueArea': 'Vùng giá trị (%)',
     'drawing.close': 'Đóng bảng thuộc tính',
     'style.hex': 'Mã màu (hex)',
+    'drawing.tooLarge': 'Chưa lưu được hình vẽ: hình vẽ của mã này vượt quá 1 MB',
+    // Tên tám màu của `drawings/palette.ts` (BI không có khoá này): trình đọc màn hình đọc tên.
+    'colour.blue': 'Xanh dương',
+    'colour.green': 'Xanh lá',
+    'colour.red': 'Đỏ',
+    'colour.amber': 'Vàng',
+    'colour.violet': 'Tím',
+    'colour.pink': 'Hồng',
+    'colour.teal': 'Xanh ngọc',
+    'colour.white': 'Trắng',
 } as const satisfies Record<string, string>;
 
 export type TerminalKey = keyof typeof vi;

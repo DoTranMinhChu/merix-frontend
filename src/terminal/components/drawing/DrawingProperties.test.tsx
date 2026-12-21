@@ -151,10 +151,10 @@ describe('DrawingProperties', () => {
         const s = setup([shape('a')]);
         const dialog = await open(s, 'a');
         const colour = within(dialog).getByRole('group', { name: t('style.colour') });
-        fireEvent.click(within(colour).getByRole('button', { name: '#EF4444' }));
+        fireEvent.click(within(colour).getByRole('button', { name: t('colour.red') }));
         expect(s.drawings.get('a')!.style.color).toBe('#EF4444');
         await settle();
-        expect(pressed(within(colour).getByRole('button', { name: '#EF4444' }))).toBe('true');
+        expect(pressed(within(colour).getByRole('button', { name: t('colour.red') }))).toBe('true');
 
         const opacity = within(dialog).getByLabelText<HTMLSelectElement>(t('style.opacity'));
         expect([...opacity.options].map((o) => o.value)).toEqual(['1', '0.75', '0.5', '0.25']);
@@ -178,7 +178,7 @@ describe('DrawingProperties', () => {
         s.store.actions.undo();
         s.store.actions.undo();
         await settle();
-        expect(pressed(within(colour).getByRole('button', { name: '#EF4444' }))).toBe('true');
+        expect(pressed(within(colour).getByRole('button', { name: t('colour.red') }))).toBe('true');
         expect(opacity.value).toBe('1');
         expect(hex.value).toBe('#EF4444');
         expect(hex.getAttribute('aria-invalid')).toBe('false');
@@ -250,7 +250,7 @@ describe('DrawingProperties', () => {
         await settle();
         expect(s.drawings.get('a')!.style.color).toBe('#EF4444');
         expect(hex.value).toBe('#EF4444');
-        expect(pressed(within(dialog).getByRole('button', { name: '#EF4444' }))).toBe('true');
+        expect(pressed(within(dialog).getByRole('button', { name: t('colour.red') }))).toBe('true');
     });
 
     it('volume profile hides exclude-auction', async () => {
@@ -423,7 +423,7 @@ describe('DrawingProperties', () => {
         const dialog = await open(s, 'a');
         s.setState('loading');
         await settle();
-        const swatch = within(dialog).getByRole('button', { name: '#EF4444' });
+        const swatch = within(dialog).getByRole('button', { name: t('colour.red') });
         expect((swatch as HTMLButtonElement).disabled).toBe(true);
         expect(
             screen.getByRole<HTMLInputElement>('radio', { name: t('drawing.thisTimeframe') })
@@ -438,7 +438,9 @@ describe('DrawingProperties', () => {
     it('a locked drawing keeps its style until unlocked', async () => {
         const s = setup([shape('a', 'trendline', { locked: true })]);
         const dialog = await open(s, 'a');
-        const swatch = within(dialog).getByRole<HTMLButtonElement>('button', { name: '#EF4444' });
+        const swatch = within(dialog).getByRole<HTMLButtonElement>('button', {
+            name: t('colour.red'),
+        });
         expect(swatch.disabled).toBe(true);
         const lock = screen.getByRole('button', { name: t('drawing.lock') });
         expect(pressed(lock)).toBe('true');

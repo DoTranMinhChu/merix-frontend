@@ -5,6 +5,7 @@ import { createRoot } from 'solid-js';
 import type { Drawing } from '@merix/chart';
 import type { CellStatus } from '../chartCell';
 import type { FakeDrawings } from '../drawings/fakeDrawings';
+import { LAYOUT_QUERIES } from '../workspace/layout-mode';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
 import { ChartLink } from '../workspace/link';
 import { createWorkspaceStore } from '../state/workspace';
@@ -317,6 +318,32 @@ describe('Terminal drawing', () => {
         expect(d.canUndo()).toBe(true);
     });
 
+    it('an eraser saved on the desktop does nothing in the phone layout', async () => {
+        // Điện thoại không có nút tắt tẩy: chạm lên hình là chọn, không xoá.
+        vi.stubGlobal('matchMedia', (query: string) => ({
+            matches: query === LAYOUT_QUERIES.phone,
+            media: query,
+            addEventListener() {},
+            removeEventListener() {},
+        }));
+        data.set(
+            WORKSPACE_KEY,
+            JSON.stringify({
+                ...DEFAULT_WORKSPACE,
+                tools: { cursor: 'eraser', magnet: false, stay: false },
+            }),
+        );
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const d = cells[0]!.drawings;
+        d.drawingAt = () => 'd-1';
+        d.edit(line('d-1'));
+        expect(press(0)).toBe(true);
+        expect(d.all()).toHaveLength(1);
+        // Lựa chọn của máy tính vẫn được giữ.
+        expect(JSON.parse(data.get(WORKSPACE_KEY)!).tools.cursor).toBe('eraser');
+    });
+
     // Chạy trước ca nạp được: module đã nạp xong thì import sau không hỏng nữa.
     it('a properties panel that fails to load closes and says so', async () => {
         panelLoads.fail = true;
@@ -356,7 +383,7 @@ describe('Terminal drawing', () => {
         const dialog = await screen.findByRole('dialog');
         expect(panelLoads.count).toBe(1);
         expect(dialog.closest('[data-slot="0"]')).not.toBeNull();
-        fireEvent.click(within(dialog).getByRole('button', { name: '#EF4444' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Đỏ' }));
         expect(d.get('d-1')!.style.color).toBe('#EF4444');
 
         fireEvent.keyDown(dialog, { key: 'Escape' });

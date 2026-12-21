@@ -293,7 +293,9 @@ describe('createDrawingDocs', () => {
         const big = line('d-1', 100, { text: 'x'.repeat(1_000_001) });
         docs.publish('FPT', [big], a);
         expect(setItem).not.toHaveBeenCalled();
-        expect(notify).toHaveBeenCalledWith('drawing.notSaved');
+        // Quá cỡ không phải lỗi của bộ nhớ trình duyệt: thông báo riêng.
+        expect(notify).toHaveBeenCalledWith('drawing.tooLarge');
+        expect(notify).not.toHaveBeenCalledWith('drawing.notSaved');
         expect(lastApplied(b)).toEqual([big]);
         // Bộ nhớ giữ hình: ô gắn sau vẫn thấy.
         const c = sink();

@@ -36,7 +36,7 @@ import {
 } from '@merix/chart';
 import type { Locale } from '@core/i18n';
 import { drawingName } from '../../drawings/names';
-import { PALETTE } from '../../drawings/palette';
+import { colourName, PALETTE } from '../../drawings/palette';
 import type { TerminalKey, TerminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import type { DrawingStore } from '../../state/drawing';
@@ -209,7 +209,7 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
                                     type="button"
                                     class="swatch small"
                                     style={{ background: color }}
-                                    aria-label={color}
+                                    aria-label={t(colourName(color))}
                                     aria-pressed={color === d().style.color}
                                     disabled={off()}
                                     onClick={() => set({ style: { color } })}
@@ -528,7 +528,7 @@ function TextStyle(props: {
                             type="button"
                             class="swatch small"
                             style={{ background: color }}
-                            aria-label={`${t('style.background')} ${color}`}
+                            aria-label={`${t('style.background')} ${t(colourName(color))}`}
                             aria-pressed={color === style().background}
                             disabled={props.off}
                             onClick={() => props.set({ style: { background: color } })}

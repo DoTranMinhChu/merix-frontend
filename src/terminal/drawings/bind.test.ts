@@ -469,4 +469,94 @@ describe('bindCellDrawings', () => {
         expect(a.reload).toHaveBeenCalledTimes(1);
         docsB.dispose();
     });
+
+    it('a rewrite between /bars and /adjustments: the attach answer locks the cell and reloads its bars', async () => {
+        // Tài liệu theo null; nến của ô theo OLD; lúc ô xin các lần tính lại thì backend đã ở NEW.
+        setup({
+            'merix.drawings.FPT': JSON.stringify({
+                version: 1,
+                symbol: 'FPT',
+                priceBasis: null,
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                drawings: [line('d-1')],
+            }),
+        });
+        fetchAdjustments.mockResolvedValue({ basis: NEW, items: [] });
+        const a = boundCell('FPT', OLD);
+        await vi.waitFor(() => expect(a.reload).toHaveBeenCalledTimes(1));
+        expect(a.bound.state()).toBe('loading');
+        // Hình theo NEW không lên nến OLD, và ô không ghi gì.
+        expect(ids(a.drawings)).toEqual([]);
+        const publish = vi.spyOn(docs, 'publish');
+        a.drawings.edit(line('d-2'));
+        vi.advanceTimersByTime(1000);
+        expect(publish).not.toHaveBeenCalled();
+
+        a.status({ kind: 'loading' });
+        a.status(ready('FPT', NEW));
+        frames();
+        expect(a.bound.state()).toBe('ready');
+        expect(ids(a.drawings)).toEqual(['d-1']);
+        expect(JSON.parse(storage.getItem('merix.drawings.FPT')!).priceBasis).toBe(NEW);
+    });
+
+    it('an edit whose save a loading pass cancelled is saved once the cell is ready again', async () => {
+        const a = boundCell();
+        a.drawings.edit(line('d-1'));
+        vi.advanceTimersByTime(50);
+        // Ô khác cùng mã gắn với basis khác: mục tài liệu `loading`, hẹn ghi của A bị huỷ.
+        const c = boundCell('FPT', OLD);
+        expect(a.bound.state()).toBe('loading');
+        // Tính lại không đổi gì (basis vẫn null): A không nhận bản mới, hình của A vẫn hiện.
+        await vi.waitFor(() => expect(a.bound.state()).toBe('ready'));
+        expect(ids(a.drawings)).toEqual(['d-1']);
+        vi.advanceTimersByTime(150);
+        expect(
+            JSON.parse(storage.getItem('merix.drawings.FPT')!).drawings.map((d: Drawing) => d.id),
+        ).toEqual(['d-1']);
+        c.bound.destroy();
+    });
+
+    it('a failed rebase is retried when the network comes back or the tab is shown again', async () => {
+        fetchAdjustments.mockRejectedValue(new Error('TIMEOUT'));
+        setup({
+            'merix.drawings.FPT': JSON.stringify({
+                version: 1,
+                symbol: 'FPT',
+                priceBasis: OLD,
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                drawings: [line('d-1')],
+            }),
+        });
+        const a = boundCell('FPT', NEW);
+        await vi.waitFor(() => expect(a.bound.state()).toBe('failed'));
+        expect(fetchAdjustments).toHaveBeenCalledTimes(1);
+
+        // Tab hiện lại mà API vẫn lỗi: thử đúng một lần, rồi hỏng lại.
+        target.dispatchEvent(new Event('visibilitychange'));
+        expect(fetchAdjustments).toHaveBeenCalledTimes(2);
+        await vi.waitFor(() => expect(a.bound.state()).toBe('failed'));
+
+        // Mạng có lại: lần thử sau thành công, hình hiện.
+        fetchAdjustments.mockResolvedValue({ basis: NEW, items: [] });
+        target.dispatchEvent(new Event('online'));
+        await vi.waitFor(() => expect(a.bound.state()).toBe('ready'));
+        expect(ids(a.drawings)).toEqual(['d-1']);
+        expect(fetchAdjustments).toHaveBeenCalledTimes(3);
+        // Ô đã `ready`: các lần sau không gọi lại.
+        target.dispatchEvent(new Event('online'));
+        expect(fetchAdjustments).toHaveBeenCalledTimes(3);
+    });
+
+    it('hover and selection do not serialize the document', () => {
+        const a = boundCell();
+        a.drawings.edit(line('d-1'));
+        vi.advanceTimersByTime(150);
+        const stringify = vi.spyOn(JSON, 'stringify');
+        a.drawings.select('d-1');
+        a.drawings.highlight('d-1');
+        a.drawings.select(null);
+        vi.advanceTimersByTime(1000);
+        expect(stringify).not.toHaveBeenCalled();
+    });
 });

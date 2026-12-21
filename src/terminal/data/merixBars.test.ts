@@ -471,18 +471,30 @@ describe('dailyHistory', () => {
         expect(history.bars()).toHaveLength(1);
     });
 
-    it('priceBasis là priceBasis của trang đầu', async () => {
+    it('một trang theo basis khác không được nối: lịch sử bị bỏ và báo BASIS_CHANGED', async () => {
         pages.push(
             { ...page([bar('2026-12-10', 1)], '2026-12-10'), priceBasis: 'T2' },
-            { ...page([bar('2026-12-09', 1)], null), priceBasis: 'T3' },
+            { ...page([bar('2026-12-09', 1)], '2026-12-09'), priceBasis: 'T2' },
+            // Giá đã tính lại giữa hai lần cuộn lùi: trang cũ hơn mang basis mới.
+            { ...page([bar('2026-12-08', 2)], null), priceBasis: 'T3' },
         );
         const history = dailyHistory('FPT');
         expect(history.priceBasis).toBeNull();
         await history.ensure(Infinity, 1);
         expect(history.priceBasis).toBe('T2');
         await history.ensure(Infinity, 2);
-        expect(calls).toHaveLength(2);
+        await expect(history.ensure(Infinity, 3)).rejects.toMatchObject({
+            code: 'BASIS_CHANGED',
+        });
+        expect(calls).toHaveLength(3);
+        expect(history.bars().map((b) => b.time)).toEqual([
+            sessionTime('2026-12-09'),
+            sessionTime('2026-12-10'),
+        ]);
         expect(history.priceBasis).toBe('T2');
+        expect(history.exhausted).toBe(false);
+        // Lần `dailyHistory` sau tải lại từ đầu theo basis mới.
+        expect(dailyHistory('FPT')).not.toBe(history);
     });
 
     it('cache', () => {

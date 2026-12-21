@@ -193,7 +193,9 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             // Sau khi công cụ đã sang ô này, trước engine.
             placingPresses = [placingPresses[1]!, c.chart.drawings().active() !== null];
             // Chỉ nút chính (chuột trái, ngón tay, bút): chuột phải mở menu ngữ cảnh, không tẩy.
-            if (store?.view.cursor !== 'eraser' || e.button !== 0) return;
+            // Bố cục điện thoại không có nút tắt tẩy: tẩy lưu từ máy tính không được xoá hình ở
+            // đây (chạm là chọn); lựa chọn đã lưu giữ nguyên cho máy tính.
+            if (props.phone || store?.view.cursor !== 'eraser' || e.button !== 0) return;
             if (!host!.contains(e.target as Node)) return;
             // Chỗ bấm chứ không phải chỗ rê: ngón tay không rê (WP-03).
             const r = host!.getBoundingClientRect();

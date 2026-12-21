@@ -434,6 +434,30 @@ describe('mountChartCell', () => {
         expect(ranges).toHaveLength(2);
     });
 
+    it('an older page on a newer price basis is not joined: the cell reloads on the new basis', async () => {
+        data.FPT = sessions('2015-01-01', '2026-12-18', 100_500).slice(-3000);
+        basis = '2026-12-01T14:20:31.123456Z';
+        const cell = mount();
+        const statuses: CellStatus[] = [];
+        cell.onStatus((s) => statuses.push(s));
+        await cell.setState({});
+        // Trang đầu 500 phiên, rồi trang 1.500 phiên engine tự xin sau khung đầu.
+        await vi.waitFor(() => expect(cell.chart.bars().length).toBeGreaterThan(1500));
+        // Giá được tính lại (một nửa) trước khi người dùng xem cả lịch sử.
+        const NEW = '2026-12-09T14:20:31.123456Z';
+        basis = NEW;
+        data.FPT = sessions('2015-01-01', '2026-12-18', 50_250).slice(-3000);
+        await cell.setState({ range: 'ALL' });
+        await vi.waitFor(() =>
+            expect(statuses.at(-1)).toMatchObject({ kind: 'ready', priceBasis: NEW }),
+        );
+        await cell.setState({});
+        expect(statuses.some((s) => s.kind === 'error')).toBe(false);
+        expect(cell.chart.bars()).toHaveLength(3000);
+        expect(new Set(cell.chart.bars().map((b) => b.close))).toEqual(new Set([50.25]));
+        cell.destroy();
+    });
+
     it('range ALL resolves after full history', async () => {
         data.FPT = sessions('2024-03-01', '2026-12-18', 100_500).slice(-700);
         const cell = mount();

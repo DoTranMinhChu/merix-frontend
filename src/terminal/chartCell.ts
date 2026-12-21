@@ -11,6 +11,7 @@ import {
     createMerixDataSource,
     dailyHistory,
     forgetDailyHistory,
+    BASIS_CHANGED,
     dayOf,
     fetchEvents,
     FIRST_PAGE_SESSIONS,
@@ -169,6 +170,13 @@ export function mountChartCell(
     let historyFailed = false;
     const offHistory = chart.subscribeHistoryState((h) => {
         const error = h.error && !isAbort(h.error) ? h.error : null;
+        // Trang cũ hơn (cuộn lùi, mốc thời gian) theo giá đã tính lại: không phải lỗi, tải lại để
+        // mọi nến và hình vẽ theo một basis.
+        if (error && codeOf(error) === BASIS_CHANGED) {
+            historyFailed = false;
+            void reloadBars();
+            return;
+        }
         if (error) emit({ kind: 'error', message: errorMessage(t, { code: codeOf(error) }) });
         else if (historyFailed) ready();
         historyFailed = error !== null;
@@ -217,6 +225,10 @@ export function mountChartCell(
             series.setData(bars);
         } catch (error) {
             if (mine !== ticket || isAbort(error)) return;
+            if (codeOf(error) === BASIS_CHANGED) {
+                void reloadBars();
+                return;
+            }
             series.setData([]);
             // Mã không có trên API nến (404) cũng là "chưa có dữ liệu giá" với người xem.
             const code = codeOf(error);
@@ -257,6 +269,12 @@ export function mountChartCell(
         }
     };
     let loading = load(false);
+    /** Bỏ lịch sử ngày đang dùng (ô khác cùng mã đã bỏ thì thôi) và tải lại từ trang đầu. */
+    function reloadBars(): Promise<void> {
+        forgetDailyHistory(history);
+        loading = load(false);
+        return loading;
+    }
 
     return {
         chart,
@@ -276,11 +294,7 @@ export function mountChartCell(
             // Mốc là một thao tác: kéo hay phóng xong, bấm lại mốc đang chọn vẫn đặt lại khung.
             if (patch.range !== undefined) await chart.applyRangePreset(state.range);
         },
-        reload() {
-            forgetDailyHistory(history);
-            loading = load(false);
-            return loading;
-        },
+        reload: reloadBars,
         readout(index) {
             const bars = chart.bars() as readonly (Bar & Partial<MerixBar>)[];
             if (bars.length === 0) return { bar: null, prevClose: null, quick: [] };

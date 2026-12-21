@@ -280,7 +280,8 @@ test('properties are lazy and persist', async ({ page }) => {
     await expect(dialog).toBeVisible();
     expect(await propertiesLoaded()).toBe(true);
 
-    await dialog.getByRole('button', { name: '#EF4444' }).click();
+    // Ô màu đọc tên màu, không đọc mã hex; `exact` để không trúng ô "Nền Đỏ".
+    await dialog.getByRole('button', { name: 'Đỏ', exact: true }).click();
     await dialog.getByRole('button', { name: 'Đóng bảng thuộc tính' }).click();
     await expect(dialog).toHaveCount(0);
     await expect.poll(async () => (await stored(page))?.drawings[0]?.style.color).toBe('#EF4444');
@@ -293,7 +294,7 @@ test('properties are lazy and persist', async ({ page }) => {
     const q = await middle(page);
     await page.mouse.click(q.x, q.y, { button: 'right' });
     await page.getByRole('menuitem', { name: 'Thuộc tính…' }).click();
-    await expect(dialog.getByRole('button', { name: '#EF4444' })).toHaveAttribute(
+    await expect(dialog.getByRole('button', { name: 'Đỏ', exact: true })).toHaveAttribute(
         'aria-pressed',
         'true',
     );

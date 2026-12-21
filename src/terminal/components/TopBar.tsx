@@ -389,7 +389,9 @@ export function TopBar(props: TopBarProps): JSX.Element {
                                 class="tb-button"
                                 title={tt('tool.undo')}
                                 aria-label={tt('tool.undo')}
-                                disabled={!drawing().view.canUndo}
+                                disabled={
+                                    !drawing().view.canUndo || drawing().view.docState !== 'ready'
+                                }
                                 onClick={() => drawing().actions.undo()}
                             >
                                 <Icon name="undo" size={18} />
@@ -399,7 +401,9 @@ export function TopBar(props: TopBarProps): JSX.Element {
                                 class="tb-button"
                                 title={tt('tool.redo')}
                                 aria-label={tt('tool.redo')}
-                                disabled={!drawing().view.canRedo}
+                                disabled={
+                                    !drawing().view.canRedo || drawing().view.docState !== 'ready'
+                                }
                                 onClick={() => drawing().actions.redo()}
                             >
                                 <Icon name="redo" size={18} />

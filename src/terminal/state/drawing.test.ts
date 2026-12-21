@@ -270,7 +270,7 @@ describe('createDrawingStore', () => {
         expect(notify).toHaveBeenCalledWith(
             'drawing.cleared',
             { count: 2 },
-            { labelKey: 'toast.undo', run: expect.any(Function) },
+            { labelKey: 'toast.undo', run: expect.any(Function), onClose: expect.any(Function) },
         );
         // Nút hoàn tác gọi đúng ô đã xoá, dù ô đang chọn đã đổi.
         store.actions.activateOn(1);
@@ -290,6 +290,7 @@ describe('createDrawingStore', () => {
         expect(notify).toHaveBeenLastCalledWith('drawing.clearedOne', undefined, {
             labelKey: 'toast.undo',
             run: expect.any(Function),
+            onClose: expect.any(Function),
         });
     });
 
@@ -314,6 +315,19 @@ describe('createDrawingStore', () => {
         // Hoàn tác bằng Ctrl+Z trên ô 1 cũng làm nút của nó thừa.
         store.actions.undo();
         expect(notices.dismiss.mock.calls).toEqual([[1], [2]]);
+    });
+
+    it('the clear notice stops watching the cell once it closes', () => {
+        const { store, notify, notices, a } = setup();
+        a.drawings.replaceAll([line('d-1')]);
+        store.actions.clearAll();
+        // Thông báo hết giờ (hay được bấm): không còn gì để tắt, ô không bị theo dõi nữa.
+        // Lắng nghe của thông báo hỏi `canUndo` ngay trong lần đổi; store chỉ hỏi ở microtask sau.
+        const watched = vi.spyOn(a.drawings, 'canUndo');
+        notify.mock.calls[0]![2]!.onClose!();
+        a.drawings.edit(line('d-new'));
+        expect(notices.dismiss).not.toHaveBeenCalled();
+        expect(watched).not.toHaveBeenCalled();
     });
 
     it('duplicate copies the selected drawing, or the given one, only when ready', () => {
