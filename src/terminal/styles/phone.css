@@ -1,0 +1,231 @@
+/*
+ * Bố cục điện thoại, từ các mục "phone" ("the top bar", "the chart", "the pages", "the tab bar",
+ * "sheets and panels on a phone") và "touch" của broker_intelligence `styles.css` (`750b1eb`), đổi
+ * biến sang token MERIX. Khác BI: terminal nằm dưới thanh trên 48px của MERIX nên các trang và
+ * thanh thẻ đặt theo `.terminal` (absolute) chứ không theo màn hình (fixed).
+ *
+ * Dọc: thanh thẻ 56px ở mép dưới. Nằm ngang: cột icon 44px ở mép phải, vì lúc đó chiều cao mới
+ * là thứ biểu đồ thiếu.
+ */
+
+.terminal[data-layout='phone'] {
+    --phone-tab-bottom: calc(56px + env(safe-area-inset-bottom));
+    --phone-tab-right: 0px;
+    gap: 2px;
+}
+
+@media (orientation: landscape) {
+    .terminal[data-layout='phone'] {
+        --phone-tab-bottom: 0px;
+        --phone-tab-right: calc(44px + env(safe-area-inset-right));
+        padding-right: var(--phone-tab-right);
+    }
+}
+
+/* ---------------------------------------------------- the top bar */
+
+.terminal[data-layout='phone'] .top-bar {
+    gap: 0;
+    padding: 0 4px;
+}
+
+.terminal[data-layout='phone'] .top-bar-divider,
+.terminal[data-layout='phone'] .symbol-search-icon {
+    display: none;
+}
+
+.terminal[data-layout='phone'] .top-bar .symbol-select {
+    min-width: 0;
+    padding: 0 8px;
+}
+
+.terminal[data-layout='phone'] .top-bar-spacer {
+    min-width: 4px;
+}
+
+.top-bar .slot-switcher {
+    padding: 0 8px;
+}
+
+.slot-symbol {
+    margin-left: auto;
+    padding-left: 16px;
+    color: var(--color-muted);
+}
+
+/* ------------------------------------------------------- the chart
+   Một ô, rộng hết màn hình; các trang dưới đây đặt theo `.terminal`, không theo thân. */
+
+.terminal[data-layout='phone'] .terminal-body {
+    position: static;
+}
+
+/* Cột icon và lớp làm tối của ngăn kéo không dùng trên điện thoại: thanh thẻ thay chúng. */
+.terminal[data-layout='phone'] .widget-bar,
+.terminal[data-layout='phone'] .sidebar-backdrop {
+    display: none;
+}
+
+/* Điện thoại nằm ngang (cùng câu media của `phone` trong `layout-mode.ts`): ô tìm và ngày dữ liệu
+   của thanh trên MERIX nhường chiều cao cho biểu đồ; terminal có ô tìm mã riêng. */
+@media (max-height: 499px) and (pointer: coarse) {
+    body:has(> .chart-main) .top .search,
+    body:has(> .chart-main) .top .clock {
+        display: none;
+    }
+}
+
+/* --------------------------------------------------------- the pages
+   "Theo dõi" (thanh bên ở dạng ngăn kéo) và "Thêm": cả vùng terminal phía trên thanh thẻ, che
+   luôn thanh trên. */
+
+.terminal[data-layout='phone'] .sidebar.drawer,
+.phone-page {
+    position: absolute;
+    top: 0;
+    right: var(--phone-tab-right);
+    bottom: var(--phone-tab-bottom);
+    left: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    background: var(--color-panel);
+    box-shadow: none;
+}
+
+.phone-page:focus {
+    outline: none;
+}
+
+.phone-more-list {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.phone-more-item {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 14px;
+    min-height: 52px;
+    padding: 0 16px;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--color-line);
+    color: var(--color-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.phone-more-item .icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+}
+
+.phone-more-item[aria-pressed='true'] {
+    color: var(--color-accent);
+}
+
+.phone-more-value {
+    margin-left: auto;
+    color: var(--color-accent);
+}
+
+/* --------------------------------------------------------- the tab bar */
+
+.mobile-tab-bar {
+    display: flex;
+    flex: none;
+    height: var(--phone-tab-bottom);
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: var(--color-panel);
+    border-top: 1px solid var(--color-line);
+}
+
+.mobile-tab {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: var(--color-muted);
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.mobile-tab.active {
+    color: var(--color-accent);
+}
+
+.mobile-tab-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Nằm ngang: cột icon ở mép phải; tên nằm trong `aria-label` và tooltip của nút. */
+@media (orientation: landscape) {
+    .mobile-tab-bar {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        flex-direction: column;
+        justify-content: center;
+        width: var(--phone-tab-right);
+        height: auto;
+        padding: 0 env(safe-area-inset-right) 0 0;
+        border-top: 0;
+        border-left: 1px solid var(--color-line);
+    }
+
+    .mobile-tab {
+        flex: 0 1 56px;
+    }
+
+    .mobile-tab-label {
+        display: none;
+    }
+}
+
+/* ------------------------------------------------------------- touch
+   Ngón tay không nhỏ đi theo cỡ giao diện: nút chạm ít nhất 40px. */
+
+@media (pointer: coarse) {
+    .top-bar .tb-button,
+    .top-bar .symbol-select,
+    .top-bar .segmented button {
+        min-width: 40px;
+        height: 40px;
+    }
+
+    .terminal[data-layout='phone'] .top-bar {
+        height: 44px;
+    }
+
+    .drawer-close {
+        width: 44px;
+        height: 44px;
+    }
+
+    .flyout-item {
+        min-height: 40px;
+    }
+
+    .watchlist-row {
+        height: 44px;
+    }
+}

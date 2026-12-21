@@ -66,7 +66,8 @@ export function createWorkspaceStore(opts: {
         const symbol = activeSymbol(next);
         if (symbol === undefined || symbol === symbolBefore) return;
         const url = localePath(locale, '/chart/' + symbol);
-        history.replaceState(null, '', url);
+        // Giữ trạng thái của mục hiện tại: mục `merixSheet` của ngăn "Thêm" vẫn nhận ra được.
+        history.replaceState(history.state, '', url);
         // Thẻ "Biểu đồ" của thanh trên trỏ theo, kẻo bấm nó lại mở mã cũ.
         document.querySelector('a[data-nav="chart"]')?.setAttribute('href', url);
         document.title = `${t('chart.pageTitle', symbol)} · ${PUBLIC_APP_NAME}`;

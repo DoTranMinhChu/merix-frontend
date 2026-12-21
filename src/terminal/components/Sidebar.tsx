@@ -45,6 +45,8 @@ export function Sidebar(props: SidebarProps): JSX.Element {
 
     const sb = () => props.ws.sidebar;
     const drawer = () => isDrawerMode(props.mode());
+    // Điện thoại: ngăn kéo là trang "Theo dõi" toàn màn hình, mở từ thanh thẻ (`phone.css`).
+    const phone = () => props.mode() === 'phone';
     // Trạng thái thu gọn người dùng chọn ở màn rộng; ngăn kéo không chạm tới nó.
     let docked = props.ws.sidebar.collapsed;
     createEffect(
@@ -110,8 +112,8 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                             <button
                                 type="button"
                                 class="drawer-close"
-                                title={tt('drawer.close')}
-                                aria-label={tt('drawer.close')}
+                                title={tt(phone() ? 'phone.back' : 'drawer.close')}
+                                aria-label={tt(phone() ? 'phone.back' : 'drawer.close')}
                                 onClick={close}
                             >
                                 <Icon name="close" />

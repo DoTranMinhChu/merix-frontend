@@ -3,9 +3,17 @@
  * một mặt riêng; màu nền trang lộ ra qua khe vài điểm ảnh giữa chúng thay cho đường kẻ.
  */
 
-/* Thanh trên MERIX cao 48px; phần còn lại của màn hình là terminal, không cuộn trang. */
+/* Thanh trên MERIX cao 48px trên máy tính nhưng xuống dòng trên điện thoại: thân trang là một cột
+   cao đúng màn hình, terminal lấy phần còn lại, không cuộn trang. */
+body:has(> .chart-main) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+}
+
 .chart-main {
-    height: calc(100dvh - 48px);
+    flex: 1 1 0;
+    min-height: 0;
     overflow: clip;
 }
 
