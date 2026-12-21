@@ -59,6 +59,8 @@ interface Source {
     readonly drawings: readonly Drawing[];
     /** Chuỗi gốc cần sao lưu trước lần ghi kế tiếp, nếu đọc gặp hỏng. */
     readonly backup: string | null;
+    /** `getItem` ném lỗi: không biết khoá đang chứa gì, nên không được ghi đè. */
+    readonly unread?: boolean;
 }
 
 interface Entry {
@@ -70,7 +72,9 @@ interface Entry {
     drawings: readonly Drawing[];
     sig: string;
     backup: string | null;
-    readonly sinks: Set<DocSink>;
+    unread: boolean;
+    /** Mỗi ô kèm chữ ký của bản nó đã nhận (null: chưa nhận), để không `apply` lại bản y hệt. */
+    readonly sinks: Map<DocSink, string | null>;
     /** Lượt tính lại đang chạy; kết quả của lượt không còn là lượt này thì bị bỏ. */
     pass: AbortController | null;
 }
@@ -121,8 +125,8 @@ export function createDrawingDocs(deps: {
         try {
             return parse(symbol, storage?.getItem(KEY_PREFIX + symbol) ?? null);
         } catch {
-            // `localStorage` bị chặn: coi như chưa có tài liệu.
-            return { drawings: [], backup: null };
+            // `localStorage` bị chặn: hiện rỗng, và không ghi đè thứ chưa đọc được.
+            return { drawings: [], backup: null, unread: true };
         }
     }
 
@@ -135,7 +139,7 @@ export function createDrawingDocs(deps: {
             drawings: entry.drawings,
         };
         const json = JSON.stringify(doc);
-        if (!storage || new TextEncoder().encode(json).length > MAX_DOC_BYTES) {
+        if (!storage || entry.unread || new TextEncoder().encode(json).length > MAX_DOC_BYTES) {
             notify('drawing.notSaved');
             return;
         }
@@ -159,43 +163,61 @@ export function createDrawingDocs(deps: {
         entry.sig = JSON.stringify(entry.drawings);
     }
 
-    function deliver(entry: Entry): void {
-        for (const sink of entry.sinks) {
+    /** Đưa bản hiện tại tới ô; ô đã có bản y hệt thì chỉ báo `ready`, giữ lịch sử hoàn tác của nó. */
+    function deliverTo(entry: Entry, sink: DocSink): void {
+        if (entry.sinks.get(sink) !== entry.sig) {
+            entry.sinks.set(sink, entry.sig);
             sink.apply(entry.drawings);
-            sink.state('ready');
         }
+        sink.state('ready');
     }
 
-    /** Đưa `source` về `basis`: cùng basis thì xong ngay, khác thì xin các lần tính lại. */
-    function load(entry: Entry, basis: string | null, source: Source): void {
+    function deliver(entry: Entry): void {
+        for (const sink of entry.sinks.keys()) deliverTo(entry, sink);
+    }
+
+    /**
+     * Đưa `source` về `basis`: cùng basis thì xong ngay, khác thì xin các lần tính lại. `source`
+     * null là bản trong bộ nhớ, chụp **sau** khi mục đã `loading`.
+     */
+    function load(entry: Entry, basis: string | null, source: Source | null): void {
         entry.pass?.abort();
         entry.pass = null;
         entry.want = basis;
-        entry.backup = source.backup ?? entry.backup;
-        if (source.priceBasis === undefined || source.priceBasis === basis) {
-            settle(entry, basis, source.drawings);
-            deliver(entry);
-            return;
+        if (source) {
+            entry.backup = source.backup ?? entry.backup;
+            entry.unread = source.unread ?? false;
+            if (source.priceBasis === undefined || source.priceBasis === basis) {
+                settle(entry, basis, source.drawings);
+                deliver(entry);
+                return;
+            }
         }
-        if (entry.state !== 'loading') for (const sink of entry.sinks) sink.state('loading');
+        // Đặt `loading` trước khi báo ô: ô ghi vội trong `state()` thì `publish` bỏ qua, thay vì
+        // ghi rồi bị kết quả tính lại của bản cũ ghi đè.
+        const wasLoading = entry.state === 'loading';
         entry.state = 'loading';
+        if (!wasLoading) for (const sink of entry.sinks.keys()) sink.state('loading');
+        const from = source ?? { priceBasis: entry.basis, drawings: entry.drawings, backup: null };
         const pass = new AbortController();
         entry.pass = pass;
-        deps.fetchAdjustments(entry.symbol, source.priceBasis, pass.signal)
+        deps.fetchAdjustments(entry.symbol, from.priceBasis ?? null, pass.signal)
             .then((result) => {
                 if (entry.pass !== pass) return;
                 // Tính trước khi xoá lượt: đoạn hỏng ném lỗi thì vẫn rơi vào nhánh `failed`.
-                const drawings = rebaseDrawings(source.drawings, toSegments(result.items));
+                const drawings = rebaseDrawings(from.drawings, toSegments(result.items));
                 entry.pass = null;
                 settle(entry, result.basis, drawings);
-                write(entry);
+                // Không có gì đổi (không có đoạn nào, basis như cũ) thì không ghi.
+                if (entry.sig !== signature(from.drawings) || result.basis !== from.priceBasis)
+                    write(entry);
                 deliver(entry);
             })
             .catch(() => {
                 if (entry.pass !== pass) return;
                 entry.pass = null;
                 entry.state = 'failed';
-                for (const sink of entry.sinks) sink.state('failed');
+                for (const sink of entry.sinks.keys()) sink.state('failed');
                 notify('drawing.rebaseFailed');
             });
     }
@@ -206,20 +228,29 @@ export function createDrawingDocs(deps: {
         if (entries.get(entry.symbol) === entry) entries.delete(entry.symbol);
     }
 
-    function onStorage(event: Event): void {
-        const { key, newValue } = event as StorageEvent;
-        if (!key?.startsWith(KEY_PREFIX)) return;
-        const entry = entries.get(key.slice(KEY_PREFIX.length));
-        if (!entry) return;
+    /** Khoá đổi sau lưng mục (tab khác ghi, hay trang vừa về từ bfcache): nạp lại theo khoá. */
+    function reread(entry: Entry, source: Source): void {
         // Không còn ô nào xem: bỏ mục, lần gắn sau đọc lại khoá.
         if (entry.sinks.size === 0) return drop(entry);
-        load(
-            entry,
-            entry.state === 'ready' ? entry.basis : entry.want,
-            parse(entry.symbol, newValue),
-        );
+        load(entry, entry.state === 'ready' ? entry.basis : entry.want, source);
+    }
+
+    function onStorage(event: Event): void {
+        const { key, newValue, storageArea } = event as StorageEvent;
+        if (!key?.startsWith(KEY_PREFIX)) return;
+        // `sessionStorage` của một khung cùng nguồn không phải tài liệu dùng chung.
+        if (storage && storageArea && storageArea !== storage) return;
+        const entry = entries.get(key.slice(KEY_PREFIX.length));
+        if (entry) reread(entry, parse(entry.symbol, newValue));
+    }
+
+    /** Trang ở bfcache không nhận sự kiện `storage`: về lại thì đọc lại mọi khoá. */
+    function onPageShow(event: Event): void {
+        if (!(event as PageTransitionEvent).persisted) return;
+        for (const entry of entries.values()) reread(entry, readStored(entry.symbol));
     }
     target?.addEventListener('storage', onStorage);
+    target?.addEventListener('pageshow', onPageShow);
 
     return {
         attach(symbol, basis, sink) {
@@ -234,30 +265,23 @@ export function createDrawingDocs(deps: {
                     drawings: [],
                     sig: '[]',
                     backup: null,
-                    sinks: new Set(),
+                    unread: false,
+                    sinks: new Map(),
                     pass: null,
                 };
                 entries.set(symbol, entry);
                 load(entry, basis, readStored(symbol));
             } else if (entry.state === 'ready') {
                 // Basis khác thì tính lại cả mục từ bản trong bộ nhớ.
-                if (entry.basis !== basis)
-                    load(entry, basis, {
-                        priceBasis: entry.basis,
-                        drawings: entry.drawings,
-                        backup: null,
-                    });
+                if (entry.basis !== basis) load(entry, basis, null);
             } else if (entry.state === 'failed' || entry.want !== basis) {
                 // Hỏng thì thử lại từ khoá; đang tải cho basis khác thì tải lại cho basis này.
                 load(entry, basis, readStored(symbol));
             }
             // Đang tải đúng basis này thì ô mới chờ cùng lượt. Thêm ô sau `load` để nó không nhận
             // `loading` hai lần.
-            entry.sinks.add(sink);
-            if (entry.state === 'ready') {
-                sink.apply(entry.drawings);
-                sink.state('ready');
-            }
+            entry.sinks.set(sink, null);
+            if (entry.state === 'ready') deliverTo(entry, sink);
             const owner = entry;
             return () => {
                 if (!owner.sinks.delete(sink) || owner.sinks.size > 0) return;
@@ -276,11 +300,15 @@ export function createDrawingDocs(deps: {
             entry.drawings = stored;
             entry.sig = sig;
             write(entry);
-            for (const sink of entry.sinks) if (sink !== from) sink.apply(stored);
+            for (const sink of entry.sinks.keys()) {
+                entry.sinks.set(sink, sig);
+                if (sink !== from) sink.apply(stored);
+            }
         },
 
         dispose() {
             target?.removeEventListener('storage', onStorage);
+            target?.removeEventListener('pageshow', onPageShow);
             for (const entry of entries.values()) entry.pass?.abort();
             entries.clear();
         },

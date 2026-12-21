@@ -325,6 +325,122 @@ describe('createDrawingDocs', () => {
         expect(states(a)).toEqual(['loading', 'ready']);
         expect(lastApplied(a)).toEqual([]);
         expect(setItem).not.toHaveBeenCalled();
+
+        // Không ghi đè một tài liệu chưa đọc được; bộ nhớ vẫn giữ hình.
+        const b = sink();
+        docs.attach('FPT', 'T1', b);
+        docs.publish('FPT', [line('d-1')], a);
+        expect(setItem).not.toHaveBeenCalled();
+        expect(notify).toHaveBeenCalledWith('drawing.notSaved');
+        expect(lastApplied(b)).toEqual([line('d-1')]);
+    });
+
+    it('bfcache restore rereads the key', async () => {
+        setup({ [KEY]: doc('T1', [line('d-1')]) });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        // Tab khác ghi trong lúc trang nằm ở bfcache: không có sự kiện `storage`.
+        storage.setItem(KEY, doc('T1', [line('d-1'), line('d-2')]));
+        setItem.mockClear();
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }));
+        expect(lastApplied(a)).toEqual([line('d-1')]);
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+        expect(lastApplied(a)).toEqual([line('d-1'), line('d-2')]);
+        docs.publish('FPT', [line('d-1', 90), line('d-2')], a);
+        expect(stored().drawings).toEqual([line('d-1', 90), line('d-2')]);
+    });
+
+    it('a flush inside state(loading) is ignored, not overwritten later', async () => {
+        setup({ [KEY]: doc('T1', [line('d-1')]) });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        a.state.mockImplementation((s: string) => {
+            if (s === 'loading') docs.publish('FPT', [line('d-x')], a);
+        });
+        docs.attach('FPT', 'T2', sink());
+        await flush();
+        expect(setItem).toHaveBeenCalledTimes(1);
+        expect(stored().drawings).toEqual([line('d-1', 95)]);
+    });
+
+    it('a rebase with nothing to change writes and applies nothing', async () => {
+        setup({ [KEY]: doc('T2', [line('d-1')]) });
+        fetchAdjustments.mockResolvedValue({ basis: 'T2', items: [] });
+        const a = sink();
+        docs.attach('FPT', 'T2', a);
+        // Ô có nến cũ hơn tài liệu: một lần hỏi, không có đoạn nào.
+        const b = sink();
+        docs.attach('FPT', 'T1', b);
+        await flush();
+        expect(fetchAdjustments).toHaveBeenCalledWith('FPT', 'T2', expect.any(AbortSignal));
+        expect(setItem).not.toHaveBeenCalled();
+        expect(a.apply).toHaveBeenCalledTimes(1);
+        expect(b.apply).toHaveBeenCalledTimes(1);
+        expect(states(a).at(-1)).toBe('ready');
+    });
+
+    it('a basis-only rebase writes the basis but applies nothing new', async () => {
+        setup({ [KEY]: doc('T1', [line('d-1')]) });
+        fetchAdjustments.mockResolvedValue({ basis: 'T2', items: [] });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        docs.attach('FPT', 'T2', sink());
+        await flush();
+        expect(stored().priceBasis).toBe('T2');
+        expect(a.apply).toHaveBeenCalledTimes(1);
+    });
+
+    it('a bad segment fails the pass without a write', async () => {
+        const raw = doc('T0', [line('d-1')]);
+        setup({ [KEY]: raw });
+        fetchAdjustments.mockResolvedValue({ basis: 'T2', items: [{ ...SEGMENT, factor: 0 }] });
+        const a = sink();
+        docs.attach('FPT', 'T2', a);
+        await flush();
+        expect(states(a)).toEqual(['loading', 'failed']);
+        expect(a.apply).not.toHaveBeenCalled();
+        expect(notify).toHaveBeenCalledWith('drawing.rebaseFailed');
+        expect(setItem).not.toHaveBeenCalled();
+        expect(storage.getItem(KEY)).toBe(raw);
+    });
+
+    it('a storage event mid-rebase wins over the running pass', async () => {
+        setup({ [KEY]: doc('T0', [line('d-1')]) });
+        let resolve!: (v: ChartAdjustments) => void;
+        let signal: AbortSignal | undefined;
+        fetchAdjustments.mockImplementationOnce((_s, _since, sig) => {
+            signal = sig;
+            return new Promise((r) => (resolve = r));
+        });
+        const a = sink();
+        docs.attach('FPT', 'T2', a);
+        window.dispatchEvent(
+            new StorageEvent('storage', { key: KEY, newValue: doc('T2', [line('d-5')]) }),
+        );
+        expect(signal!.aborted).toBe(true);
+        expect(lastApplied(a)).toEqual([line('d-5')]);
+        resolve({ basis: 'T2', items: [SEGMENT] });
+        await flush();
+        expect(a.apply).toHaveBeenCalledTimes(1);
+        expect(setItem).not.toHaveBeenCalled();
+    });
+
+    it('a failed backup leaves the main key untouched', () => {
+        setup({ [KEY]: '{' });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        // Lần `setItem` đầu là của khoá sao lưu.
+        setItem.mockImplementationOnce(() => {
+            throw new DOMException('full', 'QuotaExceededError');
+        });
+        docs.publish('FPT', [line('d-1')], a);
+        expect(setItem.mock.calls[0]![0]).toBe(BACKUP);
+        expect(notify).toHaveBeenCalledWith('drawing.notSaved');
+        expect(storage.getItem(KEY)).toBe('{');
+        // Sao lưu vẫn chờ: lần ghi sau làm đủ cả hai.
+        docs.publish('FPT', [line('d-2')], a);
+        expect(storage.getItem(BACKUP)).toBe('{');
+        expect(stored().drawings).toEqual([line('d-2')]);
     });
 
     it("another tab's write reaches the sinks", async () => {
@@ -343,6 +459,16 @@ describe('createDrawingDocs', () => {
         expect(fetchAdjustments).toHaveBeenCalledWith('FPT', 'T0', expect.any(AbortSignal));
         expect(lastApplied(a)).toEqual([line('d-2', 95)]);
 
+        // Bản y hệt thì không `apply` lại: ô giữ lịch sử hoàn tác.
+        fire(storage.getItem(KEY));
+        // `sessionStorage` không phải tài liệu dùng chung.
+        window.dispatchEvent(
+            new StorageEvent('storage', {
+                key: KEY,
+                newValue: doc('T2', [line('d-7')]),
+                storageArea: window.sessionStorage,
+            }),
+        );
         // Khoá khác không liên quan.
         window.dispatchEvent(
             new StorageEvent('storage', { key: 'merix.drawingsBackup.FPT', newValue: '{' }),
