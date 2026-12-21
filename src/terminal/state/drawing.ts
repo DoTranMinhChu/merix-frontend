@@ -58,6 +58,8 @@ export interface DrawingView {
     /** Công cụ dùng gần nhất của mỗi nhóm (`ToolGroup.id`), cho nút nhóm trên thanh công cụ. */
     readonly lastInGroup: Record<string, DrawingKind>;
     readonly clipboardSize: number;
+    /** Hình đang mở bảng thuộc tính (nút bánh răng, mục "Thuộc tính" của menu); null là đóng. */
+    readonly propertiesId: string | null;
 }
 
 export interface DrawingActions {
@@ -97,6 +99,8 @@ export interface DrawingActions {
     activateOn(slot: number): void;
     /** true khi đã làm gì đó (để `preventDefault`). */
     run(command: DrawingCommand): boolean;
+    /** Mở bảng thuộc tính của hình `id`, hay đóng với null (bảng nạp chậm đọc `view.propertiesId`). */
+    openProperties(id: string | null): void;
 }
 
 export interface DrawingStore {
@@ -151,6 +155,7 @@ export function createDrawingStore(deps: {
         favourites: loadFavourites(deps.storage),
         lastInGroup: {},
         clipboardSize: 0,
+        propertiesId: null,
     });
 
     const entry = () => cells.get(ws.activeSlot);
@@ -347,6 +352,7 @@ export function createDrawingStore(deps: {
             applyTool();
             schedule();
         },
+        openProperties: (id) => setView('propertiesId', id),
         run(command) {
             if (typeof command === 'object') {
                 if (!editable()) return false;

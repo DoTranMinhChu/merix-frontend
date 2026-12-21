@@ -1,0 +1,217 @@
+/**
+ * Menu chuột phải trên vùng vẽ của một ô. Dựa trên broker_intelligence
+ * `components/DrawingContextMenu.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, chỉ giữ các mục của
+ * 1c (bỏ cảnh báo, phát lại, khối lượng, cài đặt biểu đồ, gợi ý phím), thêm nhóm lại, bỏ nhóm và
+ * dán; mọi mục sửa hình đi qua `actions` của store (kiểm `ready`). Trục giá và trục thời gian để 1e.
+ *
+ * Mỗi lúc một menu (sự kiện `merix:menu-open`, như `MenuButton`); mũi tên đi giữa các mục, Esc và
+ * bấm ra ngoài đóng, đóng khi tiêu điểm đang trong menu thì trả về khung biểu đồ. Kẹp trong khung
+ * nhìn.
+ */
+import { createEffect, createSignal, For, onCleanup, Show, type JSX } from 'solid-js';
+import { Portal } from 'solid-js/web';
+import type { DrawingPatch } from '@merix/chart';
+import type { ChartCell } from '../../chartCell';
+import type { TerminalKey, TerminalT } from '../../i18n';
+import type { DrawingStore } from '../../state/drawing';
+
+const OPEN_EVENT = 'merix:menu-open';
+/** Khoảng chừa với mép khung nhìn. */
+const MARGIN = 8;
+
+interface Item {
+    readonly key: TerminalKey;
+    readonly run: () => void;
+    readonly disabled?: boolean;
+}
+
+export interface ContextMenuProps {
+    store: DrawingStore;
+    cell: ChartCell;
+    /** Khung biểu đồ của ô: toạ độ của sự kiện tính theo nó, đóng menu thì tiêu điểm về đó. */
+    host: HTMLElement;
+    t: TerminalT;
+}
+
+export function ContextMenu(props: ContextMenuProps): JSX.Element {
+    const act = props.store.actions;
+    // Chụp lúc mở: menu sống ngắn, các mục đọc engine ngay khi engine vừa chọn hình.
+    const [at, setAt] = createSignal<{ x: number; y: number; sections: Item[][] } | null>(null);
+    let menu: HTMLDivElement | undefined;
+
+    function drawingItems(id: string): Item[][] {
+        const d = props.cell.chart.drawings();
+        const drawing = d.get(id)!;
+        const selected = [...d.selectedIds()];
+        // Engine giữ lựa chọn có hình được bấm phải: nhiều hình rời nhau (hay nhiều nhóm) thì nhóm được.
+        const groups = new Set(selected.map((x) => d.get(x)?.groupId ?? x));
+        const each = (patch: DrawingPatch) => {
+            for (const x of selected) act.update(x, patch);
+        };
+        return [
+            [
+                { key: 'menu.properties', run: () => act.openProperties(id) },
+                { key: 'drawing.duplicate', run: () => act.duplicate(id) },
+                { key: 'menu.copy', run: () => void act.copy() },
+            ],
+            [
+                { key: 'menu.bringToFront', run: () => act.bringToFront(id) },
+                { key: 'menu.sendToBack', run: () => act.sendToBack(id) },
+            ],
+            [
+                ...(selected.length >= 2 && groups.size > 1
+                    ? [{ key: 'menu.group', run: () => act.group(selected) } as const]
+                    : []),
+                ...(drawing.groupId !== undefined
+                    ? [{ key: 'menu.ungroup', run: () => act.ungroup(id) } as const]
+                    : []),
+            ],
+            [
+                {
+                    key: drawing.locked ? 'drawing.unlock' : 'drawing.lock',
+                    run: () => each({ locked: !drawing.locked }),
+                },
+                {
+                    key: drawing.visible ? 'drawing.hide' : 'drawing.show',
+                    run: () => each({ visible: !drawing.visible }),
+                },
+            ],
+            // Engine bỏ qua hình khoá khi xoá phần đang chọn (cả nhóm).
+            [{ key: 'drawing.delete', run: () => act.deleteSelected(), disabled: drawing.locked }],
+        ];
+    }
+
+    const emptyItems = (): Item[][] => [
+        [
+            ...(props.store.view.clipboardSize > 0
+                ? [{ key: 'menu.paste', run: () => void act.paste() } as const]
+                : []),
+            { key: 'menu.resetView', run: () => props.cell.chart.resetViewport() },
+        ],
+        [{ key: 'tool.clear', run: () => act.clearAll() }],
+    ];
+
+    onCleanup(
+        props.cell.chart.subscribeContextMenu((e) => {
+            if (e.region !== 'plot') return;
+            // Các menu khác (và menu này nếu đang mở) đóng trước.
+            document.dispatchEvent(new CustomEvent(OPEN_EVENT));
+            const id = e.drawingId;
+            const r = props.host.getBoundingClientRect();
+            setAt({
+                x: r.left + e.x,
+                y: r.top + e.y,
+                sections:
+                    id !== null && props.cell.chart.drawings().get(id)
+                        ? drawingItems(id)
+                        : emptyItems(),
+            });
+        }),
+    );
+
+    const close = (): void => {
+        const refocus = menu?.contains(document.activeElement) === true;
+        setAt(null);
+        if (refocus) props.host.focus();
+    };
+    const items = () =>
+        [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].filter(
+            (el) => !el.disabled,
+        );
+
+    createEffect(() => {
+        const a = at();
+        if (!a || !menu) return;
+        const m = menu.getBoundingClientRect();
+        menu.style.left = `${Math.max(MARGIN, Math.min(a.x, window.innerWidth - m.width - MARGIN))}px`;
+        menu.style.top = `${Math.max(MARGIN, Math.min(a.y, window.innerHeight - m.height - MARGIN))}px`;
+        items()[0]?.focus();
+        const onEscape = (event: KeyboardEvent): void => {
+            if (event.key !== 'Escape') return;
+            // Esc chỉ đóng menu: hình vẫn được chọn, engine và ngăn kéo không nhận.
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            close();
+        };
+        const onOutside = (event: Event): void => {
+            if (menu?.contains(event.target as Node) !== true) close();
+        };
+        const onScroll = (event: Event): void => {
+            if (menu?.contains(event.target as Node) !== true) close();
+        };
+        document.addEventListener('keydown', onEscape, true);
+        document.addEventListener('pointerdown', onOutside);
+        document.addEventListener(OPEN_EVENT, close);
+        document.addEventListener('scroll', onScroll, true);
+        window.addEventListener('resize', close);
+        onCleanup(() => {
+            document.removeEventListener('keydown', onEscape, true);
+            document.removeEventListener('pointerdown', onOutside);
+            document.removeEventListener(OPEN_EVENT, close);
+            document.removeEventListener('scroll', onScroll, true);
+            window.removeEventListener('resize', close);
+        });
+    });
+
+    const onKey = (event: KeyboardEvent): void => {
+        const list = items();
+        const i = list.indexOf(document.activeElement as HTMLButtonElement);
+        const next =
+            event.key === 'ArrowDown'
+                ? (i + 1) % list.length
+                : event.key === 'ArrowUp'
+                  ? (i - 1 + list.length) % list.length
+                  : event.key === 'Home'
+                    ? 0
+                    : event.key === 'End'
+                      ? list.length - 1
+                      : null;
+        if (next === null || list.length === 0) return;
+        event.preventDefault();
+        list[next]!.focus();
+    };
+
+    return (
+        <Show when={at()}>
+            {(a) => (
+                <Portal mount={(document.fullscreenElement as HTMLElement | null) ?? document.body}>
+                    <div
+                        ref={(el) => (menu = el)}
+                        class="tool-flyout menu"
+                        role="menu"
+                        aria-label={props.t('menu.label')}
+                        style={{ position: 'fixed', left: `${a().x}px`, top: `${a().y}px` }}
+                        onKeyDown={onKey}
+                        onContextMenu={(e) => e.preventDefault()}
+                    >
+                        <For each={a().sections.filter((s) => s.length > 0)}>
+                            {(section, i) => (
+                                <>
+                                    <Show when={i() > 0}>
+                                        <div class="menu-separator" role="separator" />
+                                    </Show>
+                                    <For each={section}>
+                                        {(item) => (
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                class="flyout-item"
+                                                disabled={item.disabled}
+                                                onClick={() => {
+                                                    item.run();
+                                                    close();
+                                                }}
+                                            >
+                                                {props.t(item.key)}
+                                            </button>
+                                        )}
+                                    </For>
+                                </>
+                            )}
+                        </For>
+                    </div>
+                </Portal>
+            )}
+        </Show>
+    );
+}

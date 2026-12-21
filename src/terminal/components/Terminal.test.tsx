@@ -45,6 +45,7 @@ vi.mock('../chartCell', async () => {
                     drawings: () => drawings,
                     setCrosshairStyle() {},
                     subscribeMeasure: () => () => {},
+                    subscribeContextMenu: () => () => {},
                 },
                 setState: cell.setState,
                 destroy: cell.destroy,

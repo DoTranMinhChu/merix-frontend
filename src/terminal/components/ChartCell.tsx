@@ -4,7 +4,8 @@
  * broker_intelligence `components/ChartPanel.tsx` (`750b1eb`), chỉ phần 1b; phần engine nằm trong
  * `chartCell.ts`. Con trỏ và khoảng thời gian liên kết đi qua `ChartLink`, theo thời gian nến.
  * Phần vẽ: ô đăng ký engine vào store vẽ, bấm lên ô khác thì công cụ sang ô đó trước engine, tẩy xoá
- * hình dưới chỗ bấm, kết quả đo và nút "Xong · Huỷ" của đường nhiều điểm hiện trên ô đang chọn.
+ * hình dưới chỗ bấm, kết quả đo và nút "Xong · Huỷ" của đường nhiều điểm hiện trên ô đang chọn. Ô
+ * đang chọn còn có thanh chọn nhanh và ô sửa chữ tại chỗ; mỗi ô có menu chuột phải của mình.
  */
 import { createEffect, createSignal, onCleanup, onMount, Show, type JSX } from 'solid-js';
 import { isStrokeKind, isVariableAnchorKind } from '@merix/chart';
@@ -25,8 +26,11 @@ import type { DrawingStore } from '../state/drawing';
 import type { WorkspaceActions } from '../state/workspace';
 import type { ChartLink } from '../workspace/link';
 import type { ChartSlot, RangeId, SyncState } from '../workspace/storage';
+import { ContextMenu } from './drawing/ContextMenu';
 import { DonePill } from './drawing/DonePill';
 import { MeasureReadout } from './drawing/MeasureReadout';
+import { NoteEditor, watchTextEdits } from './drawing/NoteEditor';
+import { SelectionToolbar } from './drawing/SelectionToolbar';
 import { Legend } from './Legend';
 import { RangeBar } from './RangeBar';
 
@@ -72,6 +76,12 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     let host: HTMLDivElement | undefined;
     let section: HTMLElement | undefined;
     let cell: Cell | undefined;
+    // Ô đã gắn engine (cho thanh chọn nhanh, ô sửa chữ, menu) và hình chữ đang sửa tại chỗ.
+    const [mounted, setMounted] = createSignal<Cell>();
+    const [editing, setEditing] = createSignal<string | null>(null);
+    createEffect(() => {
+        if (!props.active) setEditing(null);
+    });
     let prev = snapshot(props.slot);
     const store = props.drawing;
 
@@ -81,6 +91,13 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         const drawn = props.docs ? bindCellDrawings(c, props.docs) : null;
         drawn?.setSymbol(prev.symbol);
         const unregister = store && drawn ? store.register(props.index, c, drawn) : undefined;
+        // Hình chữ vừa đặt hay được nhấn đúp: hỏi chữ ngay tại hình, khi tài liệu sửa được.
+        const offText = unregister
+            ? watchTextEdits(c.chart.drawings(), host!, (id) => {
+                  if (props.active && store!.view.docState === 'ready') setEditing(id);
+              })
+            : undefined;
+        setMounted(c);
 
         // Pha capture của ô, trước engine (lắng nghe trên khung biểu đồ): công cụ sang ô này trước
         // lần bấm, và tẩy xoá hình dưới con trỏ mà engine không bắt đầu kéo nó.
@@ -186,6 +203,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         onCleanup(() => {
             for (const off of offs) off();
             section!.removeEventListener('pointerdown', onPress, true);
+            offText?.();
             unregister?.();
             drawn?.destroy();
             c.destroy();
@@ -239,6 +257,38 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     onDone={() => store!.actions.finish()}
                     onCancel={() => store!.actions.cancel()}
                 />
+            </Show>
+            <Show when={store && mounted()}>
+                {(c) => (
+                    <>
+                        <Show when={props.active}>
+                            <Show
+                                when={editing()}
+                                fallback={
+                                    <SelectionToolbar
+                                        store={store!}
+                                        cell={c()}
+                                        host={host!}
+                                        t={tt}
+                                        locale={props.locale}
+                                    />
+                                }
+                            >
+                                {(id) => (
+                                    <NoteEditor
+                                        store={store!}
+                                        cell={c()}
+                                        host={host!}
+                                        id={id()}
+                                        t={tt}
+                                        onDone={() => setEditing(null)}
+                                    />
+                                )}
+                            </Show>
+                        </Show>
+                        <ContextMenu store={store!} cell={c()} host={host!} t={tt} />
+                    </>
+                )}
             </Show>
             <Show when={props.active && store?.view.measure}>
                 {(m) => <MeasureReadout measure={m()} locale={props.locale} />}

@@ -3074,8 +3074,10 @@ class Chart implements IChart {
         // Không tương tác thì là menu của biểu đồ trơn: không chọn, không báo hình nào.
         const drawingId = this.#drawingsInteractive ? this.#drawingAt(point) : null;
         // Select first: a menu that acts on something other than what was
-        // right-clicked is worse than no menu.
-        if (this.#drawingsInteractive) this.#drawingStore.select(drawingId);
+        // right-clicked is worse than no menu. Một lựa chọn đã có hình ấy thì giữ nguyên, để menu
+        // nhóm được các hình đang chọn.
+        const kept = drawingId !== null && this.#drawingStore.selectedIds().includes(drawingId);
+        if (this.#drawingsInteractive && !kept) this.#drawingStore.select(drawingId);
         const region = this.#regionAt(point);
         for (const listener of this.#contextMenuListeners) {
             listener({ x: point.x, y: point.y, drawingId, region });

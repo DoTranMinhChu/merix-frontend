@@ -1,7 +1,8 @@
 /*
- * Phần vẽ: thanh công cụ trái, bảng con của nó, kết quả đo và nút xong. Từ các mục "drawing rail",
- * "drawing rail, grouped" và "drawing-done-pill" của broker_intelligence `styles.css` (`750b1eb`),
- * đổi biến sang token MERIX, bỏ chủ đề sáng. Rail rộng 40px (BI 48px).
+ * Phần vẽ: thanh công cụ trái, bảng con của nó, kết quả đo, nút xong, thanh chọn nhanh và ô sửa
+ * chữ. Từ các mục "drawing rail", "drawing rail, grouped", "drawing-done-pill", "selection-toolbar"
+ * và "note-editor" của broker_intelligence `styles.css` (`750b1eb`), đổi biến sang token MERIX, bỏ
+ * chủ đề sáng. Rail rộng 40px (BI 48px).
  */
 
 /* ------------------------------------------------------- the rail */
@@ -250,4 +251,132 @@
     background: var(--color-accent);
     /* Chữ tối trên nền nhấn (~5,8:1, đạt AA), như liên kết bỏ qua của `global.css`. */
     color: var(--color-surface);
+}
+
+/* ------------------------------------------------- selection toolbar */
+
+/* Thanh chọn nhanh: đặt trong ô, trên hình đang chọn ("selection toolbar" của BI). */
+.selection-toolbar {
+    position: absolute;
+    z-index: 8;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 7px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+}
+
+.selection-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 26px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 5px;
+    color: var(--color-ink);
+    cursor: pointer;
+}
+
+.selection-button:hover:enabled {
+    background: var(--color-line);
+}
+
+.selection-button[aria-pressed='true'] {
+    color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+.selection-button.danger {
+    color: var(--color-notup);
+}
+
+.selection-button:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
+.selection-swatch {
+    width: 14px;
+    height: 14px;
+    border: 1px solid var(--color-muted);
+    border-radius: 3px;
+}
+
+.selection-rule {
+    flex: none;
+    width: 16px;
+    background: currentcolor;
+    border-radius: 1px;
+}
+
+.selection-dash {
+    flex: none;
+    width: 16px;
+    height: 0;
+    border-top: 2px solid currentcolor;
+}
+
+.selection-dash.dashed {
+    border-top-style: dashed;
+}
+
+.selection-dash.dotted {
+    border-top-style: dotted;
+}
+
+.selection-divider {
+    width: 1px;
+    height: 16px;
+    margin: 0 2px;
+    background: var(--color-line);
+}
+
+/* Tám màu trong bảng con của nút màu: lưới 4 × 2. */
+.swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 28px);
+    gap: 6px;
+    padding: 4px 12px;
+}
+
+.swatch {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--color-line);
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.swatch[aria-checked='true'] {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+}
+
+.swatch:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+}
+
+/* Chữ của hình ghi chú gõ tại hình (K-90); chữ màu ink cho đủ tương phản, không theo màu hình. */
+.note-editor {
+    position: absolute;
+    z-index: 8;
+    min-width: 140px;
+    padding: 0 4px;
+    background: var(--color-panel);
+    border: 1px solid var(--color-accent);
+    border-radius: 3px;
+    color: var(--color-ink);
+    font-family: inherit;
+    line-height: 1.3;
+    resize: none;
+    outline: none;
+    field-sizing: content;
 }

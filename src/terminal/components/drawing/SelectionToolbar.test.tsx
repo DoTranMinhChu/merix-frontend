@@ -1,0 +1,258 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import type { Drawing } from '@merix/chart';
+import type { ChartCell } from '../../chartCell';
+import type { CellDrawings } from '../../drawings/bind';
+import { fakeDrawings } from '../../drawings/fakeDrawings';
+import { drawingCommandFor } from '../../drawings/keys';
+import { terminalT } from '../../i18n';
+import { createDrawingStore } from '../../state/drawing';
+import { createNotices } from '../../state/notices';
+import { createWorkspaceStore } from '../../state/workspace';
+import { DEFAULT_WORKSPACE } from '../../workspace/storage';
+import { NoteEditor, watchTextEdits } from './NoteEditor';
+import { SelectionToolbar } from './SelectionToolbar';
+
+const t = terminalT('vi');
+const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+
+afterEach(cleanup);
+
+const shape = (id: string, extra: Partial<Drawing> = {}): Drawing => ({
+    id,
+    kind: 'trendline',
+    anchors: [
+        { time: 1, price: 10 },
+        { time: 2, price: 11 },
+    ],
+    style: {
+        color: '#60A5FA',
+        lineWidth: 1,
+        lineStyle: 'solid',
+        opacity: 1,
+        fill: false,
+        fontSize: 12,
+    },
+    locked: false,
+    visible: true,
+    ...extra,
+});
+
+/** Một ô sẵn sàng; `ui` dựng thành phần cần kiểm trên store và ô ấy. */
+function setup(
+    initial: readonly Drawing[],
+    ui: (s: ReturnType<typeof createDrawingStore>, cell: ChartCell, host: HTMLElement) => unknown,
+) {
+    const drawings = fakeDrawings(initial);
+    drawings.bounds = () => ({ x: 100, y: 200, width: 80, height: 40 });
+    drawings.points = () => [{ x: 100, y: 200 }];
+    const binding: CellDrawings = {
+        state: () => 'ready',
+        onState: () => () => {},
+        setSymbol: () => {},
+        flush: () => {},
+        destroy: () => {},
+    };
+    const cell = {
+        chart: {
+            drawings: () => drawings,
+            setCrosshairStyle: vi.fn(),
+            subscribeMeasure: () => () => {},
+        },
+    } as unknown as ChartCell;
+    const host = document.createElement('div');
+    document.body.append(host);
+    let store!: ReturnType<typeof createDrawingStore>;
+    render(() => {
+        const workspace = createWorkspaceStore({
+            initial: structuredClone(DEFAULT_WORKSPACE),
+            storage: null,
+            locale: 'vi',
+        });
+        store = createDrawingStore({ workspace, storage: null, notices: createNotices() });
+        store.register(0, cell, binding);
+        return ui(store, cell, host) as never;
+    });
+    return { store, drawings, host };
+}
+
+const toolbar = (initial: readonly Drawing[]) =>
+    setup(initial, (store, cell, host) => (
+        <SelectionToolbar store={store} cell={cell} host={host} t={t} locale="vi" />
+    ));
+const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
+
+describe('SelectionToolbar', () => {
+    it('shows for one selection', async () => {
+        const { store } = toolbar([shape('a'), shape('b')]);
+        store.actions.select('a', 'replace');
+        await settle();
+        expect(screen.getByRole('toolbar', { name: t('drawing.properties') })).toBeTruthy();
+        // Hai hình rời nhau: không phải một hình, cũng không phải một nhóm.
+        store.actions.select('b', 'toggle');
+        await settle();
+        expect(screen.queryByRole('toolbar')).toBeNull();
+    });
+
+    it('hidden for none', async () => {
+        toolbar([shape('a')]);
+        await settle();
+        expect(screen.queryByRole('toolbar')).toBeNull();
+    });
+
+    it('shows for one group and edits every member', async () => {
+        const { store, drawings } = toolbar([
+            shape('a', { groupId: 'g-1' }),
+            shape('b', { groupId: 'g-1' }),
+        ]);
+        store.actions.select('a', 'replace');
+        store.actions.select('b', 'toggle');
+        await settle();
+        fireEvent.click(button(t('drawing.lock')));
+        expect(drawings.all().map((d) => d.locked)).toEqual([true, true]);
+    });
+
+    it('colour click updates the drawing', async () => {
+        const { store, drawings } = toolbar([shape('a')]);
+        store.actions.select('a', 'replace');
+        await settle();
+        fireEvent.click(button(t('style.colour')));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: '#EF4444' }));
+        expect(drawings.get('a')!.style.color).toBe('#EF4444');
+        expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('width and style', async () => {
+        const { store, drawings } = toolbar([shape('a')]);
+        store.actions.select('a', 'replace');
+        await settle();
+        fireEvent.click(button(t('style.width')));
+        const widths = screen
+            .getAllByRole('menuitemradio')
+            .map((el) => el.getAttribute('aria-label'));
+        expect(widths).toEqual(['1', '1,5', '2', '3', '4']);
+        fireEvent.click(screen.getByRole('menuitemradio', { name: '3' }));
+        expect(drawings.get('a')!.style.lineWidth).toBe(3);
+        fireEvent.click(button(t('style.lineStyle')));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: t('style.dashed') }));
+        expect(drawings.get('a')!.style.lineStyle).toBe('dashed');
+    });
+
+    it('lock and delete', async () => {
+        const { store, drawings } = toolbar([shape('a')]);
+        store.actions.select('a', 'replace');
+        await settle();
+        fireEvent.click(button(t('drawing.lock')));
+        expect(drawings.get('a')!.locked).toBe(true);
+        await settle();
+        // Hình khoá: không đổi màu, không xoá; nút khoá sáng (một tên, trạng thái ở `aria-pressed`).
+        expect(button(t('drawing.delete')).disabled).toBe(true);
+        expect(button(t('style.colour')).disabled).toBe(true);
+        expect(button(t('drawing.lock')).getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(button(t('drawing.lock')));
+        await settle();
+        fireEvent.click(button(t('drawing.delete')));
+        expect(drawings.get('a')).toBeUndefined();
+    });
+
+    it('gear opens the properties of the selection', async () => {
+        const { store } = toolbar([shape('a')]);
+        store.actions.select('a', 'replace');
+        await settle();
+        expect(store.view.propertiesId).toBeNull();
+        fireEvent.click(button(t('menu.properties')));
+        expect(store.view.propertiesId).toBe('a');
+    });
+});
+
+describe('NoteEditor', () => {
+    const note = (text?: string) => shape('n', { kind: 'text', text });
+
+    function editor(initial: readonly Drawing[], onDone = vi.fn()) {
+        const r = setup(initial, (store, cell, host) => (
+            <NoteEditor store={store} cell={cell} host={host} id="n" t={t} onDone={onDone} />
+        ));
+        const field = screen.getByRole('textbox', { name: t('drawing.noteText') });
+        return { ...r, field: field as HTMLTextAreaElement, onDone };
+    }
+
+    it('Enter saves, Escape cancels', () => {
+        const a = editor([note('cũ')]);
+        expect(document.activeElement).toBe(a.field);
+        expect(a.field.value).toBe('cũ');
+        a.field.value = 'mới';
+        fireEvent.input(a.field);
+        // Shift+Enter xuống dòng, không lưu.
+        fireEvent.keyDown(a.field, { key: 'Enter', shiftKey: true });
+        expect(a.drawings.get('n')!.text).toBe('cũ');
+        fireEvent.keyDown(a.field, { key: 'Enter' });
+        expect(a.drawings.get('n')!.text).toBe('mới');
+        expect(a.onDone).toHaveBeenCalledTimes(1);
+        cleanup();
+
+        const b = editor([note('cũ')]);
+        b.field.value = 'bỏ';
+        fireEvent.input(b.field);
+        fireEvent.keyDown(b.field, { key: 'Escape' });
+        fireEvent.blur(b.field);
+        expect(b.drawings.get('n')!.text).toBe('cũ');
+        expect(b.onDone).toHaveBeenCalledTimes(1);
+    });
+
+    it('an empty new text note goes again', () => {
+        const { field, drawings } = editor([note()]);
+        fireEvent.keyDown(field, { key: 'Escape' });
+        expect(drawings.get('n')).toBeUndefined();
+    });
+
+    it('Ctrl+Z inside the editor does not undo the chart', () => {
+        const { field, drawings, store } = editor([note('cũ')]);
+        drawings.edit(shape('x'));
+        // Như listener phím của Terminal.
+        const onKey = (e: KeyboardEvent) => {
+            const c = drawingCommandFor(e);
+            if (c !== null && store.actions.run(c)) e.preventDefault();
+        };
+        document.addEventListener('keydown', onKey);
+        try {
+            const ev = fireEvent.keyDown(field, { key: 'z', ctrlKey: true });
+            expect(ev).toBe(true);
+            expect(drawings.get('x')).toBeDefined();
+            expect(drawings.canUndo()).toBe(true);
+        } finally {
+            document.removeEventListener('keydown', onKey);
+        }
+    });
+
+    it('a new empty text note asks for its text, a double-click on one too', () => {
+        const drawings = fakeDrawings([note('có chữ'), shape('L', { kind: 'text', locked: true })]);
+        const host = document.createElement('div');
+        const open = vi.fn();
+        const off = watchTextEdits(drawings, host, open);
+        // Như engine: thêm hình (một lần báo) rồi chọn nó (lần báo sau).
+        const place = (d: Drawing) => {
+            drawings.edit(d);
+            drawings.select(d.id);
+        };
+        place(shape('a'));
+        place(shape('m', { kind: 'note', text: 'đã có chữ' }));
+        expect(open).not.toHaveBeenCalled();
+        place(shape('t', { kind: 'callout' }));
+        expect(open).toHaveBeenCalledExactlyOnceWith('t');
+        // Chọn lại sau đó không mở nữa: chỉ lần vừa đặt.
+        drawings.select(null);
+        drawings.select('t');
+        expect(open).toHaveBeenCalledTimes(1);
+
+        drawings.drawingAt = () => 'L';
+        host.dispatchEvent(new MouseEvent('dblclick'));
+        expect(open).toHaveBeenCalledTimes(1);
+        drawings.drawingAt = () => 'n';
+        host.dispatchEvent(new MouseEvent('dblclick'));
+        expect(open).toHaveBeenLastCalledWith('n');
+        off();
+        host.dispatchEvent(new MouseEvent('dblclick'));
+        expect(open).toHaveBeenCalledTimes(2);
+    });
+});

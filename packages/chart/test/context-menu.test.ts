@@ -85,6 +85,25 @@ describe('context menu', () => {
         expect(chart.drawings().selectedId()).toBe(chart.drawings().all()[0]!.id);
     });
 
+    it('keeps a selection that already holds the drawing, so a menu can group it', () => {
+        drawTrendline();
+        const first = chart.drawings().all()[0]!.id;
+        chart.drawings().activate('trendline');
+        pointer('pointerdown', 300, 450);
+        pointer('pointermove', 500, 500);
+        pointer('pointerup', 500, 500);
+        const second = chart.drawings().all()[1]!.id;
+        chart.drawings().select(first);
+        chart.drawings().addToSelection(second);
+        const seen = vi.fn();
+        chart.subscribeContextMenu(seen);
+
+        rightClick(400, 300);
+
+        expect(seen.mock.calls[0]![0].drawingId).toBe(first);
+        expect(chart.drawings().selectedIds()).toEqual([first, second]);
+    });
+
     it('not interactive: a right-click on a drawing neither selects it nor reports it', () => {
         drawTrendline();
         chart.drawings().select(null);
