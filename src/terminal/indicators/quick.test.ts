@@ -1,7 +1,21 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createChart, type Bar } from '@merix/chart';
+import type { RunOutcome } from '@merix/formula';
 import { computeQuick, mountQuick } from './quick';
+
+// Bọc `run` để một test chèn được chẩn đoán vào kết quả; mặc định vẫn chạy thật.
+const extra = vi.hoisted(() => ({ diagnostics: null as RunOutcome['diagnostics'] | null }));
+vi.mock('@merix/formula', async (importOriginal) => {
+    const real = await importOriginal<typeof import('@merix/formula')>();
+    return {
+        ...real,
+        run: (...args: Parameters<typeof real.run>) => {
+            const out = real.run(...args);
+            return extra.diagnostics ? { ...out, diagnostics: extra.diagnostics } : out;
+        },
+    };
+});
 
 const DAY_MS = 86_400_000;
 
@@ -28,7 +42,7 @@ function recordingCtx(calls: string[]): CanvasRenderingContext2D {
             if (typeof prop === 'symbol' || prop === 'then') return undefined;
             if (prop in target) return target[prop];
             if (prop === 'measureText') return (text: string) => ({ width: text.length * 7 });
-            return (..._args: unknown[]) => calls.push(String(prop));
+            return (...args: unknown[]) => calls.push(`${String(prop)}(${args.join(',')})`);
         },
         set(target, prop, value) {
             if (typeof prop === 'string') target[prop] = value;
@@ -56,7 +70,7 @@ function makeChart() {
     const draw = (): string[] => {
         calls.length = 0;
         for (const cb of frames.splice(0)) cb(0);
-        return calls.filter((call) => call !== 'clearRect');
+        return calls.filter((call) => !call.startsWith('clearRect('));
     };
     return { chart, draw };
 }
@@ -93,6 +107,42 @@ describe('mountQuick', () => {
 
         mounted.remove();
         expect(draw()).toEqual(before);
+    });
+
+    it('update(bars) tính lại với nến mới', () => {
+        const bars = closes1to30();
+        const { chart, draw } = makeChart();
+        chart.addCandlestickSeries().setData(bars);
+        const mounted = mountQuick(chart, 'ma20', bars);
+        const original = draw();
+
+        // Giá giảm dần thì MA20 đổi hướng: các điểm đường phải khác.
+        mounted.update(bars.map((b, i) => ({ ...b, close: 30 - i })));
+        expect(draw()).not.toEqual(original);
+
+        mounted.update(bars);
+        expect(draw()).toEqual(original);
+    });
+
+    it('kết quả có chẩn đoán thì console.warn', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        extra.diagnostics = [
+            {
+                code: 'E_TEST',
+                severity: 'error',
+                message: 'boom',
+                start: { line: 1, column: 1 },
+                end: { line: 1, column: 2 },
+            } as RunOutcome['diagnostics'][number],
+        ];
+        try {
+            computeQuick('ma20', closes1to30());
+            expect(warn).toHaveBeenCalledOnce();
+            expect(String(warn.mock.calls[0]![0])).toContain('ma20');
+        } finally {
+            extra.diagnostics = null;
+            warn.mockRestore();
+        }
     });
 
     it('RSI nằm ở pane riêng và remove() gỡ pane đó', () => {

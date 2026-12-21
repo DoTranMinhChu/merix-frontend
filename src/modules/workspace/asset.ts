@@ -1,16 +1,13 @@
 import type { AssetLevel, HorizonForecast } from '@core/api/types';
-import {
-    readWatchlist,
-    type MarketSeries,
-    type MarketSnapshot,
-    type PricePoint,
-} from '@core/api/market';
+import { readWatchlist, type MarketSnapshot } from '@core/api/market';
 import { DEFAULT_HORIZON } from '@core/api/target';
 import type { BoardQuote } from '@core/api/board';
 import { getData, toast } from './charts';
 import { clientTranslations } from '@core/i18n';
 import { focusRow, forecastSummaryHtml, reliabilityPanelHtml } from './probabilityView';
-import { mountPriceChart, toChartBars } from './candles';
+import { mountPriceChart } from './candles';
+import { ASSET_CHART_KEY, readAssetChartState } from '../../terminal/assetChart';
+import type { QuickId } from '../../terminal/indicators/quick';
 import { watchRowsHtml } from './boardView';
 
 const t = clientTranslations();
@@ -52,49 +49,52 @@ if (root) {
         level: AssetLevel;
         ref: number | null;
         limits: BoardQuote['limits'];
-        prices: PricePoint[];
     };
-    // Biểu đồ chỉ được chạm qua `mountPriceChart` / `toChartBars` (ranh giới để thay engine).
+    // Biểu đồ chỉ được chạm qua `mountPriceChart` (ranh giới với engine) và `setState`.
     const body = root.querySelector<HTMLElement>('#candle-body');
-    const status = root.querySelector<HTMLElement>('#candle-status');
-    const chart =
-        body && initial.prices.length
-            ? mountPriceChart(body, toChartBars(initial.prices), {
-                  ref: initial.ref,
-                  level: initial.level,
-                  limits: initial.limits,
-              })
-            : null;
-    let controller: AbortController | undefined;
-    root.querySelectorAll<HTMLButtonElement>('[data-period]').forEach((button) =>
-        button.addEventListener('click', async () => {
-            if (!chart) return;
-            controller?.abort();
-            const current = new AbortController();
-            controller = current;
-            root.querySelectorAll('[data-period]').forEach((b) =>
-                b.setAttribute('aria-pressed', String(b === button)),
-            );
-            if (status) status.textContent = t('load.priceShort');
-            try {
-                const series = await getData<MarketSeries>(
-                    'series',
-                    { symbol: initial.symbol, limit: button.dataset.period! },
-                    current.signal,
-                );
-                if (current.signal.aborted) return;
-                chart.update(toChartBars(series.prices));
-                if (status) status.textContent = '';
-            } catch (error) {
-                if (current.signal.aborted) return;
-                // Giữ nút đang bấm thì không được để biểu đồ cũ trông như khoảng mới.
-                chart.update([]);
-                if (status)
-                    status.textContent =
-                        error instanceof Error ? error.message : t('load.failedPrices');
-            }
-        }),
-    );
+    if (body) {
+        const chart = mountPriceChart(body, {
+            ...initial,
+            locale: t.locale,
+            initial: null,
+            status: root.querySelector<HTMLElement>('#candle-status'),
+        });
+        let state = readAssetChartState(null);
+        try {
+            state = readAssetChartState(localStorage.getItem(ASSET_CHART_KEY));
+        } catch {}
+        // Nhóm nút một lựa chọn: bấm hay mũi tên trái/phải (vòng quanh) như nút chọn sàn.
+        for (const group of root.querySelectorAll<HTMLElement>('[data-chart]')) {
+            const key = group.dataset.chart as 'timeframe' | 'seriesType' | 'range';
+            const buttons = [...group.querySelectorAll<HTMLButtonElement>('button')];
+            const select = (button: HTMLButtonElement) => {
+                for (const b of buttons) b.setAttribute('aria-pressed', String(b === button));
+                void chart.setState({ [key]: button.dataset.value });
+            };
+            buttons.forEach((button, i) => {
+                button.setAttribute('aria-pressed', String(button.dataset.value === state[key]));
+                button.addEventListener('click', () => select(button));
+                button.addEventListener('keydown', (event) => {
+                    const step =
+                        event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+                    if (!step) return;
+                    event.preventDefault();
+                    const next = buttons[(i + step + buttons.length) % buttons.length];
+                    next.focus();
+                    select(next);
+                });
+            });
+        }
+        const boxes = [...root.querySelectorAll<HTMLInputElement>('input[data-quick]')];
+        for (const box of boxes) {
+            box.checked = state.quick.includes(box.dataset.quick as QuickId);
+            box.addEventListener('change', () => {
+                void chart.setState({
+                    quick: boxes.filter((b) => b.checked).map((b) => b.dataset.quick as QuickId),
+                });
+            });
+        }
+    }
     let saved: string[] = [];
     try {
         saved = readWatchlist(localStorage.getItem('merix-watchlist'));

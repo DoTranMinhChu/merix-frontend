@@ -1,0 +1,245 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { IChart } from '@merix/chart';
+import { aggregateBars } from '@merix/market';
+import type { ChartBarDto, ChartBars } from '@core/api/types';
+import { vi as viCatalog } from '@core/i18n/vi';
+import { toEngineBars } from './data/merixBars';
+import { mountAssetChart, readAssetChartState } from './assetChart';
+
+// happy-dom không có canvas thật: bọc `createChart` để cấp canvas giả, khung tay, kích thước cố
+// định, và theo dõi `addPriceLine` (engine không có hàm đọc lại đường giá).
+const made = vi.hoisted(() => ({ charts: [] as IChart[] }));
+vi.mock('@merix/chart', async (importOriginal) => {
+    const real = await importOriginal<typeof import('@merix/chart')>();
+    const ctx = () =>
+        new Proxy({} as Record<string, unknown>, {
+            get(target, prop) {
+                if (typeof prop === 'symbol' || prop === 'then') return undefined;
+                if (prop in target) return target[prop];
+                if (prop === 'measureText') return (text: string) => ({ width: text.length * 7 });
+                return () => {};
+            },
+            set(target, prop, value) {
+                if (typeof prop === 'string') target[prop] = value;
+                return true;
+            },
+        }) as unknown as CanvasRenderingContext2D;
+    return {
+        ...real,
+        createChart: (el: HTMLElement, opts: Parameters<typeof real.createChart>[1]) => {
+            const chart = real.createChart(el, {
+                ...opts,
+                autoSize: false,
+                width: 800,
+                height: 500,
+                requestFrame: () => 0,
+                cancelFrame: () => {},
+                contextFactory: ctx,
+            });
+            vi.spyOn(chart, 'addPriceLine');
+            made.charts.push(chart);
+            return chart;
+        },
+    };
+});
+
+/** 30 phiên liên tiếp (bỏ cuối tuần) từ thứ Hai 02/11/2026, giá theo đồng. */
+function dtos(): ChartBarDto[] {
+    const out: ChartBarDto[] = [];
+    for (let day = new Date(Date.UTC(2026, 10, 2)); out.length < 30;) {
+        if (day.getUTCDay() % 6 !== 0) {
+            const close = 47000 + out.length * 100;
+            out.push({
+                date: day.toISOString().slice(0, 10),
+                open: close - 50,
+                high: close + 200,
+                low: close - 200,
+                close,
+                volume: 1_000_000 + out.length,
+                value: null,
+                openRaw: close - 50,
+                highRaw: close + 200,
+                lowRaw: close - 200,
+                closeRaw: close,
+                ohlcFilled: false,
+            });
+        }
+        day = new Date(day.getTime() + 86_400_000);
+    }
+    return out;
+}
+
+function page(bars: ChartBarDto[], unit: 'VND' | 'POINT' = 'VND'): ChartBars {
+    return {
+        symbol: 'FPT',
+        level: unit === 'VND' ? 'STOCK' : 'MARKET',
+        exchange: 'HOSE',
+        unit,
+        priceBasis: null,
+        bars,
+        nextBefore: null,
+    };
+}
+
+let barsPage: ChartBars;
+
+beforeEach(() => {
+    made.charts.length = 0;
+    // Node 22+ có `localStorage` toàn cục riêng (rỗng khi thiếu --localstorage-file), che mất
+    // bản của happy-dom: cấp một kho trong bộ nhớ cho từng test.
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => void store.set(key, value),
+    });
+    barsPage = page(dtos());
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => {
+            const query = new URL(url, 'http://x').searchParams;
+            if (query.get('kind') === 'events') return Response.json({ items: [] });
+            // Như backend: chỉ trả phiên trước `before`, nên trang cũ hơn là rỗng.
+            const before = query.get('before');
+            return Response.json({
+                ...barsPage,
+                bars: barsPage.bars.filter((b) => before === null || b.date < before),
+            });
+        }),
+    );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const stockOpts = {
+    symbol: 'FPT',
+    level: 'STOCK' as const,
+    locale: 'vi' as const,
+    limits: { ceil: 51050, floor: 44450 },
+    ref: 47750,
+};
+
+const priceLines = (chart: IChart) =>
+    vi.mocked(chart.addPriceLine).mock.calls.map(([options]) => options);
+
+describe('readAssetChartState', () => {
+    const defaults = {
+        timeframe: '1D',
+        seriesType: 'candlestick',
+        range: '6M',
+        quick: ['volume', 'ma20'],
+    };
+
+    it('null, JSON hỏng: mặc định', () => {
+        expect(readAssetChartState(null)).toEqual(defaults);
+        expect(readAssetChartState('not json')).toEqual(defaults);
+    });
+
+    it('giá trị lạ trở về mặc định, giá trị đúng được giữ', () => {
+        expect(readAssetChartState('{"timeframe":"5m"}').timeframe).toBe('1D');
+        expect(
+            readAssetChartState('{"timeframe":"1M","range":"ALL","quick":["rsi14","x","rsi14"]}'),
+        ).toEqual({ ...defaults, timeframe: '1M', range: 'ALL', quick: ['rsi14'] });
+    });
+});
+
+describe('mountAssetChart', () => {
+    it('cổ phiếu: 30 nến, đường tham chiếu, trần, sàn theo nghìn đồng, có volume pane', () => {
+        const el = document.createElement('div');
+        mountAssetChart(el, { ...stockOpts, initial: toEngineBars(barsPage) });
+        const chart = made.charts[0]!;
+        expect(chart.bars()).toHaveLength(30);
+        expect(chart.bars()[0]!.close).toBe(47);
+        expect(chart.panes().map((p) => p.id)).toContain('volume');
+        expect(priceLines(chart)).toEqual([
+            expect.objectContaining({ price: 47.75, color: '#f2b705' }),
+            expect.objectContaining({ price: 51.05, color: '#c77dff' }),
+            expect.objectContaining({ price: 44.45, color: '#22c7e5' }),
+        ]);
+    });
+
+    it('setState({ timeframe: 1W }) cho nến tuần gộp và lưu trạng thái', async () => {
+        const el = document.createElement('div');
+        const initial = toEngineBars(barsPage);
+        const mounted = mountAssetChart(el, { ...stockOpts, initial });
+        await mounted.setState({ timeframe: '1W' });
+        const chart = made.charts[0]!;
+        expect(chart.bars()).toEqual(aggregateBars(initial, '1W'));
+        expect(JSON.parse(localStorage.getItem('merix.assetChart')!)).toMatchObject({
+            timeframe: '1W',
+        });
+    });
+
+    it('chỉ số: chỉ đường tham chiếu, giữ đơn vị điểm, không trần và sàn', () => {
+        barsPage = page(dtos(), 'POINT');
+        const el = document.createElement('div');
+        mountAssetChart(el, {
+            symbol: 'VNINDEX',
+            level: 'MARKET',
+            locale: 'en',
+            limits: null,
+            ref: 1648.63,
+            initial: toEngineBars(barsPage),
+        });
+        const chart = made.charts[0]!;
+        expect(chart.bars()[0]!.close).toBe(47000);
+        expect(priceLines(chart)).toEqual([
+            expect.objectContaining({ price: 1648.63, color: '#f2b705' }),
+        ]);
+    });
+
+    it('engine từ chối nến (trùng ngày): báo lỗi, không treo ở "đang tải"', async () => {
+        const [first] = dtos();
+        barsPage = page([first!, first!]);
+        const status = document.createElement('p');
+        await mountAssetChart(document.createElement('div'), {
+            ...stockOpts,
+            initial: null,
+            status,
+        }).setState({});
+        expect(status.textContent).toBe(viCatalog['error.UNKNOWN']);
+    });
+
+    it('không có phiên nào: dòng trạng thái nói chưa có dữ liệu giá', () => {
+        const status = document.createElement('p');
+        mountAssetChart(document.createElement('div'), { ...stockOpts, initial: [], status });
+        expect(status.textContent).toBe(viCatalog['chart.noPriceData']);
+    });
+
+    it('tải lần đầu từ mạng: đang tải rồi xoá dòng trạng thái; mã không có thì chưa có dữ liệu', async () => {
+        const status = document.createElement('p');
+        const mounted = mountAssetChart(document.createElement('div'), {
+            ...stockOpts,
+            initial: null,
+            status,
+        });
+        expect(status.textContent).toBe(viCatalog['load.priceShort']);
+        await mounted.setState({});
+        expect(status.textContent).toBe('');
+        expect(made.charts[0]!.bars()).toHaveLength(30);
+
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => Response.json({ code: 'NOT_FOUND' }, { status: 404 })),
+        );
+        const missing = document.createElement('p');
+        await mountAssetChart(document.createElement('div'), {
+            ...stockOpts,
+            symbol: 'XXX',
+            initial: null,
+            status: missing,
+        }).setState({});
+        expect(missing.textContent).toBe(viCatalog['chart.noPriceData']);
+
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => Response.json({ code: 'TIMEOUT' }, { status: 504 })),
+        );
+        const failed = document.createElement('p');
+        await mountAssetChart(document.createElement('div'), {
+            ...stockOpts,
+            initial: null,
+            status: failed,
+        }).setState({});
+        expect(failed.textContent).toBe(viCatalog['error.TIMEOUT']);
+    });
+});

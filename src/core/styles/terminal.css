@@ -484,102 +484,64 @@
 }
 
 /* Biểu đồ giãn theo ô lưới: hàng của nó cao bằng khung dự báo bên cạnh, không để khoảng trống. */
-.candle-panel .pb,
-#candle-body {
+.candle-panel .pb {
     display: flex;
     flex: 1;
     flex-direction: column;
 }
 
-.cw {
-    display: grid;
+/* Engine theo kích thước khung (ResizeObserver), nên khung phải có chiều cao trước khi có nến. */
+#candle-body {
     flex: 1;
-    grid-template-columns: minmax(0, 1fr) 54px;
     min-height: 420px;
 }
 
-.cw-plot svg {
-    display: block;
-    width: 100%;
-    height: 100%;
-}
-
-.cw line {
-    vector-effect: non-scaling-stroke;
-    stroke-width: 1;
-}
-
-.cw .grid {
-    stroke: var(--color-line);
-}
-
-.cw .ref {
-    stroke: var(--color-ref);
-}
-
-.cw g line {
-    stroke: currentColor;
-}
-
-.cw g rect {
-    fill: currentColor;
-}
-
-.cw .tick-partial {
-    stroke: var(--color-muted);
-    stroke-width: 2;
-}
-
-.cw .vol {
-    fill: var(--color-muted);
-    opacity: 0.45;
-}
-.cw .vol[data-tone='up'] {
-    fill: var(--color-up);
-}
-.cw .vol[data-tone='down'] {
-    fill: var(--color-notup);
-}
-
-.cw .axis {
-    position: relative;
-    color: var(--color-muted);
-    font-size: 11px;
-}
-
-.cw .axis span {
-    position: absolute;
-    left: 6px;
-    transform: translateY(-50%);
-}
-
-.cw .axis .last {
-    left: 4px;
-    padding: 1px 4px;
-    border-radius: 2px;
-    background: var(--color-ref);
-    color: var(--color-surface);
-    font-weight: 600;
-}
-.cw .axis .last[data-tone='up'] {
-    background: var(--color-up);
-}
-.cw .axis .last[data-tone='down'] {
-    background: var(--color-notup);
-}
-
-.dates {
+/* Thanh công cụ gọn của biểu đồ: khung, kiểu, mốc thời gian, menu chỉ báo. */
+.ctb {
     display: flex;
-    justify-content: space-between;
-    padding: 4px 54px 0 0;
-    color: var(--color-muted);
-    font-size: 11px;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 12px 0;
 }
 
-.cw-note,
-.cw-hover {
-    margin-top: 6px;
-    font-size: 11.5px;
+.ctb-menu {
+    position: relative;
+}
+
+.ctb-menu summary {
+    list-style: none;
+}
+
+.ctb-menu summary::-webkit-details-marker {
+    display: none;
+}
+
+.ctb-menu[open] summary {
+    border-color: var(--color-accent);
+}
+
+.ctb-pop {
+    position: absolute;
+    z-index: 10;
+    top: 28px;
+    left: 0;
+    display: grid;
+    gap: 6px;
+    min-width: 140px;
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--color-line);
+    border-radius: 4px;
+    background: var(--color-panel2);
+    font-size: 12px;
+}
+
+.ctb-pop label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    white-space: nowrap;
+    cursor: pointer;
 }
 
 .stats {

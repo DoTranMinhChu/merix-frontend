@@ -169,7 +169,7 @@ const INDEX_REFUSED = asset({
 /** Mỗi mục: tên, component, props. */
 const CASES = [
     ['PriceBar', PriceBar, STOCK_BAR],
-    ['CandleChart', CandleChart, { prices: STOCK_BAR.prices, level: 'STOCK', ref: 47750 }],
+    ['CandleChart', CandleChart, { prices: STOCK_BAR.prices, level: 'STOCK' }],
     [
         'ForecastBoard',
         ForecastBoard,
@@ -260,6 +260,31 @@ describe('khung trang công khai', () => {
         expect(html).not.toContain('app-sidebar');
         expect(html).not.toContain('data-theme-toggle');
         expect(html).not.toContain('href="/admin"');
+    });
+});
+
+describe('khung biểu đồ giá', () => {
+    it('máy chủ không vẽ: khung trống, thanh công cụ có aria-pressed, chú thích đọc màn hình', async () => {
+        const html = await render(CandleChart, { prices: STOCK_BAR.prices, level: 'STOCK' }, 'vi');
+        expect(html).not.toContain('<svg');
+        expect(html).toMatch(
+            /<div id="candle-body"[^>]*aria-labelledby="candle-caption"[^>]*><\/div>/,
+        );
+        expect(html).toMatch(/data-value="1D"[^>]*aria-pressed="true"/);
+        expect(html).toMatch(/data-value="6M"[^>]*aria-pressed="true"/);
+        expect((html.match(/data-quick=/g) ?? []).length).toBe(7);
+        const caption = /id="candle-caption"[^>]*>([^<]+)</.exec(html)?.[1] ?? '';
+        expect(caption).toContain('17/12');
+        expect(caption).toContain('18/12');
+        expect(caption).toContain('47.75');
+        expect(caption).toContain('47.05');
+        expect(text(html)).toContain('Khối lượng');
+        expect(text(html)).not.toContain('Vol');
+    });
+
+    it('chưa có phiên nào: chú thích nói chưa có dữ liệu giá', async () => {
+        const html = await render(CandleChart, { prices: [], level: 'STOCK' }, 'vi');
+        expect(html).toContain('Chưa có dữ liệu giá');
     });
 });
 

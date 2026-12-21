@@ -5,7 +5,7 @@ import type { ChartBarDto, ChartBars } from '@core/api/types';
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
 import { GET } from '../../pages/api/market';
 import { clearApiCache } from '@core/api/cache';
-import { createMerixDataSource, fetchBarsPage, toEngineBars } from './merixBars';
+import { createMerixDataSource, fetchBarsPage, fetchEvents, toEngineBars } from './merixBars';
 
 /** Một phiên đủ OHLC; giá gốc bằng giá điều chỉnh để test chỉ quan tâm điều nó kiểm. */
 function bar(date: string, close: number, extra: Partial<ChartBarDto> = {}): ChartBarDto {
@@ -69,6 +69,17 @@ describe('toEngineBars', () => {
         expect(b!.volume).toBe(100);
     });
 
+    it('high dưới open (VNINDEX 23/08/2021 trong dữ liệu thật): nới high/low, giữ phiên', () => {
+        const [b] = toEngineBars(
+            page(
+                [bar('2021-08-23', 1298.86, { open: 1329.43, high: 1326.07, low: 1298.86 })],
+                null,
+                'POINT',
+            ),
+        );
+        expect(b).toMatchObject({ open: 1329.43, high: 1329.43, low: 1298.86, close: 1298.86 });
+    });
+
     it('chỉ số giữ nguyên điểm', () => {
         const [b] = toEngineBars(page([bar('2026-12-10', 1643.33)], null, 'POINT'));
         expect(b!.close).toBe(1643.33);
@@ -111,6 +122,34 @@ describe('fetchBarsPage', () => {
 
     it('lỗi HTTP ném Error mang code từ body', async () => {
         await expect(fetchBarsPage('XXX', null, 500)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    });
+
+    it('200 mà thân không phải JSON thì ném lỗi có code, không phải TypeError', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => new Response('<html>proxy</html>', { status: 200 })),
+        );
+        await expect(fetchBarsPage('FPT', null, 500)).rejects.toMatchObject({ code: 'UNKNOWN' });
+    });
+});
+
+describe('fetchEvents', () => {
+    it('gọi proxy kind=events và trả danh sách sự kiện', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) => {
+                calls.push(url);
+                return Response.json({
+                    items: [{ exDate: '2026-06-10', code: 'DIV', valuePerShare: 1000, ratio: 0.1 }],
+                });
+            }),
+        );
+        const items = await fetchEvents('FPT');
+        expect(Object.fromEntries(new URL(calls[0]!, 'http://x').searchParams)).toEqual({
+            kind: 'events',
+            symbol: 'FPT',
+        });
+        expect(items.map((e) => e.code)).toEqual(['DIV']);
     });
 });
 
@@ -184,6 +223,66 @@ describe('createMerixDataSource', () => {
         });
         const times = [...second, ...first].map((b) => b.time);
         expect(new Set(times).size).toBe(times.length);
+        expect(source.exhausted).toBe(true);
+    });
+
+    it('count của engine là số nến của khung: đổi ra số phiên ngày, kẹp trong 500..5000', async () => {
+        const limits: string[] = [];
+        for (const [timeframe, count] of [
+            ['1D', 100],
+            ['1D', 1500],
+            ['1W', 300],
+            ['1M', 72],
+            ['1M', 1500],
+        ] as const) {
+            pages.push(page([bar('2026-12-10', 1)], null));
+            await createMerixDataSource('FPT', timeframe).loadHistory({
+                instrumentId: 'FPT',
+                timeframe,
+                to: Infinity,
+                count,
+            });
+            limits.push(new URL(calls.at(-1)!, 'http://x').searchParams.get('limit')!);
+        }
+        expect(limits).toEqual(['500', '1500', '1500', '1512', '5000']);
+    });
+
+    it('1W: trang thứ ba rỗng (nextBefore null) vẫn trả nhóm đang giữ', async () => {
+        // 30/11 và 07/12/2026 là thứ Hai.
+        pages.push(
+            page(
+                [
+                    bar('2026-12-10', 4),
+                    bar('2026-12-11', 5),
+                    bar('2026-12-14', 6),
+                    bar('2026-12-15', 7),
+                ],
+                '2026-12-10',
+            ),
+            page(
+                [
+                    bar('2026-12-03', 1),
+                    bar('2026-12-04', 2),
+                    bar('2026-12-07', 3),
+                    bar('2026-12-08', 3),
+                    bar('2026-12-09', 3),
+                ],
+                '2026-12-03',
+            ),
+            page([], null),
+        );
+        const source = createMerixDataSource('FPT', '1W');
+        const first = await source.loadHistory({ ...req, timeframe: '1W', to: Infinity });
+        const second = await source.loadHistory({ ...req, timeframe: '1W', to: first[0]!.time });
+        expect(second.map((b) => b.close)).toEqual([0.005]);
+        const third = await source.loadHistory({ ...req, timeframe: '1W', to: second[0]!.time });
+        expect(new URL(calls[2]!, 'http://x').searchParams.get('before')).toBe('2026-12-03');
+        expect(third).toHaveLength(1);
+        expect(third[0]).toMatchObject({
+            time: sessionTime('2026-12-03'),
+            open: 0.001,
+            close: 0.002,
+        });
         expect(source.exhausted).toBe(true);
     });
 

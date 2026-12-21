@@ -1,7 +1,7 @@
 ---
 /**
  * Trang mã (bản thiết kế §5.3): lưới ba cột của bản mẫu `fpt.html`. Thanh giá, lịch sử và thống
- * kê dựng từ series 63 phiên của lượt tải trang; nút khoảng thời gian chỉ đổi biểu đồ.
+ * kê dựng từ series 63 phiên của lượt tải trang; biểu đồ tự tải nến ở trình duyệt (`asset.ts`).
  */
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, useTranslations } from '@core/i18n';
@@ -84,7 +84,7 @@ const statItems = stats
           [t('stats.down'), String(stats.down), 'down'],
       ] as const)
     : [];
-const initial = { symbol: ma, level, ref, limits, prices };
+const initial = { symbol: ma, level, ref, limits };
 ---
 
 <PublicLayout
@@ -103,13 +103,7 @@ const initial = { symbol: ma, level, ref, limits, prices };
                     prices={prices}
                     notice={staleNote}
                 />
-                <CandleChart
-                    prices={prices}
-                    level={level}
-                    ref={ref}
-                    limits={limits}
-                    error={series.kind === 'error' ? errorMessage(t, series) : undefined}
-                />
+                <CandleChart prices={prices} level={level} />
             </>
         )}
         {forecast ? (

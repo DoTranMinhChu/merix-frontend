@@ -12,7 +12,6 @@ export const GET: APIRoute = async ({ url, clientAddress: clientIp }) => {
             path: '/api/v1/market-snapshot',
             params: ['level', 'search', 'sector', 'symbols', 'after', 'limit', 'horizon'],
         },
-        series: { path: '/api/v1/market-series', params: ['symbol', 'limit'] },
         breadth: { path: '/api/v1/market-breadth', params: [] },
         forecast: { path: '/api/v1/forecasts', params: ['symbol'] },
         bars: { path: '/api/v1/chart/{symbol}/bars', params: ['adjust', 'before', 'limit'] },

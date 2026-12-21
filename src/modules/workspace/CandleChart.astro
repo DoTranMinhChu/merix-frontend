@@ -1,53 +1,98 @@
 ---
 /**
- * Khung "Biểu đồ giá" của trang mã. Dựng sẵn ở máy chủ bằng `candleChartSvg`; `asset.ts` gắn
- * `mountPriceChart` vào `#candle-body` và gọi lại series khi bấm nút khoảng thời gian. Mặc định
- * 63 phiên, khớp lượt gọi series của trang.
+ * Khung "Biểu đồ giá" của trang mã: thanh công cụ gọn và một khung trống có sẵn chiều cao.
+ * Máy chủ không vẽ gì; `asset.ts` gắn engine (`mountPriceChart`) vào `#candle-body`, tải nến qua
+ * API nến, và nối thanh công cụ với `setState`. Canvas bị ẩn với trình đọc màn hình, nên khung
+ * mang một chú thích lấy từ `priceStats` của series 63 phiên mà trang đã tải.
  */
 import type { PricePoint } from '@core/api/market';
 import type { AssetLevel } from '@core/api/types';
-import type { BoardQuote } from '@core/api/board';
-import { candleChartSvg } from './candles';
+import { DAILY_TIMEFRAMES } from '@merix/market';
+import { formatBoardDate, formatBoardPrice } from '@core/i18n/format';
 import { useTranslations } from '@core/i18n';
+import { priceStats } from './candles';
+import { DEFAULT_ASSET_CHART_STATE as D, RANGES, SERIES_TYPES } from '../../terminal/assetChart';
+import { QUICK_INDICATORS } from '../../terminal/indicators/quick';
 interface Props {
     prices: PricePoint[];
     level: AssetLevel;
-    ref: number | null;
-    /** Trần/sàn của thanh giá; chỉ cổ phiếu có. */
-    limits: BoardQuote['limits'];
-    /** Lỗi khi tải series; có thì hiện thay cho biểu đồ. */
-    error?: string;
 }
-const { prices, level, ref, limits, error } = Astro.props;
+const { prices, level } = Astro.props;
 const t = useTranslations(Astro.locals.locale);
-const PERIODS = [21, 63, 126, 252] as const;
+const stats = priceStats(prices);
+const caption = stats
+    ? t(
+          'chart.caption',
+          formatBoardDate(t.locale, stats.first.date),
+          formatBoardDate(t.locale, stats.last.date),
+          formatBoardPrice(stats.first.close, level),
+          formatBoardPrice(stats.last.close, level),
+      )
+    : t('chart.noPriceData');
 ---
 
 <section class="pn candle-panel" aria-labelledby="candle-title">
     <div class="ph">
         <span class="dot"></span>
         <h2 id="candle-title">{t('candles.heading')}</h2>
-        <span class="r chips" role="group" aria-label={t('candles.periods')}>
-            {PERIODS.map((n) => (
+    </div>
+    <div class="ctb">
+        <span class="chips" role="group" aria-label={t('chart.timeframes')} data-chart="timeframe">
+            {DAILY_TIMEFRAMES.map((tf) => (
                 <button
                     class="chip"
                     type="button"
-                    data-period={n}
-                    aria-pressed={n === 63 ? 'true' : 'false'}
+                    data-value={tf}
+                    title={t(`chart.tfName.${tf}`)}
+                    aria-pressed={tf === D.timeframe ? 'true' : 'false'}
                 >
-                    {t(`candles.period.${n}`)}
+                    {t(`chart.tf.${tf}`)}
                 </button>
             ))}
         </span>
+        <span class="chips" role="group" aria-label={t('chart.types')} data-chart="seriesType">
+            {SERIES_TYPES.map((type) => (
+                <button
+                    class="chip"
+                    type="button"
+                    data-value={type}
+                    aria-pressed={type === D.seriesType ? 'true' : 'false'}
+                >
+                    {t(`chart.type.${type}`)}
+                </button>
+            ))}
+        </span>
+        <span class="chips" role="group" aria-label={t('chart.ranges')} data-chart="range">
+            {RANGES.map((range) => (
+                <button
+                    class="chip"
+                    type="button"
+                    data-value={range}
+                    title={t(`chart.rangeName.${range}`)}
+                    aria-pressed={range === D.range ? 'true' : 'false'}
+                >
+                    {t(`chart.range.${range}`)}
+                </button>
+            ))}
+        </span>
+        <details class="ctb-menu">
+            <summary class="chip">{t('chart.indicators')}</summary>
+            <fieldset class="ctb-pop">
+                <legend class="sr-only">{t('chart.indicators')}</legend>
+                {QUICK_INDICATORS.map((q) => (
+                    <label>
+                        <input type="checkbox" data-quick={q.id} checked={D.quick.includes(q.id)} />
+                        {q.id === 'volume' ? t('chart.volume') : q.short}
+                    </label>
+                ))}
+            </fieldset>
+        </details>
     </div>
     <div class="pb">
-        <div id="candle-body">
-            {error ? (
-                <p class="mute cw-empty">{error}</p>
-            ) : (
-                <Fragment set:html={candleChartSvg(t, prices, ref, level, limits)} />
-            )}
-        </div>
+        <p class="sr-only" id="candle-caption">
+            {caption}
+        </p>
+        <div id="candle-body" role="img" aria-labelledby="candle-caption"></div>
         <p class="mute" id="candle-status" role="status"></p>
     </div>
 </section>

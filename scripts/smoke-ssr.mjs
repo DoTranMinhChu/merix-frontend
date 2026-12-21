@@ -116,7 +116,8 @@ try {
         en[path] = r;
     }
     // Mốc của trang mã: thanh giá (trần 50.50 = 47.250 × 1,07 làm tròn xuống bước 100đ), biểu
-    // đồ nến có vạch xám, bảng dự báo, lịch sử, thống kê và bảng theo dõi; không NaN ở đâu.
+    // đồ (khung trống có chú thích, máy chủ không vẽ), bảng dự báo, lịch sử, thống kê và bảng
+    // theo dõi; không NaN ở đâu.
     for (const path of ['/asset/VCB', '/en/asset/VCB']) {
         const html = en[path].html;
         for (const mark of [
@@ -124,7 +125,8 @@ try {
             '>46.70<',
             '>50.50<',
             'id="candle-body"',
-            'class="tick-partial"',
+            'id="candle-caption"',
+            'data-chart="timeframe"',
             'id="forecast-board"',
             'id="reliability-body"',
             'class="pn hist-panel"',

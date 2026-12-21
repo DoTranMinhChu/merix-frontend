@@ -24,8 +24,9 @@ export const QUICK_INDICATORS: readonly {
     { id: 'ema20', short: 'EMA20', source: emaFormula(20, '#FBBF24'), placement: 'main' },
     { id: 'bbands', short: 'BB', source: BOLLINGER, placement: 'main' },
     { id: 'rsi14', short: 'RSI14', source: rsiFormula(14, '#22C7E5'), placement: 'own' },
-    // Không có công thức: engine tự vẽ khối lượng bằng `addVolumePane`.
-    { id: 'volume', short: 'Vol', source: '', placement: 'own' },
+    // Không có công thức: engine tự vẽ khối lượng bằng `addVolumePane`. Không có tên ngắn: chữ
+    // hiện ra là `chart.volume` của catalog, vì "khối lượng" phải dịch.
+    { id: 'volume', short: '', source: '', placement: 'own' },
 ];
 
 /** Màu dự phòng khi công thức không nêu màu (màu nhấn của MERIX). */
@@ -49,7 +50,7 @@ function programOf(id: QuickId) {
 }
 
 export function computeQuick(id: QuickId, bars: readonly Bar[]): RunOutcome {
-    return run(programOf(id), {
+    const out = run(programOf(id), {
         bars: {
             open: bars.map((b) => b.open),
             high: bars.map((b) => b.high),
@@ -58,6 +59,9 @@ export function computeQuick(id: QuickId, bars: readonly Bar[]): RunOutcome {
             volume: bars.map((b) => b.volume ?? 0),
         },
     });
+    // Công thức cố định trong mã nên chẩn đoán là lỗi của ta; người xem không đọc được nó.
+    if (out.diagnostics.length > 0) console.warn(`Quick indicator ${id}:`, out.diagnostics);
+    return out;
 }
 
 /** Dãy giá trị theo chỉ số nến thành điểm của engine; null vẫn là khoảng trống. */
