@@ -209,9 +209,12 @@ export class DrawingStore {
     readonly #listeners = new Set<() => void>();
     /** The host's id for a new drawing; absent, `d1`, `d2`… in this store. */
     readonly #newId: (() => string) | undefined;
+    /** Mã nhóm mới do host cấp (`g-<uuid>`); không có thì `g1`, `g2`… trong store này. */
+    readonly #newGroupId: (() => string) | undefined;
 
-    constructor(newId?: () => string) {
+    constructor(newId?: () => string, newGroupId?: () => string) {
         this.#newId = newId;
+        this.#newGroupId = newGroupId;
     }
 
     onChange(listener: () => void): () => void {
@@ -246,18 +249,32 @@ export class DrawingStore {
     /** Restore a loaded set, replacing everything. Ids are kept as persisted. */
     restore(drawings: readonly Drawing[]): void {
         this.#drawings = drawings.map((drawing) => ({ ...drawing, anchors: [...drawing.anchors] }));
-        this.#selectedId = null;
+        // Giữ phần lựa chọn còn hình: hoàn tác hay bản mới từ ô khác không được
+        // làm mất thứ người dùng đang chọn, cũng không để lại id treo.
+        const present = new Set(this.#drawings.map((drawing) => drawing.id));
+        this.#selection = this.#selection.filter((id) => present.has(id));
+        if (this.#selectedId === null || !present.has(this.#selectedId)) {
+            this.#selectedId = this.#selection.at(-1) ?? null;
+        }
+        if (this.#hoveredId !== null && !present.has(this.#hoveredId)) this.#hoveredId = null;
+        if (this.#highlightedId !== null && !present.has(this.#highlightedId)) {
+            this.#highlightedId = null;
+        }
 
         // Keep generated ids clear of restored ones, or a new drawing could
         // collide with a persisted one and silently replace it in lookups.
         let highest = 0;
+        let highestGroup = 0;
         for (const drawing of drawings) {
             const numeric = Number(drawing.id.replace(/^d/, ''));
             if (Number.isFinite(numeric)) highest = Math.max(highest, numeric);
+            const group = /^g(\d+)$/.exec(drawing.groupId ?? '');
+            if (group !== null) highestGroup = Math.max(highestGroup, Number(group[1]));
         }
         // Never lowered: an undo restoring older drawings must not hand a removed
         // drawing's id to the next one (an alert bound to it would follow; M-1).
         this.#nextId = Math.max(this.#nextId, highest + 1);
+        this.#nextGroup = Math.max(this.#nextGroup, highestGroup + 1);
 
         this.#emit();
     }
@@ -456,8 +473,11 @@ export class DrawingStore {
         // A group of one is a drawing with extra bookkeeping.
         if (members.length < 2) return;
 
-        const groupId = `g${this.#nextGroup}`;
-        this.#nextGroup += 1;
+        let groupId = this.#newGroupId?.();
+        if (groupId === undefined) {
+            groupId = `g${this.#nextGroup}`;
+            this.#nextGroup += 1;
+        }
         this.#drawings = this.#drawings.map((drawing) =>
             members.includes(drawing.id) ? { ...drawing, groupId } : drawing,
         );

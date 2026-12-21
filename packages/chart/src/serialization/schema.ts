@@ -301,6 +301,22 @@ function strings(value: unknown): string[] | null {
         : null;
 }
 
+/**
+ * Đọc một mảng hình đã lưu (tài liệu hình vẽ của một mã). Phần tử hỏng bị bỏ
+ * từng cái và đếm vào `dropped`, để host biết mà sao lưu chuỗi gốc.
+ */
+export function readDrawings(value: unknown): {
+    drawings: Drawing[];
+    dropped: number;
+    notArray: boolean;
+} {
+    if (!Array.isArray(value)) return { drawings: [], dropped: 0, notArray: true };
+    const drawings = value
+        .map(readDrawing)
+        .filter((drawing): drawing is Drawing => drawing !== null);
+    return { drawings, dropped: value.length - drawings.length, notArray: false };
+}
+
 export function deserializeChartState(payload: string): ChartState {
     let parsed: unknown;
     try {
@@ -332,7 +348,6 @@ export function deserializeChartState(payload: string): ChartState {
     const lastPriceLine = parsed['lastPriceLine'];
     const gridVisible = parsed['gridVisible'];
     const visibleRange = parsed['visibleRange'];
-    const drawings = Array.isArray(parsed['drawings']) ? parsed['drawings'] : [];
 
     return {
         version: CHART_SCHEMA_VERSION,
@@ -376,8 +391,6 @@ export function deserializeChartState(payload: string): ChartState {
             isRecord(visibleRange) && finite(visibleRange['from']) && finite(visibleRange['to'])
                 ? { from: visibleRange['from'], to: visibleRange['to'] }
                 : null,
-        drawings: drawings
-            .map(readDrawing)
-            .filter((drawing): drawing is Drawing => drawing !== null),
+        drawings: readDrawings(parsed['drawings']).drawings,
     };
 }

@@ -646,6 +646,8 @@ export class DrawingTools {
     }
 
     #applyMove(gesture: Extract<Gesture, { mode: 'moving' }>, to: DrawingAnchor): void {
+        // Hình có thể vừa bị `replaceAll` thay mất giữa lúc kéo.
+        if (this.#deps.store.get(gesture.drawingId) === undefined) return;
         this.#deps.store.update(gesture.drawingId, { anchors: this.#movedAnchors(gesture, to) });
     }
 
@@ -655,18 +657,18 @@ export class DrawingTools {
         const before = gesture.before;
         const id = gesture.drawingId;
         const drawing = store.get(id);
+        if (drawing === undefined) {
+            // Hình đã đi mất (bản mới từ ô khác): bỏ thao tác kéo, không ghi gì.
+            this.#gesture = { mode: 'idle' };
+            return;
+        }
         const moved = to === null ? null : this.#movedAnchors(gesture, to);
         const settled =
             moved === null
                 ? before
-                : drawing === undefined
-                  ? moved
-                  : (this.#deps.settle?.(drawing.kind, moved, drawing.style) ?? moved);
+                : (this.#deps.settle?.(drawing.kind, moved, drawing.style) ?? moved);
         // Reshaped into something it cannot be, it goes back where it was.
-        const after =
-            drawing !== undefined && this.#deps.accepts?.(drawing.kind, settled) === false
-                ? before
-                : settled;
+        const after = this.#deps.accepts?.(drawing.kind, settled) === false ? before : settled;
 
         this.#gesture = { mode: 'idle' };
 

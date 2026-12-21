@@ -7,6 +7,9 @@ export interface Command {
 
 const DEFAULT_LIMIT = 200;
 
+/** Hai lần sửa cùng khoá cách nhau không quá ngần này thì gộp thành một bước hoàn tác. */
+const COALESCE_MS = 1_000;
+
 /**
  * Undo/redo over a bounded history.
  *
@@ -20,9 +23,14 @@ export class CommandStack {
     #done: Command[] = [];
     #undone: Command[] = [];
     readonly #listeners = new Set<() => void>();
+    readonly #now: () => number;
+    /** Khoá gộp và thời điểm của lệnh trên cùng; null khi lệnh đó không gộp thêm được nữa. */
+    #lastKey: string | null = null;
+    #lastAt = 0;
 
-    constructor(limit: number = DEFAULT_LIMIT) {
+    constructor(limit: number = DEFAULT_LIMIT, now: () => number = () => Date.now()) {
         this.#limit = Math.max(1, limit);
+        this.#now = now;
     }
 
     onChange(listener: () => void): () => void {
@@ -30,10 +38,33 @@ export class CommandStack {
         return () => this.#listeners.delete(listener);
     }
 
-    execute(command: Command): void {
+    /**
+     * Chạy một lệnh và ghi vào lịch sử. Có `coalesceKey` trùng lệnh trên cùng,
+     * lệnh đó chưa bị hoàn tác và cách nhau ≤ 1 giây thì gộp: kéo thanh chọn màu
+     * hay gõ chữ không đẻ ra hàng chục bước hoàn tác.
+     */
+    execute(command: Command, coalesceKey?: string): void {
         command.do();
-        this.#done.push(command);
-        if (this.#done.length > this.#limit) this.#done.shift();
+        const now = this.#now();
+        const top = this.#done.at(-1);
+        if (
+            top !== undefined &&
+            coalesceKey !== undefined &&
+            coalesceKey === this.#lastKey &&
+            now - this.#lastAt <= COALESCE_MS
+        ) {
+            // Lấy `do` của lệnh mới, `undo` của lệnh cũ: làm lại phải ra giá trị cuối.
+            this.#done[this.#done.length - 1] = {
+                label: command.label,
+                do: () => command.do(),
+                undo: () => top.undo(),
+            };
+        } else {
+            this.#done.push(command);
+            if (this.#done.length > this.#limit) this.#done.shift();
+        }
+        this.#lastKey = coalesceKey ?? null;
+        this.#lastAt = now;
 
         // A new action after an undo abandons the branch that was undone, which is
         // what every editor does and what users expect.
@@ -46,6 +77,7 @@ export class CommandStack {
         if (command === undefined) return false;
 
         command.undo();
+        this.#lastKey = null;
         this.#undone.push(command);
         this.#emit();
         return true;

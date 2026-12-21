@@ -3,6 +3,7 @@ import {
     CHART_SCHEMA_VERSION,
     SchemaError,
     deserializeChartState,
+    readDrawings,
     serializeChartState,
     type ChartState,
 } from '../src/serialization/schema.js';
@@ -105,6 +106,14 @@ describe('serializeChartState', () => {
             serializeChartState({ ...STATE, drawings: [scoped] }),
         );
         expect(restored.drawings[0]).toEqual(scoped);
+    });
+
+    it('readDrawings keeps the good ones', () => {
+        const read = readDrawings([DRAWING, { ...DRAWING, id: 'd2' }, { kind: 'nope' }]);
+        expect(read.drawings).toHaveLength(2);
+        expect(read.dropped).toBe(1);
+        expect(read.notArray).toBe(false);
+        expect(readDrawings({})).toEqual({ drawings: [], dropped: 0, notArray: true });
     });
 
     it('keeps every kind the engine draws, not only the first few', () => {

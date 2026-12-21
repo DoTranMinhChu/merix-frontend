@@ -70,7 +70,7 @@ export type {
     Rect,
 } from './types.js';
 
-export type { IDrawings } from './core/chart.js';
+export type { IDrawings, MagnetStrength } from './core/chart.js';
 export type {
     Drawing,
     DrawingAnchor,
@@ -94,9 +94,9 @@ export {
 export type { Placement } from './drawings/tools.js';
 export type { Measurement } from './drawings/measure.js';
 export type { DrawingPatch } from './drawings/store.js';
-export { isStrokeKind, isVariableAnchorKind } from './drawings/store.js';
+export { DRAWING_KINDS, isStrokeKind, isVariableAnchorKind } from './drawings/store.js';
 export { hasLevels, levelsFor } from './drawings/levels.js';
-export { SchemaError } from './serialization/schema.js';
+export { SchemaError, readDrawings } from './serialization/schema.js';
 
 export type { CandleStyle } from './renderer/candlestick.js';
 export type { LinePoint, LineStyle } from './renderer/line.js';

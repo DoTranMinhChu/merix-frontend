@@ -1,0 +1,197 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createChart } from '../src/index.js';
+import type { IChart, IDrawings } from '../src/core/chart.js';
+import { CommandStack } from '../src/drawings/commands.js';
+import type { Drawing } from '../src/drawings/types.js';
+import { createFakeRaf, createRecordingContext } from './helpers/recording-context.js';
+import { FIRST_BAR_TIME, ONE_DAY_MS, makeBars } from './helpers/fixtures.js';
+
+const STYLE = {
+    color: '#60A5FA',
+    lineWidth: 1.5,
+    lineStyle: 'solid' as const,
+    opacity: 1,
+    fill: true,
+    fontSize: 12,
+};
+
+function shape(id: string, kind: Drawing['kind'] = 'trendline'): Drawing {
+    const count = kind === 'horizontal' ? 1 : 2;
+    return {
+        id,
+        kind,
+        anchors: Array.from({ length: count }, (_, n) => ({
+            time: FIRST_BAR_TIME + (10 + n * 20) * ONE_DAY_MS,
+            price: 100 + n * 5,
+        })),
+        style: STYLE,
+        locked: false,
+        visible: true,
+    };
+}
+
+const ids = (drawings: IDrawings): string[] => drawings.all().map((drawing) => drawing.id);
+
+describe('every drawing edit is undoable', () => {
+    let chart: IChart;
+    let drawings: IDrawings;
+
+    beforeEach(() => {
+        const container = document.createElement('div');
+        document.body.append(container);
+        const raf = createFakeRaf();
+        chart = createChart(container, {
+            requestFrame: raf.request,
+            cancelFrame: raf.cancel,
+            contextFactory: () => createRecordingContext().ctx,
+            width: 1000,
+            height: 600,
+        });
+        chart.addCandlestickSeries().setData(makeBars(200));
+        raf.tick();
+        drawings = chart.drawings();
+        drawings.replaceAll([shape('a'), shape('b'), shape('f', 'fib')]);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    /** Làm thao tác, rồi kiểm undo đưa về trước và redo đưa lại sau. */
+    function roundTrip(act: () => void, read: () => unknown): void {
+        const before = read();
+        act();
+        const after = read();
+        expect(after).not.toEqual(before);
+        expect(drawings.canUndo()).toBe(true);
+        drawings.undo();
+        expect(read()).toEqual(before);
+        drawings.redo();
+        expect(read()).toEqual(after);
+    }
+
+    it('update colour', () => {
+        roundTrip(
+            () => drawings.update('a', { style: { color: '#FF0000' } }),
+            () => drawings.get('a')!.style.color,
+        );
+    });
+
+    it('setLevels', () => {
+        roundTrip(
+            () => drawings.setLevels('f', [{ ratio: 0.5, color: '#FF0000', visible: true }]),
+            () => drawings.get('f')!.levels,
+        );
+    });
+
+    it('remove', () => {
+        roundTrip(
+            () => drawings.remove('a'),
+            () => ids(drawings),
+        );
+    });
+
+    it('bringToFront', () => {
+        roundTrip(
+            () => drawings.bringToFront('a'),
+            () => ids(drawings),
+        );
+    });
+
+    it('sendToBack', () => {
+        roundTrip(
+            () => drawings.sendToBack('f'),
+            () => ids(drawings),
+        );
+    });
+
+    it('group then ungroup', () => {
+        const groups = (): (string | undefined)[] =>
+            drawings.all().map((drawing) => drawing.groupId);
+        roundTrip(() => drawings.group(['a', 'b']), groups);
+        roundTrip(() => drawings.ungroup('a'), groups);
+    });
+
+    it('paste two drawings', () => {
+        roundTrip(
+            () => drawings.paste([shape('a'), shape('b')]),
+            () => drawings.all().length,
+        );
+        // Làm lại giữ đúng id đã dán, không sinh id mới.
+        const pasted = ids(drawings).slice(3);
+        drawings.undo();
+        drawings.redo();
+        expect(ids(drawings).slice(3)).toEqual(pasted);
+    });
+
+    describe('coalescing', () => {
+        beforeEach(() => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(1_000_000);
+        });
+
+        const colour = (): string => drawings.get('a')!.style.color;
+        const later = (ms: number): void => void vi.setSystemTime(Date.now() + ms);
+
+        it('coalesces quick edits of one field', () => {
+            const original = colour();
+            drawings.update('a', { style: { color: '#000001' } });
+            later(300);
+            drawings.update('a', { style: { color: '#000002' } });
+            later(300);
+            drawings.update('a', { style: { color: '#000003' } });
+            later(1_500);
+            drawings.update('a', { style: { color: '#000004' } });
+
+            drawings.undo();
+            expect(colour()).toBe('#000003');
+            drawings.undo();
+            expect(colour()).toBe(original);
+            expect(drawings.canUndo()).toBe(false);
+        });
+
+        it('a different field in between is its own step', () => {
+            const original = colour();
+            drawings.update('a', { style: { color: '#000001' } });
+            later(100);
+            drawings.update('a', { text: 'x' });
+            later(100);
+            drawings.update('a', { style: { color: '#000002' } });
+
+            drawings.undo();
+            expect(colour()).toBe('#000001');
+            drawings.undo();
+            expect(drawings.get('a')!.text).toBeUndefined();
+            drawings.undo();
+            expect(colour()).toBe(original);
+        });
+
+        it('undo then redo restores the last value', () => {
+            drawings.update('a', { style: { color: '#000001' } });
+            later(300);
+            drawings.update('a', { style: { color: '#000002' } });
+            drawings.undo();
+            drawings.redo();
+            expect(colour()).toBe('#000002');
+        });
+
+        it('does not merge into an edit that was undone', () => {
+            const stack = new CommandStack(10, () => 0);
+            let value = 0;
+            const set = (next: number): void => {
+                const before = value;
+                stack.execute(
+                    { label: 'set', do: () => (value = next), undo: () => (value = before) },
+                    'k',
+                );
+            };
+            set(1);
+            stack.undo();
+            set(2);
+            stack.undo();
+            expect(value).toBe(0);
+            expect(stack.canUndo()).toBe(false);
+        });
+    });
+});

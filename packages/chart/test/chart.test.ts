@@ -347,8 +347,10 @@ describe('public barrel', () => {
         // an FRVP's value area; profileColors is a profile's colours per theme (WP-25).
         // KIND_STYLES is the look a kind is made with, isStrokeKind the tools
         // drawn in one drag with no Done (WP-23).
+        // DRAWING_KINDS và readDrawings cho host đọc tài liệu hình vẽ (1c).
         expect(Object.keys(api).sort()).toEqual([
             'CROSSHAIR_MODES',
+            'DRAWING_KINDS',
             'KIND_STYLES',
             'LINE_OPTION_KINDS',
             'MARKER_SHAPES',
@@ -369,6 +371,7 @@ describe('public barrel', () => {
             'levelsFor',
             'priceDecimals',
             'profileColors',
+            'readDrawings',
         ]);
     });
 });

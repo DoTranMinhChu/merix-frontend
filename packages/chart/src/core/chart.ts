@@ -154,6 +154,11 @@ export interface ChartOptions {
      * that drawing and no other chart's. Default: `d1`, `d2`… per chart.
      */
     readonly drawingId?: () => string;
+    /**
+     * Mã một nhóm hình mới (`g-<uuid>` ở MERIX), để mã nhóm không trùng giữa các
+     * ô và các lần nạp. Không có thì `g1`, `g2`… theo từng biểu đồ.
+     */
+    readonly groupId?: () => string;
 }
 
 export interface ICandlestickSeries {
@@ -347,6 +352,12 @@ export interface IDrawings {
     setMagnetStrength(strength: MagnetStrength): void;
     magnetStrength(): MagnetStrength;
     all(): readonly Drawing[];
+    /**
+     * Thay toàn bộ hình (tài liệu vừa nạp, bản mới từ ô khác) và xoá lịch sử
+     * hoàn tác. Lựa chọn giữ những id còn có; thao tác tạo hình đang dở không bị
+     * huỷ; thao tác kéo một hình không còn thì bị bỏ khi thả.
+     */
+    replaceAll(drawings: readonly Drawing[]): void;
     get(id: string): Drawing | undefined;
     select(id: string | null): void;
     selectedId(): string | null;
@@ -1081,7 +1092,7 @@ class Chart implements IChart {
     readonly #coarseScreen: boolean;
 
     constructor(container: HTMLElement, options: ChartOptions) {
-        this.#drawingStore = new DrawingStore(options.drawingId);
+        this.#drawingStore = new DrawingStore(options.drawingId, options.groupId);
         this.#locale = options.locale ?? 'en';
         this.#timeZone = options.timeZone ?? DEFAULT_TIME_ZONE;
         this.#theme = options.theme ?? 'dark';
@@ -2755,6 +2766,34 @@ class Chart implements IChart {
         });
     }
 
+    /**
+     * Một thao tác sửa hình thành một bước hoàn tác: chụp cả danh sách trước và
+     * sau (hình là đối tượng bất biến nên chỉ tốn một mảng tham chiếu), hoàn tác
+     * và làm lại bằng `restore`. Thao tác không đổi gì thì không vào lịch sử;
+     * thao tác ném lỗi (hình khoá, id lạ) thì ném trước khi ghi.
+     */
+    #edit(label: string, change: () => unknown, coalesceKey?: string): void {
+        const store = this.#drawingStore;
+        const before = [...store.all()];
+        change();
+        const after = [...store.all()];
+        if (after.length === before.length && after.every((d, i) => d === before[i])) return;
+
+        let first = true;
+        this.#commands.execute(
+            {
+                label,
+                do: () => {
+                    // Lần đầu thay đổi đã xảy ra ở trên.
+                    if (first) first = false;
+                    else store.restore(after);
+                },
+                undo: () => store.restore(before),
+            },
+            coalesceKey,
+        );
+    }
+
     /** The drawings that belong on this chart's symbol and timeframe. */
     #here(): readonly Drawing[] {
         const context = this.#drawingContext;
@@ -2796,23 +2835,31 @@ class Chart implements IChart {
                 this.#drawingStore.selectWithin(matches);
                 this.#invalidateDrawings();
             },
-            bringToFront: (id: string) => this.#drawingStore.bringToFront(id),
-            sendToBack: (id: string) => this.#drawingStore.sendToBack(id),
-            group: (ids: readonly string[]) => this.#drawingStore.group(ids),
-            ungroup: (id: string) => this.#drawingStore.ungroup(id),
+            bringToFront: (id: string) =>
+                this.#edit('bring to front', () => store.bringToFront(id)),
+            sendToBack: (id: string) => this.#edit('send to back', () => store.sendToBack(id)),
+            group: (ids: readonly string[]) => this.#edit('group drawings', () => store.group(ids)),
+            ungroup: (id: string) => this.#edit('ungroup drawings', () => store.ungroup(id)),
             copySelected: () => this.#drawingStore.copy(this.#drawingStore.selectedIds()),
             paste: (drawings: readonly Drawing[]) => {
                 // A paste lands on this chart, as a drawing made here would (K-81).
                 const context = this.#drawingContext;
-                this.#drawingStore.paste(
-                    context === null
-                        ? drawings
-                        : drawings.map((drawing) => ({
-                              ...drawing,
-                              symbols: [context.symbol],
-                              timeframes: [],
-                          })),
+                this.#edit('paste drawings', () =>
+                    store.paste(
+                        context === null
+                            ? drawings
+                            : drawings.map((drawing) => ({
+                                  ...drawing,
+                                  symbols: [context.symbol],
+                                  timeframes: [],
+                              })),
+                    ),
                 );
+                this.#invalidateDrawings();
+            },
+            replaceAll: (drawings: readonly Drawing[]) => {
+                store.restore(drawings);
+                commands.clear();
                 this.#invalidateDrawings();
             },
             appliesTo: (drawing: Drawing, context: DrawingContext) =>
@@ -2840,9 +2887,15 @@ class Chart implements IChart {
                 this.#invalidateDrawings();
             },
             highlightedId: () => store.highlightedId(),
-            update: (id, patch) => void store.update(id, patch),
-            setLevels: (id, levels) => store.setLevels(id, levels),
-            remove: (id) => store.remove(id),
+            update: (id, patch) =>
+                this.#edit(
+                    'update drawing',
+                    () => store.update(id, patch),
+                    `update:${id}:${Object.keys(patch).sort().join(',')}`,
+                ),
+            setLevels: (id, levels) =>
+                this.#edit('set levels', () => store.setLevels(id, levels), `levels:${id}`),
+            remove: (id) => this.#edit('remove drawing', () => store.remove(id)),
             deleteSelected: () => tools.deleteSelected(),
             duplicate: () => this.#duplicateSelected(),
             lockAll: () => this.#bulk('lock all', (d) => (d.locked ? null : { locked: true })),
