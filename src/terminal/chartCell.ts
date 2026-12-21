@@ -10,6 +10,7 @@ import { errorMessage, useTranslations, type Locale } from '@core/i18n';
 import {
     createMerixDataSource,
     dailyHistory,
+    forgetDailyHistory,
     dayOf,
     fetchEvents,
     FIRST_PAGE_SESSIONS,
@@ -44,6 +45,8 @@ export interface CellReadout {
 export interface ChartCell {
     readonly chart: IChart;
     setState(patch: Partial<CellState>): Promise<void>;
+    /** Tải lại nến của mã hiện tại từ API (giá đã được tính lại, `priceBasis` mới). */
+    reload(): Promise<void>;
     /** null = nến cuối. */
     readout(index: number | null): CellReadout;
     onStatus(cb: (s: CellStatus) => void): () => void;
@@ -272,6 +275,11 @@ export function mountChartCell(
             await loading;
             // Mốc là một thao tác: kéo hay phóng xong, bấm lại mốc đang chọn vẫn đặt lại khung.
             if (patch.range !== undefined) await chart.applyRangePreset(state.range);
+        },
+        reload() {
+            forgetDailyHistory(history);
+            loading = load(false);
+            return loading;
         },
         readout(index) {
             const bars = chart.bars() as readonly (Bar & Partial<MerixBar>)[];

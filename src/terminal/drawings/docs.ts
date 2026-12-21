@@ -29,6 +29,12 @@ export type DocNotice = 'drawing.notSaved' | 'drawing.rebaseFailed';
 export interface DocSink {
     apply(drawings: readonly Drawing[]): void;
     state(s: DocState): void;
+    /**
+     * `priceBasis` của bản sắp đưa tới, báo trước `apply` và `state('ready')` mỗi lần mục `ready`.
+     * Tài liệu có thể đi trước nến của ô (tab khác ghi basis mới hơn): ô phải biết để không sửa
+     * hình theo đơn vị khác nến của nó.
+     */
+    basis?(basis: string | null): void;
 }
 
 export interface DrawingDocs {
@@ -165,6 +171,7 @@ export function createDrawingDocs(deps: {
 
     /** Đưa bản hiện tại tới ô; ô đã có bản y hệt thì chỉ báo `ready`, giữ lịch sử hoàn tác của nó. */
     function deliverTo(entry: Entry, sink: DocSink): void {
+        sink.basis?.(entry.basis);
         if (entry.sinks.get(sink) !== entry.sig) {
             entry.sinks.set(sink, entry.sig);
             sink.apply(entry.drawings);

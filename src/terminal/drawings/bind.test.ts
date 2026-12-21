@@ -46,12 +46,19 @@ function memoryStorage(init: Record<string, string> = {}): Storage {
 }
 
 /** Ô giả: engine vẽ giả và trạng thái tải do test phát. */
-function fakeCell(): { cell: ChartCell; drawings: FakeDrawings; status(s: CellStatus): void } {
+function fakeCell(): {
+    cell: ChartCell;
+    drawings: FakeDrawings;
+    reload: Mock;
+    status(s: CellStatus): void;
+} {
     const drawings = fakeDrawings();
     const listeners = new Set<(s: CellStatus) => void>();
     let current: CellStatus = { kind: 'loading' };
+    const reload = vi.fn(async () => {});
     const cell = {
         chart: { drawings: () => drawings },
+        reload,
         onStatus(cb: (s: CellStatus) => void) {
             listeners.add(cb);
             cb(current);
@@ -61,6 +68,7 @@ function fakeCell(): { cell: ChartCell; drawings: FakeDrawings; status(s: CellSt
     return {
         cell,
         drawings,
+        reload,
         status(s) {
             current = s;
             for (const cb of listeners) cb(s);
@@ -78,6 +86,8 @@ const ready = (symbol: string, priceBasis: string | null = null): CellStatus => 
 });
 
 const ids = (d: FakeDrawings) => d.all().map((x) => x.id);
+const OLD = '2026-01-01T00:00:00.000000Z';
+const NEW = '2026-12-09T14:20:31.123456Z';
 
 let storage: Storage;
 let setItem: Mock;
@@ -92,17 +102,23 @@ function setup(init: Record<string, string> = {}) {
     docs = createDrawingDocs({ storage, fetchAdjustments, notify, target });
 }
 
+/** Hai khung hình (`requestAnimationFrame` giả 16 ms): đủ để lần gắn hoãn sau khung đầu chạy. */
+const frames = () => vi.advanceTimersByTime(32);
+
 /** Một ô đã gắn vào `symbol` và đã báo `ready`. */
-function boundCell(symbol = 'FPT', basis: string | null = null) {
+function boundCell(symbol = 'FPT', basis: string | null = null, on = { docs, target }) {
     const c = fakeCell();
-    const bound = bindCellDrawings(c.cell, docs, { target });
+    const bound = bindCellDrawings(c.cell, on.docs, { target: on.target });
     bound.setSymbol(symbol);
     c.status(ready(symbol, basis));
+    frames();
     return { ...c, bound };
 }
 
 beforeEach(() => {
     vi.useFakeTimers();
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => setTimeout(cb, 16));
+    vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
     notify = vi.fn();
     fetchAdjustments = vi.fn(async () => ({ basis: null, items: [] }));
     target = new EventTarget() as unknown as Window;
@@ -111,6 +127,7 @@ beforeEach(() => {
 afterEach(() => {
     docs.dispose();
     vi.useRealTimers();
+    vi.unstubAllGlobals();
 });
 
 describe('bindCellDrawings', () => {
@@ -153,11 +170,32 @@ describe('bindCellDrawings', () => {
         a.drawings.edit(line('d-1'));
         vi.advanceTimersByTime(150);
         setItem.mockClear();
+        // Bắt ngay ở ô: `docs.publish` cũng tự bỏ bản trùng, nên chỉ đếm `setItem` thì không đủ.
+        const publish = vi.spyOn(docs, 'publish');
         a.drawings.select('d-1');
         a.drawings.highlight('d-1');
         a.drawings.select(null);
         vi.advanceTimersByTime(1000);
+        expect(publish).not.toHaveBeenCalled();
         expect(setItem).not.toHaveBeenCalled();
+    });
+
+    it('an edit pending in the debounce window loses to a publish from another cell', () => {
+        // Ghim hành vi "ghi sau thắng" (shortcut trong `bind.ts`): ghi vội trong `apply` là sai.
+        const a = boundCell();
+        const b = boundCell();
+        b.drawings.edit(line('d-b'));
+        vi.advanceTimersByTime(100);
+        a.drawings.edit(line('d-a'));
+        vi.advanceTimersByTime(50);
+        expect(ids(a.drawings)).toEqual(['d-b']);
+        vi.advanceTimersByTime(1000);
+        expect(ids(a.drawings)).toEqual(['d-b']);
+        expect(ids(b.drawings)).toEqual(['d-b']);
+        expect(
+            JSON.parse(storage.getItem('merix.drawings.FPT')!).drawings.map((d: Drawing) => d.id),
+        ).toEqual(['d-b']);
+        expect(setItem).toHaveBeenCalledTimes(1);
     });
 
     it('switching symbol flushes and clears', () => {
@@ -171,8 +209,11 @@ describe('bindCellDrawings', () => {
         // `ready` muộn của mã cũ không gắn ô vào mã cũ.
         a.status(ready('FPT'));
         expect(a.bound.state()).toBe('idle');
+        frames();
+        expect(a.bound.state()).toBe('idle');
         a.status({ kind: 'loading' });
         a.status(ready('HPG'));
+        frames();
         expect(a.bound.state()).toBe('ready');
         vi.advanceTimersByTime(1000);
         expect(storage.getItem('merix.drawings.HPG')).toBeNull();
@@ -236,15 +277,119 @@ describe('bindCellDrawings', () => {
         const a = boundCell();
         a.status({ kind: 'loading' });
         a.status(ready('FPT'));
+        frames();
         expect(attach).toHaveBeenCalledTimes(1);
         expect(a.bound.state()).toBe('ready');
     });
 
-    it('a new price basis reattaches', () => {
+    it('a new price basis reattaches and keeps the pending edit', async () => {
         const attach = vi.spyOn(docs, 'attach');
         const a = boundCell();
-        a.status(ready('FPT', '2026-12-09T14:20:31.123456Z'));
+        fetchAdjustments.mockResolvedValue({ basis: NEW, items: [] });
+        a.drawings.edit(line('d-1'));
+        a.status(ready('FPT', NEW));
+        frames();
         expect(attach).toHaveBeenCalledTimes(2);
-        expect(attach.mock.calls[1]!.slice(0, 2)).toEqual(['FPT', '2026-12-09T14:20:31.123456Z']);
+        expect(attach.mock.calls[1]!.slice(0, 2)).toEqual(['FPT', NEW]);
+        await vi.waitFor(() => expect(a.bound.state()).toBe('ready'));
+        expect(ids(a.drawings)).toEqual(['d-1']);
+        const saved = JSON.parse(storage.getItem('merix.drawings.FPT')!);
+        expect(saved.priceBasis).toBe(NEW);
+        expect(saved.drawings.map((d: Drawing) => d.id)).toEqual(['d-1']);
+    });
+
+    it('attaches only after the first frame has been painted', () => {
+        const attach = vi.spyOn(docs, 'attach');
+        const c = fakeCell();
+        const bound = bindCellDrawings(c.cell, docs, { target });
+        bound.setSymbol('FPT');
+        c.status(ready('FPT'));
+        expect(attach).not.toHaveBeenCalled();
+        // Lượt `requestAnimationFrame` đầu chạy trước khi khung được vẽ: chưa gắn.
+        vi.advanceTimersByTime(16);
+        expect(attach).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(16);
+        expect(attach).toHaveBeenCalledTimes(1);
+        expect(bound.state()).toBe('ready');
+    });
+
+    it('a symbol switch or destroy cancels the deferred attach', () => {
+        const attach = vi.spyOn(docs, 'attach');
+        const a = fakeCell();
+        const boundA = bindCellDrawings(a.cell, docs, { target });
+        boundA.setSymbol('FPT');
+        a.status(ready('FPT'));
+        boundA.setSymbol('HPG');
+        const b = fakeCell();
+        const boundB = bindCellDrawings(b.cell, docs, { target });
+        boundB.setSymbol('FPT');
+        b.status(ready('FPT'));
+        boundB.destroy();
+        frames();
+        frames();
+        expect(attach).not.toHaveBeenCalled();
+        expect(boundA.state()).toBe('idle');
+        expect(boundB.state()).toBe('idle');
+    });
+
+    it('visibilitychange flushes', () => {
+        const a = boundCell();
+        a.drawings.edit(line('d-1'));
+        target.dispatchEvent(new Event('visibilitychange'));
+        expect(setItem).toHaveBeenCalledTimes(1);
+    });
+
+    it('a newer basis from another tab locks the cell and reloads its bars', async () => {
+        // Tab A: nến và tài liệu theo OLD.
+        setup({
+            'merix.drawings.FPT': JSON.stringify({
+                version: 1,
+                symbol: 'FPT',
+                priceBasis: OLD,
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                drawings: [line('d-1')],
+            }),
+        });
+        const a = boundCell('FPT', OLD);
+        expect(a.bound.state()).toBe('ready');
+        expect(ids(a.drawings)).toEqual(['d-1']);
+
+        // Tab B (bộ tài liệu riêng, cùng kho): nến đã theo NEW, tính lại rồi vẽ thêm.
+        fetchAdjustments.mockResolvedValue({ basis: NEW, items: [] });
+        const targetB = new EventTarget() as unknown as Window;
+        const docsB = createDrawingDocs({ storage, fetchAdjustments, notify, target: targetB });
+        const b = boundCell('FPT', NEW, { docs: docsB, target: targetB });
+        await vi.waitFor(() => expect(b.bound.state()).toBe('ready'));
+        b.drawings.edit(line('d-2'));
+        vi.advanceTimersByTime(150);
+        const raw = storage.getItem('merix.drawings.FPT')!;
+        expect(JSON.parse(raw).priceBasis).toBe(NEW);
+
+        // Trình duyệt báo tab A về lần ghi của tab B.
+        target.dispatchEvent(
+            Object.assign(new Event('storage'), {
+                key: 'merix.drawings.FPT',
+                newValue: raw,
+                storageArea: storage,
+            }),
+        );
+        await vi.waitFor(() => expect(a.reload).toHaveBeenCalledTimes(1));
+        expect(a.bound.state()).toBe('loading');
+        // Tab A không nhận hình theo NEW lên nến OLD, cũng không ghi gì.
+        expect(ids(a.drawings)).toEqual(['d-1']);
+        const writes = setItem.mock.calls.length;
+        a.drawings.edit(line('d-3'));
+        vi.advanceTimersByTime(1000);
+        target.dispatchEvent(new Event('pagehide'));
+        expect(setItem).toHaveBeenCalledTimes(writes);
+
+        // Nến tải lại mang NEW: ô gắn lại và thấy hình của tab B.
+        a.status({ kind: 'loading' });
+        a.status(ready('FPT', NEW));
+        frames();
+        expect(a.bound.state()).toBe('ready');
+        expect(ids(a.drawings)).toEqual(['d-1', 'd-2']);
+        expect(a.reload).toHaveBeenCalledTimes(1);
+        docsB.dispose();
     });
 });

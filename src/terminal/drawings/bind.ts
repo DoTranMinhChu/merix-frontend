@@ -2,9 +2,12 @@
  * Gắn hình vẽ của một ô biểu đồ vào tài liệu theo mã (`docs.ts`). Mọi ô cùng mã dùng chung một
  * tài liệu: ô sửa thì sau `debounceMs` tài liệu được ghi và các ô khác nhận ngay.
  *
- * - Ô gắn khi nến của đúng mã đã `ready` (cần `priceBasis` của nến); đổi khung không gắn lại.
+ * - Ô gắn khi nến của đúng mã đã `ready` (cần `priceBasis` của nến), sau khi khung đầu đã vẽ, để
+ *   đọc và dựng tài liệu không chặn khung đầu; đổi khung không gắn lại.
  * - Bản nhận từ tài liệu (`apply`) không được ghi ngược lại: nhớ chữ ký của nó và so trước khi ghi.
  * - Trạng thái khác `ready` thì công cụ của ô bị khoá và không ghi gì.
+ * - Tài liệu theo `priceBasis` khác nến của ô (tab khác đã ghi basis mới hơn) thì ô khoá và tải lại
+ *   nến; lần `ready` sau mang basis mới và gắn lại như thường.
  */
 import type { CellStatus, ChartCell } from '../chartCell';
 import { signature, type DocSink, type DocState, type DrawingDocs } from './docs';
@@ -19,6 +22,17 @@ export interface CellDrawings {
     /** Ghi ngay thay đổi đang chờ. */
     flush(): void;
     destroy(): void;
+}
+
+/**
+ * Chạy `cb` ở khung hình kế sau khung hình tới: hàm của `requestAnimationFrame` chạy trước khi khung
+ * được vẽ, nên phải chờ hai lượt mới chắc khung đầu đã lên màn hình. Trả hàm huỷ.
+ */
+function afterPaint(cb: () => void): () => void {
+    let id = requestAnimationFrame(() => {
+        id = requestAnimationFrame(cb);
+    });
+    return () => cancelAnimationFrame(id);
 }
 
 export function bindCellDrawings(
@@ -40,7 +54,10 @@ export function bindCellDrawings(
     let basis: string | null = null;
     /** Chữ ký dạng lưu của bản tài liệu ô đang hiện: khác thì mới ghi. */
     let applied: string | null = null;
+    /** Basis tài liệu mà ô đã xin tải lại nến cho nó: không xin lại mãi nếu API vẫn trả basis cũ. */
+    let reloadedFor: string | null | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let pending: (() => void) | null = null;
     let last: CellStatus = { kind: 'loading' };
     let dead = false;
 
@@ -68,7 +85,13 @@ export function bindCellDrawings(
         docs.publish(symbol, all, sink);
     }
 
+    function cancelPending(): void {
+        pending?.();
+        pending = null;
+    }
+
     function unbind(): void {
+        cancelPending();
         flush();
         detach?.();
         detach = null;
@@ -78,14 +101,32 @@ export function bindCellDrawings(
     function attach(priceBasis: string | null): void {
         unbind();
         const current = symbol!;
+        /** Basis của bản tài liệu; khác basis nến của ô thì ô không nhận bản ấy. */
+        let docBasis = priceBasis;
+        const fits = () => docBasis === priceBasis;
         const mine: DocSink = {
-            apply(next) {
+            basis(next) {
                 if (sink !== mine) return;
+                docBasis = next;
+                if (fits()) return;
+                // Hình trên ô vẫn theo đơn vị của nến cũ; khoá tới khi nến tải lại xong.
+                setState('loading');
+                if (reloadedFor === next) return;
+                reloadedFor = next;
+                void cell.reload();
+            },
+            apply(next) {
+                if (sink !== mine || !fits()) return;
+                // shortcut: thay đổi của ô này còn chờ ghi (trong `debounceMs`) thua bản ô hay tab
+                // khác vừa ghi, vì tài liệu là ảnh chụp cả bộ. Không ghi vội ở đây được: `apply`
+                // chạy trong vòng lặp `publish` của `docs`, ghi lồng vào đó làm các ô thấy hai bản
+                // khác nhau. Nâng cấp khi dự án 2 gộp theo từng hình.
                 applied = signature(next);
                 drawings.replaceAll(next);
             },
             state(next) {
                 if (sink !== mine) return;
+                if (next === 'ready' && !fits()) return;
                 setState(next);
                 if (next !== 'failed') return;
                 // Tính lại hỏng: ô không hiện hình theo giá cũ. Gỡ sink để lần gắn sau (mã khác rồi
@@ -104,12 +145,22 @@ export function bindCellDrawings(
         else off();
     }
 
+    /** Có cần gắn (hay gắn lại) theo trạng thái nến `s` không. */
+    function wants(s: CellStatus): s is Extract<CellStatus, { kind: 'ready' }> {
+        if (dead || s.kind !== 'ready' || s.symbol !== symbol) return false;
+        // Đã gắn (hay đã hỏng) với đúng `priceBasis` này: đổi khung, nối trang cũ không gắn lại.
+        return state === 'idle' || s.priceBasis !== basis;
+    }
+
     function consider(s: CellStatus): void {
         last = s;
-        if (dead || s.kind !== 'ready' || s.symbol !== symbol) return;
-        // Đã gắn (hay đã hỏng) với đúng `priceBasis` này: đổi khung, nối trang cũ không gắn lại.
-        if (state !== 'idle' && s.priceBasis === basis) return;
-        attach(s.priceBasis);
+        if (pending || !wants(s)) return;
+        // shortcut: tab nền không có khung hình nên chỉ gắn khi được mở lại; không sửa được gì
+        // khi tab ẩn nên không mất gì, nâng cấp nếu cần hình sẵn sàng trước khi tab hiện.
+        pending = afterPaint(() => {
+            pending = null;
+            if (wants(last)) attach(last.priceBasis);
+        });
     }
 
     const offStatus = cell.onStatus(consider);
@@ -118,7 +169,9 @@ export function bindCellDrawings(
         clearTimeout(timer);
         timer = setTimeout(flush, debounceMs);
     });
+    // Điện thoại có thể huỷ tab ở nền mà không phát `pagehide`: ghi luôn khi trang bị ẩn.
     target.addEventListener('pagehide', flush);
+    target.addEventListener('visibilitychange', flush);
 
     return {
         setSymbol(next) {
@@ -127,6 +180,7 @@ export function bindCellDrawings(
             symbol = next;
             basis = null;
             applied = null;
+            reloadedFor = undefined;
             setState('idle');
             // Hình của mã cũ không được đứng trên nến mã mới; `replaceAll` cũng xoá lịch sử hoàn tác.
             drawings.replaceAll([]);
@@ -145,6 +199,7 @@ export function bindCellDrawings(
             offStatus();
             offChange();
             target.removeEventListener('pagehide', flush);
+            target.removeEventListener('visibilitychange', flush);
             listeners.clear();
         },
     };

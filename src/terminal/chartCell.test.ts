@@ -272,6 +272,22 @@ describe('mountChartCell', () => {
         ]);
     });
 
+    it('reload refetches bars once for cells sharing a symbol and reports the new basis', async () => {
+        const a = mount();
+        const b = mount();
+        await Promise.all([a.setState({}), b.setState({})]);
+        expect(barCalls()).toHaveLength(1);
+        basis = '2026-12-09T14:20:31.123456Z';
+        const statuses: CellStatus[] = [];
+        a.onStatus((s) => statuses.push(s));
+        await a.reload();
+        await b.reload();
+        expect(barCalls()).toHaveLength(2);
+        expect(statuses.at(-1)).toMatchObject({ kind: 'ready', priceBasis: basis });
+        a.destroy();
+        b.destroy();
+    });
+
     it('stamps uuid ids and keeps the drawing context', async () => {
         basis = '2026-12-09T14:20:31.123456Z';
         const cell = mountChartCell(document.createElement('div'), {

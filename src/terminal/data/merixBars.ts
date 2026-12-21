@@ -267,6 +267,14 @@ export function dailyHistory(symbol: string): DailyHistory {
     return history;
 }
 
+/**
+ * Bỏ `history` khỏi bộ nhớ đệm để lần `dailyHistory` sau tải lại từ đầu. Bộ nhớ đệm đã giữ bản
+ * khác (ô khác vừa tải lại) thì để nguyên: nhiều ô cùng mã tải lại chỉ tốn một lượt.
+ */
+export function forgetDailyHistory(history: DailyHistory): void {
+    if (histories.get(history.symbol) === history) histories.delete(history.symbol);
+}
+
 /** Cho test. */
 export function clearDailyHistory(): void {
     histories.clear();

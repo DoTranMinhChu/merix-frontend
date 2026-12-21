@@ -139,7 +139,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
             </Show>
             {/* Vùng đọc to luôn có mặt, như của danh mục: câu báo gắn cùng lúc với vùng thì trình đọc
                 màn hình có thể bỏ qua. */}
-            <div class="terminal-notices" role="status">
+            <div class="terminal-notices" role="status" aria-atomic="false">
                 <For each={notices.list()}>{(n) => <p>{tt(n.key, n.params)}</p>}</For>
             </div>
         </div>
