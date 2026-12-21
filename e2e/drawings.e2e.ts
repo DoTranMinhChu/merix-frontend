@@ -68,6 +68,15 @@ async function drawTrendline(page: Page, slot = 0) {
     await expect.poll(() => count(page)).toBe(before + 1);
 }
 
+/** `check` đúng ở mọi khung hình trong `ms` (cho khẳng định phủ định; có hạn, không ngủ mù). */
+async function holds(page: Page, check: () => Promise<void>, ms: number) {
+    const end = Date.now() + ms;
+    do {
+        await check();
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
+    } while (Date.now() < end);
+}
+
 /** Giữa đường xu hướng vừa vẽ: hai neo cùng giá nên đường nằm ngang ở 50% bề cao. */
 const middle = (page: Page) => at(page, 0.5, 0.5);
 
@@ -148,9 +157,12 @@ test('two cells on one symbol share drawings', async ({ page }) => {
     await expect(page.locator('[data-slot][data-symbol="FPT"]')).toHaveCount(2);
     await drawTrendline(page, 0);
 
-    // Chọn ô 1 bằng một lần bấm lên vùng trống của nó (không cầm công cụ: không vẽ gì).
-    const p = await at(page, 0.5, 0.2, 1);
-    await page.mouse.click(p.x, p.y);
+    // Engine của ô 1 có hình ấy: bấm phải lên đúng chỗ của nó trong ô 1 ra menu của hình (lần bấm
+    // cũng chọn ô 1). Hai ô cùng cỡ, cùng mã, cùng mốc nên hình ở cùng tỷ lệ trong ô.
+    const p = await at(page, 0.5, 0.5, 1);
+    await page.mouse.click(p.x, p.y, { button: 'right' });
+    await expect(page.getByRole('menuitem', { name: 'Xoá', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(page.locator('[data-slot="1"]')).toHaveAttribute('data-active', 'true');
     await openObjects(page);
     await expect(rows(page)).toHaveCount(1);
@@ -171,8 +183,15 @@ test('shortcuts stay out of text fields', async ({ page }) => {
     const input = page.locator('.symbol-popover').getByRole('combobox');
     await input.focus();
     await input.press('Control+z');
-    await expect(rows(page)).toHaveCount(1);
-    expect(await count(page)).toBe(1);
+    // Khẳng định phủ định: giữ đúng trong một khoảng dài hơn lượt ghi trễ 150 ms của tài liệu.
+    await holds(
+        page,
+        async () => {
+            await expect(rows(page)).toHaveCount(1, { timeout: 0 });
+            expect(await count(page)).toBe(1);
+        },
+        400,
+    );
 
     // Đối chứng: cùng phím, focus ở biểu đồ, thì hình mất.
     await page.keyboard.press('Escape');
@@ -208,6 +227,30 @@ test('context menu delete and undo', async ({ page }) => {
 
     await topBar(page).getByRole('button', { name: 'Hoàn tác' }).click();
     await expect.poll(() => count(page)).toBe(1);
+});
+
+test('right-click and erase work right after reload', async ({ page }) => {
+    await open(page);
+    await drawTrendline(page);
+    await page.reload();
+    await expect(ready(page)).toHaveCount(1);
+    await expect(rail(page).first()).toBeEnabled();
+
+    // Ngay khi rail hết khoá, không rê chuột trước: hình nạp lại phải bấm trúng được.
+    const p = await middle(page);
+    await page.mouse.click(p.x, p.y, { button: 'right' });
+    await expect(page.getByRole('menuitem', { name: 'Xoá', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+
+    await page.reload();
+    await expect(ready(page)).toHaveCount(1);
+    await expect(rail(page).first()).toBeEnabled();
+    await page.getByRole('button', { name: 'Kiểu con trỏ' }).click();
+    await page.getByRole('menuitemradio', { name: 'Tẩy' }).click();
+    const q = await middle(page);
+    await page.mouse.click(q.x, q.y);
+    await expect.poll(() => count(page)).toBe(0);
 });
 
 test('properties are lazy and persist', async ({ page }) => {
@@ -246,10 +289,10 @@ test('properties are lazy and persist', async ({ page }) => {
     await expect(ready(page)).toHaveCount(1);
     await expect(rail(page).first()).toBeEnabled();
     expect((await stored(page))!.drawings[0]!.style.color).toBe('#EF4444');
-    // Engine cũng có màu ấy: chọn hình từ cây đối tượng, mở lại bảng, ô màu đỏ đang chọn.
-    await openObjects(page);
-    await rows(page).first().click();
-    await page.locator('.selection-toolbar').getByRole('button', { name: 'Thuộc tính…' }).click();
+    // Engine cũng có màu ấy: bấm phải lên hình ngay sau khi nạp lại, mở bảng, ô màu đỏ đang chọn.
+    const q = await middle(page);
+    await page.mouse.click(q.x, q.y, { button: 'right' });
+    await page.getByRole('menuitem', { name: 'Thuộc tính…' }).click();
     await expect(dialog.getByRole('button', { name: '#EF4444' })).toHaveAttribute(
         'aria-pressed',
         'true',

@@ -129,8 +129,13 @@ export class HistoryLoader {
      */
     async loadUntil(done: () => boolean, maxPages: number): Promise<LoadOutcome> {
         for (let pages = 0; ;) {
-            if (this.#current !== null) await this.#current;
+            // Đủ rồi thì xong ngay, không chờ trang tự tải đang bay: trang ấy tới sau vẫn giữ
+            // nguyên khung nhìn (`shiftBy`), còn chờ nó thì mốc thời gian nhảy sau khi ô đã dùng được.
             if (done()) return 'done';
+            if (this.#current !== null) {
+                await this.#current;
+                continue;
+            }
             if (this.#exhausted) return 'exhausted';
             if (this.#lastError !== null) return 'failed';
             if (pages >= maxPages) return 'capped';

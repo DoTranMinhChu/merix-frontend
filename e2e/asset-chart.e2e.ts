@@ -82,6 +82,8 @@ test('no drawing tools on the asset page', async ({ page }) => {
     await expect(page.locator('.drawing-rail')).toHaveCount(0);
     const box = (await page.locator('#candle-body').boundingBox())!;
     const y = box.y + box.height / 2;
+    // Phím vẽ đường xu hướng của terminal: có công cụ vẽ thì cú bấm và kéo dưới đây sẽ vẽ và ghi khoá.
+    await page.keyboard.press('Alt+T');
     await page.mouse.click(box.x + box.width * 0.3, y);
     await page.mouse.move(box.x + box.width * 0.3, y);
     await page.mouse.down();

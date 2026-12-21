@@ -163,6 +163,28 @@ describe('HistoryLoader', () => {
             expect(source.loadHistory).toHaveBeenCalledTimes(1);
         });
 
+        it('does not wait for a page in flight when the target is already held', async () => {
+            let release!: () => void;
+            source.loadHistory.mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        release = () => resolve(olderThan(store.at(0)!, PAGE_SIZE));
+                    }),
+            );
+            timeScale.setVisibleLogicalRange({ from: 10, to: 110 });
+            const automatic = loader.maybeLoadOlder();
+            // Trang tự tải còn đang bay; đích đã có sẵn thì xong ngay, không chờ trang ấy (mốc
+            // thời gian của ô được đặt trước khi hình vẽ gắn vào, chứ không nhảy sau đó).
+            const outcome = await Promise.race([
+                loader.loadUntil(() => true, 20),
+                new Promise((resolve) => setTimeout(() => resolve('waited'), 50)),
+            ]);
+            expect(outcome).toBe('done');
+            release();
+            await automatic;
+            expect(source.loadHistory).toHaveBeenCalledTimes(1);
+        });
+
         it('survives a source that throws before its first await', async () => {
             source.loadHistory.mockImplementationOnce(() => {
                 throw new Error('down');
