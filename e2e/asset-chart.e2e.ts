@@ -6,7 +6,7 @@ test('asset chart renders', async ({ page }) => {
     await expect(page.locator('#candle-status')).toHaveText('');
 });
 
-test('loads older history when dragged left', async ({ page, isMobile }) => {
+test('loads older history when the chart is dragged right', async ({ page, isMobile }) => {
     test.skip(isMobile, 'kéo chuột chỉ kiểm trên desktop');
     const urls: string[] = [];
     page.on('request', (r) => {
@@ -58,4 +58,27 @@ test('phone fits the viewport', async ({ page, isMobile }) => {
     );
     const box = (await page.locator('#candle-body').boundingBox())!;
     expect(box.width).toBeLessThanOrEqual(390);
+});
+
+test('indicator menu closes on Escape and outside click', async ({ page }) => {
+    await page.goto('/asset/FPT');
+    await expect(page.locator('#candle-body canvas').first()).toBeVisible();
+    const menu = page.locator('details.ctb-menu');
+    const summary = menu.locator('summary');
+    await summary.click();
+    await expect(menu).toHaveAttribute('open', '');
+    await page.keyboard.press('Escape');
+    await expect(menu).not.toHaveAttribute('open');
+    await expect(summary).toBeFocused();
+    await summary.click();
+    await expect(menu).toHaveAttribute('open', '');
+    await page.locator('#candle-body').click();
+    await expect(menu).not.toHaveAttribute('open');
+});
+
+test('open full chart link', async ({ page }) => {
+    await page.goto('/asset/FPT');
+    await page.locator('a.ctb-full').click();
+    await expect(page).toHaveURL(/\/chart\/FPT$/);
+    await expect(page.locator('[data-slot][data-ready="true"]')).toHaveCount(1);
 });

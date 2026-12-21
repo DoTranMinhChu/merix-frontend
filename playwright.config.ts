@@ -5,11 +5,17 @@ export default defineConfig({
     testDir: 'e2e',
     testMatch: '**/*.e2e.ts',
     workers: 1,
-    use: { baseURL: 'http://[::1]:4410' },
+    // Trang không tiền tố theo Accept-Language: đặt tiếng Việt, `/en/...` mới là tiếng Anh.
+    use: { baseURL: 'http://[::1]:4410', locale: 'vi-VN' },
     projects: [
-        { name: 'desktop', use: { channel: 'msedge', viewport: { width: 1440, height: 900 } } },
+        {
+            name: 'desktop',
+            testIgnore: '**/terminal-phone.e2e.ts',
+            use: { channel: 'msedge', viewport: { width: 1440, height: 900 } },
+        },
         {
             name: 'phone',
+            testIgnore: '**/terminal.e2e.ts',
             use: {
                 channel: 'msedge',
                 viewport: { width: 390, height: 844 },
