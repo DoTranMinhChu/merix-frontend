@@ -42,6 +42,8 @@ export interface DrawingDocs {
     attach(symbol: string, basis: string | null, sink: DocSink): () => void;
     /** Ô `from` báo hình mới; ghi và đưa tới các ô khác cùng mã. */
     publish(symbol: string, drawings: readonly Drawing[], from: DocSink): void;
+    /** Đưa một thông báo vào vùng thông báo của trang (ô hình vẽ báo lỗi của chính nó). */
+    notify(n: DocNotice): void;
     dispose(): void;
 }
 
@@ -312,6 +314,8 @@ export function createDrawingDocs(deps: {
                 if (sink !== from) sink.apply(stored);
             }
         },
+
+        notify,
 
         dispose() {
             target?.removeEventListener('storage', onStorage);

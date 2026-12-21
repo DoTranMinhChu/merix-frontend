@@ -118,7 +118,10 @@ function boundCell(symbol = 'FPT', basis: string | null = null, on = { docs, tar
 beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal('requestAnimationFrame', (cb: () => void) => setTimeout(cb, 16));
-    vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
+    vi.stubGlobal(
+        'cancelAnimationFrame',
+        vi.fn((id: ReturnType<typeof setTimeout>) => clearTimeout(id)),
+    );
     notify = vi.fn();
     fetchAdjustments = vi.fn(async () => ({ basis: null, items: [] }));
     target = new EventTarget() as unknown as Window;
@@ -325,11 +328,85 @@ describe('bindCellDrawings', () => {
         boundB.setSymbol('FPT');
         b.status(ready('FPT'));
         boundB.destroy();
+        // Chính lần hẹn khung bị huỷ, không chỉ được `wants` chặn lúc chạy.
+        expect(cancelAnimationFrame).toHaveBeenCalledTimes(2);
         frames();
         frames();
         expect(attach).not.toHaveBeenCalled();
         expect(boundA.state()).toBe('idle');
         expect(boundB.state()).toBe('idle');
+    });
+
+    it('a basis change on a shown cell locks it at once', () => {
+        const a = boundCell();
+        const attach = vi.spyOn(docs, 'attach');
+        // Lượt tính lại chưa xong: ô còn `loading`.
+        fetchAdjustments.mockReturnValue(new Promise(() => {}));
+        a.drawings.edit(line('d-1'));
+        const cancels = a.drawings.calls.cancel;
+        a.status(ready('FPT', NEW));
+        // Không chờ khung hình nào: thay đổi cũ đã ghi theo basis cũ, ô khoá ngay.
+        expect(attach).toHaveBeenCalledTimes(1);
+        expect(a.bound.state()).toBe('loading');
+        expect(a.drawings.calls.cancel).toBeGreaterThan(cancels);
+        const saved = JSON.parse(storage.getItem('merix.drawings.FPT')!);
+        expect(saved.priceBasis).toBe(null);
+        expect(saved.drawings.map((d: Drawing) => d.id)).toEqual(['d-1']);
+        const publish = vi.spyOn(docs, 'publish');
+        a.drawings.edit(line('d-2'));
+        vi.advanceTimersByTime(1000);
+        target.dispatchEvent(new Event('pagehide'));
+        expect(publish).not.toHaveBeenCalled();
+    });
+
+    it('a reload that comes back on the old basis fails visibly', async () => {
+        setup({
+            'merix.drawings.FPT': JSON.stringify({
+                version: 1,
+                symbol: 'FPT',
+                priceBasis: NEW,
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                drawings: [line('d-1')],
+            }),
+        });
+        // Tài liệu đã theo NEW mà nến của ô và API vẫn ở OLD.
+        fetchAdjustments.mockResolvedValue({ basis: NEW, items: [] });
+        const a = boundCell('FPT', OLD);
+        await vi.waitFor(() => expect(a.reload).toHaveBeenCalledTimes(1));
+        expect(a.bound.state()).toBe('loading');
+        expect(ids(a.drawings)).toEqual([]);
+        a.status({ kind: 'loading' });
+        a.status(ready('FPT', OLD));
+        expect(a.bound.state()).toBe('failed');
+        expect(notify).toHaveBeenCalledWith('drawing.rebaseFailed');
+        expect(a.reload).toHaveBeenCalledTimes(1);
+        expect(a.drawings.all()).toEqual([]);
+        // Ô hỏng không ghi gì, và nến về sau cũng không làm nó tải lại mãi.
+        a.drawings.edit(line('d-2'));
+        a.status(ready('FPT', OLD));
+        frames();
+        vi.advanceTimersByTime(1000);
+        expect(a.reload).toHaveBeenCalledTimes(1);
+        expect(JSON.parse(storage.getItem('merix.drawings.FPT')!).drawings).toHaveLength(1);
+    });
+
+    it('a reload that errors fails visibly', async () => {
+        setup({
+            'merix.drawings.FPT': JSON.stringify({
+                version: 1,
+                symbol: 'FPT',
+                priceBasis: NEW,
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                drawings: [],
+            }),
+        });
+        fetchAdjustments.mockResolvedValue({ basis: NEW, items: [] });
+        const a = boundCell('FPT', OLD);
+        await vi.waitFor(() => expect(a.reload).toHaveBeenCalledTimes(1));
+        a.status({ kind: 'loading' });
+        a.status({ kind: 'error', message: 'x' });
+        expect(a.bound.state()).toBe('failed');
+        expect(notify).toHaveBeenCalledWith('drawing.rebaseFailed');
     });
 
     it('visibilitychange flushes', () => {

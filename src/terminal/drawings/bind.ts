@@ -2,12 +2,14 @@
  * Gắn hình vẽ của một ô biểu đồ vào tài liệu theo mã (`docs.ts`). Mọi ô cùng mã dùng chung một
  * tài liệu: ô sửa thì sau `debounceMs` tài liệu được ghi và các ô khác nhận ngay.
  *
- * - Ô gắn khi nến của đúng mã đã `ready` (cần `priceBasis` của nến), sau khi khung đầu đã vẽ, để
- *   đọc và dựng tài liệu không chặn khung đầu; đổi khung không gắn lại.
+ * - Ô gắn khi nến của đúng mã đã `ready` (cần `priceBasis` của nến). Lần gắn đầu chờ khung đầu vẽ
+ *   xong, để đọc và dựng tài liệu không chặn nó; gắn lại vì basis đổi thì khoá ngay. Đổi khung không
+ *   gắn lại.
  * - Bản nhận từ tài liệu (`apply`) không được ghi ngược lại: nhớ chữ ký của nó và so trước khi ghi.
  * - Trạng thái khác `ready` thì công cụ của ô bị khoá và không ghi gì.
  * - Tài liệu theo `priceBasis` khác nến của ô (tab khác đã ghi basis mới hơn) thì ô khoá và tải lại
- *   nến; lần `ready` sau mang basis mới và gắn lại như thường.
+ *   nến; lần `ready` sau mang basis mới và gắn lại như thường, còn mang basis cũ hay lỗi thì ô
+ *   chuyển sang `failed` và báo `drawing.rebaseFailed`.
  */
 import type { CellStatus, ChartCell } from '../chartCell';
 import { signature, type DocSink, type DocState, type DrawingDocs } from './docs';
@@ -54,8 +56,8 @@ export function bindCellDrawings(
     let basis: string | null = null;
     /** Chữ ký dạng lưu của bản tài liệu ô đang hiện: khác thì mới ghi. */
     let applied: string | null = null;
-    /** Basis tài liệu mà ô đã xin tải lại nến cho nó: không xin lại mãi nếu API vẫn trả basis cũ. */
-    let reloadedFor: string | null | undefined;
+    /** Tài liệu đi trước nến của ô và ô đang chờ nến tải lại. */
+    let behind = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pending: (() => void) | null = null;
     let last: CellStatus = { kind: 'loading' };
@@ -98,8 +100,22 @@ export function bindCellDrawings(
         sink = null;
     }
 
+    /**
+     * Ô không hiện hình theo giá khác nến của nó. Gỡ sink để lần gắn sau (mã khác rồi quay lại, hay
+     * `priceBasis` mới) thử lại từ khoá, không nhận nhầm bản của lượt khác.
+     */
+    function fail(): void {
+        behind = false;
+        setState('failed');
+        drawings.replaceAll([]);
+        detach?.();
+        detach = null;
+        sink = null;
+    }
+
     function attach(priceBasis: string | null): void {
         unbind();
+        behind = false;
         const current = symbol!;
         /** Basis của bản tài liệu; khác basis nến của ô thì ô không nhận bản ấy. */
         let docBasis = priceBasis;
@@ -108,11 +124,11 @@ export function bindCellDrawings(
             basis(next) {
                 if (sink !== mine) return;
                 docBasis = next;
-                if (fits()) return;
-                // Hình trên ô vẫn theo đơn vị của nến cũ; khoá tới khi nến tải lại xong.
+                if (fits() || behind) return;
+                // Hình trên ô vẫn theo đơn vị của nến cũ; khoá tới khi nến tải lại xong. Nến tải
+                // lại mà vẫn theo basis cũ, hay lỗi, thì `consider` chuyển ô sang `failed`.
+                behind = true;
                 setState('loading');
-                if (reloadedFor === next) return;
-                reloadedFor = next;
                 void cell.reload();
             },
             apply(next) {
@@ -127,14 +143,8 @@ export function bindCellDrawings(
             state(next) {
                 if (sink !== mine) return;
                 if (next === 'ready' && !fits()) return;
-                setState(next);
-                if (next !== 'failed') return;
-                // Tính lại hỏng: ô không hiện hình theo giá cũ. Gỡ sink để lần gắn sau (mã khác rồi
-                // quay lại, hay `priceBasis` mới) thử lại từ khoá, không nhận nhầm bản của lượt khác.
-                drawings.replaceAll([]);
-                detach?.();
-                detach = null;
-                sink = null;
+                if (next === 'failed') fail();
+                else setState(next);
             },
         };
         sink = mine;
@@ -154,7 +164,21 @@ export function bindCellDrawings(
 
     function consider(s: CellStatus): void {
         last = s;
-        if (pending || !wants(s)) return;
+        if (dead) return;
+        if (
+            behind &&
+            (s.kind === 'error' || s.kind === 'empty' || (s.kind === 'ready' && !wants(s)))
+        ) {
+            // Nến tải lại không theo kịp tài liệu (vẫn basis cũ, hay lỗi): báo, không khoá mãi.
+            fail();
+            docs.notify('drawing.rebaseFailed');
+            return;
+        }
+        if (!wants(s)) return;
+        // Gắn lại khi nến đã hiện sang basis khác: khoá ngay, không để một lần sửa theo giá mới rơi
+        // vào tài liệu theo giá cũ. Chỉ lần gắn đầu chờ khung đầu.
+        if (state !== 'idle') return attach(s.priceBasis);
+        if (pending) return;
         // shortcut: tab nền không có khung hình nên chỉ gắn khi được mở lại; không sửa được gì
         // khi tab ẩn nên không mất gì, nâng cấp nếu cần hình sẵn sàng trước khi tab hiện.
         pending = afterPaint(() => {
@@ -180,7 +204,7 @@ export function bindCellDrawings(
             symbol = next;
             basis = null;
             applied = null;
-            reloadedFor = undefined;
+            behind = false;
             setState('idle');
             // Hình của mã cũ không được đứng trên nến mã mới; `replaceAll` cũng xoá lịch sử hoàn tác.
             drawings.replaceAll([]);
