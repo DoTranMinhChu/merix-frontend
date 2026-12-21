@@ -106,9 +106,10 @@ describe('SelectionToolbar', () => {
             shape('a', { groupId: 'g-1' }),
             shape('b', { groupId: 'g-1' }),
         ]);
+        // Như engine: chọn một thành viên là chọn cả nhóm.
         store.actions.select('a', 'replace');
-        store.actions.select('b', 'toggle');
         await settle();
+        expect([...drawings.selectedIds()].sort()).toEqual(['a', 'b']);
         fireEvent.click(button(t('style.colour')));
         fireEvent.click(screen.getByRole('menuitemradio', { name: '#EF4444' }));
         expect(drawings.all().map((d) => d.style.color)).toEqual(['#EF4444', '#EF4444']);

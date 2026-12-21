@@ -123,13 +123,16 @@ export const vi = {
     'details.sector': 'Ngành',
     'details.openAssetPage': 'Mở trang mã',
 
-    'sidebar.title': 'Danh mục theo dõi và chi tiết',
+    'sidebar.title': 'Các trang của bảng bên',
     'sidebar.collapse': 'Ẩn bảng bên',
     'sidebar.expand': 'Hiện bảng bên',
     'sidebar.resize': 'Đổi rộng bảng bên',
 
     'widget.watchlist': 'Danh mục theo dõi',
     'widget.details': 'Chi tiết mã',
+    'widget.objects': 'Cây đối tượng',
+    // Chunk nạp chậm (bảng thuộc tính, cây đối tượng) không tải được: mất mạng hay trang vừa có bản mới.
+    'panel.loadFailed': 'Không tải được bảng này, thử lại sau',
 
     'phone.tabs': 'Các trang',
     'phone.tab.watchlist': 'Theo dõi',

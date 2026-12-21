@@ -56,6 +56,13 @@ const PATHS = {
     ),
     star: () => <path d="M8 2l1.7 3.6 4 .5-2.9 2.8.7 4-3.5-1.9-3.5 1.9.7-4-2.9-2.8 4-.5z" />,
     list: () => <path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.5M2.5 8h.5M2.5 12h.5" />,
+    // Trang cây đối tượng; hình `layers` của BI `components/icons.tsx`.
+    layers: () => (
+        <>
+            <path d="M8 2l6 3.2-6 3.2-6-3.2z" />
+            <path d="M2 8.4l6 3.2 6-3.2M2 11.4l6 3.2 6-3.2" />
+        </>
+    ),
     info: () => (
         <>
             <circle cx="8" cy="8" r="6" />

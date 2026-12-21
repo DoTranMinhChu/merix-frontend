@@ -121,13 +121,15 @@ export const en: Record<TerminalKey, string> = {
     'details.sector': 'Sector',
     'details.openAssetPage': 'Open the asset page',
 
-    'sidebar.title': 'Watchlist and details',
+    'sidebar.title': 'Sidebar pages',
     'sidebar.collapse': 'Hide the side panels',
     'sidebar.expand': 'Show the side panels',
     'sidebar.resize': 'Resize the side panels',
 
     'widget.watchlist': 'Watchlist',
     'widget.details': 'Symbol details',
+    'widget.objects': 'Object tree',
+    'panel.loadFailed': 'Could not load this panel, try again later',
 
     'phone.tabs': 'Pages',
     'phone.tab.watchlist': 'Watchlist',

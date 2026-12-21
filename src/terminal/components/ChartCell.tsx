@@ -44,6 +44,7 @@ import { DonePill } from './drawing/DonePill';
 import { MeasureReadout } from './drawing/MeasureReadout';
 import { NoteEditor, watchTextEdits } from './drawing/NoteEditor';
 import { SelectionToolbar } from './drawing/SelectionToolbar';
+import { LazyPanel } from './LazyPanel';
 import { Legend } from './Legend';
 import { RangeBar } from './RangeBar';
 
@@ -61,7 +62,7 @@ export interface ChartCellProps {
     docs?: DrawingDocs;
     /** Store vẽ của trang: ô đăng ký engine vào đó, nhận công cụ, tẩy, đo và nút xong. */
     drawing?: DrawingStore;
-    /** Thông báo của trang, cho nút hoàn tác khi xoá mẫu kiểu. */
+    /** Thông báo của trang: nút hoàn tác khi xoá mẫu kiểu, bảng thuộc tính không tải được. */
     notices?: Pick<NoticeStore, 'push'>;
     children?: JSX.Element;
 }
@@ -354,19 +355,24 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             </Show>
             <Show when={props.active && store?.view.propertiesId}>
                 {(id) => (
-                    <DrawingProperties
-                        store={store!}
-                        drawingId={id()}
-                        timeframe={props.slot.timeframe}
-                        variant="panel"
-                        style={panelStyle(id())}
-                        onClose={() => store!.actions.openProperties(null)}
-                        restoreFocus={restoreFocus}
-                        t={tt}
-                        locale={props.locale}
-                        storage={browserStorage()}
+                    <LazyPanel
+                        onFail={() => store!.actions.openProperties(null)}
                         notices={props.notices}
-                    />
+                    >
+                        <DrawingProperties
+                            store={store!}
+                            drawingId={id()}
+                            timeframe={props.slot.timeframe}
+                            variant="panel"
+                            style={panelStyle(id())}
+                            onClose={() => store!.actions.openProperties(null)}
+                            restoreFocus={restoreFocus}
+                            t={tt}
+                            locale={props.locale}
+                            storage={browserStorage()}
+                            notices={props.notices}
+                        />
+                    </LazyPanel>
                 )}
             </Show>
             <Show when={props.active && store?.view.measure}>

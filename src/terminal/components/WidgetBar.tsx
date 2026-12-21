@@ -1,6 +1,6 @@
 /**
  * Cột icon ở mép phải. Dựa trên broker_intelligence `components/WidgetBar.tsx` (`750b1eb`); đã
- * sửa: viết lại bằng Solid, chỉ hai trang của 1b (danh mục theo dõi, chi tiết mã).
+ * sửa: viết lại bằng Solid, ba trang: danh mục theo dõi, chi tiết mã (1b) và cây đối tượng (1c).
  *
  * TradingView gives the whole height to whichever panel the reader picked, and
  * clicking the open one again folds the panel away so the chart gets the width back.
@@ -14,6 +14,7 @@ import { Icon, type IconName } from './icons';
 const PAGES: Record<SidebarPage, { icon: IconName; label: TerminalKey }> = {
     watchlist: { icon: 'list', label: 'widget.watchlist' },
     details: { icon: 'info', label: 'widget.details' },
+    objects: { icon: 'layers', label: 'widget.objects' },
 };
 
 export interface WidgetBarProps {

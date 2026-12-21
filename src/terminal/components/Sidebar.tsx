@@ -1,5 +1,6 @@
 /**
- * Thanh bên phải của terminal: mép kéo, bảng (danh mục theo dõi hoặc chi tiết mã) và cột icon.
+ * Thanh bên phải của terminal: mép kéo, bảng (danh mục theo dõi, chi tiết mã hoặc cây đối tượng nạp
+ * chậm) và cột icon.
  * Viết bằng Solid theo cách broker_intelligence (`750b1eb`) dựng thanh bên: một trang mỗi lúc,
  * chọn từ cột icon; ngăn kéo theo mục "the sidebar as a drawer" của `styles.css`.
  *
@@ -7,14 +8,27 @@
  * thái thu gọn. Mở/đóng ngăn kéo không được lưu (`setSidebar(patch, false)`); về màn rộng thì
  * thanh bên trở lại đúng trạng thái người dùng đã chọn ở đó.
  */
-import { createEffect, on, onCleanup, Show, type Accessor, type JSX } from 'solid-js';
+import {
+    createEffect,
+    lazy,
+    Match,
+    on,
+    onCleanup,
+    Show,
+    Switch,
+    type Accessor,
+    type JSX,
+} from 'solid-js';
 import type { Locale } from '@core/i18n';
-import { terminalT } from '../i18n';
+import { terminalT, type TerminalKey } from '../i18n';
+import type { DrawingStore } from '../state/drawing';
+import type { NoticeStore } from '../state/notices';
 import { createQuoteStore, createWatchlistStore } from '../state/watchlists';
 import type { WorkspaceActions } from '../state/workspace';
 import { isDrawerMode, type LayoutMode } from '../workspace/layout-mode';
 import type { SidebarPage, SidebarState, TerminalWorkspace } from '../workspace/storage';
 import { Icon } from './icons';
+import { LazyPanel } from './LazyPanel';
 import { Resizer } from './Resizer';
 import { SymbolInfo } from './SymbolInfo';
 import { Watchlist } from './Watchlist';
@@ -26,7 +40,20 @@ export interface SidebarProps {
     locale: Locale;
     mode: Accessor<LayoutMode>;
     storage: Storage | null;
+    drawing: DrawingStore;
+    notices: Pick<NoticeStore, 'push'>;
 }
+
+// Cây đối tượng luôn nạp chậm: chunk riêng, tải lần đầu mở trang (ngân sách tải của `/chart`).
+const ObjectTree = lazy(() =>
+    import('./drawing/ObjectTree').then((m) => ({ default: m.ObjectTree })),
+);
+
+const TITLES: Record<SidebarPage, TerminalKey> = {
+    watchlist: 'widget.watchlist',
+    details: 'widget.details',
+    objects: 'widget.objects',
+};
 
 export function Sidebar(props: SidebarProps): JSX.Element {
     const tt = terminalT(props.locale);
@@ -115,7 +142,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
         ),
     );
 
-    const title = () => tt(sb().page === 'details' ? 'widget.details' : 'widget.watchlist');
+    const title = () => tt(TITLES[sb().page]);
 
     return (
         <>
@@ -154,8 +181,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                         </div>
                     </Show>
                     <div class="sidebar-page">
-                        <Show
-                            when={sb().page === 'details'}
+                        <Switch
                             fallback={
                                 <Watchlist
                                     lists={lists}
@@ -167,12 +193,27 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                                 />
                             }
                         >
-                            <SymbolInfo
-                                symbol={symbol()}
-                                quote={quotes.quote(symbol())}
-                                locale={props.locale}
-                            />
-                        </Show>
+                            <Match when={sb().page === 'details'}>
+                                <SymbolInfo
+                                    symbol={symbol()}
+                                    quote={quotes.quote(symbol())}
+                                    locale={props.locale}
+                                />
+                            </Match>
+                            <Match when={sb().page === 'objects'}>
+                                <LazyPanel
+                                    onFail={() => set({ page: 'watchlist' })}
+                                    notices={props.notices}
+                                >
+                                    <ObjectTree
+                                        store={props.drawing}
+                                        t={tt}
+                                        locale={props.locale}
+                                        timeframe={props.ws.slots[props.ws.activeSlot]!.timeframe}
+                                    />
+                                </LazyPanel>
+                            </Match>
+                        </Switch>
                     </div>
                 </aside>
             </Show>

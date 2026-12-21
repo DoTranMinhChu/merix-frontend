@@ -1,11 +1,21 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import { createDrawingStore } from '../state/drawing';
+import { createNotices, type NoticeStore } from '../state/notices';
 import { createWorkspaceStore } from '../state/workspace';
 import { currentLayoutMode, LAYOUT_QUERIES, type LayoutMode } from '../workspace/layout-mode';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY, type TerminalWorkspace } from '../workspace/storage';
 import { WATCHLISTS_KEY } from '../workspace/watchlists';
 import { Sidebar } from './Sidebar';
+
+// Đếm số lần module cây đối tượng được nạp, và giả một lần tải chunk hỏng (mất mạng, bản mới).
+const treeLoads = vi.hoisted(() => ({ count: 0, fail: false }));
+vi.mock('./drawing/ObjectTree', async (importOriginal) => {
+    treeLoads.count++;
+    if (treeLoads.fail) throw new Error('chunk failed');
+    return importOriginal();
+});
 
 let data: Map<string, string>;
 let storage: Storage & { setItem: ReturnType<typeof vi.fn> };
@@ -46,6 +56,7 @@ afterEach(() => {
 function setup(mode: () => LayoutMode, initial: Partial<TerminalWorkspace> = {}) {
     let setSidebar!: ReturnType<typeof vi.fn>;
     let setSymbol!: ReturnType<typeof vi.fn>;
+    let notices!: NoticeStore;
     render(() => {
         const store = createWorkspaceStore({
             initial: { ...DEFAULT_WORKSPACE, ...initial },
@@ -54,6 +65,8 @@ function setup(mode: () => LayoutMode, initial: Partial<TerminalWorkspace> = {})
         });
         setSidebar = vi.fn(store.actions.setSidebar);
         setSymbol = vi.fn(store.actions.setSymbol);
+        notices = createNotices();
+        const drawing = createDrawingStore({ workspace: store, storage: null, notices });
         return (
             <div class="terminal-body">
                 <Sidebar
@@ -62,11 +75,13 @@ function setup(mode: () => LayoutMode, initial: Partial<TerminalWorkspace> = {})
                     locale="vi"
                     mode={mode}
                     storage={storage}
+                    drawing={drawing}
+                    notices={notices}
                 />
             </div>
         );
     });
-    return { setSidebar, setSymbol };
+    return { setSidebar, setSymbol, notices };
 }
 const page = (name: string) => screen.getByRole('button', { name });
 const savedSidebar = () =>
@@ -83,6 +98,31 @@ describe('Sidebar', () => {
         expect(setSidebar).toHaveBeenLastCalledWith({ collapsed: true }, true);
         expect(document.querySelector('.sidebar')).toBeNull();
         expect(savedSidebar()).toMatchObject({ collapsed: true, page: 'details' });
+    });
+
+    // Chạy trước ca nạp được: module đã nạp xong thì import sau không hỏng nữa.
+    it('objects page that fails to load goes back to the watchlist with a notice', async () => {
+        treeLoads.fail = true;
+        const { notices } = setup(() => 'desktop');
+        fireEvent.click(page('Cây đối tượng'));
+        await vi.waitFor(() => expect(document.querySelector('.watchlist')).toBeTruthy());
+        expect(savedSidebar()).toMatchObject({ page: 'watchlist', collapsed: false });
+        expect(notices.list().map((n) => n.key)).toEqual(['panel.loadFailed']);
+        treeLoads.fail = false;
+        treeLoads.count = 0;
+    });
+
+    it('objects page is lazy', async () => {
+        setup(() => 'desktop');
+        expect(treeLoads.count).toBe(0);
+        fireEvent.click(page('Cây đối tượng'));
+        expect(page('Cây đối tượng').getAttribute('aria-pressed')).toBe('true');
+        await screen.findByText('Chưa có gì được vẽ trên biểu đồ này.');
+        expect(treeLoads.count).toBe(1);
+        expect(document.querySelector('.sidebar')?.getAttribute('aria-label')).toBe(
+            'Cây đối tượng',
+        );
+        expect(savedSidebar()).toMatchObject({ page: 'objects' });
     });
 
     it('Resizer: ArrowLeft widens by 16 and stops at 560', () => {

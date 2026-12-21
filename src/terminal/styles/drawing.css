@@ -648,3 +648,115 @@
     width: 18px;
     height: 18px;
 }
+
+/* ------------------------------------------------- object tree */
+.object-tree {
+    display: flex;
+    flex-direction: column;
+}
+
+.object-tree-title {
+    margin: 0;
+    padding: 10px 14px 6px;
+    color: var(--color-muted);
+    font-size: calc(12px * var(--ui-scale));
+    font-weight: 600;
+}
+
+.object-rows {
+    margin: 0;
+    padding: 0 0 8px;
+    list-style: none;
+}
+
+.object-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 8px 0 14px;
+    color: var(--color-ink);
+    font-size: calc(13px * var(--ui-scale));
+    cursor: pointer;
+}
+
+.object-row:hover {
+    background: var(--color-line);
+}
+
+.object-row[aria-selected='true'] {
+    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+}
+
+/* Vòng focus vẽ vào trong hàng: khung cuộn của thanh bên cắt phần thò ra. */
+.object-row:focus-visible {
+    outline-offset: -2px;
+}
+
+/* Thành viên của nhóm thụt vào dưới hàng tiêu đề. */
+.object-row.in-group {
+    padding-left: 30px;
+}
+
+.object-row.is-group .object-name {
+    font-weight: 600;
+}
+
+/* Hình ẩn hay chỉ thuộc khung khác: chữ nhạt (màu muted vẫn trên 4,5:1 cả khi hàng được chọn). */
+.object-row.is-hidden .object-name,
+.object-row.is-elsewhere .object-name {
+    color: var(--color-muted);
+}
+
+.object-row.is-elsewhere .object-name {
+    font-style: italic;
+}
+
+.object-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.object-controls {
+    display: flex;
+    flex: none;
+    gap: 2px;
+}
+
+.object-row .row-button {
+    background: transparent;
+}
+
+.object-row .row-button[aria-pressed='true'] {
+    color: var(--color-accent);
+}
+
+.object-row .row-button.danger:hover:enabled {
+    color: var(--color-notup);
+}
+
+.object-row .row-button:disabled {
+    cursor: default;
+    opacity: 0.35;
+}
+
+.object-rename {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 24px;
+    padding: 2px 6px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-control);
+    border-radius: 4px;
+    color: var(--color-ink);
+    font: inherit;
+}
+
+.object-empty {
+    margin: 0;
+    padding: 12px 14px;
+    color: var(--color-muted);
+}

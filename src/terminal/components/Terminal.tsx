@@ -132,6 +132,8 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     locale={props.locale}
                     mode={mode}
                     storage={storage}
+                    drawing={drawing}
+                    notices={notices}
                 />
             </div>
             <Show when={mode() === 'phone'}>

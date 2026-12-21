@@ -22,9 +22,10 @@ interface FakeCell {
 const cells: FakeCell[] = [];
 
 // Đếm số lần module bảng thuộc tính được nạp: nó phải nằm ngoài lần tải đầu của trang.
-const panelLoads = vi.hoisted(() => ({ count: 0 }));
+const panelLoads = vi.hoisted(() => ({ count: 0, fail: false }));
 vi.mock('./drawing/DrawingProperties', async (importOriginal) => {
     panelLoads.count++;
+    if (panelLoads.fail) throw new Error('chunk failed');
     return importOriginal();
 });
 
@@ -310,6 +311,31 @@ describe('Terminal drawing', () => {
         expect(press(0)).toBe(false);
         expect(d.all()).toHaveLength(0);
         expect(d.canUndo()).toBe(true);
+    });
+
+    // Chạy trước ca nạp được: module đã nạp xong thì import sau không hỏng nữa.
+    it('a properties panel that fails to load closes and says so', async () => {
+        panelLoads.fail = true;
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const d = cells[0]!.drawings;
+        d.edit(line('d-1'));
+        d.drawingAt = () => 'd-1';
+        fireEvent.dblClick(cells[0]!.host);
+        const notices = document.querySelector<HTMLElement>('.terminal-notices')!;
+        await vi.waitFor(() =>
+            expect(notices.textContent).toContain('Không tải được bảng này, thử lại sau'),
+        );
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(panelLoads.count).toBe(1);
+
+        // `propertiesId` đã về null: mở lại thì thử tải lại chunk (vẫn hỏng ở đây, để ca sau còn
+        // thấy module chưa nạp).
+        fireEvent.dblClick(cells[0]!.host);
+        await vi.waitFor(() => expect(panelLoads.count).toBe(2));
+        await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        panelLoads.fail = false;
+        panelLoads.count = 0;
     });
 
     it('the properties panel is loaded only when it opens', async () => {

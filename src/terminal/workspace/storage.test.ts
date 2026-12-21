@@ -72,6 +72,14 @@ describe('readWorkspace', () => {
         });
     });
 
+    it('trang "objects" của thanh bên đọc lại được', () => {
+        const sidebar = { collapsed: false, width: 320, page: 'objects' };
+        let raw: string | null = null;
+        const storage = { setItem: (_k: string, v: string) => void (raw = v) } as Storage;
+        writeWorkspace(ws({ sidebar: sidebar as TerminalWorkspace['sidebar'] }), storage);
+        expect(readWorkspace(raw).sidebar).toEqual(sidebar);
+    });
+
     it('giữ ô đang chọn khi bố cục đủ chỗ', () => {
         const raw = JSON.stringify({ version: 1, layout: 'eight', activeSlot: 7 });
         expect(readWorkspace(raw).activeSlot).toBe(7);

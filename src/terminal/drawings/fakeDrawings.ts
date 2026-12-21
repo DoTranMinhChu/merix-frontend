@@ -56,6 +56,11 @@ export function fakeDrawings(initial: readonly Drawing[] = []): FakeDrawings {
         (!d.symbols?.length || d.symbols.includes(c.symbol)) &&
         (!d.timeframes?.length || d.timeframes.includes(c.timeframe));
     const here = () => (context ? drawings.filter((d) => appliesTo(d, context!)) : drawings);
+    const withGroup = (id: string) => {
+        const g = drawings.find((d) => d.id === id)?.groupId;
+        const rest = g ? drawings.filter((d) => d.groupId === g && d.id !== id) : [];
+        return [...rest.map((d) => d.id), id];
+    };
     const move = (id: string, front: boolean) => {
         const d = drawings.find((x) => x.id === id);
         if (!d) return;
@@ -108,18 +113,21 @@ export function fakeDrawings(initial: readonly Drawing[] = []): FakeDrawings {
             emit();
         },
         get: (id) => drawings.find((d) => d.id === id),
+        // Như engine: chọn một thành viên là chọn cả nhóm; hình được bấm đứng cuối (`selectedId`).
         select(id) {
-            selection = id === null ? [] : [id];
+            selection = id === null ? [] : withGroup(id);
             emit();
         },
         selectedId: () => selection.at(-1) ?? null,
         selectedIds: () => selection,
         addToSelection(id) {
-            selection = [...selection.filter((x) => x !== id), id];
+            const add = withGroup(id);
+            selection = [...selection.filter((x) => !add.includes(x)), ...add];
             emit();
         },
         removeFromSelection(id) {
-            selection = selection.filter((x) => x !== id);
+            const drop = withGroup(id);
+            selection = selection.filter((x) => !drop.includes(x));
             emit();
         },
         selectWithin(matches) {

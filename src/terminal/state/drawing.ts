@@ -106,6 +106,8 @@ export interface DrawingActions {
     run(command: DrawingCommand): boolean;
     /** Mở bảng thuộc tính của hình `id`, hay đóng với null (bảng nạp chậm đọc `view.propertiesId`). */
     openProperties(id: string | null): void;
+    /** Làm sáng một hình trên ô đang chọn mà không chọn nó (hàng dưới con trỏ của cây đối tượng). */
+    highlight(id: string | null): void;
 }
 
 export interface DrawingStore {
@@ -364,6 +366,8 @@ export function createDrawingStore(deps: {
             schedule();
         },
         openProperties: (id) => setView('propertiesId', id),
+        // Không sửa hình nên không cần `ready`.
+        highlight: (id) => entry()?.drawings.highlight(id),
         run(command) {
             if (typeof command === 'object') {
                 if (!editable()) return false;
