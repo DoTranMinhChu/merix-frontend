@@ -38,10 +38,23 @@ describe('catalog terminal', () => {
     });
 
     it('no forecast words', () => {
+        // "Horizontal line" là tên công cụ vẽ, không phải "kỳ hạn" của dự báo.
+        const banned = /probabilit|forecast|validat|\bhorizons?\b/i;
+        expect('Horizontal line').not.toMatch(banned);
+        expect('the 5-session horizon').toMatch(banned);
         for (const k of keys) {
             expect(vi[k], k).not.toMatch(/xác suất|dự báo|kiểm chứng|kỳ hạn/i);
-            expect(en[k], k).not.toMatch(/probabilit|forecast|validat|horizon/i);
+            expect(en[k], k).not.toMatch(banned);
         }
+    });
+
+    it('drawing notices', () => {
+        expect(terminalT('vi')('drawing.notSaved')).toBe(
+            'Chưa lưu được hình vẽ: bộ nhớ trình duyệt đầy hoặc bị chặn',
+        );
+        expect(terminalT('vi')('drawing.rebaseFailed')).toBe(
+            'Chưa tính lại được hình vẽ theo giá điều chỉnh mới; tải lại trang để thử lại',
+        );
     });
 
     it('terminalT fills params', () => {

@@ -102,6 +102,21 @@ describe('createWorkspaceStore', () => {
         );
     });
 
+    it('setTools merges and writes the workspace', () => {
+        const storage = memoryStorage();
+        withStore(
+            ({ ws, actions }) => {
+                actions.setTools({ magnet: true });
+                expect(ws.tools).toEqual({ cursor: 'cross', magnet: true, stay: false });
+                const saved = JSON.parse(storage.data.get(WORKSPACE_KEY)!);
+                expect(saved.tools).toEqual({ cursor: 'cross', magnet: true, stay: false });
+                actions.setTools({ cursor: 'eraser' });
+                expect(ws.tools).toEqual({ cursor: 'eraser', magnet: true, stay: false });
+            },
+            { storage },
+        );
+    });
+
     it('points the "Chart" nav tab at the new active symbol', () => {
         document.body.innerHTML = '<a data-nav="chart" href="/en/chart/FPT">Chart</a>';
         vi.spyOn(history, 'replaceState');

@@ -53,6 +53,25 @@ describe('readWorkspace', () => {
         expect(width(10)).toBe(260);
     });
 
+    it('công cụ vẽ: thiếu thì mặc định, từng trường hỏng về mặc định riêng', () => {
+        expect(readWorkspace('{"version":1}').tools).toEqual({
+            cursor: 'cross',
+            magnet: false,
+            stay: false,
+        });
+        const raw = JSON.stringify({
+            version: 1,
+            tools: { cursor: 'laser', magnet: true, stay: 'yes' },
+        });
+        expect(readWorkspace(raw).tools).toEqual({ cursor: 'cross', magnet: true, stay: false });
+        const eraser = JSON.stringify({ version: 1, tools: { cursor: 'eraser', stay: true } });
+        expect(readWorkspace(eraser).tools).toEqual({
+            cursor: 'eraser',
+            magnet: false,
+            stay: true,
+        });
+    });
+
     it('giữ ô đang chọn khi bố cục đủ chỗ', () => {
         const raw = JSON.stringify({ version: 1, layout: 'eight', activeSlot: 7 });
         expect(readWorkspace(raw).activeSlot).toBe(7);

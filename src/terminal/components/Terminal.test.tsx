@@ -17,38 +17,43 @@ interface FakeCell {
 }
 const cells: FakeCell[] = [];
 
-vi.mock('../chartCell', () => ({
-    mountChartCell: (_el: HTMLElement, opts: { state: { symbol: string } }) => {
-        const listeners = new Set<(s: CellStatus) => void>();
-        const cell: FakeCell = {
-            symbol: opts.state.symbol,
-            setState: vi.fn(async () => {}),
-            destroy: vi.fn(),
-            status: (s) => listeners.forEach((cb) => cb(s)),
-        };
-        cells.push(cell);
-        const off = () => () => {};
-        return {
-            chart: {
-                bars: () => [],
-                paneRect: () => ({ x: 0, y: 0, width: 700, height: 400 }),
-                subscribeLayoutChange: () => () => {},
-            },
-            setState: cell.setState,
-            destroy: cell.destroy,
-            readout: () => ({ bar: null, prevClose: null, quick: [] }),
-            onCrosshair: off,
-            onVisibleRange: off,
-            showLinkedCrosshair() {},
-            setVisibleTimeRange() {},
-            onStatus(cb: (s: CellStatus) => void) {
-                listeners.add(cb);
-                cb({ kind: 'loading' });
-                return () => listeners.delete(cb);
-            },
-        };
-    },
-}));
+vi.mock('../chartCell', async () => {
+    const { fakeDrawings } = await import('../drawings/fakeDrawings');
+    return {
+        mountChartCell: (_el: HTMLElement, opts: { state: { symbol: string } }) => {
+            const listeners = new Set<(s: CellStatus) => void>();
+            const cell: FakeCell = {
+                symbol: opts.state.symbol,
+                setState: vi.fn(async () => {}),
+                destroy: vi.fn(),
+                status: (s) => listeners.forEach((cb) => cb(s)),
+            };
+            cells.push(cell);
+            const off = () => () => {};
+            const drawings = fakeDrawings();
+            return {
+                chart: {
+                    bars: () => [],
+                    paneRect: () => ({ x: 0, y: 0, width: 700, height: 400 }),
+                    subscribeLayoutChange: () => () => {},
+                    drawings: () => drawings,
+                },
+                setState: cell.setState,
+                destroy: cell.destroy,
+                readout: () => ({ bar: null, prevClose: null, quick: [] }),
+                onCrosshair: off,
+                onVisibleRange: off,
+                showLinkedCrosshair() {},
+                setVisibleTimeRange() {},
+                onStatus(cb: (s: CellStatus) => void) {
+                    listeners.add(cb);
+                    cb({ kind: 'loading' });
+                    return () => listeners.delete(cb);
+                },
+            };
+        },
+    };
+});
 
 const slots = () => [...document.querySelectorAll<HTMLElement>('[data-slot]')];
 
@@ -111,9 +116,55 @@ describe('Terminal', () => {
         );
         cells[0]!.status({ kind: 'empty' });
         expect(status.textContent).toBe('Chưa có dữ liệu giá');
-        cells[0]!.status({ kind: 'ready', first: '2026-01-02', last: '2026-12-18', unit: 'VND' });
+        cells[0]!.status({
+            kind: 'ready',
+            first: '2026-01-02',
+            last: '2026-12-18',
+            unit: 'VND',
+            symbol: 'NOPE',
+            priceBasis: null,
+        });
         expect(slots()[0]!.getAttribute('data-ready')).toBe('true');
         expect(status.textContent).toBe('');
+    });
+
+    it('a drawing notice shows in the terminal status region', async () => {
+        data.set(
+            'merix.drawings.FPT',
+            JSON.stringify({
+                version: 1,
+                symbol: 'FPT',
+                priceBasis: '2026-01-01T00:00:00.000000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                drawings: [],
+            }),
+        );
+        // API điều chỉnh giá hết giờ: tài liệu không tính lại được.
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) =>
+                String(url).includes('adjustments')
+                    ? Response.json({ code: 'TIMEOUT' }, { status: 504 })
+                    : Response.json({ items: [] }),
+            ),
+        );
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        const region = document.querySelector<HTMLElement>('.terminal-notices')!;
+        expect(region.getAttribute('role')).toBe('status');
+        expect(region.textContent).toBe('');
+        cells[0]!.status({
+            kind: 'ready',
+            first: '2026-01-02',
+            last: '2026-12-18',
+            unit: 'VND',
+            symbol: 'FPT',
+            priceBasis: '2026-12-09T14:20:31.123456Z',
+        });
+        await vi.waitFor(() =>
+            expect(region.textContent).toBe(
+                'Chưa tính lại được hình vẽ theo giá điều chỉnh mới; tải lại trang để thử lại',
+            ),
+        );
     });
 });
 

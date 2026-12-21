@@ -6,9 +6,12 @@
  * Trang "Theo dõi" chính là thanh bên ở dạng ngăn kéo, phủ toàn màn hình (`phone.css`): thẻ đang
  * mở suy ra từ trạng thái thanh bên và ngăn "Thêm", không lưu riêng.
  */
-import { createSignal, onCleanup, Show, type JSX } from 'solid-js';
+import { createSignal, For, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
+import { fetchAdjustments } from '../data/merixBars';
+import { createDrawingDocs } from '../drawings/docs';
 import { terminalT } from '../i18n';
+import { createNotices } from '../state/notices';
 import { createQuoteStore } from '../state/watchlists';
 import { createWorkspaceStore } from '../state/workspace';
 import { currentLayoutMode, watchLayoutMode } from '../workspace/layout-mode';
@@ -44,6 +47,10 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         /* Không lưu được thì liên kết về mặc định. */
     }
     const link = new ChartLink();
+    const notices = createNotices();
+    // Một bộ tài liệu hình vẽ cho cả trang: mọi ô cùng mã dùng chung một tài liệu.
+    const docs = createDrawingDocs({ storage, fetchAdjustments, notify: notices.push });
+    onCleanup(() => docs.dispose());
     const [mode, setMode] = createSignal(currentLayoutMode());
     // --- Điện thoại: thẻ đang mở, ngăn "Thêm" và giá cho phần chi tiết mã trong ngăn.
     const [more, setMore] = createSignal(false);
@@ -97,6 +104,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     link={link}
                     mode={mode}
                     locale={props.locale}
+                    docs={docs}
                 />
                 <Sidebar
                     ws={ws}
@@ -129,6 +137,11 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                 </MoreDrawer>
                 <MobileTabBar active={tab()} onTab={onTab} t={tt} />
             </Show>
+            {/* Vùng đọc to luôn có mặt, như của danh mục: câu báo gắn cùng lúc với vùng thì trình đọc
+                màn hình có thể bỏ qua. */}
+            <div class="terminal-notices" role="status">
+                <For each={notices.list()}>{(n) => <p>{tt(n.key, n.params)}</p>}</For>
+            </div>
         </div>
     );
 }

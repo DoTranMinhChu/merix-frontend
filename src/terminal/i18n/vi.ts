@@ -140,6 +140,10 @@ export const vi = {
     'phone.back': 'Về biểu đồ',
 
     'drawer.close': 'Đóng bảng bên',
+
+    'drawing.notSaved': 'Chưa lưu được hình vẽ: bộ nhớ trình duyệt đầy hoặc bị chặn',
+    'drawing.rebaseFailed':
+        'Chưa tính lại được hình vẽ theo giá điều chỉnh mới; tải lại trang để thử lại',
 } as const satisfies Record<string, string>;
 
 export type TerminalKey = keyof typeof vi;

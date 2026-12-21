@@ -5,6 +5,7 @@
  */
 import { createMemo, For, type Accessor, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
+import type { DrawingDocs } from '../drawings/docs';
 import type { WorkspaceActions } from '../state/workspace';
 import type { LayoutMode } from '../workspace/layout-mode';
 import type { ChartLink } from '../workspace/link';
@@ -17,6 +18,7 @@ export interface ChartGridProps {
     link: ChartLink;
     mode: Accessor<LayoutMode>;
     locale: Locale;
+    docs?: DrawingDocs;
 }
 
 export function ChartGrid(props: ChartGridProps): JSX.Element {
@@ -42,6 +44,7 @@ export function ChartGrid(props: ChartGridProps): JSX.Element {
                         sync={props.ws.sync}
                         locale={props.locale}
                         actions={props.actions}
+                        docs={props.docs}
                     />
                 )}
             </For>

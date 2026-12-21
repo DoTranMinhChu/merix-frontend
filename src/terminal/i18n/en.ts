@@ -138,4 +138,8 @@ export const en: Record<TerminalKey, string> = {
     'phone.back': 'Back to the chart',
 
     'drawer.close': 'Close the side panel',
+
+    'drawing.notSaved': 'Drawings could not be saved: browser storage is full or blocked',
+    'drawing.rebaseFailed':
+        'Drawings could not be recalculated for the new price adjustment; reload the page to try again',
 };

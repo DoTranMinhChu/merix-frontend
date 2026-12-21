@@ -10,27 +10,32 @@ import { Terminal } from './Terminal';
 const mount = vi.fn();
 const destroyed: string[] = [];
 
-vi.mock('../chartCell', () => ({
-    mountChartCell: (_el: HTMLElement, opts: { state: { symbol: string } }) => {
-        mount(opts.state.symbol);
-        const off = () => () => {};
-        return {
-            chart: {
-                bars: () => [],
-                paneRect: () => ({ x: 0, y: 0, width: 700, height: 400 }),
-                subscribeLayoutChange: () => () => {},
-            },
-            setState: async () => {},
-            destroy: () => destroyed.push(opts.state.symbol),
-            readout: () => ({ bar: null, prevClose: null, quick: [] }),
-            onCrosshair: off,
-            onVisibleRange: off,
-            showLinkedCrosshair() {},
-            setVisibleTimeRange() {},
-            onStatus: off,
-        };
-    },
-}));
+vi.mock('../chartCell', async () => {
+    const { fakeDrawings } = await import('../drawings/fakeDrawings');
+    return {
+        mountChartCell: (_el: HTMLElement, opts: { state: { symbol: string } }) => {
+            mount(opts.state.symbol);
+            const off = () => () => {};
+            const drawings = fakeDrawings();
+            return {
+                chart: {
+                    bars: () => [],
+                    paneRect: () => ({ x: 0, y: 0, width: 700, height: 400 }),
+                    subscribeLayoutChange: () => () => {},
+                    drawings: () => drawings,
+                },
+                setState: async () => {},
+                destroy: () => destroyed.push(opts.state.symbol),
+                readout: () => ({ bar: null, prevClose: null, quick: [] }),
+                onCrosshair: off,
+                onVisibleRange: off,
+                showLinkedCrosshair() {},
+                setVisibleTimeRange() {},
+                onStatus: off,
+            };
+        },
+    };
+});
 
 const tt = terminalT('vi');
 let data: Map<string, string>;

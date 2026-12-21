@@ -34,8 +34,13 @@ export const UI_SCALES = [0.9, 1, 1.15, 1.3] as const;
 export type UiScale = (typeof UI_SCALES)[number];
 export const SIDEBAR_PAGES = ['watchlist', 'details'] as const;
 export type SidebarPage = (typeof SIDEBAR_PAGES)[number];
+// Hình vẽ luôn dùng chung theo mã, nên không có trục "hình vẽ": `priceBasis` là của từng mã, tài
+// liệu theo tài khoản (dự án 2) cũng có khoá là mã, và nút "drawings" của BI chưa từng nối vào đâu.
 export const SYNC_AXES = ['symbol', 'timeframe', 'crosshair', 'timeRange'] as const;
 export type SyncAxis = (typeof SYNC_AXES)[number];
+/** Con trỏ khi không có công cụ vẽ nào bật; lấy từ BI `workspace/storage.ts`. */
+export const CURSOR_MODES = ['cross', 'dot', 'arrow', 'eraser'] as const;
+export type CursorMode = (typeof CURSOR_MODES)[number];
 export const MIN_SIDEBAR_WIDTH = 260;
 export const MAX_SIDEBAR_WIDTH = 560;
 const DEFAULT_SIDEBAR_WIDTH = 300;
@@ -59,6 +64,14 @@ export interface SidebarState {
     readonly page: SidebarPage;
 }
 
+export interface ToolState {
+    readonly cursor: CursorMode;
+    /** Hút neo mới vào giá mở, cao, thấp, đóng gần nhất. */
+    readonly magnet: boolean;
+    /** Giữ công cụ sau mỗi hình. */
+    readonly stay: boolean;
+}
+
 export interface TerminalWorkspace {
     readonly version: 1;
     readonly layout: LayoutId;
@@ -73,6 +86,7 @@ export interface TerminalWorkspace {
     readonly recentSymbols: readonly string[];
     /** Tối đa 50. */
     readonly favouriteSymbols: readonly string[];
+    readonly tools: ToolState;
 }
 
 /** Dùng cho Task 7–8 (PF4). */
@@ -97,6 +111,7 @@ export const DEFAULT_WORKSPACE: TerminalWorkspace = {
     uiScale: 1,
     recentSymbols: [],
     favouriteSymbols: [],
+    tools: { cursor: 'cross', magnet: false, stay: false },
 };
 
 const oneOf = <T>(allowed: readonly T[], value: unknown, fallback: T): T =>
@@ -152,6 +167,7 @@ export function readWorkspace(raw: string | null): TerminalWorkspace {
     const sync = isObject(saved.sync) ? saved.sync : {};
     const sidebar = isObject(saved.sidebar) ? saved.sidebar : {};
     const width = sidebar.width;
+    const tools = isObject(saved.tools) ? saved.tools : {};
 
     return {
         version: 1,
@@ -171,6 +187,11 @@ export function readWorkspace(raw: string | null): TerminalWorkspace {
         uiScale: oneOf(UI_SCALES, saved.uiScale, d.uiScale),
         recentSymbols: cleanSymbolList(saved.recentSymbols, RECENT_LIMIT),
         favouriteSymbols: cleanSymbolList(saved.favouriteSymbols, FAVOURITE_LIMIT),
+        tools: {
+            cursor: oneOf(CURSOR_MODES, tools.cursor, d.tools.cursor),
+            magnet: tools.magnet === true,
+            stay: tools.stay === true,
+        },
     };
 }
 

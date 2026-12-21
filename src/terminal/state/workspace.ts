@@ -24,6 +24,7 @@ import {
     type SidebarState,
     type SyncAxis,
     type TerminalWorkspace,
+    type ToolState,
     type UiScale,
 } from '../workspace/storage';
 
@@ -42,6 +43,7 @@ export interface WorkspaceActions {
     /** `persist=false`: chế độ ngăn kéo (task 10), mở/đóng không được lưu. */
     setSidebar(patch: Partial<SidebarState>, persist?: boolean): void;
     toggleFavourite(symbol: string): void;
+    setTools(patch: Partial<ToolState>): void;
 }
 
 const activeSymbol = (ws: TerminalWorkspace) => ws.slots[ws.activeSlot]?.symbol;
@@ -128,6 +130,7 @@ export function createWorkspaceStore(opts: {
             commit({ ...cur(), sidebar: { ...cur().sidebar, ...patch } }, persist);
         },
         toggleFavourite: (symbol) => commit(toggleFavouriteSymbol(cur(), symbol)),
+        setTools: (patch) => commit({ ...cur(), tools: { ...cur().tools, ...patch } }),
     };
     return { ws, actions };
 }

@@ -14,6 +14,9 @@ import {
     type CellStatus,
     type ChartCell as Cell,
 } from '../chartCell';
+import { bindCellDrawings } from '../drawings/bind';
+import type { DrawingDocs } from '../drawings/docs';
+import { drawingId, groupId } from '../drawings/ids';
 import { terminalT } from '../i18n';
 import type { WorkspaceActions } from '../state/workspace';
 import type { ChartLink } from '../workspace/link';
@@ -31,6 +34,8 @@ export interface ChartCellProps {
     sync: SyncState;
     locale: Locale;
     actions: WorkspaceActions;
+    /** Tài liệu hình vẽ của cả trang; không có thì ô không gắn hình vẽ. */
+    docs?: DrawingDocs;
     children?: JSX.Element;
 }
 
@@ -61,8 +66,10 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     let prev = snapshot(props.slot);
 
     onMount(() => {
-        const c = mountChartCell(host!, { state: prev, locale: props.locale });
+        const c = mountChartCell(host!, { state: prev, locale: props.locale, drawingId, groupId });
         cell = c;
+        const drawn = props.docs ? bindCellDrawings(c, props.docs) : null;
+        drawn?.setSymbol(prev.symbol);
         const layout = () => setPane({ rect: c.chart.paneRect('main'), width: host!.clientWidth });
         layout();
         // Nến chú giải đọc: dưới con trỏ của chính ô, không thì dưới con trỏ liên kết, không thì nến
@@ -132,12 +139,15 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 Object.assign(patch, { quick: next.quick });
             prev = next;
             if (Object.keys(patch).length === 0) return;
+            // Ghi và gỡ hình của mã cũ trước khi ô đổi sang nến mã mới.
+            if (patch.symbol !== undefined) drawn?.setSymbol(patch.symbol);
             void c.setState(patch);
             // Chỉ báo được gắn ngay trong `setState`: chú giải đọc lại để có dòng mới.
             refresh();
         });
         onCleanup(() => {
             for (const off of offs) off();
+            drawn?.destroy();
             c.destroy();
         });
     });

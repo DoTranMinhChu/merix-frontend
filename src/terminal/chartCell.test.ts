@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { IChart } from '@merix/chart';
+import type { Drawing, IChart } from '@merix/chart';
 import { sessionTime } from '@merix/market';
 import type { ChartBarDto, ChartEventDto } from '@core/api/types';
 import { errorMessage, useTranslations } from '@core/i18n';
 import { clearDailyHistory } from './data/merixBars';
+import { drawingId, groupId } from './drawings/ids';
 import { computeQuick } from './indicators/quick';
 import { mountChartCell, type CellState, type CellStatus } from './chartCell';
 
@@ -74,6 +75,8 @@ let eventItems: ChartEventDto[];
 let held: Set<string>;
 const gates: { symbol: string; signal: AbortSignal | undefined; release: () => void }[] = [];
 let failWith: number | null;
+/** `priceBasis` mà API nến trả. */
+let basis: string | null;
 
 /** Như backend: các phiên trước `before`, lấy `limit` phiên mới nhất, kèm con trỏ trang sau. */
 function respond(symbol: string, query: URLSearchParams): Response {
@@ -92,7 +95,7 @@ function respond(symbol: string, query: URLSearchParams): Response {
         level: 'STOCK',
         exchange: 'HOSE',
         unit: 'VND',
-        priceBasis: null,
+        priceBasis: basis,
         bars,
         nextBefore: bars.length < older.length ? bars[0]!.date : null,
     });
@@ -115,6 +118,7 @@ beforeEach(() => {
     held = new Set();
     gates.length = 0;
     failWith = null;
+    basis = null;
     vi.stubGlobal(
         'fetch',
         vi.fn(async (url: string, init?: RequestInit) => {
@@ -257,8 +261,68 @@ describe('mountChartCell', () => {
         await cell.setState({});
         expect(statuses).toEqual([
             { kind: 'loading' },
-            { kind: 'ready', first: '2026-11-03', last: '2026-12-18', unit: 'VND' },
+            {
+                kind: 'ready',
+                first: '2026-11-03',
+                last: '2026-12-18',
+                unit: 'VND',
+                symbol: 'FPT',
+                priceBasis: null,
+            },
         ]);
+    });
+
+    it('stamps uuid ids and keeps the drawing context', async () => {
+        basis = '2026-12-09T14:20:31.123456Z';
+        const cell = mountChartCell(document.createElement('div'), {
+            state: state(),
+            locale: 'vi',
+            drawingId,
+            groupId,
+        });
+        const drawings = cell.chart.drawings();
+        const shape: Drawing = {
+            id: 'x',
+            kind: 'trendline',
+            anchors: [
+                { time: sessionTime('2026-12-01'), price: 100 },
+                { time: sessionTime('2026-12-02'), price: 101 },
+            ],
+            style: {
+                color: '#60A5FA',
+                lineWidth: 1.5,
+                lineStyle: 'solid',
+                opacity: 1,
+                fill: true,
+                fontSize: 12,
+            },
+            locked: false,
+            visible: true,
+        };
+        // Hình dán lên ô mang mã của ô: ngữ cảnh được đặt ngay lúc gắn.
+        drawings.paste([shape, shape]);
+        const [a, b] = drawings.all();
+        expect(a!.id).toMatch(/^d-[0-9a-f-]{36}$/);
+        expect(a!.symbols).toEqual(['FPT']);
+        drawings.group([a!.id, b!.id]);
+        expect(drawings.all()[0]!.groupId).toMatch(/^g-[0-9a-f-]{36}$/);
+
+        const statuses: CellStatus[] = [];
+        cell.onStatus((s) => statuses.push(s));
+        await cell.setState({ symbol: 'HPG', timeframe: '1W' });
+        expect(statuses.at(-1)).toMatchObject({
+            kind: 'ready',
+            symbol: 'HPG',
+            priceBasis: '2026-12-09T14:20:31.123456Z',
+        });
+        drawings.replaceAll([{ ...shape, timeframes: ['1W'] }]);
+        expect(drawings.here()).toHaveLength(1);
+        expect(drawings.appliesTo(shape, { symbol: 'HPG', timeframe: '1W' })).toBe(true);
+        drawings.paste([shape]);
+        expect(drawings.all().at(-1)!.symbols).toEqual(['HPG']);
+        await cell.setState({ timeframe: '1D' });
+        expect(drawings.here()).toHaveLength(1);
+        cell.destroy();
     });
 
     it('status: 404 is empty, 504 is an error from the main catalog', async () => {

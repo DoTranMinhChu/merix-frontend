@@ -24,8 +24,16 @@ import type { ChartSlot } from './workspace/storage';
 export type CellState = Pick<ChartSlot, 'symbol' | 'timeframe' | 'seriesType' | 'range' | 'quick'>;
 export type CellStatus =
     | { kind: 'loading' }
-    // YYYY-MM-DD của nến đầu và cuối đang có; `unit` là đơn vị giá của API (đồng hay điểm).
-    | { kind: 'ready'; first: string; last: string; unit: 'VND' | 'POINT' }
+    // YYYY-MM-DD của nến đầu và cuối đang có; `unit` là đơn vị giá của API (đồng hay điểm);
+    // `symbol` và `priceBasis` là của nến đang hiện, để tài liệu hình vẽ gắn đúng mã, đúng giá.
+    | {
+          kind: 'ready';
+          first: string;
+          last: string;
+          unit: 'VND' | 'POINT';
+          symbol: string;
+          priceBasis: string | null;
+      }
     | { kind: 'empty' }
     | { kind: 'error'; message: string };
 export interface CellReadout {
@@ -58,7 +66,16 @@ const isAbort = (error: unknown) =>
 
 export function mountChartCell(
     el: HTMLElement,
-    opts: { state: CellState; locale: Locale },
+    opts: {
+        state: CellState;
+        locale: Locale;
+        /**
+         * Mã hình và mã nhóm mới (`drawings/ids.ts`). Terminal truyền vào thay vì file này import:
+         * trang mã cũng dùng ô này mà không được kéo `src/terminal/drawings/` vào gói.
+         */
+        drawingId?: () => string;
+        groupId?: () => string;
+    },
 ): ChartCell {
     const t = useTranslations(opts.locale);
     let state = opts.state;
@@ -68,9 +85,14 @@ export function mountChartCell(
         locale: opts.locale === 'vi' ? 'vi-VN' : 'en-US',
         timeZone: 'Asia/Ho_Chi_Minh',
         autoSize: true,
+        ...(opts.drawingId && { drawingId: opts.drawingId }),
+        ...(opts.groupId && { groupId: opts.groupId }),
     });
     const series = chart.addCandlestickSeries();
     chart.setSeriesType(state.seriesType);
+    const setDrawingContext = () =>
+        chart.drawings().setContext({ symbol: state.symbol, timeframe: state.timeframe });
+    setDrawingContext();
 
     let status: CellStatus = { kind: 'loading' };
     const statusListeners = new Set<(s: CellStatus) => void>();
@@ -89,6 +111,8 @@ export function mountChartCell(
             first: dayOf(bars[0]!.time),
             last: dayOf(bars[bars.length - 1]!.time),
             unit: history.unit ?? 'VND',
+            symbol: history.symbol,
+            priceBasis: history.priceBasis,
         });
     };
 
@@ -241,6 +265,7 @@ export function mountChartCell(
             const newSymbol = state.symbol !== before.symbol;
             if (newSymbol) loadEvents();
             if (newSymbol || state.timeframe !== before.timeframe) {
+                setDrawingContext();
                 loading = load(newSymbol);
                 return loading;
             }
