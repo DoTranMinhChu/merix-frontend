@@ -123,6 +123,50 @@ test('home star reaches the terminal', async ({ page }) => {
     await expect(page.locator('.watchlist-row .ticker', { hasText: symbol })).toHaveCount(1);
 });
 
+// Trang ngủ trong bfcache thì lỡ sự kiện `storage`; ghi thẳng trong cùng thẻ cũng không phát sự
+// kiện, nên đây là cách dựng lại tình huống đó.
+const DEFAULT_LIST = (symbols: string[]) =>
+    JSON.stringify({
+        version: 1,
+        lists: [{ id: 'default', name: '', symbols, sort: null }],
+        active: 0,
+        columns: null,
+    });
+const defaultList = (page: Page) =>
+    page.evaluate(
+        () => JSON.parse(localStorage.getItem('merix.watchlists')!).lists[0].symbols as string[],
+    );
+
+test('home star keeps symbols the terminal added meanwhile', async ({ page }) => {
+    await page.goto('/');
+    const star = page.locator('[data-star][aria-pressed="false"]').first();
+    const symbol = (await star.getAttribute('data-star'))!;
+    await page.evaluate((v) => localStorage.setItem('merix.watchlists', v), DEFAULT_LIST(['ZZZ1']));
+    await star.click();
+    expect(await defaultList(page)).toEqual(['ZZZ1', symbol]);
+});
+
+test('asset watch button keeps symbols the terminal added meanwhile', async ({ page }) => {
+    await page.goto('/asset/FPT');
+    await page.evaluate((v) => localStorage.setItem('merix.watchlists', v), DEFAULT_LIST(['ZZZ1']));
+    await page.locator('#asset-watch').click();
+    expect(await defaultList(page)).toEqual(['ZZZ1', 'FPT']);
+});
+
+test('Alt+ArrowUp keeps moving the focused watchlist row', async ({ page }) => {
+    await seed(page, { 'merix-watchlist': '["FPT","VCB","HPG"]' });
+    await page.goto('/chart/FPT');
+    const hpg = page
+        .locator('.watchlist-row')
+        .filter({ has: page.locator('.ticker', { hasText: /^HPG$/ }) });
+    await hpg.focus();
+    await page.keyboard.press('Alt+ArrowUp');
+    await expect(hpg).toBeFocused();
+    await page.keyboard.press('Alt+ArrowUp');
+    await expect(page.locator('.watchlist-row .ticker')).toHaveText(['HPG', 'FPT', 'VCB']);
+    await expect(hpg).toBeFocused();
+});
+
 test('unknown symbol', async ({ page }) => {
     const res = await page.goto('/chart/NOPE123');
     expect(res!.status()).toBe(404);

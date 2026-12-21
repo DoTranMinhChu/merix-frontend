@@ -85,6 +85,34 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     document.addEventListener('keydown', onEscape);
     onCleanup(() => document.removeEventListener('keydown', onEscape));
 
+    // Tiêu điểm như ngăn "Thêm": mở thì vào ngăn kéo; đóng (✕, Esc, chọn mã) thì về nút đã mở nó.
+    // Điện thoại là thẻ "Theo dõi", vì chạm thường không đặt tiêu điểm lên nút.
+    let panel: HTMLElement | undefined;
+    let opener: HTMLElement | null = null;
+    createEffect(
+        on(
+            () => drawer() && !sb().collapsed,
+            (open, was) => {
+                if (open) {
+                    opener = document.activeElement as HTMLElement | null;
+                    panel?.focus();
+                } else if (
+                    was &&
+                    (!document.activeElement || document.activeElement === document.body)
+                ) {
+                    // Chỉ khi tiêu điểm đã rơi theo ngăn kéo: bấm sang thẻ khác thì để nó ở đó.
+                    const back = phone()
+                        ? document.querySelector<HTMLElement>(
+                              '.mobile-tab-bar [data-tab="watchlist"]',
+                          )
+                        : opener;
+                    back?.focus();
+                }
+            },
+            { defer: true },
+        ),
+    );
+
     const title = () => tt(sb().page === 'details' ? 'widget.details' : 'widget.watchlist');
 
     return (
@@ -101,9 +129,12 @@ export function Sidebar(props: SidebarProps): JSX.Element {
             </Show>
             <Show when={!sb().collapsed}>
                 <aside
+                    ref={(el) => (panel = el)}
                     class="sidebar"
                     classList={{ drawer: drawer() }}
                     style={{ '--sidebar-shown': `${sb().width}px` }}
+                    role={drawer() ? 'dialog' : undefined}
+                    tabIndex={drawer() ? -1 : undefined}
                     aria-label={title()}
                 >
                     <Show when={drawer()}>

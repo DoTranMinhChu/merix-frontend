@@ -406,22 +406,24 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
                 </div>
             </Show>
 
-            <p class="watchlist-notice" role="status">
-                {notice()}
-            </p>
-            <Show when={props.lists.undoNotice()}>
-                {(message) => (
-                    <p class="watchlist-undo" role="status">
-                        <span>{message()}</span>
-                        <button type="button" class="name-button" onClick={() => act().undo()}>
-                            {tt('watchlist.undo')}
-                        </button>
-                    </p>
-                )}
-            </Show>
-            <Show when={props.lists.notSaved()}>
-                <p class="watchlist-notice">{tt('watchlist.notSaved')}</p>
-            </Show>
+            {/* Một vùng đọc to luôn có sẵn: câu báo gắn cùng lúc với vùng của nó thì trình đọc
+                màn hình có thể bỏ qua. */}
+            <div role="status">
+                <p class="watchlist-notice">{notice()}</p>
+                <Show when={props.lists.undoNotice()}>
+                    {(message) => (
+                        <p class="watchlist-undo">
+                            <span>{message()}</span>
+                            <button type="button" class="name-button" onClick={() => act().undo()}>
+                                {tt('watchlist.undo')}
+                            </button>
+                        </p>
+                    )}
+                </Show>
+                <Show when={props.lists.notSaved()}>
+                    <p class="watchlist-notice">{tt('watchlist.notSaved')}</p>
+                </Show>
+            </div>
 
             <div class="watchlist-head" style={{ 'grid-template-columns': grid() }}>
                 {header('symbol', tt('watchlist.symbol'))}
@@ -454,7 +456,11 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
                                         if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')
                                             return;
                                         event.preventDefault();
+                                        const row = event.currentTarget;
                                         act().move(symbol, event.key === 'ArrowUp' ? -1 : 1);
+                                        // `<For>` dời chính nút này đi; trình duyệt bỏ tiêu điểm của
+                                        // nút bị tách khỏi cây, nên đặt lại để Alt+↑ bấm tiếp được.
+                                        row.focus();
                                     }}
                                 >
                                     <span class="ticker">{symbol}</span>

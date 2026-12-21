@@ -116,14 +116,17 @@ if (root) {
     }
     update();
     button?.addEventListener('click', () => {
+        // Đọc lại trước khi ghi để không đè thay đổi từ tab khác (hay từ terminal, khi trang về từ
+        // bfcache đã lỡ sự kiện `storage`).
+        const storage = browserStorage();
+        if (storage) saved = defaultSymbols(loadWatchlists(storage));
         const active = saved.includes(initial.symbol);
         if (!active && saved.length >= MAX_LIST_SYMBOLS) {
+            update();
             toast(t('workspace.watchlistFull'));
             return;
         }
         saved = active ? saved.filter((s) => s !== initial.symbol) : [...saved, initial.symbol];
-        // Đọc lại trước khi ghi để không đè thay đổi từ tab khác lên các danh mục còn lại.
-        const storage = browserStorage();
         if (saveWatchlists(withDefaultSymbols(loadWatchlists(storage), saved), storage)) {
             toast(active ? t('workspace.watchRemoved') : t('workspace.watchAdded'));
         } else {

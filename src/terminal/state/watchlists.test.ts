@@ -240,6 +240,19 @@ describe('createWatchlistStore: tabs, undo, saving', () => {
         }
     });
 
+    it("a change from another tab drops the undo, so it cannot overwrite that tab's edit", () => {
+        const storage = memoryStorage();
+        const store = make(storage);
+        store.actions.add('FPT');
+        store.actions.clear();
+        // Tab kia thêm HPG vào danh mục vừa bị xoá hết mã, trong lúc lượt hoàn tác còn sống.
+        const newValue = stateOf([list('default', '', ['HPG'])], 0, null);
+        window.dispatchEvent(new StorageEvent('storage', { key: WATCHLISTS_KEY, newValue }));
+        expect(store.undoNotice()).toBeNull();
+        store.actions.undo();
+        expect(store.state.lists[0]!.symbols).toEqual(['HPG']);
+    });
+
     it('says so when the browser will not save', () => {
         const storage = memoryStorage();
         storage.setItem.mockImplementation(() => {

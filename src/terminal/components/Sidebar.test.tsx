@@ -125,6 +125,36 @@ describe('Sidebar', () => {
         expect(savedSidebar()).toMatchObject({ collapsed: false });
     });
 
+    it('tablet drawer: focus goes in on open and back to the opener on ✕, Esc and a pick', () => {
+        setup(() => 'tablet');
+        const opener = page('Danh mục theo dõi');
+        const openDrawer = () => {
+            // Trình duyệt đặt tiêu điểm lên nút được bấm; happy-dom thì không.
+            opener.focus();
+            fireEvent.click(opener);
+            const aside = document.querySelector('.sidebar.drawer')!;
+            expect(aside.getAttribute('role')).toBe('dialog');
+            expect(aside.contains(document.activeElement)).toBe(true);
+        };
+        openDrawer();
+        fireEvent.click(screen.getByRole('button', { name: 'Đóng bảng bên' }));
+        expect(document.querySelector('.sidebar')).toBeNull();
+        expect(document.activeElement).toBe(opener);
+
+        openDrawer();
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(document.activeElement).toBe(opener);
+
+        openDrawer();
+        const vcb = [...document.querySelectorAll<HTMLElement>('.watchlist-row')].find(
+            (r) => r.querySelector('.ticker')?.textContent === 'VCB',
+        )!;
+        vcb.focus();
+        fireEvent.click(vcb);
+        expect(document.querySelector('.sidebar')).toBeNull();
+        expect(document.activeElement).toBe(opener);
+    });
+
     it('drawer: Esc closes unless a control inside already took it', () => {
         setup(() => 'tablet');
         fireEvent.click(page('Danh mục theo dõi'));

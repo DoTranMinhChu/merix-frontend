@@ -132,13 +132,16 @@ if (root) {
         if (!button) return;
         if (button.dataset.star) {
             const symbol = button.dataset.star;
+            const storage = browserStorage();
+            // Trang về từ bfcache có thể đã lỡ sự kiện `storage` của terminal: đọc lại trước khi ghi.
+            if (storage) saved = defaultSymbols(loadWatchlists(storage));
             const had = saved.includes(symbol);
             if (!had && saved.length >= MAX_LIST_SYMBOLS) {
+                updateStars();
                 toast(t('workspace.watchlistFull'));
                 return;
             }
             saved = had ? saved.filter((s) => s !== symbol) : [...saved, symbol];
-            const storage = browserStorage();
             const persisted = saveWatchlists(
                 withDefaultSymbols(loadWatchlists(storage), saved),
                 storage,

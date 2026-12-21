@@ -166,10 +166,14 @@ describe('Watchlist', () => {
 
     it('clearing the list offers an undo that brings the symbols back', () => {
         const { lists } = setup();
+        // Vùng đọc to phải có sẵn trước câu báo, thì trình đọc màn hình mới đọc câu thêm vào.
+        const region = screen.getByRole('status');
+        expect(region.textContent).toBe('');
         openMenu();
         fireEvent.click(screen.getByRole('menuitem', { name: 'Xoá hết mã' }));
         expect(lists.state.lists[0]!.symbols).toEqual([]);
-        expect(screen.getByText('Đã xoá hết mã')).toBeTruthy();
+        expect(screen.getByRole('status')).toBe(region);
+        expect(region.textContent).toContain('Đã xoá hết mã');
         fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
         expect(lists.state.lists[0]!.symbols).toEqual(['FPT', 'VCB']);
         expect(screen.queryByRole('button', { name: 'Hoàn tác' })).toBeNull();
@@ -180,9 +184,11 @@ describe('Watchlist', () => {
             throw new DOMException('blocked', 'SecurityError');
         };
         const { actions } = setup();
+        const region = screen.getByRole('status');
         expect(screen.queryByText('Không lưu được thay đổi trên trình duyệt này')).toBeNull();
         fireEvent.keyDown(row('FPT'), { key: 'ArrowDown', altKey: true });
-        expect(screen.getByText('Không lưu được thay đổi trên trình duyệt này')).toBeTruthy();
+        expect(screen.getByRole('status')).toBe(region);
+        expect(region.textContent).toBe('Không lưu được thay đổi trên trình duyệt này');
         expect(actions.setSymbol).not.toHaveBeenCalled();
     });
 

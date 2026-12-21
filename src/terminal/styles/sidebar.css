@@ -90,6 +90,11 @@
     box-shadow: -8px 0 24px rgb(0 0 0 / 35%);
 }
 
+/* Ngăn kéo nhận tiêu điểm khi mở (như `.phone-page`), không cần vòng viền. */
+.sidebar.drawer:focus {
+    outline: none;
+}
+
 /* Tiêu đề riêng của ngăn kéo: trang nào, và một lối ra không cần tìm cột icon. */
 .drawer-bar {
     display: flex;

@@ -6,7 +6,8 @@
  * Tab khác ghi khoá đó thì store đọc theo qua sự kiện `storage`, không ghi lại; tab này vẫn giữ
  * danh mục đang mở (theo `id`) và cột của nó.
  *
- * "Xoá hết mã" và "Xoá danh mục" có một lượt hoàn tác: mất sau vài giây hoặc ở thay đổi kế tiếp.
+ * "Xoá hết mã" và "Xoá danh mục" có một lượt hoàn tác: mất sau vài giây, ở thay đổi kế tiếp, hoặc
+ * khi tab khác ghi danh mục.
  */
 import { createEffect, createSignal, getOwner, on, onCleanup, type Accessor } from 'solid-js';
 import { createStore, reconcile, unwrap } from 'solid-js/store';
@@ -123,6 +124,8 @@ export function createWatchlistStore(
         if (event.key !== WATCHLISTS_KEY || event.newValue === null) return;
         const { state: next, source } = readWatchlists(event.newValue, null);
         if (source !== 'stored') return;
+        // Hoàn tác sau thay đổi của tab kia sẽ ghi đè lên thay đổi đó.
+        offer(null);
         // Danh mục đang mở là của tab này: tab kia sửa danh mục khác thì không kéo tab này theo.
         const open = next.lists.findIndex((l) => l.id === cur().lists[cur().active]?.id);
         setState(reconcile({ ...next, active: Math.max(0, open), columns: cur().columns }));

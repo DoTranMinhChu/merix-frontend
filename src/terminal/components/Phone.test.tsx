@@ -148,6 +148,30 @@ describe('phone layout', () => {
         expect(slots()[0]!.dataset.symbol).toBe('VCB');
     });
 
+    it.each(['button', 'escape', 'pick'] as const)(
+        'the watchlist page takes focus and gives it back to its tab (%s)',
+        (how) => {
+            open();
+            const watch = tab(tt('phone.tab.watchlist'));
+            // Chạm trên điện thoại thường không đặt tiêu điểm lên nút: không focus trước.
+            fireEvent.click(watch);
+            const page = document.querySelector<HTMLElement>('.sidebar.drawer')!;
+            expect(page.contains(document.activeElement)).toBe(true);
+            if (how === 'button')
+                fireEvent.click(within(page).getByRole('button', { name: tt('phone.back') }));
+            else if (how === 'escape') fireEvent.keyDown(page, { key: 'Escape' });
+            else {
+                const vcb = [...page.querySelectorAll<HTMLElement>('.watchlist-row')].find(
+                    (r) => r.querySelector('.ticker')?.textContent === 'VCB',
+                )!;
+                vcb.focus();
+                fireEvent.click(vcb);
+            }
+            expect(document.querySelector('.sidebar')).toBeNull();
+            expect(document.activeElement).toBe(watch);
+        },
+    );
+
     it('More pushes a history entry; Back closes it', () => {
         open();
         fireEvent.click(tab(tt('phone.tab.more')));
