@@ -1,7 +1,7 @@
 /**
  * Thanh trên của terminal. Dựa trên broker_intelligence `components/TopBar.tsx` (`750b1eb`); đã
  * sửa: viết lại bằng Solid, chỉ phần 1b. Từ trái sang phải: nút mã (mở ô tìm mã), khung D/T/Th,
- * kiểu nến, chỉ báo nhanh của ô đang chọn, lưới, liên kết biểu đồ, cỡ giao diện, toàn màn hình.
+ * kiểu nến, chỉ báo nhanh của ô đang chọn, hoàn tác và làm lại hình vẽ, lưới, liên kết biểu đồ, cỡ giao diện, toàn màn hình.
  * Không gập vào "Thêm" như BI: thanh tràn thì cuộn ngang.
  *
  * Điện thoại (`phone`): chỉ còn nút mã, nhóm khung và nút chuyển biểu đồ (lưới hơn một ô); kiểu
@@ -23,6 +23,7 @@ import { SERIES_TYPES } from '../assetChart';
 import { symbolName } from '../data/symbols';
 import { terminalT } from '../i18n';
 import { QUICK_INDICATORS } from '../indicators/quick';
+import type { DrawingStore } from '../state/drawing';
 import type { WorkspaceActions } from '../state/workspace';
 import {
     SLOTS_PER_LAYOUT,
@@ -44,6 +45,8 @@ export interface TopBarProps {
     root: HTMLElement;
     /** Bố cục điện thoại: thanh rút gọn. */
     phone?: boolean;
+    /** Store vẽ: hoàn tác, làm lại của ô đang chọn (điện thoại có trong bảng công cụ vẽ). */
+    drawing?: DrawingStore;
 }
 
 /** Các nút dùng cả trên thanh trên lẫn trong ngăn "Thêm" (`labelled`: kèm tên và giá trị). */
@@ -376,6 +379,34 @@ export function TopBar(props: TopBarProps): JSX.Element {
                     <Icon name="fx" size={18} />
                     <span class="tb-text">{t('chart.indicators')}</span>
                 </MenuButton>
+
+                <Show when={props.drawing}>
+                    {(drawing) => (
+                        <>
+                            <span class="top-bar-divider" aria-hidden="true" />
+                            <button
+                                type="button"
+                                class="tb-button"
+                                title={tt('tool.undo')}
+                                aria-label={tt('tool.undo')}
+                                disabled={!drawing().view.canUndo}
+                                onClick={() => drawing().actions.undo()}
+                            >
+                                <Icon name="undo" size={18} />
+                            </button>
+                            <button
+                                type="button"
+                                class="tb-button"
+                                title={tt('tool.redo')}
+                                aria-label={tt('tool.redo')}
+                                disabled={!drawing().view.canRedo}
+                                onClick={() => drawing().actions.redo()}
+                            >
+                                <Icon name="redo" size={18} />
+                            </button>
+                        </>
+                    )}
+                </Show>
 
                 <span class="top-bar-spacer" aria-hidden="true" />
 

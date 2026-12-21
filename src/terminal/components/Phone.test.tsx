@@ -23,6 +23,8 @@ vi.mock('../chartCell', async () => {
                     paneRect: () => ({ x: 0, y: 0, width: 700, height: 400 }),
                     subscribeLayoutChange: () => () => {},
                     drawings: () => drawings,
+                    setCrosshairStyle() {},
+                    subscribeMeasure: () => () => {},
                 },
                 setState: async () => {},
                 destroy: () => destroyed.push(opts.state.symbol),

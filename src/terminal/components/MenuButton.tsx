@@ -18,6 +18,8 @@ export interface MenuButtonProps {
     menu: (close: () => void) => JSX.Element;
     /** Menu căn theo mép nào của nút. */
     align?: 'left' | 'right';
+    /** `right`: menu mở sang phải nút, mép trên ngang nút (thanh công cụ vẽ ở mép trái). */
+    side?: 'below' | 'right';
     pressed?: boolean;
     disabled?: boolean;
     class?: string;
@@ -55,6 +57,12 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
         if (!button || !menu) return;
         const r = button.getBoundingClientRect();
         const m = menu.getBoundingClientRect();
+        if (props.side === 'right') {
+            menu.style.left = `${Math.min(r.right + GAP, window.innerWidth - m.width - MARGIN)}px`;
+            const maxTop = window.innerHeight - m.height - MARGIN;
+            menu.style.top = `${Math.max(MARGIN, Math.min(r.top, maxTop))}px`;
+            return;
+        }
         const left = props.align === 'right' ? r.right - m.width : r.left;
         const maxLeft = window.innerWidth - m.width - MARGIN;
         menu.style.left = `${Math.max(MARGIN, Math.min(left, maxLeft))}px`;

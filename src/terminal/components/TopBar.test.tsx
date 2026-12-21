@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createStore } from 'solid-js/store';
+import type { DrawingStore } from '../state/drawing';
 import type { WorkspaceActions } from '../state/workspace';
 import { DEFAULT_WORKSPACE, type TerminalWorkspace } from '../workspace/storage';
 import { Terminal } from './Terminal';
@@ -117,6 +118,34 @@ describe('TopBar', () => {
         document.dispatchEvent(new Event('fullscreenchange'));
         expect(button.getAttribute('aria-pressed')).toBe('true');
         Object.defineProperty(document, 'fullscreenElement', { value: null, configurable: true });
+    });
+
+    it('undo and redo follow the store', () => {
+        const [view, setView] = createStore({ canUndo: false, canRedo: false });
+        const undo = vi.fn();
+        const redo = vi.fn();
+        const drawing = { view, actions: { undo, redo } } as unknown as DrawingStore;
+        render(() => (
+            <TopBar
+                ws={DEFAULT_WORKSPACE}
+                actions={fakeActions() as unknown as WorkspaceActions}
+                locale="vi"
+                root={document.createElement('div')}
+                drawing={drawing}
+            />
+        ));
+        const undoButton = screen.getByRole('button', { name: 'Hoàn tác' }) as HTMLButtonElement;
+        const redoButton = screen.getByRole('button', { name: 'Làm lại' }) as HTMLButtonElement;
+        expect(undoButton.disabled && redoButton.disabled).toBe(true);
+        setView({ canUndo: true });
+        expect(undoButton.disabled).toBe(false);
+        expect(redoButton.disabled).toBe(true);
+        fireEvent.click(undoButton);
+        expect(undo).toHaveBeenCalledOnce();
+        setView({ canUndo: false, canRedo: true });
+        fireEvent.click(redoButton);
+        expect(redo).toHaveBeenCalledOnce();
+        expect(undoButton.disabled).toBe(true);
     });
 
     it('no fullscreen button where fullscreen is off', () => {

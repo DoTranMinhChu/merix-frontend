@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, within } from '@solidjs/testing-library';
+import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { createRoot } from 'solid-js';
+import type { Drawing } from '@merix/chart';
 import type { CellStatus } from '../chartCell';
+import type { FakeDrawings } from '../drawings/fakeDrawings';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
 import { ChartLink } from '../workspace/link';
 import { createWorkspaceStore } from '../state/workspace';
@@ -14,29 +16,35 @@ interface FakeCell {
     setState: ReturnType<typeof vi.fn>;
     destroy: ReturnType<typeof vi.fn>;
     status(s: CellStatus): void;
+    drawings: FakeDrawings;
+    host: HTMLElement;
 }
 const cells: FakeCell[] = [];
 
 vi.mock('../chartCell', async () => {
     const { fakeDrawings } = await import('../drawings/fakeDrawings');
     return {
-        mountChartCell: (_el: HTMLElement, opts: { state: { symbol: string } }) => {
+        mountChartCell: (el: HTMLElement, opts: { state: { symbol: string } }) => {
             const listeners = new Set<(s: CellStatus) => void>();
+            const drawings = fakeDrawings();
             const cell: FakeCell = {
                 symbol: opts.state.symbol,
                 setState: vi.fn(async () => {}),
                 destroy: vi.fn(),
                 status: (s) => listeners.forEach((cb) => cb(s)),
+                drawings,
+                host: el,
             };
             cells.push(cell);
             const off = () => () => {};
-            const drawings = fakeDrawings();
             return {
                 chart: {
                     bars: () => [],
                     paneRect: () => ({ x: 0, y: 0, width: 700, height: 400 }),
                     subscribeLayoutChange: () => () => {},
                     drawings: () => drawings,
+                    setCrosshairStyle() {},
+                    subscribeMeasure: () => () => {},
                 },
                 setState: cell.setState,
                 destroy: cell.destroy,
@@ -165,6 +173,126 @@ describe('Terminal', () => {
                 'Chưa tính lại được hình vẽ theo giá điều chỉnh mới; tải lại trang để thử lại',
             ),
         );
+    });
+});
+
+const line = (id: string): Drawing => ({
+    id,
+    kind: 'trendline',
+    anchors: [
+        { time: 1, price: 10 },
+        { time: 2, price: 11 },
+    ],
+    style: {
+        color: '#fff',
+        lineWidth: 1,
+        lineStyle: 'solid',
+        opacity: 1,
+        fill: false,
+        fontSize: 12,
+    },
+    locked: false,
+    visible: true,
+});
+
+/** Nến của ô `i` về `ready`, rồi chờ tài liệu hình vẽ gắn xong (store mở tương tác của engine). */
+async function readyCell(i: number) {
+    const cell = cells[i]!;
+    cell.status({
+        kind: 'ready',
+        first: '2026-01-02',
+        last: '2026-12-18',
+        unit: 'VND',
+        symbol: cell.symbol,
+        priceBasis: null,
+    });
+    await vi.waitFor(() => expect(cell.drawings.interactive()).toBe(true));
+}
+
+/** `pointerdown` lên biểu đồ của ô `i`; trả về việc engine (lắng nghe trên khung) có nhận không. */
+function press(i: number): boolean {
+    const host = cells[i]!.host;
+    let reached = false;
+    const seen = () => (reached = true);
+    host.addEventListener('pointerdown', seen);
+    fireEvent.pointerDown(host, { pointerType: 'mouse', clientX: 50, clientY: 50 });
+    host.removeEventListener('pointerdown', seen);
+    return reached;
+}
+
+describe('Terminal drawing', () => {
+    it('Ctrl+Z undoes, but not inside the symbol search', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const d = cells[0]!.drawings;
+        d.edit(line('d-1'));
+        const undo = vi.spyOn(d, 'undo');
+
+        fireEvent.click(screen.getByRole('button', { name: /^Tìm mã: / }));
+        const input = document.querySelector<HTMLInputElement>('.symbol-popover input')!;
+        expect(fireEvent.keyDown(input, { key: 'z', code: 'KeyZ', ctrlKey: true })).toBe(true);
+        expect(undo).not.toHaveBeenCalled();
+
+        expect(fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true })).toBe(
+            false,
+        );
+        expect(undo).toHaveBeenCalledOnce();
+        expect(d.all()).toHaveLength(0);
+    });
+
+    it('Alt+T picks the trend line', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        expect(fireEvent.keyDown(document.body, { key: 't', code: 'KeyT', altKey: true })).toBe(
+            false,
+        );
+        expect(cells[0]!.drawings.active()).toBe('trendline');
+        const rail = document.querySelector<HTMLElement>('.drawing-rail')!;
+        expect(
+            within(rail)
+                .getByRole('button', { name: 'Đường xu hướng' })
+                .getAttribute('aria-pressed'),
+        ).toBe('true');
+    });
+
+    it('pointerdown on another cell moves the tool there first', async () => {
+        data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, layout: 'two' }));
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        await readyCell(1);
+        fireEvent.keyDown(document.body, { key: 't', code: 'KeyT', altKey: true });
+        expect(cells[0]!.drawings.active()).toBe('trendline');
+
+        // Engine của ô 1 lắng nghe trên khung của nó: lúc nó nhận lần bấm, công cụ đã ở đó.
+        let tool: string | null = null;
+        cells[1]!.host.addEventListener('pointerdown', () => (tool = cells[1]!.drawings.active()));
+        press(1);
+        expect(tool).toBe('trendline');
+        expect(cells[0]!.drawings.active()).toBeNull();
+        expect(slots()[1]!.getAttribute('data-active')).toBe('true');
+    });
+
+    it('eraser removes the drawing under the pointer', async () => {
+        data.set(
+            WORKSPACE_KEY,
+            JSON.stringify({
+                ...DEFAULT_WORKSPACE,
+                tools: { cursor: 'eraser', magnet: false, stay: false },
+            }),
+        );
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        const d = cells[0]!.drawings;
+        d.drawingAt = () => 'd-1';
+        // Tài liệu chưa `ready`: tẩy không làm gì, lần bấm tới engine như thường.
+        d.edit(line('d-1'));
+        expect(press(0)).toBe(true);
+        expect(d.all()).toHaveLength(1);
+
+        await readyCell(0);
+        d.edit(line('d-1'));
+        expect(press(0)).toBe(false);
+        expect(d.all()).toHaveLength(0);
+        expect(d.canUndo()).toBe(true);
     });
 });
 

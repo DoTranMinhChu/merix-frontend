@@ -1,6 +1,6 @@
 /**
  * Dựa trên broker_intelligence `components/icons.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid và
- * chỉ giữ các hình thanh trên và thanh bên 1b dùng.
+ * chỉ giữ các hình thanh trên, thanh bên và các nút điều khiển của thanh công cụ vẽ dùng.
  *
  * Line-art icons, drawn rather than typed. Each is a 16×16 stroke path on
  * `currentColor`, so hover and active states come from CSS rather than from a
@@ -67,6 +67,77 @@ const PATHS = {
     close: () => <path d="M4 4l8 8M12 4l-8 8" />,
     chevronLeft: () => <path d="M10 3.5L5.5 8l4.5 4.5" />,
     chevronRight: () => <path d="M6 3.5l4.5 4.5L6 12.5" />,
+    // Thanh công cụ vẽ: kiểu con trỏ và các nút điều khiển (hoàn tác, làm lại trên thanh trên).
+    cursor: () => <path d="M3 2l5.5 12 2-4.5L15 7.5z" />,
+    crosshair: () => (
+        <>
+            <path d="M8 1v5M8 10v5M1 8h5M10 8h5" />
+            <circle cx="8" cy="8" r="1.4" />
+        </>
+    ),
+    dot: () => <circle cx="8" cy="8" r="2.2" fill="currentColor" />,
+    eraser: () => (
+        <>
+            <path d="M9.5 2.5l4 4-6.5 6.5H4L2 11z" />
+            <path d="M6 6l4 4M8 13.5h6" />
+        </>
+    ),
+    magnet: () => (
+        <>
+            <path d="M4 3v5a4 4 0 008 0V3" />
+            <path d="M4 3h3M9 3h3" />
+            <path d="M4 7.5h3M9 7.5h3" />
+        </>
+    ),
+    stayMode: () => (
+        <>
+            <path d="M8 2v12M2 8h12" stroke-dasharray="2 2" />
+            <circle cx="8" cy="8" r="2" />
+        </>
+    ),
+    lock: () => (
+        <>
+            <rect x="3.5" y="7" width="9" height="6.5" rx="1.2" />
+            <path d="M5.5 7V5a2.5 2.5 0 015 0v2" />
+        </>
+    ),
+    unlock: () => (
+        <>
+            <rect x="3.5" y="7" width="9" height="6.5" rx="1.2" />
+            <path d="M5.5 7V5a2.5 2.5 0 014.6-1.4" />
+        </>
+    ),
+    eye: () => (
+        <>
+            <path d="M1 8s2.6-4.2 7-4.2S15 8 15 8s-2.6 4.2-7 4.2S1 8 1 8z" />
+            <circle cx="8" cy="8" r="1.8" />
+        </>
+    ),
+    eyeOff: () => (
+        <>
+            <path d="M2.5 5.4C1.6 6.4 1 8 1 8s2.6 4.2 7 4.2c1.3 0 2.4-.3 3.4-.8" />
+            <path d="M6.2 4c.6-.1 1.2-.2 1.8-.2 4.4 0 7 4.2 7 4.2s-.6 1-1.6 2" />
+            <path d="M2 2l12 12" />
+        </>
+    ),
+    trash: () => (
+        <>
+            <path d="M3 4.5h10M6.5 4.5V3h3v1.5" />
+            <path d="M4.5 4.5l.7 8.5h5.6l.7-8.5" />
+        </>
+    ),
+    undo: () => (
+        <>
+            <path d="M3 7h7a4 4 0 010 8H6" />
+            <path d="M6 4L3 7l3 3" />
+        </>
+    ),
+    redo: () => (
+        <>
+            <path d="M13 7H6a4 4 0 000 8h4" />
+            <path d="M10 4l3 3-3 3" />
+        </>
+    ),
 };
 
 // Hàm chứ không phải nút sẵn: một nút DOM chỉ ở được một chỗ. Tên kiểu nến trùng `SeriesType`.

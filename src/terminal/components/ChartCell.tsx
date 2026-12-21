@@ -3,8 +3,11 @@
  * gian, nút phóng to, và dòng trạng thái khi ô đang tải, chưa có dữ liệu giá hay lỗi. Dựa trên
  * broker_intelligence `components/ChartPanel.tsx` (`750b1eb`), chỉ phần 1b; phần engine nằm trong
  * `chartCell.ts`. Con trỏ và khoảng thời gian liên kết đi qua `ChartLink`, theo thời gian nến.
+ * Phần vẽ: ô đăng ký engine vào store vẽ, bấm lên ô khác thì công cụ sang ô đó trước engine, tẩy xoá
+ * hình dưới chỗ bấm, kết quả đo và nút "Xong · Huỷ" của đường nhiều điểm hiện trên ô đang chọn.
  */
 import { createEffect, createSignal, onCleanup, onMount, Show, type JSX } from 'solid-js';
+import { isStrokeKind, isVariableAnchorKind } from '@merix/chart';
 import { useTranslations, type Locale } from '@core/i18n';
 import { statusText } from '../assetChart';
 import {
@@ -18,9 +21,12 @@ import { bindCellDrawings } from '../drawings/bind';
 import type { DrawingDocs } from '../drawings/docs';
 import { drawingId, groupId } from '../drawings/ids';
 import { terminalT } from '../i18n';
+import type { DrawingStore } from '../state/drawing';
 import type { WorkspaceActions } from '../state/workspace';
 import type { ChartLink } from '../workspace/link';
 import type { ChartSlot, RangeId, SyncState } from '../workspace/storage';
+import { DonePill } from './drawing/DonePill';
+import { MeasureReadout } from './drawing/MeasureReadout';
 import { Legend } from './Legend';
 import { RangeBar } from './RangeBar';
 
@@ -36,6 +42,8 @@ export interface ChartCellProps {
     actions: WorkspaceActions;
     /** Tài liệu hình vẽ của cả trang; không có thì ô không gắn hình vẽ. */
     docs?: DrawingDocs;
+    /** Store vẽ của trang: ô đăng ký engine vào đó, nhận công cụ, tẩy, đo và nút xong. */
+    drawing?: DrawingStore;
     children?: JSX.Element;
 }
 
@@ -62,14 +70,40 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     const [pane, setPane] = createSignal({ rect: { x: 0, y: 0, width: 0, height: 0 }, width: 0 });
     const axisWidth = () => pane().width - pane().rect.x - pane().rect.width;
     let host: HTMLDivElement | undefined;
+    let section: HTMLElement | undefined;
     let cell: Cell | undefined;
     let prev = snapshot(props.slot);
+    const store = props.drawing;
 
     onMount(() => {
         const c = mountChartCell(host!, { state: prev, locale: props.locale, drawingId, groupId });
         cell = c;
         const drawn = props.docs ? bindCellDrawings(c, props.docs) : null;
         drawn?.setSymbol(prev.symbol);
+        const unregister = store && drawn ? store.register(props.index, c, drawn) : undefined;
+
+        // Pha capture của ô, trước engine (lắng nghe trên khung biểu đồ): công cụ sang ô này trước
+        // lần bấm, và tẩy xoá hình dưới con trỏ mà engine không bắt đầu kéo nó.
+        const onPress = (e: PointerEvent) => {
+            if (!props.active) {
+                if (store) store.actions.activateOn(props.index);
+                else props.actions.focusSlot(props.index);
+            }
+            if (store?.view.cursor !== 'eraser' || !host!.contains(e.target as Node)) return;
+            // Chỗ bấm chứ không phải chỗ rê: ngón tay không rê (WP-03).
+            const r = host!.getBoundingClientRect();
+            const id = c.chart
+                .drawings()
+                .drawingAt(
+                    { x: e.clientX - r.left, y: e.clientY - r.top },
+                    e.pointerType === 'touch' ? 'touch' : 'mouse',
+                );
+            // Qua store (kiểm `ready`, hoàn tác được); ô bị khoá thì lần bấm đi tiếp tới engine.
+            if (id === null || !store.actions.remove(id)) return;
+            e.preventDefault();
+            e.stopPropagation();
+        };
+        section!.addEventListener('pointerdown', onPress, true);
         const layout = () => setPane({ rect: c.chart.paneRect('main'), width: host!.clientWidth });
         layout();
         // Nến chú giải đọc: dưới con trỏ của chính ô, không thì dưới con trỏ liên kết, không thì nến
@@ -147,6 +181,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         });
         onCleanup(() => {
             for (const off of offs) off();
+            section!.removeEventListener('pointerdown', onPress, true);
+            unregister?.();
             drawn?.destroy();
             c.destroy();
         });
@@ -165,21 +201,44 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         const s = status();
         return s.kind === 'ready' ? s : null;
     };
+    // A path has no point count to reach; it ends when the reader says so, on
+    // the chart it is drawn on (K-80). A brush or highlighter ends on release.
+    const finishable = () => {
+        const tool = store?.view.tool ?? null;
+        return (
+            props.active &&
+            store?.view.placing === true &&
+            tool !== null &&
+            isVariableAnchorKind(tool) &&
+            !isStrokeKind(tool)
+        );
+    };
 
     return (
         <section
+            ref={(el) => (section = el)}
             class="chart-cell"
             classList={{ active: props.active }}
             data-slot={props.index}
             data-symbol={props.slot.symbol}
             data-active={props.active ? 'true' : 'false'}
             data-ready={ready() ? 'true' : undefined}
+            data-cursor={store?.view.cursor}
             aria-label={props.slot.symbol}
-            onPointerDown={() => props.actions.focusSlot(props.index)}
             onFocusIn={() => props.actions.focusSlot(props.index)}
         >
             {props.children}
             <div class="chart-host" ref={(el) => (host = el)} />
+            <Show when={finishable()}>
+                <DonePill
+                    t={tt}
+                    onDone={() => store!.actions.finish()}
+                    onCancel={() => store!.actions.cancel()}
+                />
+            </Show>
+            <Show when={props.active && store?.view.measure}>
+                {(m) => <MeasureReadout measure={m()} locale={props.locale} />}
+            </Show>
             {/* Bấm đúp lên thanh tiêu đề (chú giải) phóng to ô, như BI; nút trong đó thì không. */}
             <div
                 class="chart-overlay"

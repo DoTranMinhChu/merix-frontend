@@ -1,6 +1,7 @@
 /**
  * Gốc của terminal `/chart/[symbol]`: đọc không gian làm việc đã lưu, đưa mã trên URL vào ô đang
- * chọn, rồi dựng lưới ô và thanh bên phải. Kho trình duyệt hỏng hay bị chặn thì chạy trong bộ nhớ.
+ * chọn, rồi dựng thanh công cụ vẽ bên trái, lưới ô và thanh bên phải. Store vẽ và phím tắt vẽ là của
+ * cả trang. Kho trình duyệt hỏng hay bị chặn thì chạy trong bộ nhớ.
  *
  * Điện thoại: thanh trên rút gọn, một engine (ô đang chọn), thanh thẻ "Theo dõi / Biểu đồ / Thêm".
  * Trang "Theo dõi" chính là thanh bên ở dạng ngăn kéo, phủ toàn màn hình (`phone.css`): thẻ đang
@@ -10,7 +11,9 @@ import { createSignal, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { fetchAdjustments } from '../data/merixBars';
 import { createDrawingDocs } from '../drawings/docs';
+import { drawingCommandFor } from '../drawings/keys';
 import { terminalT } from '../i18n';
+import { createDrawingStore } from '../state/drawing';
 import { createNotices } from '../state/notices';
 import { createQuoteStore } from '../state/watchlists';
 import { createWorkspaceStore } from '../state/workspace';
@@ -19,6 +22,7 @@ import { ChartLink } from '../workspace/link';
 import { LAST_SYMBOL_KEY, openSymbol, readWorkspace, WORKSPACE_KEY } from '../workspace/storage';
 import { browserStorage } from '../workspace/watchlists';
 import { ChartGrid } from './ChartGrid';
+import { DrawingRail } from './drawing/DrawingRail';
 import { MobileTabBar, type PhoneTab } from './MobileTabBar';
 import { MoreDrawer } from './MoreDrawer';
 import { NoticeRegion } from './NoticeRegion';
@@ -52,6 +56,14 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     // Một bộ tài liệu hình vẽ cho cả trang: mọi ô cùng mã dùng chung một tài liệu.
     const docs = createDrawingDocs({ storage, fetchAdjustments, notify: notices.push });
     onCleanup(() => docs.dispose());
+    const drawing = createDrawingStore({ workspace: { ws, actions }, storage, notices });
+    // Phím tắt vẽ cho cả trang; ô nhập chữ và bộ gõ giữ phím của chúng (`drawingCommandFor`).
+    const onKey = (e: KeyboardEvent) => {
+        const c = drawingCommandFor(e);
+        if (c && drawing.actions.run(c)) e.preventDefault();
+    };
+    document.addEventListener('keydown', onKey);
+    onCleanup(() => document.removeEventListener('keydown', onKey));
     const [mode, setMode] = createSignal(currentLayoutMode());
     // --- Điện thoại: thẻ đang mở, ngăn "Thêm" và giá cho phần chi tiết mã trong ngăn.
     const [more, setMore] = createSignal(false);
@@ -95,10 +107,15 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         locale={props.locale}
                         root={el()}
                         phone={mode() === 'phone'}
+                        drawing={drawing}
                     />
                 )}
             </Show>
             <div class="terminal-body">
+                {/* Điện thoại vẽ qua bảng công cụ riêng, không có thanh bên trái. */}
+                <Show when={mode() !== 'phone'}>
+                    <DrawingRail store={drawing} t={tt} />
+                </Show>
                 <ChartGrid
                     ws={ws}
                     actions={actions}
@@ -106,6 +123,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     mode={mode}
                     locale={props.locale}
                     docs={docs}
+                    drawing={drawing}
                 />
                 <Sidebar
                     ws={ws}
