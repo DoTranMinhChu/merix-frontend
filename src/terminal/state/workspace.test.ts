@@ -88,6 +88,34 @@ describe('createWorkspaceStore', () => {
         );
     });
 
+    it('a persisted sidebar change does not save an earlier drawer toggle', () => {
+        const storage = memoryStorage();
+        withStore(
+            ({ ws, actions }) => {
+                actions.setSidebar({ collapsed: true }, false);
+                actions.setSidebar({ width: 400 });
+                expect(ws.sidebar).toMatchObject({ collapsed: true, width: 400 });
+                const saved = JSON.parse(storage.data.get(WORKSPACE_KEY)!);
+                expect(saved.sidebar).toMatchObject({ collapsed: false, width: 400 });
+            },
+            { storage },
+        );
+    });
+
+    it('points the "Chart" nav tab at the new active symbol', () => {
+        document.body.innerHTML = '<a data-nav="chart" href="/en/chart/FPT">Chart</a>';
+        vi.spyOn(history, 'replaceState');
+        withStore(
+            ({ actions }) => {
+                actions.setSymbol(0, 'HPG');
+                expect(document.querySelector('a[data-nav="chart"]')?.getAttribute('href')).toBe(
+                    '/en/chart/HPG',
+                );
+            },
+            { locale: 'en' },
+        );
+    });
+
     it('does not mutate the initial workspace', () => {
         withStore(({ actions }) => actions.setSymbol(0, 'HPG'));
         expect(DEFAULT_WORKSPACE.slots[0]!.symbol).toBe('VNINDEX');

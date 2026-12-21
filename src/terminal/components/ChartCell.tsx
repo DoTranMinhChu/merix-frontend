@@ -35,11 +35,11 @@ const snapshot = (slot: ChartSlot): CellState => ({
 export function ChartCell(props: ChartCellProps): JSX.Element {
     const t = useTranslations(props.locale);
     const [status, setStatus] = createSignal<CellStatus>({ kind: 'loading' });
-    let host!: HTMLDivElement;
+    let host: HTMLDivElement | undefined;
 
     onMount(() => {
         let prev = snapshot(props.slot);
-        const cell = mountChartCell(host, { state: prev, locale: props.locale });
+        const cell = mountChartCell(host!, { state: prev, locale: props.locale });
         const offStatus = cell.onStatus(setStatus);
         // Đồng bộ con trỏ và khoảng thời gian qua `props.link` là việc của task 8;
         // `cell.setVisibleTimeRange` đã kẹp một khoảng nằm ngoài nến của chính ô.
@@ -72,7 +72,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             onFocusIn={() => props.onFocus()}
         >
             {props.children}
-            <div class="chart-host" ref={host} />
+            <div class="chart-host" ref={(el) => (host = el)} />
             {/* Vùng thông báo luôn có mặt để trình đọc màn hình nghe được lần đổi; `ready` thì rỗng. */}
             <p class="cell-status" role="status">
                 {statusText(t, status())}

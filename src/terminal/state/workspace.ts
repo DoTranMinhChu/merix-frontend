@@ -65,7 +65,10 @@ export function createWorkspaceStore(opts: {
         if (persist) writeWorkspace({ ...next, sidebar: savedSidebar }, storage);
         const symbol = activeSymbol(next);
         if (symbol === undefined || symbol === symbolBefore) return;
-        history.replaceState(null, '', localePath(locale, '/chart/' + symbol));
+        const url = localePath(locale, '/chart/' + symbol);
+        history.replaceState(null, '', url);
+        // Thẻ "Biểu đồ" của thanh trên trỏ theo, kẻo bấm nó lại mở mã cũ.
+        document.querySelector('a[data-nav="chart"]')?.setAttribute('href', url);
         document.title = `${t('chart.pageTitle', symbol)} · ${PUBLIC_APP_NAME}`;
         try {
             storage?.setItem(LAST_SYMBOL_KEY, symbol);
@@ -108,9 +111,9 @@ export function createWorkspaceStore(opts: {
         },
         setUiScale: (uiScale) => commit({ ...cur(), uiScale }),
         setSidebar: (patch, persist = true) => {
-            const sidebar = { ...cur().sidebar, ...patch };
-            if (persist) savedSidebar = sidebar;
-            commit({ ...cur(), sidebar }, persist);
+            // Bản lưu dựng từ bản đã lưu, không từ màn hình: lần mở/đóng ngăn kéo không được lưu kèm.
+            if (persist) savedSidebar = { ...savedSidebar, ...patch };
+            commit({ ...cur(), sidebar: { ...cur().sidebar, ...patch } }, persist);
         },
         toggleFavourite: (symbol) => commit(toggleFavouriteSymbol(cur(), symbol)),
     };

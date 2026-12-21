@@ -184,9 +184,16 @@ try {
     const chartEn = (await get('/en/chart/FPT')).html;
     assert.match(chartEn, /<html lang="en"/);
     assert.ok(chartEn.includes('data-locale="en"'), '/en/chart/FPT lacks data-locale="en"');
-    const nope = await get('/chart/NOPE123');
-    assert.equal(nope.status, 404, '/chart/NOPE123 status');
-    assert.ok(nope.html.includes('href="/chart/VNINDEX"'), '/chart/NOPE123 lacks VNINDEX link');
+    // Liên kết phải nằm trong khung báo mã lạ: thẻ "Biểu đồ" trên thanh trên cũng trỏ VNINDEX.
+    for (const [path, href] of [
+        ['/chart/NOPE123', '/chart/VNINDEX'],
+        ['/en/chart/NOPE123', '/en/chart/VNINDEX'],
+    ]) {
+        const nope = await get(path);
+        assert.equal(nope.status, 404, `${path} status`);
+        const missing = nope.html.match(/<section class="chart-missing"[\s\S]*?<\/section>/);
+        assert.ok(missing?.[0].includes(`href="${href}"`), `${path} lacks a ${href} link`);
+    }
     const bad = await get('/chart/%3Cx%3E');
     assert.equal(bad.status, 404, '/chart/%3Cx%3E status');
     assert.ok(!calls.some((c) => /%3c|</i.test(c.url)), '/chart/%3Cx%3E reached the backend');
