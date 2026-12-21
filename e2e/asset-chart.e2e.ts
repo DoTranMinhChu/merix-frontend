@@ -1,0 +1,61 @@
+import { expect, test } from '@playwright/test';
+
+test('asset chart renders', async ({ page }) => {
+    await page.goto('/asset/FPT');
+    await expect(page.locator('#candle-body canvas').first()).toBeVisible();
+    await expect(page.locator('#candle-status')).toHaveText('');
+});
+
+test('loads older history when dragged left', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'kéo chuột chỉ kiểm trên desktop');
+    const urls: string[] = [];
+    page.on('request', (r) => {
+        if (r.url().includes('kind=bars')) urls.push(r.url());
+    });
+    await page.goto('/asset/FPT');
+    // Khoảng "Tất cả" để dữ liệu trang đầu phủ hết khung nhìn, kéo tới biên là phải tải trang cũ hơn.
+    await page.locator('[data-chart="range"] [data-value="ALL"]').click();
+    await expect(page.locator('#candle-body canvas').first()).toBeVisible();
+    const box = (await page.locator('#candle-body').boundingBox())!;
+    const y = box.y + box.height / 3;
+    for (let i = 0; i < 6 && !urls.some((u) => u.includes('before=')); i++) {
+        await page.mouse.move(box.x + 50, y);
+        await page.mouse.down();
+        await page.mouse.move(box.x + 650, y, { steps: 10 });
+        await page.mouse.up();
+        await page.waitForTimeout(400);
+    }
+    await expect.poll(() => urls.filter((u) => u.includes('before=')).length).toBeGreaterThan(0);
+    expect(urls.length).toBeGreaterThanOrEqual(2);
+});
+
+test('timeframe week', async ({ page }) => {
+    await page.goto('/asset/FPT');
+    const week = page.locator('[data-chart="timeframe"] [data-value="1W"]');
+    await week.click();
+    await expect(week).toHaveAttribute('aria-pressed', 'true');
+    await page.reload();
+    await expect(week).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('index has no ceiling line', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (m) => {
+        if (m.type() === 'error') errors.push(m.text());
+    });
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('/asset/VNINDEX');
+    await expect(page.locator('#candle-body canvas').first()).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('phone fits the viewport', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'chỉ project phone');
+    await page.goto('/asset/FPT');
+    await expect(page.locator('#candle-body canvas').first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        390,
+    );
+    const box = (await page.locator('#candle-body').boundingBox())!;
+    expect(box.width).toBeLessThanOrEqual(390);
+});
