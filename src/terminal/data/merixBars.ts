@@ -1,6 +1,6 @@
 /**
  * Nối API nến của MERIX với engine biểu đồ: đổi đơn vị, đổi ngày sang `Bar.time`, và tải lùi
- * từng trang theo con trỏ `before`.
+ * từng trang theo con trỏ `before` vào một lịch sử ngày dùng chung cho mọi khung.
  */
 import type { Bar, ChartDataSource, HistoryRequest } from '@merix/chart';
 import { aggregateBars, sessionTime, toDisplayUnit, type DailyTimeframe } from '@merix/market';
@@ -14,7 +14,6 @@ const MIN_LIMIT = 500;
 /** Backend trả 400 khi `limit` vượt mức này. */
 const MAX_LIMIT = 5000;
 const VN_OFFSET_MS = 7 * 3600 * 1000;
-const DAY_MS = 86_400_000;
 
 export interface MerixBar extends Bar {
     readonly ohlcFilled: boolean;
@@ -105,60 +104,173 @@ function dayOf(time: number): string {
     return new Date(time + VN_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-/**
- * `to` là cận trên loại trừ; phiên ngày D có `time` là nửa đêm D, nên `before` là ngày làm tròn
- * lên. `to` vô hạn (trang đầu) thì không có `before`.
- */
-function beforeOf(to: number): string | null {
-    const day = new Date(Math.ceil((to + VN_OFFSET_MS) / DAY_MS) * DAY_MS);
-    return Number.isNaN(day.getTime()) ? null : day.toISOString().slice(0, 10);
+/** Trang đầu nhỏ để khung đầu tiên hiện nhanh; các trang sau theo `PAGE_SIZE`. */
+export const FIRST_PAGE_SESSIONS = 500;
+/** Số mã giữ lịch sử ngày trong bộ nhớ. */
+const HISTORY_CACHE_SIZE = 16;
+
+/** Nến ngày của một mã, dùng chung cho mọi khung và mọi ô biểu đồ đang mở mã đó. */
+export interface DailyHistory {
+    readonly symbol: string;
+    /** Tăng dần, liền một khúc từ phiên mới nhất lùi về. */
+    bars(): readonly MerixBar[];
+    readonly exhausted: boolean;
+    /** null khi chưa tải trang nào. */
+    readonly unit: 'VND' | 'POINT' | null;
+    /**
+     * Xong khi đã có ít nhất `sessions` phiên với `time < before` (`Infinity`: tính từ phiên mới
+     * nhất), hoặc khi đã hết lịch sử.
+     */
+    ensure(before: number, sessions: number, signal?: AbortSignal): Promise<void>;
 }
 
-/**
- * Nguồn lịch sử cho engine, tải lùi từng trang.
- *
- * Trang đầu cũng đi qua `loadHistory` (với `to = Infinity`): với `1W`/`1M` nhóm cũ nhất của mỗi
- * trang có thể bị cắt ngang ở chỗ nối, nên các phiên của nhóm đó được giữ lại và ghép vào trang
- * sau rồi mới gộp — một tuần hay một tháng không bao giờ ra hai nến.
- */
-export function createMerixDataSource(
-    symbol: string,
-    timeframe: DailyTimeframe,
-): ChartDataSource & { readonly exhausted: boolean } {
-    let held: MerixBar[] = [];
+interface Load {
+    readonly promise: Promise<void>;
+    readonly controller: AbortController;
+    waiters: number;
+}
+
+function abortError(): DOMException {
+    return new DOMException('The operation was aborted.', 'AbortError');
+}
+
+function createDailyHistory(symbol: string): DailyHistory {
+    let bars: MerixBar[] = [];
     let exhausted = false;
+    let unit: 'VND' | 'POINT' | null = null;
+    /** Lượt tải đang bay, dùng chung cho mọi người gọi `ensure`. */
+    let inflight: Load | null = null;
+
+    function start(limit: number): Load {
+        const controller = new AbortController();
+        const before = bars[0] ? dayOf(bars[0].time) : null;
+        const load: Load = {
+            controller,
+            waiters: 0,
+            promise: fetchBarsPage(symbol, before, limit, controller.signal)
+                .then((page) => {
+                    // Lượt đã huỷ có thể đã có lượt mới thay chỗ: ghép vào sẽ trùng phiên.
+                    if (controller.signal.aborted) return;
+                    bars = [...page.bars, ...bars];
+                    unit = page.unit;
+                    // Trang rỗng mà vẫn còn con trỏ cũng coi là hết, để không gọi mạng mãi.
+                    if (page.nextBefore === null || page.bars.length === 0) exhausted = true;
+                })
+                .finally(() => {
+                    // Không giữ promise hỏng: lần gọi sau tải lại.
+                    if (inflight === load) inflight = null;
+                }),
+        };
+        // Mọi người chờ đã rời đi thì lỗi của lượt tải không còn ai nhận.
+        load.promise.catch(() => {});
+        return load;
+    }
+
+    /** Chờ một lượt tải; người gọi huỷ thì chỉ người đó rời đi, lượt tải chỉ huỷ khi không còn ai chờ. */
+    function wait(load: Load, signal?: AbortSignal): Promise<void> {
+        return new Promise<void>((resolve, reject) => {
+            let waiting = true;
+            const leave = () => {
+                waiting = false;
+                load.waiters--;
+                signal?.removeEventListener('abort', onAbort);
+            };
+            const onAbort = () => {
+                leave();
+                if (load.waiters === 0) {
+                    load.controller.abort();
+                    if (inflight === load) inflight = null;
+                }
+                reject(abortError());
+            };
+            load.waiters++;
+            signal?.addEventListener('abort', onAbort, { once: true });
+            load.promise.then(
+                () => {
+                    if (!waiting) return;
+                    leave();
+                    resolve();
+                },
+                (error: unknown) => {
+                    if (!waiting) return;
+                    leave();
+                    reject(error);
+                },
+            );
+        });
+    }
+
     return {
+        symbol,
+        bars: () => bars,
         get exhausted() {
             return exhausted;
         },
-        async loadHistory({ to, count }: HistoryRequest): Promise<readonly Bar[]> {
-            if (exhausted) return [];
-            // Đang giữ phiên thì xin từ trước chúng, không phải từ trước nến gộp cũ nhất đã trả.
-            const before = held[0] ? dayOf(held[0].time) : beforeOf(to);
-            // `count` của engine là số nến của khung; backend đếm theo phiên ngày.
-            const limit = Math.min(
-                Math.max(count * SESSIONS_PER_BAR[timeframe], MIN_LIMIT),
-                MAX_LIMIT,
-            );
-            const page = await fetchBarsPage(symbol, before, limit);
-            const daily = [...page.bars, ...held];
-            held = [];
-            if (page.nextBefore === null) {
-                exhausted = true;
-                return aggregateBars(daily, timeframe);
+        get unit() {
+            return unit;
+        },
+        async ensure(before, sessions, signal) {
+            for (;;) {
+                if (signal?.aborted) throw abortError();
+                if (exhausted) return;
+                const i = bars.findIndex((b) => b.time >= before);
+                const have = i < 0 ? bars.length : i;
+                if (have >= sessions) return;
+                inflight ??= start(Math.min(Math.max(sessions - have, MIN_LIMIT), MAX_LIMIT));
+                await wait(inflight, signal);
             }
-            if (timeframe === '1D') return daily;
-            const bars = aggregateBars(daily, timeframe);
-            // Trang chỉ có một nhóm thì trả luôn: trả rỗng sẽ bị engine hiểu là hết lịch sử.
-            if (bars.length < 2) return bars;
-            // shortcut: `held` đổi trước khi engine nhận trang; engine bỏ trang (đã huỷ) rồi xin
-            // lại thì các nhóm tuần/tháng của trang đó bị nhảy qua. Nâng cấp khi nguồn được dùng
-            // lại sau khi huỷ (hiện mỗi lần đổi mã hay khung là một nguồn mới).
-            held = daily.slice(
-                0,
-                daily.findIndex((b) => b.time === bars[1]!.time),
-            );
-            return bars.slice(1);
+        },
+    };
+}
+
+const histories = new Map<string, DailyHistory>();
+
+/** Lịch sử ngày của mã, giữ `HISTORY_CACHE_SIZE` mã dùng gần nhất. */
+export function dailyHistory(symbol: string): DailyHistory {
+    const history = histories.get(symbol) ?? createDailyHistory(symbol);
+    histories.delete(symbol);
+    histories.set(symbol, history);
+    if (histories.size > HISTORY_CACHE_SIZE) histories.delete(histories.keys().next().value!);
+    return history;
+}
+
+/** Cho test. */
+export function clearDailyHistory(): void {
+    histories.clear();
+}
+
+/**
+ * Nguồn lịch sử cho engine ở một khung, đọc từ lịch sử ngày dùng chung rồi gộp tuần/tháng.
+ *
+ * Khi chưa hết lịch sử, nhóm cũ nhất có thể còn thiếu phiên ở trang chưa tải nên không trả; lần
+ * xin sau (`to` là nến cũ nhất đã trả) sẽ trả nó đủ phiên. Một tuần hay một tháng không bao giờ
+ * ra hai nến.
+ */
+export function createMerixDataSource(
+    history: DailyHistory,
+    timeframe: DailyTimeframe,
+    signal?: AbortSignal,
+): ChartDataSource & { readonly exhausted: boolean } {
+    const perBar = SESSIONS_PER_BAR[timeframe];
+    return {
+        get exhausted() {
+            return history.exhausted;
+        },
+        async loadHistory({ to, count }: HistoryRequest): Promise<readonly Bar[]> {
+            // `count` là số nến của khung; lịch sử đếm theo phiên. Thêm một nến cho nhóm bị bỏ.
+            let sessions = count * perBar + perBar;
+            for (;;) {
+                await history.ensure(to, sessions, signal);
+                const all = history.bars();
+                const end = all.findIndex((b) => b.time >= to);
+                const daily = end < 0 ? all : all.slice(0, end);
+                const groups = aggregateBars(daily, timeframe);
+                const bars = history.exhausted ? groups : groups.slice(1);
+                // Trả rỗng khi còn lịch sử sẽ bị engine hiểu là hết, nên tải thêm rồi làm lại.
+                if (bars.length > 0 || history.exhausted)
+                    return bars.slice(Math.max(0, bars.length - count));
+                sessions = daily.length + perBar;
+            }
         },
     };
 }

@@ -17,6 +17,7 @@ import type { BoardQuote } from '@core/api/board';
 import { errorMessage, useTranslations, type Locale } from '@core/i18n';
 import {
     createMerixDataSource,
+    dailyHistory,
     fetchEvents,
     PAGE_SIZE,
     SESSIONS_PER_BAR,
@@ -185,7 +186,7 @@ export function mountAssetChart(
         const base = { instrumentId: opts.symbol, timeframe };
         // Mỗi trang khoảng PAGE_SIZE phiên ngày, ở khung nào cũng vậy.
         const pageSize = Math.ceil(PAGE_SIZE / SESSIONS_PER_BAR[timeframe]);
-        const source = createMerixDataSource(opts.symbol, timeframe);
+        const source = createMerixDataSource(dailyHistory(opts.symbol), timeframe);
         say(t('load.priceShort'));
         let bars: readonly Bar[];
         try {

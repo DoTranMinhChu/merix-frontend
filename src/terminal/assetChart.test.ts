@@ -4,7 +4,7 @@ import type { IChart } from '@merix/chart';
 import { aggregateBars, sessionTime } from '@merix/market';
 import type { ChartBarDto, ChartBars, ChartEventDto } from '@core/api/types';
 import { vi as viCatalog } from '@core/i18n/vi';
-import { toEngineBars } from './data/merixBars';
+import { clearDailyHistory, toEngineBars } from './data/merixBars';
 import { mountAssetChart, readAssetChartState } from './assetChart';
 
 // happy-dom không có canvas thật: bọc `createChart` để cấp canvas giả, khung tay, kích thước cố
@@ -89,6 +89,7 @@ let eventItems: ChartEventDto[];
 beforeEach(() => {
     eventItems = [];
     made.charts.length = 0;
+    clearDailyHistory();
     // Node 22+ có `localStorage` toàn cục riêng (rỗng khi thiếu --localstorage-file), che mất
     // bản của happy-dom: cấp một kho trong bộ nhớ cho từng test.
     const store = new Map<string, string>();
@@ -263,8 +264,10 @@ describe('mountAssetChart', () => {
             vi.fn(async () => Response.json({ code: 'TIMEOUT' }, { status: 504 })),
         );
         const failed = document.createElement('p');
+        // Mã khác FPT: lịch sử ngày của FPT đã nằm trong bộ nhớ dùng chung từ lần gắn đầu.
         await mountAssetChart(document.createElement('div'), {
             ...stockOpts,
+            symbol: 'HPG',
             initial: null,
             status: failed,
         }).setState({});
@@ -315,7 +318,13 @@ describe('mountAssetChart', () => {
         );
         const el = document.createElement('div');
         const status = document.createElement('p');
-        await mountAssetChart(el, { ...stockOpts, initial: null, status }).setState({});
+        // Có nến sẵn để lần tải đầu không qua mạng: lần tải đầu xin đủ số phiên của cả trang nên sẽ
+        // tự đi tới trang cũ, còn test này cần trang cũ hỏng khi engine tải lùi.
+        await mountAssetChart(el, {
+            ...stockOpts,
+            initial: toEngineBars(barsPage),
+            status,
+        }).setState({});
         await vi.waitFor(() => expect(status.textContent).toBe(viCatalog['error.TIMEOUT']));
 
         el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
