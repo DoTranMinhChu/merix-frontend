@@ -4,7 +4,7 @@
  * broker_intelligence `components/ChartLegend.tsx` và dòng trạng thái của `ChartPanel.tsx`
  * (`750b1eb`), chỉ phần 1b: không ẩn hiện, không cài đặt, không cửa sổ dữ liệu.
  */
-import { For, Show, type JSX } from 'solid-js';
+import { Index, Show, type JSX } from 'solid-js';
 import type { DailyTimeframe } from '@merix/market';
 import { useTranslations, type Locale } from '@core/i18n';
 import { formatBoardDate } from '@core/i18n/format';
@@ -103,33 +103,34 @@ export function Legend(props: LegendProps): JSX.Element {
                     )}
                 </Show>
             </div>
-            <For each={props.readout.quick}>
+            {/* `Index`: mỗi lần đọc là đối tượng mới; giữ DOM (và tiêu điểm của nút gỡ), chỉ đổi chữ. */}
+            <Index each={props.readout.quick}>
                 {(row) => (
                     <div class="legend-row">
                         <span
                             class="legend-swatch"
-                            style={{ background: row.values[0]?.color ?? 'transparent' }}
+                            style={{ background: row().values[0]?.color ?? 'transparent' }}
                         />
-                        <span class="legend-name">{name(row.id)}</span>
-                        <For each={row.values}>
+                        <span class="legend-name">{name(row().id)}</span>
+                        <Index each={row().values}>
                             {(each) => (
-                                <span class="legend-value" style={{ color: each.color }}>
-                                    {value(each.value)}
+                                <span class="legend-value" style={{ color: each().color }}>
+                                    {value(each().value)}
                                 </span>
                             )}
-                        </For>
+                        </Index>
                         <button
                             type="button"
                             class="legend-button danger"
                             title={tt('legend.remove')}
-                            aria-label={`${tt('legend.remove')} ${name(row.id)}`}
-                            onClick={() => props.onRemoveQuick(row.id)}
+                            aria-label={`${tt('legend.remove')} ${name(row().id)}`}
+                            onClick={() => props.onRemoveQuick(row().id)}
                         >
                             <span aria-hidden="true">×</span>
                         </button>
                     </div>
                 )}
-            </For>
+            </Index>
         </div>
     );
 }

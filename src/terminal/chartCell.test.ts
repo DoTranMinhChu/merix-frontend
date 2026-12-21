@@ -337,6 +337,23 @@ describe('mountChartCell', () => {
         });
     });
 
+    it('onVisibleRange reports only view changes the user makes', async () => {
+        const cell = mount();
+        const ranges: { from: number; to: number }[] = [];
+        cell.onVisibleRange((r) => ranges.push(r));
+        // Lần tải đầu (nến và mốc đã lưu), lần đổi mã, và lần đổi cỡ ô không phải thao tác người dùng.
+        await cell.setState({});
+        await cell.setState({ symbol: 'HPG' });
+        cell.chart.timeScale().setWidth(500);
+        expect(ranges).toEqual([]);
+        // Kéo hay phóng (đặt khung trực tiếp) thì báo.
+        cell.chart.timeScale().setVisibleLogicalRange({ from: 3, to: 10 });
+        expect(ranges).toHaveLength(1);
+        // Người dùng bấm mốc cũng là thao tác của người dùng.
+        await cell.setState({ range: '1M' });
+        expect(ranges).toHaveLength(2);
+    });
+
     it('range ALL resolves after full history', async () => {
         data.FPT = sessions('2024-03-01', '2026-12-18', 100_500).slice(-700);
         const cell = mount();

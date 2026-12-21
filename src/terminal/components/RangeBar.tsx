@@ -9,7 +9,8 @@ import { RANGES } from '../assetChart';
 import type { RangeId } from '../workspace/storage';
 
 export interface RangeBarProps {
-    range: RangeId;
+    /** null: ô đang hiện khoảng liên kết, không mốc nào đang chọn. */
+    range: RangeId | null;
     locale: Locale;
     onRange(r: RangeId): Promise<void>;
 }

@@ -12,6 +12,11 @@ interface FakeCell {
     setState: ReturnType<typeof vi.fn>;
     showLinkedCrosshair: ReturnType<typeof vi.fn>;
     setVisibleTimeRange: ReturnType<typeof vi.fn>;
+    readout: ReturnType<typeof vi.fn>;
+    /** Nến của ô; test nối thêm nến cũ vào đầu như lần tải lùi. */
+    bars: { time: number }[];
+    /** Giả engine báo trạng thái (mỗi lần dữ liệu đổi cũng báo lại `ready`). */
+    status(): void;
     /** Giả người dùng rê chuột hay kéo trên ô này. */
     crosshair(time: number | null, index: number | null): void;
     range(r: Range): void;
@@ -22,7 +27,11 @@ vi.mock('../chartCell', () => ({
     mountChartCell: () => {
         const crosshair = new Set<(t: number | null, i: number | null) => void>();
         const ranges = new Set<(r: Range) => void>();
+        const statuses = new Set<(s: { kind: 'loading' }) => void>();
         const cell: FakeCell = {
+            readout: vi.fn(() => ({ bar: null, prevClose: null, quick: [] })),
+            bars: [],
+            status: () => statuses.forEach((cb) => cb({ kind: 'loading' })),
             setState: vi.fn(async () => {}),
             showLinkedCrosshair: vi.fn(),
             // Engine thật phát `onChange` ngay khi đặt khung: ô nhận phát lại trong lúc áp dụng.
@@ -38,12 +47,12 @@ vi.mock('../chartCell', () => ({
                 return () => set.delete(cb);
             };
         return {
-            chart: { bars: () => [] },
+            chart: { bars: () => cell.bars },
             setState: cell.setState,
             showLinkedCrosshair: cell.showLinkedCrosshair,
             setVisibleTimeRange: cell.setVisibleTimeRange,
-            readout: () => ({ bar: null, prevClose: null, quick: [] }),
-            onStatus: () => () => {},
+            readout: cell.readout,
+            onStatus: on(statuses),
             onCrosshair: on(crosshair),
             onVisibleRange: on(ranges),
             destroy: vi.fn(),
@@ -133,5 +142,37 @@ describe('ChartGrid sync', () => {
         const title = document.querySelector('[data-slot="1"] .chart-overlay')!;
         fireEvent.dblClick(title);
         expect(document.querySelectorAll('[data-slot]')).toHaveLength(1);
+    });
+
+    it('linked crosshair keeps its bar when older bars are prepended', () => {
+        grid({ crosshair: true });
+        const DAY = 86_400_000;
+        cells[1]!.bars = [{ time: T - DAY }, { time: T }];
+        cells[0]!.crosshair(T, 5);
+        expect(cells[1]!.readout).toHaveBeenLastCalledWith(1);
+        // Tải lùi nối hai nến cũ vào đầu: chỉ số đổi, ngày dưới con trỏ thì không.
+        cells[1]!.bars = [{ time: T - 3 * DAY }, { time: T - 2 * DAY }, ...cells[1]!.bars];
+        cells[1]!.status();
+        expect(cells[1]!.readout).toHaveBeenLastCalledWith(3);
+    });
+
+    it('a linked range clears the preset until the cell picks its own', () => {
+        grid({ timeRange: true });
+        const pressed = (slot: number) =>
+            [
+                ...document.querySelectorAll(
+                    `[data-slot="${slot}"] .range-preset[aria-pressed="true"]`,
+                ),
+            ].map((b) => b.textContent);
+        expect(pressed(1)).toEqual(['6T']);
+        cells[0]!.range({ from: T - 1, to: T });
+        expect(pressed(0)).toEqual(['6T']);
+        expect(pressed(1)).toEqual([]);
+        fireEvent.click(
+            [...document.querySelectorAll('[data-slot="1"] .range-preset')].find(
+                (b) => b.textContent === '1N',
+            )!,
+        );
+        expect(pressed(1)).toEqual(['1N']);
     });
 });

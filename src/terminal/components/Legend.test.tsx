@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import { createSignal } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import type { CellReadout } from '../chartCell';
 import type { MerixBar } from '../data/merixBars';
@@ -89,5 +90,32 @@ describe('Legend', () => {
         expect(text).toContain('Khối lượng');
         fireEvent.click(screen.getByRole('button', { name: 'Gỡ bỏ MA20' }));
         expect(onRemoveQuick).toHaveBeenCalledWith('ma20');
+    });
+
+    it('keeps the focused remove button across a refresh', () => {
+        const quick = (value: number): CellReadout['quick'] => [
+            { id: 'ma20', values: [{ color: '#60A5FA', value }] },
+        ];
+        const [readout, setReadout] = createSignal<CellReadout>({
+            bar: bar(),
+            prevClose: 46.5,
+            quick: quick(46.9),
+        });
+        render(() => (
+            <Legend
+                readout={readout()}
+                symbol="FPT"
+                timeframe="1D"
+                unit="VND"
+                locale="vi"
+                onRemoveQuick={() => {}}
+            />
+        ));
+        const button = screen.getByRole('button', { name: 'Gỡ bỏ MA20' });
+        button.focus();
+        // Con trỏ di: mỗi khung hình một bản đọc mới, đối tượng mới.
+        setReadout({ bar: bar(), prevClose: 46.5, quick: quick(47.3) });
+        expect(document.activeElement).toBe(button);
+        expect(document.querySelector('.chart-legend')!.textContent).toContain('47,30');
     });
 });

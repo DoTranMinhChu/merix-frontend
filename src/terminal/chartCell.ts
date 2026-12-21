@@ -158,7 +158,7 @@ export function mountChartCell(
     let ticket = 0;
     let controller: AbortController | null = null;
     /** Tải trang đầu của mã và khung hiện tại bằng một nguồn mới, rồi cho engine tải lùi tiếp. */
-    async function load(clear: boolean): Promise<void> {
+    async function loadBars(clear: boolean): Promise<void> {
         const mine = ++ticket;
         const previous = controller;
         const current = new AbortController();
@@ -212,6 +212,21 @@ export function mountChartCell(
         // Engine tự tải thêm trang tới khi phủ mốc; `ALL` thì tới hết lịch sử.
         await chart.applyRangePreset(state.range);
     }
+    // Khung mà lần tải đặt (nến đầu, rồi mốc đã lưu) là việc của ô, không phải người dùng kéo:
+    // `onVisibleRange` im lặng tới khi lượt tải mới nhất xong, kẻo ô vừa gắn kéo cả nhóm theo mốc
+    // của nó. shortcut: người dùng kéo trong lúc tải (nhất là mốc `ALL`) cũng không được báo;
+    // nâng cấp khi engine phân biệt khung do lệnh đặt với khung do người dùng kéo.
+    let quiet = false;
+    const load = async (clear: boolean) => {
+        quiet = true;
+        const done = loadBars(clear);
+        const mine = ticket;
+        try {
+            await done;
+        } finally {
+            if (mine === ticket) quiet = false;
+        }
+    };
     let loading = load(false);
 
     return {
@@ -259,8 +274,9 @@ export function mountChartCell(
         onVisibleRange(cb) {
             const scale = chart.timeScale();
             const off = scale.onChange((cause) => {
-                // Nối trang cũ chỉ đánh số lại nến: thời gian đang thấy không đổi.
-                if (cause === 'renumber') return;
+                // Nối trang cũ chỉ đánh số lại nến, đổi cỡ ô chỉ đổi bề rộng: cả hai không phải
+                // người dùng chọn khoảng khác, và đổi cỡ phát mỗi khung hình.
+                if (cause !== 'view' || quiet) return;
                 const bars = chart.bars();
                 if (bars.length === 0) return;
                 const { from, to } = scale.visibleLogicalRange();

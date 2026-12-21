@@ -51,6 +51,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     const tt = terminalT(props.locale);
     const [status, setStatus] = createSignal<CellStatus>({ kind: 'loading' });
     const [readout, setReadout] = createSignal<CellReadout>(NO_READOUT);
+    // Ô đang hiện khoảng của ô khác: không mốc nào đúng, thanh mốc không sáng nút nào. Không lưu.
+    const [linkedView, setLinkedView] = createSignal(false);
     let host: HTMLDivElement | undefined;
     let cell: Cell | undefined;
     let prev = snapshot(props.slot);
@@ -58,10 +60,16 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     onMount(() => {
         const c = mountChartCell(host!, { state: prev, locale: props.locale });
         cell = c;
-        // Nến chú giải đọc: dưới con trỏ của chính ô, không thì dưới con trỏ liên kết, không thì nến cuối.
+        // Nến chú giải đọc: dưới con trỏ của chính ô, không thì dưới con trỏ liên kết, không thì nến
+        // cuối. Giữ thời gian, không giữ chỉ số: tải lùi nối nến cũ vào đầu thì chỉ số đổi.
         let own: number | null = null;
         let linked: number | null = null;
-        const refresh = () => setReadout(c.readout(own ?? linked));
+        const refresh = () => {
+            const time = own ?? linked;
+            // Nến cuối có `time <= mốc` của chính ô: hai mã có thể khác ngày giao dịch.
+            const i = time === null ? -1 : c.chart.bars().findLastIndex((b) => b.time <= time);
+            setReadout(c.readout(i < 0 ? null : i));
+        };
         // Đang áp dụng con trỏ hay khoảng của ô khác: engine báo lại ngay, và lời báo ấy không
         // được phát đi lần nữa, kẻo hai ô đẩy qua đẩy lại.
         let applying = false;
@@ -79,8 +87,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 setStatus(s);
                 refresh();
             }),
-            c.onCrosshair((time, index) => {
-                own = index;
+            c.onCrosshair((time) => {
+                own = time;
                 refresh();
                 if (props.sync.crosshair && !applying)
                     props.link.publishCrosshair({ source: props.index, time });
@@ -88,9 +96,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             props.link.onCrosshair(({ source, time }) => {
                 if (source === props.index || !props.sync.crosshair) return;
                 apply(() => c.showLinkedCrosshair(time));
-                // Nến cuối có `time <= mốc` của chính ô: hai mã có thể khác ngày giao dịch.
-                const i = time === null ? -1 : c.chart.bars().findLastIndex((b) => b.time <= time);
-                linked = i < 0 ? null : i;
+                linked = time;
                 refresh();
             }),
             c.onVisibleRange(({ from, to }) => {
@@ -99,8 +105,9 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             }),
             // `setVisibleTimeRange` kẹp khoảng nằm ngoài nến của chính ô về nến đầu hay nến cuối.
             props.link.onRange(({ source, from, to }) => {
-                if (source !== props.index && props.sync.timeRange)
-                    apply(() => c.setVisibleTimeRange({ from, to }));
+                if (source === props.index || !props.sync.timeRange) return;
+                apply(() => c.setVisibleTimeRange({ from, to }));
+                setLinkedView(true);
             }),
         ];
         // Tắt liên kết con trỏ thì xoá đường con trỏ của ô khác còn để lại.
@@ -133,6 +140,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         // Áp dụng thẳng (bấm lại mốc đang chọn vẫn đặt lại khung), rồi báo store; hiệu ứng trên
         // không áp dụng lần hai.
         prev = { ...prev, range };
+        setLinkedView(false);
         props.actions.setSlot(props.index, { range });
         return cell?.setState({ range }) ?? Promise.resolve();
     };
@@ -185,7 +193,11 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     </button>
                 )}
             </Show>
-            <RangeBar range={props.slot.range} locale={props.locale} onRange={onRange} />
+            <RangeBar
+                range={linkedView() ? null : props.slot.range}
+                locale={props.locale}
+                onRange={onRange}
+            />
             {/* Vùng thông báo luôn có mặt để trình đọc màn hình nghe được lần đổi; `ready` thì rỗng. */}
             <p class="cell-status" role="status">
                 {statusText(t, status())}
