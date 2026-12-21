@@ -40,6 +40,7 @@ import { PALETTE } from '../../drawings/palette';
 import type { TerminalKey, TerminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import type { DrawingStore } from '../../state/drawing';
+import type { NoticeStore } from '../../state/notices';
 import { Icon } from '../icons';
 import { FibLevels } from './FibLevels';
 import { TemplateMenu } from './TemplateMenu';
@@ -90,6 +91,8 @@ export interface DrawingPropertiesProps {
     locale: Locale;
     /** Nơi giữ mẫu kiểu; null khi trình duyệt chặn. */
     storage: Storage | null;
+    /** Thông báo của trang, cho nút hoàn tác khi xoá mẫu. */
+    notices?: Pick<NoticeStore, 'push'>;
     /** Chỗ đặt bảng trong ô (dạng `panel`). */
     style?: JSX.CSSProperties;
     /** Trả tiêu điểm khi bảng đóng; mặc định về phần tử có tiêu điểm lúc bảng dựng. */
@@ -110,10 +113,10 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
     /** Kiểu và chữ: tắt khi ô chưa sửa được hay hình khoá (khoá giữ hình dạng và kiểu, như BI). */
     const off = () => !ready() || drawing()?.locked === true;
     const set = (patch: DrawingPatch) => act.update(props.drawingId, patch);
-    // Màu đổi theo lối khác (ô màu, hoàn tác): ô hex hiện lại màu thật, hết báo sai.
+    // Màu đổi theo lối khác (ô màu, hoàn tác) hay bảng sang hình khác: hết báo sai.
     createEffect(
         on(
-            () => drawing()?.style.color,
+            () => `${props.drawingId} ${drawing()?.style.color}`,
             () => setBadHex(false),
             { defer: true },
         ),
@@ -193,6 +196,7 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
                     <TemplateMenu
                         drawing={d()}
                         storage={props.storage}
+                        notices={props.notices}
                         disabled={off()}
                         t={t}
                         onStyle={(style) => set({ style })}
@@ -225,7 +229,15 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
                             onChange={(e) => {
                                 const value = e.currentTarget.value.trim();
                                 setBadHex(!HEX.test(value));
-                                if (HEX.test(value)) set({ style: { color: value } });
+                                if (!HEX.test(value)) return;
+                                // Dạng của bảng màu (#RRGGBB hoa), để ô màu trùng sáng lên.
+                                const color = (
+                                    value.length === 4
+                                        ? `#${value.slice(1).replace(/./g, (c) => c + c)}`
+                                        : value
+                                ).toUpperCase();
+                                e.currentTarget.value = color;
+                                set({ style: { color } });
                             }}
                         />
                     </label>
@@ -449,7 +461,7 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
                             <input
                                 type="radio"
                                 name={`${titleId}-scope`}
-                                checked={(d().timeframes ?? []).length > 0}
+                                checked={(d().timeframes ?? []).includes(props.timeframe)}
                                 disabled={!ready()}
                                 onChange={() => set({ timeframes: [props.timeframe] })}
                             />

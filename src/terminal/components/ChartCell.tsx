@@ -34,6 +34,7 @@ import type { DrawingDocs } from '../drawings/docs';
 import { drawingId, groupId } from '../drawings/ids';
 import { terminalT } from '../i18n';
 import type { DrawingStore } from '../state/drawing';
+import type { NoticeStore } from '../state/notices';
 import type { WorkspaceActions } from '../state/workspace';
 import type { ChartLink } from '../workspace/link';
 import type { ChartSlot, RangeId, SyncState } from '../workspace/storage';
@@ -60,6 +61,8 @@ export interface ChartCellProps {
     docs?: DrawingDocs;
     /** Store vẽ của trang: ô đăng ký engine vào đó, nhận công cụ, tẩy, đo và nút xong. */
     drawing?: DrawingStore;
+    /** Thông báo của trang, cho nút hoàn tác khi xoá mẫu kiểu. */
+    notices?: Pick<NoticeStore, 'push'>;
     children?: JSX.Element;
 }
 
@@ -113,7 +116,10 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         ),
     );
     const restoreFocus = () =>
-        (opener?.isConnected && !opener.closest('[hidden]') ? opener : host)?.focus();
+        (opener !== document.body && opener?.isConnected && !opener.closest('[hidden]')
+            ? opener
+            : host
+        )?.focus();
     // Bảng đặt phía ô trống hơn: hình ở nửa phải thì bảng sang trái, kẻo che hình đang sửa.
     const panelStyle = (id: string): JSX.CSSProperties => {
         const b = mounted()?.chart.drawings().bounds(id);
@@ -131,12 +137,18 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         // Hình chữ vừa đặt hay được nhấn đúp: hỏi chữ ngay tại hình, khi tài liệu sửa được. Nhấn
         // đúp lên hình khác mở bảng thuộc tính của nó.
         const editable = () => props.active && store!.view.docState === 'ready';
+        // Engine đang đặt điểm ở một trong hai lần bấm của cú nhấn đúp: nhấn đúp ấy là để vẽ
+        // (xong đường gấp khúc, điểm cuối của một đường), không mở bảng thuộc tính.
+        let placingPresses = [false, false];
         const offText = unregister
             ? watchTextEdits(
                   c.chart.drawings(),
                   host!,
                   (id) => editable() && setEditing(id),
-                  (id) => editable() && store!.actions.openProperties(id),
+                  (id) =>
+                      editable() &&
+                      !placingPresses.includes(true) &&
+                      store!.actions.openProperties(id),
               )
             : undefined;
         setMounted(c);
@@ -148,6 +160,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 if (store) store.actions.activateOn(props.index);
                 else props.actions.focusSlot(props.index);
             }
+            // Sau khi công cụ đã sang ô này, trước engine.
+            placingPresses = [placingPresses[1]!, c.chart.drawings().active() !== null];
             // Chỉ nút chính (chuột trái, ngón tay, bút): chuột phải mở menu ngữ cảnh, không tẩy.
             if (store?.view.cursor !== 'eraser' || e.button !== 0) return;
             if (!host!.contains(e.target as Node)) return;
@@ -351,6 +365,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                         t={tt}
                         locale={props.locale}
                         storage={browserStorage()}
+                        notices={props.notices}
                     />
                 )}
             </Show>

@@ -331,6 +331,36 @@ describe('Terminal drawing', () => {
 
         fireEvent.keyDown(dialog, { key: 'Escape' });
         expect(screen.queryByRole('dialog')).toBeNull();
+        // Không có chỗ mở nào có tiêu điểm: tiêu điểm về biểu đồ của ô.
+        await Promise.resolve();
+        expect(document.activeElement).toBe(cells[0]!.host);
+    });
+
+    it('a double-click that finishes a path does not open the properties panel', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const d = cells[0]!.drawings;
+        d.edit(line('d-1'));
+        d.drawingAt = () => 'd-1';
+        // Engine đang đặt điểm ở cả hai lần bấm (hình vừa xong nằm dưới con trỏ).
+        fireEvent.keyDown(document.body, { key: 't', code: 'KeyT', altKey: true });
+        expect(d.active()).toBe('trendline');
+        press(0);
+        press(0);
+        fireEvent.dblClick(cells[0]!.host);
+        // Chỉ lần bấm đầu còn đang đặt điểm (lần sau engine đã bỏ công cụ): vẫn là để vẽ.
+        press(0);
+        d.cancel();
+        press(0);
+        fireEvent.dblClick(cells[0]!.host);
+        await new Promise((r) => setTimeout(r, 50));
+        expect(screen.queryByRole('dialog')).toBeNull();
+
+        // Nhấn đúp thường lên hình có sẵn vẫn mở bảng.
+        press(0);
+        press(0);
+        fireEvent.dblClick(cells[0]!.host);
+        expect(await screen.findByRole('dialog')).toBeDefined();
     });
 });
 

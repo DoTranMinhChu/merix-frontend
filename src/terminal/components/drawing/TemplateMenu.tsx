@@ -2,13 +2,14 @@
  * Nút "Mẫu" của bảng thuộc tính (K-91): lưu kiểu hiện tại thành mẫu, áp một mẫu, về kiểu mặc định
  * của kind, xoá mẫu. Dựa trên phần mẫu của broker_intelligence `components/DrawingProperties.tsx`
  * (`750b1eb`); đã sửa: viết lại bằng Solid, ô tên kiểm bằng `nameError` như ô tên danh mục, xoá mẫu
- * đi ngay và không có nút hoàn tác.
+ * đi ngay, nút hoàn tác nằm trong thông báo của terminal.
  */
-import { createSignal, For, Show, type JSX } from 'solid-js';
+import { createSignal, createUniqueId, For, Show, type JSX } from 'solid-js';
 import { KIND_STYLES, TEXT_KINDS, type Drawing, type DrawingStyle } from '@merix/chart';
 import { PALETTE } from '../../drawings/palette';
 import { deleteTemplate, loadTemplates, saveTemplate } from '../../drawings/templates';
 import type { TerminalT } from '../../i18n';
+import type { NoticeStore } from '../../state/notices';
 import { nameError, type NameError } from '../../workspace/names';
 import { Icon } from '../icons';
 import { MenuButton, MenuSeparator } from '../MenuButton';
@@ -57,6 +58,8 @@ export interface TemplateMenuProps {
     drawing: Drawing;
     /** Nơi giữ mẫu; null khi trình duyệt chặn (mẫu chỉ sống trong phiên). */
     storage: Storage | null;
+    /** Thông báo "Đã xoá mẫu" kèm nút hoàn tác; không có thì xoá không hoàn tác được. */
+    notices?: Pick<NoticeStore, 'push'>;
     /** Không áp được kiểu (ô chưa sửa được, hình khoá); lưu thành mẫu vẫn được. */
     disabled: boolean;
     t: TerminalT;
@@ -68,6 +71,7 @@ export function TemplateMenu(props: TemplateMenuProps): JSX.Element {
     const [templates, setTemplates] = createSignal(loadTemplates(props.storage));
     const [naming, setNaming] = createSignal(false);
     const [error, setError] = createSignal<NameError | null>(null);
+    const errorId = createUniqueId();
     let button: HTMLButtonElement | undefined;
     const stopNaming = () => {
         setNaming(false);
@@ -137,6 +141,22 @@ export function TemplateMenu(props: TemplateMenuProps): JSX.Element {
                                                 setTemplates(
                                                     deleteTemplate(template.id, props.storage),
                                                 );
+                                                // Hoàn tác thay cho hỏi lại, như BI.
+                                                props.notices?.push(
+                                                    'drawing.templateDeleted',
+                                                    { name: template.name },
+                                                    {
+                                                        labelKey: 'toast.undo',
+                                                        run: () =>
+                                                            setTemplates(
+                                                                saveTemplate(
+                                                                    template.name,
+                                                                    template.style,
+                                                                    props.storage,
+                                                                ),
+                                                            ),
+                                                    },
+                                                );
                                             }}
                                         >
                                             <Icon name="close" />
@@ -173,6 +193,7 @@ export function TemplateMenu(props: TemplateMenuProps): JSX.Element {
                     name="name"
                     aria-label={t('drawing.templateName')}
                     aria-invalid={error() !== null}
+                    aria-describedby={error() === null ? undefined : errorId}
                     onKeyDown={(e) => {
                         if (e.key !== 'Escape') return;
                         // Chỉ đóng ô tên: bảng thuộc tính quanh nó xem `defaultPrevented`.
@@ -190,7 +211,7 @@ export function TemplateMenu(props: TemplateMenuProps): JSX.Element {
                 </span>
                 <Show when={error()}>
                     {(err) => (
-                        <span class="name-error" role="alert">
+                        <span id={errorId} class="name-error" role="alert">
                             {t(`names.${err()}`)}
                         </span>
                     )}

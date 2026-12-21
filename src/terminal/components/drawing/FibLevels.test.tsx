@@ -117,6 +117,22 @@ describe('the fib level editor', () => {
         expect(rows()).toHaveLength(7);
     });
 
+    it('keeps focus on the control that was used', () => {
+        const toggle = byLabel(`${en['fib.visible']} 0.236`);
+        toggle.focus();
+        fireEvent.click(toggle);
+        expect(document.activeElement).toBe(toggle);
+        expect(toggle.getAttribute('aria-pressed')).toBe('false');
+
+        const ratio = byLabel(`${en['fib.ratio']} 0.618`) as HTMLInputElement;
+        ratio.focus();
+        ratio.value = '0.65';
+        fireEvent.change(ratio);
+        expect(written.at(-1)?.map((level) => level.ratio)).toContain(0.65);
+        expect(document.activeElement).toBe(ratio);
+        expect(ratio.value).toBe('0.65');
+    });
+
     it('refuses to leave a fib with no levels at all', () => {
         for (const ratio of ['0', '0.236', '0.382', '0.5', '0.618', '0.786']) {
             fireEvent.click(byLabel(`${en['fib.remove']} ${ratio}`));

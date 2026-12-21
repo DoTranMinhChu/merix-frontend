@@ -124,6 +124,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     locale={props.locale}
                     docs={docs}
                     drawing={drawing}
+                    notices={notices}
                 />
                 <Sidebar
                     ws={ws}

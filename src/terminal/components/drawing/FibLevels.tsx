@@ -7,7 +7,7 @@
  * Custom ratios can be added beyond the defaults, and switching a level off
  * keeps its value rather than deleting it.
  */
-import { For, Show, type JSX } from 'solid-js';
+import { For, Index, Show, type JSX } from 'solid-js';
 import { levelsFor, type Drawing, type FibLevel } from '@merix/chart';
 import type { Locale } from '@core/i18n';
 import { PALETTE } from '../../drawings/palette';
@@ -78,44 +78,46 @@ export function FibLevels(props: FibLevelsProps): JSX.Element {
                 </button>
             </div>
             <ul class="fib-level-rows">
-                <For each={levels()}>
+                {/* Hàng theo vị trí: sửa một mức thay đối tượng của nó, `For` sẽ dựng lại hàng và
+                    tiêu điểm rơi xuống `body` (Esc của bảng hết tác dụng). */}
+                <Index each={levels()}>
                     {(level) => (
                         <li class="fib-level">
                             <button
                                 type="button"
                                 class="props-icon"
-                                aria-pressed={level.visible}
+                                aria-pressed={level().visible}
                                 title={t('fib.visible')}
-                                aria-label={`${t('fib.visible')} ${num(level.ratio)}`}
+                                aria-label={`${t('fib.visible')} ${num(level().ratio)}`}
                                 disabled={props.disabled}
-                                onClick={() => patch(level.ratio, { visible: !level.visible })}
+                                onClick={() => patch(level().ratio, { visible: !level().visible })}
                             >
-                                <Icon name={level.visible ? 'eye' : 'eyeOff'} />
+                                <Icon name={level().visible ? 'eye' : 'eyeOff'} />
                             </button>
                             <input
                                 class="fib-ratio"
                                 type="number"
                                 step="any"
-                                value={level.ratio}
-                                aria-label={`${t('fib.ratio')} ${num(level.ratio)}`}
+                                value={level().ratio}
+                                aria-label={`${t('fib.ratio')} ${num(level().ratio)}`}
                                 disabled={props.disabled}
                                 onChange={(e) => {
                                     const raw = e.currentTarget.value;
                                     const next = Number(raw);
                                     if (raw !== '' && Number.isFinite(next))
-                                        patch(level.ratio, { ratio: next });
+                                        patch(level().ratio, { ratio: next });
                                 }}
                             />
-                            <span class="fib-price">{price(level.ratio)}</span>
+                            <span class="fib-price">{price(level().ratio)}</span>
                             <input
                                 class="fib-label"
                                 type="text"
-                                value={level.label ?? ''}
+                                value={level().label ?? ''}
                                 placeholder={t('fib.labelPlaceholder')}
-                                aria-label={`${t('fib.labelPlaceholder')} ${num(level.ratio)}`}
+                                aria-label={`${t('fib.labelPlaceholder')} ${num(level().ratio)}`}
                                 disabled={props.disabled}
                                 onChange={(e) =>
-                                    patch(level.ratio, { label: e.currentTarget.value })
+                                    patch(level().ratio, { label: e.currentTarget.value })
                                 }
                             />
                             {/* The last one keeps no remove control: a fib with nothing to draw
@@ -125,11 +127,11 @@ export function FibLevels(props: FibLevelsProps): JSX.Element {
                                     type="button"
                                     class="props-icon danger"
                                     title={t('fib.remove')}
-                                    aria-label={`${t('fib.remove')} ${num(level.ratio)}`}
+                                    aria-label={`${t('fib.remove')} ${num(level().ratio)}`}
                                     disabled={props.disabled}
                                     onClick={() =>
                                         props.onLevels(
-                                            levels().filter((x) => x.ratio !== level.ratio),
+                                            levels().filter((x) => x.ratio !== level().ratio),
                                         )
                                     }
                                 >
@@ -139,7 +141,7 @@ export function FibLevels(props: FibLevelsProps): JSX.Element {
                             <span
                                 class="fib-swatches"
                                 role="group"
-                                aria-label={`${t('style.colour')} ${num(level.ratio)}`}
+                                aria-label={`${t('style.colour')} ${num(level().ratio)}`}
                             >
                                 <For each={PALETTE}>
                                     {(color) => (
@@ -148,16 +150,16 @@ export function FibLevels(props: FibLevelsProps): JSX.Element {
                                             class="swatch small"
                                             style={{ background: color }}
                                             aria-label={color}
-                                            aria-pressed={color === level.color}
+                                            aria-pressed={color === level().color}
                                             disabled={props.disabled}
-                                            onClick={() => patch(level.ratio, { color })}
+                                            onClick={() => patch(level().ratio, { color })}
                                         />
                                     )}
                                 </For>
                             </span>
                         </li>
                     )}
-                </For>
+                </Index>
             </ul>
         </div>
     );

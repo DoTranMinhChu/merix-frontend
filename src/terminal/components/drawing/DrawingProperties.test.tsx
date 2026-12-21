@@ -77,13 +77,15 @@ function setup(initial: readonly Drawing[], state: CellDrawingState = 'ready') {
     } as unknown as ChartCell;
     const storage = memoryStorage();
     let store!: ReturnType<typeof createDrawingStore>;
+    let notices!: ReturnType<typeof createNotices>;
     render(() => {
         const workspace = createWorkspaceStore({
             initial: structuredClone(DEFAULT_WORKSPACE),
             storage: null,
             locale: 'vi',
         });
-        store = createDrawingStore({ workspace, storage: null, notices: createNotices() });
+        notices = createNotices();
+        store = createDrawingStore({ workspace, storage: null, notices });
         store.register(0, cell, binding);
         return (
             <Show when={store.view.propertiesId}>
@@ -97,6 +99,7 @@ function setup(initial: readonly Drawing[], state: CellDrawingState = 'ready') {
                         t={t}
                         locale="vi"
                         storage={storage}
+                        notices={notices}
                     />
                 )}
             </Show>
@@ -106,7 +109,7 @@ function setup(initial: readonly Drawing[], state: CellDrawingState = 'ready') {
         current = next;
         for (const cb of listeners) cb(next);
     };
-    return { store, drawings, storage, setState };
+    return { store, drawings, storage, setState, notices };
 }
 
 async function open(s: ReturnType<typeof setup>, id: string) {
@@ -164,11 +167,11 @@ describe('DrawingProperties', () => {
 
         hex.value = '#12abEF';
         fireEvent.change(hex);
-        expect(s.drawings.get('a')!.style.color).toBe('#12abEF');
+        expect(s.drawings.get('a')!.style.color).toBe('#12ABEF');
         await settle();
         hex.value = 'đỏ';
         fireEvent.change(hex);
-        expect(s.drawings.get('a')!.style.color).toBe('#12abEF');
+        expect(s.drawings.get('a')!.style.color).toBe('#12ABEF');
         expect(hex.getAttribute('aria-invalid')).toBe('true');
 
         // Hoàn tác khi bảng đang mở: bảng đọc lại từ store, ô hex hiện lại màu thật.
@@ -225,6 +228,29 @@ describe('DrawingProperties', () => {
         expect(here.checked).toBe(true);
         fireEvent.click(all);
         expect(s.drawings.get('a')!.timeframes).toEqual([]);
+
+        // Hình chỉ ở khung khác: không lựa chọn nào sáng, "Chỉ khung này" đổi sang khung này.
+        s.store.actions.update('a', { timeframes: ['1D'] });
+        await settle();
+        expect(all.checked).toBe(false);
+        expect(here.checked).toBe(false);
+        fireEvent.click(here);
+        expect(s.drawings.get('a')!.timeframes).toEqual(['1W']);
+    });
+
+    it('a short or lower-case hex is stored as the palette writes it', async () => {
+        const s = setup([shape('a')]);
+        const dialog = await open(s, 'a');
+        const hex = within(dialog).getByLabelText<HTMLInputElement>(t('style.hex'));
+        hex.value = '#f44';
+        fireEvent.change(hex);
+        expect(s.drawings.get('a')!.style.color).toBe('#FF4444');
+        hex.value = '#ef4444';
+        fireEvent.change(hex);
+        await settle();
+        expect(s.drawings.get('a')!.style.color).toBe('#EF4444');
+        expect(hex.value).toBe('#EF4444');
+        expect(pressed(within(dialog).getByRole('button', { name: '#EF4444' }))).toBe('true');
     });
 
     it('volume profile hides exclude-auction', async () => {
@@ -277,6 +303,16 @@ describe('DrawingProperties', () => {
         s.store.actions.undo();
         await settle();
         expect(document.querySelectorAll('.fib-level')).toHaveLength(7);
+
+        // Tắt một mức bằng phím: tiêu điểm ở lại nút, Esc vẫn đóng bảng.
+        const eye = screen.getByRole('button', { name: `${t('fib.visible')} 0,236` });
+        eye.focus();
+        fireEvent.click(eye);
+        await settle();
+        expect(s.drawings.get('f')!.levels!.find((l) => l.ratio === 0.236)!.visible).toBe(false);
+        expect(document.activeElement).toBe(eye);
+        fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+        expect(s.store.view.propertiesId).toBeNull();
     });
 
     it('template save then apply on another drawing', async () => {
@@ -330,6 +366,30 @@ describe('DrawingProperties', () => {
             screen.getByRole('button', { name: `${t('drawing.templateDelete')}: Đỏ 2px` }),
         );
         expect(loadTemplates(s.storage)).toEqual([]);
+        // Thông báo kèm nút hoàn tác đem mẫu về.
+        const notice = s.notices.list().at(-1)!;
+        expect(t(notice.key, notice.params)).toBe('Đã xoá mẫu “Đỏ 2px”');
+        expect(notice.action?.labelKey).toBe('toast.undo');
+        notice.action!.run();
+        expect(loadTemplates(s.storage).map((x) => x.name)).toEqual(['Đỏ 2px']);
+        fireEvent.click(screen.getByRole('button', { name: t('drawing.templates') }));
+        expect(screen.getByRole('menuitem', { name: 'Đỏ 2px' })).toBeDefined();
+    });
+
+    it('a duplicate template name is described on the field', async () => {
+        const s = setup([shape('a')]);
+        await open(s, 'a');
+        for (const attempt of [1, 2]) {
+            fireEvent.click(screen.getByRole('button', { name: t('drawing.templates') }));
+            fireEvent.click(screen.getByRole('menuitem', { name: t('drawing.templateSaveAs') }));
+            const name = screen.getByLabelText<HTMLInputElement>(t('drawing.templateName'));
+            name.value = 'Mẫu A';
+            fireEvent.submit(name.form!);
+            if (attempt === 2) {
+                const error = document.getElementById(name.getAttribute('aria-describedby')!);
+                expect(error?.textContent).toBe(t('names.taken'));
+            }
+        }
     });
 
     it('reset to the kind default', async () => {

@@ -570,6 +570,11 @@
     outline-offset: 2px;
 }
 
+/* Ô màu đang chọn mà có tiêu điểm vẫn thấy vòng tiêu điểm (màu nhấn, không phải màu chữ). */
+.drawing-properties .swatch:focus-visible {
+    outline: 2px solid var(--color-accent);
+}
+
 /* "Không nền": ô trống gạch chéo. */
 .swatch.none {
     background: linear-gradient(
