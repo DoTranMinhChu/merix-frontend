@@ -135,6 +135,39 @@ describe('the built-in catalogue', () => {
         }
     });
 
+    it('shows in the legend only inputs the formula declares', () => {
+        for (const def of FORMULAS) {
+            const names = compile(def.source!).inputs.map((input) => input.name);
+            for (const arg of def.argsInShort ?? []) expect(names, def.id).toContain(arg);
+        }
+    });
+
+    describe('the entries a reader would miss first', () => {
+        it('MACD draws its line, its signal and its histogram, below the price', () => {
+            const out = runEntry('macd');
+            expect(out.plots).toHaveLength(3);
+            expect(out.plots.map((plot) => plot.kind)).toContain('histogram');
+            expect(out.plots[0]!.pane).not.toBe('main');
+        });
+
+        it('Bollinger bands sit on the price, with the channel filled', () => {
+            const out = runEntry('bbands');
+            expect(out.plots).toHaveLength(3);
+            expect(out.plots[0]!.pane).toBe('main');
+            expect(out.fills).toHaveLength(1);
+        });
+
+        it('the stochastic draws both lines and marks the bands it is read against', () => {
+            const out = runEntry('stochastic');
+            expect(out.plots).toHaveLength(2);
+            expect(out.levels.map((level) => level.level).sort((a, b) => a - b)).toEqual([20, 80]);
+        });
+
+        it('the directional index draws ADX with both its components', () => {
+            expect(runEntry('adx').plots).toHaveLength(3);
+        });
+    });
+
     it('vwap is gone', () => {
         expect(builtinById('vwap')).toBeUndefined();
         expect(builtinById('sma20')).toBeUndefined();
@@ -454,18 +487,28 @@ describe('the catalogue against independent references', () => {
             const p = (h + l + bars.at(-1)!.close) / 3;
             return { h, l, p };
         };
-        const [P, R1, S1] = ['P', 'R1', 'S1'].map((title) => plot('pivots', title, daily));
-        daily.forEach((bar, i) => {
-            const month = monthOf(bar);
-            if (month === 0) {
-                expect(P![i], `P @${i}`).toBeNull();
-                return;
-            }
-            const { h, l, p } = prior(month - 1);
-            expect(Math.abs(P![i]! - p), `P @${i}`).toBeLessThan(1e-9);
-            expect(Math.abs(R1![i]! - (2 * p - l)), `R1 @${i}`).toBeLessThan(1e-9);
-            expect(Math.abs(S1![i]! - (2 * p - h)), `S1 @${i}`).toBeLessThan(1e-9);
-        });
+        /** Bảy đường của điểm xoay chuẩn từ cao, thấp và mốc P của tháng trước. */
+        const lines = {
+            P: (_h: number, _l: number, p: number) => p,
+            R1: (_h: number, l: number, p: number) => 2 * p - l,
+            S1: (h: number, _l: number, p: number) => 2 * p - h,
+            R2: (h: number, l: number, p: number) => p + (h - l),
+            S2: (h: number, l: number, p: number) => p - (h - l),
+            R3: (h: number, l: number, p: number) => h + 2 * (p - l),
+            S3: (h: number, l: number, p: number) => l - 2 * (h - p),
+        };
+        for (const [title, line] of Object.entries(lines)) {
+            const values = plot('pivots', title, daily);
+            daily.forEach((bar, i) => {
+                const month = monthOf(bar);
+                if (month === 0) {
+                    expect(values[i], `${title} @${i}`).toBeNull();
+                    return;
+                }
+                const { h, l, p } = prior(month - 1);
+                expect(Math.abs(values[i]! - line(h, l, p)), `${title} @${i}`).toBeLessThan(1e-9);
+            });
+        }
 
         // Trên khung tuần, một tháng là các tuần bắt đầu trong tháng đó.
         const weekly = aggregateBars(daily, '1W');
