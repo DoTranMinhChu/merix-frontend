@@ -7,6 +7,7 @@ import type { CellDrawings, CellDrawingState } from '../drawings/bind';
 import { fakeDrawings, type FakeDrawings } from '../drawings/fakeDrawings';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
 import { createDrawingStore, type DrawingStore } from './drawing';
+import type { NoticeStore } from './notices';
 import { createWorkspaceStore } from './workspace';
 
 function memoryStorage() {
@@ -85,8 +86,13 @@ function setup(states: [CellDrawingState, CellDrawingState] = ['ready', 'ready']
             storage,
             locale: 'vi',
         });
-        const notify = vi.fn();
-        const store: DrawingStore = createDrawingStore({ workspace, storage, notify });
+        let id = 0;
+        const notices = {
+            push: vi.fn((..._args: Parameters<NoticeStore['push']>) => ++id),
+            dismiss: vi.fn<NoticeStore['dismiss']>(),
+        };
+        const notify = notices.push;
+        const store: DrawingStore = createDrawingStore({ workspace, storage, notices });
         const cells = states.map((state, slot) => {
             const drawings = fakeDrawings();
             const binding = fakeBinding(state);
@@ -94,7 +100,7 @@ function setup(states: [CellDrawingState, CellDrawingState] = ['ready', 'ready']
             const off = store.register(slot, cell, binding);
             return { drawings, binding, setCrosshairStyle, off };
         });
-        return { store, workspace, storage, notify, a: cells[0]!, b: cells[1]! };
+        return { store, workspace, storage, notify, notices, a: cells[0]!, b: cells[1]! };
     });
 }
 
@@ -219,14 +225,14 @@ describe('createDrawingStore', () => {
         );
         // Nút hoàn tác gọi đúng ô đã xoá, dù ô đang chọn đã đổi.
         store.actions.activateOn(1);
-        notify.mock.calls[0]![2].run();
+        notify.mock.calls[0]![2]!.run();
         expect(a.drawings.all().map((d) => d.id)).toEqual(['d-1', 'd-2']);
 
         // Đã vẽ thêm sau lần xoá: hoàn tác ở thông báo không được lấy mất hình mới.
         store.actions.activateOn(0);
         store.actions.clearAll();
         a.drawings.edit(line('d-new'));
-        notify.mock.calls[1]![2].run();
+        notify.mock.calls[1]![2]!.run();
         expect(a.drawings.all().map((d) => d.id)).toEqual(['d-new']);
 
         a.drawings.replaceAll([line('d-3')]);
@@ -236,6 +242,47 @@ describe('createDrawingStore', () => {
             labelKey: 'toast.undo',
             run: expect.any(Function),
         });
+    });
+
+    it('the clear notice goes away once the drawings change, cell by cell', () => {
+        const { store, notices, a, b } = setup();
+        a.drawings.replaceAll([line('d-1'), line('d-2')]);
+        b.drawings.replaceAll([line('d-8'), line('d-9')]);
+        store.actions.clearAll();
+        store.actions.activateOn(1);
+        store.actions.clearAll();
+        // Mỗi ô một thông báo, mỗi thông báo một id.
+        expect(notices.push.mock.results.map((r) => r.value)).toEqual([1, 2]);
+
+        // Chọn hay rê chuột không phải thay đổi hình: thông báo còn.
+        a.drawings.select(null);
+        expect(notices.dismiss).not.toHaveBeenCalled();
+        // Vẽ thêm trên ô 0: chỉ thông báo của ô 0 đi.
+        a.drawings.edit(line('d-new'));
+        expect(notices.dismiss.mock.calls).toEqual([[1]]);
+        a.drawings.edit(line('d-newer'));
+        expect(notices.dismiss).toHaveBeenCalledTimes(1);
+        // Hoàn tác bằng Ctrl+Z trên ô 1 cũng làm nút của nó thừa.
+        store.actions.undo();
+        expect(notices.dismiss.mock.calls).toEqual([[1], [2]]);
+    });
+
+    it('duplicate copies the selected drawing, or the given one, only when ready', () => {
+        const { store, a } = setup();
+        a.drawings.replaceAll([line('d-1'), line('d-2')]);
+        a.drawings.select('d-1');
+        store.actions.duplicate();
+        expect(a.drawings.all()).toHaveLength(3);
+        store.actions.duplicate('d-2');
+        expect(a.drawings.all()).toHaveLength(4);
+        expect(a.drawings.all()[3]!.id).not.toBe('d-2');
+        store.actions.undo();
+        expect(a.drawings.all()).toHaveLength(3);
+
+        a.binding.set('loading');
+        const before = a.drawings.all();
+        store.actions.duplicate('d-1');
+        expect(a.drawings.all()).toBe(before);
     });
 
     it('copy in one cell, paste in another', async () => {

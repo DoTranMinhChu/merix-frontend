@@ -10,6 +10,8 @@
  * - Nam châm, giữ chế độ vẽ và kiểu con trỏ áp cho mọi ô và lưu trong không gian làm việc.
  * - Tài liệu của ô chưa `ready` (đang tải, đang tính lại giá, hỏng) thì ô bị khoá: engine tắt tương
  *   tác (con trỏ và phím không đụng hình) và mọi action sửa hình của store không làm gì.
+ * - Mọi thay đổi hình từ giao diện (tẩy, menu, bảng thuộc tính, cây đối tượng) phải đi qua `actions`
+ *   của store, nơi kiểm `ready`; gọi thẳng `IDrawings` thì engine không chặn API.
  * - Bảng nhớ tạm là của cả trang: chép ở ô này, dán ở ô khác được.
  */
 import { batch, createComputed, on, onCleanup } from 'solid-js';
@@ -70,6 +72,8 @@ export interface DrawingActions {
     /** false khi bảng nhớ tạm trống. */
     paste(): boolean;
     deleteSelected(): void;
+    /** Nhân bản hình `id` (chọn nó trước), hay hình đang chọn; engine nhân bản một hình mỗi lần. */
+    duplicate(id?: string): void;
     clearAll(): void;
     toggleLockAll(): void;
     toggleHideAll(): void;
@@ -116,7 +120,7 @@ const every = (d: IDrawings, test: (x: Drawing) => boolean) => {
 export function createDrawingStore(deps: {
     workspace: WorkspaceStore;
     storage: Storage | null;
-    notify: NoticeStore['push'];
+    notices: Pick<NoticeStore, 'push' | 'dismiss'>;
 }): DrawingStore {
     const { ws, actions: wsActions } = deps.workspace;
     const cells = new Map<number, Entry>();
@@ -254,6 +258,11 @@ export function createDrawingStore(deps: {
         },
         paste: () => clipboard.length > 0 && edit((d) => d.paste(clipboard)),
         deleteSelected: () => void edit((d) => d.deleteSelected()),
+        duplicate: (id) =>
+            void edit((d) => {
+                if (id !== undefined) d.select(id);
+                d.duplicate();
+            }),
         clearAll() {
             const d = editable();
             const count = d?.here().length ?? 0;
@@ -261,21 +270,30 @@ export function createDrawingStore(deps: {
             d.clear();
             schedule();
             const after = signature(d.all());
-            // Hoàn tác thay cho hỏi lại (K-92), trên đúng ô vừa xoá dù ô đang chọn đã đổi, và chỉ
-            // khi lần xoá vẫn là thay đổi sau cùng: có gì vẽ thêm thì hoàn tác sẽ lấy mất cái đó.
-            deps.notify(
+            // Lần xoá vẫn là thay đổi sau cùng của ô: chưa vẽ thêm, chưa hoàn tác, lịch sử còn. Có gì
+            // vẽ thêm thì hoàn tác sẽ lấy mất cái đó chứ không đem lại hình đã xoá.
+            const last = () => d.canUndo() && signature(d.all()) === after;
+            // Hoàn tác thay cho hỏi lại (K-92), trên đúng ô vừa xoá dù ô đang chọn đã đổi.
+            const id = deps.notices.push(
                 count === 1 ? 'drawing.clearedOne' : 'drawing.cleared',
                 count === 1 ? undefined : { count },
                 {
                     labelKey: 'toast.undo',
                     run() {
                         const e = [...cells.values()].find((x) => x.drawings === d);
-                        if (!e || !ready(e) || signature(d.all()) !== after) return;
+                        if (!e || !ready(e) || !last()) return;
                         d.undo();
                         schedule();
                     },
                 },
             );
+            // Như BI: hình đổi sau lần xoá thì nút thành thừa, tắt thông báo luôn. Chọn hay rê
+            // chuột không đổi hình nên không tắt.
+            const off = d.onChange(() => {
+                if (last()) return;
+                off();
+                deps.notices.dismiss(id);
+            });
         },
         toggleLockAll: () =>
             void edit((d) => (every(d, (x) => x.locked) ? d.unlockAll() : d.lockAll())),
@@ -313,7 +331,7 @@ export function createDrawingStore(deps: {
             const d = editable();
             if (!d) return false;
             const done = d.finishCreate();
-            if (!done) deps.notify('drawing.needTwoPoints');
+            if (!done) deps.notices.push('drawing.needTwoPoints');
             schedule();
             return done;
         },

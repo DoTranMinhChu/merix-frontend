@@ -74,6 +74,11 @@ describe('drawingCommandFor', () => {
         }
     });
 
+    it('ignores a key that is composing text (Telex, VNI)', () => {
+        expect(press({ ...ctrl, key: 'z', code: 'KeyZ', isComposing: true })).toBeNull();
+        expect(press({ altKey: true, key: 't', code: 'KeyT', keyCode: 229 })).toBeNull();
+    });
+
     it('ignores handled events', () => {
         expect(press({ ...ctrl, key: 'z', code: 'KeyZ' }, document.body, true)).toBeNull();
     });

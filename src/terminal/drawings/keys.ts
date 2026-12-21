@@ -67,6 +67,8 @@ const TOOL_KEYS: readonly (readonly [string, DrawingKind])[] = [
 
 export function drawingCommandFor(e: KeyboardEvent): DrawingCommand | null {
     if (e.defaultPrevented || inField(e.target)) return null;
+    // Bộ gõ (Telex, VNI) đang ghép chữ: phím thuộc về bộ gõ, như guard của BI.
+    if (e.isComposing || e.keyCode === 229) return null;
     const key = e.key.toLowerCase();
     if (primary(e)) {
         if (!e.shiftKey && key === 'z') return 'undo';

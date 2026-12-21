@@ -109,6 +109,20 @@ describe('a chart under a finger', () => {
         expect(chart.drawings().all()[0]!.anchors).toEqual(before);
     });
 
+    it('a finger already down when interaction turns off cannot grab the drawing', () => {
+        drawTrendline();
+        const before = chart.drawings().all()[0]!;
+
+        // Ấn khi ô còn sửa được; ô bị khoá trước khi ngón tay đi quá ngưỡng.
+        finger('pointerdown', 400, 300);
+        chart.drawings().setInteractive(false);
+        finger('pointermove', 450, 330);
+        finger('pointermove', 480, 360);
+        finger('pointerup', 480, 360);
+
+        expect(chart.drawings().all()).toEqual([before]);
+    });
+
     it('holds on empty chart for a crosshair, and pins it on release', () => {
         const pins = vi.fn();
         chart.subscribeCrosshairPin(pins);

@@ -169,7 +169,9 @@ export const en: Record<TerminalKey, string> = {
     'drawing.thisSymbol': 'This symbol',
     'drawing.everywhere': 'All symbols',
     'drawing.templateName': 'Template name',
+    'menu.label': 'Chart menu',
     'menu.properties': 'Properties…',
+    'menu.chartSettings': 'Chart settings…',
     'menu.resetView': 'Reset view',
     'drawing.trendline': 'Trend line',
     'drawing.ray': 'Ray',
@@ -346,5 +348,4 @@ export const en: Record<TerminalKey, string> = {
     'objects.otherTimeframe': 'On another timeframe',
     'menu.group': 'Group',
     'menu.ungroup': 'Ungroup',
-    'menu.clearDrawings': 'Remove all drawings',
 };

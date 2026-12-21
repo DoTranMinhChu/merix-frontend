@@ -1190,15 +1190,20 @@ class Chart implements IChart {
                     // by this route instead.
                     if (this.#drawingStore.selectedId() !== null) this.#drawingStore.select(null);
                 },
+                // Một lần ấn bắt đầu khi còn sửa được (ngón tay chưa đi quá ngưỡng) không được
+                // cầm hình sau khi `setInteractive(false)`: mất quyền thì không làm gì tới khi nhấc.
                 down: (point) => {
+                    if (!this.#drawingsInteractive) return;
                     this.#tools.pointerDown(point);
                     this.#invalidateDrawings();
                 },
                 move: (point) => {
+                    if (!this.#drawingsInteractive) return;
                     this.#tools.pointerMove(point);
                     this.#invalidateDrawings();
                 },
                 up: (point) => {
+                    if (!this.#drawingsInteractive) return;
                     this.#tools.pointerUp(point);
                     this.#invalidateDrawings();
                 },
@@ -3066,10 +3071,11 @@ class Chart implements IChart {
      * right-click, or a finger held on a drawing.
      */
     #openContextMenu(point: { x: number; y: number }): void {
-        const drawingId = this.#drawingAt(point);
+        // Không tương tác thì là menu của biểu đồ trơn: không chọn, không báo hình nào.
+        const drawingId = this.#drawingsInteractive ? this.#drawingAt(point) : null;
         // Select first: a menu that acts on something other than what was
         // right-clicked is worse than no menu.
-        this.#drawingStore.select(drawingId);
+        if (this.#drawingsInteractive) this.#drawingStore.select(drawingId);
         const region = this.#regionAt(point);
         for (const listener of this.#contextMenuListeners) {
             listener({ x: point.x, y: point.y, drawingId, region });

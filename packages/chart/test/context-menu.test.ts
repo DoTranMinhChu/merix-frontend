@@ -85,6 +85,20 @@ describe('context menu', () => {
         expect(chart.drawings().selectedId()).toBe(chart.drawings().all()[0]!.id);
     });
 
+    it('not interactive: a right-click on a drawing neither selects it nor reports it', () => {
+        drawTrendline();
+        chart.drawings().select(null);
+        chart.drawings().setInteractive(false);
+        const seen = vi.fn();
+        chart.subscribeContextMenu(seen);
+
+        rightClick(400, 300);
+
+        // Menu của vùng trống (đặt lại khung nhìn…), không phải menu của hình.
+        expect(seen.mock.calls[0]![0]).toMatchObject({ drawingId: null, region: 'plot' });
+        expect(chart.drawings().selectedId()).toBeNull();
+    });
+
     it('clears the selection when the right-click misses every drawing', () => {
         drawTrendline();
         rightClick(800, 100);

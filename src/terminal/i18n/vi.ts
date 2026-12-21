@@ -171,7 +171,9 @@ export const vi = {
     'drawing.thisSymbol': 'Mã này',
     'drawing.everywhere': 'Mọi mã',
     'drawing.templateName': 'Tên mẫu',
+    'menu.label': 'Menu biểu đồ',
     'menu.properties': 'Thuộc tính…',
+    'menu.chartSettings': 'Cài đặt biểu đồ…',
     'menu.resetView': 'Đặt lại khung nhìn',
     'drawing.trendline': 'Đường xu hướng',
     'drawing.ray': 'Tia',
@@ -348,7 +350,6 @@ export const vi = {
     'objects.otherTimeframe': 'Ở khung khác',
     'menu.group': 'Nhóm lại',
     'menu.ungroup': 'Bỏ nhóm',
-    'menu.clearDrawings': 'Xoá mọi hình vẽ',
 } as const satisfies Record<string, string>;
 
 export type TerminalKey = keyof typeof vi;

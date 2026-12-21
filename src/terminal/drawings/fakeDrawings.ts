@@ -167,13 +167,11 @@ export function fakeDrawings(initial: readonly Drawing[] = []): FakeDrawings {
             ),
         remove: (id) => commit(drawings.filter((d) => d.id !== id)),
         deleteSelected: () => commit(drawings.filter((d) => d.locked || !selection.includes(d.id))),
-        duplicate: () =>
-            commit([
-                ...drawings,
-                ...drawings
-                    .filter((d) => selection.includes(d.id))
-                    .map((d) => ({ ...copy(d), id: `${d.id}-p${++pasted}` })),
-            ]),
+        // Như engine: nhân bản một hình, hình được chọn sau cùng.
+        duplicate() {
+            const d = drawings.find((x) => x.id === selection.at(-1));
+            if (d) commit([...drawings, { ...copy(d), id: `${d.id}-p${++pasted}` }]);
+        },
         lockAll: () =>
             patchAll(
                 here().map((d) => d.id),

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'solid-js';
-import { createNotices, NOTICE_MS } from './notices';
+import { createNotices, NOTICE_ACTION_MS, NOTICE_MS } from './notices';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -28,17 +28,38 @@ describe('createNotices', () => {
         });
     });
 
-    it('a notice can carry an action; the same notice again takes the newer one', () => {
+    it('a notice can carry an action; two such notices never merge', () => {
         withNotices((n) => {
             const first = { labelKey: 'toast.undo' as const, run: vi.fn() };
             const second = { labelKey: 'toast.undo' as const, run: vi.fn() };
-            n.push('drawing.cleared', { count: 2 }, first);
-            expect(n.list()[0]!.action).toBe(first);
-            n.push('drawing.cleared', { count: 2 }, second);
-            expect(n.list()).toHaveLength(1);
-            expect(n.list()[0]!.action).toBe(second);
+            const a = n.push('drawing.cleared', { count: 2 }, first);
+            const b = n.push('drawing.cleared', { count: 2 }, second);
+            // Hai lần xoá (có thể trên hai ô) là hai nút hoàn tác riêng.
+            expect(n.list().map((x) => [x.id, x.action])).toEqual([
+                [a, first],
+                [b, second],
+            ]);
             n.push('drawing.notSaved');
-            expect(n.list()[1]!.action).toBeUndefined();
+            expect(n.list()[2]!.action).toBeUndefined();
+        });
+    });
+
+    it('a notice with an action lasts 10 s; a hold stops every clock', () => {
+        withNotices((n) => {
+            n.push('drawing.notSaved');
+            n.push('drawing.cleared', { count: 2 }, { labelKey: 'toast.undo', run: vi.fn() });
+            vi.advanceTimersByTime(NOTICE_MS);
+            expect(n.list().map((x) => x.key)).toEqual(['drawing.cleared']);
+            vi.advanceTimersByTime(NOTICE_ACTION_MS - NOTICE_MS - 1);
+            n.hold(true);
+            vi.advanceTimersByTime(60_000);
+            expect(n.list()).toHaveLength(1);
+            // Thả ra thì đồng hồ chạy lại từ đầu, không tắt ngay dưới tay người đọc.
+            n.hold(false);
+            vi.advanceTimersByTime(NOTICE_ACTION_MS - 1);
+            expect(n.list()).toHaveLength(1);
+            vi.advanceTimersByTime(1);
+            expect(n.list()).toEqual([]);
         });
     });
 

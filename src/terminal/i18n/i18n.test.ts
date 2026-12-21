@@ -68,7 +68,11 @@ describe('catalog terminal', () => {
         expect(pairs('objects.otherTimeframe')).toEqual(['Ở khung khác', 'On another timeframe']);
         expect(pairs('menu.group')).toEqual(['Nhóm lại', 'Group']);
         expect(pairs('menu.ungroup')).toEqual(['Bỏ nhóm', 'Ungroup']);
-        expect(pairs('menu.clearDrawings')).toEqual(['Xoá mọi hình vẽ', 'Remove all drawings']);
+        // Mục "xoá mọi hình vẽ" của menu dùng khoá BI `tool.clear`, không có khoá trùng.
+        expect(pairs('tool.clear')).toEqual(['Xoá mọi hình vẽ', 'Clear all drawings']);
+        expect('menu.clearDrawings' in vi).toBe(false);
+        expect(pairs('menu.label')).toEqual(['Menu biểu đồ', 'Chart menu']);
+        expect(pairs('menu.chartSettings')).toEqual(['Cài đặt biểu đồ…', 'Chart settings…']);
         expect(pairs('menu.paste')).toEqual(['Dán', 'Paste']);
         expect(pairs('menu.resetView')).toEqual(['Đặt lại khung nhìn', 'Reset view']);
         expect(pairs('tool.undo')).toEqual(['Hoàn tác', 'Undo']);
