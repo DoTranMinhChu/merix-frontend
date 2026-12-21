@@ -9,7 +9,7 @@
  * lịch sử đúng là mục của ngăn: mở đóng bao nhiêu lần cũng không chồng mục lịch sử. Bảng thuộc tính
  * dạng tấm của điện thoại dùng cùng cơ chế (`closeOnBack`).
  */
-import { createEffect, on, onCleanup, Show, type JSX } from 'solid-js';
+import { createEffect, createMemo, on, onCleanup, Show, type JSX } from 'solid-js';
 import type { TerminalT } from '../i18n';
 import { Icon } from './icons';
 
@@ -22,8 +22,11 @@ const isSheet = (state: unknown) =>
 
 /** Khi `open()` đúng: Back của điện thoại gọi `onClose` thay vì rời trang (gọi trong component). */
 export function closeOnBack(open: () => boolean, onClose: () => void): void {
+    // Chỉ chạy lại khi đóng/mở đổi: `open` có thể đọc tín hiệu khác (hình của bảng thuộc tính), và
+    // một lần chạy lại thừa gọi `history.back()` (bất đồng bộ) rồi `popstate` muộn đóng ngăn mới.
+    const isOpenNow = createMemo(open);
     createEffect(
-        on(open, (isOpen) => {
+        on(isOpenNow, (isOpen) => {
             if (!isOpen) return;
             if (!isSheet(history.state)) history.pushState({ merixSheet: SHEET }, '');
             const onPop = () => onClose();

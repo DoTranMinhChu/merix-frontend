@@ -60,8 +60,9 @@
     position: static;
 }
 
-/* Nút bút ("draw-fab" của BI): góc dưới phải khung giá chính, trên trục thời gian, trái trục giá
-   (`ChartCell` đặt `top`, `right`). Cạnh 48px khớp hằng `PENCIL`. */
+/* Nút bút ("draw-fab" của BI): góc dưới trái khung giá chính, trên trục thời gian. Như BI, tránh
+   các nến mới nhất (chỗ hay đặt điểm nhất) và trục giá (`ChartCell` đặt `top`, `left`). Cạnh 48px
+   khớp hằng `PENCIL`. */
 .draw-fab {
     position: absolute;
     z-index: 6;
@@ -93,16 +94,21 @@
     align-items: center;
     gap: 2px;
     max-width: calc(100% - 24px);
-    height: 40px;
+    height: 44px;
     padding: 0 0 0 14px;
     background: var(--color-accent);
-    border-radius: 20px;
+    border-radius: 22px;
     box-shadow: 0 4px 12px rgb(0 0 0 / 45%);
     /* Chữ tối trên nền nhấn (đạt AA), như nút "Xong". */
     color: var(--color-surface);
     font-weight: 600;
     white-space: nowrap;
     transform: translateX(-50%);
+}
+
+/* Dải (hay nút "Xong · Huỷ") đang hiện: chú giải lùi xuống 46px như BI (`ARMED_CHIP_CLEARANCE`). */
+.chart-overlay.chip-clear {
+    top: 52px;
 }
 
 .drawing-chip > span {
@@ -114,8 +120,8 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     background: transparent;
     border: 0;

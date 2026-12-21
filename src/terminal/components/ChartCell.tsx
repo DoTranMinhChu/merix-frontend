@@ -144,11 +144,11 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         () => sheet() && (store?.view.propertiesId ?? null) !== null,
         () => store!.actions.openProperties(null),
     );
-    // Nút bút ở góc dưới phải của khung giá chính, trái trục giá; chừa 28px đáy khung cho hàng dấu
-    // sự kiện (P, C).
+    // Nút bút ở góc dưới trái của khung giá chính, như BI: tránh nến mới nhất (chỗ hay đặt điểm) và
+    // trục giá; chừa 28px đáy khung cho hàng dấu sự kiện (P, C).
     const pencilStyle = (): JSX.CSSProperties => ({
         top: `${(host?.offsetTop ?? 0) + pane().rect.y + pane().rect.height - PENCIL - 28}px`,
-        right: `${axisWidth() + 12}px`,
+        left: `${pane().rect.x + 12}px`,
     });
     // Bảng đặt phía ô trống hơn: hình ở nửa phải thì bảng sang trái, kẻo che hình đang sửa.
     const panelStyle = (id: string): JSX.CSSProperties => {
@@ -321,6 +321,10 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             !isStrokeKind(tool)
         );
     };
+    // Dải "đang vẽ" (điện thoại) hay nút "Xong · Huỷ" ở đỉnh ô: chú giải lùi xuống, như BI.
+    const chipShown = () =>
+        finishable() ||
+        (props.phone !== undefined && props.active && (store?.view.tool ?? null) !== null);
 
     return (
         <section
@@ -434,6 +438,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             {/* Bấm đúp lên thanh tiêu đề (chú giải) phóng to ô, như BI; nút trong đó thì không. */}
             <div
                 class="chart-overlay"
+                classList={{ 'chip-clear': chipShown() }}
                 onDblClick={(e) => {
                     if (props.zoom && !(e.target as Element).closest('button')) toggleMaximize();
                 }}

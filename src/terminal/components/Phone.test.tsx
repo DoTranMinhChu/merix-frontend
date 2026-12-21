@@ -13,6 +13,13 @@ import { Terminal } from './Terminal';
 const mount = vi.fn();
 const destroyed: string[] = [];
 
+// Bảng công cụ nạp chậm: bật `fail` để chunk hỏng như mất mạng.
+const paletteLoad = vi.hoisted(() => ({ fail: false }));
+vi.mock('./drawing/DrawingPalette', async (importOriginal) => {
+    if (paletteLoad.fail) throw new Error('chunk failed');
+    return importOriginal();
+});
+
 /** Ô đã gắn: báo trạng thái, hình vẽ giả và menu ngữ cảnh (engine mở nó khi nhấn giữ). */
 interface FakeCell {
     symbol: string;
@@ -121,6 +128,7 @@ afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    paletteLoad.fail = false;
 });
 
 const slots = () => [...document.querySelectorAll<HTMLElement>('[data-slot]')];
@@ -368,7 +376,56 @@ const pencil = () => screen.getByRole('button', { name: tt('toolbar.drawing') })
 const palette = () => screen.queryByRole('dialog', { name: tt('toolbar.drawing') });
 const chip = () => document.querySelector<HTMLElement>('.drawing-chip');
 
+const chipStatus = () => document.querySelector<HTMLElement>('.drawing-chip-status');
+const findTool = async () =>
+    (await within(palette()!).findByRole('button', {
+        name: tt('tool.trendline'),
+    })) as HTMLButtonElement;
+
+/** Chuyển sang biểu đồ 4 ở thanh trên (lưới tám ô): mã của ô đang chọn đổi. */
+function switchToSlot4(): string {
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(tt('phone.slots')) }));
+    fireEvent.click(
+        screen.getByRole('menuitemradio', {
+            name: new RegExp(tt('phone.slot', { n: 4, count: 8 })),
+        }),
+    );
+    return slots()[0]!.dataset.symbol!;
+}
+
+/** Nhấn giữ lên hình (engine mở menu ngữ cảnh) rồi chọn "Thuộc tính…". */
+function openSheet(id: string) {
+    const cell = cells.at(-1)!;
+    cell.drawings.select(id);
+    cell.menu!({ x: 40, y: 60, drawingId: id, region: 'plot' });
+    fireEvent.click(screen.getByRole('menuitem', { name: tt('menu.properties') }));
+}
+
+/** Như trình duyệt thật: `back()` đổi mục lịch sử và phát `popstate` ở lượt sau. */
+const asyncBack = () =>
+    vi.mocked(history.back).mockImplementation(
+        () =>
+            void setTimeout(() => {
+                stack.pop();
+                window.dispatchEvent(new PopStateEvent('popstate', { state: top().state }));
+            }),
+    );
+
 describe('phone drawing', () => {
+    // Chạy trước mọi ca nạp được bảng: module đã nạp xong thì import sau không hỏng nữa.
+    it('a palette that fails to load closes the drawer and says so', async () => {
+        paletteLoad.fail = true;
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        open();
+        fireEvent.click(pencil());
+        const notices = document.querySelector<HTMLElement>('.terminal-notices')!;
+        await vi.waitFor(() => expect(notices.textContent).toContain(tt('panel.loadFailed')));
+        expect(palette()).toBeNull();
+        expect(states()).toEqual([null]);
+        expect(document.activeElement).toBe(pencil());
+        expect(logged).toHaveBeenCalled();
+    });
+
     it('pencil opens the drawing palette', async () => {
         open();
         await readyCell();
@@ -377,7 +434,7 @@ describe('phone drawing', () => {
         expect(pencil().getAttribute('aria-expanded')).toBe('true');
         const d = within(palette()!);
         // Bảng nạp chậm: các nút có sau khi chunk tải xong.
-        expect(await d.findByRole('button', { name: tt('tool.trendline') })).toBeTruthy();
+        expect(await findTool()).toBeTruthy();
         for (const key of [
             'tool.magnet',
             'tool.stayMode',
@@ -388,6 +445,29 @@ describe('phone drawing', () => {
             expect(d.getByRole('button', { name: tt(key) })).toBeTruthy();
         expect(palette()!.contains(document.activeElement)).toBe(true);
         expect(history.pushState).toHaveBeenCalledWith({ merixSheet: expect.any(String) }, '');
+    });
+
+    it('the palette is disabled until the chart is ready', async () => {
+        open();
+        fireEvent.click(pencil());
+        const tool = await findTool();
+        const d = within(palette()!);
+        expect(tool.disabled).toBe(true);
+        for (const key of [
+            'tool.magnet',
+            'tool.stayMode',
+            'tool.undo',
+            'tool.redo',
+            'tool.clear',
+        ] as const)
+            expect(d.getByRole<HTMLButtonElement>('button', { name: tt(key) }).disabled).toBe(true);
+        // Ưa thích là sở thích, không sửa tài liệu: vẫn bấm được.
+        const star = d.getByRole<HTMLButtonElement>('button', {
+            name: `${tt('tool.favourite')}: ${tt('tool.trendline')}`,
+        });
+        expect(star.disabled).toBe(false);
+        await readyCell();
+        expect(tool.disabled).toBe(false);
     });
 
     it('drawer label is the drawing toolbar', async () => {
@@ -405,14 +485,17 @@ describe('phone drawing', () => {
     it('picking a tool closes the drawer and shows the chip', async () => {
         open();
         await readyCell();
+        // Vùng thông báo có sẵn từ trước, chỉ chữ trong nó đổi (trình đọc màn hình mới đọc).
+        const status = chipStatus()!;
+        expect(status.getAttribute('role')).toBe('status');
+        expect(status.textContent).toBe('');
         fireEvent.click(pencil());
-        fireEvent.click(
-            await within(palette()!).findByRole('button', { name: tt('tool.trendline') }),
-        );
+        fireEvent.click(await findTool());
         expect(palette()).toBeNull();
         expect(states()).toEqual([null]);
         expect(cells[0]!.drawings.active()).toBe('trendline');
-        expect(chip()?.textContent).toContain(
+        expect(chipStatus()).toBe(status);
+        expect(status.textContent).toContain(
             tt('phone.drawingWith', { tool: tt('tool.trendline') }),
         );
         expect(document.activeElement).toBe(pencil());
@@ -421,48 +504,78 @@ describe('phone drawing', () => {
     it('stop drawing drops the tool', async () => {
         open();
         await readyCell();
+        const overlay = document.querySelector<HTMLElement>('.chart-overlay')!;
         fireEvent.click(pencil());
-        fireEvent.click(
-            await within(palette()!).findByRole('button', { name: tt('tool.trendline') }),
-        );
+        fireEvent.click(await findTool());
+        // Chú giải lùi xuống nhường chỗ cho dải.
+        expect(overlay.classList.contains('chip-clear')).toBe(true);
         fireEvent.click(within(chip()!).getByRole('button', { name: tt('phone.stopDrawing') }));
         expect(chip()).toBeNull();
+        expect(overlay.classList.contains('chip-clear')).toBe(false);
         expect(cells[0]!.drawings.active()).toBeNull();
     });
 
-    it('Back closes the drawing drawer and keeps the current symbol', async () => {
-        open();
-        // Mã đổi trước khi mở ngăn (chọn VCB ở trang "Theo dõi").
-        fireEvent.click(tab(tt('phone.tab.watchlist')));
-        const row = [...document.querySelectorAll<HTMLElement>('.watchlist-row')].find(
-            (r) => r.querySelector('.ticker')?.textContent === 'VCB',
-        )!;
-        fireEvent.click(row);
+    it('Back closes the drawing drawer and keeps a symbol changed while it was open', () => {
+        open({ layout: 'eight', activeSlot: 0 });
+        const before = slots()[0]!.dataset.symbol!;
         fireEvent.click(pencil());
+        const now = switchToSlot4();
+        expect(now).not.toBe(before);
         expect(palette()).toBeTruthy();
         history.back();
         expect(palette()).toBeNull();
         expect(states()).toEqual([null]);
-        expect(top().url).toBe('/chart/VCB');
-        expect(slots()[0]!.dataset.symbol).toBe('VCB');
+        // Mục gốc còn URL của mã cũ: `popstate` sửa lại về mã đang xem.
+        expect(top().url).toBe('/chart/' + now);
         expect(document.activeElement).toBe(pencil());
     });
 
     it('properties open as a sheet on the phone', async () => {
         open();
         await readyCell();
-        const cell = cells[0]!;
-        cell.drawings.edit(line('d-1'));
-        // Engine mở menu ngữ cảnh khi nhấn giữ lên hình.
-        cell.drawings.select('d-1');
-        cell.menu!({ x: 40, y: 60, drawingId: 'd-1', region: 'plot' });
-        fireEvent.click(screen.getByRole('menuitem', { name: tt('menu.properties') }));
+        cells[0]!.drawings.edit(line('d-1'));
+        openSheet('d-1');
         const sheet = await screen.findByRole('dialog', { name: /Đường xu hướng/ });
         expect(sheet.classList.contains('sheet')).toBe(true);
+        expect(sheet.contains(document.activeElement)).toBe(true);
         expect(history.pushState).toHaveBeenCalledWith({ merixSheet: expect.any(String) }, '');
-        // Back đóng tấm, không rời trang.
+        // Back đóng tấm, không rời trang; tiêu điểm về chỗ mở (mục menu đã mất: về biểu đồ).
         history.back();
         await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         expect(states()).toEqual([null]);
+        await vi.waitFor(() =>
+            expect(document.activeElement).toBe(document.querySelector('.chart-host')),
+        );
+    });
+
+    it('the sheet stays open when it moves to another drawing', async () => {
+        asyncBack();
+        open();
+        await readyCell();
+        const d = cells[0]!.drawings;
+        d.edit({ ...line('d-1'), name: 'A' });
+        d.edit({ ...line('d-2'), name: 'B' });
+        openSheet('d-1');
+        expect(await screen.findByRole('dialog', { name: 'A' })).toBeTruthy();
+        openSheet('d-2');
+        await new Promise((r) => setTimeout(r, 20));
+        expect(screen.getByRole('dialog', { name: 'B' }).classList.contains('sheet')).toBe(true);
+        expect(states()).toEqual([null, { merixSheet: expect.any(String) }]);
+        // Một lần Back đóng tấm.
+        history.back();
+        await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(states()).toEqual([null]);
+    });
+
+    it('a symbol change while the sheet is open closes it and keeps the new URL', async () => {
+        open({ layout: 'eight', activeSlot: 0 });
+        await readyCell();
+        cells[0]!.drawings.edit(line('d-1'));
+        openSheet('d-1');
+        await screen.findByRole('dialog', { name: /Đường xu hướng/ });
+        const now = switchToSlot4();
+        await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(states()).toEqual([null]);
+        expect(top().url).toBe('/chart/' + now);
     });
 });
