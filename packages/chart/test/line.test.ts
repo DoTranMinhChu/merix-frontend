@@ -157,6 +157,78 @@ describe('drawLine', () => {
             expect(recording.assignmentsTo('lineWidth')).toContain(2);
         });
     });
+
+    describe('decimation per pixel column (PF18)', () => {
+        /** Đỉnh của các nét đã vẽ, theo thứ tự, dạng [x, y]. */
+        const vertices = () =>
+            recording.calls
+                .filter((c) => c.method === 'moveTo' || c.method === 'lineTo')
+                .map((c) => c.args as [number, number]);
+        const column = (x: number) => Math.floor(x);
+        // Mặc định 0,5 px: tối đa hai nến một cột. Thu hẹp để có nhiều nến trong một cột.
+        beforeEach(() => {
+            timeScale = new TimeScale({ minBarSpacing: 0.05 });
+            timeScale.setWidth(RECT.width);
+        });
+
+        it('keeps the first, lowest, highest and last value of each column', () => {
+            // 5 000 nến trên 800 px: khoảng 6 nến mỗi cột.
+            timeScale.setVisibleLogicalRange({ from: 0, to: 4_999 });
+            const values = Array.from({ length: 5_000 }, (_, i) => 50 + 40 * Math.sin(i * 0.37));
+            draw(points(values), 0);
+            const drawn = vertices();
+            expect(drawn.length).toBeLessThan(800 * 4 + 2);
+            expect(drawn.length).toBeGreaterThan(800);
+
+            // Mỗi cột: cùng khoảng dọc và cùng điểm đầu, điểm cuối như khi vẽ mọi điểm.
+            const all = new Map<number, number[]>();
+            values.forEach((value, i) => {
+                const x = column(RECT.x + timeScale.indexToX(i));
+                all.set(x, [...(all.get(x) ?? []), RECT.y + priceScale.priceToY(value)]);
+            });
+            const kept = new Map<number, number[]>();
+            for (const [x, y] of drawn) kept.set(column(x), [...(kept.get(column(x)) ?? []), y]);
+            expect([...kept.keys()]).toEqual([...all.keys()]);
+            for (const [x, ys] of all) {
+                const got = kept.get(x)!;
+                expect(got[0]).toBe(ys[0]);
+                expect(got.at(-1)).toBe(ys.at(-1));
+                expect(Math.min(...got)).toBe(Math.min(...ys));
+                expect(Math.max(...got)).toBe(Math.max(...ys));
+                expect(got.length).toBeLessThanOrEqual(4);
+            }
+            // Thứ tự chỉ số giữ nguyên: x không bao giờ lùi.
+            for (let i = 1; i < drawn.length; i++)
+                expect(drawn[i]![0]).toBeGreaterThanOrEqual(drawn[i - 1]![0]);
+        });
+
+        it('never joins across a gap, and each side keeps its own extremes', () => {
+            timeScale.setVisibleLogicalRange({ from: 0, to: 3_999 });
+            const values: (number | null)[] = Array.from({ length: 4_000 }, (_, i) =>
+                i % 7 === 0 ? 90 : 10,
+            );
+            for (let i = 2_000; i < 2_050; i++) values[i] = null;
+            values[1_999] = 99;
+            values[2_050] = 1;
+            draw(points(values), 0);
+            expect(recording.callsTo('moveTo')).toHaveLength(2);
+            expect(recording.callsTo('stroke')).toHaveLength(2);
+            const ys = vertices().map(([, y]) => y);
+            expect(ys).toContain(RECT.y + priceScale.priceToY(99));
+            expect(ys).toContain(RECT.y + priceScale.priceToY(1));
+            // Không đỉnh nào nằm trong khoảng trống.
+            const gapFrom = RECT.x + timeScale.indexToX(2_000);
+            const gapTo = RECT.x + timeScale.indexToX(2_049);
+            expect(vertices().some(([x]) => x >= gapFrom && x <= gapTo)).toBe(false);
+        });
+
+        it('leaves a run alone when the bars are half a pixel or more apart', () => {
+            // 1 600 nến trên 800 px: đúng 0,5 px, mức thu nhỏ tối đa mặc định của engine.
+            timeScale.setVisibleLogicalRange({ from: 0, to: 1_599 });
+            draw(points(Array.from({ length: 1_600 }, (_, i) => i % 3)), 0);
+            expect(recording.callsTo('lineTo')).toHaveLength(1_599);
+        });
+    });
 });
 
 describe('drawArea', () => {

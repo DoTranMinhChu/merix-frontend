@@ -54,16 +54,72 @@ function lowerBound(points: readonly LinePoint[], target: number): number {
     return low;
 }
 
-/** Contiguous runs of non-null values inside the visible window. */
-function visibleRuns(args: LineDrawArgs): LinePoint[][] {
-    const { points, timeScale } = args;
+/**
+ * Giảm điểm theo cột điểm ảnh: nhiều điểm rơi vào một cột thì chỉ giữ điểm đầu, thấp nhất, cao nhất
+ * và cuối của cột, theo thứ tự chỉ số. Nét qua cột ấy phủ đúng khoảng dọc cũ và nối đúng hai cột
+ * bên cạnh, nên hình không đổi (PF18 của kế hoạch 1d). Một đoạn liền (không có khoảng trống) vào,
+ * một đoạn liền ra.
+ *
+ * Với `minBarSpacing` mặc định 0,5 px, mỗi cột có tối đa hai nến, nên không bỏ được điểm nào và hàm
+ * trả nguyên đoạn. Nó chỉ có tác dụng khi host đặt `minBarSpacing` nhỏ hơn.
+ */
+export function decimateRun(
+    run: readonly LinePoint[],
+    xOf: (index: number) => number,
+): readonly LinePoint[] {
+    // Thang thời gian tuyến tính: cách nhau từ nửa điểm ảnh trở lên thì mỗi cột tối đa hai điểm, mà
+    // hai điểm thì đều là điểm đầu và điểm cuối của cột: không có gì để bỏ.
+    if (run.length < 3) return run;
+    if ((xOf(run[run.length - 1]!.index) - xOf(run[0]!.index)) * 2 >= run.length - 1) return run;
+    const out: LinePoint[] = [];
+    let column = Number.NaN;
+    let first = run[0]!;
+    let low = first;
+    let high = first;
+    let last = first;
+    // Bỏ điểm vừa đẩy: các điểm trùng nhau luôn đứng liền nhau vì đã theo thứ tự chỉ số.
+    const push = (point: LinePoint) => {
+        if (out[out.length - 1] !== point) out.push(point);
+    };
+    // Điểm đầu có chỉ số nhỏ nhất, điểm cuối lớn nhất; thấp và cao nằm giữa, theo thứ tự chỉ số.
+    const flush = () => {
+        push(first);
+        if (low.index <= high.index) {
+            push(low);
+            push(high);
+        } else {
+            push(high);
+            push(low);
+        }
+        push(last);
+    };
+    for (const point of run) {
+        const at = Math.floor(xOf(point.index));
+        if (at !== column) {
+            if (!Number.isNaN(column)) flush();
+            column = at;
+            first = low = high = last = point;
+            continue;
+        }
+        last = point;
+        if ((point.value as number) < (low.value as number)) low = point;
+        if ((point.value as number) > (high.value as number)) high = point;
+    }
+    flush();
+    return out;
+}
+
+/** Contiguous runs of non-null values inside the visible window, decimated per pixel column. */
+function visibleRuns(args: LineDrawArgs): (readonly LinePoint[])[] {
+    const { points, timeScale, rect } = args;
+    const xOf = (index: number) => rect.x + timeScale.indexToX(index);
     const overscan = args.overscan ?? DEFAULT_OVERSCAN;
 
     const visible = timeScale.visibleLogicalRange();
     const first = Math.floor(visible.from) - overscan;
     const last = Math.ceil(visible.to) + overscan;
 
-    const runs: LinePoint[][] = [];
+    const runs: (readonly LinePoint[])[] = [];
     let run: LinePoint[] = [];
 
     // Binary search in, then walk only the visible span: cost follows the window,
@@ -73,14 +129,14 @@ function visibleRuns(args: LineDrawArgs): LinePoint[][] {
         if (point.index > last) break;
 
         if (point.value === null || !Number.isFinite(point.value)) {
-            if (run.length > 1) runs.push(run);
+            if (run.length > 1) runs.push(decimateRun(run, xOf));
             run = [];
             continue;
         }
         run.push(point);
     }
 
-    if (run.length > 1) runs.push(run);
+    if (run.length > 1) runs.push(decimateRun(run, xOf));
     return runs;
 }
 
