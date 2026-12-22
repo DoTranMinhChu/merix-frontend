@@ -1,11 +1,19 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
-import { createRoot } from 'solid-js';
+import { createRoot, createSignal } from 'solid-js';
+import type { SettingsTarget } from '../state/indicators';
 import { createWorkspaceStore } from '../state/workspace';
 import { ChartLink } from '../workspace/link';
 import { DEFAULT_WORKSPACE, type SyncAxis } from '../workspace/storage';
 import { ChartGrid } from './ChartGrid';
+
+// Hộp cài đặt chỉ báo phải nằm ngoài lần tải đầu: đếm số lần module được nạp.
+const settingsLoads = vi.hoisted(() => ({ count: 0 }));
+vi.mock('./indicators/IndicatorSettings', async (importOriginal) => {
+    settingsLoads.count++;
+    return importOriginal();
+});
 
 type Range = { from: number; to: number };
 interface FakeCell {
@@ -87,6 +95,8 @@ function grid(sync: Partial<Record<SyncAxis, boolean>> = {}, storage: Storage | 
             locale: 'vi',
         }),
     );
+    // Hộp cài đặt đang mở của trang, như `Terminal` giữ.
+    const [settings, setSettings] = createSignal<SettingsTarget | null>(null);
     render(() => (
         <ChartGrid
             ws={store.ws}
@@ -94,9 +104,10 @@ function grid(sync: Partial<Record<SyncAxis, boolean>> = {}, storage: Storage | 
             link={new ChartLink()}
             mode={() => 'desktop'}
             locale="vi"
+            settings={{ target: settings, set: setSettings }}
         />
     ));
-    return store;
+    return { ...store, settings };
 }
 
 const T = Date.UTC(2026, 11, 17, 17);
@@ -218,6 +229,55 @@ describe('ChartGrid sync', () => {
         // Về đúng khung của công thức (SMA vẽ ở khung giá) thì xoá trường.
         fireEvent.click(screen.getByRole('menuitem', { name: 'Đưa vào khung giá' }));
         expect('pane' in inst()).toBe(false);
+    });
+
+    it('settings load on first open, edit the instance and close when it goes away', async () => {
+        const store = grid();
+        const sma = () => store.ws.slots[0]!.indicators.find((each) => each.defId === 'sma');
+        const id = sma()!.id;
+        cells[0]!.readout.mockImplementation(() => ({
+            bar: null,
+            prevClose: null,
+            indicators: store.ws.slots[0]!.indicators.map((each) => ({
+                id: each.id,
+                paneId: 'main',
+                values: [{ color: '#fff', value: 1 }],
+                hidden: false,
+                error: false,
+            })),
+        }));
+        cells[0]!.status();
+        expect(settingsLoads.count).toBe(0);
+        const cell = document.querySelector<HTMLElement>('[data-slot="0"]')!;
+        const gear = within(cell).getByRole('button', { name: 'Cài đặt SMA 20' });
+        gear.focus();
+        fireEvent.click(gear);
+        const dialog = await within(cell).findByRole('dialog', {
+            name: 'Trung bình trượt giản đơn SMA 20',
+        });
+        expect(settingsLoads.count).toBe(1);
+        expect(store.settings()).toEqual({ slot: 0, id, opener: gear });
+
+        fireEvent.change(
+            Object.assign(within(dialog).getByLabelText<HTMLInputElement>('Độ dài'), {
+                value: '50',
+            }),
+        );
+        expect(sma()!.params).toEqual({ length: 50 });
+
+        // Đóng thì tiêu điểm về bánh răng; mở lại không nạp module lần nữa.
+        fireEvent.keyDown(dialog, { key: 'Escape' });
+        expect(store.settings()).toBeNull();
+        await Promise.resolve();
+        expect(document.activeElement).toBe(gear);
+        fireEvent.click(gear);
+        await within(cell).findByRole('dialog');
+        expect(settingsLoads.count).toBe(1);
+
+        // Gỡ phiên bản (từ chú giải, cây đối tượng hay hoàn tác): hộp tự đóng, không mở lại.
+        store.actions.removeIndicator(0, id);
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(store.settings()).toBeNull();
     });
 
     it('a divider drag saves the height once', () => {

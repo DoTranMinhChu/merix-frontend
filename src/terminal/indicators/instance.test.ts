@@ -119,6 +119,37 @@ describe('instance list', () => {
         expect(before.hidden).toBe(true);
     });
 
+    it('patch keeps only what storage would read back', () => {
+        const before: IndicatorInstance = {
+            id: 'rsi:a',
+            defId: 'rsi',
+            plots: { '0': { color: '#112233' } },
+        };
+        const after = patchInstance(before, {
+            plots: {
+                '0': { color: 'red', width: 5 },
+                '1': { width: 2.5 },
+                '2': { width: 3, hidden: true },
+            },
+            fills: { '0': { opacity: 2, color: '#ABCDEF' } },
+            levels: [
+                { value: Number.NaN },
+                { value: 2e12 },
+                { value: 70, color: '#123', dash: 'dashed' },
+                ...Array.from({ length: 25 }, (_, i) => ({ value: i })),
+            ],
+            height: 3,
+        });
+        expect(after.plots).toEqual({ '2': { width: 3, hidden: true } });
+        expect(after.fills).toEqual({ '0': { color: '#ABCDEF' } });
+        // Tối đa 20 mức như lúc đọc kho: mục hỏng trong 20 mục đầu chỉ mất chính nó.
+        expect(after.levels).toEqual([
+            { value: 70, dash: 'dashed' },
+            ...Array.from({ length: 17 }, (_, i) => ({ value: i })),
+        ]);
+        expect('height' in after).toBe(false);
+    });
+
     it('restore puts it back where it was, once', () => {
         const [a, b, c] = [inst('sma', 1), inst('ema', 1), inst('rsi', 1)];
         const restored = restoreInstance([a, c], b, 1);

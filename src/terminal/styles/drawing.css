@@ -384,8 +384,9 @@
 /* ------------------------------------------------- properties panel */
 
 /* Bảng thuộc tính (nạp chậm): hộp thoại trong ô, phía ô trống hơn của hình. Kiểu viết mới, không
-   chép mục "drawing-properties" của BI (dải ngang nổi). */
-.drawing-properties {
+   chép mục "drawing-properties" của BI (dải ngang nổi). Hộp cài đặt chỉ báo dùng chung khung này. */
+.drawing-properties,
+.indicator-settings {
     position: absolute;
     top: 36px;
     z-index: 9;
@@ -403,12 +404,14 @@
     color: var(--color-ink);
 }
 
-.drawing-properties:focus {
+.drawing-properties:focus,
+.indicator-settings:focus {
     outline: none;
 }
 
 /* Điện thoại: cùng nội dung, là tấm ở đáy màn hình (trên ngăn kéo, dưới thông báo và menu). */
-.drawing-properties.sheet {
+.drawing-properties.sheet,
+.indicator-settings.sheet {
     position: fixed;
     inset: auto 0 0;
     top: auto;
@@ -461,7 +464,10 @@
 
 .drawing-properties input[type='text'],
 .drawing-properties input[type='number'],
-.drawing-properties select {
+.drawing-properties select,
+.indicator-settings input[type='text'],
+.indicator-settings input[type='number'],
+.indicator-settings select {
     min-width: 0;
     padding: 4px 6px;
     background: var(--color-surface);
@@ -471,16 +477,19 @@
     font: inherit;
 }
 
-.drawing-properties input[aria-invalid='true'] {
+.drawing-properties input[aria-invalid='true'],
+.indicator-settings input[aria-invalid='true'] {
     border-color: var(--color-notup);
 }
 
-.drawing-properties :focus-visible {
+.drawing-properties :focus-visible,
+.indicator-settings :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 1px;
 }
 
-.drawing-properties :disabled {
+.drawing-properties :disabled,
+.indicator-settings :disabled {
     cursor: default;
     opacity: 0.45;
 }
@@ -571,7 +580,8 @@
 }
 
 /* Ô màu đang chọn mà có tiêu điểm vẫn thấy vòng tiêu điểm (màu nhấn, không phải màu chữ). */
-.drawing-properties .swatch:focus-visible {
+.drawing-properties .swatch:focus-visible,
+.indicator-settings .swatch:focus-visible {
     outline: 2px solid var(--color-accent);
 }
 

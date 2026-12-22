@@ -1,0 +1,242 @@
+// @vitest-environment happy-dom
+// Dựa trên broker_intelligence `frontend/test/indicator-states.test.tsx` (`750b1eb`), các ca của hộp
+// cài đặt; đã sửa: Solid, `IndicatorInstance` thật qua `patchInstance` (không mock `resolve.ts`).
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
+import { createSignal, Show } from 'solid-js';
+import { terminalT } from '../../i18n';
+import {
+    patchInstance,
+    type IndicatorInstance,
+    type IndicatorPatch,
+} from '../../indicators/instance';
+import type { BuiltinId } from '../../indicators/registry';
+import { IndicatorSettings } from './IndicatorSettings';
+
+const t = terminalT('vi');
+afterEach(cleanup);
+
+/** Hộp cài đặt trên một phiên bản giữ trong signal, mỗi lần sửa đi qua `patchInstance` như store. */
+function open(defId: BuiltinId, rest: Partial<IndicatorInstance> = {}) {
+    const [inst, setInst] = createSignal<IndicatorInstance>({ id: `${defId}:t`, defId, ...rest });
+    const [shown, setShown] = createSignal(true);
+    const onPatch = vi.fn((patch: IndicatorPatch) => setInst((i) => patchInstance(i, patch)));
+    const onReplace = vi.fn((next: IndicatorInstance) => setInst(next));
+    const onClose = vi.fn(() => setShown(false));
+    const restoreFocus = vi.fn();
+    render(() => (
+        <Show when={shown()}>
+            <IndicatorSettings
+                instance={inst()}
+                onPatch={onPatch}
+                onReplace={onReplace}
+                onClose={onClose}
+                variant="panel"
+                restoreFocus={restoreFocus}
+                t={t}
+                locale="vi"
+            />
+        </Show>
+    ));
+    const dialog = screen.getByRole('dialog');
+    const styleTab = () => {
+        fireEvent.click(within(dialog).getByRole('tab', { name: t('settings.styleTab') }));
+        return within(screen.getByRole('tabpanel'));
+    };
+    return { inst, onPatch, onReplace, onClose, restoreFocus, dialog, styleTab };
+}
+
+/** Gõ vào ô rồi rời ô: sự kiện `change` như trình duyệt. */
+const enter = (field: HTMLElement, text: string) => {
+    (field as HTMLInputElement).value = text;
+    fireEvent.change(field);
+};
+
+describe('IndicatorSettings', () => {
+    it('inputs come from the formula with their bounds', () => {
+        const { dialog } = open('macd');
+        expect(screen.getByRole('dialog', { name: 'MACD MACD 12 26 9' })).toBe(dialog);
+        const tabs = within(dialog).getAllByRole('tab');
+        expect(tabs.map((tab) => tab.textContent)).toEqual(['Tham số', 'Kiểu']);
+        expect(tabs[0]!.getAttribute('aria-selected')).toBe('true');
+        const panel = within(screen.getByRole('tabpanel'));
+        const labels = ['Độ dài nhanh', 'Độ dài chậm', 'Làm mượt', 'Nguồn'];
+        for (const label of labels) expect(panel.getByLabelText(label)).toBeTruthy();
+        const fast = panel.getByLabelText<HTMLInputElement>('Độ dài nhanh');
+        expect(fast.getAttribute('min')).toBe('1');
+        expect(fast.value).toBe('12');
+
+        // Mũi tên chuyển thẻ như mẫu tablist.
+        fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight' });
+        expect(tabs[1]!.getAttribute('aria-selected')).toBe('true');
+        expect(document.activeElement).toBe(tabs[1]);
+    });
+
+    it('a bad entry shows the error and is not applied', () => {
+        const { dialog, onPatch } = open('sma');
+        const length = within(dialog).getByLabelText<HTMLInputElement>('Độ dài');
+        const error = () => within(dialog).getByRole('alert').textContent;
+        enter(length, '0');
+        expect(error()).toBe('Nhập từ 1 trở lên');
+        expect(length.getAttribute('aria-invalid')).toBe('true');
+        enter(length, '2.5');
+        expect(error()).toBe(t('input.errorInteger'));
+        enter(length, '');
+        expect(error()).toBe(t('input.errorNumber'));
+        expect(onPatch).not.toHaveBeenCalled();
+
+        enter(length, '50');
+        expect(within(dialog).queryByRole('alert')).toBeNull();
+        expect(onPatch).toHaveBeenCalledWith({ params: { length: 50 } });
+        // Về đúng mặc định thì không còn gì để lưu.
+        enter(length, '20');
+        expect(onPatch).toHaveBeenLastCalledWith({ params: undefined });
+    });
+
+    it('bool and source', () => {
+        const vpvr = open('vpvr');
+        fireEvent.click(within(vpvr.dialog).getByLabelText(t('indicator.input.developingPoc')));
+        expect(vpvr.inst().params).toEqual({ developingPoc: true });
+        cleanup();
+
+        const sma = open('sma');
+        const src = within(sma.dialog).getByLabelText<HTMLSelectElement>('Nguồn');
+        expect([...src.options].map((o) => o.textContent)).toEqual([
+            'Mở',
+            'Cao',
+            'Thấp',
+            'Đóng',
+            'Khối lượng',
+        ]);
+        expect(src.value).toBe('close');
+        src.value = 'volume';
+        fireEvent.change(src);
+        expect(sma.inst().params).toEqual({ src: 'volume' });
+    });
+
+    it('vpvr hides exclude auction and explains the estimate', () => {
+        const { dialog } = open('vpvr');
+        expect(within(dialog).queryByLabelText(t('indicator.input.excludeAuction'))).toBeNull();
+        expect(within(dialog).getByText(t('indicators.vpvrNote'))).toBeTruthy();
+        // Engine vẽ VPVR thẳng từ nến: không có thẻ kiểu.
+        expect(within(dialog).getAllByRole('tab')).toHaveLength(1);
+        cleanup();
+        expect(within(open('obv').dialog).getByText(t('settings.noInputs'))).toBeTruthy();
+    });
+
+    it('colour, width and hiding a plot patch by index', () => {
+        const { inst, styleTab } = open('bbands');
+        const panel = styleTab();
+        const basis = within(panel.getByRole('group', { name: 'Basis' }));
+        fireEvent.click(
+            within(basis.getByRole('group', { name: 'Màu Basis' })).getByRole('button', {
+                name: t('colour.red'),
+            }),
+        );
+        expect(inst().plots).toEqual({ '1': { color: '#EF4444' } });
+        fireEvent.click(
+            within(basis.getByRole('group', { name: 'Độ dày nét Basis' })).getByRole('button', {
+                name: '3',
+            }),
+        );
+        fireEvent.click(basis.getByRole('checkbox', { name: 'Hiện Basis' }));
+        expect(inst().plots).toEqual({ '1': { color: '#EF4444', width: 3, hidden: true } });
+        // Hex sai không ghi gì; hex đúng ghi dạng của bảng màu.
+        const hex = basis.getByLabelText<HTMLInputElement>(t('style.hex'));
+        enter(hex, 'xanh');
+        expect(hex.getAttribute('aria-invalid')).toBe('true');
+        enter(hex, '#12abef');
+        expect(inst().plots?.['1']?.color).toBe('#12ABEF');
+
+        const band = within(panel.getByRole('group', { name: 'Band' }));
+        const opacity = band.getByRole<HTMLInputElement>('slider', { name: 'Độ mờ Band' });
+        expect(opacity.value).toBe('8');
+        enter(opacity, '40');
+        expect(inst().fills).toEqual({ '0': { opacity: 0.4 } });
+    });
+
+    it('levels: edit, add and remove write the whole list', () => {
+        const { inst, styleTab } = open('rsi');
+        const panel = styleTab();
+        // Tiêu đề của công thức đi theo mức.
+        expect(panel.getByRole('group', { name: 'Overbought' })).toBeTruthy();
+        enter(panel.getByLabelText('Giá trị mức 1'), '75');
+        expect(inst().levels).toEqual([
+            { value: 75, color: '#64748B', dash: 'dashed' },
+            { value: 50, color: '#64748B', dash: 'dotted' },
+            { value: 30, color: '#64748B', dash: 'dashed' },
+        ]);
+        const oversold = within(panel.getByRole('group', { name: 'Oversold' }));
+        const dash = oversold.getByLabelText<HTMLSelectElement>(t('style.lineStyle'));
+        dash.value = 'solid';
+        fireEvent.change(dash);
+        fireEvent.click(oversold.getByRole('checkbox', { name: 'Hiện Oversold' }));
+        expect(inst().levels![2]).toEqual({ value: 30, color: '#64748B', hidden: true });
+        // Sửa màu, nét hay ẩn vẫn giữ tiêu đề; đổi giá trị thì thôi.
+        expect(panel.getByRole('group', { name: 'Oversold' })).toBeTruthy();
+        expect(panel.queryByRole('group', { name: 'Overbought' })).toBeNull();
+
+        fireEvent.click(panel.getByRole('button', { name: 'Xóa mức 50' }));
+        expect(inst().levels!.map((level) => level.value)).toEqual([75, 30]);
+        fireEvent.click(panel.getByRole('button', { name: t('settings.addLevel') }));
+        expect(inst().levels!.map((level) => level.value)).toEqual([75, 30, 30]);
+        expect(panel.getByLabelText<HTMLInputElement>('Giá trị mức 3').value).toBe('30');
+    });
+
+    it('cancel restores the snapshot', () => {
+        const { inst, onReplace, onClose, dialog } = open('sma', { hidden: true });
+        enter(within(dialog).getByLabelText('Độ dài'), '50');
+        expect(inst().params).toEqual({ length: 50 });
+        fireEvent.click(within(dialog).getByRole('button', { name: t('settings.cancel') }));
+        expect(onReplace).toHaveBeenCalledWith({ id: 'sma:t', defId: 'sma', hidden: true });
+        expect(inst()).toEqual({ id: 'sma:t', defId: 'sma', hidden: true });
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('reset clears the overrides and is disabled when nothing changed', () => {
+        const { inst, onPatch, dialog, styleTab } = open('sma', { hidden: true });
+        const reset = within(dialog).getByRole<HTMLButtonElement>('button', {
+            name: t('settings.reset'),
+        });
+        expect(reset.disabled).toBe(true);
+        fireEvent.click(
+            within(styleTab().getByRole('group', { name: 'Màu SMA' })).getByRole('button', {
+                name: t('colour.red'),
+            }),
+        );
+        expect(reset.disabled).toBe(false);
+        fireEvent.click(reset);
+        expect(onPatch).toHaveBeenLastCalledWith({
+            params: undefined,
+            plots: undefined,
+            levels: undefined,
+            fills: undefined,
+        });
+        // Ẩn không phải kiểu của hộp cài đặt: giữ nguyên.
+        expect(inst()).toEqual({ id: 'sma:t', defId: 'sma', hidden: true });
+        expect(reset.disabled).toBe(true);
+
+        // Done chỉ đóng.
+        fireEvent.click(within(dialog).getByRole('button', { name: t('settings.done') }));
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('focus moves in and back', async () => {
+        const opener = document.createElement('button');
+        document.body.append(opener);
+        opener.focus();
+        const { dialog, restoreFocus, onClose } = open('rsi');
+        expect(document.activeElement).toBe(dialog);
+        fireEvent.keyDown(dialog, { key: 'Escape' });
+        expect(onClose).toHaveBeenCalledTimes(1);
+        await Promise.resolve();
+        expect(restoreFocus).toHaveBeenCalledTimes(1);
+        opener.remove();
+
+        // Nút × cũng đóng.
+        const again = open('rsi');
+        fireEvent.click(within(again.dialog).getByRole('button', { name: t('settings.close') }));
+        expect(again.onClose).toHaveBeenCalledTimes(1);
+    });
+});

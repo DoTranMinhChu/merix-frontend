@@ -12,6 +12,7 @@ import {
     definitionInputs,
     effectiveParams,
     indicatorName,
+    levelTitle,
     placementOf,
     plotTitles,
     resolveInstance,
@@ -212,5 +213,16 @@ describe('labels and placement', () => {
         ]);
         expect(defaultLevels(of('cmf'))).toEqual([{ value: 0, color: '#64748B' }]);
         expect(defaultLevels(of('sma'))).toEqual([]);
+    });
+
+    it('edited levels keep the formula title where the level still matches', () => {
+        const levels = [{ value: 70, hidden: true as const }, { value: 50 }, { value: 31 }];
+        const r = resolveInstance(of('rsi', { levels: [...levels, { value: 10 }] }), BARS);
+        // Mức ẩn không vẽ nhưng vẫn giữ chỗ: mức thứ hai vẫn là "Middle".
+        expect(r.levels.map((level) => level.title)).toEqual(['Middle', '', '']);
+        expect(levelTitle(of('rsi'), 2, 30)).toBe('Oversold');
+        expect(levelTitle(of('rsi'), 2, 31)).toBe('');
+        expect(levelTitle(of('rsi'), 3, 10)).toBe('');
+        expect(resolveInstance(of('bbands'), BARS).fills[0]!.title).toBe('Band');
     });
 });

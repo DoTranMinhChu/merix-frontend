@@ -7,6 +7,7 @@ import { createMemo, For, type Accessor, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import type { DrawingDocs } from '../drawings/docs';
 import type { DrawingStore } from '../state/drawing';
+import type { SettingsChannel } from '../state/indicators';
 import type { NoticeStore } from '../state/notices';
 import type { WorkspaceActions } from '../state/workspace';
 import type { LayoutMode } from '../workspace/layout-mode';
@@ -26,6 +27,8 @@ export interface ChartGridProps {
     notices?: Pick<NoticeStore, 'push'>;
     /** Bố cục điện thoại: nút bút và bảng thuộc tính dạng tấm trên ô đang chọn. */
     phone?: PhoneDrawing;
+    /** Hộp cài đặt chỉ báo đang mở của trang (PF6). */
+    settings?: SettingsChannel;
 }
 
 export function ChartGrid(props: ChartGridProps): JSX.Element {
@@ -55,6 +58,7 @@ export function ChartGrid(props: ChartGridProps): JSX.Element {
                         drawing={props.drawing}
                         notices={props.notices}
                         phone={props.phone}
+                        settings={props.settings}
                     />
                 )}
             </For>

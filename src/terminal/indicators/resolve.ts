@@ -45,6 +45,8 @@ export interface ResolvedLevel {
 }
 
 export interface ResolvedFill {
+    /** Tiêu đề trong công thức ("Band", "Cloud"), cho hộp cài đặt. */
+    readonly title: string;
     readonly lower: readonly (number | null)[];
     readonly upper: readonly (number | null)[];
     readonly color: string;
@@ -148,6 +150,13 @@ const drawn = (out: RunOutcome) =>
         return shape === null ? [] : [{ plot, shape }];
     });
 
+/**
+ * Tiêu đề của mức đã lưu thứ `i`: của mức công thức cùng chỗ khi giá trị còn khớp, không thì `''`.
+ * Đổi màu, nét hay ẩn giữ tiêu đề; đổi giá trị, hay bỏ một mức phía trước, thì không còn đoán được.
+ */
+const titleAt = (formula: RunOutcome['levels'], i: number, value: number) =>
+    formula[i]?.level === value ? formula[i].title : '';
+
 // Runtime công thức đã coi mọi giá trị không hữu hạn là thiếu; đây chỉ là chốt chặn cuối (PF4).
 const gaps = (values: readonly (number | null)[]) =>
     values.map((v) => (v !== null && Number.isFinite(v) ? v : null));
@@ -181,17 +190,22 @@ export function resolveInstance(inst: IndicatorInstance, bars: readonly Bar[]): 
                   color: level.style.color ?? LEVEL_COLOR,
                   dash: level.style.lineStyle ?? 'solid',
               }))
-            : inst.levels
-                  .filter((level) => level.hidden !== true)
-                  .map((level): ResolvedLevel => ({
-                      title: '',
-                      value: level.value,
-                      color: level.color ?? LEVEL_COLOR,
-                      dash: level.dash ?? 'solid',
-                  }));
+            : inst.levels.flatMap((level, i): ResolvedLevel[] =>
+                  level.hidden === true
+                      ? []
+                      : [
+                            {
+                                title: titleAt(out.levels, i, level.value),
+                                value: level.value,
+                                color: level.color ?? LEVEL_COLOR,
+                                dash: level.dash ?? 'solid',
+                            },
+                        ],
+              );
     const fills = out.fills.map((fill, i): ResolvedFill => {
         const style = inst.fills?.[String(i)];
         return {
+            title: fill.title,
             lower: gaps(fill.lower),
             upper: gaps(fill.upper),
             color: style?.color ?? fill.color ?? FALLBACK_COLOR,
@@ -229,6 +243,7 @@ interface Sample {
     readonly key: string;
     readonly titles: readonly string[];
     readonly levels: readonly LevelStyle[];
+    readonly formulaLevels: RunOutcome['levels'];
 }
 
 /** Chỉ giữ lần chạy gần nhất mỗi `defId`: hộp cài đặt hỏi lại cùng phiên bản nhiều lần. */
@@ -249,9 +264,20 @@ function sampleOf(inst: IndicatorInstance): Sample {
                 ? { dash: style.lineStyle }
                 : {}),
         })),
+        formulaLevels: out?.levels ?? [],
     };
     samples.set(inst.defId, sample);
     return sample;
+}
+
+/** Tiêu đề của mức thứ `index` trong hộp cài đặt, theo cùng luật với `resolveInstance`. */
+export function levelTitle(inst: IndicatorInstance, index: number, value: number): string {
+    return titleAt(sampleOf(inst).formulaLevels, index, value);
+}
+
+/** Kiểu đang áp (màu, độ dày, vùng tô) trên nến giả: hộp cài đặt hiện mà không cần nến thật. */
+export function resolveSample(inst: IndicatorInstance): Resolved {
+    return resolveInstance(inst, SAMPLE);
 }
 
 /** Tiêu đề các đường theo đúng chỉ số khoá `plots`, cho thẻ kiểu của hộp cài đặt. */

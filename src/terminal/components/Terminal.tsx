@@ -18,6 +18,7 @@ import { createDrawingDocs } from '../drawings/docs';
 import { drawingCommandFor, isIndicatorShortcut } from '../drawings/keys';
 import { terminalT } from '../i18n';
 import { createDrawingStore } from '../state/drawing';
+import type { SettingsTarget } from '../state/indicators';
 import { createNotices } from '../state/notices';
 import { createQuoteStore } from '../state/watchlists';
 import { createWorkspaceStore } from '../state/workspace';
@@ -83,6 +84,9 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         setBrowser(false);
         browserOpener?.focus();
     };
+    // Hộp cài đặt chỉ báo đang mở (ô, phiên bản, nút đã mở): chú giải và cây đối tượng cùng đặt (PF6).
+    const [settingsTarget, setSettingsTarget] = createSignal<SettingsTarget | null>(null);
+    const settings = { target: settingsTarget, set: setSettingsTarget };
     // Phím tắt vẽ và Alt+I cho cả trang; ô nhập chữ và bộ gõ giữ phím của chúng (`drawings/keys`).
     const onKey = (e: KeyboardEvent) => {
         // Hộp chỉ báo là hộp modal: phím tắt không tới biểu đồ khuất sau nền tối.
@@ -185,6 +189,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     drawing={drawing}
                     notices={notices}
                     phone={mode() === 'phone' ? phoneDrawing : undefined}
+                    settings={settings}
                 />
                 <Sidebar
                     ws={ws}
@@ -194,6 +199,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     storage={storage}
                     drawing={drawing}
                     notices={notices}
+                    settings={settings}
                 />
             </div>
             <Show when={mode() === 'phone'}>

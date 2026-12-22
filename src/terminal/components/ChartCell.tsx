@@ -6,7 +6,7 @@
  * Phần vẽ: ô đăng ký engine vào store vẽ, bấm lên ô khác thì công cụ sang ô đó trước engine, tẩy xoá
  * hình dưới chỗ bấm, kết quả đo và nút "Xong · Huỷ" của đường nhiều điểm hiện trên ô đang chọn. Ô
  * đang chọn còn có thanh chọn nhanh, ô sửa chữ tại chỗ và bảng thuộc tính (nạp chậm); mỗi ô có menu
- * chuột phải của mình.
+ * chuột phải của mình. Hộp cài đặt chỉ báo (nạp chậm) mở trên ô theo tín hiệu cấp trang (PF6).
  *
  * Điện thoại (`phone`): ô đang chọn có nút bút mở bảng công cụ vẽ (ngăn kéo của `Terminal`), dải
  * "đang vẽ" khi cầm công cụ, và bảng thuộc tính là tấm ở đáy màn hình mà Back đóng được.
@@ -39,7 +39,7 @@ import { drawingId, groupId } from '../drawings/ids';
 import { terminalT } from '../i18n';
 import { indicatorName, placementOf } from '../indicators/resolve';
 import type { DrawingStore } from '../state/drawing';
-import { removeWithUndo } from '../state/indicators';
+import { removeWithUndo, type SettingsChannel } from '../state/indicators';
 import type { NoticeStore } from '../state/notices';
 import type { WorkspaceActions } from '../state/workspace';
 import type { ChartLink } from '../workspace/link';
@@ -81,12 +81,18 @@ export interface ChartCellProps {
     notices?: Pick<NoticeStore, 'push'>;
     /** Chỉ có ở bố cục điện thoại: nút bút, dải "đang vẽ", bảng thuộc tính dạng tấm. */
     phone?: PhoneDrawing;
+    /** Hộp cài đặt chỉ báo của trang; không có thì chú giải không có nút bánh răng. */
+    settings?: SettingsChannel;
     children?: JSX.Element;
 }
 
 // Bảng thuộc tính luôn nạp chậm: chunk riêng, tải lần đầu mở bảng (ngân sách tải của `/chart`).
 const DrawingProperties = lazy(() =>
     import('./drawing/DrawingProperties').then((m) => ({ default: m.DrawingProperties })),
+);
+// Hộp cài đặt chỉ báo cũng vậy: tải lần đầu bấm bánh răng.
+const IndicatorSettings = lazy(() =>
+    import('./indicators/IndicatorSettings').then((m) => ({ default: m.IndicatorSettings })),
 );
 
 const KEYS = ['symbol', 'timeframe', 'seriesType', 'range'] as const;
@@ -148,11 +154,10 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             },
         ),
     );
-    const restoreFocus = () =>
-        (opener !== document.body && opener?.isConnected && !opener.closest('[hidden]')
-            ? opener
-            : host
-        )?.focus();
+    // Về chỗ đã mở nếu còn thấy, không thì về biểu đồ (bảng thuộc tính và hộp cài đặt chỉ báo).
+    const focusBack = (el: HTMLElement | null) =>
+        (el !== document.body && el?.isConnected && !el.closest('[hidden]') ? el : host)?.focus();
+    const restoreFocus = () => focusBack(opener);
     // Điện thoại: bảng thuộc tính là tấm ở đáy màn hình, Back đóng nó như ngăn "Thêm".
     const sheet = () => props.phone !== undefined && props.active;
     closeOnBack(
@@ -167,16 +172,36 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     });
     // Bảng đặt phía ô trống hơn: hình ở nửa phải thì bảng sang trái, kẻo che hình đang sửa. Bảng
     // nằm dưới khối chú giải khung giá, không che dòng chỉ báo.
-    const panelStyle = (id: string): JSX.CSSProperties => {
-        const b = mounted()?.chart.drawings().bounds(id);
+    const panelTop = () => {
         const top = legendBottom() + 8;
         // Chừa đáy ô như CSS (trục thời gian và thanh mốc), đo từ đỉnh mới của bảng.
-        const place = { top: `${top}px`, 'max-height': `calc(100% - ${top + PANEL_BOTTOM}px)` };
+        return { top: `${top}px`, 'max-height': `calc(100% - ${top + PANEL_BOTTOM}px)` };
+    };
+    const atRight = () => ({ right: `${axisWidth() + 8}px` });
+    const panelStyle = (id: string): JSX.CSSProperties => {
+        const b = mounted()?.chart.drawings().bounds(id);
         return b && b.x + b.width / 2 > (host?.clientWidth ?? 0) / 2
-            ? { ...place, left: '8px' }
-            : { ...place, right: `${axisWidth() + 8}px` };
+            ? { ...panelTop(), left: '8px' }
+            : { ...panelTop(), ...atRight() };
     };
     const indicatorOf = (id: string) => props.slot.indicators.find((each) => each.id === id);
+    // Hộp cài đặt chỉ báo của ô này: chỉ khi phiên bản còn trong ô. Phiên bản đi mất (gỡ ở chú
+    // giải, cây đối tượng, hay ô bị gỡ khỏi lưới) thì tín hiệu về `null`, kẻo hoàn tác mở lại hộp.
+    const settingsHere = () => {
+        const target = props.settings?.target() ?? null;
+        return target?.slot === props.index && indicatorOf(target.id) ? target : null;
+    };
+    createEffect(() => {
+        const target = props.settings?.target() ?? null;
+        if (target?.slot === props.index && !indicatorOf(target.id)) props.settings!.set(null);
+    });
+    onCleanup(() => {
+        if (props.settings?.target()?.slot === props.index) props.settings.set(null);
+    });
+    closeOnBack(
+        () => props.phone !== undefined && settingsHere() !== null,
+        () => props.settings!.set(null),
+    );
 
     onMount(() => {
         const c = mountChartCell(host!, { state: prev, locale: props.locale, drawingId, groupId });
@@ -472,6 +497,33 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     </LazyPanel>
                 )}
             </Show>
+            {/* Khoá theo lần mở: sang chỉ báo khác là hộp mới, bản chụp cho nút Huỷ chụp lại. */}
+            <Show when={settingsHere()} keyed>
+                {(target) => (
+                    <LazyPanel onFail={() => props.settings!.set(null)} notices={props.notices}>
+                        <IndicatorSettings
+                            instance={indicatorOf(target.id)!}
+                            onPatch={(patch) =>
+                                props.actions.updateIndicator(props.index, target.id, patch)
+                            }
+                            onReplace={(inst) =>
+                                props.actions.setIndicators(
+                                    props.index,
+                                    props.slot.indicators.map((each) =>
+                                        each.id === inst.id ? inst : each,
+                                    ),
+                                )
+                            }
+                            onClose={() => props.settings!.set(null)}
+                            variant={props.phone ? 'sheet' : 'panel'}
+                            style={{ ...panelTop(), ...atRight() }}
+                            restoreFocus={() => focusBack(target.opener)}
+                            t={tt}
+                            locale={props.locale}
+                        />
+                    </LazyPanel>
+                )}
+            </Show>
             <Show when={props.active && store?.view.measure}>
                 {(m) => <MeasureReadout measure={m()} locale={props.locale} />}
             </Show>
@@ -511,6 +563,11 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                             () => props.slot.indicators,
                         );
                     }}
+                    onSettings={
+                        props.settings
+                            ? (id, opener) => props.settings!.set({ slot: props.index, id, opener })
+                            : undefined
+                    }
                     onMove={(id, delta) => props.actions.moveIndicator(props.index, id, delta)}
                     onPlace={(id, where) => {
                         const inst = indicatorOf(id);

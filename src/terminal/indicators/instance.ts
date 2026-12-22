@@ -179,8 +179,13 @@ export function newInstance(defId: BuiltinId): IndicatorInstance {
     return { id: `${defId}:${crypto.randomUUID()}`, defId };
 }
 
+/**
+ * Áp bản vá rồi đọc lại bằng chính bộ đọc kho: giá trị ngoài miền (màu không phải `#rrggbb`, độ
+ * dày ngoài 1–4, độ mờ ngoài 0–1, mức không hữu hạn hay quá `±1e12`, quá 20 mức) bị bỏ như lần tải
+ * sau sẽ bỏ, nên store và kho luôn khớp nhau. `undefined` là xoá trường.
+ */
 export function patchInstance(inst: IndicatorInstance, patch: IndicatorPatch): IndicatorInstance {
-    return defined<IndicatorInstance>({ ...inst, ...patch })!;
+    return readInstance({ ...inst, ...patch }) ?? inst;
 }
 
 /** Lý do không thêm được `defId` vào danh sách, hoặc `null` nếu được. */

@@ -1,0 +1,460 @@
+/**
+ * Hộp cài đặt của một chỉ báo trên một ô, luôn nạp chậm (`lazy`) từ `ChartCell`. Dựa trên
+ * broker_intelligence `components/IndicatorSettings.tsx` (`750b1eb`); đã sửa:
+ * - viết lại bằng Solid; là hộp thoại không chặn trong ô như bảng thuộc tính hình vẽ (tiêu điểm
+ *   vào hộp khi mở, về chỗ mở khi đóng, Esc hay × đóng và giữ thay đổi); dạng `sheet` ở đáy màn
+ *   hình cho điện thoại;
+ * - bỏ tên tự đặt, thang, số lẻ, kiểu vẽ và nguồn là chỉ báo khác; thêm nút Huỷ (trả bản chụp lúc
+ *   mở) và Xong;
+ * - kiểu theo chỉ số đường và vùng tô; mức có nét và ô hiện; màu là `ColourField` dùng chung (PF11).
+ *
+ * Writes overrides, never a resolved copy, so an untouched field keeps
+ * inheriting from the indicator's definition and "reset" can delete a field
+ * rather than re-write its default. Changes apply immediately.
+ */
+import {
+    createMemo,
+    createSignal,
+    createUniqueId,
+    For,
+    Index,
+    onCleanup,
+    onMount,
+    Show,
+    type JSX,
+} from 'solid-js';
+import type { InputDeclaration, ParameterValue } from '@merix/formula';
+import type { Locale } from '@core/i18n';
+import type { TerminalT } from '../../i18n';
+import { formatNumber } from '../../i18n/numbers';
+import type {
+    FillStyle,
+    IndicatorInstance,
+    IndicatorPatch,
+    LevelStyle,
+    PlotStyle,
+} from '../../indicators/instance';
+import { builtinById } from '../../indicators/registry';
+import {
+    defaultLevels,
+    definitionInputs,
+    effectiveParams,
+    levelTitle,
+    resolveSample,
+    shortLabel,
+} from '../../indicators/resolve';
+import { ColourField } from '../ColourField';
+import { Icon } from '../icons';
+import { InputControl } from './InputControl';
+
+const WIDTHS = [1, 2, 3, 4];
+const DASHES = ['solid', 'dashed', 'dotted'] as const;
+const MAX_LEVELS = 20;
+const LEVEL_COLOR = '#64748B';
+/** Ô giá trị mức: số thực trong miền kho đọc được. */
+const LEVEL_INPUT: InputDeclaration = {
+    name: 'level',
+    type: { kind: 'number' },
+    defaultValue: null,
+    min: -1e12,
+    max: 1e12,
+    span: { start: 0, end: 0 },
+};
+
+export interface IndicatorSettingsProps {
+    instance: IndicatorInstance;
+    onPatch(patch: IndicatorPatch): void;
+    /** Thay cả phiên bản (nút Huỷ trả bản chụp lúc mở). */
+    onReplace(inst: IndicatorInstance): void;
+    onClose(): void;
+    /** `sheet`: tấm ở đáy màn hình cho điện thoại; cùng nội dung, cùng hộp thoại. */
+    variant: 'panel' | 'sheet';
+    /** Chỗ đặt hộp trong ô (dạng `panel`). */
+    style?: JSX.CSSProperties;
+    /** Trả tiêu điểm khi hộp đóng; mặc định về phần tử có tiêu điểm lúc hộp dựng. */
+    restoreFocus?(): void;
+    t: TerminalT;
+    locale: Locale;
+}
+
+export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
+    const t = (...args: Parameters<TerminalT>) => props.t(...args);
+    const ids = createUniqueId();
+    const [tab, setTab] = createSignal<'inputs' | 'style'>('inputs');
+    // Bản chụp giá trị lúc mở cho nút Huỷ: store sửa đối tượng tại chỗ, không giữ tham chiếu.
+    const opened = JSON.parse(JSON.stringify(props.instance)) as IndicatorInstance;
+    const inst = () => props.instance;
+    const def = () => builtinById(inst().defId)!;
+    // VPVR trên nến ngày: tuỳ chọn bỏ phiên ATO/ATC không có nghĩa, luôn tắt (ràng buộc chung).
+    const inputs = () =>
+        definitionInputs(inst().defId).filter(
+            (input) => !(def().volumeProfile === true && input.name === 'excludeAuction'),
+        );
+    const changed = () =>
+        (['params', 'plots', 'levels', 'fills'] as const).some((key) => inst()[key] !== undefined);
+
+    let el: HTMLDivElement | undefined;
+    const opener = document.activeElement as HTMLElement | null;
+    onMount(() => el?.focus());
+    onCleanup(() => {
+        const inside = el?.contains(document.activeElement) === true;
+        // Sau lượt cập nhật này: nút mở (bánh răng) hiện lại rồi mới nhận tiêu điểm.
+        queueMicrotask(() => {
+            const lost =
+                document.activeElement === null || document.activeElement === document.body;
+            if (!inside && !lost) return;
+            if (props.restoreFocus) props.restoreFocus();
+            else if (opener?.isConnected) opener.focus();
+        });
+    });
+    const onKey = (e: KeyboardEvent) => {
+        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        e.preventDefault();
+        e.stopPropagation();
+        props.onClose();
+    };
+
+    /** Giá trị bằng mặc định của công thức thì bỏ khỏi `params`: chỉ lưu phần người dùng đổi. */
+    const setParam = (input: InputDeclaration, value: ParameterValue) => {
+        const kept = Object.entries({ ...inst().params, [input.name]: value }).filter(
+            ([name, v]) => name !== input.name || v !== input.defaultValue,
+        );
+        props.onPatch({ params: kept.length > 0 ? Object.fromEntries(kept) : undefined });
+    };
+
+    const tabButton = (which: 'inputs' | 'style') => (
+        <button
+            type="button"
+            role="tab"
+            id={`${ids}-${which}-tab`}
+            class="indicator-tab"
+            aria-selected={tab() === which}
+            aria-controls={`${ids}-panel`}
+            tabIndex={tab() === which ? 0 : -1}
+            onClick={() => setTab(which)}
+            onKeyDown={(e) => {
+                if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                e.preventDefault();
+                const other = which === 'inputs' ? 'style' : 'inputs';
+                const next = document.getElementById(`${ids}-${other}-tab`);
+                if (next === null) return;
+                setTab(other);
+                next.focus();
+            }}
+        >
+            {t(which === 'inputs' ? 'settings.inputsTab' : 'settings.styleTab')}
+        </button>
+    );
+
+    return (
+        <div
+            ref={(node) => (el = node)}
+            class={`indicator-settings ${props.variant}`}
+            role="dialog"
+            aria-labelledby={`${ids}-title`}
+            tabIndex={-1}
+            style={props.variant === 'panel' ? props.style : undefined}
+            onKeyDown={onKey}
+            onContextMenu={(e) => e.preventDefault()}
+        >
+            <div class="props-head">
+                <h2 id={`${ids}-title`} class="props-title">
+                    {t(def().labelKey)}
+                    <Show when={shortLabel(inst(), props.locale)}>
+                        {(short) => <span class="settings-short"> {short()}</span>}
+                    </Show>
+                </h2>
+                <button
+                    type="button"
+                    class="props-icon"
+                    title={t('settings.close')}
+                    aria-label={t('settings.close')}
+                    onClick={() => props.onClose()}
+                >
+                    <Icon name="close" />
+                </button>
+            </div>
+
+            <div class="indicator-tabs" role="tablist">
+                {tabButton('inputs')}
+                {/* VPVR do engine vẽ thẳng từ nến: không có đường, mức hay vùng tô để chỉnh. */}
+                <Show when={def().volumeProfile !== true}>{tabButton('style')}</Show>
+            </div>
+
+            <div
+                class="settings-panel"
+                role="tabpanel"
+                id={`${ids}-panel`}
+                aria-labelledby={`${ids}-${tab()}-tab`}
+            >
+                <Show
+                    when={tab() === 'inputs'}
+                    fallback={
+                        <StyleTab
+                            instance={inst()}
+                            onPatch={props.onPatch}
+                            t={t}
+                            locale={props.locale}
+                        />
+                    }
+                >
+                    <For each={inputs()}>
+                        {(input) => (
+                            <InputControl
+                                input={input}
+                                value={effectiveParams(inst())[input.name] ?? ''}
+                                onValue={(value) => setParam(input, value)}
+                                t={t}
+                                locale={props.locale}
+                            />
+                        )}
+                    </For>
+                    <Show when={inputs().length === 0}>
+                        <p class="props-label">{t('settings.noInputs')}</p>
+                    </Show>
+                    <Show when={def().volumeProfile === true}>
+                        <p class="props-label">{t('indicators.vpvrNote')}</p>
+                    </Show>
+                </Show>
+            </div>
+
+            <div class="settings-foot">
+                <button
+                    type="button"
+                    class="props-text-button"
+                    disabled={!changed()}
+                    onClick={() =>
+                        props.onPatch({
+                            params: undefined,
+                            plots: undefined,
+                            levels: undefined,
+                            fills: undefined,
+                        })
+                    }
+                >
+                    {t('settings.reset')}
+                </button>
+                <button
+                    type="button"
+                    class="props-text-button"
+                    onClick={() => {
+                        props.onReplace(opened);
+                        props.onClose();
+                    }}
+                >
+                    {t('settings.cancel')}
+                </button>
+                <button
+                    type="button"
+                    class="props-text-button primary"
+                    onClick={() => props.onClose()}
+                >
+                    {t('settings.done')}
+                </button>
+            </div>
+        </div>
+    );
+}
+
+/** Đường, mức và vùng tô. Mỗi lần sửa ghi đúng phần nó chạm, theo chỉ số; mức thì cả danh sách. */
+function StyleTab(props: {
+    instance: IndicatorInstance;
+    onPatch(patch: IndicatorPatch): void;
+    t: TerminalT;
+    locale: Locale;
+}): JSX.Element {
+    const t = (...args: Parameters<TerminalT>) => props.t(...args);
+    const inst = () => props.instance;
+    // Kiểu đang áp trên nến giả: màu của công thức khi người dùng chưa đổi.
+    const sample = createMemo(() => resolveSample(inst()));
+    const patchPlot = (i: number, patch: PlotStyle) =>
+        props.onPatch({ plots: { ...inst().plots, [i]: { ...inst().plots?.[i], ...patch } } });
+    const patchFill = (i: number, patch: FillStyle) =>
+        props.onPatch({ fills: { ...inst().fills, [i]: { ...inst().fills?.[i], ...patch } } });
+    // Danh sách người dùng khi đã có, không thì của công thức; sửa là ghi cả danh sách.
+    const levels = () => inst().levels ?? defaultLevels(inst());
+    const setLevels = (next: readonly LevelStyle[]) => props.onPatch({ levels: next });
+    const patchLevel = (i: number, patch: Partial<LevelStyle>) =>
+        setLevels(levels().map((level, at) => (at === i ? { ...level, ...patch } : level)));
+    const levelName = (level: LevelStyle, i: number) =>
+        levelTitle(inst(), i, level.value) || formatNumber(level.value, props.locale);
+
+    return (
+        <>
+            <Show when={sample().plots.length > 0}>
+                <p class="settings-section">{t('settings.plots')}</p>
+            </Show>
+            <Index each={sample().plots}>
+                {(plot, i) => (
+                    <fieldset class="settings-part">
+                        <legend>{plot().title}</legend>
+                        <label class="props-check">
+                            <input
+                                type="checkbox"
+                                checked={!plot().hidden}
+                                onChange={(e) =>
+                                    patchPlot(i, {
+                                        hidden: e.currentTarget.checked ? undefined : true,
+                                    })
+                                }
+                            />
+                            {t('settings.showPart', { name: plot().title })}
+                        </label>
+                        <ColourField
+                            value={plot().color}
+                            label={`${t('style.colour')} ${plot().title}`}
+                            onColour={(color) => patchPlot(i, { color })}
+                            t={t}
+                        />
+                        <div
+                            class="props-row"
+                            role="group"
+                            aria-label={`${t('style.width')} ${plot().title}`}
+                        >
+                            <For each={WIDTHS}>
+                                {(width) => (
+                                    <button
+                                        type="button"
+                                        class="props-choice"
+                                        aria-label={String(width)}
+                                        aria-pressed={width === plot().width}
+                                        onClick={() => patchPlot(i, { width })}
+                                    >
+                                        <span
+                                            class="selection-rule"
+                                            style={{ height: `${width}px` }}
+                                        />
+                                    </button>
+                                )}
+                            </For>
+                        </div>
+                    </fieldset>
+                )}
+            </Index>
+
+            <p class="settings-section">{t('settings.levels')}</p>
+            <Index each={levels()}>
+                {(level, i) => (
+                    <fieldset class="settings-part">
+                        <legend>{levelName(level(), i)}</legend>
+                        <InputControl
+                            input={LEVEL_INPUT}
+                            value={level().value}
+                            label={t('settings.levelValue', { index: i + 1 })}
+                            onValue={(value) => patchLevel(i, { value: value as number })}
+                            t={t}
+                            locale={props.locale}
+                        />
+                        <label class="props-check">
+                            <input
+                                type="checkbox"
+                                checked={level().hidden !== true}
+                                onChange={(e) =>
+                                    patchLevel(i, {
+                                        hidden: e.currentTarget.checked ? undefined : true,
+                                    })
+                                }
+                            />
+                            {t('settings.showPart', { name: levelName(level(), i) })}
+                        </label>
+                        <ColourField
+                            value={level().color ?? LEVEL_COLOR}
+                            label={`${t('style.colour')} ${levelName(level(), i)}`}
+                            onColour={(color) => patchLevel(i, { color })}
+                            t={t}
+                        />
+                        <div class="props-row">
+                            <label class="props-field">
+                                <span class="props-label">{t('style.lineStyle')}</span>
+                                <select
+                                    value={level().dash ?? 'solid'}
+                                    onChange={(e) => {
+                                        const dash = e.currentTarget.value;
+                                        patchLevel(i, {
+                                            dash:
+                                                dash === 'dashed' || dash === 'dotted'
+                                                    ? dash
+                                                    : undefined,
+                                        });
+                                    }}
+                                >
+                                    <For each={DASHES}>
+                                        {(dash) => (
+                                            <option value={dash}>{t(`style.${dash}`)}</option>
+                                        )}
+                                    </For>
+                                </select>
+                            </label>
+                            <button
+                                type="button"
+                                class="props-icon danger"
+                                title={t('settings.removeLevel', {
+                                    value: formatNumber(level().value, props.locale),
+                                })}
+                                aria-label={t('settings.removeLevel', {
+                                    value: formatNumber(level().value, props.locale),
+                                })}
+                                onClick={() => setLevels(levels().filter((_, at) => at !== i))}
+                            >
+                                <Icon name="trash" />
+                            </button>
+                        </div>
+                    </fieldset>
+                )}
+            </Index>
+            {/* shortcut: mức mới bắt đầu ở giá trị mức cuối (hay 0); chỉ báo trên khung giá chưa có mức thì 0 ép trục giá tới khi sửa. Nâng cấp: lấy giá trị mới nhất của đường đầu từ bản đọc của ô. */}
+            <button
+                type="button"
+                class="props-text-button"
+                disabled={levels().length >= MAX_LEVELS}
+                onClick={() =>
+                    setLevels([
+                        ...levels(),
+                        { value: levels().at(-1)?.value ?? 0, color: LEVEL_COLOR },
+                    ])
+                }
+            >
+                {t('settings.addLevel')}
+            </button>
+
+            <Show when={sample().fills.length > 0}>
+                <p class="settings-section">{t('settings.fills')}</p>
+            </Show>
+            <Index each={sample().fills}>
+                {(fill, i) => {
+                    const percent = () => Math.round(fill().opacity * 100);
+                    return (
+                        <fieldset class="settings-part">
+                            <legend>{fill().title}</legend>
+                            <ColourField
+                                value={fill().color}
+                                label={`${t('style.colour')} ${fill().title}`}
+                                onColour={(color) => patchFill(i, { color })}
+                                t={t}
+                            />
+                            <label class="props-field">
+                                <span class="props-label">
+                                    {t('style.opacity')} {percent()}%
+                                </span>
+                                <input
+                                    type="range"
+                                    min={0}
+                                    max={100}
+                                    step={1}
+                                    value={percent()}
+                                    aria-label={`${t('style.opacity')} ${fill().title}`}
+                                    aria-valuetext={`${percent()}%`}
+                                    onChange={(e) =>
+                                        patchFill(i, {
+                                            opacity: Number(e.currentTarget.value) / 100,
+                                        })
+                                    }
+                                />
+                            </label>
+                        </fieldset>
+                    );
+                }}
+            </Index>
+        </>
+    );
+}

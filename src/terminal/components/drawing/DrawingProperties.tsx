@@ -11,17 +11,7 @@
  * - thêm ô nhập hex và ô tên; bỏ nút nhân bản, ẩn, xoá (menu chuột phải có), giữ nút khoá;
  * - hồ sơ khối lượng ẩn tuỳ chọn bỏ phiên đấu giá: chỉ có nghĩa với nến trong phiên.
  */
-import {
-    createEffect,
-    createSignal,
-    createUniqueId,
-    For,
-    on,
-    onCleanup,
-    onMount,
-    Show,
-    type JSX,
-} from 'solid-js';
+import { createSignal, createUniqueId, For, onCleanup, onMount, Show, type JSX } from 'solid-js';
 import {
     hasLevels,
     LINE_OPTION_KINDS,
@@ -41,6 +31,7 @@ import type { TerminalKey, TerminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import type { DrawingStore } from '../../state/drawing';
 import type { NoticeStore } from '../../state/notices';
+import { ColourField } from '../ColourField';
 import { Icon } from '../icons';
 import { FibLevels } from './FibLevels';
 import { TemplateMenu } from './TemplateMenu';
@@ -77,7 +68,6 @@ const TEXT_ALONG_KEYS: Record<TextAlong, TerminalKey> = {
     middle: 'drawing.textMiddle',
     end: 'drawing.textEnd',
 };
-const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 export interface DrawingPropertiesProps {
     store: DrawingStore;
@@ -105,7 +95,6 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
     const t = props.t;
     const titleId = createUniqueId();
     const [levelsOpen, setLevelsOpen] = createSignal(false);
-    const [badHex, setBadHex] = createSignal(false);
     let el: HTMLDivElement | undefined;
 
     const drawing = () => view.objects.find((d) => d.id === props.drawingId);
@@ -113,14 +102,6 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
     /** Kiểu và chữ: tắt khi ô chưa sửa được hay hình khoá (khoá giữ hình dạng và kiểu, như BI). */
     const off = () => !ready() || drawing()?.locked === true;
     const set = (patch: DrawingPatch) => act.update(props.drawingId, patch);
-    // Màu đổi theo lối khác (ô màu, hoàn tác) hay bảng sang hình khác: hết báo sai.
-    createEffect(
-        on(
-            () => `${props.drawingId} ${drawing()?.style.color}`,
-            () => setBadHex(false),
-            { defer: true },
-        ),
-    );
 
     const opener = document.activeElement as HTMLElement | null;
     onMount(() => el?.focus());
@@ -202,45 +183,16 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
                         onStyle={(style) => set({ style })}
                     />
 
-                    <div class="props-row" role="group" aria-label={t('style.colour')}>
-                        <For each={PALETTE}>
-                            {(color) => (
-                                <button
-                                    type="button"
-                                    class="swatch small"
-                                    style={{ background: color }}
-                                    aria-label={t(colourName(color))}
-                                    aria-pressed={color === d().style.color}
-                                    disabled={off()}
-                                    onClick={() => set({ style: { color } })}
-                                />
-                            )}
-                        </For>
-                    </div>
-                    <label class="props-field">
-                        <span class="props-label">{t('style.hex')}</span>
-                        <input
-                            type="text"
-                            class="props-hex"
+                    {/* Dựng lại khi bảng sang hình khác: chữ hex sai của hình trước không ở lại. */}
+                    <Show when={props.drawingId} keyed>
+                        <ColourField
                             value={d().style.color}
-                            spellcheck={false}
-                            aria-invalid={badHex()}
+                            label={t('style.colour')}
                             disabled={off()}
-                            onChange={(e) => {
-                                const value = e.currentTarget.value.trim();
-                                setBadHex(!HEX.test(value));
-                                if (!HEX.test(value)) return;
-                                // Dạng của bảng màu (#RRGGBB hoa), để ô màu trùng sáng lên.
-                                const color = (
-                                    value.length === 4
-                                        ? `#${value.slice(1).replace(/./g, (c) => c + c)}`
-                                        : value
-                                ).toUpperCase();
-                                e.currentTarget.value = color;
-                                set({ style: { color } });
-                            }}
+                            onColour={(color) => set({ style: { color } })}
+                            t={t}
                         />
-                    </label>
+                    </Show>
 
                     <div class="props-row" role="group" aria-label={t('style.width')}>
                         <For each={d().kind === 'highlighter' ? HIGHLIGHTER_WIDTHS : WIDTHS}>

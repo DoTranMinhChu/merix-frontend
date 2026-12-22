@@ -22,6 +22,7 @@ import {
 import type { Locale } from '@core/i18n';
 import { terminalT, type TerminalKey } from '../i18n';
 import type { DrawingStore } from '../state/drawing';
+import type { SettingsChannel } from '../state/indicators';
 import type { NoticeStore } from '../state/notices';
 import { createQuoteStore, createWatchlistStore } from '../state/watchlists';
 import type { WorkspaceActions } from '../state/workspace';
@@ -42,6 +43,8 @@ export interface SidebarProps {
     storage: Storage | null;
     drawing: DrawingStore;
     notices: Pick<NoticeStore, 'push'>;
+    /** Hộp cài đặt chỉ báo của trang: bánh răng của cây đối tượng (task 9) mở qua đây (PF6). */
+    settings?: SettingsChannel;
 }
 
 // Cây đối tượng luôn nạp chậm: chunk riêng, tải lần đầu mở trang (ngân sách tải của `/chart`).
