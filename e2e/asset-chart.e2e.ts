@@ -77,6 +77,10 @@ test('indicator menu closes on Escape and outside click', async ({ page }) => {
 });
 
 test('asset page keeps its quick menu', async ({ page }) => {
+    const browserChunks: string[] = [];
+    page.on('request', (r) => {
+        if (r.url().includes('IndicatorBrowser')) browserChunks.push(r.url());
+    });
     await page.goto('/asset/FPT');
     await expect(page.locator('#candle-body canvas').first()).toBeVisible();
     const menu = page.locator('details.ctb-menu');
@@ -88,6 +92,14 @@ test('asset page keeps its quick menu', async ({ page }) => {
         () => JSON.parse(localStorage.getItem('merix.assetChart')!).quick as string[],
     );
     expect(quick).toContain('ma50');
+    // Phím mở trình duyệt chỉ báo của terminal: ở đây không được tải hay mở gì. Lần mở nhầm gọi
+    // `import()` ngay khi dựng, nên sau hai khung hình request đã đi.
+    await page.locator('#candle-body').click();
+    await page.keyboard.press('Alt+I');
+    await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    expect(browserChunks).toEqual([]);
     await expect(page.locator('.indicator-browser')).toHaveCount(0);
 });
 

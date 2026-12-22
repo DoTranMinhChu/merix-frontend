@@ -61,6 +61,12 @@ async function add(page: Page, ...queries: string[]) {
     await expect(browser(page)).toHaveCount(0);
 }
 
+/** Chờ trang yên (mọi trang nến, lớp chỉ báo tính lại) rồi mới xét lỗi console và lần ghi. */
+async function settled(page: Page) {
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(500);
+}
+
 function consoleErrors(page: Page): string[] {
     const errors: string[] = [];
     page.on('console', (m) => {
@@ -106,11 +112,16 @@ test('v1 workspace migrates without a write', async ({ page }) => {
 
 test('broken storage opens', async ({ page }) => {
     const errors = consoleErrors(page);
-    // Review Focus 1: kiểu sai, giá trị ngoài miền, `defId` lạ, id trùng, `__proto__`, hai Khối
-    // lượng, mục không phải đối tượng. Viết tay để `__proto__` là một khoá thật trong JSON.
-    await seed(
-        page,
-        `{"version":2,"layout":"single","slots":[{"symbol":"FPT","timeframe":"9Y","range":42,"indicators":[
+    const rowIds = () =>
+        cell(page)
+            .locator('.legend-row')
+            .evaluateAll((rows) => rows.map((r) => r.getAttribute('data-id')));
+    const raw = () => page.evaluate(() => localStorage.getItem('merix.workspace'));
+    const settle = () => settled(page);
+    // Review Focus 1: kiểu sai, giá trị ngoài miền, `defId` lạ, id trùng thật (cùng id, cùng
+    // `defId`), id không khớp `defId`, `__proto__`, hai Khối lượng, mục không phải đối tượng. Viết
+    // tay để `__proto__` là một khoá thật trong JSON.
+    const broken = `{"version":2,"layout":"single","slots":[{"symbol":"FPT","timeframe":"9Y","range":42,"indicators":[
             {"id":"vwap:a","defId":"vwap"},
             {"id":"sma:bad id","defId":"sma"},
             {"id":"ema:a","defId":"sma"},
@@ -121,23 +132,48 @@ test('broken storage opens', async ({ page }) => {
              "params":{"__proto__":5,"length":"x"},
              "plots":{"0":{"color":"red","width":9},"x":{"width":2}},
              "fills":{"0":{"opacity":2}}},
+            {"id":"sma:a","defId":"sma","hidden":true,"params":{"length":50}},
             {"id":"sma:a","defId":"ema"},
             {"__proto__":{"id":"ema:p","defId":"ema"},"id":"rsi:b","defId":"rsi",
              "params":{"length":-5},"levels":[{"value":1e400},{"value":"80"}]},
             {"id":"macd:c","defId":"macd","levels":"x","plots":[1,2]}
-        ]}]}`,
-    );
+        ]}]}`;
+    await seed(page, broken);
     await open(page);
     await expect(cell(page).locator('.legend-row')).toHaveCount(4);
-    expect(
-        await cell(page)
-            .locator('.legend-row')
-            .evaluateAll((rows) => rows.map((r) => r.getAttribute('data-id'))),
-    ).toEqual(expect.arrayContaining(['volume:a', 'sma:a', 'rsi:b', 'macd:c']));
-    // Tham số ngoài miền dùng mặc định của công thức.
+    // Id trùng: giữ cái đầu, đúng một dòng `sma:a`.
+    expect((await rowIds()).sort()).toEqual(['macd:c', 'rsi:b', 'sma:a', 'volume:a']);
+    // Tham số ngoài miền dùng mặc định của công thức; `"hidden":"yes"` không phải ẩn.
     await expect(row(page, 'SMA 20')).toHaveCount(1);
+    await expect(row(page, 'SMA 20')).not.toHaveClass(/is-hidden/);
     await expect(row(page, 'RSI 14')).toHaveCount(1);
+    await settle();
     expect(errors).toEqual([]);
+    // Đọc không ghi: kho giữ nguyên từng byte tới khi người dùng đổi gì đó.
+    expect(await raw()).toBe(broken);
+
+    // 50 chỉ báo trong một ô: đọc tối đa 12, không lỗi, không ghi.
+    const fifty = JSON.stringify({
+        version: 2,
+        layout: 'single',
+        slots: [
+            {
+                symbol: 'FPT',
+                indicators: Array.from({ length: 50 }, (_, n) => ({
+                    id: `ema:e${n}`,
+                    defId: 'ema',
+                })),
+            },
+        ],
+    });
+    await page.evaluate((value) => localStorage.setItem('merix.workspace', value), fifty);
+    await page.reload();
+    await expect(cell(page)).toHaveAttribute('data-ready', 'true');
+    await expect(cell(page).locator('.legend-row')).toHaveCount(12);
+    expect(await rowIds()).toEqual(Array.from({ length: 12 }, (_, n) => `ema:e${n}`));
+    await settle();
+    expect(errors).toEqual([]);
+    expect(await raw()).toBe(fifty);
 });
 
 test('settings change the length and the colour', async ({ page }) => {
@@ -289,17 +325,25 @@ test('the browser and the settings are lazy', async ({ page }) => {
 
 test('Alt+I stays out of text fields', async ({ page }) => {
     await open(page);
+    // Đối chứng trước: ngoài ô nhập chữ thì Alt+I mở hộp. Chunk nạp chậm đã về, nên một lần mở
+    // nhầm ở dưới sẽ hiện ngay, không chờ tải.
+    await cell(page).locator('.chart-host').focus();
+    await page.keyboard.press('Alt+I');
+    await expect(browser(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(browser(page)).toHaveCount(0);
     await page.locator('.top-bar .symbol-select').click();
     const input = page.locator('.symbol-popover').getByRole('combobox');
     await expect(input).toBeFocused();
     await page.keyboard.press('Alt+I');
-    await page.waitForTimeout(300);
+    // Sự kiện đến sau: phím gõ tiếp vào đúng ô (Alt+I đã xử lý xong), rồi hai khung hình để
+    // Solid kịp dựng hộp nếu có mở nhầm.
+    await page.keyboard.type('F');
+    await expect(input).toHaveValue(/F$/);
+    await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
     await expect(page.locator('.indicator-browser')).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    // Đối chứng: ngoài ô nhập chữ thì Alt+I mở hộp.
-    await cell(page).locator('.chart-host').focus();
-    await page.keyboard.press('Alt+I');
-    await expect(browser(page)).toBeVisible();
 });
 
 test('vpvr adds once', async ({ page }) => {
@@ -315,6 +359,7 @@ test('vpvr adds once', async ({ page }) => {
     await search.press('Escape');
     await expect(row(page, 'VPVR 24')).toHaveCount(1);
     expect((await ids(page)).filter((id) => id === 'vpvr')).toHaveLength(1);
+    await settled(page);
     expect(errors).toEqual([]);
 });
 

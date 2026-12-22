@@ -100,7 +100,12 @@ test('eight indicators keep the median frame under 16 ms', async ({ page }) => {
     let lastPage = false;
     page.on('response', async (res) => {
         if (!res.url().includes('kind=bars') || !res.ok()) return;
-        const body = (await res.json()) as { bars: unknown[]; nextBefore: string | null };
+        // Thân không đọc được (trang đóng giữa chừng): bỏ qua; thiếu nến thì khẳng định ≥ 4.500 hỏng.
+        const body = (await res.json().catch(() => null)) as {
+            bars: unknown[];
+            nextBefore: string | null;
+        } | null;
+        if (body === null) return;
         bars += body.bars.length;
         if (body.nextBefore === null) lastPage = true;
     });
