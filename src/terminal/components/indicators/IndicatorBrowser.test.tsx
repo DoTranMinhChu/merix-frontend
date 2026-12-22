@@ -59,7 +59,7 @@ function setup(options: Options = {}) {
             closeOnAdd={options.closeOnAdd}
         />
     ));
-    return { storage, notices, onClose, onAdd, list };
+    return { storage, notices, onClose, onAdd, list, setList };
 }
 
 const input = () => screen.getByRole('combobox') as HTMLInputElement;
@@ -276,5 +276,125 @@ describe('IndicatorBrowser', () => {
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(document.querySelector('.indicator-browser.panel')).toBeTruthy();
         expect(labels()).toHaveLength(30);
+    });
+
+    it('panel variant leaves focus where it was', () => {
+        const outside = document.createElement('button');
+        document.body.append(outside);
+        outside.focus();
+        setup({ variant: 'panel' });
+        expect(document.activeElement).toBe(outside);
+        // Tiêu đề chỉ cho trình đọc: thanh ngăn kéo đã ghi tên trang.
+        expect(document.querySelector('.indicator-browser h2')?.className).toBe('sr-only');
+        outside.remove();
+    });
+
+    it('Escape in the panel keeps the list and gives the keyboard back', () => {
+        const { onClose } = setup({ variant: 'panel' });
+        input().focus();
+        fireEvent.keyDown(input(), { key: 'Escape' });
+        expect(onClose).toHaveBeenCalledOnce();
+        expect(screen.getByRole('listbox').hidden).toBe(false);
+        expect(labels()).toHaveLength(30);
+        expect(document.activeElement).not.toBe(input());
+    });
+
+    it('ticks and count follow what the chart has now', () => {
+        const { setList } = setup({ variant: 'panel' });
+        choose('RSI');
+        choose('MACD');
+        expect(document.querySelector('.indicator-browser-count')?.textContent).toBe('Đã thêm 2');
+        // Gỡ RSI ở chú giải: dấu và số đếm theo.
+        setList((list) => list.filter((each) => each.defId !== 'rsi'));
+        expect(option('RSI').textContent).not.toContain('✓ Đã thêm');
+        expect(option('MACD').textContent).toContain('✓ Đã thêm');
+        expect(document.querySelector('.indicator-browser-count')?.textContent).toBe('Đã thêm 1');
+        // Sang ô khác: danh sách của ô đó, không còn dấu nào.
+        setList([{ id: 'macd:other', defId: 'macd' }]);
+        expect(option('MACD').textContent).not.toContain('✓ Đã thêm');
+        expect(document.querySelector('.indicator-browser-count')).toBeNull();
+    });
+
+    it('stars and recents stay in step between two browsers', () => {
+        const storage = memoryStorage();
+        const browser = (variant: 'dialog' | 'panel') => (
+            <IndicatorBrowser
+                variant={variant}
+                indicators={[]}
+                onAdd={(defId) => addInstance([], defId)}
+                onClose={() => {}}
+                storage={storage}
+                notices={{ push: () => 1 }}
+                t={terminalT('vi')}
+                locale="vi"
+            />
+        );
+        render(() => (
+            <>
+                {browser('panel')}
+                {browser('dialog')}
+            </>
+        ));
+        const dialog = screen.getByRole('dialog');
+        const panel = document.querySelector<HTMLElement>('.indicator-browser.panel')!;
+        const star = (root: HTMLElement) =>
+            root.querySelector<HTMLElement>('[aria-label$=" MACD"].search-star')!;
+        fireEvent.click(star(dialog));
+        expect(star(panel).getAttribute('aria-pressed')).toBe('true');
+        const rsi = [...dialog.querySelectorAll<HTMLElement>('[role=option]')].find(
+            (row) => row.querySelector('.search-label')?.textContent === 'RSI',
+        )!;
+        fireEvent.click(rsi);
+        fireEvent.click(panel.querySelector<HTMLElement>('[role=tab]:nth-child(3)')!);
+        expect(
+            [...panel.querySelectorAll('.search-label')].map((each) => each.textContent),
+        ).toEqual(['RSI']);
+    });
+
+    it('tabs: one Tab stop, arrows move, a click keeps focus in the search', () => {
+        setup();
+        const tabs = screen.getAllByRole('tab');
+        expect(tabs.map((each) => each.getAttribute('tabindex'))).toEqual([
+            '0',
+            '-1',
+            '-1',
+            '-1',
+            '-1',
+            '-1',
+            '-1',
+        ]);
+        const panelId = tabs[0]!.getAttribute('aria-controls')!;
+        expect(document.getElementById(panelId)?.getAttribute('role')).toBe('tabpanel');
+        expect(document.getElementById(panelId)?.getAttribute('aria-labelledby')).toBe(tabs[0]!.id);
+
+        // Bấm chuột: không lấy tiêu điểm (mousedown bị chặn), ô tìm vẫn giữ.
+        expect(fireEvent.mouseDown(tabs[3]!)).toBe(false);
+        fireEvent.click(tabs[3]!);
+        expect(tabs[3]!.getAttribute('aria-selected')).toBe('true');
+
+        tabs[3]!.focus();
+        fireEvent.keyDown(tabs[3]!, { key: 'ArrowRight' });
+        expect(tabs[4]!.getAttribute('aria-selected')).toBe('true');
+        expect(tabs[4]!.getAttribute('tabindex')).toBe('0');
+        expect(document.activeElement).toBe(tabs[4]);
+        fireEvent.keyDown(tabs[4]!, { key: 'ArrowLeft' });
+        fireEvent.keyDown(tabs[3]!, { key: 'ArrowLeft' });
+        fireEvent.keyDown(tabs[2]!, { key: 'ArrowLeft' });
+        fireEvent.keyDown(tabs[1]!, { key: 'ArrowLeft' });
+        fireEvent.keyDown(tabs[0]!, { key: 'ArrowLeft' });
+        // Vòng về thẻ cuối.
+        expect(document.activeElement).toBe(tabs[6]);
+    });
+
+    it('Tab stays inside the dialog', () => {
+        setup();
+        const selected = screen.getByRole('tab', { name: 'Tất cả' });
+        expect(document.activeElement).toBe(input());
+        expect(fireEvent.keyDown(input(), { key: 'Tab' })).toBe(false);
+        expect(document.activeElement).toBe(selected);
+        expect(fireEvent.keyDown(selected, { key: 'Tab', shiftKey: true })).toBe(false);
+        expect(document.activeElement).toBe(input());
+        // Giữa hai điểm dừng thì để trình duyệt tự đi.
+        expect(fireEvent.keyDown(input(), { key: 'Tab', shiftKey: true })).toBe(true);
     });
 });

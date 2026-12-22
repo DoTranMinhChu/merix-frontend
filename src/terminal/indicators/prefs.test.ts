@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
     FAVOURITE_INDICATORS_KEY,
     loadFavouriteIndicators,
@@ -29,6 +29,11 @@ const blocked = (): Storage => ({
     setItem: () => {
         throw new Error('QuotaExceededError');
     },
+});
+
+// Danh sách nhớ trong phiên khi không có kho là của cả module: mỗi ca bắt đầu từ rỗng.
+beforeEach(() => {
+    for (const id of loadFavouriteIndicators(null)) toggleFavouriteIndicator(id, null);
 });
 
 describe('indicator favourites', () => {
@@ -70,7 +75,6 @@ describe('indicator favourites', () => {
         // Không có kho: vẫn nhớ trong phiên.
         expect(toggleFavouriteIndicator('ema', null)).toEqual(['ema']);
         expect(loadFavouriteIndicators(null)).toEqual(['ema']);
-        toggleFavouriteIndicator('ema', null);
     });
 });
 

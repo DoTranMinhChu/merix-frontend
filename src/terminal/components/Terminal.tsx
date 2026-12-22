@@ -85,6 +85,8 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     };
     // Phím tắt vẽ và Alt+I cho cả trang; ô nhập chữ và bộ gõ giữ phím của chúng (`drawings/keys`).
     const onKey = (e: KeyboardEvent) => {
+        // Hộp chỉ báo là hộp modal: phím tắt không tới biểu đồ khuất sau nền tối.
+        if (browser()) return;
         if (isIndicatorShortcut(e)) {
             e.preventDefault();
             openBrowser(document.activeElement as HTMLElement | null);

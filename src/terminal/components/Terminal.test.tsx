@@ -513,6 +513,32 @@ describe('Terminal indicators', () => {
         );
         expect(await screen.findByRole('dialog', { name: 'Chỉ báo' })).toBeTruthy();
     });
+
+    it('while the browser is open, page shortcuts do not reach the chart behind it', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const d = cells[0]!.drawings;
+        d.edit(line('d-1'));
+        const undo = vi.spyOn(d, 'undo');
+        const opener = topBarButton();
+        opener.focus();
+        fireEvent.click(opener);
+        const dialog = await screen.findByRole('dialog', { name: 'Chỉ báo' });
+        const allTab = within(dialog).getByRole('tab', { name: 'Tất cả' });
+        allTab.focus();
+
+        fireEvent.keyDown(allTab, { key: 'z', code: 'KeyZ', ctrlKey: true });
+        fireEvent.keyDown(allTab, { key: 't', code: 'KeyT', altKey: true });
+        // Alt+I lần nữa không đổi chỗ để trả tiêu điểm.
+        fireEvent.keyDown(allTab, { key: 'i', code: 'KeyI', altKey: true });
+        expect(undo).not.toHaveBeenCalled();
+        expect(d.all()).toHaveLength(1);
+        expect(d.active()).not.toBe('trendline');
+
+        fireEvent.keyDown(allTab, { key: 'Escape' });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(document.activeElement).toBe(opener);
+    });
 });
 
 describe('ChartGrid', () => {

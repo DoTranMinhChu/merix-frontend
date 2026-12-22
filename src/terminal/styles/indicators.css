@@ -42,8 +42,12 @@
     padding: 8px;
 }
 
+.indicator-tabpanel,
 .indicator-browser .search-picker {
+    display: flex;
     flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
 }
 
 .indicator-browser .search-options {

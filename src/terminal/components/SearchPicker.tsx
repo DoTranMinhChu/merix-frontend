@@ -1,6 +1,6 @@
 /**
  * Ô tìm có danh sách chọn bằng bàn phím. Dựa trên broker_intelligence `components/SearchPicker.tsx`
- * (`750b1eb`); đã sửa: viết lại bằng Solid, bỏ `initialQuery`, `filter`, `autoFocus`, cột phụ
+ * (`750b1eb`); đã sửa: viết lại bằng Solid, bỏ `initialQuery`, `filter`, cột phụ
  * (`detail`, `meta`, `keys`, `mark`) thay bằng `renderItem`. Có `onQuery` thì người gọi tự lọc
  * (tìm ở máy chủ) và danh sách hiện nguyên như được đưa; không có thì lọc theo `label`.
  *
@@ -22,8 +22,11 @@ import {
 export interface SearchPickerProps<T extends { id: string; label: string }> {
     items: readonly T[];
     onChoose(item: T): void;
-    onClose(): void;
+    /** Esc. Trả `false` thì danh sách vẫn mở (bảng nằm cố định, không có gì để đóng). */
+    onClose(): void | false;
     label: string;
+    /** Mặc định `true`; `false` cho bảng ở thanh bên: mở trang không lấy tiêu điểm (bàn phím ảo). */
+    autoFocus?: boolean;
     placeholder: string;
     /** Chữ khi danh sách trống; người gọi chọn theo ngữ cảnh (chưa gõ, không khớp, lỗi). */
     emptyText: string;
@@ -66,7 +69,9 @@ export function SearchPicker<T extends { id: string; label: string }>(
         document.getElementById(optionId(highlighted()))?.scrollIntoView?.({ block: 'nearest' });
     });
 
-    onMount(() => input?.focus());
+    onMount(() => {
+        if (props.autoFocus !== false) input?.focus();
+    });
     onCleanup(() => {
         const active = document.activeElement;
         if (active === null || active === document.body || root?.contains(active) === true)
@@ -98,8 +103,7 @@ export function SearchPicker<T extends { id: string; label: string }>(
             // Esc đóng ô tìm thôi, không tới ngăn kéo hay menu đang chứa nó.
             event.preventDefault();
             event.stopPropagation();
-            setOpen(false);
-            props.onClose();
+            if (props.onClose() !== false) setOpen(false);
         }
     };
 

@@ -49,6 +49,10 @@ function fold(text: string): string {
         .replace(/\u0111/g, 'd');
 }
 
+// Ưa thích, gần đây vừa đổi: mọi trình duyệt đang mở (hộp thoại và bảng thanh bên) đọc lại kho.
+const [prefsVersion, setPrefsVersion] = createSignal(0);
+const prefsChanged = () => setPrefsVersion((n) => n + 1);
+
 export interface IndicatorBrowserProps {
     variant: 'dialog' | 'panel';
     /** Chỉ báo của ô đang chọn. */
@@ -66,12 +70,25 @@ export interface IndicatorBrowserProps {
 export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
     const t = (...args: Parameters<TerminalT>) => props.t(...args);
     const titleId = createUniqueId();
+    const tabId = (each: Tab) => `${titleId}-tab-${each}`;
+    const panelId = `${titleId}-panel`;
     const [tab, setTab] = createSignal<Tab>('all');
     const [query, setQuery] = createSignal('');
-    const [favourites, setFavourites] = createSignal(loadFavouriteIndicators(props.storage));
-    const [recents, setRecents] = createSignal(loadRecentIndicators(props.storage));
-    // Mọi lần thêm được, theo thứ tự: RSI hai lần là hai RSI trên biểu đồ.
-    const [added, setAdded] = createSignal<readonly BuiltinId[]>([]);
+    const favourites = createMemo(() => {
+        prefsVersion();
+        return loadFavouriteIndicators(props.storage);
+    });
+    const recents = createMemo(() => {
+        prefsVersion();
+        return loadRecentIndicators(props.storage);
+    });
+    // Phiên bản đã thêm từ trình duyệt này. Dấu và số đếm chỉ tính những cái còn trên biểu đồ đang
+    // chọn: đổi ô hay gỡ ở chú giải thì dấu mất theo.
+    const [added, setAdded] = createSignal<readonly IndicatorInstance[]>([]);
+    const addedHere = createMemo(() => {
+        const present = new Set(props.indicators.map((each) => each.id));
+        return added().filter((each) => present.has(each.id));
+    });
 
     const rows = createMemo(() =>
         BUILTINS.map((def): Row => ({
@@ -106,7 +123,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
             : t('indicators.none');
 
     const mark = (row: Row): string | null => {
-        if (added().includes(row.id)) return t('indicators.addedMark');
+        if (addedHere().some((each) => each.defId === row.id)) return t('indicators.addedMark');
         // Khối lượng, VPVR chỉ một mỗi biểu đồ: đã có thì nói luôn trên dòng.
         if (ONE_PER_CHART.includes(row.id) && props.indicators.some((i) => i.defId === row.id))
             return t('indicators.added');
@@ -116,8 +133,9 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
     const choose = (row: Row) => {
         const outcome = props.onAdd(row.id);
         if (outcome.ok) {
-            setRecents(pushRecentIndicator(row.id, props.storage));
-            setAdded((current) => [...current, row.id]);
+            pushRecentIndicator(row.id, props.storage);
+            prefsChanged();
+            setAdded((current) => [...current, outcome.added]);
             if (props.closeOnAdd) props.onClose();
         } else if (outcome.reason === 'limit') {
             props.notices.push('indicators.limit', { max: MAX_INDICATORS });
@@ -125,14 +143,29 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
             props.notices.push('indicators.once', { name: row.label });
         }
     };
-    const toggleStar = (row: Row) => setFavourites(toggleFavouriteIndicator(row.id, props.storage));
-
-    // Esc ở thẻ hay nút sao; Esc trong ô tìm do `SearchPicker` xử lý và không nổi lên tới đây.
-    const onKeyDown = (event: KeyboardEvent) => {
-        if (event.key !== 'Escape' || event.defaultPrevented) return;
-        event.preventDefault();
-        props.onClose();
+    const toggleStar = (row: Row) => {
+        toggleFavouriteIndicator(row.id, props.storage);
+        prefsChanged();
     };
+
+    // Esc trong ô tìm. Bảng thanh bên không có gì để thu: danh sách vẫn hiện, bàn phím trả về trang
+    // (phím tắt) trước khi ngăn kéo (nếu có) đóng và đưa tiêu điểm về nút đã mở nó.
+    const onSearchEscape = () => {
+        if (props.variant === 'dialog') return props.onClose();
+        (document.activeElement as HTMLElement | null)?.blur();
+        props.onClose();
+        return false as const;
+    };
+    // Mũi tên trái, phải đi giữa các thẻ (một điểm dừng Tab cho cả hàng).
+    const onTabKey = (event: KeyboardEvent) => {
+        const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+        if (step === 0) return;
+        event.preventDefault();
+        const next = TABS[(TABS.indexOf(tab()) + step + TABS.length) % TABS.length]!;
+        setTab(next);
+        document.getElementById(tabId(next))?.focus();
+    };
+
     if (props.variant === 'dialog') {
         // Tiêu điểm đang ở trong hộp (thẻ, nút sao) khi đóng: về chỗ đã mở hộp.
         const opener = document.activeElement as HTMLElement | null;
@@ -142,6 +175,22 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
             if (active === null || active === document.body || box?.contains(active) === true)
                 opener?.focus();
         });
+        // Esc ở thẻ hay nút sao (Esc trong ô tìm không nổi lên tới đây); Tab đi vòng trong hộp.
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.defaultPrevented) return;
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                props.onClose();
+            } else if (event.key === 'Tab' && box) {
+                const stops = [
+                    ...box.querySelectorAll<HTMLElement>('[role="tab"][tabindex="0"], input'),
+                ];
+                const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+                if (document.activeElement !== edge) return;
+                event.preventDefault();
+                (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
+            }
+        };
         return (
             <>
                 <div class="indicator-backdrop" onClick={() => props.onClose()} />
@@ -159,7 +208,15 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         );
     }
     return (
-        <section class="indicator-browser panel" aria-labelledby={titleId} onKeyDown={onKeyDown}>
+        <section
+            class="indicator-browser panel"
+            aria-labelledby={titleId}
+            onKeyDown={(event) => {
+                if (event.key !== 'Escape' || event.defaultPrevented) return;
+                event.preventDefault();
+                props.onClose();
+            }}
+        >
             {body()}
         </section>
     );
@@ -168,23 +225,37 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         return (
             <>
                 <header class="indicator-browser-head">
-                    <h2 id={titleId} class="indicator-browser-title">
+                    {/* Thanh bên đã có tên trang (thanh ngăn kéo): ở bảng, tiêu đề chỉ cho trình đọc. */}
+                    <h2
+                        id={titleId}
+                        class={props.variant === 'panel' ? 'sr-only' : 'indicator-browser-title'}
+                    >
                         {t('indicators.title')}
                     </h2>
-                    <Show when={added().length > 0}>
+                    <Show when={addedHere().length > 0}>
                         <span class="indicator-browser-count" role="status">
-                            {t('indicators.addedCount', { count: added().length })}
+                            {t('indicators.addedCount', { count: addedHere().length })}
                         </span>
                     </Show>
                 </header>
-                <div class="indicator-tabs" role="tablist" aria-label={t('indicators.title')}>
+                <div
+                    class="indicator-tabs"
+                    role="tablist"
+                    aria-label={t('indicators.title')}
+                    onKeyDown={onTabKey}
+                >
                     <For each={TABS}>
                         {(each) => (
                             <button
                                 type="button"
                                 role="tab"
+                                id={tabId(each)}
                                 class="indicator-tab"
                                 aria-selected={tab() === each}
+                                aria-controls={panelId}
+                                tabIndex={tab() === each ? 0 : -1}
+                                // Bấm chuột không lấy tiêu điểm của ô tìm: gõ tiếp vẫn lọc.
+                                onMouseDown={(event) => event.preventDefault()}
                                 onClick={() => setTab(each)}
                             >
                                 {t(`indicators.tab.${each}`)}
@@ -192,45 +263,55 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                         )}
                     </For>
                 </div>
-                <SearchPicker
-                    items={items()}
-                    label={t('indicators.search')}
-                    placeholder={t('indicators.search')}
-                    emptyText={emptyText()}
-                    onQuery={setQuery}
-                    onChoose={choose}
-                    onClose={() => props.onClose()}
-                    onAction={toggleStar}
-                    renderItem={(row) => (
-                        <>
-                            <span class="search-label">{row.label}</span>
-                            <span class="search-name">{row.name}</span>
-                            <span class="search-meta">{t(`indicators.tab.${row.category}`)}</span>
-                            <span class="search-mark">{mark(row)}</span>
-                        </>
-                    )}
-                    renderAction={(row) => {
-                        const on = () => favourites().includes(row.id);
-                        const label = () =>
-                            t(on() ? 'indicators.unfavourite' : 'indicators.favourite');
-                        return (
-                            <button
-                                type="button"
-                                // Bàn phím dùng Shift+Enter trên ô tìm; Tab không dừng ở từng sao.
-                                tabIndex={-1}
-                                class="search-star"
-                                classList={{ on: on() }}
-                                aria-pressed={on()}
-                                aria-label={`${label()} ${row.label}`}
-                                title={label()}
-                                onMouseDown={(event) => event.preventDefault()}
-                                onClick={() => toggleStar(row)}
-                            >
-                                <Icon name="star" />
-                            </button>
-                        );
-                    }}
-                />
+                <div
+                    id={panelId}
+                    class="indicator-tabpanel"
+                    role="tabpanel"
+                    aria-labelledby={tabId(tab())}
+                >
+                    <SearchPicker
+                        items={items()}
+                        label={t('indicators.search')}
+                        placeholder={t('indicators.search')}
+                        emptyText={emptyText()}
+                        autoFocus={props.variant === 'dialog'}
+                        onQuery={setQuery}
+                        onChoose={choose}
+                        onClose={onSearchEscape}
+                        onAction={toggleStar}
+                        renderItem={(row) => (
+                            <>
+                                <span class="search-label">{row.label}</span>
+                                <span class="search-name">{row.name}</span>
+                                <span class="search-meta">
+                                    {t(`indicators.tab.${row.category}`)}
+                                </span>
+                                <span class="search-mark">{mark(row)}</span>
+                            </>
+                        )}
+                        renderAction={(row) => {
+                            const on = () => favourites().includes(row.id);
+                            const label = () =>
+                                t(on() ? 'indicators.unfavourite' : 'indicators.favourite');
+                            return (
+                                <button
+                                    type="button"
+                                    // Bàn phím dùng Shift+Enter trên ô tìm; Tab không dừng ở từng sao.
+                                    tabIndex={-1}
+                                    class="search-star"
+                                    classList={{ on: on() }}
+                                    aria-pressed={on()}
+                                    aria-label={`${label()} ${row.label}`}
+                                    title={label()}
+                                    onMouseDown={(event) => event.preventDefault()}
+                                    onClick={() => toggleStar(row)}
+                                >
+                                    <Icon name="star" />
+                                </button>
+                            );
+                        }}
+                    />
+                </div>
             </>
         );
     }
