@@ -6,9 +6,31 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createChart, type Bar, type IChart, type LinePoint } from '@merix/chart';
 import { sessionTime } from '@merix/market';
+import type { RunOutcome } from '@merix/formula';
 import type { IndicatorInstance } from './instance';
 import { createIndicatorLayer, paneIdOf } from './layer';
 import type { BuiltinId } from './registry';
+
+// Bọc `run` để một test giả lỗi lúc chạy (như vượt ngân sách); mặc định vẫn chạy thật.
+const failing = vi.hoisted(() => ({ on: false }));
+vi.mock('@merix/formula', async (importOriginal) => {
+    const real = await importOriginal<typeof import('@merix/formula')>();
+    return {
+        ...real,
+        run: (...args: Parameters<typeof real.run>): RunOutcome => {
+            const out = real.run(...args);
+            if (!failing.on) return out;
+            const error = {
+                code: 'E_TEST',
+                severity: 'error',
+                message: 'budget',
+                start: { line: 1, column: 1 },
+                end: { line: 1, column: 2 },
+            } as RunOutcome['diagnostics'][number];
+            return { ...out, diagnostics: [error] };
+        },
+    };
+});
 
 const DAY = 86_400_000;
 
@@ -256,6 +278,62 @@ describe('createIndicatorLayer', () => {
         layer.set([of('sma'), { ...rsi, height: 0.35 }]);
         vi.advanceTimersByTime(1000);
         expect(heard).toHaveBeenCalledOnce();
+    });
+
+    it('a set right after a drag does not swallow the height report', () => {
+        vi.useFakeTimers();
+        const { chart } = makeChart();
+        const layer = createIndicatorLayer(chart);
+        const heard = vi.fn();
+        layer.onHeights(heard);
+        const list = [of('sma'), of('rsi', { height: 0.25 })];
+        const pane = paneIdOf('rsi:t');
+        layer.set(list);
+
+        for (let step = 1; step <= 10; step += 1) {
+            chart.setPaneHeights({ [pane]: 0.25 + step * 0.01 });
+            vi.advanceTimersByTime(50);
+        }
+        vi.advanceTimersByTime(100);
+        layer.set(list.map((inst) => ({ ...inst })));
+        vi.advanceTimersByTime(250);
+        expect(heard).toHaveBeenCalledOnce();
+        expect(heard.mock.calls[0]![0]).toEqual({ 'rsi:t': 0.35 });
+    });
+
+    it('rebuilding a visible volume keeps volume MA drawn in its pane', () => {
+        const { chart, draw } = makeChart();
+        const layer = createIndicatorLayer(chart);
+        const volume = of('volume');
+        const volumeMa = of('volumeMa');
+        layer.set([volume, volumeMa]);
+        const drawn = draw();
+
+        layer.set([{ ...volume, params: { x: 1 } }, volumeMa]);
+        expect(paneIds(chart)).toEqual(['main', 'volume']);
+        expect(draw()).toEqual(drawn);
+    });
+
+    it('an instance that fails when built recovers on recompute', () => {
+        const healthy = makeChart();
+        createIndicatorLayer(healthy.chart).set([of('rsi')]);
+        const expected = healthy.draw();
+
+        const { chart, draw } = makeChart();
+        const layer = createIndicatorLayer(chart);
+        failing.on = true;
+        try {
+            layer.set([of('rsi')]);
+        } finally {
+            failing.on = false;
+        }
+        expect(layer.valuesAt(100)[0]).toMatchObject({ error: true, values: [] });
+        expect(paneIds(chart)).toEqual(['main', paneIdOf('rsi:t')]);
+
+        layer.recompute();
+        expect(layer.valuesAt(100)[0]!.error).toBe(false);
+        expect(layer.valuesAt(100)[0]!.values[0]!.value).not.toBeNull();
+        expect(draw()).toEqual(expected);
     });
 
     it('recompute after older bars arrive keeps the newest value', () => {

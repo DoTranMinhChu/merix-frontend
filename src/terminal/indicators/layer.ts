@@ -45,9 +45,9 @@ interface Built {
     readonly pane: string;
     /** Khung do phiên bản này tạo, gỡ cùng nó. */
     readonly ownPane: string | null;
-    readonly plots: readonly ILineSeries[];
-    readonly levels: readonly ILineSeries[];
-    readonly fills: readonly ILineSeries[];
+    plots: readonly ILineSeries[];
+    levels: readonly ILineSeries[];
+    fills: readonly ILineSeries[];
     /** `null`: không chạy công thức (ẩn, Khối lượng, VPVR). */
     resolved: Resolved | null;
     height: number | undefined;
@@ -96,11 +96,6 @@ function shifted(
 function draw(entry: Built, count: number): void {
     const resolved = entry.resolved;
     if (resolved === null) return;
-    if (resolved.error) {
-        for (const series of [...entry.plots, ...entry.levels]) series.setPoints([]);
-        for (const series of entry.fills) series.setBand([], [], 0);
-        return;
-    }
     resolved.plots.forEach((plot, i) =>
         entry.plots[i]?.setPoints(
             plot.hidden ? [] : shifted(plot.values, plot.offset, plot.colors),
@@ -149,47 +144,52 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
         }
         const ownPane = pane === paneIdOf(inst.id) ? pane : null;
         if (ownPane !== null) chart.addPane(ownPane);
-        const resolved = resolveInstance(inst, bars);
+        const entry: Built = { ...empty, ownPane, height: undefined };
+        addSeries(entry, resolveInstance(inst, bars));
+        draw(entry, bars.length);
+        return entry;
+    }
+
+    /** Dựng series theo kết quả tính, trong khung đã có của phiên bản. */
+    function addSeries(entry: Built, resolved: Resolved): void {
+        const { inst, pane } = entry;
         // Chỉ báo dao động trong khung giá đọc thang riêng ẩn, không ép nến theo 0–100 (PF9).
         const oscillator = pane === MAIN && placementOf({ ...inst, pane: undefined }) === 'own';
         const where = {
             paneId: pane,
             ...(oscillator ? { ownScale: { group: inst.id, side: 'overlay' as const } } : {}),
         };
-        const entry: Built = {
-            ...empty,
-            ownPane,
-            resolved,
-            height: undefined,
-            plots: resolved.plots.map((plot) =>
-                chart.addLineSeries({
-                    ...where,
-                    shape: plot.shape,
-                    style: {
-                        color: plot.color,
-                        ...(plot.width === null ? {} : { lineWidth: plot.width }),
-                    },
-                }),
-            ),
-            levels: resolved.levels.map((level) => {
-                const line = chart.addLineSeries({
-                    ...where,
-                    style: { color: level.color, lineWidth: 1, dash: level.dash },
-                });
-                // Mức đọc trên trục, bằng màu của nó, như broker_intelligence.
-                line.setAxisLabel('level');
-                return line;
+        entry.resolved = resolved;
+        entry.plots = resolved.plots.map((plot) =>
+            chart.addLineSeries({
+                ...where,
+                shape: plot.shape,
+                style: {
+                    color: plot.color,
+                    ...(plot.width === null ? {} : { lineWidth: plot.width }),
+                },
             }),
-            fills: resolved.fills.map((fill) =>
-                chart.addLineSeries({ ...where, style: { color: fill.color, lineWidth: 1 } }),
-            ),
-        };
-        draw(entry, bars.length);
-        return entry;
+        );
+        entry.levels = resolved.levels.map((level) => {
+            const line = chart.addLineSeries({
+                ...where,
+                style: { color: level.color, lineWidth: 1, dash: level.dash },
+            });
+            // Mức đọc trên trục, bằng màu của nó, như broker_intelligence.
+            line.setAxisLabel('level');
+            return line;
+        });
+        entry.fills = resolved.fills.map((fill) =>
+            chart.addLineSeries({ ...where, style: { color: fill.color, lineWidth: 1 } }),
+        );
+    }
+
+    function removeSeries(entry: Built): void {
+        for (const series of [...entry.plots, ...entry.levels, ...entry.fills]) series.remove();
     }
 
     function teardown(entry: Built): void {
-        for (const series of [...entry.plots, ...entry.levels, ...entry.fills]) series.remove();
+        removeSeries(entry);
         if (entry.ownPane !== null) chart.removePane(entry.ownPane);
     }
 
@@ -223,14 +223,20 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
 
     function set(list: readonly IndicatorInstance[]): void {
         applying = true;
+        /** Khung `set` này tạo hoặc đặt chiều cao: chỉ chúng được cập nhật tỉ lệ đã biết. */
+        const touched: string[] = [];
         try {
-            const volumeShown = list.some((inst) => inst.defId === 'volume' && !inst.hidden);
+            const volume = list.find((inst) => inst.defId === 'volume' && !inst.hidden);
+            const signed = (inst: IndicatorInstance | undefined) =>
+                inst && { ...inst, height: undefined };
             const wanted = new Map(
                 list.map((inst) => {
-                    const pane = paneOf(inst, volumeShown);
+                    const pane = paneOf(inst, volume !== undefined);
+                    // Gỡ khung khối lượng là gỡ mọi đường trong đó: Vol MA dựng lại theo Khối lượng.
+                    const host = pane === VOLUME && inst !== volume ? signed(volume) : null;
                     return [
                         inst.id,
-                        { inst, pane, key: JSON.stringify([pane, { ...inst, height: undefined }]) },
+                        { inst, pane, key: JSON.stringify([pane, signed(inst), host]) },
                     ];
                 }),
             );
@@ -253,6 +259,7 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
                 if (entry === undefined) {
                     entry = build(inst, pane, key, bars);
                     built.set(inst.id, entry);
+                    if (entry.ownPane !== null) touched.push(entry.ownPane);
                 }
                 entry.inst = inst;
                 if (entry.ownPane !== null && (fresh || entry.height !== inst.height)) {
@@ -263,6 +270,7 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
                 entry.height = inst.height;
             }
             if (Object.keys(heights).length > 0) chart.setPaneHeights(heights);
+            touched.push(...Object.keys(heights));
 
             // Khung con xếp theo thứ tự danh sách, ngay dưới khung giá.
             list.flatMap((inst) => built.get(inst.id)?.ownPane ?? []).forEach((id, at) => {
@@ -281,7 +289,9 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
             current = list;
         } finally {
             applying = false;
-            known = chart.paneHeights();
+            // Khung khác giữ tỉ lệ đã biết: một lần kéo đang chờ báo vẫn được báo.
+            const now = chart.paneHeights();
+            for (const pane of touched) if (now[pane] !== undefined) known[pane] = now[pane];
         }
     }
 
@@ -289,7 +299,18 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
         const bars = chart.bars();
         for (const entry of built.values()) {
             if (entry.resolved === null) continue;
-            entry.resolved = resolveInstance(entry.inst, bars);
+            const resolved = resolveInstance(entry.inst, bars);
+            entry.resolved = resolved;
+            // Lỗi cho kết quả rỗng: số series đổi khi vào hay ra khỏi lỗi, nên dựng lại series
+            // (giữ khung) thì phiên bản lỗi lúc dựng vẫn hồi lại.
+            if (
+                resolved.plots.length !== entry.plots.length ||
+                resolved.levels.length !== entry.levels.length ||
+                resolved.fills.length !== entry.fills.length
+            ) {
+                removeSeries(entry);
+                addSeries(entry, resolved);
+            }
             draw(entry, bars.length);
         }
     }
