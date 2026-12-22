@@ -1,0 +1,220 @@
+// Dựa trên broker_intelligence `frontend/src/workspace/storage.ts` (`IndicatorOverride`,
+// `readOverrides`, `readStyle`) và `frontend/src/indicators/instance.ts` (`newInstance`) (`750b1eb`);
+// đã sửa: một `IndicatorInstance` phẳng thay cặp id và override, bỏ `bindings`, `scale`,
+// `precision`, `name`, `period`, `color` cũ và kiểu vẽ; thêm giới hạn 12 phiên bản mỗi ô và một
+// Khối lượng, một VPVR mỗi ô.
+// Đọc kho không biên dịch công thức: tham số chỉ được kiểm kiểu thô ở đây, còn có hợp khai báo
+// `input` hay không thì `effectiveParams` (resolve.ts) quyết khi tính.
+import { isBuiltinId, type BuiltinId } from './registry';
+
+export interface PlotStyle {
+    readonly color?: string;
+    /** Số nguyên 1–4. */
+    readonly width?: number;
+    readonly hidden?: true;
+}
+export interface LevelStyle {
+    readonly value: number;
+    readonly color?: string;
+    readonly dash?: 'dashed' | 'dotted';
+    readonly hidden?: true;
+}
+export interface FillStyle {
+    readonly color?: string;
+    /** 0–1. */
+    readonly opacity?: number;
+}
+
+/** Một chỉ báo trên một ô. Chỉ lưu phần người dùng đổi; trường thiếu theo công thức. */
+export interface IndicatorInstance {
+    /** `${defId}:${hậu tố}`, hậu tố /^[A-Za-z0-9-]{1,40}$/ (uuid khi thêm mới). */
+    readonly id: string;
+    readonly defId: BuiltinId;
+    /** Theo tên `input` của công thức. */
+    readonly params?: Readonly<Record<string, number | boolean | string>>;
+    readonly hidden?: true;
+    /** Người dùng chuyển; thiếu là theo công thức. */
+    readonly pane?: 'main' | 'own';
+    /** Tỉ lệ chiều cao khung con, 0,05–0,9. */
+    readonly height?: number;
+    /** Khoá là chỉ số đường "0".."15". */
+    readonly plots?: Readonly<Record<string, PlotStyle>>;
+    /** Có thì thay hẳn mức của công thức; tối đa 20. */
+    readonly levels?: readonly LevelStyle[];
+    /** Khoá là chỉ số vùng tô. */
+    readonly fills?: Readonly<Record<string, FillStyle>>;
+}
+
+export const MAX_INDICATORS = 12;
+export const ONE_PER_CHART: readonly BuiltinId[] = ['volume', 'vpvr'];
+
+/** Gán `undefined` là xoá trường (nút "Về mặc định"). */
+export type IndicatorPatch = {
+    [K in Exclude<keyof IndicatorInstance, 'id' | 'defId'>]?: IndicatorInstance[K] | undefined;
+};
+
+export type AddOutcome =
+    | { ok: true; list: IndicatorInstance[]; added: IndicatorInstance }
+    | { ok: false; reason: 'limit' | 'once' };
+
+const MAX_LEVELS = 20;
+const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
+const ID_SUFFIX = /^[A-Za-z0-9-]{1,40}$/;
+/** Tên `input` là định danh, nên `__proto__` và khoá dài hơn 40 ký tự không bao giờ hợp. */
+const PARAM_NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+const STYLE_INDEX = /^(?:\d|1[0-5])$/;
+const MAX_PARAM_TEXT = 20;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Bỏ mọi trường `undefined`; còn rỗng thì `undefined`. */
+function defined<T extends object>(value: { [K in keyof T]?: T[K] | undefined }): T | undefined {
+    const kept = Object.entries(value).filter(([, v]) => v !== undefined);
+    return kept.length > 0 ? (Object.fromEntries(kept) as T) : undefined;
+}
+
+const colour = (v: unknown) => (typeof v === 'string' && HEX_COLOUR.test(v) ? v : undefined);
+const inRange = (v: unknown, min: number, max: number) =>
+    typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : undefined;
+const yes = (v: unknown) => (v === true ? (true as const) : undefined);
+
+/** Bảng `"0".."15"` → kiểu; mỗi mục xét riêng, mục hỏng chỉ mất chính nó. */
+function readIndexed<T extends object>(
+    value: unknown,
+    read: (entry: Record<string, unknown>) => T | undefined,
+): Record<string, T> | undefined {
+    if (!isRecord(value)) return undefined;
+    const kept = Object.entries(value).flatMap(([key, entry]) => {
+        const style = STYLE_INDEX.test(key) && isRecord(entry) ? read(entry) : undefined;
+        return style === undefined ? [] : [[key, style] as const];
+    });
+    return kept.length > 0 ? Object.fromEntries(kept) : undefined;
+}
+
+function readParams(value: unknown): IndicatorInstance['params'] {
+    if (!isRecord(value)) return undefined;
+    const kept = Object.entries(value).filter(
+        (entry): entry is [string, number | boolean | string] => {
+            const [name, v] = entry;
+            return (
+                PARAM_NAME.test(name) &&
+                ((typeof v === 'number' && Number.isFinite(v)) ||
+                    typeof v === 'boolean' ||
+                    (typeof v === 'string' && v.length <= MAX_PARAM_TEXT))
+            );
+        },
+    );
+    return kept.length > 0 ? Object.fromEntries(kept) : undefined;
+}
+
+function readLevels(value: unknown): readonly LevelStyle[] | undefined {
+    if (!Array.isArray(value)) return undefined;
+    return value.slice(0, MAX_LEVELS).flatMap((entry): LevelStyle[] => {
+        if (!isRecord(entry)) return [];
+        const level = inRange(entry['value'], -1e12, 1e12);
+        if (level === undefined) return [];
+        const dash = entry['dash'];
+        return [
+            defined<LevelStyle>({
+                value: level,
+                color: colour(entry['color']),
+                dash: dash === 'dashed' || dash === 'dotted' ? dash : undefined,
+                hidden: yes(entry['hidden']),
+            })!,
+        ];
+    });
+}
+
+function readInstance(raw: unknown): IndicatorInstance | undefined {
+    if (!isRecord(raw)) return undefined;
+    const { id, defId } = raw;
+    if (!isBuiltinId(defId) || typeof id !== 'string') return undefined;
+    if (!id.startsWith(`${defId}:`) || !ID_SUFFIX.test(id.slice(defId.length + 1)))
+        return undefined;
+    const pane = raw['pane'];
+    return defined<IndicatorInstance>({
+        id,
+        defId,
+        params: readParams(raw['params']),
+        hidden: yes(raw['hidden']),
+        pane: pane === 'main' || pane === 'own' ? pane : undefined,
+        height: inRange(raw['height'], 0.05, 0.9),
+        plots: readIndexed(raw['plots'], (entry) =>
+            defined<PlotStyle>({
+                color: colour(entry['color']),
+                width: Number.isInteger(entry['width']) ? inRange(entry['width'], 1, 4) : undefined,
+                hidden: yes(entry['hidden']),
+            }),
+        ),
+        levels: readLevels(raw['levels']),
+        fills: readIndexed(raw['fills'], (entry) =>
+            defined<FillStyle>({
+                color: colour(entry['color']),
+                opacity: inRange(entry['opacity'], 0, 1),
+            }),
+        ),
+    });
+}
+
+/**
+ * Danh sách chỉ báo của một ô từ kho. Mục hỏng, `defId` lạ hay id trùng (giữ cái đầu) bị bỏ từng
+ * mục; cuối cùng áp `fitList` để kho không bao giờ cho hai Khối lượng hay quá 12 phiên bản (PF13).
+ */
+export function readIndicators(raw: unknown): IndicatorInstance[] {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set<string>();
+    const out: IndicatorInstance[] = [];
+    for (const entry of raw) {
+        const inst = readInstance(entry);
+        if (inst === undefined || seen.has(inst.id)) continue;
+        seen.add(inst.id);
+        out.push(inst);
+    }
+    return fitList(out);
+}
+
+export function newInstance(defId: BuiltinId): IndicatorInstance {
+    return { id: `${defId}:${crypto.randomUUID()}`, defId };
+}
+
+export function patchInstance(inst: IndicatorInstance, patch: IndicatorPatch): IndicatorInstance {
+    return defined<IndicatorInstance>({ ...inst, ...patch })!;
+}
+
+/** Lý do không thêm được `defId` vào danh sách, hoặc `null` nếu được. */
+function refusal(list: readonly IndicatorInstance[], defId: BuiltinId): 'limit' | 'once' | null {
+    if (ONE_PER_CHART.includes(defId) && list.some((each) => each.defId === defId)) return 'once';
+    return list.length >= MAX_INDICATORS ? 'limit' : null;
+}
+
+export function addInstance(list: readonly IndicatorInstance[], defId: BuiltinId): AddOutcome {
+    const reason = refusal(list, defId);
+    if (reason !== null) return { ok: false, reason };
+    const added = newInstance(defId);
+    return { ok: true, list: [...list, added], added };
+}
+
+/**
+ * Hoàn tác gỡ: chèn lại ở vị trí cũ (kẹp trong độ dài). Id đã có, hay giờ thêm sẽ bị từ chối
+ * (đủ 12, hoặc đã thêm lại Khối lượng), thì danh sách giữ nguyên.
+ */
+export function restoreInstance(
+    list: readonly IndicatorInstance[],
+    removed: IndicatorInstance,
+    at: number,
+): IndicatorInstance[] {
+    if (list.some((each) => each.id === removed.id) || refusal(list, removed.defId) !== null) {
+        return [...list];
+    }
+    const index = Math.min(Math.max(0, Math.trunc(at)), list.length);
+    return [...list.slice(0, index), removed, ...list.slice(index)];
+}
+
+/** Bỏ phần vượt `ONE_PER_CHART` và `MAX_INDICATORS`, giữ thứ tự (cùng luật với `addInstance`). */
+export function fitList(list: readonly IndicatorInstance[]): IndicatorInstance[] {
+    const out: IndicatorInstance[] = [];
+    for (const inst of list) if (refusal(out, inst.defId) === null) out.push(inst);
+    return out;
+}
