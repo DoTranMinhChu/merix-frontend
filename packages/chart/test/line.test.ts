@@ -208,14 +208,26 @@ describe('drawLine', () => {
                 i % 7 === 0 ? 90 : 10,
             );
             for (let i = 2_000; i < 2_050; i++) values[i] = null;
-            values[1_999] = 99;
-            values[2_050] = 1;
+            // Cực trị nằm giữa đoạn, giữa cột (không phải điểm đầu, điểm cuối của đoạn hay cột):
+            // chỉ giữ đúng thấp nhất, cao nhất của cột mới còn chúng.
+            const inside = (i: number) => {
+                const x = Math.floor(RECT.x + timeScale.indexToX(i));
+                const before = Math.floor(RECT.x + timeScale.indexToX(i - 1));
+                const after = Math.floor(RECT.x + timeScale.indexToX(i + 1));
+                return x === before && x === after;
+            };
+            const high = [1_500, 1_501, 1_502].find(inside)!;
+            const low = [2_500, 2_501, 2_502].find(inside)!;
+            values[high] = 99;
+            values[low] = 1;
             draw(points(values), 0);
             expect(recording.callsTo('moveTo')).toHaveLength(2);
             expect(recording.callsTo('stroke')).toHaveLength(2);
             const ys = vertices().map(([, y]) => y);
             expect(ys).toContain(RECT.y + priceScale.priceToY(99));
             expect(ys).toContain(RECT.y + priceScale.priceToY(1));
+            // Đã giảm điểm thật: không phải mọi điểm đều được vẽ.
+            expect(vertices().length).toBeLessThan(3_950);
             // Không đỉnh nào nằm trong khoảng trống.
             const gapFrom = RECT.x + timeScale.indexToX(2_000);
             const gapTo = RECT.x + timeScale.indexToX(2_049);
@@ -223,10 +235,72 @@ describe('drawLine', () => {
         });
 
         it('leaves a run alone when the bars are half a pixel or more apart', () => {
-            // 1 600 nến trên 800 px: đúng 0,5 px, mức thu nhỏ tối đa mặc định của engine.
+            // 1 600 nến trên 800 px: khoảng 0,5003 px, sát mức thu nhỏ tối đa mặc định (0,5 px).
             timeScale.setVisibleLogicalRange({ from: 0, to: 1_599 });
             draw(points(Array.from({ length: 1_600 }, (_, i) => i % 3)), 0);
             expect(recording.callsTo('lineTo')).toHaveLength(1_599);
+        });
+
+        it('counts columns in device pixels', () => {
+            // 2 667 nến trên 800 px: khoảng 0,3 px CSS, tức 0,6 px thiết bị ở tỉ lệ 2.
+            timeScale.setVisibleLogicalRange({ from: 0, to: 2_666 });
+            const pts = points(Array.from({ length: 2_667 }, (_, i) => (i * 37) % 100));
+            const lineTos = (dpr: number) => {
+                recording = createRecordingContext();
+                drawLine(recording.ctx, {
+                    points: pts,
+                    timeScale,
+                    priceScale,
+                    rect: RECT,
+                    style: DEFAULT_LINE_STYLE,
+                    overscan: 0,
+                    dpr,
+                });
+                return recording.callsTo('lineTo').length;
+            };
+            expect(lineTos(1)).toBeLessThan(2_666);
+            // Mỗi cột thiết bị tối đa hai nến: không bỏ điểm nào.
+            expect(lineTos(2)).toBe(2_666);
+        });
+
+        it('keeps every point of a run with per-point colours', () => {
+            timeScale.setVisibleLogicalRange({ from: 0, to: 4_999 });
+            const pts = Array.from({ length: 5_000 }, (_, i): LinePoint => ({
+                index: i,
+                value: 50 + 40 * Math.sin(i * 0.37),
+                color: i % 5 === 0 ? '#FF0000' : '#00FF00',
+            }));
+            draw(pts, 0);
+            const colours = recording.assignmentsTo('strokeStyle');
+            // Một nét mỗi đoạn nối, tô theo màu điểm cuối: không màu nào bị bỏ hay dời chỗ.
+            expect(recording.callsTo('stroke')).toHaveLength(4_999);
+            expect(colours.slice(-4_999)).toEqual(pts.slice(1).map((p) => p.color));
+        });
+
+        it('fills a decimated area from the first to the last point, down to the floor', () => {
+            timeScale.setVisibleLogicalRange({ from: 0, to: 4_999 });
+            const values = Array.from({ length: 5_000 }, (_, i) => 50 + 40 * Math.sin(i * 0.37));
+            drawArea(recording.ctx, {
+                points: points(values),
+                timeScale,
+                priceScale,
+                rect: RECT,
+                style: DEFAULT_LINE_STYLE,
+                overscan: 0,
+            });
+            expect(recording.callsTo('fill')).toHaveLength(1);
+            // Nét viền vẽ lại đường: hai lượt `moveTo`, mỗi lượt đã giảm điểm.
+            const lineTos = recording.callsTo('lineTo').map((c) => c.args as [number, number]);
+            expect(lineTos.length).toBeLessThan(2 * (800 * 4 + 2));
+            const floor = RECT.y + RECT.height;
+            const startX = RECT.x + timeScale.indexToX(0);
+            const endX = RECT.x + timeScale.indexToX(4_999);
+            // Vùng tô đóng ở đáy khung, đúng hai mép của đoạn: giảm điểm không làm hụt mép.
+            const closing = lineTos.filter(([, y]) => y === floor);
+            expect(closing).toEqual([
+                [endX, floor],
+                [startX, floor],
+            ]);
         });
     });
 });

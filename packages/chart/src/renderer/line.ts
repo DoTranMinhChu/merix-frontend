@@ -38,6 +38,8 @@ export interface LineDrawArgs {
     readonly rect: Rect;
     readonly style: LineStyle;
     readonly overscan?: number;
+    /** Tỉ lệ điểm ảnh thiết bị của canvas; thiếu là 1. Cột giảm điểm tính theo điểm ảnh thiết bị. */
+    readonly dpr?: number;
 }
 
 const DEFAULT_OVERSCAN = 2;
@@ -55,22 +57,26 @@ function lowerBound(points: readonly LinePoint[], target: number): number {
 }
 
 /**
- * Giảm điểm theo cột điểm ảnh: nhiều điểm rơi vào một cột thì chỉ giữ điểm đầu, thấp nhất, cao nhất
- * và cuối của cột, theo thứ tự chỉ số. Nét qua cột ấy phủ đúng khoảng dọc cũ và nối đúng hai cột
- * bên cạnh, nên hình không đổi (PF18 của kế hoạch 1d). Một đoạn liền (không có khoảng trống) vào,
- * một đoạn liền ra.
+ * Giảm điểm theo cột điểm ảnh thiết bị: nhiều điểm rơi vào một cột thì chỉ giữ điểm đầu, thấp nhất,
+ * cao nhất và cuối của cột, theo thứ tự chỉ số. Nét qua cột ấy phủ đúng khoảng dọc cũ và nối đúng
+ * hai cột bên cạnh, nên hình không đổi (PF18 của kế hoạch 1d). Một đoạn liền (không có khoảng
+ * trống) vào, một đoạn liền ra. `columnOf` cho toạ độ x đã nhân tỉ lệ điểm ảnh thiết bị.
  *
  * Với `minBarSpacing` mặc định 0,5 px, mỗi cột có tối đa hai nến, nên không bỏ được điểm nào và hàm
  * trả nguyên đoạn. Nó chỉ có tác dụng khi host đặt `minBarSpacing` nhỏ hơn.
  */
-export function decimateRun(
+function decimateRun(
     run: readonly LinePoint[],
-    xOf: (index: number) => number,
+    columnOf: (index: number) => number,
 ): readonly LinePoint[] {
     // Thang thời gian tuyến tính: cách nhau từ nửa điểm ảnh trở lên thì mỗi cột tối đa hai điểm, mà
     // hai điểm thì đều là điểm đầu và điểm cuối của cột: không có gì để bỏ.
     if (run.length < 3) return run;
-    if ((xOf(run[run.length - 1]!.index) - xOf(run[0]!.index)) * 2 >= run.length - 1) return run;
+    if ((columnOf(run[run.length - 1]!.index) - columnOf(run[0]!.index)) * 2 >= run.length - 1)
+        return run;
+    // Mỗi đoạn tô theo màu điểm cuối của nó: bỏ điểm là mất hay dời ranh giới màu.
+    // shortcut: đoạn nhiều màu không giảm điểm; nâng cấp nếu đường nhiều màu dài làm chậm khung hình.
+    if (run.some((point) => point.color !== run[0]!.color)) return run;
     const out: LinePoint[] = [];
     let column = Number.NaN;
     let first = run[0]!;
@@ -94,7 +100,7 @@ export function decimateRun(
         push(last);
     };
     for (const point of run) {
-        const at = Math.floor(xOf(point.index));
+        const at = Math.floor(columnOf(point.index));
         if (at !== column) {
             if (!Number.isNaN(column)) flush();
             column = at;
@@ -112,7 +118,9 @@ export function decimateRun(
 /** Contiguous runs of non-null values inside the visible window, decimated per pixel column. */
 function visibleRuns(args: LineDrawArgs): (readonly LinePoint[])[] {
     const { points, timeScale, rect } = args;
-    const xOf = (index: number) => rect.x + timeScale.indexToX(index);
+    // Canvas vẽ theo px CSS sau `setTransform(dpr)`: một cột CSS trùm nhiều cột thiết bị.
+    const dpr = args.dpr ?? 1;
+    const xOf = (index: number) => (rect.x + timeScale.indexToX(index)) * dpr;
     const overscan = args.overscan ?? DEFAULT_OVERSCAN;
 
     const visible = timeScale.visibleLogicalRange();

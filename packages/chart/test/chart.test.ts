@@ -348,9 +348,12 @@ describe('public barrel', () => {
         // KIND_STYLES is the look a kind is made with, isStrokeKind the tools
         // drawn in one drag with no Done (WP-23).
         // DRAWING_KINDS và readDrawings cho host đọc tài liệu hình vẽ (1c).
+        // INDICATOR_HEIGHT_RATIO, VOLUME_HEIGHT_RATIO: chiều cao mặc định của khung con, để host
+        // trả khung về đúng mức của engine khi bỏ chiều cao đã lưu (1d).
         expect(Object.keys(api).sort()).toEqual([
             'CROSSHAIR_MODES',
             'DRAWING_KINDS',
+            'INDICATOR_HEIGHT_RATIO',
             'KIND_STYLES',
             'LINE_OPTION_KINDS',
             'MARKER_SHAPES',
@@ -364,6 +367,7 @@ describe('public barrel', () => {
             'TEXT_ALONG',
             'TEXT_KINDS',
             'TIME_RANGE_PRESETS',
+            'VOLUME_HEIGHT_RATIO',
             'createChart',
             'hasLevels',
             'isStrokeKind',

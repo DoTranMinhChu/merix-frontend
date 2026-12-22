@@ -2,7 +2,7 @@
 // Everything not re-exported here is internal and may change without a major
 // version. Deep imports into src/ are not supported.
 
-export { createChart } from './core/chart.js';
+export { createChart, INDICATOR_HEIGHT_RATIO, VOLUME_HEIGHT_RATIO } from './core/chart.js';
 
 export type {
     ChartOptions,

@@ -818,7 +818,8 @@ const THEME_FOREGROUNDS: ReadonlySet<string> = new Set([DARK_THEME.axis.textColo
 const TEXT_FONT_SIZE = 14;
 const VOLUME_PANE = 'volume';
 const DEFAULT_HISTORY_PAGE = 300;
-const VOLUME_HEIGHT_RATIO = 0.18;
+/** Tỉ lệ chiều cao mặc định của khung khối lượng; xuất ra để host trả về đúng mức này. */
+export const VOLUME_HEIGHT_RATIO = 0.18;
 /**
  * How much of the price pane an overlaid volume histogram may rise into.
  *
@@ -829,7 +830,8 @@ const VOLUME_HEIGHT_RATIO = 0.18;
 const VOLUME_OVERLAY_TOP_MARGIN = 0.8;
 /** Gap either side of the widest label in the price gutter, in pixels. */
 const PRICE_AXIS_TRAILING_GAP = 8;
-const INDICATOR_HEIGHT_RATIO = 0.18;
+/** Tỉ lệ chiều cao mặc định của khung chỉ báo mới (`addPane`). */
+export const INDICATOR_HEIGHT_RATIO = 0.18;
 const MIN_MAIN_RATIO = 0.3;
 
 /** How close, as a share of the visible price span, the magnet reaches. */
@@ -4046,6 +4048,7 @@ class Chart implements IChart {
                 priceScale,
                 rect,
                 style: lineStyle,
+                dpr: this.#layout.devicePixelRatio(),
             };
             if (type === 'area') drawArea(ctx, lineArgs);
             else drawLine(ctx, lineArgs);
@@ -4200,6 +4203,7 @@ class Chart implements IChart {
             priceScale: this.#scaleOf(line, pane),
             rect,
             style: line.style,
+            dpr: this.#layout.devicePixelRatio(),
         };
 
         if (line.bound !== null) {
