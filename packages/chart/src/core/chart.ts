@@ -713,6 +713,10 @@ export interface IChart {
     stopMomentum(): void;
     /** The bars the chart currently holds, including any history loaded since. */
     bars(): readonly Bar[];
+    /** Số nến đang giữ, không chép mảng như `bars()`: dùng cho đường nóng (rê chuột, kéo). */
+    barCount(): number;
+    /** Nến ở chỉ số `index` (0 là nến cũ nhất), không chép mảng; ngoài miền thì `undefined`. */
+    barAt(index: number): Bar | undefined;
     /**
      * Fires whenever the series changes — replaced, appended to, or extended
      * backwards by a loaded history page.
@@ -2441,6 +2445,14 @@ class Chart implements IChart {
 
     bars(): readonly Bar[] {
         return this.#store.slice(0, this.#store.length);
+    }
+
+    barCount(): number {
+        return this.#store.length;
+    }
+
+    barAt(index: number): Bar | undefined {
+        return this.#store.at(index);
     }
 
     subscribeDataChange(listener: () => void): Unsubscribe {

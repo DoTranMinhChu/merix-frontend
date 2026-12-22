@@ -298,16 +298,15 @@ export function mountChartCell(
         },
         reload: reloadBars,
         readout(index) {
-            const bars = chart.bars() as readonly (Bar & Partial<MerixBar>)[];
-            if (bars.length === 0) return { bar: null, prevClose: null, indicators: [] };
+            // Gọi mỗi lần rê chuột: đọc từng nến (`barAt`), không chép cả mảng như `bars()`.
+            const count = chart.barCount();
+            if (count === 0) return { bar: null, prevClose: null, indicators: [] };
             const i =
-                index === null
-                    ? bars.length - 1
-                    : Math.min(Math.max(Math.round(index), 0), bars.length - 1);
-            const bar = bars[i]!;
+                index === null ? count - 1 : Math.min(Math.max(Math.round(index), 0), count - 1);
+            const bar = chart.barAt(i) as Bar & Partial<MerixBar>;
             return {
                 bar: bar.raw ? (bar as MerixBar) : { ...bar, ohlcFilled: false, raw: NO_RAW },
-                prevClose: bars[i - 1]?.close ?? null,
+                prevClose: chart.barAt(i - 1)?.close ?? null,
                 indicators: layer.valuesAt(i),
             };
         },
@@ -325,10 +324,11 @@ export function mountChartCell(
                 // Nối trang cũ chỉ đánh số lại nến, đổi cỡ ô chỉ đổi bề rộng: cả hai không phải
                 // người dùng chọn khoảng khác, và đổi cỡ phát mỗi khung hình.
                 if (cause !== 'view' || quiet) return;
-                const bars = chart.bars();
-                if (bars.length === 0) return;
+                // Phát mỗi khung hình khi kéo: đọc hai nến mép, không chép cả mảng.
+                const count = chart.barCount();
+                if (count === 0) return;
                 const { from, to } = scale.visibleLogicalRange();
-                const at = (i: number) => bars[Math.min(Math.max(i, 0), bars.length - 1)]!.time;
+                const at = (i: number) => chart.barAt(Math.min(Math.max(i, 0), count - 1))!.time;
                 // Nến có tâm nằm trong khung: mép trái làm tròn lên, mép phải làm tròn xuống.
                 cb({ from: at(Math.ceil(from)), to: at(Math.floor(to)) });
             });

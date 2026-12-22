@@ -141,6 +141,26 @@ describe('createChart', () => {
             series.update({ ...last, close: last.high });
             expect(raf.pending()).toBe(1);
         });
+
+        it('barAt and barCount read the held bars without copying them', () => {
+            const copy = vi.spyOn(Array.prototype, 'slice');
+            try {
+                expect(chart.barCount()).toBe(100);
+                expect(chart.barAt(0)).toEqual(bars[0]);
+                expect(chart.barAt(99)).toEqual(bars[99]);
+                expect(chart.barAt(100)).toBeUndefined();
+                expect(chart.barAt(-1)).toBeUndefined();
+                expect(copy).not.toHaveBeenCalled();
+            } finally {
+                copy.mockRestore();
+            }
+            // Theo kịp nến nối thêm, như `bars()`.
+            const next = { ...bars[99]!, time: bars[99]!.time + ONE_DAY_MS };
+            series.update(next);
+            expect(chart.barCount()).toBe(101);
+            expect(chart.barAt(100)).toEqual(next);
+            expect(chart.barAt(100)).toEqual(chart.bars()[100]);
+        });
     });
 
     describe('resize', () => {
