@@ -67,17 +67,17 @@ describe('removeWithUndo', () => {
         const push = vi.fn();
         const set: IndicatorInstance[] = [
             { id: 'ema:n', defId: 'ema' },
-            { id: 'stoch:n', defId: 'stochastic' },
+            { id: 'stochastic:n', defId: 'stochastic' },
         ];
         applySetWithUndo(store_, { push }, 0, set, 'Bộ');
-        expect(ids(ws.slots[0]!.indicators)).toEqual(['ema:n', 'stoch:n']);
+        expect(ids(ws.slots[0]!.indicators)).toEqual(['ema:n', 'stochastic:n']);
         expect(push).toHaveBeenCalledWith(
             'indicators.templateApplied',
             { name: 'Bộ' },
             expect.objectContaining({ labelKey: 'toast.undo' }),
         );
         // Chiều cao khung đổi sau khi áp không tính là sửa.
-        actions.setIndicatorHeights(0, { 'stoch:n': 0.3 });
+        actions.setIndicatorHeights(0, { 'stochastic:n': 0.3 });
         expect(ws.slots[0]!.indicators[1]!.height).toBe(0.3);
         (push.mock.calls[0]![2] as NoticeAction).run();
         // `reconcile` sửa mảng của store tại chỗ: hoàn tác vẫn ra đúng danh sách cũ, cả tham số.
