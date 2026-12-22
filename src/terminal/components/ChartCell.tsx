@@ -93,6 +93,8 @@ const KEYS = ['symbol', 'timeframe', 'seriesType', 'range'] as const;
 const NO_READOUT: CellReadout = { bar: null, prevClose: null, indicators: [] };
 /** Cạnh nút bút (px), khớp `.draw-fab` của `phone.css`. */
 const PENCIL = 48;
+/** Khoảng chừa dưới bảng thuộc tính: `max-height: calc(100% - 76px)` của CSS trừ `top: 36px`. */
+const PANEL_BOTTOM = 40;
 
 /**
  * Bản chụp thuần: store sửa ô tại chỗ, nên phải giữ giá trị chứ không giữ tham chiếu. Chỉ báo chép
@@ -167,10 +169,12 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     // nằm dưới khối chú giải khung giá, không che dòng chỉ báo.
     const panelStyle = (id: string): JSX.CSSProperties => {
         const b = mounted()?.chart.drawings().bounds(id);
-        const top = `${legendBottom() + 8}px`;
+        const top = legendBottom() + 8;
+        // Chừa đáy ô như CSS (trục thời gian và thanh mốc), đo từ đỉnh mới của bảng.
+        const place = { top: `${top}px`, 'max-height': `calc(100% - ${top + PANEL_BOTTOM}px)` };
         return b && b.x + b.width / 2 > (host?.clientWidth ?? 0) / 2
-            ? { top, left: '8px' }
-            : { top, right: `${axisWidth() + 8}px` };
+            ? { ...place, left: '8px' }
+            : { ...place, right: `${axisWidth() + 8}px` };
     };
     const indicatorOf = (id: string) => props.slot.indicators.find((each) => each.id === id);
 

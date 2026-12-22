@@ -46,6 +46,31 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
         def().source !== null &&
         def().volumeProfile !== true &&
         !(def().onVolume === true && props.reading.paneId === 'volume');
+    // Dòng ẩn không có giá trị: ô màu giữ màu đường đầu của phiên bản (rồi CSS làm mờ).
+    const swatch = () =>
+        props.reading.values[0]?.color ?? props.instance.plots?.['0']?.color ?? def().color;
+    let row: HTMLDivElement | undefined;
+    /**
+     * Chạy `fn` (ẩn hiện, gỡ) khi tiêu điểm đang ở dòng này. Dòng có thể bị dựng lại ở khối khác hay
+     * bị gỡ: tiêu điểm rơi khỏi chú giải thì đưa về `selector` trong lớp phủ của ô, không thì biểu đồ.
+     */
+    const keepFocus = (fn: () => void, selector: string) => {
+        const scope = row?.closest<HTMLElement>('.chart-overlay');
+        const had = row?.contains(document.activeElement) === true;
+        fn();
+        if (!had || !scope) return;
+        queueMicrotask(() => {
+            const now = document.activeElement;
+            if (now?.isConnected && now !== document.body) return;
+            (
+                scope.querySelector<HTMLElement>(selector) ??
+                scope.closest('.chart-cell')?.querySelector<HTMLElement>('.chart-host')
+            )?.focus();
+        });
+    };
+    const toggle = () =>
+        keepFocus(() => props.onToggle(id()), `.legend-row[data-id="${id()}"] .legend-eye`);
+    const remove = () => keepFocus(() => props.onRemove(id()), '.legend-toggle');
     const item = (label: string, run: () => void, close: () => void, disabled = false) => (
         <button
             type="button"
@@ -62,11 +87,13 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
     );
 
     return (
-        <div class="legend-row" classList={{ 'is-hidden': props.reading.hidden }}>
-            <span
-                class="legend-swatch"
-                style={{ background: props.reading.values[0]?.color ?? 'transparent' }}
-            />
+        <div
+            ref={(el) => (row = el)}
+            class="legend-row"
+            classList={{ 'is-hidden': props.reading.hidden }}
+            data-id={props.instance.id}
+        >
+            <span class="legend-swatch" style={{ background: swatch() }} />
             <span class="legend-name">{props.label}</span>
             <Show when={!props.reading.hidden}>
                 <Show
@@ -84,10 +111,10 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
             </Show>
             <button
                 type="button"
-                class="legend-button"
+                class="legend-button legend-eye"
                 title={t(props.reading.hidden ? 'legend.show' : 'legend.hide')}
                 aria-label={named(props.reading.hidden ? 'legend.show' : 'legend.hide')}
-                onClick={() => props.onToggle(id())}
+                onClick={toggle}
             >
                 <Icon name={props.reading.hidden ? 'eyeOff' : 'eye'} />
             </button>
@@ -107,16 +134,17 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
                 class="legend-button danger"
                 title={t('legend.remove')}
                 aria-label={named('legend.remove')}
-                onClick={() => props.onRemove(id())}
+                onClick={remove}
             >
                 <Icon name="close" />
             </button>
             <MenuButton
                 class="legend-button"
-                label={named('legend.more')}
+                label={named('legend.options')}
                 menu={(close) => (
                     <>
-                        <Show when={props.reading.paneId !== 'main'}>
+                        {/* Chỉ khi có khung để đổi chỗ (PF14): Vol MA trong khung khối lượng thì không. */}
+                        <Show when={props.canMoveUp || props.canMoveDown}>
                             {item(
                                 t('legend.paneUp'),
                                 () => props.onMove(id(), -1),
@@ -139,7 +167,7 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
                                       close,
                                   )}
                         </Show>
-                        {item(t('legend.remove'), () => props.onRemove(id()), close)}
+                        {item(t('legend.remove'), remove, close)}
                     </>
                 )}
             >

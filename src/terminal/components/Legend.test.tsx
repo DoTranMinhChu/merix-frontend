@@ -234,14 +234,87 @@ describe('Legend', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Ẩn RSI 14' }));
         expect(onToggle).toHaveBeenCalledWith('rsi:a');
         cleanup();
+        // Lớp chỉ báo không trả giá trị cho phiên bản ẩn.
         show(
-            { indicators: [reading('rsi:a', 55.5, '#22C7E5', { hidden: true })] },
-            { indicators: [{ ...RSI, hidden: true }] },
+            { indicators: [reading('rsi:a', 0, '', { hidden: true, values: [] })] },
+            { indicators: [{ ...RSI, hidden: true, plots: { '0': { color: '#ff0000' } } }] },
         );
         const row = document.querySelector('.legend-row')!;
         expect(row.classList.contains('is-hidden')).toBe(true);
         expect(row.textContent).not.toContain('55,5');
         expect(row.querySelector('.legend-value')).toBeNull();
+        // Ô màu vẫn giữ màu của đường (CSS làm mờ): màu người chọn, không thì màu của danh mục.
+        const swatch = () => row.querySelector<HTMLElement>('.legend-swatch')!.style.background;
+        expect(swatch()).toBe('#ff0000');
+        cleanup();
+        show(
+            { indicators: [reading('rsi:a', 0, '', { hidden: true, values: [] })] },
+            { indicators: [{ ...RSI, hidden: true }] },
+        );
+        expect(
+            document.querySelector<HTMLElement>('.legend-swatch')!.style.background.toUpperCase(),
+        ).toBe('#22C7E5');
+    });
+
+    it('hiding a sub-pane row keeps focus on its eye button', async () => {
+        const [list, setList] = createSignal<readonly IndicatorInstance[]>([SMA_50, RSI]);
+        const readout = (): CellReadout => ({
+            bar: bar(),
+            prevClose: 46.5,
+            indicators: list().map((inst) =>
+                inst.hidden
+                    ? reading(inst.id, 0, '', { hidden: true, values: [] })
+                    : reading(inst.id, 55.5, '#22C7E5', {
+                          paneId: inst.defId === 'rsi' ? 'pane:rsi:a' : 'main',
+                      }),
+            ),
+        });
+        render(() => (
+            <div class="chart-overlay">
+                <Legend
+                    readout={readout()}
+                    symbol="FPT"
+                    timeframe="1D"
+                    unit="VND"
+                    locale="vi"
+                    phone={false}
+                    indicators={list()}
+                    onToggle={(id) =>
+                        setList((all) =>
+                            all.map((each) =>
+                                each.id !== id
+                                    ? each
+                                    : each.hidden
+                                      ? { ...each, hidden: undefined }
+                                      : { ...each, hidden: true },
+                            ),
+                        )
+                    }
+                    onRemove={(id) => setList((all) => all.filter((each) => each.id !== id))}
+                    onMove={() => {}}
+                    onPlace={() => {}}
+                    paneRects={SUB_PANES.paneRects}
+                    containerWidth={764}
+                />
+            </div>
+        ));
+        const hide = screen.getByRole('button', { name: 'Ẩn RSI 14' });
+        hide.focus();
+        fireEvent.click(hide);
+        // Dòng chuyển từ khối khung con về khối khung giá: nút mới, tiêu điểm theo sang.
+        await Promise.resolve();
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Hiện RSI 14' }));
+        fireEvent.click(document.activeElement!);
+        await Promise.resolve();
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ẩn RSI 14' }));
+        // Gỡ: dòng mất, tiêu điểm về nút thu gọn của chú giải thay vì rơi xuống `body`.
+        screen.getByRole('button', { name: 'Gỡ bỏ RSI 14' }).focus();
+        fireEvent.click(document.activeElement!);
+        await Promise.resolve();
+        expect(document.querySelectorAll('.legend-row')).toHaveLength(1);
+        expect(document.activeElement).toBe(
+            screen.getByRole('button', { name: 'Thu gọn chú giải' }),
+        );
     });
 
     it('show brings it back', () => {
@@ -256,7 +329,7 @@ describe('Legend', () => {
 
     it('buttons name their indicator', () => {
         show({ indicators: [reading('rsi:a', 55.5)] }, { indicators: [RSI], onSettings: vi.fn() });
-        for (const name of ['Ẩn RSI 14', 'Cài đặt RSI 14', 'Gỡ bỏ RSI 14', 'Thêm RSI 14'])
+        for (const name of ['Ẩn RSI 14', 'Cài đặt RSI 14', 'Gỡ bỏ RSI 14', 'Tùy chọn RSI 14'])
             expect(screen.getByRole('button', { name })).toBeTruthy();
     });
 
@@ -275,7 +348,7 @@ describe('Legend', () => {
         );
         expect(screen.queryByRole('button', { name: /^Cài đặt/ })).toBeNull();
         // Khối lượng cũng không vào được khung giá.
-        fireEvent.click(screen.getByRole('button', { name: 'Thêm Khối lượng' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Tùy chọn Khối lượng' }));
         const texts = menuItems().map((item) => item.text);
         expect(texts).not.toContain('Đưa vào khung giá');
     });
@@ -283,14 +356,14 @@ describe('Legend', () => {
     it('move up and down are disabled at the ends', () => {
         const onMove = vi.fn();
         show(subReadout, { ...SUB_PANES, onMove });
-        fireEvent.click(screen.getByRole('button', { name: 'Thêm RSI 14' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Tùy chọn RSI 14' }));
         expect(menuItems().slice(0, 2)).toEqual([
             { text: 'Đưa khung này lên', disabled: true },
             { text: 'Đưa khung này xuống', disabled: false },
         ]);
         fireEvent.click(screen.getByRole('menuitem', { name: 'Đưa khung này xuống' }));
         expect(onMove).toHaveBeenCalledWith('rsi:a', 1);
-        fireEvent.click(screen.getByRole('button', { name: 'Thêm MACD 12 26 9' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Tùy chọn MACD 12 26 9' }));
         expect(menuItems().slice(0, 2)).toEqual([
             { text: 'Đưa khung này lên', disabled: false },
             { text: 'Đưa khung này xuống', disabled: true },
@@ -300,13 +373,13 @@ describe('Legend', () => {
     it('move to the price pane', () => {
         const onPlace = vi.fn();
         show(subReadout, { ...SUB_PANES, onPlace });
-        fireEvent.click(screen.getByRole('button', { name: 'Thêm RSI 14' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Tùy chọn RSI 14' }));
         fireEvent.click(screen.getByRole('menuitem', { name: 'Đưa vào khung giá' }));
         expect(onPlace).toHaveBeenCalledWith('rsi:a', 'main');
         cleanup();
         // SMA vốn ở khung giá: menu đưa nó ra khung riêng, không có mục đưa khung lên xuống.
         show({ indicators: [reading('sma:a', 46.9)] }, { indicators: [SMA_50], onPlace });
-        fireEvent.click(screen.getByRole('button', { name: 'Thêm SMA 50' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Tùy chọn SMA 50' }));
         expect(menuItems().map((item) => item.text)).toEqual(['Đưa ra khung riêng', 'Gỡ bỏ']);
         fireEvent.click(screen.getByRole('menuitem', { name: 'Đưa ra khung riêng' }));
         expect(onPlace).toHaveBeenLastCalledWith('sma:a', 'own');
@@ -315,10 +388,40 @@ describe('Legend', () => {
     it('no move items for vpvr', () => {
         const onRemove = vi.fn();
         show({ indicators: [reading('vpvr:a', 0)] }, { indicators: [VPVR], onRemove });
-        fireEvent.click(screen.getByRole('button', { name: 'Thêm VPVR 24' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Tùy chọn VPVR 24' }));
         expect(menuItems().map((item) => item.text)).toEqual(['Gỡ bỏ']);
         fireEvent.click(screen.getByRole('menuitem', { name: 'Gỡ bỏ' }));
         expect(onRemove).toHaveBeenCalledWith('vpvr:a');
+    });
+
+    it('no pane items for vol ma inside the volume pane', () => {
+        const volMa: IndicatorInstance = { id: 'volumeMa:a', defId: 'volumeMa' };
+        show(
+            {
+                indicators: [
+                    reading('volume:a', 1_000_000),
+                    reading('volumeMa:a', 900_000, '#fff', { paneId: 'volume' }),
+                    reading('rsi:a', 55, '#22C7E5', { paneId: 'pane:rsi:a' }),
+                ],
+            },
+            {
+                indicators: [VOLUME, volMa, RSI],
+                paneRects: {
+                    main: PANE,
+                    volume: { x: 0, y: 300, width: 700, height: 80 },
+                    'pane:rsi:a': { x: 0, y: 384, width: 700, height: 80 },
+                },
+            },
+        );
+        fireEvent.click(screen.getByRole('button', { name: /^Tùy chọn Vol MA/ }));
+        // Không có khung riêng để đổi chỗ, cũng không đổi khung được: chỉ còn gỡ.
+        expect(menuItems().map((item) => item.text)).toEqual(['Gỡ bỏ']);
+        // Khung Khối lượng thì đổi chỗ được với RSI.
+        fireEvent.click(screen.getByRole('button', { name: 'Tùy chọn Khối lượng' }));
+        expect(menuItems().slice(0, 2)).toEqual([
+            { text: 'Đưa khung này lên', disabled: true },
+            { text: 'Đưa khung này xuống', disabled: false },
+        ]);
     });
 
     it('collapsed shows the count', () => {
@@ -329,14 +432,20 @@ describe('Legend', () => {
             { ...SUB_PANES, indicators: [SMA_50, RSI, MACD] },
         );
         expect(document.querySelectorAll('.legend-row')).toHaveLength(3);
-        fireEvent.click(screen.getByRole('button', { name: 'Thu gọn chú giải' }));
+        const toggle = screen.getByRole('button', { name: 'Thu gọn chú giải' });
+        toggle.focus();
+        fireEvent.click(toggle);
         // Cả khối khung con cũng gộp vào một dòng.
         expect(document.querySelectorAll('.legend-row')).toHaveLength(0);
         expect(document.querySelectorAll('.pane-legend')).toHaveLength(0);
-        const toggle = screen.getByRole('button', { name: '3 chỉ báo' });
+        // Vẫn là nút ấy, vẫn giữ tiêu điểm.
+        expect(screen.getByRole('button', { name: '3 chỉ báo' })).toBe(toggle);
         expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        expect(document.activeElement).toBe(toggle);
         fireEvent.click(toggle);
         expect(document.querySelectorAll('.legend-row')).toHaveLength(3);
+        expect(toggle.getAttribute('aria-expanded')).toBe('true');
+        expect(document.activeElement).toBe(toggle);
     });
 
     it('starts collapsed on the phone, one indicator in words', () => {

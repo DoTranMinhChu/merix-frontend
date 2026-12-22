@@ -57,7 +57,8 @@ export const vi = {
     'legend.hide': 'Ẩn',
     'legend.show': 'Hiện',
     'legend.settings': 'Cài đặt',
-    'legend.more': 'Thêm',
+    // Không dùng `legend.more` "Thêm" của BI: "Thêm RSI 14" nghe như "thêm chỉ báo".
+    'legend.options': 'Tùy chọn',
     'legend.paneUp': 'Đưa khung này lên',
     'legend.paneDown': 'Đưa khung này xuống',
     'legend.failed': 'Chỉ báo này không chạy được',

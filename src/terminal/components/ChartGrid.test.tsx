@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { createRoot } from 'solid-js';
 import { createWorkspaceStore } from '../state/workspace';
 import { ChartLink } from '../workspace/link';
@@ -184,6 +184,40 @@ describe('ChartGrid sync', () => {
             )!,
         );
         expect(pressed(1)).toEqual(['1N']);
+    });
+
+    it('legend hide, show and pane moves write the instance', () => {
+        const store = grid();
+        const inst = () => store.ws.slots[0]!.indicators.find((each) => each.defId === 'sma')!;
+        // Bản đọc theo đúng danh sách của ô, như lớp chỉ báo thật.
+        cells[0]!.readout.mockImplementation(() => ({
+            bar: null,
+            prevClose: null,
+            indicators: store.ws.slots[0]!.indicators.map((each) => ({
+                id: each.id,
+                paneId: 'main',
+                values: each.hidden ? [] : [{ color: '#fff', value: 1 }],
+                hidden: each.hidden === true,
+                error: false,
+            })),
+        }));
+        cells[0]!.status();
+        const cell = document.querySelector<HTMLElement>('[data-slot="0"]')!;
+        const button = (name: string) => within(cell).getByRole('button', { name });
+
+        fireEvent.click(button('Ẩn SMA 20'));
+        expect(inst().hidden).toBe(true);
+        fireEvent.click(button('Hiện SMA 20'));
+        // Hiện lại là xoá trường, không ghi `hidden: false`.
+        expect('hidden' in inst()).toBe(false);
+
+        fireEvent.click(button('Tùy chọn SMA 20'));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Đưa ra khung riêng' }));
+        expect(inst().pane).toBe('own');
+        fireEvent.click(button('Tùy chọn SMA 20'));
+        // Về đúng khung của công thức (SMA vẽ ở khung giá) thì xoá trường.
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Đưa vào khung giá' }));
+        expect('pane' in inst()).toBe(false);
     });
 
     it('a divider drag saves the height once', () => {

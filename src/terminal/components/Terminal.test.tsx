@@ -395,6 +395,31 @@ describe('Terminal drawing', () => {
         expect(document.activeElement).toBe(cells[0]!.host);
     });
 
+    it('the properties panel sits below the legend and still ends inside the cell', async () => {
+        // Khối chú giải khung giá cao 72px (dòng đầu, một dòng chỉ báo, nút thu gọn).
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(72);
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                constructor(private readonly cb: () => void) {}
+                observe() {
+                    this.cb();
+                }
+                disconnect() {}
+            },
+        );
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const d = cells[0]!.drawings;
+        d.edit(line('d-1'));
+        d.drawingAt = () => 'd-1';
+        fireEvent.dblClick(cells[0]!.host);
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog.style.top).toBe('80px');
+        // Đáy bảng vẫn chừa 40px của trục thời gian và thanh mốc như khi bảng ở `top: 36px`.
+        expect(dialog.style.maxHeight).toBe('calc(100% - 120px)');
+    });
+
     it('a double-click that finishes a path does not open the properties panel', async () => {
         render(() => <Terminal symbol="FPT" locale="vi" />);
         await readyCell(0);

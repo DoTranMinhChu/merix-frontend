@@ -53,7 +53,7 @@ export const en: Record<TerminalKey, string> = {
     'legend.hide': 'Hide',
     'legend.show': 'Show',
     'legend.settings': 'Settings',
-    'legend.more': 'More',
+    'legend.options': 'Options',
     'legend.paneUp': 'Move this pane up',
     'legend.paneDown': 'Move this pane down',
     'legend.failed': 'This indicator did not run',

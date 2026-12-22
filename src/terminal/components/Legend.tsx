@@ -192,36 +192,24 @@ export function Legend(props: LegendProps): JSX.Element {
                     </Show>
                 </div>
                 <Show when={rows().length > 0}>
-                    <Show
-                        when={!collapsed()}
-                        fallback={
-                            // Tên nút là chính chữ đếm thấy được; `aria-expanded` nói nó mở ra.
-                            <button
-                                type="button"
-                                class="legend-toggle"
-                                title={tt('legend.expand')}
-                                aria-expanded="false"
-                                onClick={() => setCollapsed(false)}
-                            >
-                                <span aria-hidden="true">▸ </span>
-                                {rows().length === 1
-                                    ? tt('legend.oneIndicator')
-                                    : tt('legend.indicators', { count: rows().length })}
-                            </button>
-                        }
+                    <Show when={!collapsed()}>{indicatorRows('main')}</Show>
+                    {/* Một nút cho cả hai trạng thái: bấm xong tiêu điểm vẫn ở đó. Thu gọn thì tên
+                        nút là chính chữ đếm thấy được; `aria-expanded` nói nó mở ra. */}
+                    <button
+                        type="button"
+                        class="legend-toggle"
+                        title={tt(collapsed() ? 'legend.expand' : 'legend.collapse')}
+                        aria-label={collapsed() ? undefined : tt('legend.collapse')}
+                        aria-expanded={collapsed() ? 'false' : 'true'}
+                        onClick={() => setCollapsed((was) => !was)}
                     >
-                        {indicatorRows('main')}
-                        <button
-                            type="button"
-                            class="legend-toggle"
-                            title={tt('legend.collapse')}
-                            aria-label={tt('legend.collapse')}
-                            aria-expanded="true"
-                            onClick={() => setCollapsed(true)}
-                        >
-                            <span aria-hidden="true">▴</span>
-                        </button>
-                    </Show>
+                        <span aria-hidden="true">{collapsed() ? '▸ ' : '▴'}</span>
+                        {collapsed()
+                            ? rows().length === 1
+                                ? tt('legend.oneIndicator')
+                                : tt('legend.indicators', { count: rows().length })
+                            : ''}
+                    </button>
                 </Show>
             </div>
             {/* Mỗi khung con một khối ở góc trên trái của khung đó. */}
