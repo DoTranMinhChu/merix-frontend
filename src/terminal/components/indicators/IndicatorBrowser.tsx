@@ -52,6 +52,8 @@ function fold(text: string): string {
 // Ưa thích, gần đây vừa đổi: mọi trình duyệt đang mở (hộp thoại và bảng thanh bên) đọc lại kho.
 const [prefsVersion, setPrefsVersion] = createSignal(0);
 const prefsChanged = () => setPrefsVersion((n) => n + 1);
+const sameIds = (a: readonly BuiltinId[] | undefined, b: readonly BuiltinId[]) =>
+    a !== undefined && a.length === b.length && a.every((id, i) => id === b[i]);
 
 export interface IndicatorBrowserProps {
     variant: 'dialog' | 'panel';
@@ -74,14 +76,24 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
     const panelId = `${titleId}-panel`;
     const [tab, setTab] = createSignal<Tab>('all');
     const [query, setQuery] = createSignal('');
-    const favourites = createMemo(() => {
-        prefsVersion();
-        return loadFavouriteIndicators(props.storage);
-    });
-    const recents = createMemo(() => {
-        prefsVersion();
-        return loadRecentIndicators(props.storage);
-    });
+    // Đọc lại mỗi lần đổi, nhưng chỉ báo thay đổi khi danh sách khác thật: mảng mới cùng nội dung
+    // làm `SearchPicker` đưa vạch sáng về dòng đầu, Enter lần sau thêm nhầm dòng.
+    const favourites = createMemo(
+        () => {
+            prefsVersion();
+            return loadFavouriteIndicators(props.storage);
+        },
+        undefined,
+        { equals: sameIds },
+    );
+    const recents = createMemo(
+        () => {
+            prefsVersion();
+            return loadRecentIndicators(props.storage);
+        },
+        undefined,
+        { equals: sameIds },
+    );
     // Phiên bản đã thêm từ trình duyệt này. Dấu và số đếm chỉ tính những cái còn trên biểu đồ đang
     // chọn: đổi ô hay gỡ ở chú giải thì dấu mất theo.
     const [added, setAdded] = createSignal<readonly IndicatorInstance[]>([]);
@@ -151,7 +163,10 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
     // Esc trong ô tìm. Bảng thanh bên không có gì để thu: danh sách vẫn hiện, bàn phím trả về trang
     // (phím tắt) trước khi ngăn kéo (nếu có) đóng và đưa tiêu điểm về nút đã mở nó.
     const onSearchEscape = () => {
-        if (props.variant === 'dialog') return props.onClose();
+        if (props.variant === 'dialog') {
+            props.onClose();
+            return;
+        }
         (document.activeElement as HTMLElement | null)?.blur();
         props.onClose();
         return false as const;

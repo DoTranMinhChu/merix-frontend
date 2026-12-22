@@ -210,6 +210,24 @@ describe('IndicatorBrowser', () => {
         expect(labels()).toEqual(['SMA']);
     });
 
+    it('adding on the favourites tab keeps the highlight on its row', () => {
+        const { onAdd } = setup();
+        for (const name of ['SMA', 'EMA', 'RSI'])
+            fireEvent.click(screen.getByRole('button', { name: `Thêm vào ưa thích ${name}` }));
+        tab('Ưa thích');
+        expect(labels()).toEqual(['SMA', 'EMA', 'RSI']);
+        fireEvent.keyDown(input(), { key: 'ArrowDown' });
+        fireEvent.keyDown(input(), { key: 'ArrowDown' });
+        const highlighted = () =>
+            document.querySelector('[role=option][aria-selected="true"] .search-label')
+                ?.textContent;
+        expect(highlighted()).toBe('RSI');
+        fireEvent.keyDown(input(), { key: 'Enter' });
+        expect(highlighted()).toBe('RSI');
+        fireEvent.keyDown(input(), { key: 'Enter' });
+        expect(onAdd.mock.calls.map(([id]) => id)).toEqual(['rsi', 'rsi']);
+    });
+
     it('recent tab is newest first', () => {
         setup();
         tab('Gần đây');
