@@ -22,6 +22,9 @@ const isSheet = (state: unknown) =>
 // Số tấm đang mở trên trang: các tấm dùng chung một mục lịch sử. Tấm này đóng để tấm kia mở (bảng
 // thuộc tính và hộp cài đặt chỉ báo thay nhau) thì mục đó được giữ cho tấm mới.
 let openSheets = 0;
+// Đã hẹn trả mục lịch sử ở vi tác vụ: nhiều tấm cùng đóng một lượt chỉ lùi một lần (`back()` bất
+// đồng bộ, lần hai sẽ rời trang).
+let returning = false;
 
 /** Khi `open()` đúng: Back của điện thoại gọi `onClose` thay vì rời trang (gọi trong component). */
 export function closeOnBack(open: () => boolean, onClose: () => void): void {
@@ -31,8 +34,10 @@ export function closeOnBack(open: () => boolean, onClose: () => void): void {
     createEffect(
         on(isOpenNow, (isOpen) => {
             if (!isOpen) return;
-            if (openSheets++ === 0 && !isSheet(history.state))
+            // Đếm sau khi đẩy: `pushState` ném lỗi (Safari giới hạn tần suất) thì số đếm không kẹt.
+            if (openSheets === 0 && !isSheet(history.state))
                 history.pushState({ merixSheet: SHEET }, '');
+            openSheets++;
             const onPop = () => onClose();
             window.addEventListener('popstate', onPop);
             onCleanup(() => {
@@ -41,7 +46,10 @@ export function closeOnBack(open: () => boolean, onClose: () => void): void {
                 // Chờ hết lượt cập nhật: tấm khác mở ngay sau (thay chỗ tấm này) thì nhận lại mục
                 // lịch sử. Gọi `back()` ngay thì `popstate` muộn của nó đóng luôn tấm mới.
                 // Đóng bằng Back thì trình duyệt đã bỏ mục này; đỉnh không còn là của ngăn.
+                if (returning) return;
+                returning = true;
                 queueMicrotask(() => {
+                    returning = false;
                     if (openSheets === 0 && isSheet(history.state)) history.back();
                 });
             });

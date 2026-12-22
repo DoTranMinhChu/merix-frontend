@@ -223,7 +223,7 @@ describe('phone layout', () => {
         },
     );
 
-    it('More pushes a history entry; Back closes it', () => {
+    it('More pushes a history entry; Back closes it', async () => {
         open();
         fireEvent.click(tab(tt('phone.tab.more')));
         expect(history.pushState).toHaveBeenCalledWith({ merixSheet: expect.any(String) }, '');
@@ -233,6 +233,7 @@ describe('phone layout', () => {
         stack.pop();
         window.dispatchEvent(new PopStateEvent('popstate'));
         expect(drawer()).toBeNull();
+        await flushBack();
         expect(history.back).not.toHaveBeenCalled();
         expect(document.activeElement).toBe(tab(tt('phone.tab.more')));
     });
@@ -525,7 +526,7 @@ describe('phone drawing', () => {
         expect(cells[0]!.drawings.active()).toBeNull();
     });
 
-    it('Back closes the drawing drawer and keeps a symbol changed while it was open', () => {
+    it('Back closes the drawing drawer and keeps a symbol changed while it was open', async () => {
         open({ layout: 'eight', activeSlot: 0 });
         const before = slots()[0]!.dataset.symbol!;
         fireEvent.click(pencil());
@@ -533,11 +534,30 @@ describe('phone drawing', () => {
         expect(now).not.toBe(before);
         expect(palette()).toBeTruthy();
         history.back();
+        // Tấm vừa đóng không được lùi thêm lần nữa (lùi thì rời trang).
+        await flushBack();
+        expect(history.back).toHaveBeenCalledTimes(1);
         expect(palette()).toBeNull();
         expect(states()).toEqual([null]);
         // Mục gốc còn URL của mã cũ: `popstate` sửa lại về mã đang xem.
         expect(top().url).toBe('/chart/' + now);
         expect(document.activeElement).toBe(pencil());
+    });
+
+    it('switching from the drawing drawer to More keeps More open', async () => {
+        asyncBack();
+        // Thông tin mã trong "Thêm" không cần dữ liệu ở ca này: giữ yêu cầu treo, khỏi đọc rỗng.
+        vi.mocked(fetch).mockImplementation(() => new Promise(() => {}));
+        open();
+        fireEvent.click(pencil());
+        expect(palette()).toBeTruthy();
+        fireEvent.click(tab(tt('phone.tab.more')));
+        // Ngăn cũ không trả mục lịch sử (`popstate` muộn của nó sẽ đóng ngăn mới).
+        await flushBack();
+        expect(palette()).toBeNull();
+        expect(drawer()).toBeTruthy();
+        expect(history.back).not.toHaveBeenCalled();
+        expect(states()).toEqual([null, { merixSheet: expect.any(String) }]);
     });
 
     it('properties open as a sheet on the phone', async () => {
