@@ -249,6 +249,10 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         prefsChanged();
         if (result === 'saved' || result === 'replaced') {
             setSetName('');
+            // Nút Lưu vừa tắt (tên rỗng): tiêu điểm ở nút sẽ rơi khỏi hộp, Esc và Tab mất tác dụng.
+            (event.currentTarget as HTMLFormElement)
+                .querySelector<HTMLInputElement>('input[name="name"]')
+                ?.focus();
             // Ô tên có `maxLength` bằng `MAX_SET_NAME`: tên đã lưu đúng là `name`.
             const key =
                 result === 'saved' ? 'indicators.templateSaved' : 'indicators.templateReplaced';

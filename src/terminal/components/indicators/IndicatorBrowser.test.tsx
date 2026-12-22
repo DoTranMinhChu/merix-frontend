@@ -641,6 +641,18 @@ describe('IndicatorBrowser sets', () => {
         expect(names(dialog)).toEqual([]);
     });
 
+    it('saving with the button keeps the focus in the dialog', () => {
+        // Nút Lưu tắt ngay khi ô tên rỗng: tiêu điểm còn ở nút thì rơi xuống `body`, Esc và Tab
+        // không tới hộp nữa (e2e `a set saves and applies with undo`).
+        setup({ indicators: TREND });
+        tab('Bộ chỉ báo');
+        fireEvent.input(nameInput(), { target: { value: 'Xu hướng' } });
+        saveButton().focus();
+        fireEvent.click(saveButton());
+        expect(saveButton().disabled).toBe(true);
+        expect(document.activeElement).toBe(nameInput());
+    });
+
     it('save is disabled with nothing on the chart', () => {
         const { storage } = setup();
         tab('Bộ chỉ báo');
