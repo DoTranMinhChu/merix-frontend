@@ -249,10 +249,14 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         prefsChanged();
         if (result === 'saved' || result === 'replaced') {
             setSetName('');
-            // Nút Lưu vừa tắt (tên rỗng): tiêu điểm ở nút sẽ rơi khỏi hộp, Esc và Tab mất tác dụng.
-            (event.currentTarget as HTMLFormElement)
-                .querySelector<HTMLInputElement>('input[name="name"]')
-                ?.focus();
+            // Nút Lưu vừa tắt (tên rỗng): tiêu điểm ở nút sẽ rơi khỏi trình duyệt, Esc và Tab mất
+            // tác dụng. Hộp thoại: về ô tên. Bảng (ngăn kéo điện thoại): về chính form, không về ô
+            // chữ, kẻo bàn phím ảo bật lại che bộ vừa lưu.
+            const form = event.currentTarget as HTMLFormElement;
+            (props.variant === 'dialog'
+                ? form.querySelector<HTMLInputElement>('input[name="name"]')
+                : form
+            )?.focus();
             // Ô tên có `maxLength` bằng `MAX_SET_NAME`: tên đã lưu đúng là `name`.
             const key =
                 result === 'saved' ? 'indicators.templateSaved' : 'indicators.templateReplaced';
@@ -386,7 +390,12 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                     aria-labelledby={tabId(tab())}
                 >
                     <Show when={tab() === 'templates'}>
-                        <form class="name-field indicator-set-form" onSubmit={saveSet}>
+                        {/* `tabIndex={-1}`: nhận tiêu điểm sau khi lưu trong bảng (xem `saveSet`). */}
+                        <form
+                            class="name-field indicator-set-form"
+                            tabIndex={-1}
+                            onSubmit={saveSet}
+                        >
                             <input
                                 name="name"
                                 aria-label={t('indicators.templateName')}

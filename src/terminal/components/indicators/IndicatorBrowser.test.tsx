@@ -653,6 +653,17 @@ describe('IndicatorBrowser sets', () => {
         expect(document.activeElement).toBe(nameInput());
     });
 
+    it('saving in the panel keeps the focus off the name field', () => {
+        // Ngăn kéo điện thoại: tiêu điểm vào ô chữ làm bàn phím ảo bật lại, che bộ vừa lưu.
+        setup({ indicators: TREND, variant: 'panel' });
+        tab('Bộ chỉ báo');
+        fireEvent.input(nameInput(), { target: { value: 'Xu hướng' } });
+        saveButton().focus();
+        fireEvent.click(saveButton());
+        expect(saveButton().disabled).toBe(true);
+        expect(document.activeElement).toBe(nameInput().form);
+    });
+
     it('save is disabled with nothing on the chart', () => {
         const { storage } = setup();
         tab('Bộ chỉ báo');
