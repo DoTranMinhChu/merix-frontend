@@ -23,7 +23,7 @@ import {
     Show,
     type JSX,
 } from 'solid-js';
-import { isStrokeKind, isVariableAnchorKind } from '@merix/chart';
+import { isStrokeKind, isVariableAnchorKind, type Rect } from '@merix/chart';
 import { useTranslations, type Locale } from '@core/i18n';
 import { statusText } from '../assetChart';
 import {
@@ -37,7 +37,9 @@ import { bindCellDrawings } from '../drawings/bind';
 import type { DrawingDocs } from '../drawings/docs';
 import { drawingId, groupId } from '../drawings/ids';
 import { terminalT } from '../i18n';
+import { indicatorName, placementOf } from '../indicators/resolve';
 import type { DrawingStore } from '../state/drawing';
+import { removeWithUndo } from '../state/indicators';
 import type { NoticeStore } from '../state/notices';
 import type { WorkspaceActions } from '../state/workspace';
 import type { ChartLink } from '../workspace/link';
@@ -112,8 +114,16 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     // Ô đang hiện khoảng của ô khác: không mốc nào đúng, thanh mốc không sáng nút nào. Không lưu.
     const [linkedView, setLinkedView] = createSignal(false);
     // Khung giá chính và bề rộng khung biểu đồ: chú giải và nút phóng to chừa đúng chỗ trục giá.
-    const [pane, setPane] = createSignal({ rect: { x: 0, y: 0, width: 0, height: 0 }, width: 0 });
+    // `rects`: mọi khung, theo toạ độ của ô, cho khối chú giải của từng khung con (PF8).
+    const [pane, setPane] = createSignal({
+        rect: { x: 0, y: 0, width: 0, height: 0 } as Rect,
+        width: 0,
+        rects: {} as Record<string, Rect>,
+    });
     const axisWidth = () => pane().width - pane().rect.x - pane().rect.width;
+    // Đáy khối chú giải khung giá (lớp phủ đặt ở đỉnh ô): bảng thuộc tính hình vẽ đặt dưới nó.
+    const [legendBottom, setLegendBottom] = createSignal(0);
+    let overlay: HTMLDivElement | undefined;
     let host: HTMLDivElement | undefined;
     let section: HTMLElement | undefined;
     let cell: Cell | undefined;
@@ -153,13 +163,16 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         top: `${(host?.offsetTop ?? 0) + pane().rect.y + pane().rect.height - PENCIL - 28}px`,
         left: `${pane().rect.x + 12}px`,
     });
-    // Bảng đặt phía ô trống hơn: hình ở nửa phải thì bảng sang trái, kẻo che hình đang sửa.
+    // Bảng đặt phía ô trống hơn: hình ở nửa phải thì bảng sang trái, kẻo che hình đang sửa. Bảng
+    // nằm dưới khối chú giải khung giá, không che dòng chỉ báo.
     const panelStyle = (id: string): JSX.CSSProperties => {
         const b = mounted()?.chart.drawings().bounds(id);
+        const top = `${legendBottom() + 8}px`;
         return b && b.x + b.width / 2 > (host?.clientWidth ?? 0) / 2
-            ? { left: '8px' }
-            : { right: `${axisWidth() + 8}px` };
+            ? { top, left: '8px' }
+            : { top, right: `${axisWidth() + 8}px` };
     };
+    const indicatorOf = (id: string) => props.slot.indicators.find((each) => each.id === id);
 
     onMount(() => {
         const c = mountChartCell(host!, { state: prev, locale: props.locale, drawingId, groupId });
@@ -216,8 +229,23 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             document.dispatchEvent(new CustomEvent('merix:menu-open'));
         };
         section!.addEventListener('pointerdown', onPress, true);
-        const layout = () => setPane({ rect: c.chart.paneRect('main'), width: host!.clientWidth });
+        const layout = () => {
+            const top = host!.offsetTop;
+            const rects = c.chart.panes().map(({ id }): [string, Rect] => {
+                const r = c.chart.paneRect(id);
+                return [id, { ...r, y: r.y + top }];
+            });
+            setPane({
+                rect: c.chart.paneRect('main'),
+                width: host!.clientWidth,
+                rects: Object.fromEntries(rects),
+            });
+        };
         layout();
+        // Lớp phủ ở đỉnh ô: đáy của nó là đáy khối chú giải khung giá, kể cả khi lùi xuống nhường
+        // dải "đang vẽ" (border-box gồm `padding-top`).
+        const legendSize = new ResizeObserver(() => setLegendBottom(overlay!.offsetHeight));
+        legendSize.observe(overlay!, { box: 'border-box' });
         // Nến chú giải đọc: dưới con trỏ của chính ô, không thì dưới con trỏ liên kết, không thì nến
         // cuối. Giữ thời gian, không giữ chỉ số: tải lùi nối nến cũ vào đầu thì chỉ số đổi.
         let own: number | null = null;
@@ -242,6 +270,9 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
 
         const offs = [
             c.chart.subscribeLayoutChange(layout),
+            // Lớp chỉ báo báo một lần sau khi kéo thanh chia xong (PF1): một lần ghi.
+            c.layer.onHeights((heights) => props.actions.setIndicatorHeights(props.index, heights)),
+            () => legendSize.disconnect(),
             c.onStatus((s) => {
                 setStatus(s);
                 refresh();
@@ -442,6 +473,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             </Show>
             {/* Bấm đúp lên thanh tiêu đề (chú giải) phóng to ô, như BI; nút trong đó thì không. */}
             <div
+                ref={(el) => (overlay = el)}
                 class="chart-overlay"
                 classList={{ 'chip-clear': chipShown() }}
                 onDblClick={(e) => {
@@ -455,9 +487,36 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     unit={ready()?.unit ?? null}
                     locale={props.locale}
                     indicators={props.slot.indicators}
-                    onRemove={(id) => props.actions.removeIndicator(props.index, id)}
-                    paneRect={pane().rect}
+                    paneRects={pane().rects}
                     containerWidth={pane().width}
+                    phone={props.phone !== undefined}
+                    onToggle={(id) =>
+                        props.actions.updateIndicator(props.index, id, {
+                            hidden: indicatorOf(id)?.hidden ? undefined : true,
+                        })
+                    }
+                    onRemove={(id) => {
+                        const inst = indicatorOf(id);
+                        if (!inst) return;
+                        removeWithUndo(
+                            props.actions,
+                            props.notices,
+                            props.index,
+                            id,
+                            indicatorName(inst, props.locale, tt),
+                            () => props.slot.indicators,
+                        );
+                    }}
+                    onMove={(id, delta) => props.actions.moveIndicator(props.index, id, delta)}
+                    onPlace={(id, where) => {
+                        const inst = indicatorOf(id);
+                        if (!inst) return;
+                        // Về đúng chỗ của công thức thì xoá trường: Vol MA lại về khung khối lượng.
+                        const own = placementOf({ ...inst, pane: undefined });
+                        props.actions.updateIndicator(props.index, id, {
+                            pane: where === own ? undefined : where,
+                        });
+                    }}
                 />
             </div>
             <Show when={props.zoom}>

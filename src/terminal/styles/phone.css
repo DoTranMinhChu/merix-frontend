@@ -108,7 +108,7 @@
 
 /* Dải (hay nút "Xong · Huỷ") đang hiện: chú giải lùi xuống 46px như BI (`ARMED_CHIP_CLEARANCE`). */
 .chart-overlay.chip-clear {
-    top: 52px;
+    padding-top: 52px;
 }
 
 .drawing-chip > span {

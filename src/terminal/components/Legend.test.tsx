@@ -9,7 +9,7 @@ import type { MerixBar } from '../data/merixBars';
 import { terminalT } from '../i18n';
 import type { IndicatorInstance } from '../indicators/instance';
 import type { IndicatorReading } from '../indicators/layer';
-import { Legend } from './Legend';
+import { Legend, type LegendProps } from './Legend';
 
 afterEach(cleanup);
 
@@ -30,39 +30,69 @@ const bar = (patch: Partial<Pick<MerixBar, 'ohlcFilled' | 'raw'>> = {}): MerixBa
 const PANE: Rect = { x: 0, y: 0, width: 700, height: 400 };
 const SMA_50: IndicatorInstance = { id: 'sma:a', defId: 'sma', params: { length: 50 } };
 const VOLUME: IndicatorInstance = { id: 'volume:a', defId: 'volume' };
+const RSI: IndicatorInstance = { id: 'rsi:a', defId: 'rsi' };
+const MACD: IndicatorInstance = { id: 'macd:a', defId: 'macd' };
+const VPVR: IndicatorInstance = { id: 'vpvr:a', defId: 'vpvr' };
 
-const reading = (id: string, value: number, color = '#60A5FA'): IndicatorReading => ({
+const reading = (
+    id: string,
+    value: number,
+    color = '#60A5FA',
+    patch: Partial<IndicatorReading> = {},
+): IndicatorReading => ({
     id,
     paneId: id.startsWith('volume:') ? 'volume' : 'main',
     values: [{ color, value }],
     hidden: false,
     error: false,
+    ...patch,
 });
 
-function show(
-    readout: Partial<CellReadout>,
-    locale: Locale = 'vi',
-    onRemove = vi.fn(),
-    paneRect = PANE,
-    indicators: readonly IndicatorInstance[] = [],
-) {
-    render(() => (
-        <Legend
-            readout={{ bar: bar(), prevClose: 46.5, indicators: [], ...readout }}
-            indicators={indicators}
-            symbol="FPT"
-            timeframe="1D"
-            unit="VND"
-            locale={locale}
-            onRemove={onRemove}
-            paneRect={paneRect}
-            containerWidth={764}
-        />
-    ));
+type Options = Partial<Omit<LegendProps, 'readout'>> & { paneRect?: Rect };
+
+function show(readout: Partial<CellReadout>, options: Options = {}) {
+    const { paneRect = PANE, ...rest } = options;
+    const props: LegendProps = {
+        readout: { bar: bar(), prevClose: 46.5, indicators: [], ...readout },
+        indicators: [],
+        symbol: 'FPT',
+        timeframe: '1D',
+        unit: 'VND',
+        locale: 'vi' as Locale,
+        phone: false,
+        paneRects: { main: paneRect },
+        containerWidth: 764,
+        onToggle: vi.fn(),
+        onRemove: vi.fn(),
+        onMove: vi.fn(),
+        onPlace: vi.fn(),
+        ...rest,
+    };
+    render(() => <Legend {...props} />);
     return document.querySelector('.chart-legend')!.textContent!;
 }
 
 const labels = () => [...document.querySelectorAll('.field-label')].map((el) => el.textContent);
+const menuItems = () =>
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map((el) => ({
+        text: el.textContent,
+        disabled: el.disabled,
+    }));
+/** Hai khung con RSI rồi MACD, mỗi khung ở toạ độ riêng. */
+const SUB_PANES = {
+    indicators: [RSI, MACD],
+    paneRects: {
+        main: PANE,
+        'pane:rsi:a': { x: 0, y: 300, width: 700, height: 100 },
+        'pane:macd:a': { x: 0, y: 404, width: 700, height: 100 },
+    },
+};
+const subReadout = {
+    indicators: [
+        reading('rsi:a', 55, '#22C7E5', { paneId: 'pane:rsi:a' }),
+        reading('macd:a', 0.4, '#60A5FA', { paneId: 'pane:macd:a' }),
+    ],
+};
 
 describe('Legend', () => {
     it('writes prices in the reader locale', () => {
@@ -72,7 +102,7 @@ describe('Legend', () => {
         expect(vi).toContain('47,05');
         expect(vi).toMatch(/1,2\sTr/);
         cleanup();
-        const en = show({}, 'en');
+        const en = show({}, { locale: 'en' });
         expect(en).toContain('47.05');
         expect(en).toContain('12/18');
     });
@@ -106,10 +136,7 @@ describe('Legend', () => {
                     reading('volume:a', 2_000_000, '#16c784'),
                 ],
             },
-            'vi',
-            onRemove,
-            PANE,
-            [SMA_50, VOLUME],
+            { onRemove, indicators: [SMA_50, VOLUME] },
         );
         expect(text).toContain('SMA 50');
         expect(text).toContain('46,91');
@@ -127,7 +154,7 @@ describe('Legend', () => {
         show({});
         expect(labels()).toContain(volume);
         cleanup();
-        show({}, 'vi', vi.fn(), { x: 0, y: 0, width: 712, height: 180 });
+        show({}, { paneRect: { x: 0, y: 0, width: 712, height: 180 } });
         expect(labels()).not.toContain(volume);
         // Lề phải là phần khung không thuộc vùng giá: trục giá, đo thật chứ không đoán.
         const legend = document.querySelector<HTMLElement>('.chart-legend')!;
@@ -139,7 +166,7 @@ describe('Legend', () => {
         show({});
         expect(document.querySelector('.chart-header')!.classList.contains('one-line')).toBe(false);
         cleanup();
-        const text = show({}, 'vi', vi.fn(), { x: 0, y: 0, width: 300, height: 400 });
+        const text = show({}, { paneRect: { x: 0, y: 0, width: 300, height: 400 } });
         expect(document.querySelector('.chart-header')!.classList.contains('one-line')).toBe(true);
         expect(labels()).not.toContain(volume);
         // Chỉ mã, giá đóng cửa và thay đổi %: không ngày, không giá mở cửa.
@@ -153,9 +180,7 @@ describe('Legend', () => {
     });
 
     it('a volume row hides the header volume field at any size', () => {
-        show({ indicators: [reading('volume:a', 1_234_567, '#16c784')] }, 'vi', vi.fn(), PANE, [
-            VOLUME,
-        ]);
+        show({ indicators: [reading('volume:a', 1_234_567, '#16c784')] }, { indicators: [VOLUME] });
         expect(labels()).not.toContain(terminalT('vi')('legend.volume'));
         // Số khối lượng vẫn còn, ở dòng chỉ báo.
         expect(document.querySelector('.legend-row')!.textContent).toContain('Khối lượng');
@@ -175,9 +200,13 @@ describe('Legend', () => {
                 timeframe="1D"
                 unit="VND"
                 locale="vi"
+                phone={false}
                 indicators={[{ id: 'sma:b', defId: 'sma' }]}
+                onToggle={() => {}}
                 onRemove={() => {}}
-                paneRect={PANE}
+                onMove={() => {}}
+                onPlace={() => {}}
+                paneRects={{ main: PANE }}
                 containerWidth={764}
             />
         ));
@@ -187,5 +216,146 @@ describe('Legend', () => {
         setReadout({ bar: bar(), prevClose: 46.5, indicators: indicators(47.3) });
         expect(document.activeElement).toBe(button);
         expect(document.querySelector('.chart-legend')!.textContent).toContain('47,30');
+    });
+
+    it('sub-pane rows sit at their pane top', () => {
+        const text = show(subReadout, SUB_PANES);
+        const blocks = [...document.querySelectorAll<HTMLElement>('.pane-legend')];
+        expect(blocks.map((el) => el.style.top)).toEqual(['304px', '408px']);
+        expect(blocks[0]!.textContent).toContain('RSI 14');
+        expect(blocks[1]!.textContent).toContain('MACD 12 26 9');
+        // Khối khung giá chỉ còn dòng đầu.
+        expect(text).not.toContain('RSI 14');
+    });
+
+    it('hide dims the row and drops its values', () => {
+        const onToggle = vi.fn();
+        show({ indicators: [reading('rsi:a', 55.5)] }, { indicators: [RSI], onToggle });
+        fireEvent.click(screen.getByRole('button', { name: 'Ẩn RSI 14' }));
+        expect(onToggle).toHaveBeenCalledWith('rsi:a');
+        cleanup();
+        show(
+            { indicators: [reading('rsi:a', 55.5, '#22C7E5', { hidden: true })] },
+            { indicators: [{ ...RSI, hidden: true }] },
+        );
+        const row = document.querySelector('.legend-row')!;
+        expect(row.classList.contains('is-hidden')).toBe(true);
+        expect(row.textContent).not.toContain('55,5');
+        expect(row.querySelector('.legend-value')).toBeNull();
+    });
+
+    it('show brings it back', () => {
+        const onToggle = vi.fn();
+        show(
+            { indicators: [reading('rsi:a', 55.5, '#22C7E5', { hidden: true })] },
+            { indicators: [{ ...RSI, hidden: true }], onToggle },
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Hiện RSI 14' }));
+        expect(onToggle).toHaveBeenCalledWith('rsi:a');
+    });
+
+    it('buttons name their indicator', () => {
+        show({ indicators: [reading('rsi:a', 55.5)] }, { indicators: [RSI], onSettings: vi.fn() });
+        for (const name of ['Ẩn RSI 14', 'Cài đặt RSI 14', 'Gỡ bỏ RSI 14', 'Thêm RSI 14'])
+            expect(screen.getByRole('button', { name })).toBeTruthy();
+    });
+
+    it('settings passes the button that opened it', () => {
+        const onSettings = vi.fn();
+        show({ indicators: [reading('rsi:a', 55.5)] }, { indicators: [RSI], onSettings });
+        const gear = screen.getByRole('button', { name: 'Cài đặt RSI 14' });
+        fireEvent.click(gear);
+        expect(onSettings).toHaveBeenCalledWith('rsi:a', gear);
+    });
+
+    it('no settings button for volume', () => {
+        show(
+            { indicators: [reading('volume:a', 1_000_000)] },
+            { indicators: [VOLUME], onSettings: vi.fn() },
+        );
+        expect(screen.queryByRole('button', { name: /^Cài đặt/ })).toBeNull();
+        // Khối lượng cũng không vào được khung giá.
+        fireEvent.click(screen.getByRole('button', { name: 'Thêm Khối lượng' }));
+        const texts = menuItems().map((item) => item.text);
+        expect(texts).not.toContain('Đưa vào khung giá');
+    });
+
+    it('move up and down are disabled at the ends', () => {
+        const onMove = vi.fn();
+        show(subReadout, { ...SUB_PANES, onMove });
+        fireEvent.click(screen.getByRole('button', { name: 'Thêm RSI 14' }));
+        expect(menuItems().slice(0, 2)).toEqual([
+            { text: 'Đưa khung này lên', disabled: true },
+            { text: 'Đưa khung này xuống', disabled: false },
+        ]);
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Đưa khung này xuống' }));
+        expect(onMove).toHaveBeenCalledWith('rsi:a', 1);
+        fireEvent.click(screen.getByRole('button', { name: 'Thêm MACD 12 26 9' }));
+        expect(menuItems().slice(0, 2)).toEqual([
+            { text: 'Đưa khung này lên', disabled: false },
+            { text: 'Đưa khung này xuống', disabled: true },
+        ]);
+    });
+
+    it('move to the price pane', () => {
+        const onPlace = vi.fn();
+        show(subReadout, { ...SUB_PANES, onPlace });
+        fireEvent.click(screen.getByRole('button', { name: 'Thêm RSI 14' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Đưa vào khung giá' }));
+        expect(onPlace).toHaveBeenCalledWith('rsi:a', 'main');
+        cleanup();
+        // SMA vốn ở khung giá: menu đưa nó ra khung riêng, không có mục đưa khung lên xuống.
+        show({ indicators: [reading('sma:a', 46.9)] }, { indicators: [SMA_50], onPlace });
+        fireEvent.click(screen.getByRole('button', { name: 'Thêm SMA 50' }));
+        expect(menuItems().map((item) => item.text)).toEqual(['Đưa ra khung riêng', 'Gỡ bỏ']);
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Đưa ra khung riêng' }));
+        expect(onPlace).toHaveBeenLastCalledWith('sma:a', 'own');
+    });
+
+    it('no move items for vpvr', () => {
+        const onRemove = vi.fn();
+        show({ indicators: [reading('vpvr:a', 0)] }, { indicators: [VPVR], onRemove });
+        fireEvent.click(screen.getByRole('button', { name: 'Thêm VPVR 24' }));
+        expect(menuItems().map((item) => item.text)).toEqual(['Gỡ bỏ']);
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Gỡ bỏ' }));
+        expect(onRemove).toHaveBeenCalledWith('vpvr:a');
+    });
+
+    it('collapsed shows the count', () => {
+        show(
+            {
+                indicators: [reading('sma:a', 46.9), ...subReadout.indicators],
+            },
+            { ...SUB_PANES, indicators: [SMA_50, RSI, MACD] },
+        );
+        expect(document.querySelectorAll('.legend-row')).toHaveLength(3);
+        fireEvent.click(screen.getByRole('button', { name: 'Thu gọn chú giải' }));
+        // Cả khối khung con cũng gộp vào một dòng.
+        expect(document.querySelectorAll('.legend-row')).toHaveLength(0);
+        expect(document.querySelectorAll('.pane-legend')).toHaveLength(0);
+        const toggle = screen.getByRole('button', { name: '3 chỉ báo' });
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        fireEvent.click(toggle);
+        expect(document.querySelectorAll('.legend-row')).toHaveLength(3);
+    });
+
+    it('starts collapsed on the phone, one indicator in words', () => {
+        show({ indicators: [reading('rsi:a', 55.5)] }, { indicators: [RSI], phone: true });
+        expect(document.querySelectorAll('.legend-row')).toHaveLength(0);
+        expect(screen.getByRole('button', { name: '1 chỉ báo' })).toBeTruthy();
+        cleanup();
+        // Không có chỉ báo thì không có nút thu gọn.
+        show({}, { phone: true });
+        expect(document.querySelector('.legend-toggle')).toBeNull();
+    });
+
+    it('failed indicator says so', () => {
+        show(
+            { indicators: [reading('rsi:a', 0, '#22C7E5', { error: true, values: [] })] },
+            { indicators: [RSI] },
+        );
+        expect(document.querySelector('.legend-row')!.textContent).toContain(
+            terminalT('vi')('legend.failed'),
+        );
     });
 });

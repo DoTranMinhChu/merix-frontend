@@ -1,10 +1,11 @@
 /**
  * Chú giải của một ô: dòng đầu là mã, khung, ngày và giá của nến đang đọc (nến dưới con trỏ, của
- * ô này hay ô liên kết, không thì nến cuối); dưới là một dòng mỗi chỉ báo của ô. Dựa trên
- * broker_intelligence `components/ChartLegend.tsx` và dòng trạng thái của `ChartPanel.tsx`
- * (`750b1eb`), chỉ phần 1b: không ẩn hiện, không cài đặt, không cửa sổ dữ liệu.
+ * ô này hay ô liên kết, không thì nến cuối); dưới là dòng của mỗi chỉ báo ở khung giá. Mỗi khung con
+ * có khối chú giải riêng ở góc trên trái của nó, như AmiBroker và BI. Dựa trên broker_intelligence
+ * `components/ChartLegend.tsx` và dòng trạng thái, nút thu gọn của `ChartPanel.tsx` (`750b1eb`);
+ * không có cửa sổ dữ liệu.
  */
-import { Index, Show, type JSX } from 'solid-js';
+import { createSignal, For, Index, Show, type JSX } from 'solid-js';
 import type { Rect } from '@merix/chart';
 import type { DailyTimeframe } from '@merix/market';
 import { useTranslations, type Locale } from '@core/i18n';
@@ -14,9 +15,11 @@ import { dayOf } from '../data/merixBars';
 import { terminalT } from '../i18n';
 import { formatNumber } from '../i18n/numbers';
 import type { IndicatorInstance } from '../indicators/instance';
+import { hasOwnPane, type IndicatorReading } from '../indicators/layer';
 import { indicatorName } from '../indicators/resolve';
+import { LegendRow, type LegendRowCallbacks } from './indicators/LegendRow';
 
-export interface LegendProps {
+export interface LegendProps extends LegendRowCallbacks {
     readout: CellReadout;
     symbol: string;
     timeframe: DailyTimeframe;
@@ -24,11 +27,18 @@ export interface LegendProps {
     locale: Locale;
     /** Chỉ báo của ô, để đặt tên dòng theo `readout.indicators`. */
     indicators: readonly IndicatorInstance[];
-    onRemove(id: string): void;
-    /** Khung giá chính (`chart.paneRect('main')`) và bề rộng khung biểu đồ chứa nó. */
-    paneRect: Rect;
+    /**
+     * Mọi khung của `chart.panes()` theo id, theo toạ độ của ô (đã cộng `host.offsetTop`): khối của
+     * khung con đặt tuyệt đối theo đó (PF8). `main` cho bề rộng, chiều cao của khung giá.
+     */
+    paneRects: Readonly<Record<string, Rect>>;
+    /** Bề rộng khung biểu đồ chứa khung giá. */
     containerWidth: number;
+    /** Bố cục điện thoại: chú giải chỉ báo mặc định thu gọn. */
+    phone: boolean;
 }
+
+const NO_RECT: Rect = { x: 0, y: 0, width: 0, height: 0 };
 
 /** Khung giá thấp hơn mức này thì bỏ khối lượng: dòng đầu xuống hàng sẽ đè lên nến. */
 const SMALL_PANE = 220;
@@ -42,8 +52,6 @@ export function Legend(props: LegendProps): JSX.Element {
     const t = useTranslations(props.locale);
     const tt = terminalT(props.locale);
     const price = (v: number) => formatNumber(v, props.locale, { precision: 2 });
-    const value = (v: number | null) =>
-        v === null ? '—' : formatNumber(v, props.locale, { precision: 2, compact: true });
     const bar = () => props.readout.bar;
     // Mọi giá theo chiều của nến, như chú giải của TradingView.
     const tone = () => {
@@ -55,14 +63,50 @@ export function Legend(props: LegendProps): JSX.Element {
         const prev = props.readout.prevClose;
         return b && prev ? ((b.close - prev) / prev) * 100 : null;
     };
-    const name = (id: string) => {
-        const inst = props.indicators.find((each) => each.id === id);
-        return inst ? indicatorName(inst, props.locale, tt) : '';
+    const mainRect = () => props.paneRects['main'] ?? NO_RECT;
+    const narrow = () => mainRect().width < NARROW_PANE;
+    // Thu gọn: mọi dòng chỉ báo (cả khối khung con) thành một dòng đếm. Không lưu.
+    const [collapsed, setCollapsed] = createSignal(props.phone);
+    const rows = () => props.readout.indicators;
+    // Khung con chưa có toạ độ (vừa thêm, chưa đo) thì dòng tạm nằm ở khối khung giá.
+    const blockOf = (row: IndicatorReading) =>
+        row.paneId !== 'main' && props.paneRects[row.paneId] ? row.paneId : 'main';
+    const rowsIn = (block: string) => rows().filter((row) => blockOf(row) === block);
+    const subBlocks = () => [...new Set(rows().map(blockOf))].filter((id) => id !== 'main');
+    /** Còn phiên bản có khung riêng ở phía `delta` (cùng luật với `moveIndicator`, PF14). */
+    const canMove = (inst: IndicatorInstance, delta: -1 | 1) => {
+        const list = props.indicators;
+        const at = list.findIndex((each) => each.id === inst.id);
+        const side = delta < 0 ? list.slice(0, at) : list.slice(at + 1);
+        return hasOwnPane(inst, list) && side.some((each) => hasOwnPane(each, list));
     };
-    const narrow = () => props.paneRect.width < NARROW_PANE;
+    // `Index`: mỗi lần đọc là đối tượng mới; giữ DOM (và tiêu điểm của nút), chỉ đổi chữ.
+    const indicatorRows = (block: string) => (
+        <Index each={rowsIn(block)}>
+            {(row) => (
+                <Show when={props.indicators.find((each) => each.id === row().id)}>
+                    {(inst) => (
+                        <LegendRow
+                            reading={row()}
+                            instance={inst()}
+                            label={indicatorName(inst(), props.locale, tt)}
+                            canMoveUp={canMove(inst(), -1)}
+                            canMoveDown={canMove(inst(), 1)}
+                            locale={props.locale}
+                            onToggle={props.onToggle}
+                            onRemove={props.onRemove}
+                            onMove={props.onMove}
+                            onPlace={props.onPlace}
+                            onSettings={props.onSettings}
+                        />
+                    )}
+                </Show>
+            )}
+        </Index>
+    );
     // Dòng chỉ báo Khối lượng đã có số khối lượng: dòng đầu không nhắc lại.
     const showVolume = () =>
-        props.paneRect.height >= SMALL_PANE &&
+        mainRect().height >= SMALL_PANE &&
         !narrow() &&
         !props.indicators.some((each) => each.defId === 'volume' && !each.hidden);
     const field = (label: string, text: string, cls = tone()) => (
@@ -73,101 +117,134 @@ export function Legend(props: LegendProps): JSX.Element {
     );
 
     return (
-        // Chừa bên phải đúng phần không thuộc khung giá (trục giá), đo chứ không đoán độ rộng.
-        <div
-            class="chart-legend"
-            style={{
-                'margin-right': `${props.containerWidth - props.paneRect.x - props.paneRect.width}px`,
-            }}
-        >
-            <div class="chart-header" classList={{ 'one-line': narrow() }}>
-                <span class="chart-symbol">{props.symbol}</span>
-                {/* Ô hẹp chỉ giữ mã, giá đóng cửa và thay đổi %: phần còn lại cần chỗ rộng hơn. */}
-                <Show when={!narrow()}>
-                    <span class="legend-sep">·</span>
-                    <span class="chart-meta">{t(`chart.tf.${props.timeframe}`)}</span>
-                </Show>
-                <Show when={bar()}>
-                    {(b) => (
-                        <>
-                            <Show when={!narrow()}>
-                                <span class="legend-sep">·</span>
-                                <span class="chart-meta">
-                                    {formatBoardDate(props.locale, dayOf(b().time))}
-                                </span>
-                            </Show>
-                            {/* Cổ phiếu tính theo nghìn đồng: nói rõ khi rê chuột lên giá. */}
-                            <span
-                                class="chart-fields"
-                                title={props.unit === 'VND' ? t('board.unit') : undefined}
-                            >
-                                <Show
-                                    when={!b().ohlcFilled && !narrow()}
-                                    fallback={
-                                        <Show when={!narrow()}>
-                                            <span class="chart-hint">{tt('legend.closeOnly')}</span>
-                                        </Show>
-                                    }
-                                >
-                                    {field(tt('chart.open'), price(b().open))}
-                                    {field(tt('chart.high'), price(b().high))}
-                                    {field(tt('chart.low'), price(b().low))}
-                                </Show>
-                                {field(tt('chart.close'), price(b().close))}
-                                <Show when={change() !== null}>
-                                    <span class={`field-value ${change()! < 0 ? 'down' : 'up'}`}>
-                                        {`${change()! > 0 ? '+' : ''}${price(change()!)}%`}
+        <>
+            {/* Chừa bên phải đúng phần không thuộc khung giá (trục giá), đo chứ không đoán độ rộng. */}
+            <div
+                class="chart-legend"
+                style={{
+                    'margin-right': `${props.containerWidth - mainRect().x - mainRect().width}px`,
+                }}
+            >
+                <div class="chart-header" classList={{ 'one-line': narrow() }}>
+                    <span class="chart-symbol">{props.symbol}</span>
+                    {/* Ô hẹp chỉ giữ mã, giá đóng cửa và thay đổi %: phần còn lại cần chỗ rộng hơn. */}
+                    <Show when={!narrow()}>
+                        <span class="legend-sep">·</span>
+                        <span class="chart-meta">{t(`chart.tf.${props.timeframe}`)}</span>
+                    </Show>
+                    <Show when={bar()}>
+                        {(b) => (
+                            <>
+                                <Show when={!narrow()}>
+                                    <span class="legend-sep">·</span>
+                                    <span class="chart-meta">
+                                        {formatBoardDate(props.locale, dayOf(b().time))}
                                     </span>
                                 </Show>
-                                <Show
-                                    when={
-                                        !narrow() &&
-                                        b().raw.close !== null &&
-                                        Math.abs(b().raw.close! - b().close) > 1e-9
-                                    }
+                                {/* Cổ phiếu tính theo nghìn đồng: nói rõ khi rê chuột lên giá. */}
+                                <span
+                                    class="chart-fields"
+                                    title={props.unit === 'VND' ? t('board.unit') : undefined}
                                 >
-                                    {field(tt('legend.rawClose'), price(b().raw.close!), '')}
-                                </Show>
-                                <Show when={b().volume !== undefined && showVolume()}>
-                                    {field(
-                                        tt('legend.volume'),
-                                        formatNumber(b().volume!, props.locale, { compact: true }),
-                                        '',
-                                    )}
-                                </Show>
-                            </span>
-                        </>
-                    )}
-                </Show>
-            </div>
-            {/* `Index`: mỗi lần đọc là đối tượng mới; giữ DOM (và tiêu điểm của nút gỡ), chỉ đổi chữ. */}
-            <Index each={props.readout.indicators}>
-                {(row) => (
-                    <div class="legend-row">
-                        <span
-                            class="legend-swatch"
-                            style={{ background: row().values[0]?.color ?? 'transparent' }}
-                        />
-                        <span class="legend-name">{name(row().id)}</span>
-                        <Index each={row().values}>
-                            {(each) => (
-                                <span class="legend-value" style={{ color: each().color }}>
-                                    {value(each().value)}
+                                    <Show
+                                        when={!b().ohlcFilled && !narrow()}
+                                        fallback={
+                                            <Show when={!narrow()}>
+                                                <span class="chart-hint">
+                                                    {tt('legend.closeOnly')}
+                                                </span>
+                                            </Show>
+                                        }
+                                    >
+                                        {field(tt('chart.open'), price(b().open))}
+                                        {field(tt('chart.high'), price(b().high))}
+                                        {field(tt('chart.low'), price(b().low))}
+                                    </Show>
+                                    {field(tt('chart.close'), price(b().close))}
+                                    <Show when={change() !== null}>
+                                        <span
+                                            class={`field-value ${change()! < 0 ? 'down' : 'up'}`}
+                                        >
+                                            {`${change()! > 0 ? '+' : ''}${price(change()!)}%`}
+                                        </span>
+                                    </Show>
+                                    <Show
+                                        when={
+                                            !narrow() &&
+                                            b().raw.close !== null &&
+                                            Math.abs(b().raw.close! - b().close) > 1e-9
+                                        }
+                                    >
+                                        {field(tt('legend.rawClose'), price(b().raw.close!), '')}
+                                    </Show>
+                                    <Show when={b().volume !== undefined && showVolume()}>
+                                        {field(
+                                            tt('legend.volume'),
+                                            formatNumber(b().volume!, props.locale, {
+                                                compact: true,
+                                            }),
+                                            '',
+                                        )}
+                                    </Show>
                                 </span>
-                            )}
-                        </Index>
+                            </>
+                        )}
+                    </Show>
+                </div>
+                <Show when={rows().length > 0}>
+                    <Show
+                        when={!collapsed()}
+                        fallback={
+                            // Tên nút là chính chữ đếm thấy được; `aria-expanded` nói nó mở ra.
+                            <button
+                                type="button"
+                                class="legend-toggle"
+                                title={tt('legend.expand')}
+                                aria-expanded="false"
+                                onClick={() => setCollapsed(false)}
+                            >
+                                <span aria-hidden="true">▸ </span>
+                                {rows().length === 1
+                                    ? tt('legend.oneIndicator')
+                                    : tt('legend.indicators', { count: rows().length })}
+                            </button>
+                        }
+                    >
+                        {indicatorRows('main')}
                         <button
                             type="button"
-                            class="legend-button danger"
-                            title={tt('legend.remove')}
-                            aria-label={`${tt('legend.remove')} ${name(row().id)}`}
-                            onClick={() => props.onRemove(row().id)}
+                            class="legend-toggle"
+                            title={tt('legend.collapse')}
+                            aria-label={tt('legend.collapse')}
+                            aria-expanded="true"
+                            onClick={() => setCollapsed(true)}
                         >
-                            <span aria-hidden="true">×</span>
+                            <span aria-hidden="true">▴</span>
                         </button>
-                    </div>
-                )}
-            </Index>
-        </div>
+                    </Show>
+                </Show>
+            </div>
+            {/* Mỗi khung con một khối ở góc trên trái của khung đó. */}
+            <Show when={!collapsed()}>
+                <For each={subBlocks()}>
+                    {(block) => {
+                        const rect = () => props.paneRects[block] ?? NO_RECT;
+                        return (
+                            <div
+                                class="chart-legend pane-legend"
+                                data-pane={block}
+                                style={{
+                                    top: `${rect().y + 4}px`,
+                                    left: `${rect().x + 8}px`,
+                                    'max-width': `${Math.max(0, rect().width - 16)}px`,
+                                }}
+                            >
+                                {indicatorRows(block)}
+                            </div>
+                        );
+                    }}
+                </For>
+            </Show>
+        </>
     );
 }

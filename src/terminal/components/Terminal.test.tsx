@@ -50,6 +50,7 @@ vi.mock('../chartCell', async () => {
                 chart: {
                     bars: () => [],
                     paneRect: () => ({ x: 0, y: 0, width: 700, height: 400 }),
+                    panes: () => [{ id: 'main', heightRatio: 1 }],
                     subscribeLayoutChange: () => () => {},
                     drawings: () => drawings,
                     setCrosshairStyle() {},
@@ -59,6 +60,7 @@ vi.mock('../chartCell', async () => {
                 setState: cell.setState,
                 destroy: cell.destroy,
                 readout: () => ({ bar: null, prevClose: null, indicators: [] }),
+                layer: { onHeights: off },
                 onCrosshair: off,
                 onVisibleRange: off,
                 showLinkedCrosshair() {},

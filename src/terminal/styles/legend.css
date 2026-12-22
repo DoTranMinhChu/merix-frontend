@@ -1,17 +1,25 @@
 /*
  * Chú giải, nút phóng to và thanh mốc của một ô, từ mục "chart panel" (phần legend) và "ranges"
- * của broker_intelligence `styles.css` (`750b1eb`), đổi biến sang token MERIX. Chỉ phần 1b.
+ * của broker_intelligence `styles.css` (`750b1eb`), đổi biến sang token MERIX; thêm khối chú giải khung con, dòng ẩn, lỗi và nút thu gọn (1d).
  */
 
 /* Chú giải nổi trên góc trái khung giá. Chỉ các dòng nhận con trỏ: chỗ trống bên cạnh vẫn kéo
-   được biểu đồ. Chừa bên phải cho nút phóng to; phần trục giá do chú giải tự chừa theo khung đo. */
+   được biểu đồ. Chừa bên phải cho nút phóng to; phần trục giá do chú giải tự chừa theo khung đo.
+   Lớp phủ đặt ở góc ô, chú giải khung giá lùi vào bằng `padding`: khối của khung con đặt tuyệt đối
+   theo toạ độ của ô, không lệch theo lề này hay khi dải "đang vẽ" đẩy chú giải xuống (PF8). */
 .chart-overlay {
     position: absolute;
-    top: 6px;
-    left: 8px;
+    top: 0;
+    left: 0;
     right: 32px;
+    padding: 6px 0 0 8px;
     z-index: 4;
     pointer-events: none;
+}
+
+/* Khối chú giải của một khung con, ở góc trên trái của khung (`top`, `left` theo khung đo). */
+.pane-legend {
+    position: absolute;
 }
 
 .chart-legend {
@@ -128,7 +136,35 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* Nút gỡ ẩn tới khi rê, chạm hay đưa tiêu điểm vào dòng; cảm ứng thì luôn hiện. */
+/* Chỉ báo đang ẩn: mờ, không giá trị; nút vẫn rõ để hiện lại. */
+.legend-row.is-hidden .legend-swatch,
+.legend-row.is-hidden .legend-name {
+    opacity: 0.45;
+}
+
+.legend-error {
+    color: var(--color-notup);
+}
+
+/* Nút thu gọn hay mở chú giải chỉ báo; thu gọn thì nút là dòng đếm "3 chỉ báo". */
+.legend-toggle {
+    height: 20px;
+    padding: 0 4px;
+    color: var(--color-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    font: inherit;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.legend-toggle:hover {
+    color: var(--color-ink);
+    background: var(--color-line);
+}
+
+/* Nút của dòng ẩn tới khi rê, chạm hay đưa tiêu điểm vào dòng; cảm ứng thì luôn hiện. */
 .legend-button {
     display: grid;
     place-items: center;
@@ -150,13 +186,15 @@
     color: var(--color-notup);
 }
 
-@media (hover: hover) {
+@media not all and (pointer: coarse) {
     .legend-row .legend-button {
         opacity: 0;
     }
 
+    /* Menu "⋯" đang mở (tiêu điểm đã vào menu): nút của nó vẫn hiện. */
     .legend-row:hover .legend-button,
-    .legend-row:focus-within .legend-button {
+    .legend-row:focus-within .legend-button,
+    .legend-row .legend-button.open {
         opacity: 1;
     }
 }

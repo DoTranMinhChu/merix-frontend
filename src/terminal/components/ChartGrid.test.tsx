@@ -20,6 +20,8 @@ interface FakeCell {
     /** Giả người dùng rê chuột hay kéo trên ô này. */
     crosshair(time: number | null, index: number | null): void;
     range(r: Range): void;
+    /** Giả lớp chỉ báo báo tỉ lệ chiều cao sau một lần kéo thanh chia. */
+    heights(h: Record<string, number>): void;
 }
 const cells: FakeCell[] = [];
 
@@ -28,6 +30,7 @@ vi.mock('../chartCell', () => ({
         const crosshair = new Set<(t: number | null, i: number | null) => void>();
         const ranges = new Set<(r: Range) => void>();
         const statuses = new Set<(s: { kind: 'loading' }) => void>();
+        const heights = new Set<(h: Record<string, number>) => void>();
         const cell: FakeCell = {
             readout: vi.fn(() => ({ bar: null, prevClose: null, indicators: [] })),
             bars: [],
@@ -38,6 +41,7 @@ vi.mock('../chartCell', () => ({
             setVisibleTimeRange: vi.fn((r: Range) => ranges.forEach((cb) => cb(r))),
             crosshair: (t, i) => crosshair.forEach((cb) => cb(t, i)),
             range: (r) => ranges.forEach((cb) => cb(r)),
+            heights: (h) => heights.forEach((cb) => cb(h)),
         };
         cells.push(cell);
         const on =
@@ -50,12 +54,14 @@ vi.mock('../chartCell', () => ({
             chart: {
                 bars: () => cell.bars,
                 paneRect: () => ({ x: 0, y: 0, width: 700, height: 400 }),
+                panes: () => [{ id: 'main', heightRatio: 1 }],
                 subscribeLayoutChange: () => () => {},
             },
             setState: cell.setState,
             showLinkedCrosshair: cell.showLinkedCrosshair,
             setVisibleTimeRange: cell.setVisibleTimeRange,
             readout: cell.readout,
+            layer: { onHeights: on(heights) },
             onStatus: on(statuses),
             onCrosshair: on(crosshair),
             onVisibleRange: on(ranges),
@@ -69,7 +75,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function grid(sync: Partial<Record<SyncAxis, boolean>> = {}) {
+function grid(sync: Partial<Record<SyncAxis, boolean>> = {}, storage: Storage | null = null) {
     const store = createRoot(() =>
         createWorkspaceStore({
             initial: {
@@ -77,7 +83,7 @@ function grid(sync: Partial<Record<SyncAxis, boolean>> = {}) {
                 layout: 'quad',
                 sync: { ...DEFAULT_WORKSPACE.sync, ...sync },
             },
-            storage: null,
+            storage,
             locale: 'vi',
         }),
     );
@@ -178,5 +184,22 @@ describe('ChartGrid sync', () => {
             )!,
         );
         expect(pressed(1)).toEqual(['1N']);
+    });
+
+    it('a divider drag saves the height once', () => {
+        const setItem = vi.fn();
+        const storage = { getItem: () => null, setItem } as unknown as Storage;
+        const store = grid({}, storage);
+        const volume = store.ws.slots[1]!.indicators.find((each) => each.defId === 'volume')!;
+        cells[1]!.setState.mockClear();
+        // Lớp chỉ báo đã gộp cả lần kéo thành một lần báo (PF1).
+        cells[1]!.heights({ [volume.id]: 0.3 });
+        expect(setItem).toHaveBeenCalledTimes(1);
+        expect(store.ws.slots[1]!.indicators.find((each) => each.id === volume.id)!.height).toBe(
+            0.3,
+        );
+        // Ô nhận lại chiều cao qua store, đúng một lần.
+        expect(cells[1]!.setState).toHaveBeenCalledTimes(1);
+        expect(cells[0]!.setState).not.toHaveBeenCalled();
     });
 });
