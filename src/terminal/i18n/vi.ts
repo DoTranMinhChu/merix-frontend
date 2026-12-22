@@ -537,6 +537,9 @@ export const vi = {
     'indicator.part.Aroon Down': 'Aroon giảm',
     'indicator.part.Volume MA': 'MA khối lượng',
     'indicator.part.StDev': 'Độ lệch chuẩn',
+    // Mức ±100 của CCI là ngưỡng, không phải dải.
+    'indicator.part.level.Upper': 'Mức trên',
+    'indicator.part.level.Lower': 'Mức dưới',
 } as const satisfies Record<string, string>;
 
 export type TerminalKey = keyof typeof vi;

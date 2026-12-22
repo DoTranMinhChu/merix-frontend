@@ -108,6 +108,38 @@ describe('the built-in catalogue', () => {
         }
     });
 
+    it('names every descriptive part title; part keys match a real title', () => {
+        // Tên tắt và tên riêng hiện nguyên văn trong mọi ngôn ngữ.
+        const RAW = new Set([
+            '%D', '%K', '%R', '+DI', '-DI', 'ADX', 'ATR', 'CCI', 'CMF', 'EMA', 'MACD', 'MFI',
+            'OBV', 'P', 'R1', 'R2', 'R3', 'ROC', 'RSI', 'S1', 'S2', 'S3', 'SAR', 'SMA',
+            'SuperTrend', 'WMA', 'Wilders',
+        ]); // prettier-ignore
+        const lines = FORMULAS.flatMap((def) => def.source!.split('\n'));
+        const titlesIn = (some: readonly string[]) =>
+            new Set(
+                some.flatMap((line) => [...line.matchAll(/title = "([^"]+)"/g)].map((m) => m[1]!)),
+            );
+        const titles = titlesIn(lines);
+        const levelTitles = titlesIn(lines.filter((line) => line.trimStart().startsWith('hline(')));
+        for (const title of titles) {
+            if (RAW.has(title)) continue;
+            expect(`indicator.part.${title}` in vi, title).toBe(true);
+        }
+        const partKeys = Object.keys(vi).filter((key) => key.startsWith('indicator.part.'));
+        expect(partKeys.filter((key) => !(key in en))).toEqual([]);
+        for (const key of partKeys) {
+            const level = key.match(/^indicator\.part\.level\.(.+)$/);
+            if (level) expect(levelTitles.has(level[1]!), key).toBe(true);
+            else expect(titles.has(key.slice('indicator.part.'.length)), key).toBe(true);
+        }
+        // Danh sách tên tắt không cũ: mỗi tên còn trong công thức và không có khoá.
+        for (const title of RAW) {
+            expect(titles.has(title), title).toBe(true);
+            expect(`indicator.part.${title}` in vi, title).toBe(false);
+        }
+    });
+
     it('compiles every formula entry', () => {
         for (const def of FORMULAS) {
             const errors = compile(def.source!).diagnostics.filter((d) => d.severity === 'error');

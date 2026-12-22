@@ -209,6 +209,16 @@ describe('IndicatorSettings', () => {
         expect(panel.getByRole('group', { name: 'RSI' })).toBeTruthy();
         expect(panel.queryByRole('group', { name: 'Overbought' })).toBeNull();
         cleanup();
+        // Mức ±100 của CCI dùng khoá riêng của mức; dải Bollinger vẫn là "Dải trên".
+        open('cci').styleTab();
+        expect(levelGroups(screen.getByRole('tabpanel'))).toEqual([
+            'Mức trên',
+            'Mức 0',
+            'Mức dưới',
+        ]);
+        cleanup();
+        expect(open('bbands').styleTab().getByRole('group', { name: 'Dải trên' })).toBeTruthy();
+        cleanup();
         const en = terminalT('en');
         render(() => (
             <IndicatorSettings

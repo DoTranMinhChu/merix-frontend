@@ -521,4 +521,6 @@ export const en: Record<TerminalKey, string> = {
     'indicator.part.Aroon Down': 'Aroon Down',
     'indicator.part.Volume MA': 'Volume MA',
     'indicator.part.StDev': 'StDev',
+    'indicator.part.level.Upper': 'Upper',
+    'indicator.part.level.Lower': 'Lower',
 };
