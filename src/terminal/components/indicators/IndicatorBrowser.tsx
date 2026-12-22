@@ -29,6 +29,7 @@ import {
     loadIndicatorSets,
     MAX_SET_NAME,
     MAX_SETS,
+    restoreIndicatorSet,
     saveIndicatorSet,
     type IndicatorSet,
 } from '../../indicators/sets';
@@ -177,7 +178,13 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         recent: 'indicators.noRecent',
         templates: 'indicators.noTemplates',
     };
-    const emptyText = () => t((query().trim() === '' && EMPTY[tab()]) || 'indicators.none');
+    const onSets = () => tab() === 'templates';
+    const emptyText = () =>
+        t(
+            (query().trim() === '' && EMPTY[tab()]) ||
+                (onSets() ? 'indicators.noTemplateMatch' : 'indicators.none'),
+        );
+    const searchLabel = () => t(onSets() ? 'indicators.templateSearch' : 'indicators.search');
 
     const mark = (row: Row): string | null => {
         if (addedHere().some((each) => each.defId === row.id)) return t('indicators.addedMark');
@@ -214,12 +221,12 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
     const starAction = (item: Item) => {
         if (!isSet(item)) toggleStar(item);
     };
-    /** Lưu lại một bộ (hoàn tác xoá); kho đầy hay ghi lỗi thì nói. */
+    /** Hoàn tác xoá: trả đúng bộ cũ; không bao giờ đè một bộ cùng tên vừa lưu trong lúc chờ. */
     const restoreSet = (set: IndicatorSet) => {
-        // shortcut: lưu lại theo tên, nên một bộ mới cùng tên lưu trong lúc chờ sẽ bị thay; đủ cho 10 s của thông báo.
-        const { result } = saveIndicatorSet(set.name, set.indicators, props.storage);
+        const { result } = restoreIndicatorSet(set, props.storage);
         prefsChanged();
-        if (result === 'full') props.notices.push('indicators.setsFull', { max: MAX_SETS });
+        if (result === 'taken') props.notices.push('indicators.templateTaken', { name: set.name });
+        else if (result === 'full') props.notices.push('indicators.setsFull', { max: MAX_SETS });
         else if (result === 'failed') props.notices.push('indicators.notSaved');
     };
     const removeSet = (set: IndicatorSet) => {
@@ -395,8 +402,8 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                     </Show>
                     <SearchPicker<Item>
                         items={items()}
-                        label={t('indicators.search')}
-                        placeholder={t('indicators.search')}
+                        label={searchLabel()}
+                        placeholder={searchLabel()}
                         emptyText={emptyText()}
                         autoFocus={props.variant === 'dialog'}
                         onQuery={setQuery}
@@ -404,6 +411,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                         onClose={onSearchEscape}
                         // Luôn có: thiếu thì `SearchPicker` coi Shift+Enter là Enter (áp bộ).
                         onAction={starAction}
+                        actionKeyHint={!onSets()}
                         renderItem={(item) =>
                             isSet(item) ? (
                                 <span class="search-label">{item.label}</span>

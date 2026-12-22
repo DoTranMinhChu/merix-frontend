@@ -8,6 +8,7 @@ import {
     instancesOf,
     loadIndicatorSets,
     MAX_SETS,
+    restoreIndicatorSet,
     saveIndicatorSet,
     SETS_KEY,
 } from './sets';
@@ -114,6 +115,34 @@ describe('indicator sets', () => {
         const next = deleteIndicatorSet(sets[0]!.id, storage);
         expect(next.map((s) => s.name)).toEqual(['B']);
         expect(loadIndicatorSets(storage)).toEqual(next);
+    });
+
+    it('restores the exact deleted set, but never over a set saved meanwhile', () => {
+        const storage = memoryStorage();
+        saveIndicatorSet('A', TREND, storage);
+        const before = saveIndicatorSet('B', TREND, storage).sets;
+        const gone = before[0]!;
+        deleteIndicatorSet(gone.id, storage);
+        const { sets, result } = restoreIndicatorSet(gone, storage);
+        expect(result).toBe('restored');
+        expect(sets).toEqual(before);
+
+        deleteIndicatorSet(gone.id, storage);
+        const meanwhile = saveIndicatorSet('a', [TREND[0]!], storage).sets;
+        const again = restoreIndicatorSet(gone, storage);
+        expect(again.result).toBe('taken');
+        expect(again.sets).toEqual(meanwhile);
+        expect(loadIndicatorSets(storage)).toEqual(meanwhile);
+        // Kho ghi lỗi: `failed`, danh sách giữ nguyên.
+        deleteIndicatorSet(meanwhile[0]!.id, storage);
+        const throwing = {
+            ...storage,
+            setItem: () => {
+                throw new Error('QuotaExceededError');
+            },
+        };
+        expect(restoreIndicatorSet(gone, throwing).result).toBe('failed');
+        expect(loadIndicatorSets(storage).map((s) => s.name)).toEqual(['B']);
     });
 
     it('broken JSON reads as no sets and the key stays byte for byte', () => {

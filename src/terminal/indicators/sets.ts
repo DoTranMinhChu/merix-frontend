@@ -99,6 +99,22 @@ export function saveIndicatorSet(
     return { sets: loadIndicatorSets(storage), result: same === undefined ? 'saved' : 'replaced' };
 }
 
+/**
+ * Hoàn tác xoá: ghi lại đúng `set` (cùng id, cùng nội dung; vị trí là theo tên như mọi lần đọc).
+ * Đã có bộ cùng id hay cùng tên (vừa lưu trong lúc chờ) thì `taken`, không đè.
+ */
+export function restoreIndicatorSet(
+    set: IndicatorSet,
+    storage: Storage | null,
+): { sets: IndicatorSet[]; result: 'restored' | 'taken' | 'full' | 'failed' } {
+    const current = loadIndicatorSets(storage);
+    if (current.some((each) => each.id === set.id || nameKey(each.name) === nameKey(set.name)))
+        return { sets: current, result: 'taken' };
+    if (current.length >= MAX_SETS) return { sets: current, result: 'full' };
+    if (!write([...current, set].sort(byName), storage)) return { sets: current, result: 'failed' };
+    return { sets: loadIndicatorSets(storage), result: 'restored' };
+}
+
 /** Xoá bộ `id`; ghi không được thì trả danh sách cũ (bộ vẫn còn). */
 export function deleteIndicatorSet(id: string, storage: Storage | null): IndicatorSet[] {
     const current = loadIndicatorSets(storage);

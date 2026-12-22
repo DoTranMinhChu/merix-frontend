@@ -523,6 +523,7 @@ describe('IndicatorBrowser sets', () => {
         });
         tab('Bộ chỉ báo');
         expect(labels()).toEqual(['Dao động', 'Xu hướng']);
+        const original = JSON.parse(storage.data.get(SETS_KEY)!).sets;
         fireEvent.click(screen.getByRole('button', { name: 'Xoá bộ Xu hướng' }));
         expect(labels()).toEqual(['Dao động']);
         expect(notices.push).toHaveBeenCalledWith(
@@ -533,7 +534,55 @@ describe('IndicatorBrowser sets', () => {
         expect(storedNames(storage)).toEqual(['Dao động']);
         undoOf(notices.push, 'indicators.templateDeleted')!.run();
         expect(labels()).toEqual(['Dao động', 'Xu hướng']);
-        expect(storedNames(storage)).toEqual(['Dao động', 'Xu hướng']);
+        // Đúng bộ cũ: cùng id, cùng nội dung, cùng chỗ.
+        expect(JSON.parse(storage.data.get(SETS_KEY)!).sets).toEqual(original);
+    });
+
+    it('undoing a delete never overwrites a set saved meanwhile', () => {
+        const { notices, storage } = setup({ indicators: MACD, sets: { 'Xu hướng': TREND } });
+        tab('Bộ chỉ báo');
+        const oldId = JSON.parse(storage.data.get(SETS_KEY)!).sets[0].id;
+        fireEvent.click(screen.getByRole('button', { name: 'Xoá bộ Xu hướng' }));
+        fireEvent.input(nameInput(), { target: { value: 'xu hướng' } });
+        fireEvent.click(saveButton());
+        undoOf(notices.push, 'indicators.templateDeleted')!.run();
+        expect(notices.push).toHaveBeenLastCalledWith('indicators.templateTaken', {
+            name: 'Xu hướng',
+        });
+        const sets = JSON.parse(storage.data.get(SETS_KEY)!).sets;
+        expect(sets).toHaveLength(1);
+        expect(sets[0]).toEqual(expect.objectContaining({ name: 'xu hướng', indicators: MACD }));
+        expect(sets[0].id).not.toBe(oldId);
+    });
+
+    it('the sets tab searches sets and announces no Shift+Enter', () => {
+        setup({ sets: { 'Xu hướng': TREND } });
+        expect(input().getAttribute('aria-keyshortcuts')).toBe('Shift+Enter');
+        expect(input().placeholder).toBe('Tìm chỉ báo…');
+        tab('Bộ chỉ báo');
+        expect(input().hasAttribute('aria-keyshortcuts')).toBe(false);
+        expect(input().placeholder).toBe('Tìm bộ chỉ báo…');
+        expect(input().getAttribute('aria-label')).toBe('Tìm bộ chỉ báo…');
+        search('dao');
+        expect(screen.getByText('Không có bộ chỉ báo nào khớp')).toBeTruthy();
+    });
+
+    it('Tab stays inside the dialog on the sets tab', () => {
+        setup({ indicators: MACD });
+        tab('Bộ chỉ báo');
+        const selected = screen.getByRole('tab', { name: 'Bộ chỉ báo' });
+        fireEvent.input(nameInput(), { target: { value: 'Dao động' } });
+        // Ô tìm là điểm dừng cuối: Tab vòng về thẻ đang chọn, Shift+Tab ở thẻ về ô tìm.
+        input().focus();
+        expect(fireEvent.keyDown(input(), { key: 'Tab' })).toBe(false);
+        expect(document.activeElement).toBe(selected);
+        expect(fireEvent.keyDown(selected, { key: 'Tab', shiftKey: true })).toBe(false);
+        expect(document.activeElement).toBe(input());
+        // Ô tên và nút lưu ở giữa: trình duyệt tự đi.
+        nameInput().focus();
+        expect(fireEvent.keyDown(nameInput(), { key: 'Tab' })).toBe(true);
+        saveButton().focus();
+        expect(fireEvent.keyDown(saveButton(), { key: 'Tab', shiftKey: true })).toBe(true);
     });
 
     it('Shift+Enter on the sets tab deletes nothing', () => {

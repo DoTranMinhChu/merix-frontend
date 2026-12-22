@@ -35,6 +35,8 @@ export interface SearchPickerProps<T extends { id: string; label: string }> {
     renderAction?(item: T): JSX.Element;
     /** Việc phụ của dòng đang chọn, gọi bằng Shift+Enter (thường là việc của `renderAction`). */
     onAction?(item: T): void;
+    /** `false`: không báo Shift+Enter cho trình đọc màn hình (danh sách hiện tại không có việc phụ). */
+    actionKeyHint?: boolean;
     onQuery?(q: string): void;
 }
 
@@ -123,7 +125,9 @@ export function SearchPicker<T extends { id: string; label: string }>(
                         ? optionId(highlighted())
                         : undefined
                 }
-                aria-keyshortcuts={props.onAction ? 'Shift+Enter' : undefined}
+                aria-keyshortcuts={
+                    props.onAction && props.actionKeyHint !== false ? 'Shift+Enter' : undefined
+                }
                 placeholder={props.placeholder}
                 value={query()}
                 onInput={(event) => {
