@@ -23,12 +23,30 @@ import {
     toggleFavouriteIndicator,
 } from '../../indicators/prefs';
 import { BUILTINS, type BuiltinId, type IndicatorCategory } from '../../indicators/registry';
+import {
+    deleteIndicatorSet,
+    instancesOf,
+    loadIndicatorSets,
+    MAX_SET_NAME,
+    MAX_SETS,
+    saveIndicatorSet,
+    type IndicatorSet,
+} from '../../indicators/sets';
 import type { NoticeStore } from '../../state/notices';
 import { Icon } from '../icons';
 import { SearchPicker } from '../SearchPicker';
 
-/** Các thẻ trên đầu (K-97). Task 8 thêm `templates`. */
-const TABS = ['all', 'favourites', 'recent', 'trend', 'momentum', 'volatility', 'volume'] as const;
+/** Các thẻ trên đầu (K-97); `templates` là các bộ chỉ báo đã lưu. */
+const TABS = [
+    'all',
+    'favourites',
+    'recent',
+    'trend',
+    'momentum',
+    'volatility',
+    'volume',
+    'templates',
+] as const;
 type Tab = (typeof TABS)[number];
 
 interface Row {
@@ -39,6 +57,16 @@ interface Row {
     name: string;
     category: IndicatorCategory;
 }
+
+/** Một bộ chỉ báo trong danh sách của thẻ `templates`. */
+interface SetRow {
+    id: string;
+    label: string;
+    set: IndicatorSet;
+}
+
+type Item = Row | SetRow;
+const isSet = (item: Item): item is SetRow => 'set' in item;
 
 /** Chữ để so khi tìm: chữ thường, bỏ dấu tiếng Việt; `đ` không tách dấu được nên đổi tay (PF17). */
 function fold(text: string): string {
@@ -54,12 +82,17 @@ const [prefsVersion, setPrefsVersion] = createSignal(0);
 const prefsChanged = () => setPrefsVersion((n) => n + 1);
 const sameIds = (a: readonly BuiltinId[] | undefined, b: readonly BuiltinId[]) =>
     a !== undefined && a.length === b.length && a.every((id, i) => id === b[i]);
+// Tối đa 50 bộ nhỏ: so cả nội dung cho đơn giản.
+const sameSets = (a: readonly IndicatorSet[] | undefined, b: readonly IndicatorSet[]) =>
+    a !== undefined && JSON.stringify(a) === JSON.stringify(b);
 
 export interface IndicatorBrowserProps {
     variant: 'dialog' | 'panel';
     /** Chỉ báo của ô đang chọn. */
     indicators: readonly IndicatorInstance[];
     onAdd(defId: BuiltinId): AddOutcome;
+    /** Áp một bộ lên ô đang chọn: `list` đã có id mới và đã `fitList`; người gọi báo kèm hoàn tác. */
+    onApplySet(list: readonly IndicatorInstance[], name: string): void;
     onClose(): void;
     storage: Storage | null;
     notices: Pick<NoticeStore, 'push'>;
@@ -101,6 +134,16 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         const present = new Set(props.indicators.map((each) => each.id));
         return added().filter((each) => present.has(each.id));
     });
+    // Bộ chỉ báo theo cùng phiên bản: lưu hay xoá ở hộp thoại thì bảng thanh bên thấy ngay (M7).
+    const sets = createMemo(
+        () => {
+            prefsVersion();
+            return loadIndicatorSets(props.storage);
+        },
+        undefined,
+        { equals: sameSets },
+    );
+    const [setName, setSetName] = createSignal('');
 
     const rows = createMemo(() =>
         BUILTINS.map((def): Row => ({
@@ -111,8 +154,10 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         })),
     );
     const byId = createMemo(() => new Map(rows().map((row) => [row.id, row])));
-    const shelf = (): readonly Row[] => {
+    const shelf = (): readonly Item[] => {
         const current = tab();
+        if (current === 'templates')
+            return sets().map((set): SetRow => ({ id: set.id, label: set.name, set }));
         if (current === 'favourites') return favourites().flatMap((id) => byId().get(id) ?? []);
         if (current === 'recent') return recents().flatMap((id) => byId().get(id) ?? []);
         if (current === 'all') return rows();
@@ -122,17 +167,17 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         const needle = fold(query().trim());
         if (needle === '') return shelf();
         return shelf().filter(
-            (row) => fold(row.label).includes(needle) || fold(row.name).includes(needle),
+            (item) =>
+                fold(item.label).includes(needle) ||
+                (!isSet(item) && fold(item.name).includes(needle)),
         );
     });
-    const emptyText = () =>
-        query().trim() === ''
-            ? tab() === 'favourites'
-                ? t('indicators.noFavourites')
-                : tab() === 'recent'
-                  ? t('indicators.noRecent')
-                  : t('indicators.none')
-            : t('indicators.none');
+    const EMPTY: Partial<Record<Tab, Parameters<TerminalT>[0]>> = {
+        favourites: 'indicators.noFavourites',
+        recent: 'indicators.noRecent',
+        templates: 'indicators.noTemplates',
+    };
+    const emptyText = () => t((query().trim() === '' && EMPTY[tab()]) || 'indicators.none');
 
     const mark = (row: Row): string | null => {
         if (addedHere().some((each) => each.defId === row.id)) return t('indicators.addedMark');
@@ -142,7 +187,13 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         return null;
     };
 
-    const choose = (row: Row) => {
+    const choose = (item: Item) => {
+        if (isSet(item)) {
+            props.onApplySet(instancesOf(item.set), item.set.name);
+            if (props.closeOnAdd) props.onClose();
+            return;
+        }
+        const row = item;
         const outcome = props.onAdd(row.id);
         if (outcome.ok) {
             pushRecentIndicator(row.id, props.storage);
@@ -158,6 +209,45 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
     const toggleStar = (row: Row) => {
         toggleFavouriteIndicator(row.id, props.storage);
         prefsChanged();
+    };
+    // Shift+Enter đổi sao; ở thẻ bộ chỉ báo phím này không làm gì (xoá chỉ bằng nút thùng rác).
+    const starAction = (item: Item) => {
+        if (!isSet(item)) toggleStar(item);
+    };
+    /** Lưu lại một bộ (hoàn tác xoá); kho đầy hay ghi lỗi thì nói. */
+    const restoreSet = (set: IndicatorSet) => {
+        // shortcut: lưu lại theo tên, nên một bộ mới cùng tên lưu trong lúc chờ sẽ bị thay; đủ cho 10 s của thông báo.
+        const { result } = saveIndicatorSet(set.name, set.indicators, props.storage);
+        prefsChanged();
+        if (result === 'full') props.notices.push('indicators.setsFull', { max: MAX_SETS });
+        else if (result === 'failed') props.notices.push('indicators.notSaved');
+    };
+    const removeSet = (set: IndicatorSet) => {
+        const next = deleteIndicatorSet(set.id, props.storage);
+        prefsChanged();
+        if (next.some((each) => each.id === set.id)) {
+            props.notices.push('indicators.notSaved');
+            return;
+        }
+        props.notices.push(
+            'indicators.templateDeleted',
+            { name: set.name },
+            { labelKey: 'toast.undo', run: () => restoreSet(set) },
+        );
+    };
+    const saveSet = (event: SubmitEvent) => {
+        event.preventDefault();
+        const name = setName().normalize('NFC').trim();
+        const { result } = saveIndicatorSet(name, props.indicators, props.storage);
+        prefsChanged();
+        if (result === 'saved' || result === 'replaced') {
+            setSetName('');
+            // Ô tên có `maxLength` bằng `MAX_SET_NAME`: tên đã lưu đúng là `name`.
+            const key =
+                result === 'saved' ? 'indicators.templateSaved' : 'indicators.templateReplaced';
+            props.notices.push(key, { name });
+        } else if (result === 'full') props.notices.push('indicators.setsFull', { max: MAX_SETS });
+        else if (result === 'failed') props.notices.push('indicators.notSaved');
     };
 
     // Esc trong ô tìm. Bảng thanh bên không có gì để thu: danh sách vẫn hiện, bàn phím trả về trang
@@ -284,7 +374,26 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                     role="tabpanel"
                     aria-labelledby={tabId(tab())}
                 >
-                    <SearchPicker
+                    <Show when={tab() === 'templates'}>
+                        <form class="name-field indicator-set-form" onSubmit={saveSet}>
+                            <input
+                                name="name"
+                                aria-label={t('indicators.templateName')}
+                                placeholder={t('indicators.templateName')}
+                                maxLength={MAX_SET_NAME}
+                                value={setName()}
+                                onInput={(event) => setSetName(event.currentTarget.value)}
+                            />
+                            <button
+                                type="submit"
+                                class="name-button"
+                                disabled={props.indicators.length === 0 || setName().trim() === ''}
+                            >
+                                {t('indicators.templateSave')}
+                            </button>
+                        </form>
+                    </Show>
+                    <SearchPicker<Item>
                         items={items()}
                         label={t('indicators.search')}
                         placeholder={t('indicators.search')}
@@ -293,18 +402,40 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                         onQuery={setQuery}
                         onChoose={choose}
                         onClose={onSearchEscape}
-                        onAction={toggleStar}
-                        renderItem={(row) => (
-                            <>
-                                <span class="search-label">{row.label}</span>
-                                <span class="search-name">{row.name}</span>
-                                <span class="search-meta">
-                                    {t(`indicators.tab.${row.category}`)}
-                                </span>
-                                <span class="search-mark">{mark(row)}</span>
-                            </>
-                        )}
-                        renderAction={(row) => {
+                        // Luôn có: thiếu thì `SearchPicker` coi Shift+Enter là Enter (áp bộ).
+                        onAction={starAction}
+                        renderItem={(item) =>
+                            isSet(item) ? (
+                                <span class="search-label">{item.label}</span>
+                            ) : (
+                                <>
+                                    <span class="search-label">{item.label}</span>
+                                    <span class="search-name">{item.name}</span>
+                                    <span class="search-meta">
+                                        {t(`indicators.tab.${item.category}`)}
+                                    </span>
+                                    <span class="search-mark">{mark(item)}</span>
+                                </>
+                            )
+                        }
+                        renderAction={(item) => {
+                            if (isSet(item)) {
+                                const label = t('indicators.templateDelete');
+                                return (
+                                    <button
+                                        type="button"
+                                        tabIndex={-1}
+                                        class="search-star"
+                                        aria-label={`${label} ${item.label}`}
+                                        title={label}
+                                        onMouseDown={(event) => event.preventDefault()}
+                                        onClick={() => removeSet(item.set)}
+                                    >
+                                        <Icon name="trash" />
+                                    </button>
+                                );
+                            }
+                            const row = item;
                             const on = () => favourites().includes(row.id);
                             const label = () =>
                                 t(on() ? 'indicators.unfavourite' : 'indicators.favourite');

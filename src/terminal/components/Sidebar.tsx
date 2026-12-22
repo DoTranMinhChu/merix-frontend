@@ -22,7 +22,7 @@ import {
 import type { Locale } from '@core/i18n';
 import { terminalT, type TerminalKey } from '../i18n';
 import type { DrawingStore } from '../state/drawing';
-import type { SettingsChannel } from '../state/indicators';
+import { applySetWithUndo, type SettingsChannel } from '../state/indicators';
 import type { NoticeStore } from '../state/notices';
 import { createQuoteStore, createWatchlistStore } from '../state/watchlists';
 import type { WorkspaceActions } from '../state/workspace';
@@ -232,6 +232,15 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                                         indicators={props.ws.slots[props.ws.activeSlot]!.indicators}
                                         onAdd={(defId) =>
                                             props.actions.addIndicator(props.ws.activeSlot, defId)
+                                        }
+                                        onApplySet={(list, name) =>
+                                            applySetWithUndo(
+                                                props,
+                                                props.notices,
+                                                props.ws.activeSlot,
+                                                list,
+                                                name,
+                                            )
                                         }
                                         // Esc: ngăn kéo thì đóng; thanh bên cố định thì ở yên.
                                         onClose={() => drawer() && close()}

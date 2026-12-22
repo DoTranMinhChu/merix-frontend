@@ -1,9 +1,11 @@
 /**
  * Gỡ chỉ báo kèm nút hoàn tác, dùng chung cho chú giải và cây đối tượng (PF6), như toast "Đã gỡ" của
- * broker_intelligence (`750b1eb`); và tín hiệu cấp trang của hộp cài đặt chỉ báo.
+ * broker_intelligence (`750b1eb`); áp bộ chỉ báo kèm nút hoàn tác, dùng chung cho hộp và thanh bên;
+ * và tín hiệu cấp trang của hộp cài đặt chỉ báo.
  */
 import { createSignal } from 'solid-js';
 import { restoreInstance, type IndicatorInstance } from '../indicators/instance';
+import { SLOTS_PER_LAYOUT, type TerminalWorkspace } from '../workspace/storage';
 import type { NoticeStore } from './notices';
 import type { WorkspaceActions } from './workspace';
 
@@ -60,6 +62,44 @@ export function removeWithUndo(
         {
             labelKey: 'toast.undo',
             run: () => actions.setIndicators(index, restoreInstance(list(), gone.removed, gone.at)),
+        },
+    );
+}
+
+/** Dấu của một danh sách để biết người dùng đã sửa gì chưa; chiều cao khung không tính là sửa. */
+const signature = (list: readonly IndicatorInstance[] | undefined) =>
+    JSON.stringify(list?.map((each) => ({ ...each, height: undefined })));
+
+/**
+ * Áp một bộ lên ô `index` (thay toàn bộ, như BI và TradingView) và báo "Đã áp dụng “{name}”" có nút
+ * hoàn tác đặt lại danh sách trước khi áp. Ô được chốt lúc áp: đổi ô đang chọn rồi mới bấm hoàn tác
+ * vẫn trả về đúng ô đó. Ô đã bị sửa sau khi áp, hay bố cục đã ẩn ô, thì không hoàn tác mà báo
+ * `indicators.templateUndoStale`, như BI: hoàn tác không được xoá việc người dùng làm sau đó.
+ */
+export function applySetWithUndo(
+    store: { ws: TerminalWorkspace; actions: Pick<WorkspaceActions, 'setIndicators'> },
+    notices: Pick<NoticeStore, 'push'>,
+    index: number,
+    list: readonly IndicatorInstance[],
+    name: string,
+): void {
+    const { ws, actions } = store;
+    const current = () =>
+        index < SLOTS_PER_LAYOUT[ws.layout] ? ws.slots[index]?.indicators : undefined;
+    // Bản sao: `commit` dùng `reconcile`, sửa mảng của store tại chỗ.
+    const previous = [...(current() ?? [])];
+    actions.setIndicators(index, list);
+    const applied = signature(current());
+    notices.push(
+        'indicators.templateApplied',
+        { name },
+        {
+            labelKey: 'toast.undo',
+            run: () => {
+                if (current() !== undefined && signature(current()) === applied)
+                    actions.setIndicators(index, previous);
+                else notices.push('indicators.templateUndoStale');
+            },
         },
     );
 }

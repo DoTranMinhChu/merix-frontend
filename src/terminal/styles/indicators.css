@@ -103,6 +103,16 @@
     grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto auto;
 }
 
+/* Thẻ "Bộ chỉ báo": ô tên và nút lưu dùng kiểu `.name-field` của danh mục theo dõi. */
+.indicator-set-form.name-field {
+    margin: 0;
+}
+
+.indicator-set-form .name-button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
 .search-mark {
     color: var(--color-accent);
     font-size: 11px;

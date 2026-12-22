@@ -84,6 +84,21 @@ export const vi = {
     'indicators.tab.momentum': 'Động lượng',
     'indicators.tab.volatility': 'Biến động',
     'indicators.tab.volume': 'Khối lượng',
+    // Bộ chỉ báo (task 8): khoá BI `indicators.template*`, nhưng chữ "bộ chỉ báo" thay "mẫu" của BI
+    // để khỏi lẫn với mẫu hình vẽ (PF10); `setsFull`, `notSaved` là của MERIX.
+    'indicators.tab.templates': 'Bộ chỉ báo',
+    'indicators.templateSave': 'Lưu các chỉ báo đang có',
+    'indicators.templateName': 'Tên bộ',
+    'indicators.templateSaved': 'Đã lưu “{name}”',
+    'indicators.templateReplaced': 'Đã thay bộ “{name}”',
+    'indicators.templateApplied': 'Đã áp dụng “{name}”',
+    'indicators.templateUndoStale':
+        'Biểu đồ đã thay đổi sau đó, nên không hoàn tác được việc áp dụng bộ chỉ báo',
+    'indicators.templateDelete': 'Xoá bộ',
+    'indicators.templateDeleted': 'Đã xoá bộ “{name}”',
+    'indicators.noTemplates': 'Chưa có bộ chỉ báo nào',
+    'indicators.setsFull': 'Tối đa {max} bộ chỉ báo',
+    'indicators.notSaved': 'Không lưu được trên trình duyệt này',
     'indicators.favourite': 'Thêm vào ưa thích',
     'indicators.unfavourite': 'Bỏ khỏi ưa thích',
     'indicators.noFavourites': 'Gắn sao cho một chỉ báo để giữ nó ở đây',

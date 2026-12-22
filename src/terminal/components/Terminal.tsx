@@ -18,7 +18,7 @@ import { createDrawingDocs } from '../drawings/docs';
 import { drawingCommandFor, isIndicatorShortcut } from '../drawings/keys';
 import { terminalT } from '../i18n';
 import { createDrawingStore } from '../state/drawing';
-import { createSettingsChannel } from '../state/indicators';
+import { applySetWithUndo, createSettingsChannel } from '../state/indicators';
 import { createNotices } from '../state/notices';
 import { createQuoteStore } from '../state/watchlists';
 import { createWorkspaceStore } from '../state/workspace';
@@ -176,6 +176,9 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         variant="dialog"
                         indicators={ws.slots[ws.activeSlot]!.indicators}
                         onAdd={(defId) => actions.addIndicator(ws.activeSlot, defId)}
+                        onApplySet={(list, name) =>
+                            applySetWithUndo({ ws, actions }, notices, ws.activeSlot, list, name)
+                        }
                         onClose={closeBrowser}
                         storage={storage}
                         notices={notices}

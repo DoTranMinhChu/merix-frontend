@@ -4,12 +4,17 @@
 // `@solidjs/testing-library`, thêm ca giới hạn, "một mỗi biểu đồ", Esc và dạng bảng.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import { createSignal, Show } from 'solid-js';
+import { createRoot, createSignal, Show } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT } from '../../i18n';
 import { addInstance, type IndicatorInstance } from '../../indicators/instance';
 import { FAVOURITE_INDICATORS_KEY, RECENT_INDICATORS_KEY } from '../../indicators/prefs';
 import { BUILTINS } from '../../indicators/registry';
+import { saveIndicatorSet, SETS_KEY } from '../../indicators/sets';
+import { applySetWithUndo } from '../../state/indicators';
+import type { NoticeAction } from '../../state/notices';
+import { createWorkspaceStore } from '../../state/workspace';
+import { DEFAULT_WORKSPACE } from '../../workspace/storage';
 import { IndicatorBrowser } from './IndicatorBrowser';
 
 afterEach(cleanup);
@@ -32,6 +37,8 @@ interface Options {
     indicators?: IndicatorInstance[];
     locale?: Locale;
     closeOnAdd?: boolean;
+    /** Bộ đã lưu sẵn trong kho trước khi mở. */
+    sets?: Record<string, IndicatorInstance[]>;
 }
 
 /** Trình duyệt với danh sách thật (`addInstance`), như store của ô. */
@@ -40,7 +47,25 @@ function setup(options: Options = {}) {
     const notices = { push: vi.fn(() => 1) };
     const onClose = vi.fn();
     const locale = options.locale ?? 'vi';
-    const [list, setList] = createSignal<IndicatorInstance[]>(options.indicators ?? []);
+    for (const [name, saved] of Object.entries(options.sets ?? {}))
+        saveIndicatorSet(name, saved, storage);
+    // Store workspace thật: `reconcile` sửa mảng tại chỗ, nên hoàn tác phải chịu được điều đó.
+    const store = createRoot(() =>
+        createWorkspaceStore({
+            initial: {
+                ...DEFAULT_WORKSPACE,
+                slots: DEFAULT_WORKSPACE.slots.map((slot, i) =>
+                    i === 0 ? { ...slot, indicators: options.indicators ?? [] } : slot,
+                ),
+            },
+            storage: null,
+            locale,
+        }),
+    );
+    const list = () => store.ws.slots[0]!.indicators;
+    const setList = (next: readonly IndicatorInstance[]) => store.actions.setIndicators(0, next);
+    const onApplySet = (next: readonly IndicatorInstance[], name: string) =>
+        applySetWithUndo(store, notices, 0, next, name);
     const onAdd = vi.fn((defId: Parameters<typeof addInstance>[1]) => {
         const outcome = addInstance(list(), defId);
         if (outcome.ok) setList(outcome.list);
@@ -51,6 +76,7 @@ function setup(options: Options = {}) {
             variant={options.variant ?? 'dialog'}
             indicators={list()}
             onAdd={onAdd}
+            onApplySet={onApplySet}
             onClose={onClose}
             storage={storage}
             notices={notices}
@@ -262,6 +288,7 @@ describe('IndicatorBrowser', () => {
                     variant="dialog"
                     indicators={[]}
                     onAdd={() => ({ ok: false, reason: 'limit' })}
+                    onApplySet={() => {}}
                     onClose={onClose}
                     storage={null}
                     notices={{ push: () => 1 }}
@@ -318,12 +345,12 @@ describe('IndicatorBrowser', () => {
     });
 
     it('ticks and count follow what the chart has now', () => {
-        const { setList } = setup({ variant: 'panel' });
+        const { list, setList } = setup({ variant: 'panel' });
         choose('RSI');
         choose('MACD');
         expect(document.querySelector('.indicator-browser-count')?.textContent).toBe('Đã thêm 2');
         // Gỡ RSI ở chú giải: dấu và số đếm theo.
-        setList((list) => list.filter((each) => each.defId !== 'rsi'));
+        setList(list().filter((each) => each.defId !== 'rsi'));
         expect(option('RSI').textContent).not.toContain('✓ Đã thêm');
         expect(option('MACD').textContent).toContain('✓ Đã thêm');
         expect(document.querySelector('.indicator-browser-count')?.textContent).toBe('Đã thêm 1');
@@ -340,6 +367,7 @@ describe('IndicatorBrowser', () => {
                 variant={variant}
                 indicators={[]}
                 onAdd={(defId) => addInstance([], defId)}
+                onApplySet={() => {}}
                 onClose={() => {}}
                 storage={storage}
                 notices={{ push: () => 1 }}
@@ -380,6 +408,7 @@ describe('IndicatorBrowser', () => {
             '-1',
             '-1',
             '-1',
+            '-1',
         ]);
         const panelId = tabs[0]!.getAttribute('aria-controls')!;
         expect(document.getElementById(panelId)?.getAttribute('role')).toBe('tabpanel');
@@ -401,7 +430,7 @@ describe('IndicatorBrowser', () => {
         fireEvent.keyDown(tabs[1]!, { key: 'ArrowLeft' });
         fireEvent.keyDown(tabs[0]!, { key: 'ArrowLeft' });
         // Vòng về thẻ cuối.
-        expect(document.activeElement).toBe(tabs[6]);
+        expect(document.activeElement).toBe(tabs[7]);
     });
 
     it('Tab stays inside the dialog', () => {
@@ -414,5 +443,160 @@ describe('IndicatorBrowser', () => {
         expect(document.activeElement).toBe(input());
         // Giữa hai điểm dừng thì để trình duyệt tự đi.
         expect(fireEvent.keyDown(input(), { key: 'Tab', shiftKey: true })).toBe(true);
+    });
+});
+
+describe('IndicatorBrowser sets', () => {
+    const TREND: IndicatorInstance[] = [
+        { id: 'sma:a', defId: 'sma', params: { length: 50 } },
+        { id: 'rsi:a', defId: 'rsi', hidden: true },
+    ];
+    const MACD: IndicatorInstance[] = [{ id: 'macd:a', defId: 'macd' }];
+    const nameInput = () => screen.getByRole('textbox', { name: 'Tên bộ' }) as HTMLInputElement;
+    const saveButton = () =>
+        screen.getByRole('button', { name: 'Lưu các chỉ báo đang có' }) as HTMLButtonElement;
+    const undoOf = (push: ReturnType<typeof vi.fn>, key = 'indicators.templateApplied') =>
+        push.mock.calls.findLast((call) => call[0] === key)![2] as NoticeAction | undefined;
+    const storedNames = (storage: ReturnType<typeof memoryStorage>) =>
+        JSON.parse(storage.data.get(SETS_KEY)!).sets.map((s: { name: string }) => s.name);
+    const withoutIds = (list: readonly IndicatorInstance[]) =>
+        list.map((each) => ({ ...each, id: '' }));
+
+    it("save then apply replaces the cell's indicators", () => {
+        const { notices, storage, list, setList } = setup({ indicators: TREND });
+        tab('Bộ chỉ báo');
+        expect(screen.getByText('Chưa có bộ chỉ báo nào')).toBeTruthy();
+        fireEvent.input(nameInput(), { target: { value: '  Xu hướng ' } });
+        fireEvent.click(saveButton());
+        expect(notices.push).toHaveBeenCalledWith('indicators.templateSaved', { name: 'Xu hướng' });
+        expect(nameInput().value).toBe('');
+        expect(labels()).toEqual(['Xu hướng']);
+        expect(JSON.parse(storage.data.get(SETS_KEY)!).sets[0].indicators).toEqual(TREND);
+
+        setList(MACD);
+        choose('Xu hướng');
+        expect(withoutIds(list())).toEqual(withoutIds(TREND));
+        expect(notices.push).toHaveBeenCalledWith(
+            'indicators.templateApplied',
+            { name: 'Xu hướng' },
+            expect.objectContaining({ labelKey: 'toast.undo' }),
+        );
+    });
+
+    it('undo restores the previous list', () => {
+        const { notices, list } = setup({ indicators: MACD, sets: { 'Xu hướng': TREND } });
+        tab('Bộ chỉ báo');
+        choose('Xu hướng');
+        expect(list().map((each) => each.defId)).toEqual(['sma', 'rsi']);
+        undoOf(notices.push)!.run();
+        expect(list()).toEqual(MACD);
+    });
+
+    it('applying twice never repeats an id', () => {
+        const { list } = setup({ sets: { 'Xu hướng': TREND } });
+        tab('Bộ chỉ báo');
+        choose('Xu hướng');
+        const first = list().map((each) => each.id);
+        choose('Xu hướng');
+        const second = list().map((each) => each.id);
+        expect(second).toHaveLength(2);
+        expect(new Set([...first, ...second, 'sma:a', 'rsi:a']).size).toBe(6);
+    });
+
+    it('undo after an edit leaves the edit and says why', () => {
+        const { notices, list, setList } = setup({
+            indicators: MACD,
+            sets: { 'Xu hướng': TREND },
+        });
+        tab('Bộ chỉ báo');
+        choose('Xu hướng');
+        const edited = [...list(), { id: 'ema:x', defId: 'ema' } as const];
+        setList(edited);
+        undoOf(notices.push)!.run();
+        expect(list().map((each) => each.defId)).toEqual(['sma', 'rsi', 'ema']);
+        expect(notices.push).toHaveBeenLastCalledWith('indicators.templateUndoStale');
+    });
+
+    it('delete removes the set and undo brings it back', () => {
+        const { notices, storage } = setup({
+            sets: { 'Xu hướng': TREND, 'Dao động': MACD },
+        });
+        tab('Bộ chỉ báo');
+        expect(labels()).toEqual(['Dao động', 'Xu hướng']);
+        fireEvent.click(screen.getByRole('button', { name: 'Xoá bộ Xu hướng' }));
+        expect(labels()).toEqual(['Dao động']);
+        expect(notices.push).toHaveBeenCalledWith(
+            'indicators.templateDeleted',
+            { name: 'Xu hướng' },
+            expect.objectContaining({ labelKey: 'toast.undo' }),
+        );
+        expect(storedNames(storage)).toEqual(['Dao động']);
+        undoOf(notices.push, 'indicators.templateDeleted')!.run();
+        expect(labels()).toEqual(['Dao động', 'Xu hướng']);
+        expect(storedNames(storage)).toEqual(['Dao động', 'Xu hướng']);
+    });
+
+    it('Shift+Enter on the sets tab deletes nothing', () => {
+        const { notices, storage } = setup({ sets: { 'Xu hướng': TREND } });
+        tab('Bộ chỉ báo');
+        fireEvent.keyDown(input(), { key: 'Enter', shiftKey: true });
+        expect(labels()).toEqual(['Xu hướng']);
+        expect(storedNames(storage)).toEqual(['Xu hướng']);
+        expect(notices.push).not.toHaveBeenCalled();
+    });
+
+    it('saving over a set says it replaced it', () => {
+        const { notices } = setup({ indicators: MACD, sets: { 'Xu hướng': TREND } });
+        tab('Bộ chỉ báo');
+        // Cùng tên, khác hoa thường và dạng Unicode (dấu rời): vẫn là một bộ.
+        fireEvent.input(nameInput(), { target: { value: 'XU HU\u031BO\u031B\u0301NG' } });
+        fireEvent.click(saveButton());
+        expect(notices.push).toHaveBeenCalledWith('indicators.templateReplaced', {
+            name: 'XU HƯỚNG',
+        });
+        expect(labels()).toEqual(['XU HƯỚNG']);
+    });
+
+    it('sets stay in step between two browsers', () => {
+        const storage = memoryStorage();
+        const browser = (variant: 'dialog' | 'panel') => (
+            <IndicatorBrowser
+                variant={variant}
+                indicators={MACD}
+                onAdd={(defId) => addInstance([], defId)}
+                onApplySet={() => {}}
+                onClose={() => {}}
+                storage={storage}
+                notices={{ push: () => 1 }}
+                t={terminalT('vi')}
+                locale="vi"
+            />
+        );
+        render(() => (
+            <>
+                {browser('panel')}
+                {browser('dialog')}
+            </>
+        ));
+        const dialog = screen.getByRole('dialog');
+        const panel = document.querySelector<HTMLElement>('.indicator-browser.panel')!;
+        const names = (root: HTMLElement) =>
+            [...root.querySelectorAll('.search-label')].map((each) => each.textContent);
+        for (const root of [panel, dialog])
+            fireEvent.click(root.querySelector<HTMLElement>('[role=tab]:last-child')!);
+        const name = dialog.querySelector<HTMLInputElement>('input[name=name]')!;
+        fireEvent.input(name, { target: { value: 'Dao động' } });
+        fireEvent.click(dialog.querySelector<HTMLElement>('button[type=submit]')!);
+        expect(names(panel)).toEqual(['Dao động']);
+        fireEvent.click(panel.querySelector<HTMLElement>('[aria-label="Xoá bộ Dao động"]')!);
+        expect(names(dialog)).toEqual([]);
+    });
+
+    it('save is disabled with nothing on the chart', () => {
+        const { storage } = setup();
+        tab('Bộ chỉ báo');
+        fireEvent.input(nameInput(), { target: { value: 'Rỗng' } });
+        expect(saveButton().disabled).toBe(true);
+        expect(storage.data.has(SETS_KEY)).toBe(false);
     });
 });
