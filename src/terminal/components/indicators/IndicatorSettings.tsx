@@ -16,7 +16,7 @@ import { createMemo, createSignal, createUniqueId, For, Index, Show, type JSX } 
 import { DEFAULT_LINE_STYLE } from '@merix/chart';
 import type { InputDeclaration, ParameterValue } from '@merix/formula';
 import type { Locale } from '@core/i18n';
-import type { TerminalT } from '../../i18n';
+import { vi, type TerminalKey, type TerminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import {
     MAX_LEVELS,
@@ -58,6 +58,11 @@ const LEVEL_INPUT: InputDeclaration = {
     max: 1e12,
     span: { start: 0, end: 0 },
 };
+/** Tên hiển thị của `title` công thức (đường, mức, vùng tô); không có khoá thì giữ nguyên. */
+function partName(title: string, t: TerminalT): string {
+    const key = `indicator.part.${title}`;
+    return key in vi ? t(key as TerminalKey) : title;
+}
 
 export interface IndicatorSettingsProps {
     instance: IndicatorInstance;
@@ -284,7 +289,7 @@ function StyleTab(props: {
     const patchLevel = (i: number, patch: Partial<LevelStyle>) =>
         setLevels(levels().map((level, at) => (at === i ? { ...level, ...patch } : level)));
     const levelName = (level: LevelStyle, i: number) =>
-        levelTitle(inst(), i) || formatNumber(level.value, props.locale);
+        partName(levelTitle(inst(), i), t) || formatNumber(level.value, props.locale);
 
     return (
         <>
@@ -294,7 +299,7 @@ function StyleTab(props: {
             <Index each={sample().plots}>
                 {(plot, i) => (
                     <fieldset class="settings-part">
-                        <legend>{plot().title}</legend>
+                        <legend>{partName(plot().title, t)}</legend>
                         <label class="props-check">
                             <input
                                 type="checkbox"
@@ -305,18 +310,18 @@ function StyleTab(props: {
                                     })
                                 }
                             />
-                            {t('settings.showPart', { name: plot().title })}
+                            {t('settings.showPart', { name: partName(plot().title, t) })}
                         </label>
                         <ColourField
                             value={plot().color}
-                            label={`${t('style.colour')} ${plot().title}`}
+                            label={`${t('style.colour')} ${partName(plot().title, t)}`}
                             onColour={(color) => patchPlot(i, { color })}
                             t={t}
                         />
                         <div
                             class="props-row"
                             role="group"
-                            aria-label={`${t('style.width')} ${plot().title}`}
+                            aria-label={`${t('style.width')} ${partName(plot().title, t)}`}
                         >
                             <For each={WIDTHS}>
                                 {(width) => (
@@ -429,10 +434,10 @@ function StyleTab(props: {
                     const percent = () => Math.round(fill().opacity * 100);
                     return (
                         <fieldset class="settings-part">
-                            <legend>{fill().title}</legend>
+                            <legend>{partName(fill().title, t)}</legend>
                             <ColourField
                                 value={fill().color}
-                                label={`${t('style.colour')} ${fill().title}`}
+                                label={`${t('style.colour')} ${partName(fill().title, t)}`}
                                 onColour={(color) => patchFill(i, { color })}
                                 t={t}
                             />
@@ -446,7 +451,7 @@ function StyleTab(props: {
                                     max={100}
                                     step={1}
                                     value={percent()}
-                                    aria-label={`${t('style.opacity')} ${fill().title}`}
+                                    aria-label={`${t('style.opacity')} ${partName(fill().title, t)}`}
                                     aria-valuetext={`${percent()}%`}
                                     onChange={(e) =>
                                         patchFill(i, {

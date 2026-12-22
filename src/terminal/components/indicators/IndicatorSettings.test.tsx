@@ -134,19 +134,20 @@ describe('IndicatorSettings', () => {
     it('colour, width and hiding a plot patch by index', () => {
         const { inst, styleTab } = open('bbands');
         const panel = styleTab();
-        const basis = within(panel.getByRole('group', { name: 'Basis' }));
+        const basis = within(panel.getByRole('group', { name: 'Đường cơ sở' }));
         fireEvent.click(
-            within(basis.getByRole('group', { name: 'Màu Basis' })).getByRole('button', {
+            within(basis.getByRole('group', { name: 'Màu Đường cơ sở' })).getByRole('button', {
                 name: t('colour.red'),
             }),
         );
         expect(inst().plots).toEqual({ '1': { color: '#EF4444' } });
         fireEvent.click(
-            within(basis.getByRole('group', { name: 'Độ dày nét Basis' })).getByRole('button', {
-                name: '3',
-            }),
+            within(basis.getByRole('group', { name: 'Độ dày nét Đường cơ sở' })).getByRole(
+                'button',
+                { name: '3' },
+            ),
         );
-        fireEvent.click(basis.getByRole('checkbox', { name: 'Hiện Basis' }));
+        fireEvent.click(basis.getByRole('checkbox', { name: 'Hiện Đường cơ sở' }));
         expect(inst().plots).toEqual({ '1': { color: '#EF4444', width: 3, hidden: true } });
         // Hex sai không ghi gì; hex đúng ghi dạng của bảng màu.
         const hex = basis.getByLabelText<HTMLInputElement>(t('style.hex'));
@@ -155,8 +156,8 @@ describe('IndicatorSettings', () => {
         enter(hex, '#12abef');
         expect(inst().plots?.['1']?.color).toBe('#12ABEF');
 
-        const band = within(panel.getByRole('group', { name: 'Band' }));
-        const opacity = band.getByRole<HTMLInputElement>('slider', { name: 'Độ mờ Band' });
+        const band = within(panel.getByRole('group', { name: 'Dải' }));
+        const opacity = band.getByRole<HTMLInputElement>('slider', { name: 'Độ mờ Dải' });
         expect(opacity.value).toBe('8');
         enter(opacity, '40');
         expect(inst().fills).toEqual({ '0': { opacity: 0.4 } });
@@ -180,30 +181,51 @@ describe('IndicatorSettings', () => {
         const { inst, styleTab } = open('rsi');
         const panel = styleTab();
         // Tiêu đề của công thức đi theo mức.
-        expect(panel.getByRole('group', { name: 'Overbought' })).toBeTruthy();
+        expect(panel.getByRole('group', { name: 'Quá mua' })).toBeTruthy();
         enter(panel.getByLabelText('Giá trị mức 1'), '75');
         expect(inst().levels).toEqual([
             { value: 75, color: '#64748B', dash: 'dashed' },
             { value: 50, color: '#64748B', dash: 'dotted' },
             { value: 30, color: '#64748B', dash: 'dashed' },
         ]);
-        const oversold = within(panel.getByRole('group', { name: 'Oversold' }));
+        const oversold = within(panel.getByRole('group', { name: 'Quá bán' }));
         const dash = oversold.getByLabelText<HTMLSelectElement>(t('style.lineStyle'));
         dash.value = 'solid';
         fireEvent.change(dash);
-        fireEvent.click(oversold.getByRole('checkbox', { name: 'Hiện Oversold' }));
+        fireEvent.click(oversold.getByRole('checkbox', { name: 'Hiện Quá bán' }));
         expect(inst().levels![2]).toEqual({ value: 30, color: '#64748B', hidden: true });
         // Vẫn ba mức: tiêu đề theo chỉ số, kể cả mức vừa đổi giá trị (70 → 75).
-        expect(levelGroups(screen.getByRole('tabpanel'))).toEqual([
-            'Overbought',
-            'Middle',
-            'Oversold',
-        ]);
+        expect(levelGroups(screen.getByRole('tabpanel'))).toEqual(['Quá mua', 'Giữa', 'Quá bán']);
 
         // Bỏ một mức: 30 khớp giá trị, 75 lấy tên cùng chỉ số vì "Overbought" còn trống.
         fireEvent.click(panel.getByRole('button', { name: 'Xoá mức 50' }));
         expect(inst().levels!.map((level) => level.value)).toEqual([75, 30]);
-        expect(levelGroups(screen.getByRole('tabpanel'))).toEqual(['Overbought', 'Oversold']);
+        expect(levelGroups(screen.getByRole('tabpanel'))).toEqual(['Quá mua', 'Quá bán']);
+    });
+
+    it('formula titles show in the UI language; short names stay as they are', () => {
+        const panel = open('rsi').styleTab();
+        expect(panel.getByRole('group', { name: 'Quá mua' })).toBeTruthy();
+        expect(panel.getByRole('group', { name: 'RSI' })).toBeTruthy();
+        expect(panel.queryByRole('group', { name: 'Overbought' })).toBeNull();
+        cleanup();
+        const en = terminalT('en');
+        render(() => (
+            <IndicatorSettings
+                instance={{ id: 'rsi:t', defId: 'rsi' }}
+                onPatch={() => {}}
+                onClose={() => {}}
+                variant="panel"
+                latest={undefined}
+                restoreFocus={() => {}}
+                t={en}
+                locale="en"
+            />
+        ));
+        fireEvent.click(screen.getByRole('tab', { name: en('settings.styleTab') }));
+        const english = within(screen.getByRole('tabpanel'));
+        expect(english.getByRole('group', { name: 'Overbought' })).toBeTruthy();
+        expect(english.getByRole('checkbox', { name: 'Show Oversold' })).toBeTruthy();
     });
 
     it('an added level is titled by value and starts beside the last one', () => {
@@ -213,10 +235,10 @@ describe('IndicatorSettings', () => {
         expect(inst().levels!.map((level) => level.value)).toEqual([70, 50, 30, 30]);
         expect(panel.getByLabelText<HTMLInputElement>('Giá trị mức 4').value).toBe('30');
         expect(levelGroups(screen.getByRole('tabpanel'))).toEqual([
-            'Overbought',
-            'Middle',
-            'Oversold',
-            'Oversold',
+            'Quá mua',
+            'Giữa',
+            'Quá bán',
+            'Quá bán',
         ]);
     });
 
