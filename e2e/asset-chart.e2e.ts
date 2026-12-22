@@ -76,6 +76,21 @@ test('indicator menu closes on Escape and outside click', async ({ page }) => {
     await expect(menu).not.toHaveAttribute('open');
 });
 
+test('asset page keeps its quick menu', async ({ page }) => {
+    await page.goto('/asset/FPT');
+    await expect(page.locator('#candle-body canvas').first()).toBeVisible();
+    const menu = page.locator('details.ctb-menu');
+    await menu.locator('summary').click();
+    const boxes = menu.getByRole('checkbox');
+    await expect(boxes).toHaveCount(7);
+    await menu.getByRole('checkbox', { name: 'MA50' }).check();
+    const quick = await page.evaluate(
+        () => JSON.parse(localStorage.getItem('merix.assetChart')!).quick as string[],
+    );
+    expect(quick).toContain('ma50');
+    await expect(page.locator('.indicator-browser')).toHaveCount(0);
+});
+
 test('no drawing tools on the asset page', async ({ page }) => {
     await page.goto('/asset/FPT');
     await expect(page.locator('#candle-body canvas').first()).toBeVisible();

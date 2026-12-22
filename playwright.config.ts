@@ -10,12 +10,21 @@ export default defineConfig({
     projects: [
         {
             name: 'desktop',
-            testIgnore: ['**/terminal-phone.e2e.ts', '**/drawings-phone.e2e.ts'],
+            testIgnore: [
+                '**/terminal-phone.e2e.ts',
+                '**/drawings-phone.e2e.ts',
+                '**/indicators-phone.e2e.ts',
+            ],
             use: { channel: 'msedge', viewport: { width: 1440, height: 900 } },
         },
         {
             name: 'phone',
-            testIgnore: ['**/terminal.e2e.ts', '**/drawings.e2e.ts'],
+            testIgnore: [
+                '**/terminal.e2e.ts',
+                '**/drawings.e2e.ts',
+                '**/indicators.e2e.ts',
+                '**/indicators-perf.e2e.ts',
+            ],
             use: {
                 channel: 'msedge',
                 viewport: { width: 390, height: 844 },
