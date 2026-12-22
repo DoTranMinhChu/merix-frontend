@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
-import { createRoot, createSignal } from 'solid-js';
-import type { SettingsTarget } from '../state/indicators';
+import { createRoot } from 'solid-js';
+import { createSettingsChannel } from '../state/indicators';
 import { createWorkspaceStore } from '../state/workspace';
 import { ChartLink } from '../workspace/link';
 import { DEFAULT_WORKSPACE, type SyncAxis } from '../workspace/storage';
@@ -100,7 +100,7 @@ function grid(
         }),
     );
     // Hộp cài đặt đang mở của trang, như `Terminal` giữ.
-    const [settings, setSettings] = createSignal<SettingsTarget | null>(null);
+    const channel = createSettingsChannel();
     render(() => (
         <ChartGrid
             ws={store.ws}
@@ -108,11 +108,11 @@ function grid(
             link={new ChartLink()}
             mode={() => (phone ? 'phone' : 'desktop')}
             locale="vi"
-            settings={{ target: settings, set: setSettings }}
+            settings={channel}
             phone={phone ? { paletteOpen: () => false, openPalette() {} } : undefined}
         />
     ));
-    return { ...store, settings };
+    return { ...store, settings: channel.target };
 }
 
 /** Chú giải của ô `slot` (engine giả thứ `cell`) có dòng cho mọi chỉ báo, rồi bấm bánh răng SMA. */
@@ -325,6 +325,63 @@ describe('ChartGrid sync', () => {
         expect('params' in sma()).toBe(false);
         expect(sma().hidden).toBe(true);
         expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('a first level starts at the last reading; the close only on the price pane', async () => {
+        const store = grid();
+        store.actions.addIndicator(0, 'rsi');
+        const find = (defId: string) =>
+            store.ws.slots[0]!.indicators.find((each) => each.defId === defId)!;
+        // RSI đã bỏ hết mức: mức mới không cạnh mức nào.
+        store.actions.setIndicators(
+            0,
+            store.ws.slots[0]!.indicators.map((each) =>
+                each.defId === 'rsi' ? { ...each, levels: [] } : each,
+            ),
+        );
+        const { host, dialog } = await openSettings(store, 0);
+        // Nến cuối: SMA chưa có giá trị (đang khởi động), RSI có, giá đóng cửa 23456,7.
+        let rsiValue: number | null = 12.345;
+        const readout = cells[0]!.readout;
+        readout.mockImplementation(() => ({
+            bar: {
+                time: T,
+                open: 23400,
+                high: 23500,
+                low: 23300,
+                close: 23456.7,
+                volume: 1000,
+                isClosed: true,
+                ohlcFilled: false,
+                raw: { open: 23400, high: 23500, low: 23300, close: 23456.7 },
+            },
+            prevClose: null,
+            indicators: store.ws.slots[0]!.indicators.map((each) => ({
+                id: each.id,
+                paneId: 'main',
+                values: [{ color: '#fff', value: each.defId === 'rsi' ? rsiValue : null }],
+                hidden: false,
+                error: false,
+            })),
+        }));
+        const addLevel = (box: HTMLElement) => {
+            fireEvent.click(within(box).getByRole('tab', { name: 'Kiểu' }));
+            fireEvent.click(within(box).getByRole('button', { name: 'Thêm mức' }));
+        };
+
+        addLevel(dialog);
+        expect(find('sma').levels).toEqual([{ value: 23460, color: '#64748B' }]);
+        expect(readout).toHaveBeenLastCalledWith(null);
+
+        fireEvent.click(within(host).getByRole('button', { name: /^Cài đặt RSI/ }));
+        const rsi = await within(host).findByRole('dialog', { name: /RSI/ });
+        addLevel(rsi);
+        expect(find('rsi').levels).toEqual([{ value: 12.35, color: '#64748B' }]);
+        // Dao động chưa có giá trị: mức đầu của công thức, không bao giờ là giá.
+        rsiValue = null;
+        fireEvent.click(within(rsi).getByRole('button', { name: 'Xoá mức 12,35' }));
+        addLevel(rsi);
+        expect(find('rsi').levels).toEqual([{ value: 70, color: '#64748B' }]);
     });
 
     it('settings on the phone are a sheet that Back closes', async () => {

@@ -445,6 +445,63 @@ describe('Terminal drawing', () => {
         });
     });
 
+    it('on the phone the two sheets swap without the old one closing the new one', async () => {
+        vi.stubGlobal('matchMedia', (query: string) => ({
+            matches: query === LAYOUT_QUERIES.phone,
+            media: query,
+            addEventListener() {},
+            removeEventListener() {},
+        }));
+        // Như trình duyệt thật: `back()` bỏ mục lịch sử và phát `popstate` ở lượt sau.
+        const stack: unknown[] = [null];
+        vi.spyOn(history, 'state', 'get').mockImplementation(() => stack.at(-1));
+        vi.spyOn(history, 'pushState').mockImplementation((state) => void stack.push(state));
+        vi.spyOn(history, 'back').mockImplementation(
+            () =>
+                void setTimeout(() => {
+                    stack.pop();
+                    window.dispatchEvent(new PopStateEvent('popstate'));
+                }),
+        );
+        const settle = () => new Promise((done) => setTimeout(done, 5));
+        legendRows.on = true;
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const d = cells[0]!.drawings;
+        d.edit(line('d-1'));
+        d.drawingAt = () => 'd-1';
+        const settingsName = 'Trung bình trượt giản đơn SMA 20';
+        fireEvent.dblClick(cells[0]!.host);
+        const props = await screen.findByRole('dialog');
+        expect(stack).toHaveLength(2);
+
+        // Bảng thuộc tính → hộp cài đặt (chú giải điện thoại thu gọn: mở ra trước).
+        fireEvent.click(
+            document.querySelector<HTMLElement>('.legend-toggle[aria-expanded="false"]')!,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Cài đặt SMA 20' }));
+        const settings = await screen.findByRole('dialog', { name: settingsName });
+        await settle();
+        expect(props.isConnected).toBe(false);
+        expect(screen.getAllByRole('dialog')).toEqual([settings]);
+        expect(stack).toHaveLength(2);
+
+        // Hộp cài đặt → bảng thuộc tính.
+        fireEvent.dblClick(cells[0]!.host);
+        await vi.waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
+        await settle();
+        expect(screen.queryByRole('dialog', { name: settingsName })).toBeNull();
+        expect(screen.getAllByRole('dialog')).toHaveLength(1);
+        expect(stack).toHaveLength(2);
+
+        // Back đóng tấm còn lại và không lùi khỏi trang.
+        stack.pop();
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        await settle();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(stack).toEqual([null]);
+    });
+
     it('the properties panel sits below the legend and still ends inside the cell', async () => {
         // Khối chú giải khung giá cao 72px (dòng đầu, một dòng chỉ báo, nút thu gọn).
         vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(72);

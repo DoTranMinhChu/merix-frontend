@@ -221,16 +221,22 @@ describe('labels and placement', () => {
         expect(defaultLevels(of('sma'))).toEqual([]);
     });
 
-    it('edited levels keep titles by index while the count is the formula count', () => {
+    it('edited levels are titled by value, then by index when that title is still free', () => {
         const titles = (levels: IndicatorInstance['levels']) =>
             resolveInstance(of('rsi', { levels }), BARS).levels.map((level) => level.title);
-        // Sửa giá trị: vẫn đủ ba mức, tiêu đề theo chỉ số. Mức ẩn không vẽ nhưng vẫn giữ chỗ.
+        // Sửa giá trị: không khớp giá trị thì lấy tên cùng chỉ số. Mức ẩn không vẽ nhưng vẫn giữ chỗ.
         expect(titles([{ value: 80 }, { value: 50, hidden: true }, { value: 20 }])).toEqual([
             'Overbought',
             'Oversold',
         ]);
-        // Bỏ một mức: theo giá trị, không khớp thì rỗng.
-        expect(titles([{ value: 80 }, { value: 30 }])).toEqual(['', 'Oversold']);
+        expect(titles([{ value: 80 }, { value: 30 }])).toEqual(['Overbought', 'Oversold']);
+        // Tên cùng chỉ số đã thuộc mức khớp giá trị: con số trần.
+        expect(titles([{ value: 30 }, { value: 45 }])).toEqual(['Oversold', 'Middle']);
+        expect(titles([{ value: 30 }, { value: 70 }, { value: 45 }])).toEqual([
+            'Oversold',
+            'Overbought',
+            '',
+        ]);
         // Thêm một mức: theo giá trị.
         expect(titles([{ value: 70 }, { value: 50 }, { value: 30 }, { value: 10 }])).toEqual([
             'Overbought',
@@ -238,11 +244,20 @@ describe('labels and placement', () => {
             'Oversold',
             '',
         ]);
+        // Thêm rồi bỏ mức: đủ ba mức nhưng "Middle" không rơi vào 30.
+        expect(titles([{ value: 70 }, { value: 30 }, { value: 30 }])).toEqual([
+            'Overbought',
+            'Oversold',
+            'Oversold',
+        ]);
         expect(levelTitle(of('rsi'), 0)).toBe('Overbought');
         expect(
             levelTitle(of('rsi', { levels: [{ value: 80 }, { value: 50 }, { value: 1 }] }), 2),
         ).toBe('Oversold');
-        expect(levelTitle(of('rsi', { levels: [{ value: 80 }, { value: 50 }] }), 0)).toBe('');
+        expect(levelTitle(of('rsi', { levels: [{ value: 80 }, { value: 50 }] }), 0)).toBe(
+            'Overbought',
+        );
+        expect(levelTitle(of('rsi', { levels: [{ value: 50 }, { value: 81 }] }), 1)).toBe('');
         expect(levelTitle(of('sma'), 0)).toBe('');
         expect(resolveInstance(of('bbands'), BARS).fills[0]!.title).toBe('Band');
     });

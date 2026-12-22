@@ -18,7 +18,7 @@ import { createDrawingDocs } from '../drawings/docs';
 import { drawingCommandFor, isIndicatorShortcut } from '../drawings/keys';
 import { terminalT } from '../i18n';
 import { createDrawingStore } from '../state/drawing';
-import type { SettingsTarget } from '../state/indicators';
+import { createSettingsChannel } from '../state/indicators';
 import { createNotices } from '../state/notices';
 import { createQuoteStore } from '../state/watchlists';
 import { createWorkspaceStore } from '../state/workspace';
@@ -87,19 +87,12 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     // Hộp cài đặt chỉ báo đang mở (ô, phiên bản, nút đã mở): chú giải và cây đối tượng cùng đặt (PF6).
     // Hộp này và bảng thuộc tính hình vẽ cùng chỗ trong ô (cùng tấm đáy trên điện thoại): mở cái
     // này thì đóng cái kia, không bao giờ chồng lên nhau.
-    const [settingsTarget, setSettingsTarget] = createSignal<SettingsTarget | null>(null);
-    const settings = {
-        target: settingsTarget,
-        set: (next: SettingsTarget | null) => {
-            if (next !== null) drawing.actions.openProperties(null);
-            setSettingsTarget(next);
-        },
-    };
+    const settings = createSettingsChannel(() => drawing.actions.openProperties(null));
     createEffect(
         on(
             () => drawing.view.propertiesId,
             (id) => {
-                if (id !== null) setSettingsTarget(null);
+                if (id !== null) settings.set(null);
             },
             { defer: true },
         ),

@@ -202,17 +202,20 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         () => props.phone !== undefined && settingsHere() !== null,
         () => props.settings!.set(null),
     );
-    // Bấm lại bánh răng của hộp đang mở: giữ hộp (và bản chụp cho nút Huỷ), không dựng lại.
-    const openSettings = (id: string, opener: HTMLElement) => {
-        const current = props.settings!.target();
-        if (current?.slot === props.index && current.id === id) return;
+    const openSettings = (id: string, opener: HTMLElement) =>
         props.settings!.set({ slot: props.index, id, opener });
+    // Chỗ đặt mức đầu tiên, ở nến cuối: giá trị của chỉ báo; chưa có thì giá đóng cửa, nhưng chỉ với
+    // công thức vẽ trên giá (dao động có thang riêng, giá ép trục của khung).
+    const latestOf = (id: string): number | undefined => {
+        const now = cell?.readout(null) ?? NO_READOUT;
+        const value = now.indicators
+            .find((row) => row.id === id)
+            ?.values.find((each) => Number.isFinite(each.value))?.value;
+        if (typeof value === 'number') return value;
+        const inst = indicatorOf(id);
+        if (!inst || placementOf({ ...inst, pane: undefined }) !== 'main') return undefined;
+        return now.bar?.close;
     };
-    // Giá trị chỉ báo đang đọc trên ô, không có thì giá đóng cửa: chỗ đặt mức đầu tiên.
-    const latestOf = (id: string) =>
-        readout()
-            .indicators.find((row) => row.id === id)
-            ?.values.find((each) => each.value !== null)?.value ?? readout().bar?.close;
 
     onMount(() => {
         const c = mountChartCell(host!, { state: prev, locale: props.locale, drawingId, groupId });

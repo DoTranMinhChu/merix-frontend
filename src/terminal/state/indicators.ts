@@ -2,6 +2,7 @@
  * Gỡ chỉ báo kèm nút hoàn tác, dùng chung cho chú giải và cây đối tượng (PF6), như toast "Đã gỡ" của
  * broker_intelligence (`750b1eb`); và tín hiệu cấp trang của hộp cài đặt chỉ báo.
  */
+import { createSignal } from 'solid-js';
 import { restoreInstance, type IndicatorInstance } from '../indicators/instance';
 import type { NoticeStore } from './notices';
 import type { WorkspaceActions } from './workspace';
@@ -20,6 +21,23 @@ export interface SettingsTarget {
 export interface SettingsChannel {
     target(): SettingsTarget | null;
     set(next: SettingsTarget | null): void;
+}
+
+/**
+ * Kênh của trang. Mở lại đúng hộp đang mở (bấm lại bánh răng, cây đối tượng) thì giữ nguyên hộp và
+ * bản chụp cho nút Huỷ. `onOpen` chạy trước khi một hộp mở (đóng bảng thuộc tính hình vẽ).
+ */
+export function createSettingsChannel(onOpen: () => void = () => {}): SettingsChannel {
+    const [target, setTarget] = createSignal<SettingsTarget | null>(null);
+    return {
+        target,
+        set(next) {
+            const current = target();
+            if (next !== null && current?.slot === next.slot && current.id === next.id) return;
+            if (next !== null) onOpen();
+            setTarget(next);
+        },
+    };
 }
 
 /**

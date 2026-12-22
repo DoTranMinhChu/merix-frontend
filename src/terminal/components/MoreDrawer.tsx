@@ -19,6 +19,9 @@ import { Icon } from './icons';
 const SHEET = Math.random().toString(36).slice(2);
 const isSheet = (state: unknown) =>
     (state as { merixSheet?: unknown } | null)?.merixSheet === SHEET;
+// Số tấm đang mở trên trang: các tấm dùng chung một mục lịch sử. Tấm này đóng để tấm kia mở (bảng
+// thuộc tính và hộp cài đặt chỉ báo thay nhau) thì mục đó được giữ cho tấm mới.
+let openSheets = 0;
 
 /** Khi `open()` đúng: Back của điện thoại gọi `onClose` thay vì rời trang (gọi trong component). */
 export function closeOnBack(open: () => boolean, onClose: () => void): void {
@@ -28,13 +31,19 @@ export function closeOnBack(open: () => boolean, onClose: () => void): void {
     createEffect(
         on(isOpenNow, (isOpen) => {
             if (!isOpen) return;
-            if (!isSheet(history.state)) history.pushState({ merixSheet: SHEET }, '');
+            if (openSheets++ === 0 && !isSheet(history.state))
+                history.pushState({ merixSheet: SHEET }, '');
             const onPop = () => onClose();
             window.addEventListener('popstate', onPop);
             onCleanup(() => {
                 window.removeEventListener('popstate', onPop);
+                openSheets--;
+                // Chờ hết lượt cập nhật: tấm khác mở ngay sau (thay chỗ tấm này) thì nhận lại mục
+                // lịch sử. Gọi `back()` ngay thì `popstate` muộn của nó đóng luôn tấm mới.
                 // Đóng bằng Back thì trình duyệt đã bỏ mục này; đỉnh không còn là của ngăn.
-                if (isSheet(history.state)) history.back();
+                queueMicrotask(() => {
+                    if (openSheets === 0 && isSheet(history.state)) history.back();
+                });
             });
         }),
     );

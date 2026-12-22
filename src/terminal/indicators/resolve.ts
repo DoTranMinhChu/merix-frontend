@@ -152,13 +152,18 @@ const drawn = (out: RunOutcome) =>
     });
 
 /**
- * Tiêu đề của mức đã lưu thứ `i`. Danh sách còn đúng số mức của công thức thì theo chỉ số (RSI
- * 70 → 80 vẫn là "Overbought"); đã thêm hay bỏ mức thì chỉ số lệch, nên theo giá trị, không khớp
- * mức nào thì `''` (hộp cài đặt hiện con số).
+ * Tiêu đề của các mức đã lưu. Trước hết theo giá trị; mức chưa có tên thì lấy tên của mức công
+ * thức cùng chỉ số, nếu tên đó chưa được mức nào khớp giá trị (RSI 70 → 80 vẫn là "Overbought",
+ * thêm rồi bỏ mức không đặt "Middle" lên 30). Còn lại `''`: hộp cài đặt hiện con số.
  */
-function titleAt(formula: RunOutcome['levels'], stored: readonly LevelStyle[], i: number): string {
-    if (stored.length === formula.length) return formula[i]?.title ?? '';
-    return formula.find((level) => level.level === stored[i]?.value)?.title ?? '';
+function titlesOf(formula: RunOutcome['levels'], stored: readonly LevelStyle[]): string[] {
+    const byValue = stored.map(
+        (level) => formula.find((each) => each.level === level.value)?.title ?? '',
+    );
+    return byValue.map((title, i) => {
+        const fallback = formula[i]?.title ?? '';
+        return title || (byValue.includes(fallback) ? '' : fallback);
+    });
 }
 
 // Runtime công thức đã coi mọi giá trị không hữu hạn là thiếu; đây chỉ là chốt chặn cuối (PF4).
@@ -192,6 +197,7 @@ function styled(inst: IndicatorInstance, out: RunOutcome): Resolved {
             hidden: style?.hidden === true,
         };
     });
+    const titles = titlesOf(out.levels, inst.levels ?? []);
     const levels =
         inst.levels === undefined
             ? out.levels.map((level): ResolvedLevel => ({
@@ -200,12 +206,12 @@ function styled(inst: IndicatorInstance, out: RunOutcome): Resolved {
                   color: level.style.color ?? LEVEL_COLOR,
                   dash: level.style.lineStyle ?? 'solid',
               }))
-            : inst.levels.flatMap((level, i, stored): ResolvedLevel[] =>
+            : inst.levels.flatMap((level, i): ResolvedLevel[] =>
                   level.hidden === true
                       ? []
                       : [
                             {
-                                title: titleAt(out.levels, stored, i),
+                                title: titles[i]!,
                                 value: level.value,
                                 color: level.color ?? LEVEL_COLOR,
                                 dash: level.dash ?? 'solid',
@@ -297,5 +303,5 @@ export function defaultLevels(inst: IndicatorInstance): readonly LevelStyle[] {
 /** Tiêu đề của mức thứ `index` trong hộp cài đặt, theo cùng luật với `resolveInstance`. */
 export function levelTitle(inst: IndicatorInstance, index: number): string {
     const sample = sampleOf(inst);
-    return titleAt(sample.out?.levels ?? [], inst.levels ?? sample.levels, index);
+    return titlesOf(sample.out?.levels ?? [], inst.levels ?? sample.levels)[index] ?? '';
 }

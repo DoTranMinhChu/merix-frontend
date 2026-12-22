@@ -81,6 +81,8 @@ let data: Map<string, string>;
 let stack: { state: unknown; url: string }[];
 const top = () => stack.at(-1)!;
 const states = () => stack.map((e) => e.state);
+/** Tấm đóng trả mục lịch sử ở vi tác vụ sau lượt cập nhật (`closeOnBack`): chờ nó rồi mới xem. */
+const flushBack = () => Promise.resolve();
 
 beforeEach(() => {
     mount.mockClear();
@@ -235,21 +237,23 @@ describe('phone layout', () => {
         expect(document.activeElement).toBe(tab(tt('phone.tab.more')));
     });
 
-    it('Escape closes More and gives focus back to the More tab', () => {
+    it('Escape closes More and gives focus back to the More tab', async () => {
         open();
         fireEvent.click(tab(tt('phone.tab.more')));
         fireEvent.keyDown(drawer()!, { key: 'Escape' });
         expect(drawer()).toBeNull();
         expect(document.activeElement).toBe(tab(tt('phone.tab.more')));
+        await flushBack();
         expect(states()).toEqual([null]);
     });
 
-    it('closing with the button many times leaves no history behind', () => {
+    it('closing with the button many times leaves no history behind', async () => {
         open();
         for (let i = 0; i < 3; i++) {
             fireEvent.click(tab(tt('phone.tab.more')));
             fireEvent.click(within(drawer()!).getByRole('button', { name: tt('phone.back') }));
             expect(drawer()).toBeNull();
+            await flushBack();
         }
         expect(states()).toEqual([null]);
         expect(document.activeElement).toBe(tab(tt('phone.tab.more')));
@@ -257,12 +261,13 @@ describe('phone layout', () => {
         fireEvent.click(tab(tt('phone.tab.more')));
         fireEvent.click(tab(tt('phone.tab.watchlist')));
         expect(drawer()).toBeNull();
+        await flushBack();
         expect(states()).toEqual([null]);
     });
 
     it.each(['button', 'escape', 'back'] as const)(
         'the URL keeps the new symbol after More closes (%s)',
-        (how) => {
+        async (how) => {
             open({ layout: 'eight', activeSlot: 3 });
             const before = slots()[0]!.dataset.symbol!;
             fireEvent.click(tab(tt('phone.tab.more')));
@@ -278,6 +283,7 @@ describe('phone layout', () => {
             else if (how === 'escape') fireEvent.keyDown(drawer()!, { key: 'Escape' });
             else history.back();
             expect(drawer()).toBeNull();
+            await flushBack();
             expect(states()).toEqual([null]);
             expect(top().url).toBe('/chart/' + now);
         },
@@ -285,12 +291,13 @@ describe('phone layout', () => {
 
     it.each([true, 'old'])(
         "a sheet marker from an earlier page load (%s) is not this drawer's",
-        (old) => {
+        async (old) => {
             open();
             top().state = { merixSheet: old };
             fireEvent.click(tab(tt('phone.tab.more')));
             expect(history.pushState).toHaveBeenCalledTimes(1);
             fireEvent.click(within(drawer()!).getByRole('button', { name: tt('phone.back') }));
+            await flushBack();
             // Chỉ bỏ mục của chính ngăn, không lùi khỏi trang.
             expect(states()).toEqual([{ merixSheet: old }]);
             expect(drawer()).toBeNull();
@@ -494,6 +501,7 @@ describe('phone drawing', () => {
         fireEvent.click(pencil());
         fireEvent.click(await findTool());
         expect(palette()).toBeNull();
+        await flushBack();
         expect(states()).toEqual([null]);
         expect(cells[0]!.drawings.active()).toBe('trendline');
         expect(chipStatus()).toBe(status);

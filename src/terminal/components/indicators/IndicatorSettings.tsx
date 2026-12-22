@@ -285,11 +285,13 @@ function StyleTab(props: {
 }): JSX.Element {
     const t = (...args: Parameters<TerminalT>) => props.t(...args);
     const inst = () => props.instance;
-    // Mức mới: cạnh mức cuối nếu có, không thì ở giá trị đang đọc (bốn chữ số có nghĩa), để mức
-    // hiện ngay trong khoảng đang xem.
+    // Mức mới: cạnh mức cuối nếu có, không thì ở giá trị mới nhất (bốn chữ số có nghĩa), rồi mức
+    // đầu của công thức, để mức hiện ngay trong khoảng đang xem.
     const newLevel = () =>
         levels().at(-1)?.value ??
-        (props.latest === undefined ? 0 : Number(props.latest.toPrecision(4)));
+        (props.latest === undefined
+            ? (defaultLevels(inst())[0]?.value ?? 0)
+            : Number(props.latest.toPrecision(4)));
     // Kiểu đang áp trên nến giả: màu của công thức khi người dùng chưa đổi.
     const sample = createMemo(() => resolveSample(inst()));
     const patchPlot = (i: number, patch: PlotStyle) =>

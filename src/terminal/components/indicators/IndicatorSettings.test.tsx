@@ -186,10 +186,10 @@ describe('IndicatorSettings', () => {
             'Oversold',
         ]);
 
-        // Bỏ một mức: theo giá trị, không khớp mức nào thì là con số.
+        // Bỏ một mức: 30 khớp giá trị, 75 lấy tên cùng chỉ số vì "Overbought" còn trống.
         fireEvent.click(panel.getByRole('button', { name: 'Xoá mức 50' }));
         expect(inst().levels!.map((level) => level.value)).toEqual([75, 30]);
-        expect(levelGroups(screen.getByRole('tabpanel'))).toEqual(['75', 'Oversold']);
+        expect(levelGroups(screen.getByRole('tabpanel'))).toEqual(['Overbought', 'Oversold']);
     });
 
     it('an added level is titled by value and starts beside the last one', () => {
@@ -215,6 +215,11 @@ describe('IndicatorSettings', () => {
         const empty = open('sma');
         fireEvent.click(empty.styleTab().getByRole('button', { name: t('settings.addLevel') }));
         expect(empty.inst().levels).toEqual([{ value: 0, color: '#64748B' }]);
+        cleanup();
+        // Dao động đã bỏ hết mức, chưa có giá trị: mức đầu của công thức, không phải giá.
+        const rsi = open('rsi', { levels: [] });
+        fireEvent.click(rsi.styleTab().getByRole('button', { name: t('settings.addLevel') }));
+        expect(rsi.inst().levels).toEqual([{ value: 70, color: '#64748B' }]);
     });
 
     it('cancel restores what the dialog edits and keeps changes made elsewhere', () => {
