@@ -31,7 +31,12 @@ const fakeActions = (): Spied =>
             'setSymbol',
             'setTimeframe',
             'setSlot',
-            'toggleQuick',
+            'addIndicator',
+            'updateIndicator',
+            'removeIndicator',
+            'moveIndicator',
+            'setIndicators',
+            'setIndicatorHeights',
             'setSync',
             'toggleMaximize',
             'setUiScale',
@@ -40,7 +45,11 @@ const fakeActions = (): Spied =>
         ].map((k) => [k, vi.fn()]),
     ) as Spied;
 
-function setup(ws: Partial<TerminalWorkspace> = {}, root = document.createElement('div')) {
+function setup(
+    ws: Partial<TerminalWorkspace> = {},
+    root = document.createElement('div'),
+    onIndicators?: (opener: HTMLButtonElement) => void,
+) {
     const actions = fakeActions();
     render(() => (
         <TopBar
@@ -48,6 +57,7 @@ function setup(ws: Partial<TerminalWorkspace> = {}, root = document.createElemen
             actions={actions as unknown as WorkspaceActions}
             locale="vi"
             root={root}
+            onIndicators={onIndicators}
         />
     ));
     return actions;
@@ -83,14 +93,25 @@ describe('TopBar', () => {
         expect(actions.setLayout).toHaveBeenCalledWith('quad');
     });
 
-    it('chart type and quick indicators act on the active chart', () => {
+    it('chart type acts on the active chart', () => {
         const actions = setup({ layout: 'two', activeSlot: 1 });
         fireEvent.click(screen.getByRole('button', { name: 'Kiểu biểu đồ' }));
         fireEvent.click(screen.getByRole('menuitemradio', { name: 'Đường' }));
         expect(actions.setSlot).toHaveBeenCalledWith(1, { seriesType: 'line' });
-        fireEvent.click(screen.getByRole('button', { name: 'Chỉ báo' }));
-        fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'MA50' }));
-        expect(actions.toggleQuick).toHaveBeenCalledWith(1, 'ma50');
+    });
+
+    it('the indicators button shows only when wired and hands over itself', () => {
+        setup();
+        expect(screen.queryByRole('button', { name: 'Chỉ báo' })).toBeNull();
+        cleanup();
+        const onIndicators = vi.fn();
+        setup({}, document.createElement('div'), onIndicators);
+        const button = screen.getByRole('button', { name: 'Chỉ báo' });
+        expect(button.textContent).toContain('Chỉ báo');
+        fireEvent.click(button);
+        expect(onIndicators).toHaveBeenCalledWith(button);
+        // Không còn menu bảy chỉ báo nhanh.
+        expect(screen.queryByRole('menu')).toBeNull();
     });
 
     it('the link menu is off for a single chart', () => {

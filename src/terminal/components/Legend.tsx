@@ -1,6 +1,6 @@
 /**
  * Chú giải của một ô: dòng đầu là mã, khung, ngày và giá của nến đang đọc (nến dưới con trỏ, của
- * ô này hay ô liên kết, không thì nến cuối); dưới là một dòng mỗi chỉ báo nhanh. Dựa trên
+ * ô này hay ô liên kết, không thì nến cuối); dưới là một dòng mỗi chỉ báo của ô. Dựa trên
  * broker_intelligence `components/ChartLegend.tsx` và dòng trạng thái của `ChartPanel.tsx`
  * (`750b1eb`), chỉ phần 1b: không ẩn hiện, không cài đặt, không cửa sổ dữ liệu.
  */
@@ -13,7 +13,8 @@ import type { CellReadout } from '../chartCell';
 import { dayOf } from '../data/merixBars';
 import { terminalT } from '../i18n';
 import { formatNumber } from '../i18n/numbers';
-import { QUICK_INDICATORS, type QuickId } from '../indicators/quick';
+import type { IndicatorInstance } from '../indicators/instance';
+import { indicatorName } from '../indicators/resolve';
 
 export interface LegendProps {
     readout: CellReadout;
@@ -21,7 +22,9 @@ export interface LegendProps {
     timeframe: DailyTimeframe;
     unit: 'VND' | 'POINT' | null;
     locale: Locale;
-    onRemoveQuick(id: QuickId): void;
+    /** Chỉ báo của ô, để đặt tên dòng theo `readout.indicators`. */
+    indicators: readonly IndicatorInstance[];
+    onRemove(id: string): void;
     /** Khung giá chính (`chart.paneRect('main')`) và bề rộng khung biểu đồ chứa nó. */
     paneRect: Rect;
     containerWidth: number;
@@ -52,14 +55,16 @@ export function Legend(props: LegendProps): JSX.Element {
         const prev = props.readout.prevClose;
         return b && prev ? ((b.close - prev) / prev) * 100 : null;
     };
-    const name = (id: QuickId) =>
-        id === 'volume' ? t('chart.volume') : QUICK_INDICATORS.find((q) => q.id === id)!.short;
+    const name = (id: string) => {
+        const inst = props.indicators.find((each) => each.id === id);
+        return inst ? indicatorName(inst, props.locale, tt) : '';
+    };
     const narrow = () => props.paneRect.width < NARROW_PANE;
-    // Dòng chỉ báo `volume` đã có số khối lượng: dòng đầu không nhắc lại.
+    // Dòng chỉ báo Khối lượng đã có số khối lượng: dòng đầu không nhắc lại.
     const showVolume = () =>
         props.paneRect.height >= SMALL_PANE &&
         !narrow() &&
-        !props.readout.quick.some((q) => q.id === 'volume');
+        !props.indicators.some((each) => each.defId === 'volume' && !each.hidden);
     const field = (label: string, text: string, cls = tone()) => (
         <span class="field">
             <span class="field-label">{label}</span>
@@ -136,7 +141,7 @@ export function Legend(props: LegendProps): JSX.Element {
                 </Show>
             </div>
             {/* `Index`: mỗi lần đọc là đối tượng mới; giữ DOM (và tiêu điểm của nút gỡ), chỉ đổi chữ. */}
-            <Index each={props.readout.quick}>
+            <Index each={props.readout.indicators}>
                 {(row) => (
                     <div class="legend-row">
                         <span
@@ -156,7 +161,7 @@ export function Legend(props: LegendProps): JSX.Element {
                             class="legend-button danger"
                             title={tt('legend.remove')}
                             aria-label={`${tt('legend.remove')} ${name(row().id)}`}
-                            onClick={() => props.onRemoveQuick(row().id)}
+                            onClick={() => props.onRemove(row().id)}
                         >
                             <span aria-hidden="true">×</span>
                         </button>

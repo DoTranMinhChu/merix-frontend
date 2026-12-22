@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { IndicatorInstance } from '../indicators/instance';
+import { quickInstance } from '../indicators/quick';
 import {
     applySync,
     DEFAULT_WORKSPACE,
@@ -6,6 +8,7 @@ import {
     readWorkspace,
     rememberSymbol,
     setLayout,
+    setSlot,
     visibleSlots,
     writeWorkspace,
     type TerminalWorkspace,
@@ -18,7 +21,7 @@ const ws = (patch: Partial<TerminalWorkspace>): TerminalWorkspace => ({
 
 describe('readWorkspace', () => {
     it('mặc định khi thiếu, hỏng hoặc phiên bản lạ', () => {
-        for (const raw of [null, 'not json', '[]', '{"version":2}', '{']) {
+        for (const raw of [null, 'not json', '[]', '{"version":3}', '{']) {
             expect(readWorkspace(raw)).toEqual(DEFAULT_WORKSPACE);
         }
     });
@@ -35,7 +38,7 @@ describe('readWorkspace', () => {
             timeframe: '1D',
             seriesType: 'candlestick',
             range: '6M',
-            quick: ['ma20'],
+            indicators: [quickInstance('ma20')],
         });
         expect(r.slots).toHaveLength(8);
         expect(r.slots[1]!.symbol).toBe('FPT');
@@ -83,6 +86,79 @@ describe('readWorkspace', () => {
     it('giữ ô đang chọn khi bố cục đủ chỗ', () => {
         const raw = JSON.stringify({ version: 1, layout: 'eight', activeSlot: 7 });
         expect(readWorkspace(raw).activeSlot).toBe(7);
+    });
+
+    it('v1 quick migrates to instances', () => {
+        const sidebar = { collapsed: true, width: 400, page: 'objects' };
+        const tools = { cursor: 'dot', magnet: true, stay: true };
+        const raw = JSON.stringify({
+            version: 1,
+            layout: 'two',
+            sidebar,
+            tools,
+            slots: [{ symbol: 'FPT', quick: ['volume', 'ma50', 'nope'] }, { symbol: 'HPG' }],
+        });
+        const r = readWorkspace(raw);
+        expect(r.version).toBe(2);
+        expect(r.layout).toBe('two');
+        expect(r.sidebar).toEqual(sidebar);
+        expect(r.tools).toEqual(tools);
+        expect(r.slots[0]!.indicators).toEqual([quickInstance('volume'), quickInstance('ma50')]);
+        // Ô không có `quick` nhận bộ mặc định.
+        expect(r.slots[1]!.indicators).toEqual([quickInstance('volume'), quickInstance('ma20')]);
+        expect(r.slots[1]!.symbol).toBe('HPG');
+    });
+
+    it('v2 round trip', () => {
+        const indicators: IndicatorInstance[] = [
+            { id: 'rsi:a', defId: 'rsi', params: { length: 9 }, pane: 'main', height: 0.3 },
+            { id: 'sma:b', defId: 'sma', hidden: true, plots: { '0': { color: '#123456' } } },
+        ];
+        const saved = setSlot(ws({ layout: 'quad', activeSlot: 2 }), 2, { indicators });
+        let raw: string | null = null;
+        const storage = { setItem: (_k: string, v: string) => void (raw = v) } as Storage;
+        writeWorkspace(saved, storage);
+        expect(JSON.parse(raw!).version).toBe(2);
+        expect(readWorkspace(raw)).toEqual(saved);
+        // Danh sách rỗng là lựa chọn của người dùng, không phải hỏng.
+        const empty = setSlot(saved, 0, { indicators: [] });
+        writeWorkspace(empty, storage);
+        expect(readWorkspace(raw).slots[0]!.indicators).toEqual([]);
+    });
+
+    it('unknown version gives defaults', () => {
+        for (const version of [0, 3, '2', null]) {
+            const raw = JSON.stringify({ version, layout: 'quad', slots: [{ symbol: 'FPT' }] });
+            expect(readWorkspace(raw)).toEqual(DEFAULT_WORKSPACE);
+        }
+    });
+
+    it('broken indicators drop one by one', () => {
+        const many = Array.from({ length: 50 }, (_, n) => ({ id: `ema:n${n}`, defId: 'ema' }));
+        // JSON.parse cho `__proto__` thành khoá riêng, đúng như dữ liệu đọc từ kho.
+        const slot: unknown = JSON.parse(`{
+            "symbol": "FPT",
+            "indicators": [
+                { "id": "vwap:a", "defId": "vwap" },
+                { "id": "sma:a", "defId": "sma", "height": 7,
+                  "params": { "length": -5, "__proto__": { "polluted": true } },
+                  "plots": { "0": { "color": "red", "width": 9 } } },
+                { "id": "sma:a", "defId": "sma", "hidden": true },
+                ${JSON.stringify(many).slice(1, -1)}
+            ]
+        }`);
+        const r = readWorkspace(JSON.stringify({ version: 2, slots: [slot, 'broken'] }));
+        const list = r.slots[0]!.indicators;
+        // Giá trị âm vẫn giữ: có hợp khai báo `input` hay không là việc của `effectiveParams`.
+        expect(list[0]).toEqual({ id: 'sma:a', defId: 'sma', params: { length: -5 } });
+        expect(list).toHaveLength(12);
+        expect(list.slice(1).map((each) => each.id)).toEqual(
+            many.slice(0, 11).map((each) => each.id),
+        );
+        expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
+        // Ô hỏng cả khối về mặc định của ô đó; ô còn lại cũng vậy.
+        expect(r.slots[1]).toEqual(DEFAULT_WORKSPACE.slots[1]);
+        expect(r.slots[0]!.symbol).toBe('FPT');
     });
 });
 

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { IChart } from '@merix/chart';
+import type { IChart, ILineSeries } from '@merix/chart';
 import { aggregateBars, sessionTime } from '@merix/market';
 import type { ChartBarDto, ChartBars, ChartEventDto } from '@core/api/types';
 import { vi as viCatalog } from '@core/i18n/vi';
@@ -8,7 +8,8 @@ import { clearDailyHistory, FIRST_PAGE_SESSIONS, toEngineBars } from './data/mer
 import { mountAssetChart, readAssetChartState } from './assetChart';
 
 // happy-dom không có canvas thật: bọc `createChart` để cấp canvas giả, khung tay, kích thước cố
-// định, và theo dõi `addPriceLine`, `setEvents` (engine không có hàm đọc lại đường giá, sự kiện).
+// định, và theo dõi `addPriceLine`, `setEvents`, `addLineSeries` (engine không có hàm đọc lại
+// đường giá, sự kiện, điểm của đường).
 const made = vi.hoisted(() => ({ charts: [] as IChart[] }));
 vi.mock('@merix/chart', async (importOriginal) => {
     const real = await importOriginal<typeof import('@merix/chart')>();
@@ -39,6 +40,13 @@ vi.mock('@merix/chart', async (importOriginal) => {
             });
             vi.spyOn(chart, 'addPriceLine');
             vi.spyOn(chart, 'setEvents');
+            // Mỗi đường chỉ báo ghi lại các lần đặt điểm (engine không có hàm đọc lại điểm).
+            const addLine = chart.addLineSeries.bind(chart);
+            vi.spyOn(chart, 'addLineSeries').mockImplementation((options) => {
+                const line = addLine(options);
+                vi.spyOn(line, 'setPoints');
+                return line;
+            });
             made.charts.push(chart);
             return chart;
         },
@@ -171,6 +179,29 @@ describe('mountAssetChart', () => {
             expect.objectContaining({ price: 51.05, color: '#c77dff' }),
             expect.objectContaining({ price: 44.45, color: '#22c7e5' }),
         ]);
+    });
+
+    it('quick ma50 draws an SMA 50', async () => {
+        barsPage = page(dtos(60));
+        localStorage.setItem('merix.assetChart', JSON.stringify({ quick: ['ma50'] }));
+        const mounted = mountAssetChart(document.createElement('div'), stockOpts);
+        await mounted.setState({});
+        const chart = made.charts[0]!;
+        const lines = vi.mocked(chart.addLineSeries);
+        const at = lines.mock.calls.findIndex(([options]) => options?.style?.color === '#A78BFA');
+        expect(lines.mock.calls[at]![0]).toMatchObject({ paneId: 'main' });
+        const line = lines.mock.results[at]!.value as ILineSeries;
+        const points = vi.mocked(line.setPoints).mock.calls.at(-1)![0];
+        // Giá 47 + 0,1·i nghìn đồng: SMA 50 bắt đầu ở nến thứ 50, bằng 47 + 0,1·24,5.
+        expect(points[48]!.value).toBeNull();
+        expect(points[49]!.value).toBeCloseTo(49.45);
+        expect(chart.panes().map((p) => p.id)).toEqual(['main']);
+
+        // Bật Khối lượng từ thanh công cụ: thêm khung, SMA 50 không dựng lại.
+        lines.mockClear();
+        await mounted.setState({ quick: ['ma50', 'volume'] });
+        expect(lines).not.toHaveBeenCalled();
+        expect(chart.panes().map((p) => p.id)).toEqual(['main', 'volume']);
     });
 
     it('setState({ timeframe: 1W }) cho nến tuần gộp và lưu trạng thái', async () => {

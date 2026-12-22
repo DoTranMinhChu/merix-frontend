@@ -59,7 +59,7 @@ vi.mock('../chartCell', async () => {
                 },
                 setState: async () => {},
                 destroy: () => destroyed.push(opts.state.symbol),
-                readout: () => ({ bar: null, prevClose: null, quick: [] }),
+                readout: () => ({ bar: null, prevClose: null, indicators: [] }),
                 onCrosshair: off,
                 onVisibleRange: off,
                 showLinkedCrosshair() {},

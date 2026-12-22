@@ -8,7 +8,16 @@ import { createStore, reconcile, unwrap } from 'solid-js/store';
 import type { DailyTimeframe } from '@merix/market';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
 import { localePath, useTranslations, type Locale } from '@core/i18n';
-import type { QuickId } from '../indicators/quick';
+import {
+    addInstance,
+    fitList,
+    patchInstance,
+    type AddOutcome,
+    type IndicatorInstance,
+    type IndicatorPatch,
+} from '../indicators/instance';
+import { hasOwnPane } from '../indicators/layer';
+import type { BuiltinId } from '../indicators/registry';
 import {
     applySync,
     LAST_SYMBOL_KEY,
@@ -35,8 +44,18 @@ export interface WorkspaceActions {
     setSymbol(index: number, symbol: string): void;
     /** `applySync`. */
     setTimeframe(index: number, timeframe: DailyTimeframe): void;
-    setSlot(index: number, patch: Partial<Pick<ChartSlot, 'seriesType' | 'range' | 'quick'>>): void;
-    toggleQuick(index: number, id: QuickId): void;
+    setSlot(index: number, patch: Partial<Pick<ChartSlot, 'seriesType' | 'range'>>): void;
+    /** Bị từ chối (đủ 12, Khối lượng hay VPVR thứ hai) thì không ghi gì. */
+    addIndicator(index: number, defId: BuiltinId): AddOutcome;
+    updateIndicator(index: number, id: string, patch: IndicatorPatch): void;
+    /** Phiên bản đã gỡ và chỗ của nó, cho hoàn tác; `null` khi không có. */
+    removeIndicator(index: number, id: string): { removed: IndicatorInstance; at: number } | null;
+    /** Đổi chỗ với phiên bản liền trước hay liền sau có khung riêng (PF14); ở đầu hay cuối thì thôi. */
+    moveIndicator(index: number, id: string, delta: -1 | 1): void;
+    /** Thay cả danh sách (bộ chỉ báo, hoàn tác), qua `fitList`. */
+    setIndicators(index: number, list: readonly IndicatorInstance[]): void;
+    /** Tỉ lệ chiều cao sau một lần kéo, theo id phiên bản: một lần ghi. */
+    setIndicatorHeights(index: number, heights: Readonly<Record<string, number>>): void;
     setSync(axis: SyncAxis, on: boolean): void;
     toggleMaximize(index: number): void;
     setUiScale(scale: UiScale): void;
@@ -92,6 +111,9 @@ export function createWorkspaceStore(opts: {
     };
     const cur = () => unwrap(ws);
     const shown = (index: number) => index >= 0 && index < SLOTS_PER_LAYOUT[cur().layout];
+    const indicatorsOf = (index: number) => cur().slots[index]?.indicators;
+    const setIndicators = (index: number, indicators: readonly IndicatorInstance[]) =>
+        commit(setSlot(cur(), index, { indicators }));
 
     const actions: WorkspaceActions = {
         setLayout: (layout) => commit(setLayout(cur(), layout)),
@@ -104,12 +126,54 @@ export function createWorkspaceStore(opts: {
         },
         setTimeframe: (index, timeframe) => commit(applySync(cur(), index, { timeframe })),
         setSlot: (index, patch) => commit(setSlot(cur(), index, patch)),
-        toggleQuick: (index, id) => {
-            const quick = cur().slots[index]?.quick;
-            if (!quick) return;
-            commit(
-                setSlot(cur(), index, {
-                    quick: quick.includes(id) ? quick.filter((q) => q !== id) : [...quick, id],
+        addIndicator: (index, defId) => {
+            const outcome = addInstance(indicatorsOf(index) ?? [], defId);
+            if (outcome.ok) setIndicators(index, outcome.list);
+            return outcome;
+        },
+        updateIndicator: (index, id, patch) => {
+            const list = indicatorsOf(index);
+            if (!list?.some((each) => each.id === id)) return;
+            setIndicators(
+                index,
+                list.map((each) => (each.id === id ? patchInstance(each, patch) : each)),
+            );
+        },
+        removeIndicator: (index, id) => {
+            const list = indicatorsOf(index) ?? [];
+            const at = list.findIndex((each) => each.id === id);
+            if (at < 0) return null;
+            // Bản sao: store sửa đối tượng tại chỗ, bản để hoàn tác phải đứng yên.
+            const removed = structuredClone(list[at]!);
+            setIndicators(
+                index,
+                list.filter((each) => each.id !== id),
+            );
+            return { removed, at };
+        },
+        moveIndicator: (index, id, delta) => {
+            const list = indicatorsOf(index) ?? [];
+            const at = list.findIndex((each) => each.id === id);
+            if (at < 0 || !hasOwnPane(list[at]!, list)) return;
+            let to = at + delta;
+            while (list[to] !== undefined && !hasOwnPane(list[to]!, list)) to += delta;
+            if (list[to] === undefined) return;
+            const next = [...list];
+            [next[at], next[to]] = [list[to]!, list[at]!];
+            setIndicators(index, next);
+        },
+        setIndicators: (index, list) => setIndicators(index, fitList(list)),
+        setIndicatorHeights: (index, heights) => {
+            const list = indicatorsOf(index);
+            if (!list?.some((each) => heights[each.id] !== undefined)) return;
+            setIndicators(
+                index,
+                list.map((each) => {
+                    const height = heights[each.id];
+                    // Kẹp vào miền lưu được (0,05–0,9), kẻo lần đọc sau bỏ tỉ lệ này.
+                    return height === undefined
+                        ? each
+                        : patchInstance(each, { height: Math.min(0.9, Math.max(0.05, height)) });
                 }),
             );
         },

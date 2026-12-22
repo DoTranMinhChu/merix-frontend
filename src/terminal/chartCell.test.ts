@@ -6,7 +6,8 @@ import type { ChartBarDto, ChartEventDto } from '@core/api/types';
 import { errorMessage, useTranslations } from '@core/i18n';
 import { clearDailyHistory } from './data/merixBars';
 import { drawingId, groupId } from './drawings/ids';
-import { computeQuick } from './indicators/quick';
+import type { IndicatorInstance } from './indicators/instance';
+import { resolveInstance } from './indicators/resolve';
 import { mountChartCell, type CellState, type CellStatus } from './chartCell';
 
 // happy-dom không có canvas thật: bọc `createChart` để cấp canvas giả, khung tay, kích thước cố
@@ -143,12 +144,16 @@ const state = (patch: Partial<CellState> = {}): CellState => ({
     timeframe: '1D',
     seriesType: 'candlestick',
     range: '6M',
-    quick: [],
+    indicators: [],
     ...patch,
 });
 
 const mount = (patch: Partial<CellState> = {}, locale: 'vi' | 'en' = 'vi') =>
     mountChartCell(document.createElement('div'), { state: state(patch), locale });
+
+const SMA: IndicatorInstance = { id: 'sma:a', defId: 'sma' };
+const RSI: IndicatorInstance = { id: 'rsi:a', defId: 'rsi' };
+const VOLUME: IndicatorInstance = { id: 'volume:a', defId: 'volume' };
 
 const lastEvents = (chart: IChart) => vi.mocked(chart.setEvents).mock.calls.at(-1)?.[0] ?? [];
 
@@ -236,7 +241,7 @@ describe('mountChartCell', () => {
 
     it('readout', async () => {
         data.FPT!.at(-1)!.ohlcFilled = true;
-        const cell = mount({ quick: ['ma20'] });
+        const cell = mount({ indicators: [SMA] });
         await cell.setState({});
         const bars = cell.chart.bars();
 
@@ -246,12 +251,57 @@ describe('mountChartCell', () => {
         expect(last.prevClose).toBe(bars.at(-2)!.close);
 
         const i = 25;
-        const expected = computeQuick('ma20', bars).plots[0]!.values[i];
+        const expected = resolveInstance(SMA, bars).plots[0]!.values[i];
         expect(expected).not.toBeNull();
-        expect(cell.readout(i).quick).toEqual([
-            { id: 'ma20', values: [expect.objectContaining({ value: expected })] },
+        expect(cell.readout(i).indicators).toEqual([
+            expect.objectContaining({
+                id: 'sma:a',
+                values: [expect.objectContaining({ value: expected })],
+            }),
         ]);
         expect(cell.readout(i).bar?.time).toBe(bars[i]!.time);
+    });
+
+    it('indicators mount from state and the readout lists them in order', async () => {
+        const cell = mount({
+            indicators: [VOLUME, RSI, SMA],
+        });
+        await cell.setState({});
+        const bars = cell.chart.bars();
+        expect(cell.chart.panes().map((p) => p.id)).toEqual(['main', 'volume', 'pane:rsi:a']);
+        const readout = cell.readout(null);
+        expect(readout.indicators.map((r) => [r.id, r.paneId])).toEqual([
+            ['volume:a', 'volume'],
+            ['rsi:a', 'pane:rsi:a'],
+            ['sma:a', 'main'],
+        ]);
+        expect(readout.indicators[0]!.values[0]!.value).toBe(bars.at(-1)!.volume);
+        expect(readout.indicators[2]!.values[0]!.value).toBe(
+            resolveInstance(SMA, bars).plots[0]!.values.at(-1),
+        );
+        cell.destroy();
+    });
+
+    it('setState({ indicators }) rebuilds only what changed', async () => {
+        const cell = mount({ indicators: [SMA, RSI] });
+        await cell.setState({});
+        const added = vi.spyOn(cell.chart, 'addLineSeries');
+        const removedPanes = vi.spyOn(cell.chart, 'removePane');
+
+        await cell.setState({ indicators: [SMA, { ...RSI, params: { length: 9 } }] });
+        expect(added).toHaveBeenCalled();
+        // Chỉ RSI dựng lại: mọi đường mới nằm trong khung của nó, SMA giữ nguyên.
+        expect(added.mock.calls.map(([opts]) => opts?.paneId)).toEqual(
+            added.mock.calls.map(() => 'pane:rsi:a'),
+        );
+        expect(removedPanes.mock.calls).toEqual([['pane:rsi:a']]);
+
+        added.mockClear();
+        await cell.setState({ indicators: [SMA] });
+        expect(added).not.toHaveBeenCalled();
+        expect(cell.chart.panes().map((p) => p.id)).toEqual(['main']);
+        expect(cell.readout(null).indicators.map((r) => r.id)).toEqual(['sma:a']);
+        cell.destroy();
     });
 
     it('status: loading then ready with the first and last session', async () => {

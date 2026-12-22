@@ -60,7 +60,7 @@ export interface Resolved {
     readonly error: boolean;
 }
 
-/** Màu dự phòng khi công thức không nêu màu (màu nhấn của MERIX, như `quick.ts`). */
+/** Màu dự phòng khi công thức không nêu màu (màu nhấn của MERIX). */
 const FALLBACK_COLOR = '#3d8bfd';
 const LEVEL_COLOR = '#64748B';
 const FILL_OPACITY = 0.15;

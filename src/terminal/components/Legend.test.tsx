@@ -7,6 +7,8 @@ import type { Locale } from '@core/i18n';
 import type { CellReadout } from '../chartCell';
 import type { MerixBar } from '../data/merixBars';
 import { terminalT } from '../i18n';
+import type { IndicatorInstance } from '../indicators/instance';
+import type { IndicatorReading } from '../indicators/layer';
 import { Legend } from './Legend';
 
 afterEach(cleanup);
@@ -26,21 +28,33 @@ const bar = (patch: Partial<Pick<MerixBar, 'ohlcFilled' | 'raw'>> = {}): MerixBa
 });
 
 const PANE: Rect = { x: 0, y: 0, width: 700, height: 400 };
+const SMA_50: IndicatorInstance = { id: 'sma:a', defId: 'sma', params: { length: 50 } };
+const VOLUME: IndicatorInstance = { id: 'volume:a', defId: 'volume' };
+
+const reading = (id: string, value: number, color = '#60A5FA'): IndicatorReading => ({
+    id,
+    paneId: id.startsWith('volume:') ? 'volume' : 'main',
+    values: [{ color, value }],
+    hidden: false,
+    error: false,
+});
 
 function show(
     readout: Partial<CellReadout>,
     locale: Locale = 'vi',
-    onRemoveQuick = vi.fn(),
+    onRemove = vi.fn(),
     paneRect = PANE,
+    indicators: readonly IndicatorInstance[] = [],
 ) {
     render(() => (
         <Legend
-            readout={{ bar: bar(), prevClose: 46.5, quick: [], ...readout }}
+            readout={{ bar: bar(), prevClose: 46.5, indicators: [], ...readout }}
+            indicators={indicators}
             symbol="FPT"
             timeframe="1D"
             unit="VND"
             locale={locale}
-            onRemoveQuick={onRemoveQuick}
+            onRemove={onRemove}
             paneRect={paneRect}
             containerWidth={764}
         />
@@ -83,23 +97,28 @@ describe('Legend', () => {
         expect(show({})).not.toContain(terminalT('vi')('legend.rawClose'));
     });
 
-    it('lists quick indicators and removes one', () => {
-        const onRemoveQuick = vi.fn();
+    it('names indicator rows by their short label and removes one', () => {
+        const onRemove = vi.fn();
         const text = show(
             {
-                quick: [
-                    { id: 'ma20', values: [{ color: '#60A5FA', value: 46.912 }] },
-                    { id: 'volume', values: [{ color: '#16c784', value: 2_000_000 }] },
+                indicators: [
+                    reading('sma:a', 46.912, '#A78BFA'),
+                    reading('volume:a', 2_000_000, '#16c784'),
                 ],
             },
             'vi',
-            onRemoveQuick,
+            onRemove,
+            PANE,
+            [SMA_50, VOLUME],
         );
-        expect(text).toContain('MA20');
+        expect(text).toContain('SMA 50');
         expect(text).toContain('46,91');
-        expect(text).toContain('Khối lượng');
-        fireEvent.click(screen.getByRole('button', { name: 'Gỡ bỏ MA20' }));
-        expect(onRemoveQuick).toHaveBeenCalledWith('ma20');
+        // Khối lượng không có tên tắt: tên trong catalog terminal.
+        expect(text).toContain(terminalT('vi')('indicator.volume'));
+        fireEvent.click(screen.getByRole('button', { name: 'Gỡ bỏ SMA 50' }));
+        expect(onRemove).toHaveBeenCalledWith('sma:a');
+        fireEvent.click(screen.getByRole('button', { name: 'Gỡ bỏ Khối lượng' }));
+        expect(onRemove).toHaveBeenLastCalledWith('volume:a');
     });
 
     it('small cell hides the volume line and uses the pane width', () => {
@@ -133,21 +152,21 @@ describe('Legend', () => {
         expect(text).not.toContain('47,1');
     });
 
-    it('a volume quick row hides the header volume field at any size', () => {
-        show({ quick: [{ id: 'volume', values: [{ color: '#16c784', value: 1_234_567 }] }] });
+    it('a volume row hides the header volume field at any size', () => {
+        show({ indicators: [reading('volume:a', 1_234_567, '#16c784')] }, 'vi', vi.fn(), PANE, [
+            VOLUME,
+        ]);
         expect(labels()).not.toContain(terminalT('vi')('legend.volume'));
         // Số khối lượng vẫn còn, ở dòng chỉ báo.
         expect(document.querySelector('.legend-row')!.textContent).toContain('Khối lượng');
     });
 
     it('keeps the focused remove button across a refresh', () => {
-        const quick = (value: number): CellReadout['quick'] => [
-            { id: 'ma20', values: [{ color: '#60A5FA', value }] },
-        ];
+        const indicators = (value: number) => [reading('sma:b', value)];
         const [readout, setReadout] = createSignal<CellReadout>({
             bar: bar(),
             prevClose: 46.5,
-            quick: quick(46.9),
+            indicators: indicators(46.9),
         });
         render(() => (
             <Legend
@@ -156,15 +175,16 @@ describe('Legend', () => {
                 timeframe="1D"
                 unit="VND"
                 locale="vi"
-                onRemoveQuick={() => {}}
+                indicators={[{ id: 'sma:b', defId: 'sma' }]}
+                onRemove={() => {}}
                 paneRect={PANE}
                 containerWidth={764}
             />
         ));
-        const button = screen.getByRole('button', { name: 'Gỡ bỏ MA20' });
+        const button = screen.getByRole('button', { name: 'Gỡ bỏ SMA 20' });
         button.focus();
         // Con trỏ di: mỗi khung hình một bản đọc mới, đối tượng mới.
-        setReadout({ bar: bar(), prevClose: 46.5, quick: quick(47.3) });
+        setReadout({ bar: bar(), prevClose: 46.5, indicators: indicators(47.3) });
         expect(document.activeElement).toBe(button);
         expect(document.querySelector('.chart-legend')!.textContent).toContain('47,30');
     });

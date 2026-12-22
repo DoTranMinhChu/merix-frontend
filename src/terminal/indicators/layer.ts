@@ -64,6 +64,16 @@ function paneOf(inst: IndicatorInstance, volumeShown: boolean): string {
         : paneIdOf(inst.id);
 }
 
+/**
+ * Phiên bản đang có khung con của riêng nó trong danh sách: không ẩn, không vẽ ở khung giá, không
+ * phải Vol MA nằm trong khung Khối lượng. Đổi chỗ khung chỉ đếm những phiên bản này (PF14).
+ */
+export function hasOwnPane(inst: IndicatorInstance, list: readonly IndicatorInstance[]): boolean {
+    const volumeShown = list.some((each) => each.defId === 'volume' && !each.hidden);
+    const pane = paneOf(inst, volumeShown);
+    return pane !== MAIN && (pane !== VOLUME || inst.defId === 'volume');
+}
+
 /** VPVR theo tham số đã lọc của nó; bỏ phiên đấu giá luôn tắt vì nến ngày không tách được. */
 function profileOptions(inst: IndicatorInstance): VolumeProfileOptions {
     const params = effectiveParams(inst);

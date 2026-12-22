@@ -1,7 +1,7 @@
 /**
  * Thanh trên của terminal. Dựa trên broker_intelligence `components/TopBar.tsx` (`750b1eb`); đã
  * sửa: viết lại bằng Solid, chỉ phần 1b. Từ trái sang phải: nút mã (mở ô tìm mã), khung D/T/Th,
- * kiểu nến, chỉ báo nhanh của ô đang chọn, hoàn tác và làm lại hình vẽ, lưới, liên kết biểu đồ, cỡ giao diện, toàn màn hình.
+ * kiểu nến, nút mở trình duyệt chỉ báo, hoàn tác và làm lại hình vẽ, lưới, liên kết biểu đồ, cỡ giao diện, toàn màn hình.
  * Không gập vào "Thêm" như BI: thanh tràn thì cuộn ngang.
  *
  * Điện thoại (`phone`): chỉ còn nút mã, nhóm khung và nút chuyển biểu đồ (lưới hơn một ô); kiểu
@@ -22,7 +22,6 @@ import { useTranslations, type Locale } from '@core/i18n';
 import { SERIES_TYPES } from '../assetChart';
 import { symbolName } from '../data/symbols';
 import { terminalT } from '../i18n';
-import { QUICK_INDICATORS } from '../indicators/quick';
 import type { DrawingStore } from '../state/drawing';
 import type { WorkspaceActions } from '../state/workspace';
 import {
@@ -47,6 +46,8 @@ export interface TopBarProps {
     phone?: boolean;
     /** Store vẽ: hoàn tác, làm lại của ô đang chọn (điện thoại có trong bảng công cụ vẽ). */
     drawing?: DrawingStore;
+    /** Mở trình duyệt chỉ báo cho ô đang chọn; không có thì không có nút "Chỉ báo". */
+    onIndicators?(opener: HTMLButtonElement): void;
 }
 
 /** Các nút dùng cả trên thanh trên lẫn trong ngăn "Thêm" (`labelled`: kèm tên và giá trị). */
@@ -351,34 +352,19 @@ export function TopBar(props: TopBarProps): JSX.Element {
                 <span class="top-bar-divider" aria-hidden="true" />
                 <SeriesTypeMenu ws={props.ws} actions={props.actions} locale={props.locale} />
 
-                <MenuButton
-                    class="tb-button with-text"
-                    label={t('chart.indicators')}
-                    menu={() => (
-                        <For each={QUICK_INDICATORS}>
-                            {(q) => {
-                                const on = () => slot().quick.includes(q.id);
-                                return (
-                                    <button
-                                        type="button"
-                                        role="menuitemcheckbox"
-                                        class="flyout-item"
-                                        aria-checked={on()}
-                                        onClick={() => props.actions.toggleQuick(index(), q.id)}
-                                    >
-                                        <span class="menu-check" aria-hidden="true">
-                                            {on() ? '✓' : ''}
-                                        </span>
-                                        {q.id === 'volume' ? t('chart.volume') : q.short}
-                                    </button>
-                                );
-                            }}
-                        </For>
+                <Show when={props.onIndicators}>
+                    {(open) => (
+                        <button
+                            type="button"
+                            class="tb-button with-text"
+                            aria-haspopup="dialog"
+                            onClick={(e) => open()(e.currentTarget)}
+                        >
+                            <Icon name="fx" size={18} />
+                            <span class="tb-text">{tt('toolbar.indicators')}</span>
+                        </button>
                     )}
-                >
-                    <Icon name="fx" size={18} />
-                    <span class="tb-text">{t('chart.indicators')}</span>
-                </MenuButton>
+                </Show>
 
                 <Show when={props.drawing}>
                     {(drawing) => (

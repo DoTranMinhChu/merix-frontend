@@ -1,6 +1,7 @@
 // Không gian làm việc của terminal (khoá `merix.workspace`), dựa trên phần lưới, ô, đồng bộ,
 // thanh bên, cỡ giao diện, mã gần đây và ưa thích của broker_intelligence `workspace/storage.ts`
-// (`750b1eb`); đã sửa: bỏ khoá ô, tách danh mục theo dõi sang `watchlists.ts`.
+// (`750b1eb`); đã sửa: bỏ khoá ô, tách danh mục theo dõi sang `watchlists.ts`; chỉ báo của mỗi ô là
+// danh sách `IndicatorInstance` (bản 2), bản 1 lưu `quick` được chuyển khi đọc.
 // Đọc chịu mọi dữ liệu hỏng, từng trường hỏng về mặc định của chính nó. Hàm ở đây không bao giờ
 // ghi; chỉ người gọi ghi, và chỉ khi người dùng đổi gì đó.
 // Hai tab cùng ghi `merix.workspace` thì tab ghi sau thắng (giống BI): bố cục là chuyện của từng
@@ -8,14 +9,15 @@
 import type { DailyTimeframe } from '@merix/market';
 import { DAILY_TIMEFRAMES } from '@merix/market';
 import { DEFAULT_ASSET_CHART_STATE, RANGES, SERIES_TYPES } from '../assetChart';
-import { QUICK_INDICATORS, type QuickId } from '../indicators/quick';
+import { readIndicators, type IndicatorInstance } from '../indicators/instance';
+import { QUICK_INDICATORS, quickInstance, type QuickId } from '../indicators/quick';
 import { LAST_SYMBOL_KEY, SYMBOL_PATTERN } from './watchlists';
 import type { LayoutMode } from './layout-mode';
 
 export { LAST_SYMBOL_KEY, SYMBOL_PATTERN };
 
 export const WORKSPACE_KEY = 'merix.workspace';
-export const WORKSPACE_VERSION = 1;
+export const WORKSPACE_VERSION = 2;
 export const DEFAULT_SYMBOL = 'VNINDEX';
 
 export type LayoutId = 'single' | 'two' | 'three' | 'quad' | 'six' | 'eight';
@@ -55,7 +57,7 @@ export interface ChartSlot {
     readonly timeframe: DailyTimeframe;
     readonly seriesType: SeriesType;
     readonly range: RangeId;
-    readonly quick: readonly QuickId[];
+    readonly indicators: readonly IndicatorInstance[];
 }
 
 export interface SidebarState {
@@ -73,7 +75,7 @@ export interface ToolState {
 }
 
 export interface TerminalWorkspace {
-    readonly version: 1;
+    readonly version: 2;
     readonly layout: LayoutId;
     readonly activeSlot: number;
     readonly maximizedSlot: number | null;
@@ -95,7 +97,7 @@ export type SyncState = TerminalWorkspace['sync'];
 const DEFAULT_SYMBOLS = ['VNINDEX', 'FPT', 'HPG', 'VCB', 'MWG', 'VIC', 'TCB', 'VNM'];
 
 export const DEFAULT_WORKSPACE: TerminalWorkspace = {
-    version: 1,
+    version: 2,
     layout: 'single',
     activeSlot: 0,
     maximizedSlot: null,
@@ -104,7 +106,7 @@ export const DEFAULT_WORKSPACE: TerminalWorkspace = {
         timeframe: DEFAULT_ASSET_CHART_STATE.timeframe,
         seriesType: DEFAULT_ASSET_CHART_STATE.seriesType,
         range: DEFAULT_ASSET_CHART_STATE.range,
-        quick: [...DEFAULT_ASSET_CHART_STATE.quick],
+        indicators: DEFAULT_ASSET_CHART_STATE.quick.map((id) => quickInstance(id)),
     })),
     sync: { symbol: false, timeframe: false, crosshair: false, timeRange: false },
     sidebar: { collapsed: false, width: DEFAULT_SIDEBAR_WIDTH, page: 'watchlist' },
@@ -136,21 +138,36 @@ function cleanSymbolList(v: unknown, limit: number): string[] {
 const inRange = (v: unknown, count: number): v is number =>
     typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < count;
 
-function readSlot(raw: unknown, fallback: ChartSlot): ChartSlot {
-    const s = isObject(raw) ? raw : {};
+/** Bản 1 lưu `quick` (`QuickId[]`): mỗi id thành phiên bản cố định của nó, id lạ bị bỏ. */
+function migrateQuick(quick: unknown[]): IndicatorInstance[] {
     const ids = QUICK_INDICATORS.map((each) => each.id);
+    return [...new Set(quick.filter((id): id is QuickId => ids.includes(id as QuickId)))].map(
+        (id) => quickInstance(id),
+    );
+}
+
+function readSlot(raw: unknown, fallback: ChartSlot, version: 1 | 2): ChartSlot {
+    const s = isObject(raw) ? raw : {};
+    const stored = version === 1 ? s.quick : s.indicators;
     return {
         symbol: cleanSymbol(s.symbol) ?? fallback.symbol,
         timeframe: oneOf(DAILY_TIMEFRAMES, s.timeframe, fallback.timeframe),
         seriesType: oneOf(SERIES_TYPES, s.seriesType, fallback.seriesType),
         range: oneOf(RANGES, s.range, fallback.range),
-        quick: Array.isArray(s.quick)
-            ? [...new Set(s.quick.filter((id): id is QuickId => ids.includes(id)))]
-            : [...fallback.quick],
+        // Thiếu hay không phải mảng thì bộ mặc định; mảng rỗng là người dùng đã gỡ hết.
+        indicators: !Array.isArray(stored)
+            ? fallback.indicators
+            : version === 1
+              ? migrateQuick(stored)
+              : readIndicators(stored),
     };
 }
 
-/** Đọc từng trường; trường hỏng về mặc định của chính trường đó. JSON hỏng hay phiên bản lạ thì mặc định cả bộ. */
+/**
+ * Đọc từng trường; trường hỏng về mặc định của chính trường đó. JSON hỏng hay phiên bản lạ thì mặc
+ * định cả bộ. Bản 1 đọc được và ra bản 2, nhưng không ghi lại: khoá chỉ thành bản 2 ở lần ghi đầu do
+ * người dùng đổi gì đó.
+ */
 export function readWorkspace(raw: string | null): TerminalWorkspace {
     let saved: unknown;
     try {
@@ -158,7 +175,9 @@ export function readWorkspace(raw: string | null): TerminalWorkspace {
     } catch {
         return DEFAULT_WORKSPACE;
     }
-    if (!isObject(saved) || saved.version !== WORKSPACE_VERSION) return DEFAULT_WORKSPACE;
+    if (!isObject(saved) || (saved.version !== 1 && saved.version !== WORKSPACE_VERSION))
+        return DEFAULT_WORKSPACE;
+    const version = saved.version === 1 ? 1 : 2;
 
     const d = DEFAULT_WORKSPACE;
     const layout = oneOf(LAYOUTS, saved.layout, d.layout);
@@ -170,11 +189,11 @@ export function readWorkspace(raw: string | null): TerminalWorkspace {
     const tools = isObject(saved.tools) ? saved.tools : {};
 
     return {
-        version: 1,
+        version: WORKSPACE_VERSION,
         layout,
         activeSlot: inRange(saved.activeSlot, shown) ? saved.activeSlot : 0,
         maximizedSlot: inRange(saved.maximizedSlot, shown) ? saved.maximizedSlot : null,
-        slots: d.slots.map((slot, i) => readSlot(rawSlots[i], slot)),
+        slots: d.slots.map((slot, i) => readSlot(rawSlots[i], slot, version)),
         sync: Object.fromEntries(SYNC_AXES.map((a) => [a, sync[a] === true])) as SyncState,
         sidebar: {
             collapsed: sidebar.collapsed === true,

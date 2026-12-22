@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'solid-js';
-import { DEFAULT_WORKSPACE, LAST_SYMBOL_KEY, WORKSPACE_KEY } from '../workspace/storage';
+import { quickInstance } from '../indicators/quick';
+import {
+    DEFAULT_WORKSPACE,
+    LAST_SYMBOL_KEY,
+    readWorkspace,
+    WORKSPACE_KEY,
+} from '../workspace/storage';
 import { createWorkspaceStore } from './workspace';
 
 /** Kho giả ghi lại mọi lần `setItem`. */
@@ -136,6 +142,149 @@ describe('createWorkspaceStore', () => {
         expect(DEFAULT_WORKSPACE.slots[0]!.symbol).toBe('VNINDEX');
     });
 
+    it('a v1 workspace is not rewritten by reading it', () => {
+        const storage = memoryStorage();
+        const v1 = JSON.stringify({
+            version: 1,
+            layout: 'two',
+            slots: [{ symbol: 'FPT', quick: ['rsi14'] }],
+        });
+        storage.data.set(WORKSPACE_KEY, v1);
+        withStore(
+            ({ ws, actions }) => {
+                expect(ws.slots[0]!.indicators).toEqual([quickInstance('rsi14')]);
+                expect(storage.setItem).not.toHaveBeenCalled();
+                expect(storage.data.get(WORKSPACE_KEY)).toBe(v1);
+                actions.addIndicator(0, 'macd');
+                const saved = JSON.parse(storage.data.get(WORKSPACE_KEY)!);
+                expect(saved.version).toBe(2);
+                expect(saved.layout).toBe('two');
+                expect(saved.slots[0].quick).toBeUndefined();
+                expect(
+                    saved.slots[0].indicators.map((each: { defId: string }) => each.defId),
+                ).toEqual(['rsi', 'macd']);
+            },
+            { storage, initial: readWorkspace(storage.getItem(WORKSPACE_KEY)) },
+        );
+    });
+
+    it('addIndicator refuses the limit and a second volume', () => {
+        const storage = memoryStorage();
+        withStore(
+            ({ ws, actions }) => {
+                expect(actions.addIndicator(0, 'volume')).toEqual({ ok: false, reason: 'once' });
+                expect(storage.setItem).not.toHaveBeenCalled();
+                // Ô mặc định có Khối lượng và SMA 20: thêm được 10 nữa.
+                for (let n = 0; n < 10; n++) expect(actions.addIndicator(0, 'ema').ok).toBe(true);
+                expect(actions.addIndicator(0, 'rsi')).toEqual({ ok: false, reason: 'limit' });
+                expect(ws.slots[0]!.indicators).toHaveLength(12);
+                expect(storage.setItem).toHaveBeenCalledTimes(10);
+                const added = actions.addIndicator(1, 'vpvr');
+                expect(added.ok && ws.slots[1]!.indicators.at(-1)!.id).toBe(
+                    added.ok && added.added.id,
+                );
+            },
+            { storage },
+        );
+    });
+
+    it('removeIndicator returns what it removed and where', () => {
+        withStore(({ ws, actions }) => {
+            expect(actions.removeIndicator(0, 'sma:ma20')).toEqual({
+                removed: quickInstance('ma20'),
+                at: 1,
+            });
+            expect(ws.slots[0]!.indicators).toEqual([quickInstance('volume')]);
+            expect(actions.removeIndicator(0, 'sma:ma20')).toBeNull();
+            expect(actions.removeIndicator(9, 'volume:volume')).toBeNull();
+        });
+    });
+
+    it('updateIndicator patches one instance; setIndicators fits the list', () => {
+        withStore(({ ws, actions }) => {
+            actions.updateIndicator(0, 'sma:ma20', { params: { length: 50 }, hidden: true });
+            expect(ws.slots[0]!.indicators[1]).toEqual({
+                id: 'sma:ma20',
+                defId: 'sma',
+                params: { length: 50 },
+                hidden: true,
+            });
+            // `undefined` xoá trường (nút "Về mặc định").
+            actions.updateIndicator(0, 'sma:ma20', { hidden: undefined });
+            expect(ws.slots[0]!.indicators[1]).toEqual({
+                id: 'sma:ma20',
+                defId: 'sma',
+                params: { length: 50 },
+            });
+            actions.setIndicators(2, [
+                { id: 'volume:a', defId: 'volume' },
+                { id: 'volume:b', defId: 'volume' },
+                { id: 'rsi:c', defId: 'rsi' },
+            ]);
+            expect(ws.slots[2]!.indicators.map((each) => each.id)).toEqual(['volume:a', 'rsi:c']);
+        });
+    });
+
+    it('moveIndicator swaps own panes only', () => {
+        const storage = memoryStorage();
+        withStore(
+            ({ ws, actions }) => {
+                actions.setIndicators(0, [
+                    { id: 'rsi:a', defId: 'rsi' },
+                    { id: 'sma:b', defId: 'sma' },
+                    { id: 'macd:h', defId: 'macd', hidden: true },
+                    { id: 'volume:v', defId: 'volume' },
+                    // Vol MA vẽ trong khung Khối lượng: không có khung riêng.
+                    { id: 'volumeMa:m', defId: 'volumeMa' },
+                    { id: 'cci:e', defId: 'cci' },
+                ]);
+                const ids = () => ws.slots[0]!.indicators.map((each) => each.id.split(':')[1]);
+                const writes = () => storage.setItem.mock.calls.length;
+                const before = writes();
+
+                actions.moveIndicator(0, 'cci:e', -1);
+                expect(ids()).toEqual(['a', 'b', 'h', 'e', 'm', 'v']);
+                actions.moveIndicator(0, 'rsi:a', 1);
+                expect(ids()).toEqual(['e', 'b', 'h', 'a', 'm', 'v']);
+                expect(writes()).toBe(before + 2);
+
+                // Đầu, cuối, hay phiên bản không có khung riêng: không đổi gì, không ghi.
+                actions.moveIndicator(0, 'cci:e', -1);
+                actions.moveIndicator(0, 'volume:v', 1);
+                actions.moveIndicator(0, 'sma:b', 1);
+                actions.moveIndicator(0, 'macd:h', -1);
+                expect(ids()).toEqual(['e', 'b', 'h', 'a', 'm', 'v']);
+                expect(writes()).toBe(before + 2);
+            },
+            { storage },
+        );
+    });
+
+    it('setIndicatorHeights writes once', () => {
+        const storage = memoryStorage();
+        withStore(
+            ({ ws, actions }) => {
+                actions.setIndicators(0, [
+                    { id: 'volume:v', defId: 'volume' },
+                    { id: 'rsi:a', defId: 'rsi', height: 0.2 },
+                    { id: 'sma:b', defId: 'sma' },
+                ]);
+                storage.setItem.mockClear();
+                actions.setIndicatorHeights(0, { 'volume:v': 0.12, 'rsi:a': 0.31, 'nope:x': 0.5 });
+                expect(storage.setItem).toHaveBeenCalledOnce();
+                expect(ws.slots[0]!.indicators).toEqual([
+                    { id: 'volume:v', defId: 'volume', height: 0.12 },
+                    { id: 'rsi:a', defId: 'rsi', height: 0.31 },
+                    { id: 'sma:b', defId: 'sma' },
+                ]);
+                // Tỉ lệ ngoài miền lưu được (0,05–0,9) thì kẹp, kẻo lần đọc sau bỏ nó.
+                actions.setIndicatorHeights(0, { 'rsi:a': 0.97 });
+                expect(ws.slots[0]!.indicators[1]!.height).toBe(0.9);
+            },
+            { storage },
+        );
+    });
+
     it('runs every action without storage', () => {
         withStore(({ ws, actions }) => {
             expect(() => {
@@ -144,7 +293,7 @@ describe('createWorkspaceStore', () => {
                 actions.setSymbol(3, 'FPT');
                 actions.setTimeframe(3, '1W');
                 actions.setSlot(3, { seriesType: 'line', range: '1Y' });
-                actions.toggleQuick(3, 'ma20');
+                actions.removeIndicator(3, 'sma:ma20');
                 actions.setSync('symbol', true);
                 actions.toggleMaximize(3);
                 actions.setUiScale(1.3);
@@ -159,7 +308,7 @@ describe('createWorkspaceStore', () => {
                 seriesType: 'line',
                 range: '1Y',
             });
-            expect(ws.slots[3]!.quick).not.toContain('ma20');
+            expect(ws.slots[3]!.indicators.map((each) => each.id)).toEqual(['volume:volume']);
             expect(ws.favouriteSymbols).toEqual(['FPT']);
         });
     });

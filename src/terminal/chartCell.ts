@@ -1,7 +1,8 @@
 /**
  * Một ô biểu đồ, dùng chung cho trang mã (`assetChart.ts`) và terminal (`/chart/[symbol]`):
  * engine `@merix/chart`, nến tải lùi từng trang từ lịch sử ngày dùng chung (`merixBars.ts`), chỉ
- * báo nhanh, dấu sự kiện doanh nghiệp, và trạng thái tải để bên ngoài hiện thành chữ.
+ * báo (lớp `indicators/layer.ts`), dấu sự kiện doanh nghiệp, và trạng thái tải để bên ngoài hiện
+ * thành chữ.
  */
 import { createChart, type Bar, type IChart } from '@merix/chart';
 import { periodStart, sessionTime } from '@merix/market';
@@ -20,10 +21,17 @@ import {
     type DailyHistory,
     type MerixBar,
 } from './data/merixBars';
-import { mountQuick, type QuickId, type QuickValue } from './indicators/quick';
+import {
+    createIndicatorLayer,
+    type IndicatorLayer,
+    type IndicatorReading,
+} from './indicators/layer';
 import type { ChartSlot } from './workspace/storage';
 
-export type CellState = Pick<ChartSlot, 'symbol' | 'timeframe' | 'seriesType' | 'range' | 'quick'>;
+export type CellState = Pick<
+    ChartSlot,
+    'symbol' | 'timeframe' | 'seriesType' | 'range' | 'indicators'
+>;
 export type CellStatus =
     | { kind: 'loading' }
     // YYYY-MM-DD của nến đầu và cuối đang có; `unit` là đơn vị giá của API (đồng hay điểm);
@@ -41,10 +49,12 @@ export type CellStatus =
 export interface CellReadout {
     bar: MerixBar | null;
     prevClose: number | null;
-    quick: readonly { id: QuickId; values: readonly QuickValue[] }[];
+    /** Theo thứ tự danh sách chỉ báo của ô. */
+    indicators: readonly IndicatorReading[];
 }
 export interface ChartCell {
     readonly chart: IChart;
+    readonly layer: IndicatorLayer;
     setState(patch: Partial<CellState>): Promise<void>;
     /** Tải lại nến của mã hiện tại từ API (giá đã được tính lại, `priceBasis` mới). */
     reload(): Promise<void>;
@@ -120,16 +130,7 @@ export function mountChartCell(
         });
     };
 
-    const mounted = new Map<QuickId, ReturnType<typeof mountQuick>>();
-    const syncQuick = () => {
-        for (const [id, each] of mounted)
-            if (!state.quick.includes(id)) {
-                each.remove();
-                mounted.delete(id);
-            }
-        for (const id of state.quick)
-            if (!mounted.has(id)) mounted.set(id, mountQuick(chart, id, chart.bars()));
-    };
+    const layer = createIndicatorLayer(chart);
 
     let dead = false;
     let events: ChartEventDto[] = [];
@@ -160,8 +161,7 @@ export function mountChartCell(
 
     // Mỗi lần thay dữ liệu hay nối trang cũ, chỉ số nến đổi: tính lại chỉ báo, đặt lại dấu sự kiện.
     const offData = chart.subscribeDataChange(() => {
-        const bars = chart.bars();
-        for (const each of mounted.values()) each.update(bars);
+        layer.recompute();
         showEvents();
         if (status.kind === 'ready') ready();
     });
@@ -187,7 +187,7 @@ export function mountChartCell(
     const listening = new AbortController();
     el.addEventListener('pointerdown', retry, { signal: listening.signal });
     el.addEventListener('wheel', retry, { signal: listening.signal, passive: true });
-    syncQuick();
+    layer.set(state.indicators);
     loadEvents();
 
     let ticket = 0;
@@ -278,11 +278,13 @@ export function mountChartCell(
 
     return {
         chart,
+        layer,
         async setState(patch) {
             const before = state;
             state = { ...state, ...patch };
             if (state.seriesType !== before.seriesType) chart.setSeriesType(state.seriesType);
-            if (patch.quick) syncQuick();
+            // Lớp chỉ dựng lại phiên bản đổi; gọi trước `await` để chú giải đọc ngay dòng mới.
+            if (patch.indicators) layer.set(state.indicators);
             const newSymbol = state.symbol !== before.symbol;
             if (newSymbol) loadEvents();
             if (newSymbol || state.timeframe !== before.timeframe) {
@@ -297,7 +299,7 @@ export function mountChartCell(
         reload: reloadBars,
         readout(index) {
             const bars = chart.bars() as readonly (Bar & Partial<MerixBar>)[];
-            if (bars.length === 0) return { bar: null, prevClose: null, quick: [] };
+            if (bars.length === 0) return { bar: null, prevClose: null, indicators: [] };
             const i =
                 index === null
                     ? bars.length - 1
@@ -306,10 +308,7 @@ export function mountChartCell(
             return {
                 bar: bar.raw ? (bar as MerixBar) : { ...bar, ohlcFilled: false, raw: NO_RAW },
                 prevClose: bars[i - 1]?.close ?? null,
-                quick: state.quick.flatMap((id) => {
-                    const each = mounted.get(id);
-                    return each ? [{ id, values: each.valuesAt(i) }] : [];
-                }),
+                indicators: layer.valuesAt(i),
             };
         },
         onStatus(cb) {
@@ -357,6 +356,7 @@ export function mountChartCell(
             offData();
             offHistory();
             listening.abort();
+            layer.dispose();
             chart.setDataSource(null);
             chart.destroy();
         },

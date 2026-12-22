@@ -2,6 +2,7 @@
  * Biểu đồ của trang mã (`/asset/[symbol]`): một ô biểu đồ (`chartCell.ts`) cộng đường tham chiếu,
  * trần, sàn của thanh giá, dòng trạng thái, chú thích đọc màn hình, và trạng thái lưu ở
  * `merix.assetChart`. Thanh công cụ ở `CandleChart.astro`, gắn sự kiện ở `chartToolbar.ts`.
+ * Chỉ báo nhanh lưu dạng `QuickId` và vẽ thành phiên bản chỉ báo (`quickInstance`) như terminal.
  */
 import { DAILY_TIMEFRAMES, toDisplayUnit, type DailyTimeframe } from '@merix/market';
 import type { AssetLevel } from '@core/api/types';
@@ -9,7 +10,7 @@ import type { BoardQuote } from '@core/api/board';
 import { useTranslations, type Locale, type Translate } from '@core/i18n';
 import { formatBoardDate } from '@core/i18n/format';
 import { mountChartCell, type CellStatus } from './chartCell';
-import { QUICK_INDICATORS, type QuickId } from './indicators/quick';
+import { QUICK_INDICATORS, quickInstance, type QuickId } from './indicators/quick';
 
 export const SERIES_TYPES = ['candlestick', 'bar', 'line', 'area'] as const;
 export const RANGES = ['1M', '3M', '6M', '1Y', '5Y', 'ALL'] as const;
@@ -86,8 +87,15 @@ export function mountAssetChart(
             return readAssetChartState(null);
         }
     })();
+    const indicatorsOf = (quick: readonly QuickId[]) => quick.map((id) => quickInstance(id));
     const cell = mountChartCell(el, {
-        state: { ...state, symbol: opts.symbol },
+        state: {
+            symbol: opts.symbol,
+            timeframe: state.timeframe,
+            seriesType: state.seriesType,
+            range: state.range,
+            indicators: indicatorsOf(state.quick),
+        },
         locale: opts.locale,
     });
 
@@ -120,7 +128,8 @@ export function mountAssetChart(
             try {
                 localStorage.setItem(ASSET_CHART_KEY, JSON.stringify(state));
             } catch {}
-            return cell.setState(patch);
+            const { quick, ...rest } = patch;
+            return cell.setState(quick ? { ...rest, indicators: indicatorsOf(quick) } : rest);
         },
         destroy() {
             offStatus();

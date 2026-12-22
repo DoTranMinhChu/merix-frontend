@@ -29,7 +29,7 @@ vi.mock('../chartCell', () => ({
         const ranges = new Set<(r: Range) => void>();
         const statuses = new Set<(s: { kind: 'loading' }) => void>();
         const cell: FakeCell = {
-            readout: vi.fn(() => ({ bar: null, prevClose: null, quick: [] })),
+            readout: vi.fn(() => ({ bar: null, prevClose: null, indicators: [] })),
             bars: [],
             status: () => statuses.forEach((cb) => cb({ kind: 'loading' })),
             setState: vi.fn(async () => {}),
