@@ -180,9 +180,12 @@ describe('createWorkspaceStore', () => {
                 expect(ws.slots[0]!.indicators).toHaveLength(12);
                 expect(storage.setItem).toHaveBeenCalledTimes(10);
                 const added = actions.addIndicator(1, 'vpvr');
-                expect(added.ok && ws.slots[1]!.indicators.at(-1)!.id).toBe(
-                    added.ok && added.added.id,
-                );
+                expect(added.ok).toBe(true);
+                expect(ws.slots[1]!.indicators.at(-1)!.id).toBe(added.ok && added.added.id);
+                // Ô không tồn tại: từ chối, không ghi.
+                const writes = storage.setItem.mock.calls.length;
+                expect(actions.addIndicator(9, 'rsi').ok).toBe(false);
+                expect(storage.setItem).toHaveBeenCalledTimes(writes);
             },
             { storage },
         );
@@ -279,6 +282,11 @@ describe('createWorkspaceStore', () => {
                 ]);
                 // Tỉ lệ ngoài miền lưu được (0,05–0,9) thì kẹp, kẻo lần đọc sau bỏ nó.
                 actions.setIndicatorHeights(0, { 'rsi:a': 0.97 });
+                expect(ws.slots[0]!.indicators[1]!.height).toBe(0.9);
+                // Tỉ lệ không hữu hạn bị bỏ, không ghi.
+                storage.setItem.mockClear();
+                actions.setIndicatorHeights(0, { 'rsi:a': Number.NaN, 'volume:v': Infinity });
+                expect(storage.setItem).not.toHaveBeenCalled();
                 expect(ws.slots[0]!.indicators[1]!.height).toBe(0.9);
             },
             { storage },

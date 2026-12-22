@@ -112,7 +112,8 @@ export function createWorkspaceStore(opts: {
     const cur = () => unwrap(ws);
     const shown = (index: number) => index >= 0 && index < SLOTS_PER_LAYOUT[cur().layout];
     const indicatorsOf = (index: number) => cur().slots[index]?.indicators;
-    const setIndicators = (index: number, indicators: readonly IndicatorInstance[]) =>
+    /** Ghi danh sách như đưa vào, không qua `fitList`: chỉ cho thao tác vốn giữ giới hạn. */
+    const writeIndicators = (index: number, indicators: readonly IndicatorInstance[]) =>
         commit(setSlot(cur(), index, { indicators }));
 
     const actions: WorkspaceActions = {
@@ -127,14 +128,17 @@ export function createWorkspaceStore(opts: {
         setTimeframe: (index, timeframe) => commit(applySync(cur(), index, { timeframe })),
         setSlot: (index, patch) => commit(setSlot(cur(), index, patch)),
         addIndicator: (index, defId) => {
-            const outcome = addInstance(indicatorsOf(index) ?? [], defId);
-            if (outcome.ok) setIndicators(index, outcome.list);
+            const list = indicatorsOf(index);
+            // Ô không tồn tại: không có chỗ để thêm, không được báo là đã thêm.
+            if (list === undefined) return { ok: false, reason: 'limit' };
+            const outcome = addInstance(list, defId);
+            if (outcome.ok) writeIndicators(index, outcome.list);
             return outcome;
         },
         updateIndicator: (index, id, patch) => {
             const list = indicatorsOf(index);
             if (!list?.some((each) => each.id === id)) return;
-            setIndicators(
+            writeIndicators(
                 index,
                 list.map((each) => (each.id === id ? patchInstance(each, patch) : each)),
             );
@@ -145,7 +149,7 @@ export function createWorkspaceStore(opts: {
             if (at < 0) return null;
             // Bản sao: store sửa đối tượng tại chỗ, bản để hoàn tác phải đứng yên.
             const removed = structuredClone(list[at]!);
-            setIndicators(
+            writeIndicators(
                 index,
                 list.filter((each) => each.id !== id),
             );
@@ -160,16 +164,21 @@ export function createWorkspaceStore(opts: {
             if (list[to] === undefined) return;
             const next = [...list];
             [next[at], next[to]] = [list[to]!, list[at]!];
-            setIndicators(index, next);
+            writeIndicators(index, next);
         },
-        setIndicators: (index, list) => setIndicators(index, fitList(list)),
+        setIndicators: (index, list) => writeIndicators(index, fitList(list)),
         setIndicatorHeights: (index, heights) => {
             const list = indicatorsOf(index);
-            if (!list?.some((each) => heights[each.id] !== undefined)) return;
-            setIndicators(
+            // Tỉ lệ không hữu hạn bị bỏ: NaN không được tới kho hay engine.
+            const heightOf = (id: string) => {
+                const height = heights[id];
+                return height !== undefined && Number.isFinite(height) ? height : undefined;
+            };
+            if (!list?.some((each) => heightOf(each.id) !== undefined)) return;
+            writeIndicators(
                 index,
                 list.map((each) => {
-                    const height = heights[each.id];
+                    const height = heightOf(each.id);
                     // Kẹp vào miền lưu được (0,05–0,9), kẻo lần đọc sau bỏ tỉ lệ này.
                     return height === undefined
                         ? each
