@@ -9,7 +9,14 @@ import type { MerixBar } from '../data/merixBars';
 import { terminalT } from '../i18n';
 import type { IndicatorInstance } from '../indicators/instance';
 import type { IndicatorReading } from '../indicators/layer';
+import { resolveSample } from '../indicators/resolve';
 import { Legend, type LegendProps } from './Legend';
+
+// Đếm số lần chạy công thức trên nến giả (ô màu của dòng ẩn).
+vi.mock('../indicators/resolve', async (importOriginal) => {
+    const real = await importOriginal<typeof import('../indicators/resolve')>();
+    return { ...real, resolveSample: vi.fn(real.resolveSample) };
+});
 
 afterEach(cleanup);
 
@@ -326,6 +333,43 @@ describe('Legend', () => {
         expect(
             document.querySelector<HTMLElement>('.legend-swatch')!.style.background.toUpperCase(),
         ).toBe('#64748B');
+    });
+
+    it('a hidden row runs its sample once, not on every crosshair move', () => {
+        // Hai MACD ẩn khác tham số: bộ đệm theo loại của `resolve.ts` không giúp được.
+        const other: IndicatorInstance = { ...MACD, id: 'macd:b', params: { fast: 5 } };
+        const hidden = [
+            { ...MACD, hidden: true as const },
+            { ...other, hidden: true as const },
+        ];
+        const [time, setTime] = createSignal(0);
+        render(() => (
+            <Legend
+                readout={{
+                    bar: { ...bar(), time: bar().time + time() },
+                    prevClose: 46.5,
+                    indicators: hidden.map((inst) =>
+                        reading(inst.id, 0, '', { hidden: true, values: [] }),
+                    ),
+                }}
+                symbol="FPT"
+                timeframe="1D"
+                unit="VND"
+                locale="vi"
+                phone={false}
+                indicators={hidden}
+                onToggle={() => {}}
+                onRemove={() => {}}
+                onMove={() => {}}
+                onPlace={() => {}}
+                paneRects={{ main: PANE }}
+                containerWidth={764}
+            />
+        ));
+        const runs = vi.mocked(resolveSample).mock.calls.length;
+        expect(runs).toBeGreaterThan(0);
+        for (let n = 1; n <= 5; n++) setTime(n);
+        expect(vi.mocked(resolveSample).mock.calls.length).toBe(runs);
     });
 
     it('moving a pane or a row keeps focus on the row options button', async () => {

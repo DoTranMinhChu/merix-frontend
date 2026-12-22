@@ -100,6 +100,7 @@ export { SchemaError, readDrawings } from './serialization/schema.js';
 
 export type { CandleStyle } from './renderer/candlestick.js';
 export type { LinePoint, LineStyle } from './renderer/line.js';
+export { DEFAULT_LINE_STYLE } from './renderer/line.js';
 export { PLOT_SHAPES } from './renderer/plot-styles.js';
 export type { PlotShape } from './renderer/plot-styles.js';
 export type { VolumeStyle } from './renderer/volume.js';

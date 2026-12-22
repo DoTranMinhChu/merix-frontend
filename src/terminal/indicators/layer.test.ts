@@ -415,8 +415,9 @@ describe('createIndicatorLayer', () => {
         expect(chart.ownScale('main', 'rsi:t')).not.toBeNull();
     });
 
-    it('a huge offset is clamped to the bars', () => {
-        const bars = barsOf(150);
+    /** Lớp trên `count` nến; ghi chỉ số mọi điểm đường gửi tới engine. */
+    const recorded = (count: number) => {
+        const bars = barsOf(count);
         const { chart } = makeChart(bars);
         const indices: number[] = [];
         const addLine = chart.addLineSeries.bind(chart);
@@ -429,17 +430,25 @@ describe('createIndicatorLayer', () => {
             };
             return series;
         });
-        const layer = createIndicatorLayer(chart);
+        return { bars, indices, layer: createIndicatorLayer(chart) };
+    };
 
-        // Trần của `displacement` (500) vẫn lớn hơn 150 nến: lớp kẹp trong số nến.
-        layer.set([of('ichimoku', { params: { displacement: 500 } })]);
-        expect(indices.length).toBeGreaterThan(0);
-        expect(Math.max(...indices)).toBeLessThan(2 * bars.length);
-        expect(Math.min(...indices)).toBeGreaterThanOrEqual(-bars.length);
-        expect(() => layer.valuesAt(bars.length - 1)).not.toThrow();
+    it('a long offset keeps its length whatever history is loaded', () => {
+        // `displacement` 500 (trần) dài hơn cả 150 nến đã tải: đám mây vẫn đi trước đúng 499 nến,
+        // như khi đã tải 600 nến; các điểm lệch ra trước nến đầu (đường trễ) bị bỏ.
+        for (const count of [150, 600]) {
+            const { bars, indices, layer } = recorded(count);
+            layer.set([of('ichimoku', { params: { displacement: 500 } })]);
+            expect(indices.length).toBeGreaterThan(0);
+            expect(Math.max(...indices)).toBe(bars.length - 1 + 499);
+            expect(Math.min(...indices)).toBeGreaterThanOrEqual(0);
+            expect(() => layer.valuesAt(bars.length - 1)).not.toThrow();
+        }
+    });
 
+    it('an offset past the cap uses the formula default', () => {
+        const { bars, indices, layer } = recorded(150);
         // Quá trần thì dùng mặc định 26: đám mây đi trước 25 nến.
-        indices.length = 0;
         layer.set([of('ichimoku', { params: { displacement: 1e12 } })]);
         expect(Math.max(...indices)).toBe(bars.length - 1 + 25);
     });

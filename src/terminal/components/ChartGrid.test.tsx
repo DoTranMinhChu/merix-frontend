@@ -60,7 +60,6 @@ vi.mock('../chartCell', () => ({
             };
         return {
             chart: {
-                bars: () => cell.bars,
                 paneRect: () => ({ x: 0, y: 0, width: 700, height: 400 }),
                 panes: () => [{ id: 'main', heightRatio: 1 }],
                 subscribeLayoutChange: () => () => {},
@@ -69,6 +68,7 @@ vi.mock('../chartCell', () => ({
             showLinkedCrosshair: cell.showLinkedCrosshair,
             setVisibleTimeRange: cell.setVisibleTimeRange,
             readout: cell.readout,
+            barIndexAt: (time: number) => cell.bars.findLastIndex((b) => b.time <= time),
             layer: { onHeights: on(heights) },
             onStatus: on(statuses),
             onCrosshair: on(crosshair),

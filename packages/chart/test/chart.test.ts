@@ -370,8 +370,11 @@ describe('public barrel', () => {
         // DRAWING_KINDS và readDrawings cho host đọc tài liệu hình vẽ (1c).
         // INDICATOR_HEIGHT_RATIO, VOLUME_HEIGHT_RATIO: chiều cao mặc định của khung con, để host
         // trả khung về đúng mức của engine khi bỏ chiều cao đã lưu (1d).
+        // DEFAULT_LINE_STYLE: bề dày đường engine vẽ khi không ai đặt, để hộp cài đặt chỉ báo
+        // hiện đúng nút đang chọn (1d).
         expect(Object.keys(api).sort()).toEqual([
             'CROSSHAIR_MODES',
+            'DEFAULT_LINE_STYLE',
             'DRAWING_KINDS',
             'INDICATOR_HEIGHT_RATIO',
             'KIND_STYLES',

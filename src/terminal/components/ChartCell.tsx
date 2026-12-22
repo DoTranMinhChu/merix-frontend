@@ -184,7 +184,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         if (pane().height <= 0)
             return { top: `${below}px`, 'max-height': `calc(100% - ${below + PANEL_BOTTOM}px)` };
         const top = bottom - below >= PANEL_MIN ? below : Math.max(8, bottom - PANEL_MIN);
-        const height = Math.max(bottom - top, Math.min(PANEL_MIN, pane().height - top - 8));
+        // Ô dưới 16px (không bố cục nào có): 0 thay vì số âm mà trình duyệt bỏ qua.
+        const height = Math.max(0, bottom - top, Math.min(PANEL_MIN, pane().height - top - 8));
         return { top: `${top}px`, 'max-height': `${height}px` };
     };
     const atRight = () => ({ right: `${axisWidth() + 8}px` });
@@ -344,8 +345,9 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         let linked: number | null = null;
         const refresh = () => {
             const time = own ?? linked;
-            // Nến cuối có `time <= mốc` của chính ô: hai mã có thể khác ngày giao dịch.
-            const i = time === null ? -1 : c.chart.bars().findLastIndex((b) => b.time <= time);
+            // Nến cuối có `time <= mốc` của chính ô: hai mã có thể khác ngày giao dịch. Mỗi lần rê
+            // chuột: tìm nhị phân, không chép cả mảng nến.
+            const i = time === null ? -1 : c.barIndexAt(time);
             setReadout(c.readout(i < 0 ? null : i));
         };
         // Đang áp dụng con trỏ hay khoảng của ô khác: engine báo lại ngay, và lời báo ấy không

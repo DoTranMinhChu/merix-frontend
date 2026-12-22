@@ -608,6 +608,11 @@ describe('IndicatorBrowser sets', () => {
         input().setSelectionRange(0, 0);
         expect(fireEvent.keyDown(input(), { key: 'Delete' })).toBe(true);
         expect(storedNames(storage)).toEqual(['Xu hướng']);
+        // Giữ Delete để xoá chữ: tới cuối ô thì phím lặp không xoá bộ nào.
+        input().setSelectionRange(2, 2);
+        fireEvent.keyDown(input(), { key: 'Delete', repeat: true });
+        fireEvent.keyDown(input(), { key: 'Enter', shiftKey: true, repeat: true });
+        expect(storedNames(storage)).toEqual(['Xu hướng']);
         // Ở thẻ chỉ báo, Delete không phải phím của dòng.
         tab('Tất cả');
         search('');

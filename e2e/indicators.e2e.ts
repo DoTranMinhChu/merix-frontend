@@ -150,6 +150,16 @@ test('broken storage opens', async ({ page }) => {
     expect(errors).toEqual([]);
     // Đọc không ghi: kho giữ nguyên từng byte tới khi người dùng đổi gì đó.
     expect(await raw()).toBe(broken);
+    // Mọi mức đã lưu của `rsi:b` đều hỏng: RSI giữ mức của công thức, không thành danh sách rỗng.
+    await row(page, 'RSI 14').getByRole('button', { name: 'Cài đặt RSI 14' }).click();
+    const settings = cell(page).locator('.indicator-settings');
+    await settings.getByRole('tab', { name: 'Kiểu' }).click();
+    await expect(settings.getByRole('button', { name: /^Xoá mức / })).toHaveCount(3);
+    for (const value of ['70', '50', '30'])
+        await expect(settings.getByRole('button', { name: `Xoá mức ${value}` })).toHaveCount(1);
+    await settings.getByRole('button', { name: 'Huỷ' }).click();
+    await expect(settings).toHaveCount(0);
+    expect(await raw()).toBe(broken);
 
     // 50 chỉ báo trong một ô: đọc tối đa 12, không lỗi, không ghi.
     const fifty = JSON.stringify({

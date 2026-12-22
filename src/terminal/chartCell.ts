@@ -60,6 +60,8 @@ export interface ChartCell {
     reload(): Promise<void>;
     /** null = nến cuối. */
     readout(index: number | null): CellReadout;
+    /** Chỉ số nến cuối có `time <= time`; -1 khi không có. Không chép mảng nến (đường nóng). */
+    barIndexAt(time: number): number;
     onStatus(cb: (s: CellStatus) => void): () => void;
     onCrosshair(cb: (time: number | null, index: number | null) => void): () => void;
     onVisibleRange(cb: (range: { from: number; to: number }) => void): () => void;
@@ -131,6 +133,18 @@ export function mountChartCell(
     };
 
     const layer = createIndicatorLayer(chart);
+    /** Nến cuối có `time <= time` (nến xếp theo thời gian): tìm nhị phân qua `barAt`. */
+    const barIndexAt = (time: number): number => {
+        let found = -1;
+        for (let lo = 0, hi = chart.barCount() - 1; lo <= hi;) {
+            const mid = (lo + hi) >> 1;
+            if (chart.barAt(mid)!.time <= time) {
+                found = mid;
+                lo = mid + 1;
+            } else hi = mid - 1;
+        }
+        return found;
+    };
 
     let dead = false;
     let events: ChartEventDto[] = [];
@@ -337,15 +351,12 @@ export function mountChartCell(
         showLinkedCrosshair(time) {
             chart.setLinkedCrosshair(time);
         },
+        barIndexAt,
+        // Phát mỗi khung hình khi ô khác kéo: tìm nhị phân, không chép cả mảng như `bars()`.
         setVisibleTimeRange({ from, to }) {
-            const bars = chart.bars();
-            if (bars.length === 0) return;
+            if (chart.barCount() === 0) return;
             // Nến cuối có `time <= mốc`; mốc trước nến đầu thì lấy nến đầu.
-            const at = (time: number) =>
-                Math.max(
-                    0,
-                    bars.findLastIndex((b) => b.time <= time),
-                );
+            const at = (time: number) => Math.max(0, barIndexAt(time));
             chart.timeScale().setVisibleLogicalRange({ from: at(from) - 0.5, to: at(to) + 0.5 });
         },
         destroy() {

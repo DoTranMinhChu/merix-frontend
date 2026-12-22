@@ -11,7 +11,6 @@ import {
     type IndicatorPatch,
 } from '../../indicators/instance';
 import type { BuiltinId } from '../../indicators/registry';
-import { DEFAULT_LINE_STYLE } from '../../../../packages/chart/src/renderer/line';
 import { IndicatorSettings } from './IndicatorSettings';
 
 const t = terminalT('vi');
@@ -171,8 +170,7 @@ describe('IndicatorSettings', () => {
                 .getAllByRole('button')
                 .filter((b) => b.getAttribute('aria-pressed') === 'true')
                 .map((b) => b.getAttribute('aria-label'));
-        // Bề dày engine vẽ khi không ai đặt; đổi ở engine thì ca này nhắc sửa hộp theo.
-        expect(DEFAULT_LINE_STYLE.lineWidth).toBe(2);
+        // Bề dày engine vẽ khi không ai đặt (`DEFAULT_LINE_STYLE` của `@merix/chart`) là 2px.
         expect(pressed()).toEqual(['2']);
         fireEvent.click(widths.getByRole('button', { name: '3' }));
         expect(pressed()).toEqual(['3']);

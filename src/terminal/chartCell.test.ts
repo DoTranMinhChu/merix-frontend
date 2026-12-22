@@ -452,6 +452,23 @@ describe('mountChartCell', () => {
         expect(june(to)).toBe(true);
     });
 
+    it('barIndexAt finds the last bar at or before a time without copying the bars', async () => {
+        const cell = mount();
+        await cell.setState({});
+        const bars = cell.chart.bars();
+        const copy = vi.spyOn(cell.chart, 'bars');
+        expect(cell.barIndexAt(bars[0]!.time - 1)).toBe(-1);
+        expect(cell.barIndexAt(bars[0]!.time)).toBe(0);
+        // Giữa hai phiên (cuối tuần, nghỉ lễ): phiên trước đó.
+        expect(cell.barIndexAt(bars[10]!.time + 1)).toBe(10);
+        expect(cell.barIndexAt(bars.at(-1)!.time + 86_400_000)).toBe(bars.length - 1);
+        for (const [i, bar] of bars.entries()) expect(cell.barIndexAt(bar.time)).toBe(i);
+        cell.setVisibleTimeRange({ from: bars[5]!.time, to: bars[20]!.time });
+        expect(cell.chart.timeScale().visibleLogicalRange()).toEqual({ from: 4.5, to: 20.5 });
+        // Rê chuột và kéo liên kết chạy mỗi khung hình: không chép cả mảng nến.
+        expect(copy).not.toHaveBeenCalled();
+    });
+
     it('onVisibleRange reports times, not bar indices', async () => {
         const cell = mount();
         await cell.setState({});

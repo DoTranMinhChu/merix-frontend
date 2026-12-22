@@ -5,7 +5,7 @@
  * Solid, menu dòng là `MenuButton` thay menu chuột phải, bỏ kéo thả, chạm giữ, thử lại, cảnh báo,
  * "áp mọi ô" và "thêm vào khung này".
  */
-import { Index, Show, type JSX } from 'solid-js';
+import { createMemo, Index, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT, type TerminalKey } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
@@ -47,11 +47,13 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
         def().volumeProfile !== true &&
         !(def().onVolume === true && props.reading.paneId === 'volume');
     // Dòng ẩn không có giá trị: ô màu giữ màu đường đầu của phiên bản (màu người chọn, không thì của
-    // công thức, như khi hiện; rồi CSS làm mờ).
-    const swatch = () =>
-        props.reading.values[0]?.color ??
-        resolveSample(props.instance).plots[0]?.color ??
-        def().color;
+    // công thức, như khi hiện; rồi CSS làm mờ). Chạy công thức trên nến giả một lần mỗi khi tham số
+    // hay kiểu đổi, không mỗi lần rê chuột (chú giải đọc lại mỗi lần).
+    const valueless = createMemo(() => props.reading.values.length === 0);
+    const sampleColour = createMemo(() =>
+        valueless() ? resolveSample(props.instance).plots[0]?.color : undefined,
+    );
+    const swatch = () => props.reading.values[0]?.color ?? sampleColour() ?? def().color;
     let row: HTMLDivElement | undefined;
     /**
      * Chạy `fn` (ẩn hiện, gỡ) khi tiêu điểm đang ở dòng này. Dòng có thể bị dựng lại ở khối khác hay

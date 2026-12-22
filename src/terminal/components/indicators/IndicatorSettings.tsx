@@ -13,16 +13,18 @@
  * rather than re-write its default. Changes apply immediately.
  */
 import { createMemo, createSignal, createUniqueId, For, Index, Show, type JSX } from 'solid-js';
+import { DEFAULT_LINE_STYLE } from '@merix/chart';
 import type { InputDeclaration, ParameterValue } from '@merix/formula';
 import type { Locale } from '@core/i18n';
 import type { TerminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
-import type {
-    FillStyle,
-    IndicatorInstance,
-    IndicatorPatch,
-    LevelStyle,
-    PlotStyle,
+import {
+    MAX_LEVELS,
+    type FillStyle,
+    type IndicatorInstance,
+    type IndicatorPatch,
+    type LevelStyle,
+    type PlotStyle,
 } from '../../indicators/instance';
 import { builtinById } from '../../indicators/registry';
 import {
@@ -40,10 +42,7 @@ import { Icon } from '../icons';
 import { InputControl } from './InputControl';
 
 const WIDTHS = [1, 2, 3, 4];
-/** Bề dày engine vẽ khi công thức và người dùng đều không đặt (`DEFAULT_LINE_STYLE` của `@merix/chart`). */
-const ENGINE_WIDTH = 2;
 const DASHES = ['solid', 'dashed', 'dotted'] as const;
-import { MAX_LEVELS } from '../../indicators/instance';
 /** Các trường hộp cài đặt sửa: Về mặc định xoá chúng, Huỷ trả chúng về lúc mở. */
 const FIELDS = ['params', 'plots', 'levels', 'fills'] as const;
 type Fields = Pick<IndicatorInstance, (typeof FIELDS)[number]>;
@@ -325,7 +324,10 @@ function StyleTab(props: {
                                         type="button"
                                         class="props-choice"
                                         aria-label={String(width)}
-                                        aria-pressed={width === (plot().width ?? ENGINE_WIDTH)}
+                                        // Không ai đặt thì engine vẽ bề dày mặc định của nó.
+                                        aria-pressed={
+                                            width === (plot().width ?? DEFAULT_LINE_STYLE.lineWidth)
+                                        }
                                         onClick={() => patchPlot(i, { width })}
                                     >
                                         <span

@@ -98,14 +98,18 @@ export function SearchPicker<T extends { id: string; label: string }>(
             event.preventDefault();
             if (!expanded()) return; // Danh sách đã thu: không chọn dòng người đọc không thấy.
             const item = matches()[highlighted()];
+            // Giữ phím thì việc phụ chạy một lần: sau mỗi lần xoá, vạch sáng về dòng đầu, và phím
+            // lặp sẽ xoá tiếp từng dòng.
             if (event.shiftKey && props.onAction) {
-                if (item !== undefined) props.onAction(item);
+                if (item !== undefined && !event.repeat) props.onAction(item);
             } else choose(highlighted());
         } else if (event.key === 'Delete' && props.deleteKey && props.onAction) {
             // Con trỏ ở cuối ô, không bôi đen: Delete vốn không làm gì, nên là của dòng đang sáng.
+            // Phím lặp (giữ Delete để xoá chữ) không bao giờ xoá dòng.
             const box = event.currentTarget as HTMLInputElement;
             const end = box.value.length;
-            if (box.selectionStart !== end || box.selectionEnd !== end || !expanded()) return;
+            if (event.repeat || box.selectionStart !== end || box.selectionEnd !== end) return;
+            if (!expanded()) return;
             const item = matches()[highlighted()];
             if (item === undefined) return;
             event.preventDefault();

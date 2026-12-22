@@ -94,23 +94,29 @@ function profileOptions(inst: IndicatorInstance): VolumeProfileOptions {
     };
 }
 
-/** Kẹp `offset` trong số nến và trong `MAX_OFFSET` (trần `displacement` của Ichimoku). */
-const shiftOf = (offset: number, count: number) => {
-    const limit = Math.min(count, MAX_OFFSET);
-    return Math.max(-limit, Math.min(limit, offset));
-};
+/**
+ * Kẹp `offset` trong `MAX_OFFSET` (trần `displacement` của Ichimoku). Không kẹp theo số nến đã tải:
+ * độ lệch phải như nhau dù lịch sử ngắn hay dài, kẻo đường lệch dời chỗ khi nến cũ nạp thêm.
+ */
+const shiftOf = (offset: number) => Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, offset));
 
 function shifted(
     values: readonly (number | null)[],
     offset: number,
     colors: readonly (string | null)[] | null,
 ): LinePoint[] {
-    const shift = shiftOf(offset, values.length);
-    return values.map((value, at) => {
+    const shift = shiftOf(offset);
+    const points: LinePoint[] = [];
+    values.forEach((value, at) => {
+        const index = at + shift;
+        // Lệch ra trước nến đầu đã tải thì không có chỗ vẽ: bỏ điểm, không rút ngắn độ lệch. Lệch
+        // về sau nến cuối thì engine vẫn vẽ (đám mây Ichimoku đi trước).
+        if (index < 0) return;
         const color = colors?.[at] ?? null;
         // Thiếu khoá chứ không gán `undefined`, để điểm không màu theo màu của series.
-        return color === null ? { index: at + shift, value } : { index: at + shift, value, color };
+        points.push(color === null ? { index, value } : { index, value, color });
     });
+    return points;
 }
 
 function draw(entry: Built, count: number): void {
@@ -369,7 +375,7 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
                     .filter((plot) => !plot.hidden)
                     .map((plot) => {
                         // Đường vẽ lệch thì nến `index` đọc giá trị tính ở nến `index - offset`.
-                        const at = index - shiftOf(plot.offset, plot.values.length);
+                        const at = index - shiftOf(plot.offset);
                         return {
                             color: plot.colors?.[at] ?? plot.color,
                             value: plot.values[at] ?? null,
