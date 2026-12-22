@@ -4,7 +4,16 @@
 // phụ; dựng lại theo chữ ký từng phiên bản; chiều cao khung báo một lần sau khi kéo xong (PF1);
 // chỉ báo dao động đưa vào khung giá đọc thang riêng ẩn (PF9); VPVR bỏ `tickAt`, `auctionsApart`.
 // Không import Solid hay catalog chữ: trang mã cũng dùng file này.
-import type { Bar, IChart, ILineSeries, LinePoint, VolumeProfileOptions } from '@merix/chart';
+import {
+    INDICATOR_HEIGHT_RATIO,
+    VOLUME_HEIGHT_RATIO,
+    type Bar,
+    type IChart,
+    type ILineSeries,
+    type LinePoint,
+    type VolumeProfileOptions,
+} from '@merix/chart';
+import { MAX_OFFSET } from './catalogue';
 import type { IndicatorInstance } from './instance';
 import { builtinById } from './registry';
 import { effectiveParams, placementOf, resolveInstance, type Resolved } from './resolve';
@@ -31,8 +40,6 @@ export const paneIdOf = (instanceId: string): string => 'pane:' + instanceId;
 const MAIN = 'main';
 /** Khung mà `addVolumePane` của engine tạo. */
 const VOLUME = 'volume';
-/** `INDICATOR_HEIGHT_RATIO` và `VOLUME_HEIGHT_RATIO` của engine: chiều cao khi bỏ `height`. */
-const DEFAULT_HEIGHT = 0.18;
 const HEIGHT_EPSILON = 0.005;
 /** Kéo thanh chia phát một lần đổi bố cục mỗi lần di chuột: chờ kéo xong mới báo (PF1). */
 const HEIGHT_SETTLE_MS = 250;
@@ -87,8 +94,11 @@ function profileOptions(inst: IndicatorInstance): VolumeProfileOptions {
     };
 }
 
-/** `offset` không có trần (Ichimoku): kẹp trong số nến để chỉ số điểm luôn nhỏ. */
-const shiftOf = (offset: number, count: number) => Math.max(-count, Math.min(count, offset));
+/** Kẹp `offset` trong số nến và trong `MAX_OFFSET` (trần `displacement` của Ichimoku). */
+const shiftOf = (offset: number, count: number) => {
+    const limit = Math.min(count, MAX_OFFSET);
+    return Math.max(-limit, Math.min(limit, offset));
+};
 
 function shifted(
     values: readonly (number | null)[],
@@ -129,6 +139,11 @@ function draw(entry: Built, count: number): void {
 export function createIndicatorLayer(chart: IChart): IndicatorLayer {
     const built = new Map<string, Built>();
     let current: readonly IndicatorInstance[] = [];
+    /**
+     * Nến của lần `set` hay `recompute` gần nhất (mỗi lần đổi dữ liệu ô đều gọi `recompute`):
+     * `chart.bars()` chép cả mảng, nên rê chuột đọc ở đây thay vì chép lại mỗi lần.
+     */
+    let bars: readonly Bar[] = [];
     let profileKey = 'null';
     const listeners = new Set<(heights: Readonly<Record<string, number>>) => void>();
     /** Tỉ lệ chiều cao đã biết của mỗi khung, để chỉ báo khi người dùng kéo. */
@@ -257,7 +272,7 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
                 built.delete(id);
             }
 
-            const bars = chart.bars();
+            bars = chart.bars();
             const heights: Record<string, number> = {};
             // Khối lượng dựng trước: Vol MA vẽ vào khung của nó.
             const volumeFirst = [...wanted.values()].sort(
@@ -273,8 +288,15 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
                 }
                 entry.inst = inst;
                 if (entry.ownPane !== null && (fresh || entry.height !== inst.height)) {
-                    // Mới dựng mà không có `height` thì giữ mặc định của `addPane`.
-                    const height = inst.height ?? (fresh ? undefined : DEFAULT_HEIGHT);
+                    // Mới dựng mà không có `height` thì giữ mặc định của `addPane`; bỏ `height` thì về
+                    // đúng mặc định đó của engine.
+                    const height =
+                        inst.height ??
+                        (fresh
+                            ? undefined
+                            : entry.ownPane === VOLUME
+                              ? VOLUME_HEIGHT_RATIO
+                              : INDICATOR_HEIGHT_RATIO);
                     if (height !== undefined) heights[entry.ownPane] = height;
                 }
                 entry.height = inst.height;
@@ -306,7 +328,7 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
     }
 
     function recompute(): void {
-        const bars = chart.bars();
+        bars = chart.bars();
         for (const entry of built.values()) {
             if (entry.resolved === null) continue;
             const resolved = resolveInstance(entry.inst, bars);
@@ -335,7 +357,7 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
                 error: entry?.resolved?.error === true,
             };
             if (entry?.ownPane === VOLUME && inst.defId === 'volume') {
-                const bar = chart.bars()[index];
+                const bar = bars[index];
                 const style = chart.volumeStyle();
                 const color = bar && bar.close < bar.open ? style.downColor : style.upColor;
                 return { ...base, values: [{ color, value: bar?.volume ?? null }] };

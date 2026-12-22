@@ -43,7 +43,7 @@ const WIDTHS = [1, 2, 3, 4];
 /** Bề dày engine vẽ khi công thức và người dùng đều không đặt (`DEFAULT_LINE_STYLE` của `@merix/chart`). */
 const ENGINE_WIDTH = 2;
 const DASHES = ['solid', 'dashed', 'dotted'] as const;
-const MAX_LEVELS = 20;
+import { MAX_LEVELS } from '../../indicators/instance';
 /** Các trường hộp cài đặt sửa: Về mặc định xoá chúng, Huỷ trả chúng về lúc mở. */
 const FIELDS = ['params', 'plots', 'levels', 'fills'] as const;
 type Fields = Pick<IndicatorInstance, (typeof FIELDS)[number]>;

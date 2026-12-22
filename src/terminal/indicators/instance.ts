@@ -5,6 +5,7 @@
 // Khối lượng, một VPVR mỗi ô.
 // Đọc kho không biên dịch công thức: tham số chỉ được kiểm kiểu thô ở đây, còn có hợp khai báo
 // `input` hay không thì `effectiveParams` (resolve.ts) quyết khi tính.
+import { uuid } from '../ids';
 import { isBuiltinId, type BuiltinId } from './registry';
 
 export interface PlotStyle {
@@ -57,11 +58,14 @@ export type AddOutcome =
     | { ok: true; list: IndicatorInstance[]; added: IndicatorInstance }
     | { ok: false; reason: 'limit' | 'once' };
 
-const MAX_LEVELS = 20;
+/** Số mức tối đa của một phiên bản; hộp cài đặt dùng chung để nút "Thêm mức" khớp với kho. */
+export const MAX_LEVELS = 20;
 const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
 const ID_SUFFIX = /^[A-Za-z0-9-]{1,40}$/;
-/** Tên `input` là định danh, nên `__proto__` và khoá dài hơn 40 ký tự không bao giờ hợp. */
-const PARAM_NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+/** Tên `input` là định danh của công thức (được mở đầu bằng `_`), tối đa 40 ký tự. */
+const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/;
+/** Hợp mẫu định danh nhưng chạm nguyên mẫu đối tượng: không bao giờ nhận. */
+const UNSAFE_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
 const STYLE_INDEX = /^(?:\d|1[0-5])$/;
 const MAX_PARAM_TEXT = 20;
 
@@ -100,6 +104,7 @@ function readParams(value: unknown): IndicatorInstance['params'] {
             const [name, v] = entry;
             return (
                 PARAM_NAME.test(name) &&
+                !UNSAFE_NAMES.has(name) &&
                 ((typeof v === 'number' && Number.isFinite(v)) ||
                     typeof v === 'boolean' ||
                     (typeof v === 'string' && v.length <= MAX_PARAM_TEXT))
@@ -109,9 +114,13 @@ function readParams(value: unknown): IndicatorInstance['params'] {
     return kept.length > 0 ? Object.fromEntries(kept) : undefined;
 }
 
+/**
+ * `[]` lưu trong kho là người dùng đã xoá hết mức. Danh sách có mục mà không mục nào hợp thì coi như
+ * không có, để mức của công thức hiện lại thay vì biến mất.
+ */
 function readLevels(value: unknown): readonly LevelStyle[] | undefined {
     if (!Array.isArray(value)) return undefined;
-    return value.slice(0, MAX_LEVELS).flatMap((entry): LevelStyle[] => {
+    const kept = value.slice(0, MAX_LEVELS).flatMap((entry): LevelStyle[] => {
         if (!isRecord(entry)) return [];
         const level = inRange(entry['value'], -1e12, 1e12);
         if (level === undefined) return [];
@@ -125,6 +134,7 @@ function readLevels(value: unknown): readonly LevelStyle[] | undefined {
             })!,
         ];
     });
+    return value.length > 0 && kept.length === 0 ? undefined : kept;
 }
 
 function readInstance(raw: unknown): IndicatorInstance | undefined {
@@ -176,16 +186,28 @@ export function readIndicators(raw: unknown): IndicatorInstance[] {
 }
 
 export function newInstance(defId: BuiltinId): IndicatorInstance {
-    return { id: `${defId}:${crypto.randomUUID()}`, defId };
+    return { id: `${defId}:${uuid()}`, defId };
 }
+
+/** Có ít nhất một giá trị khác `undefined` ở đâu đó bên trong (`{ '0': { hidden: undefined } }` thì không). */
+const hasValue = (v: unknown): boolean =>
+    typeof v === 'object' && v !== null ? Object.values(v).some(hasValue) : v !== undefined;
 
 /**
  * Áp bản vá rồi đọc lại bằng chính bộ đọc kho: giá trị ngoài miền (màu không phải `#rrggbb`, độ
  * dày ngoài 1–4, độ mờ ngoài 0–1, mức không hữu hạn hay quá `±1e12`, quá 20 mức) bị bỏ như lần tải
- * sau sẽ bỏ, nên store và kho luôn khớp nhau. `undefined` là xoá trường.
+ * sau sẽ bỏ, nên store và kho luôn khớp nhau. `undefined` là xoá trường; một trường mà bản vá có giá
+ * trị nhưng bộ đọc bỏ trọn (vd. `height: 3`) thì giữ giá trị cũ, không xoá.
  */
 export function patchInstance(inst: IndicatorInstance, patch: IndicatorPatch): IndicatorInstance {
-    return readInstance({ ...inst, ...patch }) ?? inst;
+    const next = readInstance({ ...inst, ...patch });
+    if (next === undefined) return inst;
+    const rejected = (Object.keys(patch) as (keyof IndicatorPatch)[]).filter(
+        (key) => !(key in next) && key in inst && hasValue(patch[key]),
+    );
+    return rejected.length === 0
+        ? next
+        : { ...next, ...Object.fromEntries(rejected.map((key) => [key, inst[key]])) };
 }
 
 /** Lý do không thêm được `defId` vào danh sách, hoặc `null` nếu được. */

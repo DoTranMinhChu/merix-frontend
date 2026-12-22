@@ -1,7 +1,7 @@
 // Dựa trên broker_intelligence `frontend/test/indicator-sets.test.ts` (`750b1eb`); đã sửa: chỉ giữ
 // phần "saved sets" (lưu, đọc, thay cùng tên, xoá, kho hỏng, tên rỗng), bỏ composition, khung và ưa
 // thích; thêm giới hạn 50 bộ, kho ghi lỗi, id mới khi áp và `fitList`.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { IndicatorInstance } from './instance';
 import {
     deleteIndicatorSet,
@@ -60,6 +60,24 @@ describe('indicator sets', () => {
         const storage = memoryStorage();
         const { sets } = saveIndicatorSet('x'.repeat(80), TREND, storage);
         expect(sets[0]!.name).toBe('x'.repeat(60));
+        // 60 ký tự là 60 điểm mã: emoji (hai đơn vị UTF-16) không bị tách đôi ở mép cắt.
+        const emoji = saveIndicatorSet('y' + '😀'.repeat(70), TREND, storage).sets;
+        expect(emoji.find((s) => s.name.startsWith('y'))!.name).toBe('y' + '😀'.repeat(59));
+    });
+
+    it('saves with a well-formed id outside a secure context', () => {
+        const real = globalThis.crypto;
+        // Trang http không an toàn: không có `randomUUID`.
+        vi.stubGlobal('crypto', {
+            getRandomValues: <T extends ArrayBufferView>(a: T) => real.getRandomValues(a),
+        });
+        try {
+            const { sets, result } = saveIndicatorSet('Trend', TREND, memoryStorage());
+            expect(result).toBe('saved');
+            expect(sets[0]!.id).toMatch(/^set-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-/);
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 
     it('replaces a set saved under the same name, whatever the case', () => {

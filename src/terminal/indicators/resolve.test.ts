@@ -1,8 +1,9 @@
 // Dựa trên broker_intelligence `frontend/test/resolve-indicator.test.ts` và
 // `frontend/test/legend-label.test.ts` (`750b1eb`); đã sửa: chỉ chỉ báo dựng sẵn, kiểu theo chỉ số
-// đường, chạy công thức thật (không mock `run`).
-import { describe, expect, it } from 'vitest';
+// đường, chạy công thức thật (`run` chỉ được bọc để một test giả lỗi lúc chạy).
+import { describe, expect, it, vi } from 'vitest';
 import type { Bar } from '@merix/chart';
+import type { RunOutcome } from '@merix/formula';
 import { sessionTime } from '@merix/market';
 import { terminalT } from '../i18n';
 import type { IndicatorInstance } from './instance';
@@ -18,6 +19,28 @@ import {
     resolveSample,
     shortLabel,
 } from './resolve';
+
+// Bọc `run` để một test giả lỗi lúc chạy (như vượt ngân sách); mặc định vẫn chạy thật.
+const failing = vi.hoisted(() => ({ on: false }));
+vi.mock('@merix/formula', async (importOriginal) => {
+    const real = await importOriginal<typeof import('@merix/formula')>();
+    return {
+        ...real,
+        run: (...args: Parameters<typeof real.run>): RunOutcome => {
+            const out = real.run(...args);
+            if (!failing.on) return out;
+            const error = {
+                code: 'E_TEST',
+                severity: 'error',
+                message: 'budget',
+                start: { line: 1, column: 1 },
+                end: { line: 1, column: 2 },
+            } as RunOutcome['diagnostics'][number];
+            // Cảnh báo đi kèm không được làm lỗi biến mất.
+            return { ...out, diagnostics: [{ ...error, severity: 'warning' }, error] };
+        },
+    };
+});
 
 const DAY = 86_400_000;
 const FIRST = sessionTime('2026-01-02');
@@ -88,6 +111,22 @@ describe('resolveInstance', () => {
         const empty = { plots: [], levels: [], fills: [], error: false };
         expect(resolveInstance(of('volume'), BARS)).toEqual(empty);
         expect(resolveInstance(of('vpvr'), BARS)).toEqual(empty);
+    });
+
+    it('a run that reports an error gives an empty, flagged result', () => {
+        failing.on = true;
+        try {
+            expect(resolveInstance(of('rsi'), BARS)).toEqual({
+                plots: [],
+                levels: [],
+                fills: [],
+                error: true,
+            });
+        } finally {
+            failing.on = false;
+        }
+        // Chạy lại không lỗi thì có kết quả: lỗi không bị nhớ.
+        expect(resolveInstance(of('rsi'), BARS)).toMatchObject({ error: false });
     });
 
     it('shape and offset come from the formula', () => {

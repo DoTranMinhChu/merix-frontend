@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     addInstance,
     fitList,
@@ -8,6 +8,7 @@ import {
     readIndicators,
     restoreInstance,
     type IndicatorInstance,
+    type IndicatorPatch,
 } from './instance';
 
 const inst = (defId: IndicatorInstance['defId'], n: number): IndicatorInstance => ({
@@ -27,7 +28,8 @@ describe('readIndicators', () => {
             { "id": "ema:a", "defId": "sma" },
             { "id": "sma:${'x'.repeat(41)}", "defId": "sma" },
             { "id": "sma:a", "defId": "sma", "hidden": "yes", "pane": "left",
-              "params": { "__proto__": 5, "${'k'.repeat(41)}": 1, "obj": { "a": 1 },
+              "params": { "__proto__": 5, "constructor": 1, "prototype": 2, "_len": 7,
+                          "${'k'.repeat(41)}": 1, "obj": { "a": 1 }, "1st": 3,
                           "long": "${'s'.repeat(21)}", "length": 50, "src": "volume", "on": true },
               "plots": { "0": { "color": "red", "width": 9 }, "1": { "color": "#ff0000", "width": 2.5 },
                          "2": { "width": 3, "hidden": true }, "16": { "width": 2 }, "x": { "width": 2 } },
@@ -42,7 +44,7 @@ describe('readIndicators', () => {
             {
                 id: 'sma:a',
                 defId: 'sma',
-                params: { length: 50, src: 'volume', on: true },
+                params: { _len: 7, length: 50, src: 'volume', on: true },
                 plots: { '1': { color: '#ff0000' }, '2': { width: 3, hidden: true } },
                 fills: { '0': { color: '#00ff00' }, '1': { opacity: 0.3 } },
             },
@@ -69,6 +71,15 @@ describe('readIndicators', () => {
         expect(readIndicators(many)).toEqual(many.slice(0, MAX_INDICATORS));
     });
 
+    it('a levels list with no valid entry falls back to the formula, an empty one does not', () => {
+        const [broken, cleared] = readIndicators([
+            { id: 'rsi:a', defId: 'rsi', levels: [{ value: null }, { value: 'x' }, 7] },
+            { id: 'rsi:b', defId: 'rsi', levels: [] },
+        ]);
+        expect(broken).toEqual({ id: 'rsi:a', defId: 'rsi' });
+        expect(cleared).toEqual({ id: 'rsi:b', defId: 'rsi', levels: [] });
+    });
+
     it('a stored list holds at most one volume and one vpvr', () => {
         const stored = [
             inst('volume', 1),
@@ -91,6 +102,22 @@ describe('instance list', () => {
         expect(made.defId).toBe('rsi');
         expect(made.id).toMatch(/^rsi:[A-Za-z0-9-]{1,40}$/);
         expect(newInstance('rsi').id).not.toBe(made.id);
+    });
+
+    it('adds with a well-formed id outside a secure context', () => {
+        const real = globalThis.crypto;
+        // Trang http không an toàn: không có `randomUUID`.
+        vi.stubGlobal('crypto', {
+            getRandomValues: <T extends ArrayBufferView>(a: T) => real.getRandomValues(a),
+        });
+        try {
+            const added = addInstance([], 'sma');
+            expect(added.ok && added.added.id).toMatch(
+                /^sma:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+            );
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 
     it('addInstance refuses the 13th and a second volume or vpvr', () => {
@@ -124,6 +151,7 @@ describe('instance list', () => {
             id: 'rsi:a',
             defId: 'rsi',
             plots: { '0': { color: '#112233' } },
+            height: 0.3,
         };
         const after = patchInstance(before, {
             plots: {
@@ -147,7 +175,32 @@ describe('instance list', () => {
             { value: 70, dash: 'dashed' },
             ...Array.from({ length: 17 }, (_, i) => ({ value: i })),
         ]);
-        expect('height' in after).toBe(false);
+        // Chiều cao ngoài 0,05–0,9 bị từ chối: giữ giá trị cũ, không xoá trường.
+        expect(after.height).toBe(0.3);
+    });
+
+    it('a patch the reader rejects whole keeps the old value; an empty one still clears', () => {
+        const before: IndicatorInstance = {
+            id: 'rsi:a',
+            defId: 'rsi',
+            hidden: true,
+            pane: 'own',
+            params: { length: 10 },
+            plots: { '0': { hidden: true } },
+            levels: [{ value: 50 }],
+        };
+        const rejected = {
+            pane: 'left',
+            hidden: 'yes',
+            params: { length: Number.POSITIVE_INFINITY },
+            levels: [{ value: Number.NaN }],
+        } as unknown as IndicatorPatch;
+        expect(patchInstance(before, rejected)).toEqual(before);
+        // Không có trường cũ thì giá trị hỏng không tạo ra gì.
+        expect(patchInstance(inst('rsi', 1), { height: 3 })).toEqual(inst('rsi', 1));
+        // Bỏ dấu "ẩn" của đường cuối cùng là xoá hẳn `plots`, không phải giá trị hỏng.
+        const shown = patchInstance(before, { plots: { '0': { hidden: undefined } } });
+        expect('plots' in shown).toBe(false);
     });
 
     it('restore puts it back where it was, once', () => {

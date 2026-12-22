@@ -7,6 +7,7 @@
  * A set carries no symbol and no timeframe: it is a study, not a chart, so it can be applied to any
  * instrument.
  */
+import { uuid } from '../ids';
 import { fitList, newInstance, readIndicators, type IndicatorInstance } from './instance';
 
 export const SETS_KEY = 'merix.indicatorSets';
@@ -24,7 +25,9 @@ export type SaveResult = 'saved' | 'replaced' | 'empty' | 'full' | 'failed';
 const SET_ID = /^set-[A-Za-z0-9-]{1,40}$/;
 
 // NFC: "Xu hướng" gõ dựng sẵn và dán ở dạng dấu rời là một tên, không thành hai bộ trông y hệt.
-const cleanName = (name: string) => name.normalize('NFC').trim().slice(0, MAX_SET_NAME).trim();
+// Cắt theo điểm mã (`Array.from`), không theo đơn vị UTF-16, nên không bao giờ tách đôi một emoji.
+const cleanName = (name: string) =>
+    Array.from(name.normalize('NFC').trim()).slice(0, MAX_SET_NAME).join('').trim();
 /** Trùng tên không phân biệt hoa thường: "Trend" và "TREND" là một bộ. */
 const nameKey = (name: string) => name.toLocaleLowerCase('vi');
 const byName = (a: IndicatorSet, b: IndicatorSet) => a.name.localeCompare(b.name, 'vi');
@@ -89,7 +92,7 @@ export function saveIndicatorSet(
     const same = current.find((set) => nameKey(set.name) === nameKey(clean));
     if (same === undefined && current.length >= MAX_SETS) return { sets: current, result: 'full' };
     const set: IndicatorSet = {
-        id: same?.id ?? `set-${crypto.randomUUID()}`,
+        id: same?.id ?? `set-${uuid()}`,
         name: clean,
         indicators: fitList(indicators),
     };

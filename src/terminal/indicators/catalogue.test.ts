@@ -518,6 +518,25 @@ describe('the catalogue against independent references', () => {
         expect(Math.abs(weeklyP[march]! - prior(1).p)).toBeLessThan(1e-9);
     });
 
+    it('pivots start a new month after a gap of exactly twelve months', () => {
+        // Ngừng giao dịch từ giữa tháng Ba 2024 tới giữa tháng Ba 2025: hai tháng Ba liền nhau.
+        const days = ['2024-02-05', '2024-02-06', '2024-03-04', '2024-03-05', '2025-03-17'];
+        const bars: Bar[] = days.map((day, i) => ({
+            time: sessionTime(day),
+            open: 10 + i,
+            high: 11 + i * 3,
+            low: 9 - i,
+            close: 10 + i,
+            volume: 1_000,
+            isClosed: true,
+        }));
+        // Mốc của tháng Ba 2025 là tháng Ba 2024 (nến 2, 3), không phải tháng Hai 2024.
+        const h = Math.max(bars[2]!.high, bars[3]!.high);
+        const l = Math.min(bars[2]!.low, bars[3]!.low);
+        const p = (h + l + bars[3]!.close) / 3;
+        expect(Math.abs(plot('pivots', 'P', bars)[4]! - p)).toBeLessThan(1e-9);
+    });
+
     it('envelope is SMA 20 plus and minus 2.5%', () => {
         const sma = smaOf(C, 20);
         near(plot('envelope', 'Basis'), sma);

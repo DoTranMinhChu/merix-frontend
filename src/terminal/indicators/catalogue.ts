@@ -222,12 +222,18 @@ plot(sar(start, increment, maximum), title = "SAR", color = "#F472B6", style = "
  * (displacement 26 counts the bar itself), past the newest bar; the lagging
  * line is the close drawn 25 bars back. Offsets move where a value is drawn,
  * never what it is computed from.
+ *
+ * MERIX: `displacement` có trần `MAX_OFFSET`, đúng mức lớp chỉ báo kẹp `offset`, để hộp cài đặt
+ * từ chối tại chỗ thay vì vẽ đường lệch ra ngoài biểu đồ.
  */
+/** Độ lệch lớn nhất (số nến) mà một đường được vẽ; lớp chỉ báo kẹp `offset` ở đây. */
+export const MAX_OFFSET = 500;
+
 export const ICHIMOKU = `indicator("Ichimoku Cloud", overlay = true)
 input conversion = int(9, min = 1)
 input base = int(26, min = 1)
 input spanLength = int(52, min = 1)
-input displacement = int(26, min = 1)
+input displacement = int(26, min = 1, max = ${MAX_OFFSET})
 tenkan = (highest(high, conversion) + lowest(low, conversion)) / 2
 kijun = (highest(high, base) + lowest(low, base)) / 2
 spanA = (tenkan + kijun) / 2
@@ -262,10 +268,12 @@ input excludeAuction = bool(false)
  * MERIX: "phiên" ở đây là tháng dương lịch (như chế độ "Auto" của TradingView cho khung ngày),
  * vì trên nến ngày phiên trước chỉ là nến trước. `start` đúng ở nến đầu chuỗi (`nz` thay tháng
  * trước còn thiếu bằng 0) để cao, thấp tích luỹ từ đó; tháng đầu chuỗi vì vậy chưa có mốc. Trên
- * khung tuần, một tháng là các tuần bắt đầu trong tháng đó.
+ * khung tuần, một tháng là các tuần bắt đầu trong tháng đó. Khoá tháng gồm cả năm: mã ngừng giao
+ * dịch đúng 12 tháng (tháng Ba sang tháng Ba) vẫn sang tháng mới.
  */
 export const PIVOTS = `indicator("Pivot Points", overlay = true)
-start = month() != nz(ref(month(), 1))
+key = year() * 12 + month()
+start = key != nz(ref(key, 1))
 ph = valueWhen(start, ref(highestSince(start, high), 1))
 pl = valueWhen(start, ref(lowestSince(start, low), 1))
 pc = valueWhen(start, ref(close, 1))

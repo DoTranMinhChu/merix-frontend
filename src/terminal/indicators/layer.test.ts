@@ -431,10 +431,16 @@ describe('createIndicatorLayer', () => {
         });
         const layer = createIndicatorLayer(chart);
 
-        layer.set([of('ichimoku', { params: { displacement: 1e12 } })]);
+        // Trần của `displacement` (500) vẫn lớn hơn 150 nến: lớp kẹp trong số nến.
+        layer.set([of('ichimoku', { params: { displacement: 500 } })]);
         expect(indices.length).toBeGreaterThan(0);
         expect(Math.max(...indices)).toBeLessThan(2 * bars.length);
         expect(Math.min(...indices)).toBeGreaterThanOrEqual(-bars.length);
         expect(() => layer.valuesAt(bars.length - 1)).not.toThrow();
+
+        // Quá trần thì dùng mặc định 26: đám mây đi trước 25 nến.
+        indices.length = 0;
+        layer.set([of('ichimoku', { params: { displacement: 1e12 } })]);
+        expect(Math.max(...indices)).toBe(bars.length - 1 + 25);
     });
 });
