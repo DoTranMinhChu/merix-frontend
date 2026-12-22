@@ -283,17 +283,16 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
         key: TerminalKey;
         name: string;
         icon: Parameters<typeof Icon>[0]['name'];
-        pressed?: boolean;
         danger?: boolean;
         onClick(button: HTMLElement): void;
     }) => (
+        // Như chú giải: tên nói việc sẽ làm ("Ẩn", "Hiện"), không kèm `aria-pressed`.
         <button
             type="button"
             class="row-button"
             classList={{ danger: p.danger === true }}
             title={t(p.key)}
             aria-label={`${t(p.key)} ${p.name}`}
-            aria-pressed={p.pressed}
             onClick={(e) => p.onClick(e.currentTarget)}
         >
             <Icon name={p.icon} />
@@ -307,7 +306,8 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                 <h3 id={indicatorsHeading} class="object-tree-subtitle">
                     {t('objects.indicators')}
                 </h3>
-                <ul class="object-rows" aria-labelledby={indicatorsHeading}>
+                {/* `role="list"`: Safari bỏ vai danh sách khi `list-style: none`. */}
+                <ul class="object-rows" role="list" aria-labelledby={indicatorsHeading}>
                     <For each={indicatorIds()}>
                         {(id) => {
                             const inst = () => props.indicators?.list.find((i) => i.id === id);
@@ -335,7 +335,6 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                                         }
                                                         name={name()}
                                                         icon={i().hidden ? 'eyeOff' : 'eye'}
-                                                        pressed={i().hidden === true}
                                                         onClick={() =>
                                                             props.indicators!.onToggle(id)
                                                         }
@@ -369,6 +368,8 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                         }}
                     </For>
                 </ul>
+                {/* Có mục "Chỉ báo" thì hình vẽ cũng có tiêu đề, kẻo đọc như một phần của nó. */}
+                <h3 class="object-tree-subtitle">{t('objects.drawings')}</h3>
             </Show>
             <Show
                 when={keys().length > 0}

@@ -37,7 +37,7 @@ export interface ContextMenuProps {
     /** Khung biểu đồ của ô: toạ độ của sự kiện tính theo nó, đóng menu thì tiêu điểm về đó. */
     host: HTMLElement;
     t: TerminalT;
-    /** Ô có chỉ báo Khối lượng không; bật tắt thì thêm hoặc gỡ nó. */
+    /** Khối lượng đang hiện trên ô không; bật tắt thì hiện lại, thêm hoặc gỡ nó. */
     volume: { on: boolean; toggle(): void };
 }
 
@@ -229,6 +229,11 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
                                                     closeToChart();
                                                 }}
                                             >
+                                                <Show when={item.checked !== undefined}>
+                                                    <span class="menu-check" aria-hidden="true">
+                                                        {item.checked ? '✓' : ''}
+                                                    </span>
+                                                </Show>
                                                 {props.t(item.key)}
                                             </button>
                                         )}

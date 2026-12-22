@@ -156,7 +156,8 @@ export function Sidebar(props: SidebarProps): JSX.Element {
 
     // Chỉ báo của ô đang chọn cho cây đối tượng: gỡ có hoàn tác và bánh răng dùng chung với chú
     // giải (PF6).
-    const list = () => props.ws.slots[props.ws.activeSlot]!.indicators;
+    const listOf = (slot: number) => () => props.ws.slots[slot]!.indicators;
+    const list = () => listOf(props.ws.activeSlot)();
     const indicators = {
         get list() {
             return list();
@@ -166,18 +167,24 @@ export function Sidebar(props: SidebarProps): JSX.Element {
             props.actions.updateIndicator(props.ws.activeSlot, id, {
                 hidden: list().find((each) => each.id === id)?.hidden ? undefined : true,
             }),
-        onSettings: (id: string, opener: HTMLElement) =>
-            props.settings?.set({ slot: props.ws.activeSlot, id, opener }),
+        onSettings: (id: string, opener: HTMLElement) => {
+            // Ngăn kéo máy tính bảng phủ lên đúng chỗ hộp cài đặt (mép phải ô): đóng nó trước,
+            // như khi chọn mã. Hộp đóng thì tiêu điểm về biểu đồ (nút đã mở không còn).
+            if (drawer()) close();
+            props.settings?.set({ slot: props.ws.activeSlot, id, opener });
+        },
         onRemove: (id: string) => {
+            // Chốt ô lúc gỡ: đổi ô rồi mới bấm hoàn tác vẫn trả về đúng ô đó, đọc đúng danh sách đó.
+            const slot = props.ws.activeSlot;
             const inst = list().find((each) => each.id === id);
             if (inst)
                 removeWithUndo(
                     props.actions,
                     props.notices,
-                    props.ws.activeSlot,
+                    slot,
                     id,
                     indicatorName(inst, props.locale, tt),
-                    list,
+                    listOf(slot),
                 );
         },
     };

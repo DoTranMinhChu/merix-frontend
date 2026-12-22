@@ -5,6 +5,7 @@ import type { ContextMenuEvent, Drawing } from '@merix/chart';
 import type { CellStatus } from '../chartCell';
 import type { FakeDrawings } from '../drawings/fakeDrawings';
 import { terminalT } from '../i18n';
+import type { IndicatorInstance } from '../indicators/instance';
 import type { IndicatorReading } from '../indicators/layer';
 import { LAYOUT_QUERIES } from '../workspace/layout-mode';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
@@ -705,6 +706,90 @@ describe('phone indicators', () => {
         expect(volume().getAttribute('aria-checked')).toBe('false');
         fireEvent.click(volume());
         expect(stored().filter((id) => id === 'volume')).toHaveLength(1);
+    });
+
+    it('a hidden Volume is unchecked and the toggle shows it again', async () => {
+        const vol: IndicatorInstance = { id: 'volume:volume', defId: 'volume', hidden: true };
+        open({
+            slots: DEFAULT_WORKSPACE.slots.map((slot, i) =>
+                i === 0 ? { ...slot, indicators: [vol] } : slot,
+            ),
+        });
+        await readyCell();
+        cells.at(-1)!.menu!({ x: 40, y: 60, drawingId: null, region: 'plot' });
+        const volume = screen.getByRole('menuitemcheckbox', { name: tt('menu.volume') });
+        expect(volume.getAttribute('aria-checked')).toBe('false');
+        fireEvent.click(volume);
+        // Cùng phiên bản (giữ kiểu đã sửa), chỉ bỏ ẩn; không gỡ, không thông báo.
+        const saved = JSON.parse(data.get(WORKSPACE_KEY)!).slots[0].indicators;
+        expect(saved).toEqual([{ id: vol.id, defId: 'volume' }]);
+        expect(document.querySelector('.terminal-notices')!.textContent).not.toContain(
+            tt('legend.removed', { name: tt('indicator.volume') }),
+        );
+    });
+
+    it('the volume toggle at the limit changes nothing and says so', async () => {
+        const full = Array.from({ length: 12 }, (_, i): IndicatorInstance => ({
+            id: `sma:s${i}`,
+            defId: 'sma',
+        }));
+        open({
+            slots: DEFAULT_WORKSPACE.slots.map((slot, i) =>
+                i === 0 ? { ...slot, indicators: full } : slot,
+            ),
+        });
+        await readyCell();
+        const before = data.get(WORKSPACE_KEY);
+        cells.at(-1)!.menu!({ x: 40, y: 60, drawingId: null, region: 'plot' });
+        fireEvent.click(screen.getByRole('menuitemcheckbox', { name: tt('menu.volume') }));
+        expect(data.get(WORKSPACE_KEY)).toBe(before);
+        expect(document.querySelector('.terminal-notices')!.textContent).toContain(
+            tt('indicators.limit', { max: 12 }),
+        );
+    });
+
+    it('Alt+I opens the indicators drawer, not a dialog over it', async () => {
+        open();
+        fireEvent.keyDown(document.body, { key: 'i', code: 'KeyI', altKey: true });
+        expect(browserDrawer()).toBeTruthy();
+        expect(indicatorsTab().getAttribute('aria-current')).toBe('page');
+        await within(browserDrawer()!).findAllByRole('option');
+        expect(document.querySelector('.indicator-browser.dialog')).toBeNull();
+        // Lần nữa khi ngăn đang mở: vẫn một ngăn, một mục lịch sử.
+        fireEvent.keyDown(document.body, { key: 'i', code: 'KeyI', altKey: true });
+        await flushBack();
+        expect(document.querySelectorAll('.indicator-browser')).toHaveLength(1);
+        expect(states()).toEqual([null, { merixSheet: expect.any(String) }]);
+    });
+
+    it('a tab or the pencil closes an open settings or properties sheet', async () => {
+        asyncBack();
+        vi.mocked(fetch).mockImplementation(() => new Promise(() => {}));
+        readings = [{ id: 'sma:ma20', paneId: 'main', values: [], hidden: false, error: false }];
+        open();
+        await readyCell();
+        fireEvent.click(document.querySelector<HTMLElement>('.legend-toggle')!);
+        fireEvent.click(screen.getByRole('button', { name: `${tt('legend.settings')} SMA 20` }));
+        await screen.findByRole('dialog', { name: /SMA/ });
+        // Nằm ngang thanh thẻ vẫn chạm được khi tấm mở: thẻ mới đóng tấm, ngăn không nằm dưới nó.
+        fireEvent.click(indicatorsTab());
+        expect(screen.queryByRole('dialog', { name: /SMA/ })).toBeNull();
+        expect(browserDrawer()).toBeTruthy();
+        await new Promise((r) => setTimeout(r, 5));
+        expect(states()).toEqual([null, { merixSheet: expect.any(String) }]);
+        expect(browserDrawer()).toBeTruthy();
+
+        fireEvent.click(tab(tt('phone.tab.chart')));
+        await new Promise((r) => setTimeout(r, 5));
+        cells[0]!.drawings.edit(line('d-1'));
+        openSheet('d-1');
+        await screen.findByRole('dialog', { name: /Đường xu hướng/ });
+        fireEvent.click(pencil());
+        expect(screen.queryByRole('dialog', { name: /Đường xu hướng/ })).toBeNull();
+        expect(palette()).toBeTruthy();
+        await new Promise((r) => setTimeout(r, 5));
+        expect(states()).toEqual([null, { merixSheet: expect.any(String) }]);
+        expect(palette()).toBeTruthy();
     });
 
     it('settings open as a sheet on the phone', async () => {

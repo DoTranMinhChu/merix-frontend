@@ -217,15 +217,19 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             () => props.slot.indicators,
         );
     };
-    // Mục "Khối lượng" của menu chuột phải: gỡ như chú giải (có hoàn tác, giữ kiểu đã sửa), hay thêm.
+    // Mục "Khối lượng" của menu chuột phải: bật là đang thấy trên biểu đồ. Đang ẩn thì hiện lại (giữ
+    // kiểu đã sửa), đang thấy thì gỡ như chú giải (có hoàn tác), chưa có thì thêm.
     const volumeOf = () => props.slot.indicators.find((each) => each.defId === 'volume');
     const volume = {
         get on() {
-            return volumeOf() !== undefined;
+            const current = volumeOf();
+            return current !== undefined && current.hidden !== true;
         },
         toggle() {
             const current = volumeOf();
-            if (current) removeIndicator(current.id);
+            if (current?.hidden)
+                props.actions.updateIndicator(props.index, current.id, { hidden: undefined });
+            else if (current) removeIndicator(current.id);
             else if (!props.actions.addIndicator(props.index, 'volume').ok)
                 props.notices?.push('indicators.limit', { max: MAX_INDICATORS });
         },

@@ -228,9 +228,11 @@ describe('ContextMenu', () => {
         open(null);
         const check = () => screen.getByRole('menuitemcheckbox', { name: t('menu.volume') });
         expect(check().getAttribute('aria-checked')).toBe('true');
+        // Dấu ✓ như menu liên kết của thanh trên: ẩn với trình đọc, tên chỉ là "Khối lượng".
+        expect(check().querySelector('.menu-check[aria-hidden="true"]')?.textContent).toBe('✓');
         // Mũi tên đi qua cả mục bật tắt.
         const all = [...screen.getByRole('menu').querySelectorAll('button')];
-        expect(all.map((el) => el.textContent)).toEqual(
+        expect(all.map((el) => el.textContent!.replace('✓', ''))).toEqual(
             names('menu.resetView', 'menu.volume', 'tool.clear'),
         );
         fireEvent.keyDown(all[0]!, { key: 'ArrowDown' });
@@ -241,6 +243,7 @@ describe('ContextMenu', () => {
         expect(document.activeElement).toBe(host);
         open(null);
         expect(check().getAttribute('aria-checked')).toBe('false');
+        expect(check().querySelector('.menu-check')?.textContent).toBe('');
         // Menu của hình không có mục này.
         fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
         open('a');

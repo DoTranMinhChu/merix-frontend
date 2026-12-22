@@ -10,7 +10,7 @@
  * một ngăn, Back đóng nó.
  *
  * Trình duyệt chỉ báo (luôn nạp chậm) mở thành hộp thoại cho ô đang chọn, từ nút "Chỉ báo" của thanh
- * trên hay Alt+I.
+ * trên hay Alt+I; trên điện thoại Alt+I mở ngăn của thẻ "Chỉ báo".
  */
 import { createEffect, createSignal, lazy, on, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
@@ -107,7 +107,9 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         if (browser()) return;
         if (isIndicatorShortcut(e)) {
             e.preventDefault();
-            openBrowser(document.activeElement as HTMLElement | null);
+            // Điện thoại chỉ có một trình duyệt chỉ báo: ngăn của thẻ "Chỉ báo", không chồng hộp.
+            if (mode() === 'phone') onTab('indicators');
+            else openBrowser(document.activeElement as HTMLElement | null);
             return;
         }
         const c = drawingCommandFor(e);
@@ -143,7 +145,14 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
               : ws.sidebar.collapsed
                 ? 'chart'
                 : 'watchlist';
+    // Tấm cài đặt chỉ báo và tấm thuộc tính hình vẽ cũng tính là ngăn: nằm ngang, thanh thẻ vẫn chạm
+    // được khi tấm mở, và ngăn mới không được nằm dưới tấm cũ (một Back sẽ đóng cả hai).
+    const closeSheets = () => {
+        settings.set(null);
+        drawing.actions.openProperties(null);
+    };
     const onTab = (next: PhoneTab) => {
+        closeSheets();
         setMore(next === 'more');
         setIndicatorsOpen(next === 'indicators');
         setPalette(false);
@@ -161,6 +170,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     const phoneDrawing = {
         paletteOpen: palette,
         openPalette: () => {
+            closeSheets();
             setMore(false);
             setIndicatorsOpen(false);
             setPalette(true);

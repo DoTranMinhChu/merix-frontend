@@ -640,6 +640,57 @@ describe('Terminal indicators', () => {
         expect(document.activeElement).toBe(opener);
     });
 
+    it('undo from the tree restores the chart it was removed from, after a switch', async () => {
+        const rsi = { id: 'rsi:x', defId: 'rsi' };
+        data.set(
+            WORKSPACE_KEY,
+            JSON.stringify({
+                ...DEFAULT_WORKSPACE,
+                layout: 'quad',
+                activeSlot: 0,
+                slots: DEFAULT_WORKSPACE.slots.map((slot, i) =>
+                    i === 1 ? { ...slot, indicators: [rsi] } : slot,
+                ),
+            }),
+        );
+        render(() => <Terminal symbol={DEFAULT_WORKSPACE.slots[0]!.symbol} locale="vi" />);
+        await readyCell(0);
+        const saved = () => JSON.parse(data.get(WORKSPACE_KEY)!);
+        const ids = (slot: number) =>
+            saved().slots[slot].indicators.map((i: { id: string }) => i.id);
+        const before = ids(0);
+        fireEvent.click(screen.getByRole('button', { name: 'Cây đối tượng' }));
+        const list = await screen.findByRole('list', { name: 'Chỉ báo' });
+        fireEvent.click(within(list).getByRole('button', { name: 'Gỡ bỏ SMA 20' }));
+        expect(ids(0)).not.toContain('sma:ma20');
+        // Sang ô 2 rồi mới bấm hoàn tác.
+        fireEvent.focusIn(slots()[1]!);
+        expect(saved().activeSlot).toBe(1);
+        const notices = document.querySelector<HTMLElement>('.terminal-notices')!;
+        fireEvent.click(within(notices).getByRole('button', { name: 'Hoàn tác' }));
+        expect(ids(0)).toEqual(before);
+        expect(ids(1)).toEqual([rsi.id]);
+    });
+
+    it('on a tablet the tree gear closes the sidebar drawer so the settings show', async () => {
+        vi.stubGlobal('matchMedia', (query: string) => ({
+            matches: query === LAYOUT_QUERIES.tablet,
+            media: query,
+            addEventListener() {},
+            removeEventListener() {},
+        }));
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        fireEvent.click(screen.getByRole('button', { name: 'Cây đối tượng' }));
+        const list = await screen.findByRole('list', { name: 'Chỉ báo' });
+        expect(document.querySelector('.sidebar.drawer')).toBeTruthy();
+        fireEvent.click(within(list).getByRole('button', { name: 'Cài đặt SMA 20' }));
+        expect(document.querySelector('.sidebar')).toBeNull();
+        expect(
+            await screen.findByRole('dialog', { name: 'Trung bình trượt giản đơn SMA 20' }),
+        ).toBeTruthy();
+    });
+
     it('the object tree hides, opens settings and removes with undo', async () => {
         render(() => <Terminal symbol="FPT" locale="vi" />);
         await readyCell(0);

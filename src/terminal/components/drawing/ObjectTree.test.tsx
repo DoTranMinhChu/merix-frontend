@@ -147,8 +147,24 @@ describe('ObjectTree indicators', () => {
         expect(
             within(rows[0]!).queryByRole('button', { name: `${t('legend.settings')} Khối lượng` }),
         ).toBeNull();
+        // Như chú giải: tên nói việc sẽ làm, không kèm `aria-pressed` (kẻo đọc "Hiện…, đã nhấn").
         const show = within(list).getByRole('button', { name: `${t('legend.show')} SMA 20` });
-        expect(show.getAttribute('aria-pressed')).toBe('true');
+        expect(show.hasAttribute('aria-pressed')).toBe(false);
+        expect(
+            within(list)
+                .getByRole('button', { name: `${t('legend.hide')} ${t('indicator.volume')}` })
+                .hasAttribute('aria-pressed'),
+        ).toBe(false);
+        // Vai danh sách tường minh; hình vẽ có tiêu đề riêng ngay sau mục chỉ báo.
+        expect(list.getAttribute('role')).toBe('list');
+        const headings = screen.getAllByRole('heading', { level: 3 });
+        expect(headings.map((h) => h.textContent)).toEqual([
+            t('objects.indicators'),
+            t('objects.drawings'),
+        ]);
+        expect(
+            headings[1]!.compareDocumentPosition(listbox) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
         fireEvent.click(show);
         expect(calls.onToggle).toHaveBeenCalledWith('sma:b');
         const gear = within(list).getByRole('button', { name: `${t('legend.settings')} SMA 20` });
@@ -189,6 +205,8 @@ describe('ObjectTree indicators', () => {
         setup([shape('a')]);
         await settle();
         expect(screen.queryByRole('list', { name: t('objects.indicators') })).toBeNull();
+        // Không có mục chỉ báo thì cũng không cần tiêu đề "Hình vẽ".
+        expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
     });
 });
 
