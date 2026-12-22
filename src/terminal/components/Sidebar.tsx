@@ -21,8 +21,9 @@ import {
 } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT, type TerminalKey } from '../i18n';
+import { indicatorName } from '../indicators/resolve';
 import type { DrawingStore } from '../state/drawing';
-import { applySetWithUndo, type SettingsChannel } from '../state/indicators';
+import { applySetWithUndo, removeWithUndo, type SettingsChannel } from '../state/indicators';
 import type { NoticeStore } from '../state/notices';
 import { createQuoteStore, createWatchlistStore } from '../state/watchlists';
 import type { WorkspaceActions } from '../state/workspace';
@@ -153,6 +154,34 @@ export function Sidebar(props: SidebarProps): JSX.Element {
 
     const title = () => tt(TITLES[sb().page]);
 
+    // Chỉ báo của ô đang chọn cho cây đối tượng: gỡ có hoàn tác và bánh răng dùng chung với chú
+    // giải (PF6).
+    const list = () => props.ws.slots[props.ws.activeSlot]!.indicators;
+    const indicators = {
+        get list() {
+            return list();
+        },
+        locale: props.locale,
+        onToggle: (id: string) =>
+            props.actions.updateIndicator(props.ws.activeSlot, id, {
+                hidden: list().find((each) => each.id === id)?.hidden ? undefined : true,
+            }),
+        onSettings: (id: string, opener: HTMLElement) =>
+            props.settings?.set({ slot: props.ws.activeSlot, id, opener }),
+        onRemove: (id: string) => {
+            const inst = list().find((each) => each.id === id);
+            if (inst)
+                removeWithUndo(
+                    props.actions,
+                    props.notices,
+                    props.ws.activeSlot,
+                    id,
+                    indicatorName(inst, props.locale, tt),
+                    list,
+                );
+        },
+    };
+
     return (
         <>
             <Show when={drawer() && !sb().collapsed}>
@@ -219,6 +248,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                                         t={tt}
                                         locale={props.locale}
                                         timeframe={props.ws.slots[props.ws.activeSlot]!.timeframe}
+                                        indicators={indicators}
                                     />
                                 </LazyPanel>
                             </Match>

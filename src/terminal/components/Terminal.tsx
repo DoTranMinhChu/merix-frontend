@@ -3,10 +3,11 @@
  * chọn, rồi dựng thanh công cụ vẽ bên trái, lưới ô và thanh bên phải. Store vẽ và phím tắt vẽ là của
  * cả trang. Kho trình duyệt hỏng hay bị chặn thì chạy trong bộ nhớ.
  *
- * Điện thoại: thanh trên rút gọn, một engine (ô đang chọn), thanh thẻ "Theo dõi / Biểu đồ / Thêm".
- * Trang "Theo dõi" chính là thanh bên ở dạng ngăn kéo, phủ toàn màn hình (`phone.css`): thẻ đang
- * mở suy ra từ trạng thái thanh bên và ngăn "Thêm", không lưu riêng. Vẽ qua nút bút trên ô: bảng
- * công cụ (luôn nạp chậm) mở trong một ngăn kéo cùng kiểu "Thêm", Back đóng nó.
+ * Điện thoại: thanh trên rút gọn, một engine (ô đang chọn), thanh thẻ "Theo dõi / Biểu đồ / Chỉ báo /
+ * Thêm". Trang "Theo dõi" chính là thanh bên ở dạng ngăn kéo, phủ toàn màn hình (`phone.css`): thẻ
+ * đang mở suy ra từ trạng thái thanh bên và các ngăn, không lưu riêng. Thẻ "Chỉ báo" mở trình duyệt
+ * chỉ báo trong một ngăn kéo cùng kiểu "Thêm"; vẽ qua nút bút trên ô: bảng công cụ cũng vậy. Mỗi lúc
+ * một ngăn, Back đóng nó.
  *
  * Trình duyệt chỉ báo (luôn nạp chậm) mở thành hộp thoại cho ô đang chọn, từ nút "Chỉ báo" của thanh
  * trên hay Alt+I.
@@ -17,6 +18,9 @@ import { fetchAdjustments } from '../data/merixBars';
 import { createDrawingDocs } from '../drawings/docs';
 import { drawingCommandFor, isIndicatorShortcut } from '../drawings/keys';
 import { terminalT } from '../i18n';
+import type { IndicatorInstance } from '../indicators/instance';
+import type { BuiltinId } from '../indicators/registry';
+import { indicatorName } from '../indicators/resolve';
 import { createDrawingStore } from '../state/drawing';
 import { applySetWithUndo, createSettingsChannel } from '../state/indicators';
 import { createNotices } from '../state/notices';
@@ -114,8 +118,9 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     const [mode, setMode] = createSignal(currentLayoutMode());
     // --- Điện thoại: thẻ đang mở, ngăn "Thêm" và giá cho phần chi tiết mã trong ngăn.
     const [more, setMore] = createSignal(false);
-    // Ngăn bảng công cụ vẽ (nút bút).
+    // Ngăn bảng công cụ vẽ (nút bút) và ngăn trình duyệt chỉ báo (thẻ "Chỉ báo").
     const [palette, setPalette] = createSignal(false);
+    const [indicatorsOpen, setIndicatorsOpen] = createSignal(false);
     onCleanup(
         watchLayoutMode((next) => {
             setMode(next);
@@ -123,15 +128,24 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
             if (next !== 'phone') {
                 setMore(false);
                 setPalette(false);
+                setIndicatorsOpen(false);
             }
         }),
     );
     const tt = terminalT(props.locale);
     const active = () => ws.slots[ws.activeSlot]!.symbol;
 
-    const tab = (): PhoneTab => (more() ? 'more' : ws.sidebar.collapsed ? 'chart' : 'watchlist');
+    const tab = (): PhoneTab =>
+        more()
+            ? 'more'
+            : indicatorsOpen()
+              ? 'indicators'
+              : ws.sidebar.collapsed
+                ? 'chart'
+                : 'watchlist';
     const onTab = (next: PhoneTab) => {
         setMore(next === 'more');
+        setIndicatorsOpen(next === 'indicators');
         setPalette(false);
         // Như ngăn kéo máy tính bảng: mở đóng trang "Theo dõi" không được lưu.
         actions.setSidebar(
@@ -144,11 +158,33 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
 
     // Thanh trên cần chính phần tử `.terminal` (toàn màn hình): dựng nó sau khi phần tử có.
     const [root, setRoot] = createSignal<HTMLElement>();
-    const phoneDrawing = { paletteOpen: palette, openPalette: () => setPalette(true) };
+    const phoneDrawing = {
+        paletteOpen: palette,
+        openPalette: () => {
+            setMore(false);
+            setIndicatorsOpen(false);
+            setPalette(true);
+        },
+    };
     const closePalette = () => {
         setPalette(false);
         root()?.querySelector<HTMLElement>('.draw-fab')?.focus();
     };
+    const closeIndicators = () => {
+        setIndicatorsOpen(false);
+        root()?.querySelector<HTMLElement>('.mobile-tab-bar [data-tab="indicators"]')?.focus();
+    };
+    // Ngăn đóng ngay khi chọn: dấu "✓ Đã thêm" không kịp thấy, nên báo bằng thông báo.
+    const addFromDrawer = (defId: BuiltinId) => {
+        const outcome = actions.addIndicator(ws.activeSlot, defId);
+        if (outcome.ok)
+            notices.push('indicators.addedOne', {
+                name: indicatorName(outcome.added, props.locale, tt),
+            });
+        return outcome;
+    };
+    const applySet = (list: readonly IndicatorInstance[], name: string) =>
+        applySetWithUndo({ ws, actions }, notices, ws.activeSlot, list, name);
 
     return (
         <div
@@ -176,9 +212,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         variant="dialog"
                         indicators={ws.slots[ws.activeSlot]!.indicators}
                         onAdd={(defId) => actions.addIndicator(ws.activeSlot, defId)}
-                        onApplySet={(list, name) =>
-                            applySetWithUndo({ ws, actions }, notices, ws.activeSlot, list, name)
-                        }
+                        onApplySet={applySet}
                         onClose={closeBrowser}
                         storage={storage}
                         notices={notices}
@@ -244,6 +278,27 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                 >
                     <LazyPanel onFail={closePalette} notices={notices}>
                         <DrawingPalette store={drawing} t={tt} onPicked={closePalette} />
+                    </LazyPanel>
+                </MoreDrawer>
+                <MoreDrawer
+                    open={indicatorsOpen()}
+                    t={tt}
+                    label={tt('phone.tab.indicators')}
+                    onClose={closeIndicators}
+                >
+                    <LazyPanel onFail={closeIndicators} notices={notices}>
+                        <IndicatorBrowser
+                            variant="panel"
+                            closeOnAdd
+                            indicators={ws.slots[ws.activeSlot]!.indicators}
+                            onAdd={addFromDrawer}
+                            onApplySet={applySet}
+                            onClose={closeIndicators}
+                            storage={storage}
+                            notices={notices}
+                            t={tt}
+                            locale={props.locale}
+                        />
                     </LazyPanel>
                 </MoreDrawer>
                 <MobileTabBar active={tab()} onTab={onTab} t={tt} />

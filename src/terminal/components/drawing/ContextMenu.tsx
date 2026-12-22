@@ -1,8 +1,9 @@
 /**
  * Menu chuột phải trên vùng vẽ của một ô. Dựa trên broker_intelligence
  * `components/DrawingContextMenu.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, chỉ giữ các mục của
- * 1c (bỏ cảnh báo, phát lại, khối lượng, cài đặt biểu đồ, gợi ý phím), thêm nhóm lại, bỏ nhóm và
- * dán; mọi mục sửa hình đi qua `actions` của store (kiểm `ready`). Trục giá và trục thời gian để 1e.
+ * 1c (bỏ cảnh báo, phát lại, cài đặt biểu đồ, gợi ý phím), thêm nhóm lại, bỏ nhóm và dán; mọi mục
+ * sửa hình đi qua `actions` của store (kiểm `ready`). Vùng trống có mục bật tắt Khối lượng (1d).
+ * Trục giá và trục thời gian để 1e.
  *
  * Mỗi lúc một menu (sự kiện `merix:menu-open`, như `MenuButton`); mũi tên đi giữa các mục, Esc và
  * bấm ra ngoài đóng. Như `MenuButton`, chỉ Esc và chọn mục trả tiêu điểm về khung biểu đồ: lần bấm
@@ -24,6 +25,8 @@ interface Item {
     readonly key: TerminalKey;
     readonly run: () => void;
     readonly disabled?: boolean;
+    /** Có thì mục là `menuitemcheckbox` với trạng thái này. */
+    readonly checked?: boolean;
 }
 
 export interface ContextMenuProps {
@@ -34,6 +37,8 @@ export interface ContextMenuProps {
     /** Khung biểu đồ của ô: toạ độ của sự kiện tính theo nó, đóng menu thì tiêu điểm về đó. */
     host: HTMLElement;
     t: TerminalT;
+    /** Ô có chỉ báo Khối lượng không; bật tắt thì thêm hoặc gỡ nó. */
+    volume: { on: boolean; toggle(): void };
 }
 
 export function ContextMenu(props: ContextMenuProps): JSX.Element {
@@ -99,6 +104,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
                     : []),
                 { key: 'menu.resetView', run: () => props.cell.chart.resetViewport() },
             ],
+            [{ key: 'menu.volume', run: () => props.volume.toggle(), checked: props.volume.on }],
             [{ key: 'tool.clear', run: () => act.clearAll(), disabled: locked || empty }],
         ];
     };
@@ -130,7 +136,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
         props.host.focus();
     };
     const items = () =>
-        [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].filter(
+        [...(menu?.querySelectorAll<HTMLButtonElement>('button') ?? [])].filter(
             (el) => !el.disabled,
         );
 
@@ -209,7 +215,12 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
                                         {(item) => (
                                             <button
                                                 type="button"
-                                                role="menuitem"
+                                                role={
+                                                    item.checked === undefined
+                                                        ? 'menuitem'
+                                                        : 'menuitemcheckbox'
+                                                }
+                                                aria-checked={item.checked}
                                                 class="flyout-item"
                                                 disabled={item.disabled}
                                                 onClick={() => {

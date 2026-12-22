@@ -1,9 +1,12 @@
 /**
  * Cây đối tượng: trang `objects` của thanh bên, luôn nạp chậm. Dựa trên broker_intelligence
- * `frontend/src/components/ObjectTree.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, chỉ phần hình
- * vẽ (chỉ báo để kế hoạch 1d, không có so sánh mã), thêm hàng tiêu đề nhóm, danh sách là `listbox`
- * nhiều lựa chọn có phím (↑/↓, Home/End, Space, Delete, F2, Alt+↑/↓), và hàng của hình không thuộc
- * khung đang xem được đánh dấu.
+ * `frontend/src/components/ObjectTree.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, không có so
+ * sánh mã, thêm hàng tiêu đề nhóm, danh sách hình là `listbox` nhiều lựa chọn có phím (↑/↓,
+ * Home/End, Space, Delete, F2, Alt+↑/↓), và hàng của hình không thuộc khung đang xem được đánh dấu.
+ *
+ * Chỉ báo của ô đang chọn (1d) nằm trên hình vẽ, trong một danh sách thường riêng (không chọn được):
+ * mỗi dòng có ẩn hiện, cài đặt (trừ Khối lượng, như chú giải) và gỡ. Hàm gỡ và kênh cài đặt là của
+ * thanh bên (PF6), cây chỉ gọi.
  *
  * - Hàng theo thứ tự vẽ, trên cùng trước. Hình cùng `groupId` nằm ngay dưới một hàng tiêu đề, đặt ở
  *   chỗ thành viên trên cùng.
@@ -15,11 +18,22 @@
  * - Shift+bấm chọn dải theo thứ tự đang hiện (như `rangeTo` của BI), từ hàng neo của cây; nhóm trong
  *   dải được chọn trọn.
  */
-import { createMemo, createSignal, For, onCleanup, Show, untrack, type JSX } from 'solid-js';
+import {
+    createMemo,
+    createSignal,
+    createUniqueId,
+    For,
+    onCleanup,
+    Show,
+    untrack,
+    type JSX,
+} from 'solid-js';
 import type { Drawing } from '@merix/chart';
 import type { Locale } from '@core/i18n';
 import { drawingLabel } from '../../drawings/label';
-import type { TerminalT } from '../../i18n';
+import type { TerminalKey, TerminalT } from '../../i18n';
+import type { IndicatorInstance } from '../../indicators/instance';
+import { indicatorName } from '../../indicators/resolve';
 import type { DrawingStore } from '../../state/drawing';
 import { Icon } from '../icons';
 
@@ -37,6 +51,14 @@ export interface ObjectTreeProps {
     locale: Locale;
     /** Khung của ô đang chọn: hình chỉ thuộc khung khác được đánh dấu. */
     timeframe: string;
+    /** Chỉ báo của ô đang chọn; không có (hay rỗng) thì không có mục "Chỉ báo". */
+    indicators?: {
+        list: readonly IndicatorInstance[];
+        locale: Locale;
+        onToggle(id: string): void;
+        onSettings(id: string, opener: HTMLElement): void;
+        onRemove(id: string): void;
+    };
 }
 
 export function ObjectTree(props: ObjectTreeProps): JSX.Element {
@@ -235,9 +257,119 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
         </>
     );
 
+    // --- Chỉ báo: hàng giữ khoá theo id, sửa (ẩn, đổi tham số) không dựng lại hàng.
+    const indicatorIds = () => props.indicators?.list.map((each) => each.id) ?? [];
+    const indicatorRows = new Map<string, HTMLElement>();
+    const indicatorsHeading = createUniqueId();
+    /** Gỡ: tiêu điểm rơi theo dòng thì sang nút gỡ của dòng gần nhất còn lại, hết thì sang hình. */
+    const removeIndicator = (id: string) => {
+        const list = indicatorIds();
+        const at = list.indexOf(id);
+        props.indicators!.onRemove(id);
+        later(() => {
+            const now = document.activeElement;
+            if (now?.isConnected && now !== document.body) return;
+            const alive = indicatorIds();
+            const next = [...list.slice(at + 1), ...list.slice(0, at).reverse()].find((k) =>
+                alive.includes(k),
+            );
+            if (next !== undefined)
+                indicatorRows.get(next)?.querySelector<HTMLElement>('.danger')?.focus();
+            else if (keys().length > 0) focusKey(tabbable());
+            else empty?.focus();
+        });
+    };
+    const IndicatorButton = (p: {
+        key: TerminalKey;
+        name: string;
+        icon: Parameters<typeof Icon>[0]['name'];
+        pressed?: boolean;
+        danger?: boolean;
+        onClick(button: HTMLElement): void;
+    }) => (
+        <button
+            type="button"
+            class="row-button"
+            classList={{ danger: p.danger === true }}
+            title={t(p.key)}
+            aria-label={`${t(p.key)} ${p.name}`}
+            aria-pressed={p.pressed}
+            onClick={(e) => p.onClick(e.currentTarget)}
+        >
+            <Icon name={p.icon} />
+        </button>
+    );
+
     return (
         <section class="object-tree">
             <h2 class="object-tree-title">{t('objects.title')}</h2>
+            <Show when={indicatorIds().length > 0}>
+                <h3 id={indicatorsHeading} class="object-tree-subtitle">
+                    {t('objects.indicators')}
+                </h3>
+                <ul class="object-rows" aria-labelledby={indicatorsHeading}>
+                    <For each={indicatorIds()}>
+                        {(id) => {
+                            const inst = () => props.indicators?.list.find((i) => i.id === id);
+                            onCleanup(() => indicatorRows.delete(id));
+                            return (
+                                <Show when={inst()}>
+                                    {(i) => {
+                                        const name = () =>
+                                            indicatorName(i(), props.indicators!.locale, t);
+                                        return (
+                                            <li
+                                                ref={(el) => indicatorRows.set(id, el)}
+                                                class="object-row indicator-row"
+                                                classList={{ 'is-hidden': i().hidden === true }}
+                                            >
+                                                <span class="object-name" title={name()}>
+                                                    {name()}
+                                                </span>
+                                                <span class="object-controls">
+                                                    <IndicatorButton
+                                                        key={
+                                                            i().hidden
+                                                                ? 'legend.show'
+                                                                : 'legend.hide'
+                                                        }
+                                                        name={name()}
+                                                        icon={i().hidden ? 'eyeOff' : 'eye'}
+                                                        pressed={i().hidden === true}
+                                                        onClick={() =>
+                                                            props.indicators!.onToggle(id)
+                                                        }
+                                                    />
+                                                    <Show when={i().defId !== 'volume'}>
+                                                        <IndicatorButton
+                                                            key="legend.settings"
+                                                            name={name()}
+                                                            icon="settings"
+                                                            onClick={(button) =>
+                                                                props.indicators!.onSettings(
+                                                                    id,
+                                                                    button,
+                                                                )
+                                                            }
+                                                        />
+                                                    </Show>
+                                                    <IndicatorButton
+                                                        key="legend.remove"
+                                                        name={name()}
+                                                        icon="trash"
+                                                        danger
+                                                        onClick={() => removeIndicator(id)}
+                                                    />
+                                                </span>
+                                            </li>
+                                        );
+                                    }}
+                                </Show>
+                            );
+                        }}
+                    </For>
+                </ul>
+            </Show>
             <Show
                 when={keys().length > 0}
                 fallback={

@@ -639,6 +639,36 @@ describe('Terminal indicators', () => {
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(document.activeElement).toBe(opener);
     });
+
+    it('the object tree hides, opens settings and removes with undo', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        fireEvent.click(screen.getByRole('button', { name: 'Cây đối tượng' }));
+        const list = await screen.findByRole('list', { name: 'Chỉ báo' });
+        const smaIds = () => {
+            const saved = JSON.parse(data.get(WORKSPACE_KEY) ?? 'null');
+            return saved?.slots[saved.activeSlot].indicators.map((i: { id: string }) => i.id);
+        };
+
+        fireEvent.click(within(list).getByRole('button', { name: 'Ẩn SMA 20' }));
+        expect(within(list).getByRole('button', { name: 'Hiện SMA 20' })).toBeTruthy();
+
+        // Bánh răng đi qua kênh cài đặt của trang (PF6): ô đang chọn dựng hộp.
+        fireEvent.click(within(list).getByRole('button', { name: 'Cài đặt SMA 20' }));
+        expect(
+            await screen.findByRole('dialog', { name: 'Trung bình trượt giản đơn SMA 20' }),
+        ).toBeTruthy();
+
+        // Gỡ có hoàn tác như chú giải: hộp của phiên bản đã gỡ đóng theo.
+        const before = smaIds();
+        fireEvent.click(within(list).getByRole('button', { name: 'Gỡ bỏ SMA 20' }));
+        expect(smaIds()).not.toContain('sma:ma20');
+        expect(screen.queryByRole('dialog')).toBeNull();
+        const notices = document.querySelector<HTMLElement>('.terminal-notices')!;
+        expect(notices.textContent).toContain('Đã gỡ SMA 20');
+        fireEvent.click(within(notices).getByRole('button', { name: 'Hoàn tác' }));
+        expect(smaIds()).toEqual(before);
+    });
 });
 
 describe('ChartGrid', () => {

@@ -5,6 +5,7 @@ import type { ContextMenuEvent, Drawing } from '@merix/chart';
 import type { CellStatus } from '../chartCell';
 import type { FakeDrawings } from '../drawings/fakeDrawings';
 import { terminalT } from '../i18n';
+import type { IndicatorReading } from '../indicators/layer';
 import { LAYOUT_QUERIES } from '../workspace/layout-mode';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
 import { WATCHLISTS_KEY } from '../workspace/watchlists';
@@ -28,6 +29,8 @@ interface FakeCell {
     menu: ((e: ContextMenuEvent) => void) | null;
 }
 const cells: FakeCell[] = [];
+/** Dòng chú giải mà ô giả báo (mặc định không có). */
+let readings: IndicatorReading[] = [];
 
 vi.mock('../chartCell', async () => {
     const { fakeDrawings } = await import('../drawings/fakeDrawings');
@@ -60,7 +63,7 @@ vi.mock('../chartCell', async () => {
                 },
                 setState: async () => {},
                 destroy: () => destroyed.push(opts.state.symbol),
-                readout: () => ({ bar: null, prevClose: null, indicators: [] }),
+                readout: () => ({ bar: null, prevClose: null, indicators: readings }),
                 layer: { onHeights: off },
                 onCrosshair: off,
                 onVisibleRange: off,
@@ -88,6 +91,7 @@ beforeEach(() => {
     mount.mockClear();
     destroyed.length = 0;
     cells.length = 0;
+    readings = [];
     data = new Map([
         [
             WATCHLISTS_KEY,
@@ -178,10 +182,19 @@ describe('phone layout', () => {
         expect(screen.queryByRole('button', { name: new RegExp(tt('phone.slots')) })).toBeNull();
     });
 
-    it('the tab bar has three tabs with the chart current', () => {
+    it('four tabs in order', () => {
         open();
         expect(tabBar().getAttribute('aria-label')).toBe(tt('phone.tabs'));
-        expect(within(tabBar()).getAllByRole('button')).toHaveLength(3);
+        expect(
+            within(tabBar())
+                .getAllByRole('button')
+                .map((b) => b.textContent),
+        ).toEqual([
+            tt('phone.tab.watchlist'),
+            tt('phone.tab.chart'),
+            tt('phone.tab.indicators'),
+            tt('phone.tab.more'),
+        ]);
         expect(tab(tt('phone.tab.chart')).getAttribute('aria-current')).toBe('page');
         expect(tab(tt('phone.tab.more')).hasAttribute('aria-current')).toBe(false);
     });
@@ -607,5 +620,105 @@ describe('phone drawing', () => {
         await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         expect(states()).toEqual([null]);
         expect(top().url).toBe('/chart/' + now);
+    });
+});
+
+describe('phone indicators', () => {
+    const indicatorsTab = () => tab(tt('phone.tab.indicators'));
+    const browserDrawer = () => screen.queryByRole('dialog', { name: tt('phone.tab.indicators') });
+    /** Chỉ báo của ô 0 trong kho (ghi ngay khi đổi). */
+    const stored = () =>
+        (
+            JSON.parse(data.get(WORKSPACE_KEY)!) as {
+                slots: { indicators: { defId: string }[] }[];
+            }
+        ).slots[0]!.indicators.map((each) => each.defId);
+
+    it('indicators tab opens the browser in a drawer and a pick closes it', async () => {
+        open();
+        fireEvent.click(indicatorsTab());
+        expect(indicatorsTab().getAttribute('aria-current')).toBe('page');
+        const drawer = browserDrawer()!;
+        expect(drawer.querySelector('.drawer-title')?.textContent).toBe(tt('phone.tab.indicators'));
+        expect(history.pushState).toHaveBeenCalledWith({ merixSheet: expect.any(String) }, '');
+        const rsi = await within(drawer).findByRole('option', { name: /^RSI/ });
+        // Ô tìm không tự lấy tiêu điểm: bàn phím ảo không bật lên che danh sách.
+        expect(document.activeElement).not.toBe(within(drawer).getByRole('combobox'));
+        fireEvent.click(rsi);
+        expect(browserDrawer()).toBeNull();
+        expect(stored()).toContain('rsi');
+        const notices = document.querySelector<HTMLElement>('.terminal-notices')!;
+        expect(notices.textContent).toContain(tt('indicators.addedOne', { name: 'RSI 14' }));
+        expect(document.activeElement).toBe(indicatorsTab());
+        await flushBack();
+        expect(states()).toEqual([null]);
+        expect(tab(tt('phone.tab.chart')).getAttribute('aria-current')).toBe('page');
+    });
+
+    it('back closes the indicators drawer', async () => {
+        open();
+        fireEvent.click(indicatorsTab());
+        expect(browserDrawer()).toBeTruthy();
+        history.back();
+        expect(browserDrawer()).toBeNull();
+        await flushBack();
+        expect(history.back).toHaveBeenCalledTimes(1);
+        expect(states()).toEqual([null]);
+        expect(document.activeElement).toBe(indicatorsTab());
+    });
+
+    it('opening it closes More and the drawing palette', async () => {
+        asyncBack();
+        vi.mocked(fetch).mockImplementation(() => new Promise(() => {}));
+        open();
+        fireEvent.click(tab(tt('phone.tab.more')));
+        fireEvent.click(indicatorsTab());
+        expect(drawer()?.getAttribute('aria-label')).toBe(tt('phone.tab.indicators'));
+        expect(document.querySelectorAll('.more-drawer')).toHaveLength(1);
+        // Và ngược lại: bút đóng ngăn chỉ báo, thẻ chỉ báo đóng bảng công cụ.
+        fireEvent.click(pencil());
+        expect(browserDrawer()).toBeNull();
+        expect(palette()).toBeTruthy();
+        fireEvent.click(indicatorsTab());
+        expect(palette()).toBeNull();
+        expect(browserDrawer()).toBeTruthy();
+        // Các ngăn thay chỗ nhau dùng chung một mục lịch sử.
+        await flushBack();
+        expect(history.back).not.toHaveBeenCalled();
+        expect(states()).toEqual([null, { merixSheet: expect.any(String) }]);
+    });
+
+    it('the chart menu toggles Volume on the cell, with undo after a removal', async () => {
+        open();
+        await readyCell();
+        const menu = () => cells.at(-1)!.menu!({ x: 40, y: 60, drawingId: null, region: 'plot' });
+        const volume = () => screen.getByRole('menuitemcheckbox', { name: tt('menu.volume') });
+        menu();
+        expect(volume().getAttribute('aria-checked')).toBe('true');
+        fireEvent.click(volume());
+        expect(stored()).not.toContain('volume');
+        // Gỡ như chú giải: kiểu đã sửa của Khối lượng lấy lại được bằng hoàn tác.
+        expect(document.querySelector('.terminal-notices')!.textContent).toContain(
+            tt('legend.removed', { name: tt('indicator.volume') }),
+        );
+        menu();
+        expect(volume().getAttribute('aria-checked')).toBe('false');
+        fireEvent.click(volume());
+        expect(stored().filter((id) => id === 'volume')).toHaveLength(1);
+    });
+
+    it('settings open as a sheet on the phone', async () => {
+        readings = [{ id: 'sma:ma20', paneId: 'main', values: [], hidden: false, error: false }];
+        open();
+        await readyCell();
+        // Chú giải điện thoại mở đầu thu gọn: mở ra trước.
+        fireEvent.click(document.querySelector<HTMLElement>('.legend-toggle')!);
+        fireEvent.click(screen.getByRole('button', { name: `${tt('legend.settings')} SMA 20` }));
+        const sheet = await screen.findByRole('dialog', { name: /SMA/ });
+        expect(sheet.classList.contains('sheet')).toBe(true);
+        expect(history.pushState).toHaveBeenCalledWith({ merixSheet: expect.any(String) }, '');
+        history.back();
+        await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: /SMA/ })).toBeNull());
+        expect(states()).toEqual([null]);
     });
 });

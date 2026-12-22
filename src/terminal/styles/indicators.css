@@ -188,3 +188,32 @@
     color: var(--color-accent);
     border-color: var(--color-accent);
 }
+
+/* ----------------------------------------- cây đối tượng, menu chuột phải */
+
+/* Mục "Chỉ báo" của cây: dòng thường, không chọn được như hàng hình vẽ. */
+.object-tree-subtitle {
+    margin: 0;
+    padding: 6px 14px 2px;
+    color: var(--color-muted);
+    font-size: calc(11px * var(--ui-scale));
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.indicator-row {
+    cursor: default;
+}
+
+/* Mục bật tắt Khối lượng: dấu ✓ ở mép phải khi bật, giữ chỗ khi tắt. */
+.flyout-item[role='menuitemcheckbox']::after {
+    margin-left: auto;
+    padding-left: 16px;
+    content: '✓';
+    visibility: hidden;
+}
+
+.flyout-item[aria-checked='true']::after {
+    color: var(--color-accent);
+    visibility: visible;
+}

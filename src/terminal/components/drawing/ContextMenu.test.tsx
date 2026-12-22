@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import { createSignal } from 'solid-js';
 import type { ContextMenuEvent, Drawing } from '@merix/chart';
 import type { ChartCell } from '../../chartCell';
 import type { CellDrawings, CellDrawingState } from '../../drawings/bind';
@@ -80,6 +81,13 @@ function setup(
 ) {
     const a = makeCell(initial, state);
     const b = other ? makeCell(other, 'ready') : undefined;
+    const [volumeOn, setVolumeOn] = createSignal(true);
+    const volume = {
+        get on() {
+            return volumeOn();
+        },
+        toggle: vi.fn(() => setVolumeOn((on) => !on)),
+    };
     let store!: ReturnType<typeof createDrawingStore>;
     render(() => {
         const workspace = createWorkspaceStore({
@@ -92,12 +100,28 @@ function setup(
         if (b) store.register(1, b.cell, b.binding);
         return (
             <>
-                <ContextMenu store={store} slot={0} cell={a.cell} host={a.host} t={t} />
-                {b && <ContextMenu store={store} slot={1} cell={b.cell} host={b.host} t={t} />}
+                <ContextMenu
+                    store={store}
+                    slot={0}
+                    cell={a.cell}
+                    host={a.host}
+                    t={t}
+                    volume={volume}
+                />
+                {b && (
+                    <ContextMenu
+                        store={store}
+                        slot={1}
+                        cell={b.cell}
+                        host={b.host}
+                        t={t}
+                        volume={volume}
+                    />
+                )}
             </>
         );
     });
-    return { store, ...a, b };
+    return { store, volume, ...a, b };
 }
 
 const items = () => screen.queryAllByRole('menuitem').map((el) => el.textContent);
@@ -196,6 +220,31 @@ describe('ContextMenu', () => {
         open(null);
         fireEvent.click(item('tool.clear'));
         expect(drawings.all()).toHaveLength(0);
+    });
+
+    it('volume toggles from the empty-area menu', async () => {
+        const { open, volume, host } = setup([shape('a')]);
+        await settle();
+        open(null);
+        const check = () => screen.getByRole('menuitemcheckbox', { name: t('menu.volume') });
+        expect(check().getAttribute('aria-checked')).toBe('true');
+        // Mũi tên đi qua cả mục bật tắt.
+        const all = [...screen.getByRole('menu').querySelectorAll('button')];
+        expect(all.map((el) => el.textContent)).toEqual(
+            names('menu.resetView', 'menu.volume', 'tool.clear'),
+        );
+        fireEvent.keyDown(all[0]!, { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(check());
+        fireEvent.click(check());
+        expect(volume.toggle).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(document.activeElement).toBe(host);
+        open(null);
+        expect(check().getAttribute('aria-checked')).toBe('false');
+        // Menu của hình không có mục này.
+        fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+        open('a');
+        expect(screen.queryByRole('menuitemcheckbox')).toBeNull();
     });
 
     it('locked cell: the empty-area entries are off, and the store refuses them anyway', async () => {

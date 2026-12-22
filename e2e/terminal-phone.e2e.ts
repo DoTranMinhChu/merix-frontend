@@ -10,7 +10,7 @@ test('one chart and a tab bar', async ({ page }) => {
     await page.goto('/chart/FPT');
     await expect(page.locator('[data-slot][data-ready="true"]')).toHaveCount(1);
     await expect(page.locator('[data-slot]')).toHaveCount(1);
-    await expect(page.locator(`${tabBar} button`)).toHaveCount(3);
+    await expect(page.locator(`${tabBar} button`)).toHaveCount(4);
     expect(await scrollWidth(page)).toBeLessThanOrEqual(390);
 });
 
@@ -41,8 +41,27 @@ test('landscape', async ({ page }) => {
 test('Back closes More', async ({ page }) => {
     await page.goto('/chart/FPT');
     await expect(page.locator('[data-slot][data-ready="true"]')).toHaveCount(1);
-    await page.locator(`${tabBar} button`).nth(2).click();
+    await page.locator(`${tabBar} [data-tab="more"]`).click();
     const drawer = page.locator('.more-drawer');
+    await expect(drawer).toBeVisible();
+    await page.goBack();
+    await expect(drawer).toHaveCount(0);
+    await expect(page).toHaveURL(/\/chart\/FPT$/);
+});
+
+test('the indicators tab adds an indicator and Back closes it', async ({ page }) => {
+    await page.goto('/chart/FPT');
+    await expect(page.locator('[data-slot][data-ready="true"]')).toHaveCount(1);
+    const tab = page.locator(`${tabBar} [data-tab="indicators"]`);
+    await tab.click();
+    const drawer = page.locator('.more-drawer');
+    await expect(drawer.locator('.indicator-browser.panel')).toBeVisible();
+    // Ô tìm không tự lấy tiêu điểm: bàn phím ảo không che danh sách.
+    await expect(drawer.getByRole('combobox')).not.toBeFocused();
+    await drawer.getByRole('option', { name: /^RSI/ }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.locator('.terminal-notices')).toContainText('RSI 14');
+    await tab.click();
     await expect(drawer).toBeVisible();
     await page.goBack();
     await expect(drawer).toHaveCount(0);

@@ -10,11 +10,12 @@ import type { CellDrawings, CellDrawingState } from '../../drawings/bind';
 import { fakeDrawings } from '../../drawings/fakeDrawings';
 import { drawingLabel } from '../../drawings/label';
 import { terminalT } from '../../i18n';
+import type { IndicatorInstance } from '../../indicators/instance';
 import { createDrawingStore } from '../../state/drawing';
 import { createNotices } from '../../state/notices';
 import { createWorkspaceStore } from '../../state/workspace';
 import { DEFAULT_WORKSPACE } from '../../workspace/storage';
-import { ObjectTree } from './ObjectTree';
+import { ObjectTree, type ObjectTreeProps } from './ObjectTree';
 
 const t = terminalT('vi');
 const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
@@ -42,7 +43,11 @@ const shape = (id: string, extra: Partial<Drawing> = {}): Drawing => ({
 });
 
 /** Một ô sẵn sàng với các hình cho sẵn (phần tử cuối nằm trên cùng), cây gắn trong một `Show`. */
-function setup(initial: readonly Drawing[], state: CellDrawingState = 'ready') {
+function setup(
+    initial: readonly Drawing[],
+    state: CellDrawingState = 'ready',
+    indicators?: ObjectTreeProps['indicators'],
+) {
     const drawings = fakeDrawings(initial);
     let current = state;
     const listeners = new Set<(s: CellDrawingState) => void>();
@@ -76,7 +81,13 @@ function setup(initial: readonly Drawing[], state: CellDrawingState = 'ready') {
         store.register(0, cell, binding);
         return (
             <Show when={shown()}>
-                <ObjectTree store={store} t={t} locale="vi" timeframe={timeframe()} />
+                <ObjectTree
+                    store={store}
+                    t={t}
+                    locale="vi"
+                    timeframe={timeframe()}
+                    indicators={indicators}
+                />
             </Show>
         );
     });
@@ -92,6 +103,94 @@ const options = () => screen.getAllByRole('option');
 const option = (name: string) => screen.getByRole('option', { name });
 const ids = () => options().map((o) => o.dataset.id);
 const selected = () => options().filter((o) => o.getAttribute('aria-selected') === 'true');
+
+describe('ObjectTree indicators', () => {
+    /** Khối lượng và SMA 20 (ẩn) của ô; gỡ thì danh sách bớt như store thật. */
+    function withIndicators() {
+        const [list, setList] = createSignal<readonly IndicatorInstance[]>([
+            { id: 'volume:a', defId: 'volume' },
+            { id: 'sma:b', defId: 'sma', hidden: true },
+        ]);
+        const calls = {
+            onToggle: vi.fn(),
+            onSettings: vi.fn(),
+            onRemove: vi.fn((id: string) => setList((now) => now.filter((i) => i.id !== id))),
+        };
+        return {
+            calls,
+            indicators: {
+                get list() {
+                    return list();
+                },
+                locale: 'vi' as const,
+                ...calls,
+            },
+        };
+    }
+    const indicatorList = () => screen.getByRole('list', { name: t('objects.indicators') });
+
+    it('indicators are listed above drawings with hide, settings and remove', async () => {
+        const { calls, indicators } = withIndicators();
+        setup([shape('a')], 'ready', indicators);
+        await settle();
+        const list = indicatorList();
+        const listbox = screen.getByRole('listbox');
+        expect(list.compareDocumentPosition(listbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+        const rows = within(list).getAllByRole('listitem');
+        expect(rows.map((r) => r.querySelector('.object-name')?.textContent)).toEqual([
+            t('indicator.volume'),
+            'SMA 20',
+        ]);
+        // Khối lượng không có cài đặt (như chú giải); dòng ẩn nói "Hiện" và đánh dấu nút.
+        expect(
+            within(rows[0]!).queryByRole('button', { name: `${t('legend.settings')} Khối lượng` }),
+        ).toBeNull();
+        const show = within(list).getByRole('button', { name: `${t('legend.show')} SMA 20` });
+        expect(show.getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(show);
+        expect(calls.onToggle).toHaveBeenCalledWith('sma:b');
+        const gear = within(list).getByRole('button', { name: `${t('legend.settings')} SMA 20` });
+        fireEvent.click(gear);
+        expect(calls.onSettings).toHaveBeenCalledWith('sma:b', gear);
+
+        // Gỡ: tiêu điểm sang dòng còn lại, không rơi xuống trang.
+        const remove = within(list).getByRole('button', { name: `${t('legend.remove')} SMA 20` });
+        remove.focus();
+        fireEvent.click(remove);
+        expect(calls.onRemove).toHaveBeenCalledWith('sma:b');
+        await settle();
+        expect(document.activeElement).toBe(
+            within(list).getByRole('button', { name: `${t('legend.remove')} Khối lượng` }),
+        );
+        // Hết chỉ báo thì không còn mục.
+        fireEvent.click(document.activeElement!);
+        await settle();
+        expect(screen.queryByRole('list', { name: t('objects.indicators') })).toBeNull();
+        expect(document.activeElement).toBe(option(drawingLabel(shape('a'), 'vi')));
+    });
+
+    it('the drawing listbox holds no indicator rows', async () => {
+        const { indicators } = withIndicators();
+        setup([shape('a')], 'ready', indicators);
+        await settle();
+        expect(ids()).toEqual(['a']);
+        expect(within(screen.getByRole('listbox')).queryByText('SMA 20')).toBeNull();
+        // Không có hình: chỉ báo vẫn được liệt kê.
+        cleanup();
+        setup([], 'ready', withIndicators().indicators);
+        await settle();
+        expect(screen.queryByRole('listbox')).toBeNull();
+        expect(within(indicatorList()).getAllByRole('listitem')).toHaveLength(2);
+    });
+
+    it('no indicators, no section', async () => {
+        setup([shape('a')]);
+        await settle();
+        expect(screen.queryByRole('list', { name: t('objects.indicators') })).toBeNull();
+    });
+});
 
 describe('ObjectTree', () => {
     it('lists drawings top first with names', async () => {

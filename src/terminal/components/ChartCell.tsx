@@ -37,6 +37,7 @@ import { bindCellDrawings } from '../drawings/bind';
 import type { DrawingDocs } from '../drawings/docs';
 import { drawingId, groupId } from '../drawings/ids';
 import { terminalT } from '../i18n';
+import { MAX_INDICATORS } from '../indicators/instance';
 import { indicatorName, placementOf } from '../indicators/resolve';
 import type { DrawingStore } from '../state/drawing';
 import { removeWithUndo, type SettingsChannel } from '../state/indicators';
@@ -204,6 +205,31 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     );
     const openSettings = (id: string, opener: HTMLElement) =>
         props.settings!.set({ slot: props.index, id, opener });
+    const removeIndicator = (id: string) => {
+        const inst = indicatorOf(id);
+        if (!inst) return;
+        removeWithUndo(
+            props.actions,
+            props.notices,
+            props.index,
+            id,
+            indicatorName(inst, props.locale, tt),
+            () => props.slot.indicators,
+        );
+    };
+    // Mục "Khối lượng" của menu chuột phải: gỡ như chú giải (có hoàn tác, giữ kiểu đã sửa), hay thêm.
+    const volumeOf = () => props.slot.indicators.find((each) => each.defId === 'volume');
+    const volume = {
+        get on() {
+            return volumeOf() !== undefined;
+        },
+        toggle() {
+            const current = volumeOf();
+            if (current) removeIndicator(current.id);
+            else if (!props.actions.addIndicator(props.index, 'volume').ok)
+                props.notices?.push('indicators.limit', { max: MAX_INDICATORS });
+        },
+    };
     // Chỗ đặt mức đầu tiên, ở nến cuối: giá trị của chỉ báo; chưa có thì giá đóng cửa, nhưng chỉ với
     // công thức vẽ trên giá (dao động có thang riêng, giá ép trục của khung).
     const latestOf = (id: string): number | undefined => {
@@ -485,6 +511,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                             cell={c()}
                             host={host!}
                             t={tt}
+                            volume={volume}
                         />
                     </>
                 )}
@@ -558,18 +585,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                             hidden: indicatorOf(id)?.hidden ? undefined : true,
                         })
                     }
-                    onRemove={(id) => {
-                        const inst = indicatorOf(id);
-                        if (!inst) return;
-                        removeWithUndo(
-                            props.actions,
-                            props.notices,
-                            props.index,
-                            id,
-                            indicatorName(inst, props.locale, tt),
-                            () => props.slot.indicators,
-                        );
-                    }}
+                    onRemove={removeIndicator}
                     onSettings={props.settings ? openSettings : undefined}
                     onMove={(id, delta) => props.actions.moveIndicator(props.index, id, delta)}
                     onPlace={(id, where) => {
