@@ -12,17 +12,7 @@
  * inheriting from the indicator's definition and "reset" can delete a field
  * rather than re-write its default. Changes apply immediately.
  */
-import {
-    createMemo,
-    createSignal,
-    createUniqueId,
-    For,
-    Index,
-    onCleanup,
-    onMount,
-    Show,
-    type JSX,
-} from 'solid-js';
+import { createMemo, createSignal, createUniqueId, For, Index, Show, type JSX } from 'solid-js';
 import type { InputDeclaration, ParameterValue } from '@merix/formula';
 import type { Locale } from '@core/i18n';
 import type { TerminalT } from '../../i18n';
@@ -45,10 +35,13 @@ import {
     shortLabel,
 } from '../../indicators/resolve';
 import { ColourField } from '../ColourField';
+import { holdDialogFocus } from '../dialogFocus';
 import { Icon } from '../icons';
 import { InputControl } from './InputControl';
 
 const WIDTHS = [1, 2, 3, 4];
+/** Bề dày engine vẽ khi công thức và người dùng đều không đặt (`DEFAULT_LINE_STYLE` của `@merix/chart`). */
+const ENGINE_WIDTH = 2;
 const DASHES = ['solid', 'dashed', 'dotted'] as const;
 const MAX_LEVELS = 20;
 /** Các trường hộp cài đặt sửa: Về mặc định xoá chúng, Huỷ trả chúng về lúc mở. */
@@ -105,19 +98,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
     const changed = () => FIELDS.some((key) => inst()[key] !== undefined);
 
     let el: HTMLDivElement | undefined;
-    const opener = document.activeElement as HTMLElement | null;
-    onMount(() => el?.focus());
-    onCleanup(() => {
-        const inside = el?.contains(document.activeElement) === true;
-        // Sau lượt cập nhật này: nút mở (bánh răng) hiện lại rồi mới nhận tiêu điểm.
-        queueMicrotask(() => {
-            const lost =
-                document.activeElement === null || document.activeElement === document.body;
-            if (!inside && !lost) return;
-            if (props.restoreFocus) props.restoreFocus();
-            else if (opener?.isConnected) opener.focus();
-        });
-    });
+    holdDialogFocus(() => el, props.restoreFocus);
     const onKey = (e: KeyboardEvent) => {
         if (e.key !== 'Escape' || e.defaultPrevented) return;
         e.preventDefault();
@@ -344,7 +325,7 @@ function StyleTab(props: {
                                         type="button"
                                         class="props-choice"
                                         aria-label={String(width)}
-                                        aria-pressed={width === plot().width}
+                                        aria-pressed={width === (plot().width ?? ENGINE_WIDTH)}
                                         onClick={() => patchPlot(i, { width })}
                                     >
                                         <span

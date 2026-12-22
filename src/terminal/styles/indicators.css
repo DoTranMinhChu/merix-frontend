@@ -108,6 +108,11 @@
     margin: 0;
 }
 
+/* Form nhận tiêu điểm sau khi lưu (bảng, ngăn kéo điện thoại): không viền quanh cả form. */
+.indicator-set-form:focus {
+    outline: none;
+}
+
 .indicator-set-form .name-button:disabled {
     opacity: 0.45;
     cursor: default;

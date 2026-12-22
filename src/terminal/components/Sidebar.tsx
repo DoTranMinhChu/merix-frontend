@@ -30,7 +30,7 @@ import type { WorkspaceActions } from '../state/workspace';
 import { isDrawerMode, type LayoutMode } from '../workspace/layout-mode';
 import type { SidebarPage, SidebarState, TerminalWorkspace } from '../workspace/storage';
 import { Icon } from './icons';
-import { LazyPanel } from './LazyPanel';
+import { LazyIndicatorBrowser as IndicatorBrowser, LazyPanel } from './LazyPanel';
 import { Resizer } from './Resizer';
 import { SymbolInfo } from './SymbolInfo';
 import { Watchlist } from './Watchlist';
@@ -51,11 +51,6 @@ export interface SidebarProps {
 // Cây đối tượng luôn nạp chậm: chunk riêng, tải lần đầu mở trang (ngân sách tải của `/chart`).
 const ObjectTree = lazy(() =>
     import('./drawing/ObjectTree').then((m) => ({ default: m.ObjectTree })),
-);
-
-// Trình duyệt chỉ báo cũng vậy: chunk riêng, dùng chung với hộp thoại của thanh trên.
-const IndicatorBrowser = lazy(() =>
-    import('./indicators/IndicatorBrowser').then((m) => ({ default: m.IndicatorBrowser })),
 );
 
 const TITLES: Record<SidebarPage, TerminalKey> = {

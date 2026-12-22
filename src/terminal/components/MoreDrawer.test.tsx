@@ -43,20 +43,24 @@ describe('closeOnBack', () => {
         dispose();
     });
 
-    it('a failed push does not leave the open count raised', async () => {
+    it('a failed push still opens and closes the sheet, with no history entry', async () => {
         vi.mocked(history.pushState).mockImplementationOnce(() => {
             throw new Error('rate limited');
         });
         const [open, setOpen] = createSignal(true);
-        let failed: (() => void) | undefined;
-        // Effect chạy khi gốc dựng xong: lỗi của nó nổi lên từ `createRoot`.
-        expect(() =>
-            createRoot((dispose) => {
-                failed = dispose;
-                closeOnBack(open, () => setOpen(false));
-            }),
-        ).toThrow('rate limited');
-        failed?.();
+        const closed = vi.fn(() => setOpen(false));
+        const failed = createRoot((dispose) => {
+            closeOnBack(open, closed);
+            return dispose;
+        });
+        expect(stack).toEqual([null]);
+        // Effect không dừng giữa chừng: tấm vẫn lắng nghe `popstate` và có dọn dẹp.
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        expect(closed).toHaveBeenCalledTimes(1);
+        await settle();
+        // Không có mục của tấm: đóng thì không lùi lịch sử.
+        expect(history.back).not.toHaveBeenCalled();
+        failed();
         // Tấm sau vẫn đẩy được mục của nó: số đếm đã về 0.
         const [next, setNext] = createSignal(true);
         const dispose = createRoot((dispose) => {

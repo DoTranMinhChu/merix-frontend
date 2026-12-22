@@ -11,7 +11,7 @@
  * - thêm ô nhập hex và ô tên; bỏ nút nhân bản, ẩn, xoá (menu chuột phải có), giữ nút khoá;
  * - hồ sơ khối lượng ẩn tuỳ chọn bỏ phiên đấu giá: chỉ có nghĩa với nến trong phiên.
  */
-import { createSignal, createUniqueId, For, onCleanup, onMount, Show, type JSX } from 'solid-js';
+import { createSignal, createUniqueId, For, Show, type JSX } from 'solid-js';
 import {
     hasLevels,
     LINE_OPTION_KINDS,
@@ -32,6 +32,7 @@ import { formatNumber } from '../../i18n/numbers';
 import type { DrawingStore } from '../../state/drawing';
 import type { NoticeStore } from '../../state/notices';
 import { ColourField } from '../ColourField';
+import { holdDialogFocus } from '../dialogFocus';
 import { Icon } from '../icons';
 import { FibLevels } from './FibLevels';
 import { TemplateMenu } from './TemplateMenu';
@@ -103,19 +104,7 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
     const off = () => !ready() || drawing()?.locked === true;
     const set = (patch: DrawingPatch) => act.update(props.drawingId, patch);
 
-    const opener = document.activeElement as HTMLElement | null;
-    onMount(() => el?.focus());
-    onCleanup(() => {
-        const inside = el?.contains(document.activeElement) === true;
-        // Sau lượt cập nhật này: nút mở (bánh răng) hiện lại rồi mới nhận tiêu điểm.
-        queueMicrotask(() => {
-            const lost =
-                document.activeElement === null || document.activeElement === document.body;
-            if (!inside && !lost) return;
-            if (props.restoreFocus) props.restoreFocus();
-            else if (opener?.isConnected) opener.focus();
-        });
-    });
+    holdDialogFocus(() => el, props.restoreFocus);
     const onKey = (e: KeyboardEvent) => {
         // Esc đã có người nhận (menu mẫu, ô tên mẫu) thì để yên.
         if (e.key !== 'Escape' || e.defaultPrevented) return;

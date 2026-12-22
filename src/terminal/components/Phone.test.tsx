@@ -770,7 +770,9 @@ describe('phone indicators', () => {
         await readyCell();
         fireEvent.click(document.querySelector<HTMLElement>('.legend-toggle')!);
         fireEvent.click(screen.getByRole('button', { name: `${tt('legend.settings')} SMA 20` }));
-        await screen.findByRole('dialog', { name: /SMA/ });
+        const settingsSheet = await screen.findByRole('dialog', { name: /SMA/ });
+        // Tiêu điểm trong tấm; chạm thẻ (iOS) không lấy tiêu điểm khỏi tấm.
+        expect(settingsSheet.contains(document.activeElement)).toBe(true);
         // Nằm ngang thanh thẻ vẫn chạm được khi tấm mở: thẻ mới đóng tấm, ngăn không nằm dưới nó.
         fireEvent.click(indicatorsTab());
         expect(screen.queryByRole('dialog', { name: /SMA/ })).toBeNull();
@@ -778,6 +780,8 @@ describe('phone indicators', () => {
         await new Promise((r) => setTimeout(r, 5));
         expect(states()).toEqual([null, { merixSheet: expect.any(String) }]);
         expect(browserDrawer()).toBeTruthy();
+        // Tiêu điểm ở ngăn mới, không bị kéo về bánh răng khuất sau nó.
+        expect(document.activeElement).toBe(browserDrawer());
 
         fireEvent.click(tab(tt('phone.tab.chart')));
         await new Promise((r) => setTimeout(r, 5));
@@ -790,6 +794,7 @@ describe('phone indicators', () => {
         await new Promise((r) => setTimeout(r, 5));
         expect(states()).toEqual([null, { merixSheet: expect.any(String) }]);
         expect(palette()).toBeTruthy();
+        expect(document.activeElement).toBe(palette());
     });
 
     it('settings open as a sheet on the phone', async () => {

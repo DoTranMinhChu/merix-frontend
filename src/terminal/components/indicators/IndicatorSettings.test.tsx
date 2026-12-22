@@ -11,6 +11,7 @@ import {
     type IndicatorPatch,
 } from '../../indicators/instance';
 import type { BuiltinId } from '../../indicators/registry';
+import { DEFAULT_LINE_STYLE } from '../../../../packages/chart/src/renderer/line';
 import { IndicatorSettings } from './IndicatorSettings';
 
 const t = terminalT('vi');
@@ -160,6 +161,21 @@ describe('IndicatorSettings', () => {
         expect(opacity.value).toBe('8');
         enter(opacity, '40');
         expect(inst().fills).toEqual({ '0': { opacity: 0.4 } });
+    });
+
+    it('the width buttons show the engine default when no width is stored', () => {
+        const { styleTab } = open('sma');
+        const widths = within(styleTab().getByRole('group', { name: /^Độ dày nét/ }));
+        const pressed = () =>
+            widths
+                .getAllByRole('button')
+                .filter((b) => b.getAttribute('aria-pressed') === 'true')
+                .map((b) => b.getAttribute('aria-label'));
+        // Bề dày engine vẽ khi không ai đặt; đổi ở engine thì ca này nhắc sửa hộp theo.
+        expect(DEFAULT_LINE_STYLE.lineWidth).toBe(2);
+        expect(pressed()).toEqual(['2']);
+        fireEvent.click(widths.getByRole('button', { name: '3' }));
+        expect(pressed()).toEqual(['3']);
     });
 
     it('levels: edit, add and remove write the whole list', () => {
@@ -322,5 +338,22 @@ describe('IndicatorSettings', () => {
         const again = open('rsi');
         fireEvent.click(within(again.dialog).getByRole('button', { name: t('settings.close') }));
         expect(again.onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('closing while something else took the focus leaves it there', async () => {
+        const { dialog, restoreFocus, onClose } = open('rsi');
+        const drawer = document.createElement('div');
+        drawer.tabIndex = -1;
+        document.body.append(drawer);
+        const done = within(dialog).getByRole('button', { name: t('settings.done') });
+        done.focus();
+        fireEvent.click(done);
+        expect(onClose).toHaveBeenCalledTimes(1);
+        // Ngăn kéo vừa mở nhận tiêu điểm trong cùng lượt hộp đóng (thẻ điện thoại, Alt+I).
+        drawer.focus();
+        await Promise.resolve();
+        expect(restoreFocus).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(drawer);
+        drawer.remove();
     });
 });

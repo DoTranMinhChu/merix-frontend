@@ -99,7 +99,10 @@ export interface IndicatorBrowserProps {
     notices: Pick<NoticeStore, 'push'>;
     t: TerminalT;
     locale: Locale;
-    /** Thêm được một chỉ báo thì đóng (ngăn kéo điện thoại). */
+    /**
+     * Ngăn kéo điện thoại: thêm được một chỉ báo thì đóng; lưu bộ xong thì tiêu điểm rời ô tên
+     * (bàn phím ảo không che bộ vừa lưu).
+     */
     closeOnAdd?: boolean;
 }
 
@@ -217,10 +220,8 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         toggleFavouriteIndicator(row.id, props.storage);
         prefsChanged();
     };
-    // Shift+Enter đổi sao; ở thẻ bộ chỉ báo phím này không làm gì (xoá chỉ bằng nút thùng rác).
-    const starAction = (item: Item) => {
-        if (!isSet(item)) toggleStar(item);
-    };
+    // Shift+Enter đổi sao; ở thẻ bộ chỉ báo thì nó (và Delete) xoá bộ đang sáng, có hoàn tác.
+    const rowAction = (item: Item) => (isSet(item) ? removeSet(item.set) : toggleStar(item));
     /** Hoàn tác xoá: trả đúng bộ cũ; không bao giờ đè một bộ cùng tên vừa lưu trong lúc chờ. */
     const restoreSet = (set: IndicatorSet) => {
         const { result } = restoreIndicatorSet(set, props.storage);
@@ -248,15 +249,19 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         const { result } = saveIndicatorSet(name, props.indicators, props.storage);
         prefsChanged();
         if (result === 'saved' || result === 'replaced') {
+            const form = event.currentTarget as HTMLFormElement;
+            const active = document.activeElement;
+            const onButton = active !== null && active === form.querySelector('[type="submit"]');
             setSetName('');
             // Nút Lưu vừa tắt (tên rỗng): tiêu điểm ở nút sẽ rơi khỏi trình duyệt, Esc và Tab mất
-            // tác dụng. Hộp thoại: về ô tên. Bảng (ngăn kéo điện thoại): về chính form, không về ô
-            // chữ, kẻo bàn phím ảo bật lại che bộ vừa lưu.
-            const form = event.currentTarget as HTMLFormElement;
-            (props.variant === 'dialog'
-                ? form.querySelector<HTMLInputElement>('input[name="name"]')
-                : form
-            )?.focus();
+            // tác dụng. Hộp thoại: về ô tên. Bảng: về chính form, không về ô chữ, kẻo bàn phím ảo
+            // bật lại che bộ vừa lưu. Ngăn kéo điện thoại: Enter ở ô tên cũng rời ô vì cùng lẽ ấy.
+            // Còn lại (Enter ở ô tên trên máy tính) thì tiêu điểm ở yên trong ô.
+            if (onButton || (props.closeOnAdd === true && form.contains(active)))
+                (props.variant === 'dialog'
+                    ? form.querySelector<HTMLInputElement>('input[name="name"]')
+                    : form
+                )?.focus();
             // Ô tên có `maxLength` bằng `MAX_SET_NAME`: tên đã lưu đúng là `name`.
             const key =
                 result === 'saved' ? 'indicators.templateSaved' : 'indicators.templateReplaced';
@@ -394,6 +399,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                         <form
                             class="name-field indicator-set-form"
                             tabIndex={-1}
+                            aria-label={t('indicators.templateSave')}
                             onSubmit={saveSet}
                         >
                             <input
@@ -422,9 +428,8 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                         onQuery={setQuery}
                         onChoose={choose}
                         onClose={onSearchEscape}
-                        // Luôn có: thiếu thì `SearchPicker` coi Shift+Enter là Enter (áp bộ).
-                        onAction={starAction}
-                        actionKeyHint={!onSets()}
+                        onAction={rowAction}
+                        deleteKey={onSets()}
                         renderItem={(item) =>
                             isSet(item) ? (
                                 <span class="search-label">{item.label}</span>

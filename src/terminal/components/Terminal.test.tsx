@@ -38,6 +38,10 @@ vi.mock('./indicators/IndicatorBrowser', async (importOriginal) => {
 });
 
 const legendRows = vi.hoisted(() => ({ on: false }));
+/** Khung của biểu đồ giả, khung giá đầu tiên; rỗng là chỉ một khung giá 700×400. */
+const paneLayout = vi.hoisted(() => ({
+    rects: [] as [string, { x: number; y: number; width: number; height: number }][],
+}));
 
 vi.mock('../chartCell', async () => {
     const { fakeDrawings } = await import('../drawings/fakeDrawings');
@@ -61,8 +65,17 @@ vi.mock('../chartCell', async () => {
             return {
                 chart: {
                     bars: () => [],
-                    paneRect: () => ({ x: 0, y: 0, width: 700, height: 400 }),
-                    panes: () => [{ id: 'main', heightRatio: 1 }],
+                    paneRect: (id: string) =>
+                        paneLayout.rects.find(([at]) => at === id)?.[1] ?? {
+                            x: 0,
+                            y: 0,
+                            width: 700,
+                            height: 400,
+                        },
+                    panes: () =>
+                        paneLayout.rects.length === 0
+                            ? [{ id: 'main', heightRatio: 1 }]
+                            : paneLayout.rects.map(([id]) => ({ id, heightRatio: 0.3 })),
                     subscribeLayoutChange: () => () => {},
                     drawings: () => drawings,
                     setCrosshairStyle() {},
@@ -133,6 +146,7 @@ afterEach(() => {
     panelLoads.fail = false;
     panelLoads.count = 0;
     legendRows.on = false;
+    paneLayout.rects = [];
 });
 
 describe('Terminal', () => {
@@ -502,9 +516,10 @@ describe('Terminal drawing', () => {
         expect(stack).toEqual([null]);
     });
 
-    it('the properties panel sits below the legend and still ends inside the cell', async () => {
-        // Khối chú giải khung giá cao 72px (dòng đầu, một dòng chỉ báo, nút thu gọn).
-        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(72);
+    /** Ô cao `cell` px, khối chú giải khung giá cao `legend` px (lớp phủ đo bằng `offsetHeight`). */
+    const sized = (cell: number, legend: number) => {
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(legend);
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(cell);
         vi.stubGlobal(
             'ResizeObserver',
             class {
@@ -515,16 +530,81 @@ describe('Terminal drawing', () => {
                 disconnect() {}
             },
         );
-        render(() => <Terminal symbol="FPT" locale="vi" />);
-        await readyCell(0);
+    };
+    /** Mở bảng thuộc tính của một đường; `right`: hình ở nửa phải nên bảng sang trái. */
+    const openProperties = async (right = false) => {
         const d = cells[0]!.drawings;
         d.edit(line('d-1'));
         d.drawingAt = () => 'd-1';
+        if (right) d.bounds = () => ({ x: 600, y: 50, width: 40, height: 20 });
         fireEvent.dblClick(cells[0]!.host);
-        const dialog = await screen.findByRole('dialog');
-        expect(dialog.style.top).toBe('80px');
-        // Đáy bảng vẫn chừa 40px của trục thời gian và thanh mốc như khi bảng ở `top: 36px`.
-        expect(dialog.style.maxHeight).toBe('calc(100% - 120px)');
+        return screen.findByRole('dialog');
+    };
+    const box = (el: HTMLElement) => ({
+        top: parseFloat(el.style.top),
+        maxHeight: parseFloat(el.style.maxHeight),
+    });
+
+    it('the properties panel sits below the legend and still ends inside the cell', async () => {
+        // Khối chú giải khung giá cao 72px (dòng đầu, một dòng chỉ báo, nút thu gọn).
+        sized(600, 72);
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const dialog = await openProperties();
+        // Dưới chú giải 8px; đáy vẫn chừa 40px của trục thời gian và thanh mốc.
+        expect(box(dialog)).toEqual({ top: 80, maxHeight: 600 - 40 - 80 });
+    });
+
+    it('in a short cell with a long legend the panels cover the legend and stay usable', async () => {
+        // Ô của lưới bốn trên màn 768px, tám chỉ báo trên khung giá: dưới chú giải còn 52px.
+        sized(330, 230);
+        legendRows.on = true;
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const props = await openProperties();
+        expect(box(props)).toEqual({ top: 330 - 40 - 220, maxHeight: 220 });
+        fireEvent.click(screen.getByRole('button', { name: 'Cài đặt SMA 20' }));
+        const settings = await screen.findByRole('dialog', { name: /SMA 20/ });
+        expect(box(settings)).toEqual({ top: 70, maxHeight: 220 });
+    });
+
+    it('in a cell too short for the panel it runs from the top to the bottom edge', async () => {
+        sized(150, 120);
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const { top, maxHeight } = box(await openProperties());
+        expect(top).toBe(8);
+        expect(maxHeight).toBeGreaterThan(100);
+        expect(top + maxHeight).toBeLessThanOrEqual(150 - 8);
+    });
+
+    it('on the left the properties panel stops above the sub-pane legends', async () => {
+        // Khung giá 0–300, RSI 300–420, MACD 420–540 (toạ độ khung biểu đồ, ở đỉnh ô).
+        paneLayout.rects = [
+            ['main', { x: 0, y: 0, width: 700, height: 300 }],
+            ['rsi', { x: 0, y: 300, width: 700, height: 120 }],
+            ['macd', { x: 0, y: 420, width: 700, height: 120 }],
+        ];
+        sized(600, 40);
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const dialog = await openProperties(true);
+        expect(dialog.style.left).toBe('8px');
+        expect(box(dialog)).toEqual({ top: 48, maxHeight: 300 - 8 - 48 });
+    });
+
+    it('with no room above the sub-panes the properties panel goes right', async () => {
+        paneLayout.rects = [
+            ['main', { x: 0, y: 0, width: 700, height: 200 }],
+            ['rsi', { x: 0, y: 200, width: 700, height: 340 }],
+        ];
+        sized(600, 40);
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const dialog = await openProperties(true);
+        expect(dialog.style.left).toBe('');
+        expect(dialog.style.right).not.toBe('');
+        expect(box(dialog)).toEqual({ top: 48, maxHeight: 600 - 40 - 48 });
     });
 
     it('a double-click that finishes a path does not open the properties panel', async () => {
@@ -638,6 +718,26 @@ describe('Terminal indicators', () => {
         fireEvent.keyDown(allTab, { key: 'Escape' });
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(document.activeElement).toBe(opener);
+    });
+
+    it('drawing shortcuts from a button in the settings dialog leave the drawings alone', async () => {
+        legendRows.on = true;
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const d = cells[0]!.drawings;
+        d.edit(line('d-1'));
+        const undo = vi.spyOn(d, 'undo');
+        fireEvent.click(screen.getByRole('button', { name: 'Cài đặt SMA 20' }));
+        const settings = await screen.findByRole('dialog', { name: /SMA 20/ });
+        const done = within(settings).getByRole('button', { name: 'Xong' });
+        done.focus();
+        fireEvent.keyDown(done, { key: 'z', code: 'KeyZ', ctrlKey: true });
+        fireEvent.keyDown(done, { key: 't', code: 'KeyT', altKey: true });
+        expect(undo).not.toHaveBeenCalled();
+        expect(d.active()).not.toBe('trendline');
+        // Ngoài hộp thì phím tắt vẫn tới hình vẽ.
+        fireEvent.keyDown(document.body, { key: 't', code: 'KeyT', altKey: true });
+        expect(d.active()).toBe('trendline');
     });
 
     it('undo from the tree restores the chart it was removed from, after a switch', async () => {

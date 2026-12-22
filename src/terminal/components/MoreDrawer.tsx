@@ -34,9 +34,14 @@ export function closeOnBack(open: () => boolean, onClose: () => void): void {
     createEffect(
         on(isOpenNow, (isOpen) => {
             if (!isOpen) return;
-            // Đếm sau khi đẩy: `pushState` ném lỗi (Safari giới hạn tần suất) thì số đếm không kẹt.
-            if (openSheets === 0 && !isSheet(history.state))
-                history.pushState({ merixSheet: SHEET }, '');
+            if (openSheets === 0 && !isSheet(history.state)) {
+                try {
+                    history.pushState({ merixSheet: SHEET }, '');
+                } catch {
+                    // Safari giới hạn tần suất, `SecurityError`: không có mục lịch sử, Back rời
+                    // trang; tấm vẫn đóng được bằng ✕ và Esc, và khi đóng không lùi lịch sử.
+                }
+            }
             openSheets++;
             const onPop = () => onClose();
             window.addEventListener('popstate', onPop);

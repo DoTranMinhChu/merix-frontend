@@ -4,8 +4,16 @@
  * ném khỏi lượt cập nhật: bảng đóng qua `onFail` và có thông báo `panel.loadFailed`. Lần mở sau
  * `lazy()` thử tải lại.
  */
-import { ErrorBoundary, Suspense, type JSX } from 'solid-js';
+import { ErrorBoundary, lazy, Suspense, type JSX } from 'solid-js';
 import type { NoticeStore } from '../state/notices';
+
+/**
+ * Trình duyệt chỉ báo luôn nạp chậm: chunk riêng, tải lần đầu bấm "Chỉ báo", Alt+I hay mở trang
+ * chỉ báo của thanh bên. Một khai báo cho hộp thoại, thanh bên và ngăn kéo điện thoại.
+ */
+export const LazyIndicatorBrowser = lazy(() =>
+    import('./indicators/IndicatorBrowser').then((m) => ({ default: m.IndicatorBrowser })),
+);
 
 export function LazyPanel(props: {
     /** Đưa giao diện về chỗ không cần bảng này (đóng bảng, về trang khác). */

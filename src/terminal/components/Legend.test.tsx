@@ -317,6 +317,71 @@ describe('Legend', () => {
         );
     });
 
+    it('a hidden multi-line row keeps the swatch of its first line', () => {
+        // MACD: đường đầu là Histogram (#64748B), khác màu của danh mục (#60A5FA).
+        show(
+            { indicators: [reading('macd:a', 0, '', { hidden: true, values: [] })] },
+            { indicators: [{ ...MACD, hidden: true }] },
+        );
+        expect(
+            document.querySelector<HTMLElement>('.legend-swatch')!.style.background.toUpperCase(),
+        ).toBe('#64748B');
+    });
+
+    it('moving a pane or a row keeps focus on the row options button', async () => {
+        const [list, setList] = createSignal<readonly IndicatorInstance[]>([RSI, MACD]);
+        const readout = (): CellReadout => ({
+            bar: bar(),
+            prevClose: 46.5,
+            indicators: list().map((inst) =>
+                reading(inst.id, 1, '#22C7E5', {
+                    paneId: inst.pane === 'main' ? 'main' : `pane:${inst.id}`,
+                }),
+            ),
+        });
+        render(() => (
+            <div class="chart-overlay">
+                <Legend
+                    readout={readout()}
+                    symbol="FPT"
+                    timeframe="1D"
+                    unit="VND"
+                    locale="vi"
+                    phone={false}
+                    indicators={list()}
+                    onToggle={() => {}}
+                    onRemove={() => {}}
+                    onMove={(id) => {
+                        // Trình duyệt bỏ tiêu điểm của nút bị dời chỗ trong cây; happy-dom thì không.
+                        (document.activeElement as HTMLElement | null)?.blur();
+                        setList((all) => (all[0]!.id === id ? [all[1]!, all[0]!] : all));
+                    }}
+                    onPlace={(id, pane) =>
+                        setList((all) =>
+                            all.map((each) => (each.id === id ? { ...each, pane } : each)),
+                        )
+                    }
+                    paneRects={SUB_PANES.paneRects}
+                    containerWidth={764}
+                />
+            </div>
+        ));
+        const options = () => screen.getByRole('button', { name: 'Tùy chọn RSI 14' });
+        const pick = async (name: string) => {
+            options().focus();
+            fireEvent.click(options());
+            fireEvent.click(screen.getByRole('menuitem', { name }));
+            await Promise.resolve();
+        };
+        await pick('Đưa khung này xuống');
+        expect(list().map((each) => each.id)).toEqual(['macd:a', 'rsi:a']);
+        expect(document.activeElement).toBe(options());
+        // Dòng dựng lại ở khối khung giá: nút "⋯" mới, tiêu điểm theo sang.
+        await pick('Đưa vào khung giá');
+        expect(options().closest('.pane-legend')).toBeNull();
+        expect(document.activeElement).toBe(options());
+    });
+
     it('show brings it back', () => {
         const onToggle = vi.fn();
         show(

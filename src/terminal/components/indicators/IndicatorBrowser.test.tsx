@@ -555,12 +555,12 @@ describe('IndicatorBrowser sets', () => {
         expect(sets[0].id).not.toBe(oldId);
     });
 
-    it('the sets tab searches sets and announces no Shift+Enter', () => {
+    it('the sets tab searches sets and announces its delete keys', () => {
         setup({ sets: { 'Xu hướng': TREND } });
         expect(input().getAttribute('aria-keyshortcuts')).toBe('Shift+Enter');
         expect(input().placeholder).toBe('Tìm chỉ báo…');
         tab('Bộ chỉ báo');
-        expect(input().hasAttribute('aria-keyshortcuts')).toBe(false);
+        expect(input().getAttribute('aria-keyshortcuts')).toBe('Shift+Enter Delete');
         expect(input().placeholder).toBe('Tìm bộ chỉ báo…');
         expect(input().getAttribute('aria-label')).toBe('Tìm bộ chỉ báo…');
         search('dao');
@@ -585,13 +585,33 @@ describe('IndicatorBrowser sets', () => {
         expect(fireEvent.keyDown(saveButton(), { key: 'Tab', shiftKey: true })).toBe(true);
     });
 
-    it('Shift+Enter on the sets tab deletes nothing', () => {
-        const { notices, storage } = setup({ sets: { 'Xu hướng': TREND } });
+    it('Shift+Enter or Delete on the sets tab deletes the highlighted set, with undo', () => {
+        const { notices, storage, list } = setup({
+            sets: { 'Xu hướng': TREND, 'Dao động': MACD },
+        });
         tab('Bộ chỉ báo');
+        fireEvent.keyDown(input(), { key: 'ArrowDown' });
+        // Dòng thứ hai đang sáng: xoá đúng nó, không áp bộ nào.
         fireEvent.keyDown(input(), { key: 'Enter', shiftKey: true });
-        expect(labels()).toEqual(['Xu hướng']);
+        expect(labels()).toEqual(['Dao động']);
+        expect(list()).toEqual([]);
+        undoOf(notices.push, 'indicators.templateDeleted')!.run();
+        expect(labels()).toEqual(['Dao động', 'Xu hướng']);
+        expect(fireEvent.keyDown(input(), { key: 'Delete' })).toBe(false);
         expect(storedNames(storage)).toEqual(['Xu hướng']);
-        expect(notices.push).not.toHaveBeenCalled();
+    });
+
+    it('Delete still edits the search text when the caret is not at the end', () => {
+        const { storage } = setup({ sets: { 'Xu hướng': TREND } });
+        tab('Bộ chỉ báo');
+        search('xu');
+        input().setSelectionRange(0, 0);
+        expect(fireEvent.keyDown(input(), { key: 'Delete' })).toBe(true);
+        expect(storedNames(storage)).toEqual(['Xu hướng']);
+        // Ở thẻ chỉ báo, Delete không phải phím của dòng.
+        tab('Tất cả');
+        search('');
+        expect(fireEvent.keyDown(input(), { key: 'Delete' })).toBe(true);
     });
 
     it('saving over a set says it replaced it', () => {
@@ -661,6 +681,26 @@ describe('IndicatorBrowser sets', () => {
         saveButton().focus();
         fireEvent.click(saveButton());
         expect(saveButton().disabled).toBe(true);
+        expect(document.activeElement).toBe(nameInput().form);
+        expect(nameInput().form!.getAttribute('aria-label')).toBe('Lưu các chỉ báo đang có');
+    });
+
+    it('Enter in the name field keeps the focus there, except in the phone drawer', () => {
+        // Thanh bên máy tính (cũng là dạng bảng): gõ tên, Enter, gõ tiếp được ngay.
+        setup({ indicators: TREND, variant: 'panel' });
+        tab('Bộ chỉ báo');
+        fireEvent.input(nameInput(), { target: { value: 'Xu hướng' } });
+        nameInput().focus();
+        fireEvent.submit(nameInput().form!);
+        expect(labels()).toEqual(['Xu hướng']);
+        expect(document.activeElement).toBe(nameInput());
+        cleanup();
+        // Ngăn kéo điện thoại: rời ô chữ, kẻo bàn phím ảo che bộ vừa lưu.
+        setup({ indicators: TREND, variant: 'panel', closeOnAdd: true });
+        tab('Bộ chỉ báo');
+        fireEvent.input(nameInput(), { target: { value: 'Xu hướng' } });
+        nameInput().focus();
+        fireEvent.submit(nameInput().form!);
         expect(document.activeElement).toBe(nameInput().form);
     });
 

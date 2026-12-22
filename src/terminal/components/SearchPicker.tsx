@@ -35,8 +35,8 @@ export interface SearchPickerProps<T extends { id: string; label: string }> {
     renderAction?(item: T): JSX.Element;
     /** Việc phụ của dòng đang chọn, gọi bằng Shift+Enter (thường là việc của `renderAction`). */
     onAction?(item: T): void;
-    /** `false`: không báo Shift+Enter cho trình đọc màn hình (danh sách hiện tại không có việc phụ). */
-    actionKeyHint?: boolean;
+    /** Việc phụ là xoá dòng: Delete cũng gọi `onAction`, khi phím không xoá chữ nào trong ô tìm. */
+    deleteKey?: boolean;
     onQuery?(q: string): void;
 }
 
@@ -101,6 +101,15 @@ export function SearchPicker<T extends { id: string; label: string }>(
             if (event.shiftKey && props.onAction) {
                 if (item !== undefined) props.onAction(item);
             } else choose(highlighted());
+        } else if (event.key === 'Delete' && props.deleteKey && props.onAction) {
+            // Con trỏ ở cuối ô, không bôi đen: Delete vốn không làm gì, nên là của dòng đang sáng.
+            const box = event.currentTarget as HTMLInputElement;
+            const end = box.value.length;
+            if (box.selectionStart !== end || box.selectionEnd !== end || !expanded()) return;
+            const item = matches()[highlighted()];
+            if (item === undefined) return;
+            event.preventDefault();
+            props.onAction(item);
         } else if (event.key === 'Escape') {
             // Esc đóng ô tìm thôi, không tới ngăn kéo hay menu đang chứa nó.
             event.preventDefault();
@@ -126,7 +135,11 @@ export function SearchPicker<T extends { id: string; label: string }>(
                         : undefined
                 }
                 aria-keyshortcuts={
-                    props.onAction && props.actionKeyHint !== false ? 'Shift+Enter' : undefined
+                    props.onAction
+                        ? props.deleteKey
+                            ? 'Shift+Enter Delete'
+                            : 'Shift+Enter'
+                        : undefined
                 }
                 placeholder={props.placeholder}
                 value={query()}

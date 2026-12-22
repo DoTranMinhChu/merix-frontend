@@ -12,7 +12,7 @@ import { formatNumber } from '../../i18n/numbers';
 import type { IndicatorInstance } from '../../indicators/instance';
 import type { IndicatorReading } from '../../indicators/layer';
 import { builtinById } from '../../indicators/registry';
-import { placementOf } from '../../indicators/resolve';
+import { placementOf, resolveSample } from '../../indicators/resolve';
 import { Icon } from '../icons';
 import { MenuButton } from '../MenuButton';
 
@@ -46,9 +46,12 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
         def().source !== null &&
         def().volumeProfile !== true &&
         !(def().onVolume === true && props.reading.paneId === 'volume');
-    // Dòng ẩn không có giá trị: ô màu giữ màu đường đầu của phiên bản (rồi CSS làm mờ).
+    // Dòng ẩn không có giá trị: ô màu giữ màu đường đầu của phiên bản (màu người chọn, không thì của
+    // công thức, như khi hiện; rồi CSS làm mờ).
     const swatch = () =>
-        props.reading.values[0]?.color ?? props.instance.plots?.['0']?.color ?? def().color;
+        props.reading.values[0]?.color ??
+        resolveSample(props.instance).plots[0]?.color ??
+        def().color;
     let row: HTMLDivElement | undefined;
     /**
      * Chạy `fn` (ẩn hiện, gỡ) khi tiêu điểm đang ở dòng này. Dòng có thể bị dựng lại ở khối khác hay
@@ -71,6 +74,10 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
     const toggle = () =>
         keepFocus(() => props.onToggle(id()), `.legend-row[data-id="${id()}"] .legend-eye`);
     const remove = () => keepFocus(() => props.onRemove(id()), '.legend-toggle');
+    // Đổi khung dựng lại dòng ở khối khác hay đổi chỗ các khối: tiêu điểm về nút "⋯" của dòng.
+    const options = () => `.legend-row[data-id="${id()}"] .legend-button[aria-haspopup]`;
+    const move = (delta: -1 | 1) => keepFocus(() => props.onMove(id(), delta), options());
+    const place = (pane: 'main' | 'own') => keepFocus(() => props.onPlace(id(), pane), options());
     const item = (label: string, run: () => void, close: () => void, disabled = false) => (
         <button
             type="button"
@@ -145,27 +152,13 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
                     <>
                         {/* Chỉ khi có khung để đổi chỗ (PF14): Vol MA trong khung khối lượng thì không. */}
                         <Show when={props.canMoveUp || props.canMoveDown}>
-                            {item(
-                                t('legend.paneUp'),
-                                () => props.onMove(id(), -1),
-                                close,
-                                !props.canMoveUp,
-                            )}
-                            {item(
-                                t('legend.paneDown'),
-                                () => props.onMove(id(), 1),
-                                close,
-                                !props.canMoveDown,
-                            )}
+                            {item(t('legend.paneUp'), () => move(-1), close, !props.canMoveUp)}
+                            {item(t('legend.paneDown'), () => move(1), close, !props.canMoveDown)}
                         </Show>
                         <Show when={placeable()}>
                             {placementOf(props.instance) === 'main'
-                                ? item(t('legend.toOwn'), () => props.onPlace(id(), 'own'), close)
-                                : item(
-                                      t('legend.toMain'),
-                                      () => props.onPlace(id(), 'main'),
-                                      close,
-                                  )}
+                                ? item(t('legend.toOwn'), () => place('own'), close)
+                                : item(t('legend.toMain'), () => place('main'), close)}
                         </Show>
                         {item(t('legend.remove'), remove, close)}
                     </>

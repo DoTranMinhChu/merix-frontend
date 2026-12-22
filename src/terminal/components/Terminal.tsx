@@ -32,7 +32,7 @@ import { LAST_SYMBOL_KEY, openSymbol, readWorkspace, WORKSPACE_KEY } from '../wo
 import { browserStorage } from '../workspace/watchlists';
 import { ChartGrid } from './ChartGrid';
 import { DrawingRail } from './drawing/DrawingRail';
-import { LazyPanel } from './LazyPanel';
+import { LazyIndicatorBrowser as IndicatorBrowser, LazyPanel } from './LazyPanel';
 import { MobileTabBar, type PhoneTab } from './MobileTabBar';
 import { MoreDrawer } from './MoreDrawer';
 import { NoticeRegion } from './NoticeRegion';
@@ -43,10 +43,6 @@ import { FullscreenButton, LayoutMenu, SeriesTypeMenu, TopBar, UiScaleMenu } fro
 // Bảng công cụ của điện thoại luôn nạp chậm: chunk riêng, tải lần đầu bấm nút bút.
 const DrawingPalette = lazy(() =>
     import('./drawing/DrawingPalette').then((m) => ({ default: m.DrawingPalette })),
-);
-// Trình duyệt chỉ báo luôn nạp chậm: tải lần đầu bấm "Chỉ báo" hay Alt+I.
-const IndicatorBrowser = lazy(() =>
-    import('./indicators/IndicatorBrowser').then((m) => ({ default: m.IndicatorBrowser })),
 );
 
 export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element {
@@ -112,6 +108,9 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
             else openBrowser(document.activeElement as HTMLElement | null);
             return;
         }
+        // Hộp cài đặt chỉ báo không chặn, nhưng phím ở nút trong hộp (Ctrl+Z, Alt+T…) là của hộp,
+        // không sửa hình vẽ khuất sau nó.
+        if ((e.target as Element | null)?.closest?.('.indicator-settings')) return;
         const c = drawingCommandFor(e);
         if (c && drawing.actions.run(c)) e.preventDefault();
     };

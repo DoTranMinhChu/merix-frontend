@@ -102,6 +102,8 @@ const NO_READOUT: CellReadout = { bar: null, prevClose: null, indicators: [] };
 const PENCIL = 48;
 /** Khoảng chừa dưới bảng thuộc tính: `max-height: calc(100% - 76px)` của CSS trừ `top: 36px`. */
 const PANEL_BOTTOM = 40;
+/** Chiều cao tối thiểu dùng được của bảng thuộc tính và hộp cài đặt: đầu, thẻ, vài dòng (px). */
+const PANEL_MIN = 220;
 
 /**
  * Bản chụp thuần: store sửa ô tại chỗ, nên phải giữ giá trị chứ không giữ tham chiếu. Chỉ báo chép
@@ -128,6 +130,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         rect: { x: 0, y: 0, width: 0, height: 0 } as Rect,
         width: 0,
         rects: {} as Record<string, Rect>,
+        // Chiều cao cả ô: bảng thuộc tính và hộp cài đặt kẹp trong đó.
+        height: 0,
     });
     const axisWidth = () => pane().width - pane().rect.x - pane().rect.width;
     // Đáy khối chú giải khung giá (lớp phủ đặt ở đỉnh ô): bảng thuộc tính hình vẽ đặt dưới nó.
@@ -171,19 +175,33 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         top: `${(host?.offsetTop ?? 0) + pane().rect.y + pane().rect.height - PENCIL - 28}px`,
         left: `${pane().rect.x + 12}px`,
     });
-    // Bảng đặt phía ô trống hơn: hình ở nửa phải thì bảng sang trái, kẻo che hình đang sửa. Bảng
-    // nằm dưới khối chú giải khung giá, không che dòng chỉ báo.
-    const panelTop = () => {
-        const top = legendBottom() + 8;
-        // Chừa đáy ô như CSS (trục thời gian và thanh mốc), đo từ đỉnh mới của bảng.
-        return { top: `${top}px`, 'max-height': `calc(100% - ${top + PANEL_BOTTOM}px)` };
+    // Bảng nằm dưới khối chú giải khung giá, không che dòng chỉ báo, đáy ở `bottom` (toạ độ ô; mặc
+    // định chừa trục thời gian và thanh mốc như CSS). Dưới chú giải không đủ `PANEL_MIN` thì bảng
+    // kéo lên đè chú giải; ô thấp hơn cả thế thì bảng dài tới sát đáy ô. Không bao giờ cao 0.
+    const panelBox = (bottom = pane().height - PANEL_BOTTOM) => {
+        const below = legendBottom() + 8;
+        // Ô chưa đo: theo cách cũ, đo từ đỉnh mới của bảng.
+        if (pane().height <= 0)
+            return { top: `${below}px`, 'max-height': `calc(100% - ${below + PANEL_BOTTOM}px)` };
+        const top = bottom - below >= PANEL_MIN ? below : Math.max(8, bottom - PANEL_MIN);
+        const height = Math.max(bottom - top, Math.min(PANEL_MIN, pane().height - top - 8));
+        return { top: `${top}px`, 'max-height': `${height}px` };
     };
     const atRight = () => ({ right: `${axisWidth() + 8}px` });
+    // Bảng đặt phía ô trống hơn: hình ở nửa phải thì bảng sang trái, kẻo che hình đang sửa. Bên
+    // trái thì dừng trên khung con đầu tiên, kẻo che khối chú giải của nó; không đủ chỗ thì sang phải.
     const panelStyle = (id: string): JSX.CSSProperties => {
         const b = mounted()?.chart.drawings().bounds(id);
-        return b && b.x + b.width / 2 > (host?.clientWidth ?? 0) / 2
-            ? { ...panelTop(), left: '8px' }
-            : { ...panelTop(), ...atRight() };
+        if (!b || b.x + b.width / 2 <= (host?.clientWidth ?? 0) / 2)
+            return { ...panelBox(), ...atRight() };
+        const subTop = Math.min(
+            ...Object.entries(pane().rects).flatMap(([at, r]) => (at === 'main' ? [] : [r.y])),
+        );
+        if (subTop === Infinity) return { ...panelBox(), left: '8px' };
+        const bottom = Math.min(pane().height - PANEL_BOTTOM, subTop - 8);
+        return bottom - legendBottom() - 8 >= PANEL_MIN
+            ? { ...panelBox(bottom), left: '8px' }
+            : { ...panelBox(), ...atRight() };
     };
     const indicatorOf = (id: string) => props.slot.indicators.find((each) => each.id === id);
     // Hộp cài đặt chỉ báo của ô này: chỉ khi phiên bản còn trong ô. Phiên bản đi mất (gỡ ở chú
@@ -311,6 +329,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             setPane({
                 rect: c.chart.paneRect('main'),
                 width: host!.clientWidth,
+                height: section!.clientHeight,
                 rects: Object.fromEntries(rects),
             });
         };
@@ -554,7 +573,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                             latest={latestOf(target.id)}
                             onClose={() => props.settings!.set(null)}
                             variant={props.phone ? 'sheet' : 'panel'}
-                            style={{ ...panelTop(), ...atRight() }}
+                            style={{ ...panelBox(), ...atRight() }}
                             restoreFocus={() => focusBack(target.opener)}
                             t={tt}
                             locale={props.locale}
