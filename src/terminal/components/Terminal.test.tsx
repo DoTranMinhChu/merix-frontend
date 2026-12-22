@@ -64,7 +64,6 @@ vi.mock('../chartCell', async () => {
             const off = () => () => {};
             return {
                 chart: {
-                    bars: () => [],
                     paneRect: (id: string) =>
                         paneLayout.rects.find(([at]) => at === id)?.[1] ?? {
                             x: 0,
@@ -103,6 +102,7 @@ vi.mock('../chartCell', async () => {
                 onVisibleRange: off,
                 showLinkedCrosshair() {},
                 setVisibleTimeRange() {},
+                barIndexAt: () => -1,
                 onStatus(cb: (s: CellStatus) => void) {
                     listeners.add(cb);
                     cb({ kind: 'loading' });

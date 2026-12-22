@@ -3,7 +3,7 @@ import type { AxisLabelStyle } from './renderer/axis-labels.js';
 import type { CandleStyle } from './renderer/candlestick.js';
 import type { CrosshairStyle } from './renderer/crosshair.js';
 import type { GridStyle } from './renderer/grid.js';
-import type { LineStyle } from './renderer/line.js';
+import { DEFAULT_LINE_STYLE, type LineStyle } from './renderer/line.js';
 import type { VolumeStyle } from './renderer/volume.js';
 import { CHART_FONT } from './renderer/font.js';
 
@@ -60,7 +60,8 @@ const VOLUME: VolumeStyle = {
 
 const LINE: LineStyle = {
     color: ACCENT,
-    lineWidth: 2,
+    // Hộp thoại cài đặt chỉ báo đọc cùng hằng này để đánh dấu độ dày mặc định.
+    lineWidth: DEFAULT_LINE_STYLE.lineWidth,
     areaTopColor: 'rgba(61, 139, 253, 0.28)',
 };
 

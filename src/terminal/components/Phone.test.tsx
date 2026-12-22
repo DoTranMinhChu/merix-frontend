@@ -50,7 +50,6 @@ vi.mock('../chartCell', async () => {
             cells.push(cell);
             return {
                 chart: {
-                    bars: () => [],
                     paneRect: () => ({ x: 0, y: 0, width: 700, height: 400 }),
                     panes: () => [{ id: 'main', heightRatio: 1 }],
                     subscribeLayoutChange: () => () => {},
@@ -70,6 +69,7 @@ vi.mock('../chartCell', async () => {
                 onVisibleRange: off,
                 showLinkedCrosshair() {},
                 setVisibleTimeRange() {},
+                barIndexAt: () => -1,
                 onStatus(cb: (s: CellStatus) => void) {
                     listeners.add(cb);
                     return () => listeners.delete(cb);
