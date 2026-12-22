@@ -4,8 +4,8 @@
  * - viết lại bằng Solid; là hộp thoại không chặn trong ô như bảng thuộc tính hình vẽ (tiêu điểm
  *   vào hộp khi mở, về chỗ mở khi đóng, Esc hay × đóng và giữ thay đổi); dạng `sheet` ở đáy màn
  *   hình cho điện thoại;
- * - bỏ tên tự đặt, thang, số lẻ, kiểu vẽ và nguồn là chỉ báo khác; thêm nút Huỷ (trả bản chụp lúc
- *   mở) và Xong;
+ * - bỏ tên tự đặt, thang, số lẻ, kiểu vẽ và nguồn là chỉ báo khác; thêm nút Huỷ (trả tham số và kiểu
+ *   về lúc mở; ẩn, khung, chiều cao đổi ở chỗ khác thì giữ) và Xong;
  * - kiểu theo chỉ số đường và vùng tô; mức có nét và ô hiện; màu là `ColourField` dùng chung (PF11).
  *
  * Writes overrides, never a resolved copy, so an untouched field keeps
@@ -39,6 +39,7 @@ import {
     defaultLevels,
     definitionInputs,
     effectiveParams,
+    LEVEL_COLOR,
     levelTitle,
     resolveSample,
     shortLabel,
@@ -50,7 +51,12 @@ import { InputControl } from './InputControl';
 const WIDTHS = [1, 2, 3, 4];
 const DASHES = ['solid', 'dashed', 'dotted'] as const;
 const MAX_LEVELS = 20;
-const LEVEL_COLOR = '#64748B';
+/** Các trường hộp cài đặt sửa: Về mặc định xoá chúng, Huỷ trả chúng về lúc mở. */
+const FIELDS = ['params', 'plots', 'levels', 'fills'] as const;
+type Fields = Pick<IndicatorInstance, (typeof FIELDS)[number]>;
+/** Đủ bốn khoá, `undefined` khi thiếu: dùng làm bản vá thì trường thiếu được xoá. */
+const fieldsOf = (inst: Fields): IndicatorPatch =>
+    Object.fromEntries(FIELDS.map((key) => [key, inst[key]]));
 /** Ô giá trị mức: số thực trong miền kho đọc được. */
 const LEVEL_INPUT: InputDeclaration = {
     name: 'level',
@@ -64,9 +70,12 @@ const LEVEL_INPUT: InputDeclaration = {
 export interface IndicatorSettingsProps {
     instance: IndicatorInstance;
     onPatch(patch: IndicatorPatch): void;
-    /** Thay cả phiên bản (nút Huỷ trả bản chụp lúc mở). */
-    onReplace(inst: IndicatorInstance): void;
     onClose(): void;
+    /**
+     * Giá trị chỉ báo (không thì giá) đang đọc trên ô: mức đầu tiên thêm vào bắt đầu ở đó, trong
+     * khoảng giá đang xem, thay vì 0 ép trục của chỉ báo vẽ trên khung giá.
+     */
+    latest?: number;
     /** `sheet`: tấm ở đáy màn hình cho điện thoại; cùng nội dung, cùng hộp thoại. */
     variant: 'panel' | 'sheet';
     /** Chỗ đặt hộp trong ô (dạng `panel`). */
@@ -81,8 +90,11 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
     const t = (...args: Parameters<TerminalT>) => props.t(...args);
     const ids = createUniqueId();
     const [tab, setTab] = createSignal<'inputs' | 'style'>('inputs');
-    // Bản chụp giá trị lúc mở cho nút Huỷ: store sửa đối tượng tại chỗ, không giữ tham chiếu.
-    const opened = JSON.parse(JSON.stringify(props.instance)) as IndicatorInstance;
+    // Về mặc định dựng lại các ô: chữ bị từ chối còn trong ô số không ở lại khi giá trị không đổi.
+    const [generation, setGeneration] = createSignal(1);
+    // Bản chụp giá trị lúc mở cho nút Huỷ: store sửa đối tượng tại chỗ, không giữ tham chiếu. Chỉ
+    // các trường của hộp: ẩn, khung, chiều cao đổi ở chỗ khác trong lúc hộp mở thì giữ nguyên.
+    const opened = fieldsOf(JSON.parse(JSON.stringify(fieldsOf(props.instance))) as Fields);
     const inst = () => props.instance;
     const def = () => builtinById(inst().defId)!;
     // VPVR trên nến ngày: tuỳ chọn bỏ phiên ATO/ATC không có nghĩa, luôn tắt (ràng buộc chung).
@@ -90,8 +102,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
         definitionInputs(inst().defId).filter(
             (input) => !(def().volumeProfile === true && input.name === 'excludeAuction'),
         );
-    const changed = () =>
-        (['params', 'plots', 'levels', 'fills'] as const).some((key) => inst()[key] !== undefined);
+    const changed = () => FIELDS.some((key) => inst()[key] !== undefined);
 
     let el: HTMLDivElement | undefined;
     const opener = document.activeElement as HTMLElement | null;
@@ -187,34 +198,39 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
                 id={`${ids}-panel`}
                 aria-labelledby={`${ids}-${tab()}-tab`}
             >
-                <Show
-                    when={tab() === 'inputs'}
-                    fallback={
-                        <StyleTab
-                            instance={inst()}
-                            onPatch={props.onPatch}
-                            t={t}
-                            locale={props.locale}
-                        />
-                    }
-                >
-                    <For each={inputs()}>
-                        {(input) => (
-                            <InputControl
-                                input={input}
-                                value={effectiveParams(inst())[input.name] ?? ''}
-                                onValue={(value) => setParam(input, value)}
-                                t={t}
-                                locale={props.locale}
-                            />
-                        )}
-                    </For>
-                    <Show when={inputs().length === 0}>
-                        <p class="props-label">{t('settings.noInputs')}</p>
-                    </Show>
-                    <Show when={def().volumeProfile === true}>
-                        <p class="props-label">{t('indicators.vpvrNote')}</p>
-                    </Show>
+                <Show when={generation()} keyed>
+                    {(_generation) => (
+                        <Show
+                            when={tab() === 'inputs'}
+                            fallback={
+                                <StyleTab
+                                    instance={inst()}
+                                    onPatch={props.onPatch}
+                                    latest={props.latest}
+                                    t={t}
+                                    locale={props.locale}
+                                />
+                            }
+                        >
+                            <For each={inputs()}>
+                                {(input) => (
+                                    <InputControl
+                                        input={input}
+                                        value={effectiveParams(inst())[input.name] ?? ''}
+                                        onValue={(value) => setParam(input, value)}
+                                        t={t}
+                                        locale={props.locale}
+                                    />
+                                )}
+                            </For>
+                            <Show when={inputs().length === 0}>
+                                <p class="props-label">{t('settings.noInputs')}</p>
+                            </Show>
+                            <Show when={def().volumeProfile === true}>
+                                <p class="props-label">{t('indicators.vpvrNote')}</p>
+                            </Show>
+                        </Show>
+                    )}
                 </Show>
             </div>
 
@@ -223,14 +239,15 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
                     type="button"
                     class="props-text-button"
                     disabled={!changed()}
-                    onClick={() =>
+                    onClick={() => {
                         props.onPatch({
                             params: undefined,
                             plots: undefined,
                             levels: undefined,
                             fills: undefined,
-                        })
-                    }
+                        });
+                        setGeneration((n) => n + 1);
+                    }}
                 >
                     {t('settings.reset')}
                 </button>
@@ -238,7 +255,9 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
                     type="button"
                     class="props-text-button"
                     onClick={() => {
-                        props.onReplace(opened);
+                        // Không sửa gì thì không ghi gì: kho chỉ được ghi khi người dùng đổi.
+                        if (JSON.stringify(fieldsOf(inst())) !== JSON.stringify(opened))
+                            props.onPatch(opened);
                         props.onClose();
                     }}
                 >
@@ -260,11 +279,17 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
 function StyleTab(props: {
     instance: IndicatorInstance;
     onPatch(patch: IndicatorPatch): void;
+    latest: number | undefined;
     t: TerminalT;
     locale: Locale;
 }): JSX.Element {
     const t = (...args: Parameters<TerminalT>) => props.t(...args);
     const inst = () => props.instance;
+    // Mức mới: cạnh mức cuối nếu có, không thì ở giá trị đang đọc (bốn chữ số có nghĩa), để mức
+    // hiện ngay trong khoảng đang xem.
+    const newLevel = () =>
+        levels().at(-1)?.value ??
+        (props.latest === undefined ? 0 : Number(props.latest.toPrecision(4)));
     // Kiểu đang áp trên nến giả: màu của công thức khi người dùng chưa đổi.
     const sample = createMemo(() => resolveSample(inst()));
     const patchPlot = (i: number, patch: PlotStyle) =>
@@ -277,7 +302,7 @@ function StyleTab(props: {
     const patchLevel = (i: number, patch: Partial<LevelStyle>) =>
         setLevels(levels().map((level, at) => (at === i ? { ...level, ...patch } : level)));
     const levelName = (level: LevelStyle, i: number) =>
-        levelTitle(inst(), i, level.value) || formatNumber(level.value, props.locale);
+        levelTitle(inst(), i) || formatNumber(level.value, props.locale);
 
     return (
         <>
@@ -402,17 +427,11 @@ function StyleTab(props: {
                     </fieldset>
                 )}
             </Index>
-            {/* shortcut: mức mới bắt đầu ở giá trị mức cuối (hay 0); chỉ báo trên khung giá chưa có mức thì 0 ép trục giá tới khi sửa. Nâng cấp: lấy giá trị mới nhất của đường đầu từ bản đọc của ô. */}
             <button
                 type="button"
                 class="props-text-button"
                 disabled={levels().length >= MAX_LEVELS}
-                onClick={() =>
-                    setLevels([
-                        ...levels(),
-                        { value: levels().at(-1)?.value ?? 0, color: LEVEL_COLOR },
-                    ])
-                }
+                onClick={() => setLevels([...levels(), { value: newLevel(), color: LEVEL_COLOR }])}
             >
                 {t('settings.addLevel')}
             </button>

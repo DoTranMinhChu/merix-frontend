@@ -202,6 +202,17 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         () => props.phone !== undefined && settingsHere() !== null,
         () => props.settings!.set(null),
     );
+    // Bấm lại bánh răng của hộp đang mở: giữ hộp (và bản chụp cho nút Huỷ), không dựng lại.
+    const openSettings = (id: string, opener: HTMLElement) => {
+        const current = props.settings!.target();
+        if (current?.slot === props.index && current.id === id) return;
+        props.settings!.set({ slot: props.index, id, opener });
+    };
+    // Giá trị chỉ báo đang đọc trên ô, không có thì giá đóng cửa: chỗ đặt mức đầu tiên.
+    const latestOf = (id: string) =>
+        readout()
+            .indicators.find((row) => row.id === id)
+            ?.values.find((each) => each.value !== null)?.value ?? readout().bar?.close;
 
     onMount(() => {
         const c = mountChartCell(host!, { state: prev, locale: props.locale, drawingId, groupId });
@@ -506,14 +517,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                             onPatch={(patch) =>
                                 props.actions.updateIndicator(props.index, target.id, patch)
                             }
-                            onReplace={(inst) =>
-                                props.actions.setIndicators(
-                                    props.index,
-                                    props.slot.indicators.map((each) =>
-                                        each.id === inst.id ? inst : each,
-                                    ),
-                                )
-                            }
+                            latest={latestOf(target.id)}
                             onClose={() => props.settings!.set(null)}
                             variant={props.phone ? 'sheet' : 'panel'}
                             style={{ ...panelTop(), ...atRight() }}
@@ -563,11 +567,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                             () => props.slot.indicators,
                         );
                     }}
-                    onSettings={
-                        props.settings
-                            ? (id, opener) => props.settings!.set({ slot: props.index, id, opener })
-                            : undefined
-                    }
+                    onSettings={props.settings ? openSettings : undefined}
                     onMove={(id, delta) => props.actions.moveIndicator(props.index, id, delta)}
                     onPlace={(id, where) => {
                         const inst = indicatorOf(id);

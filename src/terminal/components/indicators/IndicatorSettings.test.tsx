@@ -17,11 +17,10 @@ const t = terminalT('vi');
 afterEach(cleanup);
 
 /** Hộp cài đặt trên một phiên bản giữ trong signal, mỗi lần sửa đi qua `patchInstance` như store. */
-function open(defId: BuiltinId, rest: Partial<IndicatorInstance> = {}) {
+function open(defId: BuiltinId, rest: Partial<IndicatorInstance> = {}, latest?: number) {
     const [inst, setInst] = createSignal<IndicatorInstance>({ id: `${defId}:t`, defId, ...rest });
     const [shown, setShown] = createSignal(true);
     const onPatch = vi.fn((patch: IndicatorPatch) => setInst((i) => patchInstance(i, patch)));
-    const onReplace = vi.fn((next: IndicatorInstance) => setInst(next));
     const onClose = vi.fn(() => setShown(false));
     const restoreFocus = vi.fn();
     render(() => (
@@ -29,9 +28,9 @@ function open(defId: BuiltinId, rest: Partial<IndicatorInstance> = {}) {
             <IndicatorSettings
                 instance={inst()}
                 onPatch={onPatch}
-                onReplace={onReplace}
                 onClose={onClose}
                 variant="panel"
+                latest={latest}
                 restoreFocus={restoreFocus}
                 t={t}
                 locale="vi"
@@ -43,8 +42,16 @@ function open(defId: BuiltinId, rest: Partial<IndicatorInstance> = {}) {
         fireEvent.click(within(dialog).getByRole('tab', { name: t('settings.styleTab') }));
         return within(screen.getByRole('tabpanel'));
     };
-    return { inst, onPatch, onReplace, onClose, restoreFocus, dialog, styleTab };
+    /** Đổi ở chỗ khác trong lúc hộp mở (chú giải ẩn, chuyển khung, kéo thanh chia). */
+    const outside = (patch: IndicatorPatch) => setInst((i) => patchInstance(i, patch));
+    return { inst, onPatch, onClose, restoreFocus, dialog, styleTab, outside };
 }
+
+/** Tên các nhóm mức đang hiện, theo thứ tự. */
+const levelGroups = (dialog: HTMLElement) =>
+    [...dialog.querySelectorAll('fieldset')]
+        .filter((set) => set.querySelector('[aria-label^="Xoá mức"]'))
+        .map((set) => set.querySelector('legend')!.textContent);
 
 /** Gõ vào ô rồi rời ô: sự kiện `change` như trình duyệt. */
 const enter = (field: HTMLElement, text: string) => {
@@ -172,26 +179,98 @@ describe('IndicatorSettings', () => {
         fireEvent.change(dash);
         fireEvent.click(oversold.getByRole('checkbox', { name: 'Hiện Oversold' }));
         expect(inst().levels![2]).toEqual({ value: 30, color: '#64748B', hidden: true });
-        // Sửa màu, nét hay ẩn vẫn giữ tiêu đề; đổi giá trị thì thôi.
-        expect(panel.getByRole('group', { name: 'Oversold' })).toBeTruthy();
-        expect(panel.queryByRole('group', { name: 'Overbought' })).toBeNull();
+        // Vẫn ba mức: tiêu đề theo chỉ số, kể cả mức vừa đổi giá trị (70 → 75).
+        expect(levelGroups(screen.getByRole('tabpanel'))).toEqual([
+            'Overbought',
+            'Middle',
+            'Oversold',
+        ]);
 
-        fireEvent.click(panel.getByRole('button', { name: 'Xóa mức 50' }));
+        // Bỏ một mức: theo giá trị, không khớp mức nào thì là con số.
+        fireEvent.click(panel.getByRole('button', { name: 'Xoá mức 50' }));
         expect(inst().levels!.map((level) => level.value)).toEqual([75, 30]);
-        fireEvent.click(panel.getByRole('button', { name: t('settings.addLevel') }));
-        expect(inst().levels!.map((level) => level.value)).toEqual([75, 30, 30]);
-        expect(panel.getByLabelText<HTMLInputElement>('Giá trị mức 3').value).toBe('30');
+        expect(levelGroups(screen.getByRole('tabpanel'))).toEqual(['75', 'Oversold']);
     });
 
-    it('cancel restores the snapshot', () => {
-        const { inst, onReplace, onClose, dialog } = open('sma', { hidden: true });
+    it('an added level is titled by value and starts beside the last one', () => {
+        const { inst, styleTab } = open('rsi');
+        const panel = styleTab();
+        fireEvent.click(panel.getByRole('button', { name: t('settings.addLevel') }));
+        expect(inst().levels!.map((level) => level.value)).toEqual([70, 50, 30, 30]);
+        expect(panel.getByLabelText<HTMLInputElement>('Giá trị mức 4').value).toBe('30');
+        expect(levelGroups(screen.getByRole('tabpanel'))).toEqual([
+            'Overbought',
+            'Middle',
+            'Oversold',
+            'Oversold',
+        ]);
+    });
+
+    it('the first level of an overlay starts at the value on the chart, not at 0', () => {
+        const sma = open('sma', {}, 1234.567);
+        fireEvent.click(sma.styleTab().getByRole('button', { name: t('settings.addLevel') }));
+        expect(sma.inst().levels).toEqual([{ value: 1235, color: '#64748B' }]);
+        cleanup();
+        // Ô chưa có số đọc (chưa có nến): 0.
+        const empty = open('sma');
+        fireEvent.click(empty.styleTab().getByRole('button', { name: t('settings.addLevel') }));
+        expect(empty.inst().levels).toEqual([{ value: 0, color: '#64748B' }]);
+    });
+
+    it('cancel restores what the dialog edits and keeps changes made elsewhere', () => {
+        const { inst, onPatch, onClose, dialog, outside } = open('sma', {
+            hidden: true,
+            plots: { '0': { width: 2 } },
+        });
         enter(within(dialog).getByLabelText('Độ dài'), '50');
         expect(inst().params).toEqual({ length: 50 });
+        // Trong lúc hộp mở: chú giải hiện lại, chuyển khung, kéo thanh chia.
+        outside({ hidden: undefined, pane: 'own', height: 0.3 });
         fireEvent.click(within(dialog).getByRole('button', { name: t('settings.cancel') }));
-        expect(onReplace).toHaveBeenCalledWith({ id: 'sma:t', defId: 'sma', hidden: true });
-        expect(inst()).toEqual({ id: 'sma:t', defId: 'sma', hidden: true });
+        expect(onPatch).toHaveBeenLastCalledWith({
+            params: undefined,
+            plots: { '0': { width: 2 } },
+            levels: undefined,
+            fills: undefined,
+        });
+        expect(inst()).toEqual({
+            id: 'sma:t',
+            defId: 'sma',
+            pane: 'own',
+            height: 0.3,
+            plots: { '0': { width: 2 } },
+        });
         expect(onClose).toHaveBeenCalledTimes(1);
         expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('cancel with no edits writes nothing', () => {
+        const { onPatch, onClose, dialog } = open('rsi', { levels: [{ value: 80 }] });
+        fireEvent.click(within(dialog).getByRole('button', { name: t('settings.cancel') }));
+        expect(onPatch).not.toHaveBeenCalled();
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('reset clears a refused draft even when the value does not change', () => {
+        const { dialog, styleTab } = open('sma', { plots: { '0': { width: 3 } } });
+        const length = () => within(dialog).getByLabelText<HTMLInputElement>('Độ dài');
+        enter(length(), '0');
+        expect(within(dialog).getByRole('alert')).toBeTruthy();
+        fireEvent.click(within(dialog).getByRole('button', { name: t('settings.reset') }));
+        expect(within(dialog).queryByRole('alert')).toBeNull();
+        expect(length().value).toBe('20');
+        expect(length().getAttribute('aria-invalid')).toBe('false');
+
+        // Thẻ đang mở được giữ qua lần dựng lại.
+        const panel = styleTab();
+        fireEvent.click(
+            within(panel.getByRole('group', { name: 'Màu SMA' })).getByRole('button', {
+                name: t('colour.red'),
+            }),
+        );
+        fireEvent.click(within(dialog).getByRole('button', { name: t('settings.reset') }));
+        const style = within(dialog).getByRole('tab', { name: t('settings.styleTab') });
+        expect(style.getAttribute('aria-selected')).toBe('true');
     });
 
     it('reset clears the overrides and is disabled when nothing changed', () => {

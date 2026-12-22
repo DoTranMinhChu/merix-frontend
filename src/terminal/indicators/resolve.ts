@@ -64,7 +64,8 @@ export interface Resolved {
 
 /** Màu dự phòng khi công thức không nêu màu (màu nhấn của MERIX). */
 const FALLBACK_COLOR = '#3d8bfd';
-const LEVEL_COLOR = '#64748B';
+/** Màu mức khi công thức hay người dùng không nêu; hộp cài đặt cũng dùng cho mức mới. */
+export const LEVEL_COLOR = '#64748B';
 const FILL_OPACITY = 0.15;
 /** Trường nến mà một input `source` được phép chọn. */
 const BAR_FIELDS: ReadonlySet<unknown> = new Set(['open', 'high', 'low', 'close', 'volume']);
@@ -151,24 +152,33 @@ const drawn = (out: RunOutcome) =>
     });
 
 /**
- * Tiêu đề của mức đã lưu thứ `i`: của mức công thức cùng chỗ khi giá trị còn khớp, không thì `''`.
- * Đổi màu, nét hay ẩn giữ tiêu đề; đổi giá trị, hay bỏ một mức phía trước, thì không còn đoán được.
+ * Tiêu đề của mức đã lưu thứ `i`. Danh sách còn đúng số mức của công thức thì theo chỉ số (RSI
+ * 70 → 80 vẫn là "Overbought"); đã thêm hay bỏ mức thì chỉ số lệch, nên theo giá trị, không khớp
+ * mức nào thì `''` (hộp cài đặt hiện con số).
  */
-const titleAt = (formula: RunOutcome['levels'], i: number, value: number) =>
-    formula[i]?.level === value ? formula[i].title : '';
+function titleAt(formula: RunOutcome['levels'], stored: readonly LevelStyle[], i: number): string {
+    if (stored.length === formula.length) return formula[i]?.title ?? '';
+    return formula.find((level) => level.level === stored[i]?.value)?.title ?? '';
+}
 
 // Runtime công thức đã coi mọi giá trị không hữu hạn là thiếu; đây chỉ là chốt chặn cuối (PF4).
 const gaps = (values: readonly (number | null)[]) =>
     values.map((v) => (v !== null && Number.isFinite(v) ? v : null));
 
-export function resolveInstance(inst: IndicatorInstance, bars: readonly Bar[]): Resolved {
-    const def = builtinById(inst.defId);
-    // Khối lượng và VPVR do engine vẽ thẳng từ nến.
-    if (def === undefined || def.source === null || def.volumeProfile === true) return EMPTY;
-    const out = runOf(inst, bars);
-    if (out === null) return { ...EMPTY, error: true };
+/** Khối lượng và VPVR do engine vẽ thẳng từ nến: không có gì để chạy hay áp kiểu. */
+function engineDrawn(defId: BuiltinId): boolean {
+    const def = builtinById(defId);
+    return def === undefined || def.source === null || def.volumeProfile === true;
+}
 
-    // Áp kiểu theo `withStyle` của BI: màu người chọn là màu cả đường, thay màu theo nến.
+export function resolveInstance(inst: IndicatorInstance, bars: readonly Bar[]): Resolved {
+    if (engineDrawn(inst.defId)) return EMPTY;
+    const out = runOf(inst, bars);
+    return out === null ? { ...EMPTY, error: true } : styled(inst, out);
+}
+
+/** Áp kiểu theo `withStyle` của BI: màu người chọn là màu cả đường, thay màu theo nến. */
+function styled(inst: IndicatorInstance, out: RunOutcome): Resolved {
     const plots = drawn(out).map(({ plot, shape }, i): ResolvedPlot => {
         const style = inst.plots?.[String(i)];
         return {
@@ -190,12 +200,12 @@ export function resolveInstance(inst: IndicatorInstance, bars: readonly Bar[]): 
                   color: level.style.color ?? LEVEL_COLOR,
                   dash: level.style.lineStyle ?? 'solid',
               }))
-            : inst.levels.flatMap((level, i): ResolvedLevel[] =>
+            : inst.levels.flatMap((level, i, stored): ResolvedLevel[] =>
                   level.hidden === true
                       ? []
                       : [
                             {
-                                title: titleAt(out.levels, i, level.value),
+                                title: titleAt(out.levels, stored, i),
                                 value: level.value,
                                 color: level.color ?? LEVEL_COLOR,
                                 dash: level.dash ?? 'solid',
@@ -241,22 +251,26 @@ const SAMPLE: readonly Bar[] = [
 
 interface Sample {
     readonly key: string;
-    readonly titles: readonly string[];
+    /** `null`: engine tự vẽ (Khối lượng, VPVR), hay công thức lỗi. */
+    readonly out: RunOutcome | null;
+    /** Mức của công thức ở dạng lưu. */
     readonly levels: readonly LevelStyle[];
-    readonly formulaLevels: RunOutcome['levels'];
 }
 
-/** Chỉ giữ lần chạy gần nhất mỗi `defId`: hộp cài đặt hỏi lại cùng phiên bản nhiều lần. */
+/**
+ * Một lần chạy trên nến giả mỗi `defId`, giữ lần gần nhất theo tham số: hộp cài đặt hỏi lại cùng
+ * phiên bản mỗi lần sửa kiểu, còn kiểu thì áp lại trên kết quả đã giữ.
+ */
 const samples = new Map<BuiltinId, Sample>();
 
 function sampleOf(inst: IndicatorInstance): Sample {
     const key = JSON.stringify(effectiveParams(inst));
     const cached = samples.get(inst.defId);
     if (cached?.key === key) return cached;
-    const out = builtinById(inst.defId)?.volumeProfile === true ? null : runOf(inst, SAMPLE);
+    const out = engineDrawn(inst.defId) ? null : runOf(inst, SAMPLE);
     const sample: Sample = {
         key,
-        titles: out === null ? [] : drawn(out).map(({ plot }) => plot.title),
+        out,
         levels: (out?.levels ?? []).map(({ level, style }): LevelStyle => ({
             value: level,
             ...(style.color === null ? {} : { color: style.color }),
@@ -264,28 +278,24 @@ function sampleOf(inst: IndicatorInstance): Sample {
                 ? { dash: style.lineStyle }
                 : {}),
         })),
-        formulaLevels: out?.levels ?? [],
     };
     samples.set(inst.defId, sample);
     return sample;
 }
 
-/** Tiêu đề của mức thứ `index` trong hộp cài đặt, theo cùng luật với `resolveInstance`. */
-export function levelTitle(inst: IndicatorInstance, index: number, value: number): string {
-    return titleAt(sampleOf(inst).formulaLevels, index, value);
-}
-
-/** Kiểu đang áp (màu, độ dày, vùng tô) trên nến giả: hộp cài đặt hiện mà không cần nến thật. */
+/** Kiểu đang áp (đường, màu, độ dày, vùng tô) trên nến giả: hộp cài đặt hiện mà không cần nến thật. */
 export function resolveSample(inst: IndicatorInstance): Resolved {
-    return resolveInstance(inst, SAMPLE);
-}
-
-/** Tiêu đề các đường theo đúng chỉ số khoá `plots`, cho thẻ kiểu của hộp cài đặt. */
-export function plotTitles(inst: IndicatorInstance): readonly string[] {
-    return sampleOf(inst).titles;
+    const { out } = sampleOf(inst);
+    return out === null ? EMPTY : styled(inst, out);
 }
 
 /** Mức của công thức ở dạng lưu, để hộp cài đặt mở danh sách mức khi người dùng chưa đổi. */
 export function defaultLevels(inst: IndicatorInstance): readonly LevelStyle[] {
     return sampleOf(inst).levels;
+}
+
+/** Tiêu đề của mức thứ `index` trong hộp cài đặt, theo cùng luật với `resolveInstance`. */
+export function levelTitle(inst: IndicatorInstance, index: number): string {
+    const sample = sampleOf(inst);
+    return titleAt(sample.out?.levels ?? [], inst.levels ?? sample.levels, index);
 }

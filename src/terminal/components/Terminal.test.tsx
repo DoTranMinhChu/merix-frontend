@@ -37,10 +37,15 @@ vi.mock('./indicators/IndicatorBrowser', async (importOriginal) => {
     return importOriginal();
 });
 
+const legendRows = vi.hoisted(() => ({ on: false }));
+
 vi.mock('../chartCell', async () => {
     const { fakeDrawings } = await import('../drawings/fakeDrawings');
     return {
-        mountChartCell: (el: HTMLElement, opts: { state: { symbol: string } }) => {
+        mountChartCell: (
+            el: HTMLElement,
+            opts: { state: { symbol: string; indicators: { id: string }[] } },
+        ) => {
             const listeners = new Set<(s: CellStatus) => void>();
             const drawings = fakeDrawings();
             const cell: FakeCell = {
@@ -66,7 +71,20 @@ vi.mock('../chartCell', async () => {
                 },
                 setState: cell.setState,
                 destroy: cell.destroy,
-                readout: () => ({ bar: null, prevClose: null, indicators: [] }),
+                // Dòng chú giải (và bánh răng) cho chỉ báo lúc gắn, chỉ khi ca cần.
+                readout: () => ({
+                    bar: null,
+                    prevClose: null,
+                    indicators: legendRows.on
+                        ? opts.state.indicators.map(({ id }) => ({
+                              id,
+                              paneId: 'main',
+                              values: [{ color: '#fff', value: 1 }],
+                              hidden: false,
+                              error: false,
+                          }))
+                        : [],
+                }),
                 layer: { onHeights: off },
                 onCrosshair: off,
                 onVisibleRange: off,
@@ -114,6 +132,7 @@ afterEach(() => {
     // Ca hỏng giữa chừng không để cờ lại cho ca sau.
     panelLoads.fail = false;
     panelLoads.count = 0;
+    legendRows.on = false;
 });
 
 describe('Terminal', () => {
@@ -400,6 +419,30 @@ describe('Terminal drawing', () => {
         // Không có chỗ mở nào có tiêu điểm: tiêu điểm về biểu đồ của ô.
         await Promise.resolve();
         expect(document.activeElement).toBe(cells[0]!.host);
+    });
+
+    it('indicator settings and the properties panel never stack', async () => {
+        legendRows.on = true;
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const d = cells[0]!.drawings;
+        d.edit(line('d-1'));
+        d.drawingAt = () => 'd-1';
+        const settingsName = 'Trung bình trượt giản đơn SMA 20';
+        fireEvent.dblClick(cells[0]!.host);
+        await screen.findByRole('dialog');
+
+        // Mở hộp cài đặt: bảng thuộc tính đóng.
+        fireEvent.click(screen.getByRole('button', { name: 'Cài đặt SMA 20' }));
+        const settings = await screen.findByRole('dialog', { name: settingsName });
+        expect(screen.getAllByRole('dialog')).toEqual([settings]);
+
+        // Mở bảng thuộc tính: hộp cài đặt đóng.
+        fireEvent.dblClick(cells[0]!.host);
+        await vi.waitFor(() => {
+            expect(screen.queryByRole('dialog', { name: settingsName })).toBeNull();
+            expect(screen.getAllByRole('dialog')).toHaveLength(1);
+        });
     });
 
     it('the properties panel sits below the legend and still ends inside the cell', async () => {

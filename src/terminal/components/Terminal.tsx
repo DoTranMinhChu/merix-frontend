@@ -11,7 +11,7 @@
  * Trình duyệt chỉ báo (luôn nạp chậm) mở thành hộp thoại cho ô đang chọn, từ nút "Chỉ báo" của thanh
  * trên hay Alt+I.
  */
-import { createSignal, lazy, onCleanup, Show, type JSX } from 'solid-js';
+import { createEffect, createSignal, lazy, on, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { fetchAdjustments } from '../data/merixBars';
 import { createDrawingDocs } from '../drawings/docs';
@@ -85,8 +85,25 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         browserOpener?.focus();
     };
     // Hộp cài đặt chỉ báo đang mở (ô, phiên bản, nút đã mở): chú giải và cây đối tượng cùng đặt (PF6).
+    // Hộp này và bảng thuộc tính hình vẽ cùng chỗ trong ô (cùng tấm đáy trên điện thoại): mở cái
+    // này thì đóng cái kia, không bao giờ chồng lên nhau.
     const [settingsTarget, setSettingsTarget] = createSignal<SettingsTarget | null>(null);
-    const settings = { target: settingsTarget, set: setSettingsTarget };
+    const settings = {
+        target: settingsTarget,
+        set: (next: SettingsTarget | null) => {
+            if (next !== null) drawing.actions.openProperties(null);
+            setSettingsTarget(next);
+        },
+    };
+    createEffect(
+        on(
+            () => drawing.view.propertiesId,
+            (id) => {
+                if (id !== null) setSettingsTarget(null);
+            },
+            { defer: true },
+        ),
+    );
     // Phím tắt vẽ và Alt+I cho cả trang; ô nhập chữ và bộ gõ giữ phím của chúng (`drawings/keys`).
     const onKey = (e: KeyboardEvent) => {
         // Hộp chỉ báo là hộp modal: phím tắt không tới biểu đồ khuất sau nền tối.

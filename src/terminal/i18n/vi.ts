@@ -93,6 +93,7 @@ export const vi = {
 
     // Hộp cài đặt chỉ báo: khoá và chữ BI; `settings.cancel`, `settings.done`, `settings.noInputs`,
     // `indicators.vpvrNote` là của MERIX. Màu, độ dày, nét, độ mờ dùng lại `style.*` của 1c.
+    // `settings.removeLevel` viết "Xoá" như cả catalog, không theo "Xóa" của BI.
     'settings.inputsTab': 'Tham số',
     'settings.styleTab': 'Kiểu',
     'settings.reset': 'Về mặc định',
@@ -110,7 +111,7 @@ export const vi = {
     'settings.levels': 'Các mức',
     'settings.levelValue': 'Giá trị mức {index}',
     'settings.addLevel': 'Thêm mức',
-    'settings.removeLevel': 'Xóa mức {value}',
+    'settings.removeLevel': 'Xoá mức {value}',
     'settings.fills': 'Vùng tô',
     'input.errorNumber': 'Nhập một số',
     'input.errorInteger': 'Nhập một số nguyên',

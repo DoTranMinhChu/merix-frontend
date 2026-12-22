@@ -83,7 +83,11 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function grid(sync: Partial<Record<SyncAxis, boolean>> = {}, storage: Storage | null = null) {
+function grid(
+    sync: Partial<Record<SyncAxis, boolean>> = {},
+    storage: Storage | null = null,
+    phone = false,
+) {
     const store = createRoot(() =>
         createWorkspaceStore({
             initial: {
@@ -102,12 +106,40 @@ function grid(sync: Partial<Record<SyncAxis, boolean>> = {}, storage: Storage | 
             ws={store.ws}
             actions={store.actions}
             link={new ChartLink()}
-            mode={() => 'desktop'}
+            mode={() => (phone ? 'phone' : 'desktop')}
             locale="vi"
             settings={{ target: settings, set: setSettings }}
+            phone={phone ? { paletteOpen: () => false, openPalette() {} } : undefined}
         />
     ));
     return { ...store, settings };
+}
+
+/** Chú giải của ô `slot` (engine giả thứ `cell`) có dòng cho mọi chỉ báo, rồi bấm bánh răng SMA. */
+async function openSettings(store: ReturnType<typeof grid>, slot: number, cell = slot) {
+    cells[cell]!.readout.mockImplementation(() => ({
+        bar: null,
+        prevClose: null,
+        indicators: store.ws.slots[slot]!.indicators.map((each) => ({
+            id: each.id,
+            paneId: 'main',
+            values: [{ color: '#fff', value: 1 }],
+            hidden: each.hidden === true,
+            error: false,
+        })),
+    }));
+    cells[cell]!.status();
+    const host = document.querySelector<HTMLElement>(`[data-slot="${slot}"]`)!;
+    // Điện thoại mở chú giải ở dạng thu gọn.
+    const expand = host.querySelector<HTMLElement>('.legend-toggle[aria-expanded="false"]');
+    if (expand) fireEvent.click(expand);
+    const gear = within(host).getByRole('button', { name: 'Cài đặt SMA 20' });
+    gear.focus();
+    fireEvent.click(gear);
+    const dialog = await within(host).findByRole('dialog', {
+        name: 'Trung bình trượt giản đơn SMA 20',
+    });
+    return { host, gear, dialog };
 }
 
 const T = Date.UTC(2026, 11, 17, 17);
@@ -235,26 +267,8 @@ describe('ChartGrid sync', () => {
         const store = grid();
         const sma = () => store.ws.slots[0]!.indicators.find((each) => each.defId === 'sma');
         const id = sma()!.id;
-        cells[0]!.readout.mockImplementation(() => ({
-            bar: null,
-            prevClose: null,
-            indicators: store.ws.slots[0]!.indicators.map((each) => ({
-                id: each.id,
-                paneId: 'main',
-                values: [{ color: '#fff', value: 1 }],
-                hidden: false,
-                error: false,
-            })),
-        }));
-        cells[0]!.status();
         expect(settingsLoads.count).toBe(0);
-        const cell = document.querySelector<HTMLElement>('[data-slot="0"]')!;
-        const gear = within(cell).getByRole('button', { name: 'Cài đặt SMA 20' });
-        gear.focus();
-        fireEvent.click(gear);
-        const dialog = await within(cell).findByRole('dialog', {
-            name: 'Trung bình trượt giản đơn SMA 20',
-        });
+        const { host: cell, gear, dialog } = await openSettings(store, 0);
         expect(settingsLoads.count).toBe(1);
         expect(store.settings()).toEqual({ slot: 0, id, opener: gear });
 
@@ -266,6 +280,7 @@ describe('ChartGrid sync', () => {
         expect(sma()!.params).toEqual({ length: 50 });
 
         // Đóng thì tiêu điểm về bánh răng; mở lại không nạp module lần nữa.
+        expect(within(cell).getByRole('dialog')).toBe(dialog);
         fireEvent.keyDown(dialog, { key: 'Escape' });
         expect(store.settings()).toBeNull();
         await Promise.resolve();
@@ -278,6 +293,60 @@ describe('ChartGrid sync', () => {
         store.actions.removeIndicator(0, id);
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(store.settings()).toBeNull();
+    });
+
+    it('settings cancel through the cell keeps the legend hide and the first snapshot', async () => {
+        const setItem = vi.fn();
+        const store = grid({}, { getItem: () => null, setItem } as unknown as Storage);
+        const sma = () => store.ws.slots[0]!.indicators.find((each) => each.defId === 'sma')!;
+        const { host, gear, dialog } = await openSettings(store, 0);
+        // Huỷ khi chưa sửa gì: không ghi kho.
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Huỷ' }));
+        expect(setItem).not.toHaveBeenCalled();
+
+        fireEvent.click(gear);
+        const again = await within(host).findByRole('dialog');
+        fireEvent.change(
+            Object.assign(within(again).getByLabelText<HTMLInputElement>('Độ dài'), {
+                value: '50',
+            }),
+        );
+        // Bấm lại bánh răng: cùng hộp, bản chụp lúc mở đầu tiên còn nguyên.
+        fireEvent.click(gear);
+        expect(within(host).getByRole('dialog')).toBe(again);
+        fireEvent.change(
+            Object.assign(within(again).getByLabelText<HTMLInputElement>('Độ dài'), {
+                value: '60',
+            }),
+        );
+        // Ẩn ở chú giải trong lúc hộp mở: Huỷ không hoàn tác việc đó.
+        fireEvent.click(within(host).getByRole('button', { name: 'Ẩn SMA 60' }));
+        fireEvent.click(within(again).getByRole('button', { name: 'Huỷ' }));
+        expect('params' in sma()).toBe(false);
+        expect(sma().hidden).toBe(true);
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('settings on the phone are a sheet that Back closes', async () => {
+        const store = grid({}, null, true);
+        const { dialog } = await openSettings(store, 0);
+        expect(dialog.classList.contains('sheet')).toBe(true);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(store.settings()).toBeNull();
+    });
+
+    it('settings close when their cell leaves the grid', async () => {
+        const store = grid();
+        await openSettings(store, 1);
+        expect(store.settings()?.slot).toBe(1);
+        // Phóng to ô 0: ô 1 bị gỡ, hộp không chờ để mở lại khi ô quay về.
+        store.actions.toggleMaximize(0);
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(store.settings()).toBeNull();
+        store.actions.toggleMaximize(0);
+        expect(document.querySelectorAll('[data-slot]')).toHaveLength(4);
+        expect(screen.queryByRole('dialog')).toBeNull();
     });
 
     it('a divider drag saves the height once', () => {

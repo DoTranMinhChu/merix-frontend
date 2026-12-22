@@ -14,8 +14,8 @@ import {
     indicatorName,
     levelTitle,
     placementOf,
-    plotTitles,
     resolveInstance,
+    resolveSample,
     shortLabel,
 } from './resolve';
 
@@ -203,9 +203,15 @@ describe('labels and placement', () => {
         expect(placementOf(of('volume', { pane: 'main' }))).toBe('own');
     });
 
-    it('plot titles and default levels for the settings dialog', () => {
-        expect(plotTitles(of('bbands'))).toEqual(['Upper', 'Basis', 'Lower']);
-        expect(plotTitles(of('volume'))).toEqual([]);
+    it('sample styles and default levels for the settings dialog', () => {
+        const titles = (inst: IndicatorInstance) => resolveSample(inst).plots.map((p) => p.title);
+        expect(titles(of('bbands'))).toEqual(['Upper', 'Basis', 'Lower']);
+        expect(titles(of('volume'))).toEqual([]);
+        expect(titles(of('vpvr'))).toEqual([]);
+        // Kiểu áp lại trên lần chạy đã giữ: đổi màu không cần chạy công thức lần nữa.
+        const red = resolveSample(of('bbands', { plots: { '1': { color: '#EF4444' } } }));
+        expect(red.plots.map((p) => p.color)).toEqual(['#60A5FA', '#EF4444', '#60A5FA']);
+        expect(red.fills[0]!.title).toBe('Band');
         expect(defaultLevels(of('rsi'))).toEqual([
             { value: 70, color: '#64748B', dash: 'dashed' },
             { value: 50, color: '#64748B', dash: 'dotted' },
@@ -215,14 +221,29 @@ describe('labels and placement', () => {
         expect(defaultLevels(of('sma'))).toEqual([]);
     });
 
-    it('edited levels keep the formula title where the level still matches', () => {
-        const levels = [{ value: 70, hidden: true as const }, { value: 50 }, { value: 31 }];
-        const r = resolveInstance(of('rsi', { levels: [...levels, { value: 10 }] }), BARS);
-        // Mức ẩn không vẽ nhưng vẫn giữ chỗ: mức thứ hai vẫn là "Middle".
-        expect(r.levels.map((level) => level.title)).toEqual(['Middle', '', '']);
-        expect(levelTitle(of('rsi'), 2, 30)).toBe('Oversold');
-        expect(levelTitle(of('rsi'), 2, 31)).toBe('');
-        expect(levelTitle(of('rsi'), 3, 10)).toBe('');
+    it('edited levels keep titles by index while the count is the formula count', () => {
+        const titles = (levels: IndicatorInstance['levels']) =>
+            resolveInstance(of('rsi', { levels }), BARS).levels.map((level) => level.title);
+        // Sửa giá trị: vẫn đủ ba mức, tiêu đề theo chỉ số. Mức ẩn không vẽ nhưng vẫn giữ chỗ.
+        expect(titles([{ value: 80 }, { value: 50, hidden: true }, { value: 20 }])).toEqual([
+            'Overbought',
+            'Oversold',
+        ]);
+        // Bỏ một mức: theo giá trị, không khớp thì rỗng.
+        expect(titles([{ value: 80 }, { value: 30 }])).toEqual(['', 'Oversold']);
+        // Thêm một mức: theo giá trị.
+        expect(titles([{ value: 70 }, { value: 50 }, { value: 30 }, { value: 10 }])).toEqual([
+            'Overbought',
+            'Middle',
+            'Oversold',
+            '',
+        ]);
+        expect(levelTitle(of('rsi'), 0)).toBe('Overbought');
+        expect(
+            levelTitle(of('rsi', { levels: [{ value: 80 }, { value: 50 }, { value: 1 }] }), 2),
+        ).toBe('Oversold');
+        expect(levelTitle(of('rsi', { levels: [{ value: 80 }, { value: 50 }] }), 0)).toBe('');
+        expect(levelTitle(of('sma'), 0)).toBe('');
         expect(resolveInstance(of('bbands'), BARS).fills[0]!.title).toBe('Band');
     });
 });
