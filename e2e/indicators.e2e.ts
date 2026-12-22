@@ -117,7 +117,6 @@ test('broken storage opens', async ({ page }) => {
             .locator('.legend-row')
             .evaluateAll((rows) => rows.map((r) => r.getAttribute('data-id')));
     const raw = () => page.evaluate(() => localStorage.getItem('merix.workspace'));
-    const settle = () => settled(page);
     // Review Focus 1: kiểu sai, giá trị ngoài miền, `defId` lạ, id trùng thật (cùng id, cùng
     // `defId`), id không khớp `defId`, `__proto__`, hai Khối lượng, mục không phải đối tượng. Viết
     // tay để `__proto__` là một khoá thật trong JSON.
@@ -147,7 +146,7 @@ test('broken storage opens', async ({ page }) => {
     await expect(row(page, 'SMA 20')).toHaveCount(1);
     await expect(row(page, 'SMA 20')).not.toHaveClass(/is-hidden/);
     await expect(row(page, 'RSI 14')).toHaveCount(1);
-    await settle();
+    await settled(page);
     expect(errors).toEqual([]);
     // Đọc không ghi: kho giữ nguyên từng byte tới khi người dùng đổi gì đó.
     expect(await raw()).toBe(broken);
@@ -171,7 +170,7 @@ test('broken storage opens', async ({ page }) => {
     await expect(cell(page)).toHaveAttribute('data-ready', 'true');
     await expect(cell(page).locator('.legend-row')).toHaveCount(12);
     expect(await rowIds()).toEqual(Array.from({ length: 12 }, (_, n) => `ema:e${n}`));
-    await settle();
+    await settled(page);
     expect(errors).toEqual([]);
     expect(await raw()).toBe(fifty);
 });
