@@ -1,6 +1,6 @@
 /**
- * Thanh bên phải của terminal: mép kéo, bảng (danh mục theo dõi, chi tiết mã hoặc cây đối tượng nạp
- * chậm) và cột icon.
+ * Thanh bên phải của terminal: mép kéo, bảng (danh mục theo dõi, chi tiết mã, hoặc cây đối tượng và
+ * trình duyệt chỉ báo nạp chậm) và cột icon.
  * Viết bằng Solid theo cách broker_intelligence (`750b1eb`) dựng thanh bên: một trang mỗi lúc,
  * chọn từ cột icon; ngăn kéo theo mục "the sidebar as a drawer" của `styles.css`.
  *
@@ -49,10 +49,16 @@ const ObjectTree = lazy(() =>
     import('./drawing/ObjectTree').then((m) => ({ default: m.ObjectTree })),
 );
 
+// Trình duyệt chỉ báo cũng vậy: chunk riêng, dùng chung với hộp thoại của thanh trên.
+const IndicatorBrowser = lazy(() =>
+    import('./indicators/IndicatorBrowser').then((m) => ({ default: m.IndicatorBrowser })),
+);
+
 const TITLES: Record<SidebarPage, TerminalKey> = {
     watchlist: 'widget.watchlist',
     details: 'widget.details',
     objects: 'widget.objects',
+    indicators: 'widget.indicators',
 };
 
 export function Sidebar(props: SidebarProps): JSX.Element {
@@ -210,6 +216,26 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                                         t={tt}
                                         locale={props.locale}
                                         timeframe={props.ws.slots[props.ws.activeSlot]!.timeframe}
+                                    />
+                                </LazyPanel>
+                            </Match>
+                            <Match when={sb().page === 'indicators'}>
+                                <LazyPanel
+                                    onFail={() => set({ page: 'watchlist' })}
+                                    notices={props.notices}
+                                >
+                                    <IndicatorBrowser
+                                        variant="panel"
+                                        indicators={props.ws.slots[props.ws.activeSlot]!.indicators}
+                                        onAdd={(defId) =>
+                                            props.actions.addIndicator(props.ws.activeSlot, defId)
+                                        }
+                                        // Esc: ngăn kéo thì đóng; thanh bên cố định thì ở yên.
+                                        onClose={() => drawer() && close()}
+                                        storage={props.storage}
+                                        notices={props.notices}
+                                        t={tt}
+                                        locale={props.locale}
                                     />
                                 </LazyPanel>
                             </Match>

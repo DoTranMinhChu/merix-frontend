@@ -34,7 +34,7 @@ export const SLOT_COUNT = 8;
 
 export const UI_SCALES = [0.9, 1, 1.15, 1.3] as const;
 export type UiScale = (typeof UI_SCALES)[number];
-export const SIDEBAR_PAGES = ['watchlist', 'details', 'objects'] as const;
+export const SIDEBAR_PAGES = ['watchlist', 'details', 'objects', 'indicators'] as const;
 export type SidebarPage = (typeof SIDEBAR_PAGES)[number];
 // Hình vẽ luôn dùng chung theo mã, nên không có trục "hình vẽ": `priceBasis` là của từng mã, tài
 // liệu theo tài khoản (dự án 2) cũng có khoá là mã, và nút "drawings" của BI chưa từng nối vào đâu.

@@ -70,6 +70,27 @@ export const vi = {
     'legend.toMain': 'Đưa vào khung giá',
     'legend.toOwn': 'Đưa ra khung riêng',
 
+    // Trình duyệt chỉ báo: khoá và chữ BI; `indicators.limit`, `indicators.once` là của MERIX.
+    'indicators.title': 'Chỉ báo',
+    'indicators.search': 'Tìm chỉ báo…',
+    'indicators.none': 'Không có chỉ báo nào khớp',
+    'indicators.added': 'Đang dùng',
+    'indicators.addedMark': '✓ Đã thêm',
+    'indicators.addedCount': 'Đã thêm {count}',
+    'indicators.tab.all': 'Tất cả',
+    'indicators.tab.favourites': 'Ưa thích',
+    'indicators.tab.recent': 'Gần đây',
+    'indicators.tab.trend': 'Xu hướng',
+    'indicators.tab.momentum': 'Động lượng',
+    'indicators.tab.volatility': 'Biến động',
+    'indicators.tab.volume': 'Khối lượng',
+    'indicators.favourite': 'Thêm vào ưa thích',
+    'indicators.unfavourite': 'Bỏ khỏi ưa thích',
+    'indicators.noFavourites': 'Gắn sao cho một chỉ báo để giữ nó ở đây',
+    'indicators.noRecent': 'Chỉ báo bạn đã thêm sẽ hiện ở đây',
+    'indicators.limit': 'Mỗi biểu đồ tối đa {max} chỉ báo',
+    'indicators.once': 'Biểu đồ đã có {name}',
+
     'watchlist.title': 'Danh mục theo dõi',
     'watchlist.columns': 'Cột',
     'watchlist.columnLast': 'Giá',
@@ -146,6 +167,7 @@ export const vi = {
     'widget.watchlist': 'Danh mục theo dõi',
     'widget.details': 'Chi tiết mã',
     'widget.objects': 'Cây đối tượng',
+    'widget.indicators': 'Chỉ báo',
     // Chunk nạp chậm (bảng thuộc tính, cây đối tượng) không tải được: mất mạng hay trang vừa có bản mới.
     'panel.loadFailed': 'Không tải được bảng này, thử lại sau',
 

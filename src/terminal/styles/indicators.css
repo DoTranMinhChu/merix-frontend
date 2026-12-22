@@ -1,0 +1,110 @@
+/*
+ * Trình duyệt chỉ báo: hộp thoại (thanh trên, Alt+I) và bảng ở thanh bên. Dựa trên mục "indicator
+ * search" của broker_intelligence `styles.css` (`750b1eb`), đổi biến sang token MERIX. Dòng dùng
+ * kiểu `.search-*` của `search.css`, thêm cột dấu "Đã thêm".
+ *
+ * Hộp nằm trên ngăn kéo điện thoại (30) và dưới thông báo (35), để "Mỗi biểu đồ tối đa…" vẫn đọc được.
+ */
+
+.indicator-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 33;
+    background: rgb(0 0 0 / 45%);
+}
+
+.indicator-browser {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    color: var(--color-ink);
+    font-size: 13px;
+}
+
+.indicator-browser.dialog {
+    position: fixed;
+    top: max(8px, 10dvh);
+    left: 50%;
+    z-index: 34;
+    width: min(560px, calc(100vw - 16px));
+    max-height: min(560px, calc(100dvh - 16px));
+    padding: 12px;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    box-shadow: 0 12px 32px rgb(0 0 0 / 50%);
+    transform: translateX(-50%);
+}
+
+.indicator-browser.panel {
+    height: 100%;
+    padding: 8px;
+}
+
+.indicator-browser .search-picker {
+    flex: 1 1 auto;
+}
+
+.indicator-browser .search-options {
+    max-height: none;
+    flex: 1 1 auto;
+}
+
+.indicator-browser-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.indicator-browser-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.indicator-browser-count {
+    color: var(--color-accent);
+    font-size: 12px;
+}
+
+.indicator-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.indicator-tab {
+    height: 26px;
+    padding: 0 10px;
+    background: transparent;
+    border: 1px solid var(--color-line);
+    border-radius: 13px;
+    color: var(--color-muted);
+    font: inherit;
+    cursor: pointer;
+}
+
+.indicator-tab:hover {
+    color: var(--color-ink);
+}
+
+.indicator-tab[aria-selected='true'] {
+    color: var(--color-accent);
+    border-color: var(--color-accent);
+}
+
+.indicator-browser .search-choice {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto auto;
+}
+
+.search-mark {
+    color: var(--color-accent);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.search-mark:empty {
+    display: none;
+}

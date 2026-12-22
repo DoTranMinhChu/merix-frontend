@@ -7,12 +7,15 @@
  * Trang "Theo dõi" chính là thanh bên ở dạng ngăn kéo, phủ toàn màn hình (`phone.css`): thẻ đang
  * mở suy ra từ trạng thái thanh bên và ngăn "Thêm", không lưu riêng. Vẽ qua nút bút trên ô: bảng
  * công cụ (luôn nạp chậm) mở trong một ngăn kéo cùng kiểu "Thêm", Back đóng nó.
+ *
+ * Trình duyệt chỉ báo (luôn nạp chậm) mở thành hộp thoại cho ô đang chọn, từ nút "Chỉ báo" của thanh
+ * trên hay Alt+I.
  */
 import { createSignal, lazy, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { fetchAdjustments } from '../data/merixBars';
 import { createDrawingDocs } from '../drawings/docs';
-import { drawingCommandFor } from '../drawings/keys';
+import { drawingCommandFor, isIndicatorShortcut } from '../drawings/keys';
 import { terminalT } from '../i18n';
 import { createDrawingStore } from '../state/drawing';
 import { createNotices } from '../state/notices';
@@ -35,6 +38,10 @@ import { FullscreenButton, LayoutMenu, SeriesTypeMenu, TopBar, UiScaleMenu } fro
 // Bảng công cụ của điện thoại luôn nạp chậm: chunk riêng, tải lần đầu bấm nút bút.
 const DrawingPalette = lazy(() =>
     import('./drawing/DrawingPalette').then((m) => ({ default: m.DrawingPalette })),
+);
+// Trình duyệt chỉ báo luôn nạp chậm: tải lần đầu bấm "Chỉ báo" hay Alt+I.
+const IndicatorBrowser = lazy(() =>
+    import('./indicators/IndicatorBrowser').then((m) => ({ default: m.IndicatorBrowser })),
 );
 
 export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element {
@@ -64,8 +71,25 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     const docs = createDrawingDocs({ storage, fetchAdjustments, notify: notices.push });
     onCleanup(() => docs.dispose());
     const drawing = createDrawingStore({ workspace: { ws, actions }, storage, notices });
-    // Phím tắt vẽ cho cả trang; ô nhập chữ và bộ gõ giữ phím của chúng (`drawingCommandFor`).
+    // Hộp chỉ báo của ô đang chọn, và chỗ đã mở nó: đóng thì tiêu điểm về đó (chạm trên iPad
+    // không đặt tiêu điểm lên nút, nên thanh trên đưa nút sang tường minh).
+    const [browser, setBrowser] = createSignal(false);
+    let browserOpener: HTMLElement | null = null;
+    const openBrowser = (opener: HTMLElement | null) => {
+        browserOpener = opener;
+        setBrowser(true);
+    };
+    const closeBrowser = () => {
+        setBrowser(false);
+        browserOpener?.focus();
+    };
+    // Phím tắt vẽ và Alt+I cho cả trang; ô nhập chữ và bộ gõ giữ phím của chúng (`drawings/keys`).
     const onKey = (e: KeyboardEvent) => {
+        if (isIndicatorShortcut(e)) {
+            e.preventDefault();
+            openBrowser(document.activeElement as HTMLElement | null);
+            return;
+        }
         const c = drawingCommandFor(e);
         if (c && drawing.actions.run(c)) e.preventDefault();
     };
@@ -126,8 +150,23 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         root={el()}
                         phone={mode() === 'phone'}
                         drawing={drawing}
+                        onIndicators={openBrowser}
                     />
                 )}
+            </Show>
+            <Show when={browser()}>
+                <LazyPanel onFail={closeBrowser} notices={notices}>
+                    <IndicatorBrowser
+                        variant="dialog"
+                        indicators={ws.slots[ws.activeSlot]!.indicators}
+                        onAdd={(defId) => actions.addIndicator(ws.activeSlot, defId)}
+                        onClose={closeBrowser}
+                        storage={storage}
+                        notices={notices}
+                        t={tt}
+                        locale={props.locale}
+                    />
+                </LazyPanel>
             </Show>
             <div class="terminal-body">
                 {/* Điện thoại vẽ qua bảng công cụ riêng, không có thanh bên trái. */}

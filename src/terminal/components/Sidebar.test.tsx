@@ -17,6 +17,12 @@ vi.mock('./drawing/ObjectTree', async (importOriginal) => {
     return importOriginal();
 });
 
+const browserLoads = vi.hoisted(() => ({ count: 0 }));
+vi.mock('./indicators/IndicatorBrowser', async (importOriginal) => {
+    browserLoads.count++;
+    return importOriginal();
+});
+
 let data: Map<string, string>;
 let storage: Storage & { setItem: ReturnType<typeof vi.fn> };
 
@@ -127,6 +133,31 @@ describe('Sidebar', () => {
             'Cây đối tượng',
         );
         expect(savedSidebar()).toMatchObject({ page: 'objects' });
+    });
+
+    it('indicators page is lazy', async () => {
+        setup(() => 'desktop');
+        expect(browserLoads.count).toBe(0);
+        fireEvent.click(page('Chỉ báo'));
+        expect(page('Chỉ báo').getAttribute('aria-pressed')).toBe('true');
+        // Dạng bảng: không có nền tối, không là hộp thoại.
+        await vi.waitFor(() =>
+            expect(document.querySelector('.indicator-browser.panel')).toBeTruthy(),
+        );
+        expect(browserLoads.count).toBe(1);
+        expect(document.querySelector('.indicator-backdrop')).toBeNull();
+        expect(document.querySelector('.sidebar')?.getAttribute('aria-label')).toBe('Chỉ báo');
+        expect(savedSidebar()).toMatchObject({ page: 'indicators' });
+
+        // Chọn thì thêm vào ô đang chọn.
+        const rsi = [
+            ...document.querySelectorAll<HTMLElement>('.indicator-browser [role=option]'),
+        ].find((row) => row.querySelector('.search-label')?.textContent === 'RSI')!;
+        fireEvent.click(rsi);
+        const saved = JSON.parse(data.get(WORKSPACE_KEY)!);
+        expect(
+            saved.slots[saved.activeSlot].indicators.map((i: { defId: string }) => i.defId),
+        ).toContain('rsi');
     });
 
     it('Resizer: ArrowLeft widens by 16 and stops at 560', () => {

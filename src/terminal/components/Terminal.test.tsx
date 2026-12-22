@@ -30,6 +30,13 @@ vi.mock('./drawing/DrawingProperties', async (importOriginal) => {
     return importOriginal();
 });
 
+// Trình duyệt chỉ báo cũng phải nằm ngoài lần tải đầu.
+const browserLoads = vi.hoisted(() => ({ count: 0 }));
+vi.mock('./indicators/IndicatorBrowser', async (importOriginal) => {
+    browserLoads.count++;
+    return importOriginal();
+});
+
 vi.mock('../chartCell', async () => {
     const { fakeDrawings } = await import('../drawings/fakeDrawings');
     return {
@@ -445,6 +452,66 @@ describe('Terminal drawing', () => {
         press(0);
         fireEvent.dblClick(cells[0]!.host);
         expect(await screen.findByRole('dialog')).toBeDefined();
+    });
+});
+
+describe('Terminal indicators', () => {
+    const topBarButton = () =>
+        document.querySelector<HTMLButtonElement>('.tb-button[aria-haspopup="dialog"]')!;
+
+    it('the browser module is not imported until opened', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        expect(browserLoads.count).toBe(0);
+        const opener = topBarButton();
+        opener.focus();
+        fireEvent.click(opener);
+        const dialog = await screen.findByRole('dialog', { name: 'Chỉ báo' });
+        expect(browserLoads.count).toBe(1);
+
+        // Chọn thì thêm vào ô đang chọn, hộp vẫn mở.
+        const rsi = [...dialog.querySelectorAll<HTMLElement>('[role=option]')].find(
+            (row) => row.querySelector('.search-label')?.textContent === 'RSI',
+        )!;
+        fireEvent.click(rsi);
+        const saved = JSON.parse(data.get(WORKSPACE_KEY)!);
+        expect(
+            saved.slots[saved.activeSlot].indicators.map((i: { defId: string }) => i.defId),
+        ).toContain('rsi');
+        expect(screen.getByRole('dialog', { name: 'Chỉ báo' })).toBe(dialog);
+
+        fireEvent.keyDown(within(dialog).getByRole('combobox'), { key: 'Escape' });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(document.activeElement).toBe(opener);
+    });
+
+    it('Alt+I opens the browser, not inside the symbol search', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        fireEvent.click(screen.getByRole('button', { name: /^Tìm mã: / }));
+        const input = document.querySelector<HTMLInputElement>('.symbol-popover input')!;
+        expect(fireEvent.keyDown(input, { key: 'i', code: 'KeyI', altKey: true })).toBe(true);
+        await Promise.resolve();
+        expect(screen.queryByRole('dialog', { name: 'Chỉ báo' })).toBeNull();
+        fireEvent.keyDown(input, { key: 'Escape' });
+
+        // Đã có ai nhận phím thì thôi.
+        const taken = new KeyboardEvent('keydown', {
+            key: 'i',
+            code: 'KeyI',
+            altKey: true,
+            bubbles: true,
+            cancelable: true,
+        });
+        taken.preventDefault();
+        document.body.dispatchEvent(taken);
+        await Promise.resolve();
+        expect(screen.queryByRole('dialog', { name: 'Chỉ báo' })).toBeNull();
+
+        expect(fireEvent.keyDown(document.body, { key: 'ˆ', code: 'KeyI', altKey: true })).toBe(
+            false,
+        );
+        expect(await screen.findByRole('dialog', { name: 'Chỉ báo' })).toBeTruthy();
     });
 });
 
