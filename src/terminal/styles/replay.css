@@ -1,0 +1,121 @@
+/*
+ * Thanh phát lại và lớp chọn nến, từ mục "bar replay" của broker_intelligence `styles.css`
+ * (`750b1eb`); đổi biến màu sang của MERIX. Nạp cùng chunk của `ReplayBar` và `ReplayPicker`.
+ */
+
+/* Dải dưới vùng biểu đồ của ô đang phát, trên thanh mốc. */
+.replay-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 2px 8px;
+    border-top: 1px solid var(--color-line);
+    background: var(--color-panel);
+    overflow: hidden;
+}
+
+.replay-button {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    min-width: 28px;
+    min-height: 28px;
+    padding: 2px;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    color: var(--color-ink);
+    cursor: pointer;
+}
+
+.replay-button:hover:not(:disabled) {
+    background: var(--color-line);
+}
+
+.replay-button:disabled {
+    color: var(--color-muted);
+    cursor: default;
+}
+
+.replay-bar select {
+    flex: none;
+    padding: 2px 4px;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 4px;
+    color: var(--color-ink);
+    font: inherit;
+}
+
+/* Tua tới bất kỳ đâu: chiếm phần chỗ còn lại. */
+.replay-scrub {
+    flex: 1 1 80px;
+    min-width: 60px;
+    accent-color: var(--color-accent);
+}
+
+.replay-position {
+    flex: none;
+    color: var(--color-muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Chọn nến bắt đầu: phủ khung biểu đồ, đường dọc theo nến dưới con trỏ, gợi ý có lối thoát. */
+.replay-pick {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 8;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.replay-pick:focus {
+    outline: none;
+}
+
+.replay-pick:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+
+.replay-pick-guide {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    border-left: 1px dashed var(--color-accent);
+    pointer-events: none;
+}
+
+/* Ở chân biểu đồ: chú giải ở đỉnh vẫn đọc được. */
+.replay-pick-hint {
+    position: absolute;
+    bottom: 40px;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 32px);
+    padding: 4px 4px 4px 12px;
+    transform: translateX(-50%);
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    color: var(--color-ink);
+    font-size: 12px;
+    cursor: default;
+}
+
+/* Một ngón tay cho mỗi nút (K-51). */
+@media (pointer: coarse) {
+    .replay-button,
+    .replay-bar select {
+        min-width: 40px;
+        min-height: 40px;
+    }
+}

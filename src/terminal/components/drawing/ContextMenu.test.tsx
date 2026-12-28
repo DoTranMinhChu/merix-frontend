@@ -60,6 +60,8 @@ function makeCell(initial: readonly Drawing[], state: CellDrawingState) {
             },
         },
         resetView: resetViewport,
+        // Nến dưới điểm bấm: theo toạ độ màn hình như engine.
+        indexAtX: vi.fn((clientX: number) => clientX * 2),
     } as unknown as ChartCell;
     const host = document.createElement('div');
     host.tabIndex = 0;
@@ -220,6 +222,53 @@ describe('ContextMenu', () => {
         open(null);
         fireEvent.click(item('tool.clear'));
         expect(drawings.all()).toHaveLength(0);
+    });
+
+    it('"replay from here" starts the replay at the bar under the pointer', async () => {
+        const a = makeCell([], 'ready');
+        const startReplay = vi.fn();
+        const box = { left: 100, top: 10, right: 500, bottom: 310, width: 400, height: 300 };
+        vi.spyOn(a.host, 'getBoundingClientRect').mockReturnValue({
+            ...box,
+            x: 100,
+            y: 10,
+            toJSON: () => box,
+        } as DOMRect);
+        render(() => {
+            const workspace = createWorkspaceStore({
+                initial: structuredClone(DEFAULT_WORKSPACE),
+                storage: null,
+                locale: 'vi',
+            });
+            const store = createDrawingStore({
+                workspace,
+                storage: null,
+                notices: createNotices(),
+            });
+            store.register(0, a.cell, a.binding);
+            return (
+                <ContextMenu
+                    store={store}
+                    slot={0}
+                    cell={a.cell}
+                    host={a.host}
+                    t={t}
+                    volume={{ on: false, toggle: () => {} }}
+                    startReplay={startReplay}
+                />
+            );
+        });
+        await settle();
+        a.open(null);
+        expect(items()).toEqual(names('menu.resetView', 'replay.start', 'tool.clear'));
+        fireEvent.click(item('replay.start'));
+        // Điểm bấm phải ở x = 40 trong khung: 140 trên màn hình.
+        expect(a.cell.indexAtX).toHaveBeenCalledWith(140);
+        expect(startReplay).toHaveBeenCalledWith(280);
+        // Menu của hình không có mục này.
+        a.drawings.replaceAll([shape('a')]);
+        a.open('a');
+        expect(items()).not.toContain(t('replay.start'));
     });
 
     it('volume toggles from the empty-area menu', async () => {

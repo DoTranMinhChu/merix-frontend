@@ -58,6 +58,8 @@ export interface TopBarProps {
     templates?: { storage: Storage | null; notices: Pick<NoticeStore, 'push'> };
     /** Sao chép liên kết tới biểu đồ đang xem; không có thì không có nút. */
     onShare?(opener: HTMLButtonElement): void;
+    /** Phát lại ô đang chọn; không có thì không có nút. */
+    onReplay?(): void;
     /** Nhận cách mở ô tìm mã và ô nhập khung từ ngoài (phím tắt, gõ trên biểu đồ). */
     onPopoverApi?(api: PopoverApi): void;
 }
@@ -519,6 +521,20 @@ export function TopBar(props: TopBarProps): JSX.Element {
                             locale={props.locale}
                             {...templates()}
                         />
+                    )}
+                </Show>
+
+                <Show when={props.onReplay}>
+                    {(replay) => (
+                        <button
+                            type="button"
+                            class="tb-button with-text"
+                            title={tt('replay.button')}
+                            onClick={() => replay()()}
+                        >
+                            <Icon name="replay" size={18} />
+                            <span class="tb-text">{tt('replay.button')}</span>
+                        </button>
                     )}
                 </Show>
 

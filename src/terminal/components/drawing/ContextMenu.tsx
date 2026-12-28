@@ -1,8 +1,9 @@
 /**
  * Menu chuột phải trên vùng vẽ của một ô. Dựa trên broker_intelligence
  * `components/DrawingContextMenu.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, chỉ giữ các mục của
- * 1c (bỏ cảnh báo, phát lại, cài đặt biểu đồ, gợi ý phím), thêm nhóm lại, bỏ nhóm và dán; mọi mục
- * sửa hình đi qua `actions` của store (kiểm `ready`). Vùng trống có mục bật tắt Khối lượng (1d).
+ * 1c (bỏ cảnh báo, cài đặt biểu đồ, gợi ý phím), thêm nhóm lại, bỏ nhóm và dán; mọi mục
+ * sửa hình đi qua `actions` của store (kiểm `ready`). Vùng trống có mục bật tắt Khối lượng (1d) và
+ * "Phát lại từ đây" (1e).
  * Trục giá và trục thời gian để 1e.
  *
  * Mỗi lúc một menu (sự kiện `merix:menu-open`, như `MenuButton`); mũi tên đi giữa các mục, Esc và
@@ -39,6 +40,8 @@ export interface ContextMenuProps {
     t: TerminalT;
     /** Khối lượng đang hiện trên ô không; bật tắt thì hiện lại, thêm hoặc gỡ nó. */
     volume: { on: boolean; toggle(): void };
+    /** Phát lại từ nến (chỉ số từ 0) dưới chỗ bấm phải; không có thì không có mục này. */
+    startReplay?(index: number): void;
 }
 
 export function ContextMenu(props: ContextMenuProps): JSX.Element {
@@ -87,10 +90,12 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
         ];
     }
 
-    const emptyItems = (): Item[][] => {
+    /** `clientX`: chỗ bấm phải trên màn hình, để phát lại từ nến dưới nó. */
+    const emptyItems = (clientX: number): Item[][] => {
         // Ô bị khoá (tài liệu chưa `ready`): store từ chối, nên mục tắt hẳn.
         const locked = props.store.view.docState !== 'ready';
         const empty = props.cell.chart.drawings().here().length === 0;
+        const replay = props.startReplay;
         return [
             [
                 ...(props.store.view.clipboardSize > 0
@@ -103,6 +108,14 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
                       ]
                     : []),
                 { key: 'menu.resetView', run: () => props.cell.resetView() },
+                ...(replay
+                    ? [
+                          {
+                              key: 'replay.start',
+                              run: () => replay(props.cell.indexAtX(clientX)),
+                          } as const,
+                      ]
+                    : []),
             ],
             [{ key: 'menu.volume', run: () => props.volume.toggle(), checked: props.volume.on }],
             [{ key: 'tool.clear', run: () => act.clearAll(), disabled: locked || empty }],
@@ -122,7 +135,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
                 sections:
                     id !== null && props.cell.chart.drawings().get(id)
                         ? drawingItems(id)
-                        : emptyItems(),
+                        : emptyItems(r.left + e.x),
             });
         }),
     );

@@ -26,6 +26,8 @@ export interface KeyboardDeps {
     openBrowser(opener: HTMLElement | null): void;
     /** Mở hộp "Tới ngày" của ô đang chọn. */
     openGoToDate(): void;
+    /** Mở lớp chọn nến phát lại của ô đang chọn. */
+    openReplay(): void;
     notices: Pick<NoticeStore, 'push'>;
     browserOpen: Accessor<boolean>;
     help: Accessor<boolean>;
@@ -77,6 +79,7 @@ export function bindKeyboard(deps: KeyboardDeps): Partial<Record<ShortcutId, () 
     // Việc chưa có ở đây thì phím giữ nghĩa của trình duyệt; trả `false` cũng vậy.
     const run: Partial<Record<ShortcutId, (e: KeyboardEvent) => unknown>> = {
         goToDate: () => deps.openGoToDate(),
+        replay: () => deps.openReplay(),
         goToRealtime: (e) => onChart(e.target) && void cell()?.toLatest(),
         goToStart: (e) => onChart(e.target) && void cell()?.toStart(),
         help: () => deps.setHelp(true),

@@ -11,6 +11,10 @@ import { resolveInstance } from './indicators/resolve';
 import { DEFAULT_CHART_TYPE_PARAMS } from './workspace/storage';
 import { mountChartCell, type CellInit, type CellState, type CellStatus } from './chartCell';
 
+/** Khung hình engine xin vẽ: chỉ chạy khi ca cần (VPVR chỉ tính lúc vẽ). */
+const frames = vi.hoisted(() => [] as FrameRequestCallback[]);
+const drawFrames = () => frames.splice(0).forEach((cb) => cb(0));
+
 // happy-dom không có canvas thật: bọc `createChart` để cấp canvas giả, khung tay, kích thước cố
 // định, và theo dõi `setEvents` (engine không có hàm đọc lại sự kiện).
 vi.mock('@merix/chart', async (importOriginal) => {
@@ -36,7 +40,10 @@ vi.mock('@merix/chart', async (importOriginal) => {
                 autoSize: false,
                 width: 800,
                 height: 500,
-                requestFrame: () => 0,
+                requestFrame: (cb: FrameRequestCallback) => {
+                    frames.push(cb);
+                    return 0;
+                },
                 cancelFrame: () => {},
                 contextFactory: ctx,
             });
@@ -137,6 +144,7 @@ const barCalls = () =>
         );
 
 beforeEach(() => {
+    frames.length = 0;
     clearDailyHistory();
     data = {
         FPT: sessions('2026-11-03', '2026-12-18', 100_500),
@@ -1359,6 +1367,143 @@ describe('compare', () => {
         ]);
         for (const gate of gates) gate.release();
         await switching;
+        cell.destroy();
+    });
+});
+
+describe('replay', () => {
+    /** Giá đổi theo phiên, để chỉ báo trên mảng cắt có số khác nhau. */
+    const wavy = (bars: ChartBarDto[]) =>
+        bars.map((bar, i) => {
+            const close = 100_000 + ((i * 7) % 11) * 300;
+            return { ...bar, open: close, high: close + 200, low: close - 200, close };
+        });
+    const VPVR: IndicatorInstance = { id: 'vpvr:a', defId: 'vpvr' };
+
+    it('replay shows only the bars up to the cursor', async () => {
+        data.FPT = wavy(data.FPT!);
+        const index = 25;
+        data.CUT = data.FPT.slice(0, index + 1);
+        const cell = mount({ indicators: [SMA, VPVR] });
+        const cut = mount({ symbol: 'CUT', indicators: [SMA] });
+        await Promise.all([cell.setState({}), cut.setState({})]);
+        const total = cell.chart.barCount();
+
+        cell.startReplay(index);
+        expect(cell.isReplaying()).toBe(true);
+        expect(cell.replayTotal()).toBe(total);
+        expect(cell.chart.barCount()).toBe(index + 1);
+        expect(cell.layer.valuesAt(index)[0]).toEqual(cut.layer.valuesAt(index)[0]);
+        expect(cell.layer.valuesAt(index)[0]!.values[0]!.value).toEqual(expect.any(Number));
+        expect(cell.readout(null).bar?.time).toBe(cut.readout(null).bar?.time);
+
+        // VPVR tính lúc vẽ, trên các nến đang thấy trong số `index + 1` nến.
+        drawFrames();
+        const range = cell.chart.timeScale().visibleLogicalRange();
+        const from = Math.max(0, Math.floor(range.from));
+        const to = Math.min(index, Math.ceil(range.to));
+        const volume = data.FPT.slice(from, to + 1).reduce((sum, bar) => sum + bar.volume!, 0);
+        expect(cell.chart.volumeProfile()!.total).toBeCloseTo(volume, 3);
+
+        // Tiến một nến, rồi tua: luôn đúng số nến tới con trỏ.
+        cell.replayTo(index + 1);
+        expect(cell.chart.barCount()).toBe(index + 2);
+        cell.replayTo(5);
+        expect(cell.chart.barCount()).toBe(6);
+        cell.replayTo(Number.NaN);
+        expect(cell.chart.barCount()).toBe(6);
+        cell.replayTo(total + 50);
+        expect(cell.chart.barCount()).toBe(total);
+        cell.destroy();
+        cut.destroy();
+    });
+
+    it('events after the cursor are hidden', async () => {
+        const [a, b] = [data.FPT![10]!.date, data.FPT![20]!.date];
+        eventItems = [
+            { exDate: a, code: 'DIV', valuePerShare: 1000, ratio: null },
+            { exDate: b, code: 'ISS', valuePerShare: null, ratio: 0.1 },
+        ];
+        const cell = mount();
+        await cell.setState({});
+        await vi.waitFor(() => expect(lastEvents(cell.chart)).toHaveLength(2));
+
+        cell.startReplay(15);
+        expect(lastEvents(cell.chart).map((e) => e.time)).toEqual([sessionTime(a)]);
+        cell.replayTo(20);
+        expect(lastEvents(cell.chart).map((e) => e.time)).toEqual([sessionTime(a), sessionTime(b)]);
+        cell.replayTo(9);
+        expect(lastEvents(cell.chart)).toEqual([]);
+        cell.stopReplay();
+        expect(lastEvents(cell.chart)).toHaveLength(2);
+        cell.destroy();
+    });
+
+    it('reload waits for the end of replay', async () => {
+        const cell = mount();
+        await cell.setState({});
+        const calls = barCalls().length;
+
+        cell.startReplay(10);
+        await cell.reload();
+        await cell.reload();
+        expect(barCalls()).toHaveLength(calls);
+        expect(cell.chart.barCount()).toBe(11);
+
+        cell.stopReplay();
+        await cell.setState({});
+        expect(barCalls()).toHaveLength(calls + 1);
+        expect(cell.chart.barCount()).toBe(data.FPT!.length);
+        cell.destroy();
+    });
+
+    it('symbol change stops replay', async () => {
+        const cell = mount();
+        await cell.setState({});
+        cell.startReplay(10);
+        await cell.setState({ symbol: 'HPG' });
+        expect(cell.isReplaying()).toBe(false);
+        expect(cell.chart.barCount()).toBe(data.HPG!.length);
+        expect(cell.chart.bars().at(-1)!.close).toBe(20.5);
+
+        // Kiểu biến đổi cũng vậy: nến của kiểu khác không phải nến đang phát.
+        cell.startReplay(10);
+        await cell.setState({ chartType: 'heikinAshi' });
+        expect(cell.isReplaying()).toBe(false);
+        expect(cell.chart.barCount()).toBe(data.HPG!.length);
+        cell.destroy();
+    });
+
+    it('stop restores every bar and keeps the view', async () => {
+        const cell = mount();
+        await cell.setState({});
+        const total = cell.chart.barCount();
+        cell.startReplay(20);
+        cell.chart.timeScale().setVisibleLogicalRange({ from: 2.5, to: 9.5 });
+        // Các bước của phát lại không phải người dùng kéo: ô liên kết không bị kéo theo.
+        const ranges: unknown[] = [];
+        cell.onVisibleRange((r) => ranges.push(r));
+
+        cell.replayTo(12);
+        expect(cell.chart.timeScale().visibleLogicalRange()).toEqual({ from: 2.5, to: 9.5 });
+        cell.stopReplay();
+        expect(cell.isReplaying()).toBe(false);
+        expect(cell.chart.barCount()).toBe(total);
+        expect(cell.chart.timeScale().visibleLogicalRange()).toEqual({ from: 2.5, to: 9.5 });
+        expect(ranges).toEqual([]);
+        // Tải lùi gắn lại.
+        expect(cell.chart.historyState()).not.toBeNull();
+        cell.destroy();
+    });
+
+    it('indexAtX reads the bar under a point, clamped to the bars there are', async () => {
+        const cell = mount();
+        await cell.setState({});
+        const { x } = cell.chart.paneRect('main');
+        const at = (i: number) => x + cell.chart.timeScale().indexToX(i);
+        expect(cell.indexAtX(at(7) + 1)).toBe(7);
+        expect(cell.indexAtX(-1e6)).toBe(0);
+        expect(cell.indexAtX(1e6)).toBe(cell.chart.barCount() - 1);
         cell.destroy();
     });
 });

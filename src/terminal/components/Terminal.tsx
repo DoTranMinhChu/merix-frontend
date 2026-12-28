@@ -274,7 +274,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     const quotes = createQuoteStore();
     quotes.watch(() => [active()], more);
     // Lần nạp dữ liệu ngày mới (`refreshedAt` đổi): bỏ lịch sử đã tải, nạp lại từng ô đang gắn
-    // (giữ khung đang xem). Ô đang phát lại để tới khi thoát (task 6 nối).
+    // (giữ khung đang xem). Ô đang phát lại tự hoãn lần nạp tới khi thoát.
     // Ô đã gắn engine theo chỉ số: tự làm mới và phím tắt của trang.
     const cells = new Map<number, ChartCell>();
     const freshness = createFreshnessWatch({
@@ -282,7 +282,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
             getMarket<{ refreshedAt: string | null }>(new URLSearchParams({ kind: 'status' })),
         onNewData: () => {
             clearDailyHistory();
-            for (const c of cells.values()) if (!c.isReplaying()) void c.reload();
+            for (const c of cells.values()) void c.reload();
         },
     });
     onCleanup(() => freshness.dispose());
@@ -393,6 +393,9 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     const [help, setHelp] = createSignal(false);
     /** Số lần xin mở "Tới ngày" (Alt+G); ô đang chọn mở hộp mỗi lần số tăng. */
     const [goToDateAsks, setGoToDateAsks] = createSignal(0);
+    /** Số lần xin phát lại (thanh trên, Alt+Shift+R); ô đang chọn mở lớp chọn nến. */
+    const [replayAsks, setReplayAsks] = createSignal(0);
+    const openReplay = () => setReplayAsks((n) => n + 1);
     const [overrides, setOverrides] = createSignal<ShortcutOverrides>(
         loadShortcutOverrides(storage),
     );
@@ -412,6 +415,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         onTab,
         openBrowser,
         openGoToDate: () => setGoToDateAsks((n) => n + 1),
+        openReplay,
         notices,
         browserOpen: browser,
         help,
@@ -482,6 +486,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         onIndicators={openBrowser}
                         templates={{ storage, notices }}
                         onShare={share}
+                        onReplay={openReplay}
                         onPopoverApi={(api) => (popovers = api)}
                     />
                 )}
@@ -571,6 +576,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         cells={cells}
                         onReadout={onReadout}
                         goToDateAsks={goToDateAsks}
+                        replayAsks={replayAsks}
                     />
                     <Show when={mode() !== 'phone' && ws.panel.open}>
                         <LazyPanel onFail={closePanel} notices={notices}>

@@ -37,6 +37,8 @@ export interface ChartGridProps {
     onReadout?(reading: ActiveReading): void;
     /** Số lần trang xin mở "Tới ngày" cho ô đang chọn (Alt+G). */
     goToDateAsks?: Accessor<number>;
+    /** Số lần trang xin phát lại cho ô đang chọn (thanh trên, Alt+Shift+R). */
+    replayAsks?: Accessor<number>;
 }
 
 export function ChartGrid(props: ChartGridProps): JSX.Element {
@@ -72,6 +74,7 @@ export function ChartGrid(props: ChartGridProps): JSX.Element {
                         cells={props.cells}
                         onReadout={props.onReadout}
                         goToDateAsks={props.goToDateAsks}
+                        replayAsks={props.replayAsks}
                     />
                 )}
             </For>

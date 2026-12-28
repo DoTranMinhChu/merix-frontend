@@ -25,6 +25,14 @@ export const LazyCommandPalette = lazy(() =>
     import('./CommandPalette').then((m) => ({ default: m.CommandPaletteHost })),
 );
 
+/** Thanh phát lại và lớp chọn nến: chunk riêng (kéo theo `replay/state.ts`), tải lần đầu phát lại. */
+export const LazyReplayBar = lazy(() =>
+    import('./replay/ReplayBar').then((m) => ({ default: m.ReplayBar })),
+);
+export const LazyReplayPicker = lazy(() =>
+    import('./replay/ReplayPicker').then((m) => ({ default: m.ReplayPicker })),
+);
+
 export function LazyPanel(props: {
     /** Đưa giao diện về chỗ không cần bảng này (đóng bảng, về trang khác). */
     onFail(): void;

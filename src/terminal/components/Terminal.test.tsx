@@ -21,6 +21,7 @@ interface FakeCell {
     resetView: ReturnType<typeof vi.fn>;
     toLatest: ReturnType<typeof vi.fn>;
     toStart: ReturnType<typeof vi.fn>;
+    startReplay: ReturnType<typeof vi.fn>;
     destroy: ReturnType<typeof vi.fn>;
     status(s: CellStatus): void;
     drawings: FakeDrawings;
@@ -40,6 +41,8 @@ beforeAll(async () => {
         import('./indicators/IndicatorBrowser'),
         import('./GoToDate'),
         import('./CommandPalette'),
+        import('./replay/ReplayPicker'),
+        import('../replay/state'),
     ]);
 }, 30_000);
 
@@ -71,6 +74,7 @@ vi.mock('../chartCell', async () => {
                 resetView: vi.fn(),
                 toLatest: vi.fn(),
                 toStart: vi.fn(async () => {}),
+                startReplay: vi.fn(),
                 destroy: vi.fn(),
                 status: (s) => listeners.forEach((cb) => cb(s)),
                 drawings,
@@ -127,6 +131,12 @@ vi.mock('../chartCell', async () => {
                 resetView: cell.resetView,
                 toLatest: cell.toLatest,
                 toStart: cell.toStart,
+                startReplay: cell.startReplay,
+                replayTo() {},
+                stopReplay() {},
+                isReplaying: () => false,
+                replayTotal: () => 0,
+                indexAtX: () => -1,
                 showLinkedCrosshair() {},
                 setVisibleTimeRange: cell.setVisibleTimeRange,
                 visibleTimeRange: () => ({ from: 100, to: 200 }),
@@ -902,8 +912,8 @@ describe('Terminal shortcuts', () => {
         fireEvent.click(within(dialog).getByRole('button', { name: 'Đổi Đường xu hướng' }));
         fireEvent.keyDown(dialog, { key: 'y', code: 'KeyY', altKey: true });
         expect(JSON.parse(data.get('merix.shortcuts')!).overrides['tool.trendline'].key).toBe('y');
-        // Việc chưa có hành động thì chưa liệt kê.
-        expect(within(dialog).queryByText('Phát lại')).toBeNull();
+        // Phím đã có việc thì được liệt kê: phát lại (task 6), tìm lệnh (task 8).
+        expect(within(dialog).getByText('Phát lại')).toBeTruthy();
         expect(within(dialog).getByText('Tìm lệnh')).toBeTruthy();
         expect(cells[0]!.drawings.active()).toBeNull();
 
@@ -1014,7 +1024,7 @@ describe('Terminal shortcuts', () => {
         expect(await screen.findByRole('dialog', { name: 'Tới ngày' })).toBeTruthy();
     });
 
-    const ctrlK = { key: 'k', code: 'KeyK', ctrlKey: true };
+    const ctrlK ={ key: 'k', code: 'KeyK', ctrlKey: true };
     const paletteBox = () => screen.queryByRole('dialog', { name: 'Bảng lệnh' });
     const paletteInput = () => screen.findByRole('combobox', { name: 'Bảng lệnh' });
     const tick = () => new Promise((done) => setTimeout(done, 0));
@@ -1135,6 +1145,39 @@ describe('Terminal shortcuts', () => {
         await readyCell(0);
         await runCommand(text);
         expect(await screen.findByText(said)).toBeTruthy();
+    });
+
+    it('the replay button and Alt+Shift+R open the bar picker; Enter starts, Esc gives focus back', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        const button = screen.getByRole('button', { name: 'Phát lại' });
+        // Ô chưa có nến: chưa có gì để phát lại.
+        fireEvent.click(button);
+        expect(screen.queryByRole('slider', { name: 'Chọn nến để bắt đầu phát lại' })).toBeNull();
+
+        await readyCell(0);
+        Object.assign(cells[0]!.chart, {
+            barCount: () => 50,
+            barAt: (i: number) => ({ time: Date.UTC(2026, 0, 1 + i) }),
+            timeScale: () => ({
+                visibleLogicalRange: () => ({ from: 10, to: 30 }),
+                indexToX: (i: number) => i * 10,
+            }),
+        });
+        button.focus();
+        fireEvent.click(button);
+        const picker = await screen.findByRole('slider', { name: 'Chọn nến để bắt đầu phát lại' });
+        expect(document.activeElement).toBe(picker);
+        fireEvent.keyDown(picker, { key: 'Escape' });
+        expect(screen.queryByRole('slider', { name: 'Chọn nến để bắt đầu phát lại' })).toBeNull();
+        expect(document.activeElement).toBe(button);
+
+        fireEvent.keyDown(document.body, { key: 'R', code: 'KeyR', altKey: true, shiftKey: true });
+        const again = await screen.findByRole('slider', { name: 'Chọn nến để bắt đầu phát lại' });
+        // Bàn phím bắt đầu từ nến giữa khung; Shift đi mười nến.
+        fireEvent.keyDown(again, { key: 'ArrowRight', shiftKey: true });
+        expect(again.getAttribute('aria-valuenow')).toBe('30');
+        fireEvent.keyDown(again, { key: 'Enter' });
+        await vi.waitFor(() => expect(cells[0]!.startReplay).toHaveBeenCalledWith(30));
     });
 
     it('Alt+L and Alt+P while comparing change nothing and say the scale stays in percent', async () => {

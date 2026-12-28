@@ -113,8 +113,21 @@ export interface ChartCell {
     /** "Đặt lại khung nhìn": khoảng mặc định ở nến mới nhất, thang giá tự khớp. */
     resetView(): void;
     toStart(): Promise<void>;
-    /** Task 6 nối cờ phát lại; tự làm mới hoãn ô đang phát lại. */
+    /**
+     * Phát lại tới nến `index` (chỉ số từ 0): chụp mảng nến đang vẽ, ngừng tải lùi, chỉ vẽ nến
+     * `0..index`. Ô chưa `ready` thì không làm gì; đang phát lại thì như `replayTo`.
+     */
+    startReplay(index: number): void;
+    /** Con trỏ phát lại tới nến `index` (chỉ số từ 0, kẹp trong mảng đã chụp). */
+    replayTo(index: number): void;
+    /** Vẽ lại đủ nến, gắn lại tải lùi, giữ khoảng nhìn theo chỉ số; nạp lại đã hoãn thì chạy. */
+    stopReplay(): void;
+    /** Đang phát lại: `reload` hoãn tới khi thoát. */
     isReplaying(): boolean;
+    /** Số nến đã chụp lúc bắt đầu phát lại; 0 khi không phát lại. */
+    replayTotal(): number;
+    /** Chỉ số nến dưới toạ độ màn hình `clientX`, kẹp trong các nến đang vẽ; -1 khi chưa có nến. */
+    indexAtX(clientX: number): number;
     destroy(): void;
 }
 
@@ -255,6 +268,12 @@ export function mountChartCell(
         lastAtOrBefore(chart.barCount(), (i) => chart.barAt(i)!.time, time);
 
     let dead = false;
+    /** Mảng nến chụp lúc bắt đầu phát lại; null khi không phát lại. */
+    let captured: readonly Bar[] | null = null;
+    /** Có lần nạp lại xin trong lúc phát lại (tự làm mới, đổi basis): chạy một lần khi thoát. */
+    let deferred = false;
+    /** Gắn lại nguồn tải lùi của lượt nạp gần nhất; null khi lượt ấy chưa gắn. */
+    let resume: (() => void) | null = null;
     let events: ChartEventDto[] = [];
     /** Nến thật đã gộp theo khung dưới một kiểu biến đổi; null với kiểu `regular`. */
     let real: readonly MerixBar[] | null = null;
@@ -265,9 +284,12 @@ export function mountChartCell(
     const showEvents = () => {
         if (!keepsTime) return chart.setEvents([]);
         const lastSession = history.bars().at(-1)?.time ?? -Infinity;
+        // Đang phát lại: sự kiện từ nến kế sau con trỏ trở đi là tương lai, không hiện.
+        const next = captured?.[chart.barCount()]?.time ?? Infinity;
         chart.setEvents(
-            (settings?.events === false ? [] : events).map((each) => {
+            (settings?.events === false ? [] : events).flatMap((each) => {
                 const day = sessionTime(each.exDate);
+                if (day >= next) return [];
                 const at = day > lastSession ? -1 : barIndexAt(day);
                 return {
                     time: at < 0 ? day : chart.barAt(at)!.time,
@@ -384,6 +406,7 @@ export function mountChartCell(
         const current = new AbortController();
         controller = current;
         chart.setDataSource(null);
+        resume = null;
         // Nến của mã cũ không được đứng dưới tên mã mới trong lúc chờ.
         if (clear) series.setData([]);
         historyFailed = false;
@@ -464,13 +487,17 @@ export function mountChartCell(
         });
         ready();
         const pageSize = Math.ceil(PAGE_SIZE / perBar);
+        const attach = () => {
+            resume = () => chart.setDataSource(source, base, pageSize);
+            resume();
+        };
         if (keep) {
             // Cùng mã, cùng khung, đã tải lại đủ số nến cũ: canh theo nến mới nhất.
             const shift = chart.barCount() - keep.count;
             chart
                 .timeScale()
                 .setVisibleLogicalRange({ from: keep.from + shift, to: keep.to + shift });
-            if (source) chart.setDataSource(source, base, pageSize);
+            if (source) attach();
             return;
         }
         // Kiểu biến đổi đã nạp đủ lịch sử ở trên: không gắn nguồn, chạm đầu lịch sử thì thôi.
@@ -479,7 +506,7 @@ export function mountChartCell(
         // nguồn lúc ấy thì engine thấy khung chạm mép trái và xin ngay trang `PAGE_SIZE` phiên.
         await frame();
         if (mine !== ticket) return;
-        chart.setDataSource(source, base, pageSize);
+        attach();
         // Engine tự tải thêm trang tới khi phủ mốc; `ALL` thì tới hết lịch sử. Trong lúc chờ, người
         // dùng có thể kéo: engine chỉ đặt khung theo mốc ở cuối lượt, nên lần đổi khung cuối là của
         // engine và lần ngay trước nó là chỗ người dùng kéo tới. Trả khung ấy lại.
@@ -571,9 +598,75 @@ export function mountChartCell(
     };
     /** Bỏ lịch sử ngày đang dùng (ô khác cùng mã đã bỏ thì thôi) và tải lại từ trang đầu. */
     function reloadBars(keep = userView()): Promise<void> {
+        // Nến mới trong lúc phát lại sẽ lộ tương lai và đánh số lại con trỏ: hoãn tới khi thoát.
+        if (captured) {
+            deferred = true;
+            return Promise.resolve();
+        }
         forgetDailyHistory(history);
         loading = load(false, keep);
         return loading;
+    }
+
+    // task 5: cắt điểm so sánh sau con trỏ
+    const hideCompareAfterCursor = () => {};
+    /** Vẽ `bars` thay nến đang có, giữ khoảng nhìn theo chỉ số; không phát khung cho ô liên kết. */
+    const redraw = (bars: readonly Bar[]) => {
+        const view = chart.timeScale().visibleLogicalRange();
+        const was = quiet;
+        quiet = true;
+        try {
+            series.setData(bars);
+            chart.timeScale().setVisibleLogicalRange(view);
+        } finally {
+            quiet = was;
+        }
+        hideCompareAfterCursor();
+    };
+    function replayTo(index: number): void {
+        if (!captured || !Number.isFinite(index)) return;
+        const count = Math.min(Math.max(Math.trunc(index), 0), captured.length - 1) + 1;
+        const shown = chart.barCount();
+        if (count === shown) return;
+        if (count !== shown + 1) return redraw(captured.slice(0, count));
+        // Tiến một nến: đang ở nến mới nhất thì khung đi theo.
+        const following = chart.isAtRealtime();
+        series.update(captured[shown]!);
+        hideCompareAfterCursor();
+        if (!following) return;
+        const was = quiet;
+        quiet = true;
+        try {
+            chart.scrollToRealtime();
+        } finally {
+            quiet = was;
+        }
+    }
+    function startReplay(index: number): void {
+        if (captured) return replayTo(index);
+        if (status.kind !== 'ready' || !Number.isFinite(index)) return;
+        // Lượt nạp còn chạy (đặt khung theo mốc, tải trang cũ) dừng ở đây; thoát thì nạp lại.
+        if (quiet) {
+            ticket++;
+            controller?.abort();
+            flight = null;
+            quiet = false;
+            deferred = true;
+        }
+        captured = chart.bars();
+        chart.setDataSource(null);
+        const count = Math.min(Math.max(Math.trunc(index), 0), captured.length - 1) + 1;
+        redraw(captured.slice(0, count));
+    }
+    function stopReplay(): void {
+        if (!captured) return;
+        const all = captured;
+        captured = null;
+        redraw(all);
+        const reload = deferred;
+        deferred = false;
+        if (reload) void reloadBars();
+        else resume?.();
     }
 
     /** Phát mỗi khung hình khi kéo: đọc hai nến mép, không chép cả mảng. */
@@ -592,6 +685,17 @@ export function mountChartCell(
         async setState(patch) {
             const before = state;
             state = { ...state, ...patch };
+            // Phát lại thuộc về nến đang vẽ: mã, khung hay kiểu biến đổi khác thì thoát trước.
+            const reloads = state.symbol !== before.symbol || state.timeframe !== before.timeframe;
+            if (
+                reloads ||
+                state.chartType !== before.chartType ||
+                JSON.stringify(state.chartTypeParams) !== JSON.stringify(before.chartTypeParams)
+            ) {
+                // Đổi mã hay khung tự nạp lại ngay dưới đây: lần nạp đã hoãn không cần chạy nữa.
+                if (reloads) deferred = false;
+                stopReplay();
+            }
             if (state.seriesType !== before.seriesType) chart.setSeriesType(state.seriesType);
             // Lớp chỉ dựng lại phiên bản đổi; gọi trước `await` để chú giải đọc ngay dòng mới.
             if (patch.indicators) layer.set(state.indicators);
@@ -749,7 +853,18 @@ export function mountChartCell(
             dropFlight();
             return chart.scrollToStart();
         },
-        isReplaying: () => false,
+        startReplay,
+        replayTo,
+        stopReplay,
+        isReplaying: () => captured !== null,
+        replayTotal: () => captured?.length ?? 0,
+        indexAtX(clientX) {
+            const count = chart.barCount();
+            if (count === 0) return -1;
+            const x = clientX - el.getBoundingClientRect().left - chart.paneRect('main').x;
+            const i = Math.round(chart.timeScale().xToIndex(x));
+            return Number.isFinite(i) ? Math.min(Math.max(i, 0), count - 1) : count - 1;
+        },
         showLinkedCrosshair(time) {
             chart.setLinkedCrosshair(time);
         },
