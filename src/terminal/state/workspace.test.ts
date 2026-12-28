@@ -157,7 +157,7 @@ describe('createWorkspaceStore', () => {
                 expect(storage.data.get(WORKSPACE_KEY)).toBe(v1);
                 actions.addIndicator(0, 'macd');
                 const saved = JSON.parse(storage.data.get(WORKSPACE_KEY)!);
-                expect(saved.version).toBe(2);
+                expect(saved.version).toBe(3);
                 expect(saved.layout).toBe('two');
                 expect(saved.slots[0].quick).toBeUndefined();
                 expect(
@@ -288,6 +288,72 @@ describe('createWorkspaceStore', () => {
                 actions.setIndicatorHeights(0, { 'rsi:a': Number.NaN, 'volume:v': Infinity });
                 expect(storage.setItem).not.toHaveBeenCalled();
                 expect(ws.slots[0]!.indicators[1]!.height).toBe(0.9);
+            },
+            { storage },
+        );
+    });
+
+    it('addComparison returns false when refused and writes nothing', () => {
+        const storage = memoryStorage();
+        withStore(
+            ({ ws, actions }) => {
+                expect(actions.addComparison(0, 'HPG')).toBe(true);
+                expect(ws.slots[0]!.compare).toEqual([{ symbol: 'HPG' }]);
+                expect(ws.slots[0]!.scale.mode).toBe('percentage');
+                storage.setItem.mockClear();
+                expect(actions.addComparison(0, 'HPG')).toBe(false);
+                expect(actions.addComparison(0, '<script>')).toBe(false);
+                expect(actions.addComparison(9, 'VCB')).toBe(false);
+                expect(storage.setItem).not.toHaveBeenCalled();
+                actions.toggleComparisonHidden(0, 'HPG');
+                expect(ws.slots[0]!.compare).toEqual([{ symbol: 'HPG', hidden: true }]);
+                actions.removeComparison(0, 'HPG');
+                expect(ws.slots[0]!.compare).toEqual([]);
+                expect(ws.slots[0]!.scale.mode).toBe('linear');
+                expect(storage.setItem).toHaveBeenCalledTimes(2);
+            },
+            { storage },
+        );
+    });
+
+    it('replaceWorkspace commits once', () => {
+        const storage = memoryStorage();
+        withStore(
+            ({ ws, actions }) => {
+                const next = {
+                    ...DEFAULT_WORKSPACE,
+                    layout: 'two' as const,
+                    slots: DEFAULT_WORKSPACE.slots.map((slot, i) =>
+                        i === 1 ? { ...slot, symbol: 'SSI', timeframe: '3D' } : slot,
+                    ),
+                };
+                actions.replaceWorkspace(next);
+                const writes = storage.setItem.mock.calls.filter(([k]) => k === WORKSPACE_KEY);
+                expect(writes).toHaveLength(1);
+                expect(readWorkspace(writes[0]![1])).toEqual(next);
+                expect(ws.layout).toBe('two');
+                expect(ws.slots[1]).toMatchObject({ symbol: 'SSI', timeframe: '3D' });
+            },
+            { storage },
+        );
+    });
+
+    it('chart settings and panel go through the store', () => {
+        const storage = memoryStorage();
+        withStore(
+            ({ ws, actions }) => {
+                actions.setChartSettings({ upColor: '#00ff00' });
+                expect(ws.chartSettings).toEqual({ upColor: '#00ff00' });
+                actions.resetChartSettings();
+                expect(ws.chartSettings).toEqual({});
+                actions.setPanel({ open: true, height: 300 });
+                // Đóng mà không lưu: bản ghi vẫn giữ trạng thái đã lưu trước đó.
+                actions.setPanel({ open: false }, false);
+                expect(ws.panel).toEqual({ open: false, height: 300 });
+                const saved = JSON.parse(storage.data.get(WORKSPACE_KEY)!);
+                expect(saved.panel).toEqual({ open: true, height: 300 });
+                actions.setSlot(0, { chartType: 'renko', realPrices: false });
+                expect(ws.slots[0]).toMatchObject({ chartType: 'renko', realPrices: false });
             },
             { storage },
         );

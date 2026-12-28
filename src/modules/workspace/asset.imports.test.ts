@@ -1,6 +1,6 @@
 /**
  * Lưới chặn ngân sách tải của trang mã (`/asset/[symbol]`): duyệt import tĩnh từ `asset.ts` và
- * khẳng định không kéo Solid hay giao diện terminal (`state`, `components`, `drawings`) vào gói.
+ * khẳng định không kéo Solid hay giao diện terminal (`state`, `components`, `drawings`, `shortcuts`, `replay`) vào gói.
  * Import kiểu (`import type`, `export type`) bị xoá khi build nên không tính; `import()` động cũng không.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -65,8 +65,10 @@ describe('asset page imports', () => {
         // Lưới còn chạy: trang mã có kéo ô biểu đồ của terminal.
         expect(files).toContain('src/terminal/chartCell.ts');
         expect(packages.filter((p) => p === 'solid-js' || p.startsWith('solid-js/'))).toEqual([]);
-        expect(files.filter((f) => /src\/terminal\/(state|components|drawings)\//.test(f))).toEqual(
-            [],
-        );
+        expect(
+            files.filter((f) =>
+                /src\/terminal\/(state|components|drawings|shortcuts|replay)\//.test(f),
+            ),
+        ).toEqual([]);
     });
 });

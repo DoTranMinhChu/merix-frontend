@@ -83,7 +83,7 @@ test('add from the browser, reload, still there', async ({ page }) => {
         cell(page).locator('.pane-legend .legend-name', { hasText: /^RSI 14$/ }),
     ).toHaveCount(1);
     const ws = await stored(page);
-    expect(ws.version).toBe(2);
+    expect(ws.version).toBe(3);
     expect(ws.slots[0]!.indicators.filter((each) => each.defId === 'rsi')).toHaveLength(1);
     await page.reload();
     await expect(
@@ -106,7 +106,7 @@ test('v1 workspace migrates without a write', async ({ page }) => {
     await row(page, 'SMA 50').getByRole('button', { name: 'Ẩn SMA 50' }).click();
     await expect(row(page, 'SMA 50')).toHaveClass(/is-hidden/);
     const ws = await stored(page);
-    expect(ws.version).toBe(2);
+    expect(ws.version).toBe(3);
     expect(ws.slots[0]!.indicators.find((each) => each.id === 'sma:ma50')?.hidden).toBe(true);
 });
 

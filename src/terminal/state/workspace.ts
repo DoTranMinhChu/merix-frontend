@@ -5,7 +5,7 @@
  */
 import { onCleanup } from 'solid-js';
 import { createStore, reconcile, unwrap } from 'solid-js/store';
-import type { DailyTimeframe } from '@merix/market';
+import type { ChartTimeframe } from '@merix/market';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
 import { localePath, useTranslations, type Locale } from '@core/i18n';
 import {
@@ -19,15 +19,22 @@ import {
 import { hasOwnPane } from '../indicators/layer';
 import type { BuiltinId } from '../indicators/registry';
 import {
+    addComparison,
     applySync,
     LAST_SYMBOL_KEY,
     rememberSymbol,
+    removeComparison,
+    resetChartSettings,
+    setChartSettings,
     setLayout,
+    setPanel,
     setSlot,
     SLOTS_PER_LAYOUT,
     SYMBOL_PATTERN,
+    toggleComparisonHidden,
     toggleFavouriteSymbol,
     writeWorkspace,
+    type ChartSettings,
     type ChartSlot,
     type LayoutId,
     type SidebarState,
@@ -43,8 +50,27 @@ export interface WorkspaceActions {
     /** `applySync` + `rememberSymbol`; ô đang chọn thì đổi URL và `merix.lastSymbol`. */
     setSymbol(index: number, symbol: string): void;
     /** `applySync`. */
-    setTimeframe(index: number, timeframe: DailyTimeframe): void;
-    setSlot(index: number, patch: Partial<Pick<ChartSlot, 'seriesType' | 'range'>>): void;
+    setTimeframe(index: number, timeframe: ChartTimeframe): void;
+    setSlot(
+        index: number,
+        patch: Partial<
+            Pick<
+                ChartSlot,
+                'seriesType' | 'range' | 'chartType' | 'chartTypeParams' | 'realPrices' | 'scale'
+            >
+        >,
+    ): void;
+    /** `false` khi bị từ chối (trùng, đủ 5, sai mẫu): không ghi gì. */
+    addComparison(index: number, symbol: string): boolean;
+    removeComparison(index: number, symbol: string): void;
+    toggleComparisonHidden(index: number, symbol: string): void;
+    /** Giá trị `undefined` xoá trường (về mặc định của ô). */
+    setChartSettings(patch: { [K in keyof ChartSettings]?: ChartSettings[K] | undefined }): void;
+    resetChartSettings(): void;
+    /** `persist=false`: mở/đóng tạm, không được lưu (như `setSidebar`). */
+    setPanel(patch: Partial<TerminalWorkspace['panel']>, persist?: boolean): void;
+    /** Thay cả không gian làm việc trong một lần ghi (liên kết chia sẻ, hoàn tác). */
+    replaceWorkspace(next: TerminalWorkspace): void;
     /** Bị từ chối (đủ 12, Khối lượng hay VPVR thứ hai) thì không ghi gì. */
     addIndicator(index: number, defId: BuiltinId): AddOutcome;
     updateIndicator(index: number, id: string, patch: IndicatorPatch): void;
@@ -78,6 +104,7 @@ export function createWorkspaceStore(opts: {
     const [ws, setWs] = createStore<TerminalWorkspace>(structuredClone(opts.initial));
     // Thanh bên đã lưu: lần mở/đóng ngăn kéo không lọt vào các lần ghi sau.
     let savedSidebar = opts.initial.sidebar;
+    let savedPanel = opts.initial.panel;
 
     const chartUrl = (symbol: string) => localePath(locale, '/chart/' + symbol);
     // Store giữ URL. Terminal không đẩy mục lịch sử nào cho mã, nên mỗi `popstate` trong trang (đóng
@@ -94,7 +121,7 @@ export function createWorkspaceStore(opts: {
         if (next === before) return;
         const symbolBefore = activeSymbol(before);
         setWs(reconcile(next));
-        if (persist) writeWorkspace({ ...next, sidebar: savedSidebar }, storage);
+        if (persist) writeWorkspace({ ...next, sidebar: savedSidebar, panel: savedPanel }, storage);
         const symbol = activeSymbol(next);
         if (symbol === undefined || symbol === symbolBefore) return;
         const url = chartUrl(symbol);
@@ -204,6 +231,24 @@ export function createWorkspaceStore(opts: {
         },
         toggleFavourite: (symbol) => commit(toggleFavouriteSymbol(cur(), symbol)),
         setTools: (patch) => commit({ ...cur(), tools: { ...cur().tools, ...patch } }),
+        addComparison: (index, symbol) => {
+            const next = addComparison(cur(), index, symbol);
+            if (next === cur()) return false;
+            commit(next);
+            return true;
+        },
+        removeComparison: (index, symbol) => commit(removeComparison(cur(), index, symbol)),
+        toggleComparisonHidden: (index, symbol) =>
+            commit(toggleComparisonHidden(cur(), index, symbol)),
+        setChartSettings: (patch) => commit(setChartSettings(cur(), patch)),
+        resetChartSettings: () => commit(resetChartSettings(cur())),
+        setPanel: (patch, persist = true) => {
+            const next = setPanel(cur(), patch);
+            // Bản lưu chỉ nhận phần đã lưu, giống `setSidebar`.
+            if (persist) savedPanel = setPanel({ ...next, panel: savedPanel }, patch).panel;
+            commit(next, persist);
+        },
+        replaceWorkspace: (next) => commit(next),
     };
     return { ws, actions };
 }

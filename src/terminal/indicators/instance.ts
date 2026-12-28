@@ -60,7 +60,7 @@ export type AddOutcome =
 
 /** Số mức tối đa của một phiên bản; hộp cài đặt dùng chung để nút "Thêm mức" khớp với kho. */
 export const MAX_LEVELS = 20;
-const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
+export const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
 const ID_SUFFIX = /^[A-Za-z0-9-]{1,40}$/;
 /** Tên `input` là định danh của công thức (được mở đầu bằng `_`), tối đa 40 ký tự. */
 const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/;

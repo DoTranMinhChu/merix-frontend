@@ -5,7 +5,7 @@
  * thành chữ.
  */
 import { createChart, type Bar, type IChart } from '@merix/chart';
-import { periodStart, sessionTime } from '@merix/market';
+import { baseTimeframe, periodStart, sessionTime } from '@merix/market';
 import type { ChartEventDto } from '@core/api/types';
 import { errorMessage, useTranslations, type Locale } from '@core/i18n';
 import {
@@ -28,10 +28,13 @@ import {
 } from './indicators/layer';
 import type { ChartSlot } from './workspace/storage';
 
+type ViewKey = 'chartType' | 'chartTypeParams' | 'realPrices' | 'scale' | 'compare';
 export type CellState = Pick<
     ChartSlot,
-    'symbol' | 'timeframe' | 'seriesType' | 'range' | 'indicators'
+    'symbol' | 'timeframe' | 'seriesType' | 'range' | 'indicators' | ViewKey
 >;
+/** Trạng thái lúc gắn: trang mã không có các trường xem của terminal, thiếu là mặc định của ô. */
+export type CellInit = Omit<CellState, ViewKey> & Partial<Pick<CellState, ViewKey>>;
 export type CellStatus =
     | { kind: 'loading' }
     // YYYY-MM-DD của nến đầu và cuối đang có; `unit` là đơn vị giá của API (đồng hay điểm);
@@ -90,7 +93,7 @@ const isAbort = (error: unknown) =>
 export function mountChartCell(
     el: HTMLElement,
     opts: {
-        state: CellState;
+        state: CellInit;
         locale: Locale;
         /**
          * Mã hình và mã nhóm mới (`drawings/ids.ts`). Terminal truyền vào thay vì file này import:
@@ -101,7 +104,7 @@ export function mountChartCell(
     },
 ): ChartCell {
     const t = useTranslations(opts.locale);
-    let state = opts.state;
+    let state: CellInit = opts.state;
 
     const chart = createChart(el, {
         theme: 'dark',
@@ -162,7 +165,7 @@ export function mountChartCell(
     const showEvents = () =>
         chart.setEvents(
             events.map((each) => ({
-                time: periodStart(sessionTime(each.exDate), state.timeframe),
+                time: periodStart(sessionTime(each.exDate), baseTimeframe(state.timeframe)),
                 label: t(`chart.event.${each.code}`),
                 color: EVENT_COLOR,
             })),
@@ -237,7 +240,9 @@ export function mountChartCell(
         if (clear) series.setData([]);
         historyFailed = false;
         emit({ kind: 'loading' });
-        const { symbol, timeframe } = state;
+        const { symbol } = state;
+        // shortcut: khung tuỳ chỉnh (`3D`) tạm vẽ nến của khung gốc (`1D`); task 2 gộp thật.
+        const timeframe = baseTimeframe(state.timeframe);
         const perBar = SESSIONS_PER_BAR[timeframe];
         const base = { instrumentId: symbol, timeframe };
         history = dailyHistory(symbol);

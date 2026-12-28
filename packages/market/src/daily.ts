@@ -8,6 +8,37 @@ export function isDailyTimeframe(tf: string): tf is DailyTimeframe {
     return (DAILY_TIMEFRAMES as readonly string[]).includes(tf);
 }
 
+/** Khung của một biểu đồ: `1D`/`1W`/`1M` hoặc khung tuỳ chỉnh `3D`, `2W`, `6M` (dạng chuẩn). */
+export type ChartTimeframe = string;
+/** Số lớn nhất mỗi đơn vị nhận được. */
+export const TIMEFRAME_LIMITS = { D: 60, W: 52, M: 24 } as const;
+type TimeframeUnitLetter = keyof typeof TIMEFRAME_LIMITS;
+
+/**
+ * Khung người dùng gõ, ra dạng chuẩn (`"3"` → `3D`, `" 2 w "` → `2W`, `"6m"` → `6M`), hoặc `null`.
+ * Số trần là ngày; chữ `m` là tháng vì MERIX không có nến phút.
+ */
+export function parseChartTimeframe(text: string): ChartTimeframe | null {
+    const match = /^(\d+)\s*([dwm]?)$/iu.exec(text.trim());
+    if (match === null) return null;
+    const unit = (match[2]!.toUpperCase() || 'D') as TimeframeUnitLetter;
+    const count = Number(match[1]);
+    return count >= 1 && count <= TIMEFRAME_LIMITS[unit] ? `${count}${unit}` : null;
+}
+
+export function timeframeUnit(tf: ChartTimeframe): TimeframeUnitLetter {
+    return tf.slice(-1) as TimeframeUnitLetter;
+}
+
+export function timeframeCount(tf: ChartTimeframe): number {
+    return Number.parseInt(tf, 10);
+}
+
+/** Khung ngày/tuần/tháng mà khung tuỳ chỉnh gộp từ đó: `3D` → `1D`. */
+export function baseTimeframe(tf: ChartTimeframe): DailyTimeframe {
+    return `1${timeframeUnit(tf)}` as DailyTimeframe;
+}
+
 const VN_OFFSET_MS = 7 * 3600 * 1000;
 const DAY_MS = 86_400_000;
 

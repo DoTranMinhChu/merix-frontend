@@ -1,15 +1,25 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { IndicatorInstance } from '../indicators/instance';
 import { quickInstance } from '../indicators/quick';
 import {
+    addComparison,
     applySync,
+    DEFAULT_CHART_TYPE_PARAMS,
     DEFAULT_WORKSPACE,
+    MAX_COMPARE,
     openSymbol,
+    readChartSettings,
     readWorkspace,
     rememberSymbol,
+    removeComparison,
+    resetChartSettings,
+    setChartSettings,
     setLayout,
+    setPanel,
     setSlot,
+    toggleComparisonHidden,
     visibleSlots,
+    WORKSPACE_KEY,
     writeWorkspace,
     type TerminalWorkspace,
 } from './storage';
@@ -21,7 +31,7 @@ const ws = (patch: Partial<TerminalWorkspace>): TerminalWorkspace => ({
 
 describe('readWorkspace', () => {
     it('mặc định khi thiếu, hỏng hoặc phiên bản lạ', () => {
-        for (const raw of [null, 'not json', '[]', '{"version":3}', '{']) {
+        for (const raw of [null, 'not json', '[]', '{"version":4}', '{']) {
             expect(readWorkspace(raw)).toEqual(DEFAULT_WORKSPACE);
         }
     });
@@ -34,6 +44,7 @@ describe('readWorkspace', () => {
         expect(r.activeSlot).toBe(0);
         expect(r.uiScale).toBe(1);
         expect(r.slots[0]).toEqual({
+            ...DEFAULT_WORKSPACE.slots[0],
             symbol: 'FPT',
             timeframe: '1D',
             seriesType: 'candlestick',
@@ -99,7 +110,7 @@ describe('readWorkspace', () => {
             slots: [{ symbol: 'FPT', quick: ['volume', 'ma50', 'nope'] }, { symbol: 'HPG' }],
         });
         const r = readWorkspace(raw);
-        expect(r.version).toBe(2);
+        expect(r.version).toBe(3);
         expect(r.layout).toBe('two');
         expect(r.sidebar).toEqual(sidebar);
         expect(r.tools).toEqual(tools);
@@ -109,7 +120,7 @@ describe('readWorkspace', () => {
         expect(r.slots[1]!.symbol).toBe('HPG');
     });
 
-    it('v2 round trip', () => {
+    it('v3 round trip', () => {
         const indicators: IndicatorInstance[] = [
             { id: 'rsi:a', defId: 'rsi', params: { length: 9 }, pane: 'main', height: 0.3 },
             { id: 'sma:b', defId: 'sma', hidden: true, plots: { '0': { color: '#123456' } } },
@@ -118,7 +129,7 @@ describe('readWorkspace', () => {
         let raw: string | null = null;
         const storage = { setItem: (_k: string, v: string) => void (raw = v) } as Storage;
         writeWorkspace(saved, storage);
-        expect(JSON.parse(raw!).version).toBe(2);
+        expect(JSON.parse(raw!).version).toBe(3);
         expect(readWorkspace(raw)).toEqual(saved);
         // Danh sách rỗng là lựa chọn của người dùng, không phải hỏng.
         const empty = setSlot(saved, 0, { indicators: [] });
@@ -127,7 +138,7 @@ describe('readWorkspace', () => {
     });
 
     it('unknown version gives defaults', () => {
-        for (const version of [0, 3, '2', null]) {
+        for (const version of [0, 4, '2', '3', null]) {
             const raw = JSON.stringify({ version, layout: 'quad', slots: [{ symbol: 'FPT' }] });
             expect(readWorkspace(raw)).toEqual(DEFAULT_WORKSPACE);
         }
@@ -159,6 +170,197 @@ describe('readWorkspace', () => {
         // Ô hỏng cả khối về mặc định của ô đó; ô còn lại cũng vậy.
         expect(r.slots[1]).toEqual(DEFAULT_WORKSPACE.slots[1]);
         expect(r.slots[0]!.symbol).toBe('FPT');
+    });
+
+    it('version 2 opens as 3 with defaults and is not rewritten', () => {
+        const indicators = [{ id: 'rsi:a', defId: 'rsi' }];
+        const data = new Map([
+            [
+                WORKSPACE_KEY,
+                JSON.stringify({
+                    version: 2,
+                    layout: 'two',
+                    slots: [{ symbol: 'FPT', timeframe: '1W', indicators }],
+                }),
+            ],
+        ]);
+        const storage = {
+            getItem: (k: string) => data.get(k) ?? null,
+            setItem: vi.fn(),
+        } as unknown as Storage;
+        const r = readWorkspace(storage.getItem(WORKSPACE_KEY));
+        expect(storage.setItem).not.toHaveBeenCalled();
+        expect(r.version).toBe(3);
+        expect(r.layout).toBe('two');
+        expect(r.slots[0]).toEqual({
+            ...DEFAULT_WORKSPACE.slots[0],
+            symbol: 'FPT',
+            timeframe: '1W',
+            indicators,
+        });
+        expect(r.slots[0]).toMatchObject({
+            chartType: 'regular',
+            chartTypeParams: DEFAULT_CHART_TYPE_PARAMS,
+            realPrices: true,
+            scale: { mode: 'linear', inverted: false, side: 'right' },
+            compare: [],
+            scaleBeforeCompare: null,
+        });
+        expect(r.chartSettings).toEqual({});
+        expect(r.panel).toEqual({ open: false, height: 240 });
+    });
+
+    it('every new field falls back on its own', () => {
+        const nine = ['FPT', 'HPG', 'fpt', '<x>', 'VCB', 'SSI', 'MWG', 'VIC', 'TCB'];
+        // JSON.parse cho `__proto__` thành khoá riêng, đúng như dữ liệu đọc từ kho.
+        const settings: unknown = JSON.parse(
+            '{"upColor":"red","downColor":"#112233","precision":7,"rightMargin":12,"watermark":"yes","events":false,"__proto__":{"polluted":true}}',
+        );
+        const slot = (patch: Record<string, unknown>) => ({ symbol: 'FPT', ...patch });
+        const raw = JSON.stringify({
+            version: 3,
+            panel: { open: true, height: 9999 },
+            chartSettings: settings,
+            slots: [
+                slot({ timeframe: '0D', chartType: 'hollow', realPrices: 'no' }),
+                slot({
+                    timeframe: '61D',
+                    chartTypeParams: {
+                        renkoBox: { kind: 'percent', value: 1 },
+                        kagiReversal: { kind: 'percent', value: 2.5 },
+                        pnfBox: { kind: 'fixed', value: 0 },
+                        pnfReversal: 11,
+                        lineBreakLines: 2,
+                    },
+                }),
+                slot({
+                    timeframe: '5H',
+                    compare: nine.map((symbol) => ({ symbol, hidden: symbol === 'HPG' })),
+                    scale: { mode: 'magic', inverted: true, side: 'left' },
+                    scaleBeforeCompare: 'logarithmic',
+                }),
+                slot({ timeframe: '3d', compare: 'FPT', scaleBeforeCompare: 'magic' }),
+                slot({ compare: [], scaleBeforeCompare: 'logarithmic', realPrices: false }),
+            ],
+        });
+        const r = readWorkspace(raw);
+        const d = DEFAULT_WORKSPACE.slots[0]!;
+        expect(r.panel).toEqual({ open: true, height: 240 });
+        expect(r.chartSettings).toEqual({ downColor: '#112233', rightMargin: 12, events: false });
+        expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
+        expect(r.slots[0]).toMatchObject({
+            timeframe: '1D',
+            chartType: 'regular',
+            realPrices: true,
+        });
+        expect(r.slots[1]!.timeframe).toBe('1D');
+        expect(r.slots[1]!.chartTypeParams).toEqual({
+            ...d.chartTypeParams,
+            kagiReversal: { kind: 'percent', value: 2.5 },
+            lineBreakLines: 2,
+        });
+        expect(r.slots[2]!.timeframe).toBe('1D');
+        expect(r.slots[2]!.compare).toEqual([
+            { symbol: 'FPT' },
+            { symbol: 'HPG', hidden: true },
+            { symbol: 'VCB' },
+            { symbol: 'SSI' },
+            { symbol: 'MWG' },
+        ]);
+        expect(r.slots[2]!.scale).toEqual({ mode: 'linear', inverted: true, side: 'left' });
+        expect(r.slots[2]!.scaleBeforeCompare).toBe('logarithmic');
+        // Chỉ nhận dạng chuẩn: `3d` không phải cách kho tự ghi.
+        expect(r.slots[3]).toMatchObject({
+            timeframe: '1D',
+            compare: [],
+            scaleBeforeCompare: null,
+        });
+        // Không còn mục so sánh nào thì không còn thang để trả.
+        expect(r.slots[4]).toMatchObject({ scaleBeforeCompare: null, realPrices: false });
+    });
+
+    it('custom timeframes survive a round trip', () => {
+        let saved = DEFAULT_WORKSPACE;
+        ['3D', '2W', '6M'].forEach((timeframe, i) => {
+            saved = applySync(saved, i, { timeframe });
+        });
+        const r = readWorkspace(JSON.stringify(saved));
+        expect(r.slots.slice(0, 3).map((s) => s.timeframe)).toEqual(['3D', '2W', '6M']);
+        expect(r).toEqual(saved);
+    });
+});
+
+describe('comparisons', () => {
+    it('first comparison turns percent on and remembers the old mode', () => {
+        const log = setSlot(DEFAULT_WORKSPACE, 0, {
+            scale: { mode: 'logarithmic', inverted: false, side: 'right' },
+        });
+        const one = addComparison(log, 0, 'hpg');
+        expect(one.slots[0]!.compare).toEqual([{ symbol: 'HPG' }]);
+        expect(one.slots[0]!.scale.mode).toBe('percentage');
+        expect(one.slots[0]!.scaleBeforeCompare).toBe('logarithmic');
+        // Mục thứ hai không ghi đè thang đã nhớ.
+        const two = addComparison(one, 0, 'VCB');
+        expect(two.slots[0]!.scaleBeforeCompare).toBe('logarithmic');
+        expect(two.slots[1]).toBe(log.slots[1]);
+        const back = removeComparison(removeComparison(two, 0, 'HPG'), 0, 'VCB');
+        expect(back.slots[0]!.scale.mode).toBe('logarithmic');
+        expect(back.slots[0]!.scaleBeforeCompare).toBeNull();
+        expect(back.slots[0]!.compare).toEqual([]);
+    });
+
+    it('last comparison gives the mode back unless the reader changed it', () => {
+        const on = addComparison(DEFAULT_WORKSPACE, 0, 'HPG');
+        const changed = setSlot(on, 0, { scale: { ...on.slots[0]!.scale, mode: 'logarithmic' } });
+        const off = removeComparison(changed, 0, 'HPG');
+        expect(off.slots[0]!.scale.mode).toBe('logarithmic');
+        expect(off.slots[0]!.scaleBeforeCompare).toBeNull();
+        // Không có thang đã nhớ thì về tuyến tính.
+        const lost = setSlot(on, 0, { scaleBeforeCompare: null });
+        expect(removeComparison(lost, 0, 'HPG').slots[0]!.scale.mode).toBe('linear');
+    });
+
+    it('comparison rules', () => {
+        let full = DEFAULT_WORKSPACE;
+        for (const symbol of ['A1', 'A2', 'A3', 'A4', 'A5']) full = addComparison(full, 0, symbol);
+        expect(full.slots[0]!.compare).toHaveLength(MAX_COMPARE);
+        expect(addComparison(full, 0, 'A6')).toBe(full);
+        expect(addComparison(full, 0, 'A3')).toBe(full);
+        for (const bad of ['<script>', '', 'X'.repeat(21)])
+            expect(addComparison(DEFAULT_WORKSPACE, 0, bad)).toBe(DEFAULT_WORKSPACE);
+        expect(addComparison(DEFAULT_WORKSPACE, 9, 'HPG')).toBe(DEFAULT_WORKSPACE);
+        expect(removeComparison(full, 0, 'ZZZ')).toBe(full);
+        const hidden = toggleComparisonHidden(full, 0, 'A2');
+        expect(hidden.slots[0]!.compare[1]).toEqual({ symbol: 'A2', hidden: true });
+        expect(toggleComparisonHidden(hidden, 0, 'A2').slots[0]!.compare[1]).toEqual({
+            symbol: 'A2',
+        });
+        expect(toggleComparisonHidden(full, 0, 'ZZZ')).toBe(full);
+    });
+});
+
+describe('chart settings and panel', () => {
+    it('chart settings store only changes and reset clears them', () => {
+        const one = setChartSettings(DEFAULT_WORKSPACE, { upColor: '#00ff00', precision: 2 });
+        expect(one.chartSettings).toEqual({ upColor: '#00ff00', precision: 2 });
+        const two = setChartSettings(one, { upColor: undefined, gridVertical: false });
+        expect(two.chartSettings).toEqual({ precision: 2, gridVertical: false });
+        expect('upColor' in two.chartSettings).toBe(false);
+        expect(JSON.parse(JSON.stringify(two)).chartSettings).toEqual(two.chartSettings);
+        expect(resetChartSettings(two).chartSettings).toEqual({});
+        expect(readChartSettings(null)).toEqual({});
+    });
+
+    it('panel height is clamped', () => {
+        expect(setPanel(DEFAULT_WORKSPACE, { height: 9999 }).panel).toEqual({
+            open: false,
+            height: 720,
+        });
+        expect(setPanel(DEFAULT_WORKSPACE, { open: true, height: 10 }).panel).toEqual({
+            open: true,
+            height: 140,
+        });
+        expect(setPanel(DEFAULT_WORKSPACE, { height: Number.NaN }).panel.height).toBe(240);
     });
 });
 

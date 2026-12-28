@@ -7,7 +7,7 @@
  */
 import { createSignal, For, Index, Show, type JSX } from 'solid-js';
 import type { Rect } from '@merix/chart';
-import type { DailyTimeframe } from '@merix/market';
+import { baseTimeframe, type ChartTimeframe } from '@merix/market';
 import { useTranslations, type Locale } from '@core/i18n';
 import { formatBoardDate } from '@core/i18n/format';
 import type { CellReadout } from '../chartCell';
@@ -22,7 +22,7 @@ import { LegendRow, type LegendRowCallbacks } from './indicators/LegendRow';
 export interface LegendProps extends LegendRowCallbacks {
     readout: CellReadout;
     symbol: string;
-    timeframe: DailyTimeframe;
+    timeframe: ChartTimeframe;
     unit: 'VND' | 'POINT' | null;
     locale: Locale;
     /** Chỉ báo của ô, để đặt tên dòng theo `readout.indicators`. */
@@ -132,7 +132,10 @@ export function Legend(props: LegendProps): JSX.Element {
                     {/* Ô hẹp chỉ giữ mã, giá đóng cửa và thay đổi %: phần còn lại cần chỗ rộng hơn. */}
                     <Show when={!narrow()}>
                         <span class="legend-sep">·</span>
-                        <span class="chart-meta">{t(`chart.tf.${props.timeframe}`)}</span>
+                        {/* shortcut: khung tuỳ chỉnh tạm hiện tên khung gốc; task 2 thêm `formatTimeframe`. */}
+                        <span class="chart-meta">
+                            {t(`chart.tf.${baseTimeframe(props.timeframe)}`)}
+                        </span>
                     </Show>
                     <Show when={bar()}>
                         {(b) => (

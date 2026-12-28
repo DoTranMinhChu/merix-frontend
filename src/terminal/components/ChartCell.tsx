@@ -99,7 +99,9 @@ const IndicatorSettings = lazy(() =>
     import('./indicators/IndicatorSettings').then((m) => ({ default: m.IndicatorSettings })),
 );
 
-const KEYS = ['symbol', 'timeframe', 'seriesType', 'range'] as const;
+const KEYS = ['symbol', 'timeframe', 'seriesType', 'range', 'chartType', 'realPrices'] as const;
+/** Trường lồng nhau: so bằng JSON. */
+const DEEP_KEYS = ['indicators', 'chartTypeParams', 'scale', 'compare'] as const;
 const NO_READOUT: CellReadout = { bar: null, prevClose: null, indicators: [] };
 /** Cạnh nút bút (px), khớp `.draw-fab` của `phone.css`. */
 const PENCIL = 48;
@@ -109,15 +111,21 @@ const PANEL_BOTTOM = 40;
 const PANEL_MIN = 220;
 
 /**
- * Bản chụp thuần: store sửa ô tại chỗ, nên phải giữ giá trị chứ không giữ tham chiếu. Chỉ báo chép
- * qua JSON: đọc hết mọi trường lồng nhau nên hiệu ứng theo dõi cả lần đổi tham số hay màu.
+ * Bản chụp thuần: store sửa ô tại chỗ, nên phải giữ giá trị chứ không giữ tham chiếu. Trường lồng
+ * nhau chép qua JSON: đọc hết mọi trường con nên hiệu ứng theo dõi cả lần đổi tham số hay màu.
  */
+const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const snapshot = (slot: ChartSlot): CellState => ({
     symbol: slot.symbol,
     timeframe: slot.timeframe,
     seriesType: slot.seriesType,
     range: slot.range,
-    indicators: JSON.parse(JSON.stringify(slot.indicators)) as CellState['indicators'],
+    chartType: slot.chartType,
+    realPrices: slot.realPrices,
+    indicators: clone(slot.indicators),
+    chartTypeParams: clone(slot.chartTypeParams),
+    scale: clone(slot.scale),
+    compare: clone(slot.compare),
 });
 
 export function ChartCell(props: ChartCellProps): JSX.Element {
@@ -417,11 +425,12 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         });
         createEffect(() => {
             const next = snapshot(props.slot);
-            const patch: Partial<CellState> = Object.fromEntries(
-                KEYS.filter((key) => next[key] !== prev[key]).map((key) => [key, next[key]]),
-            );
-            if (JSON.stringify(next.indicators) !== JSON.stringify(prev.indicators))
-                Object.assign(patch, { indicators: next.indicators });
+            const patch: Partial<CellState> = Object.fromEntries([
+                ...KEYS.filter((key) => next[key] !== prev[key]).map((key) => [key, next[key]]),
+                ...DEEP_KEYS.filter(
+                    (key) => JSON.stringify(next[key]) !== JSON.stringify(prev[key]),
+                ).map((key) => [key, next[key]]),
+            ]);
             prev = next;
             if (Object.keys(patch).length === 0) return;
             // Ghi và gỡ hình của mã cũ trước khi ô đổi sang nến mã mới.

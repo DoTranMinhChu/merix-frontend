@@ -8,7 +8,7 @@ import { clearDailyHistory } from './data/merixBars';
 import { drawingId, groupId } from './drawings/ids';
 import type { IndicatorInstance } from './indicators/instance';
 import { resolveInstance } from './indicators/resolve';
-import { mountChartCell, type CellState, type CellStatus } from './chartCell';
+import { mountChartCell, type CellInit, type CellState, type CellStatus } from './chartCell';
 
 // happy-dom không có canvas thật: bọc `createChart` để cấp canvas giả, khung tay, kích thước cố
 // định, và theo dõi `setEvents` (engine không có hàm đọc lại sự kiện).
@@ -139,7 +139,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const state = (patch: Partial<CellState> = {}): CellState => ({
+const state = (patch: Partial<CellState> = {}): CellInit => ({
     symbol: 'FPT',
     timeframe: '1D',
     seriesType: 'candlestick',

@@ -2,9 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { Bar } from '@merix/chart';
 import {
     aggregateBars,
+    baseTimeframe,
     isDailyTimeframe,
+    parseChartTimeframe,
     periodStart,
     sessionTime,
+    TIMEFRAME_LIMITS,
+    timeframeCount,
+    timeframeUnit,
     toDisplayUnit,
 } from '../src/index.js';
 
@@ -97,5 +102,40 @@ describe('daily', () => {
         expect(periodStart(sessionTime('2026-12-01') + 30 * 60_000, '1M')).toBe(
             sessionTime('2026-12-01'),
         );
+    });
+});
+
+describe('chart timeframes', () => {
+    it('parseChartTimeframe đọc số ngày, tuần, tháng và trả dạng chuẩn', () => {
+        const cases: [string, string][] = [
+            ['3', '3D'],
+            ['3d', '3D'],
+            ['3D', '3D'],
+            [' 2 w ', '2W'],
+            ['6m', '6M'],
+            ['6M', '6M'],
+            ['01D', '1D'],
+            ['60D', '60D'],
+            ['52W', '52W'],
+            ['24M', '24M'],
+        ];
+        for (const [text, want] of cases) expect(parseChartTimeframe(text)).toBe(want);
+    });
+
+    it('parseChartTimeframe từ chối số 0, vượt giới hạn, số lẻ, giờ và chuỗi rỗng', () => {
+        for (const text of ['0', '0D', '61D', '53W', '25M', '1.5D', '1,5', '1H', '', '  ', 'D'])
+            expect(parseChartTimeframe(text)).toBeNull();
+        expect(TIMEFRAME_LIMITS).toEqual({ D: 60, W: 52, M: 24 });
+    });
+
+    it('đơn vị, số và khung gốc', () => {
+        expect(timeframeUnit('3D')).toBe('D');
+        expect(timeframeUnit('12M')).toBe('M');
+        expect(timeframeCount('12M')).toBe(12);
+        expect(timeframeCount('1W')).toBe(1);
+        expect(baseTimeframe('3D')).toBe('1D');
+        expect(baseTimeframe('2W')).toBe('1W');
+        expect(baseTimeframe('6M')).toBe('1M');
+        expect(baseTimeframe('1D')).toBe('1D');
     });
 });
