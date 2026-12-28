@@ -7,7 +7,8 @@ import { createEffect, onCleanup, type Accessor } from 'solid-js';
 import type { NoticeStore } from '../state/notices';
 
 /** Quá ngần này mà ô nhập chưa tới thì coi như không tải được. */
-const GIVE_UP_MS = 3000;
+// Dài tới 10 giây vì mạng di động chậm: chunk vẫn tải được mà huỷ sớm thì mất chữ đã gõ.
+const GIVE_UP_MS = 10_000;
 
 export interface Held {
     text: string;

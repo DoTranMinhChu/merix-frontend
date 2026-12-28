@@ -74,10 +74,10 @@ describe('holdKeys', () => {
         stop();
     });
 
-    it('a chunk that hangs is given up after 3 s with the load failure notice', () => {
+    it('a chunk that hangs is given up after 10 s with the load failure notice', () => {
         vi.useFakeTimers();
         const { press, cancel, push, stop } = setup();
-        vi.advanceTimersByTime(2999);
+        vi.advanceTimersByTime(9999);
         expect(cancel).not.toHaveBeenCalled();
         vi.advanceTimersByTime(1);
         expect(cancel).toHaveBeenCalledOnce();
@@ -91,7 +91,7 @@ describe('holdKeys', () => {
         const { press, cancel, arrive, stop } = setup();
         arrive(document.body);
         expect(press('a')).toBe(true);
-        vi.advanceTimersByTime(5000);
+        vi.advanceTimersByTime(15_000);
         expect(cancel).not.toHaveBeenCalled();
         stop();
     });
