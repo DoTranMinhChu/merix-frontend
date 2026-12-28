@@ -41,8 +41,7 @@ beforeAll(async () => {
         import('./indicators/IndicatorBrowser'),
         import('./GoToDate'),
         import('./CommandPalette'),
-        import('./replay/ReplayPicker'),
-        import('../replay/state'),
+        import('./replay/ReplayController'),
     ]);
 }, 30_000);
 
@@ -992,9 +991,6 @@ describe('Terminal shortcuts', () => {
         ]);
         // Đặt lại khung qua ô: ô bỏ việc trả lại lần kéo khi đang nạp.
         expect(cells[0]!.resetView).toHaveBeenCalledTimes(1);
-        // Việc của task sau: không nhận phím, trình duyệt giữ phím của nó.
-        const replay = { key: 'R', code: 'KeyR', altKey: true, shiftKey: true };
-        expect(fireEvent.keyDown(document.body, replay)).toBe(true);
     });
 
     it('End and Home go to the newest and the first bar of the active cell, not from a menu or list', () => {
@@ -1024,7 +1020,7 @@ describe('Terminal shortcuts', () => {
         expect(await screen.findByRole('dialog', { name: 'Tới ngày' })).toBeTruthy();
     });
 
-    const ctrlK ={ key: 'k', code: 'KeyK', ctrlKey: true };
+    const ctrlK = { key: 'k', code: 'KeyK', ctrlKey: true };
     const paletteBox = () => screen.queryByRole('dialog', { name: 'Bảng lệnh' });
     const paletteInput = () => screen.findByRole('combobox', { name: 'Bảng lệnh' });
     const tick = () => new Promise((done) => setTimeout(done, 0));
@@ -1178,6 +1174,24 @@ describe('Terminal shortcuts', () => {
         expect(again.getAttribute('aria-valuenow')).toBe('30');
         fireEvent.keyDown(again, { key: 'Enter' });
         await vi.waitFor(() => expect(cells[0]!.startReplay).toHaveBeenCalledWith(30));
+    });
+
+    it('replay from the palette opens the bar picker on the active cell', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        Object.assign(cells[0]!.chart, {
+            barCount: () => 50,
+            barAt: (i: number) => ({ time: Date.UTC(2026, 0, 1 + i) }),
+            timeScale: () => ({
+                visibleLogicalRange: () => ({ from: 10, to: 30 }),
+                indexToX: (i: number) => i * 10,
+            }),
+        });
+        await runCommand('phat lai');
+        expect(paletteBox()).toBeNull();
+        const picker = await screen.findByRole('slider', { name: 'Chọn nến để bắt đầu phát lại' });
+        fireEvent.keyDown(picker, { key: 'Enter' });
+        await vi.waitFor(() => expect(cells[0]!.startReplay).toHaveBeenCalledWith(20));
     });
 
     it('Alt+L and Alt+P while comparing change nothing and say the scale stays in percent', async () => {

@@ -1614,6 +1614,53 @@ describe('replay', () => {
         cell.destroy();
     });
 
+    it('replay on a transformed chart cuts the drawn bars and the real price at the cursor', async () => {
+        data.FPT = wave(data.FPT!);
+        const cell = mount({ chartType: 'heikinAshi' });
+        const realPrice = vi.spyOn(cell.chart, 'setRealPrice');
+        await cell.setState({});
+        const drawn = cell.chart.bars();
+        const price = (bar: ChartBarDto) => ({ open: bar.open / 1000, close: bar.close / 1000 });
+
+        cell.startReplay(10);
+        expect(cell.chart.bars()).toEqual(drawn.slice(0, 11));
+        expect(realPrice).toHaveBeenLastCalledWith(price(data.FPT[10]!));
+        expect(cell.readout(null).real?.time).toBe(sessionTime(data.FPT[10]!.date));
+        cell.replayTo(11);
+        expect(realPrice).toHaveBeenLastCalledWith(price(data.FPT[11]!));
+
+        // Lần nạp lại đã hoãn chạy qua `loadBars` khi thoát; kiểu biến đổi không gắn nguồn nào.
+        const kinds: string[] = [];
+        cell.onStatus((s) => kinds.push(s.kind));
+        await cell.reload();
+        cell.stopReplay();
+        await cell.setState({});
+        expect(kinds.filter((k) => k === 'loading')).toHaveLength(1);
+        expect(cell.chart.bars()).toEqual(drawn);
+        expect(vi.mocked(cell.chart.setDataSource).mock.calls.every(([s]) => s === null)).toBe(
+            true,
+        );
+        expect(realPrice).toHaveBeenLastCalledWith(price(data.FPT.at(-1)!));
+        cell.destroy();
+    });
+
+    it('a chart type change while a reload waits runs one load, on fresh bars', async () => {
+        const cell = mount();
+        await cell.setState({});
+        cell.startReplay(10);
+        await cell.reload();
+        // Phiên mới tới trong lúc phát lại: lần tự làm mới đã hoãn phải lấy được nó.
+        data.FPT = [...data.FPT!, ...sessions('2026-12-21', '2026-12-21', 100_500)];
+        const kinds: string[] = [];
+        cell.onStatus((s) => kinds.push(s.kind));
+
+        await cell.setState({ chartType: 'heikinAshi' });
+        expect(cell.isReplaying()).toBe(false);
+        expect(kinds.filter((k) => k === 'loading')).toHaveLength(1);
+        expect(cell.chart.barCount()).toBe(data.FPT.length);
+        cell.destroy();
+    });
+
     it('a symbol change during replay never re-attaches the old symbol', async () => {
         const cell = mount();
         await cell.setState({});

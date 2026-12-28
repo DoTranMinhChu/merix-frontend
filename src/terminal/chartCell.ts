@@ -5,7 +5,7 @@
  * thành chữ. Kiểu biến đổi (Heikin Ashi, Renko…) nạp sẵn lịch sử rồi vẽ nến biến đổi trên nến thật.
  * Mã so sánh vẽ bằng lớp nạp chậm `data/compare.ts` (chỉ terminal truyền bộ nạp).
  */
-import { createChart, type IChart, type NavigationResult } from '@merix/chart';
+import { createChart, type Bar, type IChart, type NavigationResult } from '@merix/chart';
 import { baseTimeframe, sessionTime } from '@merix/market';
 import type { ChartEventDto } from '@core/api/types';
 import { errorMessage, useTranslations, type Locale } from '@core/i18n';
@@ -388,13 +388,21 @@ export function mountChartCell(
      * cửa trước theo nến thật. Kiểu `regular` thì trả mọi thứ về nến vẽ.
      */
     const showReal = () => {
-        chart.setSourceBars(real);
+        const shown = realShown();
+        chart.setSourceBars(shown);
         chart.setExactPrices(real === null);
-        const last = real?.at(-1);
+        const last = shown?.at(-1);
         chart.setRealPrice(
             last && state.realPrices !== false ? { open: last.open, close: last.close } : null,
         );
-        chart.setPreviousClose(real?.at(-2)?.close ?? null);
+        chart.setPreviousClose(shown?.at(-2)?.close ?? null);
+    };
+    /** Nến thật tới nến vẽ cuối: đang phát lại thì nhãn giá thực không lộ giá sau con trỏ. */
+    const realShown = (): readonly MerixBar[] | null => {
+        const all = real;
+        if (!all || !captured) return all;
+        const end = chart.barAt(chart.barCount() - 1)?.time ?? -Infinity;
+        return all.slice(0, lastAtOrBefore(all.length, (j) => all[j]!.time, end) + 1);
     };
     /**
      * Tải trang đầu của mã và khung hiện tại bằng một nguồn mới, rồi cho engine tải lùi tiếp.
@@ -623,6 +631,7 @@ export function mountChartCell(
         } finally {
             quiet = was;
         }
+        showReal();
         hideCompareAfterCursor();
     };
     function replayTo(index: number): void {
@@ -634,6 +643,7 @@ export function mountChartCell(
         // Tiến một nến: đang ở nến mới nhất thì khung đi theo.
         const following = chart.isAtRealtime();
         series.update(captured[shown]!);
+        if (real) showReal();
         hideCompareAfterCursor();
         if (!following) return;
         const was = quiet;
@@ -669,7 +679,11 @@ export function mountChartCell(
         redraw(all);
         const reload = deferred;
         deferred = false;
-        if (!reattach) return;
+        if (!reattach) {
+            // Người gọi tự nạp lại: lần nạp đã hoãn nhập vào lượt ấy, chỉ cần bỏ lịch sử ngày cũ.
+            if (reload) forgetDailyHistory(history);
+            return;
+        }
         if (reload) void reloadBars();
         else resume?.();
     }
@@ -691,14 +705,17 @@ export function mountChartCell(
             const before = state;
             state = { ...state, ...patch };
             // Phát lại thuộc về nến đang vẽ: mã, khung hay kiểu biến đổi khác thì thoát trước.
-            const reloads = state.symbol !== before.symbol || state.timeframe !== before.timeframe;
+            const reloads =
+                state.symbol !== before.symbol ||
+                state.timeframe !== before.timeframe ||
+                shapeKey(state) !== shapeKey(before);
             if (
                 reloads ||
                 state.chartType !== before.chartType ||
                 JSON.stringify(state.chartTypeParams) !== JSON.stringify(before.chartTypeParams)
             )
-                // Đổi mã hay khung tự nạp lại ngay dưới đây: không gắn lại nguồn cũ, không chạy
-                // lần nạp đã hoãn.
+                // Đổi mã, khung hay hình nến tự nạp lại ngay dưới đây: không gắn lại nguồn cũ, lần
+                // nạp đã hoãn nhập vào lượt ấy.
                 stopReplay(!reloads);
             if (state.seriesType !== before.seriesType) chart.setSeriesType(state.seriesType);
             // Lớp chỉ dựng lại phiên bản đổi; gọi trước `await` để chú giải đọc ngay dòng mới.
@@ -751,8 +768,9 @@ export function mountChartCell(
                 };
             // Nến thật cuối có `time <=` nến vẽ; nến vẽ mới nhất là nến thật cuối (Chg của BI).
             const source = real;
+            // Đang phát lại thì nến thật cuối có thể nằm sau con trỏ: luôn tìm theo thời gian.
             const at =
-                i < count - 1
+                i < count - 1 || captured
                     ? lastAtOrBefore(source.length, (j) => source[j]!.time, bar.time)
                     : source.length - 1;
             return {
