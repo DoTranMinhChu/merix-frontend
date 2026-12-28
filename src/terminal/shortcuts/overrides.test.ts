@@ -194,6 +194,13 @@ describe('stored overrides', () => {
         expect(loadShortcutOverrides(memory(raw))).toEqual({ paste: chord('p') });
     });
 
+    it('drops a code that is not a string and keeps the rest of the chord', () => {
+        const raw = '{"version":1,"overrides":{"undo":{"key":"u","code":5,"ctrl":true}}}';
+        expect(loadShortcutOverrides(memory(raw))).toStrictEqual({
+            undo: chord('u', { ctrl: true }),
+        });
+    });
+
     it('says when saving failed', () => {
         const full = {
             setItem: () => {
