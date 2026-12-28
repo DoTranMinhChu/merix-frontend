@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
 import type { Rect } from '@merix/chart';
@@ -19,6 +19,8 @@ vi.mock('../indicators/resolve', async (importOriginal) => {
 });
 
 afterEach(cleanup);
+// Dòng so sánh nạp chậm: biên dịch sẵn chunk, kẻo lần đầu lúc cả bộ chạy song song quá hạn chờ.
+beforeAll(() => import('./CompareRows'), 30_000);
 
 const bar = (patch: Partial<Pick<MerixBar, 'ohlcFilled' | 'raw'>> = {}): MerixBar => ({
     // 18/12/2026 nửa đêm UTC+7.

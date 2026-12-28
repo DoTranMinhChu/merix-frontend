@@ -1,0 +1,175 @@
+import { expect, test, type APIRequestContext } from '@playwright/test';
+import {
+    cell,
+    csvDates,
+    dataRow,
+    tickRows,
+    drag,
+    focusChart,
+    hover,
+    labelValue,
+    open,
+    priceTicks,
+    seed,
+    stored,
+    textProbe,
+    visibleCsv,
+    workspace,
+} from './chart';
+
+// Đi lại trên biểu đồ, thang giá và khung tuỳ chỉnh (project `desktop`). Dựa trên broker_intelligence
+// `e2e/chart-navigation.e2e.ts` (`750b1eb`); viết lại cho MERIX: đọc DOM, CSV nến đang thấy và chữ
+// engine vẽ lên canvas, không có hook debug.
+
+test.beforeEach(async ({ page }) => {
+    await page.addInitScript(textProbe);
+    await seed(page, { 'merix.workspace': workspace({}) });
+});
+
+/** Ngày nến đầu tiên của FPT: lần theo `nextBefore` tới trang cuối. */
+async function firstDay(request: APIRequestContext, symbol: string): Promise<string> {
+    let before: string | null = null;
+    let first = '';
+    for (let n = 0; n < 50; n++) {
+        const query: string = before === null ? '' : `&before=${before}`;
+        const body = (await (
+            await request.get(`/api/market?kind=bars&symbol=${symbol}&limit=2000${query}`)
+        ).json()) as { bars: { date: string }[]; nextBefore: string | null };
+        if (body.bars.length > 0) first = body.bars[0]!.date;
+        if (body.nextBefore === null) break;
+        before = body.nextBefore;
+    }
+    return first;
+}
+
+test('Alt+G pages back to 02/01/2015', async ({ page }) => {
+    const before: string[] = [];
+    page.on('request', (r) => {
+        if (r.url().includes('kind=bars') && r.url().includes('before=')) before.push(r.url());
+    });
+    await open(page);
+    await focusChart(page);
+    await page.keyboard.press('Alt+G');
+    const dialog = page.getByRole('dialog', { name: 'Tới ngày' });
+    await dialog.getByRole('textbox').fill('02/01/2015');
+    await dialog.getByRole('button', { name: 'Tới ngày' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(before.length).toBeGreaterThan(0);
+    // Nến giữa khung giá chính, đọc ở cửa sổ dữ liệu (chú giải không có năm). 01–04/01/2015 là
+    // nghỉ Tết dương lịch: engine tới phiên đầu tiên từ ngày đã gõ (`dateTime` của task 3), tức
+    // 05/01/2015; nhận cả 02/01/2015 và phiên liền trước (31/12/2014) như bản giao việc.
+    await page.keyboard.press('Alt+D');
+    await expect(page.locator('.data-window')).toBeVisible();
+    await hover(page, 0.5);
+    await expect(dataRow(page, 'Thời gian')).toHaveText(
+        /^(02\/01\/2015|31\/12\/2014|05\/01\/2015)$/,
+    );
+});
+
+test('End reaches the latest bar and Home the first', async ({ page, request }) => {
+    const latest = (
+        (await (await request.get('/api/market?kind=bars&symbol=FPT&limit=1')).json()) as {
+            bars: { date: string }[];
+        }
+    ).bars.at(-1)!.date;
+    const first = await firstDay(request, 'FPT');
+    await open(page);
+    await focusChart(page);
+    await page.keyboard.press('Home');
+    await expect.poll(async () => csvDates(await visibleCsv(page))[0]).toBe(first);
+    await focusChart(page);
+    await page.keyboard.press('End');
+    await expect.poll(async () => csvDates(await visibleCsv(page)).at(-1)).toBe(latest);
+});
+
+test('"Về nến mới nhất" shows after a drag and takes the chart back', async ({ page }) => {
+    await open(page);
+    const back = cell(page).getByRole('button', { name: 'Về nến mới nhất' });
+    await expect(back).toHaveCount(0);
+    await drag(page, 400);
+    await expect(back).toBeVisible();
+    await back.click();
+    await expect(back).toHaveCount(0);
+});
+
+test('% and log change the axis and survive a reload', async ({ page }) => {
+    await seed(page, { 'merix.workspace': workspace({ range: 'ALL' }) });
+    await open(page);
+    const bar = cell(page).locator('.range-bar');
+    await expect.poll(() => priceTicks(page)).not.toEqual([]);
+    const linear = await tickRows(page);
+    expect(linear.some((label) => label.includes('%'))).toBe(false);
+
+    await bar.getByRole('button', { name: 'Thang phần trăm' }).click();
+    await expect.poll(async () => (await priceTicks(page)).some((l) => l.endsWith('%'))).toBe(true);
+    await page.reload();
+    await expect(cell(page)).toHaveAttribute('data-ready', 'true');
+    await expect(bar.getByRole('button', { name: 'Thang phần trăm' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+    );
+    await expect.poll(async () => (await priceTicks(page)).some((l) => l.endsWith('%'))).toBe(true);
+
+    await bar.getByRole('button', { name: 'Thang logarit' }).click();
+    await expect
+        .poll(async () => {
+            const ticks = await priceTicks(page);
+            return ticks.length > 0 && !ticks.some((l) => l.endsWith('%'));
+        })
+        .toBe(true);
+    // FPT từ 2006: thang log đặt nhãn (chữ hay chỗ) khác thang tuyến tính trên cùng khoảng nhìn.
+    await expect.poll(() => tickRows(page)).not.toEqual(linear);
+    expect((await stored(page)).slots[0]!['scale']).toMatchObject({ mode: 'logarithmic' });
+    await page.reload();
+    await expect(cell(page)).toHaveAttribute('data-ready', 'true');
+    await expect(bar.getByRole('button', { name: 'Thang logarit' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+    );
+    await expect.poll(() => tickRows(page)).not.toEqual(linear);
+});
+
+test('the price axis menu inverts the scale', async ({ page }) => {
+    await open(page);
+    await expect.poll(async () => (await priceTicks(page)).length).toBeGreaterThan(2);
+    const values = async () => (await priceTicks(page)).map(labelValue);
+    const down = await values();
+    // Không đảo: giá giảm dần từ trên xuống.
+    expect(down[0]!).toBeGreaterThan(down.at(-1)!);
+    const host = (await cell(page).locator('.chart-host').boundingBox())!;
+    await page.mouse.click(host.x + host.width - 20, host.y + host.height * 0.4, {
+        button: 'right',
+    });
+    const menu = page.getByRole('menu', { name: 'Thang giá' });
+    await menu.getByRole('menuitemcheckbox', { name: 'Đảo thang giá' }).click();
+    await expect
+        .poll(async () => {
+            const up = await values();
+            return up.length > 2 && up[0]! < up.at(-1)!;
+        })
+        .toBe(true);
+    expect((await stored(page)).slots[0]!['scale']).toMatchObject({ inverted: true });
+});
+
+test('a 3M timeframe from "Khung khác" draws quarters and survives a reload', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'Khung khác, ví dụ 3D, 2W hay 6M' }).click();
+    const entry = page.getByRole('textbox', { name: 'Đổi khung thời gian' });
+    await entry.fill('3M');
+    await entry.press('Enter');
+    const quarters = async () => {
+        const dates = csvDates(await visibleCsv(page));
+        // Mỗi nến một quý: tháng bắt đầu là 1, 4, 7 hay 10, hai nến liền nhau cách đúng 3 tháng.
+        const months = dates.map((d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1);
+        return (
+            dates.length > 2 &&
+            months.every((m) => m % 3 === 0) &&
+            months.slice(1).every((m, i) => m - months[i]! === 3)
+        );
+    };
+    await expect.poll(quarters).toBe(true);
+    expect((await stored(page)).slots[0]!['timeframe']).toBe('3M');
+    await page.reload();
+    await expect(cell(page)).toHaveAttribute('data-ready', 'true');
+    await expect.poll(quarters).toBe(true);
+});

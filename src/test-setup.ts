@@ -1,4 +1,5 @@
 // Chạy trước mỗi file test (`setupFiles` của `vitest.config.ts`).
+import { vi } from 'vitest';
 import { loadTerminalCatalog } from './terminal/i18n';
 
 // Ứng dụng nạp catalog `en` ở `main.ts` trước khi gắn terminal; test component dựng thẳng với
@@ -13,3 +14,12 @@ if (typeof document !== 'undefined') {
     const { configure } = await import('@solidjs/testing-library');
     configure({ asyncUtilTimeout: 3000 });
 }
+
+// `vi.waitFor` cũng vậy (mặc định 1 giây): khi cả bộ chạy song song, chuỗi lời hứa của một ô (nạp
+// trang, nạp chunk so sánh) có lúc quá 1 giây. Ca tự đặt `timeout` thì giữ số của nó.
+const waitFor = vi.waitFor;
+vi.waitFor = ((callback, options) =>
+    waitFor(
+        callback,
+        typeof options === 'number' ? options : { timeout: 3000, ...options },
+    )) as typeof vi.waitFor;

@@ -23,6 +23,10 @@ beforeAll(async () => {
         import('./drawing/DrawingProperties'),
         import('./indicators/IndicatorSettings'),
         import('./indicators/IndicatorBrowser'),
+        import('./drawing/ContextMenu'),
+        import('./SymbolInfo'),
+        import('./panel/DataWindow'),
+        import('./settings/ChartSettings'),
     ]);
 }, 30_000);
 

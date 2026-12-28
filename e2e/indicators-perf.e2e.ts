@@ -1,8 +1,8 @@
 import os from 'node:os';
 import { expect, test } from '@playwright/test';
 
-// Chồng 8 chỉ báo trên `/chart/FPT` mốc "Tất cả" (spec §7.6): trung vị thời gian xử lý mỗi khung
-// hình khi kéo và phóng to phải dưới 16 ms. `requestAnimationFrame` chạy đều 60 Hz nên khoảng
+// Chồng 8 chỉ báo cùng 2 mã so sánh (VNINDEX, HPG) trên `/chart/FPT` mốc "Tất cả" (spec §7.6, kế
+// hoạch 1e task 14): trung vị thời gian xử lý mỗi khung hình khi kéo và phóng to phải dưới 16 ms. `requestAnimationFrame` chạy đều 60 Hz nên khoảng
 // cách giữa hai khung không nói gì: đo thời gian các callback của một khung (engine vẽ trong đó),
 // cộng thời gian các trình nghe `pointermove`, `mousemove`, `wheel` (con trỏ → chú giải, PF18)
 // vào khung kế tiếp.
@@ -83,7 +83,9 @@ function probe() {
     };
 }
 
-test('eight indicators keep the median frame under 16 ms', async ({ page }) => {
+const COMPARE = [{ symbol: 'VNINDEX' }, { symbol: 'HPG' }];
+
+test('eight indicators and two comparisons keep the median frame under 16 ms', async ({ page }) => {
     test.setTimeout(180_000);
     await page.addInitScript(probe);
     await page.addInitScript(
@@ -91,15 +93,17 @@ test('eight indicators keep the median frame under 16 ms', async ({ page }) => {
             localStorage.setItem('merix.workspace', workspace);
         },
         JSON.stringify({
-            version: 2,
+            version: 3,
             layout: 'single',
-            slots: [{ symbol: 'FPT', range: 'ALL', indicators: EIGHT }],
+            slots: [{ symbol: 'FPT', range: 'ALL', indicators: EIGHT, compare: COMPARE }],
         }),
     );
     let bars = 0;
     let lastPage = false;
     page.on('response', async (res) => {
-        if (!res.url().includes('kind=bars') || !res.ok()) return;
+        // Chỉ đếm nến của FPT; trang của mã so sánh chờ bằng `networkidle` ở dưới.
+        if (!res.url().includes('kind=bars') || !res.url().includes('symbol=FPT') || !res.ok())
+            return;
         // Thân không đọc được (trang đóng giữa chừng): bỏ qua; thiếu nến thì khẳng định ≥ 4.500 hỏng.
         const body = (await res.json().catch(() => null)) as {
             bars: unknown[];
@@ -114,8 +118,14 @@ test('eight indicators keep the median frame under 16 ms', async ({ page }) => {
     await expect(cell).toHaveAttribute('data-ready', 'true');
     await expect.poll(() => lastPage, { timeout: 60_000 }).toBe(true);
     expect(bars).toBeGreaterThanOrEqual(4500);
-    await expect(cell.locator('.legend-row')).toHaveCount(8);
-    // Lớp chỉ báo tính lại khi trang nến cũ về: chờ trang yên.
+    await expect(cell.locator('.legend-row:not(.compare-row)')).toHaveCount(8);
+    // Hai đường so sánh đã có số (đã nạp lịch sử tới nến đầu của FPT).
+    for (const { symbol } of COMPARE)
+        await expect(
+            cell.locator(`.compare-row[data-symbol="${symbol}"] .legend-value`).first(),
+        ).not.toHaveText('—');
+    // Lớp chỉ báo tính lại khi trang nến cũ về, mã so sánh nạp thêm trang: chờ trang yên.
+    await page.waitForLoadState('networkidle');
     await page.waitForTimeout(1500);
 
     const host = (await cell.locator('.chart-host').boundingBox())!;

@@ -53,6 +53,76 @@ test('Back closes More', async ({ page }) => {
     await expect(page).toHaveURL(/\/chart\/FPT$/);
 });
 
+/** Hộp nằm trọn trong khung nhìn 390×844 và không có gì tràn ngang. */
+async function fits(page: import('@playwright/test').Page, selector: string) {
+    const box = (await page.locator(selector).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    expect(box.y + box.height).toBeLessThanOrEqual(844);
+    expect(await horizontalOverflow(page, selector)).toEqual([]);
+}
+
+test('More lists the viewing features of 1e', async ({ page }) => {
+    await page.goto('/chart/FPT');
+    await expect(page.locator('[data-slot][data-ready="true"]')).toHaveCount(1);
+    await page.locator(`${tabBar} [data-tab="more"]`).click();
+    const drawer = page.locator('.more-drawer');
+    for (const name of [
+        'So sánh với mã khác',
+        'Phát lại',
+        'Mẫu biểu đồ',
+        'Cửa sổ dữ liệu',
+        'Lưu ảnh chụp',
+        'Chép biểu đồ thành ảnh',
+        'Sao chép liên kết',
+        'Xuất các nến đang xem',
+        'Cài đặt biểu đồ',
+        'Tìm lệnh',
+    ])
+        await expect(drawer.getByRole('button', { name }), name).toBeVisible();
+    expect(await horizontalOverflow(page, '.more-drawer')).toEqual([]);
+});
+
+test('More opens the data window as a sheet', async ({ page }) => {
+    await page.goto('/chart/FPT');
+    await expect(page.locator('[data-slot][data-ready="true"]')).toHaveCount(1);
+    await page.locator(`${tabBar} [data-tab="more"]`).click();
+    await page.locator('.more-drawer').getByRole('button', { name: 'Cửa sổ dữ liệu' }).click();
+    const sheet = page.locator('.more-drawer', { has: page.locator('.data-window') });
+    await expect(sheet).toBeVisible();
+    // Điện thoại không trỏ chuột: tấm đọc nến cuối.
+    await expect(
+        sheet
+            .locator('.data-row')
+            .filter({ has: page.locator('.data-label', { hasText: /^Thời gian$/ }) })
+            .locator('.data-value'),
+    ).toHaveText(/^\d{2}\/\d{2}\/\d{4}$/);
+    expect(await horizontalOverflow(page, '.data-window')).toEqual([]);
+    await page.goBack();
+    await expect(sheet).toHaveCount(0);
+});
+
+test('the chart settings and the command palette fit 390×844', async ({ page }) => {
+    await page.goto('/chart/FPT');
+    await expect(page.locator('[data-slot][data-ready="true"]')).toHaveCount(1);
+    await page.locator(`${tabBar} [data-tab="more"]`).click();
+    await page.locator('.more-drawer').getByRole('button', { name: 'Cài đặt biểu đồ' }).click();
+    const settings = page.getByRole('dialog', { name: 'Cài đặt biểu đồ' });
+    await expect(settings).toBeVisible();
+    await fits(page, '.chart-settings');
+    await settings.getByRole('button', { name: 'Đóng' }).first().click();
+    await expect(settings).toHaveCount(0);
+
+    await page.locator(`${tabBar} [data-tab="more"]`).click();
+    await page.locator('.more-drawer').getByRole('button', { name: 'Tìm lệnh' }).click();
+    const palette = page.getByRole('dialog', { name: 'Bảng lệnh' });
+    await expect(palette).toBeVisible();
+    await palette.getByRole('combobox').fill('phat lai');
+    await expect(palette.getByRole('option').first()).toBeVisible();
+    await fits(page, '.command-palette');
+});
+
 test('the indicators tab adds an indicator and Back closes it', async ({ page }) => {
     await page.goto('/chart/FPT');
     await expect(page.locator('[data-slot][data-ready="true"]')).toHaveCount(1);

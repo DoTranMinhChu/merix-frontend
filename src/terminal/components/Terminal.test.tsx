@@ -45,6 +45,11 @@ beforeAll(async () => {
         import('./GoToDate'),
         import('./CommandPalette'),
         import('./replay/ReplayController'),
+        import('./panel/BottomPanel'),
+        import('./panel/DataWindow'),
+        import('./settings/ChartSettings'),
+        import('./ShortcutHelp'),
+        import('./CompareRows'),
     ]);
 }, 30_000);
 

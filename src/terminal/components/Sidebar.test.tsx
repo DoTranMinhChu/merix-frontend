@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createDrawingStore } from '../state/drawing';
 import { createNotices, type NoticeStore } from '../state/notices';
@@ -22,6 +22,15 @@ vi.mock('./indicators/IndicatorBrowser', async (importOriginal) => {
     browserLoads.count++;
     return importOriginal();
 });
+
+// Biên dịch sẵn module thật của hai bảng (không qua mock nên không tính lần nạp): lần biên dịch
+// đầu lúc cả bộ chạy song song có thể quá hạn chờ của `findBy…`.
+beforeAll(async () => {
+    await Promise.all([
+        vi.importActual('./drawing/ObjectTree'),
+        vi.importActual('./indicators/IndicatorBrowser'),
+    ]);
+}, 30_000);
 
 let data: Map<string, string>;
 let storage: Storage & { setItem: ReturnType<typeof vi.fn> };

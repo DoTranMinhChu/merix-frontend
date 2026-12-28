@@ -1,0 +1,49 @@
+import { expect, test } from '@playwright/test';
+import { open, ready, seed, workspace } from './chart';
+import { horizontalOverflow } from './overflow';
+
+// Thanh trên gập nút vào "Thêm" (project `desktop`). Dựa trên broker_intelligence
+// `e2e/top-bar.e2e.ts` (`750b1eb`); viết lại cho MERIX: thứ tự ưu tiên của `PRIORITY` ở `TopBar`.
+
+const bar = (page: import('@playwright/test').Page) => page.locator('.top-bar');
+
+test.beforeEach(async ({ page }) => {
+    await seed(page, { 'merix.workspace': workspace({}) });
+});
+
+test('at 768 px nothing scrolls sideways and the layout is picked from More', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await open(page);
+    const more = bar(page).getByRole('button', { name: 'Thao tác khác' });
+    await expect(more).toBeVisible();
+    await expect(bar(page).locator('.tb-item.folded').first()).toBeAttached();
+    expect(await horizontalOverflow(page, '.top-bar')).toEqual([]);
+    // Nút đã gập không còn thấy trên thanh.
+    await expect(bar(page).locator('.tb-item[data-tb="layout"]')).toHaveClass(/folded/);
+    await expect(bar(page).locator('.tb-item[data-tb="layout"]')).toBeHidden();
+
+    await more.click();
+    const menu = page.getByRole('menu', { name: 'Thao tác khác' });
+    await menu.getByRole('menuitem', { name: 'Lưới biểu đồ' }).click();
+    await page
+        .getByRole('menu', { name: 'Lưới biểu đồ' })
+        .getByRole('menuitemradio', { name: '4 biểu đồ' })
+        .click();
+    await expect(ready(page)).toHaveCount(4);
+    expect(await horizontalOverflow(page, '.top-bar')).toEqual([]);
+});
+
+test('at 1440 px no button is folded', async ({ page }) => {
+    await open(page);
+    await expect(bar(page).locator('.tb-item').first()).toBeVisible();
+    await expect(bar(page).locator('.tb-item.folded')).toHaveCount(0);
+    // Hai nút mà `terminal.e2e.ts` bấm thẳng trên thanh.
+    for (const name of ['Lưới biểu đồ', 'Liên kết biểu đồ'])
+        await expect(bar(page).getByRole('button', { name, exact: true })).toBeVisible();
+    expect(await horizontalOverflow(page, '.top-bar')).toEqual([]);
+    // "Thêm" chỉ còn các việc luôn ở đó, không có nút gập nào.
+    await bar(page).getByRole('button', { name: 'Thao tác khác' }).click();
+    const menu = page.getByRole('menu', { name: 'Thao tác khác' });
+    await expect(menu.getByRole('menuitem', { name: 'Sao chép liên kết' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Lưới biểu đồ' })).toHaveCount(0);
+});
