@@ -607,9 +607,10 @@ export interface IChart {
      */
     zoomBy(factor: number): void;
     /**
-     * Centre the bar at or after a timestamp, paging older history in first
-     * when the time is before it. A time before all of it puts the first bar
-     * at the left edge, and the result says so.
+     * Centre the last bar at or before a timestamp (a date with no session
+     * lands on the session before it), paging older history in first when the
+     * time is before it. A time before all of it puts the first bar at the
+     * left edge, and the result says so.
      */
     goToTime(time: number): Promise<NavigationResult>;
     /**
@@ -1773,7 +1774,7 @@ class Chart implements IChart {
     }
 
     /**
-     * Centre the bar at or after `time`, paging older history first when the
+     * Centre the last bar at or before `time`, paging older history first when the
      * time is before what is held. Before all of the history there is, the
      * first bar goes to the left edge instead: centring it would show half a
      * screen of nothing (CHART-6).
@@ -1794,8 +1795,11 @@ class Chart implements IChart {
         if (this.#superseded(ticket))
             return { reached: true, earliest: this.#store.at(0)?.time ?? null };
 
-        const index = indexAtOrAfter(this.#store, time);
-        if (index === null) return { reached: false, earliest: null };
+        // Nến cuối cùng tại hay trước thời điểm: ngày không có phiên thì là phiên liền trước, như
+        // thị trường hôm ấy (MERIX, kế hoạch 1e task 14; BI lấy nến sau).
+        const after = indexAtOrAfter(this.#store, time);
+        if (after === null) return { reached: false, earliest: null };
+        const index = after > 0 && this.#store.at(after)!.time > time ? after - 1 : after;
         const reached = covered();
         if (reached) this.#timeScale.centerOn(index);
         else this.#timeScale.scrollToIndex(-0.5);

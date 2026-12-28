@@ -69,7 +69,10 @@ export function writeDate(iso: string, locale: string): string {
 export const formatDate = (date: CalendarDate, locale: string): string =>
     writeDate(isoDate(date), locale);
 
-/** Nửa đêm UTC+7 của ngày, như `Bar.time`: engine tới phiên đầu tiên từ ngày ấy. */
+/**
+ * Nửa đêm UTC+7 của ngày, như `Bar.time`: engine tới phiên của ngày ấy, ngày không có phiên thì
+ * phiên liền trước (`goToTime`).
+ */
 export function dateTime(date: CalendarDate): number {
     return sessionTime(isoDate(date));
 }

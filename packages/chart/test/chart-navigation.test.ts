@@ -126,6 +126,27 @@ describe('chart navigation', () => {
             expect(Math.abs(bars[centre]!.time - target)).toBeLessThanOrEqual(ONE_DAY_MS);
         });
 
+        // Ngày không có phiên (nghỉ lễ): giữa khung là phiên liền trước, như thị trường hôm ấy, không
+        // phải phiên sau đó (không nhìn trước).
+        it('centres the session before a date that has none', async () => {
+            attachSource();
+            const target = ALL[200]!.time + ONE_DAY_MS / 2;
+            const result = await chart.goToTime(target);
+
+            expect(result.reached).toBe(true);
+            const range = chart.timeScale().visibleLogicalRange();
+            const centre = Math.round((range.from + range.to) / 2);
+            expect(chart.bars()[centre]!.time).toBe(ALL[200]!.time);
+        });
+
+        it('centres the bar itself for a date that has one', async () => {
+            attachSource();
+            await chart.goToTime(ALL[200]!.time);
+            const range = chart.timeScale().visibleLogicalRange();
+            const centre = Math.round((range.from + range.to) / 2);
+            expect(chart.bars()[centre]!.time).toBe(ALL[200]!.time);
+        });
+
         it('goes to the first bar there is, and says so, for a date before all of it', async () => {
             attachSource();
             const result = await chart.goToTime(Date.UTC(1990, 0, 1));

@@ -80,7 +80,7 @@ test('replay from the context menu starts on the picked bar', async ({ page, req
     expect(csvDates(await visibleCsv(page)).at(-1)).toBe(iso(picked));
     // Con trỏ chuột rời biểu đồ: chú giải đọc nến con trỏ phát lại, không phải nến mới nhất.
     await page.mouse.move(5, 5);
-    await expect(legendDate(page)).toHaveText(picked.slice(0, 5));
+    await expect(legendDate(page)).toHaveText(picked);
 });
 
 test('ten times speed moves about ten bars a second', async ({ page }) => {
@@ -108,7 +108,7 @@ test('stopping gives back the latest session', async ({ page, request }) => {
     await bar(page).getByRole('button', { name: 'Thoát phát lại' }).click();
     await expect(bar(page)).toHaveCount(0);
     await page.mouse.move(5, 5);
-    await expect(legendDate(page)).toHaveText(latest.slice(8, 10) + '/' + latest.slice(5, 7));
+    await expect(legendDate(page)).toHaveText(latest.split('-').reverse().join('/'));
     await expect.poll(async () => csvDates(await visibleCsv(page)).at(-1)).toBe(latest);
 });
 

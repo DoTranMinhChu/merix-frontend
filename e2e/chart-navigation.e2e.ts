@@ -8,6 +8,7 @@ import {
     focusChart,
     hover,
     labelValue,
+    legendDate,
     open,
     priceTicks,
     seed,
@@ -16,6 +17,7 @@ import {
     visibleCsv,
     workspace,
 } from './chart';
+import { horizontalOverflow } from './overflow';
 
 // Đi lại trên biểu đồ, thang giá và khung tuỳ chỉnh (project `desktop`). Dựa trên broker_intelligence
 // `e2e/chart-navigation.e2e.ts` (`750b1eb`); viết lại cho MERIX: đọc DOM, CSV nến đang thấy và chữ
@@ -55,15 +57,13 @@ test('Alt+G pages back to 02/01/2015', async ({ page }) => {
     await dialog.getByRole('button', { name: 'Tới ngày' }).click();
     await expect(dialog).toHaveCount(0);
     expect(before.length).toBeGreaterThan(0);
-    // Nến giữa khung giá chính, đọc ở cửa sổ dữ liệu (chú giải không có năm). 01–04/01/2015 là
-    // nghỉ Tết dương lịch: engine tới phiên đầu tiên từ ngày đã gõ (`dateTime` của task 3), tức
-    // 05/01/2015; nhận cả 02/01/2015 và phiên liền trước (31/12/2014) như bản giao việc.
+    // Nến giữa khung giá chính. 01–04/01/2015 là nghỉ Tết dương lịch, không có phiên 02/01/2015:
+    // giữa khung là phiên liền trước, 31/12/2014 (cả ở cửa sổ dữ liệu lẫn chú giải).
     await page.keyboard.press('Alt+D');
     await expect(page.locator('.data-window')).toBeVisible();
     await hover(page, 0.5);
-    await expect(dataRow(page, 'Thời gian')).toHaveText(
-        /^(02\/01\/2015|31\/12\/2014|05\/01\/2015)$/,
-    );
+    await expect(dataRow(page, 'Thời gian')).toHaveText('31/12/2014');
+    await expect(legendDate(page)).toHaveText('31/12/2014');
 });
 
 test('End reaches the latest bar and Home the first', async ({ page, request }) => {
@@ -172,4 +172,22 @@ test('a 3M timeframe from "Khung khác" draws quarters and survives a reload', a
     await page.reload();
     await expect(cell(page)).toHaveAttribute('data-ready', 'true');
     await expect.poll(quarters).toBe(true);
+});
+
+test('the full legend date fits the narrow cells of an eight grid', async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await seed(page, {
+        'merix.workspace': JSON.stringify({ version: 3, layout: 'eight' }),
+    });
+    await open(page, '/chart/FPT', 8);
+    for (let slot = 0; slot < 8; slot++) {
+        const header = cell(page, slot).locator('.chart-header');
+        await expect(header.locator('.chart-symbol')).toBeVisible();
+        // Ô đủ rộng thì ngày đủ năm; ô hẹp dưới 360 px thì dòng đầu gọn, không có ngày.
+        if ((await header.locator('.chart-meta').count()) > 0)
+            await expect(legendDate(page, slot)).toHaveText(/^\d{2}\/\d{2}\/\d{4}$/);
+        expect(await horizontalOverflow(page, `[data-slot="${slot}"] .chart-legend`)).toEqual([]);
+        // Dòng đầu không lấn xuống quá hai hàng chữ.
+        expect((await header.boundingBox())!.height).toBeLessThanOrEqual(44);
+    }
 });

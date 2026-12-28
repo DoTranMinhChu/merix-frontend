@@ -9,9 +9,9 @@ import { createSignal, For, Index, lazy, Show, type JSX } from 'solid-js';
 import type { Rect } from '@merix/chart';
 import { type ChartTimeframe } from '@merix/market';
 import { useTranslations, type Locale } from '@core/i18n';
-import { formatBoardDate } from '@core/i18n/format';
 import type { CellReadout } from '../chartCell';
 import { dayOf } from '../data/merixBars';
+import { writeDate } from '../data/navigation';
 import { terminalT } from '../i18n';
 import { formatTimeframe } from './IntervalEntry';
 import { formatNumber } from '../i18n/numbers';
@@ -160,8 +160,9 @@ export function Legend(props: LegendProps): JSX.Element {
                             <>
                                 <Show when={!narrow()}>
                                     <span class="legend-sep">·</span>
+                                    {/* Đủ năm theo mẫu của ngôn ngữ: kéo về năm cũ vẫn biết năm. */}
                                     <span class="chart-meta">
-                                        {formatBoardDate(props.locale, dayOf(b().time))}
+                                        {writeDate(dayOf(b().time), props.locale)}
                                     </span>
                                 </Show>
                                 {/* Cổ phiếu tính theo nghìn đồng: nói rõ khi rê chuột lên giá. */}

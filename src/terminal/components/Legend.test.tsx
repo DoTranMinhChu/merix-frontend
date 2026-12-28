@@ -114,13 +114,14 @@ describe('Legend', () => {
     it('writes prices in the reader locale', () => {
         const vi = show({});
         expect(vi).toContain('FPT');
-        expect(vi).toContain('18/12');
+        // Ngày đủ năm theo mẫu của ngôn ngữ (`datePattern`): kéo về năm cũ vẫn biết nến năm nào.
+        expect(vi).toContain('18/12/2026');
         expect(vi).toContain('47,05');
         expect(vi).toMatch(/1,2\sTr/);
         cleanup();
         const en = show({}, { locale: 'en' });
         expect(en).toContain('47.05');
-        expect(en).toContain('12/18');
+        expect(en).toContain('2026-12-18');
     });
 
     it('shows the change against the previous close', () => {
