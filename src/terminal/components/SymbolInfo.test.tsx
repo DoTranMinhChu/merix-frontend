@@ -111,6 +111,14 @@ describe('SymbolInfo', () => {
         expect(summary().innerHTML).toBe(forecastSummaryHtml(t, horizons, 5));
     });
 
+    it('a response without horizons shows the empty state', async () => {
+        render(() => <SymbolInfo symbol="FPT" quote={undefined} locale="vi" />);
+        pending[0]!.resolve({ items: [] });
+        await settle();
+        expect(summary().textContent).toBe(t('probability.noResultForHorizon'));
+        expect(screen.queryByRole('heading', { name: t('reliability.heading') })).toBeNull();
+    });
+
     it('FORECAST_NOT_READY', async () => {
         render(() => <SymbolInfo symbol="FPT" quote={undefined} locale="vi" />);
         pending[0]!.resolve({ code: 'FORECAST_NOT_READY' }, 404);

@@ -255,6 +255,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                                     actions={actions}
                                     locale={props.locale}
                                     mode={props.mode}
+                                    notices={props.notices}
                                 />
                             }
                         >

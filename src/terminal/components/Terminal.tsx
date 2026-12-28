@@ -626,7 +626,13 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         />
                     </LazyPanel>
                     <SeriesTypeMenu ws={ws} actions={actions} locale={props.locale} labelled />
-                    <LayoutMenu ws={ws} actions={actions} locale={props.locale} labelled />
+                    <LayoutMenu
+                        ws={ws}
+                        actions={actions}
+                        locale={props.locale}
+                        notices={notices}
+                        labelled
+                    />
                     <UiScaleMenu ws={ws} actions={actions} locale={props.locale} labelled />
                     <FullscreenButton root={root()!} locale={props.locale} labelled />
                     <button type="button" class="phone-more-item" onClick={chartActions.dataWindow}>

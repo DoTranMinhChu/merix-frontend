@@ -147,14 +147,16 @@ export function SymbolInfo(props: SymbolInfoProps): JSX.Element {
                             }
                         >
                             {(res) => {
-                                const focus = focusRow(res().horizons, DEFAULT_HORIZON);
+                                // Phản hồi thiếu `horizons` thì coi như rỗng: hiện câu "không có kết quả".
+                                const horizons = res().horizons ?? [];
+                                const focus = focusRow(horizons, DEFAULT_HORIZON);
                                 return (
                                     <>
                                         <div
                                             class="forecast-summary"
                                             innerHTML={forecastSummaryHtml(
                                                 t,
-                                                res().horizons,
+                                                horizons,
                                                 DEFAULT_HORIZON,
                                             )}
                                         />

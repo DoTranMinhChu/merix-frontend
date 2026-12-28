@@ -18,6 +18,7 @@ import {
 } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT } from '../i18n';
+import type { NoticeStore } from '../state/notices';
 import { defaultWatchColumns, type QuoteStore, type WatchlistStore } from '../state/watchlists';
 import type { WorkspaceActions } from '../state/workspace';
 import { nextSort, sortSymbols } from '../watchlist/sort';
@@ -46,6 +47,8 @@ export interface WatchlistProps {
     actions: WorkspaceActions;
     locale: Locale;
     mode: Accessor<LayoutMode>;
+    /** Báo chunk menu danh mục không tải được (`panel.loadFailed`). */
+    notices?: Pick<NoticeStore, 'push'>;
 }
 
 export function Watchlist(props: WatchlistProps): JSX.Element {
@@ -175,6 +178,7 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
                     class="panel-action"
                     label={tt('watchlist.menu')}
                     face={<Icon name="more" />}
+                    notices={props.notices}
                 >
                     <WatchlistMenu
                         lists={props.lists}
@@ -193,7 +197,7 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
 
             <Show when={naming()}>
                 {(n) => (
-                    <LazyPanel onFail={stopNaming}>
+                    <LazyPanel onFail={stopNaming} notices={props.notices}>
                         <ListNameForm
                             initial={n().initial}
                             error={nameErr()}

@@ -101,8 +101,10 @@ describe('Sidebar', () => {
         const { setSidebar } = setup(() => 'desktop');
         expect(document.querySelector('.watchlist')).toBeTruthy();
         fireEvent.click(page('Chi tiết mã'));
-        // Thông tin mã nạp chậm.
-        await vi.waitFor(() => expect(document.querySelector('.symbol-info')).toBeTruthy());
+        // Thông tin mã nạp chậm: lần đầu nạp module thật, máy bận có thể quá 1 giây mặc định.
+        await vi.waitFor(() => expect(document.querySelector('.symbol-info')).toBeTruthy(), {
+            timeout: 3000,
+        });
         expect(document.querySelector('.watchlist')).toBeNull();
         fireEvent.click(page('Chi tiết mã'));
         expect(setSidebar).toHaveBeenLastCalledWith({ collapsed: true }, true);

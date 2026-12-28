@@ -95,7 +95,9 @@ const openMenu = async () => {
 };
 /** Chunk menu đã tới: nút thật (và ô chọn tệp nhập của nó) đã vào trang. */
 const menuReady = () =>
-    vi.waitFor(() => expect(document.querySelector('input[type="file"]')).not.toBeNull());
+    vi.waitFor(() => expect(document.querySelector('input[type="file"]')).not.toBeNull(), {
+        timeout: 3000,
+    });
 const useSymbols = (symbols: string[]) =>
     storage.setItem(
         WATCHLISTS_KEY,

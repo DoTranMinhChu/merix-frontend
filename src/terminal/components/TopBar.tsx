@@ -79,6 +79,8 @@ interface ToolProps {
     actions: WorkspaceActions;
     locale: Locale;
     labelled?: boolean;
+    /** Báo chunk nạp chậm của nút không tải được (`panel.loadFailed`). */
+    notices?: Pick<NoticeStore, 'push'>;
 }
 
 // Nút "Mẫu biểu đồ" và kho mẫu: chunk riêng, tải ngay sau khung đầu (ngân sách tải của `/chart`).
@@ -199,7 +201,7 @@ export function SeriesTypeMenu(props: ToolProps): JSX.Element {
 
 export function LayoutMenu(props: ToolProps): JSX.Element {
     const tt = terminalT(props.locale);
-    // Tải hỏng thì lần mở tải lại; vẫn hỏng thì menu đóng.
+    // Tải hỏng thì lần mở tải lại; vẫn hỏng thì menu đóng kèm thông báo.
     LayoutPicker.preload().catch(() => {});
     return (
         <MenuButton
@@ -207,7 +209,7 @@ export function LayoutMenu(props: ToolProps): JSX.Element {
             label={tt('toolbar.layout')}
             align="right"
             menu={(close) => (
-                <LazyPanel onFail={close}>
+                <LazyPanel onFail={close} notices={props.notices}>
                     <LayoutPicker
                         layout={props.ws.layout}
                         locale={props.locale}
@@ -602,7 +604,12 @@ export function TopBar(props: TopBarProps): JSX.Element {
 
                 <span class="top-bar-spacer" aria-hidden="true" />
 
-                <LayoutMenu ws={props.ws} actions={props.actions} locale={props.locale} />
+                <LayoutMenu
+                    ws={props.ws}
+                    actions={props.actions}
+                    locale={props.locale}
+                    notices={props.templates?.notices}
+                />
 
                 <MenuButton
                     class="tb-button"

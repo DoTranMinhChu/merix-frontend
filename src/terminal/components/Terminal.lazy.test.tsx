@@ -4,7 +4,7 @@
  *
  * Tách khỏi `Terminal.test` vì các ca này đọc trạng thái cấp module: sổ module của Vitest và
  * `lazy()` của `ChartCell` nhớ chunk đã tải. Mỗi file test có sổ module riêng; trong file này mỗi ca
- * chạm một chunk khác nhau (bảng thuộc tính, trình duyệt chỉ báo, menu chuột phải, ô sửa chữ), nên
+ * chạm một chunk khác nhau (bảng thuộc tính, trình duyệt chỉ báo, menu chuột phải, ô sửa chữ, ô lưới), nên
  * chạy theo thứ tự nào cũng được (`--sequence.shuffle`).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -55,6 +55,13 @@ vi.mock('./drawing/NoteEditor', async (importOriginal) => {
     if (noteLoads.wait) await noteLoads.wait;
     if (noteLoads.fail) throw new Error('chunk failed');
     return importOriginal();
+});
+
+// Các ô lưới của menu "Lưới biểu đồ": hỏng ở mọi ca, để module không vào cache của ca khác.
+const pickerLoads = vi.hoisted(() => ({ count: 0 }));
+vi.mock('./LayoutPicker', () => {
+    pickerLoads.count++;
+    throw new Error('chunk failed');
 });
 
 // Đếm số lần module bảng thuộc tính được nạp: nó phải nằm ngoài lần tải đầu của trang. `fail` giả
@@ -275,6 +282,31 @@ describe('Terminal lazy panels', () => {
         fireEvent.keyDown(within(dialog).getByRole('combobox'), { key: 'Escape' });
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(document.activeElement).toBe(opener);
+    });
+
+    it('a failed grid picker chunk closes the menu with a notice; the next open retries', async () => {
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        const notices = document.querySelector<HTMLElement>('.terminal-notices')!;
+        const failed = () =>
+            notices.textContent!.split('Không tải được bảng này, thử lại sau').length - 1;
+        // Lần nạp trước lúc nút dựng hỏng thì im lặng.
+        await vi.waitFor(() => expect(pickerLoads.count).toBeGreaterThan(0));
+        expect(failed()).toBe(0);
+
+        const opener = screen.getByRole('button', { name: 'Lưới biểu đồ' });
+        const before = pickerLoads.count;
+        fireEvent.click(opener);
+        await vi.waitFor(() => expect(failed()).toBe(1));
+        expect(pickerLoads.count).toBe(before + 1);
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(logged).toHaveBeenCalled();
+
+        // Lần mở sau tải lại (thông báo trùng gộp vào thông báo cũ).
+        fireEvent.click(opener);
+        await vi.waitFor(() => expect(pickerLoads.count).toBe(before + 2));
+        await vi.waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+        expect(failed()).toBe(1);
     });
 
     it('a right-click while the menu chunk loads opens the menu when it arrives; a failed chunk retries', async () => {

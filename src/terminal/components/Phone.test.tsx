@@ -156,7 +156,12 @@ beforeEach(() => {
     }));
     vi.stubGlobal(
         'fetch',
-        vi.fn(async () => new Response(JSON.stringify({ items: [] }))),
+        // Dự báo (của thông tin mã) có dạng riêng; mọi yêu cầu khác là danh sách rỗng.
+        vi.fn(async (url: string) =>
+            url.includes('kind=forecast')
+                ? new Response(JSON.stringify({ horizons: [], disclaimer: 'Research only.' }))
+                : new Response(JSON.stringify({ items: [] })),
+        ),
     );
     stack = [{ state: null, url: '/chart/' + DEFAULT_WORKSPACE.slots[0]!.symbol }];
     vi.spyOn(history, 'state', 'get').mockImplementation(() => top().state);
