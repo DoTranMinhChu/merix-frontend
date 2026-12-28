@@ -736,6 +736,19 @@ describe('mountChartCell', () => {
         cell.destroy();
     });
 
+    it('goTo with a range shows that range and publishes it once, not the centred view first', async () => {
+        data.FPT = sessions('2015-01-01', '2026-12-18', 100_500).slice(-3000);
+        const cell = mount();
+        await cell.setState({});
+        const ranges: { from: number; to: number }[] = [];
+        cell.onVisibleRange((r) => ranges.push(r));
+        const range = { from: sessionTime('2018-06-01'), to: sessionTime('2018-08-31') };
+        await cell.goTo(range.from, range);
+        expect(cell.visibleTimeRange()).toEqual(range);
+        expect(ranges).toEqual([range]);
+        cell.destroy();
+    });
+
     it('a range clicked while goTo pages history wins, and its view is the one published', async () => {
         data.FPT = sessions('2015-01-01', '2026-12-18', 100_500).slice(-3000);
         const cell = mount();
@@ -779,6 +792,57 @@ describe('mountChartCell', () => {
         expect(cell.chart.bars()).toHaveLength(700);
         const { from, to } = cell.chart.timeScale().visibleLogicalRange();
         expect({ from: timeAt(Math.ceil(from)), to: timeAt(Math.floor(to)) }).toEqual(dragged);
+        expect(ranges).toEqual([dragged]);
+        cell.destroy();
+    });
+
+    /** 700 phiên, mốc ALL: dừng ở lúc lượt đặt khung thứ hai chờ trang 2 (giữ lại). */
+    const holdSecondFrame = async () => {
+        data.FPT = sessions('2024-03-01', '2026-12-18', 100_500).slice(-700);
+        held = new Set(['FPT']);
+        const cell = mount({ range: 'ALL' });
+        const ranges: { from: number; to: number }[] = [];
+        cell.onVisibleRange((r) => ranges.push(r));
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+        gates[0]!.release();
+        await vi.waitFor(() => expect(gates).toHaveLength(2));
+        await vi.waitFor(() => expect(cell.chart.barCount()).toBe(499));
+        return { cell, ranges };
+    };
+
+    it('reset view during load ends on the default view and does not restore the old range', async () => {
+        const { cell, ranges } = await holdSecondFrame();
+        cell.chart.timeScale().setVisibleLogicalRange({ from: 300.5, to: 400.5 });
+        cell.resetView();
+        gates[1]!.release();
+        await cell.setState({});
+        expect(cell.chart.bars()).toHaveLength(700);
+        expect(cell.chart.isAtRealtime()).toBe(true);
+        expect(ranges).toEqual([cell.visibleTimeRange()]);
+        cell.destroy();
+    });
+
+    it('a right margin change during load is not a drag', async () => {
+        const { cell, ranges } = await holdSecondFrame();
+        cell.applySettings({ rightMargin: 20 });
+        gates[1]!.release();
+        await cell.setState({});
+        expect(cell.chart.bars()).toHaveLength(700);
+        expect(cell.chart.timeScale().visibleLogicalRange().from).toBeLessThanOrEqual(0);
+        expect(ranges).toEqual([]);
+        cell.destroy();
+    });
+
+    it('a drag after toLatest during load is kept and published when the load ends', async () => {
+        const { cell, ranges } = await holdSecondFrame();
+        cell.toLatest();
+        const timeAt = (i: number) => cell.chart.barAt(i)!.time;
+        cell.chart.timeScale().setVisibleLogicalRange({ from: 300.5, to: 400.5 });
+        const dragged = { from: timeAt(301), to: timeAt(400) };
+        gates[1]!.release();
+        await cell.setState({});
+        expect(cell.chart.bars()).toHaveLength(700);
+        expect(cell.visibleTimeRange()).toEqual(dragged);
         expect(ranges).toEqual([dragged]);
         cell.destroy();
     });

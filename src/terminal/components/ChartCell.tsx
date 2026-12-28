@@ -356,13 +356,12 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
 
         let gone = false;
         // `goTo` chờ lượt nạp đang chạy (kể cả đặt khung theo mốc) xong, rồi tải lùi tới `from` khi
-        // `from` cũ hơn nến đã có; sau đó mới đặt đúng khoảng của liên kết.
+        // `from` cũ hơn nến đã có; sau đó mới đặt đúng khoảng của liên kết và phát nó một lần.
         const show = (range: { from: number; to: number }) => {
             const symbol = props.slot.symbol;
-            void c.goTo(range.from).then(() => {
+            void c.goTo(range.from, range).then(() => {
                 // Ô đã gỡ hay đã đổi mã (hoàn tác) trong lúc chờ thì thôi.
                 if (gone || props.slot.symbol !== symbol) return;
-                c.setVisibleTimeRange(range);
                 setOffPreset(true);
             });
         };

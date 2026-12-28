@@ -76,9 +76,14 @@ export interface ChartCell {
     setVisibleTimeRange(range: { from: number; to: number }): void;
     /** Cài đặt biểu đồ của trang; trường thiếu về giá trị engine có lúc ô vừa tạo. */
     applySettings(settings: ChartSettings): void;
-    /** Tới ngày (tải lùi nếu cần), rồi phát khung nhìn cho ô liên kết đúng một lần. */
-    goTo(time: number): Promise<NavigationResult>;
+    /**
+     * Tới ngày (tải lùi nếu cần), rồi phát khung nhìn cho ô liên kết đúng một lần. Có `range` thì
+     * tới nơi xong đặt đúng khoảng ấy, và chỉ khoảng ấy được phát.
+     */
+    goTo(time: number, range?: { from: number; to: number }): Promise<NavigationResult>;
     toLatest(): void;
+    /** "Đặt lại khung nhìn": khoảng mặc định ở nến mới nhất, thang giá tự khớp. */
+    resetView(): void;
     toStart(): Promise<void>;
     /** Task 6 nối cờ phát lại; tự làm mới hoãn ô đang phát lại. */
     isReplaying(): boolean;
@@ -365,7 +370,7 @@ export function mountChartCell(
         // engine và lần ngay trước nó là chỗ người dùng kéo tới. Trả khung ấy lại.
         // shortcut: người dùng kéo trúng đúng khung của mốc thì không nhận ra lần kéo; nâng cấp
         // khi engine phân biệt khung do lệnh đặt với khung do người dùng kéo.
-        const watch: Flight = { moves: 0, before: null, last: null };
+        const watch: Flight = { moves: 0, before: null, last: visibleTimeRange() };
         flight = watch;
         try {
             await frame();
@@ -428,15 +433,24 @@ export function mountChartCell(
         // chọn khoảng khác, và đổi cỡ phát mỗi khung hình.
         if (cause !== 'view') return;
         if (flight) {
+            // Đổi lề phải (cài đặt) cũng báo 'view' mà không đổi khoảng: không phải lần kéo.
+            const now = visibleTimeRange();
+            if (now?.from === flight.last?.from && now?.to === flight.last?.to) return;
             flight.before = flight.last;
-            flight.last = visibleTimeRange();
+            flight.last = now;
             flight.moves++;
         } else if (!quiet && going === 0) publishView();
     });
-    /** Lệnh đi tới chỗ khác trong lúc nạp thắng lần kéo trước đó: không trả khung kéo lại. */
+    /**
+     * Lệnh đi tới chỗ khác trong lúc nạp thắng lần kéo trước đó: không trả khung kéo lại. Lệnh ấy
+     * cũng thay lượt đặt khung theo mốc, nên khung lúc nạp xong (lệnh, hay lần kéo sau nó) là của
+     * người dùng: phát một lần khi xong.
+     */
     const dropFlight = () => {
-        if (flight) flight.before = null;
+        if (!flight) return;
+        flight.before = null;
         flight = null;
+        dragged = true;
     };
     /** Bỏ lịch sử ngày đang dùng (ô khác cùng mã đã bỏ thì thôi) và tải lại từ trang đầu. */
     function reloadBars(keep = userView()): Promise<void> {
@@ -548,13 +562,17 @@ export function mountChartCell(
             showWatermark();
             showEvents();
         },
-        async goTo(time) {
+        async goTo(time, range) {
             await loading;
+            const mine = ticket;
             // Cùng chốt với mốc: nạp lại giữa chừng thì đặt lại theo mốc, không giữ khung dở dang.
             framing++;
             going++;
             try {
-                return await chart.goToTime(time);
+                const result = await chart.goToTime(time);
+                // Đổi mã hay khung trong lúc đi thì khoảng ấy không còn là của nến đang nạp.
+                if (range && mine === ticket) showTimeRange(range);
+                return result;
             } finally {
                 framing--;
                 going--;
@@ -565,6 +583,10 @@ export function mountChartCell(
         toLatest() {
             dropFlight();
             chart.scrollToRealtime();
+        },
+        resetView() {
+            dropFlight();
+            chart.resetViewport();
         },
         toStart() {
             dropFlight();

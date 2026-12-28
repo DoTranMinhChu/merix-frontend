@@ -98,6 +98,7 @@ vi.mock('../chartCell', () => ({
             applySettings() {},
             goTo: cell.goTo,
             toLatest: cell.toLatest,
+            resetView() {},
             destroy: vi.fn(),
         };
     },

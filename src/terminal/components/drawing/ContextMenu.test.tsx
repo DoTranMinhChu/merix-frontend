@@ -58,8 +58,8 @@ function makeCell(initial: readonly Drawing[], state: CellDrawingState) {
                 listener = fn;
                 return () => (listener = null);
             },
-            resetViewport,
         },
+        resetView: resetViewport,
     } as unknown as ChartCell;
     const host = document.createElement('div');
     host.tabIndex = 0;

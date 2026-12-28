@@ -108,6 +108,7 @@ vi.mock('../chartCell', async () => {
                 onView: off,
                 applySettings() {},
                 goTo: cell.goTo,
+                resetView() {},
                 showLinkedCrosshair() {},
                 setVisibleTimeRange: cell.setVisibleTimeRange,
                 visibleTimeRange: () => ({ from: 100, to: 200 }),
@@ -1224,17 +1225,12 @@ describe('Terminal view link', () => {
 
     it('applies the shared time range to the active chart once it has loaded', async () => {
         open(encodeView(DEFAULT_WORKSPACE, { from: 5, to: 9 }).link);
+        // Đi tới `from` (tải lùi khi cũ hơn nến đã có) rồi đặt đúng khoảng trong cùng một lệnh, để
+        // ô liên kết chỉ nhận khung cuối.
         await vi.waitFor(() =>
-            expect(cells[0]!.setVisibleTimeRange).toHaveBeenCalledExactlyOnceWith({
-                from: 5,
-                to: 9,
-            }),
+            expect(cells[0]!.goTo).toHaveBeenCalledExactlyOnceWith(5, { from: 5, to: 9 }),
         );
-        // Đi tới `from` trước (tải lùi khi cũ hơn nến đã có), rồi mới đặt đúng khoảng.
-        expect(cells[0]!.goTo).toHaveBeenCalledExactlyOnceWith(5);
-        expect(cells[0]!.goTo.mock.invocationCallOrder[0]).toBeLessThan(
-            cells[0]!.setVisibleTimeRange.mock.invocationCallOrder[0]!,
-        );
+        expect(cells[0]!.setVisibleTimeRange).not.toHaveBeenCalled();
     });
 
     it('copies a link to the active chart', async () => {
@@ -1323,10 +1319,7 @@ describe('Terminal view link in an open tab', () => {
         expect(slots()).toHaveLength(2);
         expect(location.hash).toBe('');
         await vi.waitFor(() =>
-            expect(cells[0]!.setVisibleTimeRange).toHaveBeenCalledExactlyOnceWith({
-                from: 5,
-                to: 9,
-            }),
+            expect(cells[0]!.goTo).toHaveBeenCalledExactlyOnceWith(5, { from: 5, to: 9 }),
         );
     });
 

@@ -102,7 +102,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
                           } as const,
                       ]
                     : []),
-                { key: 'menu.resetView', run: () => props.cell.chart.resetViewport() },
+                { key: 'menu.resetView', run: () => props.cell.resetView() },
             ],
             [{ key: 'menu.volume', run: () => props.volume.toggle(), checked: props.volume.on }],
             [{ key: 'tool.clear', run: () => act.clearAll(), disabled: locked || empty }],
