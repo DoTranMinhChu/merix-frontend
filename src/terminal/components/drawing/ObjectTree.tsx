@@ -23,10 +23,12 @@
  *   dải được chọn trọn.
  */
 import {
+    createEffect,
     createMemo,
     createSignal,
     createUniqueId,
     For,
+    on,
     onCleanup,
     Show,
     untrack,
@@ -100,7 +102,21 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
     let empty: HTMLElement | undefined;
     const [current, setCurrent] = createSignal<string | null>(null);
     // Tiêu điểm đang ở một nút của hàng: hàng rời thứ tự Tab, để cả cây chỉ là một điểm dừng Tab.
-    const [inButton, setInButton] = createSignal(false);
+    const [inButton, setInButton] = createSignal<HTMLButtonElement | null>(null);
+    // Nút có tiêu điểm bị gỡ (xoá, bỏ nhóm) hay bị tắt thì trình duyệt không báo `blur`: mỗi lần hàng
+    // hay trạng thái tài liệu đổi, xem lại khi DOM đã cập nhật, kẻo cả cây mất điểm dừng Tab.
+    createEffect(
+        on(
+            [keys, live],
+            () =>
+                queueMicrotask(() => {
+                    const b = untrack(inButton);
+                    if (b && (!b.isConnected || b.disabled || document.activeElement !== b))
+                        setInButton(null);
+                }),
+            { defer: true },
+        ),
+    );
     const tabbable = () => {
         const c = current();
         return c !== null && keys().includes(c) ? c : keys()[0];
@@ -242,11 +258,11 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
             aria-label={p.label}
             aria-pressed={p.pressed}
             disabled={p.disabled === true || !live()}
-            onFocus={() => {
+            onFocus={(e) => {
                 setCurrent(p.key);
-                setInButton(true);
+                setInButton(e.currentTarget);
             }}
-            onBlur={() => setInButton(false)}
+            onBlur={() => setInButton(null)}
             onClick={(e) => {
                 e.stopPropagation();
                 p.onClick();
@@ -494,6 +510,7 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                     onFocus={(e) => {
                                         if (e.target !== e.currentTarget) return;
                                         setCurrent(key);
+                                        setInButton(null);
                                         if (group === null) actions.highlight(key);
                                     }}
                                     onBlur={() => actions.highlight(null)}

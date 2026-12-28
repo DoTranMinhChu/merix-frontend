@@ -463,6 +463,35 @@ describe('ObjectTree', () => {
         expect(stops()).toEqual([row]);
     });
 
+    it('a focused button that vanishes or turns off never strands the tab stop', async () => {
+        const { setState } = setup([shape('a'), shape('b'), shape('c')]);
+        await settle();
+        const grid = screen.getByRole('treegrid');
+        const stops = () => [...grid.querySelectorAll<HTMLElement>('[tabindex="0"]')];
+        // Xoá bằng bàn phím từ nút xoá: nút có tiêu điểm biến mất cùng hàng của nó.
+        const middle = options().find((o) => o.dataset.id === 'b')!;
+        const remove = within(middle).getByRole('button', {
+            name: new RegExp(t('objects.remove')),
+        });
+        remove.focus();
+        fireEvent.click(remove);
+        await settle();
+        await settle();
+        expect(ids()).toEqual(['c', 'a']);
+        expect(stops()).toHaveLength(1);
+        expect(stops()[0]!.getAttribute('role')).toBe('row');
+        // Nút có tiêu điểm bị tắt (ô đang tải lại): cây vẫn có đúng một điểm dừng Tab.
+        const hide = within(options()[0]!).getByRole<HTMLButtonElement>('button', {
+            name: new RegExp(t('objects.hide')),
+        });
+        hide.focus();
+        expect(stops()).toEqual([]);
+        setState('loading');
+        await settle();
+        expect(hide.disabled).toBe(true);
+        expect(stops()).toHaveLength(1);
+    });
+
     it('↑/↓ on a row button move to the row above or below', async () => {
         setup([shape('a'), shape('b'), shape('c')]);
         await settle();
