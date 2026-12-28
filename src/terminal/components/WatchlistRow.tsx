@@ -35,18 +35,21 @@ const GAP = 8;
 /**
  * Các cột vừa `width` px (phần trong của dòng) ở tỉ lệ giao diện `scale`, giữ thứ tự của người
  * dùng; chưa đo (`width` 0) thì giữ hết. Danh mục 260 px với giá, đổi, phần trăm thì bỏ cột đổi.
+ * Cột đang sắp (`keep`) không bao giờ bị bỏ: dòng xếp theo một cột không thấy thì người đọc không
+ * hiểu thứ tự, cũng không biết vì sao Alt+↑/↓ không đổi chỗ được.
  */
 export function fitColumns(
     columns: readonly WatchColumn[],
     width: number,
     scale: number,
+    keep?: string,
 ): readonly WatchColumn[] {
     if (width <= 0) return columns;
     let kept = columns;
     const need = () => (SYMBOL_MIN + kept.length * COLUMN_MIN) * scale + kept.length * GAP;
     for (const column of DROP_FIRST) {
         if (need() <= width) break;
-        kept = kept.filter((each) => each !== column);
+        if (column !== keep) kept = kept.filter((each) => each !== column);
     }
     return kept;
 }

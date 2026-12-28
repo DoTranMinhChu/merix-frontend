@@ -140,12 +140,37 @@ describe('Watchlist', () => {
         width.mockRestore();
     });
 
+    it('a narrow sidebar keeps the column the list is sorted by', () => {
+        const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(260);
+        const { lists } = setup();
+        fireEvent.keyDown(row('VCB'), { key: 'ArrowUp', altKey: true });
+        expect(order()).toEqual(['VCB', 'FPT']);
+        lists.actions.setSort({ column: 'change', dir: 'desc' });
+        // Cột đổi đang sắp nên ở lại kèm ▼; cột phần trăm đi thay. Alt+↑/↓ thôi đổi chỗ, có lý do thấy được.
+        const header = screen.getByRole('button', { name: /^Thay đổi\b(?! %)/ });
+        expect(header.textContent).toContain('▼');
+        expect(screen.queryByRole('button', { name: /^Thay đổi %/ })).toBeNull();
+        expect(row('FPT').textContent).toContain('+0,35');
+        expect(order()).toEqual(['FPT', 'VCB']);
+        fireEvent.keyDown(row('VCB'), { key: 'ArrowUp', altKey: true });
+        expect(order()).toEqual(['FPT', 'VCB']);
+        // Bỏ sắp thì về thứ tự của người dùng và cột đổi nhường chỗ lại như cũ.
+        lists.actions.setSort(null);
+        expect(order()).toEqual(['VCB', 'FPT']);
+        expect(screen.queryByRole('button', { name: /^Thay đổi$/ })).toBeNull();
+        width.mockRestore();
+    });
+
     it('fits columns to the width and the interface scale', () => {
         const all = ['last', 'change', 'changePercent', 'volume', 'name', 'exchange'] as const;
         expect(fitColumns(all, 0, 1)).toBe(all);
         expect(fitColumns(['last', 'change', 'changePercent'], 232, 1)).toEqual([
             'last',
             'changePercent',
+        ]);
+        expect(fitColumns(['last', 'change', 'changePercent'], 232, 1, 'change')).toEqual([
+            'last',
+            'change',
         ]);
         expect(fitColumns(['last', 'change', 'changePercent'], 272, 1)).toEqual([
             'last',

@@ -70,7 +70,7 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
         seen.observe(head!);
         onCleanup(() => seen.disconnect());
     });
-    const fitted = () => fitColumns(columns(), room(), props.ws.uiScale);
+    const fitted = () => fitColumns(columns(), room(), props.ws.uiScale, list().sort?.column);
     // Cột mã lấy phần còn lại nhưng không hẹp hơn 8ch: `ch` là chữ số thường, mã in đậm 7 chữ
     // ("VNINDEX") cần hơn 7ch; đủ cả cho "Symbol ▲". Mỗi cột số chọn một phần cố định, để các dòng
     // thẳng hàng.
