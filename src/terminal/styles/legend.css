@@ -252,7 +252,23 @@
     display: none;
 }
 
-.range-preset {
+.range-presets,
+.range-scale {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
+}
+
+/* Công tắc thang giá dính bên phải, như thanh dưới của TradingView. */
+.range-scale {
+    margin-left: auto;
+    padding-left: 4px;
+    border-left: 1px solid var(--color-line);
+}
+
+.range-preset,
+.range-switch {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -268,15 +284,166 @@
     cursor: pointer;
 }
 
-.range-preset:hover:not(:disabled) {
+.range-preset:hover:not(:disabled),
+.range-switch:hover {
     background: var(--color-line);
 }
 
-.range-preset.on {
+.range-preset.on,
+.range-switch.on {
     color: var(--color-accent);
 }
 
 .range-preset:disabled {
+    cursor: progress;
+    opacity: 0.6;
+}
+
+/* Nút nổi "Về nến mới nhất" ở góc phải dưới khung giá (`top`, `right` đặt trong `ChartCell`). */
+.chart-realtime {
+    position: absolute;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    color: var(--color-ink);
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.chart-realtime:hover {
+    color: var(--color-accent);
+}
+
+/* Hộp "Tới ngày": nền tối như trình duyệt chỉ báo, hộp nhỏ giữa màn hình. */
+.go-to-date-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 33;
+    background: rgb(0 0 0 / 45%);
+}
+
+.go-to-date {
+    position: fixed;
+    top: max(8px, 20dvh);
+    left: 50%;
+    z-index: 34;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(320px, calc(100vw - 16px));
+    padding: 12px;
+    color: var(--color-ink);
+    font-size: 13px;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    box-shadow: 0 12px 32px rgb(0 0 0 / 50%);
+    transform: translateX(-50%);
+}
+
+.go-to-date-head,
+.go-to-date-field,
+.go-to-date-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.go-to-date-head h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 14px;
+}
+
+.go-to-date label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--color-muted);
+}
+
+.go-to-date-field {
+    position: relative;
+}
+
+.go-to-date-field input[type='text'] {
+    flex: 1;
+    min-width: 0;
+    height: 28px;
+    padding: 0 8px;
+    color: var(--color-ink);
+    font: inherit;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: 4px;
+}
+
+/* Chỉ để mở lịch của trình duyệt; ô chữ mới là ô được đọc. */
+.go-to-date-picker {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.go-to-date-icon {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: var(--color-muted);
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.go-to-date-icon:hover {
+    color: var(--color-ink);
+    background: var(--color-line);
+}
+
+.go-to-date-error {
+    margin: 0;
+    color: var(--color-notup);
+}
+
+.go-to-date-actions {
+    justify-content: flex-end;
+}
+
+.go-to-date-busy {
+    flex: 1;
+    color: var(--color-muted);
+}
+
+.go-to-date-actions button {
+    height: 28px;
+    padding: 0 12px;
+    color: var(--color-ink);
+    font: inherit;
+    background: none;
+    border: 1px solid var(--color-line);
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.go-to-date-actions button[type='submit'] {
+    color: #fff;
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+}
+
+.go-to-date-actions button:disabled {
     cursor: progress;
     opacity: 0.6;
 }

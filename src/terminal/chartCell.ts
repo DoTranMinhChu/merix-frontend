@@ -4,7 +4,7 @@
  * báo (lớp `indicators/layer.ts`), dấu sự kiện doanh nghiệp, và trạng thái tải để bên ngoài hiện
  * thành chữ.
  */
-import { createChart, type Bar, type IChart } from '@merix/chart';
+import { createChart, type Bar, type IChart, type NavigationResult } from '@merix/chart';
 import { baseTimeframe, sessionTime } from '@merix/market';
 import type { ChartEventDto } from '@core/api/types';
 import { errorMessage, useTranslations, type Locale } from '@core/i18n';
@@ -26,7 +26,7 @@ import {
     type IndicatorLayer,
     type IndicatorReading,
 } from './indicators/layer';
-import type { ChartSlot } from './workspace/storage';
+import type { ChartSettings, ChartSlot, SlotScale } from './workspace/storage';
 
 type ViewKey = 'chartType' | 'chartTypeParams' | 'realPrices' | 'scale' | 'compare';
 export type CellState = Pick<
@@ -70,8 +70,18 @@ export interface ChartCell {
     onVisibleRange(cb: (range: { from: number; to: number }) => void): () => void;
     /** Thời gian hai nến mép đang hiện; `null` khi chưa có nến. */
     visibleTimeRange(): { from: number; to: number } | null;
+    /** Gọi ngay rồi mỗi lần đổi: nến mới nhất có ở mép phải không, thang giá có đang tự khớp không. */
+    onView(cb: (view: { atRealtime: boolean; autoScaled: boolean }) => void): () => void;
     showLinkedCrosshair(time: number | null): void;
     setVisibleTimeRange(range: { from: number; to: number }): void;
+    /** Cài đặt biểu đồ của trang; trường thiếu về giá trị engine có lúc ô vừa tạo. */
+    applySettings(settings: ChartSettings): void;
+    /** Tới ngày (tải lùi nếu cần), rồi phát khung nhìn cho ô liên kết đúng một lần. */
+    goTo(time: number): Promise<NavigationResult>;
+    toLatest(): void;
+    toStart(): Promise<void>;
+    /** Task 6 nối cờ phát lại; tự làm mới hoãn ô đang phát lại. */
+    isReplaying(): boolean;
     destroy(): void;
 }
 
@@ -87,6 +97,10 @@ const EVENT_COLOR = '#f2b705';
 const FIRST_FRAME = 'merix:first-chart-frame';
 /** Nến tuần/tháng gộp từ nến ngày không mang giá gốc. */
 const NO_RAW: MerixBar['raw'] = { open: null, high: null, low: null, close: null };
+/** Trang mã không truyền thang giá. */
+const DEFAULT_SCALE: SlotScale = { mode: 'linear', inverted: false, side: 'right' };
+/** Thao tác của người dùng trên ô; có trong lúc nạp thì lần nạp giữ khung người dùng kéo. */
+const GESTURES = ['pointerdown', 'wheel', 'touchstart', 'keydown'] as const;
 
 /** Huỷ khi đổi mã hay gỡ ô là việc của chính ô, không phải lỗi để báo. */
 const isAbort = (error: unknown) =>
@@ -146,6 +160,32 @@ export function mountChartCell(
         });
     };
 
+    // Mặc định của ô: giá trị engine ngay sau `createChart`, để trường cài đặt bị bỏ quay về đó.
+    const defaults = {
+        candle: chart.candleStyle(),
+        precision: chart.pricePrecision(),
+        lastPriceLine: chart.lastPriceLineVisible(),
+        previousCloseLine: chart.previousCloseLineVisible(),
+        rangeLabels: chart.rangeLabelsVisible(),
+        indicatorValues: chart.indicatorValueLabels(),
+        rightMargin: chart.rightMargin(),
+        grid: chart.gridVisible(),
+        gridColor: chart.gridStyle().color,
+        crosshairColor: chart.crosshairStyle().color,
+        watermark: chart.watermarkVisible(),
+    };
+    // null tới lần `applySettings` đầu: trang mã không gọi, nên không có tên mã mờ như trước.
+    let settings: ChartSettings | null = null;
+    const showWatermark = () =>
+        chart.setWatermark({ symbol: state.symbol, timeframe: state.timeframe });
+    const applyScale = () => {
+        const scale = state.scale ?? DEFAULT_SCALE;
+        chart.setPriceScaleMode(scale.mode);
+        chart.priceScale().setInverted(scale.inverted);
+        chart.setPriceAxisPlacement(scale.side);
+    };
+    applyScale();
+
     const layer = createIndicatorLayer(chart);
     /** Nến cuối có `time <= time` (nến xếp theo thời gian): tìm nhị phân qua `barAt`. */
     const barIndexAt = (time: number): number => {
@@ -167,7 +207,7 @@ export function mountChartCell(
     const showEvents = () => {
         const lastSession = history.bars().at(-1)?.time ?? -Infinity;
         chart.setEvents(
-            events.map((each) => {
+            (settings?.events === false ? [] : events).map((each) => {
                 const day = sessionTime(each.exDate);
                 const at = day > lastSession ? -1 : barIndexAt(day);
                 return {
@@ -219,6 +259,17 @@ export function mountChartCell(
     const listening = new AbortController();
     el.addEventListener('pointerdown', retry, { signal: listening.signal });
     el.addEventListener('wheel', retry, { signal: listening.signal, passive: true });
+    // Pha capture: engine có thể chặn sự kiện của chính nó, mà lần nạp vẫn phải biết có người kéo.
+    let touched = false;
+    const touch = () => {
+        if (quiet) touched = true;
+    };
+    for (const type of GESTURES)
+        el.addEventListener(type, touch, {
+            signal: listening.signal,
+            passive: true,
+            capture: true,
+        });
     layer.set(state.indicators);
     loadEvents();
 
@@ -312,22 +363,26 @@ export function mountChartCell(
         await frame();
         if (mine !== ticket) return;
         chart.setDataSource(source, base, pageSize);
-        // Engine tự tải thêm trang tới khi phủ mốc; `ALL` thì tới hết lịch sử.
-        await frame();
+        // Engine tự tải thêm trang tới khi phủ mốc; `ALL` thì tới hết lịch sử. Người dùng đã kéo
+        // hay phóng trong lúc nạp thì giữ khung của họ.
+        if (!touched) await frame();
     }
     // Khung mà lần tải đặt (nến đầu, rồi mốc đã lưu) là việc của ô, không phải người dùng kéo:
     // `onVisibleRange` im lặng tới khi lượt tải mới nhất xong, kẻo ô vừa gắn kéo cả nhóm theo mốc
-    // của nó. shortcut: người dùng kéo trong lúc tải (nhất là mốc `ALL`) cũng không được báo;
-    // nâng cấp khi engine phân biệt khung do lệnh đặt với khung do người dùng kéo.
+    // của nó. Người dùng kéo trong lúc ấy (sự kiện DOM trên ô) thì phát khung một lần khi xong.
     let quiet = false;
     const load = async (clear: boolean, keep: Keep | null = null) => {
         quiet = true;
+        touched = false;
         const done = loadBars(clear, keep);
         const mine = ticket;
         try {
             await done;
         } finally {
-            if (mine === ticket) quiet = false;
+            if (mine === ticket) {
+                quiet = false;
+                if (touched) publishView();
+            }
         }
     };
     let loading = load(false);
@@ -340,6 +395,20 @@ export function mountChartCell(
         const { from, to } = chart.timeScale().visibleLogicalRange();
         return { count: chart.barCount(), from, to };
     };
+    const rangeListeners = new Set<(range: { from: number; to: number }) => void>();
+    /** Số lượt "tới ngày" đang chạy: engine dời khung nhiều lần, chỉ khung cuối được phát. */
+    let going = 0;
+    /** Phát khung đang thấy theo thời gian nến: mép trái làm tròn lên, mép phải làm tròn xuống. */
+    const publishView = () => {
+        // Phát mỗi khung hình khi kéo: đọc hai nến mép, không chép cả mảng.
+        const range = visibleTimeRange();
+        if (range) for (const cb of rangeListeners) cb(range);
+    };
+    const offView = chart.timeScale().onChange((cause) => {
+        // Nối trang cũ chỉ đánh số lại nến, đổi cỡ ô chỉ đổi bề rộng: cả hai không phải người dùng
+        // chọn khoảng khác, và đổi cỡ phát mỗi khung hình.
+        if (cause === 'view' && !quiet && going === 0) publishView();
+    });
     /** Bỏ lịch sử ngày đang dùng (ô khác cùng mã đã bỏ thì thôi) và tải lại từ trang đầu. */
     function reloadBars(keep = userView()): Promise<void> {
         forgetDailyHistory(history);
@@ -366,8 +435,10 @@ export function mountChartCell(
             if (state.seriesType !== before.seriesType) chart.setSeriesType(state.seriesType);
             // Lớp chỉ dựng lại phiên bản đổi; gọi trước `await` để chú giải đọc ngay dòng mới.
             if (patch.indicators) layer.set(state.indicators);
+            if (patch.scale) applyScale();
             const newSymbol = state.symbol !== before.symbol;
             if (newSymbol) loadEvents();
+            if (settings && (newSymbol || state.timeframe !== before.timeframe)) showWatermark();
             if (newSymbol || state.timeframe !== before.timeframe) {
                 setDrawingContext();
                 loading = load(newSymbol);
@@ -401,15 +472,66 @@ export function mountChartCell(
         },
         visibleTimeRange,
         onVisibleRange(cb) {
-            const off = chart.timeScale().onChange((cause) => {
-                // Nối trang cũ chỉ đánh số lại nến, đổi cỡ ô chỉ đổi bề rộng: cả hai không phải
-                // người dùng chọn khoảng khác, và đổi cỡ phát mỗi khung hình.
-                if (cause !== 'view' || quiet) return;
-                const range = visibleTimeRange();
-                if (range) cb(range);
-            });
-            return () => void off();
+            rangeListeners.add(cb);
+            return () => void rangeListeners.delete(cb);
         },
+        onView(cb) {
+            let seen = '';
+            const tell = () => {
+                // Chỉ khi một trong hai đổi: thang giá báo mỗi lần tự khớp khi kéo.
+                const atRealtime = chart.barCount() === 0 || chart.isAtRealtime();
+                const autoScaled = chart.priceScale().isAutoScaled();
+                const now = `${atRealtime}:${autoScaled}`;
+                if (now === seen) return;
+                seen = now;
+                cb({ atRealtime, autoScaled });
+            };
+            const offs = [chart.timeScale().onChange(tell), chart.priceScale().onChange(tell)];
+            tell();
+            return () => offs.forEach((off) => off());
+        },
+        applySettings(next) {
+            settings = next;
+            const d = defaults;
+            chart.setCandleStyle({
+                upColor: next.upColor ?? d.candle.upColor,
+                downColor: next.downColor ?? d.candle.downColor,
+                wickUpColor: next.wickUpColor ?? d.candle.wickUpColor,
+                wickDownColor: next.wickDownColor ?? d.candle.wickDownColor,
+                borderVisible: next.borderVisible ?? d.candle.borderVisible,
+            });
+            chart.setPricePrecision(next.precision ?? d.precision);
+            chart.setLastPriceLine(next.lastPriceLine ?? d.lastPriceLine);
+            chart.setPreviousCloseLine(next.previousCloseLine ?? d.previousCloseLine);
+            chart.setRangeLabels(next.highLowLabels ?? d.rangeLabels);
+            chart.setIndicatorValueLabels(next.indicatorValues ?? d.indicatorValues);
+            chart.setRightMargin(next.rightMargin ?? d.rightMargin);
+            chart.setGridVisible({
+                horizontal: next.gridHorizontal ?? d.grid.horizontal,
+                vertical: next.gridVertical ?? d.grid.vertical,
+            });
+            chart.setGridStyle({ color: next.gridColor ?? d.gridColor });
+            chart.setCrosshairStyle({ color: next.crosshairColor ?? d.crosshairColor });
+            chart.setWatermarkVisible(next.watermark ?? d.watermark);
+            showWatermark();
+            showEvents();
+        },
+        async goTo(time) {
+            await loading;
+            // Cùng chốt với mốc: nạp lại giữa chừng thì đặt lại theo mốc, không giữ khung dở dang.
+            framing++;
+            going++;
+            try {
+                return await chart.goToTime(time);
+            } finally {
+                framing--;
+                going--;
+                if (!quiet && going === 0) publishView();
+            }
+        },
+        toLatest: () => chart.scrollToRealtime(),
+        toStart: () => chart.scrollToStart(),
+        isReplaying: () => false,
         showLinkedCrosshair(time) {
             chart.setLinkedCrosshair(time);
         },
@@ -426,6 +548,8 @@ export function mountChartCell(
             ticket++;
             controller?.abort();
             statusListeners.clear();
+            rangeListeners.clear();
+            offView();
             offData();
             offHistory();
             listening.abort();

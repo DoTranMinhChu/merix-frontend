@@ -1,22 +1,33 @@
 /**
  * Thanh mốc thời gian dưới mỗi ô. Dựa trên broker_intelligence `components/RangeBar.tsx`
- * (`750b1eb`), chỉ phần 1b: sáu mốc, không đi tới ngày, không đồng hồ, không công tắc thang giá.
- * Chữ mốc lấy từ catalog chính (`chart.range.*`), như thanh công cụ của trang mã.
+ * (`750b1eb`); đã sửa: sáu mốc của MERIX, không đồng hồ, không gập thành menu. Bên trái là mốc và
+ * nút "Tới ngày"; bên phải ba công tắc thang giá hay dùng nhất (%, log, tự khớp), để khỏi mở menu
+ * trục giá. Chữ mốc lấy từ catalog chính (`chart.range.*`), như thanh công cụ của trang mã.
  */
 import { createSignal, For, type JSX } from 'solid-js';
+import type { PriceScaleMode } from '@merix/chart';
 import { useTranslations, type Locale } from '@core/i18n';
 import { RANGES } from '../assetChart';
+import { terminalT } from '../i18n';
 import type { RangeId } from '../workspace/storage';
+import { Icon } from './icons';
 
 export interface RangeBarProps {
-    /** null: ô đang hiện khoảng liên kết, không mốc nào đang chọn. */
+    /** null: ô đang hiện khoảng không theo mốc (liên kết, tới ngày), không mốc nào sáng. */
     range: RangeId | null;
     locale: Locale;
     onRange(r: RangeId): Promise<void>;
+    scaleMode: PriceScaleMode;
+    /** Thang giá chính đang tự khớp; không lưu. */
+    autoScaled: boolean;
+    onScaleMode(mode: PriceScaleMode): void;
+    onAutoScale(): void;
+    onGoToDate(): void;
 }
 
 export function RangeBar(props: RangeBarProps): JSX.Element {
     const t = useTranslations(props.locale);
+    const tt = terminalT(props.locale);
     const [busy, setBusy] = createSignal(false);
     const pick = (r: RangeId) => {
         // Lỗi tải đã hiện ở dòng trạng thái của ô; ở đây chỉ cần biết lúc xong.
@@ -26,28 +37,78 @@ export function RangeBar(props: RangeBarProps): JSX.Element {
         setBusy(true);
         void done.then(() => setBusy(false));
     };
+    // Hai công tắc ghi `slot.scale.mode`; bấm lại công tắc đang bật thì về thang thường.
+    const switches = [
+        { mode: 'percentage', label: tt('scale.percent'), text: '%' },
+        { mode: 'logarithmic', label: tt('scale.log'), text: 'log' },
+    ] as const;
     return (
-        <div
-            class="range-bar"
-            role="group"
-            aria-label={t('chart.ranges')}
-            aria-busy={busy() ? 'true' : 'false'}
-        >
-            <For each={RANGES}>
-                {(r) => (
-                    <button
-                        type="button"
-                        class="range-preset"
-                        classList={{ on: props.range === r }}
-                        aria-pressed={props.range === r}
-                        title={t(`chart.rangeName.${r}`)}
-                        disabled={busy()}
-                        onClick={() => pick(r)}
-                    >
-                        {t(`chart.range.${r}`)}
-                    </button>
-                )}
-            </For>
+        <div class="range-bar">
+            <div
+                class="range-presets"
+                role="group"
+                aria-label={t('chart.ranges')}
+                aria-busy={busy() ? 'true' : 'false'}
+            >
+                <For each={RANGES}>
+                    {(r) => (
+                        <button
+                            type="button"
+                            class="range-preset"
+                            classList={{ on: props.range === r }}
+                            aria-pressed={props.range === r}
+                            title={t(`chart.rangeName.${r}`)}
+                            disabled={busy()}
+                            onClick={() => pick(r)}
+                        >
+                            {t(`chart.range.${r}`)}
+                        </button>
+                    )}
+                </For>
+                <button
+                    type="button"
+                    class="range-preset"
+                    title={tt('nav.goToDate')}
+                    aria-label={tt('nav.goToDate')}
+                    aria-haspopup="dialog"
+                    disabled={busy()}
+                    onClick={() => props.onGoToDate()}
+                >
+                    <Icon name="calendar" />
+                </button>
+            </div>
+            <div class="range-scale">
+                <For each={switches}>
+                    {(each) => (
+                        <button
+                            type="button"
+                            class="range-switch"
+                            classList={{ on: props.scaleMode === each.mode }}
+                            aria-pressed={props.scaleMode === each.mode}
+                            title={each.label}
+                            aria-label={each.label}
+                            onClick={() =>
+                                props.onScaleMode(
+                                    props.scaleMode === each.mode ? 'linear' : each.mode,
+                                )
+                            }
+                        >
+                            {each.text}
+                        </button>
+                    )}
+                </For>
+                <button
+                    type="button"
+                    class="range-switch"
+                    classList={{ on: props.autoScaled }}
+                    aria-pressed={props.autoScaled}
+                    title={tt('scale.auto')}
+                    aria-label={tt('scale.auto')}
+                    onClick={() => props.onAutoScale()}
+                >
+                    A
+                </button>
+            </div>
         </div>
     );
 }

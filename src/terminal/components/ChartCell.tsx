@@ -7,6 +7,8 @@
  * hình dưới chỗ bấm, kết quả đo và nút "Xong · Huỷ" của đường nhiều điểm hiện trên ô đang chọn. Ô
  * đang chọn còn có thanh chọn nhanh, ô sửa chữ tại chỗ và bảng thuộc tính (nạp chậm); mỗi ô có menu
  * chuột phải của mình. Hộp cài đặt chỉ báo (nạp chậm) mở trên ô theo tín hiệu cấp trang (PF6).
+ * Thanh mốc có nút "Tới ngày" (hộp nạp chậm) và ba công tắc thang giá; nút nổi "Về nến mới nhất"
+ * hiện khi khung rời nến mới nhất. Cài đặt biểu đồ của trang áp vào ô khi gắn và mỗi lần đổi.
  *
  * Điện thoại (`phone`): ô đang chọn có nút bút mở bảng công cụ vẽ (ngăn kéo của `Terminal`), dải
  * "đang vẽ" khi cầm công cụ, và bảng thuộc tính là tấm ở đáy màn hình mà Back đóng được.
@@ -34,6 +36,7 @@ import {
     type CellStatus,
     type ChartCell as Cell,
 } from '../chartCell';
+import { shortfallNotice } from '../data/navigation';
 import { bindCellDrawings } from '../drawings/bind';
 import type { DrawingDocs } from '../drawings/docs';
 import { drawingId, groupId } from '../drawings/ids';
@@ -45,7 +48,7 @@ import { removeWithUndo, type SettingsChannel } from '../state/indicators';
 import type { NoticeStore } from '../state/notices';
 import type { WorkspaceActions } from '../state/workspace';
 import type { ChartLink } from '../workspace/link';
-import type { ChartSlot, RangeId, SyncState } from '../workspace/storage';
+import type { ChartSettings, ChartSlot, RangeId, SyncState } from '../workspace/storage';
 import { browserStorage } from '../workspace/watchlists';
 import { ContextMenu } from './drawing/ContextMenu';
 import { DonePill } from './drawing/DonePill';
@@ -110,10 +113,12 @@ export interface ChartCellProps {
     phone?: PhoneDrawing;
     /** Hộp cài đặt chỉ báo của trang; không có thì chú giải không có nút bánh răng. */
     settings?: SettingsChannel;
-    /** Ô đã gắn engine theo chỉ số (`ChartGrid.cells`). */
+    /** Ô đã gắn engine theo chỉ số (`ChartGrid.cells`): phím tắt và tự làm mới của trang. */
     cells?: Map<number, Cell>;
     /** Số đọc của ô đang chọn, cho cửa sổ dữ liệu. */
     onReadout?(reading: ActiveReading): void;
+    /** Cài đặt biểu đồ của trang (`ws.chartSettings`); thiếu là mặc định của ô. */
+    chartSettings?: ChartSettings;
     children?: JSX.Element;
 }
 
@@ -125,6 +130,8 @@ const DrawingProperties = lazy(() =>
 const IndicatorSettings = lazy(() =>
     import('./indicators/IndicatorSettings').then((m) => ({ default: m.IndicatorSettings })),
 );
+// Hộp "Tới ngày" cũng vậy: tải lần đầu bấm nút lịch.
+const GoToDate = lazy(() => import('./GoToDate').then((m) => ({ default: m.GoToDate })));
 
 const KEYS = ['symbol', 'timeframe', 'seriesType', 'range', 'chartType', 'realPrices'] as const;
 /** Trường lồng nhau: so bằng JSON. */
@@ -161,8 +168,12 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     const [status, setStatus] = createSignal<CellStatus>({ kind: 'loading' });
     const [readout, setReadout] = createSignal<CellReadout>(NO_READOUT);
     const [hover, setHover] = createSignal(false);
-    // Ô đang hiện khoảng của ô khác: không mốc nào đúng, thanh mốc không sáng nút nào. Không lưu.
-    const [linkedView, setLinkedView] = createSignal(false);
+    // Ô đang hiện khoảng không theo mốc (của ô khác, hay vừa "tới ngày"): thanh mốc không sáng nút
+    // nào. Không lưu, `slot.range` giữ nguyên; bấm một mốc thì về `false`.
+    const [offPreset, setOffPreset] = createSignal(false);
+    // Nút nổi "Về nến mới nhất" và công tắc `A` của thanh mốc; không lưu.
+    const [view, setView] = createSignal({ atRealtime: true, autoScaled: true });
+    const [goingTo, setGoingTo] = createSignal(false);
     // Khung giá chính và bề rộng khung biểu đồ: chú giải và nút phóng to chừa đúng chỗ trục giá.
     // `rects`: mọi khung, theo toạ độ của ô, cho khối chú giải của từng khung con (PF8).
     const [pane, setPane] = createSignal({
@@ -464,9 +475,12 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             props.link.onRange(({ source, from, to }) => {
                 if (source === props.index || !props.sync.timeRange) return;
                 apply(() => c.setVisibleTimeRange({ from, to }));
-                setLinkedView(true);
+                setOffPreset(true);
             }),
+            c.onView(setView),
         ];
+        // Cài đặt biểu đồ dùng chung cho mọi ô; chép qua JSON để theo dõi mọi trường.
+        createEffect(() => c.applySettings(clone(props.chartSettings ?? {})));
         // Tắt liên kết con trỏ thì xoá đường con trỏ của ô khác còn để lại.
         createEffect(() => {
             if (props.sync.crosshair) return;
@@ -505,7 +519,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         // Áp dụng thẳng (bấm lại mốc đang chọn vẫn đặt lại khung), rồi báo store; hiệu ứng trên
         // không áp dụng lần hai.
         prev = { ...prev, range };
-        setLinkedView(false);
+        setOffPreset(false);
         props.actions.setSlot(props.index, { range });
         return cell?.setState({ range }) ?? Promise.resolve();
     };
@@ -515,6 +529,15 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         const unit = s.kind === 'ready' ? s.unit : null;
         props.onReadout({ readout: readout(), hover: hover(), unit });
     });
+    // Tới ngày: thanh mốc thôi sáng, thiếu lịch sử thì báo (ngày viết theo thứ tự ô ngày đọc).
+    const goTo = async (time: number) => {
+        const result = await cell!.goTo(time);
+        setOffPreset(true);
+        const notice = shortfallNotice(result, props.locale);
+        if (notice) props.notices?.push(notice.key, notice.params);
+        return result;
+    };
+    const closeGoTo = () => setGoingTo(false);
     const toggleMaximize = () => props.actions.toggleMaximize(props.index);
     const ready = () => {
         const s = status();
@@ -729,11 +752,43 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     </button>
                 )}
             </Show>
+            {/* Ô hẹp không có chỗ cho nút nổi; đang ở nến mới nhất thì không cần. */}
+            <Show when={ready() && !view().atRealtime && pane().width >= 320}>
+                <button
+                    type="button"
+                    class="chart-realtime"
+                    style={{
+                        top: `${(host?.offsetTop ?? 0) + pane().rect.y + pane().rect.height - 26 - 28}px`,
+                        right: `${axisWidth() + 8}px`,
+                    }}
+                    title={tt('chart.goToRealtime')}
+                    aria-label={tt('chart.goToRealtime')}
+                    onClick={() => cell?.toLatest()}
+                >
+                    <Icon name="realtime" />
+                </button>
+            </Show>
             <RangeBar
-                range={linkedView() ? null : props.slot.range}
+                range={offPreset() ? null : props.slot.range}
                 locale={props.locale}
                 onRange={onRange}
+                scaleMode={props.slot.scale.mode}
+                autoScaled={view().autoScaled}
+                onScaleMode={(mode) =>
+                    props.actions.setSlot(props.index, { scale: { ...props.slot.scale, mode } })
+                }
+                onAutoScale={() => {
+                    cell?.chart.setAutoScale('main', true);
+                    // Khung giá có thể không đổi (thang báo khi khung đổi): sáng nút ngay.
+                    setView((v) => ({ ...v, autoScaled: true }));
+                }}
+                onGoToDate={() => setGoingTo(true)}
             />
+            <Show when={goingTo()}>
+                <LazyPanel onFail={closeGoTo} notices={props.notices}>
+                    <GoToDate locale={props.locale} onGo={goTo} onClose={closeGoTo} />
+                </LazyPanel>
+            </Show>
             {/* Vùng thông báo luôn có mặt để trình đọc màn hình nghe được lần đổi; `ready` thì rỗng. */}
             <p class="cell-status" role="status">
                 {statusText(t, status())}

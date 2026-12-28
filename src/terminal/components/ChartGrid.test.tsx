@@ -73,6 +73,8 @@ vi.mock('../chartCell', () => ({
             onStatus: on(statuses),
             onCrosshair: on(crosshair),
             onVisibleRange: on(ranges),
+            onView: () => () => {},
+            applySettings() {},
             destroy: vi.fn(),
         };
     },

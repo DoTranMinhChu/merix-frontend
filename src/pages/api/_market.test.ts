@@ -16,6 +16,14 @@ beforeEach(() => {
         'fetch',
         vi.fn(async (url: string) => {
             calls.push(url);
+            if (url.includes('/api/v1/data-status'))
+                return Response.json({
+                    latestTradingDate: '2026-12-26',
+                    lagDays: 2,
+                    priceRows: 10,
+                    refreshedAt: '2026-12-26T10:00:00Z',
+                    disclaimer: 'x',
+                });
             return url.includes('/chart/XXX/')
                 ? Response.json({ code: 'NOT_FOUND', message: 'no symbol' }, { status: 404 })
                 : Response.json({ n: calls.length });
@@ -48,6 +56,16 @@ describe('GET /api/market', () => {
             expect(second.headers.get('Cache-Control')).toBe('no-store');
         },
     );
+
+    it('status chỉ trả hai trường, qua cache phản hồi', async () => {
+        const first = await get('kind=status');
+        await get('kind=status');
+        expect(calls).toHaveLength(1);
+        expect(await first.json()).toEqual({
+            latestTradingDate: '2026-12-26',
+            refreshedAt: '2026-12-26T10:00:00Z',
+        });
+    });
 
     it('lỗi backend giữ nguyên mã và trạng thái', async () => {
         const response = await get('kind=bars&symbol=XXX');

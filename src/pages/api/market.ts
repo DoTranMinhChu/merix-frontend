@@ -9,7 +9,11 @@ export const GET: APIRoute = async ({ url, clientAddress: clientIp }) => {
     const kind = url.searchParams.get('kind');
     // `uncached`: phản hồi của biểu đồ lớn (một trang nến tới ~1 MB), mà cache phản hồi chỉ giới
     // hạn số mục chứ không giới hạn cỡ, nên khách ẩn danh có thể làm đầy bộ nhớ tiến trình SSR.
-    const routes: Record<string, { path: string; params: string[]; uncached?: true }> = {
+    // `pick`: chỉ trả các trường này, kẻo trang công khai lộ số đếm nội bộ của trạng thái dữ liệu.
+    const routes: Record<
+        string,
+        { path: string; params: string[]; uncached?: true; pick?: readonly string[] }
+    > = {
         snapshot: {
             path: '/api/v1/market-snapshot',
             params: ['level', 'search', 'sector', 'symbols', 'after', 'limit', 'horizon'],
@@ -26,6 +30,12 @@ export const GET: APIRoute = async ({ url, clientAddress: clientIp }) => {
             path: '/api/v1/chart/{symbol}/adjustments',
             params: ['since'],
             uncached: true,
+        },
+        // Terminal tự làm mới sau lần nạp dữ liệu ngày (`terminal/data/freshness.ts`).
+        status: {
+            path: '/api/v1/data-status',
+            params: [],
+            pick: ['latestTradingDate', 'refreshedAt'],
         },
     };
     const route = kind ? routes[kind] : undefined;
@@ -51,8 +61,15 @@ export const GET: APIRoute = async ({ url, clientAddress: clientIp }) => {
     const result = route.uncached
         ? await apiGet<unknown>(target, SSR_BUDGET_MS.core, clientIp)
         : await cachedApiGet<unknown>(target, { timeoutMs: SSR_BUDGET_MS.core, clientIp });
+    const pick = route.pick;
+    const data =
+        pick && result.kind === 'ok'
+            ? Object.fromEntries(
+                  pick.map((key) => [key, (result.data as Record<string, unknown>)[key] ?? null]),
+              )
+            : null;
     return result.kind === 'ok'
-        ? Response.json(result.data, { headers: { 'Cache-Control': 'no-store' } })
+        ? Response.json(data ?? result.data, { headers: { 'Cache-Control': 'no-store' } })
         : Response.json(
               { code: result.code, detail: result.message },
               {

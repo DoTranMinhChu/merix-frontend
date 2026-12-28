@@ -761,6 +761,7 @@ export interface IChart {
     setVolumeStyle(style: Partial<VolumeStyle>): void;
     volumeStyle(): VolumeStyle;
     setGridStyle(style: Partial<GridStyle>): void;
+    gridStyle(): GridStyle;
     /** Axis text and border. */
     setAxisStyle(style: Partial<AxisStyle>): void;
     axisStyle(): AxisStyle;
@@ -2607,6 +2608,10 @@ class Chart implements IChart {
         if (style.color !== undefined) this.#gridColorChosen = true;
         this.#gridStyle = { ...this.#gridStyle, ...style };
         this.#invalidateContent();
+    }
+
+    gridStyle(): GridStyle {
+        return this.#gridStyle;
     }
 
     setGridVisible(visible: Partial<GridVisibility>): void {

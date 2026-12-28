@@ -31,7 +31,7 @@ export interface ChartGridProps {
     phone?: PhoneDrawing;
     /** Hộp cài đặt chỉ báo đang mở của trang (PF6). */
     settings?: SettingsChannel;
-    /** Ô đã gắn engine theo chỉ số, cho phím tắt của trang. */
+    /** Ô đã gắn engine theo chỉ số, cho phím tắt và tự làm mới của trang. */
     cells?: Map<number, Cell>;
     /** Số đọc của ô đang chọn (cửa sổ dữ liệu). */
     onReadout?(reading: ActiveReading): void;
@@ -66,6 +66,7 @@ export function ChartGrid(props: ChartGridProps): JSX.Element {
                         phone={props.phone}
                         settings={props.settings}
                         views={props.views}
+                        chartSettings={props.ws.chartSettings}
                         cells={props.cells}
                         onReadout={props.onReadout}
                     />

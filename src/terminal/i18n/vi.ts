@@ -77,6 +77,22 @@ export const vi = {
     'chart.high': 'C',
     'chart.low': 'T',
     'chart.close': 'Đ',
+    'chart.goToRealtime': 'Về nến mới nhất',
+
+    // Đi tới ngày và ba công tắc thang giá của thanh mốc: khoá và chữ BI. Nút đóng hộp dùng lại
+    // `settings.close` ("Đóng"), nút huỷ dùng `settings.cancel`.
+    'nav.goToDate': 'Tới ngày',
+    'nav.dateField': 'Ngày ({pattern})',
+    'nav.pickDate': 'Chọn ngày',
+    'nav.dateInvalid': 'Nhập ngày theo dạng {pattern}',
+    'nav.going': 'Đang tải lịch sử…',
+    'nav.earliestData': 'Dữ liệu sớm nhất: {date}',
+    'nav.loadedBackTo': 'Đã tải tới {date}. Chọn lại ngày để tải xa hơn',
+    'nav.loadedOnlyBackTo': 'Đã tải tới {date}',
+    'nav.historyFailed': 'Không tải được lịch sử cũ hơn. Đang hiển thị từ {date}',
+    'scale.percent': 'Thang phần trăm',
+    'scale.log': 'Thang logarit',
+    'scale.auto': 'Tự khớp thang giá',
 
     'legend.closeOnly': 'Chỉ giá đóng cửa',
     'legend.rawClose': 'Đóng cửa gốc',

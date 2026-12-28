@@ -301,7 +301,7 @@ export function forgetDailyHistory(history: DailyHistory): void {
     if (histories.get(history.symbol) === history) histories.delete(history.symbol);
 }
 
-/** Cho test. */
+/** Bỏ mọi lịch sử đã tải: test, và tự làm mới sau lần nạp dữ liệu ngày (`Terminal`). */
 export function clearDailyHistory(): void {
     histories.clear();
 }

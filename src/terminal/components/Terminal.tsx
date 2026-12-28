@@ -21,7 +21,8 @@
 import { createEffect, createSignal, lazy, on, onCleanup, Show, type JSX } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import { localePath, type Locale } from '@core/i18n';
-import { fetchAdjustments } from '../data/merixBars';
+import { createFreshnessWatch } from '../data/freshness';
+import { clearDailyHistory, fetchAdjustments, getMarket } from '../data/merixBars';
 import { createDrawingDocs } from '../drawings/docs';
 import { terminalT, type TerminalKey } from '../i18n';
 import type { IndicatorInstance } from '../indicators/instance';
@@ -270,9 +271,21 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     };
     const quotes = createQuoteStore();
     quotes.watch(() => [active()], more);
+    // Lần nạp dữ liệu ngày mới (`refreshedAt` đổi): bỏ lịch sử đã tải, nạp lại từng ô đang gắn
+    // (giữ khung đang xem). Ô đang phát lại để tới khi thoát (task 6 nối).
+    // Ô đã gắn engine theo chỉ số: tự làm mới và phím tắt của trang.
+    const cells = new Map<number, ChartCell>();
+    const freshness = createFreshnessWatch({
+        fetchStatus: () =>
+            getMarket<{ refreshedAt: string | null }>(new URLSearchParams({ kind: 'status' })),
+        onNewData: () => {
+            clearDailyHistory();
+            for (const c of cells.values()) if (!c.isReplaying()) void c.reload();
+        },
+    });
+    onCleanup(() => freshness.dispose());
 
     // --- Cửa sổ dữ liệu, ảnh chụp và CSV của ô đang chọn.
-    const cells = new Map<number, ChartCell>();
     const [dataDrawer, setDataDrawer] = createSignal(false);
     const [reading, setReading] = createSignal<ActiveReading>();
     // Con trỏ rê phát nhiều lần mỗi khung hình: cửa sổ dữ liệu vẽ lại tối đa một lần.

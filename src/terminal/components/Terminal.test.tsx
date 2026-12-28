@@ -103,6 +103,8 @@ vi.mock('../chartCell', async () => {
                 layer: { onHeights: off },
                 onCrosshair: off,
                 onVisibleRange: off,
+                onView: off,
+                applySettings() {},
                 showLinkedCrosshair() {},
                 setVisibleTimeRange: cell.setVisibleTimeRange,
                 visibleTimeRange: () => ({ from: 100, to: 200 }),

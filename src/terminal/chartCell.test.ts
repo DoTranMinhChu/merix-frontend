@@ -622,6 +622,132 @@ describe('mountChartCell', () => {
         expect(cell.chart.bars()).toHaveLength(700);
     });
 
+    it('scale survives reload and symbol change', async () => {
+        const cell = mount({ scale: { mode: 'logarithmic', inverted: true, side: 'left' } });
+        await cell.setState({});
+        const scaleOf = () => ({
+            mode: cell.chart.priceScaleMode(),
+            inverted: cell.chart.priceScale().isInverted(),
+            side: cell.chart.priceAxisPlacement(),
+        });
+        expect(scaleOf()).toEqual({ mode: 'logarithmic', inverted: true, side: 'left' });
+        await cell.reload();
+        expect(scaleOf()).toEqual({ mode: 'logarithmic', inverted: true, side: 'left' });
+        await cell.setState({ symbol: 'HPG' });
+        expect(scaleOf()).toEqual({ mode: 'logarithmic', inverted: true, side: 'left' });
+        await cell.setState({ scale: { mode: 'percentage', inverted: false, side: 'right' } });
+        expect(scaleOf()).toEqual({ mode: 'percentage', inverted: false, side: 'right' });
+        cell.destroy();
+    });
+
+    it('settings apply and missing fields return to the cell defaults', async () => {
+        eventItems = [{ exDate: '2026-11-18', code: 'DIV', valuePerShare: 2000, ratio: null }];
+        const cell = mount();
+        await cell.setState({});
+        await vi.waitFor(() => expect(lastEvents(cell.chart)).toHaveLength(1));
+        const { chart } = cell;
+        const before = {
+            candle: chart.candleStyle(),
+            precision: chart.pricePrecision(),
+            lastPrice: chart.lastPriceLineVisible(),
+            prevClose: chart.previousCloseLineVisible(),
+            range: chart.rangeLabelsVisible(),
+            values: chart.indicatorValueLabels(),
+            margin: chart.rightMargin(),
+            grid: chart.gridVisible(),
+            crosshair: chart.crosshairStyle().color,
+            watermark: chart.watermarkVisible(),
+        };
+        const setWatermark = vi.spyOn(chart, 'setWatermark');
+        const setGridStyle = vi.spyOn(chart, 'setGridStyle');
+        cell.applySettings({
+            upColor: '#123456',
+            borderVisible: !before.candle.borderVisible,
+            precision: 3,
+            lastPriceLine: !before.lastPrice,
+            previousCloseLine: !before.prevClose,
+            highLowLabels: !before.range,
+            indicatorValues: !before.values,
+            rightMargin: 20,
+            gridHorizontal: false,
+            gridVertical: false,
+            gridColor: '#222222',
+            crosshairColor: '#333333',
+            watermark: !before.watermark,
+            events: false,
+        });
+        expect(chart.candleStyle()).toMatchObject({
+            upColor: '#123456',
+            downColor: before.candle.downColor,
+            borderVisible: !before.candle.borderVisible,
+        });
+        expect(chart.pricePrecision()).toBe(3);
+        expect(chart.lastPriceLineVisible()).toBe(!before.lastPrice);
+        expect(chart.previousCloseLineVisible()).toBe(!before.prevClose);
+        expect(chart.rangeLabelsVisible()).toBe(!before.range);
+        expect(chart.indicatorValueLabels()).toBe(!before.values);
+        expect(chart.rightMargin()).toBe(20);
+        expect(chart.gridVisible()).toEqual({ horizontal: false, vertical: false });
+        expect(setGridStyle).toHaveBeenLastCalledWith({ color: '#222222' });
+        expect(chart.crosshairStyle().color).toBe('#333333');
+        expect(chart.watermarkVisible()).toBe(!before.watermark);
+        expect(setWatermark).toHaveBeenLastCalledWith({ symbol: 'FPT', timeframe: '1D' });
+        expect(lastEvents(chart)).toEqual([]);
+
+        cell.applySettings({});
+        expect(chart.candleStyle()).toEqual(before.candle);
+        expect(chart.pricePrecision()).toBe(before.precision);
+        expect(chart.lastPriceLineVisible()).toBe(before.lastPrice);
+        expect(chart.previousCloseLineVisible()).toBe(before.prevClose);
+        expect(chart.rangeLabelsVisible()).toBe(before.range);
+        expect(chart.indicatorValueLabels()).toBe(before.values);
+        expect(chart.rightMargin()).toBe(before.margin);
+        expect(chart.gridVisible()).toEqual(before.grid);
+        expect(setGridStyle.mock.calls.at(-1)![0].color).not.toBe('#222222');
+        expect(chart.crosshairStyle().color).toBe(before.crosshair);
+        expect(chart.watermarkVisible()).toBe(before.watermark);
+        expect(lastEvents(chart)).toHaveLength(1);
+        // Đổi mã thì tên mờ theo mã mới.
+        await cell.setState({ symbol: 'HPG' });
+        expect(setWatermark).toHaveBeenLastCalledWith({ symbol: 'HPG', timeframe: '1D' });
+        cell.destroy();
+    });
+
+    it('goTo publishes the view once', async () => {
+        data.FPT = sessions('2015-01-01', '2026-12-18', 100_500).slice(-3000);
+        const cell = mount();
+        await cell.setState({});
+        const ranges: { from: number; to: number }[] = [];
+        cell.onVisibleRange((r) => ranges.push(r));
+        const target = sessionTime('2018-06-01');
+        const result = await cell.goTo(target);
+        expect(result.reached).toBe(true);
+        expect(ranges).toHaveLength(1);
+        expect(ranges[0]!.from).toBeLessThanOrEqual(target);
+        expect(ranges[0]!.to).toBeGreaterThanOrEqual(target);
+        cell.destroy();
+    });
+
+    it('a drag during load is kept and published', async () => {
+        held = new Set(['FPT']);
+        const el = document.createElement('div');
+        const cell = mountChartCell(el, { state: state(), locale: 'vi' });
+        const preset = vi.spyOn(cell.chart, 'applyRangePreset');
+        const ranges: { from: number; to: number }[] = [];
+        cell.onVisibleRange((r) => ranges.push(r));
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+        el.dispatchEvent(new Event('pointerdown'));
+        gates[0]!.release();
+        await cell.setState({});
+        expect(preset).toHaveBeenCalledTimes(1);
+        expect(ranges).toHaveLength(1);
+        // Lần nạp sau không có thao tác thì đặt khung như thường và không phát.
+        await cell.setState({ symbol: 'HPG' });
+        expect(preset).toHaveBeenCalledTimes(3);
+        expect(ranges).toHaveLength(1);
+        cell.destroy();
+    });
+
     it('marks the first chart frame once per page', async () => {
         vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
             cb(0);
