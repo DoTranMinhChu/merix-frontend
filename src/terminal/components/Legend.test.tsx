@@ -677,8 +677,10 @@ describe('Legend', () => {
     };
     // Dòng so sánh nạp chậm: chờ chunk.
     const compareRows = async (count: number) => {
-        await vi.waitFor(() =>
-            expect(document.querySelectorAll('.compare-row')).toHaveLength(count),
+        // Dòng so sánh nạp chậm: lần đầu nạp module thật, máy bận có thể quá 1 giây mặc định.
+        await vi.waitFor(
+            () => expect(document.querySelectorAll('.compare-row')).toHaveLength(count),
+            { timeout: 3000 },
         );
         return [...document.querySelectorAll<HTMLElement>('.compare-row')];
     };
