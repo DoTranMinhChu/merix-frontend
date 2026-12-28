@@ -300,6 +300,13 @@ export function readSlot(raw: unknown, fallback: ChartSlot, version: ReadableVer
     const stored = version === 1 ? s.quick : s.indicators;
     const scale = isObject(s.scale) ? s.scale : {};
     const compare = readCompare(s.compare);
+    const mode = oneOf(PRICE_SCALE_MODES, scale.mode, fallback.scale.mode);
+    // Đang so sánh thì thang khoá ở phần trăm; thang khác đã lưu thành thang trả lại khi gỡ mã cuối.
+    const before =
+        compare.length > 0
+            ? (oneOf(PRICE_SCALE_MODES, s.scaleBeforeCompare, null) ??
+              (mode === 'percentage' ? null : mode))
+            : null;
     return {
         symbol: cleanSymbol(s.symbol) ?? fallback.symbol,
         // Chỉ nhận dạng chuẩn: kho luôn ghi dạng chuẩn, chuỗi khác là hỏng.
@@ -319,14 +326,13 @@ export function readSlot(raw: unknown, fallback: ChartSlot, version: ReadableVer
         chartTypeParams: readChartTypeParams(s.chartTypeParams),
         realPrices: typeof s.realPrices === 'boolean' ? s.realPrices : fallback.realPrices,
         scale: {
-            mode: oneOf(PRICE_SCALE_MODES, scale.mode, fallback.scale.mode),
+            mode: compare.length > 0 ? 'percentage' : mode,
             inverted: scale.inverted === true,
             side: oneOf(['left', 'right'] as const, scale.side, fallback.scale.side),
         },
         compare,
         // Không còn mục so sánh nào thì không còn thang nào để trả lại.
-        scaleBeforeCompare:
-            compare.length > 0 ? oneOf(PRICE_SCALE_MODES, s.scaleBeforeCompare, null) : null,
+        scaleBeforeCompare: before,
     };
 }
 
@@ -548,8 +554,8 @@ export function addComparison(
 }
 
 /**
- * Gỡ mã so sánh. Gỡ mục cuối thì trả thang đã nhớ (không nhớ thì tuyến tính), nhưng chỉ khi thang
- * vẫn là phần trăm: người dùng đã tự đổi thang trong lúc so sánh thì giữ lựa chọn ấy.
+ * Gỡ mã so sánh. Gỡ mục cuối thì trả thang đã nhớ (không nhớ thì tuyến tính): trong lúc so sánh thang
+ * khoá ở phần trăm (`scaleLocked`).
  */
 export function removeComparison(
     ws: TerminalWorkspace,
@@ -564,10 +570,7 @@ export function removeComparison(
     return setSlot(ws, index, {
         compare,
         scaleBeforeCompare: null,
-        scale:
-            slot.scale.mode === 'percentage'
-                ? { ...slot.scale, mode: slot.scaleBeforeCompare ?? 'linear' }
-                : slot.scale,
+        scale: { ...slot.scale, mode: slot.scaleBeforeCompare ?? 'linear' },
     });
 }
 

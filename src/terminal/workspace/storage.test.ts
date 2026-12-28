@@ -259,7 +259,8 @@ describe('readWorkspace', () => {
             { symbol: 'SSI' },
             { symbol: 'MWG' },
         ]);
-        expect(r.slots[2]!.scale).toEqual({ mode: 'linear', inverted: true, side: 'left' });
+        // Đang so sánh: thang luôn là phần trăm, thang đã nhớ giữ nguyên.
+        expect(r.slots[2]!.scale).toEqual({ mode: 'percentage', inverted: true, side: 'left' });
         expect(r.slots[2]!.scaleBeforeCompare).toBe('logarithmic');
         // Chỉ nhận dạng chuẩn: `3d` không phải cách kho tự ghi.
         expect(r.slots[3]).toMatchObject({
@@ -269,6 +270,29 @@ describe('readWorkspace', () => {
         });
         // Không còn mục so sánh nào thì không còn thang để trả.
         expect(r.slots[4]).toMatchObject({ scaleBeforeCompare: null, realPrices: false });
+    });
+
+    it('a saved comparing slot on another scale loads on percent and remembers that scale', () => {
+        const compare = [{ symbol: 'HPG' }];
+        const log = { mode: 'logarithmic', inverted: false, side: 'right' };
+        const raw = JSON.stringify({
+            ...DEFAULT_WORKSPACE,
+            slots: [
+                { ...DEFAULT_WORKSPACE.slots[0], compare, scale: log, scaleBeforeCompare: null },
+                {
+                    ...DEFAULT_WORKSPACE.slots[1],
+                    compare,
+                    scale: log,
+                    scaleBeforeCompare: 'linear',
+                },
+            ],
+        });
+        const r = readWorkspace(raw);
+        expect(r.slots[0]!.scale.mode).toBe('percentage');
+        expect(r.slots[0]!.scaleBeforeCompare).toBe('logarithmic');
+        // Thang đã nhớ có sẵn thì giữ nó.
+        expect(r.slots[1]!.scale.mode).toBe('percentage');
+        expect(r.slots[1]!.scaleBeforeCompare).toBe('linear');
     });
 
     it('custom timeframes survive a round trip', () => {
@@ -301,11 +325,11 @@ describe('comparisons', () => {
         expect(back.slots[0]!.compare).toEqual([]);
     });
 
-    it('last comparison gives the mode back unless the reader changed it', () => {
+    it('last comparison always gives the remembered mode back: the scale is locked meanwhile', () => {
         const on = addComparison(DEFAULT_WORKSPACE, 0, 'HPG');
         const changed = setSlot(on, 0, { scale: { ...on.slots[0]!.scale, mode: 'logarithmic' } });
         const off = removeComparison(changed, 0, 'HPG');
-        expect(off.slots[0]!.scale.mode).toBe('logarithmic');
+        expect(off.slots[0]!.scale.mode).toBe('linear');
         expect(off.slots[0]!.scaleBeforeCompare).toBeNull();
         // Không có thang đã nhớ thì về tuyến tính.
         const lost = setSlot(on, 0, { scaleBeforeCompare: null });
