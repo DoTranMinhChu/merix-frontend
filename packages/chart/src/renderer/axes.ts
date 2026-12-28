@@ -3,6 +3,7 @@ import type { PriceScale } from '../scales/price-scale.js';
 import type { TimeScale } from '../scales/time-scale.js';
 import type { EpochMs, Rect } from '../types.js';
 import { CHART_FONT } from './font.js';
+import { dateFormat, numberFormat } from './intl.js';
 
 /** Minimum horizontal distance between time labels, in CSS pixels. */
 export const MIN_TIME_LABEL_SPACING = 72;
@@ -296,10 +297,10 @@ function labelFormatter(
     locale: string,
     timeZone: string,
 ): (time: EpochMs, weight: number) => string {
-    const year = new Intl.DateTimeFormat(locale, { year: 'numeric', timeZone });
-    const month = new Intl.DateTimeFormat(locale, { month: 'short', timeZone });
-    const day = new Intl.DateTimeFormat(locale, { day: 'numeric', timeZone });
-    const clock = new Intl.DateTimeFormat(locale, {
+    const year = dateFormat(locale, { year: 'numeric', timeZone });
+    const month = dateFormat(locale, { month: 'short', timeZone });
+    const day = dateFormat(locale, { day: 'numeric', timeZone });
+    const clock = dateFormat(locale, {
         hour: '2-digit',
         minute: '2-digit',
         hourCycle: 'h23',
@@ -392,8 +393,8 @@ export function priceTicks(
           Math.min(20, Math.max(0, -Math.floor(Math.log10(step)) + (isQuarter(step) ? 1 : 0))));
 
     const formatter = compact
-        ? new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 })
-        : new Intl.NumberFormat(locale, {
+        ? numberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 })
+        : numberFormat(locale, {
               minimumFractionDigits: decimals,
               maximumFractionDigits: decimals,
           });

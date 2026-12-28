@@ -142,6 +142,22 @@ export function drawStepLine(ctx: CanvasRenderingContext2D, args: LineDrawArgs):
 }
 
 /**
+ * Bảng chỉ số → giá trị của một cận, dựng một lần cho mỗi mảng chứ không mỗi khung hình (hai cận
+ * của dải Bollinger hay mây Ichimoku là vài nghìn điểm). Engine chép mảng trong `setBand` nên mảng
+ * làm khoá không bị ai sửa tại chỗ.
+ */
+const indexMaps = new WeakMap<readonly LinePoint[], Map<number, number | null>>();
+
+function byIndex(points: readonly LinePoint[]): Map<number, number | null> {
+    let map = indexMaps.get(points);
+    if (map === undefined) {
+        map = new Map(points.map((point) => [point.index, point.value]));
+        indexMaps.set(points, map);
+    }
+    return map;
+}
+
+/**
  * Draws a filled band between two series' values.
  *
  * A bar where either bound is missing breaks the band instead of bridging it.
@@ -163,8 +179,6 @@ export function drawBand(
     const visibleRange = timeScale.visibleLogicalRange();
     const first = Math.floor(visibleRange.from) - 1;
     const last = Math.ceil(visibleRange.to) + 1;
-    const byIndex = (points: readonly LinePoint[]): Map<number, number | null> =>
-        new Map(points.map((point) => [point.index, point.value]));
     const lows = byIndex(lower);
     const highs = byIndex(upper);
 

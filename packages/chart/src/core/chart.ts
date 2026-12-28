@@ -38,6 +38,7 @@ import {
     type PlotShape,
 } from '../renderer/plot-styles.js';
 import { drawVolume, type VolumeStyle } from '../renderer/volume.js';
+import { numberFormat } from '../renderer/intl.js';
 import {
     computeVolumeProfile,
     drawVolumeProfile,
@@ -1456,8 +1457,9 @@ class Chart implements IChart {
                 this.#invalidateContent();
             },
             setBand: (lower, upper, opacity) => {
-                entry.points = lower;
-                entry.bound = upper;
+                // Bản chép của engine: `drawBand` giữ bảng chỉ số theo chính mảng này.
+                entry.points = [...lower];
+                entry.bound = [...upper];
                 entry.opacity = opacity;
                 this.#invalidateContent();
             },
@@ -3385,18 +3387,21 @@ class Chart implements IChart {
 
     /** Lowest and highest value across every line drawn into one pane. */
     #lineRange(paneId: string, from: number, to: number): PriceRange | null {
-        let range: PriceRange | null = null;
+        // Hai số thay vì một object mỗi điểm: hàm chạy mỗi khung hình trên mọi điểm của mọi đường.
+        let min = Infinity;
+        let max = -Infinity;
 
         for (const line of this.#lines) {
             if (line.paneId !== paneId || !this.#readsPane(line)) continue;
             for (const point of line.points) {
                 if (point.value === null || !Number.isFinite(point.value)) continue;
                 if (point.index < from || point.index >= to) continue;
-                range = mergeRange(range, { min: point.value, max: point.value });
+                if (point.value < min) min = point.value;
+                if (point.value > max) max = point.value;
             }
         }
 
-        return range;
+        return min <= max ? { min, max } : null;
     }
 
     #applyAutoScale(): void {
@@ -3691,7 +3696,7 @@ class Chart implements IChart {
                 kind: line.axisLabel,
                 paneId: pane.id,
                 text: this.#hasBaseVolume(pane.id)
-                    ? new Intl.NumberFormat(this.#locale, {
+                    ? numberFormat(this.#locale, {
                           notation: 'compact',
                           maximumFractionDigits: 2,
                       }).format(value)
@@ -3752,7 +3757,7 @@ class Chart implements IChart {
         if (mode === 'percentage' || mode === 'indexed') {
             const shown = scale.labelFor(price);
             if (shown !== null) {
-                const text = new Intl.NumberFormat(this.#locale, {
+                const text = numberFormat(this.#locale, {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
                 }).format(Math.abs(shown) < 0.005 ? 0 : shown);
@@ -4042,7 +4047,7 @@ class Chart implements IChart {
 
     /** A level the chart made up, like the crosshair's: the precision as it is. */
     #formatLevel(price: number, decimals = this.#pricePrecision ?? 2): string {
-        return new Intl.NumberFormat(this.#locale, {
+        return numberFormat(this.#locale, {
             minimumFractionDigits: decimals,
             maximumFractionDigits: decimals,
         }).format(price);
@@ -4561,7 +4566,7 @@ class Chart implements IChart {
         const labelStyle: AxisLabelStyle = this.#styles.axisLabel;
         if (position.y >= paneRect.y && position.y <= paneRect.y + paneRect.height) {
             const text = this.#hasBaseVolume(pane.id)
-                ? new Intl.NumberFormat(this.#locale, {
+                ? numberFormat(this.#locale, {
                       notation: 'compact',
                       maximumFractionDigits: 2,
                   }).format(position.price)
