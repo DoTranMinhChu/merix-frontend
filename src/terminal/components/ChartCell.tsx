@@ -75,6 +75,13 @@ export interface CellView {
 }
 
 /** Khoảng thời gian của các ô, cho liên kết chia sẻ (đọc khi sao chép, đặt khi mở). */
+export interface ActiveReading {
+    readonly readout: CellReadout;
+    /** Con trỏ (của ô này hay ô liên kết) đang ở một nến. */
+    readonly hover: boolean;
+    readonly unit: 'VND' | 'POINT' | null;
+}
+
 export interface CellViews {
     /** Khoảng phải đặt cho ô này sau lượt nạp đầu; chỉ trả một lần. */
     take(index: number): { from: number; to: number } | undefined;
@@ -105,6 +112,8 @@ export interface ChartCellProps {
     settings?: SettingsChannel;
     /** Ô đã gắn engine theo chỉ số (`ChartGrid.cells`). */
     cells?: Map<number, Cell>;
+    /** Số đọc của ô đang chọn, cho cửa sổ dữ liệu. */
+    onReadout?(reading: ActiveReading): void;
     children?: JSX.Element;
 }
 
@@ -151,6 +160,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     const tt = terminalT(props.locale);
     const [status, setStatus] = createSignal<CellStatus>({ kind: 'loading' });
     const [readout, setReadout] = createSignal<CellReadout>(NO_READOUT);
+    const [hover, setHover] = createSignal(false);
     // Ô đang hiện khoảng của ô khác: không mốc nào đúng, thanh mốc không sáng nút nào. Không lưu.
     const [linkedView, setLinkedView] = createSignal(false);
     // Khung giá chính và bề rộng khung biểu đồ: chú giải và nút phóng to chừa đúng chỗ trục giá.
@@ -410,6 +420,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             // Nến cuối có `time <= mốc` của chính ô: hai mã có thể khác ngày giao dịch. Mỗi lần rê
             // chuột: tìm nhị phân, không chép cả mảng nến.
             const i = time === null ? -1 : c.barIndexAt(time);
+            setHover(i >= 0);
             setReadout(c.readout(i < 0 ? null : i));
         };
         // Đang áp dụng con trỏ hay khoảng của ô khác: engine báo lại ngay, và lời báo ấy không
@@ -498,6 +509,12 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         props.actions.setSlot(props.index, { range });
         return cell?.setState({ range }) ?? Promise.resolve();
     };
+    createEffect(() => {
+        if (!props.active || !props.onReadout) return;
+        const s = status();
+        const unit = s.kind === 'ready' ? s.unit : null;
+        props.onReadout({ readout: readout(), hover: hover(), unit });
+    });
     const toggleMaximize = () => props.actions.toggleMaximize(props.index);
     const ready = () => {
         const s = status();

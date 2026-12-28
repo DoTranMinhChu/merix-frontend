@@ -59,11 +59,6 @@ body:has(> .chart-main) {
     min-height: 0;
 }
 
-.terminal-body > .chart-grid {
-    flex: 1 1 0;
-    min-width: 0;
-}
-
 /* Thông báo ngắn (hình vẽ chưa lưu được…): nổi giữa đáy terminal, không chặn chuột, trên cả ngăn
    kéo điện thoại (`z-index: 30`) nhưng dưới menu và ô tìm mã (60). */
 .terminal-notices {

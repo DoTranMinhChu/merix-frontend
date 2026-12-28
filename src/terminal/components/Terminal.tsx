@@ -14,17 +14,20 @@
  *
  * Bàn phím: một trình nghe ở `document`, bảng phím ở `shortcuts/registry`, phím người dùng đổi ở
  * `merix.shortcuts`. Gõ chữ trên biểu đồ mở ô tìm mã, gõ số mở ô nhập khung.
+ *
+ * Cửa sổ dữ liệu (Alt+D) ở bảng dưới lưới, trên điện thoại là một ngăn mở từ "Thêm". Chụp, chép ảnh
+ * và xuất CSV làm trên ô đang chọn; mã của chúng nạp khi dùng.
  */
 import { createEffect, createSignal, lazy, on, onCleanup, Show, type JSX } from 'solid-js';
 import { unwrap } from 'solid-js/store';
-import { localePath, type Locale } from '@core/i18n';
+import { localePath, useTranslations, type Locale } from '@core/i18n';
 import { fetchAdjustments } from '../data/merixBars';
 import { createDrawingDocs } from '../drawings/docs';
 import { terminalT } from '../i18n';
 import type { IndicatorInstance } from '../indicators/instance';
 import type { BuiltinId } from '../indicators/registry';
 import { indicatorName } from '../indicators/resolve';
-import { bindKeyboard } from '../shortcuts/keyboard';
+import { bindKeyboard, type ChartActions } from '../shortcuts/keyboard';
 import {
     loadShortcutOverrides,
     saveShortcutOverrides,
@@ -47,10 +50,12 @@ import {
     type TerminalWorkspace,
 } from '../workspace/storage';
 import { browserStorage } from '../workspace/watchlists';
-import type { CellView, CellViews } from './ChartCell';
+import type { ActiveReading, CellView, CellViews } from './ChartCell';
 import type { ChartCell } from '../chartCell';
 import { ChartGrid } from './ChartGrid';
 import { DrawingRail } from './drawing/DrawingRail';
+import { Icon } from './icons';
+import { formatTimeframe } from './IntervalEntry';
 import {
     LazyIndicatorBrowser as IndicatorBrowser,
     LazyPanel,
@@ -71,6 +76,13 @@ import {
 } from './TopBar';
 
 const LinkPrompt = lazy(() => import('./LinkPrompt').then((m) => ({ default: m.LinkPrompt })));
+// Bảng dưới và cửa sổ dữ liệu cũng nạp chậm.
+const BottomPanel = lazy(() =>
+    import('./panel/BottomPanel').then((m) => ({ default: m.BottomPanel })),
+);
+const DataWindow = lazy(() =>
+    import('./panel/DataWindow').then((m) => ({ default: m.DataWindow })),
+);
 // Bảng công cụ của điện thoại luôn nạp chậm: chunk riêng, tải lần đầu bấm nút bút.
 const DrawingPalette = lazy(() =>
     import('./drawing/DrawingPalette').then((m) => ({ default: m.DrawingPalette })),
@@ -223,6 +235,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                 setPalette(false);
                 setIndicatorsOpen(false);
                 setErasing(false);
+                setDataDrawer(false);
             }
         }),
     );
@@ -230,7 +243,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     const active = () => ws.slots[ws.activeSlot]!.symbol;
 
     const tab = (): PhoneTab =>
-        more()
+        more() || dataDrawer()
             ? 'more'
             : indicatorsOpen()
               ? 'indicators'
@@ -246,6 +259,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     const onTab = (next: PhoneTab) => {
         closeSheets();
         setMore(next === 'more');
+        setDataDrawer(false);
         setIndicatorsOpen(next === 'indicators');
         setPalette(false);
         // Như ngăn kéo máy tính bảng: mở đóng trang "Theo dõi" không được lưu.
@@ -257,8 +271,118 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     const quotes = createQuoteStore();
     quotes.watch(() => [active()], more);
 
-    // --- Bàn phím (`shortcuts/keyboard`).
+    // --- Cửa sổ dữ liệu, ảnh chụp và CSV của ô đang chọn.
     const cells = new Map<number, ChartCell>();
+    const [dataDrawer, setDataDrawer] = createSignal(false);
+    const [reading, setReading] = createSignal<ActiveReading>();
+    // Con trỏ rê phát nhiều lần mỗi khung hình: cửa sổ dữ liệu vẽ lại tối đa một lần.
+    let latest: ActiveReading | undefined;
+    let pending = 0;
+    const onReadout = (next: ActiveReading) => {
+        latest = next;
+        pending ||= requestAnimationFrame(() => {
+            pending = 0;
+            setReading(latest);
+        });
+    };
+    onCleanup(() => cancelAnimationFrame(pending));
+    let panelOpener: HTMLElement | null = null;
+    const closePanel = () => {
+        // Tiêu điểm đang ở ngoài bảng (đóng bằng phím từ biểu đồ) thì để yên.
+        const inside = root()?.querySelector('.bottom-panel')?.contains(document.activeElement);
+        actions.setPanel({ open: false });
+        if (!inside) return;
+        const back =
+            panelOpener?.isConnected && panelOpener !== document.body
+                ? panelOpener
+                : root()?.querySelector<HTMLElement>('.chart-cell.active .chart-host');
+        back?.focus();
+    };
+    /** Chạy việc trên ô đang chọn bằng mã nạp chậm; chunk hỏng hay lỗi vẽ thì báo. */
+    const onActive = <M,>(load: () => Promise<M>, run: (module: M, cell: ChartCell) => unknown) => {
+        const cell = cells.get(ws.activeSlot);
+        if (!cell) return;
+        load()
+            .then((module) => run(module, cell))
+            .catch((error: unknown) => {
+                console.error(error);
+                notices.push('panel.loadFailed');
+            });
+    };
+    const takeImage = (copy: boolean) =>
+        onActive(
+            () => import('../data/snapshot'),
+            async (snap, cell) => {
+                const slot = ws.slots[ws.activeSlot]!;
+                const url = cell.chart.toDataURL();
+                const last = cell.readout(null).bar;
+                if (url === null || last === null) return;
+                const { viewDate } = await import('../data/export');
+                const short = formatTimeframe(
+                    slot.timeframe,
+                    tt,
+                    useTranslations(props.locale),
+                ).short;
+                const canvas = await snap.captureChart(
+                    url,
+                    `${slot.symbol} · ${short} · ${viewDate(props.locale, last.time)}`,
+                );
+                if (copy && (await snap.copyCanvas(canvas)))
+                    return notices.push('toolbar.imageCopied');
+                await snap.downloadCanvas(
+                    canvas,
+                    snap.snapshotFileName(slot.symbol, slot.timeframe, Date.now()),
+                );
+                if (copy) notices.push('toolbar.copyFallback');
+            },
+        );
+    const chartActions: ChartActions = {
+        copyImage: () => takeImage(true),
+        screenshot: () => takeImage(false),
+        exportCsv: () =>
+            onActive(
+                () => import('../data/export'),
+                (file, cell) => {
+                    if (!file.exportVisible(cell, ws.slots[ws.activeSlot]!, props.locale, tt))
+                        notices.push('toolbar.csvEmpty');
+                },
+            ),
+        dataWindow: () => {
+            if (mode() === 'phone') {
+                closeSheets();
+                setMore(false);
+                setPalette(false);
+                setIndicatorsOpen(false);
+                setDataDrawer(!dataDrawer());
+            } else if (ws.panel.open) closePanel();
+            else {
+                panelOpener = document.activeElement as HTMLElement | null;
+                actions.setPanel({ open: true });
+            }
+        },
+    };
+    /** `pointer`: bảng máy tính chỉ đọc nến đang trỏ; ngăn điện thoại đọc cả nến cuối. */
+    const dataWindow = (pointer: boolean) => {
+        const slot = () => ws.slots[ws.activeSlot]!;
+        const readout = () => {
+            const now = reading();
+            if (!now) return null;
+            return pointer && !now.hover ? { ...now.readout, bar: null } : now.readout;
+        };
+        return (
+            <DataWindow
+                readout={readout()}
+                symbol={slot().symbol}
+                timeframe={slot().timeframe}
+                unit={reading()?.unit ?? null}
+                locale={props.locale}
+                chartType={slot().chartType}
+                indicators={slot().indicators}
+            />
+        );
+    };
+
+    // --- Bàn phím (`shortcuts/keyboard`).
     let popovers: PopoverApi | undefined;
     const [help, setHelp] = createSignal(false);
     const [overrides, setOverrides] = createSignal<ShortcutOverrides>(
@@ -281,6 +405,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         setHelp,
         overrides,
         popovers: () => popovers,
+        chartActions,
     });
 
     // Thanh trên cần chính phần tử `.terminal` (toàn màn hình): dựng nó sau khi phần tử có.
@@ -393,20 +518,37 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                 <Show when={mode() !== 'phone'}>
                     <DrawingRail store={drawing} t={tt} />
                 </Show>
-                <ChartGrid
-                    ws={ws}
-                    actions={actions}
-                    link={link}
-                    mode={mode}
-                    locale={props.locale}
-                    docs={docs}
-                    drawing={drawing}
-                    notices={notices}
-                    phone={mode() === 'phone' ? phoneDrawing : undefined}
-                    settings={settings}
-                    views={views}
-                    cells={cells}
-                />
+                <div class="terminal-main">
+                    <ChartGrid
+                        ws={ws}
+                        actions={actions}
+                        link={link}
+                        mode={mode}
+                        locale={props.locale}
+                        docs={docs}
+                        drawing={drawing}
+                        notices={notices}
+                        phone={mode() === 'phone' ? phoneDrawing : undefined}
+                        settings={settings}
+                        views={views}
+                        cells={cells}
+                        onReadout={onReadout}
+                    />
+                    <Show when={mode() !== 'phone' && ws.panel.open}>
+                        <LazyPanel onFail={closePanel} notices={notices}>
+                            <BottomPanel
+                                locale={props.locale}
+                                height={ws.panel.height}
+                                onHeight={(height, persist) =>
+                                    actions.setPanel({ height }, persist)
+                                }
+                                onClose={closePanel}
+                            >
+                                {dataWindow(true)}
+                            </BottomPanel>
+                        </LazyPanel>
+                    </Show>
+                </div>
                 <Sidebar
                     ws={ws}
                     actions={actions}
@@ -438,6 +580,25 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     <LayoutMenu ws={ws} actions={actions} locale={props.locale} labelled />
                     <UiScaleMenu ws={ws} actions={actions} locale={props.locale} labelled />
                     <FullscreenButton root={root()!} locale={props.locale} labelled />
+                    <button type="button" class="phone-more-item" onClick={chartActions.dataWindow}>
+                        <Icon name="list" size={18} />
+                        <span class="phone-more-label">{tt('panel.dataWindow')}</span>
+                    </button>
+                </MoreDrawer>
+                <MoreDrawer
+                    open={dataDrawer()}
+                    t={tt}
+                    label={tt('panel.dataWindow')}
+                    onClose={() => {
+                        setDataDrawer(false);
+                        root()
+                            ?.querySelector<HTMLElement>('.mobile-tab-bar [data-tab="more"]')
+                            ?.focus();
+                    }}
+                >
+                    <LazyPanel onFail={() => setDataDrawer(false)} notices={notices}>
+                        {dataWindow(false)}
+                    </LazyPanel>
                 </MoreDrawer>
                 <MoreDrawer
                     open={palette()}

@@ -14,7 +14,7 @@ import type { WorkspaceActions } from '../state/workspace';
 import type { LayoutMode } from '../workspace/layout-mode';
 import type { ChartLink } from '../workspace/link';
 import { SLOTS_PER_LAYOUT, visibleSlots, type TerminalWorkspace } from '../workspace/storage';
-import { ChartCell, type CellViews, type PhoneDrawing } from './ChartCell';
+import { ChartCell, type ActiveReading, type CellViews, type PhoneDrawing } from './ChartCell';
 
 export interface ChartGridProps {
     views?: CellViews;
@@ -33,6 +33,8 @@ export interface ChartGridProps {
     settings?: SettingsChannel;
     /** Ô đã gắn engine theo chỉ số, cho phím tắt của trang. */
     cells?: Map<number, Cell>;
+    /** Số đọc của ô đang chọn (cửa sổ dữ liệu). */
+    onReadout?(reading: ActiveReading): void;
 }
 
 export function ChartGrid(props: ChartGridProps): JSX.Element {
@@ -65,6 +67,7 @@ export function ChartGrid(props: ChartGridProps): JSX.Element {
                         settings={props.settings}
                         views={props.views}
                         cells={props.cells}
+                        onReadout={props.onReadout}
                     />
                 )}
             </For>

@@ -1,0 +1,136 @@
+/*
+ * Bảng dưới và cửa sổ dữ liệu, từ mục "bottom panel" và "data window" của broker_intelligence
+ * `styles.css` (`750b1eb`).
+ */
+
+/* Cột giữa: lưới biểu đồ, rồi bảng dưới. */
+.terminal-main {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    min-height: 0;
+}
+
+.terminal-main > .chart-grid {
+    flex: 1 1 0;
+}
+
+.bottom-panel {
+    position: relative;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--color-panel);
+}
+
+/* Không đủ chỗ cho cả biểu đồ lẫn bảng: bảng phủ lên biểu đồ. */
+.bottom-panel.overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+}
+
+.panel-resizer {
+    position: absolute;
+    top: -5px;
+    right: 0;
+    left: 0;
+    z-index: 5;
+    height: 6px;
+    cursor: row-resize;
+    touch-action: none;
+}
+
+.panel-resizer:hover,
+.panel-resizer:focus-visible {
+    background: color-mix(in srgb, var(--color-accent) 50%, transparent);
+    outline: none;
+}
+
+.panel-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--color-line);
+}
+
+.panel-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.panel-close {
+    display: flex;
+    padding: 4px;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+.panel-body {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.data-window {
+    padding: 8px 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.data-window-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-bottom: 6px;
+}
+
+.data-symbol {
+    font-weight: 600;
+}
+
+/* Nhiều cột khi bảng rộng: cả cửa sổ thường vừa bảng cao 240px. */
+.data-rows {
+    columns: 220px;
+    column-gap: 24px;
+}
+
+.data-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 2px 0;
+    break-inside: avoid;
+}
+
+.data-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.data-value {
+    white-space: nowrap;
+}
+
+.data-value.up {
+    color: var(--color-up);
+}
+
+.data-value.down {
+    color: var(--color-notup);
+}
+
+.data-note {
+    margin: 0;
+    padding: 2px 0;
+    opacity: 0.7;
+}

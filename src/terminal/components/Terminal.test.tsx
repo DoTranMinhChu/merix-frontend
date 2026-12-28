@@ -22,6 +22,7 @@ interface FakeCell {
     drawings: FakeDrawings;
     host: HTMLElement;
     chart: object;
+    readout?(index: number | null): object;
 }
 const cells: FakeCell[] = [];
 // Bảng nạp chậm với chunk thật (đếm lần nạp, chunk hỏng rồi thử lại) ở `Terminal.lazy.test`: các
@@ -85,19 +86,20 @@ vi.mock('../chartCell', async () => {
                 setState: cell.setState,
                 destroy: cell.destroy,
                 // Dòng chú giải (và bánh răng) cho chỉ báo lúc gắn, chỉ khi ca cần.
-                readout: () => ({
-                    bar: null,
-                    prevClose: null,
-                    indicators: legendRows.on
-                        ? opts.state.indicators.map(({ id }) => ({
-                              id,
-                              paneId: 'main',
-                              values: [{ color: '#fff', value: 1 }],
-                              hidden: false,
-                              error: false,
-                          }))
-                        : [],
-                }),
+                readout: (index: number | null) =>
+                    cell.readout?.(index) ?? {
+                        bar: null,
+                        prevClose: null,
+                        indicators: legendRows.on
+                            ? opts.state.indicators.map(({ id }) => ({
+                                  id,
+                                  paneId: 'main',
+                                  values: [{ color: '#fff', value: 1 }],
+                                  hidden: false,
+                                  error: false,
+                              }))
+                            : [],
+                    },
                 layer: { onHeights: off },
                 onCrosshair: off,
                 onVisibleRange: off,
@@ -950,6 +952,84 @@ describe('Terminal shortcuts', () => {
             true,
         );
         expect(fireEvent.keyDown(document.body, { key: 'End', code: 'End' })).toBe(true);
+    });
+});
+
+describe('Terminal data window and chart actions', () => {
+    const alt = (letter: string) =>
+        fireEvent.keyDown(document.body, {
+            key: letter,
+            code: `Key${letter.toUpperCase()}`,
+            altKey: true,
+        });
+    const panel = () => document.querySelector('.bottom-panel');
+    const saved = () => JSON.parse(data.get(WORKSPACE_KEY)!);
+
+    it('Alt+D opens the panel, saves it, and closing gives focus back', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        const host = cells[0]!.host;
+        host.tabIndex = 0;
+        host.focus();
+        expect(alt('d')).toBe(false);
+        expect(saved().panel.open).toBe(true);
+        const close = await screen.findByRole('button', { name: 'Đóng bảng dưới' });
+        expect(panel()!.textContent).toContain('Trỏ vào một nến để xem số liệu.');
+        close.focus();
+        fireEvent.click(close);
+        expect(saved().panel.open).toBe(false);
+        expect(panel()).toBeNull();
+        expect(document.activeElement).toBe(host);
+    });
+
+    it('the phone "Thêm" drawer opens the data window', async () => {
+        vi.stubGlobal('matchMedia', (query: string) => ({
+            matches: query === LAYOUT_QUERIES.phone,
+            media: query,
+            addEventListener() {},
+            removeEventListener() {},
+        }));
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        fireEvent.click(document.querySelector('.mobile-tab-bar [data-tab="more"]')!);
+        fireEvent.click(screen.getByRole('button', { name: 'Cửa sổ dữ liệu' }));
+        const drawer = await screen.findByRole('dialog', { name: 'Cửa sổ dữ liệu' });
+        await vi.waitFor(() => expect(drawer.querySelector('.data-window')).not.toBeNull());
+        expect(panel()).toBeNull();
+    });
+
+    it('Alt+X with no visible bars says so', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        Object.assign(cells[0]!.chart, { barCount: () => 0 });
+        expect(alt('x')).toBe(false);
+        expect(await screen.findByText('Không có nến nào đang hiện để xuất')).toBeTruthy();
+    });
+
+    it('Alt+X downloads the visible bars', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        const bar = (i: number) => ({ time: i * 86_400_000, open: i, high: i, low: i, close: i });
+        Object.assign(cells[0]!.chart, {
+            barCount: () => 5,
+            timeScale: () => ({ visibleLogicalRange: () => ({ from: 0.6, to: 2.4 }) }),
+        });
+        const blobs: Blob[] = [];
+        vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+            blobs.push(blob as Blob);
+            return 'blob:x';
+        });
+        const names: string[] = [];
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+            this: HTMLAnchorElement,
+        ) {
+            names.push(this.download);
+        });
+        cells[0]!.readout = (index) => ({ bar: bar(index!), prevClose: null, indicators: [] });
+        alt('x');
+        await vi.waitFor(() => expect(names).toHaveLength(1));
+        expect(names[0]).toMatch(/^FPT_1D_\d{8}\.csv$/);
+        expect((await blobs[0]!.text()).split('\n')).toEqual([
+            'date,open,high,low,close,volume,SMA 20',
+            '1970-01-02,1,1,1,1,,',
+            '1970-01-03,2,2,2,2,,',
+        ]);
     });
 });
 

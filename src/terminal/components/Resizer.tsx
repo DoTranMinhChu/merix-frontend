@@ -1,7 +1,7 @@
 /**
- * Mép kéo đổi rộng thanh bên. Dựa trên broker_intelligence `components/Resizer.tsx` (`750b1eb`);
- * đã sửa: viết lại bằng Solid, chỉ còn trục dọc của thanh bên phải, kẹp trong
- * `[MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH]`, có `aria-valuenow/min/max`.
+ * Mép kéo đổi rộng thanh bên hay cao bảng dưới. Dựa trên broker_intelligence `components/Resizer.tsx` (`750b1eb`);
+ * đã sửa: viết lại bằng Solid, thanh bên phải (`vertical`) và bảng dưới (`horizontal`), kẹp trong
+ * `[min, max]` (mặc định của thanh bên), có `aria-valuenow/min/max`.
  *
  * Listens on the document rather than on itself once the drag starts: a
  * pointer moving faster than the browser repaints leaves the handle behind.
@@ -14,26 +14,33 @@ import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH } from '../workspace/storage';
 export const RESIZE_STEP = 16;
 
 export interface ResizerProps {
-    width: number;
+    size: number;
     label: string;
+    /** Hướng của thanh kéo: `vertical` đổi rộng (kéo trái là rộng), `horizontal` đổi cao. */
+    orientation?: 'horizontal' | 'vertical';
+    min?: number;
+    max?: number;
+    class?: string;
     /** `persist=false` trong lúc kéo; thả tay hay bấm phím thì `true` (mới ghi kho). */
-    onResize(width: number, persist: boolean): void;
+    onResize(size: number, persist: boolean): void;
 }
 
-const clamp = (w: number) =>
-    Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, Math.round(w)));
-
 export function Resizer(props: ResizerProps): JSX.Element {
-    let drag: { x: number; width: number; moved: boolean } | null = null;
+    const flat = () => props.orientation === 'horizontal';
+    const min = () => props.min ?? MIN_SIDEBAR_WIDTH;
+    const max = () => props.max ?? MAX_SIDEBAR_WIDTH;
+    const clamp = (v: number) => Math.min(max(), Math.max(min(), Math.round(v)));
+    const at = (event: PointerEvent) => (flat() ? event.clientY : event.clientX);
+    let drag: { at: number; size: number; moved: boolean } | null = null;
     const onMove = (event: PointerEvent) => {
         if (!drag) return;
         event.preventDefault();
         drag.moved = true;
-        // Thanh bên nằm bên phải: kéo mép sang trái là rộng ra.
-        props.onResize(clamp(drag.width + drag.x - event.clientX), false);
+        // Thanh bên nằm bên phải, bảng nằm dưới: kéo mép sang trái hay lên trên là lớn ra.
+        props.onResize(clamp(drag.size + drag.at - at(event)), false);
     };
     const onUp = () => {
-        if (drag?.moved) props.onResize(props.width, true);
+        if (drag?.moved) props.onResize(props.size, true);
         drag = null;
     };
     document.addEventListener('pointermove', onMove);
@@ -47,28 +54,27 @@ export function Resizer(props: ResizerProps): JSX.Element {
 
     return (
         <div
-            class="sidebar-resizer"
+            class={props.class ?? 'sidebar-resizer'}
             role="separator"
-            aria-orientation="vertical"
+            aria-orientation={props.orientation ?? 'vertical'}
             aria-label={props.label}
-            aria-valuenow={props.width}
-            aria-valuemin={MIN_SIDEBAR_WIDTH}
-            aria-valuemax={MAX_SIDEBAR_WIDTH}
+            aria-valuenow={props.size}
+            aria-valuemin={min()}
+            aria-valuemax={max()}
             tabIndex={0}
             onPointerDown={(event) => {
                 event.preventDefault();
-                drag = { x: event.clientX, width: props.width, moved: false };
+                drag = { at: at(event), size: props.size, moved: false };
             }}
             onKeyDown={(event) => {
+                const [grow, shrink] = flat()
+                    ? ['ArrowUp', 'ArrowDown']
+                    : ['ArrowLeft', 'ArrowRight'];
                 const delta =
-                    event.key === 'ArrowLeft'
-                        ? RESIZE_STEP
-                        : event.key === 'ArrowRight'
-                          ? -RESIZE_STEP
-                          : 0;
+                    event.key === grow ? RESIZE_STEP : event.key === shrink ? -RESIZE_STEP : 0;
                 if (delta === 0) return;
                 event.preventDefault();
-                props.onResize(clamp(props.width + delta), true);
+                props.onResize(clamp(props.size + delta), true);
             }}
         />
     );

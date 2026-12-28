@@ -27,6 +27,15 @@ export interface KeyboardDeps {
     setHelp(open: boolean): void;
     overrides: Accessor<ShortcutOverrides>;
     popovers(): PopoverApi | undefined;
+    chartActions: Pick<ChartActions, 'copyImage' | 'exportCsv' | 'dataWindow'>;
+}
+
+/** Việc trên biểu đồ của `Terminal`, cho phím tắt, thanh trên và bảng lệnh. */
+export interface ChartActions {
+    copyImage(): void;
+    screenshot(): void;
+    exportCsv(): void;
+    dataWindow(): void;
 }
 
 /** Trả về các phím tắt đã có việc: hộp phím tắt chỉ liệt kê chúng. */
@@ -81,6 +90,9 @@ export function bindKeyboard(deps: KeyboardDeps): ReadonlySet<ShortcutId> {
         resetViewport: () => chart()?.resetViewport(),
         logScale: setScaleMode('logarithmic'),
         percentScale: setScaleMode('percentage'),
+        copyImage: deps.chartActions.copyImage,
+        exportCsv: deps.chartActions.exportCsv,
+        dataWindow: deps.chartActions.dataWindow,
     };
 
     // Gõ để tìm: chỉ khi tiêu điểm ở trang trống hay ô biểu đồ, không ở hộp hay menu trong ô.

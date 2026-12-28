@@ -16,7 +16,7 @@ import { createMemo, createSignal, createUniqueId, For, Index, Show, type JSX } 
 import { DEFAULT_LINE_STYLE } from '@merix/chart';
 import type { InputDeclaration, ParameterValue } from '@merix/formula';
 import type { Locale } from '@core/i18n';
-import { vi, type TerminalKey, type TerminalT } from '../../i18n';
+import { type TerminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import {
     MAX_LEVELS,
@@ -36,6 +36,7 @@ import {
     resolveSample,
     shortLabel,
 } from '../../indicators/resolve';
+import { partName } from '../../indicators/lines';
 import { ColourField } from '../ColourField';
 import { holdDialogFocus } from '../dialogFocus';
 import { Icon } from '../icons';
@@ -58,17 +59,6 @@ const LEVEL_INPUT: InputDeclaration = {
     max: 1e12,
     span: { start: 0, end: 0 },
 };
-/**
- * Tên hiển thị của `title` công thức: khoá riêng theo loại (`indicator.part.level.Upper` cho mức
- * ±100 của CCI) trước, rồi khoá chung, không có khoá thì giữ nguyên.
- */
-function partName(title: string, t: TerminalT, kind?: 'level' | 'plot' | 'fill'): string {
-    const key = [`indicator.part.${kind}.${title}`, `indicator.part.${title}`].find(
-        (each) => each in vi,
-    );
-    return key === undefined ? title : t(key as TerminalKey);
-}
-
 export interface IndicatorSettingsProps {
     instance: IndicatorInstance;
     onPatch(patch: IndicatorPatch): void;

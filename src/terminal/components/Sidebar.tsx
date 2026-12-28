@@ -192,7 +192,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
             </Show>
             <Show when={!drawer() && !sb().collapsed}>
                 <Resizer
-                    width={sb().width}
+                    size={sb().width}
                     label={tt('sidebar.resize')}
                     onResize={(width, persist) => props.actions.setSidebar({ width }, persist)}
                 />
