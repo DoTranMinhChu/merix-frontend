@@ -383,6 +383,25 @@ describe('phone layout', () => {
         expect(document.activeElement).toBe(tab(tt('phone.tab.more')));
     });
 
+    it.each(['button', 'escape'] as const)(
+        'closing the command palette opened from More (%s) gives focus back to the More tab, as Back does',
+        async (how) => {
+            open();
+            fireEvent.click(tab(tt('phone.tab.more')));
+            fireEvent.click(
+                within(drawer()!).getByRole('button', { name: tt('shortcuts.commandPalette') }),
+            );
+            const dialog = await screen.findByRole('dialog', { name: tt('palette.title') });
+            if (how === 'button')
+                fireEvent.click(within(dialog).getByRole('button', { name: tt('settings.close') }));
+            else fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+            expect(screen.queryByRole('dialog', { name: tt('palette.title') })).toBeNull();
+            await flushBack();
+            await flushBack();
+            expect(document.activeElement).toBe(tab(tt('phone.tab.more')));
+        },
+    );
+
     it('Escape closes More and gives focus back to the More tab', async () => {
         open();
         fireEvent.click(tab(tt('phone.tab.more')));

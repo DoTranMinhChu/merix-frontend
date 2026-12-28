@@ -246,6 +246,8 @@
     background: var(--color-panel);
     overflow-x: auto;
     scrollbar-width: none;
+    /* Bề rộng nhóm công tắc dính bên phải (chừng 91 px): mốc nhận tiêu điểm cuộn ra khỏi nó. */
+    scroll-padding-inline-end: 100px;
 }
 
 .range-bar::-webkit-scrollbar {

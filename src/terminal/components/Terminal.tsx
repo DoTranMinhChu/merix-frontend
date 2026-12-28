@@ -442,14 +442,12 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         if (!saveShortcutOverrides(next, storage)) notices.push('watchlist.notSaved');
     };
     const [commandsOpen, setCommandsOpen] = createSignal(false);
-    closeOnBack(
-        () => mode() === 'phone' && commandsOpen(),
-        () => {
-            setCommandsOpen(false);
-            // Bảng lệnh của điện thoại mở từ ngăn "Thêm": về thẻ ấy, như khi đóng ngăn.
-            moreTab()?.focus();
-        },
-    );
+    // Bảng lệnh của điện thoại mở từ ngăn "Thêm": đóng cách nào (Back, ✕, Esc) cũng về thẻ ấy.
+    const closeCommands = () => {
+        setCommandsOpen(false);
+        if (mode() === 'phone') moreTab()?.focus();
+    };
+    closeOnBack(() => mode() === 'phone' && commandsOpen(), closeCommands);
     /** Hộp "Tới ngày" của một ô đang mở (kể cả khi chunk còn đang tải). */
     const [goingTo, setGoingTo] = createSignal(false);
     const shortcuts = bindKeyboard({
@@ -606,7 +604,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                             compare: () => popovers?.openCompare(),
                             chartSettings: openChartSettings,
                         }}
-                        onClose={() => setCommandsOpen(false)}
+                        onClose={closeCommands}
                     />
                 </LazyPanel>
             </Show>

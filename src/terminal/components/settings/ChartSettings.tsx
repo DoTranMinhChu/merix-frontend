@@ -113,6 +113,7 @@ export function ChartSettings(props: ChartSettingsProps): JSX.Element {
     const precisionField = (select: HTMLSelectElement) =>
         createEffect(() => (select.value = String(props.settings.precision ?? 'auto')));
     // Giá trị đang áp đổi (về mặc định, hoàn tác) thì ô nhận nó và bỏ dấu sai.
+    let closeButton: HTMLButtonElement | undefined;
     const [marginError, setMarginError] = createSignal<string | null>(null);
     const marginId = createUniqueId();
     const marginField = (input: HTMLInputElement) =>
@@ -284,11 +285,16 @@ export function ChartSettings(props: ChartSettingsProps): JSX.Element {
                         type="button"
                         class="props-text-button"
                         disabled={Object.keys(props.settings).length === 0}
-                        onClick={() => props.onReset()}
+                        onClick={() => {
+                            props.onReset();
+                            // Nút vừa tự tắt: tiêu điểm sang "Đóng", kẻo rơi xuống `body`.
+                            closeButton?.focus();
+                        }}
                     >
                         {t('settings.resetChart')}
                     </button>
                     <button
+                        ref={(el) => (closeButton = el)}
                         type="button"
                         class="props-text-button primary"
                         onClick={() => props.onClose()}

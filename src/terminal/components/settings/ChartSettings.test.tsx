@@ -194,6 +194,18 @@ describe('ChartSettings', () => {
         expect(reason()).toBeNull();
     });
 
+    it('reset hands focus to Close, since it turns itself off', () => {
+        const { dialog } = open({ precision: 3 });
+        const reset = screen.getByRole('button', { name: t('settings.resetChart') });
+        reset.focus();
+        fireEvent.click(reset);
+        expect(document.activeElement).toBe(
+            within(dialog)
+                .getAllByRole('button', { name: t('settings.close') })
+                .at(-1),
+        );
+    });
+
     it('reset is off until something differs from the defaults', () => {
         open();
         const reset = screen.getByRole<HTMLButtonElement>('button', {

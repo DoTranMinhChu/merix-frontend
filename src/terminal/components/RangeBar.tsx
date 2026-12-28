@@ -46,7 +46,14 @@ export function RangeBar(props: RangeBarProps): JSX.Element {
         { mode: 'logarithmic', label: tt('scale.log'), text: 'log' },
     ] as const;
     return (
-        <div class="range-bar">
+        <div
+            class="range-bar"
+            // Cuộn khi nhận tiêu điểm của trình duyệt bỏ qua `scroll-padding`: tự cuộn để mốc ra
+            // khỏi nhóm công tắc dính bên phải.
+            onFocusIn={(e) =>
+                (e.target as HTMLElement).scrollIntoView({ block: 'nearest', inline: 'nearest' })
+            }
+        >
             <div
                 class="range-presets"
                 role="group"

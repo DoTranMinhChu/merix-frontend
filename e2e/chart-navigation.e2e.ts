@@ -186,6 +186,21 @@ test('the scale switches stay in view in the narrow cells of an eight grid at 12
             expect(cut, `slot ${slot}, scrolled to the ${end}`).toBe(false);
         }
     }
+    // Tab qua từng mốc tới nút lịch: mốc có tiêu điểm cuộn ra hẳn, không nằm dưới công tắc.
+    const bar = cell(page, 0).locator('.range-bar');
+    await bar.evaluate((el) => (el.scrollLeft = 0));
+    const stops = bar.locator('.range-preset');
+    await stops.first().focus();
+    const count = await stops.count();
+    for (let i = 1; i < count; i++) {
+        await page.keyboard.press('Tab');
+        await expect(stops.nth(i)).toBeFocused();
+        const covered = await stops.nth(i).evaluate((el) => {
+            const scale = el.closest('.range-bar')!.querySelector('.range-scale')!;
+            return el.getBoundingClientRect().right > scale.getBoundingClientRect().left + 0.5;
+        });
+        expect(covered, `stop ${i} of ${count - 1}`).toBe(false);
+    }
 });
 
 test('the full legend date fits the narrow cells of an eight grid', async ({ page }) => {
