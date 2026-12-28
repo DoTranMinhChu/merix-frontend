@@ -1229,7 +1229,8 @@ describe('Terminal shortcuts', () => {
         [
             'the limit',
             Array.from({ length: 12 }, (_, i) => ({ id: `sma:a${i}`, defId: 'sma' })),
-            'rsi',
+            // Gõ "rsi" rồi Enter ngay là mở mã 3 chữ, không phải thêm chỉ báo.
+            'suc manh tuong doi',
             'Mỗi biểu đồ tối đa 12 chỉ báo',
         ],
         ['a one-per-chart indicator', [{ id: 'vpvr:a', defId: 'vpvr' }], 'vpvr', /^Biểu đồ đã có /],

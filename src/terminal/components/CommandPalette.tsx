@@ -99,11 +99,11 @@ export function CommandPalette(props: {
             recents,
         );
         // Kết quả chưa về: như ô tìm mã của thanh trên, mã vừa gõ đứng đầu để Enter mở đúng mã đó.
-        // Trừ khi có lệnh mà tên, ở ngôn ngữ nào, bắt đầu bằng chữ đã gõ ("rsi", "replay"): các lệnh
-        // ấy đứng trên mã, lệnh chỉ khớp chỗ khác đứng dưới.
+        // Từ 4 ký tự, lệnh mà tên (ở ngôn ngữ nào) bắt đầu bằng chữ đã gõ ("replay") đứng trên mã;
+        // lệnh chỉ khớp chỗ khác đứng dưới. Tới 3 ký tự thì mã luôn đứng đầu: đó là mã cổ phiếu.
         const typed = query().trim().toUpperCase();
         if (!pending() || !SYMBOL_PATTERN.test(typed)) return ranked;
-        const named = (command: Command) => startsName(command, query());
+        const named = (command: Command) => typed.length > 3 && startsName(command, query());
         return [
             ...ranked.filter(named),
             ...symbols([{ symbol: typed, name: '' }]),

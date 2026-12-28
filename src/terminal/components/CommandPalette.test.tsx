@@ -97,10 +97,27 @@ describe('CommandPalette', () => {
     it('a command whose name starts with the typed text stays ahead of the typed ticker', () => {
         vi.useFakeTimers();
         const { input, onSymbol, run } = setup();
-        fireEvent.input(input, { target: { value: 'alp' } });
+        fireEvent.input(input, { target: { value: 'alph' } });
         fireEvent.keyDown(input, { key: 'Enter' });
         expect(run).toHaveBeenCalledOnce();
         expect(onSymbol).not.toHaveBeenCalled();
+    });
+
+    // Mã cổ phiếu Việt Nam đúng 3 chữ, và MAC, COM, PAN đều là mã thật: tới 3 ký tự thì mã luôn đứng
+    // đầu, kể cả khi tên lệnh ("MACD", "Comparisons", "Pan back") bắt đầu bằng chữ ấy. Chỉ số dài hơn
+    // không trùng tên lệnh nào nên vẫn đứng đầu.
+    it.each([
+        ['mac', 'MACD'],
+        ['com', 'Comparisons'],
+        ['pan', 'Pan back'],
+        ['vnindex', 'Pan back'],
+    ])('before results, Enter on "%s" switches symbol', (typed, name) => {
+        vi.useFakeTimers();
+        const { input, onSymbol, run } = setup(vi.fn(), name, [name]);
+        fireEvent.input(input, { target: { value: typed } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(onSymbol).toHaveBeenCalledWith(typed.toUpperCase());
+        expect(run).not.toHaveBeenCalled();
     });
 
     it('a command named in the other language also stays ahead: "replay" runs Phát lại', () => {
