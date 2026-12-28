@@ -36,6 +36,8 @@ export interface SymbolSearchProps {
     locale: Locale;
     onPick(symbol: string): void;
     onClose(): void;
+    /** Chữ đã gõ trên biểu đồ. */
+    initialQuery?: string;
 }
 
 interface Row {
@@ -62,7 +64,7 @@ let sectorList: Promise<readonly { code: string; name: string }[]> | null = null
 export function SymbolSearch(props: SymbolSearchProps): JSX.Element {
     const t = useTranslations(props.locale);
     const tt = terminalT(props.locale);
-    const [query, setQuery] = createSignal('');
+    const [query, setQuery] = createSignal(props.initialQuery ?? '');
     const [kind, setKind] = createSignal<SymbolKind | 'ALL'>('ALL');
     const [sector, setSector] = createSignal('');
     const [sectors, setSectors] = createSignal<readonly { code: string; name: string }[]>([]);
@@ -203,6 +205,7 @@ export function SymbolSearch(props: SymbolSearchProps): JSX.Element {
                 placeholder={tt('search.symbol')}
                 emptyText={emptyText()}
                 onQuery={setQuery}
+                initialQuery={props.initialQuery}
                 onChoose={(row) => {
                     // Tên đã có trong kết quả: nút mã khỏi phải hỏi lại.
                     if (row.name) rememberName(row.id, row.name);

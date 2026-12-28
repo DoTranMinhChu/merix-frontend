@@ -5,10 +5,10 @@ import type { Drawing } from '@merix/chart';
 import type { ChartCell } from '../../chartCell';
 import type { CellDrawings } from '../../drawings/bind';
 import { fakeDrawings } from '../../drawings/fakeDrawings';
-import { drawingCommandFor } from '../../drawings/keys';
 import { terminalT } from '../../i18n';
 import { createDrawingStore } from '../../state/drawing';
 import { createNotices } from '../../state/notices';
+import { shortcutFor } from '../../shortcuts/registry';
 import { createWorkspaceStore } from '../../state/workspace';
 import { DEFAULT_WORKSPACE } from '../../workspace/storage';
 import { NoteEditor, watchTextEdits } from './NoteEditor';
@@ -390,8 +390,7 @@ describe('NoteEditor', () => {
         drawings.edit(shape('x'));
         // Như listener phím của Terminal.
         const onKey = (e: KeyboardEvent) => {
-            const c = drawingCommandFor(e);
-            if (c !== null && store.actions.run(c)) e.preventDefault();
+            if (shortcutFor(e)?.id === 'undo' && store.actions.run('undo')) e.preventDefault();
         };
         document.addEventListener('keydown', onKey);
         try {

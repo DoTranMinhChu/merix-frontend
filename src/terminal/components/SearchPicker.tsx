@@ -1,6 +1,6 @@
 /**
  * Ô tìm có danh sách chọn bằng bàn phím. Dựa trên broker_intelligence `components/SearchPicker.tsx`
- * (`750b1eb`); đã sửa: viết lại bằng Solid, bỏ `initialQuery`, `filter`, cột phụ
+ * (`750b1eb`); đã sửa: viết lại bằng Solid, bỏ `filter`, cột phụ
  * (`detail`, `meta`, `keys`, `mark`) thay bằng `renderItem`. Có `onQuery` thì người gọi tự lọc
  * (tìm ở máy chủ) và danh sách hiện nguyên như được đưa; không có thì lọc theo `label`.
  *
@@ -38,12 +38,14 @@ export interface SearchPickerProps<T extends { id: string; label: string }> {
     /** Việc phụ là xoá dòng: Delete cũng gọi `onAction`, khi phím không xoá chữ nào trong ô tìm. */
     deleteKey?: boolean;
     onQuery?(q: string): void;
+    /** Chữ có sẵn trong ô lúc mở (gõ để tìm). */
+    initialQuery?: string;
 }
 
 export function SearchPicker<T extends { id: string; label: string }>(
     props: SearchPickerProps<T>,
 ): JSX.Element {
-    const [query, setQuery] = createSignal('');
+    const [query, setQuery] = createSignal(props.initialQuery ?? '');
     const [highlighted, setHighlighted] = createSignal(0);
     // Esc thu danh sách lại; gõ tiếp thì mở ra.
     const [open, setOpen] = createSignal(true);

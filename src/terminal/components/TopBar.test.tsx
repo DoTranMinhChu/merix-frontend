@@ -7,7 +7,7 @@ import type { DrawingStore } from '../state/drawing';
 import type { WorkspaceActions } from '../state/workspace';
 import { DEFAULT_WORKSPACE, type TerminalWorkspace } from '../workspace/storage';
 import { Terminal } from './Terminal';
-import { TopBar } from './TopBar';
+import { TopBar, type PopoverApi } from './TopBar';
 
 vi.mock('./ChartGrid', () => ({ ChartGrid: () => null }));
 
@@ -94,17 +94,17 @@ describe('TopBar', () => {
     });
 
     it('the interval api opens the box with the typed digit', () => {
-        let api: { open(initial: string): void } | undefined;
+        let api: PopoverApi | undefined;
         render(() => (
             <TopBar
                 ws={DEFAULT_WORKSPACE}
                 actions={fakeActions() as unknown as WorkspaceActions}
                 locale="vi"
                 root={document.createElement('div')}
-                onIntervalApi={(a) => (api = a)}
+                onPopoverApi={(a) => (api = a)}
             />
         ));
-        api!.open('3');
+        api!.openInterval('3');
         expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('3');
     });
 
@@ -115,21 +115,21 @@ describe('TopBar', () => {
     });
 
     it.each(['Escape', 'Enter'])('reopening the box keeps the focus to return to (%s)', (key) => {
-        let api: { open(initial: string): void } | undefined;
+        let api: PopoverApi | undefined;
         render(() => (
             <TopBar
                 ws={DEFAULT_WORKSPACE}
                 actions={fakeActions() as unknown as WorkspaceActions}
                 locale="vi"
                 root={document.createElement('div')}
-                onIntervalApi={(a) => (api = a)}
+                onPopoverApi={(a) => (api = a)}
             />
         ));
         const chart = document.body.appendChild(document.createElement('button'));
         chart.focus();
-        api!.open('3');
+        api!.openInterval('3');
         expect(document.activeElement).toBe(screen.getByRole('textbox'));
-        api!.open('2');
+        api!.openInterval('2');
         fireEvent.keyDown(screen.getByRole('textbox'), { key });
         expect(screen.queryByRole('textbox')).toBeNull();
         expect(document.activeElement).toBe(chart);

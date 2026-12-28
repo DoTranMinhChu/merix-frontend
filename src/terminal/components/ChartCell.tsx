@@ -103,6 +103,8 @@ export interface ChartCellProps {
     phone?: PhoneDrawing;
     /** Hộp cài đặt chỉ báo của trang; không có thì chú giải không có nút bánh răng. */
     settings?: SettingsChannel;
+    /** Ô đã gắn engine theo chỉ số (`ChartGrid.cells`). */
+    cells?: Map<number, Cell>;
     children?: JSX.Element;
 }
 
@@ -327,6 +329,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
               )
             : undefined;
         setMounted(c);
+        props.cells?.set(props.index, c);
 
         let gone = false;
         // `setState({})` không đổi gì, chỉ xong khi lượt nạp đang chạy (kể cả đặt khung theo mốc) xong.
@@ -482,6 +485,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             offText?.();
             unregister?.();
             drawn?.destroy();
+            props.cells?.delete(props.index);
             c.destroy();
         });
     });

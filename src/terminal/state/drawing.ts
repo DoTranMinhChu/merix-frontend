@@ -29,12 +29,23 @@ import type { CellDrawings, CellDrawingState } from '../drawings/bind';
 import { signature } from '../drawings/docs';
 import { loadFavourites, toggleFavourite } from '../drawings/favourites';
 import { toolEntry } from '../drawings/groups';
-import type { DrawingCommand } from '../drawings/keys';
 import type { CursorMode } from '../workspace/storage';
 import type { NoticeStore } from './notices';
 import type { createWorkspaceStore } from './workspace';
 
 type WorkspaceStore = ReturnType<typeof createWorkspaceStore>;
+
+/** Lệnh vẽ mà phím tắt gửi tới (`actions.run`). */
+export type DrawingCommand =
+    | 'undo'
+    | 'redo'
+    | 'copy'
+    | 'paste'
+    | 'bringToFront'
+    | 'sendToBack'
+    | 'toggleMagnet'
+    | 'toggleStay'
+    | { tool: DrawingKind };
 
 export interface DrawingView {
     readonly tool: DrawingKind | null;

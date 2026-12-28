@@ -51,12 +51,17 @@ export interface TopBarProps {
     drawing?: DrawingStore;
     /** Mở trình duyệt chỉ báo cho ô đang chọn; không có thì không có nút "Chỉ báo". */
     onIndicators?(opener: HTMLButtonElement): void;
-    /** Nhận cách mở ô nhập khung từ ngoài (gõ số trên biểu đồ). */
-    onIntervalApi?(api: { open(initial: string): void }): void;
     /** Mẫu biểu đồ; không có thì không có nút. */
     templates?: { storage: Storage | null; notices: Pick<NoticeStore, 'push'> };
     /** Sao chép liên kết tới biểu đồ đang xem; không có thì không có nút. */
     onShare?(opener: HTMLButtonElement): void;
+    /** Nhận cách mở ô tìm mã và ô nhập khung từ ngoài (phím tắt, gõ trên biểu đồ). */
+    onPopoverApi?(api: PopoverApi): void;
+}
+
+export interface PopoverApi {
+    openSearch(initial: string): void;
+    openInterval(initial: string): void;
 }
 
 /** Các nút dùng cả trên thanh trên lẫn trong ngăn "Thêm" (`labelled`: kèm tên và giá trị). */
@@ -267,8 +272,9 @@ export function TopBar(props: TopBarProps): JSX.Element {
         // Mở bằng bàn phím thì đóng trả tiêu điểm về chỗ cũ (ô biểu đồ); còn lại về nút mở.
         const active = document.activeElement as HTMLElement | null;
         // Đang đứng trong ô nổi sắp bị thay thì giữ chỗ trả tiêu điểm của lần mở trước.
+        const typed = kind === 'interval' || initial !== '';
         if (!popover?.contains(active))
-            opener = kind === 'interval' && active && active !== document.body ? active : anchor;
+            opener = typed && active && active !== document.body ? active : anchor;
         const r = anchor.getBoundingClientRect();
         openWidth = window.innerWidth;
         const max = kind === 'search' ? POPOVER_WIDTH : INTERVAL_WIDTH;
@@ -277,7 +283,10 @@ export function TopBar(props: TopBarProps): JSX.Element {
         const style = { top: `${r.bottom + 2}px`, left: `${left}px`, width: `${width}px` };
         setOpen({ kind, initial, style });
     };
-    props.onIntervalApi?.({ open: (initial) => openPopover('interval', initial) });
+    props.onPopoverApi?.({
+        openSearch: (initial) => openPopover('search', initial),
+        openInterval: (initial) => openPopover('interval', initial),
+    });
     // Bàn phím ảo của điện thoại mở ra làm khung nhìn thấp đi (và có thể cuộn trang): lúc đang
     // gõ trong ô tìm thì bỏ qua lần đổi cỡ chỉ đổi chiều cao và lần cuộn của cả trang.
     const typing = () => popover?.contains(document.activeElement) === true;
@@ -557,6 +566,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
                                     ws={props.ws}
                                     actions={props.actions}
                                     locale={props.locale}
+                                    initialQuery={popup.initial}
                                     onPick={(symbol) => {
                                         props.actions.setSymbol(index(), symbol);
                                         closePopover(true);

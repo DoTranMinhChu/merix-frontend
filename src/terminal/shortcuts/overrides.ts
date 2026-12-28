@@ -1,0 +1,172 @@
+/**
+ * Dựa trên broker_intelligence `frontend/src/shortcuts/overrides.ts` (`750b1eb`); đã sửa:
+ * `Chord.key` là `KeyboardEvent.code`, tổ hợp đặt sau thắng tổ hợp đặt trước, thêm lưu/đọc
+ * `merix.shortcuts` và `conflictsOf`.
+ */
+import { SHORTCUTS, type Shortcut, type ShortcutId } from './registry';
+
+export const SHORTCUTS_KEY = 'merix.shortcuts';
+
+/**
+ * A key combination, as data rather than a predicate: a chord a reader typed is exactly the keys
+ * they held.
+ */
+export interface Chord {
+    readonly key: string;
+    readonly ctrl: boolean;
+    readonly meta: boolean;
+    readonly alt: boolean;
+    readonly shift: boolean;
+}
+
+/** Thứ tự khoá là thứ tự đặt: hai tổ hợp trùng nhau thì cái sau thắng. */
+export type ShortcutOverrides = Readonly<Partial<Record<ShortcutId, Chord>>>;
+
+/** The modifier keys alone are not a chord; they are half of one. */
+const BARE_MODIFIERS = new Set(['Control', 'Meta', 'Alt', 'AltGraph', 'Shift']);
+
+/** What the reader just pressed, or null while they are still holding a modifier alone. */
+export function chordFromEvent(event: KeyboardEvent): Chord | null {
+    if (BARE_MODIFIERS.has(event.key) || !event.code) return null;
+    return {
+        key: event.code,
+        ctrl: event.ctrlKey,
+        meta: event.metaKey,
+        alt: event.altKey,
+        shift: event.shiftKey,
+    };
+}
+
+/** Whether an event is exactly a chord — the same key and no more, no fewer, modifiers. */
+export function matchesChord(chord: Chord, event: KeyboardEvent): boolean {
+    return (
+        event.code === chord.key &&
+        event.ctrlKey === chord.ctrl &&
+        event.metaKey === chord.meta &&
+        event.altKey === chord.alt &&
+        event.shiftKey === chord.shift
+    );
+}
+
+const PRINTED: Readonly<Record<string, string>> = {
+    BracketLeft: '[',
+    BracketRight: ']',
+    Slash: '/',
+    Backslash: '\\',
+    Minus: '-',
+    Equal: '=',
+    Semicolon: ';',
+    Quote: "'",
+    Comma: ',',
+    Period: '.',
+    Backquote: '`',
+    ArrowLeft: '←',
+    ArrowRight: '→',
+    ArrowUp: '↑',
+    ArrowDown: '↓',
+};
+
+const printed = (code: string) => PRINTED[code] ?? code.replace(/^(Key|Digit)/u, '');
+
+/** How a chord reads in the shortcuts dialog. */
+export function describeChord(chord: Chord): string {
+    const parts: string[] = [];
+    if (chord.ctrl) parts.push('Ctrl');
+    if (chord.meta) parts.push('Cmd');
+    if (chord.alt) parts.push('Alt');
+    if (chord.shift) parts.push('Shift');
+    parts.push(printed(chord.key));
+    return parts.join(' + ');
+}
+
+/**
+ * Whether a shortcut fires for this event, honouring the reader's own remapping.
+ *
+ * A shortcut with its own override answers only to that chord — the default is gone. A shortcut
+ * with no override gives way once some other shortcut has claimed its chord; between two overrides
+ * the one set later wins.
+ */
+export function resolveShortcut(
+    shortcut: Pick<Shortcut, 'id' | 'match'>,
+    overrides: ShortcutOverrides,
+    event: KeyboardEvent,
+): boolean {
+    const ids = Object.keys(overrides) as ShortcutId[];
+    const own = overrides[shortcut.id];
+    if (own !== undefined && !matchesChord(own, event)) return false;
+    const later = own === undefined ? ids : ids.slice(ids.indexOf(shortcut.id) + 1);
+    if (later.some((id) => matchesChord(overrides[id]!, event))) return false;
+    return own !== undefined || shortcut.match(event);
+}
+
+/** Sự kiện mà một tổ hợp sinh ra, để hỏi `match` mặc định của các phím tắt khác. */
+function eventOf(chord: Chord): KeyboardEvent {
+    const letter = printed(chord.key);
+    const key =
+        chord.key === 'Slash' && chord.shift
+            ? '?'
+            : /^Key[A-Z]$/u.test(chord.key)
+              ? letter.toLowerCase()
+              : chord.key.startsWith('Arrow')
+                ? chord.key
+                : letter;
+    return {
+        key,
+        code: chord.key,
+        ctrlKey: chord.ctrl,
+        metaKey: chord.meta,
+        altKey: chord.alt,
+        shiftKey: chord.shift,
+    } as KeyboardEvent;
+}
+
+/** Các phím tắt khác đang (hay mặc định) dùng tổ hợp này. */
+export function conflictsOf(
+    id: ShortcutId,
+    chord: Chord,
+    overrides: ShortcutOverrides,
+): ShortcutId[] {
+    const event = eventOf(chord);
+    return SHORTCUTS.filter((s) => {
+        if (s.id === id) return false;
+        const own = overrides[s.id];
+        return own !== undefined ? matchesChord(own, event) : s.match(event);
+    }).map((s) => s.id);
+}
+
+/** Kho hỏng, lạ phiên bản hay bị chặn thì như chưa đổi phím nào. */
+export function loadShortcutOverrides(storage: Storage | null): ShortcutOverrides {
+    const out: Partial<Record<ShortcutId, Chord>> = {};
+    try {
+        const data = JSON.parse(storage?.getItem(SHORTCUTS_KEY) ?? 'null') as {
+            version?: unknown;
+            overrides?: Record<string, Partial<Record<keyof Chord, unknown>> | null>;
+        } | null;
+        if (data?.version !== 1) return out;
+        const known = new Set<string>(SHORTCUTS.map((s) => s.id));
+        for (const [id, raw] of Object.entries(data.overrides ?? {})) {
+            if (!known.has(id) || typeof raw?.key !== 'string' || raw.key === '') continue;
+            out[id as ShortcutId] = {
+                key: raw.key,
+                ctrl: raw.ctrl === true,
+                meta: raw.meta === true,
+                alt: raw.alt === true,
+                shift: raw.shift === true,
+            };
+        }
+    } catch {
+        /* Như chưa đổi. */
+    }
+    return out;
+}
+
+/** `false` khi không lưu được. */
+export function saveShortcutOverrides(o: ShortcutOverrides, storage: Storage | null): boolean {
+    try {
+        if (!storage) return false;
+        storage.setItem(SHORTCUTS_KEY, JSON.stringify({ version: 1, overrides: o }));
+        return true;
+    } catch {
+        return false;
+    }
+}

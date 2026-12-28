@@ -15,6 +15,11 @@ export const LazyIndicatorBrowser = lazy(() =>
     import('./indicators/IndicatorBrowser').then((m) => ({ default: m.IndicatorBrowser })),
 );
 
+/** Hộp phím tắt: chunk riêng, tải lần đầu bấm `?`. */
+export const LazyShortcutHelp = lazy(() =>
+    import('./ShortcutHelp').then((m) => ({ default: m.ShortcutHelp })),
+);
+
 export function LazyPanel(props: {
     /** Đưa giao diện về chỗ không cần bảng này (đóng bảng, về trang khác). */
     onFail(): void;

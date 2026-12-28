@@ -5,6 +5,7 @@
  */
 import { createMemo, For, type Accessor, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
+import type { ChartCell as Cell } from '../chartCell';
 import type { DrawingDocs } from '../drawings/docs';
 import type { DrawingStore } from '../state/drawing';
 import type { SettingsChannel } from '../state/indicators';
@@ -30,6 +31,8 @@ export interface ChartGridProps {
     phone?: PhoneDrawing;
     /** Hộp cài đặt chỉ báo đang mở của trang (PF6). */
     settings?: SettingsChannel;
+    /** Ô đã gắn engine theo chỉ số, cho phím tắt của trang. */
+    cells?: Map<number, Cell>;
 }
 
 export function ChartGrid(props: ChartGridProps): JSX.Element {
@@ -61,6 +64,7 @@ export function ChartGrid(props: ChartGridProps): JSX.Element {
                         phone={props.phone}
                         settings={props.settings}
                         views={props.views}
+                        cells={props.cells}
                     />
                 )}
             </For>

@@ -21,6 +21,7 @@ interface FakeCell {
     status(s: CellStatus): void;
     drawings: FakeDrawings;
     host: HTMLElement;
+    chart: object;
 }
 const cells: FakeCell[] = [];
 // Bảng nạp chậm với chunk thật (đếm lần nạp, chunk hỏng rồi thử lại) ở `Terminal.lazy.test`: các
@@ -58,10 +59,11 @@ vi.mock('../chartCell', async () => {
                 status: (s) => listeners.forEach((cb) => cb(s)),
                 drawings,
                 host: el,
+                chart: {},
             };
             cells.push(cell);
             const off = () => () => {};
-            return {
+            const made = {
                 chart: {
                     paneRect: (id: string) =>
                         paneLayout.rects.find(([at]) => at === id)?.[1] ?? {
@@ -109,6 +111,8 @@ vi.mock('../chartCell', async () => {
                     return () => listeners.delete(cb);
                 },
             };
+            cell.chart = made.chart;
+            return made;
         },
     };
 });
@@ -792,6 +796,159 @@ describe('Terminal indicators', () => {
         expect(notices.textContent).toContain('Đã gỡ SMA 20');
         fireEvent.click(within(notices).getByRole('button', { name: 'Hoàn tác' }));
         expect(smaIds()).toEqual(before);
+    });
+});
+
+describe('Terminal shortcuts', () => {
+    const saved = () => JSON.parse(data.get(WORKSPACE_KEY)!);
+    const searchInput = () =>
+        document.querySelector<HTMLInputElement>('.symbol-popover input[role="combobox"]');
+
+    it('letters in the symbol search do not run tool shortcuts', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        fireEvent.click(screen.getByRole('button', { name: /^Tìm mã: / }));
+        const input = searchInput()!;
+        for (const init of [
+            { key: 't', code: 'KeyT' },
+            { key: 't', code: 'KeyT', altKey: true },
+            { key: '2', code: 'Digit2', altKey: true },
+        ])
+            expect(fireEvent.keyDown(input, init)).toBe(true);
+        expect(cells[0]!.drawings.active()).toBeNull();
+        expect(searchInput()!.value).toBe('');
+        expect(data.get(WORKSPACE_KEY)).toBeUndefined();
+    });
+
+    it('Alt+2 sets the active slot to weekly', () => {
+        data.set(
+            WORKSPACE_KEY,
+            JSON.stringify({ ...DEFAULT_WORKSPACE, layout: 'two', activeSlot: 1 }),
+        );
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        expect(fireEvent.keyDown(document.body, { key: '2', code: 'Digit2', altKey: true })).toBe(
+            false,
+        );
+        expect(saved().slots[1].timeframe).toBe('1W');
+        expect(saved().slots[0].timeframe).toBe('1D');
+    });
+
+    it('a rebound shortcut runs and the old keys do not', async () => {
+        data.set(
+            'merix.shortcuts',
+            JSON.stringify({
+                version: 1,
+                overrides: {
+                    'tool.trendline': {
+                        key: 'KeyY',
+                        ctrl: false,
+                        meta: false,
+                        alt: true,
+                        shift: false,
+                    },
+                },
+            }),
+        );
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        fireEvent.keyDown(document.body, { key: 't', code: 'KeyT', altKey: true });
+        expect(cells[0]!.drawings.active()).toBeNull();
+        fireEvent.keyDown(document.body, { key: 'y', code: 'KeyY', altKey: true });
+        expect(cells[0]!.drawings.active()).toBe('trendline');
+    });
+
+    it('? opens the shortcuts dialog, rebinding there saves, and ? closes it', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const question = { key: '?', code: 'Slash', shiftKey: true };
+        fireEvent.keyDown(document.body, question);
+        const dialog = await screen.findByRole('dialog', { name: 'Phím tắt' });
+        // Phím tắt khác không tới biểu đồ khuất sau hộp.
+        fireEvent.keyDown(dialog, { key: 't', code: 'KeyT', altKey: true });
+        expect(cells[0]!.drawings.active()).toBeNull();
+
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Đổi Đường xu hướng' }));
+        fireEvent.keyDown(dialog, { key: 'y', code: 'KeyY', altKey: true });
+        expect(JSON.parse(data.get('merix.shortcuts')!).overrides['tool.trendline'].key).toBe(
+            'KeyY',
+        );
+        expect(cells[0]!.drawings.active()).toBeNull();
+
+        fireEvent.keyDown(dialog, question);
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('typing a letter on the chart opens symbol search with it', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const host = cells[0]!.host;
+        host.tabIndex = 0;
+        host.focus();
+        expect(fireEvent.keyDown(host, { key: 'h', code: 'KeyH' })).toBe(false);
+        expect(searchInput()!.value).toBe('h');
+        expect(document.activeElement).toBe(searchInput());
+        // Đóng thì tiêu điểm về biểu đồ.
+        fireEvent.keyDown(searchInput()!, { key: 'Escape' });
+        expect(searchInput()).toBeNull();
+        expect(document.activeElement).toBe(host);
+    });
+
+    it('typing a digit opens the interval box with it', () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        expect(fireEvent.keyDown(document.body, { key: '3', code: 'Digit3' })).toBe(false);
+        expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('3');
+    });
+
+    it('typing does not open anything from a button outside the chart', () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        const button = screen.getByRole('button', { name: /^Tìm mã: / });
+        button.focus();
+        expect(fireEvent.keyDown(button, { key: 'h', code: 'KeyH' })).toBe(true);
+        expect(fireEvent.keyDown(document.body, { key: 'h', code: 'KeyH', ctrlKey: true })).toBe(
+            true,
+        );
+        expect(searchInput()).toBeNull();
+    });
+
+    it('Alt+B, Alt+L, Alt+P and the pan and zoom keys act on the page and the active cell', () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        const collapsed = DEFAULT_WORKSPACE.sidebar.collapsed;
+        fireEvent.keyDown(document.body, { key: 'b', code: 'KeyB', altKey: true });
+        expect(saved().sidebar.collapsed).toBe(!collapsed);
+        const alt = (letter: string) =>
+            fireEvent.keyDown(document.body, {
+                key: letter,
+                code: `Key${letter.toUpperCase()}`,
+                altKey: true,
+            });
+        alt('l');
+        expect(saved().slots[0].scale.mode).toBe('logarithmic');
+        alt('p');
+        expect(saved().slots[0].scale.mode).toBe('percentage');
+        alt('p');
+        expect(saved().slots[0].scale.mode).toBe('linear');
+
+        const calls: unknown[] = [];
+        Object.assign(cells[0]!.chart, {
+            timeScale: () => ({ shiftBy: (n: number) => calls.push(['shift', n]) }),
+            zoomBy: (n: number) => calls.push(['zoom', n]),
+            resetViewport: () => calls.push(['reset']),
+        });
+        for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'])
+            fireEvent.keyDown(document.body, { key, code: key, shiftKey: true });
+        fireEvent.keyDown(document.body, { key: '0', code: 'Digit0', altKey: true });
+        expect(calls).toEqual([
+            ['shift', -10],
+            ['shift', 10],
+            ['zoom', 1.25],
+            ['zoom', 0.8],
+            ['reset'],
+        ]);
+        // Việc của task sau: không nhận phím, trình duyệt giữ phím của nó.
+        expect(fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK', ctrlKey: true })).toBe(
+            true,
+        );
+        expect(fireEvent.keyDown(document.body, { key: 'End', code: 'End' })).toBe(true);
     });
 });
 

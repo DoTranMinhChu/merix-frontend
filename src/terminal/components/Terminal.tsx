@@ -11,23 +11,32 @@
  *
  * Trình duyệt chỉ báo (luôn nạp chậm) mở thành hộp thoại cho ô đang chọn, từ nút "Chỉ báo" của thanh
  * trên hay Alt+I; trên điện thoại Alt+I mở ngăn của thẻ "Chỉ báo".
+ *
+ * Bàn phím: một trình nghe ở `document`, bảng phím ở `shortcuts/registry`, phím người dùng đổi ở
+ * `merix.shortcuts`. Gõ chữ trên biểu đồ mở ô tìm mã, gõ số mở ô nhập khung.
  */
 import { createEffect, createSignal, lazy, on, onCleanup, Show, type JSX } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import { localePath, type Locale } from '@core/i18n';
 import { fetchAdjustments } from '../data/merixBars';
 import { createDrawingDocs } from '../drawings/docs';
-import { drawingCommandFor, isIndicatorShortcut } from '../drawings/keys';
 import { terminalT } from '../i18n';
 import type { IndicatorInstance } from '../indicators/instance';
 import type { BuiltinId } from '../indicators/registry';
 import { indicatorName } from '../indicators/resolve';
-import { createDrawingStore } from '../state/drawing';
+import {
+    loadShortcutOverrides,
+    resolveShortcut,
+    saveShortcutOverrides,
+    type ShortcutOverrides,
+} from '../shortcuts/overrides';
+import { inField, shortcutFor, type ShortcutId } from '../shortcuts/registry';
+import { createDrawingStore, type DrawingCommand } from '../state/drawing';
 import { applySetWithUndo, createSettingsChannel } from '../state/indicators';
 import { createNotices } from '../state/notices';
 import { createQuoteStore } from '../state/watchlists';
 import { createWorkspaceStore } from '../state/workspace';
-import { currentLayoutMode, watchLayoutMode } from '../workspace/layout-mode';
+import { currentLayoutMode, isDrawerMode, watchLayoutMode } from '../workspace/layout-mode';
 import { ChartLink } from '../workspace/link';
 import { decodeView, encodeView, type ViewRange } from '../workspace/share';
 import {
@@ -40,15 +49,27 @@ import {
 } from '../workspace/storage';
 import { browserStorage } from '../workspace/watchlists';
 import type { CellView, CellViews } from './ChartCell';
+import type { ChartCell } from '../chartCell';
 import { ChartGrid } from './ChartGrid';
 import { DrawingRail } from './drawing/DrawingRail';
-import { LazyIndicatorBrowser as IndicatorBrowser, LazyPanel } from './LazyPanel';
+import {
+    LazyIndicatorBrowser as IndicatorBrowser,
+    LazyPanel,
+    LazyShortcutHelp as ShortcutHelp,
+} from './LazyPanel';
 import { MobileTabBar, type PhoneTab } from './MobileTabBar';
 import { MoreDrawer } from './MoreDrawer';
 import { NoticeRegion } from './NoticeRegion';
 import { Sidebar } from './Sidebar';
 import { SymbolInfo } from './SymbolInfo';
-import { FullscreenButton, LayoutMenu, SeriesTypeMenu, TopBar, UiScaleMenu } from './TopBar';
+import {
+    FullscreenButton,
+    LayoutMenu,
+    SeriesTypeMenu,
+    TopBar,
+    UiScaleMenu,
+    type PopoverApi,
+} from './TopBar';
 
 const LinkPrompt = lazy(() => import('./LinkPrompt').then((m) => ({ default: m.LinkPrompt })));
 // Bảng công cụ của điện thoại luôn nạp chậm: chunk riêng, tải lần đầu bấm nút bút.
@@ -182,25 +203,6 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
             { defer: true },
         ),
     );
-    // Phím tắt vẽ và Alt+I cho cả trang; ô nhập chữ và bộ gõ giữ phím của chúng (`drawings/keys`).
-    const onKey = (e: KeyboardEvent) => {
-        // Hộp chỉ báo là hộp modal: phím tắt không tới biểu đồ khuất sau nền tối.
-        if (browser()) return;
-        if (isIndicatorShortcut(e)) {
-            e.preventDefault();
-            // Điện thoại chỉ có một trình duyệt chỉ báo: ngăn của thẻ "Chỉ báo", không chồng hộp.
-            if (mode() === 'phone') onTab('indicators');
-            else openBrowser(document.activeElement as HTMLElement | null);
-            return;
-        }
-        // Hộp cài đặt chỉ báo không chặn, nhưng phím ở nút trong hộp (Ctrl+Z, Alt+T…) là của hộp,
-        // không sửa hình vẽ khuất sau nó.
-        if ((e.target as Element | null)?.closest?.('.indicator-settings')) return;
-        const c = drawingCommandFor(e);
-        if (c && drawing.actions.run(c)) e.preventDefault();
-    };
-    document.addEventListener('keydown', onKey);
-    onCleanup(() => document.removeEventListener('keydown', onKey));
     const [mode, setMode] = createSignal(currentLayoutMode());
     // --- Điện thoại: thẻ đang mở, ngăn "Thêm" và giá cho phần chi tiết mã trong ngăn.
     const [more, setMore] = createSignal(false);
@@ -255,6 +257,110 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     };
     const quotes = createQuoteStore();
     quotes.watch(() => [active()], more);
+
+    // --- Bàn phím.
+    const cells = new Map<number, ChartCell>();
+    const chart = () => cells.get(ws.activeSlot)?.chart;
+    let popovers: PopoverApi | undefined;
+    const [help, setHelp] = createSignal(false);
+    const [overrides, setOverrides] = createSignal<ShortcutOverrides>(
+        loadShortcutOverrides(storage),
+    );
+    const changeOverrides = (next: ShortcutOverrides) => {
+        setOverrides(next);
+        if (!saveShortcutOverrides(next, storage)) notices.push('watchlist.notSaved');
+    };
+
+    const draw = (command: DrawingCommand) => () => drawing.actions.run(command);
+    const setScaleMode = (next: 'logarithmic' | 'percentage') => () => {
+        const { scale } = ws.slots[ws.activeSlot]!;
+        const mode = scale.mode === next ? 'linear' : next;
+        actions.setSlot(ws.activeSlot, { scale: { ...scale, mode } });
+    };
+    const setTimeframe = (tf: '1D' | '1W' | '1M') => () => actions.setTimeframe(ws.activeSlot, tf);
+    const toggleSidebar = () => {
+        const { collapsed } = ws.sidebar;
+        if (mode() === 'phone') onTab(collapsed ? 'watchlist' : 'chart');
+        // Ngăn kéo mở đóng không được lưu, như ở thanh bên.
+        else actions.setSidebar({ collapsed: !collapsed }, !isDrawerMode(mode()));
+    };
+    // Việc chưa có ở đây thì phím giữ nghĩa của trình duyệt; trả `false` cũng vậy.
+    // TODO(task 3 merge): goToDate, goToRealtime, goToStart
+    const run: Partial<Record<ShortcutId, () => unknown>> = {
+        help: () => setHelp(true),
+        symbolSearch: () => popovers?.openSearch(''),
+        indicatorSearch: () => {
+            // Điện thoại chỉ có một trình duyệt chỉ báo: ngăn của thẻ "Chỉ báo", không chồng hộp.
+            if (mode() === 'phone') onTab('indicators');
+            else openBrowser(document.activeElement as HTMLElement | null);
+        },
+        sidebar: toggleSidebar,
+        undo: draw('undo'),
+        redo: draw('redo'),
+        copy: draw('copy'),
+        paste: draw('paste'),
+        bringToFront: draw('bringToFront'),
+        sendToBack: draw('sendToBack'),
+        magnet: draw('toggleMagnet'),
+        stay: draw('toggleStay'),
+        'tool.trendline': draw({ tool: 'trendline' }),
+        'tool.horizontal': draw({ tool: 'horizontal' }),
+        'tool.vertical': draw({ tool: 'vertical' }),
+        'tool.fib': draw({ tool: 'fib' }),
+        'tool.rectangle': draw({ tool: 'rectangle' }),
+        'tool.text': draw({ tool: 'text' }),
+        timeframe1: setTimeframe('1D'),
+        timeframe2: setTimeframe('1W'),
+        timeframe3: setTimeframe('1M'),
+        panLeft: () => chart()?.timeScale().shiftBy(-10),
+        panRight: () => chart()?.timeScale().shiftBy(10),
+        zoomIn: () => chart()?.zoomBy(1.25),
+        zoomOut: () => chart()?.zoomBy(0.8),
+        resetViewport: () => chart()?.resetViewport(),
+        logScale: setScaleMode('logarithmic'),
+        percentScale: setScaleMode('percentage'),
+    };
+
+    // Gõ để tìm: chỉ khi tiêu điểm ở trang trống hay ô biểu đồ, không ở hộp hay menu trong ô.
+    const typeToSearch = (e: KeyboardEvent) => {
+        if (e.ctrlKey || e.metaKey || e.altKey || inField(e.target)) return;
+        const target = e.target as Element;
+        if (
+            target !== document.body &&
+            (!target.closest?.('.chart-cell') || target.closest('[role="dialog"], [role="menu"]'))
+        )
+            return;
+        if (/^[a-z]$/i.test(e.key)) popovers?.openSearch(e.key);
+        else if (/^[1-9]$/.test(e.key)) popovers?.openInterval(e.key);
+        else return;
+        // Chữ đã nằm trong ô vừa mở: không gõ lần hai.
+        e.preventDefault();
+    };
+
+    const onKey = (e: KeyboardEvent) => {
+        if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+        const found = shortcutFor(e, (s, event) => resolveShortcut(s, overrides(), event));
+        // Hộp modal (chỉ báo, phím tắt): phím không tới biểu đồ khuất sau nền tối.
+        if (browser()) {
+            if (found?.id === 'indicatorSearch') e.preventDefault();
+            return;
+        }
+        if (help()) {
+            if (found?.id !== 'help') return;
+            e.preventDefault();
+            setHelp(false);
+            return;
+        }
+        // Hộp cài đặt chỉ báo không chặn, nhưng phím ở nút trong hộp (Ctrl+Z, Alt+T…) là của hộp,
+        // không sửa hình vẽ khuất sau nó.
+        const inSettings = (e.target as Element | null)?.closest?.('.indicator-settings');
+        if (inSettings && found?.id !== 'indicatorSearch') return;
+        if (!found) return typeToSearch(e);
+        const action = run[found.id];
+        if (action && action() !== false) e.preventDefault();
+    };
+    document.addEventListener('keydown', onKey);
+    onCleanup(() => document.removeEventListener('keydown', onKey));
 
     // Thanh trên cần chính phần tử `.terminal` (toàn màn hình): dựng nó sau khi phần tử có.
     const [root, setRoot] = createSignal<HTMLElement>();
@@ -316,6 +422,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         onIndicators={openBrowser}
                         templates={{ storage, notices }}
                         onShare={share}
+                        onPopoverApi={(api) => (popovers = api)}
                     />
                 )}
             </Show>
@@ -341,6 +448,24 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     />
                 </LazyPanel>
             </Show>
+            <Show when={help()}>
+                <LazyPanel onFail={() => setHelp(false)} notices={notices}>
+                    <ShortcutHelp
+                        locale={props.locale}
+                        overrides={overrides()}
+                        onRebind={(id, chord) => {
+                            // Đưa về cuối: tổ hợp đặt sau thắng.
+                            const { [id]: _, ...rest } = overrides();
+                            changeOverrides({ ...rest, [id]: chord });
+                        }}
+                        onReset={(id) => {
+                            const { [id]: _, ...rest } = overrides();
+                            changeOverrides(rest);
+                        }}
+                        onClose={() => setHelp(false)}
+                    />
+                </LazyPanel>
+            </Show>
             <div class="terminal-body">
                 {/* Điện thoại vẽ qua bảng công cụ riêng, không có thanh bên trái. */}
                 <Show when={mode() !== 'phone'}>
@@ -358,6 +483,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     phone={mode() === 'phone' ? phoneDrawing : undefined}
                     settings={settings}
                     views={views}
+                    cells={cells}
                 />
                 <Sidebar
                     ws={ws}
