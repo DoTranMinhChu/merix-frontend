@@ -55,6 +55,15 @@ test('Alt+G pages back to 02/01/2015', async ({ page }) => {
     await expect(legendDate(page)).toHaveText('31/12/2014');
 });
 
+test('a date typed right after Alt+G, before the chunk arrives, is all kept', async ({ page }) => {
+    await open(page);
+    await focusChart(page);
+    await page.keyboard.press('Alt+G');
+    await page.keyboard.type('02/01/2015');
+    const dialog = page.getByRole('dialog', { name: 'Tới ngày' });
+    await expect(dialog.getByRole('textbox')).toHaveValue('02/01/2015');
+});
+
 test('End reaches the latest bar and Home the first', async ({ page, request }) => {
     const latest = (
         (await (await request.get('/api/market?kind=bars&symbol=FPT&limit=1')).json()) as {

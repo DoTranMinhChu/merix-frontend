@@ -69,6 +69,7 @@ import { DonePill } from './drawing/DonePill';
 import { DrawingChip } from './drawing/DrawingChip';
 import { MeasureReadout } from './drawing/MeasureReadout';
 import { watchTextEdits } from './drawing/textEdits';
+import { holdKeys } from './holdKeys';
 import { Icon } from './icons';
 import { formatTimeframe } from './IntervalEntry';
 import { LazyPanel, OnArrive } from './LazyPanel';
@@ -737,6 +738,12 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         props.onGoingTo?.(true);
         onCleanup(() => props.onGoingTo?.(false));
     });
+    // Và chữ gõ lúc ấy vào ô ngày khi hộp tới.
+    const heldGoTo = holdKeys(
+        goingTo,
+        () => section?.querySelector('.go-to-date input'),
+        closeGoTo,
+    );
     // Điện thoại: Back đóng hộp như đóng tấm, không rời trang.
     closeOnBack(() => props.phone !== undefined && goingTo(), closeGoTo);
     const toggleMaximize = () => props.actions.toggleMaximize(props.index);
@@ -1085,7 +1092,12 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             />
             <Show when={goingTo()}>
                 <LazyPanel onFail={closeGoTo} notices={props.notices}>
-                    <GoToDate locale={props.locale} onGo={goTo} onClose={closeGoTo} />
+                    <GoToDate
+                        locale={props.locale}
+                        onGo={goTo}
+                        onClose={closeGoTo}
+                        held={heldGoTo}
+                    />
                 </LazyPanel>
             </Show>
             {/* Vùng thông báo luôn có mặt để trình đọc màn hình nghe được lần đổi; `ready` thì rỗng. */}

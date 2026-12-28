@@ -100,6 +100,15 @@ vi.mock('./CommandPalette', async (importOriginal) => {
     return importOriginal();
 });
 
+// Hộp "Tới ngày": cũng vậy.
+const goToLoads = vi.hoisted(() => ({ count: 0, wait: null as Promise<void> | null }));
+vi.mock('./GoToDate', async (importOriginal) => {
+    goToLoads.count++;
+    if (goToLoads.wait) await goToLoads.wait;
+    return importOriginal();
+});
+const goneTo = vi.hoisted(() => vi.fn());
+
 vi.mock('../chartCell', async () => {
     const { fakeDrawings } = await import('../drawings/fakeDrawings');
     return {
@@ -129,6 +138,13 @@ vi.mock('../chartCell', async () => {
                         cell.menu = fn;
                         return () => (cell.menu = null);
                     },
+                    // Cho lớp chọn nến phát lại.
+                    barCount: () => 50,
+                    barAt: (i: number) => ({ time: Date.UTC(2026, 0, 1 + i) }),
+                    timeScale: () => ({
+                        visibleLogicalRange: () => ({ from: 10, to: 30 }),
+                        indexToX: (i: number) => i * 10,
+                    }),
                 },
                 setState: async () => {},
                 destroy() {},
@@ -147,7 +163,10 @@ vi.mock('../chartCell', async () => {
                 onView: off,
                 applySettings() {},
                 settingDefaults: () => ({}),
-                goTo: async () => ({ reached: true, earliest: 0 }),
+                goTo: async (time: number) => {
+                    goneTo(time);
+                    return { reached: true, earliest: 0 };
+                },
                 resetView() {},
                 startReplay() {},
                 replayTo() {},
@@ -448,8 +467,66 @@ describe('Terminal lazy panels', () => {
         ctrlK();
         const again = await screen.findByRole<HTMLInputElement>('combobox', { name: 'Bảng lệnh' });
         expect(again.value).toBe('');
+        fireEvent.keyDown(again, { key: 'Escape' });
+
+        // Enter gõ trước khi ô nhập có mặt chạy dòng đầu, như ở bảng đã nạp. Mở lại sau khi đóng
+        // thì `lazy()` dựng trễ một microtask: các phím dưới đây vẫn tới trước ô nhập.
+        ctrlK();
+        press(...'replay', 'Enter', 'z');
+        expect(screen.queryByRole('combobox', { name: 'Bảng lệnh' })).toBeNull();
+        await screen.findByRole(
+            'slider',
+            { name: 'Chọn nến để bắt đầu phát lại' },
+            { timeout: 2000 },
+        );
+        expect(screen.queryByRole('dialog', { name: 'Bảng lệnh' })).toBeNull();
         document.removeEventListener('keydown', reached);
         paletteLoads.wait = null;
+    });
+
+    it('keys typed while the go to date chunk loads end up in its field; Enter submits', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell();
+        const host = cells[0]!.host;
+        const arrive = gate();
+        goToLoads.wait = arrive.shut;
+        const reached = vi.fn();
+        document.addEventListener('keydown', reached);
+        const altG = () => fireEvent.keyDown(host, { key: 'g', code: 'KeyG', altKey: true });
+        const press = (...keys: string[]) =>
+            keys.forEach((key) => fireEvent.keyDown(host, { key }));
+        const field = () =>
+            screen.findByRole<HTMLInputElement>(
+                'textbox',
+                { name: 'Ngày (dd/mm/yyyy)' },
+                { timeout: 5000 },
+            );
+        host.focus();
+
+        // Esc trước khi chunk tới: huỷ lần mở.
+        altG();
+        press('9', 'Escape');
+        altG();
+        await vi.waitFor(() => expect(goToLoads.count).toBe(1));
+        reached.mockClear();
+        press(...'02/01/2016', 'Backspace', '5');
+        expect(reached).not.toHaveBeenCalled();
+        expect(screen.queryByRole('dialog')).toBeNull();
+
+        arrive.open();
+        const input = await field();
+        expect(input.value).toBe('02/01/2015');
+        expect(document.activeElement).toBe(input);
+        expect(goneTo).not.toHaveBeenCalled();
+        fireEvent.keyDown(input, { key: 'Escape' });
+
+        // Enter gõ trước khi ô có mặt thì gửi ngay khi ô tới.
+        altG();
+        press(...'02/01/2015', 'Enter');
+        await vi.waitFor(() => expect(goneTo).toHaveBeenCalledWith(Date.UTC(2015, 0, 1, 17)));
+        await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        document.removeEventListener('keydown', reached);
+        goToLoads.wait = null;
     });
 
     it('a failed note editor chunk notices once and the next double-click retries; keys wait while it loads; an empty text is taken back on Esc or failure', async () => {

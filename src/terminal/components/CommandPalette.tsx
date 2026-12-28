@@ -39,6 +39,7 @@ import { SYMBOL_PATTERN, type TerminalWorkspace } from '../workspace/storage';
 import { loadChartTemplates } from '../workspace/templates';
 import { applyTemplate } from './ChartTemplateMenu';
 import { focusBack, trapTab } from './dialogFocus';
+import type { Held } from './holdKeys';
 import { Icon } from './icons';
 import { SearchPicker } from './SearchPicker';
 
@@ -50,6 +51,8 @@ export function CommandPalette(props: {
     storage: Storage | null;
     /** Chữ đã gõ trước khi ô nhập có mặt (chunk còn tải). */
     initialQuery?: string;
+    /** Enter cũng đã gõ lúc ấy: chạy lại khi lời hứa xong (danh sách lệnh đã đủ). */
+    enterAfter?: Promise<unknown>;
     onSymbol(symbol: string): void;
     onClose(): void;
 }): JSX.Element {
@@ -113,6 +116,22 @@ export function CommandPalette(props: {
         };
         document.addEventListener('keydown', onKey, true);
         onCleanup(() => document.removeEventListener('keydown', onKey, true));
+    });
+
+    // Enter đã gõ lúc chunk còn tải: chạy khi danh sách đã đủ (catalog `en`, kết quả tìm mã), kẻo
+    // nó mở "mã" là chữ vừa gõ. Gõ thêm thì bỏ.
+    const [listed, setListed] = createSignal(false);
+    void props.enterAfter?.then(() => setListed(true));
+    let entered = false;
+    createEffect(() => {
+        if (entered || !listed() || pending() || query() !== props.initialQuery) return;
+        entered = true;
+        // Sau lượt cập nhật này: danh sách đã vẽ. Hộp đã đóng thì ô nhập đã rời trang.
+        queueMicrotask(() =>
+            box
+                ?.querySelector('input')
+                ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })),
+        );
     });
 
     let box: HTMLDivElement | undefined;
@@ -194,17 +213,17 @@ export interface PaletteDeps {
 /** Dựng danh sách lệnh một lần mỗi lần mở. */
 export function CommandPaletteHost(props: {
     deps: PaletteDeps;
-    /** Đọc một lần lúc dựng: chữ gõ trong lúc chunk này còn tải. */
-    typed(): string;
+    /** Đọc một lần lúc dựng: phím gõ trong lúc chunk này còn tải. */
+    held(): Held;
     onClose(): void;
 }): JSX.Element {
-    const initialQuery = props.typed();
+    const held = props.held();
     const { locale, ws, actions, drawing, notices, storage, mode, onTab } = props.deps;
     const tt = terminalT(locale);
     // Lệnh tìm được bằng tên ở mọi ngôn ngữ, mà trang tiếng Việt không nạp catalog `en`: nạp ở đây
     // (chunk này đã nạp chậm), tới thì dựng lại; trong lúc chờ, hay tải hỏng, chỉ tìm theo tên Việt.
     const [catalogs, setCatalogs] = createSignal(0);
-    loadTerminalCatalog('en').then(
+    const catalogSettled = loadTerminalCatalog('en').then(
         () => setCatalogs(1),
         () => {},
     );
@@ -252,7 +271,8 @@ export function CommandPaletteHost(props: {
             locale={locale}
             commands={commands()}
             storage={storage}
-            initialQuery={initialQuery}
+            initialQuery={held.text}
+            enterAfter={held.enter ? catalogSettled : undefined}
             onSymbol={(symbol) => actions.setSymbol(ws.activeSlot, symbol.toUpperCase())}
             onClose={props.onClose}
         />

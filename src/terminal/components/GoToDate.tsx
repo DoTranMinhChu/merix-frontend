@@ -15,6 +15,7 @@ import type { Locale } from '@core/i18n';
 import { datePattern, dateTime, formatDate, isoDate, parseDate } from '../data/navigation';
 import { terminalT } from '../i18n';
 import { holdDialogFocus, trapTab } from './dialogFocus';
+import type { Held } from './holdKeys';
 import { Icon } from './icons';
 
 export function GoToDate(props: {
@@ -22,11 +23,14 @@ export function GoToDate(props: {
     /** Tới đó; xong khi biểu đồ đã tới. */
     onGo(time: number): Promise<NavigationResult>;
     onClose(): void;
+    /** Đọc một lần lúc dựng: phím gõ trong lúc chunk này còn tải. */
+    held?(): Held;
 }): JSX.Element {
     const t = terminalT(props.locale);
     const pattern = datePattern(props.locale);
     const fieldLabel = t('nav.dateField', { pattern });
-    const [text, setText] = createSignal('');
+    const held = props.held?.();
+    const [text, setText] = createSignal(held?.text ?? '');
     const [invalid, setInvalid] = createSignal(false);
     const [busy, setBusy] = createSignal(false);
     const errorId = createUniqueId();
@@ -46,6 +50,7 @@ export function GoToDate(props: {
         };
         document.addEventListener('keydown', onKey, true);
         onCleanup(() => document.removeEventListener('keydown', onKey, true));
+        if (held?.enter) form!.requestSubmit();
     });
     let alive = true;
     onCleanup(() => (alive = false));
