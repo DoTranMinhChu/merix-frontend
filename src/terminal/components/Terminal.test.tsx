@@ -883,6 +883,34 @@ describe('Terminal view link', () => {
         expect(url.startsWith(`${location.origin}/chart/HPG#view=1.`)).toBe(true);
     });
 
+    it('says so when the copied link holds only the selected chart', async () => {
+        const params = Object.fromEntries(
+            [0, 1, 2, 3, 4, 5].map((n) => [`a_rather_long_input_name_${n}`, 123456]),
+        );
+        const indicators = Array.from({ length: 12 }, (_, n) => ({
+            id: `rsi:${n}`,
+            defId: 'rsi',
+            params,
+        }));
+        data.set(
+            WORKSPACE_KEY,
+            JSON.stringify({
+                ...DEFAULT_WORKSPACE,
+                layout: 'eight',
+                slots: DEFAULT_WORKSPACE.slots.map((s) => ({ ...s, indicators })),
+            }),
+        );
+        const writeText = vi.fn(async () => {});
+        vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+        open('');
+        fireEvent.click(screen.getByRole('button', { name: 'Sao chép liên kết' }));
+        expect(
+            await screen.findByText(
+                'Đã sao chép liên kết chỉ gồm biểu đồ đang chọn, vì cả bố cục quá dài',
+            ),
+        ).toBeTruthy();
+    });
+
     it('shows the link to copy by hand when the clipboard refuses', async () => {
         const writeText = vi.fn(async () => Promise.reject(new Error('denied')));
         vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
@@ -908,6 +936,8 @@ describe('Terminal view link in an open tab', () => {
     };
     const paste = (hash: string) => {
         history.replaceState(null, '', `/chart/HPG${hash}`);
+        // Như trình duyệt khi chỉ đổi hash: `popstate` trước, rồi mới `hashchange`.
+        fireEvent(window, new PopStateEvent('popstate'));
         fireEvent(window, new HashChangeEvent('hashchange'));
     };
     const undo = () =>
