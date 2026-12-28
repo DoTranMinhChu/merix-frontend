@@ -40,9 +40,12 @@ export const OPEN_EVENT = 'merix:menu-open';
 /** Khoảng chừa với mép khung nhìn. */
 const MARGIN = 8;
 const GAP = 2;
-/** Đúng trong nội dung một menu: nút ở đó là `menuitem`, menu của nó là menu con. */
-const MenuContext = createContext(false);
-export const useInMenu = (): boolean => useContext(MenuContext);
+/**
+ * Có giá trị trong nội dung một menu (cách đóng menu ấy): nút ở đó là `menuitem`, menu của nó là
+ * menu con.
+ */
+const MenuContext = createContext<(() => void) | null>(null);
+export const useInMenu = (): boolean => useContext(MenuContext) !== null;
 /** Menu đang mở và nút của nó: bấm, cuộn, Esc trong menu con không đóng menu chứa nút ấy. */
 const openMenus = new Map<HTMLElement, HTMLElement>();
 
@@ -51,7 +54,8 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
     let button: HTMLButtonElement | undefined;
     let menu: HTMLDivElement | undefined;
     const token = {};
-    const inMenu = useInMenu();
+    const closeParent = useContext(MenuContext);
+    const inMenu = closeParent !== null;
     /** Trong menu này hay trong menu con của nó. */
     const holds = (node: Node): boolean =>
         menu?.contains(node) === true ||
@@ -103,6 +107,9 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
         openMenus.set(own, button!);
         const onEscape = (event: KeyboardEvent): void => {
             if (event.key !== 'Escape') return;
+            // Form trong menu có Esc riêng (đặt tên mẫu).
+            const form = (event.target as Element).closest?.('[data-own-escape]');
+            if (form && own.contains(form)) return;
             // Menu con đang mở thì Esc là của nó.
             if ([...openMenus.values()].some((of) => own.contains(of))) return;
             // Bắt ở pha capture của document rồi chặn hẳn: Esc chỉ đóng menu, không tới listener
@@ -148,9 +155,10 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
         if (!menu?.contains(event.target as Node)) return;
         // Như menu của APG: Tab rời menu (đóng nó) chứ không đi qua từng mục; tiêu điểm về nút rồi
         // Tab của trình duyệt đi tiếp từ đó. Menu có ô nhập thì Tab đi qua các ô như biểu mẫu và
-        // vòng trong menu, kẻo tiêu điểm lọt ra ngoài mà menu vẫn mở.
+        // vòng trong menu, kẻo tiêu điểm lọt ra ngoài mà menu vẫn mở. Tab rời menu con thì rời cả
+        // menu chứa nó.
         if (event.key === 'Tab') {
-            if (!menu?.querySelector('input, select')) return pickClose();
+            if (!menu?.querySelector('input, select')) return (closeParent ?? pickClose)();
             return trapTab(event, menu, 'button:not([disabled]), input, select');
         }
         // Ô nhập trong menu (tham số kiểu biểu đồ) giữ phím mũi tên, Home, End của nó.
@@ -209,7 +217,7 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
                         style={{ position: 'fixed' }}
                         onKeyDown={onMenuKey}
                     >
-                        <MenuContext.Provider value={true}>
+                        <MenuContext.Provider value={pickClose}>
                             {props.menu(pickClose, place)}
                         </MenuContext.Provider>
                     </div>

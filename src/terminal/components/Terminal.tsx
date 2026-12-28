@@ -73,6 +73,7 @@ import { NoticeRegion } from './NoticeRegion';
 import { Sidebar } from './Sidebar';
 import {
     ActionButton,
+    barAction,
     FullscreenButton,
     LayoutMenu,
     SeriesTypeMenu,
@@ -706,15 +707,13 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     <FullscreenButton root={root()!} locale={props.locale} labelled />
                     <ActionButton
                         labelled
-                        icon="compare"
-                        label={tt('compare.add')}
+                        {...barAction('compare', tt)}
                         popup
                         onRun={fromDrawer(() => popovers?.openCompare())}
                     />
                     <ActionButton
                         labelled
-                        icon="replay"
-                        label={tt('replay.button')}
+                        {...barAction('replay', tt)}
                         disabled={reading()?.unit == null}
                         onRun={fromDrawer(openReplay)}
                     />
@@ -729,45 +728,38 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     {/* Cửa sổ dữ liệu và cài đặt tự đóng ngăn này. */}
                     <ActionButton
                         labelled
-                        icon="list"
-                        label={tt('panel.dataWindow')}
+                        {...barAction('dataWindow', tt)}
                         onRun={chartActions.dataWindow}
                     />
                     <ActionButton
                         labelled
-                        icon="camera"
-                        label={tt('toolbar.screenshot')}
+                        {...barAction('screenshot', tt)}
                         onRun={fromDrawer(chartActions.screenshot)}
                     />
                     <ActionButton
                         labelled
-                        icon="copy"
-                        label={tt('toolbar.copyImage')}
+                        {...barAction('copyImage', tt)}
                         onRun={fromDrawer(chartActions.copyImage)}
                     />
                     <ActionButton
                         labelled
-                        icon="share"
-                        label={tt('toolbar.shareLink')}
+                        {...barAction('shareLink', tt)}
                         // Nút của ngăn sắp bị gỡ: hộp chép tay trả tiêu điểm về thẻ "Thêm".
                         onRun={fromDrawer(() => void share(moreTab()))}
                     />
                     <ActionButton
                         labelled
-                        icon="download"
-                        label={tt('toolbar.exportCsv')}
+                        {...barAction('exportCsv', tt)}
                         onRun={fromDrawer(chartActions.exportCsv)}
                     />
                     <ActionButton
                         labelled
-                        icon="settings"
-                        label={tt('settings.chartTitle')}
+                        {...barAction('chartSettings', tt)}
                         onRun={openChartSettings}
                     />
                     <ActionButton
                         labelled
-                        icon="search"
-                        label={tt('shortcuts.commandPalette')}
+                        {...barAction('commandPalette', tt)}
                         onRun={fromDrawer(() => setCommandsOpen(true))}
                     />
                 </MoreDrawer>

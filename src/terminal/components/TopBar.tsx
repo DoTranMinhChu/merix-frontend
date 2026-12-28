@@ -24,7 +24,7 @@ import { DAILY_TIMEFRAMES, isDailyTimeframe } from '@merix/market';
 import { useTranslations, type Locale } from '@core/i18n';
 import { SERIES_TYPES } from '../assetChart';
 import { symbolName } from '../data/symbols';
-import { terminalT } from '../i18n';
+import { terminalT, type TerminalKey, type TerminalT } from '../i18n';
 import type { DrawingStore } from '../state/drawing';
 import type { NoticeStore } from '../state/notices';
 import type { WorkspaceActions } from '../state/workspace';
@@ -60,6 +60,27 @@ const PRIORITY = [
     'fullscreen',
 ] as const;
 type ToolId = (typeof PRIORITY)[number];
+
+/** Icon và tên của mỗi việc, chung cho thanh trên, menu "Thêm" và ngăn "Thêm" của điện thoại. */
+const ACTIONS = {
+    compare: ['compare', 'compare.add'],
+    replay: ['replay', 'replay.button'],
+    commandPalette: ['search', 'shortcuts.commandPalette'],
+    screenshot: ['camera', 'toolbar.screenshot'],
+    copyImage: ['copy', 'toolbar.copyImage'],
+    shareLink: ['share', 'toolbar.shareLink'],
+    exportCsv: ['download', 'toolbar.exportCsv'],
+    dataWindow: ['list', 'panel.dataWindow'],
+    chartSettings: ['settings', 'settings.chartTitle'],
+    shortcuts: ['info', 'shortcuts.title'],
+} as const satisfies Record<string, readonly [IconName, TerminalKey]>;
+export function barAction(
+    id: keyof typeof ACTIONS,
+    tt: TerminalT,
+): { icon: IconName; label: string } {
+    const [icon, key] = ACTIONS[id];
+    return { icon, label: tt(key) };
+}
 
 /** Các mục luôn nằm trong "Thêm". */
 export interface BarTools {
@@ -380,15 +401,21 @@ export function FullscreenButton(props: {
         <Show when={canFullscreen}>
             <button
                 type="button"
-                role={inMenu ? 'menuitem' : undefined}
+                // Trong menu là mục bật tắt như "Liên kết biểu đồ": tên giữ nguyên, ✓ khi bật.
+                role={inMenu ? 'menuitemcheckbox' : undefined}
                 class={cls}
                 aria-label={tt('toolbar.fullscreen')}
                 title={title()}
-                aria-pressed={fullscreen()}
+                aria-checked={inMenu ? fullscreen() : undefined}
+                aria-pressed={inMenu ? undefined : fullscreen()}
                 onClick={toggleFullscreen}
             >
                 <Icon name="fullscreen" size={18} />
-                <ItemText show={props.labelled} label={title()} />
+                <ItemText
+                    show={props.labelled}
+                    label={inMenu ? tt('toolbar.fullscreen') : title()}
+                    value={inMenu && fullscreen() ? '✓' : undefined}
+                />
             </button>
         </Show>
     );
@@ -484,13 +511,13 @@ export function TopBar(props: TopBarProps): JSX.Element {
                   ? props.onReplay !== undefined
                   : true;
     const order = () => PRIORITY.filter(present);
-    const [shown, setShown] = createSignal<number>(PRIORITY.length);
-    const folded = () => order().slice(shown());
+    const [folded, setFolded] = createSignal<readonly ToolId[]>([], {
+        equals: (a, b) => a.join() === b.join(),
+    });
     const isFolded = (id: ToolId) => folded().includes(id);
     const measure = () => {
-        // Chưa dàn trang (tab ẩn, DOM của test): chưa có gì để gập. Đang gõ tên mẫu thì ô nhập
-        // nới rộng mục của nó: giữ nguyên, kẻo chính ô đang gõ bị gập.
-        if (!bar || bar.clientWidth === 0 || bar.querySelector('.top-bar-name')) return;
+        // Chưa dàn trang (tab ẩn, DOM của test): chưa có gì để gập.
+        if (!bar || bar.clientWidth === 0) return;
         const px = (value: string) => Number.parseFloat(value) || 0;
         const style = getComputedStyle(bar);
         const gap = px(style.columnGap);
@@ -506,14 +533,18 @@ export function TopBar(props: TopBarProps): JSX.Element {
                 fixed += width(el) + px(own.marginLeft) + px(own.marginRight) + gap;
             }
         }
-        setShown(
-            planBar({
-                widths: order().map((id) => width(items.get(id)!) + gap),
-                pinned: 0,
-                available: bar.clientWidth - fixed,
-                stripExtra: 0,
-            }).shown,
-        );
+        // Đang gõ tên mẫu: mục mẫu nở ra, tính nó vào phần cố định để không gập chính ô đang gõ;
+        // các nút khác nhường chỗ, "Thêm" vẫn thấy.
+        const naming = bar.querySelector('.top-bar-name') ? 'templates' : null;
+        if (naming) fixed += width(items.get(naming)!) + gap;
+        const ranked = order().filter((id) => id !== naming);
+        const { shown } = planBar({
+            widths: ranked.map((id) => width(items.get(id)!) + gap),
+            pinned: 0,
+            available: bar.clientWidth - fixed,
+            stripExtra: 0,
+        });
+        setFolded(ranked.slice(shown));
     };
     createEffect(
         on(
@@ -571,8 +602,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
             case 'compare':
                 return (
                     <ActionButton
-                        icon="compare"
-                        label={tt('compare.add')}
+                        {...barAction('compare', tt)}
                         labelled={labelled}
                         popup
                         expanded={open()?.kind === 'compare'}
@@ -590,8 +620,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
             case 'replay':
                 return (
                     <ActionButton
-                        icon="replay"
-                        label={tt('replay.button')}
+                        {...barAction('replay', tt)}
                         labelled={labelled}
                         text
                         disabled={!props.replayReady}
@@ -628,14 +657,12 @@ export function TopBar(props: TopBarProps): JSX.Element {
     /** Menu "Thêm": nút đã gập theo thứ tự ưu tiên, rồi các việc luôn ở đây. */
     const moreChoices = (close: () => void) => {
         const entry = (
-            icon: IconName,
-            label: string,
+            id: keyof typeof ACTIONS,
             action: (from: HTMLButtonElement) => void,
             value?: string,
         ) => (
             <ActionButton
-                icon={icon}
-                label={label}
+                {...barAction(id, tt)}
                 labelled
                 value={value}
                 onRun={() => {
@@ -651,21 +678,14 @@ export function TopBar(props: TopBarProps): JSX.Element {
                 <Show when={folded().length > 0}>
                     <MenuSeparator />
                 </Show>
-                {tools &&
-                    entry(
-                        'search',
-                        tt('shortcuts.commandPalette'),
-                        () => tools.commandPalette(),
-                        tools.paletteKey,
-                    )}
-                {tools && entry('camera', tt('toolbar.screenshot'), () => tools.screenshot())}
-                {tools && entry('copy', tt('toolbar.copyImage'), () => tools.copyImage())}
-                {props.onShare &&
-                    entry('share', tt('toolbar.shareLink'), (from) => props.onShare!(from))}
-                {tools && entry('download', tt('toolbar.exportCsv'), () => tools.exportCsv())}
-                {tools && entry('list', tt('panel.dataWindow'), () => tools.dataWindow())}
-                {tools && entry('settings', tt('settings.chartTitle'), () => tools.chartSettings())}
-                {tools && entry('info', tt('shortcuts.title'), () => tools.shortcuts())}
+                {tools && entry('commandPalette', () => tools.commandPalette(), tools.paletteKey)}
+                {tools && entry('screenshot', () => tools.screenshot())}
+                {tools && entry('copyImage', () => tools.copyImage())}
+                {props.onShare && entry('shareLink', (from) => props.onShare!(from))}
+                {tools && entry('exportCsv', () => tools.exportCsv())}
+                {tools && entry('dataWindow', () => tools.dataWindow())}
+                {tools && entry('chartSettings', () => tools.chartSettings())}
+                {tools && entry('shortcuts', () => tools.shortcuts())}
             </>
         );
     };

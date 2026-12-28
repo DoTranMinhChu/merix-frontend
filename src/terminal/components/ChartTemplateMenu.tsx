@@ -198,6 +198,13 @@ export function ChartTemplateMenu(props: {
         >
             <form
                 class="name-field top-bar-name"
+                // Form nằm trong menu "Thêm" thì Esc là của form, menu ở lại.
+                data-own-escape
+                onKeyDown={(e) => {
+                    if (e.key !== 'Escape') return;
+                    e.preventDefault();
+                    stopNaming();
+                }}
                 onSubmit={(e) => {
                     e.preventDefault();
                     save((e.currentTarget.elements.namedItem('name') as HTMLInputElement).value);
@@ -210,11 +217,6 @@ export function ChartTemplateMenu(props: {
                     placeholder={tt('template.name')}
                     aria-invalid={error() !== null}
                     aria-describedby={error() === null ? undefined : errorId}
-                    onKeyDown={(e) => {
-                        if (e.key !== 'Escape') return;
-                        e.preventDefault();
-                        stopNaming();
-                    }}
                 />
                 <span class="name-actions">
                     <button type="submit" class="name-button">

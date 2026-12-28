@@ -483,8 +483,11 @@ describe('TopBar in the terminal', () => {
 
 describe('TopBar folds into "More"', () => {
     const tt = terminalT('vi');
+    /** Trình nghe đổi cỡ của thanh: gọi tay khi nội dung nở ra. */
+    let resized = () => {};
     /** Bề rộng giả: happy-dom không dàn trang. Mỗi nút gập được rộng 70px. */
     const WIDTHS: [string, number][] = [
+        ['.tb-item:has(.top-bar-name)', 250],
         ['.tb-item', 70],
         ['.symbol-select', 100],
         ['.intervals', 90],
@@ -495,6 +498,9 @@ describe('TopBar folds into "More"', () => {
         vi.stubGlobal(
             'ResizeObserver',
             class {
+                constructor(callback: () => void) {
+                    resized = callback;
+                }
                 observe() {}
                 disconnect() {}
             },
@@ -616,10 +622,54 @@ describe('TopBar folds into "More"', () => {
         expect(document.activeElement).toBe(scale);
         fireEvent.keyDown(scale, { key: 'ArrowDown' });
         expect(document.activeElement).toBe(
-            screen.getByRole('menuitem', { name: tt('toolbar.fullscreen') }),
+            screen.getByRole('menuitemcheckbox', { name: tt('toolbar.fullscreen') }),
         );
         fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
         expect(screen.queryByRole('menu')).toBeNull();
         expect(document.activeElement).toBe(more());
+    });
+
+    it('the fullscreen item in More is a checkbox item, not a pressed menu item', () => {
+        sized(300);
+        fireEvent.click(more());
+        const item = screen.getByRole('menuitemcheckbox', { name: tt('toolbar.fullscreen') });
+        expect(item.getAttribute('aria-checked')).toBe('false');
+        expect(item.hasAttribute('aria-pressed')).toBe(false);
+    });
+
+    it('Tab in a submenu closes the whole More menu', () => {
+        sized(300);
+        fireEvent.click(more());
+        fireEvent.click(screen.getByRole('menuitem', { name: tt('toolbar.uiScale') }));
+        fireEvent.keyDown(screen.getByRole('menuitemradio', { name: '115%' }), { key: 'Tab' });
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(document.activeElement).toBe(more());
+    });
+
+    it('Escape in the template name field inside More closes only the field', async () => {
+        sized(300);
+        fireEvent.click(more());
+        fireEvent.click(screen.getByRole('menuitem', { name: tt('template.menu') }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: tt('template.save') }));
+        const field = screen.getByRole('textbox', { name: tt('template.name') });
+        fireEvent.keyDown(field, { key: 'Escape' });
+        expect(screen.queryByRole('textbox')).toBeNull();
+        expect(screen.getByRole('menu', { name: tt('toolbar.more') })).toBeTruthy();
+        expect(document.activeElement).toBe(
+            screen.getByRole('menuitem', { name: tt('template.menu') }),
+        );
+    });
+
+    it('naming a template on the bar folds others so "More" stays on screen', async () => {
+        sized(768);
+        const before = folded().length;
+        fireEvent.click(screen.getByRole('button', { name: tt('template.menu') }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: tt('template.save') }));
+        resized();
+        expect(folded()).not.toContain('templates');
+        expect(folded().length).toBeGreaterThan(before);
+        fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
+        resized();
+        expect(folded()).toHaveLength(before);
     });
 });
