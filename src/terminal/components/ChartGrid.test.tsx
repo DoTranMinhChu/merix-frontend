@@ -109,7 +109,16 @@ function grid(
             mode={() => (phone ? 'phone' : 'desktop')}
             locale="vi"
             settings={channel}
-            phone={phone ? { paletteOpen: () => false, openPalette() {} } : undefined}
+            phone={
+                phone
+                    ? {
+                          paletteOpen: () => false,
+                          openPalette() {},
+                          erasing: () => false,
+                          stopErasing() {},
+                      }
+                    : undefined
+            }
         />
     ));
     return { ...store, settings: channel.target };

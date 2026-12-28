@@ -3,7 +3,7 @@
  * cài đặt chỉ báo (PF11). Tách từ `DrawingProperties.tsx` (1c). Màu ghi ra luôn là `#RRGGBB` hoa,
  * dạng của bảng màu, để ô màu trùng sáng lên và kho chỉ báo đọc được.
  */
-import { createEffect, createSignal, For, on, type JSX } from 'solid-js';
+import { createEffect, createSignal, createUniqueId, For, on, Show, type JSX } from 'solid-js';
 import { colourName, PALETTE } from '../drawings/palette';
 import type { TerminalT } from '../i18n';
 
@@ -18,6 +18,7 @@ export function ColourField(props: {
     t: TerminalT;
 }): JSX.Element {
     const [bad, setBad] = createSignal(false);
+    const errorId = createUniqueId();
     // Màu đổi theo lối khác (ô màu, hoàn tác, về mặc định): hết báo sai.
     createEffect(
         on(
@@ -51,6 +52,7 @@ export function ColourField(props: {
                     value={props.value}
                     spellcheck={false}
                     aria-invalid={bad()}
+                    aria-describedby={bad() ? errorId : undefined}
                     disabled={props.disabled}
                     onChange={(e) => {
                         const value = e.currentTarget.value.trim();
@@ -66,6 +68,12 @@ export function ColourField(props: {
                     }}
                 />
             </label>
+            {/* Viền đỏ không đủ: câu nói rõ dạng đúng, gắn vào ô qua `aria-describedby`. */}
+            <Show when={bad()}>
+                <p id={errorId} class="props-error">
+                    {props.t('style.hexInvalid')}
+                </p>
+            </Show>
         </>
     );
 }

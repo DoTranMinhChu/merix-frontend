@@ -131,8 +131,10 @@ export function TemplateMenu(props: TemplateMenuProps): JSX.Element {
                                         >
                                             {template.name}
                                         </button>
+                                        {/* Mục của menu: mũi tên đi tới được, như nút sao của rail. */}
                                         <button
                                             type="button"
+                                            role="menuitem"
                                             class="props-icon"
                                             title={t('drawing.templateDelete')}
                                             aria-label={`${t('drawing.templateDelete')}: ${template.name}`}

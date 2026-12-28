@@ -175,6 +175,9 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
     });
 
     const onKey = (event: KeyboardEvent): void => {
+        // Như menu của APG: Tab rời menu (đóng nó) thay vì đi qua từng mục; tiêu điểm về khung biểu
+        // đồ rồi Tab của trình duyệt đi tiếp từ đó.
+        if (event.key === 'Tab') return closeToChart();
         const list = items();
         const i = list.indexOf(document.activeElement as HTMLButtonElement);
         const next =
@@ -221,6 +224,8 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
                                                         : 'menuitemcheckbox'
                                                 }
                                                 aria-checked={item.checked}
+                                                // Mũi tên đi giữa các mục, không nằm trong thứ tự Tab.
+                                                tabIndex={-1}
                                                 class="flyout-item"
                                                 disabled={item.disabled}
                                                 onClick={() => {

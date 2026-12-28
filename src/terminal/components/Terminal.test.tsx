@@ -174,10 +174,10 @@ describe('Terminal', () => {
 
     it('shows the status line until the cell is ready', () => {
         render(() => <Terminal symbol="NOPE" locale="vi" />);
-        // Thanh bên cũng có dòng trạng thái (thông báo của danh mục): chỉ lấy dòng của ô.
-        const status = within(document.querySelector<HTMLElement>('.chart-grid')!).getByRole(
-            'status',
-        );
+        // Thanh bên cũng có dòng trạng thái (thông báo của danh mục), ô còn có vùng kết quả đo: chỉ
+        // lấy dòng trạng thái của ô.
+        const status = document.querySelector<HTMLElement>('.chart-grid .cell-status')!;
+        expect(status.getAttribute('role')).toBe('status');
         cells[0]!.status({ kind: 'empty' });
         expect(status.textContent).toBe('Chưa có dữ liệu giá');
         cells[0]!.status({
@@ -605,6 +605,57 @@ describe('Terminal drawing', () => {
         expect(dialog.style.left).toBe('');
         expect(dialog.style.right).not.toBe('');
         expect(box(dialog)).toEqual({ top: 48, maxHeight: 600 - 40 - 48 });
+    });
+
+    it('the properties panel moves to a drawing picked while it is open', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const d = cells[0]!.drawings;
+        d.edit({ ...line('d-1'), name: 'A' });
+        d.edit({ ...line('d-2'), name: 'B' });
+        d.drawingAt = () => 'd-1';
+        fireEvent.dblClick(cells[0]!.host);
+        expect(await screen.findByRole('dialog', { name: 'A' })).toBeDefined();
+        d.select('d-2');
+        expect(await screen.findByRole('dialog', { name: 'B' })).toBeDefined();
+        // Thêm vào lựa chọn (A vẫn được chọn) hay bỏ chọn hết: bảng ở yên.
+        d.addToSelection('d-1');
+        d.select(null);
+        await new Promise((r) => setTimeout(r, 20));
+        expect(screen.getByRole('dialog', { name: 'B' })).toBeDefined();
+    });
+
+    it('the note editor opens only on the active cell', async () => {
+        data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, layout: 'two' }));
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        await readyCell(1);
+        const note = { ...line('n-1'), kind: 'text' as const, text: 'cũ' };
+        for (const cell of cells) {
+            cell.drawings.edit(note);
+            cell.drawings.drawingAt = () => 'n-1';
+            cell.drawings.points = () => [{ x: 10, y: 10 }];
+        }
+        const field = () => screen.queryByRole('textbox', { name: 'Nội dung ghi chú' });
+        // Ô không đang chọn: không mở.
+        fireEvent.dblClick(cells[1]!.host);
+        expect(field()).toBeNull();
+        fireEvent.dblClick(cells[0]!.host);
+        expect(field()).not.toBeNull();
+    });
+
+    it('the Done pill of a path steps the legend down on the desktop too', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const overlay = document.querySelector<HTMLElement>('.chart-overlay')!;
+        expect(overlay.classList.contains('chip-clear')).toBe(false);
+        const rail = document.querySelector<HTMLElement>('.drawing-rail')!;
+        fireEvent.click(within(rail).getByRole('button', { name: 'Hình & cọ vẽ' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Đường gấp khúc' }));
+        await vi.waitFor(() =>
+            expect(screen.getByRole('group', { name: 'Kết thúc đường gấp khúc' })).toBeDefined(),
+        );
+        expect(overlay.classList.contains('chip-clear')).toBe(true);
     });
 
     it('a double-click that finishes a path does not open the properties panel', async () => {

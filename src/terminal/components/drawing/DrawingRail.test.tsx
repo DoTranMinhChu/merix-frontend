@@ -43,9 +43,18 @@ const line = (id: string): Drawing => ({
 /** Một ô (`single`), tài liệu ở trạng thái `state`; thanh công cụ và vùng thông báo dựng cùng gốc. */
 function setup(state: CellDrawingState = 'ready', initial: readonly Drawing[] = []) {
     const drawings = fakeDrawings(initial);
+    const listeners = new Set<(s: CellDrawingState) => void>();
+    /** Tài liệu của ô đổi trạng thái (đổi mã, tải xong). */
+    const setState = (next: CellDrawingState) => {
+        state = next;
+        for (const cb of listeners) cb(next);
+    };
     const binding: CellDrawings = {
         state: () => state,
-        onState: () => () => {},
+        onState: (cb) => {
+            listeners.add(cb);
+            return () => listeners.delete(cb);
+        },
         setSymbol: () => {},
         flush: () => {},
         destroy: () => {},
@@ -74,7 +83,7 @@ function setup(state: CellDrawingState = 'ready', initial: readonly Drawing[] = 
             </>
         );
     });
-    return { store, drawings, cell };
+    return { store, drawings, cell, setState };
 }
 
 const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
@@ -210,6 +219,94 @@ describe('DrawingRail', () => {
         fireEvent.click(face, { detail: 1 });
         expect(store.view.tool).toBeNull();
         expect(screen.getByRole('menu')).toBeTruthy();
+    });
+
+    it('a held finger the browser turns into a context menu opens the flyout; a mouse does not', async () => {
+        const { store } = setup();
+        await settle();
+        const face = button(t('tool.trendline'));
+        // Trình duyệt huỷ lần nhấn trước khi hết 450 ms và mở menu của nó.
+        fireEvent.pointerDown(face, { pointerType: 'touch' });
+        fireEvent.pointerCancel(face, { pointerType: 'touch' });
+        expect(fireEvent.contextMenu(face)).toBe(false);
+        expect(screen.getByRole('menu', { name: t('toolgroup.lines') })).toBeTruthy();
+        // Ngón tay nhấc lên: không cầm công cụ.
+        fireEvent.click(face, { detail: 1 });
+        expect(store.view.tool).toBeNull();
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(screen.queryByRole('menu')).toBeNull();
+
+        fireEvent.pointerDown(face, { pointerType: 'mouse', button: 2 });
+        fireEvent.contextMenu(face);
+        expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('a key on the face arms the tool even right after a long press', async () => {
+        const { store } = setup();
+        await settle();
+        vi.useFakeTimers();
+        const face = button(t('tool.trendline'));
+        fireEvent.pointerDown(face, { pointerType: 'mouse' });
+        vi.advanceTimersByTime(450);
+        expect(screen.getByRole('menu')).toBeTruthy();
+        fireEvent.pointerUp(face, { pointerType: 'mouse' });
+        fireEvent.keyDown(document, { key: 'Escape' });
+        // Bấm phím (click không có con trỏ, `detail` 0): cầm công cụ.
+        fireEvent.click(face, { detail: 0 });
+        expect(store.view.tool).toBe('trendline');
+    });
+
+    it('a tap on the armed face opens its flyout, and the next tap closes it', async () => {
+        const { store } = setup();
+        await settle();
+        const face = button(t('tool.trendline'));
+        const tap = () => {
+            fireEvent.pointerDown(face, { pointerType: 'touch' });
+            fireEvent.pointerUp(face, { pointerType: 'touch' });
+            fireEvent.click(face, { detail: 1 });
+        };
+        tap();
+        expect(store.view.tool).toBe('trendline');
+        expect(screen.queryByRole('menu')).toBeNull();
+        tap();
+        expect(screen.getByRole('menu', { name: t('toolgroup.lines') })).toBeTruthy();
+        expect(store.view.tool).toBe('trendline');
+        tap();
+        expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('the ★ face is the tool last picked from it, and lights only for that tool', async () => {
+        const { store } = setup();
+        await settle();
+        store.actions.toggleFavourite('ray');
+        store.actions.toggleFavourite('vertical');
+        const fav = () =>
+            document.querySelector<HTMLButtonElement>('.tool-group.favourites .tool')!;
+        expect(fav().getAttribute('aria-label')).toBe(t('tool.ray'));
+        fireEvent.click(button(t('toolgroup.favourites')));
+        fireEvent.click(screen.getByRole('menuitem', { name: t('tool.vertical') }));
+        expect(store.view.tool).toBe('vertical');
+        expect(fav().getAttribute('aria-label')).toBe(t('tool.vertical'));
+        expect(fav().getAttribute('aria-pressed')).toBe('true');
+        // "Tia" cầm từ nhóm thật: nhóm ★ (mặt là "Đường dọc") không sáng.
+        store.actions.pickTool('ray');
+        expect(fav().getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('focus stays on the rail while it is locked, and goes back to its button', async () => {
+        const { setState } = setup();
+        await settle();
+        const magnet = button(t('tool.magnet'));
+        magnet.focus();
+        setState('loading');
+        await settle();
+        expect(magnet.disabled).toBe(true);
+        const nav = screen.getByRole('navigation', { name: t('toolbar.drawing') });
+        expect(document.activeElement).toBe(nav);
+        setState('ready');
+        await settle();
+        expect(magnet.disabled).toBe(false);
+        expect(document.activeElement).toBe(magnet);
     });
 
     it('cursor modes go through the store', async () => {

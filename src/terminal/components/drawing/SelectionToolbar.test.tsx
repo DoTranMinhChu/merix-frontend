@@ -20,6 +20,7 @@ const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
 afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
 });
 
 const shape = (id: string, extra: Partial<Drawing> = {}): Drawing => ({
@@ -98,6 +99,32 @@ describe('SelectionToolbar', () => {
         expect(screen.queryByRole('toolbar')).toBeNull();
     });
 
+    it('sits above the drawing, below it at the top edge, and inside the cell', async () => {
+        const frames: FrameRequestCallback[] = [];
+        vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+        vi.stubGlobal('cancelAnimationFrame', () => {});
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120);
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(30);
+        const { store, drawings } = toolbar([shape('a')]);
+        store.actions.select('a', 'replace');
+        await settle();
+        const bar = () => screen.getByRole('toolbar');
+        const at = () => {
+            frames.shift()?.(0);
+            return [bar().style.left, bar().style.top];
+        };
+        // Hình ở (100, 200) rộng 80, cao 40: giữa thanh trên giữa hình, cách 10px.
+        expect(at()).toEqual(['80px', '160px']);
+        // Sát mép trên: xuống dưới hình.
+        drawings.bounds = () => ({ x: 100, y: 20, width: 80, height: 40 });
+        expect(at()).toEqual(['80px', '70px']);
+        // Sát mép phải: kẹp trong ô, chừa 4px.
+        drawings.bounds = () => ({ x: 760, y: 200, width: 80, height: 40 });
+        expect(at()).toEqual([`${800 - 120 - 4}px`, '160px']);
+    });
+
     it('hidden for none', async () => {
         toolbar([shape('a')]);
         await settle();
@@ -105,9 +132,10 @@ describe('SelectionToolbar', () => {
     });
 
     it('shows for one group and edits every member', async () => {
+        const green = shape('b', { groupId: 'g-1' });
         const { store, drawings } = toolbar([
             shape('a', { groupId: 'g-1' }),
-            shape('b', { groupId: 'g-1' }),
+            { ...green, style: { ...green.style, color: '#22C55E' } },
         ]);
         // Như engine: chọn một thành viên là chọn cả nhóm.
         store.actions.select('a', 'replace');
@@ -116,9 +144,9 @@ describe('SelectionToolbar', () => {
         fireEvent.click(button(t('style.colour')));
         fireEvent.click(screen.getByRole('menuitemradio', { name: t('colour.red') }));
         expect(drawings.all().map((d) => d.style.color)).toEqual(['#EF4444', '#EF4444']);
-        // Một bước hoàn tác cho cả nhóm.
+        // Một bước hoàn tác cho cả nhóm, mỗi hình về màu của chính nó.
         drawings.undo();
-        expect(drawings.all().map((d) => d.style.color)).toEqual(['#60A5FA', '#60A5FA']);
+        expect(drawings.all().map((d) => d.style.color)).toEqual(['#60A5FA', '#22C55E']);
         expect(drawings.canUndo()).toBe(false);
         await settle();
         fireEvent.click(button(t('drawing.lock')));
@@ -282,6 +310,73 @@ describe('NoteEditor', () => {
         fireEvent.input(field);
         fireEvent.keyDown(field, { key: 'Enter' });
         expect(onDone).toHaveBeenCalledTimes(1);
+    });
+
+    it('a refused save says the text was not saved', () => {
+        const notices = { push: vi.fn() };
+        const r = setup([note('cũ')], (store, cell, host) => (
+            <NoteEditor
+                store={store}
+                cell={cell}
+                host={host}
+                id="n"
+                t={t}
+                notices={notices}
+                onDone={() => {}}
+            />
+        ));
+        r.drawings.update = () => {
+            throw new Error('locked');
+        };
+        const field = screen.getByRole('textbox') as HTMLTextAreaElement;
+        field.value = 'mới';
+        fireEvent.keyDown(field, { key: 'Enter' });
+        expect(notices.push).toHaveBeenCalledWith('drawing.textNotSaved');
+        cleanup();
+
+        // Lưu được thì không báo gì.
+        notices.push.mockClear();
+        setup([note('cũ')], (store, cell, host) => (
+            <NoteEditor
+                store={store}
+                cell={cell}
+                host={host}
+                id="n"
+                t={t}
+                notices={notices}
+                onDone={() => {}}
+            />
+        ));
+        const again = screen.getByRole('textbox') as HTMLTextAreaElement;
+        again.value = 'mới';
+        fireEvent.keyDown(again, { key: 'Enter' });
+        expect(notices.push).not.toHaveBeenCalled();
+    });
+
+    it('follows its note while the chart pans or zooms under it', () => {
+        const frames: FrameRequestCallback[] = [];
+        vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+        vi.stubGlobal('cancelAnimationFrame', () => {});
+        const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+        const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+        const { field, drawings } = editor([note('cũ')]);
+        // Chữ cỡ 12: mép trái lùi 5px, giữa dòng cao 22px nằm trên neo nửa cỡ chữ.
+        expect([field.style.left, field.style.top]).toEqual(['95px', '183px']);
+        drawings.points = () => [{ x: 300, y: 100 }];
+        frames.shift()!(0);
+        expect([field.style.left, field.style.top]).toEqual(['295px', '83px']);
+        expect(document.activeElement).toBe(field);
+        width.mockRestore();
+        height.mockRestore();
+    });
+
+    it('grows with its text where the browser has no field-sizing', () => {
+        vi.stubGlobal('CSS', { supports: () => false });
+        const { field } = editor([note('cũ')]);
+        vi.spyOn(field, 'scrollHeight', 'get').mockReturnValue(48);
+        field.value = 'một\nhai';
+        fireEvent.input(field);
+        expect(field.style.height).toBe('48px');
     });
 
     it('an empty new text note goes again', () => {

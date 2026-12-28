@@ -25,6 +25,60 @@
     display: none;
 }
 
+/* Tiêu điểm đỗ trên rail khi nút đang giữ nó bị khoá (đổi mã): vòng vẽ vào trong khung cuộn. */
+.drawing-rail:focus-visible {
+    outline-offset: -2px;
+}
+
+/* Rail cuộn được (màn thấp) mà không có thanh cuộn: mép còn nút ẩn phía sau mờ dần. Theo vị trí
+   cuộn (scroll timeline); rail không cuộn thì timeline không chạy, hai biến giữ 0 và không mờ gì.
+   Trình duyệt chưa có scroll timeline thì không mờ, như trước. */
+@property --rail-fade-top {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --rail-fade-bottom {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@keyframes rail-fade {
+    from {
+        --rail-fade-top: 0px;
+        --rail-fade-bottom: 24px;
+    }
+
+    8% {
+        --rail-fade-top: 24px;
+    }
+
+    92% {
+        --rail-fade-bottom: 24px;
+    }
+
+    to {
+        --rail-fade-top: 24px;
+        --rail-fade-bottom: 0px;
+    }
+}
+
+@supports (animation-timeline: scroll()) {
+    .drawing-rail {
+        mask-image: linear-gradient(
+            to bottom,
+            transparent,
+            #000 var(--rail-fade-top),
+            #000 calc(100% - var(--rail-fade-bottom)),
+            transparent
+        );
+        animation: rail-fade linear both;
+        animation-timeline: scroll(self);
+    }
+}
+
 .drawing-rail .tool {
     position: relative;
     display: flex;
@@ -482,6 +536,13 @@
     border-color: var(--color-notup);
 }
 
+/* Câu báo sai dưới ô (mã màu): cùng màu với viền, như `.name-error` của danh mục. */
+.props-error {
+    margin: -6px 0 0;
+    color: var(--color-notup);
+    font-size: 12px;
+}
+
 .drawing-properties :focus-visible,
 .indicator-settings :focus-visible {
     outline: 2px solid var(--color-accent);
@@ -722,6 +783,14 @@
     font-style: italic;
 }
 
+/* Ô tên của hàng treegrid: giữ chỗ co giãn mà tên (hay ô đổi tên) từng chiếm. */
+.object-cell {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    min-width: 0;
+}
+
 .object-name {
     flex: 1 1 auto;
     min-width: 0;
@@ -871,6 +940,8 @@
 .palette-utilities {
     display: flex;
     flex: none;
+    /* Tám nút 44px không vừa một hàng ở 390px: xuống hàng thay vì tràn ngang. */
+    flex-wrap: wrap;
     justify-content: space-around;
     gap: 4px;
     padding: 4px 8px;

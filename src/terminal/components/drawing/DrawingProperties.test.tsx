@@ -173,6 +173,10 @@ describe('DrawingProperties', () => {
         fireEvent.change(hex);
         expect(s.drawings.get('a')!.style.color).toBe('#12ABEF');
         expect(hex.getAttribute('aria-invalid')).toBe('true');
+        // Câu báo sai nhìn thấy được, gắn vào ô.
+        const why = document.getElementById(hex.getAttribute('aria-describedby')!)!;
+        expect(why.textContent).toBe(t('style.hexInvalid'));
+        expect(dialog.contains(why)).toBe(true);
 
         // Hoàn tác khi bảng đang mở: bảng đọc lại từ store, ô hex hiện lại màu thật.
         s.store.actions.undo();
@@ -182,6 +186,8 @@ describe('DrawingProperties', () => {
         expect(opacity.value).toBe('1');
         expect(hex.value).toBe('#EF4444');
         expect(hex.getAttribute('aria-invalid')).toBe('false');
+        expect(hex.hasAttribute('aria-describedby')).toBe(false);
+        expect(document.getElementById(why.id)).toBeNull();
         s.store.actions.redo();
         await settle();
         expect(opacity.value).toBe('0.5');
@@ -360,11 +366,16 @@ describe('DrawingProperties', () => {
         expect(s.drawings.get('b')!.style).toMatchObject({ color: '#EF4444', lineWidth: 2 });
         expect(s.drawings.get('b')!.style.extendLeft).toBeUndefined();
 
-        // Xoá mẫu.
+        // Xoá mẫu: nút ✕ là mục của menu, mũi tên đi tới được.
         fireEvent.click(screen.getByRole('button', { name: t('drawing.templates') }));
-        fireEvent.click(
-            screen.getByRole('button', { name: `${t('drawing.templateDelete')}: Đỏ 2px` }),
-        );
+        const remove = screen.getByRole('menuitem', {
+            name: `${t('drawing.templateDelete')}: Đỏ 2px`,
+        });
+        const apply = screen.getByRole('menuitem', { name: 'Đỏ 2px' });
+        apply.focus();
+        fireEvent.keyDown(apply, { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(remove);
+        fireEvent.click(remove);
         expect(loadTemplates(s.storage)).toEqual([]);
         // Thông báo kèm nút hoàn tác đem mẫu về.
         const notice = s.notices.list().at(-1)!;

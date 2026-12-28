@@ -293,6 +293,32 @@ describe('ContextMenu', () => {
         expect(document.activeElement).toBe(host);
     });
 
+    it('stays inside the viewport', () => {
+        const box = { left: 0, top: 0, right: 200, bottom: 300, width: 200, height: 300 };
+        const rect = vi
+            .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+            .mockReturnValue({ ...box, x: 0, y: 0, toJSON: () => box } as DOMRect);
+        vi.stubGlobal('innerWidth', 220);
+        vi.stubGlobal('innerHeight', 320);
+        const { open } = setup([shape('a')]);
+        // Bấm ở (40, 60) mà menu 200×300: dời vào trong, chừa 8px mép phải và mép dưới.
+        open('a');
+        const menu = screen.getByRole('menu');
+        expect([menu.style.left, menu.style.top]).toEqual(['12px', '12px']);
+        rect.mockRestore();
+        vi.unstubAllGlobals();
+    });
+
+    it('items stay out of the Tab order; Tab closes the menu back to the chart', () => {
+        const { open, host } = setup([shape('a')]);
+        open('a');
+        const list = screen.getAllByRole('menuitem');
+        expect(list.every((el) => el.tabIndex === -1)).toBe(true);
+        expect(fireEvent.keyDown(list[0]!, { key: 'Tab' })).toBe(true);
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(document.activeElement).toBe(host);
+    });
+
     it("a cell's menu acts on its own cell, and closing for another menu keeps focus", async () => {
         const { open, drawings, host, b, store } = setup([shape('a')], 'ready', [shape('x')]);
         open('a');

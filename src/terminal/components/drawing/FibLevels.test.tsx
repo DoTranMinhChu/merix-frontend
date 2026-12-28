@@ -86,6 +86,21 @@ describe('the fib level editor', () => {
         expect(written).toHaveLength(1);
     });
 
+    it('a ratio that moves the level keeps focus on that level', () => {
+        const field = rows()[4]!.querySelector<HTMLInputElement>('input[type="number"]')!;
+        field.focus();
+        field.value = '0.1';
+        fireEvent.change(field);
+        expect(ratios()).toEqual(['0', '0.1', '0.236', '0.382', '0.5', '0.786', '1']);
+        expect(document.activeElement).toBe(rows()[1]!.querySelector('input[type="number"]'));
+        // Tab sang ô nhãn rồi mới đổi (`change` khi rời ô): tiêu điểm sang ô nhãn của hàng mới.
+        const again = rows()[1]!.querySelector<HTMLInputElement>('input[type="number"]')!;
+        again.value = '0.9';
+        rows()[1]!.querySelector<HTMLInputElement>('.fib-label')!.focus();
+        fireEvent.change(again);
+        expect(document.activeElement).toBe(rows()[5]!.querySelector('.fib-label'));
+    });
+
     it('switches a level off without losing it', () => {
         const toggle = byLabel(`${en['fib.visible']} 0.236`);
         expect(toggle.getAttribute('aria-pressed')).toBe('true');

@@ -5,7 +5,7 @@
  * và `placePopover` riêng, hoàn tác và làm lại dời lên thanh trên, nút khoá hết và ẩn hết giữ một tên
  * (trạng thái nằm ở `aria-pressed`). Mọi nút khoá khi tài liệu của ô đang chọn chưa `ready`.
  */
-import { createSignal, For, onCleanup, type JSX } from 'solid-js';
+import { createComputed, createEffect, createSignal, For, on, onCleanup, type JSX } from 'solid-js';
 import type { DrawingKind } from '@merix/chart';
 import { TOOL_GROUPS, toolEntry, type ToolEntry, type ToolGroup } from '../../drawings/groups';
 import type { TerminalKey, TerminalT } from '../../i18n';
@@ -52,6 +52,34 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
         starred().length === 0 ? TOOL_GROUPS : [favGroup, ...TOOL_GROUPS];
     let nav: HTMLElement | undefined;
 
+    // Nút đang có tiêu điểm sắp bị khoá (ô đổi mã, tài liệu đang tải): tiêu điểm đỗ trên rail thay vì
+    // rơi xuống `body`, rồi về đúng nút ấy khi rail mở lại. `createComputed` chạy trước khi `disabled`
+    // được gắn; trả về thì sau khi nút đã mở (`createEffect`).
+    let parked: HTMLElement | null = null;
+    createComputed(
+        on(
+            off,
+            (locked) => {
+                const at = document.activeElement as HTMLElement | null;
+                if (!locked || !nav || !at || at === nav || !nav.contains(at)) return;
+                parked = at;
+                nav.focus();
+            },
+            { defer: true },
+        ),
+    );
+    createEffect(
+        on(
+            off,
+            (locked) => {
+                if (locked || !parked) return;
+                if (document.activeElement === nav && parked.isConnected) parked.focus();
+                parked = null;
+            },
+            { defer: true },
+        ),
+    );
+
     function Group(p: { group: ToolGroup }): JSX.Element {
         const fav = p.group.id === FAVOURITES;
         const face = () => {
@@ -67,6 +95,8 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
         let timer: ReturnType<typeof setTimeout> | undefined;
         let opened = false;
         let finger = false;
+        // Bảng con đang mở lúc bấm xuống: lần bấm ra ngoài của `MenuButton` vừa đóng nó.
+        let wasOpen = false;
         const endPress = () => {
             clearTimeout(timer);
             timer = undefined;
@@ -90,6 +120,7 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
                     onPointerDown={(e) => {
                         endPress();
                         opened = false;
+                        wasOpen = caret?.getAttribute('aria-expanded') === 'true';
                         finger = e.pointerType !== 'mouse';
                         timer = setTimeout(() => {
                             timer = undefined;
@@ -112,6 +143,12 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
                         if (e.detail === 0) opened = false;
                         if (opened) {
                             opened = false;
+                            return;
+                        }
+                        // Chạm lại mặt của công cụ đang cầm mở bảng con của nhóm (như BI): ngón
+                        // tay không có mũi tên nhỏ ở góc. Bảng vừa đóng bởi chính lần bấm này thì thôi.
+                        if (face().kind === view.tool) {
+                            if (e.detail === 0 || !wasOpen) caret?.click();
                             return;
                         }
                         act.pickTool(face().kind);
@@ -204,7 +241,12 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
     }
 
     return (
-        <nav ref={(el) => (nav = el)} class="drawing-rail" aria-label={t('toolbar.drawing')}>
+        <nav
+            ref={(el) => (nav = el)}
+            class="drawing-rail"
+            aria-label={t('toolbar.drawing')}
+            tabIndex={-1}
+        >
             {/* One button to put the tool down, and a flyout for the pointer mode. */}
             <div class="tool-group">
                 <button

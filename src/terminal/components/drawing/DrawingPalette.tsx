@@ -4,8 +4,9 @@
  * đã sửa:
  * - viết lại bằng Solid trên store vẽ của trang (mọi thao tác qua `actions`, kiểm `ready`);
  * - mọi nhóm xếp liền nhau trong một vùng cuộn thay cho hàng nút nhóm, nhóm ưa thích đứng đầu;
- * - hàng tiện ích chỉ còn nam châm, giữ chế độ, hoàn tác, làm lại, xoá hết (kiểu con trỏ, khoá hết,
- *   ẩn hết ở lại thanh công cụ của máy tính);
+ * - hàng tiện ích: nam châm, giữ chế độ, tẩy, khoá hết, ẩn hết, hoàn tác, làm lại, xoá hết (kiểu
+ *   con trỏ ở lại thanh công cụ của máy tính). Tẩy của điện thoại là trạng thái của trang (`Terminal`),
+ *   không phải kiểu con trỏ đã lưu: tẩy bật từ máy tính không xoá hình khi chạm ở đây;
  * - tài liệu của ô chưa `ready` thì mọi nút vẽ tắt, như thanh công cụ trái.
  */
 import { For, Show, type JSX } from 'solid-js';
@@ -21,6 +22,9 @@ export function DrawingPalette(props: {
     t: TerminalT;
     /** Đã cầm công cụ: ngăn đóng để còn biểu đồ mà vẽ. */
     onPicked(): void;
+    /** Tẩy của điện thoại đang bật; nút tẩy bật tắt nó. */
+    erasing: boolean;
+    onEraser(): void;
 }): JSX.Element {
     const view = props.store.view;
     const act = props.store.actions;
@@ -129,6 +133,25 @@ export function DrawingPalette(props: {
                     icon="stayMode"
                     pressed={view.stay}
                     run={act.toggleStay}
+                />
+                <Utility
+                    label="cursor.eraser"
+                    icon="eraser"
+                    pressed={props.erasing}
+                    run={() => props.onEraser()}
+                />
+                {/* Cùng hành động với thanh công cụ trái của máy tính. */}
+                <Utility
+                    label="tool.lockAll"
+                    icon={view.allLocked ? 'lock' : 'unlock'}
+                    pressed={view.allLocked}
+                    run={act.toggleLockAll}
+                />
+                <Utility
+                    label="tool.hideAll"
+                    icon={view.allHidden ? 'eyeOff' : 'eye'}
+                    pressed={view.allHidden}
+                    run={act.toggleHideAll}
                 />
                 <Utility label="tool.undo" icon="undo" disabled={!view.canUndo} run={act.undo} />
                 <Utility label="tool.redo" icon="redo" disabled={!view.canRedo} run={act.redo} />

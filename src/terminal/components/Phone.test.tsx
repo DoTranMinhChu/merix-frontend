@@ -15,11 +15,19 @@ import { Terminal } from './Terminal';
 const mount = vi.fn();
 const destroyed: string[] = [];
 
-// Bảng công cụ nạp chậm: bật `fail` để chunk hỏng như mất mạng.
+// Bảng công cụ nạp chậm: bật `fail` thì bảng hỏng khi dựng, đi cùng đường lỗi của `LazyPanel` như
+// chunk không tải được. Hỏng lúc dựng chứ không lúc import: module đã nằm trong cache sau ca đầu,
+// nên ca hỏng không phải chạy trước mọi ca khác (chunk hỏng thật có test riêng ở `LazyPanel.test`).
 const paletteLoad = vi.hoisted(() => ({ fail: false }));
 vi.mock('./drawing/DrawingPalette', async (importOriginal) => {
-    if (paletteLoad.fail) throw new Error('chunk failed');
-    return importOriginal();
+    const real = await importOriginal<typeof import('./drawing/DrawingPalette')>();
+    return {
+        ...real,
+        DrawingPalette: (props: Parameters<typeof real.DrawingPalette>[0]) => {
+            if (paletteLoad.fail) throw new Error('chunk failed');
+            return real.DrawingPalette(props);
+        },
+    };
 });
 
 /** Ô đã gắn: báo trạng thái, hình vẽ giả và menu ngữ cảnh (engine mở nó khi nhấn giữ). */
@@ -436,11 +444,16 @@ const asyncBack = () =>
     );
 
 describe('phone drawing', () => {
-    // Chạy trước mọi ca nạp được bảng: module đã nạp xong thì import sau không hỏng nữa.
     it('a palette that fails to load closes the drawer and says so', async () => {
-        paletteLoad.fail = true;
         const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
         open();
+        // Bảng đã tải được một lần trước đó: ca này không phụ thuộc thứ tự cache module.
+        fireEvent.click(pencil());
+        await findTool();
+        fireEvent.keyDown(palette()!, { key: 'Escape' });
+        await flushBack();
+        expect(palette()).toBeNull();
+        paletteLoad.fail = true;
         fireEvent.click(pencil());
         const notices = document.querySelector<HTMLElement>('.terminal-notices')!;
         await vi.waitFor(() => expect(notices.textContent).toContain(tt('panel.loadFailed')));
@@ -469,6 +482,79 @@ describe('phone drawing', () => {
             expect(d.getByRole('button', { name: tt(key) })).toBeTruthy();
         expect(palette()!.contains(document.activeElement)).toBe(true);
         expect(history.pushState).toHaveBeenCalledWith({ merixSheet: expect.any(String) }, '');
+    });
+
+    it('lock all and hide all in the palette act like the desktop rail', async () => {
+        open();
+        await readyCell();
+        const d = cells[0]!.drawings;
+        d.edit(line('d-1'));
+        fireEvent.click(pencil());
+        await findTool();
+        const lockAll = within(palette()!).getByRole('button', { name: tt('tool.lockAll') });
+        const hideAll = within(palette()!).getByRole('button', { name: tt('tool.hideAll') });
+        expect(lockAll.getAttribute('aria-pressed')).toBe('false');
+        fireEvent.click(lockAll);
+        fireEvent.click(hideAll);
+        await vi.waitFor(() => expect(lockAll.getAttribute('aria-pressed')).toBe('true'));
+        expect(hideAll.getAttribute('aria-pressed')).toBe('true');
+        expect(d.get('d-1')).toMatchObject({ locked: true, visible: false });
+    });
+
+    it('the phone eraser deletes a tapped drawing until the chip turns it off', async () => {
+        open();
+        await readyCell();
+        const d = cells[0]!.drawings;
+        d.edit(line('d-1'));
+        d.edit(line('d-2'));
+        d.drawingAt = () => d.all().at(-1)?.id ?? null;
+        const host = document.querySelector<HTMLElement>('.chart-host')!;
+        const tap = () =>
+            fireEvent.pointerDown(host, { pointerType: 'touch', button: 0, clientX: 5 });
+        // Chưa bật tẩy: chạm là chọn, không xoá.
+        tap();
+        expect(d.all()).toHaveLength(2);
+
+        fireEvent.click(pencil());
+        fireEvent.click(await findTool());
+        fireEvent.click(pencil());
+        await findTool();
+        const eraser = within(palette()!).getByRole('button', { name: tt('cursor.eraser') });
+        expect(eraser.getAttribute('aria-pressed')).toBe('false');
+        // Bật tẩy: công cụ vẽ đặt xuống, ngăn đóng, dải "Đang tẩy" hiện và chú giải lùi xuống.
+        fireEvent.click(eraser);
+        expect(palette()).toBeNull();
+        expect(d.active()).toBeNull();
+        expect(chip()!.textContent).toContain(tt('phone.erasing'));
+        expect(document.querySelector('.chart-overlay')!.classList.contains('chip-clear')).toBe(
+            true,
+        );
+        expect(tap()).toBe(false);
+        expect(d.all().map((x) => x.id)).toEqual(['d-1']);
+        // Kiểu con trỏ đã lưu không đổi: tẩy của điện thoại không theo sang máy tính.
+        expect(JSON.parse(data.get(WORKSPACE_KEY)!).tools.cursor).not.toBe('eraser');
+
+        fireEvent.click(within(chip()!).getByRole('button', { name: tt('phone.stopErasing') }));
+        expect(chip()).toBeNull();
+        tap();
+        expect(d.all()).toHaveLength(1);
+    });
+
+    it('picking a tool turns the phone eraser off', async () => {
+        open();
+        await readyCell();
+        const eraser = async () => {
+            fireEvent.click(pencil());
+            await findTool();
+            return within(palette()!).getByRole('button', { name: tt('cursor.eraser') });
+        };
+        fireEvent.click(await eraser());
+        expect((await eraser()).getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(await findTool());
+        expect(chip()!.textContent).toContain(
+            tt('phone.drawingWith', { tool: tt('tool.trendline') }),
+        );
+        expect((await eraser()).getAttribute('aria-pressed')).toBe('false');
     });
 
     it('the palette is disabled until the chart is ready', async () => {

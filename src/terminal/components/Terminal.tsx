@@ -122,6 +122,12 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     // Ngăn bảng công cụ vẽ (nút bút) và ngăn trình duyệt chỉ báo (thẻ "Chỉ báo").
     const [palette, setPalette] = createSignal(false);
     const [indicatorsOpen, setIndicatorsOpen] = createSignal(false);
+    // Tẩy của điện thoại: bật từ bảng công cụ, chỉ sống trong trang (không như kiểu con trỏ đã lưu
+    // của máy tính, mà điện thoại không có chỗ tắt). Cầm công cụ vẽ thì thôi tẩy.
+    const [erasing, setErasing] = createSignal(false);
+    createEffect(() => {
+        if (drawing.view.tool !== null) setErasing(false);
+    });
     onCleanup(
         watchLayoutMode((next) => {
             setMode(next);
@@ -130,6 +136,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                 setMore(false);
                 setPalette(false);
                 setIndicatorsOpen(false);
+                setErasing(false);
             }
         }),
     );
@@ -174,10 +181,20 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
             setIndicatorsOpen(false);
             setPalette(true);
         },
+        erasing,
+        stopErasing: () => setErasing(false),
     };
     const closePalette = () => {
         setPalette(false);
         root()?.querySelector<HTMLElement>('.draw-fab')?.focus();
+    };
+    // Bật tẩy thì đặt công cụ xuống và đóng ngăn, để còn chạm vào hình trên biểu đồ.
+    const toggleEraser = () => {
+        const on = !erasing();
+        setErasing(on);
+        if (!on) return;
+        drawing.actions.pickTool(null);
+        closePalette();
     };
     const closeIndicators = () => {
         setIndicatorsOpen(false);
@@ -286,7 +303,13 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     onClose={closePalette}
                 >
                     <LazyPanel onFail={closePalette} notices={notices}>
-                        <DrawingPalette store={drawing} t={tt} onPicked={closePalette} />
+                        <DrawingPalette
+                            store={drawing}
+                            t={tt}
+                            onPicked={closePalette}
+                            erasing={erasing()}
+                            onEraser={toggleEraser}
+                        />
                     </LazyPanel>
                 </MoreDrawer>
                 <MoreDrawer

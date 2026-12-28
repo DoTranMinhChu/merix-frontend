@@ -25,6 +25,22 @@ describe('MenuButton', () => {
         expect(document.activeElement).toBe(button);
     });
 
+    it('Tab leaves the menu: it closes and focus goes on from the button', () => {
+        render(() => (
+            <MenuButton label="Khung" menu={() => [item('a'), item('b')]}>
+                K
+            </MenuButton>
+        ));
+        const button = screen.getByRole('button', { name: 'Khung' });
+        fireEvent.click(button);
+        const first = screen.getAllByRole('menuitem')[0]!;
+        expect(document.activeElement).toBe(first);
+        // Không chặn: Tab của trình duyệt đi tiếp từ nút, không sang mục thứ hai.
+        expect(fireEvent.keyDown(first, { key: 'Tab' })).toBe(true);
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(document.activeElement).toBe(button);
+    });
+
     it('closes on an outside pointerdown', () => {
         render(() => (
             <MenuButton label="Khung" menu={() => item('a')}>

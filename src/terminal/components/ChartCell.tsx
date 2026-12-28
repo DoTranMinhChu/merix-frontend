@@ -62,6 +62,9 @@ import { RangeBar } from './RangeBar';
 export interface PhoneDrawing {
     paletteOpen: Accessor<boolean>;
     openPalette(): void;
+    /** Tẩy của điện thoại (bật ở bảng công cụ): chạm lên hình là xoá. */
+    erasing: Accessor<boolean>;
+    stopErasing(): void;
 }
 
 export interface ChartCellProps {
@@ -148,6 +151,16 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     });
     let prev = snapshot(props.slot);
     const store = props.drawing;
+    // Bảng thuộc tính đang mở mà người dùng chọn hình khác (bấm thường, không phải thêm vào lựa
+    // chọn): bảng sang hình ấy, kẻo bảng còn sửa hình cũ trong khi thanh chọn nhanh của hình mới bị
+    // giấu sau nó. Bỏ chọn hết thì bảng giữ nguyên.
+    createEffect(() => {
+        if (!props.active || !store) return;
+        const open = store.view.propertiesId;
+        const picked = store.view.selectedIds;
+        if (open !== null && picked.length > 0 && !picked.includes(open))
+            store.actions.openProperties(picked.at(-1)!);
+    });
     // Chỗ mở bảng thuộc tính, ghi ngay lúc mở (trước khi thanh chọn nhanh ẩn nút bánh răng); bảng
     // đóng thì tiêu điểm về đó nếu còn thấy, không thì về biểu đồ.
     let opener: HTMLElement | null = null;
@@ -301,9 +314,10 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             // Sau khi công cụ đã sang ô này, trước engine.
             placingPresses = [placingPresses[1]!, c.chart.drawings().active() !== null];
             // Chỉ nút chính (chuột trái, ngón tay, bút): chuột phải mở menu ngữ cảnh, không tẩy.
-            // Bố cục điện thoại không có nút tắt tẩy: tẩy lưu từ máy tính không được xoá hình ở
-            // đây (chạm là chọn); lựa chọn đã lưu giữ nguyên cho máy tính.
-            if (props.phone || store?.view.cursor !== 'eraser' || e.button !== 0) return;
+            // Điện thoại theo tẩy của chính nó (bảng công cụ có nút bật tắt và dải "Đang tẩy"):
+            // tẩy lưu từ máy tính không xoá hình ở đây (chạm là chọn), lựa chọn đã lưu giữ nguyên.
+            const erasing = props.phone ? props.phone.erasing() : store?.view.cursor === 'eraser';
+            if (!store || !erasing || e.button !== 0) return;
             if (!host!.contains(e.target as Node)) return;
             // Chỗ bấm chứ không phải chỗ rê: ngón tay không rê (WP-03).
             const r = host!.getBoundingClientRect();
@@ -454,7 +468,9 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     // Dải "đang vẽ" (điện thoại) hay nút "Xong · Huỷ" ở đỉnh ô: chú giải lùi xuống, như BI.
     const chipShown = () =>
         finishable() ||
-        (props.phone !== undefined && props.active && (store?.view.tool ?? null) !== null);
+        (props.phone !== undefined &&
+            props.active &&
+            ((store?.view.tool ?? null) !== null || props.phone.erasing()));
 
     return (
         <section
@@ -474,8 +490,15 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             <Show
                 when={finishable()}
                 fallback={
-                    <Show when={store && props.phone && props.active}>
-                        <DrawingChip store={store!} t={tt} />
+                    <Show when={store && props.active && props.phone}>
+                        {(phone) => (
+                            <DrawingChip
+                                store={store!}
+                                t={tt}
+                                erasing={phone().erasing()}
+                                onStopErasing={() => phone().stopErasing()}
+                            />
+                        )}
                     </Show>
                 }
             >
@@ -525,6 +548,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                                         host={host!}
                                         id={id()}
                                         t={tt}
+                                        notices={props.notices}
                                         onDone={() => setEditing(null)}
                                     />
                                 )}
@@ -583,8 +607,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     </LazyPanel>
                 )}
             </Show>
-            <Show when={props.active && store?.view.measure}>
-                {(m) => <MeasureReadout measure={m()} locale={props.locale} />}
+            <Show when={props.active && store}>
+                {(s) => <MeasureReadout measure={s().view.measure} locale={props.locale} />}
             </Show>
             {/* Bấm đúp lên thanh tiêu đề (chú giải) phóng to ô, như BI; nút trong đó thì không. */}
             <div

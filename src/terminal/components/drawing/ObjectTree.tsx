@@ -1,8 +1,10 @@
 /**
  * Cây đối tượng: trang `objects` của thanh bên, luôn nạp chậm. Dựa trên broker_intelligence
  * `frontend/src/components/ObjectTree.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, không có so
- * sánh mã, thêm hàng tiêu đề nhóm, danh sách hình là `listbox` nhiều lựa chọn có phím (↑/↓,
- * Home/End, Space, Delete, F2, Alt+↑/↓), và hàng của hình không thuộc khung đang xem được đánh dấu.
+ * sánh mã, thêm hàng tiêu đề nhóm, danh sách hình là `treegrid` nhiều lựa chọn có phím (↑/↓,
+ * Home/End, Space, Delete, F2, Alt+↑/↓, ←/→ giữa hàng và các nút của nó), và hàng của hình không
+ * thuộc khung đang xem được đánh dấu. Treegrid chứ không `listbox`: `option` không được chứa nút.
+ * Hàng là `row` (thành viên nhóm ở `aria-level` 2), tên và cụm nút là hai `gridcell`.
  *
  * Chỉ báo của ô đang chọn (1d) nằm trên hình vẽ, trong một danh sách thường riêng (không chọn được):
  * mỗi dòng có ẩn hiện, cài đặt (trừ Khối lượng, như chú giải) và gỡ. Hàm gỡ và kênh cài đặt là của
@@ -154,7 +156,17 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
     };
 
     const onKey = (e: KeyboardEvent, key: string) => {
-        // Phím của nút hay ô nhập trong hàng là của chúng.
+        // ←/→ đi giữa hàng và các nút còn bấm được của nó, như ô của một treegrid.
+        if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !inRename(e)) {
+            const row = e.currentTarget as HTMLElement;
+            const stops = [row, ...row.querySelectorAll<HTMLElement>('.row-button:not(:disabled)')];
+            const at = stops.indexOf(e.target as HTMLElement);
+            if (at < 0) return;
+            stops[at + (e.key === 'ArrowRight' ? 1 : -1)]?.focus();
+            e.preventDefault();
+            return;
+        }
+        // Phím khác của nút hay ô nhập trong hàng là của chúng.
         if (e.target !== e.currentTarget) return;
         const list = keys();
         const at = list.indexOf(key);
@@ -206,31 +218,33 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
 
     const DrawingRow = (p: { id: string; d: () => Drawing; name: () => string }) => (
         <>
-            <Show
-                when={renaming() === p.id}
-                fallback={
-                    <span class="object-name" title={p.name()}>
-                        {p.name()}
-                    </span>
-                }
-            >
-                <input
-                    class="object-rename"
-                    type="text"
-                    aria-label={t('objects.renameField')}
-                    // Bắt đầu từ tên riêng; nhãn tự sinh chỉ là gợi ý (BI M-1).
-                    value={untrack(() => p.d().name ?? '')}
-                    placeholder={untrack(p.name)}
-                    onKeyDown={(e) => {
-                        if (e.key !== 'Enter' && e.key !== 'Escape') return;
-                        // Esc thuộc ô nhập: ngăn kéo của thanh bên không đóng theo.
-                        e.preventDefault();
-                        stopRename(p.id, e.key === 'Enter' ? e.currentTarget.value : null);
-                    }}
-                    onBlur={(e) => stopRename(p.id, e.currentTarget.value)}
-                />
-            </Show>
-            <span class="object-controls">
+            <span class="object-cell" role="gridcell">
+                <Show
+                    when={renaming() === p.id}
+                    fallback={
+                        <span class="object-name" title={p.name()}>
+                            {p.name()}
+                        </span>
+                    }
+                >
+                    <input
+                        class="object-rename"
+                        type="text"
+                        aria-label={t('objects.renameField')}
+                        // Bắt đầu từ tên riêng; nhãn tự sinh chỉ là gợi ý (BI M-1).
+                        value={untrack(() => p.d().name ?? '')}
+                        placeholder={untrack(p.name)}
+                        onKeyDown={(e) => {
+                            if (e.key !== 'Enter' && e.key !== 'Escape') return;
+                            // Esc thuộc ô nhập: ngăn kéo của thanh bên không đóng theo.
+                            e.preventDefault();
+                            stopRename(p.id, e.key === 'Enter' ? e.currentTarget.value : null);
+                        }}
+                        onBlur={(e) => stopRename(p.id, e.currentTarget.value)}
+                    />
+                </Show>
+            </span>
+            <span class="object-controls" role="gridcell">
                 <RowButton
                     key={p.id}
                     label={`${t('objects.lock')} ${p.name()}`}
@@ -382,7 +396,7 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
             >
                 <ul
                     class="object-rows"
-                    role="listbox"
+                    role="treegrid"
                     aria-multiselectable="true"
                     aria-label={t('objects.title')}
                 >
@@ -417,7 +431,10 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                         'is-elsewhere': elsewhere(),
                                         'is-hidden': d()?.visible === false,
                                     }}
-                                    role="option"
+                                    role="row"
+                                    aria-level={
+                                        group === null && d()?.groupId !== undefined ? 2 : 1
+                                    }
                                     data-id={key}
                                     tabIndex={tabbable() === key ? 0 : -1}
                                     // Tên của hàng chỉ là tên hình, không gộp nhãn của các nút.
@@ -452,8 +469,10 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                     >
                                         {(g) => (
                                             <>
-                                                <span class="object-name">{name()}</span>
-                                                <span class="object-controls">
+                                                <span class="object-cell" role="gridcell">
+                                                    <span class="object-name">{name()}</span>
+                                                </span>
+                                                <span class="object-controls" role="gridcell">
                                                     <RowButton
                                                         key={key}
                                                         label={t('menu.ungroup')}

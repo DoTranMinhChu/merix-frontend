@@ -445,7 +445,11 @@ export const vi = {
     'indicator.input.valueArea': 'Vùng giá trị (%)',
     'drawing.close': 'Đóng bảng thuộc tính',
     'style.hex': 'Mã màu (hex)',
+    'style.hexInvalid': 'Mã màu phải có dạng #RGB hoặc #RRGGBB, ví dụ #60A5FA',
     'drawing.tooLarge': 'Chưa lưu được hình vẽ: hình vẽ của mã này vượt quá 1 MB',
+    'drawing.textNotSaved': 'Chưa lưu được chữ của ghi chú: hình đang khoá hoặc đang tải lại',
+    'phone.erasing': 'Đang tẩy: chạm vào hình để xoá',
+    'phone.stopErasing': 'Thôi tẩy',
     // Tên tám màu của `drawings/palette.ts` (BI không có khoá này): trình đọc màn hình đọc tên.
     'colour.blue': 'Xanh dương',
     'colour.green': 'Xanh lá',

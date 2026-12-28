@@ -98,9 +98,10 @@ function setup(
     return { drawings, store, setState, setTimeframe, hide: () => setShown(false) };
 }
 
-const options = () => screen.getAllByRole('option');
+// Hàng của treegrid hình vẽ (danh sách chỉ báo là `list`, không có `row`).
+const options = () => screen.getAllByRole('row');
 // Tên chính xác: tên của hàng không được gộp nhãn các nút trong hàng.
-const option = (name: string) => screen.getByRole('option', { name });
+const option = (name: string) => screen.getByRole('row', { name });
 const ids = () => options().map((o) => o.dataset.id);
 const selected = () => options().filter((o) => o.getAttribute('aria-selected') === 'true');
 
@@ -134,7 +135,7 @@ describe('ObjectTree indicators', () => {
         setup([shape('a')], 'ready', indicators);
         await settle();
         const list = indicatorList();
-        const listbox = screen.getByRole('listbox');
+        const listbox = screen.getByRole('treegrid');
         expect(list.compareDocumentPosition(listbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
             Node.DOCUMENT_POSITION_FOLLOWING,
         );
@@ -187,17 +188,17 @@ describe('ObjectTree indicators', () => {
         expect(document.activeElement).toBe(option(drawingLabel(shape('a'), 'vi')));
     });
 
-    it('the drawing listbox holds no indicator rows', async () => {
+    it('the drawing grid holds no indicator rows', async () => {
         const { indicators } = withIndicators();
         setup([shape('a')], 'ready', indicators);
         await settle();
         expect(ids()).toEqual(['a']);
-        expect(within(screen.getByRole('listbox')).queryByText('SMA 20')).toBeNull();
+        expect(within(screen.getByRole('treegrid')).queryByText('SMA 20')).toBeNull();
         // Không có hình: chỉ báo vẫn được liệt kê.
         cleanup();
         setup([], 'ready', withIndicators().indicators);
         await settle();
-        expect(screen.queryByRole('listbox')).toBeNull();
+        expect(screen.queryByRole('treegrid')).toBeNull();
         expect(within(indicatorList()).getAllByRole('listitem')).toHaveLength(2);
     });
 
@@ -216,7 +217,7 @@ describe('ObjectTree', () => {
         const b = shape('b');
         setup([a, b]);
         await settle();
-        const list = screen.getByRole('listbox', { name: t('objects.title') });
+        const list = screen.getByRole('treegrid', { name: t('objects.title') });
         expect(list.getAttribute('aria-multiselectable')).toBe('true');
         expect(ids()).toEqual(['b', 'a']);
         expect(options()[0]!.textContent).toContain(drawingLabel(b, 'vi'));
@@ -228,7 +229,7 @@ describe('ObjectTree', () => {
     it('shows the empty text with no drawings', async () => {
         setup([]);
         await settle();
-        expect(screen.queryByRole('option')).toBeNull();
+        expect(screen.queryByRole('row')).toBeNull();
         expect(screen.getByText(t('objects.empty'))).toBeTruthy();
     });
 
@@ -412,6 +413,33 @@ describe('ObjectTree', () => {
         // ↑/↓ không Alt chỉ dời tiêu điểm.
         fireEvent.keyDown(a, { key: 'ArrowUp' });
         expect((document.activeElement as HTMLElement).dataset.id).toBe('b');
+    });
+
+    it('rows are treegrid rows with no button inside an option, and ←/→ reach the buttons', async () => {
+        setup([
+            shape('a', { groupId: 'g1', locked: true }),
+            shape('b', { groupId: 'g1' }),
+            shape('c'),
+        ]);
+        await settle();
+        expect(screen.queryByRole('option')).toBeNull();
+        expect(options().map((o) => o.getAttribute('aria-level'))).toEqual(['1', '1', '2', '2']);
+        for (const row of options())
+            expect(within(row).getAllByRole('gridcell').length).toBeGreaterThanOrEqual(2);
+        // Hàng khoá: nút xoá tắt, ← → bỏ qua nó.
+        const row = options().find((o) => o.dataset.id === 'a')!;
+        row.focus();
+        fireEvent.keyDown(row, { key: 'ArrowRight' });
+        const lock = within(row).getByRole('button', { name: new RegExp(t('objects.lock')) });
+        expect(document.activeElement).toBe(lock);
+        fireEvent.keyDown(lock, { key: 'ArrowRight' });
+        const hide = within(row).getByRole('button', { name: new RegExp(t('objects.hide')) });
+        expect(document.activeElement).toBe(hide);
+        fireEvent.keyDown(hide, { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(hide);
+        fireEvent.keyDown(hide, { key: 'ArrowLeft' });
+        fireEvent.keyDown(lock, { key: 'ArrowLeft' });
+        expect(document.activeElement).toBe(row);
     });
 
     it('lock and hide buttons report aria-pressed', async () => {

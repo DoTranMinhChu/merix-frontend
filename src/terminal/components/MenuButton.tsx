@@ -116,6 +116,9 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
     });
 
     const onMenuKey = (event: KeyboardEvent): void => {
+        // Như menu của APG: Tab rời menu (đóng nó) chứ không đi qua từng mục; tiêu điểm về nút rồi
+        // Tab của trình duyệt đi tiếp từ đó.
+        if (event.key === 'Tab') return pickClose();
         const list = items();
         if (list.length === 0) return;
         const at = list.indexOf(document.activeElement as HTMLElement);

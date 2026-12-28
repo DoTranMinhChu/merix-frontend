@@ -7,7 +7,7 @@
  * Custom ratios can be added beyond the defaults, and switching a level off
  * keeps its value rather than deleting it.
  */
-import { For, Index, Show, type JSX } from 'solid-js';
+import { createEffect, For, Index, on, Show, type JSX } from 'solid-js';
 import { levelsFor, type Drawing, type FibLevel } from '@merix/chart';
 import type { Locale } from '@core/i18n';
 import { colourName, PALETTE } from '../../drawings/palette';
@@ -41,6 +41,29 @@ export function FibLevels(props: FibLevelsProps): JSX.Element {
         while (levels().some((level) => level.ratio === candidate)) candidate += 0.001;
         return Math.round(candidate * 1000) / 1000;
     };
+    // Sửa tỉ lệ thì bộ mức xếp lại theo tỉ lệ, nhưng hàng giữ theo vị trí: tiêu điểm đang ở hàng cũ
+    // (ô tỉ lệ khi Enter, ô nhãn khi Tab) theo mức vừa sửa sang hàng mới, đúng ô tương ứng.
+    let list: HTMLUListElement | undefined;
+    let moved: { ratio: number; from: number } | null = null;
+    createEffect(
+        on(
+            levels,
+            (now) => {
+                const edit = moved;
+                moved = null;
+                if (!edit || !list) return;
+                const to = now.findIndex((level) => level.ratio === edit.ratio);
+                const old = list.children[edit.from];
+                const active = document.activeElement as HTMLElement | null;
+                if (to < 0 || to === edit.from || !old || !active || !old.contains(active)) return;
+                const controls = (row: Element) => [
+                    ...row.querySelectorAll<HTMLElement>('button, input'),
+                ];
+                controls(list.children[to]!)[controls(old).indexOf(active)]?.focus();
+            },
+            { defer: true },
+        ),
+    );
     const num = (value: number) => formatNumber(value, props.locale);
     const price = (ratio: number) => {
         const [a, b] = props.drawing.anchors;
@@ -77,11 +100,11 @@ export function FibLevels(props: FibLevelsProps): JSX.Element {
                     {t('fib.reset')}
                 </button>
             </div>
-            <ul class="fib-level-rows">
+            <ul class="fib-level-rows" ref={(el) => (list = el)}>
                 {/* Hàng theo vị trí: sửa một mức thay đối tượng của nó, `For` sẽ dựng lại hàng và
                     tiêu điểm rơi xuống `body` (Esc của bảng hết tác dụng). */}
                 <Index each={levels()}>
-                    {(level) => (
+                    {(level, index) => (
                         <li class="fib-level">
                             <button
                                 type="button"
@@ -104,8 +127,9 @@ export function FibLevels(props: FibLevelsProps): JSX.Element {
                                 onChange={(e) => {
                                     const raw = e.currentTarget.value;
                                     const next = Number(raw);
-                                    if (raw !== '' && Number.isFinite(next))
-                                        patch(level().ratio, { ratio: next });
+                                    if (raw === '' || !Number.isFinite(next)) return;
+                                    moved = { ratio: next, from: index };
+                                    patch(level().ratio, { ratio: next });
                                 }}
                             />
                             <span class="fib-price">{price(level().ratio)}</span>
