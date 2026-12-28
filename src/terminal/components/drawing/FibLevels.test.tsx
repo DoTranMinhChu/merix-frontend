@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
 import type { Drawing, FibLevel } from '@merix/chart';
-import { en, terminalT } from '../../i18n';
+import { terminalT } from '../../i18n';
+import { en } from '../../i18n/en';
 import { FibLevels } from './FibLevels';
 
 const FIB: Drawing = {

@@ -37,7 +37,6 @@ import {
     type CellStatus,
     type ChartCell as Cell,
 } from '../chartCell';
-import { shortfallNotice } from '../data/navigation';
 import { bindCellDrawings } from '../drawings/bind';
 import type { DrawingDocs } from '../drawings/docs';
 import { drawingId, groupId } from '../drawings/ids';
@@ -58,12 +57,10 @@ import {
     type SyncState,
 } from '../workspace/storage';
 import { browserStorage } from '../workspace/watchlists';
-import { ContextMenu } from './drawing/ContextMenu';
 import { DonePill } from './drawing/DonePill';
 import { DrawingChip } from './drawing/DrawingChip';
 import { MeasureReadout } from './drawing/MeasureReadout';
-import { NoteEditor, watchTextEdits } from './drawing/NoteEditor';
-import { SelectionToolbar } from './drawing/SelectionToolbar';
+import { watchTextEdits } from './drawing/textEdits';
 import { Icon } from './icons';
 import { LazyPanel, LazyReplayController } from './LazyPanel';
 import type { ReplayAsk } from './replay/ReplayController';
@@ -150,6 +147,19 @@ const GoToDate = lazy(() => import('./GoToDate').then((m) => ({ default: m.GoToD
 const loadChartTypes = () => import('../data/chartTypes');
 // So sánh mã cũng vậy: nạp lần đầu ô có mã so sánh.
 const loadCompare = () => import('../data/compare');
+// Menu chuột phải và thanh chọn nhanh chỉ hiện sau một thao tác: chunk tải ngay khi ô gắn xong, sau
+// khung đầu tiên, không nằm trong phần nạp ngay.
+const ContextMenu = lazy(() =>
+    import('./drawing/ContextMenu').then((m) => ({ default: m.ContextMenu })),
+);
+const SelectionToolbar = lazy(() =>
+    import('./drawing/SelectionToolbar').then((m) => ({ default: m.SelectionToolbar })),
+);
+// Ô sửa chữ nạp sẵn ngay khi ô gắn xong (`preload`): lần mở đầu dựng đồng bộ, phím gõ ngay sau nhấn
+// đúp không rơi vào phím tắt của biểu đồ.
+const NoteEditor = lazy(() =>
+    import('./drawing/NoteEditor').then((m) => ({ default: m.NoteEditor })),
+);
 
 const KEYS = ['symbol', 'timeframe', 'seriesType', 'range', 'chartType', 'realPrices'] as const;
 /** Trường lồng nhau: so bằng JSON. */
@@ -392,6 +402,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                       store!.actions.openProperties(id),
               )
             : undefined;
+        // Tải hỏng thì lần mở đầu tải lại, `LazyPanel` báo lỗi nếu vẫn hỏng.
+        if (offText) NoteEditor.preload().catch(() => {});
         setMounted(c);
         props.cells?.set(props.index, c);
 
@@ -599,6 +611,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         const clicks = rangeClicks;
         const result = await cell!.goTo(time);
         if (rangeClicks === clicks) setOffPreset(true);
+        // Chỉ hộp "Tới ngày" gọi tới đây, và hộp đã nạp `navigation.ts`: import không tải gì thêm.
+        const { shortfallNotice } = await import('../data/navigation');
         const notice = shortfallNotice(result, props.locale);
         if (notice) props.notices?.push(notice.key, notice.params);
         return result;
@@ -703,41 +717,45 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 {(c) => (
                     <>
                         <Show when={props.active}>
-                            <Show
-                                when={editing()}
-                                fallback={
-                                    <SelectionToolbar
-                                        store={store!}
-                                        cell={c()}
-                                        host={host!}
-                                        t={tt}
-                                        locale={props.locale}
-                                    />
-                                }
-                            >
-                                {(id) => (
-                                    <NoteEditor
-                                        store={store!}
-                                        cell={c()}
-                                        host={host!}
-                                        id={id()}
-                                        t={tt}
-                                        notices={props.notices}
-                                        onDone={() => setEditing(null)}
-                                    />
-                                )}
-                            </Show>
+                            <LazyPanel onFail={() => setEditing(null)} notices={props.notices}>
+                                <Show
+                                    when={editing()}
+                                    fallback={
+                                        <SelectionToolbar
+                                            store={store!}
+                                            cell={c()}
+                                            host={host!}
+                                            t={tt}
+                                            locale={props.locale}
+                                        />
+                                    }
+                                >
+                                    {(id) => (
+                                        <NoteEditor
+                                            store={store!}
+                                            cell={c()}
+                                            host={host!}
+                                            id={id()}
+                                            t={tt}
+                                            notices={props.notices}
+                                            onDone={() => setEditing(null)}
+                                        />
+                                    )}
+                                </Show>
+                            </LazyPanel>
                         </Show>
-                        <ContextMenu
-                            store={store!}
-                            slot={props.index}
-                            cell={c()}
-                            host={host!}
-                            t={tt}
-                            volume={volume}
-                            startReplay={askReplay}
-                            replayReady={ready() !== null}
-                        />
+                        <LazyPanel onFail={() => {}} notices={props.notices}>
+                            <ContextMenu
+                                store={store!}
+                                slot={props.index}
+                                cell={c()}
+                                host={host!}
+                                t={tt}
+                                volume={volume}
+                                startReplay={askReplay}
+                                replayReady={ready() !== null}
+                            />
+                        </LazyPanel>
                     </>
                 )}
             </Show>

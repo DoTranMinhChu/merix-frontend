@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import type { Bar } from '@merix/chart';
 import { compile, run, type RunOutcome } from '@merix/formula';
 import { aggregateBars, sessionTime } from '@merix/market';
-import { en, vi } from '../i18n';
+import { vi } from '../i18n';
+import { en } from '../i18n/en';
 import { BUILTINS, builtinById, type BuiltinId } from './registry';
 
 /**

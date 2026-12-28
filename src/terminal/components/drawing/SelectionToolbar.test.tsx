@@ -11,7 +11,8 @@ import { createNotices } from '../../state/notices';
 import { shortcutFor } from '../../shortcuts/registry';
 import { createWorkspaceStore } from '../../state/workspace';
 import { DEFAULT_WORKSPACE } from '../../workspace/storage';
-import { NoteEditor, watchTextEdits } from './NoteEditor';
+import { NoteEditor } from './NoteEditor';
+import { watchTextEdits } from './textEdits';
 import { SelectionToolbar } from './SelectionToolbar';
 
 const t = terminalT('vi');

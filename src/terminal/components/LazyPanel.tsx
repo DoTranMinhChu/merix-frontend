@@ -34,6 +34,8 @@ export function LazyPanel(props: {
     /** Đưa giao diện về chỗ không cần bảng này (đóng bảng, về trang khác). */
     onFail(): void;
     notices?: Pick<NoticeStore, 'push'>;
+    /** Hiện trong lúc chunk đang tải (ô giữ chỗ cùng cỡ); mặc định không hiện gì. */
+    fallback?: JSX.Element;
     children: JSX.Element;
 }): JSX.Element {
     return (
@@ -49,7 +51,7 @@ export function LazyPanel(props: {
                 return null;
             }}
         >
-            <Suspense>{props.children}</Suspense>
+            <Suspense fallback={props.fallback}>{props.children}</Suspense>
         </ErrorBoundary>
     );
 }

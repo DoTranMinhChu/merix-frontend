@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { DRAWING_KINDS, type Drawing } from '@merix/chart';
-import { en, terminalT, vi, type TerminalKey } from '../i18n';
+import { terminalT, vi, type TerminalKey } from '../i18n';
+import { en } from '../i18n/en';
 import { drawingName } from './names';
 import { drawingLabel } from './label';
 

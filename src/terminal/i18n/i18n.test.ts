@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { localePath } from '../../core/i18n';
 import { DIACRITIC, hardcodedLines } from '../../core/i18n/hardcoded';
 import { colourName, PALETTE } from '../drawings/palette';
-import { en, terminalT, vi, type TerminalKey } from './index';
+import { en } from './en';
+import { terminalT, vi, type TerminalKey } from './index';
 import { formatNumber } from './numbers';
 
 const TERMINAL = new URL('../', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');

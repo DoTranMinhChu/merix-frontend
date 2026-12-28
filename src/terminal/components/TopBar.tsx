@@ -12,6 +12,7 @@ import {
     createResource,
     createSignal,
     For,
+    lazy,
     onCleanup,
     Show,
     type JSX,
@@ -33,11 +34,11 @@ import {
     type ChartDataType,
     type TerminalWorkspace,
 } from '../workspace/storage';
-import { ChartTemplateMenu } from './ChartTemplateMenu';
 import { ChartTypeFields } from './ChartTypeFields';
 import { Icon, type IconName } from './icons';
 import { formatTimeframe, IntervalEntry } from './IntervalEntry';
 import { LayoutPicker } from './LayoutPicker';
+import { LazyPanel } from './LazyPanel';
 import { MenuButton, MenuSeparator } from './MenuButton';
 import { SlotSwitcher } from './SlotSwitcher';
 import { SymbolSearch } from './SymbolSearch';
@@ -80,6 +81,11 @@ interface ToolProps {
     locale: Locale;
     labelled?: boolean;
 }
+
+// Nút "Mẫu biểu đồ" và kho mẫu: chunk riêng, tải ngay sau khung đầu (ngân sách tải của `/chart`).
+const ChartTemplateMenu = lazy(() =>
+    import('./ChartTemplateMenu').then((m) => ({ default: m.ChartTemplateMenu })),
+);
 
 const MARGIN = 8;
 const POPOVER_WIDTH = 420;
@@ -517,12 +523,19 @@ export function TopBar(props: TopBarProps): JSX.Element {
 
                 <Show when={props.templates}>
                     {(templates) => (
-                        <ChartTemplateMenu
-                            ws={props.ws}
-                            actions={props.actions}
-                            locale={props.locale}
-                            {...templates()}
-                        />
+                        // Ô giữ chỗ cùng cỡ nút: thanh trên không xê dịch khi nút tới.
+                        <LazyPanel
+                            onFail={() => {}}
+                            notices={templates().notices}
+                            fallback={<span class="tb-button" aria-hidden="true" />}
+                        >
+                            <ChartTemplateMenu
+                                ws={props.ws}
+                                actions={props.actions}
+                                locale={props.locale}
+                                {...templates()}
+                            />
+                        </LazyPanel>
                     )}
                 </Show>
 

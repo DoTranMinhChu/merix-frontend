@@ -5,7 +5,8 @@
  * đây mọi trường hợp của `drawings/keys.test.ts` cũ.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { en, vi as viCatalog } from '../i18n';
+import { vi as viCatalog } from '../i18n';
+import { en } from '../i18n/en';
 import { SHORTCUTS, shortcutFor, shortcutLabel, type ShortcutId } from './registry';
 
 afterEach(() => {

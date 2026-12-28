@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { en } from '../i18n';
+import { en } from '../i18n/en';
 import type { ShortcutOverrides } from '../shortcuts/overrides';
 import { SHORTCUTS, type ShortcutId } from '../shortcuts/registry';
 import { ShortcutHelp } from './ShortcutHelp';
