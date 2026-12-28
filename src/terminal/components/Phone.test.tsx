@@ -432,6 +432,8 @@ async function readyCell() {
         priceBasis: null,
     });
     await vi.waitFor(() => expect(cell.drawings.interactive()).toBe(true));
+    // Ô nạp sẵn chunk menu ngữ cảnh khi gắn: chờ nó xong để menu dựng đồng bộ như trên máy thật.
+    await import('./drawing/ContextMenu');
 }
 
 const pencil = () => screen.getByRole('button', { name: tt('toolbar.drawing') });

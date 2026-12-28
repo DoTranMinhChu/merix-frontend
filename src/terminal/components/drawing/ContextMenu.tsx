@@ -13,7 +13,7 @@
  */
 import { createEffect, createSignal, For, onCleanup, Show, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import type { DrawingPatch } from '@merix/chart';
+import type { ContextMenuEvent, DrawingPatch } from '@merix/chart';
 import type { ChartCell } from '../../chartCell';
 import type { TerminalKey, TerminalT } from '../../i18n';
 import type { DrawingStore } from '../../state/drawing';
@@ -44,6 +44,13 @@ export interface ContextMenuProps {
     startReplay?(index: number): void;
     /** Ô có nến để phát lại; không thì mục "Phát lại từ đây" tắt. */
     replayReady?: boolean;
+    /**
+     * Lần bấm phải lên vùng vẽ mà menu này mở cho. Ô nghe engine và dựng một menu mới cho mỗi lần
+     * bấm (chunk menu nạp chậm, có thể tới sau lần bấm).
+     */
+    request: ContextMenuEvent;
+    /** Menu đã đóng: ô gỡ nó. */
+    onClose(): void;
 }
 
 export function ContextMenu(props: ContextMenuProps): JSX.Element {
@@ -125,26 +132,26 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
         ];
     };
 
-    onCleanup(
-        props.cell.chart.subscribeContextMenu((e) => {
-            if (e.region !== 'plot') return;
-            // Các menu khác (và menu này nếu đang mở) đóng trước.
-            document.dispatchEvent(new CustomEvent(OPEN_EVENT));
-            const id = e.drawingId;
-            const r = props.host.getBoundingClientRect();
-            setAt({
-                x: r.left + e.x,
-                y: r.top + e.y,
-                sections:
-                    id !== null && props.cell.chart.drawings().get(id)
-                        ? drawingItems(id)
-                        : emptyItems(r.left + e.x),
-            });
-        }),
-    );
+    // Mở ngay khi dựng. Các menu khác (và menu trước của ô này) đóng trước.
+    document.dispatchEvent(new CustomEvent(OPEN_EVENT));
+    {
+        const e = props.request;
+        const id = e.drawingId;
+        const r = props.host.getBoundingClientRect();
+        setAt({
+            x: r.left + e.x,
+            y: r.top + e.y,
+            // Hình có thể đã mất trong lúc chunk menu đang tới: menu của vùng trống.
+            sections:
+                id !== null && props.cell.chart.drawings().get(id)
+                    ? drawingItems(id)
+                    : emptyItems(r.left + e.x),
+        });
+    }
 
     const close = (): void => {
         setAt(null);
+        props.onClose();
     };
     /** Esc hay chọn mục: tiêu điểm đang trong menu sắp bị gỡ, trả về khung biểu đồ của ô. */
     const closeToChart = (): void => {

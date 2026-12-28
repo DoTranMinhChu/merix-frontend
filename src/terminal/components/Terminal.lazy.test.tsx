@@ -4,12 +4,12 @@
  *
  * Tách khỏi `Terminal.test` vì các ca này đọc trạng thái cấp module: sổ module của Vitest và
  * `lazy()` của `ChartCell` nhớ chunk đã tải. Mỗi file test có sổ module riêng; trong file này mỗi ca
- * chạm một chunk khác nhau (bảng thuộc tính, trình duyệt chỉ báo), nên chạy theo thứ tự nào cũng
- * được (`--sequence.shuffle`).
+ * chạm một chunk khác nhau (bảng thuộc tính, trình duyệt chỉ báo, menu chuột phải, ô sửa chữ), nên
+ * chạy theo thứ tự nào cũng được (`--sequence.shuffle`).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
-import type { Drawing } from '@merix/chart';
+import type { ContextMenuEvent, Drawing } from '@merix/chart';
 import type { CellStatus } from '../chartCell';
 import type { FakeDrawings } from '../drawings/fakeDrawings';
 import { WORKSPACE_KEY } from '../workspace/storage';
@@ -20,8 +20,42 @@ interface FakeCell {
     status(s: CellStatus): void;
     drawings: FakeDrawings;
     host: HTMLElement;
+    /** Người nghe menu ngữ cảnh của engine (bấm phải, nhấn giữ). */
+    menu: ((e: ContextMenuEvent) => void) | null;
 }
 const cells: FakeCell[] = [];
+
+/** Một cổng chặn lần nạp chunk tới khi ca test mở. */
+function gate() {
+    let open!: () => void;
+    const shut = new Promise<void>((resolve) => (open = resolve));
+    return { shut, open };
+}
+
+// Menu chuột phải và ô sửa chữ: chunk hỏng (mặc định, để ca khác không để module trong cache) hay bị
+// chặn ở cổng. Ô nạp trước cả hai khi gắn; lần nạp trước hỏng thì không báo gì.
+const menuLoads = vi.hoisted(() => ({
+    count: 0,
+    fail: true,
+    wait: null as Promise<void> | null,
+}));
+vi.mock('./drawing/ContextMenu', async (importOriginal) => {
+    menuLoads.count++;
+    if (menuLoads.wait) await menuLoads.wait;
+    if (menuLoads.fail) throw new Error('chunk failed');
+    return importOriginal();
+});
+const noteLoads = vi.hoisted(() => ({
+    count: 0,
+    fail: true,
+    wait: null as Promise<void> | null,
+}));
+vi.mock('./drawing/NoteEditor', async (importOriginal) => {
+    noteLoads.count++;
+    if (noteLoads.wait) await noteLoads.wait;
+    if (noteLoads.fail) throw new Error('chunk failed');
+    return importOriginal();
+});
 
 // Đếm số lần module bảng thuộc tính được nạp: nó phải nằm ngoài lần tải đầu của trang. `fail` giả
 // chunk không tải được; module hỏng không vào cache, nên lần mở sau nạp lại thật.
@@ -50,6 +84,7 @@ vi.mock('../chartCell', async () => {
                 status: (s) => listeners.forEach((cb) => cb(s)),
                 drawings,
                 host: el,
+                menu: null,
             };
             cells.push(cell);
             const off = () => () => {};
@@ -61,7 +96,10 @@ vi.mock('../chartCell', async () => {
                     drawings: () => drawings,
                     setCrosshairStyle() {},
                     subscribeMeasure: () => () => {},
-                    subscribeContextMenu: () => () => {},
+                    subscribeContextMenu: (fn: (e: ContextMenuEvent) => void) => {
+                        cell.menu = fn;
+                        return () => (cell.menu = null);
+                    },
                 },
                 setState: async () => {},
                 destroy() {},
@@ -237,5 +275,94 @@ describe('Terminal lazy panels', () => {
         fireEvent.keyDown(within(dialog).getByRole('combobox'), { key: 'Escape' });
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(document.activeElement).toBe(opener);
+    });
+
+    it('a right-click while the menu chunk loads opens the menu when it arrives; a failed chunk retries', async () => {
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell();
+        const cell = cells[0]!;
+        const notices = document.querySelector<HTMLElement>('.terminal-notices')!;
+        const failed = () =>
+            notices.textContent!.split('Không tải được bảng này, thử lại sau').length - 1;
+        // Lần nạp trước lúc gắn hỏng thì im lặng.
+        await vi.waitFor(() => expect(menuLoads.count).toBeGreaterThan(0));
+        expect(failed()).toBe(0);
+
+        // Chunk hỏng: một thông báo, không có menu.
+        const before = menuLoads.count;
+        cell.menu!({ x: 40, y: 60, drawingId: null, region: 'plot' });
+        await vi.waitFor(() => expect(failed()).toBe(1));
+        expect(menuLoads.count).toBe(before + 1);
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(logged).toHaveBeenCalled();
+
+        // Lần bấm sau tải lại; chunk còn đang tới thì lần bấm được giữ, menu mở khi chunk tới.
+        menuLoads.fail = false;
+        const arrive = gate();
+        menuLoads.wait = arrive.shut;
+        cell.menu!({ x: 40, y: 60, drawingId: null, region: 'plot' });
+        await vi.waitFor(() => expect(menuLoads.count).toBe(before + 2));
+        expect(screen.queryByRole('menu')).toBeNull();
+        arrive.open();
+        const menu = await screen.findByRole('menu', {}, { timeout: 5000 });
+        expect(document.activeElement).toBe(within(menu).getAllByRole('menuitem')[0]);
+        expect(failed()).toBe(1);
+
+        // Trục giá không có menu này.
+        fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+        cell.menu!({ x: 40, y: 60, drawingId: null, region: 'priceAxis' });
+        await Promise.resolve();
+        expect(screen.queryByRole('menu')).toBeNull();
+        menuLoads.wait = null;
+    });
+
+    it('a failed note editor chunk notices once and the next double-click retries; keys wait while it loads', async () => {
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell();
+        const cell = cells[0]!;
+        const d = cell.drawings;
+        d.edit({ ...line('n-1'), kind: 'note', text: 'cũ' } as Drawing);
+        d.drawingAt = () => 'n-1';
+        d.points = () => [{ x: 10, y: 10 }];
+        const notices = document.querySelector<HTMLElement>('.terminal-notices')!;
+        const failed = () =>
+            notices.textContent!.split('Không tải được bảng này, thử lại sau').length - 1;
+        await vi.waitFor(() => expect(noteLoads.count).toBeGreaterThan(0));
+        expect(failed()).toBe(0);
+
+        // Chunk hỏng: một thông báo, không có ô sửa.
+        const before = noteLoads.count;
+        fireEvent.dblClick(cell.host);
+        await vi.waitFor(() => expect(failed()).toBe(1));
+        expect(noteLoads.count).toBe(before + 1);
+        expect(screen.queryByRole('textbox')).toBeNull();
+        expect(logged).toHaveBeenCalled();
+
+        // Nhấn đúp lần sau tải lại. Trong lúc chunk đang tới, phím gõ không tới biểu đồ (Delete
+        // không xoá hình, `?` không mở hộp phím tắt).
+        noteLoads.fail = false;
+        const arrive = gate();
+        noteLoads.wait = arrive.shut;
+        fireEvent.dblClick(cell.host);
+        await vi.waitFor(() => expect(noteLoads.count).toBe(before + 2));
+        const reached = vi.fn();
+        cell.host.addEventListener('keydown', reached);
+        cell.host.focus();
+        fireEvent.keyDown(cell.host, { key: 'Delete' });
+        fireEvent.keyDown(cell.host, { key: '?', code: 'Slash', shiftKey: true });
+        expect(reached).not.toHaveBeenCalled();
+        await Promise.resolve();
+        expect(screen.queryByRole('dialog')).toBeNull();
+
+        arrive.open();
+        const box = await screen.findByRole('textbox', {}, { timeout: 5000 });
+        expect(document.activeElement).toBe(box);
+        expect(failed()).toBe(1);
+        // Ô sửa đã tới: phím trong ô đi như thường.
+        fireEvent.keyDown(box, { key: 'Escape' });
+        expect(screen.queryByRole('textbox')).toBeNull();
+        noteLoads.wait = null;
     });
 });

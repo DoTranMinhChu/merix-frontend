@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import { createSignal } from 'solid-js';
+import { createSignal, onCleanup, Show } from 'solid-js';
 import type { ContextMenuEvent, Drawing } from '@merix/chart';
 import type { ChartCell } from '../../chartCell';
 import type { CellDrawings, CellDrawingState } from '../../drawings/bind';
@@ -11,7 +11,7 @@ import { createDrawingStore } from '../../state/drawing';
 import { createNotices } from '../../state/notices';
 import { createWorkspaceStore } from '../../state/workspace';
 import { DEFAULT_WORKSPACE } from '../../workspace/storage';
-import { ContextMenu } from './ContextMenu';
+import { ContextMenu, type ContextMenuProps } from './ContextMenu';
 
 const t = terminalT('vi');
 const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
@@ -102,16 +102,9 @@ function setup(
         if (b) store.register(1, b.cell, b.binding);
         return (
             <>
-                <ContextMenu
-                    store={store}
-                    slot={0}
-                    cell={a.cell}
-                    host={a.host}
-                    t={t}
-                    volume={volume}
-                />
+                <Menu store={store} slot={0} cell={a.cell} host={a.host} t={t} volume={volume} />
                 {b && (
-                    <ContextMenu
+                    <Menu
                         store={store}
                         slot={1}
                         cell={b.cell}
@@ -124,6 +117,21 @@ function setup(
         );
     });
     return { store, volume, ...a, b };
+}
+
+/** Như `ChartCell`: nghe engine, mỗi lần bấm phải lên vùng vẽ dựng một menu mới. */
+function Menu(props: Omit<ContextMenuProps, 'request' | 'onClose'>) {
+    const [ask, setAsk] = createSignal<ContextMenuEvent | null>(null);
+    onCleanup(
+        props.cell.chart.subscribeContextMenu((e) => {
+            if (e.region === 'plot') setAsk(e);
+        }),
+    );
+    return (
+        <Show when={ask()} keyed>
+            {(request) => <ContextMenu {...props} request={request} onClose={() => setAsk(null)} />}
+        </Show>
+    );
 }
 
 const items = () => screen.queryAllByRole('menuitem').map((el) => el.textContent);

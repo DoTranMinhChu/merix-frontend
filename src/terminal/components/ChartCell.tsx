@@ -27,7 +27,7 @@ import {
     Show,
     type JSX,
 } from 'solid-js';
-import { isStrokeKind, isVariableAnchorKind, type Rect } from '@merix/chart';
+import { isStrokeKind, isVariableAnchorKind, type ContextMenuEvent, type Rect } from '@merix/chart';
 import { useTranslations, type Locale } from '@core/i18n';
 import { statusText } from '../assetChart';
 import {
@@ -147,16 +147,15 @@ const GoToDate = lazy(() => import('./GoToDate').then((m) => ({ default: m.GoToD
 const loadChartTypes = () => import('../data/chartTypes');
 // So sánh mã cũng vậy: nạp lần đầu ô có mã so sánh.
 const loadCompare = () => import('../data/compare');
-// Menu chuột phải và thanh chọn nhanh chỉ hiện sau một thao tác: chunk tải ngay khi ô gắn xong, sau
-// khung đầu tiên, không nằm trong phần nạp ngay.
+// Menu chuột phải, thanh chọn nhanh và ô sửa chữ chỉ hiện sau một thao tác: chunk riêng, ngoài phần
+// nạp ngay. Menu và ô sửa nạp sẵn khi ô gắn xong (`preload`) nên thường dựng đồng bộ; chunk chưa tới
+// thì lần bấm được giữ (menu) hay phím gõ bị chặn (ô sửa) tới khi nó tới.
 const ContextMenu = lazy(() =>
     import('./drawing/ContextMenu').then((m) => ({ default: m.ContextMenu })),
 );
 const SelectionToolbar = lazy(() =>
     import('./drawing/SelectionToolbar').then((m) => ({ default: m.SelectionToolbar })),
 );
-// Ô sửa chữ nạp sẵn ngay khi ô gắn xong (`preload`): lần mở đầu dựng đồng bộ, phím gõ ngay sau nhấn
-// đúp không rơi vào phím tắt của biểu đồ.
 const NoteEditor = lazy(() =>
     import('./drawing/NoteEditor').then((m) => ({ default: m.NoteEditor })),
 );
@@ -242,6 +241,22 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     createEffect(() => {
         if (!props.active) setEditing(null);
     });
+    // Ô sửa chữ đã được hỏi mà chưa tới (chunk đang tải): phím gõ lúc ấy không tới phím tắt của
+    // trang hay của engine (Delete xoá hình). Ô sửa tới thì nhận tiêu điểm, phím vào ô như thường;
+    // Esc huỷ lần sửa đang chờ.
+    createEffect(() => {
+        if (editing() === null) return;
+        const hold = (e: KeyboardEvent) => {
+            if ((e.target as Element | null)?.closest?.('input, textarea')) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (e.key === 'Escape') setEditing(null);
+        };
+        window.addEventListener('keydown', hold, true);
+        onCleanup(() => window.removeEventListener('keydown', hold, true));
+    });
+    // Lần bấm phải (hay nhấn giữ) cuối lên vùng vẽ: menu dựng theo nó, kể cả khi chunk tới sau.
+    const [menuAsk, setMenuAsk] = createSignal<ContextMenuEvent | null>(null);
     let prev = snapshot(props.slot);
     const store = props.drawing;
     // Bảng thuộc tính đang mở mà người dùng chọn hình khác (bấm thường, không phải thêm vào lựa
@@ -402,8 +417,17 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                       store!.actions.openProperties(id),
               )
             : undefined;
-        // Tải hỏng thì lần mở đầu tải lại, `LazyPanel` báo lỗi nếu vẫn hỏng.
-        if (offText) NoteEditor.preload().catch(() => {});
+        // Engine luôn chặn menu của trình duyệt: ô nghe sự kiện ngay khi gắn, không chờ chunk menu.
+        const offMenu = unregister
+            ? c.chart.subscribeContextMenu((e) => {
+                  if (e.region === 'plot') setMenuAsk(e);
+              })
+            : undefined;
+        // Nạp trước hỏng thì im lặng: lần mở sau tải lại, `LazyPanel` báo lỗi nếu vẫn hỏng.
+        if (unregister) {
+            NoteEditor.preload().catch(() => {});
+            ContextMenu.preload().catch(() => {});
+        }
         setMounted(c);
         props.cells?.set(props.index, c);
 
@@ -582,6 +606,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             for (const off of offs) off();
             section!.removeEventListener('pointerdown', onPress, true);
             offText?.();
+            offMenu?.();
             unregister?.();
             drawn?.destroy();
             props.cells?.delete(props.index);
@@ -716,11 +741,13 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             <Show when={store && mounted()}>
                 {(c) => (
                     <>
+                        {/* Mỗi lần mở một khung `LazyPanel` mới: chunk hỏng một lần không khoá
+                            vĩnh viễn thanh chọn nhanh, ô sửa hay menu, lần mở sau tải lại. */}
                         <Show when={props.active}>
-                            <LazyPanel onFail={() => setEditing(null)} notices={props.notices}>
-                                <Show
-                                    when={editing()}
-                                    fallback={
+                            <Show
+                                when={editing()}
+                                fallback={
+                                    <LazyPanel onFail={() => {}} notices={props.notices}>
                                         <SelectionToolbar
                                             store={store!}
                                             cell={c()}
@@ -728,9 +755,14 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                                             t={tt}
                                             locale={props.locale}
                                         />
-                                    }
-                                >
-                                    {(id) => (
+                                    </LazyPanel>
+                                }
+                            >
+                                {(id) => (
+                                    <LazyPanel
+                                        onFail={() => setEditing(null)}
+                                        notices={props.notices}
+                                    >
                                         <NoteEditor
                                             store={store!}
                                             cell={c()}
@@ -740,22 +772,28 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                                             notices={props.notices}
                                             onDone={() => setEditing(null)}
                                         />
-                                    )}
-                                </Show>
-                            </LazyPanel>
+                                    </LazyPanel>
+                                )}
+                            </Show>
                         </Show>
-                        <LazyPanel onFail={() => {}} notices={props.notices}>
-                            <ContextMenu
-                                store={store!}
-                                slot={props.index}
-                                cell={c()}
-                                host={host!}
-                                t={tt}
-                                volume={volume}
-                                startReplay={askReplay}
-                                replayReady={ready() !== null}
-                            />
-                        </LazyPanel>
+                        <Show when={menuAsk()} keyed>
+                            {(request) => (
+                                <LazyPanel onFail={() => setMenuAsk(null)} notices={props.notices}>
+                                    <ContextMenu
+                                        store={store!}
+                                        slot={props.index}
+                                        cell={c()}
+                                        host={host!}
+                                        t={tt}
+                                        volume={volume}
+                                        startReplay={askReplay}
+                                        replayReady={ready() !== null}
+                                        request={request}
+                                        onClose={() => setMenuAsk(null)}
+                                    />
+                                </LazyPanel>
+                            )}
+                        </Show>
                     </>
                 )}
             </Show>
