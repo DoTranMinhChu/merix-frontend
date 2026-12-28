@@ -28,6 +28,14 @@ test('Ctrl+K opens it and "phat lai" finds Phát lại', async ({ page }) => {
     ).toBeVisible();
 });
 
+test('text typed right after Ctrl+K, before the chunk arrives, is all kept', async ({ page }) => {
+    await open(page);
+    await focusChart(page);
+    await page.keyboard.press('Control+K');
+    await page.keyboard.type('replay');
+    await expect(palette(page).getByRole('combobox')).toHaveValue('replay');
+});
+
 test('hpg then Enter switches the chart to HPG', async ({ page }) => {
     await open(page);
     await focusChart(page);

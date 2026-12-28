@@ -48,6 +48,8 @@ export function CommandPalette(props: {
     locale: Locale;
     commands: readonly Command[];
     storage: Storage | null;
+    /** Chữ đã gõ trước khi ô nhập có mặt (chunk còn tải). */
+    initialQuery?: string;
     onSymbol(symbol: string): void;
     onClose(): void;
 }): JSX.Element {
@@ -59,7 +61,7 @@ export function CommandPalette(props: {
         props.onClose();
         focusBack(opener);
     };
-    const [query, setQuery] = createSignal('');
+    const [query, setQuery] = createSignal(props.initialQuery ?? '');
     const [found, setFound] = createSignal<{ query: string; hits: readonly SymbolHit[] }>({
         query: '',
         hits: [],
@@ -146,6 +148,7 @@ export function CommandPalette(props: {
                     label={tt('palette.title')}
                     placeholder={tt('palette.placeholder')}
                     emptyText={pending() ? '' : tt('palette.empty')}
+                    initialQuery={props.initialQuery}
                     onQuery={setQuery}
                     onClose={close}
                     onChoose={(command) => {
@@ -189,7 +192,13 @@ export interface PaletteDeps {
 }
 
 /** Dựng danh sách lệnh một lần mỗi lần mở. */
-export function CommandPaletteHost(props: { deps: PaletteDeps; onClose(): void }): JSX.Element {
+export function CommandPaletteHost(props: {
+    deps: PaletteDeps;
+    /** Đọc một lần lúc dựng: chữ gõ trong lúc chunk này còn tải. */
+    typed(): string;
+    onClose(): void;
+}): JSX.Element {
+    const initialQuery = props.typed();
     const { locale, ws, actions, drawing, notices, storage, mode, onTab } = props.deps;
     const tt = terminalT(locale);
     // Lệnh tìm được bằng tên ở mọi ngôn ngữ, mà trang tiếng Việt không nạp catalog `en`: nạp ở đây
@@ -243,6 +252,7 @@ export function CommandPaletteHost(props: { deps: PaletteDeps; onClose(): void }
             locale={locale}
             commands={commands()}
             storage={storage}
+            initialQuery={initialQuery}
             onSymbol={(symbol) => actions.setSymbol(ws.activeSlot, symbol.toUpperCase())}
             onClose={props.onClose}
         />

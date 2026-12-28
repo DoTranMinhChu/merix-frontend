@@ -41,7 +41,9 @@ it('a Vietnamese page searches Vietnamese names first, then English ones once th
         share: () => {},
     } as unknown as PaletteDeps;
     try {
-        render(() => createComponent(CommandPaletteHost, { deps, onClose: () => {} }));
+        render(() =>
+            createComponent(CommandPaletteHost, { deps, typed: () => '', onClose: () => {} }),
+        );
         const input = screen.getByRole<HTMLInputElement>('combobox');
         fireEvent.input(input, { target: { value: 'lưu ảnh' } });
         expect(screen.getByText('Lưu ảnh chụp')).toBeTruthy();

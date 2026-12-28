@@ -448,6 +448,27 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         if (mode() === 'phone') moreTab()?.focus();
     };
     closeOnBack(() => mode() === 'phone' && commandsOpen(), closeCommands);
+    // Chunk bảng lệnh còn đang tải: giữ chữ đã gõ cho ô nhập, phím không tới phím tắt của trang hay
+    // của engine. Ô nhập đã vào trang thì phím đi như thường.
+    let typed = '';
+    createEffect(() => {
+        if (!commandsOpen()) return;
+        const hold = (e: KeyboardEvent) => {
+            // Tổ hợp phím và F1–F12 vẫn là của trình duyệt.
+            if (e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.key)) return;
+            if (root()?.querySelector('.command-palette input')) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (e.key === 'Escape') closeCommands();
+            else if (e.key === 'Backspace') typed = typed.slice(0, -1);
+            else if (e.key.length === 1) typed += e.key;
+        };
+        window.addEventListener('keydown', hold, true);
+        onCleanup(() => {
+            window.removeEventListener('keydown', hold, true);
+            typed = '';
+        });
+    });
     /** Hộp "Tới ngày" của một ô đang mở (kể cả khi chunk còn đang tải). */
     const [goingTo, setGoingTo] = createSignal(false);
     const shortcuts = bindKeyboard({
@@ -604,6 +625,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                             compare: () => popovers?.openCompare(),
                             chartSettings: openChartSettings,
                         }}
+                        typed={() => typed}
                         onClose={closeCommands}
                     />
                 </LazyPanel>

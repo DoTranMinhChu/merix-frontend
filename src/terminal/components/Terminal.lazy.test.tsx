@@ -92,6 +92,14 @@ vi.mock('./indicators/IndicatorBrowser', async (importOriginal) => {
     return importOriginal();
 });
 
+// Bảng lệnh: chunk bị chặn ở cổng.
+const paletteLoads = vi.hoisted(() => ({ count: 0, wait: null as Promise<void> | null }));
+vi.mock('./CommandPalette', async (importOriginal) => {
+    paletteLoads.count++;
+    if (paletteLoads.wait) await paletteLoads.wait;
+    return importOriginal();
+});
+
 vi.mock('../chartCell', async () => {
     const { fakeDrawings } = await import('../drawings/fakeDrawings');
     return {
@@ -396,6 +404,52 @@ describe('Terminal lazy panels', () => {
         const menu = await screen.findByRole('menu', {}, { timeout: 5000 });
         expect(menu.classList).toContain('price-scale-menu');
         expect(document.activeElement).toBe(within(menu).getAllByRole('menuitemradio')[0]);
+    });
+
+    it('keys typed while the palette chunk loads end up in its input, not in page shortcuts', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell();
+        const host = cells[0]!.host;
+        const arrive = gate();
+        paletteLoads.wait = arrive.shut;
+        const reached = vi.fn();
+        document.addEventListener('keydown', reached);
+        const ctrlK = () => fireEvent.keyDown(host, { key: 'k', code: 'KeyK', ctrlKey: true });
+        const press = (...keys: string[]) =>
+            keys.forEach((key) => fireEvent.keyDown(host, { key }));
+        host.focus();
+
+        // Esc trước khi chunk tới: huỷ lần mở, chữ đã gõ bỏ.
+        ctrlK();
+        press('x', 'Escape');
+        ctrlK();
+        await vi.waitFor(() => expect(paletteLoads.count).toBe(1));
+        reached.mockClear();
+        // "3" không mở ô nhập khung, "f" không mở ô tìm mã.
+        press('3', 'Backspace', 'f', 'Backspace', ...'replau', 'Backspace', 'y');
+        expect(reached).not.toHaveBeenCalled();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(screen.queryByRole('combobox', { name: 'Bảng lệnh' })).toBeNull();
+
+        arrive.open();
+        const input = await screen.findByRole<HTMLInputElement>(
+            'combobox',
+            { name: 'Bảng lệnh' },
+            { timeout: 5000 },
+        );
+        expect(input.value).toBe('replay');
+        expect(document.activeElement).toBe(input);
+        expect((await screen.findAllByRole('option', { name: /Phát lại/ })).length).toBeGreaterThan(
+            0,
+        );
+        // Ô nhập đã có: phím đi như thường; lần mở sau trống.
+        expect(fireEvent.keyDown(input, { key: 'a' })).toBe(true);
+        fireEvent.keyDown(input, { key: 'Escape' });
+        ctrlK();
+        const again = await screen.findByRole<HTMLInputElement>('combobox', { name: 'Bảng lệnh' });
+        expect(again.value).toBe('');
+        document.removeEventListener('keydown', reached);
+        paletteLoads.wait = null;
     });
 
     it('a failed note editor chunk notices once and the next double-click retries; keys wait while it loads; an empty text is taken back on Esc or failure', async () => {
