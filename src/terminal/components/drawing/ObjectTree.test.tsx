@@ -318,6 +318,11 @@ describe('ObjectTree comparisons', () => {
         expect(rows[0]!.title).toBe(t('compare.notDrawn'));
         expect(rows[1]!.classList.contains('is-hidden')).toBe(false);
         expect(rows[1]!.title).toBe('');
+        // Bàn phím và trình đọc màn hình nghe lý do trên chính các nút của hàng.
+        for (const button of within(rows[0]!).getAllByRole('button'))
+            expect(button.getAttribute('aria-description')).toBe(t('compare.notDrawn'));
+        for (const button of within(rows[1]!).getAllByRole('button'))
+            expect(button.hasAttribute('aria-description')).toBe(false);
     });
 });
 

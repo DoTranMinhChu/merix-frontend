@@ -392,6 +392,7 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
         name: string;
         icon: Parameters<typeof Icon>[0]['name'];
         danger?: boolean;
+        description?: string;
         onClick(button: HTMLElement): void;
     }) => (
         // Như chú giải: tên nói việc sẽ làm ("Ẩn", "Hiện"), không kèm `aria-pressed`.
@@ -401,6 +402,7 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
             classList={{ danger: p.danger === true }}
             title={t(p.key)}
             aria-label={`${t(p.key)} ${p.name}`}
+            aria-description={p.description}
             onClick={(e) => p.onClick(e.currentTarget)}
         >
             <Icon name={p.icon} />
@@ -423,13 +425,14 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                 true;
                             // Mục trùng mã của ô: ô không vẽ nó, hàng mờ và nói lý do.
                             const same = () => props.compare?.symbol === symbol;
+                            const reason = () => (same() ? t('compare.notDrawn') : undefined);
                             onCleanup(() => compareRows.delete(symbol));
                             return (
                                 <li
                                     ref={(el) => compareRows.set(symbol, el)}
                                     class="object-row indicator-row"
                                     classList={{ 'is-hidden': hidden() || same() }}
-                                    title={same() ? t('compare.notDrawn') : undefined}
+                                    title={reason()}
                                 >
                                     <span class="object-name">{symbol}</span>
                                     <span class="object-controls">
@@ -437,6 +440,7 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                             key={hidden() ? 'legend.show' : 'legend.hide'}
                                             name={symbol}
                                             icon={hidden() ? 'eyeOff' : 'eye'}
+                                            description={reason()}
                                             onClick={() => props.compare!.onToggle(symbol)}
                                         />
                                         <button
@@ -444,6 +448,7 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                             class="row-button danger"
                                             title={t('compare.remove', { symbol })}
                                             aria-label={t('compare.remove', { symbol })}
+                                            aria-description={reason()}
                                             onClick={() => removeCompare(symbol)}
                                         >
                                             <Icon name="trash" />
