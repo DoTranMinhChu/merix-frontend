@@ -217,7 +217,7 @@ class Interpreter {
                 .filter((input) => input.type.kind === 'series')
                 .map((input) => input.name),
         );
-        this.#registers = new Array<Slot>(program.registerCount).fill(null);
+        this.#registers = Array.from<Slot>({ length: program.registerCount }).fill(null);
 
         const series = Object.fromEntries(
             BAR_FIELDS.map((field) => [field, fromBars([...(options.bars[field] ?? [])])]),
@@ -517,12 +517,7 @@ class Interpreter {
 
     /** A dense array for the wire: `null` where there is no value, never `NaN`. */
     #dense(series: Float64Array): (number | null)[] {
-        const out = new Array<number | null>(series.length);
-        for (let i = 0; i < series.length; i += 1) {
-            const value = series[i] ?? NA;
-            out[i] = isNA(value) ? null : value;
-        }
-        return out;
+        return Array.from(series, (value) => (isNA(value) ? null : value));
     }
 
     #emit(instruction: EmitInstruction): void {

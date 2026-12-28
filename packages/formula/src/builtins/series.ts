@@ -155,7 +155,7 @@ export const SERIES_BUILTINS: Readonly<Record<string, Implementation>> = {
     colorWhen: (context, args, texts) => {
         const whenTrue = texts?.[1] ?? null;
         const whenFalse = texts?.[2] ?? null;
-        const colors: (string | null)[] = new Array<string | null>(context.length).fill(null);
+        const colors: (string | null)[] = Array.from({ length: context.length }, () => null);
 
         for (let i = 0; i < context.length; i += 1) {
             context.step(1);

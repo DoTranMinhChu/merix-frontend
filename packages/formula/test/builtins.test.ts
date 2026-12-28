@@ -12,7 +12,7 @@ function contextFor(bars: Bars, length: number) {
     const series = Object.fromEntries(
         (['open', 'high', 'low', 'close', 'volume', 'barIndex'] as const).map((field) => [
             field,
-            fromBars([...(bars[field] ?? new Array<number>(length).fill(0))]),
+            fromBars([...(bars[field] ?? Array.from({ length }, () => 0))]),
         ]),
     ) as Record<BarField, Float64Array>;
     return makeContext(length, series, budget);
@@ -331,7 +331,7 @@ function contextBars(length: number): Record<BarField, Float64Array> {
     return Object.fromEntries(
         (['open', 'high', 'low', 'close', 'volume', 'barIndex'] as const).map((field) => [
             field,
-            fromBars(new Array<number>(length).fill(0)),
+            fromBars(Array.from({ length }, () => 0)),
         ]),
     ) as Record<BarField, Float64Array>;
 }
