@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { horizontalOverflow } from './overflow';
 
 // Terminal `/chart/[symbol]` trên điện thoại (project `phone`: 390×844, cảm ứng).
 
@@ -12,6 +13,9 @@ test('one chart and a tab bar', async ({ page }) => {
     await expect(page.locator('[data-slot]')).toHaveCount(1);
     await expect(page.locator(`${tabBar} button`)).toHaveCount(4);
     expect(await scrollWidth(page)).toBeLessThanOrEqual(390);
+    // `scrollWidth` không thấy phần bị `.chart-main` cắt: soi từng phần tử của ô và thanh thẻ.
+    expect(await horizontalOverflow(page, '[data-slot]')).toEqual([]);
+    expect(await horizontalOverflow(page, tabBar)).toEqual([]);
 });
 
 test('eight on a phone mounts one chart', async ({ page }) => {

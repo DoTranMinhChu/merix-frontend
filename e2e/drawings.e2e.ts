@@ -24,7 +24,7 @@ interface StoredDoc {
 
 const ready = (page: Page) => page.locator('[data-slot][data-ready="true"]');
 const rail = (page: Page) => page.locator('.drawing-rail button.tool');
-const rows = (page: Page) => page.locator('.object-tree [role="option"]');
+const rows = (page: Page) => page.locator('.object-tree [role="treegrid"] [role="row"]');
 const topBar = (page: Page) => page.locator('.top-bar');
 
 /** Đặt sẵn khoá lưu trước khi trang chạy script. */
@@ -359,16 +359,29 @@ test('english tool names', async ({ page }) => {
     const carets = page.locator('.drawing-rail .tool-more');
     const n = await carets.count();
     expect(n).toBeGreaterThanOrEqual(8);
-    const texts: string[] = [];
+    // Chữ thấy được, cộng tooltip và tên cho trình đọc màn hình (`title`, `aria-label`).
+    const labels = (root: string) =>
+        page.evaluate(
+            (sel) =>
+                [...document.querySelectorAll(`${sel}, ${sel} [title], ${sel} [aria-label]`)]
+                    .flatMap((el) => [el.getAttribute('title'), el.getAttribute('aria-label')])
+                    .filter((x): x is string => x !== null)
+                    .join('\n'),
+            root,
+        );
+    const texts: string[] = [await labels('.drawing-rail')];
     for (let i = 0; i < n; i++) {
         await carets.nth(i).click();
         const menu = page.getByRole('menu');
         await expect(menu).toBeVisible();
-        texts.push(await menu.innerText());
+        texts.push(await menu.innerText(), await labels('[role="menu"]'));
         await page.keyboard.press('Escape');
         await expect(menu).toHaveCount(0);
     }
+    // Thanh trên: nút hoàn tác, làm lại và các nút icon khác chỉ có tooltip.
+    texts.push(await labels('.top-bar .tb-button'));
     const all = texts.join('\n');
     expect(all).not.toMatch(DIACRITIC);
     expect(all).toContain('Price target');
+    expect(all).toContain('Lock all drawings');
 });

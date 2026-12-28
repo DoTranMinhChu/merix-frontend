@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { horizontalOverflow } from './overflow';
 
 // Hình vẽ trên điện thoại (project `phone`: 390×844, cảm ứng). Chỉ đọc DOM và `localStorage`.
 
@@ -51,4 +52,34 @@ test('no horizontal scroll', async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         390,
     );
+    // Trang không cuộn ngang được vì `.chart-main` cắt phần tràn: soi từng phần tử của ngăn.
+    expect(await horizontalOverflow(page, '.more-drawer')).toEqual([]);
+});
+
+test('eraser, lock all and hide all from the palette', async ({ page }) => {
+    const box = (await page.locator('[data-slot] .chart-host').boundingBox())!;
+    const centre = { x: box.x + box.width * 0.5, y: box.y + box.height * 0.5 };
+    // Một đường ngang giữa biểu đồ.
+    let { drawer, tool } = await openPalette(page);
+    await tool.tap();
+    await page.touchscreen.tap(centre.x, centre.y);
+    await expect.poll(async () => (await stored(page)).length).toBe(1);
+
+    // Khoá hết rồi mở lại: hai lần ghi, hình vẫn còn.
+    ({ drawer } = await openPalette(page));
+    const lockAll = drawer.getByRole('button', { name: 'Khoá mọi hình vẽ' });
+    await lockAll.tap();
+    await expect(lockAll).toHaveAttribute('aria-pressed', 'true');
+    await lockAll.tap();
+    await expect(lockAll).toHaveAttribute('aria-pressed', 'false');
+    const hideAll = drawer.getByRole('button', { name: 'Ẩn mọi hình vẽ' });
+    await expect(hideAll).toBeEnabled();
+
+    // Tẩy: ngăn đóng, dải "Đang tẩy" hiện; chạm lên đường ngang thì nó mất.
+    await drawer.getByRole('button', { name: 'Tẩy' }).tap();
+    await expect(page.locator('.drawing-chip')).toContainText('Đang tẩy');
+    await page.touchscreen.tap(centre.x, centre.y);
+    await expect.poll(async () => (await stored(page)).length).toBe(0);
+    await page.getByRole('button', { name: 'Thôi tẩy' }).tap();
+    await expect(page.locator('.drawing-chip')).toHaveCount(0);
 });
