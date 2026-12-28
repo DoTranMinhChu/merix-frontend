@@ -1,10 +1,11 @@
 /*
  * Thanh trên và menu của terminal, từ các mục "top bar", "menus" và "interface size" của
- * broker_intelligence `styles.css` (`750b1eb`), đổi biến sang token MERIX. Khác BI: thanh tràn
- * thì cuộn ngang thay vì gập vào "Thêm"; menu gắn ra `body` nên không bị thanh cuộn cắt.
+ * broker_intelligence `styles.css` (`750b1eb`), đổi biến sang token MERIX. Nút không vừa thì gập
+ * vào "Thêm"; menu gắn ra `body` nên không bị thanh cắt.
  */
 
 .top-bar {
+    position: relative;
     display: flex;
     flex: none;
     align-items: center;
@@ -12,15 +13,9 @@
     height: calc(38px * var(--ui-scale));
     min-width: 0;
     padding: 0 6px 0 2px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
+    overflow: hidden;
     background: var(--color-panel);
     font-size: calc(14px * var(--ui-scale));
-}
-
-.top-bar::-webkit-scrollbar {
-    display: none;
 }
 
 /* Vạch mảnh giữa các cụm nút không liên quan nhau. */
@@ -320,4 +315,61 @@
     border-radius: 4px;
     color: var(--color-ink);
     font: inherit;
+}
+
+/* ------------------------------------------------------- gập vào "Thêm" */
+
+.top-bar .tb-item {
+    display: flex;
+    flex: none;
+    align-items: center;
+}
+
+/* Vẫn dàn trang để đo được, nhưng ẩn và ra khỏi dòng. */
+.top-bar .tb-item.folded {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.flyout-item .icon {
+    flex: none;
+}
+
+.flyout-item .phone-more-value {
+    margin-left: auto;
+    padding-left: 16px;
+}
+
+/* Nút "⋯" cạnh chữ thập đã ghim (chỉ cảm ứng ghim được), như BI. */
+.crosshair-actions {
+    position: absolute;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 24px;
+    padding: 0;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 4px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+    color: var(--color-ink);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+/* Vùng chạm rộng hơn hình. */
+.crosshair-actions::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+}
+
+/* Mục không có icon (cỡ giao diện) thẳng cột chữ với các mục khác. */
+.flyout-item > .phone-more-label:first-child {
+    padding-left: 28px;
 }

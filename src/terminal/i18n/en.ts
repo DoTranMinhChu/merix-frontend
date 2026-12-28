@@ -82,6 +82,8 @@ export const en: Record<TerminalKey, string> = {
     'search.typeAll': 'All',
     'search.favouritesFull': 'You already have {count} favourites. Remove one to add another.',
     'toolbar.bar': 'Chart toolbar',
+    'toolbar.more': 'More actions',
+    'chart.crosshairActions': 'Chart actions at the crosshair',
 
     'layout.single': '1 chart',
     'layout.two': '2 charts',

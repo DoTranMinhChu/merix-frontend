@@ -27,7 +27,13 @@ import {
     Show,
     type JSX,
 } from 'solid-js';
-import { isStrokeKind, isVariableAnchorKind, type ContextMenuEvent, type Rect } from '@merix/chart';
+import {
+    isStrokeKind,
+    isVariableAnchorKind,
+    type ContextMenuEvent,
+    type CrosshairPosition,
+    type Rect,
+} from '@merix/chart';
 import { useTranslations, type Locale } from '@core/i18n';
 import { statusText } from '../assetChart';
 import {
@@ -273,6 +279,22 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     });
     // Lần bấm phải (hay nhấn giữ) cuối lên vùng vẽ: menu dựng theo nó, kể cả khi chunk tới sau.
     const [menuAsk, setMenuAsk] = createSignal<ContextMenuEvent | null>(null);
+    // Chữ thập ngón tay để lại: nút "⋯" cạnh trục giá mở menu vùng trống tại đó (không có
+    // chuột phải). Cuộn khuất khỏi khung thì không có nút.
+    const [pinned, setPinned] = createSignal<CrosshairPosition | null>(null);
+    const chipPin = () => {
+        const at = pinned();
+        const plot = pane().rect;
+        return at && at.x >= plot.x && at.x <= plot.x + plot.width ? at : null;
+    };
+    const chipStyle = (at: CrosshairPosition): JSX.CSSProperties => ({
+        left: `${
+            props.slot.scale.side === 'left'
+                ? pane().rect.x + 4
+                : pane().rect.x + pane().rect.width - 36
+        }px`,
+        top: `${pane().top + at.y - 12}px`,
+    });
     // Menu đã dựng thì tự đóng khi bấm ra ngoài. Chưa dựng (chunk đang tới) thì lần bấm hay lăn sau
     // trong ô huỷ yêu cầu, kẻo menu bật lên muộn ở chỗ người dùng đã bỏ đi.
     let menuUp = false;
@@ -625,6 +647,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 setOffPreset(true);
             }),
             c.onView(setView),
+            // Đối tượng engine trả được sửa tại chỗ: chép để tín hiệu thấy lần đổi.
+            c.onCrosshairPin((at) => setPinned(at && { ...at })),
         ];
         // Cài đặt biểu đồ dùng chung cho mọi ô; chép qua JSON để theo dõi mọi trường.
         createEffect(() => c.applySettings(clone(props.chartSettings ?? {})));
@@ -794,6 +818,26 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                         onClick={() => phone().openPalette()}
                     >
                         <Icon name="pencil" size={22} />
+                    </button>
+                )}
+            </Show>
+            <Show when={store && mounted() && chipPin()}>
+                {(at) => (
+                    <button
+                        type="button"
+                        class="crosshair-actions"
+                        style={chipStyle(at())}
+                        title={tt('chart.crosshairActions')}
+                        aria-label={tt('chart.crosshairActions')}
+                        aria-haspopup="menu"
+                        onClick={() => {
+                            // Cùng đường với bấm phải: chunk menu chưa tới thì yêu cầu được giữ.
+                            menuUp = false;
+                            const { x, y } = at();
+                            setMenuAsk({ x, y, drawingId: null, region: 'plot' });
+                        }}
+                    >
+                        <span aria-hidden="true">⋯</span>
                     </button>
                 )}
             </Show>

@@ -92,6 +92,20 @@ const PATHS = {
             <path d="M2 6h12M6 6v8" />
         </>
     ),
+    camera: () => (
+        <>
+            <rect x="1.5" y="4.5" width="13" height="9" rx="1.5" />
+            <circle cx="8" cy="9" r="2.6" />
+            <path d="M5.5 4.5l1-2h3l1 2" />
+        </>
+    ),
+    copy: () => (
+        <>
+            <rect x="2.5" y="2.5" width="8" height="8" rx="1" />
+            <path d="M5.5 13.5h7a1 1 0 001-1v-7" />
+        </>
+    ),
+    download: () => <path d="M8 2v8M5 7l3 3 3-3M3 13h10" />,
     share: () => <path d="M8 10V2M5 4.5L8 1.5l3 3M4 7H3v7h10V7h-1" />,
     // Nút "So sánh": hai đường giá chồng nhau, đường thứ hai nét đứt.
     compare: () => (

@@ -6,7 +6,14 @@
  * Menu kẹp trong khung nhìn, đóng khi cửa sổ đổi cỡ hay trang cuộn (khỏi phải đặt lại chỗ). Mở
  * thì tiêu điểm vào mục đầu; mũi tên lên/xuống, Home, End đi giữa các mục `role="menuitem*"`.
  */
-import { createSignal, createEffect, onCleanup, type JSX } from 'solid-js';
+import {
+    createContext,
+    createSignal,
+    createEffect,
+    onCleanup,
+    useContext,
+    type JSX,
+} from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { trapTab } from './dialogFocus';
 
@@ -33,18 +40,28 @@ export const OPEN_EVENT = 'merix:menu-open';
 /** Khoảng chừa với mép khung nhìn. */
 const MARGIN = 8;
 const GAP = 2;
+/** Đúng trong nội dung một menu: nút ở đó là `menuitem`, menu của nó là menu con. */
+const MenuContext = createContext(false);
+export const useInMenu = (): boolean => useContext(MenuContext);
+/** Menu đang mở và nút của nó: bấm, cuộn, Esc trong menu con không đóng menu chứa nút ấy. */
+const openMenus = new Map<HTMLElement, HTMLElement>();
 
 export function MenuButton(props: MenuButtonProps): JSX.Element {
     const [open, setOpen] = createSignal(false);
     let button: HTMLButtonElement | undefined;
     let menu: HTMLDivElement | undefined;
     const token = {};
+    const inMenu = useInMenu();
+    /** Trong menu này hay trong menu con của nó. */
+    const holds = (node: Node): boolean =>
+        menu?.contains(node) === true ||
+        [...openMenus].some(([child, of]) => menu?.contains(of) === true && child.contains(node));
     const close = (): void => {
         setOpen(false);
     };
     // Chọn một mục: mục có tiêu điểm sắp bị gỡ, trả tiêu điểm về nút kẻo nó rơi xuống `body`.
     const pickClose = (): void => {
-        const refocus = menu?.contains(document.activeElement) === true;
+        const refocus = holds(document.activeElement!);
         close();
         if (refocus) button?.focus();
     };
@@ -82,8 +99,12 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
         if (!open()) return;
         place();
         items()[0]?.focus();
+        const own = menu!;
+        openMenus.set(own, button!);
         const onEscape = (event: KeyboardEvent): void => {
             if (event.key !== 'Escape') return;
+            // Menu con đang mở thì Esc là của nó.
+            if ([...openMenus.values()].some((of) => own.contains(of))) return;
             // Bắt ở pha capture của document rồi chặn hẳn: Esc chỉ đóng menu, không tới listener
             // nào khác (ngăn kéo điện thoại chứa nó). `defaultPrevented` cũng báo cho ai cần kiểm.
             event.preventDefault();
@@ -93,16 +114,19 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
         };
         const onOutside = (event: Event): void => {
             const target = event.target as Node;
-            if (menu?.contains(target) === true || button?.contains(target) === true) return;
+            if (holds(target) || button?.contains(target) === true) return;
             close();
         };
         const onOther = (event: Event): void => {
-            // Tiêu điểm đang ở trong menu (Ctrl+K) thì về nút.
-            if ((event as CustomEvent).detail !== token) pickClose();
+            const from = (event as CustomEvent).detail as
+                { token: object; button: Node } | undefined;
+            // Menu con vừa mở thì ở lại. Tiêu điểm đang ở trong menu (Ctrl+K) thì về nút.
+            if (from?.token === token || (from && own.contains(from.button))) return;
+            pickClose();
         };
         // Cuộn bên trong menu (menu dài) thì giữ; cuộn chỗ khác làm nút trôi đi nên đóng.
         const onScroll = (event: Event): void => {
-            if (menu?.contains(event.target as Node) !== true) close();
+            if (!holds(event.target as Node)) close();
         };
         document.addEventListener('keydown', onEscape, true);
         document.addEventListener('pointerdown', onOutside);
@@ -110,6 +134,7 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
         document.addEventListener('scroll', onScroll, true);
         window.addEventListener('resize', close);
         onCleanup(() => {
+            openMenus.delete(own);
             document.removeEventListener('keydown', onEscape, true);
             document.removeEventListener('pointerdown', onOutside);
             document.removeEventListener(OPEN_EVENT, onOther);
@@ -119,6 +144,8 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
     });
 
     const onMenuKey = (event: KeyboardEvent): void => {
+        // Phím từ menu con nổi lên qua `Portal`: menu con đã lo.
+        if (!menu?.contains(event.target as Node)) return;
         // Như menu của APG: Tab rời menu (đóng nó) chứ không đi qua từng mục; tiêu điểm về nút rồi
         // Tab của trình duyệt đi tiếp từ đó. Menu có ô nhập thì Tab đi qua các ô như biểu mẫu và
         // vòng trong menu, kẻo tiêu điểm lọt ra ngoài mà menu vẫn mở.
@@ -148,7 +175,7 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
 
     const toggle = (): void => {
         if (open()) return close();
-        document.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: token }));
+        document.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: { token, button } }));
         setOpen(true);
     };
 
@@ -160,6 +187,7 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
                     props.ref?.(el);
                 }}
                 type="button"
+                role={inMenu ? 'menuitem' : undefined}
                 class={['menu-button', props.class, open() && 'open'].filter(Boolean).join(' ')}
                 title={props.label}
                 aria-label={props.label}
@@ -181,7 +209,9 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
                         style={{ position: 'fixed' }}
                         onKeyDown={onMenuKey}
                     >
-                        {props.menu(pickClose, place)}
+                        <MenuContext.Provider value={true}>
+                            {props.menu(pickClose, place)}
+                        </MenuContext.Provider>
                     </div>
                 </Portal>
             )}

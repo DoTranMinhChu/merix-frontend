@@ -30,11 +30,12 @@ import type { BuiltinId } from '../indicators/registry';
 import { indicatorName } from '../indicators/resolve';
 import { bindKeyboard, type ChartActions } from '../shortcuts/keyboard';
 import {
+    describeChord,
     loadShortcutOverrides,
     saveShortcutOverrides,
     type ShortcutOverrides,
 } from '../shortcuts/overrides';
-import type { ShortcutId } from '../shortcuts/registry';
+import { SHORTCUTS, shortcutLabel, type ShortcutId } from '../shortcuts/registry';
 import { createDrawingStore } from '../state/drawing';
 import { applySetWithUndo, createSettingsChannel } from '../state/indicators';
 import { createNotices } from '../state/notices';
@@ -58,7 +59,6 @@ import type { ActiveReading, CellView, CellViews } from './ChartCell';
 import type { ChartCell } from '../chartCell';
 import { ChartGrid } from './ChartGrid';
 import { DrawingRail } from './drawing/DrawingRail';
-import { Icon } from './icons';
 import {
     LazyChartSettings as ChartSettings,
     LazyCommandPalette as CommandPalette,
@@ -72,11 +72,14 @@ import { MoreDrawer } from './MoreDrawer';
 import { NoticeRegion } from './NoticeRegion';
 import { Sidebar } from './Sidebar';
 import {
+    ActionButton,
     FullscreenButton,
     LayoutMenu,
     SeriesTypeMenu,
+    TemplatesControl,
     TopBar,
     UiScaleMenu,
+    type BarTools,
     type PopoverApi,
 } from './TopBar';
 
@@ -450,6 +453,29 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     });
     const available = new Set(Object.keys(shortcuts) as ShortcutId[]);
 
+    // Các mục cố định của menu "Thêm".
+    const tools: BarTools = {
+        get paletteKey() {
+            const chord = overrides().commandPalette;
+            return chord
+                ? describeChord(chord)
+                : shortcutLabel(SHORTCUTS.find((each) => each.id === 'commandPalette')!);
+        },
+        commandPalette: () => setCommandsOpen(true),
+        screenshot: chartActions.screenshot,
+        copyImage: chartActions.copyImage,
+        exportCsv: chartActions.exportCsv,
+        dataWindow: chartActions.dataWindow,
+        chartSettings: openChartSettings,
+        shortcuts: () => setHelp(true),
+    };
+    // Điện thoại: việc trong ngăn "Thêm" đóng ngăn trước.
+    const fromDrawer = (run: () => void) => () => {
+        setMore(false);
+        run();
+    };
+    const moreTab = () => root()!.querySelector<HTMLElement>('.mobile-tab-bar [data-tab="more"]')!;
+
     // Thanh trên cần chính phần tử `.terminal` (toàn màn hình): dựng nó sau khi phần tử có.
     const [root, setRoot] = createSignal<HTMLElement>();
     const phoneDrawing = {
@@ -514,6 +540,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         // `unit` chỉ có khi ô đang chọn `ready`.
                         replayReady={reading()?.unit != null}
                         onPopoverApi={(api) => (popovers = api)}
+                        tools={tools}
                     />
                 )}
             </Show>
@@ -677,14 +704,72 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     />
                     <UiScaleMenu ws={ws} actions={actions} locale={props.locale} labelled />
                     <FullscreenButton root={root()!} locale={props.locale} labelled />
-                    <button type="button" class="phone-more-item" onClick={chartActions.dataWindow}>
-                        <Icon name="list" size={18} />
-                        <span class="phone-more-label">{tt('panel.dataWindow')}</span>
-                    </button>
-                    <button type="button" class="phone-more-item" onClick={openChartSettings}>
-                        <Icon name="settings" size={18} />
-                        <span class="phone-more-label">{tt('settings.chartTitle')}</span>
-                    </button>
+                    <ActionButton
+                        labelled
+                        icon="compare"
+                        label={tt('compare.add')}
+                        popup
+                        onRun={fromDrawer(() => popovers?.openCompare())}
+                    />
+                    <ActionButton
+                        labelled
+                        icon="replay"
+                        label={tt('replay.button')}
+                        disabled={reading()?.unit == null}
+                        onRun={fromDrawer(openReplay)}
+                    />
+                    <TemplatesControl
+                        ws={ws}
+                        actions={actions}
+                        locale={props.locale}
+                        storage={storage}
+                        notices={notices}
+                        labelled
+                    />
+                    {/* Cửa sổ dữ liệu và cài đặt tự đóng ngăn này. */}
+                    <ActionButton
+                        labelled
+                        icon="list"
+                        label={tt('panel.dataWindow')}
+                        onRun={chartActions.dataWindow}
+                    />
+                    <ActionButton
+                        labelled
+                        icon="camera"
+                        label={tt('toolbar.screenshot')}
+                        onRun={fromDrawer(chartActions.screenshot)}
+                    />
+                    <ActionButton
+                        labelled
+                        icon="copy"
+                        label={tt('toolbar.copyImage')}
+                        onRun={fromDrawer(chartActions.copyImage)}
+                    />
+                    <ActionButton
+                        labelled
+                        icon="share"
+                        label={tt('toolbar.shareLink')}
+                        // Nút của ngăn sắp bị gỡ: hộp chép tay trả tiêu điểm về thẻ "Thêm".
+                        onRun={fromDrawer(() => void share(moreTab()))}
+                    />
+                    <ActionButton
+                        labelled
+                        icon="download"
+                        label={tt('toolbar.exportCsv')}
+                        onRun={fromDrawer(chartActions.exportCsv)}
+                    />
+                    <ActionButton
+                        labelled
+                        icon="settings"
+                        label={tt('settings.chartTitle')}
+                        onRun={openChartSettings}
+                    />
+                    <ActionButton
+                        labelled
+                        icon="search"
+                        label={tt('shortcuts.commandPalette')}
+                        onRun={fromDrawer(() => setCommandsOpen(true))}
+                    />
                 </MoreDrawer>
                 <MoreDrawer
                     open={dataDrawer()}

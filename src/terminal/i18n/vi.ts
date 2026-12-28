@@ -86,6 +86,8 @@ export const vi = {
     'search.typeAll': 'Tất cả',
     'search.favouritesFull': 'Đã đủ {count} mã ưa thích. Bỏ bớt một mã để thêm mã mới.',
     'toolbar.bar': 'Thanh công cụ biểu đồ',
+    'toolbar.more': 'Thao tác khác',
+    'chart.crosshairActions': 'Thao tác biểu đồ tại chữ thập',
 
     'layout.single': '1 biểu đồ',
     'layout.two': '2 biểu đồ',

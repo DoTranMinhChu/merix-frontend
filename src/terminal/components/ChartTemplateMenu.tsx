@@ -83,6 +83,9 @@ export function ChartTemplateMenu(props: {
     locale: Locale;
     storage: Storage | null;
     notices: Pick<NoticeStore, 'push'>;
+    /** Dáng và mặt của nút: thanh trên chỉ icon, trong "Thêm" kèm tên. */
+    class?: string;
+    face?: JSX.Element;
 }): JSX.Element {
     const tt = terminalT(props.locale);
     const [naming, setNaming] = createSignal(false);
@@ -129,7 +132,7 @@ export function ChartTemplateMenu(props: {
             fallback={
                 <MenuButton
                     label={tt('template.menu')}
-                    class="tb-button"
+                    class={props.class ?? 'tb-button'}
                     ref={(el) => (button = el)}
                     menu={(close) => {
                         // Đọc mỗi lần mở: tab khác có thể vừa lưu.
@@ -189,7 +192,7 @@ export function ChartTemplateMenu(props: {
                         );
                     }}
                 >
-                    <Icon name="template" size={18} />
+                    {props.face ?? <Icon name="template" size={18} />}
                 </MenuButton>
             }
         >

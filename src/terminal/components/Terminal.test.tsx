@@ -135,6 +135,7 @@ vi.mock('../chartCell', async () => {
                 layer: { onHeights: off },
                 onCompareStatus: off,
                 onCrosshair: off,
+                onCrosshairPin: off,
                 onVisibleRange: off,
                 onView: off,
                 applySettings() {},
@@ -1557,6 +1558,11 @@ describe('Terminal view link', () => {
         render(() => <Terminal symbol="HPG" locale="vi" />);
     };
     const stored = () => JSON.parse(data.get(WORKSPACE_KEY) ?? 'null');
+    /** "Sao chép liên kết" nằm trong menu "Thêm". */
+    const copyLink = () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Thao tác khác' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Sao chép liên kết' }));
+    };
     afterEach(() => history.replaceState(null, '', '/'));
 
     it('a #view link replaces the layout, clears the hash and can be undone', async () => {
@@ -1614,7 +1620,7 @@ describe('Terminal view link', () => {
         const writeText = vi.fn<(url: string) => Promise<void>>(async () => {});
         vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
         open('');
-        fireEvent.click(screen.getByRole('button', { name: 'Sao chép liên kết' }));
+        copyLink();
         expect(await screen.findByText('Đã sao chép liên kết')).toBeTruthy();
         const url = writeText.mock.calls[0]![0];
         expect(url.startsWith(`${location.origin}/chart/HPG#view=1.`)).toBe(true);
@@ -1640,7 +1646,7 @@ describe('Terminal view link', () => {
         const writeText = vi.fn(async () => {});
         vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
         open('');
-        fireEvent.click(screen.getByRole('button', { name: 'Sao chép liên kết' }));
+        copyLink();
         expect(
             await screen.findByText(
                 'Đã sao chép liên kết chỉ gồm biểu đồ đang chọn, vì cả bố cục quá dài',
@@ -1652,7 +1658,7 @@ describe('Terminal view link', () => {
         const writeText = vi.fn(async () => Promise.reject(new Error('denied')));
         vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
         open('');
-        fireEvent.click(screen.getByRole('button', { name: 'Sao chép liên kết' }));
+        copyLink();
         const input = await screen.findByRole<HTMLInputElement>(
             'textbox',
             { name: 'Sao chép liên kết này' },

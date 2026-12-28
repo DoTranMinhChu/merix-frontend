@@ -1,11 +1,12 @@
 /**
  * Thanh trên của terminal. Dựa trên broker_intelligence `components/TopBar.tsx` (`750b1eb`); đã
  * sửa: viết lại bằng Solid, chỉ phần 1b. Từ trái sang phải: nút mã (mở ô tìm mã), khung D/T/Th,
- * kiểu nến, nút mở trình duyệt chỉ báo, hoàn tác và làm lại hình vẽ, lưới, liên kết biểu đồ, cỡ giao diện, toàn màn hình.
- * Không gập vào "Thêm" như BI: thanh tràn thì cuộn ngang.
+ * kiểu nến, nút mở trình duyệt chỉ báo, so sánh, mẫu, phát lại, hoàn tác và làm lại hình vẽ, lưới,
+ * liên kết biểu đồ, cỡ giao diện, toàn màn hình, nút "Thêm". Không cuộn ngang: nút không vừa thì
+ * gập vào "Thêm" theo `PRIORITY` (`top-bar-fit.ts`); mã, khung và "Thêm" luôn hiện.
  *
- * Điện thoại (`phone`): chỉ còn nút mã, nhóm khung và nút chuyển biểu đồ (lưới hơn một ô); kiểu
- * nến, lưới, cỡ giao diện và toàn màn hình sang ngăn "Thêm", dùng lại các nút xuất ở đây.
+ * Điện thoại (`phone`): chỉ còn nút mã, nhóm khung và nút chuyển biểu đồ (lưới hơn một ô); các nút
+ * còn lại sang ngăn "Thêm", dùng lại các nút xuất ở đây.
  */
 import {
     createEffect,
@@ -13,6 +14,7 @@ import {
     createSignal,
     For,
     lazy,
+    on,
     onCleanup,
     Show,
     type JSX,
@@ -38,9 +40,39 @@ import { ChartTypeFields } from './ChartTypeFields';
 import { Icon, type IconName } from './icons';
 import { formatTimeframe, IntervalEntry } from './IntervalEntry';
 import { LazyMenu, LazyPanel, OnArrive } from './LazyPanel';
-import { MenuButton, MenuSeparator } from './MenuButton';
+import { MenuButton, MenuSeparator, useInMenu } from './MenuButton';
 import { SlotSwitcher } from './SlotSwitcher';
 import { SymbolSearch } from './SymbolSearch';
+import { planBar } from './top-bar-fit';
+
+/** Nút nhường chỗ khi thanh hẹp, ưu tiên giảm dần: cuối danh sách gập trước. */
+const PRIORITY = [
+    'indicators',
+    'chartType',
+    'undo',
+    'redo',
+    'compare',
+    'templates',
+    'replay',
+    'layout',
+    'sync',
+    'uiScale',
+    'fullscreen',
+] as const;
+type ToolId = (typeof PRIORITY)[number];
+
+/** Các mục luôn nằm trong "Thêm". */
+export interface BarTools {
+    /** Phím đang gán cho bảng lệnh, ghi cạnh mục. */
+    paletteKey: string;
+    commandPalette(): void;
+    screenshot(): void;
+    copyImage(): void;
+    exportCsv(): void;
+    dataWindow(): void;
+    chartSettings(): void;
+    shortcuts(): void;
+}
 
 export interface TopBarProps {
     ws: TerminalWorkspace;
@@ -62,6 +94,8 @@ export interface TopBarProps {
     onReplay?(): void;
     /** Ô đang chọn có nến để phát lại; không thì nút tắt. */
     replayReady?: boolean;
+    /** Các mục cố định của "Thêm"; không có thì "Thêm" chỉ chứa nút gập và liên kết. */
+    tools?: BarTools;
     /** Nhận cách mở ô tìm mã và ô nhập khung từ ngoài (phím tắt, gõ trên biểu đồ). */
     onPopoverApi?(api: PopoverApi): void;
 }
@@ -102,7 +136,50 @@ const MARGIN = 8;
 const POPOVER_WIDTH = 420;
 const INTERVAL_WIDTH = 280;
 const percent = (scale: number) => `${Math.round(scale * 100)}%`;
-const toolClass = (labelled?: boolean) => (labelled ? 'phone-more-item' : 'tb-button');
+/** Dáng nút theo chỗ đứng: thanh trên, ngăn "Thêm" của điện thoại, hay menu "Thêm". */
+function useToolClass(labelled?: boolean): string {
+    const inMenu = useInMenu();
+    return !labelled ? 'tb-button' : inMenu ? 'flyout-item' : 'phone-more-item';
+}
+
+/** Nút bấm một việc, dùng cả trên thanh, trong menu "Thêm" lẫn ngăn "Thêm". */
+export function ActionButton(props: {
+    icon: IconName;
+    label: string;
+    labelled?: boolean;
+    /** Trên thanh cũng hiện chữ. */
+    text?: boolean;
+    value?: string;
+    disabled?: boolean;
+    popup?: boolean;
+    expanded?: boolean;
+    ref?: (el: HTMLButtonElement) => void;
+    onRun(el: HTMLButtonElement): void;
+}): JSX.Element {
+    const inMenu = useInMenu();
+    const cls = useToolClass(props.labelled);
+    return (
+        <button
+            ref={(el) => props.ref?.(el)}
+            type="button"
+            role={inMenu ? 'menuitem' : undefined}
+            class={cls}
+            classList={{ 'with-text': !props.labelled && props.text }}
+            title={props.labelled ? undefined : props.label}
+            aria-label={props.labelled || props.text ? undefined : props.label}
+            aria-haspopup={props.popup ? 'dialog' : undefined}
+            aria-expanded={props.expanded}
+            disabled={props.disabled}
+            onClick={(e) => props.onRun(e.currentTarget)}
+        >
+            <Icon name={props.icon} size={18} />
+            <ItemText show={props.labelled} label={props.label} value={props.value} />
+            <Show when={!props.labelled && props.text}>
+                <span class="tb-text">{props.label}</span>
+            </Show>
+        </button>
+    );
+}
 
 /** Tên và giá trị hiện tại của một mục trong ngăn "Thêm". */
 function ItemText(props: { show?: boolean; label: string; value?: string }): JSX.Element {
@@ -140,7 +217,7 @@ export function SeriesTypeMenu(props: ToolProps): JSX.Element {
     const dataType = () => props.ws.slots[index()]!.chartType;
     return (
         <MenuButton
-            class={toolClass(props.labelled)}
+            class={useToolClass(props.labelled)}
             label={t('chart.types')}
             menu={(close) => (
                 <>
@@ -205,7 +282,7 @@ export function LayoutMenu(props: ToolProps): JSX.Element {
     LayoutPicker.preload().catch(() => {});
     return (
         <MenuButton
-            class={toolClass(props.labelled)}
+            class={useToolClass(props.labelled)}
             label={tt('toolbar.layout')}
             align="right"
             menu={(close, place) => (
@@ -242,7 +319,7 @@ export function UiScaleMenu(props: ToolProps): JSX.Element {
     const tt = terminalT(props.locale);
     return (
         <MenuButton
-            class={toolClass(props.labelled)}
+            class={useToolClass(props.labelled)}
             label={tt('toolbar.uiScale')}
             align="right"
             menu={(close) => (
@@ -297,11 +374,14 @@ export function FullscreenButton(props: {
         void done?.catch(() => {});
     };
     const title = () => (fullscreen() ? tt('toolbar.exitFullscreen') : tt('toolbar.fullscreen'));
+    const inMenu = useInMenu();
+    const cls = useToolClass(props.labelled);
     return (
         <Show when={canFullscreen}>
             <button
                 type="button"
-                class={toolClass(props.labelled)}
+                role={inMenu ? 'menuitem' : undefined}
+                class={cls}
                 aria-label={tt('toolbar.fullscreen')}
                 title={title()}
                 aria-pressed={fullscreen()}
@@ -311,6 +391,66 @@ export function FullscreenButton(props: {
                 <ItemText show={props.labelled} label={title()} />
             </button>
         </Show>
+    );
+}
+
+function SyncMenu(props: ToolProps): JSX.Element {
+    const tt = terminalT(props.locale);
+    return (
+        <MenuButton
+            class={useToolClass(props.labelled)}
+            label={tt('sync.title')}
+            align="right"
+            disabled={props.ws.layout === 'single'}
+            menu={() => (
+                <For each={SYNC_AXES}>
+                    {(axis) => (
+                        <button
+                            type="button"
+                            role="menuitemcheckbox"
+                            class="flyout-item"
+                            aria-checked={props.ws.sync[axis]}
+                            onClick={() => props.actions.setSync(axis, !props.ws.sync[axis])}
+                        >
+                            <span class="menu-check" aria-hidden="true">
+                                {props.ws.sync[axis] ? '✓' : ''}
+                            </span>
+                            {tt(`sync.${axis}`)}
+                        </button>
+                    )}
+                </For>
+            )}
+        >
+            <Icon name="link" size={18} />
+            <ItemText show={props.labelled} label={tt('sync.title')} />
+        </MenuButton>
+    );
+}
+
+/** Nút "Mẫu biểu đồ" (nạp chậm) của thanh trên, menu "Thêm" và ngăn "Thêm". */
+export function TemplatesControl(
+    props: ToolProps & { storage: Storage | null; notices: Pick<NoticeStore, 'push'> },
+): JSX.Element {
+    const tt = terminalT(props.locale);
+    const cls = useToolClass(props.labelled);
+    const face = () => (
+        <>
+            <Icon name="template" size={18} />
+            <ItemText show={props.labelled} label={tt('template.menu')} />
+        </>
+    );
+    return (
+        <LazyMenu class={cls} label={tt('template.menu')} face={face()} notices={props.notices}>
+            <ChartTemplateMenu
+                ws={props.ws}
+                actions={props.actions}
+                locale={props.locale}
+                storage={props.storage}
+                notices={props.notices}
+                class={cls}
+                face={face()}
+            />
+        </LazyMenu>
     );
 }
 
@@ -327,6 +467,208 @@ export function TopBar(props: TopBarProps): JSX.Element {
         async (symbol) => ({ symbol, name: await symbolName(symbol) }),
     );
     const name = () => (named.latest?.symbol === slot().symbol ? named.latest.name : '');
+
+    // --- Gập nút vào "Thêm": đo từng nút rồi `planBar`. Nút đã gập vẫn dàn trang (ẩn, ngoài
+    // dòng) nên bề rộng luôn biết được và thanh rộng ra là nó về.
+    let bar: HTMLDivElement | undefined;
+    let moreButton: HTMLButtonElement | undefined;
+    const items = new Map<ToolId, HTMLElement>();
+    const present = (id: ToolId) =>
+        id === 'indicators'
+            ? props.onIndicators !== undefined
+            : id === 'undo' || id === 'redo'
+              ? props.drawing !== undefined
+              : id === 'templates'
+                ? props.templates !== undefined
+                : id === 'replay'
+                  ? props.onReplay !== undefined
+                  : true;
+    const order = () => PRIORITY.filter(present);
+    const [shown, setShown] = createSignal<number>(PRIORITY.length);
+    const folded = () => order().slice(shown());
+    const isFolded = (id: ToolId) => folded().includes(id);
+    const measure = () => {
+        // Chưa dàn trang (tab ẩn, DOM của test): chưa có gì để gập. Đang gõ tên mẫu thì ô nhập
+        // nới rộng mục của nó: giữ nguyên, kẻo chính ô đang gõ bị gập.
+        if (!bar || bar.clientWidth === 0 || bar.querySelector('.top-bar-name')) return;
+        const px = (value: string) => Number.parseFloat(value) || 0;
+        const style = getComputedStyle(bar);
+        const gap = px(style.columnGap);
+        const width = (el: Element) => el.getBoundingClientRect().width;
+        // Phần cố định: đệm, mọi con không gập được (khoảng đệm co giãn chỉ tính tối thiểu 8px)
+        // và 2px làm tròn.
+        let fixed = px(style.paddingLeft) + px(style.paddingRight) + 2;
+        for (const el of bar.children) {
+            if (el.classList.contains('tb-item')) continue;
+            if (el.classList.contains('top-bar-spacer')) fixed += 8 + gap;
+            else {
+                const own = getComputedStyle(el);
+                fixed += width(el) + px(own.marginLeft) + px(own.marginRight) + gap;
+            }
+        }
+        setShown(
+            planBar({
+                widths: order().map((id) => width(items.get(id)!) + gap),
+                pinned: 0,
+                available: bar.clientWidth - fixed,
+                stripExtra: 0,
+            }).shown,
+        );
+    };
+    createEffect(
+        on(
+            () => props.phone,
+            (phone) => {
+                if (phone || typeof ResizeObserver === 'undefined') return;
+                const observer = new ResizeObserver(measure);
+                observer.observe(bar!);
+                for (const child of bar!.children) observer.observe(child);
+                measure();
+                onCleanup(() => observer.disconnect());
+            },
+        ),
+    );
+
+    /**
+     * Một nút của `PRIORITY`: trên thanh, hay (có `close`) trong menu "Thêm". Việc mở hộp từ
+     * "Thêm" đóng menu trước, và hộp lấy nút "Thêm" làm chỗ mở.
+     */
+    const tool = (id: ToolId, close?: () => void): JSX.Element => {
+        const labelled = close !== undefined;
+        const run = (el: HTMLButtonElement, action: (from: HTMLButtonElement) => void) => {
+            close?.();
+            action(close ? moreButton! : el);
+        };
+        const shared = { ws: props.ws, actions: props.actions, locale: props.locale, labelled };
+        switch (id) {
+            case 'indicators':
+                return (
+                    <ActionButton
+                        icon="fx"
+                        label={tt('toolbar.indicators')}
+                        labelled={labelled}
+                        text
+                        popup
+                        onRun={(el) => run(el, (from) => props.onIndicators!(from))}
+                    />
+                );
+            case 'chartType':
+                return <SeriesTypeMenu {...shared} />;
+            case 'undo':
+            case 'redo': {
+                const can = () =>
+                    id === 'undo' ? props.drawing!.view.canUndo : props.drawing!.view.canRedo;
+                return (
+                    <ActionButton
+                        icon={id}
+                        label={tt(`tool.${id}`)}
+                        labelled={labelled}
+                        disabled={!can() || props.drawing!.view.docState !== 'ready'}
+                        onRun={(el) => run(el, () => props.drawing!.actions[id]())}
+                    />
+                );
+            }
+            case 'compare':
+                return (
+                    <ActionButton
+                        icon="compare"
+                        label={tt('compare.add')}
+                        labelled={labelled}
+                        popup
+                        expanded={open()?.kind === 'compare'}
+                        ref={(el) => !labelled && (compareButton = el)}
+                        onRun={(el) =>
+                            run(el, () => {
+                                if (open()?.kind !== 'compare') return openPopover('compare');
+                                closePopover(false);
+                            })
+                        }
+                    />
+                );
+            case 'templates':
+                return <TemplatesControl {...shared} {...props.templates!} />;
+            case 'replay':
+                return (
+                    <ActionButton
+                        icon="replay"
+                        label={tt('replay.button')}
+                        labelled={labelled}
+                        text
+                        disabled={!props.replayReady}
+                        onRun={(el) => run(el, () => props.onReplay!())}
+                    />
+                );
+            case 'layout':
+                return <LayoutMenu {...shared} notices={props.templates?.notices} />;
+            case 'sync':
+                return <SyncMenu {...shared} />;
+            case 'uiScale':
+                return <UiScaleMenu {...shared} />;
+            case 'fullscreen':
+                return (
+                    <FullscreenButton root={props.root} locale={props.locale} labelled={labelled} />
+                );
+        }
+    };
+    const item = (id: ToolId) => (
+        <Show when={present(id)}>
+            <span
+                ref={(el) => items.set(id, el)}
+                class="tb-item"
+                classList={{ folded: isFolded(id) }}
+                data-tb={id}
+                aria-hidden={isFolded(id) ? 'true' : undefined}
+            >
+                {id === 'undo' && <span class="top-bar-divider" aria-hidden="true" />}
+                {tool(id)}
+            </span>
+        </Show>
+    );
+
+    /** Menu "Thêm": nút đã gập theo thứ tự ưu tiên, rồi các việc luôn ở đây. */
+    const moreChoices = (close: () => void) => {
+        const entry = (
+            icon: IconName,
+            label: string,
+            action: (from: HTMLButtonElement) => void,
+            value?: string,
+        ) => (
+            <ActionButton
+                icon={icon}
+                label={label}
+                labelled
+                value={value}
+                onRun={() => {
+                    close();
+                    action(moreButton!);
+                }}
+            />
+        );
+        const tools = props.tools;
+        return (
+            <>
+                <For each={folded()}>{(id) => tool(id, close)}</For>
+                <Show when={folded().length > 0}>
+                    <MenuSeparator />
+                </Show>
+                {tools &&
+                    entry(
+                        'search',
+                        tt('shortcuts.commandPalette'),
+                        () => tools.commandPalette(),
+                        tools.paletteKey,
+                    )}
+                {tools && entry('camera', tt('toolbar.screenshot'), () => tools.screenshot())}
+                {tools && entry('copy', tt('toolbar.copyImage'), () => tools.copyImage())}
+                {props.onShare &&
+                    entry('share', tt('toolbar.shareLink'), (from) => props.onShare!(from))}
+                {tools && entry('download', tt('toolbar.exportCsv'), () => tools.exportCsv())}
+                {tools && entry('list', tt('panel.dataWindow'), () => tools.dataWindow())}
+                {tools && entry('settings', tt('settings.chartTitle'), () => tools.chartSettings())}
+                {tools && entry('info', tt('shortcuts.title'), () => tools.shortcuts())}
+            </>
+        );
+    };
 
     // --- Ô tìm mã và ô nhập khung: đặt dưới nút mở, kẹp trong khung nhìn; bấm ra ngoài, đổi cỡ,
     // cuộn thì đóng. Mỗi lúc chỉ một ô.
@@ -354,14 +696,16 @@ export function TopBar(props: TopBarProps): JSX.Element {
         initial = '',
         keyboard = false,
     ) => {
-        // Điện thoại không có nút so sánh: ô mở dưới nút mã.
+        // Nút so sánh đã gập thì ô mở dưới "Thêm"; điện thoại không có cả hai: dưới nút mã.
         anchor =
             kind === 'interval'
                 ? intervalButton!
                 : kind === 'compare'
-                  ? compareButton?.isConnected
+                  ? compareButton?.isConnected && !isFolded('compare')
                       ? compareButton
-                      : symbolButton!
+                      : moreButton?.isConnected
+                        ? moreButton
+                        : symbolButton!
                   : symbolButton!;
         // Mở bằng bàn phím thì đóng trả tiêu điểm về chỗ cũ (ô biểu đồ); còn lại về nút mở.
         const active = document.activeElement as HTMLElement | null;
@@ -422,7 +766,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
     };
 
     return (
-        <div class="top-bar" role="group" aria-label={tt('toolbar.bar')}>
+        <div ref={(el) => (bar = el)} class="top-bar" role="group" aria-label={tt('toolbar.bar')}>
             <button
                 ref={(el) => (symbolButton = el)}
                 type="button"
@@ -512,155 +856,30 @@ export function TopBar(props: TopBarProps): JSX.Element {
                 }
             >
                 <span class="top-bar-divider" aria-hidden="true" />
-                <SeriesTypeMenu ws={props.ws} actions={props.actions} locale={props.locale} />
-
-                <Show when={props.onIndicators}>
-                    {(open) => (
-                        <button
-                            type="button"
-                            class="tb-button with-text"
-                            aria-haspopup="dialog"
-                            onClick={(e) => open()(e.currentTarget)}
-                        >
-                            <Icon name="fx" size={18} />
-                            <span class="tb-text">{tt('toolbar.indicators')}</span>
-                        </button>
-                    )}
-                </Show>
-                <button
-                    ref={(el) => (compareButton = el)}
-                    type="button"
-                    class="tb-button"
-                    title={tt('compare.add')}
-                    aria-label={tt('compare.add')}
-                    aria-haspopup="dialog"
-                    aria-expanded={open()?.kind === 'compare'}
-                    onClick={() => {
-                        if (open()?.kind !== 'compare') return openPopover('compare');
-                        closePopover(false);
-                    }}
-                >
-                    <Icon name="compare" size={18} />
-                </button>
-
-                <Show when={props.templates}>
-                    {(templates) => (
-                        <LazyMenu
-                            class="tb-button"
-                            label={tt('template.menu')}
-                            face={<Icon name="template" size={18} />}
-                            notices={templates().notices}
-                        >
-                            <ChartTemplateMenu
-                                ws={props.ws}
-                                actions={props.actions}
-                                locale={props.locale}
-                                {...templates()}
-                            />
-                        </LazyMenu>
-                    )}
-                </Show>
-
-                <Show when={props.onReplay}>
-                    {(replay) => (
-                        <button
-                            type="button"
-                            class="tb-button with-text"
-                            title={tt('replay.button')}
-                            disabled={!props.replayReady}
-                            onClick={() => replay()()}
-                        >
-                            <Icon name="replay" size={18} />
-                            <span class="tb-text">{tt('replay.button')}</span>
-                        </button>
-                    )}
-                </Show>
-
-                <Show when={props.drawing}>
-                    {(drawing) => (
-                        <>
-                            <span class="top-bar-divider" aria-hidden="true" />
-                            <button
-                                type="button"
-                                class="tb-button"
-                                title={tt('tool.undo')}
-                                aria-label={tt('tool.undo')}
-                                disabled={
-                                    !drawing().view.canUndo || drawing().view.docState !== 'ready'
-                                }
-                                onClick={() => drawing().actions.undo()}
-                            >
-                                <Icon name="undo" size={18} />
-                            </button>
-                            <button
-                                type="button"
-                                class="tb-button"
-                                title={tt('tool.redo')}
-                                aria-label={tt('tool.redo')}
-                                disabled={
-                                    !drawing().view.canRedo || drawing().view.docState !== 'ready'
-                                }
-                                onClick={() => drawing().actions.redo()}
-                            >
-                                <Icon name="redo" size={18} />
-                            </button>
-                        </>
-                    )}
-                </Show>
+                {/* Thứ tự nhìn thấy; thứ tự gập là `PRIORITY`. */}
+                {item('chartType')}
+                {item('indicators')}
+                {item('compare')}
+                {item('templates')}
+                {item('replay')}
+                {item('undo')}
+                {item('redo')}
 
                 <span class="top-bar-spacer" aria-hidden="true" />
 
-                <LayoutMenu
-                    ws={props.ws}
-                    actions={props.actions}
-                    locale={props.locale}
-                    notices={props.templates?.notices}
-                />
-
+                {item('layout')}
+                {item('sync')}
+                {item('uiScale')}
+                {item('fullscreen')}
                 <MenuButton
                     class="tb-button"
-                    label={tt('sync.title')}
+                    label={tt('toolbar.more')}
                     align="right"
-                    disabled={props.ws.layout === 'single'}
-                    menu={() => (
-                        <For each={SYNC_AXES}>
-                            {(axis) => (
-                                <button
-                                    type="button"
-                                    role="menuitemcheckbox"
-                                    class="flyout-item"
-                                    aria-checked={props.ws.sync[axis]}
-                                    onClick={() =>
-                                        props.actions.setSync(axis, !props.ws.sync[axis])
-                                    }
-                                >
-                                    <span class="menu-check" aria-hidden="true">
-                                        {props.ws.sync[axis] ? '✓' : ''}
-                                    </span>
-                                    {tt(`sync.${axis}`)}
-                                </button>
-                            )}
-                        </For>
-                    )}
+                    ref={(el) => (moreButton = el)}
+                    menu={moreChoices}
                 >
-                    <Icon name="link" size={18} />
+                    <Icon name="more" size={18} />
                 </MenuButton>
-
-                <UiScaleMenu ws={props.ws} actions={props.actions} locale={props.locale} />
-                <Show when={props.onShare}>
-                    {(share) => (
-                        <button
-                            type="button"
-                            class="tb-button"
-                            title={tt('toolbar.shareLink')}
-                            aria-label={tt('toolbar.shareLink')}
-                            onClick={(e) => share()(e.currentTarget)}
-                        >
-                            <Icon name="share" size={18} />
-                        </button>
-                    )}
-                </Show>
-                <FullscreenButton root={props.root} locale={props.locale} />
             </Show>
 
             {/* `keyed`: mở lại với số khác là ô mới. */}

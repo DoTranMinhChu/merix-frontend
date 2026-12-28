@@ -47,6 +47,7 @@ interface FakeCell {
     status(s: CellStatus): void;
     drawings: FakeDrawings;
     menu: ((e: ContextMenuEvent) => void) | null;
+    pin: ((at: { x: number; y: number; paneId: string } | null) => void) | null;
 }
 const cells: FakeCell[] = [];
 /** Dòng chú giải mà ô giả báo (mặc định không có). */
@@ -65,6 +66,7 @@ vi.mock('../chartCell', async () => {
                 status: (s) => listeners.forEach((cb) => cb(s)),
                 drawings,
                 menu: null,
+                pin: null,
             };
             cells.push(cell);
             return {
@@ -92,6 +94,10 @@ vi.mock('../chartCell', async () => {
                 layer: { onHeights: off },
                 onCompareStatus: off,
                 onCrosshair: off,
+                onCrosshairPin(cb: NonNullable<FakeCell['pin']>) {
+                    cell.pin = cb;
+                    return () => (cell.pin = null);
+                },
                 onVisibleRange: off,
                 onView: off,
                 applySettings() {},
@@ -993,5 +999,57 @@ describe('phone command palette', () => {
         open();
         await runCommand(tt(page));
         expect(tab(tt(at)).getAttribute('aria-current')).toBe('page');
+    });
+});
+
+describe('phone "More" actions and the crosshair chip', () => {
+    const more = () => fireEvent.click(tab(tt('phone.tab.more')));
+    const names = () =>
+        [...drawer()!.querySelectorAll('.phone-more-item .phone-more-label')].map(
+            (el) => el.textContent,
+        );
+
+    it('More lists the viewing actions in order; "Data window" shows the panel', async () => {
+        open();
+        await readyCell();
+        more();
+        const at = names().indexOf(tt('compare.add'));
+        expect(names().slice(at)).toEqual([
+            tt('compare.add'),
+            tt('replay.button'),
+            tt('template.menu'),
+            tt('panel.dataWindow'),
+            tt('toolbar.screenshot'),
+            tt('toolbar.copyImage'),
+            tt('toolbar.shareLink'),
+            tt('toolbar.exportCsv'),
+            tt('settings.chartTitle'),
+            tt('shortcuts.commandPalette'),
+        ]);
+        fireEvent.click(screen.getByRole('button', { name: tt('panel.dataWindow') }));
+        expect(await screen.findByRole('dialog', { name: tt('panel.dataWindow') })).toBeTruthy();
+        expect(await screen.findByText(tt('panel.noBar'), {}, { timeout: 5000 })).toBeTruthy();
+    });
+
+    it('"Compare" closes More and opens the symbol search', async () => {
+        open();
+        await readyCell();
+        more();
+        fireEvent.click(screen.getByRole('button', { name: tt('compare.add') }));
+        await flushBack();
+        expect(drawer()).toBeNull();
+        expect(screen.getByRole('dialog', { name: tt('compare.pick') })).toBeTruthy();
+    });
+
+    it('a pinned crosshair shows the chip, which opens the chart menu', async () => {
+        open();
+        await readyCell();
+        const chip = () => screen.queryByRole('button', { name: tt('chart.crosshairActions') });
+        expect(chip()).toBeNull();
+        cells.at(-1)!.pin!({ x: 100, y: 120, paneId: 'main' });
+        fireEvent.click(chip()!);
+        expect(await screen.findByRole('menu', { name: tt('menu.label') })).toBeTruthy();
+        cells.at(-1)!.pin!(null);
+        expect(chip()).toBeNull();
     });
 });

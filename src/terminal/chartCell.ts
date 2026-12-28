@@ -5,7 +5,13 @@
  * thành chữ. Kiểu biến đổi (Heikin Ashi, Renko…) nạp sẵn lịch sử rồi vẽ nến biến đổi trên nến thật.
  * Mã so sánh vẽ bằng lớp nạp chậm `data/compare.ts` (chỉ terminal truyền bộ nạp).
  */
-import { createChart, type Bar, type IChart, type NavigationResult } from '@merix/chart';
+import {
+    createChart,
+    type Bar,
+    type CrosshairPosition,
+    type IChart,
+    type NavigationResult,
+} from '@merix/chart';
 import { baseTimeframe, sessionTime } from '@merix/market';
 import type { ChartEventDto } from '@core/api/types';
 import { errorMessage, useTranslations, type Locale } from '@core/i18n';
@@ -100,6 +106,8 @@ export interface ChartCell {
      */
     onCompareStatus(cb: (s: ReadonlyMap<string, CompareStatus>) => void): () => void;
     onCrosshair(cb: (time: number | null, index: number | null) => void): () => void;
+    /** Chữ thập ngón tay để lại (toạ độ khung biểu đồ); `null` khi bỏ ghim. */
+    onCrosshairPin(cb: (at: CrosshairPosition | null) => void): () => void;
     onVisibleRange(cb: (range: { from: number; to: number }) => void): () => void;
     /** Thời gian hai nến mép đang hiện; `null` khi chưa có nến. */
     visibleTimeRange(): { from: number; to: number } | null;
@@ -839,6 +847,9 @@ export function mountChartCell(
         },
         onCrosshair(cb) {
             return chart.subscribeCrosshairMove((p) => cb(p?.time ?? null, p?.index ?? null));
+        },
+        onCrosshairPin(cb) {
+            return chart.subscribeCrosshairPin(cb);
         },
         visibleTimeRange,
         onVisibleRange(cb) {

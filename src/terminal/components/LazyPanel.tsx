@@ -15,6 +15,7 @@ import {
     type JSX,
 } from 'solid-js';
 import type { NoticeStore } from '../state/notices';
+import { useInMenu } from './MenuButton';
 
 /**
  * Trình duyệt chỉ báo luôn nạp chậm: chunk riêng, tải lần đầu bấm "Chỉ báo", Alt+I hay mở trang
@@ -99,6 +100,7 @@ export function LazyMenu(props: {
     notices?: Pick<NoticeStore, 'push'>;
     children: JSX.Element;
 }): JSX.Element {
+    const inMenu = useInMenu();
     let held = false;
     let focused = false;
     const [failed, setFailed] = createSignal(false);
@@ -113,6 +115,7 @@ export function LazyMenu(props: {
             <button
                 ref={(b) => (el = b)}
                 type="button"
+                role={inMenu ? 'menuitem' : undefined}
                 class={props.class}
                 aria-label={props.label}
                 title={props.label}

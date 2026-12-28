@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
+import { terminalT } from '../i18n';
 import type { DrawingStore } from '../state/drawing';
 import type { WorkspaceActions } from '../state/workspace';
 import {
@@ -477,5 +478,148 @@ describe('TopBar in the terminal', () => {
         expect(document.querySelector('.terminal')!.getAttribute('style')).toContain(
             '--ui-scale: 1.15',
         );
+    });
+});
+
+describe('TopBar folds into "More"', () => {
+    const tt = terminalT('vi');
+    /** Bề rộng giả: happy-dom không dàn trang. Mỗi nút gập được rộng 70px. */
+    const WIDTHS: [string, number][] = [
+        ['.tb-item', 70],
+        ['.symbol-select', 100],
+        ['.intervals', 90],
+        ['.tb-button', 34],
+        ['.top-bar-divider', 1],
+    ];
+    function sized(width: number) {
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                observe() {}
+                disconnect() {}
+            },
+        );
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+            this: Element,
+        ) {
+            const found = WIDTHS.find(([selector]) => this.matches(selector));
+            return new DOMRect(0, 0, found?.[1] ?? 0, 34);
+        });
+        const actions = fakeActions();
+        const root = document.createElement('div');
+        root.requestFullscreen = vi.fn(async () => {});
+        const tools = {
+            paletteKey: 'Ctrl + K',
+            commandPalette: vi.fn(),
+            screenshot: vi.fn(),
+            copyImage: vi.fn(),
+            exportCsv: vi.fn(),
+            dataWindow: vi.fn(),
+            chartSettings: vi.fn(),
+            shortcuts: vi.fn(),
+        };
+        const drawing = {
+            view: { canUndo: true, canRedo: false, docState: 'ready' },
+            actions: { undo: vi.fn(), redo: vi.fn() },
+        };
+        const onShare = vi.fn();
+        render(() => (
+            <TopBar
+                ws={DEFAULT_WORKSPACE}
+                actions={actions as unknown as WorkspaceActions}
+                locale="vi"
+                root={root}
+                drawing={drawing as unknown as DrawingStore}
+                onIndicators={() => {}}
+                templates={{ storage: null, notices: { push: vi.fn() } }}
+                onReplay={() => {}}
+                replayReady
+                onShare={onShare}
+                tools={tools}
+            />
+        ));
+        return { actions, tools, drawing, onShare };
+    }
+    afterEach(() => vi.restoreAllMocks());
+
+    const folded = () =>
+        [...document.querySelectorAll<HTMLElement>('.tb-item.folded')].map((el) => el.dataset.tb);
+    const more = () => screen.getByRole('button', { name: tt('toolbar.more') });
+    const menuNames = () =>
+        [...screen.getByRole('menu', { name: tt('toolbar.more') }).querySelectorAll('button')].map(
+            (b) =>
+                b.getAttribute('aria-label') ?? b.querySelector('.phone-more-label')?.textContent,
+        );
+    const extras = () => [
+        tt('shortcuts.commandPalette'),
+        tt('toolbar.screenshot'),
+        tt('toolbar.copyImage'),
+        tt('toolbar.shareLink'),
+        tt('toolbar.exportCsv'),
+        tt('panel.dataWindow'),
+        tt('settings.chartTitle'),
+        tt('shortcuts.title'),
+    ];
+
+    it('at 768 px the lowest priority controls fold into More in order', () => {
+        sized(768);
+        expect(new Set(folded())).toEqual(new Set(['layout', 'sync', 'uiScale', 'fullscreen']));
+        expect(more().getAttribute('aria-expanded')).toBe('false');
+        // Nút đã gập rời khỏi cây truy cập.
+        expect(screen.queryByRole('button', { name: tt('toolbar.layout') })).toBeNull();
+        fireEvent.click(more());
+        expect(more().getAttribute('aria-expanded')).toBe('true');
+        expect(menuNames()).toEqual([
+            tt('toolbar.layout'),
+            tt('sync.title'),
+            tt('toolbar.uiScale'),
+            tt('toolbar.fullscreen'),
+            ...extras(),
+        ]);
+    });
+
+    it('nothing folds at 1440 px', () => {
+        sized(1440);
+        expect(folded()).toEqual([]);
+        fireEvent.click(more());
+        expect(menuNames()).toEqual(extras());
+    });
+
+    it('folded controls work from the More menu', async () => {
+        const { actions, tools, onShare } = sized(768);
+        fireEvent.click(more());
+        const layout = screen.getByRole('menuitem', { name: tt('toolbar.layout') });
+        fireEvent.click(layout);
+        fireEvent.click(await screen.findByRole('menuitemradio', { name: tt('layout.quad') }));
+        expect(actions.setLayout).toHaveBeenCalledWith('quad');
+        // Menu con đóng, menu "Thêm" còn mở và giữ tiêu điểm ở mục vừa dùng.
+        expect(screen.getByRole('menu', { name: tt('toolbar.more') })).toBeTruthy();
+        expect(document.activeElement).toBe(layout);
+
+        fireEvent.click(
+            screen.getByRole('menuitem', { name: new RegExp(tt('toolbar.shareLink')) }),
+        );
+        expect(onShare).toHaveBeenCalledWith(more());
+        expect(screen.queryByRole('menu')).toBeNull();
+        fireEvent.click(more());
+        fireEvent.click(screen.getByRole('menuitem', { name: /Ctrl \+ K/ }));
+        expect(tools.commandPalette).toHaveBeenCalled();
+    });
+
+    it('Escape closes the submenu first, then More, and returns focus', async () => {
+        sized(768);
+        fireEvent.click(more());
+        const scale = screen.getByRole('menuitem', { name: tt('toolbar.uiScale') });
+        fireEvent.click(scale);
+        fireEvent.keyDown(screen.getByRole('menuitemradio', { name: '115%' }), { key: 'Escape' });
+        expect(document.activeElement).toBe(scale);
+        fireEvent.keyDown(scale, { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(
+            screen.getByRole('menuitem', { name: tt('toolbar.fullscreen') }),
+        );
+        fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(document.activeElement).toBe(more());
     });
 });
