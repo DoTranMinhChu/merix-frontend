@@ -109,10 +109,12 @@ export function Legend(props: LegendProps): JSX.Element {
         mainRect().height >= SMALL_PANE &&
         !narrow() &&
         !props.indicators.some((each) => each.defId === 'volume' && !each.hidden);
-    const field = (label: string, text: string, cls = tone()) => (
+    // Chữ và màu là accessor: `field()` không đọc tín hiệu nào nên dựng span một lần, rê chuột chỉ
+    // đổi chữ (đọc thẳng giá trị thì mỗi lần rê chuột dựng lại mọi ô giá).
+    const field = (label: string, text: () => string, cls: () => string = tone) => (
         <span class="field">
             <span class="field-label">{label}</span>
-            <span class={`field-value ${cls}`}>{text}</span>
+            <span class={`field-value ${cls()}`}>{text()}</span>
         </span>
     );
 
@@ -156,11 +158,11 @@ export function Legend(props: LegendProps): JSX.Element {
                                             </Show>
                                         }
                                     >
-                                        {field(tt('chart.open'), price(b().open))}
-                                        {field(tt('chart.high'), price(b().high))}
-                                        {field(tt('chart.low'), price(b().low))}
+                                        {field(tt('chart.open'), () => price(b().open))}
+                                        {field(tt('chart.high'), () => price(b().high))}
+                                        {field(tt('chart.low'), () => price(b().low))}
                                     </Show>
-                                    {field(tt('chart.close'), price(b().close))}
+                                    {field(tt('chart.close'), () => price(b().close))}
                                     <Show when={change() !== null}>
                                         <span
                                             class={`field-value ${change()! < 0 ? 'down' : 'up'}`}
@@ -175,15 +177,20 @@ export function Legend(props: LegendProps): JSX.Element {
                                             Math.abs(b().raw.close! - b().close) > 1e-9
                                         }
                                     >
-                                        {field(tt('legend.rawClose'), price(b().raw.close!), '')}
+                                        {field(
+                                            tt('legend.rawClose'),
+                                            () => price(b().raw.close!),
+                                            () => '',
+                                        )}
                                     </Show>
                                     <Show when={b().volume !== undefined && showVolume()}>
                                         {field(
                                             tt('legend.volume'),
-                                            formatNumber(b().volume!, props.locale, {
-                                                compact: true,
-                                            }),
-                                            '',
+                                            () =>
+                                                formatNumber(b().volume!, props.locale, {
+                                                    compact: true,
+                                                }),
+                                            () => '',
                                         )}
                                     </Show>
                                 </span>

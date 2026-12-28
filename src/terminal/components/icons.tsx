@@ -7,7 +7,7 @@
  * `currentColor`, so hover and active states come from CSS rather than from a
  * second asset.
  */
-import type { JSX } from 'solid-js';
+import { createMemo, type JSX } from 'solid-js';
 
 const PATHS = {
     link: () => (
@@ -173,6 +173,9 @@ export function IconFrame(props: {
     size?: number;
     class?: string;
 }): JSX.Element {
+    // `paths` thường tính từ prop đổi mỗi lần rê chuột (`reading.hidden` của dòng chú giải): chỉ dựng
+    // lại hình khi đổi sang hình khác.
+    const paths = createMemo(() => props.paths);
     return (
         <svg
             class={props.class === undefined ? 'icon' : `icon ${props.class}`}
@@ -186,7 +189,7 @@ export function IconFrame(props: {
             stroke-linejoin="round"
             aria-hidden="true"
         >
-            {props.paths()}
+            {paths()()}
         </svg>
     );
 }

@@ -219,10 +219,49 @@ describe('Legend', () => {
         ));
         const button = screen.getByRole('button', { name: 'Gỡ bỏ SMA 20' });
         button.focus();
+        const eye = document.querySelector('.legend-eye path');
         // Con trỏ di: mỗi khung hình một bản đọc mới, đối tượng mới.
         setReadout({ bar: bar(), prevClose: 46.5, indicators: indicators(47.3) });
         expect(document.activeElement).toBe(button);
+        // Hình con mắt không đổi thì không dựng lại SVG (mỗi lần rê chuột, mỗi dòng).
+        expect(document.querySelector('.legend-eye path')).toBe(eye);
         expect(document.querySelector('.chart-legend')!.textContent).toContain('47,30');
+    });
+
+    it('a crosshair move rewrites the header fields, not their nodes', () => {
+        // Mỗi lần rê chuột là một khung hình: dựng lại span của từng ô giá tốn thời gian khung.
+        const [readout, setReadout] = createSignal<CellReadout>({
+            bar: bar(),
+            prevClose: 46.5,
+            indicators: [],
+        });
+        render(() => (
+            <Legend
+                readout={readout()}
+                symbol="FPT"
+                timeframe="1D"
+                unit="VND"
+                locale="vi"
+                phone={false}
+                indicators={[]}
+                onToggle={() => {}}
+                onRemove={() => {}}
+                onMove={() => {}}
+                onPlace={() => {}}
+                paneRects={{ main: PANE }}
+                containerWidth={764}
+            />
+        ));
+        const values = () => [...document.querySelectorAll('.chart-header .field-value')];
+        const before = values();
+        expect(before.length).toBeGreaterThanOrEqual(4);
+        const raw = { open: 48.2, high: 48.5, low: 47.6, close: 47.9 };
+        setReadout({ bar: { ...bar(), ...raw, raw }, prevClose: 46.5, indicators: [] });
+        const after = values();
+        expect(after).toHaveLength(before.length);
+        after.forEach((node, i) => expect(node).toBe(before[i]));
+        expect(after[0]!.textContent).toBe('48,20');
+        expect(after[0]!.className).toContain('down');
     });
 
     it('sub-pane rows sit at their pane top', () => {
