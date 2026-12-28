@@ -1009,6 +1009,7 @@ describe('Terminal shortcuts', () => {
     const ctrlK = { key: 'k', code: 'KeyK', ctrlKey: true };
     const paletteBox = () => screen.queryByRole('dialog', { name: 'Bảng lệnh' });
     const paletteInput = () => screen.findByRole('combobox', { name: 'Bảng lệnh' });
+    const tick = () => new Promise((done) => setTimeout(done, 0));
 
     it('Ctrl+K opens the command palette, and a command from it reaches the active cell', async () => {
         render(() => <Terminal symbol="FPT" locale="vi" />);
@@ -1035,14 +1036,90 @@ describe('Terminal shortcuts', () => {
         fireEvent.keyDown(document.body, { key: 'g', code: 'KeyG', altKey: true });
         await screen.findByRole('dialog', { name: 'Tới ngày' });
         expect(fireEvent.keyDown(document.body, ctrlK)).toBe(false);
+        // Chunk đã nạp sẵn: hộp mà mở thì đã hiện sau một lượt.
+        await tick();
+        expect(paletteBox()).toBeNull();
         fireEvent.keyDown(document.body, { key: 'Escape' });
 
         fireEvent.click(screen.getByRole('button', { name: 'Cài đặt SMA 20' }));
         const settings = await screen.findByRole('dialog', { name: /SMA 20$/ });
-        fireEvent.keyDown(settings, ctrlK);
-        // Chunk đã nạp sẵn: hộp mà mở thì đã hiện sau một lượt.
-        await new Promise((done) => setTimeout(done, 0));
+        // Trình duyệt cũng không được nhận Ctrl+K.
+        expect(fireEvent.keyDown(settings, ctrlK)).toBe(false);
+        await tick();
         expect(paletteBox()).toBeNull();
+    });
+
+    it('Ctrl+K in the help dialog or the indicator browser does not reach the browser', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        fireEvent.keyDown(document.body, { key: '?', code: 'Slash', shiftKey: true });
+        const help = await screen.findByRole('dialog', { name: 'Phím tắt' });
+        expect(fireEvent.keyDown(help, ctrlK)).toBe(false);
+        fireEvent.keyDown(help, { key: '?', code: 'Slash', shiftKey: true });
+
+        fireEvent.keyDown(document.body, { key: 'i', code: 'KeyI', altKey: true });
+        const browser = await screen.findByRole('dialog');
+        expect(fireEvent.keyDown(browser.querySelector('input')!, ctrlK)).toBe(false);
+        await tick();
+        expect(paletteBox()).toBeNull();
+    });
+
+    it('Ctrl+K closes an open menu, so the first Escape closes the palette', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const button = screen.getByRole('button', { name: 'Lưới biểu đồ' });
+        fireEvent.click(button);
+        expect(screen.getByRole('menu')).toBeTruthy();
+        fireEvent.keyDown(document.activeElement!, ctrlK);
+        await paletteInput();
+        expect(screen.queryByRole('menu')).toBeNull();
+        fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+        expect(paletteBox()).toBeNull();
+        expect(document.activeElement).toBe(button);
+    });
+
+    /** Mở bảng lệnh, gõ, Enter. */
+    const runCommand = async (text: string) => {
+        fireEvent.keyDown(document.body, ctrlK);
+        const input = await paletteInput();
+        fireEvent.input(input, { target: { value: text } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+    };
+
+    it('choosing a symbol from the palette sets the active slot', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        await runCommand('hpg');
+        expect(saved().slots[0].symbol).toBe('HPG');
+    });
+
+    it('newest and first bar run from the palette', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        await runCommand('toi nen moi nhat');
+        expect(cells[0]!.toLatest).toHaveBeenCalledTimes(1);
+        await runCommand('toi nen dau tien');
+        expect(cells[0]!.toStart).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        [
+            'the limit',
+            Array.from({ length: 12 }, (_, i) => ({ id: `sma:a${i}`, defId: 'sma' })),
+            'rsi',
+            'Mỗi biểu đồ tối đa 12 chỉ báo',
+        ],
+        ['a one-per-chart indicator', [{ id: 'vpvr:a', defId: 'vpvr' }], 'vpvr', /^Biểu đồ đã có /],
+    ])('the palette says why an indicator is refused: %s', async (_, indicators, text, said) => {
+        const slot = { ...DEFAULT_WORKSPACE.slots[0]!, indicators };
+        data.set(
+            WORKSPACE_KEY,
+            JSON.stringify({ ...DEFAULT_WORKSPACE, slots: [slot, DEFAULT_WORKSPACE.slots[1]] }),
+        );
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        await runCommand(text);
+        expect(await screen.findByText(said)).toBeTruthy();
     });
 
     it('Alt+L and Alt+P while comparing change nothing and say the scale stays in percent', async () => {

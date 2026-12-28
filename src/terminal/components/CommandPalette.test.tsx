@@ -79,6 +79,44 @@ describe('CommandPalette', () => {
         expect(await screen.findByText('Không có lệnh nào khớp')).toBeTruthy();
     });
 
+    it('before results, the typed ticker leads and Enter opens it', () => {
+        vi.useFakeTimers();
+        const { input, onSymbol, run } = setup();
+        // "lph" nằm giữa "Alpha": lệnh không liên quan không được nhận Enter.
+        fireEvent.input(input, { target: { value: 'lph' } });
+        expect(screen.getAllByRole('option')[0]!.textContent).toContain('LPH');
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(onSymbol).toHaveBeenCalledWith('LPH');
+        expect(run).not.toHaveBeenCalled();
+    });
+
+    it('a command whose name starts with the typed text stays ahead of the typed ticker', () => {
+        vi.useFakeTimers();
+        const { input, onSymbol, run } = setup();
+        fireEvent.input(input, { target: { value: 'alp' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(run).toHaveBeenCalledOnce();
+        expect(onSymbol).not.toHaveBeenCalled();
+    });
+
+    it('does not say nothing matches while the search is still running', () => {
+        vi.useFakeTimers();
+        const { input } = setup();
+        fireEvent.input(input, { target: { value: 'không có' } });
+        expect(screen.queryByText('Không có lệnh nào khớp')).toBeNull();
+    });
+
+    it('the dialog itself takes focus, so a click on empty space keeps Tab inside', () => {
+        const { input } = setup();
+        const dialog = screen.getByRole('dialog');
+        expect(dialog.getAttribute('tabindex')).toBe('-1');
+        dialog.focus();
+        expect(document.activeElement).toBe(dialog);
+        expect(fireEvent.keyDown(dialog, { key: 'Tab' })).toBe(false);
+        expect(dialog.contains(document.activeElement)).toBe(true);
+        expect(document.activeElement).not.toBe(input.ownerDocument.body);
+    });
+
     it('Tab stays inside, Escape closes and gives focus back', () => {
         const { opener, input } = setup();
         const close = screen.getByRole('button', { name: 'Đóng' });

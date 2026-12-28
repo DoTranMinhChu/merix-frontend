@@ -4,6 +4,7 @@
  */
 import { onCleanup, type Accessor } from 'solid-js';
 import type { ChartCell } from '../chartCell';
+import { OPEN_EVENT } from '../components/MenuButton';
 import type { PopoverApi } from '../components/TopBar';
 import type { DrawingCommand, DrawingStore } from '../state/drawing';
 import type { NoticeStore } from '../state/notices';
@@ -79,9 +80,12 @@ export function bindKeyboard(deps: KeyboardDeps): Partial<Record<ShortcutId, () 
         goToRealtime: (e) => onChart(e.target) && void cell()?.toLatest(),
         goToStart: (e) => onChart(e.target) && void cell()?.toStart(),
         help: () => deps.setHelp(true),
-        // Không chồng lên hộp modal khác (tới ngày…); phím vẫn là của trang, không của trình duyệt.
+        // Không chồng lên hộp modal khác (tới ngày…); `onKey` đã chặn Ctrl/Cmd+K của trình duyệt.
         commandPalette: () => {
-            if (!document.querySelector('[aria-modal="true"]')) deps.openCommands();
+            if (document.querySelector('[aria-modal="true"]')) return;
+            // Đóng menu đang mở trước khi dựng hộp: Esc đầu tiên là của hộp, tiêu điểm về nút menu.
+            document.dispatchEvent(new CustomEvent(OPEN_EVENT));
+            deps.openCommands();
         },
         symbolSearch: () => deps.popovers()?.openSearch(''),
         indicatorSearch: () => {
@@ -139,11 +143,10 @@ export function bindKeyboard(deps: KeyboardDeps): Partial<Record<ShortcutId, () 
     const onKey = (e: KeyboardEvent) => {
         if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
         const found = shortcutFor(e, (s, event) => resolveShortcut(s, deps.overrides(), event));
+        // Ctrl/Cmd+K là của trang ở mọi nơi, kể cả khi hộp bên dưới không mở bảng lệnh.
+        if (found?.id === 'commandPalette') e.preventDefault();
         // Hộp modal (bảng lệnh, chỉ báo, phím tắt): phím không tới biểu đồ khuất sau nền tối.
-        if (deps.commandsOpen()) {
-            if (found?.id === 'commandPalette') e.preventDefault();
-            return;
-        }
+        if (deps.commandsOpen()) return;
         if (deps.browserOpen()) {
             if (found?.id === 'indicatorSearch') e.preventDefault();
             return;

@@ -163,6 +163,14 @@ describe('the command list', () => {
         expect(found.label).toBe('Phát lại');
     });
 
+    it('finds timeframes and series types by their other-language names', () => {
+        const vi = buildCommands(context([], { locale: 'vi' }));
+        expect(rankCommands(vi, 'weekly', [])[0]?.id).toBe('timeframe:1W');
+        expect(rankCommands(vi, 'candles', [])[0]?.id).toBe('series:candlestick');
+        const en = buildCommands(context([]));
+        expect(rankCommands(en, 'nen tuan', [])[0]?.id).toBe('timeframe:1W');
+    });
+
     it('runs what each row names', () => {
         const calls: string[] = [];
         const commands = buildCommands(context(calls));

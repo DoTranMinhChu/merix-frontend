@@ -16,6 +16,7 @@ import {
     loadCommandRecents,
     rankCommands,
     rememberCommand,
+    startsName,
     symbolCommands,
     type Command,
 } from '../shortcuts/commands';
@@ -25,7 +26,7 @@ import type { DrawingStore } from '../state/drawing';
 import type { NoticeStore } from '../state/notices';
 import type { WorkspaceActions } from '../state/workspace';
 import { isDrawerMode, type LayoutMode } from '../workspace/layout-mode';
-import type { TerminalWorkspace } from '../workspace/storage';
+import { SYMBOL_PATTERN, type TerminalWorkspace } from '../workspace/storage';
 import { loadChartTemplates } from '../workspace/templates';
 import { applyTemplate } from './ChartTemplateMenu';
 import { trapTab } from './dialogFocus';
@@ -64,7 +65,7 @@ export function CommandPalette(props: {
                 searchSymbols(q, { kind: 'ALL', limit: 8 }, controller.signal).then(
                     (hits) => controller.signal.aborted || setFound({ query: typed, hits }),
                     // Mạng lỗi thì chỉ còn các lệnh.
-                    () => {},
+                    () => controller.signal.aborted || setFound({ query: typed, hits: [] }),
                 );
             }, DEBOUNCE_MS);
             onCleanup(() => {
@@ -74,16 +75,21 @@ export function CommandPalette(props: {
         }),
     );
 
+    const pending = () => query().trim() !== '' && found().query !== query();
+    const symbols = (hits: readonly { symbol: string; name: string }[]) =>
+        symbolCommands(query(), hits, recents, props.locale, props.onSymbol);
     const rows = createMemo(() => {
-        const result = found();
-        const symbols = symbolCommands(
+        const ranked = rankCommands(
+            [...symbols(pending() ? [] : found().hits), ...props.commands],
             query(),
-            result.query === query() ? result.hits : [],
             recents,
-            props.locale,
-            props.onSymbol,
         );
-        return rankCommands([...symbols, ...props.commands], query(), recents);
+        // Kết quả chưa về: như ô tìm mã của thanh trên, mã vừa gõ đứng đầu để Enter mở đúng mã đó.
+        // Trừ khi có lệnh mà tên bắt đầu bằng chữ đã gõ ("rsi", "phát"): lệnh đó giữ chỗ.
+        const typed = query().trim().toUpperCase();
+        if (!pending() || !SYMBOL_PATTERN.test(typed)) return ranked;
+        const at = ranked.findLastIndex((command) => startsName(command, query())) + 1;
+        return ranked.toSpliced(at, 0, ...symbols([{ symbol: typed, name: '' }]));
     });
 
     onMount(() => {
@@ -107,6 +113,8 @@ export function CommandPalette(props: {
                 class="command-palette"
                 role="dialog"
                 aria-modal="true"
+                // Bấm chỗ trống trong hộp: tiêu điểm ở lại, Tab vẫn đi vòng.
+                tabIndex={-1}
                 aria-label={tt('palette.title')}
                 onKeyDown={(event) => {
                     if (event.key === 'Tab') trapTab(event, box!, 'input, button');
@@ -128,7 +136,7 @@ export function CommandPalette(props: {
                     items={rows()}
                     label={tt('palette.title')}
                     placeholder={tt('palette.placeholder')}
-                    emptyText={tt('palette.empty')}
+                    emptyText={pending() ? '' : tt('palette.empty')}
                     onQuery={setQuery}
                     onClose={close}
                     onChoose={(command) => {
@@ -161,7 +169,7 @@ export interface PaletteDeps {
     shortcuts: Partial<Record<ShortcutId, () => void>>;
     overrides: ShortcutOverrides;
     mode: LayoutMode;
-    onTab(tab: 'indicators' | 'watchlist'): void;
+    onTab(tab: 'indicators' | 'watchlist' | 'chart'): void;
     addIndicator(defId: BuiltinId): AddOutcome;
     screenshot(): void;
     share(opener: HTMLElement): void;
@@ -187,7 +195,11 @@ export function CommandPaletteHost(props: { deps: PaletteDeps; onClose(): void }
         onPage: (page) => {
             // Điện thoại: hai trang này có thẻ riêng.
             if (mode === 'phone' && (page === 'watchlist' || page === 'indicators')) onTab(page);
-            else actions.setSidebar({ page, collapsed: false }, !isDrawerMode(mode));
+            else {
+                // Như đổi thẻ: đóng tấm và ngăn "Thêm" đang mở rồi mới mở trang.
+                if (mode === 'phone') onTab('chart');
+                actions.setSidebar({ page, collapsed: false }, !isDrawerMode(mode));
+            }
         },
         onTimeframe: (timeframe) => actions.setTimeframe(ws.activeSlot, timeframe),
         onSeriesType: (seriesType) => actions.setSlot(ws.activeSlot, { seriesType }),

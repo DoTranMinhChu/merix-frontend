@@ -913,3 +913,36 @@ describe('phone indicators', () => {
         expect(states()).toEqual([null]);
     });
 });
+
+describe('phone command palette', () => {
+    /** Ctrl+K (bàn phím ngoài), gõ, Enter. */
+    const runCommand = async (text: string) => {
+        fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK', ctrlKey: true });
+        const input = await screen.findByRole('combobox', { name: tt('palette.title') });
+        fireEvent.input(input, { target: { value: text } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        await flushBack();
+    };
+
+    it.each(['widget.details', 'widget.objects'] as const)(
+        'opening %s closes the "More" drawer first',
+        async (page) => {
+            open();
+            fireEvent.click(tab(tt('phone.tab.more')));
+            expect(drawer()).toBeTruthy();
+            await runCommand(tt(page));
+            expect(drawer()).toBeNull();
+            const sidebar = document.querySelector<HTMLElement>('.sidebar.drawer')!;
+            expect(sidebar.textContent).toContain(tt(page));
+        },
+    );
+
+    it.each([
+        ['widget.watchlist', 'phone.tab.watchlist'],
+        ['widget.indicators', 'phone.tab.indicators'],
+    ] as const)('%s goes to its own tab', async (page, at) => {
+        open();
+        await runCommand(tt(page));
+        expect(tab(tt(at)).getAttribute('aria-current')).toBe('page');
+    });
+});

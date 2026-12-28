@@ -27,7 +27,8 @@ export interface MenuButtonProps {
     ref?: (el: HTMLButtonElement) => void;
 }
 
-const OPEN_EVENT = 'merix:menu-open';
+/** Phát để đóng mọi menu đang mở (một menu khác, hay bảng lệnh, vừa mở). */
+export const OPEN_EVENT = 'merix:menu-open';
 /** Khoảng chừa với mép khung nhìn. */
 const MARGIN = 8;
 const GAP = 2;
@@ -95,7 +96,8 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
             close();
         };
         const onOther = (event: Event): void => {
-            if ((event as CustomEvent).detail !== token) close();
+            // Tiêu điểm đang ở trong menu (Ctrl+K) thì về nút.
+            if ((event as CustomEvent).detail !== token) pickClose();
         };
         // Cuộn bên trong menu (menu dài) thì giữ; cuộn chỗ khác làm nút trôi đi nên đóng.
         const onScroll = (event: Event): void => {

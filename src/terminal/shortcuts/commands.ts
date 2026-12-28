@@ -92,6 +92,7 @@ export function buildCommands(context: CommandContext): readonly Command[] {
     const { locale, actions, overrides } = context;
     const tt = terminalT(locale);
     const t = useTranslations(locale);
+    const [vi, en] = [useTranslations('vi'), useTranslations('en')];
     const languages = [terminalT('vi'), terminalT('en')];
     const every = (...keys: TerminalKey[]) =>
         keys.flatMap((key) => languages.map((each) => each(key))).join(' ');
@@ -144,15 +145,21 @@ export function buildCommands(context: CommandContext): readonly Command[] {
         );
 
     for (const tf of DAILY_TIMEFRAMES)
-        add('settings', `timeframe:${tf}`, t(`chart.tfName.${tf}`), tf, () =>
-            context.onTimeframe(tf),
+        add(
+            'settings',
+            `timeframe:${tf}`,
+            t(`chart.tfName.${tf}`),
+            `${tf} ${vi(`chart.tfName.${tf}`)} ${en(`chart.tfName.${tf}`)}`,
+            () => context.onTimeframe(tf),
         );
     for (const type of SERIES_TYPES)
         add(
             'settings',
             `series:${type}`,
             t(`chart.type.${type}`),
-            `${t('chart.types')} ${type}`,
+            [vi, en]
+                .map((each) => `${each('chart.types')} ${each(`chart.type.${type}`)}`)
+                .join(' '),
             () => context.onSeriesType(type),
         );
     for (const layout of LAYOUTS)
@@ -226,6 +233,12 @@ export function symbolCommands(
         ...(name ? { detail: name } : {}),
         run: () => onSymbol(symbol),
     }));
+}
+
+/** Tên đúng, bắt đầu, hay có một từ bắt đầu bằng chữ đã gõ. */
+export function startsName(command: Command, query: string): boolean {
+    const rank = score(command, foldVi(query.trim()).replace(/\s+/gu, ' '));
+    return rank !== null && rank <= 2;
 }
 
 /** Lower is better; null is no match. */
