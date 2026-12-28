@@ -442,6 +442,80 @@ describe('ObjectTree', () => {
         expect(document.activeElement).toBe(row);
     });
 
+    it('the grid is one tab stop: buttons stay out of the Tab order', async () => {
+        setup([shape('a'), shape('b')]);
+        await settle();
+        const grid = screen.getByRole('treegrid');
+        const stops = () => [...grid.querySelectorAll<HTMLElement>('[tabindex="0"]')];
+        expect(
+            within(grid)
+                .getAllByRole('button')
+                .every((b) => b.tabIndex === -1),
+        ).toBe(true);
+        expect(stops().map((s) => s.dataset.id)).toEqual(['b']);
+        const row = options().find((o) => o.dataset.id === 'b')!;
+        row.focus();
+        fireEvent.keyDown(row, { key: 'ArrowRight' });
+        // Đang ở nút: hàng cũng rời thứ tự Tab, Shift+Tab ra khỏi cây chứ không về hàng.
+        expect(document.activeElement?.classList.contains('row-button')).toBe(true);
+        expect(stops()).toEqual([]);
+        (document.activeElement as HTMLElement).blur();
+        expect(stops()).toEqual([row]);
+    });
+
+    it('↑/↓ on a row button move to the row above or below', async () => {
+        setup([shape('a'), shape('b'), shape('c')]);
+        await settle();
+        const middle = options().find((o) => o.dataset.id === 'b')!;
+        const hide = within(middle).getByRole('button', { name: new RegExp(t('objects.hide')) });
+        hide.focus();
+        fireEvent.keyDown(hide, { key: 'ArrowDown' });
+        expect((document.activeElement as HTMLElement).dataset.id).toBe('a');
+        const lock = within(middle).getByRole('button', { name: new RegExp(t('objects.lock')) });
+        lock.focus();
+        fireEvent.keyDown(lock, { key: 'ArrowUp' });
+        expect((document.activeElement as HTMLElement).dataset.id).toBe('c');
+    });
+
+    it('a group row expands and collapses with Enter, ←/→ and its chevron', async () => {
+        const { store } = setup([
+            shape('a', { groupId: 'g1' }),
+            shape('b', { groupId: 'g1' }),
+            shape('c'),
+        ]);
+        await settle();
+        const head = option(t('objects.group', { count: 2 }));
+        expect(head.getAttribute('aria-expanded')).toBe('true');
+        expect(
+            options()
+                .find((o) => o.dataset.id === 'c')!
+                .hasAttribute('aria-expanded'),
+        ).toBe(false);
+        head.focus();
+        fireEvent.keyDown(head, { key: 'Enter' });
+        expect(head.getAttribute('aria-expanded')).toBe('false');
+        expect(ids()).toEqual(['c', 'group:g1']);
+        // Thu gọn rồi thì ↓ bỏ qua thành viên.
+        fireEvent.keyDown(head, { key: 'ArrowUp' });
+        expect((document.activeElement as HTMLElement).dataset.id).toBe('c');
+        head.focus();
+        fireEvent.keyDown(head, { key: 'ArrowRight' });
+        expect(ids()).toEqual(['c', 'group:g1', 'b', 'a']);
+        expect(document.activeElement).toBe(head);
+        // ← trên thành viên về hàng nhóm; ← trên hàng nhóm đang mở thì thu gọn.
+        const member = options().find((o) => o.dataset.id === 'a')!;
+        member.focus();
+        fireEvent.keyDown(member, { key: 'ArrowLeft' });
+        expect(document.activeElement).toBe(head);
+        fireEvent.keyDown(head, { key: 'ArrowLeft' });
+        expect(ids()).toEqual(['c', 'group:g1']);
+        // Mũi tên trước tên: mở lại mà không đổi lựa chọn.
+        fireEvent.click(head.querySelector('.object-chevron')!);
+        expect(head.getAttribute('aria-expanded')).toBe('true');
+        expect(ids()).toEqual(['c', 'group:g1', 'b', 'a']);
+        expect(store.view.selectedIds).toEqual([]);
+    });
+
     it('lock and hide buttons report aria-pressed', async () => {
         const s = setup([shape('a')]);
         await settle();

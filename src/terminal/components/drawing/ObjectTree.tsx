@@ -4,7 +4,9 @@
  * sánh mã, thêm hàng tiêu đề nhóm, danh sách hình là `treegrid` nhiều lựa chọn có phím (↑/↓,
  * Home/End, Space, Delete, F2, Alt+↑/↓, ←/→ giữa hàng và các nút của nó), và hàng của hình không
  * thuộc khung đang xem được đánh dấu. Treegrid chứ không `listbox`: `option` không được chứa nút.
- * Hàng là `row` (thành viên nhóm ở `aria-level` 2), tên và cụm nút là hai `gridcell`.
+ * Hàng là `row` (thành viên nhóm ở `aria-level` 2), tên và cụm nút là hai `gridcell`. Hàng nhóm có
+ * `aria-expanded` và thu gọn được (Enter, ←/→ trên hàng, hay mũi tên trước tên); ← trên thành viên
+ * về hàng nhóm, ↑/↓ trên một nút sang hàng trên, dưới.
  *
  * Chỉ báo của ô đang chọn (1d) nằm trên hình vẽ, trong một danh sách thường riêng (không chọn được):
  * mỗi dòng có ẩn hiện, cài đặt (trừ Khối lượng, như chú giải) và gỡ. Hàm gỡ và kênh cài đặt là của
@@ -15,8 +17,8 @@
  * - Mọi thay đổi đi qua `actions` của store (kiểm `ready`, khoá). Hàng giữ khoá theo id (chuỗi), nên
  *   sửa một hình không dựng lại hàng và tiêu điểm không rơi. Hàng mất đi (xoá, bỏ nhóm) thì tiêu điểm
  *   sang hàng gần nhất còn lại, hết hàng thì sang dòng "chưa có gì".
- * - Roving tabindex: một hàng trong thứ tự Tab; các nút của hàng đó (khoá, ẩn, xoá, bỏ nhóm) nằm ngay
- *   sau nó, nút của hàng khác thì không. Tên truy cập của hàng chỉ là tên hình (`aria-label`).
+ * - Roving tabindex: cả cây là một điểm dừng Tab, là hàng hiện tại; các nút (khoá, ẩn, xoá, bỏ nhóm)
+ *   luôn `tabIndex=-1`, chỉ tới bằng ←/→. Tên truy cập của hàng chỉ là tên hình (`aria-label`).
  * - Shift+bấm chọn dải theo thứ tự đang hiện (như `rangeTo` của BI), từ hàng neo của cây; nhóm trong
  *   dải được chọn trọn.
  */
@@ -68,6 +70,15 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
     const t = props.t;
     const byId = createMemo(() => new Map(view.objects.map((d) => [d.id, d])));
     const members = (groupId: string) => view.objects.filter((d) => d.groupId === groupId);
+    // Nhóm đang thu gọn (theo groupId): hàng tiêu đề còn, thành viên không hiện và không đi tới được.
+    const [collapsed, setCollapsed] = createSignal<ReadonlySet<string>>(new Set());
+    const toggleGroup = (groupId: string, open = collapsed().has(groupId)) => {
+        const next = new Set(collapsed());
+        if (open) next.delete(groupId);
+        else next.add(groupId);
+        setCollapsed(next);
+    };
+    /** Các hàng đang hiện, theo thứ tự: phím, dải Shift và tiêu điểm chỉ đi trên chúng. */
     const keys = createMemo(() => {
         const out: string[] = [];
         const seen = new Set<string>();
@@ -75,7 +86,8 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
             if (d.groupId === undefined) out.push(d.id);
             else if (!seen.has(d.groupId)) {
                 seen.add(d.groupId);
-                out.push(GROUP + d.groupId, ...members(d.groupId).map((m) => m.id));
+                out.push(GROUP + d.groupId);
+                if (!collapsed().has(d.groupId)) out.push(...members(d.groupId).map((m) => m.id));
             }
         }
         return out;
@@ -87,6 +99,8 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
     const rows = new Map<string, HTMLElement>();
     let empty: HTMLElement | undefined;
     const [current, setCurrent] = createSignal<string | null>(null);
+    // Tiêu điểm đang ở một nút của hàng: hàng rời thứ tự Tab, để cả cây chỉ là một điểm dừng Tab.
+    const [inButton, setInButton] = createSignal(false);
     const tabbable = () => {
         const c = current();
         return c !== null && keys().includes(c) ? c : keys()[0];
@@ -156,22 +170,43 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
     };
 
     const onKey = (e: KeyboardEvent, key: string) => {
-        // ←/→ đi giữa hàng và các nút còn bấm được của nó, như ô của một treegrid.
-        if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !inRename(e)) {
-            const row = e.currentTarget as HTMLElement;
-            const stops = [row, ...row.querySelectorAll<HTMLElement>('.row-button:not(:disabled)')];
-            const at = stops.indexOf(e.target as HTMLElement);
-            if (at < 0) return;
-            stops[at + (e.key === 'ArrowRight' ? 1 : -1)]?.focus();
+        // Phím của ô đổi tên là của nó.
+        if (inRename(e)) return;
+        const row = e.currentTarget as HTMLElement;
+        const onRow = e.target === row;
+        const groupId = key.startsWith(GROUP) ? key.slice(GROUP.length) : null;
+        const list = keys();
+        const at = list.indexOf(key);
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            const right = e.key === 'ArrowRight';
+            const parent = byId().get(key)?.groupId;
+            // Như treegrid: trên hàng nhóm ← thu gọn, → mở ra; ← trên thành viên về hàng nhóm.
+            if (onRow && groupId !== null && collapsed().has(groupId) === right)
+                toggleGroup(groupId, right);
+            else if (onRow && !right && parent !== undefined) focusKey(GROUP + parent);
+            else {
+                // Còn lại: ←/→ đi giữa hàng và các nút còn bấm được của nó, như ô của một treegrid.
+                const stops = [
+                    row,
+                    ...row.querySelectorAll<HTMLElement>('.row-button:not(:disabled)'),
+                ];
+                const from = stops.indexOf(e.target as HTMLElement);
+                if (from < 0) return;
+                stops[from + (right ? 1 : -1)]?.focus();
+            }
             e.preventDefault();
             return;
         }
-        // Phím khác của nút hay ô nhập trong hàng là của chúng.
-        if (e.target !== e.currentTarget) return;
-        const list = keys();
-        const at = list.indexOf(key);
-        const id = key.startsWith(GROUP) ? null : key;
-        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        // ↑/↓ trên một nút sang hàng trên, dưới; phím khác của nút là của nút.
+        if (!onRow) {
+            if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.altKey) return;
+            focusKey(list[at + (e.key === 'ArrowUp' ? -1 : 1)]);
+            e.preventDefault();
+            return;
+        }
+        const id = groupId === null ? key : null;
+        if (e.key === 'Enter' && groupId !== null) toggleGroup(groupId);
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             const up = e.key === 'ArrowUp';
             if (!e.altKey) focusKey(list[at + (up ? -1 : 1)]);
             else if (id !== null) {
@@ -188,7 +223,7 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
         e.preventDefault();
     };
 
-    /** Nút trong hàng: không đổi lựa chọn, chỉ nằm trong thứ tự Tab khi hàng của nó có. */
+    /** Nút trong hàng: không đổi lựa chọn, không nằm trong thứ tự Tab (←/→ từ hàng đi tới nó). */
     const RowButton = (p: {
         key: string;
         label: string;
@@ -202,11 +237,16 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
             type="button"
             class="row-button"
             classList={{ danger: p.danger === true }}
-            tabIndex={tabbable() === p.key ? 0 : -1}
+            tabIndex={-1}
             title={p.label}
             aria-label={p.label}
             aria-pressed={p.pressed}
             disabled={p.disabled === true || !live()}
+            onFocus={() => {
+                setCurrent(p.key);
+                setInButton(true);
+            }}
+            onBlur={() => setInButton(false)}
             onClick={(e) => {
                 e.stopPropagation();
                 p.onClick();
@@ -436,7 +476,10 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                         group === null && d()?.groupId !== undefined ? 2 : 1
                                     }
                                     data-id={key}
-                                    tabIndex={tabbable() === key ? 0 : -1}
+                                    tabIndex={tabbable() === key && !inButton() ? 0 : -1}
+                                    aria-expanded={
+                                        group !== null ? !collapsed().has(group) : undefined
+                                    }
                                     // Tên của hàng chỉ là tên hình, không gộp nhãn của các nút.
                                     aria-label={name()}
                                     aria-selected={selected()}
@@ -470,6 +513,18 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                         {(g) => (
                                             <>
                                                 <span class="object-cell" role="gridcell">
+                                                    {/* Cho chuột; bàn phím dùng Enter, ←/→, và
+                                                        trạng thái đọc qua `aria-expanded`. */}
+                                                    <span
+                                                        class="object-chevron"
+                                                        aria-hidden="true"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            toggleGroup(g());
+                                                        }}
+                                                    >
+                                                        <Icon name="chevronRight" />
+                                                    </span>
                                                     <span class="object-name">{name()}</span>
                                                 </span>
                                                 <span class="object-controls" role="gridcell">

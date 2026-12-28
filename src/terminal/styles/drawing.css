@@ -773,6 +773,18 @@
     font-weight: 600;
 }
 
+/* Mũi tên thu gọn nhóm: chỉ sang phải khi thu gọn, xoay xuống khi mở. */
+.object-chevron {
+    display: inline-flex;
+    flex: none;
+    margin-left: -6px;
+    color: var(--color-muted);
+}
+
+.object-row[aria-expanded='true'] .object-chevron {
+    transform: rotate(90deg);
+}
+
 /* Hình ẩn hay chỉ thuộc khung khác: chữ nhạt (màu muted vẫn trên 4,5:1 cả khi hàng được chọn). */
 .object-row.is-hidden .object-name,
 .object-row.is-elsewhere .object-name {
