@@ -141,8 +141,8 @@ describe('TopBar', () => {
             slots: [{ ...DEFAULT_WORKSPACE.slots[0]!, timeframe: '2W' }],
         });
         const actions = fakeActions();
-        actions.setTimeframe.mockImplementation((i: number, tf: string) =>
-            setWs('slots', i, 'timeframe', tf),
+        actions.setTimeframe.mockImplementation((_: number, timeframe: string) =>
+            setWs('slots', [{ ...ws.slots[0]!, timeframe }]),
         );
         render(() => (
             <TopBar
