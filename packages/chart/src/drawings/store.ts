@@ -424,6 +424,16 @@ export class DrawingStore {
         return this.#selection;
     }
 
+    /** Đặt lại đúng phần lựa chọn đã chụp (hoàn tác, làm lại); id không còn hình thì bỏ. */
+    setSelection(ids: readonly string[], primary: string | null): void {
+        this.#selection = ids.filter((id) => this.get(id) !== undefined);
+        this.#selectedId =
+            primary !== null && this.#selection.includes(primary)
+                ? primary
+                : (this.#selection.at(-1) ?? null);
+        this.#emit();
+    }
+
     /** Add to the selection, as ctrl-click does. */
     addToSelection(id: string): void {
         if (this.get(id) === undefined) return;

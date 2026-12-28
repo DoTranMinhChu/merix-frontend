@@ -236,6 +236,21 @@ describe('createDrawingStore', () => {
         expect(a.drawings.all().map((d) => d.id)).toEqual(['d-1']);
     });
 
+    it('removing a note with no words takes back its placing instead of adding a step', () => {
+        const { store, a } = setup();
+        a.drawings.replaceAll([line('d-1')]);
+        a.drawings.edit(line('n-1', { kind: 'text' }));
+        expect(store.actions.remove('n-1')).toBe(true);
+        expect(a.drawings.all().map((d) => d.id)).toEqual(['d-1']);
+        expect(a.drawings.canUndo()).toBe(false);
+        expect(a.drawings.canRedo()).toBe(false);
+        // Ghi chú có chữ thì xoá như mọi hình: hoàn tác đem lại.
+        a.drawings.edit(line('n-2', { kind: 'text', text: 'Hỗ trợ' }));
+        store.actions.remove('n-2');
+        store.actions.undo();
+        expect(a.drawings.all().map((d) => d.id)).toEqual(['d-1', 'n-2']);
+    });
+
     it('selectMany selects exactly those drawings, only when ready', () => {
         const { store, a } = setup();
         a.drawings.replaceAll([line('d-1'), line('d-2'), line('d-3')]);

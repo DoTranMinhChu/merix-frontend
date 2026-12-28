@@ -146,6 +146,25 @@ describe('every drawing edit is undoable', () => {
         expect(ids(drawings).slice(3)).toEqual(pasted);
     });
 
+    it('undo and redo of a remove or a paste bring back the selection of that moment', () => {
+        const picked = () => ({ id: drawings.selectedId(), ids: [...drawings.selectedIds()] });
+        drawings.select('a');
+        drawings.remove('a');
+        expect(picked()).toEqual({ id: null, ids: [] });
+        drawings.undo();
+        expect(picked()).toEqual({ id: 'a', ids: ['a'] });
+        drawings.redo();
+        expect(picked()).toEqual({ id: null, ids: [] });
+
+        drawings.paste([shape('a'), shape('b')]);
+        const pasted = picked();
+        expect(pasted.ids).toHaveLength(2);
+        drawings.undo();
+        expect(picked()).toEqual({ id: null, ids: [] });
+        drawings.redo();
+        expect(picked()).toEqual(pasted);
+    });
+
     describe('coalescing', () => {
         beforeEach(() => {
             vi.useFakeTimers({ toFake: ['Date'] });
@@ -217,6 +236,18 @@ describe('every drawing edit is undoable', () => {
             set(3);
             stack.undo();
             expect(value).toBe(1);
+        });
+
+        it('a long coalesced run undoes in one call, not one nested closure per merge', () => {
+            const stack = new CommandStack(10, () => 0);
+            let value = 0;
+            const undo = (): void => void (value = 0);
+            for (let next = 1; next <= 100_000; next += 1)
+                stack.execute({ label: 'set', do: () => (value = next), undo }, 'k');
+            // Bọc `undo` của lệnh trên cùng mỗi lần gộp thì hoàn tác lồng 100.000 lời gọi và tràn
+            // ngăn xếp.
+            expect(() => stack.undo()).not.toThrow();
+            expect(value).toBe(0);
         });
 
         it('coalesces quick level edits of one fib', () => {

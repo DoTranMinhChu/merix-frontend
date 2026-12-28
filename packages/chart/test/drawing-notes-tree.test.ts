@@ -243,6 +243,28 @@ describe('on a chart', () => {
         chart.drawings().undo();
         expect(chart.drawings().all()).toHaveLength(3);
     });
+
+    it('takes back a note placed a moment ago, leaving no step to undo or redo', () => {
+        chart.drawings().activate('horizontal');
+        click(300, 150);
+        const line = chart.drawings().all()[0]!.id;
+        chart.drawings().activate('text');
+        click(300, 250);
+        const note = chart.drawings().all()[1]!.id;
+        // Chỉ lấy lại được lần đặt mới nhất.
+        expect(chart.drawings().takeBack(line)).toBe(false);
+        expect(chart.drawings().takeBack(note)).toBe(true);
+        expect(
+            chart
+                .drawings()
+                .all()
+                .map((drawing) => drawing.id),
+        ).toEqual([line]);
+        expect(chart.drawings().canRedo()).toBe(false);
+        chart.drawings().undo();
+        expect(chart.drawings().all()).toHaveLength(0);
+        expect(chart.drawings().canUndo()).toBe(false);
+    });
 });
 
 // WP-12 review round 1.

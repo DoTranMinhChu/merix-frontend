@@ -353,7 +353,16 @@ export function createDrawingStore(deps: {
         updateMany: (ids, patch) => void edit((d) => d.updateMany(ids, patch)),
         setLevels: (id, levels) => void edit((d) => d.setLevels(id, levels)),
         // Hình khoá không xoá được, như `deleteSelected` của engine (tẩy, menu đều qua đây).
-        remove: (id) => entry()?.drawings.get(id)?.locked !== true && edit((d) => d.remove(id)),
+        remove(id) {
+            const drawing = entry()?.drawings.get(id);
+            if (drawing?.locked === true) return false;
+            // Ghi chú chưa có chữ là lần đặt chưa xong (ô sửa huỷ hay để trống): lấy lại lần đặt
+            // thay vì để "đặt rồi xoá" thành hai bước trong lịch sử hoàn tác.
+            const blank = drawing?.kind === 'text' && (drawing.text ?? '') === '';
+            return edit((d) => {
+                if (!blank || !d.takeBack(id)) d.remove(id);
+            });
+        },
         bringToFront: (id) => void edit((d) => d.bringToFront(id)),
         sendToBack: (id) => void edit((d) => d.sendToBack(id)),
         group: (ids) => void edit((d) => d.group(ids)),

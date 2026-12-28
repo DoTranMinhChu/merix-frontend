@@ -175,6 +175,17 @@ export function fakeDrawings(initial: readonly Drawing[] = []): FakeDrawings {
                 ),
             ),
         remove: (id) => commit(drawings.filter((d) => d.id !== id)),
+        // Như engine: chỉ lấy lại khi bước mới nhất là bước thêm đúng hình ấy.
+        takeBack(id) {
+            const prev = past.at(-1);
+            if (!prev || prev.some((d) => d.id === id) || !drawings.some((d) => d.id === id))
+                return false;
+            past.pop();
+            drawings = prev;
+            selection = selection.filter((x) => x !== id);
+            emit();
+            return true;
+        },
         deleteSelected: () => commit(drawings.filter((d) => d.locked || !selection.includes(d.id))),
         // Như engine: nhân bản một hình, hình được chọn sau cùng.
         duplicate() {

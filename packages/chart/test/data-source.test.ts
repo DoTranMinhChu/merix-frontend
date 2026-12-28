@@ -112,6 +112,23 @@ describe('HistoryLoader', () => {
             expect(source.loadHistory).toHaveBeenCalledTimes(1);
         });
 
+        it('does not prefetch a page larger than what is held while a screen of headroom remains', async () => {
+            // Trang đầu nhỏ (500 nến), các trang sau lớn (1.500): nửa trang là 750 nến, lớn hơn cả
+            // lịch sử đang có, nên ngưỡng nửa trang tải trang thứ hai ngay sau khung đầu tiên.
+            loader = new HistoryLoader(source, BASE, 1500, {
+                store,
+                timeScale,
+                onLoaded,
+                onStateChange,
+            });
+            timeScale.setVisibleLogicalRange({ from: 380, to: 500 });
+            await loader.maybeLoadOlder();
+            expect(source.loadHistory).not.toHaveBeenCalled();
+            timeScale.setVisibleLogicalRange({ from: 100, to: 220 });
+            await loader.maybeLoadOlder();
+            expect(source.loadHistory).toHaveBeenCalledTimes(1);
+        });
+
         it('asks for bars older than the oldest it holds', async () => {
             const oldest = store.at(0)!.time;
             timeScale.setVisibleLogicalRange({ from: 10, to: 110 });

@@ -427,6 +427,11 @@ export interface IDrawings {
     /** Replace a fib's level set, or hand it back to the defaults with `null`. A kind with no levels is left alone rather than refused. */
     setLevels(id: string, levels: readonly FibLevel[] | null): void;
     remove(id: string): void;
+    /**
+     * Lấy lại lần đặt hình `id` khi đó là bước mới nhất trong lịch sử: hình mất và không còn bước
+     * nào để hoàn tác hay làm lại. Bước mới nhất là việc khác thì không đổi gì và trả false.
+     */
+    takeBack(id: string): boolean;
     deleteSelected(): void;
     duplicate(): void;
     lockAll(): void;
@@ -1514,7 +1519,7 @@ class Chart implements IChart {
             wanted.add(key);
             if (!this.#ownScales.has(key)) this.#ownScales.set(key, new PriceScale());
         }
-        for (const key of [...this.#ownScales.keys()]) {
+        for (const key of this.#ownScales.keys()) {
             if (!wanted.has(key)) this.#ownScales.delete(key);
         }
         this.#adopted.clear();
@@ -1673,7 +1678,7 @@ class Chart implements IChart {
             .join('|');
         if (signature === this.#layoutSignature) return;
         this.#layoutSignature = signature;
-        for (const listener of [...this.#layoutListeners]) {
+        for (const listener of this.#layoutListeners) {
             try {
                 listener();
             } catch (error) {
@@ -2812,8 +2817,12 @@ class Chart implements IChart {
     #edit(label: string, change: () => unknown, coalesceKey?: string): void {
         const store = this.#drawingStore;
         const before = [...store.all()];
+        // Hoàn tác xoá hay làm lại dán phải chọn lại đúng các hình lúc ấy.
+        const picked = () => ({ ids: [...store.selectedIds()], id: store.selectedId() });
+        const pickedBefore = picked();
         change();
         const after = [...store.all()];
+        const pickedAfter = picked();
         // So cấu trúc chỉ với hình đổi tham chiếu: `update` luôn dựng đối tượng mới,
         // kể cả khi patch không đổi giá trị nào (bảng thuộc tính áp lại màu cũ).
         const same = (d: Drawing, i: number): boolean =>
@@ -2827,9 +2836,15 @@ class Chart implements IChart {
                 do: () => {
                     // Lần đầu thay đổi đã xảy ra ở trên.
                     if (first) first = false;
-                    else store.restore(after);
+                    else {
+                        store.restore(after);
+                        store.setSelection(pickedAfter.ids, pickedAfter.id);
+                    }
                 },
-                undo: () => store.restore(before),
+                undo: () => {
+                    store.restore(before);
+                    store.setSelection(pickedBefore.ids, pickedBefore.id);
+                },
             },
             coalesceKey,
         );
@@ -2958,6 +2973,7 @@ class Chart implements IChart {
             setLevels: (id, levels) =>
                 this.#edit('set levels', () => store.setLevels(id, levels), `levels:${id}`),
             remove: (id) => this.#edit('remove drawing', () => store.remove(id)),
+            takeBack: (id) => commands.takeBack((command) => command.creates?.() === id),
             deleteSelected: () => tools.deleteSelected(),
             duplicate: () => this.#duplicateSelected(),
             lockAll: () => this.#bulk('lock all', (d) => (d.locked ? null : { locked: true })),

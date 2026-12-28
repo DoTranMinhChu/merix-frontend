@@ -570,6 +570,7 @@ export class DrawingTools {
             undo: () => {
                 if (created !== null) store.remove(created.id);
             },
+            creates: () => created?.id ?? null,
         });
     }
 

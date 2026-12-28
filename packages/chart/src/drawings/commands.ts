@@ -3,6 +3,8 @@ export interface Command {
     readonly label: string;
     do(): void;
     undo(): void;
+    /** Id của hình lệnh này đặt; chỉ lệnh vẽ hình mới có. */
+    readonly creates?: () => string | null;
 }
 
 const DEFAULT_LIMIT = 200;
@@ -53,11 +55,13 @@ export class CommandStack {
             coalesceKey === this.#lastKey &&
             now - this.#lastAt <= COALESCE_MS
         ) {
-            // Lấy `do` của lệnh mới, `undo` của lệnh cũ: làm lại phải ra giá trị cuối.
+            // Lấy `do` của lệnh mới, `undo` của lệnh cũ: làm lại phải ra giá trị cuối. Giữ chính hàm
+            // `undo` cũ, không bọc: bọc thì mỗi lần gộp thêm một tầng gọi lồng. Lệnh là object với
+            // hàm mũi tên (không dùng `this`), nên tách hàm ra khỏi lệnh vẫn đúng.
             this.#done[this.#done.length - 1] = {
                 label: command.label,
                 do: () => command.do(),
-                undo: () => top.undo(),
+                undo: top.undo,
             };
         } else {
             this.#done.push(command);
@@ -89,6 +93,20 @@ export class CommandStack {
 
         command.do();
         this.#done.push(command);
+        this.#emit();
+        return true;
+    }
+
+    /**
+     * Hoàn tác lệnh trên cùng và quên nó (không làm lại được), nếu `match` nhận nó. Cho thao tác
+     * bỏ dở ngay sau khi bắt đầu (ghi chú đặt xong mà không gõ chữ): lịch sử như chưa từng có.
+     */
+    takeBack(match: (command: Command) => boolean): boolean {
+        const top = this.#done.at(-1);
+        if (top === undefined || !match(top)) return false;
+        this.#done.pop();
+        top.undo();
+        this.#lastKey = null;
         this.#emit();
         return true;
     }

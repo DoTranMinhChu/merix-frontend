@@ -112,7 +112,10 @@ export class HistoryLoader {
 
         // Half a page of headroom: far enough ahead that the page usually lands
         // before the user reaches the edge, close enough not to prefetch forever.
-        if (this.#deps.timeScale.visibleLogicalRange().from > this.#pageSize / 2) return;
+        // Capped at one screen: a small first page under a large page size would
+        // otherwise sit inside the headroom and fetch the second page at once.
+        const { from, to } = this.#deps.timeScale.visibleLogicalRange();
+        if (from > Math.min(this.#pageSize / 2, to - from)) return;
 
         await this.#loadPage();
     }
