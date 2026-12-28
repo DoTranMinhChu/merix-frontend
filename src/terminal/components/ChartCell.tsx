@@ -62,7 +62,7 @@ import { DrawingChip } from './drawing/DrawingChip';
 import { MeasureReadout } from './drawing/MeasureReadout';
 import { watchTextEdits } from './drawing/textEdits';
 import { Icon } from './icons';
-import { LazyPanel, LazyReplayController } from './LazyPanel';
+import { LazyPanel, LazyReplayController, OnArrive } from './LazyPanel';
 import type { ReplayAsk } from './replay/ReplayController';
 import { Legend } from './Legend';
 import { closeOnBack } from './MoreDrawer';
@@ -241,6 +241,14 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     createEffect(() => {
         if (!props.active) setEditing(null);
     });
+    // Bỏ lần sửa mà ô sửa chưa tới (Esc, chunk hỏng): hình chữ vừa đặt chưa có chữ thì gỡ, như
+    // `finish(false)` của ô sửa, kẻo còn lại một hình chữ trống không thấy.
+    const dropEdit = () => {
+        const id = editing();
+        setEditing(null);
+        const now = id === null ? undefined : mounted()?.chart.drawings().get(id);
+        if (now?.kind === 'text' && !now.text) store?.actions.remove(now.id);
+    };
     // Ô sửa chữ đã được hỏi mà chưa tới (chunk đang tải): phím gõ lúc ấy không tới phím tắt của
     // trang hay của engine (Delete xoá hình). Ô sửa tới thì nhận tiêu điểm, phím vào ô như thường;
     // Esc huỷ lần sửa đang chờ.
@@ -250,13 +258,19 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             if ((e.target as Element | null)?.closest?.('input, textarea')) return;
             e.preventDefault();
             e.stopImmediatePropagation();
-            if (e.key === 'Escape') setEditing(null);
+            if (e.key === 'Escape') dropEdit();
         };
         window.addEventListener('keydown', hold, true);
         onCleanup(() => window.removeEventListener('keydown', hold, true));
     });
     // Lần bấm phải (hay nhấn giữ) cuối lên vùng vẽ: menu dựng theo nó, kể cả khi chunk tới sau.
     const [menuAsk, setMenuAsk] = createSignal<ContextMenuEvent | null>(null);
+    // Menu đã dựng thì tự đóng khi bấm ra ngoài. Chưa dựng (chunk đang tới) thì lần bấm hay lăn sau
+    // trong ô huỷ yêu cầu, kẻo menu bật lên muộn ở chỗ người dùng đã bỏ đi.
+    let menuUp = false;
+    const dropMenu = () => {
+        if (!menuUp) setMenuAsk(null);
+    };
     let prev = snapshot(props.slot);
     const store = props.drawing;
     // Bảng thuộc tính đang mở mà người dùng chọn hình khác (bấm thường, không phải thêm vào lựa
@@ -420,7 +434,9 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         // Engine luôn chặn menu của trình duyệt: ô nghe sự kiện ngay khi gắn, không chờ chunk menu.
         const offMenu = unregister
             ? c.chart.subscribeContextMenu((e) => {
-                  if (e.region === 'plot') setMenuAsk(e);
+                  if (e.region !== 'plot') return;
+                  menuUp = false;
+                  setMenuAsk(e);
               })
             : undefined;
         // Nạp trước hỏng thì im lặng: lần mở sau tải lại, `LazyPanel` báo lỗi nếu vẫn hỏng.
@@ -457,6 +473,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         // Pha capture của ô, trước engine (lắng nghe trên khung biểu đồ): công cụ sang ô này trước
         // lần bấm, và tẩy xoá hình dưới con trỏ mà engine không bắt đầu kéo nó.
         const onPress = (e: PointerEvent) => {
+            dropMenu();
             if (!props.active) {
                 if (store) store.actions.activateOn(props.index);
                 else props.actions.focusSlot(props.index);
@@ -485,6 +502,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             document.dispatchEvent(new CustomEvent('merix:menu-open'));
         };
         section!.addEventListener('pointerdown', onPress, true);
+        section!.addEventListener('wheel', dropMenu, { capture: true, passive: true });
         const layout = () => {
             const top = host!.offsetTop;
             const rects = c.chart.panes().map(({ id }): [string, Rect] => {
@@ -605,6 +623,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         onCleanup(() => {
             for (const off of offs) off();
             section!.removeEventListener('pointerdown', onPress, true);
+            section!.removeEventListener('wheel', dropMenu, true);
             offText?.();
             offMenu?.();
             unregister?.();
@@ -759,10 +778,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                                 }
                             >
                                 {(id) => (
-                                    <LazyPanel
-                                        onFail={() => setEditing(null)}
-                                        notices={props.notices}
-                                    >
+                                    <LazyPanel onFail={dropEdit} notices={props.notices}>
                                         <NoteEditor
                                             store={store!}
                                             cell={c()}
@@ -791,6 +807,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                                         request={request}
                                         onClose={() => setMenuAsk(null)}
                                     />
+                                    <OnArrive run={() => (menuUp = true)} />
                                 </LazyPanel>
                             )}
                         </Show>

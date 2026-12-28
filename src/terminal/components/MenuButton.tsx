@@ -15,8 +15,8 @@ export interface MenuButtonProps {
     label: string;
     /** Nội dung nút: icon, chữ, hoặc cả hai. */
     children: JSX.Element;
-    /** Nội dung menu; `close` đóng menu sau khi chọn. */
-    menu: (close: () => void) => JSX.Element;
+    /** Nội dung menu; `close` đóng menu sau khi chọn, `place` đặt lại chỗ khi nội dung tới muộn. */
+    menu: (close: () => void, place: () => void) => JSX.Element;
     /** Menu căn theo mép nào của nút. */
     align?: 'left' | 'right';
     /** `right`: menu mở sang phải nút, mép trên ngang nút (thanh công cụ vẽ ở mép trái). */
@@ -181,7 +181,7 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
                         style={{ position: 'fixed' }}
                         onKeyDown={onMenuKey}
                     >
-                        {props.menu(pickClose)}
+                        {props.menu(pickClose, place)}
                     </div>
                 </Portal>
             )}

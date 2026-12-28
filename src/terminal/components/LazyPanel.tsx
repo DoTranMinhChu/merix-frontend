@@ -4,7 +4,16 @@
  * ném khỏi lượt cập nhật: bảng đóng qua `onFail` và có thông báo `panel.loadFailed`. Lần mở sau
  * `lazy()` thử tải lại.
  */
-import { createSignal, ErrorBoundary, lazy, onMount, Show, Suspense, type JSX } from 'solid-js';
+import {
+    createSignal,
+    ErrorBoundary,
+    lazy,
+    onCleanup,
+    onMount,
+    Show,
+    Suspense,
+    type JSX,
+} from 'solid-js';
 import type { NoticeStore } from '../state/notices';
 
 /**
@@ -88,31 +97,38 @@ export function LazyMenu(props: {
     let held = false;
     let focused = false;
     const [failed, setFailed] = createSignal(false);
-    const placeholder = () => (
-        <button
-            type="button"
-            class={props.class}
-            aria-label={props.label}
-            title={props.label}
-            aria-haspopup="menu"
-            aria-expanded="false"
-            onFocus={() => (focused = true)}
-            onBlur={() => (focused = false)}
-            onClick={() => {
-                held = true;
-                setFailed(false);
-            }}
-        >
-            {props.face}
-        </button>
-    );
+    const placeholder = () => {
+        let el: HTMLButtonElement | undefined;
+        // Đọc tiêu điểm lúc nút sắp được thay, khi nó còn trong trang: trình duyệt có thể phát
+        // `blur` lúc gỡ nút, nên không dựa vào focus/blur.
+        onCleanup(() => {
+            if (el && document.activeElement === el) focused = true;
+        });
+        return (
+            <button
+                ref={(b) => (el = b)}
+                type="button"
+                class={props.class}
+                aria-label={props.label}
+                title={props.label}
+                aria-haspopup="menu"
+                aria-expanded="false"
+                onClick={() => {
+                    held = true;
+                    setFailed(false);
+                }}
+            >
+                {props.face}
+            </button>
+        );
+    };
     // Khung không có hộp riêng (`display: contents`): nút đứng trong thanh như nút thường.
     return (
         <span style={{ display: 'contents' }}>
             <Show when={!failed()} fallback={placeholder()}>
                 <LazyPanel
                     onFail={() => {
-                        held = false;
+                        held = focused = false;
                         setFailed(true);
                     }}
                     notices={props.notices}

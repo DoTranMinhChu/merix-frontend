@@ -309,7 +309,7 @@ describe('Terminal lazy panels', () => {
         expect(failed()).toBe(1);
     });
 
-    it('a right-click while the menu chunk loads opens the menu when it arrives; a failed chunk retries', async () => {
+    it('a right-click while the menu chunk loads opens the menu when it arrives; a failed chunk retries; later input cancels a pending one', async () => {
         const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
         render(() => <Terminal symbol="FPT" locale="vi" />);
         await readyCell();
@@ -329,15 +329,34 @@ describe('Terminal lazy panels', () => {
         expect(screen.queryByRole('menu')).toBeNull();
         expect(logged).toHaveBeenCalled();
 
+        // Chunk còn đang tới mà người dùng lăn hay bấm tiếp trong ô: yêu cầu bị huỷ, nên chunk tới
+        // (ở đây vẫn hỏng) không còn khung nào chờ để báo lỗi.
+        const errors = logged.mock.calls.length;
+        const late = gate();
+        menuLoads.wait = late.shut;
+        cell.menu!({ x: 40, y: 60, drawingId: null, region: 'plot' });
+        await vi.waitFor(() => expect(menuLoads.count).toBe(before + 2));
+        fireEvent.wheel(cell.host);
+        cell.menu!({ x: 40, y: 60, drawingId: null, region: 'plot' });
+        fireEvent.pointerDown(cell.host);
+        late.open();
+        await new Promise((r) => setTimeout(r, 20));
+        expect(logged.mock.calls.length).toBe(errors);
+        expect(screen.queryByRole('menu')).toBeNull();
+
         // Lần bấm sau tải lại; chunk còn đang tới thì lần bấm được giữ, menu mở khi chunk tới.
         menuLoads.fail = false;
         const arrive = gate();
         menuLoads.wait = arrive.shut;
+        const loads = menuLoads.count;
         cell.menu!({ x: 40, y: 60, drawingId: null, region: 'plot' });
-        await vi.waitFor(() => expect(menuLoads.count).toBe(before + 2));
+        await vi.waitFor(() => expect(menuLoads.count).toBe(loads + 1));
         expect(screen.queryByRole('menu')).toBeNull();
         arrive.open();
         const menu = await screen.findByRole('menu', {}, { timeout: 5000 });
+        // Bấm trong menu đã dựng không huỷ nó.
+        fireEvent.pointerDown(menu);
+        expect(screen.getByRole('menu')).toBe(menu);
         expect(document.activeElement).toBe(within(menu).getAllByRole('menuitem')[0]);
         expect(failed()).toBe(1);
 
@@ -349,7 +368,7 @@ describe('Terminal lazy panels', () => {
         menuLoads.wait = null;
     });
 
-    it('a failed note editor chunk notices once and the next double-click retries; keys wait while it loads', async () => {
+    it('a failed note editor chunk notices once and the next double-click retries; keys wait while it loads; an empty text is taken back on Esc or failure', async () => {
         const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
         render(() => <Terminal symbol="FPT" locale="vi" />);
         await readyCell();
@@ -372,13 +391,23 @@ describe('Terminal lazy panels', () => {
         expect(screen.queryByRole('textbox')).toBeNull();
         expect(logged).toHaveBeenCalled();
 
+        // Hình chữ chưa có chữ mà chunk hỏng: gỡ nó, như ô sửa bỏ một lần đặt không gõ gì.
+        d.edit({ ...line('t-1'), kind: 'text', text: '' } as Drawing);
+        d.drawingAt = () => 't-1';
+        fireEvent.dblClick(cell.host);
+        await vi.waitFor(() => expect(noteLoads.count).toBe(before + 2));
+        await vi.waitFor(() => expect(d.get('t-1')).toBeUndefined());
+        expect(d.get('n-1')).toBeDefined();
+
         // Nhấn đúp lần sau tải lại. Trong lúc chunk đang tới, phím gõ không tới biểu đồ (Delete
         // không xoá hình, `?` không mở hộp phím tắt).
         noteLoads.fail = false;
         const arrive = gate();
         noteLoads.wait = arrive.shut;
+        d.edit({ ...line('t-2'), kind: 'text', text: '' } as Drawing);
+        d.drawingAt = () => 't-2';
         fireEvent.dblClick(cell.host);
-        await vi.waitFor(() => expect(noteLoads.count).toBe(before + 2));
+        await vi.waitFor(() => expect(noteLoads.count).toBe(before + 3));
         const reached = vi.fn();
         cell.host.addEventListener('keydown', reached);
         cell.host.focus();
@@ -387,7 +416,13 @@ describe('Terminal lazy panels', () => {
         expect(reached).not.toHaveBeenCalled();
         await Promise.resolve();
         expect(screen.queryByRole('dialog')).toBeNull();
+        expect(d.get('t-2')).toBeDefined();
 
+        // Esc huỷ lần sửa đang chờ và gỡ hình chữ trống; hình ghi chú có chữ thì chờ ô sửa tới.
+        fireEvent.keyDown(cell.host, { key: 'Escape' });
+        expect(d.get('t-2')).toBeUndefined();
+        d.drawingAt = () => 'n-1';
+        fireEvent.dblClick(cell.host);
         arrive.open();
         const box = await screen.findByRole('textbox', {}, { timeout: 5000 });
         expect(document.activeElement).toBe(box);

@@ -87,6 +87,40 @@ describe('LazyMenu', () => {
         expect(document.activeElement).toBe(button());
     });
 
+    it('focus moves to the real button even when removing the placeholder fires blur', async () => {
+        // Trình duyệt thật có thể phát `blur` khi gỡ phần tử đang có tiêu điểm (happy-dom thì không).
+        const blurInside = (node: Node) => {
+            const at = document.activeElement as HTMLElement | null;
+            if (at && node.contains(at)) at.blur();
+        };
+        const { removeChild, replaceChild } = Node.prototype;
+        const { remove } = Element.prototype;
+        vi.spyOn(Node.prototype, 'removeChild').mockImplementation(function <T extends Node>(
+            this: Node,
+            child: T,
+        ): T {
+            blurInside(child);
+            return removeChild.call(this, child) as T;
+        });
+        vi.spyOn(Node.prototype, 'replaceChild').mockImplementation(function <T extends Node>(
+            this: Node,
+            node: Node,
+            child: T,
+        ): T {
+            blurInside(child);
+            return replaceChild.call(this, node, child) as T;
+        });
+        vi.spyOn(Element.prototype, 'remove').mockImplementation(function (this: Element) {
+            blurInside(this);
+            remove.call(this);
+        });
+        const { loads, button } = setup();
+        button().focus();
+        loads[0]!.settle(true);
+        await vi.waitFor(() => expect(button().textContent).toBe('thật'));
+        expect(document.activeElement).toBe(button());
+    });
+
     it('without a click the real button just takes its place', async () => {
         const { clicks, loads, button } = setup();
         loads[0]!.settle(true);

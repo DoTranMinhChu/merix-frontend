@@ -208,7 +208,7 @@ export function LayoutMenu(props: ToolProps): JSX.Element {
             class={toolClass(props.labelled)}
             label={tt('toolbar.layout')}
             align="right"
-            menu={(close) => (
+            menu={(close, place) => (
                 <LazyPanel onFail={close} notices={props.notices}>
                     <LayoutPicker
                         layout={props.ws.layout}
@@ -218,7 +218,13 @@ export function LayoutMenu(props: ToolProps): JSX.Element {
                             close();
                         }}
                     />
-                    <OnArrive run={focusFirstItem} />
+                    <OnArrive
+                        run={(here) => {
+                            // Chỗ lúc mở đo theo menu rỗng: đo lại với cỡ thật, kẻo tràn mép.
+                            place();
+                            focusFirstItem(here);
+                        }}
+                    />
                 </LazyPanel>
             )}
         >
