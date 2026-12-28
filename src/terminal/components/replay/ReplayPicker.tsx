@@ -68,8 +68,10 @@ export function ReplayPicker(props: ReplayPickerProps): JSX.Element {
         const i = cursor();
         return i === null ? null : chart.paneRect('main').x + chart.timeScale().indexToX(i);
     };
+    /** Nến bàn phím đang đứng: con trỏ, chưa có thì nến giữa khung (trình đọc nghe ngay từ đầu). */
+    const current = () => cursor() ?? (count() > 0 ? middle() : null);
     const dateText = () => {
-        const i = cursor();
+        const i = current();
         const bar = i === null ? undefined : chart.barAt(i);
         if (!bar) return undefined;
         const [year, month, day] = dayOf(bar.time).split('-').map(Number) as [
@@ -90,7 +92,7 @@ export function ReplayPicker(props: ReplayPickerProps): JSX.Element {
             aria-label={tt('replay.pick')}
             aria-valuemin={0}
             aria-valuemax={Math.max(0, count() - 1)}
-            aria-valuenow={cursor() ?? undefined}
+            aria-valuenow={current() ?? undefined}
             aria-valuetext={dateText()}
             onPointerMove={(e) => setCursor(at(e))}
             onPointerDown={(e) => setCursor(at(e))}
@@ -98,8 +100,8 @@ export function ReplayPicker(props: ReplayPickerProps): JSX.Element {
             // click would land on whatever lay under the finger.
             onClick={(e) => pick(at(e))}
             onKeyDown={(e) => {
-                if (count() === 0) return;
-                const from = cursor() ?? middle();
+                const from = current();
+                if (from === null) return;
                 const step = e.shiftKey ? 10 : 1;
                 const next =
                     e.key === 'ArrowLeft'

@@ -60,6 +60,8 @@ export interface TopBarProps {
     onShare?(opener: HTMLButtonElement): void;
     /** Phát lại ô đang chọn; không có thì không có nút. */
     onReplay?(): void;
+    /** Ô đang chọn có nến để phát lại; không thì nút tắt. */
+    replayReady?: boolean;
     /** Nhận cách mở ô tìm mã và ô nhập khung từ ngoài (phím tắt, gõ trên biểu đồ). */
     onPopoverApi?(api: PopoverApi): void;
 }
@@ -530,6 +532,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
                             type="button"
                             class="tb-button with-text"
                             title={tt('replay.button')}
+                            disabled={!props.replayReady}
                             onClick={() => replay()()}
                         >
                             <Icon name="replay" size={18} />

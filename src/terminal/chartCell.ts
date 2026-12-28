@@ -645,26 +645,29 @@ export function mountChartCell(
     function startReplay(index: number): void {
         if (captured) return replayTo(index);
         if (status.kind !== 'ready' || !Number.isFinite(index)) return;
-        // Lượt nạp còn chạy (đặt khung theo mốc, tải trang cũ) dừng ở đây; thoát thì nạp lại.
+        // Lượt nạp còn chạy (đặt khung theo mốc, tải trang cũ) dừng ở đây; gỡ nguồn dưới đây thì
+        // engine bỏ lượt đặt khung đang chờ trang. Thoát thì gắn lại nguồn của lượt ấy.
         if (quiet) {
             ticket++;
-            controller?.abort();
             flight = null;
             quiet = false;
-            deferred = true;
+            // Lượt ấy chưa kịp gắn nguồn (cửa sổ một microtask): thoát thì nạp lại.
+            deferred ||= resume === null;
         }
         captured = chart.bars();
         chart.setDataSource(null);
         const count = Math.min(Math.max(Math.trunc(index), 0), captured.length - 1) + 1;
         redraw(captured.slice(0, count));
     }
-    function stopReplay(): void {
+    /** `reattach = false`: người gọi tự nạp lại ngay (đổi mã, khung), không gắn lại nguồn cũ. */
+    function stopReplay(reattach = true): void {
         if (!captured) return;
         const all = captured;
         captured = null;
         redraw(all);
         const reload = deferred;
         deferred = false;
+        if (!reattach) return;
         if (reload) void reloadBars();
         else resume?.();
     }
@@ -691,11 +694,10 @@ export function mountChartCell(
                 reloads ||
                 state.chartType !== before.chartType ||
                 JSON.stringify(state.chartTypeParams) !== JSON.stringify(before.chartTypeParams)
-            ) {
-                // Đổi mã hay khung tự nạp lại ngay dưới đây: lần nạp đã hoãn không cần chạy nữa.
-                if (reloads) deferred = false;
-                stopReplay();
-            }
+            )
+                // Đổi mã hay khung tự nạp lại ngay dưới đây: không gắn lại nguồn cũ, không chạy
+                // lần nạp đã hoãn.
+                stopReplay(!reloads);
             if (state.seriesType !== before.seriesType) chart.setSeriesType(state.seriesType);
             // Lớp chỉ dựng lại phiên bản đổi; gọi trước `await` để chú giải đọc ngay dòng mới.
             if (patch.indicators) layer.set(state.indicators);
@@ -832,13 +834,15 @@ export function mountChartCell(
                 const result = await chart.goToTime(time);
                 // Đổi mã hay khung trong lúc đi thì khoảng ấy không còn là của nến đang nạp; mốc
                 // được bấm trong lúc đi thì mốc thắng.
-                if (range && mine === ticket && clicked === presets) showTimeRange(range);
+                // Phát lại bắt đầu trong lúc đi thì khung là của phát lại.
+                if (range && mine === ticket && clicked === presets && !captured)
+                    showTimeRange(range);
                 return result;
             } finally {
                 framing--;
                 going--;
                 // Mốc được bấm trong lúc đi (lượt đặt khung còn chạy) thì khung của mốc được phát.
-                if (!quiet && framing === 0) publishView();
+                if (!quiet && framing === 0 && !captured) publishView();
             }
         },
         toLatest() {
@@ -855,7 +859,7 @@ export function mountChartCell(
         },
         startReplay,
         replayTo,
-        stopReplay,
+        stopReplay: () => stopReplay(),
         isReplaying: () => captured !== null,
         replayTotal: () => captured?.length ?? 0,
         indexAtX(clientX) {

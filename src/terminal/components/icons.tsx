@@ -113,8 +113,6 @@ const PATHS = {
     chevronLeft: () => <path d="M10 3.5L5.5 8l4.5 4.5" />,
     chevronRight: () => <path d="M6 3.5l4.5 4.5L6 12.5" />,
     replay: () => <path d="M13 3L8 8l5 5M8 3L3 8l5 5" />,
-    play: () => <path d="M5 3l8 5-8 5z" fill="currentColor" />,
-    pause: () => <path d="M5.5 3v10M10.5 3v10" />,
     // Thanh công cụ vẽ: kiểu con trỏ và các nút điều khiển (hoàn tác, làm lại trên thanh trên).
     cursor: () => <path d="M3 2l5.5 12 2-4.5L15 7.5z" />,
     crosshair: () => (

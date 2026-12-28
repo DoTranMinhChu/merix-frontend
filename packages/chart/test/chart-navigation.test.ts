@@ -96,6 +96,21 @@ describe('chart navigation', () => {
             expect(result.shortfall).toBe('detached');
             expect(chart.bars().length).toBe(before);
         });
+
+        // Bỏ nguồn giữa chừng (phát lại, nạp lại): lệnh đang chờ trang không được đặt khung lên
+        // nến mới, và không tải thêm trang nào.
+        it('a preset or a jump waiting for history is dropped when the source is detached', async () => {
+            attachSource();
+            const preset = chart.applyRangePreset('5Y');
+            const jump = chart.goToTime(ALL[100]!.time);
+            chart.setDataSource(null);
+            const asked = requests;
+            const view = chart.timeScale().visibleLogicalRange();
+            await Promise.all([preset, jump]);
+
+            expect(chart.timeScale().visibleLogicalRange()).toEqual(view);
+            expect(requests).toBe(asked);
+        });
     });
 
     describe('going to a date (K-38)', () => {

@@ -216,6 +216,21 @@ describe('HistoryLoader', () => {
             expect(source.loadHistory).toHaveBeenCalledTimes(1);
         });
 
+        it('asks for no more pages once cancelled, even with one in flight', async () => {
+            let release!: () => void;
+            source.loadHistory.mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        release = () => resolve(olderThan(store.at(0)!, PAGE_SIZE));
+                    }),
+            );
+            const paging = loader.loadUntil(() => false, 20);
+            loader.cancel();
+            release();
+            await paging;
+            expect(source.loadHistory).toHaveBeenCalledTimes(1);
+        });
+
         it('survives a source that throws before its first await', async () => {
             source.loadHistory.mockImplementationOnce(() => {
                 throw new Error('down');

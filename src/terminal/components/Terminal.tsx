@@ -487,6 +487,8 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         templates={{ storage, notices }}
                         onShare={share}
                         onReplay={openReplay}
+                        // `unit` chỉ có khi ô đang chọn `ready`.
+                        replayReady={reading()?.unit != null}
                         onPopoverApi={(api) => (popovers = api)}
                     />
                 )}

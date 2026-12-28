@@ -71,6 +71,16 @@ describe('ReplayBar', () => {
         expect(button('replay.play').disabled).toBe(false);
     });
 
+    it('the position reads in the locale number format', () => {
+        setup(800, startReplay(2000, 1234));
+        expect(screen.getByText('Nến 1.234 trên 2.000')).toBeTruthy();
+        expect(
+            screen
+                .getByRole('slider', { name: t('replay.position') })
+                .getAttribute('aria-valuetext'),
+        ).toBe('Nến 1.234 trên 2.000');
+    });
+
     it('a 320 px cell keeps only back, play, step and stop', () => {
         setup(320);
         expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([

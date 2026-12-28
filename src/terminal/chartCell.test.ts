@@ -1496,6 +1496,87 @@ describe('replay', () => {
         cell.destroy();
     });
 
+    /** Để các lời hứa đang chờ (trang vừa thả, lượt đặt khung) chạy hết. */
+    const settle = async () => {
+        for (let i = 0; i < 20; i++) await new Promise<void>((r) => setTimeout(r, 0));
+    };
+    /** Khung giữ theo chỉ số: nến ở mép trái và số nến của khung (tải lùi đánh số lại nến). */
+    const viewOf = (cell: ReturnType<typeof mount>) => {
+        const { from, to } = cell.chart.timeScale().visibleLogicalRange();
+        return { first: cell.visibleTimeRange()?.from, span: to - from };
+    };
+
+    it('a range preset paging when the replay starts does not move the replay view', async () => {
+        data.FPT = sessions('2024-03-01', '2026-12-18', 100_500).slice(-700);
+        held = new Set(['FPT']);
+        const cell = mount({ range: 'ALL' });
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+        gates[0]!.release();
+        // Lượt đặt khung "Tất cả" đang chờ trang thứ hai.
+        await vi.waitFor(() => expect(gates).toHaveLength(2));
+        cell.startReplay(100);
+        const view = cell.chart.timeScale().visibleLogicalRange();
+        const ranges: unknown[] = [];
+        cell.onVisibleRange((r) => ranges.push(r));
+
+        gates[1]!.release();
+        await settle();
+        expect(cell.chart.barCount()).toBe(101);
+        expect(cell.chart.timeScale().visibleLogicalRange()).toEqual(view);
+        expect(ranges).toEqual([]);
+
+        const calls = barCalls().length;
+        const shown = viewOf(cell);
+        held = new Set();
+        cell.stopReplay();
+        await settle();
+        expect(barCalls().length - calls).toBeLessThanOrEqual(1);
+        expect(viewOf(cell)).toEqual(shown);
+        cell.destroy();
+    });
+
+    it('a goTo paging when the replay starts does not move the replay view', async () => {
+        data.FPT = sessions('2024-03-01', '2026-12-18', 100_500).slice(-700);
+        const cell = mount();
+        await cell.setState({});
+        held = new Set(['FPT']);
+        const going = cell.goTo(sessionTime(data.FPT[10]!.date));
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+        cell.startReplay(300);
+        const view = cell.chart.timeScale().visibleLogicalRange();
+        const ranges: unknown[] = [];
+        cell.onVisibleRange((r) => ranges.push(r));
+
+        gates[0]!.release();
+        await going;
+        await settle();
+        expect(cell.chart.barCount()).toBe(301);
+        expect(cell.chart.timeScale().visibleLogicalRange()).toEqual(view);
+        expect(ranges).toEqual([]);
+
+        const calls = barCalls().length;
+        const shown = viewOf(cell);
+        held = new Set();
+        cell.stopReplay();
+        await settle();
+        expect(barCalls().length - calls).toBeLessThanOrEqual(1);
+        expect(viewOf(cell)).toEqual(shown);
+        cell.destroy();
+    });
+
+    it('a symbol change during replay never re-attaches the old symbol', async () => {
+        const cell = mount();
+        await cell.setState({});
+        cell.startReplay(10);
+        const attach = vi.spyOn(cell.chart, 'setDataSource');
+        await cell.setState({ symbol: 'HPG' });
+        const symbols = attach.mock.calls.flatMap(([source, base]) =>
+            source === null ? [] : [base?.instrumentId],
+        );
+        expect(symbols).toEqual(['HPG']);
+        cell.destroy();
+    });
+
     it('indexAtX reads the bar under a point, clamped to the bars there are', async () => {
         const cell = mount();
         await cell.setState({});

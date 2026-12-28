@@ -2335,7 +2335,11 @@ class Chart implements IChart {
         base?: HistoryBase,
         pageSize = DEFAULT_HISTORY_PAGE,
     ): void {
-        this.#history?.cancel();
+        if (this.#history !== null) {
+            this.#history.cancel();
+            // Gỡ nguồn thì lệnh đi tới đang chờ trang của nó hết hiệu lực, kẻo đặt khung lên nến khác.
+            this.#startOver();
+        }
         if (source === null || base === undefined) {
             this.#history = null;
             return;

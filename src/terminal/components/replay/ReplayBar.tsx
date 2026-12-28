@@ -8,11 +8,14 @@ import type { Locale } from '@core/i18n';
 import { terminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import { REPLAY_SPEEDS, atEnd, type ReplayState } from '../../replay/state';
-import { Icon, type IconName } from '../icons';
+import { Icon, IconFrame, type IconName } from '../icons';
 import '../../styles/replay.css';
 
 /** Ô hẹp hơn mức này chỉ còn lùi, chạy, tiến và thoát (px). */
 const COMPACT_BELOW = 360;
+/** Hình chạy và tạm dừng (của BI `icons.tsx`) chỉ thanh này dùng: nằm trong chunk nạp chậm. */
+const PLAY = () => <path d="M5 3l8 5-8 5z" fill="currentColor" />;
+const PAUSE = () => <path d="M5.5 3v10M10.5 3v10" />;
 
 export interface ReplayBarProps {
     locale: Locale;
@@ -31,7 +34,7 @@ export interface ReplayBarProps {
 
 function ReplayButton(props: {
     label: string;
-    icon: IconName;
+    icon: IconName | (() => JSX.Element);
     disabled?: boolean;
     pressed?: boolean;
     onClick(): void;
@@ -46,7 +49,11 @@ function ReplayButton(props: {
             disabled={props.disabled}
             onClick={() => props.onClick()}
         >
-            <Icon name={props.icon} />
+            {typeof props.icon === 'string' ? (
+                <Icon name={props.icon} />
+            ) : (
+                <IconFrame paths={props.icon} />
+            )}
         </button>
     );
 }
@@ -56,7 +63,10 @@ export function ReplayBar(props: ReplayBarProps): JSX.Element {
     const tt = terminalT(props.locale);
     const done = () => atEnd(props.state);
     const position = () =>
-        tt('replay.positionText', { index: props.state.index, total: props.state.total });
+        tt('replay.positionText', {
+            index: formatNumber(props.state.index, props.locale),
+            total: formatNumber(props.state.total, props.locale),
+        });
 
     return (
         <div class="replay-bar" role="group" aria-label={tt('replay.title')}>
@@ -68,7 +78,7 @@ export function ReplayBar(props: ReplayBarProps): JSX.Element {
             />
             <ReplayButton
                 label={tt(props.state.playing ? 'replay.pause' : 'replay.play')}
-                icon={props.state.playing ? 'pause' : 'play'}
+                icon={props.state.playing ? PAUSE : PLAY}
                 pressed={props.state.playing}
                 disabled={done()}
                 onClick={() => (props.state.playing ? props.onPause() : props.onPlay())}

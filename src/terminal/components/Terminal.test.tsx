@@ -1149,12 +1149,12 @@ describe('Terminal shortcuts', () => {
 
     it('the replay button and Alt+Shift+R open the bar picker; Enter starts, Esc gives focus back', async () => {
         render(() => <Terminal symbol="FPT" locale="vi" />);
-        const button = screen.getByRole('button', { name: 'Phát lại' });
-        // Ô chưa có nến: chưa có gì để phát lại.
-        fireEvent.click(button);
-        expect(screen.queryByRole('slider', { name: 'Chọn nến để bắt đầu phát lại' })).toBeNull();
+        const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Phát lại' });
+        // Ô chưa có nến: chưa có gì để phát lại, và nút nói rõ điều đó.
+        expect(button.disabled).toBe(true);
 
         await readyCell(0);
+        await vi.waitFor(() => expect(button.disabled).toBe(false));
         Object.assign(cells[0]!.chart, {
             barCount: () => 50,
             barAt: (i: number) => ({ time: Date.UTC(2026, 0, 1 + i) }),

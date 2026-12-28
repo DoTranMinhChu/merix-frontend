@@ -1,0 +1,133 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import { createSignal } from 'solid-js';
+import { sessionTime } from '@merix/market';
+import type { CellStatus, ChartCell } from '../../chartCell';
+import { terminalT } from '../../i18n';
+import { ReplayController } from './ReplayController';
+
+afterEach(cleanup);
+const t = terminalT('vi');
+const READY: CellStatus = {
+    kind: 'ready',
+    first: '2026-01-01',
+    last: '2026-02-19',
+    unit: 'VND',
+    symbol: 'FPT',
+    priceBasis: null,
+};
+
+/** Ô giả: 50 nến ngày từ 01/01/2026; chỉ phát lại được khi `ready`, như ô thật. */
+function fakeCell(initial: CellStatus = READY) {
+    let status = initial;
+    let replaying = false;
+    const listeners = new Set<(s: CellStatus) => void>();
+    const day = (i: number) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+    const cell = {
+        chart: {
+            barCount: () => 50,
+            barAt: (i: number) => ({ time: sessionTime(day(i)) }),
+            timeScale: () => ({
+                visibleLogicalRange: () => ({ from: 10, to: 30 }),
+                indexToX: (i: number) => i * 10,
+            }),
+            paneRect: () => ({ x: 0, y: 0, width: 500, height: 300 }),
+        },
+        startReplay: vi.fn(() => {
+            if (status.kind === 'ready') replaying = true;
+        }),
+        replayTo: vi.fn(),
+        stopReplay: vi.fn(() => (replaying = false)),
+        isReplaying: () => replaying,
+        replayTotal: () => 50,
+        indexAtX: () => 5,
+        onStatus(cb: (s: CellStatus) => void) {
+            listeners.add(cb);
+            cb(status);
+            return () => listeners.delete(cb);
+        },
+    };
+    const setStatus = (s: CellStatus) => {
+        status = s;
+        listeners.forEach((cb) => cb(s));
+    };
+    return { cell, setStatus };
+}
+
+function setup(cell: ReturnType<typeof fakeCell>['cell'], at: number | null = null) {
+    const onClose = vi.fn();
+    const [ask, setAsk] = createSignal({ at });
+    render(() => (
+        <ReplayController
+            cell={cell as unknown as ChartCell}
+            ask={ask()}
+            locale="vi"
+            width={800}
+            top={0}
+            height={300}
+            onClose={onClose}
+            focusChart={() => {}}
+        />
+    ));
+    return { onClose, setAsk };
+}
+
+const picker = () => screen.queryByRole('slider', { name: t('replay.pick') });
+
+describe('ReplayController', () => {
+    it('the picker reads its bar and date from the start', () => {
+        setup(fakeCell().cell);
+        // Bàn phím bắt đầu ở nến giữa khung (10..30 → 20): trình đọc màn hình nghe đúng nến ấy.
+        expect(picker()!.getAttribute('aria-valuenow')).toBe('20');
+        expect(picker()!.getAttribute('aria-valuetext')).toBe('21/01/2026');
+    });
+
+    it('Enter starts the replay at the bar under the guide and shows the bar', () => {
+        const { cell } = fakeCell();
+        setup(cell);
+        fireEvent.keyDown(picker()!, { key: 'ArrowRight' });
+        fireEvent.keyDown(picker()!, { key: 'Enter' });
+        expect(cell.startReplay).toHaveBeenCalledWith(21);
+        expect(picker()).toBeNull();
+        expect(
+            screen
+                .getByRole('slider', { name: t('replay.position') })
+                .getAttribute('aria-valuetext'),
+        ).toBe(t('replay.positionText', { index: 22, total: 50 }));
+    });
+
+    it('a pick while the cell is loading waits and applies once it is ready', () => {
+        const { cell, setStatus } = fakeCell({ kind: 'loading' });
+        setup(cell);
+        fireEvent.keyDown(picker()!, { key: 'Enter' });
+        // Chưa phát lại được: lớp chọn còn đó, không im lặng bỏ lần chọn.
+        expect(picker()).not.toBeNull();
+        expect(cell.isReplaying()).toBe(false);
+        setStatus(READY);
+        expect(cell.startReplay).toHaveBeenLastCalledWith(20);
+        expect(cell.isReplaying()).toBe(true);
+        expect(picker()).toBeNull();
+        expect(screen.getByRole('group', { name: t('replay.title') })).toBeTruthy();
+    });
+
+    it('a new ask while replaying seeks there, or with no bar stops and picks again', () => {
+        const { cell } = fakeCell();
+        const { setAsk, onClose } = setup(cell, 10);
+        expect(cell.startReplay).toHaveBeenCalledWith(10);
+        setAsk({ at: 30 });
+        expect(cell.replayTo).toHaveBeenLastCalledWith(30);
+        setAsk({ at: null });
+        expect(cell.stopReplay).toHaveBeenCalled();
+        expect(picker()).not.toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: t('replay.cancelPick') }));
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('the stop button closes the controller', () => {
+        const { cell } = fakeCell();
+        const { onClose } = setup(cell, 10);
+        fireEvent.click(screen.getByRole('button', { name: t('replay.stop') }));
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+});

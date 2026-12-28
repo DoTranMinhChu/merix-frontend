@@ -18,7 +18,6 @@ import { baseTimeframe } from '@merix/market';
 import {
     createComputed,
     createEffect,
-    createMemo,
     createSignal,
     lazy,
     type Accessor,
@@ -49,7 +48,6 @@ import type { DrawingStore } from '../state/drawing';
 import { removeWithUndo, type SettingsChannel } from '../state/indicators';
 import type { NoticeStore } from '../state/notices';
 import { removeComparisonWithUndo, type WorkspaceActions } from '../state/workspace';
-import type { ReplayState } from '../replay/state';
 import type { ChartLink } from '../workspace/link';
 import {
     scaleLocked,
@@ -67,7 +65,8 @@ import { MeasureReadout } from './drawing/MeasureReadout';
 import { NoteEditor, watchTextEdits } from './drawing/NoteEditor';
 import { SelectionToolbar } from './drawing/SelectionToolbar';
 import { Icon } from './icons';
-import { LazyPanel, LazyReplayBar, LazyReplayPicker } from './LazyPanel';
+import { LazyPanel, LazyReplayController } from './LazyPanel';
+import type { ReplayAsk } from './replay/ReplayController';
 import { Legend } from './Legend';
 import { closeOnBack } from './MoreDrawer';
 import { RangeBar } from './RangeBar';
@@ -561,8 +560,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 patch.chartType !== undefined ||
                 patch.chartTypeParams !== undefined
             ) {
-                setReplay(null);
-                setPicking(false);
+                setReplayAsk(null);
             }
             void c.setState(patch);
             // Chỉ báo được gắn ngay trong `setState`: chú giải đọc lại để có dòng mới.
@@ -617,57 +615,18 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         return s.kind === 'ready' ? s : null;
     };
 
-    // Phát lại của ô (không lưu). Quy tắc ở `replay/state.ts`, nạp chậm lần đầu phát lại.
-    const [replay, setReplay] = createSignal<ReplayState | null>(null);
-    const [picking, setPicking] = createSignal(false);
-    let rules: typeof import('../replay/state') | undefined;
-    /** Đổi trạng thái phát lại đang chạy theo một quy tắc của `replay/state.ts`. */
-    const update = (rule: (s: ReplayState) => ReplayState) => setReplay((s) => s && rule(s));
-    /** Phát lại từ nến `index` (từ 0); đang phát lại thì tua tới đó. */
-    const startReplayAt = async (index: number) => {
-        setPicking(false);
-        rules ??= await import('../replay/state');
-        const now = replay();
-        if (now) return void setReplay(rules.seek(now, index + 1));
-        if (!cell) return;
-        cell.startReplay(index);
-        if (cell.isReplaying()) setReplay(rules.startReplay(cell.replayTotal(), index + 1));
-    };
-    // Như BI: xin phát lại khi đang phát thì thoát rồi chọn nến lại.
-    const pickReplay = () => {
-        if (!ready()) return;
-        setReplay(null);
-        setPicking(true);
-    };
+    // Phát lại của ô (không lưu): lớp điều khiển nạp chậm sống khi đang chọn nến hay đang phát.
+    // Mỗi lần xin là một đối tượng mới; `null` là thoát (ô vẽ lại đủ nến, chạy lần nạp đã hoãn).
+    const [replayAsk, setReplayAsk] = createSignal<ReplayAsk | null>(null);
+    const askReplay = (at: number | null) => ready() && setReplayAsk({ at });
     createEffect(
         on(
             () => props.replayAsks?.(),
-            () => props.active && pickReplay(),
+            () => props.active && askReplay(null),
             { defer: true },
         ),
     );
-    // Ô vẽ theo con trỏ; `null` là thoát (ô vẽ lại đủ nến, chạy lần nạp đã hoãn).
-    createEffect(
-        on(
-            replay,
-            (r) => {
-                if (r) cell?.replayTo(r.index - 1);
-                else cell?.stopReplay();
-            },
-            { defer: true },
-        ),
-    );
-    // Hẹn giờ `1000 / speed` ms khi đang chạy; tới cuối `step` tự dừng nên hẹn giờ cũng dừng.
-    const clock = createMemo(() => {
-        const r = replay();
-        return r?.playing ? r.speed : 0;
-    });
-    createEffect(() => {
-        const speed = clock();
-        if (speed === 0) return;
-        const timer = setInterval(() => update(rules!.step), 1000 / speed);
-        onCleanup(() => clearInterval(timer));
-    });
+    createEffect(on(replayAsk, (ask) => ask || cell?.stopReplay(), { defer: true }));
     // A path has no point count to reach; it ends when the reader says so, on
     // the chart it is drawn on (K-80). A brush or highlighter ends on release.
     const finishable = () => {
@@ -776,7 +735,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                             host={host!}
                             t={tt}
                             volume={volume}
-                            startReplay={(index) => void startReplayAt(index)}
+                            startReplay={askReplay}
                         />
                     </>
                 )}
@@ -912,40 +871,18 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     <Icon name="realtime" />
                 </button>
             </Show>
-            <Show when={picking() && mounted()}>
+            <Show when={replayAsk() && mounted()}>
                 {(c) => (
-                    <LazyPanel onFail={() => setPicking(false)} notices={props.notices}>
-                        <LazyReplayPicker
+                    <LazyPanel onFail={() => setReplayAsk(null)} notices={props.notices}>
+                        <LazyReplayController
                             cell={c()}
+                            ask={replayAsk()!}
                             locale={props.locale}
+                            width={pane().width}
                             top={pane().top}
                             height={pane().hostHeight}
-                            onPick={(index) => {
-                                void startReplayAt(index);
-                                host?.focus();
-                            }}
-                            onCancel={() => setPicking(false)}
-                        />
-                    </LazyPanel>
-                )}
-            </Show>
-            <Show when={replay()}>
-                {(r) => (
-                    <LazyPanel onFail={() => setReplay(null)} notices={props.notices}>
-                        <LazyReplayBar
-                            locale={props.locale}
-                            state={r()}
-                            width={pane().width}
-                            onPlay={() => update(rules!.play)}
-                            onPause={() => update(rules!.pause)}
-                            onStep={() => update(rules!.step)}
-                            onStepBack={() => update(rules!.stepBack)}
-                            onSpeed={(speed) => update((s) => rules!.setSpeed(s, speed))}
-                            onSeek={(index) => update((s) => rules!.seek(s, index))}
-                            onStop={() => {
-                                setReplay(null);
-                                host?.focus();
-                            }}
+                            onClose={() => setReplayAsk(null)}
+                            focusChart={() => host?.focus()}
                         />
                     </LazyPanel>
                 )}
