@@ -135,6 +135,33 @@ describe('TopBar', () => {
         chart.remove();
     });
 
+    it('choosing a plain interval from the custom button keeps the focus on the bar', () => {
+        const [ws, setWs] = createStore<TerminalWorkspace>({
+            ...DEFAULT_WORKSPACE,
+            slots: [{ ...DEFAULT_WORKSPACE.slots[0]!, timeframe: '2W' }],
+        });
+        const actions = fakeActions();
+        actions.setTimeframe.mockImplementation((i: number, tf: string) =>
+            setWs('slots', i, 'timeframe', tf),
+        );
+        render(() => (
+            <TopBar
+                ws={ws}
+                actions={actions as unknown as WorkspaceActions}
+                locale="vi"
+                root={document.createElement('div')}
+            />
+        ));
+        const custom = screen.getByRole('button', { name: 'Nến 2 tuần' });
+        custom.focus();
+        fireEvent.click(custom);
+        const box = screen.getByRole('textbox');
+        fireEvent.input(box, { target: { value: '1W' } });
+        fireEvent.keyDown(box, { key: 'Enter' });
+        expect(custom.isConnected).toBe(false);
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Khung khác/ }));
+    });
+
     it('arrow keys walk the timeframe buttons', () => {
         setup();
         const day = screen.getByRole('button', { name: 'Nến ngày' });

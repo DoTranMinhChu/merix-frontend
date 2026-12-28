@@ -253,7 +253,8 @@ export function TopBar(props: TopBarProps): JSX.Element {
     let openWidth = 0;
     const closePopover = (refocus: boolean) => {
         setOpen(null);
-        if (refocus) opener?.focus();
+        // Chọn khung thường thì nút khung tuỳ chỉnh (có thể là chỗ đã mở) bị gỡ: về nút mở ô.
+        if (refocus) (opener?.isConnected ? opener : anchor)?.focus();
     };
     const openPopover = (kind: 'search' | 'interval', initial = '') => {
         anchor = kind === 'search' ? symbolButton! : intervalButton!;
