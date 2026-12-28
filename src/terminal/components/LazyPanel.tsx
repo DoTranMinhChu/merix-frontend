@@ -20,6 +20,11 @@ export const LazyShortcutHelp = lazy(() =>
     import('./ShortcutHelp').then((m) => ({ default: m.ShortcutHelp })),
 );
 
+/** Bảng lệnh (Ctrl/Cmd+K): cả danh sách lệnh nằm trong chunk này. */
+export const LazyCommandPalette = lazy(() =>
+    import('./CommandPalette').then((m) => ({ default: m.CommandPaletteHost })),
+);
+
 export function LazyPanel(props: {
     /** Đưa giao diện về chỗ không cần bảng này (đóng bảng, về trang khác). */
     onFail(): void;

@@ -39,6 +39,7 @@ beforeAll(async () => {
         import('./indicators/IndicatorSettings'),
         import('./indicators/IndicatorBrowser'),
         import('./GoToDate'),
+        import('./CommandPalette'),
     ]);
 }, 30_000);
 
@@ -895,7 +896,7 @@ describe('Terminal shortcuts', () => {
         expect(JSON.parse(data.get('merix.shortcuts')!).overrides['tool.trendline'].key).toBe('y');
         // Việc chưa có hành động thì chưa liệt kê.
         expect(within(dialog).queryByText('Phát lại')).toBeNull();
-        expect(within(dialog).queryByText('Tìm lệnh')).toBeNull();
+        expect(within(dialog).getByText('Tìm lệnh')).toBeTruthy();
         expect(cells[0]!.drawings.active()).toBeNull();
 
         fireEvent.keyDown(dialog, question);
@@ -974,9 +975,8 @@ describe('Terminal shortcuts', () => {
         // Đặt lại khung qua ô: ô bỏ việc trả lại lần kéo khi đang nạp.
         expect(cells[0]!.resetView).toHaveBeenCalledTimes(1);
         // Việc của task sau: không nhận phím, trình duyệt giữ phím của nó.
-        expect(fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK', ctrlKey: true })).toBe(
-            true,
-        );
+        const replay = { key: 'R', code: 'KeyR', altKey: true, shiftKey: true };
+        expect(fireEvent.keyDown(document.body, replay)).toBe(true);
     });
 
     it('End and Home go to the newest and the first bar of the active cell, not from a menu or list', () => {
@@ -1004,6 +1004,45 @@ describe('Terminal shortcuts', () => {
         render(() => <Terminal symbol="FPT" locale="vi" />);
         fireEvent.keyDown(document.body, { key: 'g', code: 'KeyG', altKey: true });
         expect(await screen.findByRole('dialog', { name: 'Tới ngày' })).toBeTruthy();
+    });
+
+    const ctrlK = { key: 'k', code: 'KeyK', ctrlKey: true };
+    const paletteBox = () => screen.queryByRole('dialog', { name: 'Bảng lệnh' });
+    const paletteInput = () => screen.findByRole('combobox', { name: 'Bảng lệnh' });
+
+    it('Ctrl+K opens the command palette, and a command from it reaches the active cell', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        expect(fireEvent.keyDown(document.body, ctrlK)).toBe(false);
+        const input = await paletteInput();
+        // Đang mở: phím của trang không tới biểu đồ, Ctrl+K không mở thêm.
+        fireEvent.keyDown(document.body, { key: 't', code: 'KeyT', altKey: true });
+        expect(cells[0]!.drawings.active()).toBeNull();
+        expect(fireEvent.keyDown(input, ctrlK)).toBe(false);
+        expect(screen.getAllByRole('dialog')).toHaveLength(1);
+
+        fireEvent.input(input, { target: { value: 'duong xu huong' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(paletteBox()).toBeNull();
+        expect(cells[0]!.drawings.active()).toBe('trendline');
+        expect(JSON.parse(data.get('merix.commandRecents')!).ids).toEqual(['tool:trendline']);
+    });
+
+    it('Ctrl+K does not stack on a modal dialog or act inside the indicator settings', async () => {
+        legendRows.on = true;
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        fireEvent.keyDown(document.body, { key: 'g', code: 'KeyG', altKey: true });
+        await screen.findByRole('dialog', { name: 'Tới ngày' });
+        expect(fireEvent.keyDown(document.body, ctrlK)).toBe(false);
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Cài đặt SMA 20' }));
+        const settings = await screen.findByRole('dialog', { name: /SMA 20$/ });
+        fireEvent.keyDown(settings, ctrlK);
+        // Chunk đã nạp sẵn: hộp mà mở thì đã hiện sau một lượt.
+        await new Promise((done) => setTimeout(done, 0));
+        expect(paletteBox()).toBeNull();
     });
 
     it('Alt+L and Alt+P while comparing change nothing and say the scale stays in percent', async () => {

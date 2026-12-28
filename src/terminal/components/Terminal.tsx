@@ -34,6 +34,7 @@ import {
     saveShortcutOverrides,
     type ShortcutOverrides,
 } from '../shortcuts/overrides';
+import type { ShortcutId } from '../shortcuts/registry';
 import { createDrawingStore } from '../state/drawing';
 import { applySetWithUndo, createSettingsChannel } from '../state/indicators';
 import { createNotices } from '../state/notices';
@@ -58,6 +59,7 @@ import { ChartGrid } from './ChartGrid';
 import { DrawingRail } from './drawing/DrawingRail';
 import { Icon } from './icons';
 import {
+    LazyCommandPalette as CommandPalette,
     LazyIndicatorBrowser as IndicatorBrowser,
     LazyPanel,
     LazyShortcutHelp as ShortcutHelp,
@@ -398,7 +400,10 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         setOverrides(next);
         if (!saveShortcutOverrides(next, storage)) notices.push('watchlist.notSaved');
     };
-    const available = bindKeyboard({
+    const [commandsOpen, setCommandsOpen] = createSignal(false);
+    const shortcuts = bindKeyboard({
+        commandsOpen,
+        openCommands: () => setCommandsOpen(true),
         ws,
         actions,
         drawing,
@@ -415,6 +420,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         popovers: () => popovers,
         chartActions,
     });
+    const available = new Set(Object.keys(shortcuts) as ShortcutId[]);
 
     // Thanh trên cần chính phần tử `.terminal` (toàn màn hình): dựng nó sau khi phần tử có.
     const [root, setRoot] = createSignal<HTMLElement>();
@@ -499,6 +505,28 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         notices={notices}
                         t={tt}
                         locale={props.locale}
+                    />
+                </LazyPanel>
+            </Show>
+            <Show when={commandsOpen()}>
+                <LazyPanel onFail={() => setCommandsOpen(false)} notices={notices}>
+                    <CommandPalette
+                        deps={{
+                            locale: props.locale,
+                            ws,
+                            actions,
+                            drawing,
+                            notices,
+                            storage,
+                            shortcuts,
+                            overrides: overrides(),
+                            mode: mode(),
+                            onTab,
+                            addIndicator: addFromDrawer,
+                            screenshot: chartActions.screenshot,
+                            share,
+                        }}
+                        onClose={() => setCommandsOpen(false)}
                     />
                 </LazyPanel>
             </Show>

@@ -655,6 +655,16 @@ export const vi = {
     'shortcuts.percentScale': 'Thang phần trăm',
     'shortcuts.replay': 'Phát lại',
     'shortcuts.dataWindow': 'Cửa sổ dữ liệu',
+    'palette.title': 'Bảng lệnh',
+    'palette.placeholder': 'Mã, công cụ vẽ, chỉ báo, lệnh…',
+    'palette.empty': 'Không có lệnh nào khớp',
+    'palette.symbol': 'Mã',
+    'palette.command': 'Lệnh',
+    'palette.drawing': 'Công cụ vẽ',
+    'palette.indicator': 'Chỉ báo',
+    'palette.panel': 'Bảng',
+    'palette.settings': 'Cài đặt',
+    'palette.percentScale': 'Thang phần trăm',
 } as const satisfies Record<string, string>;
 
 export type TerminalKey = keyof typeof vi;

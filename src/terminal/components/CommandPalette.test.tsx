@@ -1,0 +1,91 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import { createSignal, Show } from 'solid-js';
+import { searchSymbols } from '../data/symbols';
+import type { Command } from '../shortcuts/commands';
+import { CommandPalette } from './CommandPalette';
+
+vi.mock('../data/symbols', () => ({
+    searchSymbols: vi.fn(async () => [{ symbol: 'FPT', name: 'FPT Corp' }]),
+    rememberName: vi.fn(),
+}));
+
+afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+});
+beforeEach(() => vi.mocked(searchSymbols).mockClear());
+
+function setup(run = vi.fn()) {
+    const onSymbol = vi.fn();
+    const commands: Command[] = [{ id: 'x', label: 'Alpha', group: 'command', keywords: '', run }];
+    const [open, setOpen] = createSignal(false);
+    render(() => (
+        <>
+            <button type="button" onClick={() => setOpen(true)}>
+                opener
+            </button>
+            <Show when={open()}>
+                <CommandPalette
+                    locale="vi"
+                    commands={commands}
+                    storage={null}
+                    onSymbol={onSymbol}
+                    onClose={() => setOpen(false)}
+                />
+            </Show>
+        </>
+    ));
+    const opener = screen.getByRole('button', { name: 'opener' });
+    opener.focus();
+    fireEvent.click(opener);
+    const input = screen.getByRole<HTMLInputElement>('combobox');
+    return { opener, input, onSymbol, run };
+}
+
+describe('CommandPalette', () => {
+    it('Enter runs the command and closes, focus back first', () => {
+        let focusedAtRun: Element | null = null;
+        const { opener, input, run } = setup(vi.fn(() => (focusedAtRun = document.activeElement)));
+        expect(screen.getByRole('dialog').getAttribute('aria-modal')).toBe('true');
+        expect(document.activeElement).toBe(input);
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(run).toHaveBeenCalledOnce();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(focusedAtRun).toBe(opener);
+    });
+
+    it('typing fpt searches symbols once after 150 ms, and choosing one reports it', async () => {
+        vi.useFakeTimers();
+        const { input, onSymbol } = setup();
+        for (const value of ['f', 'fp', 'fpt']) fireEvent.input(input, { target: { value } });
+        await vi.advanceTimersByTimeAsync(149);
+        expect(searchSymbols).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(searchSymbols).toHaveBeenCalledOnce();
+        expect(vi.mocked(searchSymbols).mock.calls[0]!.slice(0, 2)).toEqual([
+            'fpt',
+            { kind: 'ALL', limit: 8 },
+        ]);
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(onSymbol).toHaveBeenCalledWith('FPT');
+    });
+
+    it('says when nothing matches', async () => {
+        vi.mocked(searchSymbols).mockResolvedValueOnce([]);
+        const { input } = setup();
+        fireEvent.input(input, { target: { value: 'zzz' } });
+        expect(await screen.findByText('Không có lệnh nào khớp')).toBeTruthy();
+    });
+
+    it('Tab stays inside, Escape closes and gives focus back', () => {
+        const { opener, input } = setup();
+        const close = screen.getByRole('button', { name: 'Đóng' });
+        expect(fireEvent.keyDown(input, { key: 'Tab' })).toBe(false);
+        expect(document.activeElement).toBe(close);
+        fireEvent.keyDown(close, { key: 'Escape' });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(document.activeElement).toBe(opener);
+    });
+});

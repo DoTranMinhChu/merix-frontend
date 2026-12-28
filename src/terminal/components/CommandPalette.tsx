@@ -1,0 +1,208 @@
+/**
+ * Ctrl/Cmd+K: mã và mọi lệnh trong một ô, chạy bằng bàn phím. Dựa trên broker_intelligence
+ * `frontend/src/components/CommandPalette.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, mã tìm ở
+ * máy chủ (`searchSymbols`), Esc ở pha capture thay cho `escape.ts`, điện thoại là CSS (cùng hộp,
+ * cao hết màn hình). Cả file này và `commands.ts` luôn nạp chậm (`LazyPanel`), nên phần dựng lệnh
+ * từ terminal (`CommandPaletteHost`) cũng ở đây.
+ */
+import { createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from 'solid-js';
+import type { Locale } from '@core/i18n';
+import { searchSymbols, type SymbolHit } from '../data/symbols';
+import { terminalT } from '../i18n';
+import { MAX_INDICATORS, type AddOutcome } from '../indicators/instance';
+import type { BuiltinId } from '../indicators/registry';
+import {
+    buildCommands,
+    loadCommandRecents,
+    rankCommands,
+    rememberCommand,
+    symbolCommands,
+    type Command,
+} from '../shortcuts/commands';
+import type { ShortcutOverrides } from '../shortcuts/overrides';
+import type { ShortcutId } from '../shortcuts/registry';
+import type { DrawingStore } from '../state/drawing';
+import type { NoticeStore } from '../state/notices';
+import type { WorkspaceActions } from '../state/workspace';
+import { isDrawerMode, type LayoutMode } from '../workspace/layout-mode';
+import type { TerminalWorkspace } from '../workspace/storage';
+import { loadChartTemplates } from '../workspace/templates';
+import { applyTemplate } from './ChartTemplateMenu';
+import { trapTab } from './dialogFocus';
+import { Icon } from './icons';
+import { SearchPicker } from './SearchPicker';
+
+const DEBOUNCE_MS = 150;
+
+export function CommandPalette(props: {
+    locale: Locale;
+    commands: readonly Command[];
+    storage: Storage | null;
+    onSymbol(symbol: string): void;
+    onClose(): void;
+}): JSX.Element {
+    const tt = terminalT(props.locale);
+    const recents = loadCommandRecents(props.storage);
+    // Đọc trước khi ô tìm lấy tiêu điểm: chỗ đã bấm Ctrl+K.
+    const opener = document.activeElement as HTMLElement | null;
+    const close = () => {
+        props.onClose();
+        if (opener?.isConnected) opener.focus();
+    };
+    const [query, setQuery] = createSignal('');
+    const [found, setFound] = createSignal<{ query: string; hits: readonly SymbolHit[] }>({
+        query: '',
+        hits: [],
+    });
+
+    createEffect(
+        on(query, (typed) => {
+            const q = typed.trim();
+            if (q === '') return;
+            const controller = new AbortController();
+            const timer = setTimeout(() => {
+                searchSymbols(q, { kind: 'ALL', limit: 8 }, controller.signal).then(
+                    (hits) => controller.signal.aborted || setFound({ query: typed, hits }),
+                    // Mạng lỗi thì chỉ còn các lệnh.
+                    () => {},
+                );
+            }, DEBOUNCE_MS);
+            onCleanup(() => {
+                clearTimeout(timer);
+                controller.abort();
+            });
+        }),
+    );
+
+    const rows = createMemo(() => {
+        const result = found();
+        const symbols = symbolCommands(
+            query(),
+            result.query === query() ? result.hits : [],
+            recents,
+            props.locale,
+            props.onSymbol,
+        );
+        return rankCommands([...symbols, ...props.commands], query(), recents);
+    });
+
+    onMount(() => {
+        // Pha capture: Esc đóng hộp trước khi tới ngăn kéo hay biểu đồ khuất sau.
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+        };
+        document.addEventListener('keydown', onKey, true);
+        onCleanup(() => document.removeEventListener('keydown', onKey, true));
+    });
+
+    let box: HTMLDivElement | undefined;
+    return (
+        <>
+            <div class="command-backdrop" onPointerDown={close} />
+            <div
+                ref={(el) => (box = el)}
+                class="command-palette"
+                role="dialog"
+                aria-modal="true"
+                aria-label={tt('palette.title')}
+                onKeyDown={(event) => {
+                    if (event.key === 'Tab') trapTab(event, box!, 'input, button');
+                }}
+            >
+                <header class="command-head">
+                    <h2>{tt('palette.title')}</h2>
+                    <button
+                        type="button"
+                        class="command-close"
+                        title={tt('settings.close')}
+                        aria-label={tt('settings.close')}
+                        onClick={close}
+                    >
+                        <Icon name="close" />
+                    </button>
+                </header>
+                <SearchPicker<Command>
+                    items={rows()}
+                    label={tt('palette.title')}
+                    placeholder={tt('palette.placeholder')}
+                    emptyText={tt('palette.empty')}
+                    onQuery={setQuery}
+                    onClose={close}
+                    onChoose={(command) => {
+                        rememberCommand(command.id, props.storage);
+                        // Đóng trước: lệnh có thể mở hộp của nó (tới ngày, phím tắt).
+                        close();
+                        command.run();
+                    }}
+                    renderItem={(command) => (
+                        <>
+                            <span class="search-label">{command.label}</span>
+                            <span class="search-name">{command.detail}</span>
+                            <span class="search-meta">{tt(`palette.${command.group}`)}</span>
+                        </>
+                    )}
+                />
+            </div>
+        </>
+    );
+}
+
+/** Thứ terminal đưa cho bảng lệnh. */
+export interface PaletteDeps {
+    locale: Locale;
+    ws: TerminalWorkspace;
+    actions: WorkspaceActions;
+    drawing: DrawingStore;
+    notices: Pick<NoticeStore, 'push'>;
+    storage: Storage | null;
+    shortcuts: Partial<Record<ShortcutId, () => void>>;
+    overrides: ShortcutOverrides;
+    mode: LayoutMode;
+    onTab(tab: 'indicators' | 'watchlist'): void;
+    addIndicator(defId: BuiltinId): AddOutcome;
+    screenshot(): void;
+    share(opener: HTMLElement): void;
+}
+
+/** Dựng danh sách lệnh một lần mỗi lần mở. */
+export function CommandPaletteHost(props: { deps: PaletteDeps; onClose(): void }): JSX.Element {
+    const { locale, ws, actions, drawing, notices, storage, mode, onTab } = props.deps;
+    const tt = terminalT(locale);
+    const commands = buildCommands({
+        locale,
+        actions: props.deps.shortcuts,
+        overrides: props.deps.overrides,
+        templates: loadChartTemplates(storage),
+        onTool: (kind) => drawing.actions.pickTool(kind),
+        onIndicator: (defId) => {
+            const outcome = props.deps.addIndicator(defId);
+            if (outcome.ok) return;
+            if (outcome.reason === 'limit')
+                notices.push('indicators.limit', { max: MAX_INDICATORS });
+            else notices.push('indicators.once', { name: tt(`indicator.${defId}`) });
+        },
+        onPage: (page) => {
+            // Điện thoại: hai trang này có thẻ riêng.
+            if (mode === 'phone' && (page === 'watchlist' || page === 'indicators')) onTab(page);
+            else actions.setSidebar({ page, collapsed: false }, !isDrawerMode(mode));
+        },
+        onTimeframe: (timeframe) => actions.setTimeframe(ws.activeSlot, timeframe),
+        onSeriesType: (seriesType) => actions.setSlot(ws.activeSlot, { seriesType }),
+        onLayout: (layout) => actions.setLayout(layout),
+        onTemplate: (template) => applyTemplate(template, { ws, actions, notices }),
+        onScreenshot: props.deps.screenshot,
+        onShare: () => props.deps.share(document.activeElement as HTMLElement),
+    });
+    return (
+        <CommandPalette
+            locale={locale}
+            commands={commands}
+            storage={storage}
+            onSymbol={(symbol) => actions.setSymbol(ws.activeSlot, symbol.toUpperCase())}
+            onClose={props.onClose}
+        />
+    );
+}

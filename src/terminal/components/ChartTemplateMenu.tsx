@@ -22,6 +22,61 @@ import {
 import { Icon } from './icons';
 import { MenuButton, MenuSeparator } from './MenuButton';
 
+/** Áp mẫu cho ô đang chọn, kèm thông báo có "Hoàn tác". Bảng lệnh dùng chung. */
+export function applyTemplate(
+    template: ChartTemplate,
+    deps: {
+        ws: TerminalWorkspace;
+        actions: WorkspaceActions;
+        notices: Pick<NoticeStore, 'push'>;
+    },
+): void {
+    const ws = unwrap(deps.ws);
+    const index = ws.activeSlot;
+    // Bản chụp: `reconcile` sửa đối tượng của store tại chỗ.
+    const before = structuredClone(ws.slots) as typeof ws.slots;
+    // Khung đi qua `applySync`: đang đồng bộ khung thì các ô khác đổi theo, như bấm nút khung.
+    const next = applySync(structuredClone(ws), index, { timeframe: template.timeframe });
+    deps.actions.replaceWorkspace({
+        ...next,
+        slots: next.slots.map((slot, i) =>
+            i === index ? applyChartTemplate(slot, template) : slot,
+        ),
+    });
+    const signature = () => {
+        const slot = deps.ws.slots[index]!;
+        return JSON.stringify([templateFields(slot), slot.scaleBeforeCompare]);
+    };
+    const applied = signature();
+    // Như `applySetWithUndo`: ô đã sửa sau khi áp, hay đã bị ẩn, thì không hoàn tác.
+    const undo = () => {
+        const now = unwrap(deps.ws);
+        if (index >= SLOTS_PER_LAYOUT[now.layout] || signature() !== applied)
+            return void deps.notices.push('template.undoStale');
+        deps.actions.replaceWorkspace({
+            ...now,
+            slots: now.slots.map((slot, i) => {
+                const old = before[i]!;
+                if (i === index)
+                    return {
+                        ...slot,
+                        ...templateFields(old),
+                        scaleBeforeCompare: old.scaleBeforeCompare,
+                    };
+                // Ô khác chỉ đổi khung theo đồng bộ; người dùng đã đổi tiếp thì giữ.
+                return slot.timeframe === next.slots[i]!.timeframe
+                    ? { ...slot, timeframe: old.timeframe }
+                    : slot;
+            }),
+        });
+    };
+    deps.notices.push(
+        'template.applied',
+        { name: template.name },
+        { labelKey: 'toast.undo', run: undo },
+    );
+}
+
 export function ChartTemplateMenu(props: {
     ws: TerminalWorkspace;
     actions: WorkspaceActions;
@@ -40,52 +95,6 @@ export function ChartTemplateMenu(props: {
         button?.focus();
     };
 
-    const apply = (template: ChartTemplate) => {
-        const ws = unwrap(props.ws);
-        const index = ws.activeSlot;
-        // Bản chụp: `reconcile` sửa đối tượng của store tại chỗ.
-        const before = structuredClone(ws.slots) as typeof ws.slots;
-        // Khung đi qua `applySync`: đang đồng bộ khung thì các ô khác đổi theo, như bấm nút khung.
-        const next = applySync(structuredClone(ws), index, { timeframe: template.timeframe });
-        props.actions.replaceWorkspace({
-            ...next,
-            slots: next.slots.map((slot, i) =>
-                i === index ? applyChartTemplate(slot, template) : slot,
-            ),
-        });
-        const signature = () => {
-            const slot = props.ws.slots[index]!;
-            return JSON.stringify([templateFields(slot), slot.scaleBeforeCompare]);
-        };
-        const applied = signature();
-        // Như `applySetWithUndo`: ô đã sửa sau khi áp, hay đã bị ẩn, thì không hoàn tác.
-        const undo = () => {
-            const now = unwrap(props.ws);
-            if (index >= SLOTS_PER_LAYOUT[now.layout] || signature() !== applied)
-                return void props.notices.push('template.undoStale');
-            props.actions.replaceWorkspace({
-                ...now,
-                slots: now.slots.map((slot, i) => {
-                    const old = before[i]!;
-                    if (i === index)
-                        return {
-                            ...slot,
-                            ...templateFields(old),
-                            scaleBeforeCompare: old.scaleBeforeCompare,
-                        };
-                    // Ô khác chỉ đổi khung theo đồng bộ; người dùng đã đổi tiếp thì giữ.
-                    return slot.timeframe === next.slots[i]!.timeframe
-                        ? { ...slot, timeframe: old.timeframe }
-                        : slot;
-                }),
-            });
-        };
-        props.notices.push(
-            'template.applied',
-            { name: template.name },
-            { labelKey: 'toast.undo', run: undo },
-        );
-    };
     const remove = (template: ChartTemplate, at: number) => {
         const left = deleteChartTemplate(template.id, props.storage);
         if (left.some((each) => each.id === template.id))
@@ -151,7 +160,7 @@ export function ChartTemplateMenu(props: {
                                                 class="flyout-item"
                                                 onClick={() => {
                                                     close();
-                                                    apply(template);
+                                                    applyTemplate(template, props);
                                                 }}
                                             >
                                                 {template.name}

@@ -10,6 +10,7 @@
 import { createMemo, createSignal, createUniqueId, For, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import type { TerminalT } from '../../i18n';
+import { foldVi } from '../../i18n/fold';
 import {
     MAX_INDICATORS,
     ONE_PER_CHART,
@@ -69,15 +70,6 @@ interface SetRow {
 
 type Item = Row | SetRow;
 const isSet = (item: Item): item is SetRow => 'set' in item;
-
-/** Chữ để so khi tìm: chữ thường, bỏ dấu tiếng Việt; `đ` không tách dấu được nên đổi tay (PF17). */
-function fold(text: string): string {
-    return text
-        .normalize('NFD')
-        .replace(/\p{M}/gu, '')
-        .toLowerCase()
-        .replace(/\u0111/g, 'd');
-}
 
 // Ưa thích, gần đây vừa đổi: mọi trình duyệt đang mở (hộp thoại và bảng thanh bên) đọc lại kho.
 const [prefsVersion, setPrefsVersion] = createSignal(0);
@@ -169,12 +161,12 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         return rows().filter((row) => row.category === current);
     };
     const items = createMemo(() => {
-        const needle = fold(query().trim());
+        const needle = foldVi(query().trim());
         if (needle === '') return shelf();
         return shelf().filter(
             (item) =>
-                fold(item.label).includes(needle) ||
-                (!isSet(item) && fold(item.name).includes(needle)),
+                foldVi(item.label).includes(needle) ||
+                (!isSet(item) && foldVi(item.name).includes(needle)),
         );
     });
     const EMPTY: Partial<Record<Tab, Parameters<TerminalT>[0]>> = {

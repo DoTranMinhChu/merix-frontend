@@ -104,3 +104,69 @@
     color: var(--color-accent);
     font-size: 12px;
 }
+
+/* Bảng lệnh: trên cả ô tìm mã đang mở (60). Điện thoại là tấm cao hết màn hình. */
+.command-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: rgb(0 0 0 / 45%);
+}
+
+.command-palette {
+    position: fixed;
+    top: max(8px, 10dvh);
+    left: 50%;
+    z-index: 71;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(560px, calc(100vw - 16px));
+    max-height: calc(100dvh - max(16px, 20dvh));
+    padding: 12px;
+    color: var(--color-ink);
+    font-size: 13px;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    box-shadow: 0 12px 32px rgb(0 0 0 / 50%);
+    transform: translateX(-50%);
+}
+
+.command-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.command-head h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.command-close {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+.command-palette .search-options {
+    max-height: none;
+}
+
+.terminal[data-layout='phone'] .command-palette {
+    inset: 0;
+    width: auto;
+    max-height: none;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
+    transform: none;
+}

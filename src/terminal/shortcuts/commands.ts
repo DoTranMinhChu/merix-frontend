@@ -1,0 +1,269 @@
+/**
+ * Dựa trên broker_intelligence `frontend/src/shortcuts/commands.ts` (`750b1eb`); đã sửa: nhóm thay
+ * cho `meta`/`keys`, phím hiện ở `detail`, bỏ chủ đề, ngôn ngữ, cảnh báo, chỉ báo tự viết và thư
+ * viện, mã do máy chủ tìm, chỉ liệt kê việc đã nối.
+ *
+ * The command palette's list: every action the terminal already names somewhere, found by typing.
+ * Built from the registries the menus are built from, so a tool or shortcut added there is in the
+ * palette without a line here.
+ */
+import { DAILY_TIMEFRAMES, type DailyTimeframe } from '@merix/market';
+import type { DrawingKind } from '@merix/chart';
+import { useTranslations, type Locale } from '@core/i18n';
+import { SERIES_TYPES } from '../assetChart';
+import { TOOL_GROUPS } from '../drawings/groups';
+import { foldVi } from '../i18n/fold';
+import { terminalT, type TerminalKey } from '../i18n';
+import { BUILTINS, type BuiltinId } from '../indicators/registry';
+import {
+    LAYOUTS,
+    SIDEBAR_PAGES,
+    type ChartDataType,
+    type LayoutId,
+    type SeriesType,
+    type SidebarPage,
+} from '../workspace/storage';
+import type { ChartTemplate } from '../workspace/templates';
+import { describeChord, type ShortcutOverrides } from './overrides';
+import { SHORTCUTS, shortcutLabel, type ShortcutId } from './registry';
+
+export interface Command {
+    readonly id: string;
+    readonly label: string;
+    /** Hiện cạnh tên: phím hiện tại, tên đầy đủ của chỉ báo hay công ty. */
+    readonly detail?: string;
+    readonly group: 'command' | 'symbol' | 'drawing' | 'indicator' | 'panel' | 'settings';
+    /** Tìm được nhưng không hiện: tên ở mọi ngôn ngữ. */
+    readonly keywords: string;
+    run(): void;
+}
+
+export interface CommandContext {
+    readonly locale: Locale;
+    /** Bảng việc theo phím tắt của `bindKeyboard`. */
+    readonly actions: Partial<Record<ShortcutId, () => void>>;
+    readonly overrides: ShortcutOverrides;
+    readonly templates: readonly ChartTemplate[];
+    onTool(kind: DrawingKind): void;
+    onIndicator(defId: BuiltinId): void;
+    onPage(page: SidebarPage): void;
+    onTimeframe(timeframe: DailyTimeframe): void;
+    onSeriesType(type: SeriesType): void;
+    onLayout(layout: LayoutId): void;
+    onTemplate(template: ChartTemplate): void;
+    onScreenshot?(): void;
+    onShare?(): void;
+    onReplay?(): void;
+    /** Chưa sinh dòng: task 4 và 5 thêm dòng cùng nhãn i18n của mình khi truyền vào. */
+    onChartType?(type: ChartDataType): void;
+    onCompare?(): void;
+}
+
+const RECENTS_KEY = 'merix.commandRecents';
+const MAX_RECENTS = 8;
+
+/** Kho hỏng, lạ phiên bản hay bị chặn thì như chưa dùng gì. */
+export function loadCommandRecents(storage: Storage | null): string[] {
+    try {
+        const doc = JSON.parse(storage?.getItem(RECENTS_KEY) ?? 'null') as {
+            version?: unknown;
+            ids?: unknown;
+        } | null;
+        if (doc?.version !== 1 || !Array.isArray(doc.ids)) return [];
+        return doc.ids.filter((id): id is string => typeof id === 'string').slice(0, MAX_RECENTS);
+    } catch {
+        return [];
+    }
+}
+
+export function rememberCommand(id: string, storage: Storage | null): void {
+    const ids = [id, ...loadCommandRecents(storage).filter((each) => each !== id)];
+    try {
+        storage?.setItem(
+            RECENTS_KEY,
+            JSON.stringify({ version: 1, ids: ids.slice(0, MAX_RECENTS) }),
+        );
+    } catch {
+        /* Không nhớ được thì thôi. */
+    }
+}
+
+export function buildCommands(context: CommandContext): readonly Command[] {
+    const { locale, actions, overrides } = context;
+    const tt = terminalT(locale);
+    const t = useTranslations(locale);
+    const languages = [terminalT('vi'), terminalT('en')];
+    const every = (...keys: TerminalKey[]) =>
+        keys.flatMap((key) => languages.map((each) => each(key))).join(' ');
+    const commands: Command[] = [];
+    const add = (
+        group: Command['group'],
+        id: string,
+        label: string,
+        keywords: string,
+        run: () => void,
+        detail?: string,
+    ) => commands.push({ id, label, group, keywords, run, ...(detail ? { detail } : {}) });
+
+    /** Phím đang dùng: phím người dùng đổi, không thì mặc định. */
+    const keysOf = (id: string): string | undefined => {
+        const own = overrides[id as ShortcutId];
+        if (own) return describeChord(own);
+        const shortcut = SHORTCUTS.find((each) => each.id === id);
+        return shortcut && shortcutLabel({ keys: shortcut.keys });
+    };
+
+    // Phím của công cụ vẽ hiện ở dòng công cụ, không lặp.
+    const toolShortcuts = new Set(
+        TOOL_GROUPS.flatMap((group) => group.tools.map((tool) => `tool.${tool.kind}`)),
+    );
+    for (const shortcut of SHORTCUTS) {
+        const run = actions[shortcut.id];
+        if (!run || shortcut.id === 'commandPalette' || toolShortcuts.has(shortcut.id)) continue;
+        const key = shortcut.id === 'percentScale' ? 'palette.percentScale' : shortcut.labelKey;
+        add(
+            'command',
+            `shortcut:${shortcut.id}`,
+            tt(key),
+            every(key, shortcut.labelKey),
+            run,
+            keysOf(shortcut.id),
+        );
+    }
+    const optional = (id: string, key: TerminalKey, run: (() => void) | undefined) => {
+        if (run) add('command', id, tt(key), every(key), run);
+    };
+    optional('screenshot', 'toolbar.screenshot', context.onScreenshot);
+    optional('share', 'toolbar.shareLink', context.onShare);
+    // Đã nối bằng phím thì dòng phím tắt ở trên đã có.
+    if (!actions.replay) optional('replay', 'shortcuts.replay', context.onReplay);
+
+    for (const page of SIDEBAR_PAGES)
+        add('panel', `page:${page}`, tt(`widget.${page}`), every(`widget.${page}`), () =>
+            context.onPage(page),
+        );
+
+    for (const tf of DAILY_TIMEFRAMES)
+        add('settings', `timeframe:${tf}`, t(`chart.tfName.${tf}`), tf, () =>
+            context.onTimeframe(tf),
+        );
+    for (const type of SERIES_TYPES)
+        add(
+            'settings',
+            `series:${type}`,
+            t(`chart.type.${type}`),
+            `${t('chart.types')} ${type}`,
+            () => context.onSeriesType(type),
+        );
+    for (const layout of LAYOUTS)
+        add(
+            'settings',
+            `layout:${layout}`,
+            tt(`layout.${layout}`),
+            every(`layout.${layout}`, 'toolbar.layout'),
+            () => context.onLayout(layout),
+        );
+    for (const template of context.templates)
+        add(
+            'settings',
+            `template:${template.id}`,
+            template.name,
+            every('template.menu'),
+            () => context.onTemplate(template),
+            tt('template.menu'),
+        );
+
+    for (const def of BUILTINS)
+        add(
+            'indicator',
+            `indicator:${def.id}`,
+            def.short || tt(def.labelKey),
+            every(def.labelKey, 'palette.indicator'),
+            () => context.onIndicator(def.id),
+            def.short ? tt(def.labelKey) : undefined,
+        );
+
+    for (const group of TOOL_GROUPS)
+        for (const tool of group.tools) {
+            const shortcut = `tool.${tool.kind}`;
+            add(
+                'drawing',
+                `tool:${tool.kind}`,
+                tt(tool.key),
+                every(tool.key, group.key, 'palette.drawing'),
+                () => context.onTool(tool.kind),
+                keysOf(shortcut),
+            );
+        }
+
+    return commands;
+}
+
+/**
+ * Dòng mã: kết quả máy chủ cho chữ đang gõ (khớp sẵn, nên chữ đó nằm trong `keywords`). Chưa gõ gì
+ * thì chỉ hiện mã vừa chọn từ đây, để bảng mở ra là lệnh.
+ */
+export function symbolCommands(
+    query: string,
+    hits: readonly { symbol: string; name: string }[],
+    recents: readonly string[],
+    locale: Locale,
+    onSymbol: (symbol: string) => void,
+): readonly Command[] {
+    const typed = query.trim();
+    const found =
+        typed === ''
+            ? recents
+                  .filter((id) => id.startsWith('symbol:'))
+                  .map((id) => ({ symbol: id.slice('symbol:'.length), name: '' }))
+            : hits;
+    const meta = terminalT(locale)('palette.symbol');
+    return found.map(({ symbol, name }) => ({
+        id: `symbol:${symbol}`,
+        label: symbol,
+        group: 'symbol',
+        keywords: `${typed} ${meta}`,
+        ...(name ? { detail: name } : {}),
+        run: () => onSymbol(symbol),
+    }));
+}
+
+/** Lower is better; null is no match. */
+function score(command: Command, needle: string): number | null {
+    const label = foldVi(command.label);
+    if (label === needle) return 0;
+    if (label.startsWith(needle)) return 1;
+    if (label.split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(needle))) return 2;
+    if (label.includes(needle)) return 3;
+    const rest = foldVi(`${command.detail ?? ''} ${command.keywords}`);
+    if (rest.includes(needle)) return 4;
+    const words = needle.split(/\s+/u);
+    if (words.length > 1 && words.every((word) => label.includes(word) || rest.includes(word)))
+        return 5;
+    // No scattered-letter matching: "line" found Watchlist and Language.
+    return null;
+}
+
+/**
+ * The rows for a query, best first: the whole name, its start, a word's start, anywhere in it, then
+ * the detail and keywords, and last every word somewhere. Folded both sides. Recent picks win a tie;
+ * nothing typed, they lead.
+ */
+export function rankCommands(
+    commands: readonly Command[],
+    query: string,
+    recents: readonly string[],
+): readonly Command[] {
+    const needle = foldVi(query.trim()).replace(/\s+/gu, ' ');
+    const recency = (command: Command): number => {
+        const at = recents.indexOf(command.id);
+        return at === -1 ? recents.length : at;
+    };
+    // Array.prototype.sort is stable: equal rows keep the registry's order.
+    if (needle === '') return [...commands].sort((a, b) => recency(a) - recency(b));
+    return commands
+        .map((command) => ({ command, rank: score(command, needle) }))
+        .filter((each): each is { command: Command; rank: number } => each.rank !== null)
+        .sort((a, b) => a.rank - b.rank || recency(a.command) - recency(b.command))
+        .map((each) => each.command);
+}
