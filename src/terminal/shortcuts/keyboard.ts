@@ -8,7 +8,7 @@ import type { PopoverApi } from '../components/TopBar';
 import type { DrawingCommand, DrawingStore } from '../state/drawing';
 import type { WorkspaceActions } from '../state/workspace';
 import { isDrawerMode, type LayoutMode } from '../workspace/layout-mode';
-import type { TerminalWorkspace } from '../workspace/storage';
+import { toggleScaleMode, type TerminalWorkspace } from '../workspace/storage';
 import { resolveShortcut, type ShortcutOverrides } from './overrides';
 import { inField, shortcutFor, type ShortcutId } from './registry';
 
@@ -22,6 +22,8 @@ export interface KeyboardDeps {
     /** Thẻ của điện thoại. */
     onTab(tab: 'indicators' | 'watchlist' | 'chart'): void;
     openBrowser(opener: HTMLElement | null): void;
+    /** Mở hộp "Tới ngày" của ô đang chọn. */
+    openGoToDate(): void;
     browserOpen: Accessor<boolean>;
     help: Accessor<boolean>;
     setHelp(open: boolean): void;
@@ -41,12 +43,18 @@ export interface ChartActions {
 /** Trả về các phím tắt đã có việc: hộp phím tắt chỉ liệt kê chúng. */
 export function bindKeyboard(deps: KeyboardDeps): ReadonlySet<ShortcutId> {
     const { ws, actions, mode } = deps;
-    const chart = () => deps.cells.get(ws.activeSlot)?.chart;
+    const cell = () => deps.cells.get(ws.activeSlot);
+    const chart = () => cell()?.chart;
     const draw = (command: DrawingCommand) => () => deps.drawing.actions.run(command);
-    const setScaleMode = (next: 'logarithmic' | 'percentage') => () => {
-        const { scale } = ws.slots[ws.activeSlot]!;
-        const value = scale.mode === next ? 'linear' : next;
-        actions.setSlot(ws.activeSlot, { scale: { ...scale, mode: value } });
+    const setScaleMode = (next: 'logarithmic' | 'percentage') => () =>
+        actions.setSlot(ws.activeSlot, toggleScaleMode(ws.slots[ws.activeSlot]!, next));
+    /** Home/End chỉ của biểu đồ khi tiêu điểm ở trang trống hay ô (không ở menu, hộp, danh sách). */
+    const onChart = (target: EventTarget | null) => {
+        const el = target as Element;
+        return (
+            el === document.body ||
+            (!!el.closest?.('.chart-cell') && !el.closest('[role="dialog"], [role="menu"]'))
+        );
     };
     const setTimeframe = (tf: '1D' | '1W' | '1M') => () => actions.setTimeframe(ws.activeSlot, tf);
     const toggleSidebar = () => {
@@ -56,8 +64,10 @@ export function bindKeyboard(deps: KeyboardDeps): ReadonlySet<ShortcutId> {
         else actions.setSidebar({ collapsed: !collapsed }, !isDrawerMode(mode()));
     };
     // Việc chưa có ở đây thì phím giữ nghĩa của trình duyệt; trả `false` cũng vậy.
-    // TODO(task 3 merge): goToDate, goToRealtime, goToStart
-    const run: Partial<Record<ShortcutId, () => unknown>> = {
+    const run: Partial<Record<ShortcutId, (e: KeyboardEvent) => unknown>> = {
+        goToDate: () => deps.openGoToDate(),
+        goToRealtime: (e) => onChart(e.target) && void cell()?.toLatest(),
+        goToStart: (e) => onChart(e.target) && void cell()?.toStart(),
         help: () => deps.setHelp(true),
         symbolSearch: () => deps.popovers()?.openSearch(''),
         indicatorSearch: () => {
@@ -87,7 +97,8 @@ export function bindKeyboard(deps: KeyboardDeps): ReadonlySet<ShortcutId> {
         panRight: () => chart()?.timeScale().shiftBy(10),
         zoomIn: () => chart()?.zoomBy(1.25),
         zoomOut: () => chart()?.zoomBy(0.8),
-        resetViewport: () => chart()?.resetViewport(),
+        // Qua ô: đặt lại trong lúc nạp không bị đọc nhầm là lần kéo.
+        resetViewport: () => cell()?.resetView(),
         logScale: setScaleMode('logarithmic'),
         percentScale: setScaleMode('percentage'),
         copyImage: deps.chartActions.copyImage,
@@ -131,7 +142,7 @@ export function bindKeyboard(deps: KeyboardDeps): ReadonlySet<ShortcutId> {
         if (inSettings && found?.id !== 'indicatorSearch') return;
         if (!found) return typeToSearch(e);
         const action = run[found.id];
-        if (action && action() !== false) e.preventDefault();
+        if (action && action(e) !== false) e.preventDefault();
     };
     document.addEventListener('keydown', onKey);
     onCleanup(() => document.removeEventListener('keydown', onKey));

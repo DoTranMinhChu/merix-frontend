@@ -18,6 +18,9 @@ interface FakeCell {
     setState: ReturnType<typeof vi.fn>;
     setVisibleTimeRange: ReturnType<typeof vi.fn>;
     goTo: ReturnType<typeof vi.fn>;
+    resetView: ReturnType<typeof vi.fn>;
+    toLatest: ReturnType<typeof vi.fn>;
+    toStart: ReturnType<typeof vi.fn>;
     destroy: ReturnType<typeof vi.fn>;
     status(s: CellStatus): void;
     drawings: FakeDrawings;
@@ -35,6 +38,7 @@ beforeAll(async () => {
         import('./drawing/ObjectTree'),
         import('./indicators/IndicatorSettings'),
         import('./indicators/IndicatorBrowser'),
+        import('./GoToDate'),
     ]);
 }, 30_000);
 
@@ -58,6 +62,9 @@ vi.mock('../chartCell', async () => {
                 setState: vi.fn(async () => {}),
                 setVisibleTimeRange: vi.fn(),
                 goTo: vi.fn(async () => ({ reached: true, earliest: 0 })),
+                resetView: vi.fn(),
+                toLatest: vi.fn(),
+                toStart: vi.fn(async () => {}),
                 destroy: vi.fn(),
                 status: (s) => listeners.forEach((cb) => cb(s)),
                 drawings,
@@ -108,7 +115,9 @@ vi.mock('../chartCell', async () => {
                 onView: off,
                 applySettings() {},
                 goTo: cell.goTo,
-                resetView() {},
+                resetView: cell.resetView,
+                toLatest: cell.toLatest,
+                toStart: cell.toStart,
                 showLinkedCrosshair() {},
                 setVisibleTimeRange: cell.setVisibleTimeRange,
                 visibleTimeRange: () => ({ from: 100, to: 200 }),
@@ -937,11 +946,15 @@ describe('Terminal shortcuts', () => {
         alt('p');
         expect(saved().slots[0].scale.mode).toBe('linear');
 
+        // Thang của ô tới biểu đồ: Alt+L đổi `slot.scale`, ô nhận nó qua `setState`.
+        expect(cells[0]!.setState).toHaveBeenCalledWith(
+            expect.objectContaining({ scale: expect.objectContaining({ mode: 'logarithmic' }) }),
+        );
+
         const calls: unknown[] = [];
         Object.assign(cells[0]!.chart, {
             timeScale: () => ({ shiftBy: (n: number) => calls.push(['shift', n]) }),
             zoomBy: (n: number) => calls.push(['zoom', n]),
-            resetViewport: () => calls.push(['reset']),
         });
         for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'])
             fireEvent.keyDown(document.body, { key, code: key, shiftKey: true });
@@ -951,13 +964,75 @@ describe('Terminal shortcuts', () => {
             ['shift', 10],
             ['zoom', 1.25],
             ['zoom', 0.8],
-            ['reset'],
         ]);
+        // Đặt lại khung qua ô: ô bỏ việc trả lại lần kéo khi đang nạp.
+        expect(cells[0]!.resetView).toHaveBeenCalledTimes(1);
         // Việc của task sau: không nhận phím, trình duyệt giữ phím của nó.
         expect(fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK', ctrlKey: true })).toBe(
             true,
         );
-        expect(fireEvent.keyDown(document.body, { key: 'End', code: 'End' })).toBe(true);
+    });
+
+    it('End and Home go to the newest and the first bar of the active cell, not from a menu or list', () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        expect(fireEvent.keyDown(document.body, { key: 'End', code: 'End' })).toBe(false);
+        expect(cells[0]!.toLatest).toHaveBeenCalledTimes(1);
+        expect(fireEvent.keyDown(document.body, { key: 'Home', code: 'Home' })).toBe(false);
+        expect(cells[0]!.toStart).toHaveBeenCalledTimes(1);
+        // Menu trong ô và nút của danh sách ngoài ô giữ Home/End của chúng.
+        const menu = document.createElement('div');
+        menu.setAttribute('role', 'menu');
+        const item = document.createElement('button');
+        menu.append(item);
+        document.querySelector('.chart-cell')!.append(menu);
+        item.focus();
+        expect(fireEvent.keyDown(item, { key: 'Home', code: 'Home' })).toBe(true);
+        const button = screen.getByRole('button', { name: /^Tìm mã: / });
+        button.focus();
+        expect(fireEvent.keyDown(button, { key: 'End', code: 'End' })).toBe(true);
+        expect(cells[0]!.toStart).toHaveBeenCalledTimes(1);
+        expect(cells[0]!.toLatest).toHaveBeenCalledTimes(1);
+    });
+
+    it('Alt+G opens go to date for the active cell', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        fireEvent.keyDown(document.body, { key: 'g', code: 'KeyG', altKey: true });
+        expect(await screen.findByRole('dialog', { name: 'Tới ngày' })).toBeTruthy();
+    });
+
+    it('Alt+L and Alt+P while comparing keep percent and change the scale given back later', () => {
+        data.set(
+            WORKSPACE_KEY,
+            JSON.stringify({
+                ...DEFAULT_WORKSPACE,
+                slots: DEFAULT_WORKSPACE.slots.map((s, i) =>
+                    i === 0
+                        ? {
+                              ...s,
+                              compare: [{ symbol: 'VNM' }],
+                              scale: { ...s.scale, mode: 'percentage' },
+                              scaleBeforeCompare: 'linear',
+                          }
+                        : s,
+                ),
+            }),
+        );
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        const altKey = (letter: string) =>
+            fireEvent.keyDown(document.body, {
+                key: letter,
+                code: `Key${letter.toUpperCase()}`,
+                altKey: true,
+            });
+        const slot = () => JSON.parse(data.get(WORKSPACE_KEY)!).slots[0];
+        altKey('l');
+        expect(slot().scale.mode).toBe('percentage');
+        expect(slot().scaleBeforeCompare).toBe('logarithmic');
+        altKey('l');
+        expect(slot().scaleBeforeCompare).toBe('linear');
+        altKey('p');
+        expect(slot().scale.mode).toBe('percentage');
+        expect(slot().scaleBeforeCompare).toBe('percentage');
     });
 });
 

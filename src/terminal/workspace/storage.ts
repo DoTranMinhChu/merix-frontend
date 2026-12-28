@@ -571,6 +571,23 @@ export function removeComparison(
     });
 }
 
+/**
+ * Phím bật tắt thang log hay phần trăm. Đang so sánh trên thang phần trăm thì giữ phần trăm (như mẫu
+ * biểu đồ) và đổi thang được trả lại khi gỡ mã cuối.
+ */
+export function toggleScaleMode(
+    slot: ChartSlot,
+    mode: 'logarithmic' | 'percentage',
+): Pick<ChartSlot, 'scale' | 'scaleBeforeCompare'> {
+    const flip = (current: PriceScaleMode) => (current === mode ? 'linear' : mode);
+    if (slot.compare.length > 0 && slot.scale.mode === 'percentage')
+        return { scale: slot.scale, scaleBeforeCompare: flip(slot.scaleBeforeCompare ?? 'linear') };
+    return {
+        scale: { ...slot.scale, mode: flip(slot.scale.mode) },
+        scaleBeforeCompare: slot.scaleBeforeCompare,
+    };
+}
+
 export function toggleComparisonHidden(
     ws: TerminalWorkspace,
     index: number,

@@ -119,6 +119,8 @@ export interface ChartCellProps {
     onReadout?(reading: ActiveReading): void;
     /** Cài đặt biểu đồ của trang (`ws.chartSettings`); thiếu là mặc định của ô. */
     chartSettings?: ChartSettings;
+    /** Số lần trang xin mở "Tới ngày" (Alt+G); chỉ ô đang chọn mở hộp. */
+    goToDateAsks?: Accessor<number>;
     children?: JSX.Element;
 }
 
@@ -174,6 +176,14 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     // Nút nổi "Về nến mới nhất" và công tắc `A` của thanh mốc; không lưu.
     const [view, setView] = createSignal({ atRealtime: true, autoScaled: true });
     const [goingTo, setGoingTo] = createSignal(false);
+    // Alt+G của trang mở hộp ở ô đang chọn.
+    createEffect(
+        on(
+            () => props.goToDateAsks?.(),
+            () => props.active && setGoingTo(true),
+            { defer: true },
+        ),
+    );
     // Khung giá chính và bề rộng khung biểu đồ: chú giải và nút phóng to chừa đúng chỗ trục giá.
     // `rects`: mọi khung, theo toạ độ của ô, cho khối chú giải của từng khung con (PF8).
     const [pane, setPane] = createSignal({

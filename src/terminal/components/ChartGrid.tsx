@@ -35,6 +35,8 @@ export interface ChartGridProps {
     cells?: Map<number, Cell>;
     /** Số đọc của ô đang chọn (cửa sổ dữ liệu). */
     onReadout?(reading: ActiveReading): void;
+    /** Số lần trang xin mở "Tới ngày" cho ô đang chọn (Alt+G). */
+    goToDateAsks?: Accessor<number>;
 }
 
 export function ChartGrid(props: ChartGridProps): JSX.Element {
@@ -69,6 +71,7 @@ export function ChartGrid(props: ChartGridProps): JSX.Element {
                         chartSettings={props.ws.chartSettings}
                         cells={props.cells}
                         onReadout={props.onReadout}
+                        goToDateAsks={props.goToDateAsks}
                     />
                 )}
             </For>

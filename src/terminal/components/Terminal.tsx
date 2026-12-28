@@ -389,6 +389,8 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     // --- Bàn phím (`shortcuts/keyboard`).
     let popovers: PopoverApi | undefined;
     const [help, setHelp] = createSignal(false);
+    /** Số lần xin mở "Tới ngày" (Alt+G); ô đang chọn mở hộp mỗi lần số tăng. */
+    const [goToDateAsks, setGoToDateAsks] = createSignal(0);
     const [overrides, setOverrides] = createSignal<ShortcutOverrides>(
         loadShortcutOverrides(storage),
     );
@@ -404,6 +406,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         mode,
         onTab,
         openBrowser,
+        openGoToDate: () => setGoToDateAsks((n) => n + 1),
         browserOpen: browser,
         help,
         setHelp,
@@ -537,6 +540,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         views={views}
                         cells={cells}
                         onReadout={onReadout}
+                        goToDateAsks={goToDateAsks}
                     />
                     <Show when={mode() !== 'phone' && ws.panel.open}>
                         <LazyPanel onFail={closePanel} notices={notices}>
