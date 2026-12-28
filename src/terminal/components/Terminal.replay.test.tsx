@@ -11,11 +11,14 @@ import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import type { ChartBarDto } from '@core/api/types';
 import type { CellStatus, ChartCell } from '../chartCell';
 import { clearDailyHistory } from '../data/merixBars';
+import { sessions } from '../fakeChart';
+import { encodeView } from '../workspace/share';
 import {
     DEFAULT_WORKSPACE,
     WORKSPACE_KEY,
     type ChartSlot,
     type LayoutId,
+    type TerminalWorkspace,
 } from '../workspace/storage';
 import { saveChartTemplate } from '../workspace/templates';
 import { Terminal } from './Terminal';
@@ -23,31 +26,11 @@ import { Terminal } from './Terminal';
 // happy-dom không có canvas thật: engine vẽ vào canvas giả, kích thước cố định, khung hình tay.
 vi.mock('@merix/chart', async (importOriginal) => {
     const real = await importOriginal<typeof import('@merix/chart')>();
-    const ctx = () =>
-        new Proxy({} as Record<string, unknown>, {
-            get(target, prop) {
-                if (typeof prop === 'symbol' || prop === 'then') return undefined;
-                if (prop in target) return target[prop];
-                if (prop === 'measureText') return (text: string) => ({ width: text.length * 7 });
-                return () => {};
-            },
-            set(target, prop, value) {
-                if (typeof prop === 'string') target[prop] = value;
-                return true;
-            },
-        }) as unknown as CanvasRenderingContext2D;
+    const { fakeEngineOptions } = await import('../fakeChart');
     return {
         ...real,
         createChart: (el: HTMLElement, opts: Parameters<typeof real.createChart>[1]) =>
-            real.createChart(el, {
-                ...opts,
-                autoSize: false,
-                width: 800,
-                height: 500,
-                requestFrame: () => 0,
-                cancelFrame: () => {},
-                contextFactory: ctx,
-            }),
+            real.createChart(el, { ...opts, ...fakeEngineOptions() }),
     };
 });
 
@@ -73,32 +56,6 @@ beforeAll(async () => {
         import('./ChartTemplateMenu'),
     ]);
 }, 30_000);
-
-/** Các phiên thứ Hai tới thứ Sáu từ `from` tới `to`; giá đóng cửa tăng 10 đồng mỗi phiên. */
-function sessions(from: string, to: string, start: number): ChartBarDto[] {
-    const out: ChartBarDto[] = [];
-    for (let day = new Date(`${from}T00:00:00Z`); day <= new Date(`${to}T00:00:00Z`);) {
-        if (day.getUTCDay() % 6 !== 0) {
-            const close = start + out.length * 10;
-            out.push({
-                date: day.toISOString().slice(0, 10),
-                open: close,
-                high: close + 100,
-                low: close - 100,
-                close,
-                volume: 1000,
-                value: null,
-                openRaw: close,
-                highRaw: close + 100,
-                lowRaw: close - 100,
-                closeRaw: close,
-                ohlcFilled: false,
-            });
-        }
-        day = new Date(day.getTime() + 86_400_000);
-    }
-    return out;
-}
 
 let data: Record<string, ChartBarDto[]>;
 /** `refreshedAt` mà trạng thái dữ liệu trả. */
@@ -136,8 +93,9 @@ beforeEach(() => {
     mounted.length = 0;
     clearDailyHistory();
     data = {
-        FPT: sessions('2026-01-01', '2026-12-18', 100_000),
-        HPG: sessions('2026-01-01', '2026-12-18', 20_000),
+        // Giá đóng cửa tăng 10 đồng mỗi phiên.
+        FPT: sessions('2026-01-01', '2026-12-18', 100_000, 10),
+        HPG: sessions('2026-01-01', '2026-12-18', 20_000, 10),
     };
     stamp = 'r1';
     freshnessTicks = [];
@@ -180,21 +138,25 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-function store(symbols: string[], layout: LayoutId, patch: Partial<ChartSlot> = {}) {
-    stored.set(
-        WORKSPACE_KEY,
-        JSON.stringify({
-            ...DEFAULT_WORKSPACE,
-            layout,
-            slots: DEFAULT_WORKSPACE.slots.map((slot, i) => ({
-                ...slot,
-                symbol: symbols[i] ?? slot.symbol,
-                indicators: [],
-                ...(i === 0 ? patch : {}),
-            })),
-        }),
-    );
-}
+/** Không gian làm việc với mã của các ô, `patch` cho ô đầu và `rest` cho phần còn lại. */
+const workspace = (
+    symbols: string[],
+    layout: LayoutId,
+    patch: Partial<ChartSlot> = {},
+    rest: Partial<TerminalWorkspace> = {},
+): TerminalWorkspace => ({
+    ...DEFAULT_WORKSPACE,
+    layout,
+    ...rest,
+    slots: DEFAULT_WORKSPACE.slots.map((slot, i) => ({
+        ...slot,
+        symbol: symbols[i] ?? slot.symbol,
+        indicators: [],
+        ...(i === 0 ? patch : {}),
+    })),
+});
+const store = (...args: Parameters<typeof workspace>) =>
+    stored.set(WORKSPACE_KEY, JSON.stringify(workspace(...args)));
 
 /** Ô thật đang gắn ở chỉ số `slot`. */
 const cellOf = (slot: number) =>
@@ -297,7 +259,7 @@ describe('Terminal replay with real cells', () => {
         const kinds = statuses(fpt);
         const attach = vi.spyOn(fpt.chart, 'setDataSource');
 
-        // Menu mẫu nạp chậm (task B).
+        // Menu mẫu nạp chậm.
         fireEvent.click(await screen.findByRole('button', { name: 'Mẫu biểu đồ' }));
         fireEvent.click(await screen.findByRole('menuitem', { name: 'Tuần HA' }));
         expect(fpt.isReplaying()).toBe(false);
@@ -331,6 +293,61 @@ describe('Terminal replay with real cells', () => {
             source === null ? [] : [base?.timeframe],
         );
         expect(frames).toEqual(['1W']);
+    });
+
+    it('a timeframe synced from another cell stops replay', async () => {
+        store(['FPT', 'HPG'], 'two', {}, { sync: { ...DEFAULT_WORKSPACE.sync, timeframe: true } });
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await ready(0);
+        await ready(1);
+        await startReplay();
+        const fpt = cellOf(0);
+        const kinds = statuses(fpt);
+
+        // Ô kia thành ô đang chọn: ô đang phát lại vẫn phát.
+        fireEvent.focusIn(document.querySelector('[data-slot="1"]')!);
+        expect(fpt.isReplaying()).toBe(true);
+        expect(replayBar()).not.toBeNull();
+        // Alt+2 đổi khung của ô kia; đồng bộ khung đưa ô đang phát lại sang tuần theo.
+        alt('2', 'Digit2');
+        expect(fpt.isReplaying()).toBe(false);
+        await vi.waitFor(() => expect(replayBar()).toBeNull());
+        await vi.waitFor(() => expect(kinds.at(-1)).toBe('ready'));
+        await settle();
+        expect(kinds.filter((k) => k === 'loading')).toHaveLength(1);
+        expect(fpt.chart.barCount()).toBe(weeks(data.FPT!));
+    });
+
+    it('a pasted link that changes only the chart type stops replay', async () => {
+        store(['FPT'], 'single');
+        history.replaceState(null, '', '/chart/FPT');
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await ready(0);
+        await startReplay();
+        const fpt = cellOf(0);
+        const kinds = statuses(fpt);
+
+        const { link } = encodeView(
+            workspace(['FPT'], 'single', { chartType: 'heikinAshi' }),
+            null,
+        );
+        // Như trình duyệt khi chỉ đổi hash.
+        history.replaceState(null, '', `/chart/FPT${link}`);
+        fireEvent(window, new HashChangeEvent('hashchange'));
+        expect(fpt.isReplaying()).toBe(false);
+        await vi.waitFor(() => expect(replayBar()).toBeNull());
+        await vi.waitFor(() => expect(kinds.at(-1)).toBe('ready'));
+        await settle();
+        // Cùng ô, cùng mã và khung, chỉ đổi kiểu nến: một lượt nạp Heikin Ashi.
+        expect(cellOf(0)).toBe(fpt);
+        expect(JSON.parse(stored.get(WORKSPACE_KEY)!).slots[0]).toMatchObject({
+            symbol: 'FPT',
+            timeframe: '1D',
+            chartType: 'heikinAshi',
+        });
+        expect(kinds.filter((k) => k === 'loading')).toHaveLength(1);
+        expect(fpt.chart.barCount()).toBe(data.FPT!.length);
+        history.replaceState(null, '', '/');
     });
 
     it('alt+l on a replaying cell keeps replaying', async () => {

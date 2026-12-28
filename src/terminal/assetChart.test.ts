@@ -13,31 +13,11 @@ import { mountAssetChart, readAssetChartState } from './assetChart';
 const made = vi.hoisted(() => ({ charts: [] as IChart[] }));
 vi.mock('@merix/chart', async (importOriginal) => {
     const real = await importOriginal<typeof import('@merix/chart')>();
-    const ctx = () =>
-        new Proxy({} as Record<string, unknown>, {
-            get(target, prop) {
-                if (typeof prop === 'symbol' || prop === 'then') return undefined;
-                if (prop in target) return target[prop];
-                if (prop === 'measureText') return (text: string) => ({ width: text.length * 7 });
-                return () => {};
-            },
-            set(target, prop, value) {
-                if (typeof prop === 'string') target[prop] = value;
-                return true;
-            },
-        }) as unknown as CanvasRenderingContext2D;
+    const { fakeEngineOptions } = await import('./fakeChart');
     return {
         ...real,
         createChart: (el: HTMLElement, opts: Parameters<typeof real.createChart>[1]) => {
-            const chart = real.createChart(el, {
-                ...opts,
-                autoSize: false,
-                width: 800,
-                height: 500,
-                requestFrame: () => 0,
-                cancelFrame: () => {},
-                contextFactory: ctx,
-            });
+            const chart = real.createChart(el, { ...opts, ...fakeEngineOptions() });
             vi.spyOn(chart, 'addPriceLine');
             vi.spyOn(chart, 'setEvents');
             // Mỗi đường chỉ báo ghi lại các lần đặt điểm (engine không có hàm đọc lại điểm).

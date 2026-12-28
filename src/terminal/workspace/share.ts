@@ -50,6 +50,10 @@ function packSlot(slot: ChartSlot, lean: boolean) {
         sc: changed(slot.scale, DEFAULT_SLOT.scale),
         i: changed(indicators, byPosition(DEFAULT_SLOT.indicators)),
         cm: slot.compare.length > 0 ? slot.compare.map((each) => each.symbol) : undefined,
+        // Mã so sánh đang ẩn; liên kết cũ không có trường này thì mọi mã đều hiện.
+        ch: slot.compare.some((each) => each.hidden)
+            ? slot.compare.filter((each) => each.hidden).map((each) => each.symbol)
+            : undefined,
         // Thang trả lại khi gỡ mã so sánh cuối; liên kết cũ không có trường này thì về tuyến tính.
         sb: slot.scaleBeforeCompare ?? undefined,
     };
@@ -100,6 +104,7 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 function unpackSlot(raw: unknown, mine: ChartSlot): ChartSlot | null {
     if (!isObject(raw) || typeof raw.y !== 'string') return null;
     if (!SYMBOL_PATTERN.test(raw.y.trim().toUpperCase())) return null;
+    const hidden: unknown[] = Array.isArray(raw.ch) ? raw.ch : [];
     const slot = readSlot(
         {
             symbol: raw.y,
@@ -111,7 +116,10 @@ function unpackSlot(raw: unknown, mine: ChartSlot): ChartSlot | null {
             realPrices: raw.g,
             scale: raw.sc,
             indicators: raw.i,
-            compare: Array.isArray(raw.cm) ? raw.cm.map((symbol) => ({ symbol })) : [],
+            // `readSlot` kiểm mã và chỉ nhận `hidden === true`, như với kho.
+            compare: Array.isArray(raw.cm)
+                ? raw.cm.map((symbol) => ({ symbol, hidden: hidden.includes(symbol) }))
+                : [],
             scaleBeforeCompare: raw.sb,
         },
         DEFAULT_SLOT,

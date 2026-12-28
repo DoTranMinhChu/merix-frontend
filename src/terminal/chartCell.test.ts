@@ -7,6 +7,7 @@ import { errorMessage, useTranslations } from '@core/i18n';
 import { resolveSize, transformBars } from './data/chartTypes';
 import { clearDailyHistory, dailyHistory } from './data/merixBars';
 import { drawingId, groupId } from './drawings/ids';
+import { sessions } from './fakeChart';
 import type { IndicatorInstance } from './indicators/instance';
 import { resolveInstance } from './indicators/resolve';
 import { DEFAULT_CHART_TYPE_PARAMS } from './workspace/storage';
@@ -20,33 +21,16 @@ const drawFrames = () => frames.splice(0).forEach((cb) => cb(0));
 // định, và theo dõi `setEvents` (engine không có hàm đọc lại sự kiện).
 vi.mock('@merix/chart', async (importOriginal) => {
     const real = await importOriginal<typeof import('@merix/chart')>();
-    const ctx = () =>
-        new Proxy({} as Record<string, unknown>, {
-            get(target, prop) {
-                if (typeof prop === 'symbol' || prop === 'then') return undefined;
-                if (prop in target) return target[prop];
-                if (prop === 'measureText') return (text: string) => ({ width: text.length * 7 });
-                return () => {};
-            },
-            set(target, prop, value) {
-                if (typeof prop === 'string') target[prop] = value;
-                return true;
-            },
-        }) as unknown as CanvasRenderingContext2D;
+    const { fakeEngineOptions } = await import('./fakeChart');
     return {
         ...real,
         createChart: (el: HTMLElement, opts: Parameters<typeof real.createChart>[1]) => {
             const chart = real.createChart(el, {
                 ...opts,
-                autoSize: false,
-                width: 800,
-                height: 500,
-                requestFrame: (cb: FrameRequestCallback) => {
+                ...fakeEngineOptions((cb) => {
                     frames.push(cb);
                     return 0;
-                },
-                cancelFrame: () => {},
-                contextFactory: ctx,
+                }),
             });
             vi.spyOn(chart, 'setEvents');
             vi.spyOn(chart, 'setDataSource');
@@ -62,30 +46,6 @@ vi.mock('@merix/chart', async (importOriginal) => {
         },
     };
 });
-
-/** Các phiên thứ Hai tới thứ Sáu từ `from` tới `to`, giá đóng cửa `close` đồng. */
-function sessions(from: string, to: string, close: number): ChartBarDto[] {
-    const out: ChartBarDto[] = [];
-    for (let day = new Date(`${from}T00:00:00Z`); day <= new Date(`${to}T00:00:00Z`);) {
-        if (day.getUTCDay() % 6 !== 0)
-            out.push({
-                date: day.toISOString().slice(0, 10),
-                open: close,
-                high: close + 100,
-                low: close - 100,
-                close,
-                volume: 1000 + out.length,
-                value: null,
-                openRaw: close,
-                highRaw: close + 100,
-                lowRaw: close - 100,
-                closeRaw: close,
-                ohlcFilled: false,
-            });
-        day = new Date(day.getTime() + 86_400_000);
-    }
-    return out;
-}
 
 /** Cùng các phiên nhưng giá lên xuống theo hình sin, để Renko và Kagi có hộp mà vẽ. */
 const wave = (bars: ChartBarDto[]): ChartBarDto[] =>

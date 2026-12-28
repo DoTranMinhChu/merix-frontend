@@ -169,6 +169,28 @@ describe('view links', () => {
         expect(odd('magic', ['FPT'])).toBeNull();
         expect(odd('logarithmic', [])).toBeNull();
     });
+
+    it('carries which comparisons are hidden', () => {
+        const ws = withSlots((slot) => ({
+            ...slot,
+            compare: [{ symbol: 'VNINDEX', hidden: true }, { symbol: 'HPG' }],
+            scale: { ...slot.scale, mode: 'percentage' },
+        }));
+        const out = decodeView(encodeView(ws, null).link, DEFAULT_WORKSPACE)!;
+        expect(out.ws.slots[2]!.compare).toEqual([
+            { symbol: 'VNINDEX', hidden: true },
+            { symbol: 'HPG' },
+        ]);
+        const read = (s: object) =>
+            decodeView(hash({ ...good, s: [{ y: 'FPT', ...s }] }), DEFAULT_WORKSPACE)!.ws.slots[0]!
+                .compare;
+        // Liên kết cũ chỉ có mã: mọi mã so sánh đều hiện.
+        expect(read({ cm: ['HPG', 'VCB'] })).toEqual([{ symbol: 'HPG' }, { symbol: 'VCB' }]);
+        // Danh sách ẩn hỏng hay chỉ tới mã không so sánh thì bỏ qua, như kho.
+        expect(read({ cm: ['HPG'], ch: 'HPG' })).toEqual([{ symbol: 'HPG' }]);
+        expect(read({ cm: ['HPG'], ch: ['VCB', 7] })).toEqual([{ symbol: 'HPG' }]);
+        expect(read({ cm: ['hpg'], ch: ['hpg'] })).toEqual([{ symbol: 'HPG', hidden: true }]);
+    });
 });
 
 describe('view links and the recipient sync flags', () => {
