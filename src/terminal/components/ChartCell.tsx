@@ -141,11 +141,14 @@ const IndicatorSettings = lazy(() =>
 );
 // Hộp "Tới ngày" cũng vậy: tải lần đầu bấm nút lịch.
 const GoToDate = lazy(() => import('./GoToDate').then((m) => ({ default: m.GoToDate })));
+// Kiểu biến đổi nạp lần đầu chọn: `import()` ở đây chứ không ở `chartCell.ts`, để gói trang mã
+// không mang helper nạp chậm của Vite.
+const loadChartTypes = () => import('../data/chartTypes');
 
 const KEYS = ['symbol', 'timeframe', 'seriesType', 'range', 'chartType', 'realPrices'] as const;
 /** Trường lồng nhau: so bằng JSON. */
 const DEEP_KEYS = ['indicators', 'chartTypeParams', 'scale', 'compare'] as const;
-const NO_READOUT: CellReadout = { bar: null, prevClose: null, indicators: [] };
+const NO_READOUT: CellReadout = { bar: null, real: null, prevClose: null, indicators: [] };
 /** Cạnh nút bút (px), khớp `.draw-fab` của `phone.css`. */
 const PENCIL = 48;
 /** Khoảng chừa dưới bảng thuộc tính: `max-height: calc(100% - 76px)` của CSS trừ `top: 36px`. */
@@ -346,7 +349,13 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     };
 
     onMount(() => {
-        const c = mountChartCell(host!, { state: prev, locale: props.locale, drawingId, groupId });
+        const c = mountChartCell(host!, {
+            state: prev,
+            locale: props.locale,
+            drawingId,
+            groupId,
+            chartTypes: loadChartTypes,
+        });
         cell = c;
         const drawn = props.docs ? bindCellDrawings(c, props.docs) : null;
         drawn?.setSymbol(prev.symbol);
@@ -569,6 +578,11 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     };
     const closeGoTo = () => setGoingTo(false);
     const toggleMaximize = () => props.actions.toggleMaximize(props.index);
+    // Kiểu biến đổi không vẽ được thì nói lý do (chữ của terminal; trang mã không gặp trường hợp này).
+    const statusLine = () => {
+        const s = status();
+        return s.kind === 'empty' && s.reason ? tt(`chartType.${s.reason}`) : statusText(t, s);
+    };
     const ready = () => {
         const s = status();
         return s.kind === 'ready' ? s : null;
@@ -743,6 +757,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     readout={readout()}
                     symbol={props.slot.symbol}
                     timeframe={props.slot.timeframe}
+                    chartType={props.slot.chartType}
                     unit={ready()?.unit ?? null}
                     locale={props.locale}
                     indicators={props.slot.indicators}
@@ -826,7 +841,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             </Show>
             {/* Vùng thông báo luôn có mặt để trình đọc màn hình nghe được lần đổi; `ready` thì rỗng. */}
             <p class="cell-status" role="status">
-                {statusText(t, status())}
+                {statusLine()}
             </p>
         </section>
     );

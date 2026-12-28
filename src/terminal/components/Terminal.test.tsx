@@ -205,6 +205,11 @@ describe('Terminal', () => {
         expect(status.getAttribute('role')).toBe('status');
         cells[0]!.status({ kind: 'empty' });
         expect(status.textContent).toBe('Chưa có dữ liệu giá');
+        // Kiểu biến đổi không vẽ được: nói lý do, không phải "chưa có dữ liệu giá".
+        cells[0]!.status({ kind: 'empty', reason: 'tooFine' });
+        expect(status.textContent).toBe('Hộp quá nhỏ so với biên độ giá, hãy tăng kích thước hộp');
+        cells[0]!.status({ kind: 'empty', reason: 'nothing' });
+        expect(status.textContent).toBe('Với tham số này không vẽ được nến nào');
         cells[0]!.status({
             kind: 'ready',
             first: '2026-01-02',

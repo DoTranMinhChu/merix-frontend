@@ -4,10 +4,11 @@ import type { Drawing, IChart } from '@merix/chart';
 import { sessionTime } from '@merix/market';
 import type { ChartBarDto, ChartEventDto } from '@core/api/types';
 import { errorMessage, useTranslations } from '@core/i18n';
-import { clearDailyHistory } from './data/merixBars';
+import { clearDailyHistory, dailyHistory } from './data/merixBars';
 import { drawingId, groupId } from './drawings/ids';
 import type { IndicatorInstance } from './indicators/instance';
 import { resolveInstance } from './indicators/resolve';
+import { DEFAULT_CHART_TYPE_PARAMS } from './workspace/storage';
 import { mountChartCell, type CellInit, type CellState, type CellStatus } from './chartCell';
 
 // happy-dom không có canvas thật: bọc `createChart` để cấp canvas giả, khung tay, kích thước cố
@@ -40,6 +41,7 @@ vi.mock('@merix/chart', async (importOriginal) => {
                 contextFactory: ctx,
             });
             vi.spyOn(chart, 'setEvents');
+            vi.spyOn(chart, 'setDataSource');
             return chart;
         },
     };
@@ -68,6 +70,23 @@ function sessions(from: string, to: string, close: number): ChartBarDto[] {
     }
     return out;
 }
+
+/** Cùng các phiên nhưng giá lên xuống theo hình sin, để Renko và Kagi có hộp mà vẽ. */
+const wave = (bars: ChartBarDto[]): ChartBarDto[] =>
+    bars.map((b, i) => {
+        const close = 100_000 + Math.round(8_000 * Math.sin(i / 5));
+        return {
+            ...b,
+            open: close,
+            high: close + 100,
+            low: close - 100,
+            close,
+            openRaw: close,
+            highRaw: close + 100,
+            lowRaw: close - 100,
+            closeRaw: close,
+        };
+    });
 
 /** Nến của từng mã; mã không có thì 404 như backend. */
 let data: Record<string, ChartBarDto[]>;
@@ -125,14 +144,16 @@ beforeEach(() => {
         vi.fn(async (url: string, init?: RequestInit) => {
             const query = new URL(url, 'http://x').searchParams;
             const symbol = query.get('symbol')!;
-            if (query.get('kind') === 'events')
-                return failWith === null && data[symbol]
-                    ? Response.json({ items: eventItems })
-                    : Response.json({ code: 'TIMEOUT' }, { status: failWith ?? 404 });
-            if (held.has(symbol))
+            const events = query.get('kind') === 'events';
+            // `events:<mã>` giữ lượt hỏi sự kiện, mã trần giữ lượt xin nến.
+            if (held.has(events ? `events:${symbol}` : symbol))
                 await new Promise<void>((release) =>
                     gates.push({ symbol, signal: init?.signal ?? undefined, release }),
                 );
+            if (events)
+                return failWith === null && data[symbol]
+                    ? Response.json({ items: eventItems })
+                    : Response.json({ code: 'TIMEOUT' }, { status: failWith ?? 404 });
             return respond(symbol, query);
         }),
     );
@@ -145,11 +166,18 @@ const state = (patch: Partial<CellState> = {}): CellInit => ({
     seriesType: 'candlestick',
     range: '6M',
     indicators: [],
+    // Như terminal: ô luôn nhận tham số của kiểu biến đổi.
+    chartTypeParams: DEFAULT_CHART_TYPE_PARAMS,
     ...patch,
 });
 
 const mount = (patch: Partial<CellState> = {}, locale: 'vi' | 'en' = 'vi') =>
-    mountChartCell(document.createElement('div'), { state: state(patch), locale });
+    mountChartCell(document.createElement('div'), {
+        state: state(patch),
+        locale,
+        // Như terminal (`ChartCell.tsx`): bộ nạp kiểu biến đổi do bên gắn ô truyền vào.
+        chartTypes: () => import('./data/chartTypes'),
+    });
 
 const SMA: IndicatorInstance = { id: 'sma:a', defId: 'sma' };
 const RSI: IndicatorInstance = { id: 'rsi:a', defId: 'rsi' };
@@ -887,6 +915,221 @@ describe('mountChartCell', () => {
         expect(cell.chart.bars()).toHaveLength(700);
         expect(cell.chart.timeScale().visibleLogicalRange().from).toBeLessThanOrEqual(0);
         expect(ranges).toEqual([]);
+        cell.destroy();
+    });
+
+    it('heikin ashi keeps bar count and times', async () => {
+        data.FPT = wave(data.FPT!);
+        const cell = mount({ chartType: 'heikinAshi' });
+        await cell.setState({});
+        const bars = cell.chart.bars();
+        expect(bars.map((b) => b.time)).toEqual(data.FPT.map((b) => sessionTime(b.date)));
+        // Giá của nến vẽ là Heikin Ashi, không phải giá thật.
+        expect(bars.at(-1)!.open).not.toBe(data.FPT.at(-1)!.open / 1000);
+        expect(cell.chart.exactPrices()).toBe(false);
+        cell.destroy();
+    });
+
+    it('renko loads history up front and stops paging', async () => {
+        data.FPT = wave(sessions('2015-01-01', '2026-12-18', 100_500));
+        const history = dailyHistory('FPT');
+        const ensure = vi.spyOn(history, 'ensure');
+        const cell = mount({ chartType: 'renko' });
+        await cell.setState({});
+        expect(ensure).toHaveBeenCalledWith(Infinity, 2000, expect.anything());
+        const sources = vi.mocked(cell.chart.setDataSource).mock.calls;
+        expect(sources.length).toBeGreaterThan(0);
+        expect(sources.every(([s]) => s === null)).toBe(true);
+        expect(cell.chart.bars().length).toBeGreaterThan(10);
+        // Chạm đầu lịch sử: không nạp thêm trang nào.
+        const calls = barCalls().length;
+        cell.chart.timeScale().setVisibleLogicalRange({ from: 0, to: 20 });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(barCalls()).toHaveLength(calls);
+        cell.destroy();
+    });
+
+    it('real price label follows the real close', async () => {
+        data.FPT = wave(data.FPT!);
+        const cell = mount({ chartType: 'renko' });
+        const real = vi.spyOn(cell.chart, 'setRealPrice');
+        const previous = vi.spyOn(cell.chart, 'setPreviousClose');
+        await cell.setState({});
+        const last = data.FPT.at(-1)!;
+        expect(real).toHaveBeenLastCalledWith({ open: last.open / 1000, close: last.close / 1000 });
+        expect(previous).toHaveBeenLastCalledWith(data.FPT.at(-2)!.close / 1000);
+        await cell.setState({ realPrices: false });
+        expect(real).toHaveBeenLastCalledWith(null);
+        await cell.setState({ realPrices: true });
+        expect(real).toHaveBeenLastCalledWith({ open: last.open / 1000, close: last.close / 1000 });
+        // Về nến thường: nhãn giá và đóng cửa trước là của chính nến vẽ.
+        await cell.setState({ chartType: 'regular' });
+        expect(real).toHaveBeenLastCalledWith(null);
+        expect(cell.chart.exactPrices()).toBe(true);
+        cell.destroy();
+    });
+
+    it('events are hidden on renko and shown on heikin ashi', async () => {
+        data.FPT = wave(data.FPT!);
+        eventItems = [{ exDate: '2026-12-10', code: 'DIV', valuePerShare: 1000, ratio: null }];
+        held = new Set(['events:FPT']);
+        const cell = mount({ chartType: 'renko' });
+        await cell.setState({});
+        // Thả lượt hỏi sự kiện, rồi chờ lần đặt dấu do nó gây ra: dấu vẫn rỗng.
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+        const shown = vi.mocked(cell.chart.setEvents).mock.calls;
+        const before = shown.length;
+        gates[0]!.release();
+        await vi.waitFor(() => expect(shown.length).toBeGreaterThan(before));
+        expect(lastEvents(cell.chart)).toEqual([]);
+        await cell.setState({ chartType: 'heikinAshi' });
+        await vi.waitFor(() =>
+            expect(lastEvents(cell.chart).map((e) => e.time)).toEqual([sessionTime('2026-12-10')]),
+        );
+        cell.destroy();
+    });
+
+    it('back to regular pages again', async () => {
+        data.FPT = wave(sessions('2015-01-01', '2026-12-18', 100_500));
+        const cell = mount({ chartType: 'renko' });
+        await cell.setState({});
+        await cell.setState({ chartType: 'regular' });
+        expect(vi.mocked(cell.chart.setDataSource).mock.calls.at(-1)![0]).not.toBeNull();
+        expect(cell.chart.bars()).toHaveLength(499);
+        cell.chart.timeScale().setVisibleLogicalRange({ from: 0, to: 100 });
+        await vi.waitFor(() => expect(cell.chart.bars().length).toBeGreaterThan(499));
+        cell.destroy();
+    });
+
+    it('readout.real is the source bar at or before the drawn bar', async () => {
+        data.FPT = wave(sessions('2026-01-01', '2026-12-18', 100_500));
+        const cell = mount({ chartType: 'renko' });
+        await cell.setState({});
+        const drawn = cell.chart.bars();
+        const real = data.FPT.map((b) => ({ time: sessionTime(b.date), close: b.close / 1000 }));
+        expect(drawn.length).toBeGreaterThan(5);
+        const i = Math.floor(drawn.length / 2);
+        const readout = cell.readout(i);
+        expect(readout.bar!.time).toBe(drawn[i]!.time);
+        const at = real.findLastIndex((b) => b.time <= drawn[i]!.time);
+        expect(readout.real!.time).toBe(real[at]!.time);
+        expect(readout.real!.close).toBe(real[at]!.close);
+        expect(readout.real!.raw.close).toBe(real[at]!.close);
+        expect(readout.prevClose).toBe(real[at - 1]!.close);
+        // Nến vẽ mới nhất là thị trường hôm nay: nến thật cuối, như Chg của BI.
+        const last = cell.readout(null);
+        expect(last.real!.time).toBe(real.at(-1)!.time);
+        expect(last.prevClose).toBe(real.at(-2)!.close);
+        // Nến thường: `real` là chính nến vẽ.
+        await cell.setState({ chartType: 'regular' });
+        expect(cell.readout(3).real).toEqual(cell.readout(3).bar);
+        cell.destroy();
+    });
+
+    it('a transformed load frames the range without the drag restore', async () => {
+        data.FPT = wave(sessions('2024-03-01', '2026-12-18', 100_500).slice(-700));
+        const cell = mount({ chartType: 'heikinAshi', range: 'ALL' });
+        const ranges: { from: number; to: number }[] = [];
+        cell.onVisibleRange((r) => ranges.push(r));
+        await cell.setState({});
+        expect(cell.chart.bars()).toHaveLength(700);
+        expect(cell.chart.timeScale().visibleLogicalRange().from).toBeLessThanOrEqual(0);
+        expect(ranges).toEqual([]);
+        // Không còn lượt theo dõi kéo nào treo lại: lần kéo sau khi nạp được phát ngay.
+        cell.chart.timeScale().setVisibleLogicalRange({ from: 300.5, to: 400.5 });
+        expect(ranges).toHaveLength(1);
+        cell.destroy();
+    });
+
+    it('the chart types chunk and the history load start together', async () => {
+        data.FPT = wave(data.FPT!);
+        held = new Set(['FPT']);
+        let resolveChunk!: () => void;
+        const chunk = vi.fn(
+            () =>
+                new Promise<typeof import('./data/chartTypes')>((resolve) => {
+                    resolveChunk = () => resolve(import('./data/chartTypes'));
+                }),
+        );
+        const cell = mountChartCell(document.createElement('div'), {
+            state: state({ chartType: 'renko' }),
+            locale: 'vi',
+            chartTypes: chunk,
+        });
+        // Chưa lượt nào xong mà cả hai đã bắt đầu.
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+        expect(chunk).toHaveBeenCalledTimes(1);
+        resolveChunk();
+        gates[0]!.release();
+        await cell.setState({});
+        expect(cell.chart.barCount()).toBeGreaterThan(0);
+        cell.destroy();
+    });
+
+    it('an empty transformed chart leaves no real price or previous close behind', async () => {
+        data.FPT = wave(data.FPT!);
+        const cell = mount({ chartType: 'renko' });
+        const real = vi.spyOn(cell.chart, 'setRealPrice');
+        const previous = vi.spyOn(cell.chart, 'setPreviousClose');
+        await cell.setState({});
+        expect(real.mock.lastCall![0]).not.toBeNull();
+        expect(previous.mock.lastCall![0]).not.toBeNull();
+        await cell.setState({
+            chartTypeParams: {
+                ...DEFAULT_CHART_TYPE_PARAMS,
+                renkoBox: { kind: 'fixed', value: 1e9 },
+            },
+        });
+        expect(real).toHaveBeenLastCalledWith(null);
+        expect(previous).toHaveBeenLastCalledWith(null);
+        cell.destroy();
+    });
+
+    it('a box too fine for the prices says so; one that draws nothing says that', async () => {
+        data.FPT = wave(data.FPT!);
+        const box = (value: number) => ({
+            ...DEFAULT_CHART_TYPE_PARAMS,
+            renkoBox: { kind: 'fixed' as const, value },
+        });
+        const cell = mount({ chartType: 'renko', chartTypeParams: box(1e-9) });
+        const statuses: CellStatus[] = [];
+        cell.onStatus((s) => statuses.push(s));
+        await cell.setState({});
+        expect(statuses.at(-1)).toEqual({ kind: 'empty', reason: 'tooFine' });
+        expect(cell.chart.barCount()).toBe(0);
+        await cell.setState({ chartTypeParams: box(1e9) });
+        expect(statuses.at(-1)).toEqual({ kind: 'empty', reason: 'nothing' });
+        cell.destroy();
+    });
+
+    it('a failed load leaves no real price label behind', async () => {
+        data.FPT = wave(data.FPT!);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const cell = mount({ chartType: 'renko' });
+        const real = vi.spyOn(cell.chart, 'setRealPrice');
+        await cell.setState({});
+        expect(real.mock.lastCall![0]).not.toBeNull();
+        failWith = 504;
+        await cell.reload();
+        expect(real).toHaveBeenLastCalledWith(null);
+        expect(cell.chart.exactPrices()).toBe(true);
+        expect(cell.readout(null).real).toBeNull();
+        cell.destroy();
+        warn.mockRestore();
+    });
+
+    it('a new box size rebuilds the bricks', async () => {
+        data.FPT = wave(sessions('2026-01-01', '2026-12-18', 100_500));
+        const box = (value: number) => ({
+            ...DEFAULT_CHART_TYPE_PARAMS,
+            renkoBox: { kind: 'fixed' as const, value },
+        });
+        const cell = mount({ chartType: 'renko', chartTypeParams: box(1) });
+        await cell.setState({});
+        const fine = cell.chart.bars().length;
+        await cell.setState({ chartTypeParams: box(4) });
+        expect(cell.chart.bars().length).toBeGreaterThan(0);
+        expect(cell.chart.bars().length).toBeLessThan(fine);
         cell.destroy();
     });
 

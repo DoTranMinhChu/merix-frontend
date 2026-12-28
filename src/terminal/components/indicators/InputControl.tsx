@@ -12,7 +12,7 @@ import { createEffect, createSignal, createUniqueId, For, on, Show, type JSX } f
 import { controlBounds, type InputDeclaration, type ParameterValue } from '@merix/formula';
 import type { Locale } from '@core/i18n';
 import { vi, type TerminalKey, type TerminalT } from '../../i18n';
-import { formatNumber } from '../../i18n/numbers';
+import { checkNumber } from '../checkNumber';
 
 /** What a `source` input may be set to. Volume is a series like any other. */
 const FIELDS = {
@@ -83,7 +83,6 @@ export function InputControl(props: InputControlProps): JSX.Element {
 }
 
 function NumberField(props: InputControlProps & { id: string; label: string }): JSX.Element {
-    const t = (...args: Parameters<TerminalT>) => props.t(...args);
     const [error, setError] = createSignal<string | null>(null);
     const whole = () => props.input.type.kind === 'int';
     const bounds = () => controlBounds(props.input);
@@ -96,17 +95,8 @@ function NumberField(props: InputControlProps & { id: string; label: string }): 
         ),
     );
 
-    const check = (text: string): number | string => {
-        const value = Number(text);
-        const { min, max } = bounds();
-        if (text === '' || !Number.isFinite(value)) return t('input.errorNumber');
-        if (whole() && !Number.isInteger(value)) return t('input.errorInteger');
-        if (min !== undefined && value < min)
-            return t('input.errorMin', { min: formatNumber(min, props.locale) });
-        if (max !== undefined && value > max)
-            return t('input.errorMax', { max: formatNumber(max, props.locale) });
-        return value;
-    };
+    const check = (text: string) =>
+        checkNumber(text, { ...bounds(), whole: whole() }, props.t, props.locale);
 
     return (
         <div class="props-field">

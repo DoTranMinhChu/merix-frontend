@@ -18,6 +18,8 @@ export const PAGE_SIZE = 1500;
 /** Số phiên ngày xấp xỉ trong một nến của mỗi khung, để đổi số nến ra số phiên. */
 export const sessionsPerBar = (tf: ChartTimeframe): number =>
     timeframeCount(tf) * { D: 1, W: 5, M: 21 }[timeframeUnit(tf)];
+/** Số nến của khung mà kiểu biến đổi nạp sẵn (như BI), rồi không tải dần nữa. */
+export const TRANSFORMED_BARS = 2000;
 const MIN_LIMIT = 500;
 /** Backend trả 400 khi `limit` vượt mức này. */
 const MAX_LIMIT = 5000;
@@ -32,6 +34,12 @@ export interface MerixBar extends Bar {
         close: number | null;
     };
 }
+
+/** Nến tuần/tháng gộp từ nến ngày không mang giá gốc. */
+const NO_RAW: MerixBar['raw'] = { open: null, high: null, low: null, close: null };
+/** Nến của engine như `MerixBar`: nến gộp (không có `raw`) thì giá gốc rỗng. */
+export const asMerix = (bar: Bar & Partial<MerixBar>): MerixBar =>
+    bar.raw ? (bar as MerixBar) : { ...bar, ohlcFilled: false, raw: NO_RAW };
 
 export function toEngineBars(dto: ChartBars): MerixBar[] {
     const unit = (v: number) => toDisplayUnit(v, dto.unit);

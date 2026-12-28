@@ -43,6 +43,21 @@ const PATHS = {
             />
         </>
     ),
+    // Hai hình kiểu biến đổi, chép `heikinAshi` và `renko` của BI `components/icons.tsx`.
+    heikinAshi: () => (
+        <>
+            <path d="M5 2v12M11 2v12" />
+            <rect x="3.5" y="4" width="3" height="6" rx="0.5" fill="currentColor" />
+            <rect x="9.5" y="6" width="3" height="6" rx="0.5" />
+        </>
+    ),
+    renko: () => (
+        <>
+            <rect x="1.5" y="9.5" width="4" height="4" />
+            <rect x="6" y="5.5" width="4" height="4" />
+            <rect x="10.5" y="1.5" width="4" height="4" />
+        </>
+    ),
     layoutGrid: () => (
         <>
             <rect x="2" y="2" width="12" height="12" rx="1" />

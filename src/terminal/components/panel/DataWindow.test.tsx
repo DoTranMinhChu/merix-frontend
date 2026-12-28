@@ -32,6 +32,7 @@ const reading = (id: string, ...values: (number | null)[]) => ({
 });
 const READOUT: DataReadout = {
     bar: BAR,
+    real: BAR,
     prevClose: 88.4,
     indicators: [reading('a', 87.42), reading('b', 0.31, 0.18, 0.13)],
 };

@@ -2,13 +2,14 @@
  * Một ô biểu đồ, dùng chung cho trang mã (`assetChart.ts`) và terminal (`/chart/[symbol]`):
  * engine `@merix/chart`, nến tải lùi từng trang từ lịch sử ngày dùng chung (`merixBars.ts`), chỉ
  * báo (lớp `indicators/layer.ts`), dấu sự kiện doanh nghiệp, và trạng thái tải để bên ngoài hiện
- * thành chữ.
+ * thành chữ. Kiểu biến đổi (Heikin Ashi, Renko…) nạp sẵn lịch sử rồi vẽ nến biến đổi trên nến thật.
  */
-import { createChart, type Bar, type IChart, type NavigationResult } from '@merix/chart';
+import { createChart, type IChart, type NavigationResult } from '@merix/chart';
 import { baseTimeframe, sessionTime } from '@merix/market';
 import type { ChartEventDto } from '@core/api/types';
 import { errorMessage, useTranslations, type Locale } from '@core/i18n';
 import {
+    asMerix,
     createMerixDataSource,
     dailyHistory,
     forgetDailyHistory,
@@ -18,6 +19,7 @@ import {
     FIRST_PAGE_SESSIONS,
     PAGE_SIZE,
     sessionsPerBar,
+    TRANSFORMED_BARS,
     type DailyHistory,
     type MerixBar,
 } from './data/merixBars';
@@ -47,10 +49,17 @@ export type CellStatus =
           symbol: string;
           priceBasis: string | null;
       }
-    | { kind: 'empty' }
+    // `reason`: kiểu biến đổi có nến thật mà không vẽ được (hộp quá nhỏ, tham số không ra nến nào).
+    | { kind: 'empty'; reason?: 'tooFine' | 'nothing' }
     | { kind: 'error'; message: string };
 export interface CellReadout {
     bar: MerixBar | null;
+    /**
+     * Nến thật mà nến vẽ đại diện: nến thật cuối có `time <=` nến vẽ; nến vẽ mới nhất là nến thật
+     * cuối (thị trường hôm nay, như BI). Kiểu `regular` thì là chính `bar`.
+     */
+    real: MerixBar | null;
+    /** Giá đóng cửa của nến thật liền trước `real`. */
     prevClose: number | null;
     /** Theo thứ tự danh sách chỉ báo của ô. */
     indicators: readonly IndicatorReading[];
@@ -100,8 +109,6 @@ interface Keep {
 /** Màu tham chiếu của MERIX, cho dấu sự kiện. */
 const EVENT_COLOR = '#f2b705';
 const FIRST_FRAME = 'merix:first-chart-frame';
-/** Nến tuần/tháng gộp từ nến ngày không mang giá gốc. */
-const NO_RAW: MerixBar['raw'] = { open: null, high: null, low: null, close: null };
 /** Trang mã không truyền thang giá. */
 const DEFAULT_SCALE: SlotScale = { mode: 'linear', inverted: false, side: 'right' };
 
@@ -111,6 +118,21 @@ interface Flight {
     moves: number;
     before: TimeRange | null;
     last: TimeRange | null;
+}
+/** Kiểu biến đổi và tham số của nó; nến thường (hay thiếu kiểu) là ''. Đổi khoá thì dựng lại. */
+const shapeKey = ({ chartType, chartTypeParams }: CellInit) =>
+    chartType && chartType !== 'regular' ? JSON.stringify([chartType, chartTypeParams]) : '';
+/** Chỉ số cuối có `timeAt(i) <= time` trong dãy tăng dần (tìm nhị phân); -1 khi không có. */
+function lastAtOrBefore(count: number, timeAt: (i: number) => number, time: number): number {
+    let found = -1;
+    for (let lo = 0, hi = count - 1; lo <= hi;) {
+        const mid = (lo + hi) >> 1;
+        if (timeAt(mid) <= time) {
+            found = mid;
+            lo = mid + 1;
+        } else hi = mid - 1;
+    }
+    return found;
 }
 
 /** Huỷ khi đổi mã hay gỡ ô là việc của chính ô, không phải lỗi để báo. */
@@ -128,6 +150,12 @@ export function mountChartCell(
          */
         drawingId?: () => string;
         groupId?: () => string;
+        /**
+         * Nạp `data/chartTypes.ts` cho kiểu biến đổi. Terminal truyền `() => import(...)`: `import()`
+         * nằm ở đây sẽ kéo helper nạp trước của Vite (~0,7 kB) vào gói trang mã, nơi không có kiểu
+         * biến đổi. Không có thì ô luôn vẽ nến thường.
+         */
+        chartTypes?: () => Promise<typeof import('./data/chartTypes')>;
     },
 ): ChartCell {
     const t = useTranslations(opts.locale);
@@ -159,7 +187,8 @@ export function mountChartCell(
         (error as { code?: string } | null | undefined)?.code ?? 'UNKNOWN';
     let history: DailyHistory = dailyHistory(state.symbol);
     const ready = () => {
-        const bars = chart.bars();
+        // Kiểu biến đổi: ngày của nến thật (viên Renko cuối có thể từ nhiều phiên trước).
+        const bars = real ?? chart.bars();
         if (bars.length === 0) return;
         emit({
             kind: 'ready',
@@ -201,23 +230,19 @@ export function mountChartCell(
 
     const layer = createIndicatorLayer(chart);
     /** Nến cuối có `time <= time` (nến xếp theo thời gian): tìm nhị phân qua `barAt`. */
-    const barIndexAt = (time: number): number => {
-        let found = -1;
-        for (let lo = 0, hi = chart.barCount() - 1; lo <= hi;) {
-            const mid = (lo + hi) >> 1;
-            if (chart.barAt(mid)!.time <= time) {
-                found = mid;
-                lo = mid + 1;
-            } else hi = mid - 1;
-        }
-        return found;
-    };
+    const barIndexAt = (time: number): number =>
+        lastAtOrBefore(chart.barCount(), (i) => chart.barAt(i)!.time, time);
 
     let dead = false;
     let events: ChartEventDto[] = [];
+    /** Nến thật đã gộp theo khung dưới một kiểu biến đổi; null với kiểu `regular`. */
+    let real: readonly MerixBar[] | null = null;
+    /** Nến vẽ giữ thời gian của nến thật (`KEEPS_TIME`): chỉ khi ấy mới đặt được dấu sự kiện. */
+    let keepsTime = true;
     // Sự kiện nằm trên nến cuối có `time <= ngày sự kiện`, đúng với mọi khung. Trước nến đầu (trang
     // cũ chưa tải) hay sau phiên cuối (chưa tới ngày) thì giữ nguyên ngày: engine bỏ mốc ngoài dải nến.
     const showEvents = () => {
+        if (!keepsTime) return chart.setEvents([]);
         const lastSession = history.bars().at(-1)?.time ?? -Infinity;
         chart.setEvents(
             (settings?.events === false ? [] : events).map((each) => {
@@ -288,6 +313,19 @@ export function mountChartCell(
         }
     };
     /**
+     * Nến thật dưới nến vẽ: hình vẽ đọc giá thật, nhãn giá thực (khi bật `realPrices`) và đường đóng
+     * cửa trước theo nến thật. Kiểu `regular` thì trả mọi thứ về nến vẽ.
+     */
+    const showReal = () => {
+        chart.setSourceBars(real);
+        chart.setExactPrices(real === null);
+        const last = real?.at(-1);
+        chart.setRealPrice(
+            last && state.realPrices !== false ? { open: last.open, close: last.close } : null,
+        );
+        chart.setPreviousClose(real?.at(-2)?.close ?? null);
+    };
+    /**
      * Tải trang đầu của mã và khung hiện tại bằng một nguồn mới, rồi cho engine tải lùi tiếp.
      * `keep`: nạp lại đủ số nến đang có và giữ khung người dùng đang xem thay vì đặt theo mốc.
      */
@@ -311,25 +349,47 @@ export function mountChartCell(
         // `FIRST_PAGE_SESSIONS` phiên (trước đây 1D xin 501).
         // Khung rất dài (`52W`, `24M`) có nến dài hơn cả trang đầu: vẫn xin ít nhất một nến.
         const count = Math.max(1, Math.floor(FIRST_PAGE_SESSIONS / perBar) - 1);
-        const first = source.loadHistory({
-            ...base,
-            to: Infinity,
-            count: keep ? Math.max(keep.count, count) : count,
-        });
+        // Kiểu biến đổi cần tham số và bộ nạp `chartTypes`; trang mã không có cả hai nên luôn là
+        // nến thường. Mọi việc của kiểu biến đổi (nạp sẵn lịch sử, gộp, biến đổi) nằm trong
+        // `chartTypes.ts` nạp động.
+        const { chartType = 'regular', chartTypeParams } = state;
+        const daily = history;
+        const first =
+            chartType !== 'regular' && chartTypeParams && opts.chartTypes
+                ? // Chunk và lịch sử nạp song song; huỷ thì rơi vào nhánh `isAbort` bên dưới.
+                  Promise.all([
+                      opts.chartTypes(),
+                      daily.ensure(Infinity, TRANSFORMED_BARS * perBar, current.signal),
+                  ]).then(([mod]) => mod.shapeHistory(daily, timeframe, chartType, chartTypeParams))
+                : source
+                      .loadHistory({
+                          ...base,
+                          to: Infinity,
+                          count: keep ? Math.max(keep.count, count) : count,
+                      })
+                      .then((bars) => ({ bars, real: null, keepsTime: true, reason: undefined }));
         // Huỷ lượt cũ sau khi lượt mới đã xếp hàng: cùng mã (chỉ đổi khung) thì lượt mới chờ chung
         // trang đang bay nên trang ấy không bị huỷ; khác mã thì lượt cũ hết người chờ và bị huỷ.
         previous?.abort();
+        let loaded: Awaited<typeof first>;
         try {
-            const bars: readonly Bar[] = await first;
+            loaded = await first;
             if (mine !== ticket) return;
+            // Trước `setData`: lần đổi dữ liệu đặt lại dấu sự kiện theo `keepsTime` mới.
+            ({ real, keepsTime } = loaded);
+            showReal();
             // Engine ném lỗi với nến hỏng: phải báo, không để trạng thái "đang tải" treo mãi.
-            series.setData(bars);
+            series.setData(loaded.bars);
         } catch (error) {
             if (mine !== ticket || isAbort(error)) return;
             if (codeOf(error) === BASIS_CHANGED) {
                 void reloadBars(keep);
                 return;
             }
+            // Không để nhãn giá thực, đường đóng cửa trước của lần nạp cũ đứng lại.
+            real = null;
+            keepsTime = true;
+            showReal();
             series.setData([]);
             // Mã không có trên API nến (404) cũng là "chưa có dữ liệu giá" với người xem.
             const code = codeOf(error);
@@ -341,7 +401,10 @@ export function mountChartCell(
             return;
         }
         if (chart.bars().length === 0) {
-            emit({ kind: 'empty' });
+            // Biểu đồ rỗng (kể cả kiểu biến đổi không vẽ được): không giữ giá thực, đóng cửa trước.
+            real = null;
+            showReal();
+            emit({ kind: 'empty', reason: loaded.reason });
             return;
         }
         // Mốc cho phép đo khung đầu tiên (task 12), một lần mỗi trang dù có tám ô.
@@ -351,15 +414,18 @@ export function mountChartCell(
         });
         ready();
         const pageSize = Math.ceil(PAGE_SIZE / perBar);
+        // Kiểu biến đổi đã nạp đủ lịch sử ở trên: không gắn nguồn, chạm đầu lịch sử thì thôi.
+        const paging = real === null;
         if (keep) {
             // Cùng mã, cùng khung, đã tải lại đủ số nến cũ: canh theo nến mới nhất.
             const shift = chart.barCount() - keep.count;
             chart
                 .timeScale()
                 .setVisibleLogicalRange({ from: keep.from + shift, to: keep.to + shift });
-            chart.setDataSource(source, base, pageSize);
+            if (paging) chart.setDataSource(source, base, pageSize);
             return;
         }
+        if (!paging) return frame();
         // Đặt khung theo mốc trước khi gắn nguồn: `setData` vừa phủ cả trang đầu lên khung, gắn
         // nguồn lúc ấy thì engine thấy khung chạm mép trái và xin ngay trang `PAGE_SIZE` phiên.
         await frame();
@@ -490,6 +556,12 @@ export function mountChartCell(
                 return loading;
             }
             if (patch.range !== undefined) presets++;
+            // Đổi kiểu, hay đổi tham số của kiểu biến đổi: dựng lại, khung nhìn về mặc định của mốc.
+            if (shapeKey(state) !== shapeKey(before)) {
+                loading = load(false);
+                return loading;
+            }
+            if (state.realPrices !== before.realPrices) showReal();
             await loading;
             // Mốc là một thao tác: kéo hay phóng xong, bấm lại mốc đang chọn vẫn đặt lại khung.
             if (patch.range !== undefined) await frame();
@@ -498,13 +570,27 @@ export function mountChartCell(
         readout(index) {
             // Gọi mỗi lần rê chuột: đọc từng nến (`barAt`), không chép cả mảng như `bars()`.
             const count = chart.barCount();
-            if (count === 0) return { bar: null, prevClose: null, indicators: [] };
+            if (count === 0) return { bar: null, real: null, prevClose: null, indicators: [] };
             const i =
                 index === null ? count - 1 : Math.min(Math.max(Math.round(index), 0), count - 1);
-            const bar = chart.barAt(i) as Bar & Partial<MerixBar>;
+            const bar = asMerix(chart.barAt(i)!);
+            if (real === null)
+                return {
+                    bar,
+                    real: bar,
+                    prevClose: chart.barAt(i - 1)?.close ?? null,
+                    indicators: layer.valuesAt(i),
+                };
+            // Nến thật cuối có `time <=` nến vẽ; nến vẽ mới nhất là nến thật cuối (Chg của BI).
+            const source = real;
+            const at =
+                i < count - 1
+                    ? lastAtOrBefore(source.length, (j) => source[j]!.time, bar.time)
+                    : source.length - 1;
             return {
-                bar: bar.raw ? (bar as MerixBar) : { ...bar, ohlcFilled: false, raw: NO_RAW },
-                prevClose: chart.barAt(i - 1)?.close ?? null,
+                bar,
+                real: source[at] ?? null,
+                prevClose: source[at - 1]?.close ?? null,
                 indicators: layer.valuesAt(i),
             };
         },

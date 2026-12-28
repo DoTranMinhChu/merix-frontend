@@ -60,7 +60,7 @@ type Options = Partial<Omit<LegendProps, 'readout'>> & { paneRect?: Rect };
 function show(readout: Partial<CellReadout>, options: Options = {}) {
     const { paneRect = PANE, ...rest } = options;
     const props: LegendProps = {
-        readout: { bar: bar(), prevClose: 46.5, indicators: [], ...readout },
+        readout: { bar: bar(), real: null, prevClose: 46.5, indicators: [], ...readout },
         indicators: [],
         symbol: 'FPT',
         timeframe: '1D',
@@ -116,6 +116,24 @@ describe('Legend', () => {
 
     it('shows the change against the previous close', () => {
         expect(show({})).toContain('+1,18%');
+    });
+
+    it('names a transformed chart type after the timeframe, never the plain one', () => {
+        const metas = () =>
+            [...document.querySelectorAll('.chart-meta')].map((el) => el.textContent);
+        show({}, { chartType: 'heikinAshi' });
+        expect(metas()[1]).toBe('Heikin Ashi');
+        cleanup();
+        show({}, { chartType: 'regular' });
+        expect(metas()).not.toContain('Thường');
+        expect(metas()).toHaveLength(2);
+    });
+
+    it('the change on a transformed chart is the real move, not the brick’s', () => {
+        const brick: MerixBar = { ...bar(), open: 49, high: 50, low: 49, close: 50 };
+        const text = show({ bar: brick, real: bar(), prevClose: 46.5 }, { chartType: 'renko' });
+        expect(text).toContain('+1,18%');
+        expect(text).toContain('50,00');
     });
 
     it('says close only for a filled session, without the O/H/L labels', () => {
@@ -197,6 +215,7 @@ describe('Legend', () => {
         const indicators = (value: number) => [reading('sma:b', value)];
         const [readout, setReadout] = createSignal<CellReadout>({
             bar: bar(),
+            real: null,
             prevClose: 46.5,
             indicators: indicators(46.9),
         });
@@ -221,7 +240,7 @@ describe('Legend', () => {
         button.focus();
         const eye = document.querySelector('.legend-eye path');
         // Con trỏ di: mỗi khung hình một bản đọc mới, đối tượng mới.
-        setReadout({ bar: bar(), prevClose: 46.5, indicators: indicators(47.3) });
+        setReadout({ bar: bar(), real: null, prevClose: 46.5, indicators: indicators(47.3) });
         expect(document.activeElement).toBe(button);
         // Hình con mắt không đổi thì không dựng lại SVG (mỗi lần rê chuột, mỗi dòng).
         expect(document.querySelector('.legend-eye path')).toBe(eye);
@@ -234,6 +253,7 @@ describe('Legend', () => {
         const up = { open: 47.1, high: 47.5, low: 46.7, close: 47.4 };
         const [readout, setReadout] = createSignal<CellReadout>({
             bar: { ...bar(), ...up, raw: up },
+            real: null,
             prevClose: 46.5,
             indicators: [],
         });
@@ -259,7 +279,7 @@ describe('Legend', () => {
         expect(before.length).toBeGreaterThanOrEqual(4);
         expect(before[0]!.className).toContain('up');
         const raw = { open: 48.2, high: 48.5, low: 47.6, close: 47.9 };
-        setReadout({ bar: { ...bar(), ...raw, raw }, prevClose: 46.5, indicators: [] });
+        setReadout({ bar: { ...bar(), ...raw, raw }, real: null, prevClose: 46.5, indicators: [] });
         const after = values();
         expect(after).toHaveLength(before.length);
         after.forEach((node, i) => expect(node).toBe(before[i]));
@@ -310,6 +330,7 @@ describe('Legend', () => {
         const [list, setList] = createSignal<readonly IndicatorInstance[]>([SMA_50, RSI]);
         const readout = (): CellReadout => ({
             bar: bar(),
+            real: null,
             prevClose: 46.5,
             indicators: list().map((inst) =>
                 inst.hidden
@@ -390,6 +411,7 @@ describe('Legend', () => {
             <Legend
                 readout={{
                     bar: { ...bar(), time: bar().time + time() },
+                    real: null,
                     prevClose: 46.5,
                     indicators: hidden.map((inst) =>
                         reading(inst.id, 0, '', { hidden: true, values: [] }),
@@ -419,6 +441,7 @@ describe('Legend', () => {
         const [list, setList] = createSignal<readonly IndicatorInstance[]>([RSI, MACD]);
         const readout = (): CellReadout => ({
             bar: bar(),
+            real: null,
             prevClose: 46.5,
             indicators: list().map((inst) =>
                 reading(inst.id, 1, '#22C7E5', {

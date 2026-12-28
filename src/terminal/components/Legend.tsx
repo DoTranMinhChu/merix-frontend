@@ -1,5 +1,5 @@
 /**
- * Chú giải của một ô: dòng đầu là mã, khung, ngày và giá của nến đang đọc (nến dưới con trỏ, của
+ * Chú giải của một ô: dòng đầu là mã, khung, kiểu biến đổi, ngày và giá của nến đang đọc (nến dưới con trỏ, của
  * ô này hay ô liên kết, không thì nến cuối); dưới là dòng của mỗi chỉ báo ở khung giá. Mỗi khung con
  * có khối chú giải riêng ở góc trên trái của nó, như AmiBroker và BI. Dựa trên broker_intelligence
  * `components/ChartLegend.tsx` và dòng trạng thái, nút thu gọn của `ChartPanel.tsx` (`750b1eb`);
@@ -16,6 +16,7 @@ import { terminalT } from '../i18n';
 import { formatTimeframe } from './IntervalEntry';
 import { formatNumber } from '../i18n/numbers';
 import type { IndicatorInstance } from '../indicators/instance';
+import type { ChartDataType } from '../workspace/storage';
 import { hasOwnPane, type IndicatorReading } from '../indicators/layer';
 import { indicatorName } from '../indicators/resolve';
 import { LegendRow, type LegendRowCallbacks } from './indicators/LegendRow';
@@ -24,6 +25,8 @@ export interface LegendProps extends LegendRowCallbacks {
     readout: CellReadout;
     symbol: string;
     timeframe: ChartTimeframe;
+    /** Kiểu biến đổi của ô; khác `regular` thì tên kiểu đứng sau khung. */
+    chartType?: ChartDataType;
     unit: 'VND' | 'POINT' | null;
     locale: Locale;
     /** Chỉ báo của ô, để đặt tên dòng theo `readout.indicators`. */
@@ -59,8 +62,9 @@ export function Legend(props: LegendProps): JSX.Element {
         const b = bar();
         return b && b.close < b.open ? 'down' : 'up';
     };
+    // Mức đổi thật: nến thật mà nến vẽ đại diện, so với nến thật trước nó (`prevClose`).
     const change = () => {
-        const b = bar();
+        const b = props.readout.real ?? bar();
         const prev = props.readout.prevClose;
         return b && prev ? ((b.close - prev) / prev) * 100 : null;
     };
@@ -136,6 +140,10 @@ export function Legend(props: LegendProps): JSX.Element {
                         <span class="chart-meta">
                             {formatTimeframe(props.timeframe, tt, t).short}
                         </span>
+                        <Show when={props.chartType && props.chartType !== 'regular'}>
+                            <span class="legend-sep">·</span>
+                            <span class="chart-meta">{tt(`dataType.${props.chartType!}`)}</span>
+                        </Show>
                     </Show>
                     <Show when={bar()}>
                         {(b) => (

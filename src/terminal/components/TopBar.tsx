@@ -26,16 +26,19 @@ import type { DrawingStore } from '../state/drawing';
 import type { NoticeStore } from '../state/notices';
 import type { WorkspaceActions } from '../state/workspace';
 import {
+    CHART_DATA_TYPES,
     SLOTS_PER_LAYOUT,
     SYNC_AXES,
     UI_SCALES,
+    type ChartDataType,
     type TerminalWorkspace,
 } from '../workspace/storage';
 import { ChartTemplateMenu } from './ChartTemplateMenu';
-import { Icon } from './icons';
+import { ChartTypeFields } from './ChartTypeFields';
+import { Icon, type IconName } from './icons';
 import { formatTimeframe, IntervalEntry } from './IntervalEntry';
 import { LayoutPicker } from './LayoutPicker';
-import { MenuButton } from './MenuButton';
+import { MenuButton, MenuSeparator } from './MenuButton';
 import { SlotSwitcher } from './SlotSwitcher';
 import { SymbolSearch } from './SymbolSearch';
 
@@ -90,33 +93,77 @@ function ItemText(props: { show?: boolean; label: string; value?: string }): JSX
     );
 }
 
+/** Icon của từng kiểu dữ liệu, như BI: Kagi là một đường, P&F và Line Break mượn hình Renko. */
+const DATA_ICONS: Readonly<Record<ChartDataType, IconName>> = {
+    regular: 'candlestick',
+    heikinAshi: 'heikinAshi',
+    renko: 'renko',
+    kagi: 'line',
+    pointAndFigure: 'renko',
+    lineBreak: 'renko',
+};
+/** Kiểu có hộp, mức đảo chiều hay số đường: chọn xong menu vẫn mở để đặt ngay (như BI). */
+const PARAMETERIZED: ReadonlySet<ChartDataType> = new Set([
+    'renko',
+    'kagi',
+    'pointAndFigure',
+    'lineBreak',
+]);
 export function SeriesTypeMenu(props: ToolProps): JSX.Element {
     const t = useTranslations(props.locale);
+    const tt = terminalT(props.locale);
     const index = () => props.ws.activeSlot;
     const type = () => props.ws.slots[index()]!.seriesType;
+    const dataType = () => props.ws.slots[index()]!.chartType;
     return (
         <MenuButton
             class={toolClass(props.labelled)}
             label={t('chart.types')}
             menu={(close) => (
-                <For each={SERIES_TYPES}>
-                    {(item) => (
-                        <button
-                            type="button"
-                            role="menuitemradio"
-                            class="flyout-item"
-                            classList={{ active: type() === item }}
-                            aria-checked={type() === item}
-                            onClick={() => {
-                                props.actions.setSlot(index(), { seriesType: item });
-                                close();
-                            }}
-                        >
-                            <Icon name={item} />
-                            {t(`chart.type.${item}`)}
-                        </button>
-                    )}
-                </For>
+                <>
+                    <For each={SERIES_TYPES}>
+                        {(item) => (
+                            <button
+                                type="button"
+                                role="menuitemradio"
+                                class="flyout-item"
+                                classList={{ active: type() === item }}
+                                aria-checked={type() === item}
+                                onClick={() => {
+                                    props.actions.setSlot(index(), { seriesType: item });
+                                    close();
+                                }}
+                            >
+                                <Icon name={item} />
+                                {t(`chart.type.${item}`)}
+                            </button>
+                        )}
+                    </For>
+                    <MenuSeparator />
+                    <div role="group" aria-label={tt('toolbar.dataType')}>
+                        <For each={CHART_DATA_TYPES}>
+                            {(item) => (
+                                <button
+                                    type="button"
+                                    role="menuitemradio"
+                                    class="flyout-item"
+                                    classList={{ active: dataType() === item }}
+                                    aria-checked={dataType() === item}
+                                    onClick={() => {
+                                        props.actions.setSlot(index(), { chartType: item });
+                                        if (!PARAMETERIZED.has(item)) close();
+                                    }}
+                                >
+                                    <Icon name={DATA_ICONS[item]} />
+                                    {tt(`dataType.${item}`)}
+                                </button>
+                            )}
+                        </For>
+                    </div>
+                    <Show when={dataType() !== 'regular'}>
+                        <ChartTypeFields {...props} />
+                    </Show>
+                </>
             )}
         >
             <Icon name={type()} size={18} />

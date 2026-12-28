@@ -521,7 +521,9 @@
 .drawing-properties select,
 .indicator-settings input[type='text'],
 .indicator-settings input[type='number'],
-.indicator-settings select {
+.indicator-settings select,
+.data-type-param input,
+.data-type-param select {
     min-width: 0;
     padding: 4px 6px;
     background: var(--color-surface);
@@ -532,7 +534,8 @@
 }
 
 .drawing-properties input[aria-invalid='true'],
-.indicator-settings input[aria-invalid='true'] {
+.indicator-settings input[aria-invalid='true'],
+.data-type-param input[aria-invalid='true'] {
     border-color: var(--color-notup);
 }
 

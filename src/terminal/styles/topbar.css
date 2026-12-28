@@ -174,6 +174,24 @@
     background: var(--color-line);
 }
 
+/* Ô tham số của kiểu biến đổi, ở cuối menu kiểu biểu đồ. */
+.data-type-param {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    max-width: 280px;
+    padding: 4px 14px;
+}
+
+.data-type-param input {
+    width: 72px;
+}
+
+.data-type-param .field-error {
+    flex-basis: 100%;
+}
+
 .menu-check {
     display: inline-block;
     width: 14px;

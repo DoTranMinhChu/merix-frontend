@@ -41,6 +41,31 @@ describe('MenuButton', () => {
         expect(document.activeElement).toBe(button);
     });
 
+    it('a menu with fields keeps Tab inside: past the last stop wraps to the first, and back', () => {
+        render(() => (
+            <MenuButton
+                label="Khung"
+                menu={() => (
+                    <>
+                        {item('a')}
+                        <input aria-label="Hộp" />
+                    </>
+                )}
+            >
+                K
+            </MenuButton>
+        ));
+        fireEvent.click(screen.getByRole('button', { name: 'Khung' }));
+        const first = screen.getByRole('menuitem');
+        const field = screen.getByLabelText('Hộp');
+        field.focus();
+        expect(fireEvent.keyDown(field, { key: 'Tab' })).toBe(false);
+        expect(document.activeElement).toBe(first);
+        expect(fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })).toBe(false);
+        expect(document.activeElement).toBe(field);
+        expect(screen.getByRole('menu')).toBeTruthy();
+    });
+
     it('closes on an outside pointerdown', () => {
         render(() => (
             <MenuButton label="Khung" menu={() => item('a')}>

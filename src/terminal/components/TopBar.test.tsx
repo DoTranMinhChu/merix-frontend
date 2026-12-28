@@ -5,7 +5,11 @@ import { createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import type { DrawingStore } from '../state/drawing';
 import type { WorkspaceActions } from '../state/workspace';
-import { DEFAULT_WORKSPACE, type TerminalWorkspace } from '../workspace/storage';
+import {
+    DEFAULT_CHART_TYPE_PARAMS,
+    DEFAULT_WORKSPACE,
+    type TerminalWorkspace,
+} from '../workspace/storage';
 import { Terminal } from './Terminal';
 import { TopBar, type PopoverApi } from './TopBar';
 
@@ -205,6 +209,99 @@ describe('TopBar', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Kiểu biểu đồ' }));
         fireEvent.click(screen.getByRole('menuitemradio', { name: 'Đường' }));
         expect(actions.setSlot).toHaveBeenCalledWith(1, { seriesType: 'line' });
+    });
+
+    it('choosing Renko writes the chart type; the data part sits under a separator', () => {
+        const actions = setup({ layout: 'two', activeSlot: 1 });
+        fireEvent.click(screen.getByRole('button', { name: 'Kiểu biểu đồ' }));
+        const menu = screen.getByRole('menu');
+        expect(menu.querySelector('[role="separator"]')).not.toBeNull();
+        expect(screen.getAllByRole('menuitemradio').map((el) => el.textContent)).toEqual([
+            'Nến',
+            'Thanh',
+            'Đường',
+            'Vùng',
+            'Thường',
+            'Heikin Ashi',
+            'Renko',
+            'Kagi',
+            'Point & Figure',
+            'Line Break',
+        ]);
+        // Kiểu thường: không có ô tham số.
+        expect(screen.queryByRole('menuitemcheckbox')).toBeNull();
+        fireEvent.click(screen.getByRole('menuitemradio', { name: 'Renko' }));
+        expect(actions.setSlot).toHaveBeenCalledWith(1, { chartType: 'renko' });
+    });
+
+    it('renko box: switching method writes its start value, 0 fixed is refused and said', () => {
+        const renko = {
+            ...DEFAULT_WORKSPACE.slots[0]!,
+            chartType: 'renko' as const,
+            chartTypeParams: {
+                ...DEFAULT_CHART_TYPE_PARAMS,
+                renkoBox: { kind: 'fixed' as const, value: 2 },
+            },
+        };
+        const actions = setup({ slots: [renko] });
+        fireEvent.click(screen.getByRole('button', { name: 'Kiểu biểu đồ' }));
+        fireEvent.change(screen.getByLabelText('Kích thước hộp: cách tính'), {
+            target: { value: 'atr' },
+        });
+        expect(actions.setSlot).toHaveBeenLastCalledWith(0, {
+            chartTypeParams: { ...renko.chartTypeParams, renkoBox: { kind: 'atr', value: 14 } },
+        });
+        actions.setSlot.mockClear();
+
+        const box = screen.getByLabelText<HTMLInputElement>('Kích thước hộp');
+        fireEvent.change(box, { target: { value: '0' } });
+        expect(box.getAttribute('aria-invalid')).toBe('true');
+        expect(screen.getByRole('alert').textContent).toBe('Nhập một số lớn hơn 0');
+        expect(actions.setSlot).not.toHaveBeenCalled();
+
+        fireEvent.change(box, { target: { value: '3' } });
+        expect(box.getAttribute('aria-invalid')).toBe('false');
+        expect(actions.setSlot).toHaveBeenLastCalledWith(0, {
+            chartTypeParams: { ...renko.chartTypeParams, renkoBox: { kind: 'fixed', value: 3 } },
+        });
+
+        fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Giá thực trên thang giá' }));
+        expect(actions.setSlot).toHaveBeenLastCalledWith(0, { realPrices: false });
+    });
+
+    it('point and figure takes a reversal count, line break a line count', () => {
+        const pnf = { ...DEFAULT_WORKSPACE.slots[0]!, chartType: 'pointAndFigure' as const };
+        const actions = setup({ slots: [pnf] });
+        fireEvent.click(screen.getByRole('button', { name: 'Kiểu biểu đồ' }));
+        const reversal = screen.getByLabelText<HTMLInputElement>('Đảo chiều (số hộp)');
+        fireEvent.change(reversal, { target: { value: '11' } });
+        expect(reversal.getAttribute('aria-invalid')).toBe('true');
+        expect(actions.setSlot).not.toHaveBeenCalled();
+        fireEvent.change(reversal, { target: { value: '2' } });
+        expect(actions.setSlot).toHaveBeenLastCalledWith(0, {
+            chartTypeParams: { ...DEFAULT_CHART_TYPE_PARAMS, pnfReversal: 2 },
+        });
+    });
+
+    it('kagi reversal names its unit: percent, or bars for ATR', () => {
+        const kagi = { ...DEFAULT_WORKSPACE.slots[0]!, chartType: 'kagi' as const };
+        setup({ slots: [kagi] });
+        fireEvent.click(screen.getByRole('button', { name: 'Kiểu biểu đồ' }));
+        expect(screen.getByLabelText<HTMLInputElement>('Đảo chiều (%)').value).toBe('1');
+        cleanup();
+        setup({
+            slots: [
+                {
+                    ...kagi,
+                    chartTypeParams: {
+                        ...DEFAULT_CHART_TYPE_PARAMS,
+                        kagiReversal: { kind: 'atr', value: 14 },
+                    },
+                },
+            ],
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Kiểu biểu đồ' }));
+        expect(screen.getByLabelText<HTMLInputElement>('Đảo chiều (nến)').value).toBe('14');
     });
 
     it('the indicators button shows only when wired and hands over itself', () => {

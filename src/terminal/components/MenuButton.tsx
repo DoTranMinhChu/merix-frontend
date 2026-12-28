@@ -8,6 +8,7 @@
  */
 import { createSignal, createEffect, onCleanup, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
+import { trapTab } from './dialogFocus';
 
 export interface MenuButtonProps {
     /** Tên truy cập được và tooltip của nút. */
@@ -119,8 +120,14 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
 
     const onMenuKey = (event: KeyboardEvent): void => {
         // Như menu của APG: Tab rời menu (đóng nó) chứ không đi qua từng mục; tiêu điểm về nút rồi
-        // Tab của trình duyệt đi tiếp từ đó.
-        if (event.key === 'Tab') return pickClose();
+        // Tab của trình duyệt đi tiếp từ đó. Menu có ô nhập thì Tab đi qua các ô như biểu mẫu và
+        // vòng trong menu, kẻo tiêu điểm lọt ra ngoài mà menu vẫn mở.
+        if (event.key === 'Tab') {
+            if (!menu?.querySelector('input, select')) return pickClose();
+            return trapTab(event, menu, 'button:not([disabled]), input, select');
+        }
+        // Ô nhập trong menu (tham số kiểu biểu đồ) giữ phím mũi tên, Home, End của nó.
+        if ((event.target as Element).closest('input, select')) return;
         const list = items();
         if (list.length === 0) return;
         const at = list.indexOf(document.activeElement as HTMLElement);
