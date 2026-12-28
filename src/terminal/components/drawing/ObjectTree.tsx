@@ -68,6 +68,8 @@ export interface ObjectTreeProps {
     };
     /** Mã so sánh của ô đang chọn; rỗng thì không có mục "So sánh". */
     compare?: {
+        /** Mã của ô: mục trùng mã không được vẽ. */
+        symbol: string;
         list: readonly CompareEntry[];
         onToggle(symbol: string): void;
         onRemove(symbol: string): void;
@@ -359,6 +361,32 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
             else empty?.focus();
         });
     };
+    // --- Mã so sánh: hàng giữ khoá theo mã.
+    const compareSymbols = () => props.compare?.list.map((each) => each.symbol) ?? [];
+    const compareRows = new Map<string, HTMLElement>();
+    /**
+     * Gỡ: tiêu điểm rơi theo dòng thì sang nút gỡ của dòng gần nhất còn lại, hết thì sang dòng chỉ
+     * báo đầu, rồi hình vẽ, như `removeIndicator`.
+     */
+    const removeCompare = (symbol: string) => {
+        const list = compareSymbols();
+        const at = list.indexOf(symbol);
+        props.compare!.onRemove(symbol);
+        later(() => {
+            const now = document.activeElement;
+            if (now?.isConnected && now !== document.body) return;
+            const alive = compareSymbols();
+            const next = [...list.slice(at + 1), ...list.slice(0, at).reverse()].find((k) =>
+                alive.includes(k),
+            );
+            const firstIndicator = indicatorRows.get(indicatorIds()[0] ?? '');
+            if (next !== undefined)
+                compareRows.get(next)?.querySelector<HTMLElement>('.danger')?.focus();
+            else if (firstIndicator) firstIndicator.querySelector<HTMLElement>('button')?.focus();
+            else if (keys().length > 0) focusKey(tabbable());
+            else empty?.focus();
+        });
+    };
     const IndicatorButton = (p: {
         key: TerminalKey;
         name: string;
@@ -387,32 +415,43 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                     {t('compare.title')}
                 </h3>
                 <ul class="object-rows" role="list" aria-labelledby={compareHeading}>
-                    <For each={props.compare!.list}>
-                        {(entry) => (
-                            <li
-                                class="object-row indicator-row"
-                                classList={{ 'is-hidden': entry.hidden === true }}
-                            >
-                                <span class="object-name">{entry.symbol}</span>
-                                <span class="object-controls">
-                                    <IndicatorButton
-                                        key={entry.hidden ? 'legend.show' : 'legend.hide'}
-                                        name={entry.symbol}
-                                        icon={entry.hidden ? 'eyeOff' : 'eye'}
-                                        onClick={() => props.compare!.onToggle(entry.symbol)}
-                                    />
-                                    <button
-                                        type="button"
-                                        class="row-button danger"
-                                        title={t('compare.remove', { symbol: entry.symbol })}
-                                        aria-label={t('compare.remove', { symbol: entry.symbol })}
-                                        onClick={() => props.compare!.onRemove(entry.symbol)}
-                                    >
-                                        <Icon name="trash" />
-                                    </button>
-                                </span>
-                            </li>
-                        )}
+                    {/* Theo mã (chuỗi): ẩn hiện thay mục của store mà không dựng lại hàng. */}
+                    <For each={compareSymbols()}>
+                        {(symbol) => {
+                            const hidden = () =>
+                                props.compare?.list.find((e) => e.symbol === symbol)?.hidden ===
+                                true;
+                            // Mục trùng mã của ô: ô không vẽ nó, hàng mờ và nói lý do.
+                            const same = () => props.compare?.symbol === symbol;
+                            onCleanup(() => compareRows.delete(symbol));
+                            return (
+                                <li
+                                    ref={(el) => compareRows.set(symbol, el)}
+                                    class="object-row indicator-row"
+                                    classList={{ 'is-hidden': hidden() || same() }}
+                                    title={same() ? t('compare.notDrawn') : undefined}
+                                >
+                                    <span class="object-name">{symbol}</span>
+                                    <span class="object-controls">
+                                        <IndicatorButton
+                                            key={hidden() ? 'legend.show' : 'legend.hide'}
+                                            name={symbol}
+                                            icon={hidden() ? 'eyeOff' : 'eye'}
+                                            onClick={() => props.compare!.onToggle(symbol)}
+                                        />
+                                        <button
+                                            type="button"
+                                            class="row-button danger"
+                                            title={t('compare.remove', { symbol })}
+                                            aria-label={t('compare.remove', { symbol })}
+                                            onClick={() => removeCompare(symbol)}
+                                        >
+                                            <Icon name="trash" />
+                                        </button>
+                                    </span>
+                                </li>
+                            );
+                        }}
                     </For>
                 </ul>
             </Show>

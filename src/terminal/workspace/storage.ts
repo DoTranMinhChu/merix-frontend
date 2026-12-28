@@ -528,12 +528,13 @@ export function setSlot(
 
 /**
  * Thêm mã so sánh vào ô. Mục đầu tiên nhớ thang đang dùng rồi bật phần trăm. Mã sai mẫu, trùng, đã
- * đủ `MAX_COMPARE` hay ô không tồn tại thì trả nguyên `ws`.
+ * đủ `MAX_COMPARE` hay ô không tồn tại thì trả nguyên `ws`. `at`: chỗ chèn (hoàn tác gỡ); thiếu là cuối.
  */
 export function addComparison(
     ws: TerminalWorkspace,
     index: number,
     symbol: string,
+    at = Infinity,
 ): TerminalWorkspace {
     const slot = ws.slots[index];
     const clean = cleanSymbol(symbol);
@@ -544,7 +545,7 @@ export function addComparison(
         slot.compare.some((each) => each.symbol === clean)
     )
         return ws;
-    const compare = [...slot.compare, { symbol: clean }];
+    const compare = slot.compare.toSpliced(Math.max(0, at), 0, { symbol: clean });
     if (slot.compare.length > 0) return setSlot(ws, index, { compare });
     return setSlot(ws, index, {
         compare,

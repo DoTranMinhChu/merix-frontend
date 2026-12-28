@@ -5,7 +5,7 @@
  * `components/ChartLegend.tsx` và dòng trạng thái, nút thu gọn của `ChartPanel.tsx` (`750b1eb`);
  * không có cửa sổ dữ liệu. Dòng của mã so sánh nằm ngay dưới dòng đầu, không tính là chỉ báo.
  */
-import { createSignal, For, Index, Show, type JSX } from 'solid-js';
+import { createSignal, For, Index, lazy, Show, type JSX } from 'solid-js';
 import type { Rect } from '@merix/chart';
 import { type ChartTimeframe } from '@merix/market';
 import { useTranslations, type Locale } from '@core/i18n';
@@ -19,8 +19,12 @@ import type { IndicatorInstance } from '../indicators/instance';
 import type { ChartDataType } from '../workspace/storage';
 import { hasOwnPane, type IndicatorReading } from '../indicators/layer';
 import { indicatorName } from '../indicators/resolve';
-import { Icon } from './icons';
+import type { NoticeStore } from '../state/notices';
 import { LegendRow, type LegendRowCallbacks } from './indicators/LegendRow';
+import { LazyPanel } from './LazyPanel';
+
+// Dòng so sánh nạp chậm, lần đầu ô có mã so sánh (ngân sách tải của `/chart`).
+const CompareRows = lazy(() => import('./CompareRows').then((m) => ({ default: m.CompareRows })));
 
 export interface LegendProps extends LegendRowCallbacks {
     readout: CellReadout;
@@ -44,6 +48,8 @@ export interface LegendProps extends LegendRowCallbacks {
     /** Nút mắt và nút × của dòng so sánh; không có thì dòng không có nút. */
     onCompareToggle?(symbol: string): void;
     onCompareRemove?(symbol: string): void;
+    /** Chunk dòng so sánh không tải được thì báo `panel.loadFailed`. */
+    notices?: Pick<NoticeStore, 'push'>;
 }
 
 const NO_RECT: Rect = { x: 0, y: 0, width: 0, height: 0 };
@@ -214,65 +220,17 @@ export function Legend(props: LegendProps): JSX.Element {
                     </Show>
                 </div>
                 {/* Mỗi mã so sánh một dòng: giá của chính mã ở nến đang đọc, % từ đầu khung nhìn. */}
-                <Index each={props.readout.compare}>
-                    {(row) => (
-                        <div
-                            class="legend-row compare-row"
-                            classList={{ 'is-hidden': row().hidden }}
-                            data-symbol={row().symbol}
-                        >
-                            <span class="legend-swatch" style={{ background: row().color }} />
-                            <span class="legend-name">{row().symbol}</span>
-                            <Show when={!row().hidden}>
-                                <Show
-                                    when={!row().error}
-                                    fallback={
-                                        <span class="legend-error">
-                                            {tt('compare.failed', { symbol: row().symbol })}
-                                        </span>
-                                    }
-                                >
-                                    <span class="legend-value" style={{ color: row().color }}>
-                                        {row().close === null ? '—' : price(row().close!)}
-                                    </span>
-                                    <Show when={row().percent !== null}>
-                                        <span
-                                            class={`legend-value ${row().percent! < 0 ? 'down' : 'up'}`}
-                                        >
-                                            {`${row().percent! > 0 ? '+' : ''}${price(row().percent!)}%`}
-                                        </span>
-                                    </Show>
-                                </Show>
-                            </Show>
-                            <Show when={props.onCompareToggle}>
-                                {(toggle) => (
-                                    <button
-                                        type="button"
-                                        class="legend-button legend-eye"
-                                        title={tt(row().hidden ? 'legend.show' : 'legend.hide')}
-                                        aria-label={`${tt(row().hidden ? 'legend.show' : 'legend.hide')} ${row().symbol}`}
-                                        onClick={() => toggle()(row().symbol)}
-                                    >
-                                        <Icon name={row().hidden ? 'eyeOff' : 'eye'} />
-                                    </button>
-                                )}
-                            </Show>
-                            <Show when={props.onCompareRemove}>
-                                {(remove) => (
-                                    <button
-                                        type="button"
-                                        class="legend-button danger"
-                                        title={tt('compare.remove', { symbol: row().symbol })}
-                                        aria-label={tt('compare.remove', { symbol: row().symbol })}
-                                        onClick={() => remove()(row().symbol)}
-                                    >
-                                        <Icon name="close" />
-                                    </button>
-                                )}
-                            </Show>
-                        </div>
-                    )}
-                </Index>
+                <Show when={props.readout.compare.length > 0}>
+                    {/* Chunk hỏng: không có dòng so sánh, có thông báo; lần có mã sau thử lại. */}
+                    <LazyPanel onFail={() => {}} notices={props.notices}>
+                        <CompareRows
+                            rows={props.readout.compare}
+                            locale={props.locale}
+                            onToggle={props.onCompareToggle}
+                            onRemove={props.onCompareRemove}
+                        />
+                    </LazyPanel>
+                </Show>
                 <Show when={rows().length > 0}>
                     <Show when={!collapsed()}>{indicatorRows('main')}</Show>
                     {/* Một nút cho cả hai trạng thái: bấm xong tiêu điểm vẫn ở đó. Thu gọn thì tên

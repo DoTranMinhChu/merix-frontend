@@ -63,7 +63,7 @@ export interface WorkspaceActions {
         >,
     ): void;
     /** `false` khi bị từ chối (trùng, đủ 5, sai mẫu): không ghi gì. */
-    addComparison(index: number, symbol: string): boolean;
+    addComparison(index: number, symbol: string, at?: number): boolean;
     removeComparison(index: number, symbol: string): void;
     toggleComparisonHidden(index: number, symbol: string): void;
     /** Giá trị `undefined` xoá trường (về mặc định của ô). */
@@ -244,8 +244,8 @@ export function createWorkspaceStore(opts: {
         },
         toggleFavourite: (symbol) => commit(toggleFavouriteSymbol(cur(), symbol)),
         setTools: (patch) => commit({ ...cur(), tools: { ...cur().tools, ...patch } }),
-        addComparison: (index, symbol) => {
-            const next = addComparison(cur(), index, symbol);
+        addComparison: (index, symbol, at) => {
+            const next = addComparison(cur(), index, symbol, at);
             if (next === cur()) return false;
             commit(next);
             return true;
@@ -278,20 +278,25 @@ export function removeComparisonWithUndo(
     >,
     notices: Pick<NoticeStore, 'push'> | undefined,
     index: number,
-    entry: CompareEntry,
+    symbol: string,
+    /** Danh sách so sánh của ô `index` lúc đọc (gỡ, rồi bấm hoàn tác). */
+    list: () => readonly CompareEntry[],
 ): void {
     // Đọc trước khi gỡ: store sửa mục tại chỗ.
-    const { symbol, hidden } = entry;
+    const at = list().findIndex((each) => each.symbol === symbol);
+    if (at < 0) return;
+    const hidden = list()[at]!.hidden === true;
     actions.removeComparison(index, symbol);
     notices?.push(
         'compare.removed',
         { symbol },
         {
             labelKey: 'toast.undo',
-            // shortcut: hoàn tác thêm lại ở cuối danh sách, không về chỗ cũ; nâng cấp khi cần giữ thứ tự.
+            // Về đúng chỗ cũ; đã thêm lại bằng tay thì thôi, danh sách đã đầy thì nói.
             run: () => {
-                if (actions.addComparison(index, symbol) && hidden)
-                    actions.toggleComparisonHidden(index, symbol);
+                if (list().some((each) => each.symbol === symbol)) return;
+                if (!actions.addComparison(index, symbol, at)) notices?.push('compare.full');
+                else if (hidden) actions.toggleComparisonHidden(index, symbol);
             },
         },
     );

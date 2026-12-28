@@ -41,6 +41,7 @@ export const vi = {
     'compare.same': 'Mã này đã có trên biểu đồ',
     'compare.failed': 'Không tải được {symbol}',
     'compare.pick': 'Chọn mã để so sánh',
+    'compare.notDrawn': 'Trùng mã của biểu đồ nên không vẽ',
     'toolbar.shareLink': 'Sao chép liên kết',
     'toolbar.linkCopied': 'Đã sao chép liên kết',
     'toolbar.linkFailed': 'Không sao chép được liên kết',

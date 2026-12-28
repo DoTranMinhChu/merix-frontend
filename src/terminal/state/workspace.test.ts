@@ -388,7 +388,8 @@ describe('createWorkspaceStore', () => {
             actions.addComparison(0, 'HPG');
             actions.toggleComparisonHidden(0, 'HPG');
             const push = vi.fn();
-            removeComparisonWithUndo(actions, { push }, 0, ws.slots[0]!.compare[0]!);
+            const list = () => ws.slots[0]!.compare;
+            removeComparisonWithUndo(actions, { push }, 0, 'HPG', list);
             expect(ws.slots[0]!.compare).toEqual([]);
             expect(push).toHaveBeenCalledWith(
                 'compare.removed',
@@ -398,6 +399,30 @@ describe('createWorkspaceStore', () => {
             push.mock.lastCall![2].run();
             expect(ws.slots[0]!.compare).toEqual([{ symbol: 'HPG', hidden: true }]);
             expect(ws.slots[0]!.scale.mode).toBe('percentage');
+        });
+    });
+
+    it('undo puts a removed comparison back at its old place; a full list says so', () => {
+        withStore(({ ws, actions }) => {
+            for (const symbol of ['A1', 'A2', 'A3']) actions.addComparison(0, symbol);
+            const push = vi.fn();
+            const list = () => ws.slots[0]!.compare;
+            removeComparisonWithUndo(actions, { push }, 0, 'A2', list);
+            push.mock.lastCall![2].run();
+            expect(ws.slots[0]!.compare.map((e) => e.symbol)).toEqual(['A1', 'A2', 'A3']);
+
+            removeComparisonWithUndo(actions, { push }, 0, 'A2', list);
+            const undo = push.mock.lastCall![2].run;
+            for (const symbol of ['B1', 'B2', 'B3']) actions.addComparison(0, symbol);
+            undo();
+            expect(ws.slots[0]!.compare.map((e) => e.symbol)).toEqual([
+                'A1',
+                'A3',
+                'B1',
+                'B2',
+                'B3',
+            ]);
+            expect(push).toHaveBeenLastCalledWith('compare.full');
         });
     });
 

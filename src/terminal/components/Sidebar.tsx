@@ -186,15 +186,23 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     };
     // Mã so sánh của ô đang chọn: gỡ có hoàn tác như chú giải.
     const compare = {
+        get symbol() {
+            return symbol();
+        },
         get list() {
             return props.ws.slots[props.ws.activeSlot]!.compare;
         },
-        onToggle: (symbol: string) =>
-            props.actions.toggleComparisonHidden(props.ws.activeSlot, symbol),
-        onRemove: (symbol: string) => {
-            const entry = compare.list.find((each) => each.symbol === symbol);
-            if (entry)
-                removeComparisonWithUndo(props.actions, props.notices, props.ws.activeSlot, entry);
+        onToggle: (code: string) => props.actions.toggleComparisonHidden(props.ws.activeSlot, code),
+        onRemove: (code: string) => {
+            // Chốt ô lúc gỡ, như chỉ báo: hoàn tác trả về đúng ô đó.
+            const slot = props.ws.activeSlot;
+            removeComparisonWithUndo(
+                props.actions,
+                props.notices,
+                slot,
+                code,
+                () => props.ws.slots[slot]!.compare,
+            );
         },
     };
 

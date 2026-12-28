@@ -667,22 +667,30 @@ describe('Legend', () => {
         );
     });
 
-    it('a comparison row has its eye and ×, and × removes it', () => {
+    const hpg = {
+        symbol: 'HPG',
+        color: '#FF9800',
+        close: 20.5,
+        percent: 1.25,
+        hidden: false,
+        error: false,
+    };
+    // Dòng so sánh nạp chậm: chờ chunk.
+    const compareRows = async (count: number) => {
+        await vi.waitFor(() =>
+            expect(document.querySelectorAll('.compare-row')).toHaveLength(count),
+        );
+        return [...document.querySelectorAll<HTMLElement>('.compare-row')];
+    };
+
+    it('a comparison row has its eye and ×, and × removes it', async () => {
         const onCompareToggle = vi.fn();
         const onCompareRemove = vi.fn();
-        const hpg = {
-            symbol: 'HPG',
-            color: '#FF9800',
-            close: 20.5,
-            percent: 1.25,
-            hidden: false,
-            error: false,
-        };
         show(
             { compare: [hpg, { ...hpg, symbol: 'NOPE', close: null, percent: null, error: true }] },
             { onCompareToggle, onCompareRemove },
         );
-        const rows = [...document.querySelectorAll<HTMLElement>('.compare-row')];
+        const rows = await compareRows(2);
         expect(rows.map((row) => row.dataset.symbol)).toEqual(['HPG', 'NOPE']);
         expect(rows[0]!.textContent).toContain('20,5');
         expect(rows[0]!.textContent).toContain('+1,25%');
@@ -697,9 +705,75 @@ describe('Legend', () => {
         cleanup();
         // Dòng ẩn vẫn còn, không có số, nút mắt nói "Hiện".
         show({ compare: [{ ...hpg, hidden: true }] }, { onCompareToggle, onCompareRemove });
-        const hidden = document.querySelector<HTMLElement>('.compare-row')!;
-        expect(hidden.classList.contains('is-hidden')).toBe(true);
-        expect(hidden.textContent).not.toContain('20,5');
+        const [hidden] = await compareRows(1);
+        expect(hidden!.classList.contains('is-hidden')).toBe(true);
+        expect(hidden!.textContent).not.toContain('20,5');
         expect(screen.getByRole('button', { name: 'Hiện HPG' })).toBeTruthy();
+    });
+
+    it('no comparison, no compare rows chunk', () => {
+        show({});
+        expect(document.querySelector('.compare-rows')).toBeNull();
+    });
+
+    it('toggling a comparison keeps focus on its eye; removing one goes where indicator rows go', async () => {
+        const [rows, setRows] = createSignal([
+            hpg,
+            { ...hpg, symbol: 'VCB' },
+            { ...hpg, symbol: 'SSI' },
+        ]);
+        render(() => (
+            <div class="chart-cell">
+                <div class="chart-host" tabIndex={-1} />
+                <div class="chart-overlay">
+                    <Legend
+                        readout={{
+                            bar: bar(),
+                            real: null,
+                            prevClose: 46.5,
+                            indicators: [reading('sma:a', 1)],
+                            compare: rows(),
+                        }}
+                        symbol="FPT"
+                        timeframe="1D"
+                        unit="VND"
+                        locale="vi"
+                        phone={false}
+                        indicators={[SMA_50]}
+                        onToggle={() => {}}
+                        onRemove={() => {}}
+                        onMove={() => {}}
+                        onPlace={() => {}}
+                        onCompareToggle={(symbol) =>
+                            setRows((all) =>
+                                all.map((each) =>
+                                    each.symbol === symbol
+                                        ? { ...each, hidden: !each.hidden }
+                                        : { ...each },
+                                ),
+                            )
+                        }
+                        onCompareRemove={(symbol) =>
+                            setRows((all) => all.filter((each) => each.symbol !== symbol))
+                        }
+                        paneRects={{ main: PANE }}
+                        containerWidth={764}
+                    />
+                </div>
+            </div>
+        ));
+        await compareRows(3);
+        screen.getByRole('button', { name: 'Ẩn VCB' }).focus();
+        fireEvent.click(document.activeElement!);
+        await Promise.resolve();
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Hiện VCB' }));
+        // Gỡ dòng giữa: tiêu điểm không lặng lẽ sang nút × của mã sau, mà về nút thu gọn.
+        screen.getByRole('button', { name: 'Bỏ so sánh VCB' }).focus();
+        fireEvent.click(document.activeElement!);
+        await compareRows(2);
+        await Promise.resolve();
+        expect(document.activeElement).toBe(
+            screen.getByRole('button', { name: 'Thu gọn chú giải' }),
+        );
     });
 });

@@ -1243,6 +1243,7 @@ describe('Terminal data window and chart actions', () => {
             real: bar(index!),
             prevClose: null,
             indicators: [],
+            compare: [],
         });
         alt('x');
         await vi.waitFor(() => expect(names).toHaveLength(1));
@@ -1289,7 +1290,13 @@ describe('Terminal data window and chart actions', () => {
     };
     const readyChart = (url: string | null = 'data:image/png;base64,') => {
         Object.assign(cells[0]!.chart, { toDataURL: () => url });
-        cells[0]!.readout = () => ({ bar: bar(1), real: bar(1), prevClose: null, indicators: [] });
+        cells[0]!.readout = () => ({
+            bar: bar(1),
+            real: bar(1),
+            prevClose: null,
+            indicators: [],
+            compare: [],
+        });
     };
     const clipboard = (write: () => Promise<void>) => {
         vi.stubGlobal('navigator', { clipboard: { write }, userAgent: 'test', platform: 'test' });
@@ -1364,6 +1371,7 @@ describe('Terminal data window and chart actions', () => {
             real: bar(1),
             prevClose: null,
             indicators: [],
+            compare: [],
         });
         const names = downloads();
         alt('x');

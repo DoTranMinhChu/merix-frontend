@@ -1301,4 +1301,64 @@ describe('compare', () => {
         expect(line.setPoints).toHaveBeenCalledTimes(1);
         cell.destroy();
     });
+
+    it('an emptied list stops reporting on pan', async () => {
+        const frames: FrameRequestCallback[] = [];
+        vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+        vi.stubGlobal('cancelAnimationFrame', () => {});
+        const flush = () => frames.splice(0).forEach((cb) => cb(0));
+        data.FPT = sessions('2026-01-01', '2026-12-18', 100_500);
+        const cell = mount({ compare: [{ symbol: 'HPG' }] });
+        let reports = 0;
+        cell.onCompareStatus(() => reports++);
+        await cell.setState({});
+        await vi.waitFor(() => {
+            flush();
+            expect(linesOf(cell.chart)[0]?.line.setPoints).toHaveBeenCalled();
+        });
+        await cell.setState({ compare: [] });
+        expect(linesOf(cell.chart)[0]!.line.remove).toHaveBeenCalled();
+        flush();
+        const before = reports;
+        for (let i = 0; i < 5; i++) {
+            cell.chart.timeScale().setVisibleLogicalRange({ from: 20 + i, to: 120 + i });
+            flush();
+        }
+        expect(reports).toBe(before);
+        cell.destroy();
+    });
+
+    it('a refresh keeps the comparison line until the new history arrives', async () => {
+        const cell = mount({ compare: [{ symbol: 'HPG' }] });
+        await cell.setState({});
+        await vi.waitFor(() => expect(linesOf(cell.chart)).toHaveLength(1));
+        const { line } = linesOf(cell.chart)[0]!;
+        await vi.waitFor(() => expect(lastPoints(line).length).toBeGreaterThan(0));
+        // Tự làm mới: bỏ mọi lịch sử, lượt xin nến của mã so sánh còn treo.
+        clearDailyHistory();
+        held = new Set(['HPG']);
+        await cell.reload();
+        await vi.waitFor(() => expect(gates.some((g) => g.symbol === 'HPG')).toBe(true));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(lastPoints(line).length).toBeGreaterThan(0);
+        expect(cell.readout(null).compare[0]?.close).toBe(20.5);
+        for (const gate of gates) gate.release();
+        cell.destroy();
+    });
+
+    it('compare rows stay, without numbers, while the main symbol reloads', async () => {
+        data.VCB = sessions('2026-11-03', '2026-12-18', 90_000);
+        const cell = mount({ compare: [{ symbol: 'HPG' }] });
+        await cell.setState({});
+        await vi.waitFor(() => expect(cell.readout(null).compare[0]?.close).toBe(20.5));
+        held = new Set(['VCB']);
+        const switching = cell.setState({ symbol: 'VCB' });
+        await vi.waitFor(() => expect(cell.chart.barCount()).toBe(0));
+        expect(cell.readout(null).compare).toEqual([
+            expect.objectContaining({ symbol: 'HPG', close: null, percent: null, error: false }),
+        ]);
+        for (const gate of gates) gate.release();
+        await switching;
+        cell.destroy();
+    });
 });

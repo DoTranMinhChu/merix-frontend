@@ -784,16 +784,16 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     onCompareToggle={(symbol) =>
                         props.actions.toggleComparisonHidden(props.index, symbol)
                     }
-                    onCompareRemove={(symbol) => {
-                        const entry = props.slot.compare.find((each) => each.symbol === symbol);
-                        if (entry)
-                            removeComparisonWithUndo(
-                                props.actions,
-                                props.notices,
-                                props.index,
-                                entry,
-                            );
-                    }}
+                    notices={props.notices}
+                    onCompareRemove={(symbol) =>
+                        removeComparisonWithUndo(
+                            props.actions,
+                            props.notices,
+                            props.index,
+                            symbol,
+                            () => props.slot.compare,
+                        )
+                    }
                     onSettings={props.settings ? openSettings : undefined}
                     onMove={(id, delta) => props.actions.moveIndicator(props.index, id, delta)}
                     onPlace={(id, where) => {

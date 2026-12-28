@@ -176,11 +176,19 @@ export function createCompareLayer(
     let last: number | null = null;
     let frame: number | null = null;
 
-    const tell = () => onStatus(new Map([...items].map(([symbol, it]) => [symbol, it.status])));
+    let told = '';
+    /** Báo khi trạng thái đổi; `always`: sau lần vẽ (phần trăm đổi theo khung nhìn). */
+    const tell = (always = false) => {
+        const now = [...items].map(([symbol, it]) => `${symbol}:${it.status}`).join();
+        if (now === told && !always) return;
+        told = now;
+        onStatus(new Map([...items].map(([symbol, it]) => [symbol, it.status])));
+    };
     const firstVisible = () => Math.max(0, Math.ceil(chart.timeScale().visibleLogicalRange().from));
     const cut = (closes: (number | null)[]) => (last === null ? closes : closes.slice(0, last + 1));
+    // Danh sách rỗng thì không chép nến, không vẽ, không báo.
     const fresh = () => {
-        if (!dirty) return;
+        if (!dirty || items.size === 0) return;
         dirty = false;
         stale = true;
         main = chart.bars();
@@ -192,6 +200,7 @@ export function createCompareLayer(
     };
     const draw = () => {
         frame = null;
+        if (items.size === 0) return;
         fresh();
         const from = firstVisible();
         if (!stale && from === drawnFrom) return;
@@ -200,7 +209,7 @@ export function createCompareLayer(
         for (const it of items.values())
             if (it.line && it.closes) it.line.setPoints(rebasedPoints(main, cut(it.closes), from));
         // Phần trăm của dòng chú giải tính từ đầu khung nhìn: báo để ô đọc lại.
-        tell();
+        tell(true);
     };
     const schedule = () => {
         frame ??= requestAnimationFrame(draw);
@@ -224,11 +233,12 @@ export function createCompareLayer(
     const load = async (it: Item) => {
         const first = chart.barAt(0)?.time;
         if (first === undefined) return;
-        // Bản mới khi lịch sử cũ đã bị bỏ (tự làm mới, giá tính lại).
-        it.history = dailyHistory(it.symbol);
+        // Bản mới khi lịch sử cũ đã bị bỏ (tự làm mới, giá tính lại). Chỉ thay sau khi bản mới đã
+        // tải: trong lúc chờ, đường vẫn vẽ theo bản cũ thay vì chớp tắt.
+        const history = dailyHistory(it.symbol);
         try {
             // Đủ một nến trước nến đầu của ô, để nhóm chứa nến đầu không thiếu phiên.
-            await it.history.ensure(first, sessionsPerBar(timeframe), it.controller.signal);
+            await history.ensure(first, sessionsPerBar(timeframe), it.controller.signal);
         } catch (error) {
             if (it.controller.signal.aborted || items.get(it.symbol) !== it) return;
             // Giá tính lại giữa hai trang: lịch sử cũ đã bị bỏ, tải lại từ đầu.
@@ -241,6 +251,7 @@ export function createCompareLayer(
             return;
         }
         if (items.get(it.symbol) !== it) return;
+        it.history = history;
         const was = it.status;
         it.status = 'ready';
         dirty = true;
@@ -300,7 +311,8 @@ export function createCompareLayer(
                 const closes = it.closes ? cut(it.closes) : [];
                 const close = closes[index] ?? null;
                 // Gốc như `rebasedPoints`: giá đầu tiên từ mép trái khung nhìn, không có thì giá cuối.
-                let base = closes.find((each, i) => i >= from && each !== null) ?? null;
+                let base: number | null = null;
+                for (let i = from; base === null && i < closes.length; i++) base = closes[i]!;
                 base ??= closes.findLast((each) => each !== null) ?? null;
                 return {
                     symbol: it.symbol,

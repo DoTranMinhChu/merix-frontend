@@ -37,6 +37,7 @@ export const en: Record<TerminalKey, string> = {
     'compare.same': 'That symbol is already on the chart',
     'compare.failed': 'Could not load {symbol}',
     'compare.pick': 'Pick a symbol to compare',
+    'compare.notDrawn': "Same as the chart's symbol, so not drawn",
     'toolbar.shareLink': 'Copy link',
     'toolbar.linkCopied': 'Link copied',
     'toolbar.linkFailed': 'Could not copy the link',

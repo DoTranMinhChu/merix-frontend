@@ -14,7 +14,7 @@ import type { IndicatorInstance } from '../../indicators/instance';
 import { createDrawingStore } from '../../state/drawing';
 import { createNotices } from '../../state/notices';
 import { createWorkspaceStore } from '../../state/workspace';
-import { DEFAULT_WORKSPACE } from '../../workspace/storage';
+import { DEFAULT_WORKSPACE, type CompareEntry } from '../../workspace/storage';
 import { ObjectTree, type ObjectTreeProps } from './ObjectTree';
 
 const t = terminalT('vi');
@@ -216,6 +216,7 @@ describe('ObjectTree indicators', () => {
 describe('ObjectTree comparisons', () => {
     it('the compare group has one row per symbol with an eye and remove', async () => {
         const compare = {
+            symbol: 'FPT',
             list: [{ symbol: 'HPG' }, { symbol: 'VCB', hidden: true as const }],
             onToggle: vi.fn(),
             onRemove: vi.fn(),
@@ -243,9 +244,80 @@ describe('ObjectTree comparisons', () => {
     });
 
     it('no comparisons, no group', async () => {
-        setup([shape('a')], 'ready', undefined, { list: [], onToggle: vi.fn(), onRemove: vi.fn() });
+        setup([shape('a')], 'ready', undefined, {
+            symbol: 'FPT',
+            list: [],
+            onToggle: vi.fn(),
+            onRemove: vi.fn(),
+        });
         await settle();
         expect(screen.queryByRole('list', { name: t('compare.title') })).toBeNull();
+    });
+
+    /** Danh sách như store: ẩn hiện thay mục bằng đối tượng mới, gỡ thì bớt. */
+    function liveCompare(symbols: string[]) {
+        const [list, setList] = createSignal<readonly CompareEntry[]>(
+            symbols.map((symbol) => ({ symbol })),
+        );
+        return {
+            symbol: 'FPT',
+            get list() {
+                return list();
+            },
+            onToggle: (symbol: string) =>
+                setList((all) =>
+                    all.map((each) =>
+                        each.symbol !== symbol
+                            ? each
+                            : each.hidden
+                              ? { symbol }
+                              : { symbol, hidden: true as const },
+                    ),
+                ),
+            onRemove: (symbol: string) =>
+                setList((all) => all.filter((each) => each.symbol !== symbol)),
+        };
+    }
+
+    it('toggling keeps focus on the eye; removing moves it to the next remove button, then the drawings', async () => {
+        setup([shape('a')], 'ready', undefined, liveCompare(['HPG', 'VCB', 'SSI']));
+        await settle();
+        const button = (name: string) => screen.getByRole('button', { name });
+        const remove = (symbol: string) => t('compare.remove', { symbol });
+        button(`${t('legend.hide')} VCB`).focus();
+        fireEvent.click(document.activeElement!);
+        await settle();
+        expect(document.activeElement).toBe(button(`${t('legend.show')} VCB`));
+        // Gỡ dòng giữa: sang nút gỡ của dòng sau.
+        button(remove('VCB')).focus();
+        fireEvent.click(document.activeElement!);
+        await settle();
+        expect(document.activeElement).toBe(button(remove('SSI')));
+        // Gỡ dòng cuối: sang nút gỡ của dòng trước.
+        fireEvent.click(document.activeElement!);
+        await settle();
+        expect(document.activeElement).toBe(button(remove('HPG')));
+        // Hết mã: sang hàng hình vẽ.
+        fireEvent.click(document.activeElement!);
+        await settle();
+        expect(document.activeElement).toBe(option(drawingLabel(shape('a'), 'vi')));
+    });
+
+    it("an entry equal to the chart's symbol is dimmed and says it is not drawn", async () => {
+        setup([], 'ready', undefined, {
+            symbol: 'FPT',
+            list: [{ symbol: 'FPT' }, { symbol: 'HPG' }],
+            onToggle: vi.fn(),
+            onRemove: vi.fn(),
+        });
+        await settle();
+        const rows = within(screen.getByRole('list', { name: t('compare.title') })).getAllByRole(
+            'listitem',
+        );
+        expect(rows[0]!.classList.contains('is-hidden')).toBe(true);
+        expect(rows[0]!.title).toBe(t('compare.notDrawn'));
+        expect(rows[1]!.classList.contains('is-hidden')).toBe(false);
+        expect(rows[1]!.title).toBe('');
     });
 });
 

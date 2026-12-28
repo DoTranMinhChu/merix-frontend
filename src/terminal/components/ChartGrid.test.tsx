@@ -163,6 +163,7 @@ async function openSettings(store: ReturnType<typeof grid>, slot: number, cell =
         bar: null,
         real: null,
         prevClose: null,
+        compare: [],
         indicators: store.ws.slots[slot]!.indicators.map((each) => ({
             id: each.id,
             paneId: 'main',
@@ -351,6 +352,7 @@ describe('ChartGrid sync', () => {
             bar: null,
             real: null,
             prevClose: null,
+            compare: [],
             indicators: store.ws.slots[0]!.indicators.map((each) => ({
                 id: each.id,
                 paneId: 'main',
@@ -472,6 +474,7 @@ describe('ChartGrid sync', () => {
             },
             real: null,
             prevClose: null,
+            compare: [],
             indicators: store.ws.slots[0]!.indicators.map((each) => ({
                 id: each.id,
                 paneId: 'main',

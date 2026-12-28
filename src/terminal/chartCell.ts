@@ -620,8 +620,15 @@ export function mountChartCell(
         readout(index) {
             // Gọi mỗi lần rê chuột: đọc từng nến (`barAt`), không chép cả mảng như `bars()`.
             const count = chart.barCount();
+            // Đang nạp mã chính: dòng so sánh vẫn còn (nút mắt, nút ×), không có số.
             if (count === 0)
-                return { bar: null, real: null, prevClose: null, indicators: [], compare: [] };
+                return {
+                    bar: null,
+                    real: null,
+                    prevClose: null,
+                    indicators: [],
+                    compare: compare?.readout(-1) ?? [],
+                };
             const i =
                 index === null ? count - 1 : Math.min(Math.max(Math.round(index), 0), count - 1);
             const bar = asMerix(chart.barAt(i)!);
