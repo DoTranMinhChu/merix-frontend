@@ -10,11 +10,9 @@
 import type { NavigationResult } from '@merix/chart';
 import { sessionTime } from '@merix/market';
 import type { TerminalKey } from '../i18n';
+import { datePattern, writeDate } from '../i18n/dates';
 
-/** How a date is written in each language: day first in Vietnamese, ISO in English. */
-export function datePattern(locale: string): 'dd/mm/yyyy' | 'yyyy-mm-dd' {
-    return locale.toLowerCase().startsWith('vi') ? 'dd/mm/yyyy' : 'yyyy-mm-dd';
-}
+export { datePattern, writeDate };
 
 export interface CalendarDate {
     readonly year: number;
@@ -59,11 +57,6 @@ export function parseDate(text: string, locale: string): CalendarDate | null {
 export function isoDate(date: CalendarDate): string {
     const pad = (value: number): string => String(value).padStart(2, '0');
     return `${date.year}-${pad(date.month)}-${pad(date.day)}`;
-}
-
-/** Ngày ISO `yyyy-mm-dd` viết theo đúng thứ tự `parseDate` đọc, để gõ lại được. */
-export function writeDate(iso: string, locale: string): string {
-    return datePattern(locale) === 'dd/mm/yyyy' ? iso.split('-').reverse().join('/') : iso;
 }
 
 export const formatDate = (date: CalendarDate, locale: string): string =>

@@ -1,5 +1,6 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import {
+    allDays,
     cell,
     csvDates,
     dataRow,
@@ -8,8 +9,11 @@ import {
     focusChart,
     hover,
     labelValue,
+    legendChange,
     legendDate,
+    legendField,
     open,
+    plot,
     priceTicks,
     seed,
     stored,
@@ -28,28 +32,13 @@ test.beforeEach(async ({ page }) => {
     await seed(page, { 'merix.workspace': workspace({}) });
 });
 
-/** Ngày nến đầu tiên của FPT: lần theo `nextBefore` tới trang cuối. */
-async function firstDay(request: APIRequestContext, symbol: string): Promise<string> {
-    let before: string | null = null;
-    let first = '';
-    for (let n = 0; n < 50; n++) {
-        const query: string = before === null ? '' : `&before=${before}`;
-        const body = (await (
-            await request.get(`/api/market?kind=bars&symbol=${symbol}&limit=2000${query}`)
-        ).json()) as { bars: { date: string }[]; nextBefore: string | null };
-        if (body.bars.length > 0) first = body.bars[0]!.date;
-        if (body.nextBefore === null) break;
-        before = body.nextBefore;
-    }
-    return first;
-}
-
 test('Alt+G pages back to 02/01/2015', async ({ page }) => {
+    await open(page);
+    // Nghe sau khi trang đã sẵn sàng: trang lùi nào cũng là do Alt+G xin, không phải lượt tải đầu.
     const before: string[] = [];
     page.on('request', (r) => {
         if (r.url().includes('kind=bars') && r.url().includes('before=')) before.push(r.url());
     });
-    await open(page);
     await focusChart(page);
     await page.keyboard.press('Alt+G');
     const dialog = page.getByRole('dialog', { name: 'Tới ngày' });
@@ -72,7 +61,7 @@ test('End reaches the latest bar and Home the first', async ({ page, request }) 
             bars: { date: string }[];
         }
     ).bars.at(-1)!.date;
-    const first = await firstDay(request, 'FPT');
+    const first = (await allDays(request, 'FPT'))[0];
     await open(page);
     await focusChart(page);
     await page.keyboard.press('Home');
@@ -175,7 +164,9 @@ test('a 3M timeframe from "Khung khác" draws quarters and survives a reload', a
 });
 
 test('the full legend date fits the narrow cells of an eight grid', async ({ page }) => {
-    await page.setViewportSize({ width: 820, height: 1180 });
+    // Máy tính bảng dọc: lưới tám hai cột, khung giá mỗi ô vừa trên 360 px (`NARROW_PANE`), ô hẹp
+    // nhất còn hiện ngày ở dòng đầu.
+    await page.setViewportSize({ width: 980, height: 1180 });
     await seed(page, {
         'merix.workspace': JSON.stringify({ version: 3, layout: 'eight' }),
     });
@@ -183,11 +174,17 @@ test('the full legend date fits the narrow cells of an eight grid', async ({ pag
     for (let slot = 0; slot < 8; slot++) {
         const header = cell(page, slot).locator('.chart-header');
         await expect(header.locator('.chart-symbol')).toBeVisible();
-        // Ô đủ rộng thì ngày đủ năm; ô hẹp dưới 360 px thì dòng đầu gọn, không có ngày.
-        if ((await header.locator('.chart-meta').count()) > 0)
-            await expect(legendDate(page, slot)).toHaveText(/^\d{2}\/\d{2}\/\d{4}$/);
+        const width = (await plot(page, slot)).width;
+        expect(width).toBeGreaterThan(360);
+        expect(width).toBeLessThan(420);
+        await expect(legendDate(page, slot)).toHaveText(/^\d{2}\/\d{2}\/\d{4}$/);
         expect(await horizontalOverflow(page, `[data-slot="${slot}"] .chart-legend`)).toEqual([]);
-        // Dòng đầu không lấn xuống quá hai hàng chữ.
-        expect((await header.boundingBox())!.height).toBeLessThanOrEqual(44);
+        // Ngày đủ năm không thêm hàng: nó cùng hàng với mã, M C T Đ và % đổi không xuống quá hàng
+        // thứ hai. "Đóng cửa gốc" (chỉ khi giá đã điều chỉnh) được xuống hàng ba, có ngày hay không.
+        const top = async (locator: Locator) => (await locator.boundingBox())!.y;
+        const first = await top(header.locator('.chart-symbol'));
+        expect(Math.abs((await top(legendDate(page, slot))) - first)).toBeLessThan(2);
+        expect((await top(legendField(page, 'Đ', slot))) - first).toBeLessThan(24);
+        expect((await top(legendChange(page, slot))) - first).toBeLessThan(24);
     }
 });

@@ -1,4 +1,4 @@
-import { expect, type Download, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Download, type Page } from '@playwright/test';
 
 // Helper chung cho các spec tính năng xem của 1e (project `desktop` và `phone`). Chỉ đọc DOM,
 // `localStorage`, tệp tải về và chữ engine vẽ lên canvas (bọc `fillText`, không có hook debug).
@@ -126,6 +126,48 @@ export const dataRow = (page: Page, label: string) =>
         .locator('.data-window .data-row')
         .filter({ has: page.locator('.data-label', { hasText: new RegExp(`^${label}$`) }) })
         .locator('.data-value');
+
+/** Nến ngày của API `/api/market` (giá theo `unit`: VND hay điểm). */
+export interface ApiBar {
+    date: string;
+    open: number;
+    high: number;
+    low: number;
+    close: number;
+    volume: number | null;
+}
+
+/** Mọi nến ngày của mã (cũ trước), lần theo `nextBefore`, và đơn vị giá. */
+export async function allBars(
+    request: APIRequestContext,
+    symbol: string,
+): Promise<{ bars: ApiBar[]; unit: string }> {
+    const pages: ApiBar[][] = [];
+    let before: string | null = null;
+    let unit = '';
+    for (let n = 0; n < 50; n++) {
+        const query: string = before === null ? '' : `&before=${before}`;
+        const body = (await (
+            await request.get(`/api/market?kind=bars&symbol=${symbol}&limit=2000${query}`)
+        ).json()) as { bars: ApiBar[]; nextBefore: string | null; unit: string };
+        pages.unshift(body.bars);
+        unit = body.unit;
+        if (body.nextBefore === null) break;
+        before = body.nextBefore;
+    }
+    return { bars: pages.flat(), unit };
+}
+
+/** Mọi ngày phiên của mã (`yyyy-MM-dd`, cũ trước). */
+export const allDays = async (request: APIRequestContext, symbol: string) =>
+    (await allBars(request, symbol)).bars.map((b) => b.date);
+
+/** `dd/MM/yyyy` (chú giải, cửa sổ dữ liệu) và `yyyy-MM-dd` (API, CSV): đảo thứ tự là đổi qua lại. */
+export const flipDate = (date: string) =>
+    date
+        .split(/[/-]/)
+        .reverse()
+        .join(date.includes('/') ? '-' : '/');
 
 /** Ngày (`yyyy-MM-dd`) của các nến trong CSV. */
 export const csvDates = (lines: string[]) => lines.slice(1).map((line) => line.split(',')[0]!);

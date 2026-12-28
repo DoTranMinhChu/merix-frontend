@@ -11,7 +11,7 @@ import { type ChartTimeframe } from '@merix/market';
 import { useTranslations, type Locale } from '@core/i18n';
 import type { CellReadout } from '../chartCell';
 import { dayOf } from '../data/merixBars';
-import { writeDate } from '../data/navigation';
+import { writeDate } from '../i18n/dates';
 import { terminalT } from '../i18n';
 import { formatTimeframe } from './IntervalEntry';
 import { formatNumber } from '../i18n/numbers';

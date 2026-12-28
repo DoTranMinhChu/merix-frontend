@@ -2,10 +2,10 @@ import os from 'node:os';
 import { expect, test } from '@playwright/test';
 
 // Chồng 8 chỉ báo cùng 2 mã so sánh (VNINDEX, HPG) trên `/chart/FPT` mốc "Tất cả" (spec §7.6, kế
-// hoạch 1e task 14): trung vị thời gian xử lý mỗi khung hình khi kéo và phóng to phải dưới 16 ms. `requestAnimationFrame` chạy đều 60 Hz nên khoảng
-// cách giữa hai khung không nói gì: đo thời gian các callback của một khung (engine vẽ trong đó),
-// cộng thời gian các trình nghe `pointermove`, `mousemove`, `wheel` (con trỏ → chú giải, PF18)
-// vào khung kế tiếp.
+// hoạch 1e task 14): trung vị thời gian xử lý mỗi khung hình khi kéo và phóng to phải dưới 16 ms.
+// `requestAnimationFrame` chạy đều 60 Hz nên khoảng cách giữa hai khung không nói gì: đo thời gian
+// các callback của một khung (engine vẽ trong đó), cộng thời gian các trình nghe `pointermove`,
+// `mousemove`, `wheel` (con trỏ → chú giải, PF18) vào khung kế tiếp.
 
 const EIGHT = [
     { id: 'sma:p1', defId: 'sma' },

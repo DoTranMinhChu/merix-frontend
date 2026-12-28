@@ -20,10 +20,8 @@ const SLOTS = [
 const legendNames = (page: Page, slot: number) =>
     cell(page, slot).locator('.legend-row:not(.compare-row) .legend-name');
 
-test('a copied link opens the same quad in an empty browser, and undo gives the old one back', async ({
-    page,
-    browser,
-}) => {
+/** Mở lưới bốn `SLOTS` rồi chép liên kết của nó từ menu "Thêm"; trả URL trong bộ nhớ tạm. */
+async function copyQuadLink(page: Page): Promise<string> {
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await seed(page, {
         'merix.workspace': JSON.stringify({ version: 3, layout: 'quad', slots: SLOTS }),
@@ -36,6 +34,20 @@ test('a copied link opens the same quad in an empty browser, and undo gives the 
     await expect(page.locator('.terminal-notices')).toContainText('Đã sao chép liên kết');
     const url = await page.evaluate(() => navigator.clipboard.readText());
     expect(url).toMatch(/\/chart\/FPT#view=1\.[A-Za-z0-9_-]+$/);
+    return url;
+}
+
+const undoLink = (page: Page) =>
+    page
+        .locator('.terminal-notices p', { hasText: 'Đã mở biểu đồ từ liên kết' })
+        .getByRole('button', { name: 'Hoàn tác' })
+        .click();
+
+test('a copied link opens the same quad in an empty browser, and undo gives the old one back', async ({
+    page,
+    browser,
+}) => {
+    const url = await copyQuadLink(page);
 
     const context = await browser.newContext({ locale: 'vi-VN' });
     const fresh = await context.newPage();
@@ -57,10 +69,7 @@ test('a copied link opens the same quad in an empty browser, and undo gives the 
 
     // Hoàn tác: về kho đã lưu trước khi mở liên kết. Kho trống nên là mặc định: một ô, mã mặc định
     // (không phải mã trên URL của liên kết, quyết định của task 9).
-    await fresh
-        .locator('.terminal-notices p', { hasText: 'Đã mở biểu đồ từ liên kết' })
-        .getByRole('button', { name: 'Hoàn tác' })
-        .click();
+    await undoLink(fresh);
     await expect(fresh.locator('[data-slot]')).toHaveCount(1);
     await expect(ready(fresh)).toHaveCount(1);
     await expect(cell(fresh, 0).locator('.compare-row')).toHaveCount(0);
@@ -71,6 +80,39 @@ test('a copied link opens the same quad in an empty browser, and undo gives the 
     const symbol = undone.slots[0]!['symbol'] as string;
     await expect(cell(fresh, 0)).toHaveAttribute('data-symbol', symbol);
     await expect(fresh).toHaveURL(new RegExp(`/chart/${symbol}$`));
+    await context.close();
+});
+
+test('undo after a link gives back the store that was there, not the defaults', async ({
+    page,
+    browser,
+}) => {
+    const url = await copyQuadLink(page);
+    // Trình duyệt kia đã có kho riêng: một ô MWG, khung tuần, MACD; khác hẳn mặc định và liên kết.
+    const context = await browser.newContext({ locale: 'vi-VN' });
+    const fresh = await context.newPage();
+    const prior = {
+        symbol: 'MWG',
+        range: '1Y',
+        timeframe: '1W',
+        indicators: [{ id: 'macd:p1', defId: 'macd' }],
+    };
+    await seed(fresh, {
+        'merix.workspace': JSON.stringify({ version: 3, layout: 'single', slots: [prior] }),
+    });
+    await fresh.goto(url);
+    await expect(ready(fresh)).toHaveCount(4);
+    await expect(cell(fresh, 0)).toHaveAttribute('data-symbol', 'FPT');
+
+    await undoLink(fresh);
+    await expect(fresh.locator('[data-slot]')).toHaveCount(1);
+    await expect(ready(fresh)).toHaveCount(1);
+    await expect(cell(fresh, 0)).toHaveAttribute('data-symbol', 'MWG');
+    await expect(fresh).toHaveURL(/\/chart\/MWG$/);
+    await expect(legendNames(fresh, 0)).toHaveText([/^MACD/]);
+    const undone = await stored(fresh);
+    expect(undone.layout).toBe('single');
+    expect(undone.slots[0]).toMatchObject(prior);
     await context.close();
 });
 
