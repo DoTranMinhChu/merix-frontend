@@ -1072,17 +1072,18 @@ describe('phone "More" actions and the crosshair chip', () => {
         await readyCell();
         more();
         const at = names().indexOf(tt('compare.add'));
+        // Sau mẫu biểu đồ: các việc luôn có, cùng thứ tự với menu "Thêm" của máy tính.
         expect(names().slice(at)).toEqual([
             tt('compare.add'),
             tt('replay.button'),
             tt('template.menu'),
-            tt('panel.dataWindow'),
+            tt('shortcuts.commandPalette'),
             tt('toolbar.screenshot'),
             tt('toolbar.copyImage'),
             tt('toolbar.shareLink'),
             tt('toolbar.exportCsv'),
+            tt('panel.dataWindow'),
             tt('settings.chartTitle'),
-            tt('shortcuts.commandPalette'),
         ]);
         fireEvent.click(screen.getByRole('button', { name: tt('panel.dataWindow') }));
         expect(await screen.findByRole('dialog', { name: tt('panel.dataWindow') })).toBeTruthy();

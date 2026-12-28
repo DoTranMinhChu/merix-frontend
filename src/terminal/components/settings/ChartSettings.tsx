@@ -11,6 +11,7 @@ import {
     For,
     Match,
     onCleanup,
+    Show,
     Switch,
     type JSX,
 } from 'solid-js';
@@ -24,6 +25,7 @@ import type {
     ChartSettingsDefaults,
     TerminalWorkspace,
 } from '../../workspace/storage';
+import { checkNumber } from '../checkNumber';
 import { ColourField } from '../ColourField';
 import { holdDialogFocus, trapTab } from '../dialogFocus';
 import { Icon } from '../icons';
@@ -111,10 +113,12 @@ export function ChartSettings(props: ChartSettingsProps): JSX.Element {
     const precisionField = (select: HTMLSelectElement) =>
         createEffect(() => (select.value = String(props.settings.precision ?? 'auto')));
     // Giá trị đang áp đổi (về mặc định, hoàn tác) thì ô nhận nó và bỏ dấu sai.
+    const [marginError, setMarginError] = createSignal<string | null>(null);
+    const marginId = createUniqueId();
     const marginField = (input: HTMLInputElement) =>
         createEffect(() => {
             input.value = String(props.settings.rightMargin ?? props.defaults.rightMargin);
-            input.removeAttribute('aria-invalid');
+            setMarginError(null);
         });
 
     const colour = (key: Colour, label: TerminalKey) => (
@@ -240,20 +244,30 @@ export function ChartSettings(props: ChartSettingsProps): JSX.Element {
                                     max={50}
                                     step={1}
                                     ref={marginField}
+                                    aria-invalid={marginError() !== null}
+                                    aria-describedby={marginError() === null ? undefined : marginId}
                                     onChange={(e) => {
-                                        const field = e.currentTarget;
-                                        const value = Number(field.value);
-                                        const ok =
-                                            field.value.trim() !== '' &&
-                                            Number.isInteger(value) &&
-                                            value >= 0 &&
-                                            value <= 50;
-                                        // Ngoài miền: giữ chữ đã gõ, đánh dấu sai, không áp.
-                                        field.setAttribute('aria-invalid', String(!ok));
-                                        if (ok) props.onChange({ rightMargin: value });
+                                        const checked = checkNumber(
+                                            e.currentTarget.value.trim(),
+                                            { min: 0, max: 50, whole: true },
+                                            t,
+                                            props.locale,
+                                        );
+                                        // Ngoài miền: giữ chữ đã gõ, nói lý do, không áp.
+                                        if (typeof checked === 'string')
+                                            return setMarginError(checked);
+                                        setMarginError(null);
+                                        props.onChange({ rightMargin: checked });
                                     }}
                                 />
                             </label>
+                            <Show when={marginError()}>
+                                {(message) => (
+                                    <span id={marginId} class="field-error" role="alert">
+                                        {message()}
+                                    </span>
+                                )}
+                            </Show>
                         </Match>
                         <Match when={tab() === 'appearance'}>
                             {check('gridHorizontal', 'settings.gridH')}
@@ -266,7 +280,12 @@ export function ChartSettings(props: ChartSettingsProps): JSX.Element {
                     </Switch>
                 </div>
                 <div class="settings-foot">
-                    <button type="button" class="props-text-button" onClick={() => props.onReset()}>
+                    <button
+                        type="button"
+                        class="props-text-button"
+                        disabled={Object.keys(props.settings).length === 0}
+                        onClick={() => props.onReset()}
+                    >
                         {t('settings.resetChart')}
                     </button>
                     <button

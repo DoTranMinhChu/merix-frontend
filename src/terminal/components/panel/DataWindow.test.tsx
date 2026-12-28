@@ -124,9 +124,9 @@ describe('the data window', () => {
         expect(rows().filter((each) => each.textContent!.startsWith('Volume'))).toHaveLength(1);
     });
 
-    it('shows a dash for an indicator still warming up', () => {
+    it('shows the em dash the legend uses for an indicator still warming up', () => {
         show({ readout: { ...READOUT, indicators: [reading('a', null)] } });
-        expect(value('SMA 20')).toBe('–');
+        expect(value('SMA 20')).toBe('—');
     });
 
     it('says the pointer is away rather than showing the last bar as if hovered', () => {
@@ -180,7 +180,7 @@ describe('the data window', () => {
             },
         });
         expect(value('VNINDEX')).toBe('1,250.50 (-2.50%)');
-        expect(value('HPG')).toBe('–');
+        expect(value('HPG')).toBe('—');
         expect(find('MWG')).toBeUndefined();
     });
 });

@@ -3,6 +3,9 @@
  * Chunk không tải được (mất mạng, trang vừa có bản mới nên tên chunk đổi) thì lỗi dừng ở đây thay vì
  * ném khỏi lượt cập nhật: bảng đóng qua `onFail` và có thông báo `panel.loadFailed`. Lần mở sau
  * `lazy()` thử tải lại.
+ *
+ * Khai báo `lazy()` ở đây chỉ cho component dùng từ hai file trở lên; dùng ở một file thì khai
+ * báo ngay trong file ấy.
  */
 import {
     createSignal,
@@ -25,29 +28,9 @@ export const LazyIndicatorBrowser = lazy(() =>
     import('./indicators/IndicatorBrowser').then((m) => ({ default: m.IndicatorBrowser })),
 );
 
-/** Hộp phím tắt: chunk riêng, tải lần đầu bấm `?`. */
-export const LazyShortcutHelp = lazy(() =>
-    import('./ShortcutHelp').then((m) => ({ default: m.ShortcutHelp })),
-);
-
 /** Thông tin mã: chunk riêng, tải lần đầu mở trang "Chi tiết" của thanh bên hay ngăn "Thêm". */
 export const LazySymbolInfo = lazy(() =>
     import('./SymbolInfo').then((m) => ({ default: m.SymbolInfo })),
-);
-
-/** Bảng lệnh (Ctrl/Cmd+K): cả danh sách lệnh nằm trong chunk này. */
-export const LazyCommandPalette = lazy(() =>
-    import('./CommandPalette').then((m) => ({ default: m.CommandPaletteHost })),
-);
-
-/** Phát lại (trạng thái, lớp chọn nến, thanh phát lại): chunk riêng, tải lần đầu phát lại. */
-export const LazyReplayController = lazy(() =>
-    import('./replay/ReplayController').then((m) => ({ default: m.ReplayController })),
-);
-
-/** Hộp "Cài đặt biểu đồ": chunk riêng, tải lần đầu mở hộp. */
-export const LazyChartSettings = lazy(() =>
-    import('./settings/ChartSettings').then((m) => ({ default: m.ChartSettingsHost })),
 );
 
 export function LazyPanel(props: {

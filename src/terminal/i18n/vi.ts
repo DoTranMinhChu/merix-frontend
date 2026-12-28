@@ -48,7 +48,7 @@ export const vi = {
     'toolbar.linkPrompt': 'Sao chép liên kết này',
     'toolbar.linkTrimmed': 'Đã sao chép liên kết, bỏ bớt kiểu chỉ báo vì quá dài',
     'toolbar.linkTrimmedCharts':
-        'Đã sao chép liên kết chỉ gồm biểu đồ đang chọn, vì cả bố cục quá dài',
+        'Đã sao chép liên kết chỉ gồm biểu đồ đang chọn, vì cả lưới biểu đồ quá dài',
     'share.opened': 'Đã mở biểu đồ từ liên kết',
     'share.invalid': 'Liên kết không hợp lệ',
 

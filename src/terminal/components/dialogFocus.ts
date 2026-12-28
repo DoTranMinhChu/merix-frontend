@@ -22,6 +22,14 @@ export function trapTab(event: KeyboardEvent, box: HTMLElement, selector: string
     (event.shiftKey ? last : first)?.focus();
 }
 
+/** Trả tiêu điểm về chỗ mở nếu nó còn trên trang (và không là `body`), không thì về `fallback`. */
+export function focusBack(
+    opener: HTMLElement | null | undefined,
+    fallback?: HTMLElement | null,
+): void {
+    (opener?.isConnected && opener !== document.body ? opener : fallback)?.focus();
+}
+
 export function holdDialogFocus(box: () => HTMLElement | undefined, restore?: () => void): void {
     const opener = document.activeElement as HTMLElement | null;
     onMount(() => box()?.focus());
@@ -31,7 +39,7 @@ export function holdDialogFocus(box: () => HTMLElement | undefined, restore?: ()
             const now = document.activeElement;
             if (now !== null && now !== document.body && now.isConnected) return;
             if (restore) restore();
-            else if (opener?.isConnected) opener.focus();
+            else focusBack(opener);
         });
     });
 }

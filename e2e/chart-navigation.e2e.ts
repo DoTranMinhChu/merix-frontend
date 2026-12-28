@@ -163,6 +163,31 @@ test('a 3M timeframe from "Khung khác" draws quarters and survives a reload', a
     await expect.poll(quarters).toBe(true);
 });
 
+test('the scale switches stay in view in the narrow cells of an eight grid at 1280 px', async ({
+    page,
+}) => {
+    // Ô chừng 220 px, hẹp hơn cả thanh dưới: mốc cuộn ngang (thanh cuộn ẩn) nhưng %, log và "A"
+    // luôn thấy, cuộn tới đầu nào cũng vậy.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await seed(page, {
+        'merix.workspace': JSON.stringify({ version: 3, layout: 'eight' }),
+    });
+    await open(page, '/chart/FPT', 8);
+    for (let slot = 0; slot < 8; slot++) {
+        const bar = cell(page, slot).locator('.range-bar');
+        await expect(bar).toBeVisible();
+        for (const end of ['start', 'end'] as const) {
+            const cut = await bar.evaluate((el, at) => {
+                el.scrollLeft = at === 'start' ? 0 : el.scrollWidth;
+                const b = el.getBoundingClientRect();
+                const s = el.querySelector('.range-scale')!.getBoundingClientRect();
+                return s.left < b.left - 0.5 || s.right > b.right + 0.5;
+            }, end);
+            expect(cut, `slot ${slot}, scrolled to the ${end}`).toBe(false);
+        }
+    }
+});
+
 test('the full legend date fits the narrow cells of an eight grid', async ({ page }) => {
     // Máy tính bảng dọc: lưới tám hai cột, khung giá mỗi ô vừa trên 360 px (`NARROW_PANE`), ô hẹp
     // nhất còn hiện ngày ở dòng đầu.

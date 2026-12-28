@@ -178,6 +178,30 @@ describe('ChartSettings', () => {
         expect(onChange).toHaveBeenCalledWith({ rightMargin: 20 });
     });
 
+    it('a refused right margin says why, linked to the field', () => {
+        const { tab } = open();
+        tab('settings.tab.scales');
+        const field = screen.getByRole('spinbutton', { name: t('settings.rightMargin') });
+        const reason = () => {
+            const id = field.getAttribute('aria-describedby');
+            return id === null ? null : document.getElementById(id)?.textContent;
+        };
+        enter(field, '2.5');
+        expect(reason()).toBe(t('input.errorInteger'));
+        enter(field, '60');
+        expect(reason()).toBe(t('input.errorMax', { max: '50' }));
+        enter(field, '20');
+        expect(reason()).toBeNull();
+    });
+
+    it('reset is off until something differs from the defaults', () => {
+        open();
+        const reset = screen.getByRole<HTMLButtonElement>('button', {
+            name: t('settings.resetChart'),
+        });
+        expect(reset.disabled).toBe(true);
+    });
+
     it('switches report the new value', () => {
         const { tab, onChange } = open();
         tab('settings.tab.scales');
@@ -191,7 +215,7 @@ describe('ChartSettings', () => {
     });
 
     it('reset, close and Escape', () => {
-        const { onReset, onClose, dialog } = open();
+        const { onReset, onClose, dialog } = open({ precision: 3 });
         fireEvent.click(screen.getByRole('button', { name: t('settings.resetChart') }));
         expect(onReset).toHaveBeenCalledTimes(1);
         fireEvent.keyDown(dialog, { key: 'Escape' });

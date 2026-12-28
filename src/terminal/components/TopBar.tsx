@@ -37,6 +37,7 @@ import {
     type TerminalWorkspace,
 } from '../workspace/storage';
 import { ChartTypeFields } from './ChartTypeFields';
+import { focusBack } from './dialogFocus';
 import { Icon, type IconName } from './icons';
 import { formatTimeframe, IntervalEntry } from './IntervalEntry';
 import { LazyMenu, LazyPanel, OnArrive } from './LazyPanel';
@@ -82,7 +83,20 @@ export function barAction(
     return { icon, label: tt(key) };
 }
 
-/** Các mục luôn nằm trong "Thêm". */
+/** Các việc luôn nằm trong "Thêm", một thứ tự cho menu máy tính và ngăn điện thoại. */
+export const MORE_ACTIONS = [
+    'commandPalette',
+    'screenshot',
+    'copyImage',
+    'shareLink',
+    'exportCsv',
+    'dataWindow',
+    'chartSettings',
+    'shortcuts',
+] as const satisfies readonly (keyof typeof ACTIONS)[];
+export type MoreAction = (typeof MORE_ACTIONS)[number];
+
+/** Các mục luôn nằm trong "Thêm" (trừ chia sẻ liên kết, đi qua `onShare`). */
 export interface BarTools {
     /** Phím đang gán cho bảng lệnh, ghi cạnh mục. */
     paletteKey: string;
@@ -124,8 +138,8 @@ export interface TopBarProps {
 export interface PopoverApi {
     openSearch(initial: string): void;
     openInterval(initial: string): void;
-    /** Ô tìm mã ở chế độ so sánh cho ô đang chọn (bảng lệnh). */
-    openCompare(): void;
+    /** Ô tìm mã ở chế độ so sánh cho ô đang chọn; đóng thì tiêu điểm về `from` nếu có. */
+    openCompare(from?: HTMLElement): void;
 }
 
 /** Các nút dùng cả trên thanh trên lẫn trong ngăn "Thêm" (`labelled`: kèm tên và giá trị). */
@@ -678,14 +692,16 @@ export function TopBar(props: TopBarProps): JSX.Element {
                 <Show when={folded().length > 0}>
                     <MenuSeparator />
                 </Show>
-                {tools && entry('commandPalette', () => tools.commandPalette(), tools.paletteKey)}
-                {tools && entry('screenshot', () => tools.screenshot())}
-                {tools && entry('copyImage', () => tools.copyImage())}
-                {props.onShare && entry('shareLink', (from) => props.onShare!(from))}
-                {tools && entry('exportCsv', () => tools.exportCsv())}
-                {tools && entry('dataWindow', () => tools.dataWindow())}
-                {tools && entry('chartSettings', () => tools.chartSettings())}
-                {tools && entry('shortcuts', () => tools.shortcuts())}
+                {MORE_ACTIONS.map((id) =>
+                    id === 'shareLink'
+                        ? props.onShare && entry(id, (from) => props.onShare!(from))
+                        : tools &&
+                          entry(
+                              id,
+                              () => tools[id](),
+                              id === 'commandPalette' ? tools.paletteKey : undefined,
+                          ),
+                )}
             </>
         );
     };
@@ -709,12 +725,13 @@ export function TopBar(props: TopBarProps): JSX.Element {
     const closePopover = (refocus: boolean) => {
         setOpen(null);
         // Chọn khung thường thì nút khung tuỳ chỉnh (có thể là chỗ đã mở) bị gỡ: về nút mở ô.
-        if (refocus) (opener?.isConnected ? opener : anchor)?.focus();
+        if (refocus) focusBack(opener, anchor);
     };
     const openPopover = (
         kind: 'search' | 'interval' | 'compare',
         initial = '',
         keyboard = false,
+        from?: HTMLElement,
     ) => {
         // Nút so sánh đã gập thì ô mở dưới "Thêm"; điện thoại không có cả hai: dưới nút mã.
         anchor =
@@ -732,7 +749,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
         const back = keyboard || kind === 'interval';
         // Đang đứng trong ô nổi sắp bị thay thì giữ chỗ trả tiêu điểm của lần mở trước.
         if (!popover?.contains(active))
-            opener = back && active && active !== document.body ? active : anchor;
+            opener = from ?? (back && active && active !== document.body ? active : anchor);
         const r = anchor.getBoundingClientRect();
         openWidth = window.innerWidth;
         const max = kind === 'interval' ? INTERVAL_WIDTH : POPOVER_WIDTH;
@@ -744,7 +761,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
     props.onPopoverApi?.({
         openSearch: (initial) => openPopover('search', initial, true),
         openInterval: (initial) => openPopover('interval', initial, true),
-        openCompare: () => openPopover('compare', '', true),
+        openCompare: (from) => openPopover('compare', '', true, from),
     });
     // Bàn phím ảo của điện thoại mở ra làm khung nhìn thấp đi (và có thể cuộn trang): lúc đang
     // gõ trong ô tìm thì bỏ qua lần đổi cỡ chỉ đổi chiều cao và lần cuộn của cả trang.

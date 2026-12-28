@@ -71,7 +71,7 @@ import { MeasureReadout } from './drawing/MeasureReadout';
 import { watchTextEdits } from './drawing/textEdits';
 import { Icon } from './icons';
 import { formatTimeframe } from './IntervalEntry';
-import { LazyPanel, LazyReplayController, OnArrive } from './LazyPanel';
+import { LazyPanel, OnArrive } from './LazyPanel';
 import type { ReplayAsk } from './replay/ReplayController';
 import { Legend } from './Legend';
 import { closeOnBack } from './MoreDrawer';
@@ -140,8 +140,8 @@ export interface ChartCellProps {
     onGoingTo?(open: boolean): void;
     /** Số lần trang xin phát lại (thanh trên, Alt+Shift+R); ô đang chọn mở lớp chọn nến. */
     replayAsks?: Accessor<number>;
-    /** Mở ô tìm mã ở chế độ so sánh cho ô đang chọn (menu chuột phải). */
-    onCompare?(): void;
+    /** Mở ô tìm mã ở chế độ so sánh cho ô đang chọn (menu chuột phải); đóng thì về `from`. */
+    onCompare?(from: HTMLElement): void;
     /** Mở hộp "Cài đặt biểu đồ" của trang. */
     onChartSettings?(): void;
     children?: JSX.Element;
@@ -157,6 +157,10 @@ const IndicatorSettings = lazy(() =>
 );
 // Hộp "Tới ngày" cũng vậy: tải lần đầu bấm nút lịch.
 const GoToDate = lazy(() => import('./GoToDate').then((m) => ({ default: m.GoToDate })));
+// Phát lại (trạng thái, lớp chọn nến, thanh phát lại) cũng vậy: tải lần đầu phát lại.
+const LazyReplayController = lazy(() =>
+    import('./replay/ReplayController').then((m) => ({ default: m.ReplayController })),
+);
 // Kiểu biến đổi nạp lần đầu chọn: `import()` ở đây chứ không ở `chartCell.ts`, để gói trang mã
 // không mang helper nạp chậm của Vite.
 const loadChartTypes = () => import('../data/chartTypes');
@@ -424,7 +428,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     };
     const chartMenus: ChartMenus = {
         goToDate: () => setGoingTo(true),
-        compare: props.onCompare,
+        compare: props.onCompare && (() => props.onCompare?.(host!)),
         openSettings: props.onChartSettings,
     };
     /** Menu trục giá; chọn mục cũng chọn ô này trước, như menu vùng vẽ. */

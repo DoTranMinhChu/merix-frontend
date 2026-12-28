@@ -29,7 +29,7 @@ export interface DataWindowProps {
     readonly indicators: readonly IndicatorInstance[];
 }
 
-const DASH = '–';
+const DASH = '—';
 const OHLC = ['open', 'high', 'low', 'close'] as const;
 const signed = (v: number, text: string) => (v > 0 ? `+${text}` : text);
 

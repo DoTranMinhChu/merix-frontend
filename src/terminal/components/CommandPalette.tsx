@@ -38,7 +38,7 @@ import { isDrawerMode, type LayoutMode } from '../workspace/layout-mode';
 import { SYMBOL_PATTERN, type TerminalWorkspace } from '../workspace/storage';
 import { loadChartTemplates } from '../workspace/templates';
 import { applyTemplate } from './ChartTemplateMenu';
-import { trapTab } from './dialogFocus';
+import { focusBack, trapTab } from './dialogFocus';
 import { Icon } from './icons';
 import { SearchPicker } from './SearchPicker';
 
@@ -57,7 +57,7 @@ export function CommandPalette(props: {
     const opener = document.activeElement as HTMLElement | null;
     const close = () => {
         props.onClose();
-        if (opener?.isConnected) opener.focus();
+        focusBack(opener);
     };
     const [query, setQuery] = createSignal('');
     const [found, setFound] = createSignal<{ query: string; hits: readonly SymbolHit[] }>({

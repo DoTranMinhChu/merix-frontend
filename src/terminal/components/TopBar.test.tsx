@@ -160,6 +160,29 @@ describe('TopBar', () => {
         chart.remove();
     });
 
+    it('compare asked from a chart menu returns focus to that chart, not the menu item', () => {
+        let api: PopoverApi | undefined;
+        render(() => (
+            <TopBar
+                ws={DEFAULT_WORKSPACE}
+                actions={fakeActions() as unknown as WorkspaceActions}
+                locale="vi"
+                root={document.createElement('div')}
+                onPopoverApi={(a) => (api = a)}
+            />
+        ));
+        const chart = document.body.appendChild(document.createElement('div'));
+        chart.tabIndex = 0;
+        const item = document.body.appendChild(document.createElement('button'));
+        item.focus();
+        // Menu chuột phải gỡ mục vừa chọn: tiêu điểm phải về khung biểu đồ của ô.
+        api!.openCompare(chart);
+        item.remove();
+        fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+        expect(document.activeElement).toBe(chart);
+        chart.remove();
+    });
+
     it('compare opens the search in compare mode; a pick adds, a refusal is said', () => {
         const actions = setup({
             slots: [

@@ -1673,7 +1673,7 @@ describe('Terminal view link', () => {
         copyLink();
         expect(
             await screen.findByText(
-                'Đã sao chép liên kết chỉ gồm biểu đồ đang chọn, vì cả bố cục quá dài',
+                'Đã sao chép liên kết chỉ gồm biểu đồ đang chọn, vì cả lưới biểu đồ quá dài',
             ),
         ).toBeTruthy();
     });

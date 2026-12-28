@@ -60,14 +60,12 @@ import type { ChartCell } from '../chartCell';
 import { ChartGrid } from './ChartGrid';
 import { DrawingRail } from './drawing/DrawingRail';
 import {
-    LazyChartSettings as ChartSettings,
-    LazyCommandPalette as CommandPalette,
     LazyIndicatorBrowser as IndicatorBrowser,
     LazyPanel,
-    LazyShortcutHelp as ShortcutHelp,
     LazySymbolInfo as SymbolInfo,
 } from './LazyPanel';
 import { MobileTabBar, type PhoneTab } from './MobileTabBar';
+import { focusBack } from './dialogFocus';
 import { closeOnBack, MoreDrawer } from './MoreDrawer';
 import { NoticeRegion } from './NoticeRegion';
 import { Sidebar } from './Sidebar';
@@ -76,6 +74,7 @@ import {
     barAction,
     FullscreenButton,
     LayoutMenu,
+    MORE_ACTIONS,
     SeriesTypeMenu,
     TemplatesControl,
     TopBar,
@@ -85,6 +84,17 @@ import {
 } from './TopBar';
 
 const LinkPrompt = lazy(() => import('./LinkPrompt').then((m) => ({ default: m.LinkPrompt })));
+// Hộp phím tắt (tải lần đầu bấm `?`), bảng lệnh (Ctrl/Cmd+K, cả danh sách lệnh nằm trong chunk)
+// và hộp "Cài đặt biểu đồ": mỗi thứ một chunk riêng, tải lần đầu mở.
+const ShortcutHelp = lazy(() =>
+    import('./ShortcutHelp').then((m) => ({ default: m.ShortcutHelp })),
+);
+const CommandPalette = lazy(() =>
+    import('./CommandPalette').then((m) => ({ default: m.CommandPaletteHost })),
+);
+const ChartSettings = lazy(() =>
+    import('./settings/ChartSettings').then((m) => ({ default: m.ChartSettingsHost })),
+);
 // Bảng dưới và cửa sổ dữ liệu cũng nạp chậm.
 const BottomPanel = lazy(() =>
     import('./panel/BottomPanel').then((m) => ({ default: m.BottomPanel })),
@@ -307,17 +317,14 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         });
     };
     onCleanup(() => cancelAnimationFrame(pending));
+    const activeHost = () => root()?.querySelector<HTMLElement>('.chart-cell.active .chart-host');
     let panelOpener: HTMLElement | null = null;
     const closePanel = () => {
         // Tiêu điểm đang ở ngoài bảng (đóng bằng phím từ biểu đồ) thì để yên.
         const inside = root()?.querySelector('.bottom-panel')?.contains(document.activeElement);
         actions.setPanel({ open: false });
         if (!inside) return;
-        const back =
-            panelOpener?.isConnected && panelOpener !== document.body
-                ? panelOpener
-                : root()?.querySelector<HTMLElement>('.chart-cell.active .chart-host');
-        back?.focus();
+        focusBack(panelOpener, activeHost());
     };
     /**
      * Chạy việc trên ô đang chọn bằng mã nạp chậm, báo thông báo nó trả về (hay `failed`). Ô và
@@ -417,11 +424,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         () => setSettingsDefaults(undefined),
     );
     /** Chỗ mở đã gỡ (bảng lệnh, ngăn "Thêm") thì về biểu đồ của ô đang chọn. */
-    const restoreFromSettings = () =>
-        (settingsOpener?.isConnected && settingsOpener !== document.body
-            ? settingsOpener
-            : root()?.querySelector<HTMLElement>('.chart-cell.active .chart-host')
-        )?.focus();
+    const restoreFromSettings = () => focusBack(settingsOpener, activeHost());
 
     // --- Bàn phím (`shortcuts/keyboard`).
     let popovers: PopoverApi | undefined;
@@ -664,7 +667,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         goToDateAsks={goToDateAsks}
                         onGoingTo={setGoingTo}
                         replayAsks={replayAsks}
-                        onCompare={() => popovers?.openCompare()}
+                        onCompare={(from) => popovers?.openCompare(from)}
                         onChartSettings={openChartSettings}
                     />
                     <Show when={mode() !== 'phone' && ws.panel.open}>
@@ -740,43 +743,24 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         notices={notices}
                         labelled
                     />
-                    {/* Cửa sổ dữ liệu và cài đặt tự đóng ngăn này. */}
-                    <ActionButton
-                        labelled
-                        {...barAction('dataWindow', tt)}
-                        onRun={chartActions.dataWindow}
-                    />
-                    <ActionButton
-                        labelled
-                        {...barAction('screenshot', tt)}
-                        onRun={fromDrawer(chartActions.screenshot)}
-                    />
-                    <ActionButton
-                        labelled
-                        {...barAction('copyImage', tt)}
-                        onRun={fromDrawer(chartActions.copyImage)}
-                    />
-                    <ActionButton
-                        labelled
-                        {...barAction('shareLink', tt)}
-                        // Nút của ngăn sắp bị gỡ: hộp chép tay trả tiêu điểm về thẻ "Thêm".
-                        onRun={fromDrawer(() => void share(moreTab()!))}
-                    />
-                    <ActionButton
-                        labelled
-                        {...barAction('exportCsv', tt)}
-                        onRun={fromDrawer(chartActions.exportCsv)}
-                    />
-                    <ActionButton
-                        labelled
-                        {...barAction('chartSettings', tt)}
-                        onRun={openChartSettings}
-                    />
-                    <ActionButton
-                        labelled
-                        {...barAction('commandPalette', tt)}
-                        onRun={fromDrawer(() => setCommandsOpen(true))}
-                    />
+                    {/* Như menu "Thêm" của máy tính, trừ bảng phím tắt (điện thoại không có phím). */}
+                    {MORE_ACTIONS.filter((id) => id !== 'shortcuts').map((id) => (
+                        <ActionButton
+                            labelled
+                            {...barAction(id, tt)}
+                            onRun={
+                                // Cửa sổ dữ liệu và cài đặt tự đóng ngăn này. Nút của ngăn sắp bị
+                                // gỡ: hộp chép liên kết tay trả tiêu điểm về thẻ "Thêm".
+                                id === 'dataWindow' || id === 'chartSettings'
+                                    ? tools[id]
+                                    : fromDrawer(
+                                          id === 'shareLink'
+                                              ? () => void share(moreTab()!)
+                                              : tools[id],
+                                      )
+                            }
+                        />
+                    ))}
                 </MoreDrawer>
                 <MoreDrawer
                     open={dataDrawer()}

@@ -14,6 +14,7 @@ import type { ChartCell } from '../../chartCell';
 import { dayOf } from '../../data/merixBars';
 import { formatDate } from '../../data/navigation';
 import { terminalT } from '../../i18n';
+import { focusBack } from '../dialogFocus';
 import { Icon } from '../icons';
 import '../../styles/replay.css';
 
@@ -53,7 +54,7 @@ export function ReplayPicker(props: ReplayPickerProps): JSX.Element {
     };
     const cancel = () => {
         props.onCancel();
-        if (opener?.isConnected) opener.focus();
+        focusBack(opener);
     };
     const at = (e: MouseEvent) => props.cell.indexAtX(e.clientX);
 

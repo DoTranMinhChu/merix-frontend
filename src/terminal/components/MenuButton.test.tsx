@@ -170,7 +170,7 @@ describe('MenuButton', () => {
         expect(parseFloat(menu.style.top)).toBe(window.innerHeight - 40 - 300 - 2);
     });
 
-    it('closes when the window resizes or the page scrolls', () => {
+    it('closes when the window resizes, focus back on the button, or the page scrolls', () => {
         render(() => (
             <MenuButton label="Khung" menu={() => item('a')}>
                 K
@@ -180,6 +180,8 @@ describe('MenuButton', () => {
         fireEvent.click(button);
         window.dispatchEvent(new Event('resize'));
         expect(screen.queryByRole('menu')).toBeNull();
+        // Mục có tiêu điểm vừa bị gỡ (như "Toàn màn hình"): tiêu điểm về nút, không rơi xuống body.
+        expect(document.activeElement).toBe(button);
         fireEvent.click(button);
         document.dispatchEvent(new Event('scroll'));
         expect(screen.queryByRole('menu')).toBeNull();

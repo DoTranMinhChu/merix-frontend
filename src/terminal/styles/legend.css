@@ -260,11 +260,15 @@
     flex: none;
 }
 
-/* Công tắc thang giá dính bên phải, như thanh dưới của TradingView. */
+/* Công tắc thang giá dính bên phải, như thanh dưới của TradingView. Ô hẹp hơn thanh (lưới tám):
+   mốc cuộn dưới nó, công tắc luôn thấy. */
 .range-scale {
+    position: sticky;
+    right: 0;
     margin-left: auto;
     padding-left: 4px;
     border-left: 1px solid var(--color-line);
+    background: var(--color-panel);
 }
 
 .range-preset,

@@ -139,14 +139,14 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
         document.addEventListener('pointerdown', onOutside);
         document.addEventListener(OPEN_EVENT, onOther);
         document.addEventListener('scroll', onScroll, true);
-        window.addEventListener('resize', close);
+        window.addEventListener('resize', pickClose);
         onCleanup(() => {
             openMenus.delete(own);
             document.removeEventListener('keydown', onEscape, true);
             document.removeEventListener('pointerdown', onOutside);
             document.removeEventListener(OPEN_EVENT, onOther);
             document.removeEventListener('scroll', onScroll, true);
-            window.removeEventListener('resize', close);
+            window.removeEventListener('resize', pickClose);
         });
     });
 
@@ -163,22 +163,7 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
         }
         // Ô nhập trong menu (tham số kiểu biểu đồ) giữ phím mũi tên, Home, End của nó.
         if ((event.target as Element).closest('input, select')) return;
-        const list = items();
-        if (list.length === 0) return;
-        const at = list.indexOf(document.activeElement as HTMLElement);
-        const next =
-            event.key === 'ArrowDown'
-                ? (at + 1) % list.length
-                : event.key === 'ArrowUp'
-                  ? (at - 1 + list.length) % list.length
-                  : event.key === 'Home'
-                    ? 0
-                    : event.key === 'End'
-                      ? list.length - 1
-                      : null;
-        if (next === null) return;
-        event.preventDefault();
-        list[next]!.focus();
+        menuArrowKey(event, items());
     };
 
     const toggle = (): void => {
@@ -225,6 +210,24 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
             )}
         </>
     );
+}
+
+/** Mũi tên lên/xuống (vòng quanh), Home, End đi giữa các mục của một menu. */
+export function menuArrowKey(event: KeyboardEvent, list: readonly HTMLElement[]): void {
+    const at = list.indexOf(document.activeElement as HTMLElement);
+    const next =
+        event.key === 'ArrowDown'
+            ? (at + 1) % list.length
+            : event.key === 'ArrowUp'
+              ? (at - 1 + list.length) % list.length
+              : event.key === 'Home'
+                ? 0
+                : event.key === 'End'
+                  ? list.length - 1
+                  : null;
+    if (next === null || list.length === 0) return;
+    event.preventDefault();
+    list[next]!.focus();
 }
 
 export function MenuSeparator(): JSX.Element {

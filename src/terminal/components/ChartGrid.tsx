@@ -42,7 +42,7 @@ export interface ChartGridProps {
     /** Số lần trang xin phát lại cho ô đang chọn (thanh trên, Alt+Shift+R). */
     replayAsks?: Accessor<number>;
     /** Menu chuột phải: so sánh ở ô đang chọn, và hộp cài đặt biểu đồ. */
-    onCompare?(): void;
+    onCompare?(from: HTMLElement): void;
     onChartSettings?(): void;
 }
 

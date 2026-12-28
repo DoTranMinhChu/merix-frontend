@@ -7,8 +7,8 @@
  */
 import { createEffect, onCleanup, onMount, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
+import { menuArrowKey, OPEN_EVENT } from './MenuButton';
 
-const OPEN_EVENT = 'merix:menu-open';
 /** Khoảng chừa với mép khung nhìn. */
 const MARGIN = 8;
 
@@ -66,21 +66,7 @@ export function MenuShell(props: {
         // Như menu của APG: Tab rời menu (đóng nó) thay vì đi qua từng mục; tiêu điểm về khung biểu
         // đồ rồi Tab của trình duyệt đi tiếp từ đó.
         if (event.key === 'Tab') return props.onClose(true);
-        const list = items();
-        const i = list.indexOf(document.activeElement as HTMLButtonElement);
-        const next =
-            event.key === 'ArrowDown'
-                ? (i + 1) % list.length
-                : event.key === 'ArrowUp'
-                  ? (i - 1 + list.length) % list.length
-                  : event.key === 'Home'
-                    ? 0
-                    : event.key === 'End'
-                      ? list.length - 1
-                      : null;
-        if (next === null || list.length === 0) return;
-        event.preventDefault();
-        list[next]!.focus();
+        menuArrowKey(event, items());
     };
 
     return (
