@@ -259,7 +259,9 @@ export function TopBar(props: TopBarProps): JSX.Element {
         anchor = kind === 'search' ? symbolButton! : intervalButton!;
         // Mở bằng bàn phím thì đóng trả tiêu điểm về chỗ cũ (ô biểu đồ); còn lại về nút mở.
         const active = document.activeElement as HTMLElement | null;
-        opener = kind === 'interval' && active && active !== document.body ? active : anchor;
+        // Đang đứng trong ô nổi sắp bị thay thì giữ chỗ trả tiêu điểm của lần mở trước.
+        if (!popover?.contains(active))
+            opener = kind === 'interval' && active && active !== document.body ? active : anchor;
         const r = anchor.getBoundingClientRect();
         openWidth = window.innerWidth;
         const max = kind === 'search' ? POPOVER_WIDTH : INTERVAL_WIDTH;
@@ -356,6 +358,8 @@ export function TopBar(props: TopBarProps): JSX.Element {
                         type="button"
                         class="active"
                         aria-pressed="true"
+                        aria-haspopup="dialog"
+                        onClick={() => openPopover('interval', slot().timeframe)}
                         aria-label={formatTimeframe(slot().timeframe, tt, t).name}
                         title={formatTimeframe(slot().timeframe, tt, t).name}
                     >

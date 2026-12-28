@@ -107,6 +107,34 @@ describe('TopBar', () => {
         expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('3');
     });
 
+    it('the custom timeframe button opens the box with the current interval', () => {
+        setup({ slots: [{ ...DEFAULT_WORKSPACE.slots[0]!, timeframe: '2W' }] });
+        fireEvent.click(screen.getByRole('button', { name: 'Nến 2 tuần' }));
+        expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('2W');
+    });
+
+    it.each(['Escape', 'Enter'])('reopening the box keeps the focus to return to (%s)', (key) => {
+        let api: { open(initial: string): void } | undefined;
+        render(() => (
+            <TopBar
+                ws={DEFAULT_WORKSPACE}
+                actions={fakeActions() as unknown as WorkspaceActions}
+                locale="vi"
+                root={document.createElement('div')}
+                onIntervalApi={(a) => (api = a)}
+            />
+        ));
+        const chart = document.body.appendChild(document.createElement('button'));
+        chart.focus();
+        api!.open('3');
+        expect(document.activeElement).toBe(screen.getByRole('textbox'));
+        api!.open('2');
+        fireEvent.keyDown(screen.getByRole('textbox'), { key });
+        expect(screen.queryByRole('textbox')).toBeNull();
+        expect(document.activeElement).toBe(chart);
+        chart.remove();
+    });
+
     it('arrow keys walk the timeframe buttons', () => {
         setup();
         const day = screen.getByRole('button', { name: 'Nến ngày' });

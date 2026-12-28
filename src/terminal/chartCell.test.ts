@@ -262,8 +262,8 @@ describe('mountChartCell', () => {
         ];
         const cell = mount({ timeframe: '3D' });
         await cell.setState({});
-        const at = cell.chart.barAt(cell.barIndexAt(sessionTime('2026-12-10')))!.time;
-        expect(at).toBeLessThanOrEqual(sessionTime('2026-12-10'));
+        // Đếm lùi từ 18/12 theo ba phiên: 16–18, 11–15, 08–10. Sự kiện 10/12 nằm trên nến 08/12.
+        const at = sessionTime('2026-12-08');
         await vi.waitFor(() =>
             expect(lastEvents(cell.chart).map((e) => e.time)).toEqual([
                 sessionTime('2026-11-02'),

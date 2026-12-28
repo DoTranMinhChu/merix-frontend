@@ -379,6 +379,26 @@ describe('createMerixDataSource', () => {
         expect(sessionsPerBar('2W')).toBe(10);
     });
 
+    it('nD paging keeps the newest groups aligned', async () => {
+        const days = (dates: string[]) => dates.map((d) => bar(`2026-${d}`, 47000));
+        const at = (dates: string[]) => dates.map((d) => sessionTime(`2026-${d}`));
+        const newer = ['07', '08', '09', '10', '11', '14', '15', '16', '17', '18'];
+        pages = [
+            page(days(newer.map((d) => `12-${d}`)), '2026-12-07'),
+            page(days(['11-30', '12-01', '12-02', '12-03', '12-04']), null),
+        ];
+        const source = createMerixDataSource(dailyHistory('FPT'), '3D');
+        const req = { instrumentId: 'FPT', timeframe: '3D', count: 2 };
+        const first = await source.loadHistory({ ...req, to: Infinity });
+        expect(first.map((b) => b.time)).toEqual(at(['12-11', '12-16']));
+        expect(calls).toHaveLength(1);
+
+        const next = await source.loadHistory({ ...req, to: first[0]!.time });
+        expect(calls).toHaveLength(2);
+        expect(next.map((b) => b.time)).toEqual(at(['12-03', '12-08']));
+        expect([...next, ...first].map((b) => b.volume)).toEqual([300, 300, 300, 300]);
+    });
+
     it('exhausted', async () => {
         pages.push(page([], null));
         const source = createMerixDataSource(dailyHistory('NEW'), '1M');

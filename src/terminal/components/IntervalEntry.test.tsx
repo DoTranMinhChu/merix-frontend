@@ -28,11 +28,14 @@ describe('IntervalEntry', () => {
     });
 
     it('an invalid interval reports and Enter does nothing', () => {
-        const { type, press, onChoose } = setup();
+        const { box, type, press, onChoose } = setup();
         type('0');
         expect(screen.getByRole('status').textContent).toContain('Không phải khung hợp lệ');
         press('Enter');
         expect(onChoose).not.toHaveBeenCalled();
+        expect(box.getAttribute('aria-invalid')).toBe('true');
+        type('3');
+        expect(box.hasAttribute('aria-invalid')).toBe(false);
     });
 
     it('Enter chooses the canonical interval', () => {

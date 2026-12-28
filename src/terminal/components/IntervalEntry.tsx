@@ -36,10 +36,11 @@ export function IntervalEntry(props: {
     const tt = terminalT(props.locale);
     const [text, setText] = createSignal(props.initial);
     const parsed = () => parseChartTimeframe(text());
+    const invalid = () => text().trim() !== '' && parsed() === null;
     const preview = () => {
         const tf = parsed();
         if (tf !== null) return formatTimeframe(tf, tt, core).name;
-        return text().trim() === '' ? '' : tt('nav.intervalInvalid');
+        return invalid() ? tt('nav.intervalInvalid') : '';
     };
     let input: HTMLInputElement | undefined;
     // Con trỏ ở cuối: số vừa gõ mở ô này được gõ tiếp (`1` rồi `2W`).
@@ -53,6 +54,7 @@ export function IntervalEntry(props: {
                 class="search-input"
                 aria-label={tt('nav.intervalEntry')}
                 autocomplete="off"
+                aria-invalid={invalid() ? 'true' : undefined}
                 value={text()}
                 onInput={(event) => setText(event.currentTarget.value)}
                 onKeyDown={(event) => {
