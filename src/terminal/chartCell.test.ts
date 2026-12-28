@@ -656,10 +656,14 @@ describe('mountChartCell', () => {
             margin: chart.rightMargin(),
             grid: chart.gridVisible(),
             crosshair: chart.crosshairStyle().color,
-            watermark: chart.watermarkVisible(),
+            gridColor: chart.gridStyle().color,
         };
         const setWatermark = vi.spyOn(chart, 'setWatermark');
         const setGridStyle = vi.spyOn(chart, 'setGridStyle');
+        // Thiếu là tắt tên mã mờ; thiếu màu lưới thì không đụng tới màu (lưới theo chủ đề).
+        cell.applySettings({});
+        expect(chart.watermarkVisible()).toBe(false);
+        expect(setGridStyle).not.toHaveBeenCalled();
         cell.applySettings({
             upColor: '#123456',
             borderVisible: !before.candle.borderVisible,
@@ -673,7 +677,7 @@ describe('mountChartCell', () => {
             gridVertical: false,
             gridColor: '#222222',
             crosshairColor: '#333333',
-            watermark: !before.watermark,
+            watermark: true,
             events: false,
         });
         expect(chart.candleStyle()).toMatchObject({
@@ -690,7 +694,7 @@ describe('mountChartCell', () => {
         expect(chart.gridVisible()).toEqual({ horizontal: false, vertical: false });
         expect(setGridStyle).toHaveBeenLastCalledWith({ color: '#222222' });
         expect(chart.crosshairStyle().color).toBe('#333333');
-        expect(chart.watermarkVisible()).toBe(!before.watermark);
+        expect(chart.watermarkVisible()).toBe(true);
         expect(setWatermark).toHaveBeenLastCalledWith({ symbol: 'FPT', timeframe: '1D' });
         expect(lastEvents(chart)).toEqual([]);
 
@@ -703,9 +707,13 @@ describe('mountChartCell', () => {
         expect(chart.indicatorValueLabels()).toBe(before.values);
         expect(chart.rightMargin()).toBe(before.margin);
         expect(chart.gridVisible()).toEqual(before.grid);
-        expect(setGridStyle.mock.calls.at(-1)![0].color).not.toBe('#222222');
+        // Màu đã đổi thì trả về đúng màu mặc định của ô; lần sau không đụng nữa.
+        expect(chart.gridStyle().color).toBe(before.gridColor);
+        expect(setGridStyle).toHaveBeenCalledTimes(2);
+        cell.applySettings({});
+        expect(setGridStyle).toHaveBeenCalledTimes(2);
         expect(chart.crosshairStyle().color).toBe(before.crosshair);
-        expect(chart.watermarkVisible()).toBe(before.watermark);
+        expect(chart.watermarkVisible()).toBe(false);
         expect(lastEvents(chart)).toHaveLength(1);
         // Đổi mã thì tên mờ theo mã mới.
         await cell.setState({ symbol: 'HPG' });
@@ -728,23 +736,71 @@ describe('mountChartCell', () => {
         cell.destroy();
     });
 
+    it('a range clicked while goTo pages history wins, and its view is the one published', async () => {
+        data.FPT = sessions('2015-01-01', '2026-12-18', 100_500).slice(-3000);
+        const cell = mount();
+        await cell.setState({});
+        const ranges: { from: number; to: number }[] = [];
+        cell.onVisibleRange((r) => ranges.push(r));
+        held = new Set(['FPT']);
+        const going = cell.goTo(sessionTime('2016-06-01'));
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+        const clicked = cell.setState({ range: '1M' });
+        held = new Set();
+        gates[0]!.release();
+        await Promise.all([going, clicked]);
+        const last = cell.chart.bars().at(-1)!.time;
+        const { to } = cell.chart.timeScale().visibleLogicalRange();
+        expect(cell.chart.barAt(Math.min(Math.floor(to), cell.chart.barCount() - 1))!.time).toBe(
+            last,
+        );
+        // Khung của lần "tới ngày" bị mốc thay không bao giờ được phát.
+        expect(ranges.length).toBeGreaterThan(0);
+        expect(ranges.every((r) => r.to === last)).toBe(true);
+        cell.destroy();
+    });
+
     it('a drag during load is kept and published', async () => {
+        // 700 phiên, mốc ALL: lượt đặt khung thứ hai chờ trang 2 (giữ lại) trong lúc người dùng kéo.
+        data.FPT = sessions('2024-03-01', '2026-12-18', 100_500).slice(-700);
+        held = new Set(['FPT']);
+        const cell = mount({ range: 'ALL' });
+        const ranges: { from: number; to: number }[] = [];
+        cell.onVisibleRange((r) => ranges.push(r));
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+        gates[0]!.release();
+        await vi.waitFor(() => expect(gates).toHaveLength(2));
+        await vi.waitFor(() => expect(cell.chart.barCount()).toBe(499));
+        const timeAt = (i: number) => cell.chart.barAt(i)!.time;
+        cell.chart.timeScale().setVisibleLogicalRange({ from: 300.5, to: 400.5 });
+        const dragged = { from: timeAt(301), to: timeAt(400) };
+        gates[1]!.release();
+        await cell.setState({});
+        expect(cell.chart.bars()).toHaveLength(700);
+        const { from, to } = cell.chart.timeScale().visibleLogicalRange();
+        expect({ from: timeAt(Math.ceil(from)), to: timeAt(Math.floor(to)) }).toEqual(dragged);
+        expect(ranges).toEqual([dragged]);
+        cell.destroy();
+    });
+
+    it('a click without a move during load does not stop the range framing', async () => {
+        data.FPT = sessions('2024-03-01', '2026-12-18', 100_500).slice(-700);
         held = new Set(['FPT']);
         const el = document.createElement('div');
-        const cell = mountChartCell(el, { state: state(), locale: 'vi' });
-        const preset = vi.spyOn(cell.chart, 'applyRangePreset');
+        const cell = mountChartCell(el, { state: state({ range: 'ALL' }), locale: 'vi' });
         const ranges: { from: number; to: number }[] = [];
         cell.onVisibleRange((r) => ranges.push(r));
         await vi.waitFor(() => expect(gates).toHaveLength(1));
         el.dispatchEvent(new Event('pointerdown'));
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
         gates[0]!.release();
+        await vi.waitFor(() => expect(gates).toHaveLength(2));
+        el.dispatchEvent(new Event('pointerdown'));
+        gates[1]!.release();
         await cell.setState({});
-        expect(preset).toHaveBeenCalledTimes(1);
-        expect(ranges).toHaveLength(1);
-        // Lần nạp sau không có thao tác thì đặt khung như thường và không phát.
-        await cell.setState({ symbol: 'HPG' });
-        expect(preset).toHaveBeenCalledTimes(3);
-        expect(ranges).toHaveLength(1);
+        expect(cell.chart.bars()).toHaveLength(700);
+        expect(cell.chart.timeScale().visibleLogicalRange().from).toBeLessThanOrEqual(0);
+        expect(ranges).toEqual([]);
         cell.destroy();
     });
 

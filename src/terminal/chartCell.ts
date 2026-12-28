@@ -99,8 +99,14 @@ const FIRST_FRAME = 'merix:first-chart-frame';
 const NO_RAW: MerixBar['raw'] = { open: null, high: null, low: null, close: null };
 /** Trang mã không truyền thang giá. */
 const DEFAULT_SCALE: SlotScale = { mode: 'linear', inverted: false, side: 'right' };
-/** Thao tác của người dùng trên ô; có trong lúc nạp thì lần nạp giữ khung người dùng kéo. */
-const GESTURES = ['pointerdown', 'wheel', 'touchstart', 'keydown'] as const;
+
+type TimeRange = { from: number; to: number };
+/** Các lần đổi khung trong lúc lượt đặt khung thứ hai chờ engine tải trang (theo thời gian nến). */
+interface Flight {
+    moves: number;
+    before: TimeRange | null;
+    last: TimeRange | null;
+}
 
 /** Huỷ khi đổi mã hay gỡ ô là việc của chính ô, không phải lỗi để báo. */
 const isAbort = (error: unknown) =>
@@ -172,10 +178,12 @@ export function mountChartCell(
         grid: chart.gridVisible(),
         gridColor: chart.gridStyle().color,
         crosshairColor: chart.crosshairStyle().color,
-        watermark: chart.watermarkVisible(),
     };
     // null tới lần `applySettings` đầu: trang mã không gọi, nên không có tên mã mờ như trước.
     let settings: ChartSettings | null = null;
+    // Màu lưới chỉ đặt khi người dùng chọn (hay trả về sau khi đã chọn): engine coi mọi lần đặt
+    // màu là "đã chọn", và thôi cho lưới theo chủ đề.
+    let gridColorSet = false;
     const showWatermark = () =>
         chart.setWatermark({ symbol: state.symbol, timeframe: state.timeframe });
     const applyScale = () => {
@@ -259,17 +267,6 @@ export function mountChartCell(
     const listening = new AbortController();
     el.addEventListener('pointerdown', retry, { signal: listening.signal });
     el.addEventListener('wheel', retry, { signal: listening.signal, passive: true });
-    // Pha capture: engine có thể chặn sự kiện của chính nó, mà lần nạp vẫn phải biết có người kéo.
-    let touched = false;
-    const touch = () => {
-        if (quiet) touched = true;
-    };
-    for (const type of GESTURES)
-        el.addEventListener(type, touch, {
-            signal: listening.signal,
-            passive: true,
-            capture: true,
-        });
     layer.set(state.indicators);
     loadEvents();
 
@@ -363,17 +360,32 @@ export function mountChartCell(
         await frame();
         if (mine !== ticket) return;
         chart.setDataSource(source, base, pageSize);
-        // Engine tự tải thêm trang tới khi phủ mốc; `ALL` thì tới hết lịch sử. Người dùng đã kéo
-        // hay phóng trong lúc nạp thì giữ khung của họ.
-        if (!touched) await frame();
+        // Engine tự tải thêm trang tới khi phủ mốc; `ALL` thì tới hết lịch sử. Trong lúc chờ, người
+        // dùng có thể kéo: engine chỉ đặt khung theo mốc ở cuối lượt, nên lần đổi khung cuối là của
+        // engine và lần ngay trước nó là chỗ người dùng kéo tới. Trả khung ấy lại.
+        // shortcut: người dùng kéo trúng đúng khung của mốc thì không nhận ra lần kéo; nâng cấp
+        // khi engine phân biệt khung do lệnh đặt với khung do người dùng kéo.
+        const watch: Flight = { moves: 0, before: null, last: null };
+        flight = watch;
+        try {
+            await frame();
+        } finally {
+            if (flight === watch) flight = null;
+        }
+        if (mine !== ticket || watch.moves < 2 || watch.before === null) return;
+        showTimeRange(watch.before);
+        dragged = true;
     }
+    let flight: Flight | null = null;
+    /** Lần nạp đang chạy đã trả lại khung người dùng kéo: phát khung ấy một lần khi xong. */
+    let dragged = false;
     // Khung mà lần tải đặt (nến đầu, rồi mốc đã lưu) là việc của ô, không phải người dùng kéo:
     // `onVisibleRange` im lặng tới khi lượt tải mới nhất xong, kẻo ô vừa gắn kéo cả nhóm theo mốc
-    // của nó. Người dùng kéo trong lúc ấy (sự kiện DOM trên ô) thì phát khung một lần khi xong.
+    // của nó. Người dùng kéo trong lúc ấy thì phát khung một lần khi xong.
     let quiet = false;
     const load = async (clear: boolean, keep: Keep | null = null) => {
         quiet = true;
-        touched = false;
+        dragged = false;
         const done = loadBars(clear, keep);
         const mine = ticket;
         try {
@@ -381,7 +393,7 @@ export function mountChartCell(
         } finally {
             if (mine === ticket) {
                 quiet = false;
-                if (touched) publishView();
+                if (dragged) publishView();
             }
         }
     };
@@ -404,11 +416,28 @@ export function mountChartCell(
         const range = visibleTimeRange();
         if (range) for (const cb of rangeListeners) cb(range);
     };
+    /** Đặt khung theo thời gian nến; mốc trước nến đầu thì lấy nến đầu. */
+    const showTimeRange = ({ from, to }: TimeRange) => {
+        if (chart.barCount() === 0) return;
+        // Phát mỗi khung hình khi ô khác kéo: tìm nhị phân, không chép cả mảng như `bars()`.
+        const at = (time: number) => Math.max(0, barIndexAt(time));
+        chart.timeScale().setVisibleLogicalRange({ from: at(from) - 0.5, to: at(to) + 0.5 });
+    };
     const offView = chart.timeScale().onChange((cause) => {
         // Nối trang cũ chỉ đánh số lại nến, đổi cỡ ô chỉ đổi bề rộng: cả hai không phải người dùng
         // chọn khoảng khác, và đổi cỡ phát mỗi khung hình.
-        if (cause === 'view' && !quiet && going === 0) publishView();
+        if (cause !== 'view') return;
+        if (flight) {
+            flight.before = flight.last;
+            flight.last = visibleTimeRange();
+            flight.moves++;
+        } else if (!quiet && going === 0) publishView();
     });
+    /** Lệnh đi tới chỗ khác trong lúc nạp thắng lần kéo trước đó: không trả khung kéo lại. */
+    const dropFlight = () => {
+        if (flight) flight.before = null;
+        flight = null;
+    };
     /** Bỏ lịch sử ngày đang dùng (ô khác cùng mã đã bỏ thì thôi) và tải lại từ trang đầu. */
     function reloadBars(keep = userView()): Promise<void> {
         forgetDailyHistory(history);
@@ -510,9 +539,12 @@ export function mountChartCell(
                 horizontal: next.gridHorizontal ?? d.grid.horizontal,
                 vertical: next.gridVertical ?? d.grid.vertical,
             });
-            chart.setGridStyle({ color: next.gridColor ?? d.gridColor });
+            if (next.gridColor !== undefined || gridColorSet)
+                chart.setGridStyle({ color: next.gridColor ?? d.gridColor });
+            gridColorSet = next.gridColor !== undefined;
             chart.setCrosshairStyle({ color: next.crosshairColor ?? d.crosshairColor });
-            chart.setWatermarkVisible(next.watermark ?? d.watermark);
+            // Tên mã mờ chỉ khi người dùng bật.
+            chart.setWatermarkVisible(next.watermark ?? false);
             showWatermark();
             showEvents();
         },
@@ -526,23 +558,24 @@ export function mountChartCell(
             } finally {
                 framing--;
                 going--;
-                if (!quiet && going === 0) publishView();
+                // Mốc được bấm trong lúc đi (lượt đặt khung còn chạy) thì khung của mốc được phát.
+                if (!quiet && framing === 0) publishView();
             }
         },
-        toLatest: () => chart.scrollToRealtime(),
-        toStart: () => chart.scrollToStart(),
+        toLatest() {
+            dropFlight();
+            chart.scrollToRealtime();
+        },
+        toStart() {
+            dropFlight();
+            return chart.scrollToStart();
+        },
         isReplaying: () => false,
         showLinkedCrosshair(time) {
             chart.setLinkedCrosshair(time);
         },
         barIndexAt,
-        // Phát mỗi khung hình khi ô khác kéo: tìm nhị phân, không chép cả mảng như `bars()`.
-        setVisibleTimeRange({ from, to }) {
-            if (chart.barCount() === 0) return;
-            // Nến cuối có `time <= mốc`; mốc trước nến đầu thì lấy nến đầu.
-            const at = (time: number) => Math.max(0, barIndexAt(time));
-            chart.timeScale().setVisibleLogicalRange({ from: at(from) - 0.5, to: at(to) + 0.5 });
-        },
+        setVisibleTimeRange: showTimeRange,
         destroy() {
             dead = true;
             ticket++;

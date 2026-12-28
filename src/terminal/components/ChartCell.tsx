@@ -182,6 +182,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         rects: {} as Record<string, Rect>,
         // Chiều cao cả ô: bảng thuộc tính và hộp cài đặt kẹp trong đó.
         height: 0,
+        // Đỉnh khung biểu đồ trong ô: nút bút và nút nổi "Về nến mới nhất" đặt theo nó.
+        top: 0,
     });
     const axisWidth = () => pane().width - pane().rect.x - pane().rect.width;
     // Đáy khối chú giải khung giá (lớp phủ đặt ở đỉnh ô): bảng thuộc tính hình vẽ đặt dưới nó.
@@ -232,7 +234,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     // Nút bút ở góc dưới trái của khung giá chính, như BI: tránh nến mới nhất (chỗ hay đặt điểm) và
     // trục giá; chừa 28px đáy khung cho hàng dấu sự kiện (P, C).
     const pencilStyle = (): JSX.CSSProperties => ({
-        top: `${(host?.offsetTop ?? 0) + pane().rect.y + pane().rect.height - PENCIL - 28}px`,
+        top: `${pane().top + pane().rect.y + pane().rect.height - PENCIL - 28}px`,
         left: `${pane().rect.x + 12}px`,
     });
     // Bảng nằm dưới khối chú giải khung giá, không che dòng chỉ báo, đáy ở `bottom` (toạ độ ô; mặc
@@ -415,9 +417,13 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 width: host!.clientWidth,
                 height: section!.clientHeight,
                 rects: Object.fromEntries(rects),
+                top,
             });
         };
         layout();
+        // Khung biểu đồ đổi cỡ hay dời chỗ trong ô (dải trên ô hiện, ẩn): đo lại cả đỉnh của nó.
+        const hostSize = new ResizeObserver(layout);
+        hostSize.observe(host!);
         // Lớp phủ ở đỉnh ô: đáy của nó là đáy khối chú giải khung giá, kể cả khi lùi xuống nhường
         // dải "đang vẽ" (border-box gồm `padding-top`).
         const legendSize = new ResizeObserver(() => setLegendBottom(overlay!.offsetHeight));
@@ -451,6 +457,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             // Lớp chỉ báo báo một lần sau khi kéo thanh chia xong (PF1): một lần ghi.
             c.layer.onHeights((heights) => props.actions.setIndicatorHeights(props.index, heights)),
             () => legendSize.disconnect(),
+            () => hostSize.disconnect(),
             c.onStatus((s) => {
                 setStatus(s);
                 refresh();
@@ -515,9 +522,12 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         });
     });
 
+    // Số lần bấm mốc: "tới ngày" xong mà có lần bấm mốc trong lúc đi thì mốc thắng, thanh vẫn sáng.
+    let rangeClicks = 0;
     const onRange = (range: RangeId) => {
         // Áp dụng thẳng (bấm lại mốc đang chọn vẫn đặt lại khung), rồi báo store; hiệu ứng trên
         // không áp dụng lần hai.
+        rangeClicks++;
         prev = { ...prev, range };
         setOffPreset(false);
         props.actions.setSlot(props.index, { range });
@@ -531,8 +541,9 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     });
     // Tới ngày: thanh mốc thôi sáng, thiếu lịch sử thì báo (ngày viết theo thứ tự ô ngày đọc).
     const goTo = async (time: number) => {
+        const clicks = rangeClicks;
         const result = await cell!.goTo(time);
-        setOffPreset(true);
+        if (rangeClicks === clicks) setOffPreset(true);
         const notice = shortfallNotice(result, props.locale);
         if (notice) props.notices?.push(notice.key, notice.params);
         return result;
@@ -758,12 +769,16 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     type="button"
                     class="chart-realtime"
                     style={{
-                        top: `${(host?.offsetTop ?? 0) + pane().rect.y + pane().rect.height - 26 - 28}px`,
+                        top: `${pane().top + pane().rect.y + pane().rect.height - 26 - 28}px`,
                         right: `${axisWidth() + 8}px`,
                     }}
                     title={tt('chart.goToRealtime')}
                     aria-label={tt('chart.goToRealtime')}
-                    onClick={() => cell?.toLatest()}
+                    onClick={() => {
+                        cell?.toLatest();
+                        // Nút biến mất ngay sau đó: tiêu điểm về biểu đồ, không rơi về `body`.
+                        host?.focus();
+                    }}
                 >
                     <Icon name="realtime" />
                 </button>

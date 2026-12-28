@@ -30,6 +30,12 @@ interface FakeCell {
     range(r: Range): void;
     /** Giả lớp chỉ báo báo tỉ lệ chiều cao sau một lần kéo thanh chia. */
     heights(h: Record<string, number>): void;
+    /** Giả engine báo nến đã về (trạng thái `ready`). */
+    ready(): void;
+    /** Giả engine báo khung rời hay về nến mới nhất. */
+    view(v: { atRealtime: boolean; autoScaled: boolean }): void;
+    goTo: ReturnType<typeof vi.fn>;
+    toLatest: ReturnType<typeof vi.fn>;
 }
 const cells: FakeCell[] = [];
 
@@ -37,9 +43,24 @@ vi.mock('../chartCell', () => ({
     mountChartCell: () => {
         const crosshair = new Set<(t: number | null, i: number | null) => void>();
         const ranges = new Set<(r: Range) => void>();
-        const statuses = new Set<(s: { kind: 'loading' }) => void>();
+        const statuses = new Set<(s: object) => void>();
         const heights = new Set<(h: Record<string, number>) => void>();
+        const views = new Set<(v: { atRealtime: boolean; autoScaled: boolean }) => void>();
         const cell: FakeCell = {
+            ready: () =>
+                statuses.forEach((cb) =>
+                    cb({
+                        kind: 'ready',
+                        first: '2026-01-02',
+                        last: '2026-12-18',
+                        unit: 'VND',
+                        symbol: 'FPT',
+                        priceBasis: null,
+                    }),
+                ),
+            view: (v) => views.forEach((cb) => cb(v)),
+            goTo: vi.fn(async () => ({ reached: true, earliest: 0 })),
+            toLatest: vi.fn(),
             readout: vi.fn(() => ({ bar: null, prevClose: null, indicators: [] })),
             bars: [],
             status: () => statuses.forEach((cb) => cb({ kind: 'loading' })),
@@ -73,8 +94,10 @@ vi.mock('../chartCell', () => ({
             onStatus: on(statuses),
             onCrosshair: on(crosshair),
             onVisibleRange: on(ranges),
-            onView: () => () => {},
+            onView: on(views),
             applySettings() {},
+            goTo: cell.goTo,
+            toLatest: cell.toLatest,
             destroy: vi.fn(),
         };
     },
@@ -238,6 +261,54 @@ describe('ChartGrid sync', () => {
             )!,
         );
         expect(pressed(1)).toEqual(['1N']);
+    });
+
+    it('go to date clears the preset, unless a range is clicked while it goes', async () => {
+        grid();
+        const pressed = () =>
+            [
+                ...document.querySelectorAll('[data-slot="1"] .range-preset[aria-pressed="true"]'),
+            ].map((b) => b.textContent);
+        const slot = document.querySelector<HTMLElement>('[data-slot="1"]')!;
+        const go = async (date: string) => {
+            fireEvent.click(within(slot).getByRole('button', { name: 'Tới ngày' }));
+            const dialog = await within(slot).findByRole('dialog', { name: 'Tới ngày' });
+            fireEvent.input(within(dialog).getByRole('textbox'), { target: { value: date } });
+            fireEvent.submit(dialog);
+        };
+        await go('01/06/2026');
+        await vi.waitFor(() => expect(within(slot).queryByRole('dialog')).toBeNull());
+        expect(pressed()).toEqual([]);
+        expect(cells[1]!.goTo).toHaveBeenCalledTimes(1);
+
+        // Bấm mốc trong lúc đang đi: mốc thắng.
+        let arrive!: (r: { reached: boolean; earliest: number }) => void;
+        cells[1]!.goTo.mockImplementationOnce(() => new Promise((resolve) => (arrive = resolve)));
+        await go('01/03/2026');
+        await vi.waitFor(() => expect(cells[1]!.goTo).toHaveBeenCalledTimes(2));
+        fireEvent.click(within(slot).getByText('1N'));
+        arrive({ reached: true, earliest: 0 });
+        await vi.waitFor(() => expect(within(slot).queryByRole('dialog')).toBeNull());
+        expect(pressed()).toEqual(['1N']);
+    });
+
+    it('the latest-bar button shows away from the newest bar and hands focus back to the chart', () => {
+        const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700);
+        grid();
+        const slot = document.querySelector<HTMLElement>('[data-slot="1"]')!;
+        const button = () => within(slot).queryByRole('button', { name: 'Về nến mới nhất' });
+        // Engine thật đặt `tabindex` cho khung của nó.
+        slot.querySelector<HTMLElement>('.chart-host')!.tabIndex = 0;
+        cells[1]!.ready();
+        expect(button()).toBeNull();
+        cells[1]!.view({ atRealtime: false, autoScaled: true });
+        button()!.focus();
+        fireEvent.click(button()!);
+        expect(cells[1]!.toLatest).toHaveBeenCalledTimes(1);
+        cells[1]!.view({ atRealtime: true, autoScaled: true });
+        expect(button()).toBeNull();
+        expect(document.activeElement).toBe(slot.querySelector('.chart-host'));
+        width.mockRestore();
     });
 
     it('legend hide, show and pane moves write the instance', () => {
