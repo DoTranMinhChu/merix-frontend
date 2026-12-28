@@ -256,7 +256,7 @@ describe('ContextMenu', () => {
             });
             store.register(0, a.cell, a.binding);
             return (
-                <ContextMenu
+                <Menu
                     store={store}
                     slot={0}
                     cell={a.cell}

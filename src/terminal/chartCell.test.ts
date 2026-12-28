@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Bar, Drawing, IChart, ILineSeries } from '@merix/chart';
 import { sessionTime } from '@merix/market';
 import type { ChartBarDto, ChartEventDto } from '@core/api/types';
@@ -1194,6 +1194,9 @@ describe('mountChartCell', () => {
 });
 
 describe('compare', () => {
+    // Chunk so sánh nạp lần đầu ô có mã so sánh: nạp sẵn, kẻo ca đầu tiên quá hạn 1 giây của
+    // `vi.waitFor` khi cả bộ chạy song song.
+    beforeAll(() => import('./data/compare'));
     const callsFor = (symbol: string) =>
         barCalls().filter(
             ([url]) => new URL(String(url), 'http://x').searchParams.get('symbol') === symbol,
