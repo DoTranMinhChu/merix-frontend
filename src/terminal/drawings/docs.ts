@@ -44,9 +44,12 @@ export interface DrawingDocs {
     /** Ô `from` báo hình mới; ghi và đưa tới các ô khác cùng mã. */
     publish(symbol: string, drawings: readonly Drawing[], from: DocSink): void;
     /** Đưa một thông báo vào vùng thông báo của trang (ô hình vẽ báo lỗi của chính nó). */
-    notify(n: DocNotice): void;
+    notify(n: DocNotice, params?: NoticeParams): void;
     dispose(): void;
 }
+
+/** Tham số của thông báo: `drawing.replaced` nêu mã, vì nó có thể đến khi mã ấy không còn trên màn hình. */
+export type NoticeParams = { readonly symbol: string };
 
 /** Hình ở dạng được ghi: bỏ `symbols`, vì tài liệu đã thuộc về một mã. */
 export function storedForm(drawings: readonly Drawing[]): Drawing[] {
@@ -133,7 +136,7 @@ function parse(symbol: string, raw: string | null): Source {
 export function createDrawingDocs(deps: {
     storage: Storage | null;
     fetchAdjustments: typeof FetchAdjustments;
-    notify: (n: DocNotice) => void;
+    notify: (n: DocNotice, params?: NoticeParams) => void;
     now?: () => Date;
     target?: Window;
 }): DrawingDocs {
@@ -152,11 +155,18 @@ export function createDrawingDocs(deps: {
         }
     }
 
+    /** Tab khác đã lưu đè: báo kèm mã, vì mục có thể của một mã không còn trên màn hình. */
+    const replaced = (entry: Entry) => notify('drawing.replaced', { symbol: entry.symbol });
+
     /**
      * Đọc lại khoá của một mục có hình chưa ghi được (bộ nhớ mới hơn khoá). Trả null khi bản trong
-     * bộ nhớ vẫn là bản đúng: khoá không đọc được, hay khoá y như lần tab này đọc hay ghi sau cùng.
-     * Khoá đã đổi (tab khác ghi) thì bản đã lưu của tab kia thắng: giữ bộ nhớ thì lần ghi được kế
-     * tiếp sẽ âm thầm đè lên nó. Hình chưa ghi được của tab này mất, kèm thông báo.
+     * bộ nhớ (có thể vừa gộp) là bản đúng; khi ấy người gọi đưa nó tới các ô.
+     *
+     * - Khoá không đọc được, hay y như lần tab này đọc hay ghi được sau cùng: giữ bộ nhớ.
+     * - Khoá trước đây chưa đọc được lần nào: nội dung của nó có thể là bản có sẵn từ đầu, không phải
+     *   tab khác vừa ghi. Gộp theo id (bản của tab này thắng khi trùng id) rồi ghi, không báo gì.
+     * - Khoá đã đổi so với lần đọc hay ghi sau cùng: tab khác đã lưu, bản ấy thắng (giữ bộ nhớ thì
+     *   lần ghi được kế tiếp âm thầm đè lên nó). Hình chưa ghi được của tab này mất, kèm thông báo.
      */
     function changedSince(entry: Entry): Source | null {
         let raw: string | null;
@@ -166,14 +176,25 @@ export function createDrawingDocs(deps: {
             return null;
         }
         if (raw === entry.raw) return null;
-        if (entry.unread && raw === null) {
-            // Khoá trước đây không đọc được, nay đọc được và trống: không ai ghi gì, ghi bộ nhớ vào.
-            entry.unread = false;
-            entry.raw = null;
-            write(entry);
-            return null;
+        if (entry.unread) {
+            const stored = parse(entry.symbol, raw);
+            // shortcut: bản đã lưu theo basis khác bộ nhớ thì không gộp được nếu không tính lại,
+            // nên bản đã lưu thắng như khi tab khác ghi; nâng cấp nếu gặp ca này thật.
+            if (stored.priceBasis === undefined || stored.priceBasis === entry.basis) {
+                const mine = new Set(entry.drawings.map((d) => d.id));
+                entry.drawings = [
+                    ...stored.drawings.filter((d) => !mine.has(d.id)),
+                    ...entry.drawings,
+                ];
+                entry.sig = JSON.stringify(entry.drawings);
+                entry.backup = stored.backup ?? entry.backup;
+                entry.unread = false;
+                entry.raw = raw;
+                write(entry);
+                return null;
+            }
         }
-        notify('drawing.replaced');
+        replaced(entry);
         return { ...parse(entry.symbol, raw), raw };
     }
 
@@ -300,7 +321,7 @@ export function createDrawingDocs(deps: {
         const entry = entries.get(key.slice(KEY_PREFIX.length));
         if (!entry) return;
         // Tab khác vừa ghi: bản đã lưu của nó thắng, kể cả hình chưa ghi được của tab này.
-        if (entry.unsaved !== null) notify('drawing.replaced');
+        if (entry.unsaved !== null) replaced(entry);
         reread(entry, { ...parse(entry.symbol, newValue), raw: newValue });
     }
 
@@ -311,6 +332,8 @@ export function createDrawingDocs(deps: {
             if (entry.unsaved !== null) {
                 const source = changedSince(entry);
                 if (source) reread(entry, source);
+                // Bản gộp phải tới các ô; ô đã có bản y hệt thì `deliver` không áp lại.
+                else if (entry.state === 'ready') deliver(entry);
                 continue;
             }
             const source = readStored(entry.symbol);

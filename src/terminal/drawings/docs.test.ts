@@ -386,7 +386,7 @@ describe('createDrawingDocs', () => {
         storage.setItem(KEY, doc('T1', [line('d-1'), line('d-3')]));
         window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
         expect(lastApplied(a)).toEqual([line('d-1'), line('d-3')]);
-        expect(notify).toHaveBeenCalledWith('drawing.replaced');
+        expect(notify).toHaveBeenCalledWith('drawing.replaced', { symbol: 'FPT' });
         // Lần ghi kế tiếp đi từ bản của tab kia, không đè nó bằng bản cũ trong bộ nhớ.
         docs.publish('FPT', [line('d-1'), line('d-3'), line('d-4')], a);
         expect(stored().drawings.map((d) => d.id)).toEqual(['d-1', 'd-3', 'd-4']);
@@ -406,14 +406,49 @@ describe('createDrawingDocs', () => {
         await flush();
         expect(states(b).at(-1)).toBe('failed');
 
-        // Bộ nhớ đọc được trở lại, và khoá có bản do nơi khác lưu: bản ấy thắng.
+        // Bộ nhớ đọc được trở lại, và khoá có bản có sẵn từ trước (cùng basis): gộp theo id, bản của
+        // tab này thắng khi trùng id, ghi lại, không báo "bị thay thế".
         getItem.mockRestore();
-        storage.setItem(KEY, doc('T2', [line('d-9')]));
+        storage.setItem(KEY, doc('T1', [line('d-9'), line('d-1', 50)]));
         const c = sink();
         docs.attach('FPT', 'T2', c);
         await flush();
-        expect(lastApplied(c)?.map((d) => d.id)).toEqual(['d-9']);
-        expect(notify).toHaveBeenCalledWith('drawing.replaced');
+        expect(lastApplied(c)).toEqual([line('d-9', 95), line('d-1', 95)]);
+        expect(stored().drawings).toEqual([line('d-9', 95), line('d-1', 95)]);
+        expect(notify).not.toHaveBeenCalledWith('drawing.replaced', expect.anything());
+    });
+
+    it('a key that could not be read and now holds a copy on another basis yields to it', async () => {
+        setup();
+        const getItem = vi.spyOn(storage, 'getItem').mockImplementation(() => {
+            throw new DOMException('denied', 'SecurityError');
+        });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        docs.publish('FPT', [line('d-1')], a);
+        getItem.mockRestore();
+        storage.setItem(KEY, doc('T0', [line('d-9')]));
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+        await flush();
+        expect(lastApplied(a)?.map((d) => d.id)).toEqual(['d-9']);
+        expect(notify).toHaveBeenCalledWith('drawing.replaced', { symbol: 'FPT' });
+    });
+
+    it("another tab's write over unsaved drawings says so, naming the symbol", () => {
+        setup({ [KEY]: doc('T1', [line('d-1')]) });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        const fire = () =>
+            window.dispatchEvent(
+                new StorageEvent('storage', { key: KEY, newValue: doc('T1', [line('d-5')]) }),
+            );
+        // Đã lưu được: bản tab kia thắng như thường, không cần báo.
+        fire();
+        expect(notify).not.toHaveBeenCalledWith('drawing.replaced', expect.anything());
+        docs.publish('FPT', [line('d-2', 100, { text: 'x'.repeat(1_000_001) })], a);
+        fire();
+        expect(lastApplied(a)).toEqual([line('d-5')]);
+        expect(notify).toHaveBeenCalledWith('drawing.replaced', { symbol: 'FPT' });
     });
 
     it('a key that could not be read and is empty once readable takes what this tab drew', () => {
@@ -427,7 +462,23 @@ describe('createDrawingDocs', () => {
         getItem.mockRestore();
         window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
         expect(stored().drawings.map((d) => d.id)).toEqual(['d-1']);
-        expect(notify).not.toHaveBeenCalledWith('drawing.replaced');
+        expect(notify).not.toHaveBeenCalledWith('drawing.replaced', expect.anything());
+    });
+
+    it('a key that could not be read and holds content once readable is merged on a bfcache restore', () => {
+        setup();
+        const getItem = vi.spyOn(storage, 'getItem').mockImplementation(() => {
+            throw new DOMException('denied', 'SecurityError');
+        });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        docs.publish('FPT', [line('d-1')], a);
+        getItem.mockRestore();
+        storage.setItem(KEY, doc('T1', [line('d-9')]));
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+        expect(lastApplied(a)).toEqual([line('d-9'), line('d-1')]);
+        expect(stored().drawings).toEqual([line('d-9'), line('d-1')]);
+        expect(notify).not.toHaveBeenCalledWith('drawing.replaced', expect.anything());
     });
 
     it('a bfcache restore whose read throws keeps what is shown', () => {

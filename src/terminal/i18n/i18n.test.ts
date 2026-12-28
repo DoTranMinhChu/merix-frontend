@@ -62,8 +62,11 @@ describe('catalog terminal', () => {
         expect(terminalT('en')('drawing.tooLarge')).toBe(
             "Drawings could not be saved: this symbol's drawings exceed 1 MB",
         );
-        expect(terminalT('vi')('drawing.replaced')).toBe(
-            'Tab khác đã lưu hình vẽ của mã này: hình chưa lưu được ở tab này đã bị thay',
+        expect(terminalT('vi')('drawing.replaced', { symbol: 'FPT' })).toBe(
+            'Tab khác đã lưu hình vẽ của FPT: hình chưa lưu được ở tab này đã bị thay thế',
+        );
+        expect(terminalT('en')('drawing.replaced', { symbol: 'FPT' })).toBe(
+            'Another tab saved the drawings for FPT: the ones this tab could not save were replaced',
         );
     });
 

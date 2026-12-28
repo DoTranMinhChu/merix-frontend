@@ -437,7 +437,7 @@ export const en: Record<TerminalKey, string> = {
     'style.hexInvalid': 'A colour is #RGB or #RRGGBB, for example #60A5FA',
     'drawing.tooLarge': "Drawings could not be saved: this symbol's drawings exceed 1 MB",
     'drawing.replaced':
-        "Another tab saved this symbol's drawings: the ones this tab could not save were replaced",
+        'Another tab saved the drawings for {symbol}: the ones this tab could not save were replaced',
     'drawing.textNotSaved': 'The note text was not saved: the drawing is locked or reloading',
     'phone.erasing': 'Erasing: tap a drawing to delete it',
     'phone.stopErasing': 'Stop erasing',
