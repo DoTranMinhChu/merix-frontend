@@ -50,6 +50,8 @@ function packSlot(slot: ChartSlot, lean: boolean) {
         sc: changed(slot.scale, DEFAULT_SLOT.scale),
         i: changed(indicators, byPosition(DEFAULT_SLOT.indicators)),
         cm: slot.compare.length > 0 ? slot.compare.map((each) => each.symbol) : undefined,
+        // Thang trả lại khi gỡ mã so sánh cuối; liên kết cũ không có trường này thì về tuyến tính.
+        sb: slot.scaleBeforeCompare ?? undefined,
     };
 }
 
@@ -110,6 +112,7 @@ function unpackSlot(raw: unknown, mine: ChartSlot): ChartSlot | null {
             scale: raw.sc,
             indicators: raw.i,
             compare: Array.isArray(raw.cm) ? raw.cm.map((symbol) => ({ symbol })) : [],
+            scaleBeforeCompare: raw.sb,
         },
         DEFAULT_SLOT,
         WORKSPACE_VERSION,

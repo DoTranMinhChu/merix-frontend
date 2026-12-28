@@ -1800,6 +1800,48 @@ describe('replay', () => {
         cell.destroy();
     });
 
+    it('comparison points after the replay cursor are empty', async () => {
+        data.FPT = wave(sessions('2026-01-01', '2026-12-18', 100_500));
+        // Giá mã so sánh đổi mỗi phiên: giá sau con trỏ khác mọi giá trước nó.
+        data.HPG = sessions('2026-01-01', '2026-12-18', 20_000).map((b, i) => ({
+            ...b,
+            close: 20_000 + i * 10,
+        }));
+        const cell = mount({ chartType: 'renko', compare: [{ symbol: 'HPG' }] });
+        await cell.setState({});
+        await vi.waitFor(() => expect(linesOf(cell.chart)).toHaveLength(1));
+        const { line } = linesOf(cell.chart)[0]!;
+        await vi.waitFor(() =>
+            expect(lastPoints(line).at(-1)?.index).toBe(cell.chart.barCount() - 1),
+        );
+        const real = dailyHistory('FPT').bars();
+        const hpg = data.HPG.map((b) => ({ time: sessionTime(b.date), close: b.close / 1000 }));
+        /** Giá của HPG ở phiên cuối không sau `time`. */
+        const hpgAt = (time: number) => hpg.findLast((b) => b.time <= time)!.close;
+        // Phiên giữa lịch sử, Renko bước theo phiên thật.
+        const i = Math.floor(real.length / 2);
+
+        cell.startReplay(i);
+        const cursor = real[i]!.time;
+        const drawn = cell.chart.barCount();
+        await vi.waitFor(() => expect(lastPoints(line).at(-1)?.index).toBe(drawn - 1));
+        // Mỗi điểm nằm trên một viên đã vẽ, và viên ấy không sau phiên ở con trỏ (viên thứ hai trở
+        // đi của cùng một phiên có thời gian cộng thêm từng mili giây).
+        for (const point of lastPoints(line))
+            expect(cell.chart.barAt(point.index)!.time).toBeLessThan(real[i + 1]!.time);
+        const readings = [...Array(drawn).keys()].map((at) => cell.readout(at).compare[0]!.close);
+        expect(readings.every((close) => close !== null && close <= hpgAt(cursor))).toBe(true);
+        // Chỉ số sau con trỏ kẹp về viên cuối đã vẽ: không đọc được giá sau phiên ở con trỏ.
+        expect(cell.readout(drawn + 50).compare[0]!.close).toBe(readings.at(-1));
+
+        cell.stopReplay();
+        await vi.waitFor(() =>
+            expect(lastPoints(line).at(-1)?.index).toBe(cell.chart.barCount() - 1),
+        );
+        expect(cell.readout(null).compare[0]!.close).toBeGreaterThan(hpgAt(cursor));
+        cell.destroy();
+    });
+
     it('a chart type change while a reload waits runs one load, on fresh bars', async () => {
         const cell = mount();
         await cell.setState({});

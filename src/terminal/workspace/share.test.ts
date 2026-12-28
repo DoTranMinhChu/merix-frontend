@@ -138,6 +138,37 @@ describe('view links', () => {
             indicators: [],
         });
     });
+
+    it('carries the scale to go back to after the last comparison', () => {
+        const ws = withSlots((slot) => ({
+            ...slot,
+            compare: [{ symbol: 'VNINDEX' }],
+            scale: { ...slot.scale, mode: 'percentage' },
+            scaleBeforeCompare: 'logarithmic',
+        }));
+        const out = decodeView(encodeView(ws, null).link, DEFAULT_WORKSPACE)!;
+        expect(out.ws.slots[2]).toMatchObject({
+            scale: { mode: 'percentage' },
+            scaleBeforeCompare: 'logarithmic',
+        });
+        // Liên kết cũ không có trường này vẫn mở được: gỡ mã cuối thì về tuyến tính như trước.
+        const old = decodeView(
+            hash({ ...good, s: [{ y: 'HPG', sc: { mode: 'percentage' }, cm: ['FPT'] }] }),
+            DEFAULT_WORKSPACE,
+        )!;
+        expect(old.ws.slots[0]).toMatchObject({
+            scale: { mode: 'percentage' },
+            scaleBeforeCompare: null,
+        });
+        // Giá trị lạ, hay không còn mã so sánh nào, thì không có thang để trả lại.
+        const odd = (sb: unknown, cm: string[]) =>
+            decodeView(
+                hash({ ...good, s: [{ y: 'HPG', sc: { mode: 'percentage' }, cm, sb }] }),
+                DEFAULT_WORKSPACE,
+            )!.ws.slots[0]!.scaleBeforeCompare;
+        expect(odd('magic', ['FPT'])).toBeNull();
+        expect(odd('logarithmic', [])).toBeNull();
+    });
 });
 
 describe('view links and the recipient sync flags', () => {
