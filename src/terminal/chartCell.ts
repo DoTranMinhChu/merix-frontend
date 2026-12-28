@@ -68,6 +68,8 @@ export interface ChartCell {
     onStatus(cb: (s: CellStatus) => void): () => void;
     onCrosshair(cb: (time: number | null, index: number | null) => void): () => void;
     onVisibleRange(cb: (range: { from: number; to: number }) => void): () => void;
+    /** Thời gian hai nến mép đang hiện; `null` khi chưa có nến. */
+    visibleTimeRange(): { from: number; to: number } | null;
     showLinkedCrosshair(time: number | null): void;
     setVisibleTimeRange(range: { from: number; to: number }): void;
     destroy(): void;
@@ -345,6 +347,16 @@ export function mountChartCell(
         return loading;
     }
 
+    /** Phát mỗi khung hình khi kéo: đọc hai nến mép, không chép cả mảng. */
+    function visibleTimeRange(): { from: number; to: number } | null {
+        const count = chart.barCount();
+        if (count === 0) return null;
+        const { from, to } = chart.timeScale().visibleLogicalRange();
+        const at = (i: number) => chart.barAt(Math.min(Math.max(i, 0), count - 1))!.time;
+        // Nến có tâm nằm trong khung: mép trái làm tròn lên, mép phải làm tròn xuống.
+        return { from: at(Math.ceil(from)), to: at(Math.floor(to)) };
+    }
+
     return {
         chart,
         layer,
@@ -387,19 +399,14 @@ export function mountChartCell(
         onCrosshair(cb) {
             return chart.subscribeCrosshairMove((p) => cb(p?.time ?? null, p?.index ?? null));
         },
+        visibleTimeRange,
         onVisibleRange(cb) {
-            const scale = chart.timeScale();
-            const off = scale.onChange((cause) => {
+            const off = chart.timeScale().onChange((cause) => {
                 // Nối trang cũ chỉ đánh số lại nến, đổi cỡ ô chỉ đổi bề rộng: cả hai không phải
                 // người dùng chọn khoảng khác, và đổi cỡ phát mỗi khung hình.
                 if (cause !== 'view' || quiet) return;
-                // Phát mỗi khung hình khi kéo: đọc hai nến mép, không chép cả mảng.
-                const count = chart.barCount();
-                if (count === 0) return;
-                const { from, to } = scale.visibleLogicalRange();
-                const at = (i: number) => chart.barAt(Math.min(Math.max(i, 0), count - 1))!.time;
-                // Nến có tâm nằm trong khung: mép trái làm tròn lên, mép phải làm tròn xuống.
-                cb({ from: at(Math.ceil(from)), to: at(Math.floor(to)) });
+                const range = visibleTimeRange();
+                if (range) cb(range);
             });
             return () => void off();
         },

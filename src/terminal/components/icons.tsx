@@ -71,6 +71,13 @@ const PATHS = {
         </>
     ),
     plus: () => <path d="M8 3v10M3 8h10" />,
+    template: () => (
+        <>
+            <rect x="2" y="2" width="12" height="12" rx="1" />
+            <path d="M2 6h12M6 6v8" />
+        </>
+    ),
+    share: () => <path d="M8 10V2M5 4.5L8 1.5l3 3M4 7H3v7h10V7h-1" />,
     more: () => <path d="M3.5 8h.5M7.75 8h.5M12 8h.5" />,
     close: () => <path d="M4 4l8 8M12 4l-8 8" />,
     chevronLeft: () => <path d="M10 3.5L5.5 8l4.5 4.5" />,

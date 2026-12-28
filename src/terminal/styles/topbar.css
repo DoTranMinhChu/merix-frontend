@@ -253,3 +253,53 @@
 .layout-glyph-eight > span {
     border-width: 1px;
 }
+
+/* Ô tên mẫu biểu đồ đứng tại chỗ nút, trên một hàng. */
+.top-bar .top-bar-name {
+    flex: none;
+    flex-wrap: nowrap;
+    align-items: center;
+    margin: 0;
+}
+
+.top-bar .top-bar-name input {
+    width: 160px;
+}
+
+.menu-empty {
+    margin: 0;
+    padding: 6px 14px;
+    color: var(--color-muted);
+}
+
+/* Hộp chép liên kết bằng tay. */
+.link-prompt {
+    position: fixed;
+    z-index: 60;
+    top: 20dvh;
+    left: 50%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(420px, calc(100vw - 16px));
+    padding: 12px;
+    transform: translateX(-50%);
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+    color: var(--color-ink);
+}
+
+.link-prompt p {
+    margin: 0;
+}
+
+.link-prompt input {
+    padding: 4px 6px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: 4px;
+    color: var(--color-ink);
+    font: inherit;
+}

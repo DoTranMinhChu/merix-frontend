@@ -23,6 +23,7 @@ import { SERIES_TYPES } from '../assetChart';
 import { symbolName } from '../data/symbols';
 import { terminalT } from '../i18n';
 import type { DrawingStore } from '../state/drawing';
+import type { NoticeStore } from '../state/notices';
 import type { WorkspaceActions } from '../state/workspace';
 import {
     SLOTS_PER_LAYOUT,
@@ -30,6 +31,7 @@ import {
     UI_SCALES,
     type TerminalWorkspace,
 } from '../workspace/storage';
+import { ChartTemplateMenu } from './ChartTemplateMenu';
 import { Icon } from './icons';
 import { formatTimeframe, IntervalEntry } from './IntervalEntry';
 import { LayoutPicker } from './LayoutPicker';
@@ -51,6 +53,10 @@ export interface TopBarProps {
     onIndicators?(opener: HTMLButtonElement): void;
     /** Nhận cách mở ô nhập khung từ ngoài (gõ số trên biểu đồ). */
     onIntervalApi?(api: { open(initial: string): void }): void;
+    /** Mẫu biểu đồ; không có thì không có nút. */
+    templates?: { storage: Storage | null; notices: Pick<NoticeStore, 'push'> };
+    /** Sao chép liên kết tới biểu đồ đang xem; không có thì không có nút. */
+    onShare?(opener: HTMLButtonElement): void;
 }
 
 /** Các nút dùng cả trên thanh trên lẫn trong ngăn "Thêm" (`labelled`: kèm tên và giá trị). */
@@ -418,6 +424,17 @@ export function TopBar(props: TopBarProps): JSX.Element {
                     )}
                 </Show>
 
+                <Show when={props.templates}>
+                    {(templates) => (
+                        <ChartTemplateMenu
+                            ws={props.ws}
+                            actions={props.actions}
+                            locale={props.locale}
+                            {...templates()}
+                        />
+                    )}
+                </Show>
+
                 <Show when={props.drawing}>
                     {(drawing) => (
                         <>
@@ -484,6 +501,19 @@ export function TopBar(props: TopBarProps): JSX.Element {
                 </MenuButton>
 
                 <UiScaleMenu ws={props.ws} actions={props.actions} locale={props.locale} />
+                <Show when={props.onShare}>
+                    {(share) => (
+                        <button
+                            type="button"
+                            class="tb-button"
+                            title={tt('toolbar.shareLink')}
+                            aria-label={tt('toolbar.shareLink')}
+                            onClick={(e) => share()(e.currentTarget)}
+                        >
+                            <Icon name="share" size={18} />
+                        </button>
+                    )}
+                </Show>
                 <FullscreenButton root={props.root} locale={props.locale} />
             </Show>
 

@@ -13,9 +13,10 @@ import type { WorkspaceActions } from '../state/workspace';
 import type { LayoutMode } from '../workspace/layout-mode';
 import type { ChartLink } from '../workspace/link';
 import { SLOTS_PER_LAYOUT, visibleSlots, type TerminalWorkspace } from '../workspace/storage';
-import { ChartCell, type PhoneDrawing } from './ChartCell';
+import { ChartCell, type CellViews, type PhoneDrawing } from './ChartCell';
 
 export interface ChartGridProps {
+    views?: CellViews;
     ws: TerminalWorkspace;
     actions: WorkspaceActions;
     link: ChartLink;
@@ -59,6 +60,7 @@ export function ChartGrid(props: ChartGridProps): JSX.Element {
                         notices={props.notices}
                         phone={props.phone}
                         settings={props.settings}
+                        views={props.views}
                     />
                 )}
             </For>

@@ -68,7 +68,16 @@ export interface PhoneDrawing {
     stopErasing(): void;
 }
 
+/** Khoảng thời gian của các ô, cho liên kết chia sẻ (đọc khi sao chép, đặt khi mở). */
+export interface CellViews {
+    /** Khoảng phải đặt cho ô này sau lượt nạp đầu; chỉ trả một lần. */
+    take(index: number): { from: number; to: number } | undefined;
+    /** Trả hàm gỡ đăng ký. */
+    register(index: number, read: () => { from: number; to: number } | null): () => void;
+}
+
 export interface ChartCellProps {
+    views?: CellViews;
     index: number;
     slot: ChartSlot;
     active: boolean;
@@ -312,6 +321,22 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
               )
             : undefined;
         setMounted(c);
+
+        const offView = props.views?.register(props.index, () => c.visibleTimeRange());
+        let gone = false;
+        onCleanup(() => {
+            gone = true;
+            offView?.();
+        });
+        const shared = props.views?.take(props.index);
+        const sharedSymbol = prev.symbol;
+        // `setState({})` không đổi gì, chỉ xong khi lượt nạp đầu (kể cả đặt khung theo mốc) xong.
+        // TODO(task 3 merge): goTo(from) khi from cũ hơn dữ liệu
+        if (shared)
+            void c.setState({}).then(() => {
+                // Ô đã gỡ hay đã đổi mã (hoàn tác) trong lúc chờ thì thôi.
+                if (!gone && props.slot.symbol === sharedSymbol) c.setVisibleTimeRange(shared);
+            });
 
         // Pha capture của ô, trước engine (lắng nghe trên khung biểu đồ): công cụ sang ô này trước
         // lần bấm, và tẩy xoá hình dưới con trỏ mà engine không bắt đầu kéo nó.

@@ -1,0 +1,158 @@
+/**
+ * Liên kết chia sẻ `#view=1.<base64url(JSON)>`: bố cục, ô đang chọn, các ô đang hiện và khoảng thời
+ * gian; không có hình vẽ. Viết lại quanh `IndicatorInstance` theo ý của broker_intelligence
+ * `workspace/share.ts` (`750b1eb`). Ô được đọc lại bằng chính `readSlot` của kho, nên không có bộ
+ * kiểm thứ hai để lệch.
+ */
+import { newInstance, type IndicatorInstance } from '../indicators/instance';
+import {
+    DEFAULT_WORKSPACE,
+    LAYOUTS,
+    readSlot,
+    SLOT_COUNT,
+    SLOTS_PER_LAYOUT,
+    SYMBOL_PATTERN,
+    WORKSPACE_VERSION,
+    type ChartSlot,
+    type LayoutId,
+    type TerminalWorkspace,
+} from './storage';
+
+export const MAX_VIEW_LINK = 8000;
+const PREFIX = '#view=1.';
+
+export interface ViewRange {
+    readonly from: number;
+    readonly to: number;
+}
+
+/** Mọi ô mặc định giống nhau ngoài mã. */
+const DEFAULT_SLOT = DEFAULT_WORKSPACE.slots[0]!;
+
+/** Id trong liên kết là `${defId}:${vị trí}`: ngắn, và so được với mặc định. */
+const byPosition = (list: readonly IndicatorInstance[]) =>
+    list.map((each, at) => ({ ...each, id: `${each.defId}:${at}` }));
+
+/** `value` nếu khác mặc định, không thì `undefined` (JSON.stringify bỏ trường). */
+const changed = <T>(value: T, fallback: T): T | undefined =>
+    JSON.stringify(value) === JSON.stringify(fallback) ? undefined : value;
+
+function packSlot(slot: ChartSlot, lean: boolean) {
+    let indicators: IndicatorInstance[] = byPosition(slot.indicators);
+    if (lean) indicators = indicators.map(({ plots: _p, levels: _l, fills: _f, ...rest }) => rest);
+    return {
+        y: slot.symbol,
+        t: changed(slot.timeframe, DEFAULT_SLOT.timeframe),
+        k: changed(slot.seriesType, DEFAULT_SLOT.seriesType),
+        c: changed(slot.chartType, DEFAULT_SLOT.chartType),
+        p: changed(slot.chartTypeParams, DEFAULT_SLOT.chartTypeParams),
+        g: changed(slot.realPrices, DEFAULT_SLOT.realPrices),
+        sc: changed(slot.scale, DEFAULT_SLOT.scale),
+        i: changed(indicators, byPosition(DEFAULT_SLOT.indicators)),
+        cm: slot.compare.length > 0 ? slot.compare.map((each) => each.symbol) : undefined,
+    };
+}
+
+function toBase64Url(text: string): string {
+    const bytes = new TextEncoder().encode(text);
+    return btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+}
+
+/** Ném khi không phải base64url của một chuỗi UTF-8. */
+function fromBase64Url(text: string): string {
+    const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+
+export function encodeView(
+    ws: TerminalWorkspace,
+    range: ViewRange | null,
+): { link: string; trimmed: boolean } {
+    const build = (layout: LayoutId, active: number, slots: readonly ChartSlot[], lean: boolean) =>
+        PREFIX +
+        toBase64Url(
+            JSON.stringify({
+                l: layout,
+                a: active,
+                s: slots.map((slot) => packSlot(slot, lean)),
+                r: range ? [range.from, range.to] : undefined,
+            }),
+        );
+    const shown = ws.slots.slice(0, SLOTS_PER_LAYOUT[ws.layout]);
+    let link = build(ws.layout, ws.activeSlot, shown, false);
+    if (link.length <= MAX_VIEW_LINK) return { link, trimmed: false };
+    link = build(ws.layout, ws.activeSlot, shown, true);
+    if (link.length > MAX_VIEW_LINK) link = build('single', 0, [ws.slots[ws.activeSlot]!], true);
+    return { link, trimmed: true };
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+    typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Ô của liên kết; `null` khi không phải ô (thiếu mã hợp lệ). Trường hỏng khác về mặc định. */
+function unpackSlot(raw: unknown, mine: ChartSlot): ChartSlot | null {
+    if (!isObject(raw) || typeof raw.y !== 'string') return null;
+    if (!SYMBOL_PATTERN.test(raw.y.trim().toUpperCase())) return null;
+    const slot = readSlot(
+        {
+            symbol: raw.y,
+            timeframe: raw.t,
+            seriesType: raw.k,
+            range: mine.range,
+            chartType: raw.c,
+            chartTypeParams: raw.p,
+            realPrices: raw.g,
+            scale: raw.sc,
+            indicators: raw.i,
+            compare: Array.isArray(raw.cm) ? raw.cm.map((symbol) => ({ symbol })) : [],
+        },
+        DEFAULT_SLOT,
+        WORKSPACE_VERSION,
+    );
+    return {
+        ...slot,
+        // Bản riêng và id mới cho từng ô: `reconcile` của store gắn phần tử mảng theo tham chiếu.
+        indicators: slot.indicators.map((each) => ({
+            ...structuredClone(each),
+            id: newInstance(each.defId).id,
+        })),
+    };
+}
+
+/** `null` khi liên kết sai ở bất cứ đâu ngoài các trường bên trong một ô. */
+export function decodeView(
+    hash: string,
+    base: TerminalWorkspace,
+): { ws: TerminalWorkspace; range: ViewRange | null } | null {
+    if (!hash.startsWith(PREFIX)) return null;
+    let doc: unknown;
+    try {
+        doc = JSON.parse(fromBase64Url(hash.slice(PREFIX.length)));
+    } catch {
+        return null;
+    }
+    if (!isObject(doc)) return null;
+    const { l, a, s, r } = doc;
+    const layout = LAYOUTS.find((each) => each === l);
+    if (layout === undefined || !Array.isArray(s) || s.length < 1 || s.length > SLOT_COUNT)
+        return null;
+    if (typeof a !== 'number' || !Number.isInteger(a) || a < 0 || a >= SLOTS_PER_LAYOUT[layout])
+        return null;
+    let range: ViewRange | null = null;
+    if (r !== undefined) {
+        const [from, to] = Array.isArray(r) ? (r as unknown[]) : [];
+        if (typeof from !== 'number' || typeof to !== 'number' || !(from <= to)) return null;
+        range = { from, to };
+    }
+    const slots = [...base.slots];
+    for (const [i, raw] of s.entries()) {
+        const slot = unpackSlot(raw, slots[i]!);
+        if (slot === null) return null;
+        slots[i] = slot;
+    }
+    return { ws: { ...base, layout, activeSlot: a, maximizedSlot: null, slots }, range };
+}

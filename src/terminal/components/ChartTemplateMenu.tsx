@@ -1,0 +1,191 @@
+/**
+ * Nút "Mẫu biểu đồ" của thanh trên: áp mẫu cho ô đang chọn, lưu ô đang chọn thành mẫu, xoá có hoàn
+ * tác. Ô tên và hàng mẫu dựng như `drawing/TemplateMenu.tsx`.
+ */
+import { createSignal, createUniqueId, For, Show, type JSX } from 'solid-js';
+import { unwrap } from 'solid-js/store';
+import type { Locale } from '@core/i18n';
+import { terminalT } from '../i18n';
+import type { NoticeStore } from '../state/notices';
+import type { WorkspaceActions } from '../state/workspace';
+import { nameError, type NameError } from '../workspace/names';
+import { applySync, type TerminalWorkspace } from '../workspace/storage';
+import {
+    applyChartTemplate,
+    deleteChartTemplate,
+    loadChartTemplates,
+    restoreChartTemplate,
+    saveChartTemplate,
+    type ChartTemplate,
+} from '../workspace/templates';
+import { Icon } from './icons';
+import { MenuButton, MenuSeparator } from './MenuButton';
+
+export function ChartTemplateMenu(props: {
+    ws: TerminalWorkspace;
+    actions: WorkspaceActions;
+    locale: Locale;
+    storage: Storage | null;
+    notices: Pick<NoticeStore, 'push'>;
+}): JSX.Element {
+    const tt = terminalT(props.locale);
+    const [naming, setNaming] = createSignal(false);
+    const [error, setError] = createSignal<NameError | null>(null);
+    const errorId = createUniqueId();
+    let button: HTMLButtonElement | undefined;
+    const stopNaming = () => {
+        setNaming(false);
+        setError(null);
+        button?.focus();
+    };
+
+    const apply = (template: ChartTemplate) => {
+        const ws = unwrap(props.ws);
+        const index = ws.activeSlot;
+        // Khung đi qua `applySync`: đang đồng bộ khung thì các ô khác đổi theo, như bấm nút khung.
+        const next = applySync(ws, index, { timeframe: template.timeframe });
+        props.actions.replaceWorkspace({
+            ...next,
+            slots: next.slots.map((slot, i) =>
+                i === index ? applyChartTemplate(slot, template) : slot,
+            ),
+        });
+        props.notices.push('template.applied', { name: template.name });
+    };
+    const remove = (template: ChartTemplate, at: number) => {
+        const left = deleteChartTemplate(template.id, props.storage);
+        if (left.some((each) => each.id === template.id))
+            return void props.notices.push('indicators.notSaved');
+        props.notices.push(
+            'template.deleted',
+            { name: template.name },
+            {
+                labelKey: 'toast.undo',
+                run: () => {
+                    const all = restoreChartTemplate(template, at, props.storage);
+                    if (!all.some((each) => each.id === template.id))
+                        props.notices.push('indicators.notSaved');
+                },
+            },
+        );
+    };
+    const save = (name: string) => {
+        // Không kiểm "trùng": lưu trùng tên là thay mẫu cũ.
+        const invalid = nameError(name, []);
+        if (invalid !== null) return setError(invalid);
+        const slot = unwrap(props.ws).slots[props.ws.activeSlot]!;
+        const result = saveChartTemplate(name, slot, props.storage);
+        if (result === 'full') props.notices.push('template.full');
+        if (result === 'failed') props.notices.push('indicators.notSaved');
+        stopNaming();
+    };
+
+    return (
+        <Show
+            when={naming()}
+            fallback={
+                <MenuButton
+                    label={tt('template.menu')}
+                    class="tb-button"
+                    ref={(el) => (button = el)}
+                    menu={(close) => {
+                        // Đọc mỗi lần mở: tab khác có thể vừa lưu.
+                        const templates = loadChartTemplates(props.storage);
+                        return (
+                            <>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    class="flyout-item"
+                                    onClick={() => {
+                                        close();
+                                        setNaming(true);
+                                    }}
+                                >
+                                    {tt('template.save')}
+                                </button>
+                                <MenuSeparator />
+                                <Show when={templates.length === 0}>
+                                    <p class="menu-empty">{tt('template.empty')}</p>
+                                </Show>
+                                <For each={templates}>
+                                    {(template, at) => (
+                                        <div class="template-row">
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                class="flyout-item"
+                                                onClick={() => {
+                                                    close();
+                                                    apply(template);
+                                                }}
+                                            >
+                                                {template.name}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                class="props-icon"
+                                                title={tt('template.delete', {
+                                                    name: template.name,
+                                                })}
+                                                aria-label={tt('template.delete', {
+                                                    name: template.name,
+                                                })}
+                                                onClick={() => {
+                                                    close();
+                                                    remove(template, at());
+                                                }}
+                                            >
+                                                <Icon name="close" />
+                                            </button>
+                                        </div>
+                                    )}
+                                </For>
+                            </>
+                        );
+                    }}
+                >
+                    <Icon name="template" size={18} />
+                </MenuButton>
+            }
+        >
+            <form
+                class="name-field top-bar-name"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    save((e.currentTarget.elements.namedItem('name') as HTMLInputElement).value);
+                }}
+            >
+                <input
+                    ref={(el) => queueMicrotask(() => el.focus())}
+                    name="name"
+                    aria-label={tt('template.name')}
+                    placeholder={tt('template.name')}
+                    aria-invalid={error() !== null}
+                    aria-describedby={error() === null ? undefined : errorId}
+                    onKeyDown={(e) => {
+                        if (e.key !== 'Escape') return;
+                        e.preventDefault();
+                        stopNaming();
+                    }}
+                />
+                <span class="name-actions">
+                    <button type="submit" class="name-button">
+                        {tt('template.confirm')}
+                    </button>
+                    <button type="button" class="name-button" onClick={stopNaming}>
+                        {tt('names.cancel')}
+                    </button>
+                </span>
+                <Show when={error()}>
+                    {(err) => (
+                        <span id={errorId} class="name-error" role="alert">
+                            {tt(`names.${err()}`)}
+                        </span>
+                    )}
+                </Show>
+            </form>
+        </Show>
+    );
+}

@@ -13,7 +13,8 @@
  * trên hay Alt+I; trên điện thoại Alt+I mở ngăn của thẻ "Chỉ báo".
  */
 import { createEffect, createSignal, lazy, on, onCleanup, Show, type JSX } from 'solid-js';
-import type { Locale } from '@core/i18n';
+import { unwrap } from 'solid-js/store';
+import { localePath, type Locale } from '@core/i18n';
 import { fetchAdjustments } from '../data/merixBars';
 import { createDrawingDocs } from '../drawings/docs';
 import { drawingCommandFor, isIndicatorShortcut } from '../drawings/keys';
@@ -28,8 +29,10 @@ import { createQuoteStore } from '../state/watchlists';
 import { createWorkspaceStore } from '../state/workspace';
 import { currentLayoutMode, watchLayoutMode } from '../workspace/layout-mode';
 import { ChartLink } from '../workspace/link';
+import { decodeView, encodeView, type ViewRange } from '../workspace/share';
 import { LAST_SYMBOL_KEY, openSymbol, readWorkspace, WORKSPACE_KEY } from '../workspace/storage';
 import { browserStorage } from '../workspace/watchlists';
+import type { CellViews } from './ChartCell';
 import { ChartGrid } from './ChartGrid';
 import { DrawingRail } from './drawing/DrawingRail';
 import { LazyIndicatorBrowser as IndicatorBrowser, LazyPanel } from './LazyPanel';
@@ -40,6 +43,7 @@ import { Sidebar } from './Sidebar';
 import { SymbolInfo } from './SymbolInfo';
 import { FullscreenButton, LayoutMenu, SeriesTypeMenu, TopBar, UiScaleMenu } from './TopBar';
 
+const LinkPrompt = lazy(() => import('./LinkPrompt').then((m) => ({ default: m.LinkPrompt })));
 // Bảng công cụ của điện thoại luôn nạp chậm: chunk riêng, tải lần đầu bấm nút bút.
 const DrawingPalette = lazy(() =>
     import('./drawing/DrawingPalette').then((m) => ({ default: m.DrawingPalette })),
@@ -68,6 +72,56 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     }
     const link = new ChartLink();
     const notices = createNotices();
+    // Liên kết chia sẻ: đọc hash một lần, trước khi ô nào được gắn.
+    let sharedRange: ViewRange | null = null;
+    if (location.hash.startsWith('#view=')) {
+        const decoded = decodeView(location.hash, unwrap(ws));
+        history.replaceState(history.state, '', location.pathname + location.search);
+        if (decoded === null) notices.push('share.invalid');
+        else {
+            // Hoàn tác về đúng bố cục đã lưu, không phải bản đã mang mã trên URL của liên kết.
+            const saved = readWorkspace(raw);
+            actions.replaceWorkspace(decoded.ws);
+            sharedRange = decoded.range;
+            notices.push('share.opened', undefined, {
+                labelKey: 'toast.undo',
+                run: () => actions.replaceWorkspace(saved),
+            });
+        }
+    }
+    // Khoảng thời gian của từng ô đang gắn, và khoảng của liên kết cho ô đang chọn (một lần).
+    const ranges = new Map<number, () => ViewRange | null>();
+    const views: CellViews = {
+        take: (index) => {
+            if (sharedRange === null || index !== ws.activeSlot) return undefined;
+            const range = sharedRange;
+            sharedRange = null;
+            return range;
+        },
+        register: (index, read) => {
+            ranges.set(index, read);
+            return () => {
+                if (ranges.get(index) === read) ranges.delete(index);
+            };
+        },
+    };
+    // Liên kết phải chép tay (clipboard bị từ chối), và nút đã mở để trả tiêu điểm.
+    const [linkPrompt, setLinkPrompt] = createSignal<{ url: string; opener: HTMLElement }>();
+    const closePrompt = () => {
+        linkPrompt()?.opener.focus();
+        setLinkPrompt(undefined);
+    };
+    const share = async (opener: HTMLElement) => {
+        const range = ranges.get(ws.activeSlot)?.() ?? null;
+        const { link, trimmed } = encodeView(unwrap(ws), range);
+        const url = location.origin + localePath(props.locale, '/chart/' + active()) + link;
+        try {
+            await navigator.clipboard.writeText(url);
+            notices.push(trimmed ? 'toolbar.linkTrimmed' : 'toolbar.linkCopied');
+        } catch {
+            setLinkPrompt({ url, opener });
+        }
+    };
     // Một bộ tài liệu hình vẽ cho cả trang: mọi ô cùng mã dùng chung một tài liệu.
     const docs = createDrawingDocs({ storage, fetchAdjustments, notify: notices.push });
     onCleanup(() => docs.dispose());
@@ -229,7 +283,16 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         phone={mode() === 'phone'}
                         drawing={drawing}
                         onIndicators={openBrowser}
+                        templates={{ storage, notices }}
+                        onShare={share}
                     />
+                )}
+            </Show>
+            <Show when={linkPrompt()}>
+                {(prompt) => (
+                    <LazyPanel onFail={closePrompt} notices={notices}>
+                        <LinkPrompt url={prompt().url} t={tt} onClose={closePrompt} />
+                    </LazyPanel>
                 )}
             </Show>
             <Show when={browser()}>
@@ -263,6 +326,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     notices={notices}
                     phone={mode() === 'phone' ? phoneDrawing : undefined}
                     settings={settings}
+                    views={views}
                 />
                 <Sidebar
                     ws={ws}

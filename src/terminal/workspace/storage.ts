@@ -294,7 +294,8 @@ function readCompare(raw: unknown): CompareEntry[] {
     return out;
 }
 
-function readSlot(raw: unknown, fallback: ChartSlot, version: ReadableVersion): ChartSlot {
+/** Cũng là bộ đọc ô của mẫu biểu đồ và liên kết chia sẻ. */
+export function readSlot(raw: unknown, fallback: ChartSlot, version: ReadableVersion): ChartSlot {
     const s = isObject(raw) ? raw : {};
     const stored = version === 1 ? s.quick : s.indicators;
     const scale = isObject(s.scale) ? s.scale : {};

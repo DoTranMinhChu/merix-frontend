@@ -8,6 +8,7 @@ import type { FakeDrawings } from '../drawings/fakeDrawings';
 import { LAYOUT_QUERIES } from '../workspace/layout-mode';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
 import { ChartLink } from '../workspace/link';
+import { encodeView } from '../workspace/share';
 import { createWorkspaceStore } from '../state/workspace';
 import { ChartGrid } from './ChartGrid';
 import { Terminal } from './Terminal';
@@ -15,6 +16,7 @@ import { Terminal } from './Terminal';
 interface FakeCell {
     symbol: string;
     setState: ReturnType<typeof vi.fn>;
+    setVisibleTimeRange: ReturnType<typeof vi.fn>;
     destroy: ReturnType<typeof vi.fn>;
     status(s: CellStatus): void;
     drawings: FakeDrawings;
@@ -51,6 +53,7 @@ vi.mock('../chartCell', async () => {
             const cell: FakeCell = {
                 symbol: opts.state.symbol,
                 setState: vi.fn(async () => {}),
+                setVisibleTimeRange: vi.fn(),
                 destroy: vi.fn(),
                 status: (s) => listeners.forEach((cb) => cb(s)),
                 drawings,
@@ -97,7 +100,8 @@ vi.mock('../chartCell', async () => {
                 onCrosshair: off,
                 onVisibleRange: off,
                 showLinkedCrosshair() {},
-                setVisibleTimeRange() {},
+                setVisibleTimeRange: cell.setVisibleTimeRange,
+                visibleTimeRange: () => ({ from: 100, to: 200 }),
                 barIndexAt: () => -1,
                 onStatus(cb: (s: CellStatus) => void) {
                     listeners.add(cb);
@@ -821,5 +825,76 @@ describe('ChartGrid', () => {
         store.actions.setLayout('quad');
         expect(slots().map((s) => s.dataset.symbol)).toEqual(['VNINDEX', 'FPT', 'SSI', 'VCB']);
         expect(cells.slice(4).map((c) => c.symbol)).toEqual(['FPT', 'SSI', 'VCB']);
+    });
+});
+
+describe('Terminal view link', () => {
+    const open = (hash: string) => {
+        history.replaceState(null, '', `/chart/HPG${hash}`);
+        render(() => <Terminal symbol="HPG" locale="vi" />);
+    };
+    const stored = () => JSON.parse(data.get(WORKSPACE_KEY) ?? 'null');
+    afterEach(() => history.replaceState(null, '', '/'));
+
+    it('a #view link replaces the layout, clears the hash and can be undone', async () => {
+        data.set(WORKSPACE_KEY, JSON.stringify(DEFAULT_WORKSPACE));
+        const shared = {
+            ...DEFAULT_WORKSPACE,
+            layout: 'two' as const,
+            slots: DEFAULT_WORKSPACE.slots.map((s, i) => (i === 0 ? { ...s, symbol: 'HPG' } : s)),
+        };
+        open(encodeView(shared, null).link);
+        expect(slots()).toHaveLength(2);
+        expect(location.hash).toBe('');
+        expect(stored().layout).toBe('two');
+        const notices = document.querySelector<HTMLElement>('.terminal-notices')!;
+        fireEvent.click(within(notices).getByRole('button', { name: 'Hoàn tác' }));
+        expect(stored()).toMatchObject({ layout: 'single' });
+        expect(stored().slots[0].symbol).toBe('VNINDEX');
+        expect(slots()).toHaveLength(1);
+    });
+
+    it('a broken link leaves the workspace alone', async () => {
+        const before = JSON.stringify(DEFAULT_WORKSPACE);
+        data.set(WORKSPACE_KEY, before);
+        open('#view=1.@@@');
+        expect(await screen.findByText('Liên kết không hợp lệ')).toBeTruthy();
+        expect(data.get(WORKSPACE_KEY)).toBe(before);
+        expect(location.hash).toBe('');
+    });
+
+    it('applies the shared time range to the active chart once it has loaded', async () => {
+        open(encodeView(DEFAULT_WORKSPACE, { from: 5, to: 9 }).link);
+        await vi.waitFor(() =>
+            expect(cells[0]!.setVisibleTimeRange).toHaveBeenCalledExactlyOnceWith({
+                from: 5,
+                to: 9,
+            }),
+        );
+    });
+
+    it('copies a link to the active chart', async () => {
+        const writeText = vi.fn<(url: string) => Promise<void>>(async () => {});
+        vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+        open('');
+        fireEvent.click(screen.getByRole('button', { name: 'Sao chép liên kết' }));
+        expect(await screen.findByText('Đã sao chép liên kết')).toBeTruthy();
+        const url = writeText.mock.calls[0]![0];
+        expect(url.startsWith(`${location.origin}/chart/HPG#view=1.`)).toBe(true);
+    });
+
+    it('shows the link to copy by hand when the clipboard refuses', async () => {
+        const writeText = vi.fn(async () => Promise.reject(new Error('denied')));
+        vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+        open('');
+        fireEvent.click(screen.getByRole('button', { name: 'Sao chép liên kết' }));
+        const input = await screen.findByRole<HTMLInputElement>(
+            'textbox',
+            { name: 'Sao chép liên kết này' },
+            { timeout: 5000 },
+        );
+        expect(input.value).toContain('/chart/HPG#view=1.');
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(screen.queryByRole('textbox', { name: 'Sao chép liên kết này' })).toBeNull();
     });
 });

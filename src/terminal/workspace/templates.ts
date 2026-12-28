@@ -1,0 +1,130 @@
+/**
+ * Mẫu biểu đồ (khoá `merix.chartTemplates`): khung, kiểu nến, kiểu biến đổi và tham số, giá thực,
+ * thang giá, chỉ báo; không có mã, so sánh hay hình vẽ. Viết lại quanh `IndicatorInstance` theo ý
+ * của broker_intelligence `workspace/templates.ts` (`750b1eb`), không chép mẫu dựng sẵn.
+ */
+import { uuid } from '../ids';
+import { newInstance } from '../indicators/instance';
+import type { SaveResult } from '../indicators/sets';
+import { DEFAULT_WORKSPACE, readSlot, WORKSPACE_VERSION, type ChartSlot } from './storage';
+
+export const CHART_TEMPLATES_KEY = 'merix.chartTemplates';
+export const MAX_CHART_TEMPLATES = 50;
+const MAX_TEMPLATE_NAME = 60;
+const TEMPLATE_ID = /^tpl-[A-Za-z0-9-]{1,40}$/;
+
+const FIELDS = [
+    'timeframe',
+    'seriesType',
+    'chartType',
+    'chartTypeParams',
+    'realPrices',
+    'scale',
+    'indicators',
+] as const;
+
+export type ChartTemplate = { readonly id: string; readonly name: string } & Pick<
+    ChartSlot,
+    (typeof FIELDS)[number]
+>;
+
+const cleanName = (name: string) =>
+    Array.from(name.normalize('NFC').trim()).slice(0, MAX_TEMPLATE_NAME).join('').trim();
+const nameKey = (name: string) => name.toLocaleLowerCase('vi');
+
+const pick = (slot: ChartSlot) =>
+    Object.fromEntries(FIELDS.map((f) => [f, slot[f]])) as Pick<ChartSlot, (typeof FIELDS)[number]>;
+
+function readTemplate(raw: unknown): ChartTemplate | undefined {
+    if (typeof raw !== 'object' || raw === null) return undefined;
+    const { id, name } = raw as Record<string, unknown>;
+    if (typeof id !== 'string' || !TEMPLATE_ID.test(id) || typeof name !== 'string')
+        return undefined;
+    const clean = cleanName(name);
+    if (clean === '') return undefined;
+    // Trường hỏng về mặc định của ô, như kho; thiếu danh sách chỉ báo là không có chỉ báo.
+    const fallback = { ...DEFAULT_WORKSPACE.slots[0]!, indicators: [] };
+    return { id, name: clean, ...pick(readSlot(raw, fallback, WORKSPACE_VERSION)) };
+}
+
+/** Theo thứ tự lưu. Đọc không bao giờ ghi; mẫu hỏng, id hay tên trùng bị bỏ từng mẫu. */
+export function loadChartTemplates(storage: Storage | null): ChartTemplate[] {
+    let doc: unknown;
+    try {
+        doc = JSON.parse(storage?.getItem(CHART_TEMPLATES_KEY) ?? 'null');
+    } catch {
+        return [];
+    }
+    const { version, templates } = (doc ?? {}) as { version?: unknown; templates?: unknown };
+    if (version !== 1 || !Array.isArray(templates)) return [];
+    const out: ChartTemplate[] = [];
+    for (const raw of templates) {
+        const t = readTemplate(raw);
+        if (t === undefined || out.some((each) => clashes(each, t))) continue;
+        out.push(t);
+        if (out.length === MAX_CHART_TEMPLATES) break;
+    }
+    return out;
+}
+
+const clashes = (a: ChartTemplate, b: ChartTemplate) =>
+    a.id === b.id || nameKey(a.name) === nameKey(b.name);
+
+function write(templates: readonly ChartTemplate[], storage: Storage | null): boolean {
+    try {
+        if (storage === null) return false;
+        storage.setItem(CHART_TEMPLATES_KEY, JSON.stringify({ version: 1, templates }));
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/** Trùng tên (không phân biệt hoa thường) thì thay mẫu cũ tại chỗ, giữ id. */
+export function saveChartTemplate(
+    name: string,
+    slot: ChartSlot,
+    storage: Storage | null,
+): SaveResult {
+    const clean = cleanName(name);
+    if (clean === '') return 'empty';
+    const current = loadChartTemplates(storage);
+    const at = current.findIndex((each) => nameKey(each.name) === nameKey(clean));
+    if (at < 0 && current.length >= MAX_CHART_TEMPLATES) return 'full';
+    const template = { id: current[at]?.id ?? `tpl-${uuid()}`, name: clean, ...pick(slot) };
+    const next = [...current];
+    next.splice(at < 0 ? next.length : at, 1, template);
+    if (!write(next, storage)) return 'failed';
+    return at < 0 ? 'saved' : 'replaced';
+}
+
+/** Ghi không được thì trả danh sách cũ. */
+export function deleteChartTemplate(id: string, storage: Storage | null): ChartTemplate[] {
+    const current = loadChartTemplates(storage);
+    const next = current.filter((each) => each.id !== id);
+    return write(next, storage) ? next : current;
+}
+
+/** Hoàn tác xoá. Đã có mẫu cùng id hay tên, hay đã đủ 50, thì không đè. */
+export function restoreChartTemplate(
+    t: ChartTemplate,
+    index: number,
+    storage: Storage | null,
+): ChartTemplate[] {
+    const current = loadChartTemplates(storage);
+    if (current.length >= MAX_CHART_TEMPLATES || current.some((each) => clashes(each, t)))
+        return current;
+    const next = [...current];
+    next.splice(index, 0, t);
+    return write(next, storage) ? next : current;
+}
+
+/** Giữ mã, mốc và so sánh của ô. Mọi đối tượng là bản riêng, chỉ báo nhận id mới. */
+export function applyChartTemplate(slot: ChartSlot, t: ChartTemplate): ChartSlot {
+    const copy = structuredClone(pick(t as unknown as ChartSlot));
+    return {
+        ...slot,
+        ...copy,
+        indicators: copy.indicators.map((each) => ({ ...each, id: newInstance(each.defId).id })),
+    };
+}
