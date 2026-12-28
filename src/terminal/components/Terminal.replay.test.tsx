@@ -70,6 +70,7 @@ beforeAll(async () => {
         import('./replay/ReplayController'),
         import('../data/chartTypes'),
         import('../data/compare'),
+        import('./ChartTemplateMenu'),
     ]);
 }, 30_000);
 
@@ -296,8 +297,9 @@ describe('Terminal replay with real cells', () => {
         const kinds = statuses(fpt);
         const attach = vi.spyOn(fpt.chart, 'setDataSource');
 
-        fireEvent.click(screen.getByRole('button', { name: 'Mẫu biểu đồ' }));
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Tuần HA' }));
+        // Menu mẫu nạp chậm (task B).
+        fireEvent.click(await screen.findByRole('button', { name: 'Mẫu biểu đồ' }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Tuần HA' }));
         expect(fpt.isReplaying()).toBe(false);
         await vi.waitFor(() => expect(replayBar()).toBeNull());
         await vi.waitFor(() => expect(kinds.at(-1)).toBe('ready'));
