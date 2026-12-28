@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Drawing, IChart, ILineSeries } from '@merix/chart';
+import type { Bar, Drawing, IChart, ILineSeries } from '@merix/chart';
 import { sessionTime } from '@merix/market';
 import type { ChartBarDto, ChartEventDto } from '@core/api/types';
 import { errorMessage, useTranslations } from '@core/i18n';
+import { resolveSize, transformBars } from './data/chartTypes';
 import { clearDailyHistory, dailyHistory } from './data/merixBars';
 import { drawingId, groupId } from './drawings/ids';
 import type { IndicatorInstance } from './indicators/instance';
@@ -1641,6 +1642,70 @@ describe('replay', () => {
             true,
         );
         expect(realPrice).toHaveBeenLastCalledWith(price(data.FPT.at(-1)!));
+        cell.destroy();
+    });
+
+    it('kagi replay steps over sessions and rebuilds the lines from them alone', async () => {
+        data.FPT = wave(sessions('2026-01-01', '2026-12-18', 100_500));
+        const cell = mount({ chartType: 'kagi' });
+        const realPrice = vi.spyOn(cell.chart, 'setRealPrice');
+        await cell.setState({});
+        const ohlc = (bars: readonly Bar[]) =>
+            bars.map(({ time, open, high, low, close }) => ({ time, open, high, low, close }));
+        const full = ohlc(cell.chart.bars());
+        const real = dailyHistory('FPT').bars();
+        // Mức đảo chiều chốt từ cả lịch sử, như lúc bắt đầu phát lại.
+        const reversal = resolveSize(DEFAULT_CHART_TYPE_PARAMS.kagiReversal, real);
+        const sized = {
+            ...DEFAULT_CHART_TYPE_PARAMS,
+            kagiReversal: { kind: 'fixed' as const, value: reversal },
+        };
+        const upTo = (count: number) =>
+            ohlc(transformBars(real.slice(0, count), 'kagi', sized) as Bar[]);
+        const sameTime = (bar: { time: number }) => full.find((b) => b.time === bar.time);
+        // Một phiên mà đường đang hình thành còn bị các phiên sau kéo dài thêm.
+        const i = real.findIndex((_, j) => {
+            const forming = upTo(j + 1).at(-1)!;
+            return j > 10 && JSON.stringify(forming) !== JSON.stringify(sameTime(forming));
+        });
+        expect(i).toBeGreaterThan(10);
+
+        cell.startReplay(i);
+        expect(cell.replayTotal()).toBe(real.length);
+        const last = ohlc(cell.chart.bars()).at(-1)!;
+        expect(last).toEqual(upTo(i + 1).at(-1));
+        expect(last).not.toEqual(sameTime(last));
+        // Nhãn giá thực, đóng cửa trước và `readout.real` theo phiên ở con trỏ.
+        expect(realPrice).toHaveBeenLastCalledWith({ open: real[i]!.open, close: real[i]!.close });
+        expect(cell.readout(null).real?.time).toBe(real[i]!.time);
+        expect(cell.readout(null).prevClose).toBe(real[i - 1]!.close);
+        // Bấm lên nến vẽ: phiên thật cuối không sau nến ấy.
+        const { x } = cell.chart.paneRect('main');
+        const lastX = x + cell.chart.timeScale().indexToX(cell.chart.barCount() - 1);
+        expect(cell.indexAtX(lastX)).toBe(real.findIndex((b) => b.time === last.time));
+        expect(cell.replayTimeAt(i)).toBe(real[i]!.time);
+        expect(cell.replayIndexAt(real[i]!.time)).toBe(i);
+
+        // Tiến một phiên: thêm nhiều nhất một đường.
+        const before = cell.chart.barCount();
+        cell.replayTo(i + 1);
+        expect(ohlc(cell.chart.bars())).toEqual(upTo(i + 2));
+        expect(cell.chart.barCount() - before).toBeLessThanOrEqual(1);
+        // Lùi và tua tính lại từ đầu.
+        cell.replayTo(i - 1);
+        expect(ohlc(cell.chart.bars())).toEqual(upTo(i));
+        cell.replayTo(5);
+        expect(ohlc(cell.chart.bars())).toEqual(upTo(6));
+        cell.replayTo(real.length + 50);
+        expect(ohlc(cell.chart.bars())).toEqual(upTo(real.length));
+
+        cell.replayTo(i);
+        cell.stopReplay();
+        expect(ohlc(cell.chart.bars())).toEqual(full);
+        expect(realPrice).toHaveBeenLastCalledWith({
+            open: real.at(-1)!.open,
+            close: real.at(-1)!.close,
+        });
         cell.destroy();
     });
 

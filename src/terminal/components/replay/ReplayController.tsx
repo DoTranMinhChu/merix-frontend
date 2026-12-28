@@ -51,7 +51,7 @@ export function ReplayController(props: ReplayControllerProps): JSX.Element {
     const begin = (index: number) => {
         props.cell.startReplay(index);
         if (!props.cell.isReplaying()) {
-            pending = props.cell.chart.barAt(index)?.time ?? null;
+            pending = props.cell.replayTimeAt(index);
             return;
         }
         pending = null;
@@ -66,7 +66,7 @@ export function ReplayController(props: ReplayControllerProps): JSX.Element {
     onCleanup(
         props.cell.onStatus((s) => {
             if (pending === null) return;
-            if (s.kind === 'ready') begin(Math.max(0, props.cell.barIndexAt(pending)));
+            if (s.kind === 'ready') begin(Math.max(0, props.cell.replayIndexAt(pending)));
             else if (s.kind !== 'loading') {
                 // Lỗi hay không có nến: dòng trạng thái của ô đã báo; thôi chờ, đóng lớp chọn.
                 pending = null;

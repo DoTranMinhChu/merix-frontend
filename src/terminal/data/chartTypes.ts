@@ -470,6 +470,11 @@ export function shapeHistory(
     bars: Bar[];
     real: MerixBar[];
     keepsTime: boolean;
+    /**
+     * Phát lại theo phiên của kiểu không giữ thời gian: nến vẽ khi chỉ biết `count` nến thật đầu.
+     * null với kiểu giữ thời gian (phát lại cắt thẳng nến vẽ) và khi không vẽ được gì.
+     */
+    drawnUpTo: ((count: number) => Bar[]) | null;
     reason: 'tooFine' | 'nothing' | undefined;
 } {
     const groups = aggregateBars(history.bars(), timeframe);
@@ -479,10 +484,27 @@ export function shapeHistory(
         .map(asMerix);
     const drawn = transformBars(real, type, params);
     const tooFine = drawn === TOO_FINE;
+    // Cỡ hộp chốt từ cả lịch sử, kẻo viên đổi cỡ giữa chừng phát lại. Phần đầu đi ít giá hơn cả
+    // lịch sử nên không bao giờ quá `MAX_DRAWN_BARS`.
+    const fixed = (size: ChartTypeSize): ChartTypeSize => ({
+        kind: 'fixed',
+        value: resolveSize(size, real),
+    });
+    const sized: ChartTypeParams = {
+        ...params,
+        renkoBox: fixed(params.renkoBox),
+        kagiReversal: fixed(params.kagiReversal),
+        pnfBox: fixed(params.pnfBox),
+    };
+    const drawnUpTo = (count: number) => {
+        const out = transformBars(real.slice(0, count), type, sized);
+        return out === TOO_FINE ? [] : out;
+    };
     return {
         bars: tooFine ? [] : drawn,
         real,
         keepsTime: KEEPS_TIME.has(type),
+        drawnUpTo: KEEPS_TIME.has(type) || tooFine ? null : drawnUpTo,
         reason: tooFine ? 'tooFine' : real.length > 0 && drawn.length === 0 ? 'nothing' : undefined,
     };
 }

@@ -85,6 +85,8 @@ vi.mock('../chartCell', async () => {
                 stopReplay() {},
                 isReplaying: () => false,
                 replayTotal: () => 0,
+                replayTimeAt: () => null,
+                replayIndexAt: () => -1,
                 indexAtX: () => -1,
                 showLinkedCrosshair() {},
                 setVisibleTimeRange() {},

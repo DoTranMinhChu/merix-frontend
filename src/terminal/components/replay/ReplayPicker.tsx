@@ -31,7 +31,9 @@ export interface ReplayPickerProps {
 export function ReplayPicker(props: ReplayPickerProps): JSX.Element {
     const tt = terminalT(props.locale);
     const chart = props.cell.chart;
-    const count = () => chart.barCount();
+    const cell = props.cell;
+    // Chỉ số theo bước phát lại của ô (phiên thật với Renko, Kagi…), không theo nến vẽ.
+    const count = () => cell.replayTotal();
     const [cursor, setCursor] = createSignal<number | null>(null);
     let self: HTMLDivElement | undefined;
     const opener = document.activeElement as HTMLElement | null;
@@ -40,7 +42,11 @@ export function ReplayPicker(props: ReplayPickerProps): JSX.Element {
     /** Where the keys start: the bar in the middle of the view. */
     const middle = () => {
         const range = chart.timeScale().visibleLogicalRange();
-        return clamp(Math.round((range.from + range.to) / 2));
+        const drawn = Math.min(
+            chart.barCount() - 1,
+            Math.max(0, Math.round((range.from + range.to) / 2)),
+        );
+        return clamp(cell.replayIndexAt(chart.barAt(drawn)?.time ?? -Infinity));
     };
     const pick = (index: number) => {
         if (index >= 0 && index < count()) props.onPick(index);
@@ -66,19 +72,18 @@ export function ReplayPicker(props: ReplayPickerProps): JSX.Element {
 
     const guide = () => {
         const i = cursor();
-        return i === null ? null : chart.paneRect('main').x + chart.timeScale().indexToX(i);
+        const time = i === null ? null : cell.replayTimeAt(i);
+        if (time === null) return null;
+        // Vạch trên nến vẽ chứa phiên ấy.
+        return chart.paneRect('main').x + chart.timeScale().indexToX(cell.barIndexAt(time));
     };
     /** Nến bàn phím đang đứng: con trỏ, chưa có thì nến giữa khung (trình đọc nghe ngay từ đầu). */
     const current = () => cursor() ?? (count() > 0 ? middle() : null);
     const dateText = () => {
         const i = current();
-        const bar = i === null ? undefined : chart.barAt(i);
-        if (!bar) return undefined;
-        const [year, month, day] = dayOf(bar.time).split('-').map(Number) as [
-            number,
-            number,
-            number,
-        ];
+        const time = i === null ? null : cell.replayTimeAt(i);
+        if (time === null) return undefined;
+        const [year, month, day] = dayOf(time).split('-').map(Number) as [number, number, number];
         return formatDate({ year, month, day }, props.locale);
     };
 

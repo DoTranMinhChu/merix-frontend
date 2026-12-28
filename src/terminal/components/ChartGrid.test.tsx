@@ -111,6 +111,8 @@ vi.mock('../chartCell', () => ({
             stopReplay() {},
             isReplaying: () => false,
             replayTotal: () => 0,
+            replayTimeAt: () => null,
+            replayIndexAt: () => -1,
             indexAtX: () => -1,
             destroy: vi.fn(),
         };

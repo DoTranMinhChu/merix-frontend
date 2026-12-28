@@ -124,9 +124,16 @@ export interface ChartCell {
     stopReplay(): void;
     /** Đang phát lại: `reload` hoãn tới khi thoát. */
     isReplaying(): boolean;
-    /** Số nến đã chụp lúc bắt đầu phát lại; 0 khi không phát lại. */
+    /**
+     * Số bước phát lại: phiên thật với kiểu không giữ thời gian (Renko, Kagi, P&F, Line Break),
+     * không thì nến vẽ (đã chụp khi đang phát lại). Chỉ số của các hàm phát lại theo bước này.
+     */
     replayTotal(): number;
-    /** Chỉ số nến dưới toạ độ màn hình `clientX`, kẹp trong các nến đang vẽ; -1 khi chưa có nến. */
+    /** Thời gian của bước `index`; null khi không có. */
+    replayTimeAt(index: number): number | null;
+    /** Bước cuối có `time <= time`; -1 khi không có. */
+    replayIndexAt(time: number): number;
+    /** Bước dưới toạ độ màn hình `clientX` (phiên cuối không sau nến vẽ ấy); -1 khi chưa có nến. */
     indexAtX(clientX: number): number;
     destroy(): void;
 }
@@ -272,6 +279,10 @@ export function mountChartCell(
     let captured: readonly Bar[] | null = null;
     /** Có lần nạp lại xin trong lúc phát lại (tự làm mới, đổi basis): chạy một lần khi thoát. */
     let deferred = false;
+    /** Số bước đang hiện khi phát lại (xem `replayUnits`). */
+    let cursor = 0;
+    /** Nến vẽ khi chỉ biết `count` phiên thật đầu (`shapeHistory`); null: phát lại cắt nến vẽ. */
+    let drawnUpTo: ((count: number) => Bar[]) | null = null;
     /** Gắn lại nguồn tải lùi của lượt nạp gần nhất; null khi lượt ấy chưa gắn. */
     let resume: (() => void) | null = null;
     let events: ChartEventDto[] = [];
@@ -285,7 +296,7 @@ export function mountChartCell(
         if (!keepsTime) return chart.setEvents([]);
         const lastSession = history.bars().at(-1)?.time ?? -Infinity;
         // Đang phát lại: sự kiện từ nến kế sau con trỏ trở đi là tương lai, không hiện.
-        const next = captured?.[chart.barCount()]?.time ?? Infinity;
+        const next = (captured && replayUnits()?.[cursor]?.time) ?? Infinity;
         chart.setEvents(
             (settings?.events === false ? [] : events).flatMap((each) => {
                 const day = sessionTime(each.exDate);
@@ -399,10 +410,8 @@ export function mountChartCell(
     };
     /** Nến thật tới nến vẽ cuối: đang phát lại thì nhãn giá thực không lộ giá sau con trỏ. */
     const realShown = (): readonly MerixBar[] | null => {
-        const all = real;
-        if (!all || !captured) return all;
-        const end = chart.barAt(chart.barCount() - 1)?.time ?? -Infinity;
-        return all.slice(0, lastAtOrBefore(all.length, (j) => all[j]!.time, end) + 1);
+        // Heikin Ashi một nến vẽ mỗi phiên, kiểu khác bước theo phiên: con trỏ là số phiên.
+        return real && captured ? real.slice(0, cursor) : real;
     };
     /**
      * Tải trang đầu của mã và khung hiện tại bằng một nguồn mới, rồi cho engine tải lùi tiếp.
@@ -448,7 +457,13 @@ export function mountChartCell(
                           to: Infinity,
                           count: keep ? Math.max(keep.count, count) : count,
                       })
-                      .then((bars) => ({ bars, real: null, keepsTime: true, reason: undefined }));
+                      .then((bars) => ({
+                          bars,
+                          real: null,
+                          keepsTime: true,
+                          drawnUpTo: null,
+                          reason: undefined,
+                      }));
         // Huỷ lượt cũ sau khi lượt mới đã xếp hàng: cùng mã (chỉ đổi khung) thì lượt mới chờ chung
         // trang đang bay nên trang ấy không bị huỷ; khác mã thì lượt cũ hết người chờ và bị huỷ.
         previous?.abort();
@@ -457,7 +472,7 @@ export function mountChartCell(
             loaded = await first;
             if (mine !== ticket) return;
             // Trước `setData`: lần đổi dữ liệu đặt lại dấu sự kiện theo `keepsTime` mới.
-            ({ real, keepsTime } = loaded);
+            ({ real, keepsTime, drawnUpTo } = loaded);
             showReal();
             // Engine ném lỗi với nến hỏng: phải báo, không để trạng thái "đang tải" treo mãi.
             series.setData(loaded.bars);
@@ -470,6 +485,7 @@ export function mountChartCell(
             // Không để nhãn giá thực, đường đóng cửa trước của lần nạp cũ đứng lại.
             real = null;
             keepsTime = true;
+            drawnUpTo = null;
             showReal();
             series.setData([]);
             // Mã không có trên API nến (404) cũng là "chưa có dữ liệu giá" với người xem.
@@ -618,8 +634,8 @@ export function mountChartCell(
         return loading;
     }
 
-    // task 5: cắt điểm so sánh sau con trỏ
-    const hideCompareAfterCursor = () => {};
+    // task 5: cắt điểm so sánh sau con trỏ (`at`: chỉ số phiên của con trỏ; null là hết phát lại).
+    const hideCompareAfterCursor = (_at: number | null) => {};
     /** Vẽ `bars` thay nến đang có, giữ khoảng nhìn theo chỉ số; không phát khung cho ô liên kết. */
     const redraw = (bars: readonly Bar[]) => {
         const view = chart.timeScale().visibleLogicalRange();
@@ -632,19 +648,28 @@ export function mountChartCell(
             quiet = was;
         }
         showReal();
-        hideCompareAfterCursor();
     };
-    function replayTo(index: number): void {
-        if (!captured || !Number.isFinite(index)) return;
-        const count = Math.min(Math.max(Math.trunc(index), 0), captured.length - 1) + 1;
-        const shown = chart.barCount();
-        if (count === shown) return;
-        if (count !== shown + 1) return redraw(captured.slice(0, count));
-        // Tiến một nến: đang ở nến mới nhất thì khung đi theo.
-        const following = chart.isAtRealtime();
-        series.update(captured[shown]!);
-        if (real) showReal();
-        hideCompareAfterCursor();
+    /**
+     * Bước của phát lại: phiên thật với kiểu không giữ thời gian (nến vẽ dựng lại mỗi bước, không
+     * lộ giá sau con trỏ), không thì nến vẽ đã chụp. null: chưa phát lại, đọc nến đang vẽ.
+     */
+    const replayUnits = (): readonly Bar[] | null => (drawnUpTo && real ? real : captured);
+    const replayTotal = () => replayUnits()?.length ?? chart.barCount();
+    const replayIndexAt = (time: number): number => {
+        const units = replayUnits();
+        return units ? lastAtOrBefore(units.length, (j) => units[j]!.time, time) : barIndexAt(time);
+    };
+    /** Vẽ tới `count` bước đầu; `step`: tiến đúng một bước từ chỗ đang đứng. */
+    const showUpTo = (count: number, step: boolean) => {
+        // Tiến một bước: đang ở nến mới nhất thì khung đi theo.
+        const following = step && chart.isAtRealtime();
+        cursor = count;
+        if (drawnUpTo) redraw(drawnUpTo(count));
+        else if (step) {
+            series.update(captured![count - 1]!);
+            if (real) showReal();
+        } else redraw(captured!.slice(0, count));
+        hideCompareAfterCursor(count - 1);
         if (!following) return;
         const was = quiet;
         quiet = true;
@@ -653,6 +678,13 @@ export function mountChartCell(
         } finally {
             quiet = was;
         }
+    };
+    const replayCount = (index: number) =>
+        Math.min(Math.max(Math.trunc(index), 0), replayTotal() - 1) + 1;
+    function replayTo(index: number): void {
+        if (!captured || !Number.isFinite(index)) return;
+        const count = replayCount(index);
+        if (count !== cursor) showUpTo(count, count === cursor + 1);
     }
     function startReplay(index: number): void {
         if (captured) return replayTo(index);
@@ -668,8 +700,7 @@ export function mountChartCell(
         }
         captured = chart.bars();
         chart.setDataSource(null);
-        const count = Math.min(Math.max(Math.trunc(index), 0), captured.length - 1) + 1;
-        redraw(captured.slice(0, count));
+        showUpTo(replayCount(index), false);
     }
     /** `reattach = false`: người gọi tự nạp lại ngay (đổi mã, khung), không gắn lại nguồn cũ. */
     function stopReplay(reattach = true): void {
@@ -677,6 +708,7 @@ export function mountChartCell(
         const all = captured;
         captured = null;
         redraw(all);
+        hideCompareAfterCursor(null);
         const reload = deferred;
         deferred = false;
         if (!reattach) {
@@ -768,11 +800,11 @@ export function mountChartCell(
                 };
             // Nến thật cuối có `time <=` nến vẽ; nến vẽ mới nhất là nến thật cuối (Chg của BI).
             const source = real;
-            // Đang phát lại thì nến thật cuối có thể nằm sau con trỏ: luôn tìm theo thời gian.
+            // Đang phát lại thì nến thật mới nhất là phiên ở con trỏ.
             const at =
-                i < count - 1 || captured
+                i < count - 1
                     ? lastAtOrBefore(source.length, (j) => source[j]!.time, bar.time)
-                    : source.length - 1;
+                    : (captured ? cursor : source.length) - 1;
             return {
                 bar,
                 real: source[at] ?? null,
@@ -887,13 +919,20 @@ export function mountChartCell(
         replayTo,
         stopReplay: () => stopReplay(),
         isReplaying: () => captured !== null,
-        replayTotal: () => captured?.length ?? 0,
+        replayTotal,
+        replayTimeAt: (index) => {
+            const units = replayUnits();
+            return (units ? units[index] : chart.barAt(index))?.time ?? null;
+        },
+        replayIndexAt,
         indexAtX(clientX) {
             const count = chart.barCount();
             if (count === 0) return -1;
             const x = clientX - el.getBoundingClientRect().left - chart.paneRect('main').x;
             const i = Math.round(chart.timeScale().xToIndex(x));
-            return Number.isFinite(i) ? Math.min(Math.max(i, 0), count - 1) : count - 1;
+            const at = Number.isFinite(i) ? Math.min(Math.max(i, 0), count - 1) : count - 1;
+            // Kiểu phát lại theo phiên: phiên thật cuối không sau nến vẽ dưới con trỏ.
+            return Math.max(0, replayIndexAt(chart.barAt(at)!.time));
         },
         showLinkedCrosshair(time) {
             chart.setLinkedCrosshair(time);

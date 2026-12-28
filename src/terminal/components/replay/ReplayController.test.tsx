@@ -49,6 +49,8 @@ function fakeCell(initial: CellStatus = READY) {
         stopReplay: vi.fn(() => (replaying = false)),
         isReplaying: () => replaying,
         replayTotal: () => 50,
+        replayTimeAt: (i: number) => (i >= 0 && i < 50 ? timeAt(i) : null),
+        replayIndexAt: (time: number) => cell.barIndexAt(time),
         indexAtX: () => 5,
         onStatus(cb: (s: CellStatus) => void) {
             listeners.add(cb);
@@ -90,6 +92,26 @@ describe('ReplayController', () => {
         // Bàn phím bắt đầu ở nến giữa khung (10..30 → 20): trình đọc màn hình nghe đúng nến ấy.
         expect(picker()!.getAttribute('aria-valuenow')).toBe('20');
         expect(picker()!.getAttribute('aria-valuetext')).toBe('21/01/2026');
+    });
+
+    it('the picker counts replay steps, not drawn bars (sessions under Kagi or Renko)', () => {
+        const { cell } = fakeCell();
+        // 100 phiên dưới 50 nến vẽ: nến vẽ thứ i bắt đầu ở phiên 2i.
+        const sessionAt = (i: number) => sessionTime(`2026-01-01`) + i * 86_400_000;
+        Object.assign(cell, {
+            replayTotal: () => 100,
+            replayTimeAt: (i: number) => (i >= 0 && i < 100 ? sessionAt(i) : null),
+            replayIndexAt: (time: number) => Math.floor((time - sessionAt(0)) / 86_400_000),
+        });
+        cell.chart.barAt = (i: number) => ({ time: sessionAt(2 * i) });
+        setup(cell);
+        // Nến vẽ giữa khung (20) là phiên 40, ngày 10/02.
+        expect(picker()!.getAttribute('aria-valuenow')).toBe('40');
+        expect(picker()!.getAttribute('aria-valuetext')).toBe('10/02/2026');
+        expect(picker()!.getAttribute('aria-valuemax')).toBe('99');
+        fireEvent.keyDown(picker()!, { key: 'End' });
+        fireEvent.keyDown(picker()!, { key: 'Enter' });
+        expect(cell.startReplay).toHaveBeenCalledWith(99);
     });
 
     it('Enter starts the replay at the bar under the guide and shows the bar', () => {
