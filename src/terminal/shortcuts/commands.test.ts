@@ -3,7 +3,7 @@
  * ngôn ngữ, cảnh báo, chỉ báo tự viết và thư viện; mã tìm ở máy chủ nên không còn ca lọc mã.
  */
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TOOL_GROUPS } from '../drawings/groups';
 import { BUILTINS } from '../indicators/registry';
 import { SIDEBAR_PAGES } from '../workspace/storage';
@@ -158,6 +158,22 @@ describe('the command list', () => {
             }),
         );
         expect(find(rebound, 'shortcut:logScale').detail).toBe('Ctrl + G');
+    });
+
+    it('a rebound key reads like the shortcut help on a Mac', () => {
+        vi.stubGlobal('navigator', { platform: 'MacIntel' });
+        try {
+            const rebound = buildCommands(
+                context([], {
+                    overrides: {
+                        logScale: { key: 'g', ctrl: false, alt: false, shift: false, meta: true },
+                    },
+                }),
+            );
+            expect(find(rebound, 'shortcut:logScale').detail).toBe('⌘G');
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 
     it("names everything in the reader's language and finds it by the other one too", () => {

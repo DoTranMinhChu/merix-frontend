@@ -3,7 +3,7 @@
  * `Chord.key` là ký tự gõ ra (theo bố cục bàn phím), tổ hợp đặt sau thắng tổ hợp đặt trước, thêm lưu/đọc
  * `merix.shortcuts` và `conflictsOf`.
  */
-import { SHORTCUTS, type Shortcut, type ShortcutId } from './registry';
+import { SHORTCUTS, shortcutLabel, type Shortcut, type ShortcutId } from './registry';
 
 export const SHORTCUTS_KEY = 'merix.shortcuts';
 
@@ -86,6 +86,16 @@ const ARROWS: Readonly<Record<string, string>> = {
     ArrowUp: '↑',
     ArrowDown: '↓',
 };
+
+/**
+ * Phím đang dùng của phím tắt `id`, ghi như hộp phím tắt (⌘K trên Mac): tổ hợp người dùng đặt, không
+ * thì phím mặc định; `undefined` khi không có phím tắt ấy.
+ */
+export function keysFor(id: string, overrides: ShortcutOverrides): string | undefined {
+    const own = overrides[id as ShortcutId];
+    const keys = own ? describeChord(own) : SHORTCUTS.find((each) => each.id === id)?.keys;
+    return keys === undefined ? undefined : shortcutLabel({ keys });
+}
 
 /** How a chord reads in the shortcuts dialog. */
 export function describeChord(chord: Chord): string {

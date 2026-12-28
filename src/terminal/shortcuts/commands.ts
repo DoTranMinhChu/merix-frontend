@@ -25,8 +25,8 @@ import {
     type SidebarPage,
 } from '../workspace/storage';
 import type { ChartTemplate } from '../workspace/templates';
-import { describeChord, type ShortcutOverrides } from './overrides';
-import { SHORTCUTS, shortcutLabel, type ShortcutId } from './registry';
+import { keysFor, type ShortcutOverrides } from './overrides';
+import { SHORTCUTS, type ShortcutId } from './registry';
 
 export interface Command {
     readonly id: string;
@@ -108,13 +108,7 @@ export function buildCommands(context: CommandContext): readonly Command[] {
         detail?: string,
     ) => commands.push({ id, label, group, keywords, run, ...(detail ? { detail } : {}) });
 
-    /** Phím đang dùng: phím người dùng đổi, không thì mặc định. */
-    const keysOf = (id: string): string | undefined => {
-        const own = overrides[id as ShortcutId];
-        if (own) return describeChord(own);
-        const shortcut = SHORTCUTS.find((each) => each.id === id);
-        return shortcut && shortcutLabel({ keys: shortcut.keys });
-    };
+    const keysOf = (id: string) => keysFor(id, overrides);
 
     // Phím của công cụ vẽ hiện ở dòng công cụ, không lặp.
     const toolShortcuts = new Set(

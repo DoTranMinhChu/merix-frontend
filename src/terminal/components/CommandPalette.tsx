@@ -5,10 +5,19 @@
  * cao hết màn hình). Cả file này và `commands.ts` luôn nạp chậm (`LazyPanel`), nên phần dựng lệnh
  * từ terminal (`CommandPaletteHost`) cũng ở đây.
  */
-import { createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from 'solid-js';
+import {
+    createEffect,
+    createMemo,
+    createSignal,
+    on,
+    onCleanup,
+    onMount,
+    untrack,
+    type JSX,
+} from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { searchSymbols, type SymbolHit } from '../data/symbols';
-import { terminalT } from '../i18n';
+import { loadTerminalCatalog, terminalT } from '../i18n';
 import { MAX_INDICATORS, type AddOutcome } from '../indicators/instance';
 import type { BuiltinId } from '../indicators/registry';
 import {
@@ -183,42 +192,56 @@ export interface PaletteDeps {
 export function CommandPaletteHost(props: { deps: PaletteDeps; onClose(): void }): JSX.Element {
     const { locale, ws, actions, drawing, notices, storage, mode, onTab } = props.deps;
     const tt = terminalT(locale);
-    const commands = buildCommands({
-        locale,
-        actions: props.deps.shortcuts,
-        overrides: props.deps.overrides,
-        templates: loadChartTemplates(storage),
-        onTool: (kind) => drawing.actions.pickTool(kind),
-        onIndicator: (defId) => {
-            const outcome = props.deps.addIndicator(defId);
-            if (outcome.ok) return;
-            if (outcome.reason === 'limit')
-                notices.push('indicators.limit', { max: MAX_INDICATORS });
-            else notices.push('indicators.once', { name: tt(`indicator.${defId}`) });
-        },
-        onPage: (page) => {
-            // Điện thoại: hai trang này có thẻ riêng.
-            if (mode === 'phone' && (page === 'watchlist' || page === 'indicators')) onTab(page);
-            else {
-                // Như đổi thẻ: đóng tấm và ngăn "Thêm" đang mở rồi mới mở trang.
-                if (mode === 'phone') onTab('chart');
-                actions.setSidebar({ page, collapsed: false }, !isDrawerMode(mode));
-            }
-        },
-        onTimeframe: (timeframe) => actions.setTimeframe(ws.activeSlot, timeframe),
-        onSeriesType: (seriesType) => actions.setSlot(ws.activeSlot, { seriesType }),
-        onChartType: (chartType) => actions.setSlot(ws.activeSlot, { chartType }),
-        onCompare: props.deps.compare,
-        onChartSettings: props.deps.chartSettings,
-        onLayout: (layout) => actions.setLayout(layout),
-        onTemplate: (template) => applyTemplate(template, { ws, actions, notices }),
-        onScreenshot: props.deps.screenshot,
-        onShare: () => props.deps.share(document.activeElement as HTMLElement),
+    // Lệnh tìm được bằng tên ở mọi ngôn ngữ, mà trang tiếng Việt không nạp catalog `en`: nạp ở đây
+    // (chunk này đã nạp chậm), tới thì dựng lại; trong lúc chờ, hay tải hỏng, chỉ tìm theo tên Việt.
+    const [catalogs, setCatalogs] = createSignal(0);
+    loadTerminalCatalog('en').then(
+        () => setCatalogs(1),
+        () => {},
+    );
+    const build = () =>
+        buildCommands({
+            locale,
+            actions: props.deps.shortcuts,
+            overrides: props.deps.overrides,
+            templates: loadChartTemplates(storage),
+            onTool: (kind) => drawing.actions.pickTool(kind),
+            onIndicator: (defId) => {
+                const outcome = props.deps.addIndicator(defId);
+                if (outcome.ok) return;
+                if (outcome.reason === 'limit')
+                    notices.push('indicators.limit', { max: MAX_INDICATORS });
+                else notices.push('indicators.once', { name: tt(`indicator.${defId}`) });
+            },
+            onPage: (page) => {
+                // Điện thoại: hai trang này có thẻ riêng.
+                if (mode === 'phone' && (page === 'watchlist' || page === 'indicators'))
+                    onTab(page);
+                else {
+                    // Như đổi thẻ: đóng tấm và ngăn "Thêm" đang mở rồi mới mở trang.
+                    if (mode === 'phone') onTab('chart');
+                    actions.setSidebar({ page, collapsed: false }, !isDrawerMode(mode));
+                }
+            },
+            onTimeframe: (timeframe) => actions.setTimeframe(ws.activeSlot, timeframe),
+            onSeriesType: (seriesType) => actions.setSlot(ws.activeSlot, { seriesType }),
+            onChartType: (chartType) => actions.setSlot(ws.activeSlot, { chartType }),
+            onCompare: props.deps.compare,
+            onChartSettings: props.deps.chartSettings,
+            onLayout: (layout) => actions.setLayout(layout),
+            onTemplate: (template) => applyTemplate(template, { ws, actions, notices }),
+            onScreenshot: props.deps.screenshot,
+            onShare: () => props.deps.share(document.activeElement as HTMLElement),
+        });
+    // Dựng một lần mỗi lần mở, thêm một lần khi catalog `en` tới.
+    const commands = createMemo(() => {
+        catalogs();
+        return untrack(build);
     });
     return (
         <CommandPalette
             locale={locale}
-            commands={commands}
+            commands={commands()}
             storage={storage}
             onSymbol={(symbol) => actions.setSymbol(ws.activeSlot, symbol.toUpperCase())}
             onClose={props.onClose}

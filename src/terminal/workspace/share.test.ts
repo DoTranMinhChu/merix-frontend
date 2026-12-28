@@ -118,6 +118,21 @@ describe('view links', () => {
         ['script symbol', hash({ ...good, s: [{ y: '<script>' }] })],
         ['slot not an object', hash({ ...good, s: [7] })],
         ['bad range', hash({ ...good, r: [5, 'x'] })],
+        // `JSON.parse` đọc `1e999` thành Infinity: không được tới `goToTime` hay engine.
+        [
+            'an infinite range',
+            `#view=1.${b64('{"l":"single","a":0,"s":[{"y":"FPT"}],"r":[-1e999,1e999]}')}`,
+        ],
+        [
+            'an infinite number inside a slot',
+            `#view=1.${b64('{"l":"single","a":0,"s":[{"y":"FPT","p":{"pnfReversal":1e999}}]}')}`,
+        ],
+        ['more slots than the layout shows', hash({ ...good, s: [slot, slot] })],
+        // Liên kết dựng tay rất dài (hàng trăm nghìn mã so sánh) bị bỏ trước khi giải mã.
+        [
+            'a hash past the cap',
+            hash({ ...good, s: [{ y: 'FPT', cm: Array(20_000).fill('HPG') }] }),
+        ],
     ])('rejects %s', (_, input) => {
         expect(decodeView(input, DEFAULT_WORKSPACE)).toBeNull();
     });

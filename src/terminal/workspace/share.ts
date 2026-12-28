@@ -8,8 +8,8 @@ import { newInstance, type IndicatorInstance } from '../indicators/instance';
 import {
     DEFAULT_WORKSPACE,
     LAYOUTS,
+    MAX_COMPARE,
     readSlot,
-    SLOT_COUNT,
     SLOTS_PER_LAYOUT,
     SYMBOL_PATTERN,
     WORKSPACE_VERSION,
@@ -19,6 +19,12 @@ import {
 } from './storage';
 
 export const MAX_VIEW_LINK = 8000;
+/**
+ * Hash dài nhất được giải mã. `encodeView` không vượt `MAX_VIEW_LINK` (8000 ký tự): bốn ô đủ mọi
+ * trường mà dài hơn thì bỏ kiểu rồi bỏ ô; chỉ liên kết một ô đã bỏ kiểu không bị kẹp, và 12 chỉ báo
+ * chỉ có tham số cũng chưa tới 5000. Gấp bốn cho chắc; dài hơn là liên kết dựng tay.
+ */
+const MAX_VIEW_HASH = 4 * MAX_VIEW_LINK;
 const PREFIX = '#view=1.';
 
 export interface ViewRange {
@@ -107,7 +113,8 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 function unpackSlot(raw: unknown, mine: ChartSlot): ChartSlot | null {
     if (!isObject(raw) || typeof raw.y !== 'string') return null;
     if (!SYMBOL_PATTERN.test(raw.y.trim().toUpperCase())) return null;
-    const hidden: unknown[] = Array.isArray(raw.ch) ? raw.ch : [];
+    // Cắt về `MAX_COMPARE` trước mọi việc trên từng mục: mảng dài trong liên kết không làm treo trang.
+    const hidden = new Set<unknown>(Array.isArray(raw.ch) ? raw.ch.slice(0, MAX_COMPARE) : []);
     const slot = readSlot(
         {
             symbol: raw.y,
@@ -121,7 +128,9 @@ function unpackSlot(raw: unknown, mine: ChartSlot): ChartSlot | null {
             indicators: raw.i,
             // `readSlot` kiểm mã và chỉ nhận `hidden === true`, như với kho.
             compare: Array.isArray(raw.cm)
-                ? raw.cm.map((symbol) => ({ symbol, hidden: hidden.includes(symbol) }))
+                ? raw.cm
+                      .slice(0, MAX_COMPARE)
+                      .map((symbol) => ({ symbol, hidden: hidden.has(symbol) }))
                 : [],
             scaleBeforeCompare: raw.sb,
         },
@@ -143,17 +152,28 @@ export function decodeView(
     hash: string,
     base: TerminalWorkspace,
 ): { ws: TerminalWorkspace; range: ViewRange | null } | null {
-    if (!hash.startsWith(PREFIX)) return null;
+    if (!hash.startsWith(PREFIX) || hash.length > MAX_VIEW_HASH) return null;
     let doc: unknown;
     try {
-        doc = JSON.parse(fromBase64Url(hash.slice(PREFIX.length)));
+        doc = JSON.parse(fromBase64Url(hash.slice(PREFIX.length)), (_key, value: unknown) => {
+            // `1e999` đọc thành Infinity: liên kết có số không hữu hạn ở bất cứ đâu là hỏng, kẻo nó
+            // tới `goToTime` hay engine.
+            if (typeof value === 'number' && !Number.isFinite(value)) throw new RangeError();
+            return value;
+        });
     } catch {
         return null;
     }
     if (!isObject(doc)) return null;
     const { l, a, s, r } = doc;
     const layout = LAYOUTS.find((each) => each === l);
-    if (layout === undefined || !Array.isArray(s) || s.length < 1 || s.length > SLOT_COUNT)
+    // Không nhận ô ngoài bố cục: chúng sẽ lặng lẽ đè các ô đang ẩn của người nhận.
+    if (
+        layout === undefined ||
+        !Array.isArray(s) ||
+        s.length < 1 ||
+        s.length > SLOTS_PER_LAYOUT[layout]
+    )
         return null;
     if (typeof a !== 'number' || !Number.isInteger(a) || a < 0 || a >= SLOTS_PER_LAYOUT[layout])
         return null;

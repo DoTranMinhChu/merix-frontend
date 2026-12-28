@@ -30,12 +30,12 @@ import type { BuiltinId } from '../indicators/registry';
 import { indicatorName } from '../indicators/resolve';
 import { bindKeyboard, type ChartActions } from '../shortcuts/keyboard';
 import {
-    describeChord,
+    keysFor,
     loadShortcutOverrides,
     saveShortcutOverrides,
     type ShortcutOverrides,
 } from '../shortcuts/overrides';
-import { SHORTCUTS, shortcutLabel, type ShortcutId } from '../shortcuts/registry';
+import type { ShortcutId } from '../shortcuts/registry';
 import { createDrawingStore } from '../state/drawing';
 import { applySetWithUndo, createSettingsChannel } from '../state/indicators';
 import { createNotices } from '../state/notices';
@@ -457,10 +457,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     // Các mục cố định của menu "Thêm".
     const tools: BarTools = {
         get paletteKey() {
-            const chord = overrides().commandPalette;
-            return chord
-                ? describeChord(chord)
-                : shortcutLabel(SHORTCUTS.find((each) => each.id === 'commandPalette')!);
+            return keysFor('commandPalette', overrides())!;
         },
         commandPalette: () => setCommandsOpen(true),
         screenshot: chartActions.screenshot,
