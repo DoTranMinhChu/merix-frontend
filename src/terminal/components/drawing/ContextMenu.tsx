@@ -42,6 +42,8 @@ export interface ContextMenuProps {
     volume: { on: boolean; toggle(): void };
     /** Phát lại từ nến (chỉ số từ 0) dưới chỗ bấm phải; không có thì không có mục này. */
     startReplay?(index: number): void;
+    /** Ô có nến để phát lại; không thì mục "Phát lại từ đây" tắt. */
+    replayReady?: boolean;
 }
 
 export function ContextMenu(props: ContextMenuProps): JSX.Element {
@@ -113,6 +115,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
                           {
                               key: 'replay.start',
                               run: () => replay(props.cell.indexAtX(clientX)),
+                              disabled: !props.replayReady,
                           } as const,
                       ]
                     : []),

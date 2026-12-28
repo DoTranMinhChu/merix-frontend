@@ -23,11 +23,19 @@ function fakeCell(initial: CellStatus = READY) {
     let status = initial;
     let replaying = false;
     const listeners = new Set<(s: CellStatus) => void>();
-    const day = (i: number) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+    /** Số nến cũ nhất bị bỏ khi nạp lại giữ khung có thêm phiên mới: chỉ số dịch đi chừng ấy. */
+    let dropped = 0;
+    const day = (i: number) =>
+        new Date(Date.UTC(2026, 0, 1 + i + dropped)).toISOString().slice(0, 10);
+    const timeAt = (i: number) => sessionTime(day(i));
     const cell = {
+        barIndexAt: (time: number) => {
+            for (let i = 49; i >= 0; i--) if (timeAt(i) <= time) return i;
+            return -1;
+        },
         chart: {
             barCount: () => 50,
-            barAt: (i: number) => ({ time: sessionTime(day(i)) }),
+            barAt: (i: number) => ({ time: timeAt(i) }),
             timeScale: () => ({
                 visibleLogicalRange: () => ({ from: 10, to: 30 }),
                 indexToX: (i: number) => i * 10,
@@ -52,7 +60,8 @@ function fakeCell(initial: CellStatus = READY) {
         status = s;
         listeners.forEach((cb) => cb(s));
     };
-    return { cell, setStatus };
+    const drop = (n: number) => (dropped = n);
+    return { cell, setStatus, drop };
 }
 
 function setup(cell: ReturnType<typeof fakeCell>['cell'], at: number | null = null) {
@@ -109,6 +118,30 @@ describe('ReplayController', () => {
         expect(cell.isReplaying()).toBe(true);
         expect(picker()).toBeNull();
         expect(screen.getByRole('group', { name: t('replay.title') })).toBeTruthy();
+    });
+
+    it('a waiting pick keeps its bar by time when the reload renumbers the bars', () => {
+        const { cell, setStatus, drop } = fakeCell({ kind: 'loading' });
+        setup(cell);
+        // Nến giữa khung (20) là ngày 21/01.
+        fireEvent.keyDown(picker()!, { key: 'Enter' });
+        drop(2);
+        setStatus(READY);
+        expect(cell.startReplay).toHaveBeenLastCalledWith(18);
+        expect(cell.isReplaying()).toBe(true);
+    });
+
+    it('a waiting pick gives up when the reload ends in an error or with no bars', () => {
+        for (const end of [{ kind: 'error', message: 'x' }, { kind: 'empty' }] as CellStatus[]) {
+            const { cell, setStatus } = fakeCell({ kind: 'loading' });
+            const { onClose } = setup(cell);
+            fireEvent.keyDown(picker()!, { key: 'Enter' });
+            setStatus(end);
+            expect(onClose).toHaveBeenCalledTimes(1);
+            setStatus(READY);
+            expect(cell.isReplaying()).toBe(false);
+            cleanup();
+        }
     });
 
     it('a new ask while replaying seeks there, or with no bar stops and picks again', () => {

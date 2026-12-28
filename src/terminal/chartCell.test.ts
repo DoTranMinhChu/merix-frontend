@@ -1158,6 +1158,29 @@ describe('mountChartCell', () => {
         cell.destroy();
     });
 
+    it('a reload while Home pages history frames by the range instead of keeping a half-done view', async () => {
+        data.FPT = sessions('2015-01-01', '2026-12-18', 100_500).slice(-3000);
+        const cell = mount();
+        await cell.setState({});
+        const first = cell.chart.barCount();
+        held = new Set(['FPT']);
+        const home = cell.toStart();
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+        gates[0]!.release();
+        await vi.waitFor(() => expect(gates).toHaveLength(2));
+        expect(cell.chart.barCount()).toBeGreaterThan(first);
+
+        const reloading = cell.reload();
+        await vi.waitFor(() => expect(gates).toHaveLength(3));
+        held = new Set();
+        for (const gate of gates.slice(1)) gate.release();
+        await Promise.all([home, reloading]);
+        // Lượt "đầu tiên" dở dang không phải khung người dùng chọn: nạp lại theo mốc, trang đầu.
+        expect(cell.chart.barCount()).toBe(first);
+        expect(cell.chart.isAtRealtime()).toBe(true);
+        cell.destroy();
+    });
+
     it('marks the first chart frame once per page', async () => {
         vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
             cb(0);
@@ -1561,6 +1584,33 @@ describe('replay', () => {
         await settle();
         expect(barCalls().length - calls).toBeLessThanOrEqual(1);
         expect(viewOf(cell)).toEqual(shown);
+        cell.destroy();
+    });
+
+    it('a replay started as a reload turns ready keeps that load off the replay chart', async () => {
+        const cell = mount();
+        await cell.setState({});
+        held = new Set(['FPT']);
+        const reloading = cell.reload();
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+        const attach = vi.spyOn(cell.chart, 'setDataSource');
+        const ranges: unknown[] = [];
+        let view: unknown = null;
+        // Như lần chọn nến đang chờ: áp ngay trong lời báo `ready` (báo đồng bộ).
+        const off = cell.onStatus((s) => {
+            if (s.kind !== 'ready' || cell.isReplaying()) return;
+            cell.startReplay(10);
+            view = cell.chart.timeScale().visibleLogicalRange();
+            cell.onVisibleRange((r) => ranges.push(r));
+        });
+        gates[0]!.release();
+        await reloading;
+        await settle();
+        off();
+        expect(cell.isReplaying()).toBe(true);
+        expect(attach.mock.calls.filter(([source]) => source !== null)).toEqual([]);
+        expect(cell.chart.timeScale().visibleLogicalRange()).toEqual(view);
+        expect(ranges).toEqual([]);
         cell.destroy();
     });
 

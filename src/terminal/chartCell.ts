@@ -486,6 +486,8 @@ export function mountChartCell(
                 performance.mark(FIRST_FRAME);
         });
         ready();
+        // Người nghe `ready` (báo đồng bộ) có thể vừa bắt đầu phát lại: lượt này dừng ở đây.
+        if (mine !== ticket) return;
         const pageSize = Math.ceil(PAGE_SIZE / perBar);
         const attach = () => {
             resume = () => chart.setDataSource(source, base, pageSize);
@@ -853,9 +855,15 @@ export function mountChartCell(
             dropFlight();
             chart.resetViewport();
         },
-        toStart() {
+        async toStart() {
             dropFlight();
-            return chart.scrollToStart();
+            // Cùng chốt với mốc: nạp lại giữa chừng thì đặt khung theo mốc, không giữ khung dở dang.
+            framing++;
+            try {
+                await chart.scrollToStart();
+            } finally {
+                framing--;
+            }
         },
         startReplay,
         replayTo,

@@ -42,13 +42,16 @@ export function ReplayController(props: ReplayControllerProps): JSX.Element {
     const [replay, setReplay] = createSignal<ReplayState | null>(null);
     const [picking, setPicking] = createSignal(false);
     const update = (rule: (s: ReplayState) => ReplayState) => setReplay((s) => s && rule(s));
-    /** Nến đã chọn khi ô chưa `ready` (đang nạp lại): áp khi ô sẵn sàng, không bỏ im lặng. */
+    /**
+     * Thời gian nến đã chọn khi ô chưa `ready` (đang nạp lại): áp khi ô sẵn sàng, không bỏ im lặng.
+     * Giữ theo thời gian: lần nạp lại có thể đánh số lại nến.
+     */
     let pending: number | null = null;
 
     const begin = (index: number) => {
         props.cell.startReplay(index);
         if (!props.cell.isReplaying()) {
-            pending = index;
+            pending = props.cell.chart.barAt(index)?.time ?? null;
             return;
         }
         pending = null;
@@ -62,7 +65,14 @@ export function ReplayController(props: ReplayControllerProps): JSX.Element {
     };
     onCleanup(
         props.cell.onStatus((s) => {
-            if (s.kind === 'ready' && pending !== null) begin(pending);
+            if (pending === null) return;
+            if (s.kind === 'ready') begin(Math.max(0, props.cell.barIndexAt(pending)));
+            else if (s.kind !== 'loading') {
+                // Lỗi hay không có nến: dòng trạng thái của ô đã báo; thôi chờ, đóng lớp chọn.
+                pending = null;
+                props.onClose();
+                props.focusChart();
+            }
         }),
     );
     createEffect(

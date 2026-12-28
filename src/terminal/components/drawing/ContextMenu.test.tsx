@@ -227,6 +227,7 @@ describe('ContextMenu', () => {
     it('"replay from here" starts the replay at the bar under the pointer', async () => {
         const a = makeCell([], 'ready');
         const startReplay = vi.fn();
+        const [ready, setReady] = createSignal(false);
         const box = { left: 100, top: 10, right: 500, bottom: 310, width: 400, height: 300 };
         vi.spyOn(a.host, 'getBoundingClientRect').mockReturnValue({
             ...box,
@@ -255,12 +256,19 @@ describe('ContextMenu', () => {
                     t={t}
                     volume={{ on: false, toggle: () => {} }}
                     startReplay={startReplay}
+                    replayReady={ready()}
                 />
             );
         });
         await settle();
+        // Ô chưa có nến (đang nạp): mục tắt, không bỏ im lặng lần bấm.
+        a.open(null);
+        expect((item('replay.start') as HTMLButtonElement).disabled).toBe(true);
+        fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+        setReady(true);
         a.open(null);
         expect(items()).toEqual(names('menu.resetView', 'replay.start', 'tool.clear'));
+        expect((item('replay.start') as HTMLButtonElement).disabled).toBe(false);
         fireEvent.click(item('replay.start'));
         // Điểm bấm phải ở x = 40 trong khung: 140 trên màn hình.
         expect(a.cell.indexAtX).toHaveBeenCalledWith(140);

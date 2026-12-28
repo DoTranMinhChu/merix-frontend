@@ -2338,6 +2338,7 @@ class Chart implements IChart {
         if (this.#history !== null) {
             this.#history.cancel();
             // Gỡ nguồn thì lệnh đi tới đang chờ trang của nó hết hiệu lực, kẻo đặt khung lên nến khác.
+            // Nến sắp được thay và đánh số lại: dừng quán tính, bỏ con trỏ ghim cũng là đúng.
             this.#startOver();
         }
         if (source === null || base === undefined) {

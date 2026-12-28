@@ -736,6 +736,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                             t={tt}
                             volume={volume}
                             startReplay={askReplay}
+                            replayReady={ready() !== null}
                         />
                     </>
                 )}
