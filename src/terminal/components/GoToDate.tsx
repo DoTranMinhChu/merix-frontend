@@ -9,12 +9,12 @@
  * history to get there, so the dialog stays open with a progress line until
  * it has, rather than closing on a chart that has not moved yet.
  */
-import { createSignal, onCleanup, onMount, Show, type JSX } from 'solid-js';
+import { createSignal, createUniqueId, onCleanup, onMount, Show, type JSX } from 'solid-js';
 import type { NavigationResult } from '@merix/chart';
 import type { Locale } from '@core/i18n';
 import { datePattern, dateTime, formatDate, isoDate, parseDate } from '../data/navigation';
 import { terminalT } from '../i18n';
-import { holdDialogFocus } from './dialogFocus';
+import { holdDialogFocus, trapTab } from './dialogFocus';
 import { Icon } from './icons';
 
 export function GoToDate(props: {
@@ -29,6 +29,8 @@ export function GoToDate(props: {
     const [text, setText] = createSignal('');
     const [invalid, setInvalid] = createSignal(false);
     const [busy, setBusy] = createSignal(false);
+    const errorId = createUniqueId();
+    let form: HTMLFormElement | undefined;
     let input: HTMLInputElement | undefined;
     let picker: HTMLInputElement | undefined;
     // Tiêu điểm vào ô ngày; đóng thì về nút đã mở.
@@ -82,12 +84,18 @@ export function GoToDate(props: {
         <>
             <div class="go-to-date-backdrop" onPointerDown={() => props.onClose()} />
             <form
+                ref={(el) => (form = el)}
                 class="go-to-date"
                 role="dialog"
                 aria-modal="true"
                 aria-label={t('nav.goToDate')}
                 aria-busy={busy() ? 'true' : 'false'}
                 onSubmit={(event) => void submit(event)}
+                // Hộp modal: Tab đi vòng trong hộp, không lọt ra biểu đồ khuất sau nền tối.
+                onKeyDown={(event) =>
+                    event.key === 'Tab' &&
+                    trapTab(event, form!, 'input[type="text"], button:not([disabled])')
+                }
             >
                 <header class="go-to-date-head">
                     <h2>{t('nav.goToDate')}</h2>
@@ -113,6 +121,7 @@ export function GoToDate(props: {
                             value={text()}
                             aria-label={fieldLabel}
                             aria-invalid={invalid()}
+                            aria-describedby={invalid() ? errorId : undefined}
                             onInput={(event) => {
                                 setText(event.currentTarget.value);
                                 setInvalid(false);
@@ -144,7 +153,7 @@ export function GoToDate(props: {
                     </span>
                 </label>
                 <Show when={invalid()}>
-                    <p class="go-to-date-error" role="alert">
+                    <p id={errorId} class="go-to-date-error" role="alert">
                         {t('nav.dateInvalid', { pattern })}
                     </p>
                 </Show>

@@ -10,7 +10,7 @@ import { DEFAULT_WORKSPACE, readSlot, WORKSPACE_VERSION, type ChartSlot } from '
 
 export const CHART_TEMPLATES_KEY = 'merix.chartTemplates';
 export const MAX_CHART_TEMPLATES = 50;
-const MAX_TEMPLATE_NAME = 60;
+export const MAX_TEMPLATE_NAME = 60;
 const TEMPLATE_ID = /^tpl-[A-Za-z0-9-]{1,40}$/;
 
 const FIELDS = [
@@ -101,6 +101,22 @@ export function saveChartTemplate(
     next.splice(at < 0 ? next.length : at, 1, template);
     if (!write(next, storage)) return 'failed';
     return at < 0 ? 'saved' : 'replaced';
+}
+
+/** Mẫu mà lần lưu tên `name` sẽ thay (cùng tên, không phân biệt hoa thường). */
+export const templateNamed = (list: readonly ChartTemplate[], name: string) =>
+    list.find((each) => nameKey(each.name) === nameKey(cleanName(name)));
+
+/**
+ * Hoàn tác thay mẫu: `old` về lại chỗ của mẫu cùng id. Mẫu ấy đã bị xoá, hay tên của `old` đã thuộc
+ * mẫu khác, thì không đè. Ghi không được thì trả danh sách cũ.
+ */
+export function revertChartTemplate(old: ChartTemplate, storage: Storage | null): ChartTemplate[] {
+    const current = loadChartTemplates(storage);
+    const at = current.findIndex((each) => each.id === old.id);
+    if (at < 0 || current.some((each) => each.id !== old.id && clashes(each, old))) return current;
+    const next = current.with(at, old);
+    return write(next, storage) ? next : current;
 }
 
 /** Ghi không được thì trả danh sách cũ. */

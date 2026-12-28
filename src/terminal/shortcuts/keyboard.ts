@@ -38,6 +38,11 @@ export interface KeyboardDeps {
     /** Bảng lệnh (Ctrl/Cmd+K). */
     commandsOpen: Accessor<boolean>;
     openCommands(): void;
+    /**
+     * Hộp modal khác (tới ngày, cài đặt biểu đồ) đang mở, kể cả khi chunk còn tải: phím không tới
+     * biểu đồ khuất sau nền tối.
+     */
+    dialogOpen: Accessor<boolean>;
 }
 
 /** Việc trên biểu đồ của `Terminal`, cho phím tắt, thanh trên và bảng lệnh. */
@@ -149,7 +154,7 @@ export function bindKeyboard(deps: KeyboardDeps): Partial<Record<ShortcutId, () 
         // Ctrl/Cmd+K là của trang ở mọi nơi, kể cả khi hộp bên dưới không mở bảng lệnh.
         if (found?.id === 'commandPalette') e.preventDefault();
         // Hộp modal (bảng lệnh, chỉ báo, phím tắt): phím không tới biểu đồ khuất sau nền tối.
-        if (deps.commandsOpen()) return;
+        if (deps.commandsOpen() || deps.dialogOpen()) return;
         if (deps.browserOpen()) {
             if (found?.id === 'indicatorSearch') e.preventDefault();
             return;

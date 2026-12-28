@@ -881,6 +881,24 @@ describe('Terminal chart menus', () => {
     };
     const tt = terminalT('vi');
 
+    it('keys typed while go to date or the chart settings load stay off the chart behind', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        const interval = () => screen.queryByRole('textbox', { name: tt('nav.intervalEntry') });
+        fireEvent.keyDown(document.body, { key: 'g', code: 'KeyG', altKey: true });
+        // Chunk chưa tới: chữ số không mở ô nhập khung sau nền tối.
+        fireEvent.keyDown(document.body, { key: '3', code: 'Digit3' });
+        await screen.findByRole('dialog', { name: tt('nav.goToDate') });
+        expect(interval()).toBeNull();
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+        await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+        pick(0, tt('menu.chartSettings'));
+        fireEvent.keyDown(document.body, { key: '3', code: 'Digit3' });
+        await screen.findByRole('dialog', { name: tt('settings.chartTitle') });
+        expect(interval()).toBeNull();
+    });
+
     it('the right-click compare entry opens the compare search', () => {
         render(() => <Terminal symbol="FPT" locale="vi" />);
         pick(0, tt('menu.compare'));

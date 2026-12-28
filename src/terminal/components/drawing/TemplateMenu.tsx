@@ -10,7 +10,7 @@ import { PALETTE } from '../../drawings/palette';
 import { deleteTemplate, loadTemplates, saveTemplate } from '../../drawings/templates';
 import type { TerminalT } from '../../i18n';
 import type { NoticeStore } from '../../state/notices';
-import { nameError, type NameError } from '../../workspace/names';
+import { MAX_NAME_LENGTH, nameError, type NameError } from '../../workspace/names';
 import { Icon } from '../icons';
 import { MenuButton, MenuSeparator } from '../MenuButton';
 
@@ -214,7 +214,7 @@ export function TemplateMenu(props: TemplateMenuProps): JSX.Element {
                 <Show when={error()}>
                     {(err) => (
                         <span id={errorId} class="name-error" role="alert">
-                            {t(`names.${err()}`)}
+                            {t(`names.${err()}`, { max: MAX_NAME_LENGTH })}
                         </span>
                     )}
                 </Show>

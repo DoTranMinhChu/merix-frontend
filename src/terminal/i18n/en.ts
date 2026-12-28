@@ -58,6 +58,8 @@ export const en: Record<TerminalKey, string> = {
     'template.undoStale': 'The chart has changed since, so the template was not undone',
     'template.empty': 'No templates yet',
     'template.full': '50 templates is the limit',
+    'template.saved': 'Saved template {name}',
+    'template.replaced': 'Replaced template {name}',
 
     'toolbar.customTimeframe': 'Other interval, e.g. 3D, 2W or 6M',
     'nav.intervalEntry': 'Change interval',
@@ -262,7 +264,7 @@ export const en: Record<TerminalKey, string> = {
     'watchlist.notSaved': 'Changes could not be saved in this browser',
 
     'names.empty': 'Enter a name',
-    'names.long': 'At most 40 characters',
+    'names.long': 'At most {max} characters',
     'names.taken': 'That name is already used',
     'names.save': 'Save',
     'names.cancel': 'Cancel',

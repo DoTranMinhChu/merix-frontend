@@ -37,6 +37,8 @@ export interface ChartGridProps {
     onReadout?(reading: ActiveReading): void;
     /** Số lần trang xin mở "Tới ngày" cho ô đang chọn (Alt+G). */
     goToDateAsks?: Accessor<number>;
+    /** Hộp "Tới ngày" của một ô mở (`true`) hay đóng: phím tắt của trang nhường hộp. */
+    onGoingTo?(open: boolean): void;
     /** Số lần trang xin phát lại cho ô đang chọn (thanh trên, Alt+Shift+R). */
     replayAsks?: Accessor<number>;
     /** Menu chuột phải: so sánh ở ô đang chọn, và hộp cài đặt biểu đồ. */
@@ -77,6 +79,7 @@ export function ChartGrid(props: ChartGridProps): JSX.Element {
                         cells={props.cells}
                         onReadout={props.onReadout}
                         goToDateAsks={props.goToDateAsks}
+                        onGoingTo={props.onGoingTo}
                         replayAsks={props.replayAsks}
                         onCompare={props.onCompare}
                         onChartSettings={props.onChartSettings}

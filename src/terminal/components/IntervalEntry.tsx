@@ -3,7 +3,7 @@
  * broker_intelligence `components/IntervalEntry.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid,
  * chỉ có khung ngày/tuần/tháng.
  */
-import { createSignal, onMount, type JSX } from 'solid-js';
+import { createSignal, createUniqueId, onMount, type JSX } from 'solid-js';
 import {
     isDailyTimeframe,
     parseChartTimeframe,
@@ -35,6 +35,7 @@ export function IntervalEntry(props: {
     const core = useTranslations(props.locale);
     const tt = terminalT(props.locale);
     const [text, setText] = createSignal(props.initial);
+    const noteId = createUniqueId();
     const parsed = () => parseChartTimeframe(text());
     const invalid = () => text().trim() !== '' && parsed() === null;
     const preview = () => {
@@ -55,6 +56,8 @@ export function IntervalEntry(props: {
                 aria-label={tt('nav.intervalEntry')}
                 autocomplete="off"
                 aria-invalid={invalid() ? 'true' : undefined}
+                // Quay lại ô thì trình đọc màn hình đọc lại vì sao khung không hợp lệ.
+                aria-describedby={invalid() ? noteId : undefined}
                 value={text()}
                 onInput={(event) => setText(event.currentTarget.value)}
                 onKeyDown={(event) => {
@@ -67,7 +70,7 @@ export function IntervalEntry(props: {
                     if (tf !== null) props.onChoose(tf);
                 }}
             />
-            <p class="search-notice" role="status">
+            <p id={noteId} class="search-notice" role="status">
                 {preview()}
             </p>
         </div>

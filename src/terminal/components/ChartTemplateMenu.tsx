@@ -14,9 +14,12 @@ import {
     applyChartTemplate,
     deleteChartTemplate,
     loadChartTemplates,
+    MAX_TEMPLATE_NAME,
     restoreChartTemplate,
+    revertChartTemplate,
     saveChartTemplate,
     templateFields,
+    templateNamed,
     type ChartTemplate,
 } from '../workspace/templates';
 import { Icon } from './icons';
@@ -116,13 +119,25 @@ export function ChartTemplateMenu(props: {
         );
     };
     const save = (name: string) => {
-        // Không kiểm "trùng": lưu trùng tên là thay mẫu cũ.
-        const invalid = nameError(name, []);
+        // Không kiểm "trùng": lưu trùng tên là thay mẫu cũ (có hoàn tác).
+        const invalid = nameError(name, [], undefined, MAX_TEMPLATE_NAME);
         if (invalid !== null) return setError(invalid);
         const slot = unwrap(props.ws).slots[props.ws.activeSlot]!;
+        const old = templateNamed(loadChartTemplates(props.storage), name);
         const result = saveChartTemplate(name, slot, props.storage);
-        if (result === 'full') props.notices.push('template.full');
-        if (result === 'failed') props.notices.push('indicators.notSaved');
+        // Như bộ chỉ báo (`IndicatorBrowser`): báo đã lưu hay đã thay, tên đúng như đã lưu.
+        const saved = { name: name.normalize('NFC').trim() };
+        if (result === 'saved') props.notices.push('template.saved', saved);
+        else if (result === 'replaced' && old)
+            props.notices.push('template.replaced', saved, {
+                labelKey: 'toast.undo',
+                run: () => {
+                    if (!revertChartTemplate(old, props.storage).includes(old))
+                        props.notices.push('indicators.notSaved');
+                },
+            });
+        else if (result === 'full') props.notices.push('template.full');
+        else if (result === 'failed') props.notices.push('indicators.notSaved');
         stopNaming();
     };
 
@@ -229,7 +244,7 @@ export function ChartTemplateMenu(props: {
                 <Show when={error()}>
                     {(err) => (
                         <span id={errorId} class="name-error" role="alert">
-                            {tt(`names.${err()}`)}
+                            {tt(`names.${err()}`, { max: MAX_TEMPLATE_NAME })}
                         </span>
                     )}
                 </Show>

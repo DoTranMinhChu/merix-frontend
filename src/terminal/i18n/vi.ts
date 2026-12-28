@@ -62,6 +62,8 @@ export const vi = {
     'template.undoStale': 'Biểu đồ đã thay đổi sau đó, nên không hoàn tác được việc áp mẫu',
     'template.empty': 'Chưa có mẫu nào',
     'template.full': 'Đã đủ 50 mẫu',
+    'template.saved': 'Đã lưu mẫu {name}',
+    'template.replaced': 'Đã thay mẫu {name}',
 
     'toolbar.customTimeframe': 'Khung khác, ví dụ 3D, 2W hay 6M',
     'nav.intervalEntry': 'Đổi khung thời gian',
@@ -273,7 +275,7 @@ export const vi = {
     'watchlist.notSaved': 'Không lưu được thay đổi trên trình duyệt này',
 
     'names.empty': 'Nhập tên',
-    'names.long': 'Tối đa 40 ký tự',
+    'names.long': 'Tối đa {max} ký tự',
     'names.taken': 'Tên này đã được dùng',
     'names.save': 'Lưu',
     'names.cancel': 'Huỷ',

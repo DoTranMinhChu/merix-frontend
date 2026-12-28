@@ -38,6 +38,16 @@ describe('IntervalEntry', () => {
         expect(box.hasAttribute('aria-invalid')).toBe(false);
     });
 
+    it('an invalid interval is linked to its message, a good one is not', () => {
+        const { box, type } = setup();
+        type('0');
+        expect(document.getElementById(box.getAttribute('aria-describedby')!)).toBe(
+            screen.getByRole('status'),
+        );
+        type('3');
+        expect(box.hasAttribute('aria-describedby')).toBe(false);
+    });
+
     it('Enter chooses the canonical interval', () => {
         const { type, press, onChoose } = setup();
         type('6m');

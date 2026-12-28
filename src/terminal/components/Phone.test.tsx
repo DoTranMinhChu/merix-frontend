@@ -330,6 +330,59 @@ describe('phone layout', () => {
         expect(document.activeElement).toBe(tab(tt('phone.tab.more')));
     });
 
+    it.each([
+        ['chart settings', 'settings.chartTitle', 'settings.chartTitle'],
+        ['command palette', 'shortcuts.commandPalette', 'palette.title'],
+    ] as const)(
+        'Back closes the %s opened from More, stays on the page, focus on the More tab',
+        async (_, item, title) => {
+            open();
+            fireEvent.click(tab(tt('phone.tab.more')));
+            fireEvent.click(within(drawer()!).getByRole('button', { name: tt(item) }));
+            await screen.findByRole('dialog', { name: tt(title) });
+            // Nút Back của điện thoại: trình duyệt đã bỏ mục lịch sử rồi mới báo.
+            stack.pop();
+            window.dispatchEvent(new PopStateEvent('popstate'));
+            await vi.waitFor(() =>
+                expect(screen.queryByRole('dialog', { name: tt(title) })).toBeNull(),
+            );
+            await flushBack();
+            expect(history.back).not.toHaveBeenCalled();
+            expect(states()).toEqual([null]);
+            expect(document.activeElement).toBe(tab(tt('phone.tab.more')));
+        },
+    );
+
+    it('Back closes go to date and stays on the page', async () => {
+        open();
+        fireEvent.click(screen.getByRole('button', { name: tt('nav.goToDate') }));
+        await screen.findByRole('dialog', { name: tt('nav.goToDate') });
+        expect(history.pushState).toHaveBeenCalledWith({ merixSheet: expect.any(String) }, '');
+        stack.pop();
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        await vi.waitFor(() =>
+            expect(screen.queryByRole('dialog', { name: tt('nav.goToDate') })).toBeNull(),
+        );
+        await flushBack();
+        expect(history.back).not.toHaveBeenCalled();
+        expect(states()).toEqual([null]);
+    });
+
+    it('closing the chart settings opened from More gives focus back to the More tab', async () => {
+        open();
+        fireEvent.click(tab(tt('phone.tab.more')));
+        fireEvent.click(within(drawer()!).getByRole('button', { name: tt('settings.chartTitle') }));
+        const dialog = await screen.findByRole('dialog', { name: tt('settings.chartTitle') });
+        fireEvent.click(
+            within(dialog)
+                .getAllByRole('button', { name: tt('settings.close') })
+                .at(-1)!,
+        );
+        await flushBack();
+        await flushBack();
+        expect(document.activeElement).toBe(tab(tt('phone.tab.more')));
+    });
+
     it('Escape closes More and gives focus back to the More tab', async () => {
         open();
         fireEvent.click(tab(tt('phone.tab.more')));

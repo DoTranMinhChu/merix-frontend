@@ -68,7 +68,7 @@ import {
     LazySymbolInfo as SymbolInfo,
 } from './LazyPanel';
 import { MobileTabBar, type PhoneTab } from './MobileTabBar';
-import { MoreDrawer } from './MoreDrawer';
+import { closeOnBack, MoreDrawer } from './MoreDrawer';
 import { NoticeRegion } from './NoticeRegion';
 import { Sidebar } from './Sidebar';
 import {
@@ -404,11 +404,18 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         if (!cell) return;
         settingsOpener = document.activeElement as HTMLElement | null;
         if (mode() === 'phone') {
+            // Mở từ ngăn "Thêm" (nút sắp bị gỡ): đóng thì về thẻ "Thêm", như các mục khác của ngăn.
+            if (more()) settingsOpener = moreTab();
             closeSheets();
             setMore(false);
         }
         setSettingsDefaults(cell.settingDefaults());
     };
+    // Điện thoại: Back đóng hộp như đóng ngăn, không rời trang.
+    closeOnBack(
+        () => mode() === 'phone' && settingsDefaults() !== undefined,
+        () => setSettingsDefaults(undefined),
+    );
     /** Chỗ mở đã gỡ (bảng lệnh, ngăn "Thêm") thì về biểu đồ của ô đang chọn. */
     const restoreFromSettings = () =>
         (settingsOpener?.isConnected && settingsOpener !== document.body
@@ -432,8 +439,19 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         if (!saveShortcutOverrides(next, storage)) notices.push('watchlist.notSaved');
     };
     const [commandsOpen, setCommandsOpen] = createSignal(false);
+    closeOnBack(
+        () => mode() === 'phone' && commandsOpen(),
+        () => {
+            setCommandsOpen(false);
+            // Bảng lệnh của điện thoại mở từ ngăn "Thêm": về thẻ ấy, như khi đóng ngăn.
+            moreTab()?.focus();
+        },
+    );
+    /** Hộp "Tới ngày" của một ô đang mở (kể cả khi chunk còn đang tải). */
+    const [goingTo, setGoingTo] = createSignal(false);
     const shortcuts = bindKeyboard({
         commandsOpen,
+        dialogOpen: () => goingTo() || settingsDefaults() !== undefined,
         openCommands: () => setCommandsOpen(true),
         ws,
         actions,
@@ -472,7 +490,8 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         setMore(false);
         run();
     };
-    const moreTab = () => root()!.querySelector<HTMLElement>('.mobile-tab-bar [data-tab="more"]')!;
+    const moreTab = () =>
+        root()?.querySelector<HTMLElement>('.mobile-tab-bar [data-tab="more"]') ?? null;
 
     // Thanh trên cần chính phần tử `.terminal` (toàn màn hình): dựng nó sau khi phần tử có.
     const [root, setRoot] = createSignal<HTMLElement>();
@@ -643,6 +662,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         cells={cells}
                         onReadout={onReadout}
                         goToDateAsks={goToDateAsks}
+                        onGoingTo={setGoingTo}
                         replayAsks={replayAsks}
                         onCompare={() => popovers?.openCompare()}
                         onChartSettings={openChartSettings}
@@ -679,9 +699,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     t={tt}
                     onClose={() => {
                         setMore(false);
-                        root()
-                            ?.querySelector<HTMLElement>('.mobile-tab-bar [data-tab="more"]')
-                            ?.focus();
+                        moreTab()?.focus();
                     }}
                 >
                     {/* Hỏng thì chỉ thiếu phần thông tin mã, các mục khác vẫn dùng được. */}
@@ -742,7 +760,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         labelled
                         {...barAction('shareLink', tt)}
                         // Nút của ngăn sắp bị gỡ: hộp chép tay trả tiêu điểm về thẻ "Thêm".
-                        onRun={fromDrawer(() => void share(moreTab()))}
+                        onRun={fromDrawer(() => void share(moreTab()!))}
                     />
                     <ActionButton
                         labelled
@@ -766,9 +784,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     label={tt('panel.dataWindow')}
                     onClose={() => {
                         setDataDrawer(false);
-                        root()
-                            ?.querySelector<HTMLElement>('.mobile-tab-bar [data-tab="more"]')
-                            ?.focus();
+                        moreTab()?.focus();
                     }}
                 >
                     <LazyPanel onFail={() => setDataDrawer(false)} notices={notices}>

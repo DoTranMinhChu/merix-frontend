@@ -53,6 +53,51 @@ describe('ChartTemplateMenu', () => {
         expect(screen.queryByRole('textbox')).toBeNull();
     });
 
+    const saveAs = (open: () => void, name: string) => {
+        open();
+        fireEvent.click(item('Lưu mẫu biểu đồ…'));
+        const input = screen.getByRole('textbox', { name: 'Tên mẫu' });
+        fireEvent.input(input, { target: { value: name } });
+        fireEvent.submit(input.closest('form')!);
+    };
+
+    it('says a template was saved, and offers to undo a replaced one', () => {
+        const { storage, open, push } = setup();
+        saveChartTemplate('Swing', { ...DEFAULT_WORKSPACE.slots[0]!, chartType: 'renko' }, storage);
+        const [old] = loadChartTemplates(storage);
+        saveAs(open, 'Ngắn hạn');
+        expect(push).toHaveBeenLastCalledWith('template.saved', { name: 'Ngắn hạn' });
+        // Cùng tên khác hoa thường: thay mẫu cũ, có hoàn tác.
+        saveAs(open, 'swing');
+        const [key, params, action] = push.mock.lastCall as unknown as [
+            string,
+            object,
+            { labelKey: string; run(): void },
+        ];
+        expect([key, params, action.labelKey]).toEqual([
+            'template.replaced',
+            { name: 'swing' },
+            'toast.undo',
+        ]);
+        expect(loadChartTemplates(storage)[0]).toMatchObject({
+            name: 'swing',
+            chartType: 'regular',
+        });
+        action.run();
+        expect(loadChartTemplates(storage)).toEqual([
+            old,
+            expect.objectContaining({ name: 'Ngắn hạn' }),
+        ]);
+    });
+
+    it('takes a template name of up to 60 characters', () => {
+        const { storage, open } = setup();
+        saveAs(open, 'x'.repeat(50));
+        expect(loadChartTemplates(storage).map((t) => t.name)).toEqual(['x'.repeat(50)]);
+        saveAs(open, 'y'.repeat(61));
+        expect(screen.getByRole('alert').textContent).toBe('Tối đa 60 ký tự');
+    });
+
     it('applies a template to the active chart', () => {
         const { storage, open, push, ws } = setup();
         saveChartTemplate(

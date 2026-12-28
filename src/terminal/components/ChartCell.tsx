@@ -136,6 +136,8 @@ export interface ChartCellProps {
     chartSettings?: ChartSettings;
     /** Số lần trang xin mở "Tới ngày" (Alt+G); chỉ ô đang chọn mở hộp. */
     goToDateAsks?: Accessor<number>;
+    /** Hộp "Tới ngày" của ô này mở (`true`, kể cả khi chunk còn tải) hay đóng. */
+    onGoingTo?(open: boolean): void;
     /** Số lần trang xin phát lại (thanh trên, Alt+Shift+R); ô đang chọn mở lớp chọn nến. */
     replayAsks?: Accessor<number>;
     /** Mở ô tìm mã ở chế độ so sánh cho ô đang chọn (menu chuột phải). */
@@ -725,6 +727,14 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         return result;
     };
     const closeGoTo = () => setGoingTo(false);
+    // Trang nhường phím cho hộp từ lúc xin mở: chữ gõ khi chunk chưa tới không mở ô nhập khung.
+    createEffect(() => {
+        if (!goingTo()) return;
+        props.onGoingTo?.(true);
+        onCleanup(() => props.onGoingTo?.(false));
+    });
+    // Điện thoại: Back đóng hộp như đóng tấm, không rời trang.
+    closeOnBack(() => props.phone !== undefined && goingTo(), closeGoTo);
     const toggleMaximize = () => props.actions.toggleMaximize(props.index);
     // Kiểu biến đổi không vẽ được thì nói lý do (chữ của terminal; trang mã không gặp trường hợp này).
     const statusLine = () => {

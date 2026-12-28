@@ -34,6 +34,28 @@ describe('GoToDate', () => {
         await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     });
 
+    it('Tab stays inside the dialog', () => {
+        render(() => <GoToDate locale="vi" onGo={vi.fn()} onClose={() => {}} />);
+        const dialog = screen.getByRole('dialog');
+        const submit = screen.getByRole('button', { name: 'Tới ngày' });
+        const close = screen.getByRole('button', { name: 'Đóng' });
+        submit.focus();
+        fireEvent.keyDown(submit, { key: 'Tab' });
+        expect(document.activeElement).toBe(close);
+        fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+        expect(document.activeElement).toBe(submit);
+        expect(dialog.contains(document.activeElement)).toBe(true);
+    });
+
+    it('a wrong date is linked to its message', () => {
+        render(() => <GoToDate locale="vi" onGo={vi.fn()} onClose={() => {}} />);
+        typeDate('31/02/2026');
+        const field = screen.getByRole('textbox');
+        expect(document.getElementById(field.getAttribute('aria-describedby')!)).toBe(
+            screen.getByRole('alert'),
+        );
+    });
+
     it('Escape closes', () => {
         const onClose = vi.fn();
         render(() => <GoToDate locale="vi" onGo={vi.fn()} onClose={onClose} />);
