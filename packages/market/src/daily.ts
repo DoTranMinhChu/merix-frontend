@@ -80,10 +80,10 @@ export function periodStart(time: number, tf: ChartTimeframe): number {
     return day - VN_OFFSET_MS;
 }
 
-function merge(group: readonly Bar[], time: number): Bar {
+function merge(group: readonly Bar[]): Bar {
     const withVolume = group.filter((b) => b.volume !== undefined);
     return {
-        time,
+        time: group[0]!.time,
         open: group[0]!.open,
         high: Math.max(...group.map((b) => b.high)),
         low: Math.min(...group.map((b) => b.low)),
@@ -95,8 +95,8 @@ function merge(group: readonly Bar[], time: number): Bar {
 
 /**
  * Gộp nến ngày (đã sắp tăng dần) theo khung; `1D` trả nguyên mảng. `nD` gộp `n` phiên liền nhau,
- * đếm lùi từ phiên cuối của mảng. `time` là phiên đầu của nhóm; riêng khung tuần/tháng tuỳ chỉnh
- * là `periodStart` (quý mang ngày 01/01 dù hôm ấy nghỉ).
+ * đếm lùi từ phiên cuối của mảng. `time` là phiên đầu có trong nhóm; mốc tuần/tháng cố định chỉ
+ * quyết định phiên nào thuộc nhóm nào.
  */
 export function aggregateBars(bars: readonly Bar[], tf: ChartTimeframe): Bar[] {
     if (tf === '1D') return bars as Bar[];
@@ -110,7 +110,5 @@ export function aggregateBars(bars: readonly Bar[], tf: ChartTimeframe): Bar[] {
         groups[groups.length - 1]!.push(b);
         lastKey = key;
     });
-    return groups.map((group) =>
-        merge(group, byDay || n === 1 ? group[0]!.time : periodStart(group[0]!.time, tf)),
-    );
+    return groups.map(merge);
 }

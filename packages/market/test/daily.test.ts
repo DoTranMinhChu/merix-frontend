@@ -120,7 +120,8 @@ describe('custom timeframe groups', () => {
 
     it('3M groups quarters', () => {
         const out = aggregateBars(weekdays('2026-01-02', '2026-06-30'), '3M');
-        expect(times(out)).toEqual([sessionTime('2026-01-01'), sessionTime('2026-04-01')]);
+        // Phiên đầu có trong quý, không phải ngày đầu quý (01/01 nghỉ).
+        expect(times(out)).toEqual([sessionTime('2026-01-02'), sessionTime('2026-04-01')]);
     });
 
     it('2W groups from the fixed Monday', () => {
@@ -130,7 +131,7 @@ describe('custom timeframe groups', () => {
             bar('2026-12-28', 1, 2, 0.5, 1.5),
         ];
         expect(times(aggregateBars(daily, '2W'))).toEqual([
-            sessionTime('2026-12-14'),
+            sessionTime('2026-12-21'),
             sessionTime('2026-12-28'),
         ]);
         expect(periodStart(sessionTime('2000-01-16'), '2W')).toBe(sessionTime('2000-01-03'));
