@@ -7,6 +7,7 @@ import {
     tickRows,
     drag,
     focusChart,
+    holdChunk,
     hover,
     labelValue,
     legendChange,
@@ -56,11 +57,14 @@ test('Alt+G pages back to 02/01/2015', async ({ page }) => {
 });
 
 test('a date typed right after Alt+G, before the chunk arrives, is all kept', async ({ page }) => {
+    const release = await holdChunk(page, 'GoToDate');
     await open(page);
     await focusChart(page);
     await page.keyboard.press('Alt+G');
     await page.keyboard.type('02/01/2015');
     const dialog = page.getByRole('dialog', { name: 'Tới ngày' });
+    await expect(dialog).toHaveCount(0);
+    release();
     await expect(dialog.getByRole('textbox')).toHaveValue('02/01/2015');
 });
 

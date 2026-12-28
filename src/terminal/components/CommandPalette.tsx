@@ -165,6 +165,7 @@ export function CommandPalette(props: {
                     emptyText={pending() ? '' : tt('palette.empty')}
                     initialQuery={props.initialQuery}
                     onQuery={setQuery}
+                    keepHighlight
                     onClose={close}
                     onChoose={(command) => {
                         rememberCommand(command.id, props.storage);

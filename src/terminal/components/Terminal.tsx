@@ -454,6 +454,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         commandsOpen,
         () => root()?.querySelector('.command-palette input'),
         closeCommands,
+        notices,
     );
     /** Hộp "Tới ngày" của một ô đang mở (kể cả khi chunk còn đang tải). */
     const [goingTo, setGoingTo] = createSignal(false);

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { cell, focusChart, frames, open, seed, workspace } from './chart';
+import { cell, focusChart, frames, holdChunk, open, seed, workspace } from './chart';
 
 // Bảng lệnh (project `desktop`). Dựa trên broker_intelligence `e2e/command-palette.e2e.ts`
 // (`750b1eb`); viết lại cho MERIX: mã tìm qua `searchSymbols`, không chủ đề hay ngôn ngữ.
@@ -29,10 +29,13 @@ test('Ctrl+K opens it and "phat lai" finds Phát lại', async ({ page }) => {
 });
 
 test('text typed right after Ctrl+K, before the chunk arrives, is all kept', async ({ page }) => {
+    const release = await holdChunk(page, 'CommandPalette');
     await open(page);
     await focusChart(page);
     await page.keyboard.press('Control+K');
     await page.keyboard.type('replay');
+    await expect(palette(page)).toHaveCount(0);
+    release();
     await expect(palette(page).getByRole('combobox')).toHaveValue('replay');
 });
 

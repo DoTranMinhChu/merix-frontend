@@ -17,7 +17,13 @@ afterEach(() => {
 });
 beforeEach(() => vi.mocked(searchSymbols).mockClear());
 
-function setup(run = vi.fn(), label = 'Alpha', names: string[] = [], before: Command[] = []) {
+function setup(
+    run = vi.fn(),
+    label = 'Alpha',
+    names: string[] = [],
+    before: Command[] = [],
+    storage: Storage | null = null,
+) {
     const onSymbol = vi.fn();
     const keywords = names.join(' ');
     const commands: Command[] = [
@@ -34,7 +40,7 @@ function setup(run = vi.fn(), label = 'Alpha', names: string[] = [], before: Com
                 <CommandPalette
                     locale="vi"
                     commands={commands}
-                    storage={null}
+                    storage={storage}
                     onSymbol={onSymbol}
                     onClose={() => setOpen(false)}
                 />
@@ -104,13 +110,11 @@ describe('CommandPalette', () => {
     });
 
     // Mã cổ phiếu Việt Nam đúng 3 chữ, và MAC, COM, PAN đều là mã thật: tới 3 ký tự thì mã luôn đứng
-    // đầu, kể cả khi tên lệnh ("MACD", "Comparisons", "Pan back") bắt đầu bằng chữ ấy. Chỉ số dài hơn
-    // không trùng tên lệnh nào nên vẫn đứng đầu.
+    // đầu, kể cả khi tên lệnh ("MACD", "Comparisons", "Pan back") bắt đầu bằng chữ ấy.
     it.each([
         ['mac', 'MACD'],
         ['com', 'Comparisons'],
         ['pan', 'Pan back'],
-        ['vnindex', 'Pan back'],
     ])('before results, Enter on "%s" switches symbol', (typed, name) => {
         vi.useFakeTimers();
         const { input, onSymbol, run } = setup(vi.fn(), name, [name]);
@@ -149,6 +153,89 @@ describe('CommandPalette', () => {
         fireEvent.keyDown(input, { key: 'Enter' });
         expect(run).toHaveBeenCalledOnce();
         expect(other).not.toHaveBeenCalled();
+    });
+
+    it('an index longer than three letters stays ahead of a command matched by keyword', () => {
+        vi.useFakeTimers();
+        const loose: Command = {
+            id: 'y',
+            label: 'Khác',
+            group: 'command',
+            keywords: 'vnindex',
+            run: vi.fn(),
+        };
+        const { input, onSymbol } = setup(vi.fn(), 'Alpha', [], [loose]);
+        fireEvent.input(input, { target: { value: 'vnindex' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(onSymbol).toHaveBeenCalledWith('VNINDEX');
+    });
+
+    /** Lệnh `x` vừa dùng gần đây, nên thắng mọi dòng cùng hạng. */
+    const recent = () =>
+        ({
+            getItem: () => JSON.stringify({ version: 1, ids: ['x'] }),
+            setItem() {},
+        }) as unknown as Storage;
+
+    it('after results, a real ticker beats a recently used command of the same name', async () => {
+        vi.mocked(searchSymbols).mockResolvedValueOnce([
+            { symbol: 'SMA', name: 'SMA JSC', level: 'STOCK', exchange: null, sector: null },
+        ]);
+        const { input, onSymbol, run } = setup(vi.fn(), 'SMA', [], [], recent());
+        fireEvent.input(input, { target: { value: 'sma' } });
+        await screen.findByText('SMA JSC');
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(onSymbol).toHaveBeenCalledWith('SMA');
+        expect(run).not.toHaveBeenCalled();
+    });
+
+    it('after results with no such ticker, "sma" runs the indicator', async () => {
+        vi.mocked(searchSymbols).mockResolvedValueOnce([]);
+        const { input, onSymbol, run } = setup(vi.fn(), 'SMA');
+        fireEvent.input(input, { target: { value: 'sma' } });
+        await vi.waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+        await vi.waitFor(() => expect(searchSymbols).toHaveBeenCalled());
+        await vi.waitFor(() =>
+            expect(screen.getByRole('option').querySelector('.search-label')!.textContent).toBe(
+                'SMA',
+            ),
+        );
+        await new Promise((done) => setTimeout(done, 250));
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(run).toHaveBeenCalledOnce();
+        expect(onSymbol).not.toHaveBeenCalled();
+    });
+
+    it('the delayed Enter runs the row highlighted by then, after the list is rebuilt', async () => {
+        const run = vi.fn();
+        const rows = (): Command[] =>
+            ['Một', 'Hai'].map((label) => ({
+                id: label,
+                label: `lệnh ${label}`,
+                group: 'command',
+                keywords: '',
+                run: () => run(label),
+            }));
+        const [commands, setCommands] = createSignal(rows());
+        let ready!: () => void;
+        const enterAfter = new Promise<void>((resolve) => (ready = resolve));
+        render(() => (
+            <CommandPalette
+                locale="vi"
+                commands={commands()}
+                storage={null}
+                initialQuery="lệnh"
+                enterAfter={enterAfter}
+                onSymbol={() => {}}
+                onClose={() => {}}
+            />
+        ));
+        fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
+        // Như khi catalog `en` tới: cùng lệnh, đối tượng mới.
+        setCommands(rows());
+        ready();
+        await enterAfter;
+        expect(run).toHaveBeenCalledWith('Hai');
     });
 
     it('does not say nothing matches while the search is still running', () => {

@@ -92,6 +92,17 @@ export async function drag(page: Page, dx: number, slot = 0) {
     await page.mouse.up();
 }
 
+/** Giữ chunk `name` tới khi gọi hàm trả về: phím gõ trong lúc ấy chắc chắn tới trước ô nhập. */
+export async function holdChunk(page: Page, name: string) {
+    let release!: () => void;
+    const shut = new Promise<void>((resolve) => (release = resolve));
+    await page.route(new RegExp(`/_astro/${name}\\.[\\w-]+\\.js$`), async (route) => {
+        await shut;
+        await route.continue();
+    });
+    return release;
+}
+
 /** Tiêu điểm lên biểu đồ của ô (phím tắt của trang đọc phím từ đó). */
 export const focusChart = (page: Page, slot = 0) => cell(page, slot).locator('.chart-host').focus();
 

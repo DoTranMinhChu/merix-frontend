@@ -38,6 +38,8 @@ export interface SearchPickerProps<T extends { id: string; label: string }> {
     /** Việc phụ là xoá dòng: Delete cũng gọi `onAction`, khi phím không xoá chữ nào trong ô tìm. */
     deleteKey?: boolean;
     onQuery?(q: string): void;
+    /** Dòng đã đi tới bằng mũi tên vẫn sáng khi danh sách dựng lại (theo `id`). */
+    keepHighlight?: boolean;
     /** Chữ có sẵn trong ô lúc mở (gõ để tìm). */
     initialQuery?: string;
 }
@@ -64,9 +66,14 @@ export function SearchPicker<T extends { id: string; label: string }>(
     });
     const expanded = () => open() && matches().length > 0;
     // Danh sách mới (kết quả tìm về) thì vạch sáng về dòng đầu, kẻo Enter chọn một dòng khuất.
+    let picked: string | undefined;
     createEffect(() => {
-        matches();
-        setHighlighted(0);
+        setHighlighted(
+            Math.max(
+                matches().findIndex((item) => item.id === picked),
+                0,
+            ),
+        );
     });
     const optionId = (index: number) => `${listId}-${index}`;
     createEffect(() => {
@@ -95,7 +102,8 @@ export function SearchPicker<T extends { id: string; label: string }>(
             event.preventDefault();
             if (n === 0) return;
             const step = event.key === 'ArrowDown' ? 1 : -1;
-            setHighlighted((current) => (current + step + n) % n);
+            const at = setHighlighted((current) => (current + step + n) % n);
+            if (props.keepHighlight) picked = matches()[at]?.id;
         } else if (event.key === 'Enter') {
             event.preventDefault();
             if (!expanded()) return; // Danh sách đã thu: không chọn dòng người đọc không thấy.
@@ -150,6 +158,7 @@ export function SearchPicker<T extends { id: string; label: string }>(
                 placeholder={props.placeholder}
                 value={query()}
                 onInput={(event) => {
+                    picked = undefined;
                     setQuery(event.currentTarget.value);
                     setHighlighted(0);
                     setOpen(true);

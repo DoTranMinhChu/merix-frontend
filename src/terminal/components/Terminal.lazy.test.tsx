@@ -100,11 +100,16 @@ vi.mock('./CommandPalette', async (importOriginal) => {
     return importOriginal();
 });
 
-// Hộp "Tới ngày": cũng vậy.
-const goToLoads = vi.hoisted(() => ({ count: 0, wait: null as Promise<void> | null }));
+// Hộp "Tới ngày": cũng vậy, và hỏng được.
+const goToLoads = vi.hoisted(() => ({
+    count: 0,
+    fail: false,
+    wait: null as Promise<void> | null,
+}));
 vi.mock('./GoToDate', async (importOriginal) => {
     goToLoads.count++;
     if (goToLoads.wait) await goToLoads.wait;
+    if (goToLoads.fail) throw new Error('chunk failed');
     return importOriginal();
 });
 const goneTo = vi.hoisted(() => vi.fn());
@@ -503,17 +508,34 @@ describe('Terminal lazy panels', () => {
             );
         host.focus();
 
+        // Chunk hỏng: hộp đóng, lớp giữ được gỡ, phím lại đi như thường.
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        goToLoads.fail = true;
+        altG();
+        reached.mockClear();
+        press('Delete');
+        expect(reached).not.toHaveBeenCalled();
+        arrive.open();
+        await vi.waitFor(() => expect(logged).toHaveBeenCalled());
+        await vi.waitFor(() => {
+            press('Delete');
+            expect(reached).toHaveBeenCalled();
+        });
+        goToLoads.fail = false;
+        const again = gate();
+        goToLoads.wait = again.shut;
+
         // Esc trước khi chunk tới: huỷ lần mở.
         altG();
         press('9', 'Escape');
         altG();
-        await vi.waitFor(() => expect(goToLoads.count).toBe(1));
+        await vi.waitFor(() => expect(goToLoads.count).toBe(2));
         reached.mockClear();
         press(...'02/01/2016', 'Backspace', '5');
         expect(reached).not.toHaveBeenCalled();
         expect(screen.queryByRole('dialog')).toBeNull();
 
-        arrive.open();
+        again.open();
         const input = await field();
         expect(input.value).toBe('02/01/2015');
         expect(document.activeElement).toBe(input);

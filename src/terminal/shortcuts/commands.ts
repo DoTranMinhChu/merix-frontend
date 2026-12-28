@@ -329,9 +329,17 @@ export function rankCommands(
     };
     // Array.prototype.sort is stable: equal rows keep the registry's order.
     if (needle === '') return [...commands].sort((a, b) => recency(a) - recency(b));
+    // Đúng mã đã gõ (máy chủ trả về) đứng trên mọi lệnh, kể cả lệnh trùng tên vừa dùng.
+    const ticker = `symbol:${needle.toUpperCase()}`;
+    const other = (command: Command) => Number(command.id !== ticker);
     return commands
         .map((command) => ({ command, rank: score(command, needle) }))
         .filter((each): each is { command: Command; rank: number } => each.rank !== null)
-        .sort((a, b) => a.rank - b.rank || recency(a.command) - recency(b.command))
+        .sort(
+            (a, b) =>
+                other(a.command) - other(b.command) ||
+                a.rank - b.rank ||
+                recency(a.command) - recency(b.command),
+        )
         .map((each) => each.command);
 }

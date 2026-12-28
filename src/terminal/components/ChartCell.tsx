@@ -743,6 +743,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         goingTo,
         () => section?.querySelector('.go-to-date input'),
         closeGoTo,
+        props.notices,
     );
     // Điện thoại: Back đóng hộp như đóng tấm, không rời trang.
     closeOnBack(() => props.phone !== undefined && goingTo(), closeGoTo);
