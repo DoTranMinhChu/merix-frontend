@@ -1757,6 +1757,46 @@ describe('replay', () => {
         cell.destroy();
     });
 
+    it('a comparison whose chunk loads during the replay is cut at the cursor at once', async () => {
+        data.FPT = sessions('2026-01-01', '2026-12-18', 100_500);
+        data.HPG = sessions('2026-01-01', '2026-12-18', 20_000);
+        const cuts: (number | null)[] = [];
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => (release = resolve));
+        const cell = mountChartCell(document.createElement('div'), {
+            state: state(),
+            locale: 'vi',
+            // Chunk so sánh chờ tới khi test thả, để nó nạp xong giữa lúc phát lại.
+            compare: () =>
+                gate
+                    .then(() => import('./data/compare'))
+                    .then((mod) => ({
+                        ...mod,
+                        createCompareLayer: (
+                            ...args: Parameters<typeof mod.createCompareLayer>
+                        ) => {
+                            const made = mod.createCompareLayer(...args);
+                            const cutAfter = made.cutAfter.bind(made);
+                            made.cutAfter = (last) => (cuts.push(last), cutAfter(last));
+                            return made;
+                        },
+                    })),
+        });
+        await cell.setState({});
+        cell.startReplay(30);
+        await cell.setState({ compare: [{ symbol: 'HPG' }] });
+        expect(cuts).toEqual([]);
+
+        release();
+        // Cắt ngay khi lớp vừa dựng, trước cả lần vẽ đầu của đường.
+        await vi.waitFor(() => expect(cuts).toEqual([30]));
+        await vi.waitFor(() => expect(linesOf(cell.chart)).toHaveLength(1));
+        const { line } = linesOf(cell.chart)[0]!;
+        await vi.waitFor(() => expect(lastPoints(line).at(-1)?.index).toBe(30));
+        expect(lastPoints(line).every((p) => p.index <= 30)).toBe(true);
+        cell.destroy();
+    });
+
     it('a chart type change while a reload waits runs one load, on fresh bars', async () => {
         const cell = mount();
         await cell.setState({});
