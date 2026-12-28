@@ -251,10 +251,15 @@ export function symbolCommands(
     }));
 }
 
-/** Tên đúng, bắt đầu, hay có một từ bắt đầu bằng chữ đã gõ. */
+/**
+ * Tên đúng, bắt đầu, hay có một từ bắt đầu bằng chữ đã gõ; từ khoá (tên ở mọi ngôn ngữ) tính như
+ * tên.
+ */
 export function startsName(command: Command, query: string): boolean {
-    const rank = score(command, foldVi(query.trim()).replace(/\s+/gu, ' '));
-    return rank !== null && rank <= 2;
+    const needle = foldVi(query.trim()).replace(/\s+/gu, ' ');
+    const rank = score(command, needle);
+    if (rank !== null && rank <= 2) return true;
+    return ` ${foldVi(command.keywords).replace(/[^\p{L}\p{N}]+/gu, ' ')}`.includes(` ${needle}`);
 }
 
 /** Lower is better; null is no match. */

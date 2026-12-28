@@ -13,6 +13,7 @@ import {
     loadCommandRecents,
     rankCommands,
     rememberCommand,
+    startsName,
     symbolCommands,
     type Command,
     type CommandContext,
@@ -100,6 +101,16 @@ describe('ranking', () => {
 
 describe('the command list', () => {
     const find = (list: readonly Command[], id: string) => list.find((c) => c.id === id)!;
+
+    it('English names keep a Vietnamese command ahead of a typed ticker, real tickers do not', () => {
+        const list = buildCommands(context([], { locale: 'vi', onCompare: () => {} }));
+        const leading = (query: string) =>
+            list.filter((c) => startsName(c, query)).map((c) => c.id);
+        expect(leading('replay')).toContain('shortcut:replay');
+        expect(leading('screenshot')).toContain('screenshot');
+        expect(leading('compare')).toContain('compare');
+        for (const ticker of ['FPT', 'HPG', 'VNINDEX']) expect(leading(ticker)).toEqual([]);
+    });
 
     it("offers every wired shortcut but its own, a drawing tool's on the tool's row", () => {
         const ids = buildCommands(context([])).map((c) => c.id);

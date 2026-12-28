@@ -99,7 +99,8 @@ export function CommandPalette(props: {
             recents,
         );
         // Kết quả chưa về: như ô tìm mã của thanh trên, mã vừa gõ đứng đầu để Enter mở đúng mã đó.
-        // Trừ khi có lệnh mà tên bắt đầu bằng chữ đã gõ ("rsi", "phát"): lệnh đó giữ chỗ.
+        // Trừ khi có lệnh mà tên, ở ngôn ngữ nào, bắt đầu bằng chữ đã gõ ("rsi", "replay"): lệnh đó
+        // giữ chỗ.
         const typed = query().trim().toUpperCase();
         if (!pending() || !SYMBOL_PATTERN.test(typed)) return ranked;
         const at = ranked.findLastIndex((command) => startsName(command, query())) + 1;
@@ -116,22 +117,13 @@ export function CommandPalette(props: {
         };
         document.addEventListener('keydown', onKey, true);
         onCleanup(() => document.removeEventListener('keydown', onKey, true));
-    });
-
-    // Enter đã gõ lúc chunk còn tải: chạy khi danh sách đã đủ (catalog `en`, kết quả tìm mã), kẻo
-    // nó mở "mã" là chữ vừa gõ. Gõ thêm thì bỏ.
-    const [listed, setListed] = createSignal(false);
-    void props.enterAfter?.then(() => setListed(true));
-    let entered = false;
-    createEffect(() => {
-        if (entered || !listed() || pending() || query() !== props.initialQuery) return;
-        entered = true;
-        // Sau lượt cập nhật này: danh sách đã vẽ. Hộp đã đóng thì ô nhập đã rời trang.
-        queueMicrotask(() =>
-            box
-                ?.querySelector('input')
-                ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })),
-        );
+        // Enter đã gõ lúc chunk còn tải: chạy khi tên lệnh đã đủ (catalog `en`). Gõ thêm thì bỏ;
+        // hộp đã đóng thì ô nhập đã rời trang.
+        void props.enterAfter?.then(() => {
+            const input = box?.querySelector('input');
+            if (input?.value === props.initialQuery)
+                input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        });
     });
 
     let box: HTMLDivElement | undefined;

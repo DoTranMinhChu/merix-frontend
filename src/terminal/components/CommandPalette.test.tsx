@@ -17,9 +17,9 @@ afterEach(() => {
 });
 beforeEach(() => vi.mocked(searchSymbols).mockClear());
 
-function setup(run = vi.fn()) {
+function setup(run = vi.fn(), label = 'Alpha', keywords = '') {
     const onSymbol = vi.fn();
-    const commands: Command[] = [{ id: 'x', label: 'Alpha', group: 'command', keywords: '', run }];
+    const commands: Command[] = [{ id: 'x', label, group: 'command', keywords, run }];
     const [open, setOpen] = createSignal(false);
     render(() => (
         <>
@@ -94,6 +94,15 @@ describe('CommandPalette', () => {
         vi.useFakeTimers();
         const { input, onSymbol, run } = setup();
         fireEvent.input(input, { target: { value: 'alp' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(run).toHaveBeenCalledOnce();
+        expect(onSymbol).not.toHaveBeenCalled();
+    });
+
+    it('a command named in the other language also stays ahead: "replay" runs Phát lại', () => {
+        vi.useFakeTimers();
+        const { input, onSymbol, run } = setup(vi.fn(), 'Phát lại', 'Phát lại Replay');
+        fireEvent.input(input, { target: { value: 'replay' } });
         fireEvent.keyDown(input, { key: 'Enter' });
         expect(run).toHaveBeenCalledOnce();
         expect(onSymbol).not.toHaveBeenCalled();
