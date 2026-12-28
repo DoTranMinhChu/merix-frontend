@@ -104,7 +104,9 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
     // Tiêu điểm đang ở một nút của hàng: hàng rời thứ tự Tab, để cả cây chỉ là một điểm dừng Tab.
     const [inButton, setInButton] = createSignal<HTMLButtonElement | null>(null);
     // Nút có tiêu điểm bị gỡ (xoá, bỏ nhóm) hay bị tắt thì trình duyệt không báo `blur`: mỗi lần hàng
-    // hay trạng thái tài liệu đổi, xem lại khi DOM đã cập nhật, kẻo cả cây mất điểm dừng Tab.
+    // hay trạng thái tài liệu đổi, xem lại khi DOM đã cập nhật, kẻo cả cây mất điểm dừng Tab. `keys` là
+    // mảng mới sau mỗi lượt `refresh` của store, nên khoá đổi từ ngoài (nút xoá bị tắt) cũng chạy lại
+    // đây; đừng thêm `equals` cho `keys` (test "a lock from outside the tree…" canh việc này).
     createEffect(
         on(
             [keys, live],

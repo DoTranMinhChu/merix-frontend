@@ -492,6 +492,25 @@ describe('ObjectTree', () => {
         expect(stops()).toHaveLength(1);
     });
 
+    it('a lock from outside the tree that turns off the focused delete button keeps the tab stop', async () => {
+        const { store } = setup([shape('a'), shape('b')]);
+        await settle();
+        const grid = screen.getByRole('treegrid');
+        const stops = () => [...grid.querySelectorAll<HTMLElement>('[tabindex="0"]')];
+        const row = options().find((o) => o.dataset.id === 'a')!;
+        const remove = within(row).getByRole<HTMLButtonElement>('button', {
+            name: new RegExp(t('objects.remove')),
+        });
+        remove.focus();
+        expect(stops()).toEqual([]);
+        // Khoá từ biểu đồ (hay hoàn tác), không qua nút khoá của cây: hàng và trạng thái ô không đổi.
+        store.actions.update('a', { locked: true });
+        await settle();
+        await settle();
+        expect(remove.disabled).toBe(true);
+        expect(stops()).toHaveLength(1);
+    });
+
     it('↑/↓ on a row button move to the row above or below', async () => {
         setup([shape('a'), shape('b'), shape('c')]);
         await settle();
