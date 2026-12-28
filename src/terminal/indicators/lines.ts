@@ -17,11 +17,11 @@ export function partName(title: string, t: TerminalT, kind?: 'level' | 'plot' | 
 
 /**
  * Tên từng giá trị của `IndicatorReading.values`, cùng thứ tự (các đường không ẩn). Một đường thì
- * chỉ tên chỉ báo; nhiều đường thì thêm tên đường.
+ * chỉ tên chỉ báo; nhiều đường thì thêm tên đường. Không có đường nào (VPVR, ẩn hết) thì rỗng.
  */
 export function lineNames(inst: IndicatorInstance, locale: Locale, t: TerminalT): string[] {
     const name = indicatorName(inst, locale, t);
     const plots = resolveSample(inst).plots.filter((plot) => !plot.hidden);
-    if (plots.length <= 1) return [name];
+    if (plots.length === 1) return [name];
     return plots.map((plot) => `${name} ${partName(plot.title, t, 'plot')}`);
 }

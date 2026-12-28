@@ -20,10 +20,10 @@
  */
 import { createEffect, createSignal, lazy, on, onCleanup, Show, type JSX } from 'solid-js';
 import { unwrap } from 'solid-js/store';
-import { localePath, useTranslations, type Locale } from '@core/i18n';
+import { localePath, type Locale } from '@core/i18n';
 import { fetchAdjustments } from '../data/merixBars';
 import { createDrawingDocs } from '../drawings/docs';
-import { terminalT } from '../i18n';
+import { terminalT, type TerminalKey } from '../i18n';
 import type { IndicatorInstance } from '../indicators/instance';
 import type { BuiltinId } from '../indicators/registry';
 import { indicatorName } from '../indicators/resolve';
@@ -46,6 +46,7 @@ import {
     openSymbol,
     readWorkspace,
     SYNC_AXES,
+    type ChartSlot,
     WORKSPACE_KEY,
     type TerminalWorkspace,
 } from '../workspace/storage';
@@ -55,7 +56,6 @@ import type { ChartCell } from '../chartCell';
 import { ChartGrid } from './ChartGrid';
 import { DrawingRail } from './drawing/DrawingRail';
 import { Icon } from './icons';
-import { formatTimeframe } from './IntervalEntry';
 import {
     LazyIndicatorBrowser as IndicatorBrowser,
     LazyPanel,
@@ -298,43 +298,35 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                 : root()?.querySelector<HTMLElement>('.chart-cell.active .chart-host');
         back?.focus();
     };
-    /** Chạy việc trên ô đang chọn bằng mã nạp chậm; chunk hỏng hay lỗi vẽ thì báo. */
-    const onActive = <M,>(load: () => Promise<M>, run: (module: M, cell: ChartCell) => unknown) => {
+    /**
+     * Chạy việc trên ô đang chọn bằng mã nạp chậm, báo thông báo nó trả về (hay `failed`). Ô và
+     * slot chụp ngay lúc gọi: đổi ô trong lúc nạp không đổi mã trên ảnh, tên tệp.
+     */
+    const onActive = <M,>(
+        load: () => Promise<M>,
+        run: (
+            module: M,
+            cell: ChartCell,
+            slot: ChartSlot,
+        ) => TerminalKey | null | Promise<TerminalKey | null>,
+        failed: TerminalKey,
+    ) => {
         const cell = cells.get(ws.activeSlot);
         if (!cell) return;
+        const slot = { ...unwrap(ws.slots[ws.activeSlot]!) };
         load()
-            .then((module) => run(module, cell))
+            .then((module) => run(module, cell, slot))
+            .then((key) => key && notices.push(key))
             .catch((error: unknown) => {
                 console.error(error);
-                notices.push('panel.loadFailed');
+                notices.push(failed);
             });
     };
     const takeImage = (copy: boolean) =>
         onActive(
             () => import('../data/snapshot'),
-            async (snap, cell) => {
-                const slot = ws.slots[ws.activeSlot]!;
-                const url = cell.chart.toDataURL();
-                const last = cell.readout(null).bar;
-                if (url === null || last === null) return;
-                const { viewDate } = await import('../data/export');
-                const short = formatTimeframe(
-                    slot.timeframe,
-                    tt,
-                    useTranslations(props.locale),
-                ).short;
-                const canvas = await snap.captureChart(
-                    url,
-                    `${slot.symbol} · ${short} · ${viewDate(props.locale, last.time)}`,
-                );
-                if (copy && (await snap.copyCanvas(canvas)))
-                    return notices.push('toolbar.imageCopied');
-                await snap.downloadCanvas(
-                    canvas,
-                    snap.snapshotFileName(slot.symbol, slot.timeframe, Date.now()),
-                );
-                if (copy) notices.push('toolbar.copyFallback');
-            },
+            (snap, cell, slot) => snap.takeImage(cell, slot, props.locale, tt, copy),
+            'toolbar.imageFailed',
         );
     const chartActions: ChartActions = {
         copyImage: () => takeImage(true),
@@ -342,10 +334,9 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         exportCsv: () =>
             onActive(
                 () => import('../data/export'),
-                (file, cell) => {
-                    if (!file.exportVisible(cell, ws.slots[ws.activeSlot]!, props.locale, tt))
-                        notices.push('toolbar.csvEmpty');
-                },
+                (file, cell, slot) =>
+                    file.exportVisible(cell, slot, props.locale, tt) ? null : 'toolbar.csvEmpty',
+                'toolbar.csvFailed',
             ),
         dataWindow: () => {
             if (mode() === 'phone') {

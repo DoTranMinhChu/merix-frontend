@@ -59,6 +59,21 @@ body:has(> .chart-main) {
     min-height: 0;
 }
 
+/* Cột giữa: lưới biểu đồ, rồi bảng dưới (kiểu của bảng ở `panel.css`, nạp chậm). */
+.terminal-main {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    min-height: 0;
+}
+
+.terminal-main > .chart-grid {
+    flex: 1 1 0;
+}
+
 /* Thông báo ngắn (hình vẽ chưa lưu được…): nổi giữa đáy terminal, không chặn chuột, trên cả ngăn
    kéo điện thoại (`z-index: 30`) nhưng dưới menu và ô tìm mã (60). */
 .terminal-notices {

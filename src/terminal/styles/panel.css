@@ -1,22 +1,8 @@
 /*
  * Bảng dưới và cửa sổ dữ liệu, từ mục "bottom panel" và "data window" của broker_intelligence
- * `styles.css` (`750b1eb`).
+ * `styles.css` (`750b1eb`). Nạp cùng chunk của `BottomPanel` và `DataWindow`, không nằm trong
+ * `index.css`; cột `.terminal-main` chứa chúng ở `frame.css`.
  */
-
-/* Cột giữa: lưới biểu đồ, rồi bảng dưới. */
-.terminal-main {
-    position: relative;
-    display: flex;
-    flex: 1 1 0;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-    min-height: 0;
-}
-
-.terminal-main > .chart-grid {
-    flex: 1 1 0;
-}
 
 .bottom-panel {
     position: relative;

@@ -60,9 +60,8 @@ afterEach(cleanup);
 describe('the data window', () => {
     it('names the instrument and the timeframe', () => {
         show();
-        const head = document.querySelector('.data-window-head')!.textContent!;
-        expect(head).toContain('FPT');
-        expect(head).toContain('D');
+        const head = [...document.querySelector('.data-window-head')!.children];
+        expect(head.slice(0, 2).map((each) => each.textContent)).toEqual(['FPT', 'D']);
     });
 
     it('shows all four prices', () => {

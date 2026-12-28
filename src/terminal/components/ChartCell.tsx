@@ -74,7 +74,6 @@ export interface CellView {
     show(range: { from: number; to: number }): void;
 }
 
-/** Khoảng thời gian của các ô, cho liên kết chia sẻ (đọc khi sao chép, đặt khi mở). */
 export interface ActiveReading {
     readonly readout: CellReadout;
     /** Con trỏ (của ô này hay ô liên kết) đang ở một nến. */
@@ -82,6 +81,7 @@ export interface ActiveReading {
     readonly unit: 'VND' | 'POINT' | null;
 }
 
+/** Khoảng thời gian của các ô, cho liên kết chia sẻ (đọc khi sao chép, đặt khi mở). */
 export interface CellViews {
     /** Khoảng phải đặt cho ô này sau lượt nạp đầu; chỉ trả một lần. */
     take(index: number): { from: number; to: number } | undefined;

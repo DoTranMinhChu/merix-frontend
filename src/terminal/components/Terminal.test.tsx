@@ -1031,6 +1031,122 @@ describe('Terminal data window and chart actions', () => {
             '1970-01-03,2,2,2,2,,',
         ]);
     });
+
+    const bar = (i: number) => ({ time: i * 86_400_000, open: i, high: i, low: i, close: i });
+    /** Tên các tệp được tải. */
+    const downloads = () => {
+        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+        const names: string[] = [];
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+            this: HTMLAnchorElement,
+        ) {
+            names.push(this.download);
+        });
+        return names;
+    };
+    /** happy-dom không giải ảnh và không có canvas 2D. */
+    const fakeCanvas = (decode: () => Promise<void> = async () => {}) => {
+        vi.stubGlobal(
+            'Image',
+            class {
+                src = '';
+                width = 10;
+                height = 10;
+                decode = decode;
+            },
+        );
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+            fillRect() {},
+            drawImage() {},
+            fillText() {},
+        } as unknown as CanvasRenderingContext2D);
+        vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) =>
+            done(new Blob()),
+        );
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+    };
+    const readyChart = (url: string | null = 'data:image/png;base64,') => {
+        Object.assign(cells[0]!.chart, { toDataURL: () => url });
+        cells[0]!.readout = () => ({ bar: bar(1), prevClose: null, indicators: [] });
+    };
+    const clipboard = (write: () => Promise<void>) => {
+        vi.stubGlobal('navigator', { clipboard: { write }, userAgent: 'test', platform: 'test' });
+        vi.stubGlobal('ClipboardItem', class {});
+    };
+
+    it('Alt+C copies the image and says so', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        fakeCanvas();
+        readyChart();
+        const write = vi.fn(async () => {});
+        clipboard(write);
+        const names = downloads();
+        alt('c');
+        expect(await screen.findByText('Đã chép ảnh biểu đồ')).toBeTruthy();
+        expect(write).toHaveBeenCalledTimes(1);
+        expect(names).toEqual([]);
+    });
+
+    it('Alt+C downloads the image when the browser refuses the copy', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        fakeCanvas();
+        readyChart();
+        clipboard(async () => {
+            throw new Error('NotAllowedError');
+        });
+        const names = downloads();
+        alt('c');
+        expect(
+            await screen.findByText('Trình duyệt không cho chép ảnh, đã tải ảnh xuống'),
+        ).toBeTruthy();
+        expect(names).toHaveLength(1);
+        expect(names[0]).toMatch(/^FPT_1D_\d{8}\.png$/);
+    });
+
+    it.each([
+        ['the image does not decode', 'data:,', () => Promise.reject(new Error('decode'))],
+        ['the engine has no image', null, async () => {}],
+    ])('says the image failed when %s', async (_, url, decode) => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        fakeCanvas(decode);
+        readyChart(url);
+        alt('c');
+        expect(await screen.findByText('Không tạo được ảnh biểu đồ')).toBeTruthy();
+        expect(screen.queryByText('Không tải được bảng này, thử lại sau')).toBeNull();
+    });
+
+    it('says the CSV failed', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        Object.assign(cells[0]!.chart, {
+            barCount: () => {
+                throw new Error('boom');
+            },
+        });
+        alt('x');
+        expect(await screen.findByText('Không xuất được CSV')).toBeTruthy();
+        expect(screen.queryByText('Không tải được bảng này, thử lại sau')).toBeNull();
+    });
+
+    it('names the file after the cell that was active when the key was pressed', async () => {
+        data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, layout: 'two' }));
+        render(() => <Terminal symbol="HPG" locale="vi" />);
+        const active = Number(saved().activeSlot);
+        const other = 1 - active;
+        Object.assign(cells[active]!.chart, {
+            barCount: () => 1,
+            timeScale: () => ({ visibleLogicalRange: () => ({ from: 0, to: 0 }) }),
+        });
+        cells[active]!.readout = () => ({ bar: bar(1), prevClose: null, indicators: [] });
+        const names = downloads();
+        alt('x');
+        // Đổi ô trong lúc mã xuất còn đang nạp.
+        fireEvent.focusIn(slots()[other]!);
+        expect(slots()[other]!.getAttribute('data-active')).toBe('true');
+        await vi.waitFor(() => expect(names).toHaveLength(1));
+        expect(slots()[other]!.getAttribute('data-symbol')).not.toBe('HPG');
+        expect(names[0]).toMatch(/^HPG_/);
+    });
 });
 
 describe('ChartGrid', () => {

@@ -3,6 +3,7 @@
  * của `workspace/storage.ts` (`750b1eb`); đã sửa: viết lại bằng Solid, chỉ một thẻ "Dữ liệu", không
  * có nút mở rộng, tự đo chỗ của phần tử cha.
  */
+import '../../styles/panel.css';
 import { createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT } from '../../i18n';

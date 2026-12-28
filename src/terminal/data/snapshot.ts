@@ -2,6 +2,12 @@
  * Ảnh chụp biểu đồ: ảnh của engine thêm dải tiêu đề (chú giải là DOM nên không vào ảnh), rồi tải
  * xuống hay chép vào clipboard. Không `fetch(dataURL)`: CSP `connect-src` chặn.
  */
+import { useTranslations, type Locale } from '@core/i18n';
+import type { ChartCell } from '../chartCell';
+import { formatTimeframe } from '../components/IntervalEntry';
+import type { TerminalKey, TerminalT } from '../i18n';
+import type { ChartSlot } from '../workspace/storage';
+import { viewDate } from './export';
 import { dayOf } from './merixBars';
 
 const STRIP = 28;
@@ -70,4 +76,28 @@ export async function copyCanvas(canvas: HTMLCanvasElement): Promise<boolean> {
     } catch {
         return false;
     }
+}
+
+/**
+ * Chụp biểu đồ của ô: chép vào clipboard (`copy`, không được thì tải xuống) hay tải xuống. Trả về
+ * khoá thông báo cần hiện; ném lỗi khi không tạo được ảnh.
+ */
+export async function takeImage(
+    cell: ChartCell,
+    slot: ChartSlot,
+    locale: Locale,
+    tt: TerminalT,
+    copy: boolean,
+): Promise<TerminalKey | null> {
+    const url = cell.chart.toDataURL();
+    const last = cell.readout(null).bar;
+    if (url === null || last === null) return 'toolbar.imageFailed';
+    const short = formatTimeframe(slot.timeframe, tt, useTranslations(locale)).short;
+    const canvas = await captureChart(
+        url,
+        `${slot.symbol} · ${short} · ${viewDate(locale, last.time)}`,
+    );
+    if (copy && (await copyCanvas(canvas))) return 'toolbar.imageCopied';
+    await downloadCanvas(canvas, snapshotFileName(slot.symbol, slot.timeframe, Date.now()));
+    return copy ? 'toolbar.copyFallback' : null;
 }

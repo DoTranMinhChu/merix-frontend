@@ -566,6 +566,8 @@ export const en: Record<TerminalKey, string> = {
     'toolbar.imageCopied': 'Chart image copied',
     'toolbar.copyFallback': 'The browser would not copy the image, so it was downloaded',
     'toolbar.csvEmpty': 'No visible bars to export',
+    'toolbar.imageFailed': 'Could not make the chart image',
+    'toolbar.csvFailed': 'Could not export the CSV',
     'chart.time': 'Time',
     'chart.change': 'Change',
     'panel.noBar': 'Point at a bar to read it.',

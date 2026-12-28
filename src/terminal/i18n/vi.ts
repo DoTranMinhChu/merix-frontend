@@ -584,6 +584,8 @@ export const vi = {
     'toolbar.imageCopied': 'Đã chép ảnh biểu đồ',
     'toolbar.copyFallback': 'Trình duyệt không cho chép ảnh, đã tải ảnh xuống',
     'toolbar.csvEmpty': 'Không có nến nào đang hiện để xuất',
+    'toolbar.imageFailed': 'Không tạo được ảnh biểu đồ',
+    'toolbar.csvFailed': 'Không xuất được CSV',
     'chart.time': 'Thời gian',
     'chart.change': 'Thay đổi',
     'panel.noBar': 'Trỏ vào một nến để xem số liệu.',

@@ -4,6 +4,7 @@
  * thêm giá gốc, ghi chú phiên chỉ có giá đóng cửa, giá thực và mã so sánh; bỏ giờ trong phiên, số
  * phiên đã tải và dòng dữ liệu mô phỏng.
  */
+import '../../styles/panel.css';
 import { createMemo, Show, type JSX } from 'solid-js';
 import { useTranslations, type Locale } from '@core/i18n';
 import type { ChartTimeframe } from '@merix/market';
