@@ -6,6 +6,7 @@ import {
     isoDate,
     parseDate,
     shortfallNotice,
+    writeDate,
 } from './navigation';
 
 const EARLIEST = Date.UTC(2020, 2, 4, 17); // nửa đêm 05/03/2020 giờ Việt Nam
@@ -26,6 +27,8 @@ describe('navigation', () => {
         expect(isoDate(day)).toBe('2026-03-05');
         expect(formatDate(day, 'vi')).toBe('05/03/2026');
         expect(formatDate(day, 'en')).toBe('2026-03-05');
+        expect(writeDate('2023-11-15', 'vi')).toBe('15/11/2023');
+        expect(writeDate('2023-11-15', 'en')).toBe('2023-11-15');
     });
 
     it('a date is the session’s midnight in UTC+7', () => {

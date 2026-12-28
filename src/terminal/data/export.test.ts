@@ -1,7 +1,7 @@
 // Dựa trên broker_intelligence `frontend/test/export-and-watchlists.test.ts` (phần xuất CSV,
 // `750b1eb`); đã sửa: chỉ nến ngày (bỏ ca giờ trong phiên), tiêu đề chữ thường, cột chỉ báo truyền rời.
 import { describe, expect, it } from 'vitest';
-import { barsToCsv, csvFileName, viewDate } from './export';
+import { barsToCsv, csvFileName } from './export';
 
 const BARS = [
     // 22:13 UTC ngày 14 là 05:13 ngày 15 ở Việt Nam.
@@ -51,10 +51,5 @@ describe('exporting what is on screen', () => {
 
     it('exports an empty range as a header and nothing else', () => {
         expect(barsToCsv([], [])).toBe('date,open,high,low,close,volume');
-    });
-
-    it('writes a view date the reader way', () => {
-        expect(viewDate('vi', BARS[0]!.time)).toBe('15/11/2023');
-        expect(viewDate('en', BARS[0]!.time)).toBe('2023-11-15');
     });
 });

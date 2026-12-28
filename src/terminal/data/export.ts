@@ -23,12 +23,6 @@ export interface CsvColumn {
     readonly values: readonly (number | null)[];
 }
 
-/** Ngày của nến như người đọc viết: `dd/MM/yyyy` (vi), `yyyy-MM-dd` (en). */
-export function viewDate(locale: Locale, time: number): string {
-    const iso = dayOf(time);
-    return locale === 'en' ? iso : iso.split('-').reverse().join('/');
-}
-
 /** A field, quoted only when it would otherwise break the file. */
 const csvField = (value: string): string =>
     /[",\n]/u.test(value) ? `"${value.replace(/"/gu, '""')}"` : value;

@@ -61,11 +61,13 @@ export function isoDate(date: CalendarDate): string {
     return `${date.year}-${pad(date.month)}-${pad(date.day)}`;
 }
 
-/** Ngày viết theo đúng thứ tự `parseDate` đọc, để gõ lại được. */
-export function formatDate(date: CalendarDate, locale: string): string {
-    const iso = isoDate(date);
+/** Ngày ISO `yyyy-mm-dd` viết theo đúng thứ tự `parseDate` đọc, để gõ lại được. */
+export function writeDate(iso: string, locale: string): string {
     return datePattern(locale) === 'dd/mm/yyyy' ? iso.split('-').reverse().join('/') : iso;
 }
+
+export const formatDate = (date: CalendarDate, locale: string): string =>
+    writeDate(isoDate(date), locale);
 
 /** Nửa đêm UTC+7 của ngày, như `Bar.time`: engine tới phiên đầu tiên từ ngày ấy. */
 export function dateTime(date: CalendarDate): number {

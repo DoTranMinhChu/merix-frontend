@@ -9,8 +9,8 @@ import { createMemo, Show, type JSX } from 'solid-js';
 import { useTranslations, type Locale } from '@core/i18n';
 import type { ChartTimeframe } from '@merix/market';
 import type { CellReadout } from '../../chartCell';
-import type { MerixBar } from '../../data/merixBars';
-import { viewDate } from '../../data/export';
+import { dayOf, type MerixBar } from '../../data/merixBars';
+import { writeDate } from '../../data/navigation';
 import { terminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import type { IndicatorInstance } from '../../indicators/instance';
@@ -27,7 +27,6 @@ export interface CompareReading {
     readonly error: boolean;
 }
 export interface DataReadout extends CellReadout {
-    real?: MerixBar | null;
     compare?: readonly CompareReading[];
 }
 export interface DataWindowProps {
@@ -76,7 +75,7 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
         const real = props.chartType === 'regular' ? null : readout.real;
         return (
             <div class="data-rows">
-                {row(tt('chart.time'), viewDate(props.locale, b.time))}
+                {row(tt('chart.time'), writeDate(dayOf(b.time), props.locale))}
                 {/* Phiên chỉ có giá đóng cửa: không bày O, H, L bịa, như chú giải. */}
                 {(b.ohlcFilled ? (['close'] as const) : OHLC).map((key) =>
                     row(

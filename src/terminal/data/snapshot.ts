@@ -7,8 +7,8 @@ import type { ChartCell } from '../chartCell';
 import { formatTimeframe } from '../components/IntervalEntry';
 import type { TerminalKey, TerminalT } from '../i18n';
 import type { ChartSlot } from '../workspace/storage';
-import { viewDate } from './export';
 import { dayOf } from './merixBars';
+import { writeDate } from './navigation';
 
 const STRIP = 28;
 
@@ -95,7 +95,7 @@ export async function takeImage(
     const short = formatTimeframe(slot.timeframe, tt, useTranslations(locale)).short;
     const canvas = await captureChart(
         url,
-        `${slot.symbol} · ${short} · ${viewDate(locale, last.time)}`,
+        `${slot.symbol} · ${short} · ${writeDate(dayOf(last.time), locale)}`,
     );
     if (copy && (await copyCanvas(canvas))) return 'toolbar.imageCopied';
     await downloadCanvas(canvas, snapshotFileName(slot.symbol, slot.timeframe, Date.now()));
