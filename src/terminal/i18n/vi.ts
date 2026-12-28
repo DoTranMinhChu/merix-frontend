@@ -447,6 +447,8 @@ export const vi = {
     'style.hex': 'Mã màu (hex)',
     'style.hexInvalid': 'Mã màu phải có dạng #RGB hoặc #RRGGBB, ví dụ #60A5FA',
     'drawing.tooLarge': 'Chưa lưu được hình vẽ: hình vẽ của mã này vượt quá 1 MB',
+    'drawing.replaced':
+        'Tab khác đã lưu hình vẽ của mã này: hình chưa lưu được ở tab này đã bị thay',
     'drawing.textNotSaved': 'Chưa lưu được chữ của ghi chú: hình đang khoá hoặc đang tải lại',
     'phone.erasing': 'Đang tẩy: chạm vào hình để xoá',
     'phone.stopErasing': 'Thôi tẩy',

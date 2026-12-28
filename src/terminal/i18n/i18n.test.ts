@@ -62,6 +62,9 @@ describe('catalog terminal', () => {
         expect(terminalT('en')('drawing.tooLarge')).toBe(
             "Drawings could not be saved: this symbol's drawings exceed 1 MB",
         );
+        expect(terminalT('vi')('drawing.replaced')).toBe(
+            'Tab khác đã lưu hình vẽ của mã này: hình chưa lưu được ở tab này đã bị thay',
+        );
     });
 
     it('swatches are named, not read out as hex codes', () => {

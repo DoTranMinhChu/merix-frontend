@@ -31,7 +31,7 @@ describe('rebaseDrawings', () => {
         const [a, b] = rebaseDrawings(
             [
                 line('d-1', ['2026-01-05', 100], ['2026-01-09', 200]),
-                line('d-2', ['2026-01-10', 100], ['2027-03-01', 200]),
+                line('d-2', ['2026-01-12', 100], ['2027-03-01', 200]),
             ],
             segments,
         );
@@ -45,19 +45,42 @@ describe('rebaseDrawings', () => {
         expect(prices(a!)).toEqual([5, 10]);
     });
 
-    it('a weekend or holiday between two adjacent segments takes the earlier one', () => {
-        // Hai lần chia: phiên trước 12/01 nhân 0,5, phiên 12/01–16/01 nhân 0,8. Thứ Bảy 10/01 không
-        // có phiên, giá hiệu lực là của thứ Sáu 09/01.
+    it('a weekend follows the Friday before it, between two segments and after the last', () => {
+        // Hai lần chia: phiên trước 12/01 nhân 0,5, phiên 12/01–16/01 nhân 0,8. Thứ Bảy, Chủ Nhật
+        // không có phiên, giá hiệu lực là của thứ Sáu trước đó.
         const segments = toSegments([
             { from: '2026-01-05', to: '2026-01-09', factor: 0.5 },
             { from: '2026-01-12', to: '2026-01-16', factor: 0.8 },
         ]);
         const [a] = rebaseDrawings(
-            [line('d-1', ['2026-01-10', 10], ['2026-01-11', 10], ['2026-01-17', 10])],
+            [
+                line(
+                    'd-1',
+                    ['2026-01-10', 10],
+                    ['2026-01-11', 10],
+                    ['2026-01-17', 10],
+                    ['2026-01-19', 10],
+                ),
+            ],
             segments,
         );
-        // Sau đoạn cuối (không còn đoạn nào sau) thì giữ nguyên.
-        expect(prices(a!)).toEqual([5, 5, 10]);
+        // Thứ Hai 19/01 sau đoạn cuối là phiên không đổi giá.
+        expect(prices(a!)).toEqual([5, 5, 8, 10]);
+    });
+
+    it('an unchanged session between two segments keeps its price, as the backend series does', () => {
+        // Như test của `adjustment_segments`: phiên thứ Sáu 09/01 có f ≈ 1 nên cắt đoạn và không
+        // nằm trong đoạn nào; giá của nó trong chuỗi backend coi như không đổi.
+        const segments = toSegments([
+            { from: '2026-01-05', to: '2026-01-08', factor: 0.5 },
+            { from: '2026-01-12', to: '2026-01-16', factor: 0.8 },
+        ]);
+        const [a] = rebaseDrawings(
+            [line('d-1', ['2026-01-09', 10], ['2026-01-10', 10], ['2026-01-08', 10])],
+            segments,
+        );
+        // Thứ Bảy 10/01 theo thứ Sáu 09/01; thứ Năm 08/01 trong đoạn đầu.
+        expect(prices(a!)).toEqual([10, 10, 5]);
     });
 
     it('pattern bars follow the first anchor', () => {

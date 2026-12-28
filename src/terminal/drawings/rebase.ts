@@ -6,6 +6,8 @@ import type { Drawing } from '@merix/chart';
 import { sessionTime } from '@merix/market';
 
 const DAY_MS = 86_400_000;
+/** Giờ Việt Nam là UTC+7; `sessionTime` là nửa đêm giờ Việt Nam. */
+const VN_OFFSET_MS = 7 * 3_600_000;
 
 /** Một đoạn thời gian (epoch ms) mà giá đã nhân `factor`. */
 export interface AdjustmentSegment {
@@ -37,28 +39,27 @@ export function toSegments(
 }
 
 /**
- * Tích hệ số của mọi đoạn chứa `time`: hai lần tính lại chồng nhau cho hệ số tích. Mốc nằm giữa
- * hai đoạn (cuối tuần, ngày lễ) lấy hệ số của đoạn trước, như giá hiệu lực của phiên gần nhất trước
- * nó: giữa hai đoạn của backend không có phiên nào, vì phiên không đổi giá chỉ đứng sau mọi đoạn.
+ * Hệ số của mốc `time`: tích hệ số của mọi đoạn chứa phiên của nó (hai lần tính lại chồng nhau cho
+ * hệ số tích).
+ *
+ * - Ngày thường là một phiên. Phiên ngoài mọi đoạn, dù nằm giữa hai đoạn hay sau đoạn cuối, là phiên
+ *   backend coi như không đổi giá: `adjustment_segments` bỏ phiên có |f − 1| < 0,0005 và cắt đoạn ở
+ *   đó, còn phiên không bị tính lại thì không có trong danh sách. Hệ số là 1.
+ * - Thứ Bảy, Chủ Nhật không có phiên: mốc ở đó theo phiên thứ Sáu trước nó, như giá hiệu lực.
+ *
+ * shortcut: ngày lễ rơi vào ngày thường bị coi như một phiên không đổi giá, nên mốc vào ngày lễ nằm
+ * giữa hai đoạn kề nhau nhận 1 thay vì hệ số của đoạn trước; nâng cấp khi client có lịch phiên.
  */
 function factorAt(segments: readonly AdjustmentSegment[], time: number): number {
+    const weekday = new Date(time + VN_OFFSET_MS).getUTCDay();
+    const session = time - (weekday === 6 ? 1 : weekday === 0 ? 2 : 0) * DAY_MS;
     let factor = 1;
-    let inside = false;
-    let before: AdjustmentSegment | null = null;
-    let after = false;
-    for (const s of segments) {
-        if (time >= s.from && time < s.to) {
-            factor *= s.factor;
-            inside = true;
-        } else if (s.to <= time) {
-            if (before === null || s.to > before.to) before = s;
-        } else after = true;
-    }
-    return !inside && before !== null && after ? before.factor : factor;
+    for (const s of segments) if (session >= s.from && session < s.to) factor *= s.factor;
+    return factor;
 }
 
 /**
- * Nhân giá từng neo theo đoạn chứa nó; neo ngoài mọi đoạn giữ nguyên. Nến mẫu (`pattern`) theo
+ * Nhân giá từng neo theo hệ số của phiên của nó (`factorAt`). Nến mẫu (`pattern`) theo
  * neo đầu. Id, kiểu, chữ, mức Fibonacci (tỷ lệ, không phải giá) không đổi.
  */
 export function rebaseDrawings(

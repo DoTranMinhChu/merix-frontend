@@ -24,7 +24,8 @@ export interface DrawingDoc {
 }
 
 export type DocState = 'loading' | 'ready' | 'failed';
-export type DocNotice = 'drawing.notSaved' | 'drawing.tooLarge' | 'drawing.rebaseFailed';
+export type DocNotice =
+    'drawing.notSaved' | 'drawing.tooLarge' | 'drawing.rebaseFailed' | 'drawing.replaced';
 
 export interface DocSink {
     apply(drawings: readonly Drawing[]): void;
@@ -69,6 +70,8 @@ interface Source {
     readonly backup: string | null;
     /** `getItem` ném lỗi: không biết khoá đang chứa gì, nên không được ghi đè. */
     readonly unread?: boolean;
+    /** Chuỗi của khoá lúc đọc; vắng khi không đọc được. */
+    readonly raw?: string | null;
 }
 
 interface Entry {
@@ -86,6 +89,11 @@ interface Entry {
      * Khác null thì bộ nhớ mới hơn khoá: đọc lại khoá sẽ làm mất hình chưa ghi được.
      */
     unsaved: DocNotice | null;
+    /**
+     * Chuỗi của khoá ở lần tab này đọc hay ghi được sau cùng (undefined: chưa đọc được lần nào).
+     * Khoá khác chuỗi này nghĩa là tab khác đã ghi.
+     */
+    raw: string | null | undefined;
     /** Mỗi ô kèm chữ ký của bản nó đã nhận (null: chưa nhận), để không `apply` lại bản y hệt. */
     readonly sinks: Map<DocSink, string | null>;
     /** Lượt tính lại đang chạy; kết quả của lượt không còn là lượt này thì bị bỏ. */
@@ -136,11 +144,37 @@ export function createDrawingDocs(deps: {
 
     function readStored(symbol: string): Source {
         try {
-            return parse(symbol, storage?.getItem(KEY_PREFIX + symbol) ?? null);
+            const raw = storage?.getItem(KEY_PREFIX + symbol) ?? null;
+            return { ...parse(symbol, raw), raw };
         } catch {
             // `localStorage` bị chặn: hiện rỗng, và không ghi đè thứ chưa đọc được.
             return { drawings: [], backup: null, unread: true };
         }
+    }
+
+    /**
+     * Đọc lại khoá của một mục có hình chưa ghi được (bộ nhớ mới hơn khoá). Trả null khi bản trong
+     * bộ nhớ vẫn là bản đúng: khoá không đọc được, hay khoá y như lần tab này đọc hay ghi sau cùng.
+     * Khoá đã đổi (tab khác ghi) thì bản đã lưu của tab kia thắng: giữ bộ nhớ thì lần ghi được kế
+     * tiếp sẽ âm thầm đè lên nó. Hình chưa ghi được của tab này mất, kèm thông báo.
+     */
+    function changedSince(entry: Entry): Source | null {
+        let raw: string | null;
+        try {
+            raw = storage?.getItem(KEY_PREFIX + entry.symbol) ?? null;
+        } catch {
+            return null;
+        }
+        if (raw === entry.raw) return null;
+        if (entry.unread && raw === null) {
+            // Khoá trước đây không đọc được, nay đọc được và trống: không ai ghi gì, ghi bộ nhớ vào.
+            entry.unread = false;
+            entry.raw = null;
+            write(entry);
+            return null;
+        }
+        notify('drawing.replaced');
+        return { ...parse(entry.symbol, raw), raw };
     }
 
     function write(entry: Entry): void {
@@ -170,6 +204,7 @@ export function createDrawingDocs(deps: {
             }
             storage.setItem(KEY_PREFIX + entry.symbol, json);
             entry.unsaved = null;
+            entry.raw = json;
         } catch {
             unsaved('drawing.notSaved');
         }
@@ -208,6 +243,7 @@ export function createDrawingDocs(deps: {
             entry.backup = source.backup ?? entry.backup;
             entry.unread = source.unread ?? false;
             entry.unsaved = null;
+            entry.raw = source.raw;
             if (source.priceBasis === undefined || source.priceBasis === basis) {
                 settle(entry, basis, source.drawings);
                 deliver(entry);
@@ -262,15 +298,21 @@ export function createDrawingDocs(deps: {
         // `sessionStorage` của một khung cùng nguồn không phải tài liệu dùng chung.
         if (storage && storageArea && storageArea !== storage) return;
         const entry = entries.get(key.slice(KEY_PREFIX.length));
-        if (entry) reread(entry, parse(entry.symbol, newValue));
+        if (!entry) return;
+        // Tab khác vừa ghi: bản đã lưu của nó thắng, kể cả hình chưa ghi được của tab này.
+        if (entry.unsaved !== null) notify('drawing.replaced');
+        reread(entry, { ...parse(entry.symbol, newValue), raw: newValue });
     }
 
     /** Trang ở bfcache không nhận sự kiện `storage`: về lại thì đọc lại mọi khoá. */
     function onPageShow(event: Event): void {
         if (!(event as PageTransitionEvent).persisted) return;
         for (const entry of entries.values()) {
-            // Bộ nhớ có hình chưa ghi được (quá cỡ, bộ nhớ đầy): đọc lại khoá là mất chúng.
-            if (entry.unsaved !== null) continue;
+            if (entry.unsaved !== null) {
+                const source = changedSince(entry);
+                if (source) reread(entry, source);
+                continue;
+            }
             const source = readStored(entry.symbol);
             // Khoá không đọc được: không biết nó chứa gì, giữ bản đang hiện thay vì áp danh sách rỗng.
             if (source.unread) continue;
@@ -295,6 +337,7 @@ export function createDrawingDocs(deps: {
                     backup: null,
                     unread: false,
                     unsaved: null,
+                    raw: undefined,
                     sinks: new Map(),
                     pass: null,
                 };
@@ -305,8 +348,13 @@ export function createDrawingDocs(deps: {
                 if (entry.basis !== basis) load(entry, basis, null);
             } else if (entry.state === 'failed' || entry.want !== basis) {
                 // Hỏng thì thử lại từ khoá; đang tải cho basis khác thì tải lại cho basis này. Bộ nhớ có
-                // hình chưa ghi được thì tính lại từ bộ nhớ: khoá cũ hơn nó.
-                load(entry, basis, entry.unsaved === null ? readStored(symbol) : null);
+                // hình chưa ghi được thì tính lại từ bộ nhớ, trừ khi khoá đã đổi (`changedSince`;
+                // khoá trước đây không đọc được cũng được đọc lại ở đó).
+                load(
+                    entry,
+                    basis,
+                    entry.unsaved === null ? readStored(symbol) : changedSince(entry),
+                );
             }
             // Đang tải đúng basis này thì ô mới chờ cùng lượt. Thêm ô sau `load` để nó không nhận
             // `loading` hai lần.

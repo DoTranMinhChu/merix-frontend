@@ -377,6 +377,59 @@ describe('createDrawingDocs', () => {
         expect(lastApplied(c)?.map((d) => d.id)).toEqual(['d-1', 'd-2']);
     });
 
+    it("unsaved drawings yield to another tab's newer save on a bfcache restore, with a notice", () => {
+        setup({ [KEY]: doc('T1', [line('d-1')]) });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        docs.publish('FPT', [line('d-1'), line('d-2', 100, { text: 'x'.repeat(1_000_001) })], a);
+        // Tab khác ghi trong lúc trang nằm ở bfcache.
+        storage.setItem(KEY, doc('T1', [line('d-1'), line('d-3')]));
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+        expect(lastApplied(a)).toEqual([line('d-1'), line('d-3')]);
+        expect(notify).toHaveBeenCalledWith('drawing.replaced');
+        // Lần ghi kế tiếp đi từ bản của tab kia, không đè nó bằng bản cũ trong bộ nhớ.
+        docs.publish('FPT', [line('d-1'), line('d-3'), line('d-4')], a);
+        expect(stored().drawings.map((d) => d.id)).toEqual(['d-1', 'd-3', 'd-4']);
+    });
+
+    it('a key that could not be read is read again when a failed entry is attached again', async () => {
+        setup();
+        const getItem = vi.spyOn(storage, 'getItem').mockImplementation(() => {
+            throw new DOMException('denied', 'SecurityError');
+        });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        docs.publish('FPT', [line('d-1')], a);
+        fetchAdjustments.mockRejectedValueOnce(new Error('TIMEOUT'));
+        const b = sink();
+        docs.attach('FPT', 'T2', b);
+        await flush();
+        expect(states(b).at(-1)).toBe('failed');
+
+        // Bộ nhớ đọc được trở lại, và khoá có bản do nơi khác lưu: bản ấy thắng.
+        getItem.mockRestore();
+        storage.setItem(KEY, doc('T2', [line('d-9')]));
+        const c = sink();
+        docs.attach('FPT', 'T2', c);
+        await flush();
+        expect(lastApplied(c)?.map((d) => d.id)).toEqual(['d-9']);
+        expect(notify).toHaveBeenCalledWith('drawing.replaced');
+    });
+
+    it('a key that could not be read and is empty once readable takes what this tab drew', () => {
+        setup();
+        const getItem = vi.spyOn(storage, 'getItem').mockImplementation(() => {
+            throw new DOMException('denied', 'SecurityError');
+        });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        docs.publish('FPT', [line('d-1')], a);
+        getItem.mockRestore();
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+        expect(stored().drawings.map((d) => d.id)).toEqual(['d-1']);
+        expect(notify).not.toHaveBeenCalledWith('drawing.replaced');
+    });
+
     it('a bfcache restore whose read throws keeps what is shown', () => {
         setup({ [KEY]: doc('T1', [line('d-1')]) });
         const a = sink();
