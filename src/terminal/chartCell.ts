@@ -29,7 +29,12 @@ import {
     type IndicatorLayer,
     type IndicatorReading,
 } from './indicators/layer';
-import type { ChartSettings, ChartSlot, SlotScale } from './workspace/storage';
+import type {
+    ChartSettings,
+    ChartSettingsDefaults,
+    ChartSlot,
+    SlotScale,
+} from './workspace/storage';
 import type { CompareLayer, CompareStatus } from './data/compare';
 
 type ViewKey = 'chartType' | 'chartTypeParams' | 'realPrices' | 'scale' | 'compare';
@@ -104,6 +109,8 @@ export interface ChartCell {
     setVisibleTimeRange(range: { from: number; to: number }): void;
     /** Cài đặt biểu đồ của trang; trường thiếu về giá trị engine có lúc ô vừa tạo. */
     applySettings(settings: ChartSettings): void;
+    /** Giá trị mà trường cài đặt bị bỏ quay về, cho hộp cài đặt biểu đồ. */
+    settingDefaults(): ChartSettingsDefaults;
     /**
      * Tới ngày (tải lùi nếu cần), rồi phát khung nhìn cho ô liên kết đúng một lần. Có `range` thì
      * tới nơi xong đặt đúng khoảng ấy, và chỉ khoảng ấy được phát.
@@ -148,6 +155,8 @@ interface Keep {
 /** Màu tham chiếu của MERIX, cho dấu sự kiện. */
 const EVENT_COLOR = '#f2b705';
 const FIRST_FRAME = 'merix:first-chart-frame';
+/** Số lẻ "Tự động" của terminal: như mọi chỗ khác của trang (giá hiển thị hai số lẻ). */
+const DISPLAY_PRECISION = 2;
 /** Trang mã không truyền thang giá. */
 const DEFAULT_SCALE: SlotScale = { mode: 'linear', inverted: false, side: 'right' };
 
@@ -244,7 +253,6 @@ export function mountChartCell(
     // Mặc định của ô: giá trị engine ngay sau `createChart`, để trường cài đặt bị bỏ quay về đó.
     const defaults = {
         candle: chart.candleStyle(),
-        precision: chart.pricePrecision(),
         lastPriceLine: chart.lastPriceLineVisible(),
         previousCloseLine: chart.previousCloseLineVisible(),
         rangeLabels: chart.rangeLabelsVisible(),
@@ -403,7 +411,8 @@ export function mountChartCell(
     const showReal = () => {
         const shown = realShown();
         chart.setSourceBars(shown);
-        chart.setExactPrices(real === null);
+        // Terminal (đã `applySettings`) in đúng số lẻ đã chọn; trang mã giữ đủ chữ số của giá.
+        chart.setExactPrices(settings === null && real === null);
         const last = shown?.at(-1);
         chart.setRealPrice(
             last && state.realPrices !== false ? { open: last.open, close: last.close } : null,
@@ -861,7 +870,8 @@ export function mountChartCell(
                 wickDownColor: next.wickDownColor ?? d.candle.wickDownColor,
                 borderVisible: next.borderVisible ?? d.candle.borderVisible,
             });
-            chart.setPricePrecision(next.precision ?? d.precision);
+            chart.setPricePrecision(next.precision ?? DISPLAY_PRECISION);
+            chart.setExactPrices(false);
             chart.setLastPriceLine(next.lastPriceLine ?? d.lastPriceLine);
             chart.setPreviousCloseLine(next.previousCloseLine ?? d.previousCloseLine);
             chart.setRangeLabels(next.highLowLabels ?? d.rangeLabels);
@@ -880,6 +890,24 @@ export function mountChartCell(
             showWatermark();
             showEvents();
         },
+        settingDefaults: () => ({
+            upColor: defaults.candle.upColor,
+            downColor: defaults.candle.downColor,
+            wickUpColor: defaults.candle.wickUpColor,
+            wickDownColor: defaults.candle.wickDownColor,
+            borderVisible: defaults.candle.borderVisible,
+            lastPriceLine: defaults.lastPriceLine,
+            previousCloseLine: defaults.previousCloseLine,
+            highLowLabels: defaults.rangeLabels,
+            indicatorValues: defaults.indicatorValues,
+            rightMargin: defaults.rightMargin,
+            gridHorizontal: defaults.grid.horizontal,
+            gridVertical: defaults.grid.vertical,
+            gridColor: defaults.gridColor,
+            crosshairColor: defaults.crosshairColor,
+            watermark: false,
+            events: true,
+        }),
         async goTo(time, range) {
             const clicked = presets;
             await loading;

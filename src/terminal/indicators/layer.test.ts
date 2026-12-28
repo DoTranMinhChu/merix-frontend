@@ -224,6 +224,36 @@ describe('createIndicatorLayer', () => {
         expect(chart.paneHeights()[paneIdOf(rsi.id)]).toBe(0.3);
     });
 
+    it('volume colours reach setVolumeStyle, translucent as the default, and reset', () => {
+        const { chart } = makeChart();
+        const layer = createIndicatorLayer(chart);
+        const before = chart.volumeStyle();
+        const style = vi.spyOn(chart, 'setVolumeStyle');
+        const volume = of('volume');
+        layer.set([volume]);
+        expect(style).not.toHaveBeenCalled();
+
+        layer.set([{ ...volume, colors: { up: '#112233' } }]);
+        expect(chart.volumeStyle()).toEqual({ upColor: '#11223380', downColor: before.downColor });
+        layer.set([volume]);
+        expect(chart.volumeStyle()).toEqual(before);
+    });
+
+    it('profile colours reach setVolumeProfile', () => {
+        const { chart } = makeChart();
+        const layer = createIndicatorLayer(chart);
+        const profile = vi.spyOn(chart, 'setVolumeProfile');
+        layer.set([of('vpvr', { colors: { poc: '#112233', valueArea: '#445566' } })]);
+        expect(profile).toHaveBeenLastCalledWith(
+            expect.objectContaining({ colors: { poc: '#112233', valueArea: '#445566' } }),
+        );
+        // Đổi màu sau lượt dựng đầu cũng tới engine.
+        layer.set([of('vpvr', { colors: { poc: '#778899' } })]);
+        expect(profile).toHaveBeenLastCalledWith(
+            expect.objectContaining({ colors: { poc: '#778899' } }),
+        );
+    });
+
     it('vpvr sets the profile from its params', () => {
         const { chart } = makeChart();
         const layer = createIndicatorLayer(chart);

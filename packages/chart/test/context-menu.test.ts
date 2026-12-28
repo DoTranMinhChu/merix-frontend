@@ -185,6 +185,25 @@ describe('context menu', () => {
         expect(seen.mock.calls[0]![0].region).toBe('timeAxis');
     });
 
+    it.each(['left', 'right', 'both'] as const)(
+        'context menu on a left price axis reports priceAxis (%s)',
+        (placement) => {
+            chart.setPriceAxisPlacement(placement);
+            raf.tick();
+            const seen = vi.fn();
+            chart.subscribeContextMenu(seen);
+            const main = chart.paneRect('main');
+            const regionAt = (x: number) => {
+                rightClick(x, 300);
+                return seen.mock.calls.at(-1)![0].region;
+            };
+
+            if (placement !== 'right') expect(regionAt(main.x - 10)).toBe('priceAxis');
+            if (placement !== 'left') expect(regionAt(main.x + main.width + 10)).toBe('priceAxis');
+            expect(regionAt(main.x + main.width / 2)).toBe('plot');
+        },
+    );
+
     it('does not start a drawing or a pan', () => {
         const before = chart.timeScale().visibleLogicalRange();
         rightClick(400, 300);

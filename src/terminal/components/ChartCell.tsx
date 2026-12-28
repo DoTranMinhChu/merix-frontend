@@ -57,6 +57,7 @@ import {
     type SyncState,
 } from '../workspace/storage';
 import { browserStorage } from '../workspace/watchlists';
+import type { ChartMenus } from './drawing/ContextMenu';
 import { DonePill } from './drawing/DonePill';
 import { DrawingChip } from './drawing/DrawingChip';
 import { MeasureReadout } from './drawing/MeasureReadout';
@@ -129,6 +130,10 @@ export interface ChartCellProps {
     goToDateAsks?: Accessor<number>;
     /** Số lần trang xin phát lại (thanh trên, Alt+Shift+R); ô đang chọn mở lớp chọn nến. */
     replayAsks?: Accessor<number>;
+    /** Mở ô tìm mã ở chế độ so sánh cho ô đang chọn (menu chuột phải). */
+    onCompare?(): void;
+    /** Mở hộp "Cài đặt biểu đồ" của trang. */
+    onChartSettings?(): void;
     children?: JSX.Element;
 }
 
@@ -152,6 +157,9 @@ const loadCompare = () => import('../data/compare');
 // thì lần bấm được giữ (menu) hay phím gõ bị chặn (ô sửa) tới khi nó tới.
 const ContextMenu = lazy(() =>
     import('./drawing/ContextMenu').then((m) => ({ default: m.ContextMenu })),
+);
+const PriceScaleMenu = lazy(() =>
+    import('./settings/PriceScaleMenu').then((m) => ({ default: m.PriceScaleMenu })),
 );
 const SelectionToolbar = lazy(() =>
     import('./drawing/SelectionToolbar').then((m) => ({ default: m.SelectionToolbar })),
@@ -388,6 +396,38 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 props.notices?.push('indicators.limit', { max: MAX_INDICATORS });
         },
     };
+    const chartMenus: ChartMenus = {
+        goToDate: () => setGoingTo(true),
+        compare: props.onCompare,
+        openSettings: props.onChartSettings,
+    };
+    /** Menu trục giá; chọn mục cũng chọn ô này trước, như menu vùng vẽ. */
+    const priceScaleMenu = (c: Cell, request: ContextMenuEvent) => {
+        const r = host!.getBoundingClientRect();
+        return (
+            <PriceScaleMenu
+                at={{ x: r.left + request.x, y: r.top + request.y }}
+                scale={props.slot.scale}
+                locked={scaleLocked(props.slot)}
+                chart={c.chart}
+                locale={props.locale}
+                onScale={(patch) => {
+                    store!.actions.activateOn(props.index);
+                    props.actions.setSlot(props.index, {
+                        scale: { ...props.slot.scale, ...patch },
+                    });
+                }}
+                onSettings={(patch) => {
+                    store!.actions.activateOn(props.index);
+                    props.actions.setChartSettings(patch);
+                }}
+                onClose={(refocus) => {
+                    setMenuAsk(null);
+                    if (refocus) host!.focus();
+                }}
+            />
+        );
+    };
     // Chỗ đặt mức đầu tiên, ở nến cuối: giá trị của chỉ báo; chưa có thì giá đóng cửa, nhưng chỉ với
     // công thức vẽ trên giá (dao động có thang riêng, giá ép trục của khung).
     const latestOf = (id: string): number | undefined => {
@@ -434,7 +474,6 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         // Engine luôn chặn menu của trình duyệt: ô nghe sự kiện ngay khi gắn, không chờ chunk menu.
         const offMenu = unregister
             ? c.chart.subscribeContextMenu((e) => {
-                  if (e.region !== 'plot') return;
                   menuUp = false;
                   setMenuAsk(e);
               })
@@ -443,6 +482,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         if (unregister) {
             NoteEditor.preload().catch(() => {});
             ContextMenu.preload().catch(() => {});
+            PriceScaleMenu.preload().catch(() => {});
         }
         setMounted(c);
         props.cells?.set(props.index, c);
@@ -795,18 +835,26 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                         <Show when={menuAsk()} keyed>
                             {(request) => (
                                 <LazyPanel onFail={() => setMenuAsk(null)} notices={props.notices}>
-                                    <ContextMenu
-                                        store={store!}
-                                        slot={props.index}
-                                        cell={c()}
-                                        host={host!}
-                                        t={tt}
-                                        volume={volume}
-                                        startReplay={askReplay}
-                                        replayReady={ready() !== null}
-                                        request={request}
-                                        onClose={() => setMenuAsk(null)}
-                                    />
+                                    <Show
+                                        when={request.region === 'priceAxis'}
+                                        fallback={
+                                            <ContextMenu
+                                                store={store!}
+                                                slot={props.index}
+                                                cell={c()}
+                                                host={host!}
+                                                t={tt}
+                                                volume={volume}
+                                                startReplay={askReplay}
+                                                replayReady={ready() !== null}
+                                                menus={chartMenus}
+                                                request={request}
+                                                onClose={() => setMenuAsk(null)}
+                                            />
+                                        }
+                                    >
+                                        {priceScaleMenu(c(), request)}
+                                    </Show>
                                     <OnArrive run={() => (menuUp = true)} />
                                 </LazyPanel>
                             )}

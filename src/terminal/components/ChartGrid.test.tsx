@@ -103,6 +103,7 @@ vi.mock('../chartCell', () => ({
             onVisibleRange: on(ranges),
             onView: on(views),
             applySettings() {},
+            settingDefaults: () => ({}),
             goTo: cell.goTo,
             toLatest: cell.toLatest,
             resetView() {},

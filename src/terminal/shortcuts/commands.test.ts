@@ -131,6 +131,16 @@ describe('the command list', () => {
         expect(replay.map((c) => c.id)).toContain('replay');
     });
 
+    it('chart settings is a row only when wired, and runs the opener', () => {
+        expect(buildCommands(context([])).map((c) => c.id)).not.toContain('chartSettings');
+        const calls: string[] = [];
+        const rows = buildCommands(
+            context([], { onChartSettings: () => calls.push('chartSettings') }),
+        );
+        find(rows, 'chartSettings').run();
+        expect(calls).toEqual(['chartSettings']);
+    });
+
     it('gives no two rows the same id', () => {
         const ids = buildCommands(context([], { onReplay: () => {} })).map((c) => c.id);
         expect(new Set(ids).size).toBe(ids.length);

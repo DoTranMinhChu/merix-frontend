@@ -45,6 +45,18 @@ vi.mock('./drawing/ContextMenu', async (importOriginal) => {
     if (menuLoads.fail) throw new Error('chunk failed');
     return importOriginal();
 });
+// Menu trục giá: cùng cách.
+const priceLoads = vi.hoisted(() => ({
+    count: 0,
+    fail: true,
+    wait: null as Promise<void> | null,
+}));
+vi.mock('./settings/PriceScaleMenu', async (importOriginal) => {
+    priceLoads.count++;
+    if (priceLoads.wait) await priceLoads.wait;
+    if (priceLoads.fail) throw new Error('chunk failed');
+    return importOriginal();
+});
 const noteLoads = vi.hoisted(() => ({
     count: 0,
     fail: true,
@@ -103,6 +115,7 @@ vi.mock('../chartCell', async () => {
                     drawings: () => drawings,
                     setCrosshairStyle() {},
                     subscribeMeasure: () => () => {},
+                    priceScale: () => ({ isAutoScaled: () => true }),
                     subscribeContextMenu: (fn: (e: ContextMenuEvent) => void) => {
                         cell.menu = fn;
                         return () => (cell.menu = null);
@@ -123,6 +136,7 @@ vi.mock('../chartCell', async () => {
                 onVisibleRange: off,
                 onView: off,
                 applySettings() {},
+                settingDefaults: () => ({}),
                 goTo: async () => ({ reached: true, earliest: 0 }),
                 resetView() {},
                 startReplay() {},
@@ -362,12 +376,24 @@ describe('Terminal lazy panels', () => {
         expect(document.activeElement).toBe(within(menu).getAllByRole('menuitem')[0]);
         expect(failed()).toBe(1);
 
-        // Trục giá không có menu này.
-        fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-        cell.menu!({ x: 40, y: 60, drawingId: null, region: 'priceAxis' });
-        await Promise.resolve();
-        expect(screen.queryByRole('menu')).toBeNull();
         menuLoads.wait = null;
+    });
+
+    it('the first right-click on the price axis is kept while the scale menu chunk loads', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell();
+        const cell = cells[0]!;
+        priceLoads.fail = false;
+        const arrive = gate();
+        priceLoads.wait = arrive.shut;
+        const loads = priceLoads.count;
+        cell.menu!({ x: 40, y: 60, drawingId: null, region: 'priceAxis' });
+        await vi.waitFor(() => expect(priceLoads.count).toBe(loads + 1));
+        expect(screen.queryByRole('menu')).toBeNull();
+        arrive.open();
+        const menu = await screen.findByRole('menu', {}, { timeout: 5000 });
+        expect(menu.classList).toContain('price-scale-menu');
+        expect(document.activeElement).toBe(within(menu).getAllByRole('menuitemradio')[0]);
     });
 
     it('a failed note editor chunk notices once and the next double-click retries; keys wait while it loads; an empty text is taken back on Esc or failure', async () => {

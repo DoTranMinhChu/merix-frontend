@@ -48,6 +48,7 @@ import {
     openSymbol,
     readWorkspace,
     SYNC_AXES,
+    type ChartSettingsDefaults,
     type ChartSlot,
     WORKSPACE_KEY,
     type TerminalWorkspace,
@@ -59,6 +60,7 @@ import { ChartGrid } from './ChartGrid';
 import { DrawingRail } from './drawing/DrawingRail';
 import { Icon } from './icons';
 import {
+    LazyChartSettings as ChartSettings,
     LazyCommandPalette as CommandPalette,
     LazyIndicatorBrowser as IndicatorBrowser,
     LazyPanel,
@@ -388,6 +390,28 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         );
     };
 
+    // --- Hộp "Cài đặt biểu đồ" (menu chuột phải, bảng lệnh, ngăn "Thêm").
+    /** Mặc định của ô lúc xin mở; có giá trị là hộp đang mở. */
+    const [settingsDefaults, setSettingsDefaults] = createSignal<ChartSettingsDefaults>();
+    let settingsOpener: HTMLElement | null = null;
+    const openChartSettings = () => {
+        // Ô chưa đăng ký: bỏ lời xin, không để nó bật hộp về sau.
+        const cell = cells.get(ws.activeSlot);
+        if (!cell) return;
+        settingsOpener = document.activeElement as HTMLElement | null;
+        if (mode() === 'phone') {
+            closeSheets();
+            setMore(false);
+        }
+        setSettingsDefaults(cell.settingDefaults());
+    };
+    /** Chỗ mở đã gỡ (bảng lệnh, ngăn "Thêm") thì về biểu đồ của ô đang chọn. */
+    const restoreFromSettings = () =>
+        (settingsOpener?.isConnected && settingsOpener !== document.body
+            ? settingsOpener
+            : root()?.querySelector<HTMLElement>('.chart-cell.active .chart-host')
+        )?.focus();
+
     // --- Bàn phím (`shortcuts/keyboard`).
     let popovers: PopoverApi | undefined;
     const [help, setHelp] = createSignal(false);
@@ -533,10 +557,26 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                             screenshot: chartActions.screenshot,
                             share,
                             compare: () => popovers?.openCompare(),
+                            chartSettings: openChartSettings,
                         }}
                         onClose={() => setCommandsOpen(false)}
                     />
                 </LazyPanel>
+            </Show>
+            <Show when={settingsDefaults()}>
+                {(defaults) => (
+                    <LazyPanel onFail={() => setSettingsDefaults(undefined)} notices={notices}>
+                        <ChartSettings
+                            locale={props.locale}
+                            ws={ws}
+                            actions={actions}
+                            notices={notices}
+                            defaults={defaults()}
+                            onClose={() => setSettingsDefaults(undefined)}
+                            restoreFocus={restoreFromSettings}
+                        />
+                    </LazyPanel>
+                )}
             </Show>
             <Show when={help()}>
                 <LazyPanel onFail={() => setHelp(false)} notices={notices}>
@@ -579,6 +619,8 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         onReadout={onReadout}
                         goToDateAsks={goToDateAsks}
                         replayAsks={replayAsks}
+                        onCompare={() => popovers?.openCompare()}
+                        onChartSettings={openChartSettings}
                     />
                     <Show when={mode() !== 'phone' && ws.panel.open}>
                         <LazyPanel onFail={closePanel} notices={notices}>
@@ -638,6 +680,10 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     <button type="button" class="phone-more-item" onClick={chartActions.dataWindow}>
                         <Icon name="list" size={18} />
                         <span class="phone-more-label">{tt('panel.dataWindow')}</span>
+                    </button>
+                    <button type="button" class="phone-more-item" onClick={openChartSettings}>
+                        <Icon name="settings" size={18} />
+                        <span class="phone-more-label">{tt('settings.chartTitle')}</span>
                     </button>
                 </MoreDrawer>
                 <MoreDrawer

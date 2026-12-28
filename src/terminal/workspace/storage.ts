@@ -147,6 +147,9 @@ export interface ChartSettings {
     readonly events?: boolean;
 }
 
+/** Giá trị của ô khi trường thiếu; số lẻ thiếu là "Tự động" nên không nằm đây. */
+export type ChartSettingsDefaults = Required<Omit<ChartSettings, 'precision'>>;
+
 export interface SidebarState {
     readonly collapsed: boolean;
     readonly width: number;

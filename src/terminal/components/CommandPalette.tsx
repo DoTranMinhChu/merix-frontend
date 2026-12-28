@@ -175,6 +175,8 @@ export interface PaletteDeps {
     share(opener: HTMLElement): void;
     /** Mở ô tìm mã ở chế độ so sánh cho ô đang chọn. */
     compare?(): void;
+    /** Mở hộp "Cài đặt biểu đồ". */
+    chartSettings?(): void;
 }
 
 /** Dựng danh sách lệnh một lần mỗi lần mở. */
@@ -207,6 +209,7 @@ export function CommandPaletteHost(props: { deps: PaletteDeps; onClose(): void }
         onSeriesType: (seriesType) => actions.setSlot(ws.activeSlot, { seriesType }),
         onChartType: (chartType) => actions.setSlot(ws.activeSlot, { chartType }),
         onCompare: props.deps.compare,
+        onChartSettings: props.deps.chartSettings,
         onLayout: (layout) => actions.setLayout(layout),
         onTemplate: (template) => applyTemplate(template, { ws, actions, notices }),
         onScreenshot: props.deps.screenshot,

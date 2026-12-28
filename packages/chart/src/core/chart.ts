@@ -45,6 +45,7 @@ import {
     profileColors,
     type VolumeProfile,
     type BarSource,
+    type ProfileColors,
 } from '../renderer/volume-profile.js';
 import { drawGrid, type GridStyle, type GridVisibility } from '../renderer/grid.js';
 import {
@@ -258,8 +259,8 @@ export interface VolumeProfileOptions {
     readonly developingPoc: boolean;
     /** Leave out the bars `ProfileMarket.isAuction` names. */
     readonly excludeAuction: boolean;
-    /** The rows' up and down volume colours; absent ones follow the theme. */
-    readonly colors?: { readonly up?: string; readonly down?: string };
+    /** Row, POC and value-area colours; absent ones follow the theme. */
+    readonly colors?: Partial<ProfileColors>;
 }
 
 /** What a volume profile needs from the host about the instrument and its exchange. */
@@ -3287,7 +3288,9 @@ class Chart implements IChart {
     /** Which gutter or pane a point is in, in the layout’s own terms. */
     #regionAt(point: { x: number; y: number }): ContextMenuEvent['region'] {
         const main = this.#layout.paneRect(MAIN_PANE);
-        if (point.x >= main.x + main.width) return 'priceAxis';
+        const side = this.#layout.priceAxisPlacement();
+        if (side !== 'left' && point.x >= main.x + main.width) return 'priceAxis';
+        if (side !== 'right' && point.x < main.x) return 'priceAxis';
         if (point.y >= this.#layout.timeAxisRect().y) return 'timeAxis';
         return 'plot';
     }

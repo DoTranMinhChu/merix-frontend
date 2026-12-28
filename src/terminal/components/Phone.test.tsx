@@ -95,6 +95,13 @@ vi.mock('../chartCell', async () => {
                 onVisibleRange: off,
                 onView: off,
                 applySettings() {},
+                settingDefaults: () => ({
+                    upColor: '#089981',
+                    downColor: '#F23645',
+                    wickUpColor: '#089981',
+                    wickDownColor: '#F23645',
+                    rightMargin: 5,
+                }),
                 goTo: async () => ({ reached: true, earliest: 0 }),
                 resetView() {},
                 startReplay() {},
@@ -196,6 +203,23 @@ function open(layout: Partial<typeof DEFAULT_WORKSPACE> = {}) {
 }
 
 describe('phone layout', () => {
+    it('"More" opens the chart settings; reset has an undo', async () => {
+        open({ chartSettings: { precision: 3 } });
+        fireEvent.click(tab(tt('phone.tab.more')));
+        fireEvent.click(screen.getByRole('button', { name: tt('settings.chartTitle') }));
+        const dialog = await screen.findByRole('dialog', { name: tt('settings.chartTitle') });
+        expect(drawer()?.contains(dialog)).not.toBe(true);
+        const precision = () =>
+            within(dialog).getByRole<HTMLSelectElement>('combobox', {
+                name: tt('settings.precision'),
+            }).value;
+        expect(precision()).toBe('3');
+        fireEvent.click(within(dialog).getByRole('button', { name: tt('settings.resetChart') }));
+        expect(precision()).toBe('auto');
+        fireEvent.click(screen.getByRole('button', { name: tt('toast.undo') }));
+        expect(precision()).toBe('3');
+    });
+
     it('mounts one engine for the eight-chart grid, with a "Chart 1/8" switcher', () => {
         open({ layout: 'eight', activeSlot: 0 });
         expect(document.querySelector('.terminal')?.getAttribute('data-layout')).toBe('phone');

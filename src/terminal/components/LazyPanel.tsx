@@ -44,6 +44,11 @@ export const LazyReplayController = lazy(() =>
     import('./replay/ReplayController').then((m) => ({ default: m.ReplayController })),
 );
 
+/** Hộp "Cài đặt biểu đồ": chunk riêng, tải lần đầu mở hộp. */
+export const LazyChartSettings = lazy(() =>
+    import('./settings/ChartSettings').then((m) => ({ default: m.ChartSettingsHost })),
+);
+
 export function LazyPanel(props: {
     /** Đưa giao diện về chỗ không cần bảng này (đóng bảng, về trang khác). */
     onFail(): void;

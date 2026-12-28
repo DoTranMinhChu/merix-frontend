@@ -322,6 +322,12 @@ describe('the volume profile on a chart', () => {
         const picked = fills();
         expect(picked).toEqual(expect.arrayContaining(['#112233', '#445566']));
         expect(picked).not.toContain(dark.up);
+
+        // POC và vùng giá trị là đường kẻ (`strokeStyle`).
+        chart.setVolumeProfile({ ...VPVR, colors: { poc: '#778899', valueArea: '#aabbcc' } });
+        raf.tick();
+        const strokes = recordings.flatMap((recording) => recording.assignmentsTo('strokeStyle'));
+        expect(strokes).toEqual(expect.arrayContaining(['#778899', '#aabbcc']));
     });
 
     it("keeps a fixed-range profile's rows and auction switch through a save", () => {

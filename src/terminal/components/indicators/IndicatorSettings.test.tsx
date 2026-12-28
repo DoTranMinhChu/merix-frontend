@@ -11,7 +11,7 @@ import {
     type IndicatorPatch,
 } from '../../indicators/instance';
 import type { BuiltinId } from '../../indicators/registry';
-import { IndicatorSettings } from './IndicatorSettings';
+import { IndicatorSettings, opaque } from './IndicatorSettings';
 
 const t = terminalT('vi');
 afterEach(cleanup);
@@ -59,7 +59,46 @@ const enter = (field: HTMLElement, text: string) => {
     fireEvent.change(field);
 };
 
+describe('opaque', () => {
+    it.each([
+        ['rgba(8, 153, 129, 0.5)', '#089981'],
+        ['rgb(242,54,69)', '#f23645'],
+        ['#089981', '#089981'],
+        ['#F23645', '#F23645'],
+        ['', ''],
+        ['teal', 'teal'],
+        ['rgba(8, 153)', 'rgba(8, 153)'],
+    ])('%j becomes %j', (input, expected) => {
+        expect(opaque(input)).toBe(expected);
+    });
+});
+
 describe('IndicatorSettings', () => {
+    it.each([
+        ['volume', ['settings.volumeUp', 'settings.volumeDown']],
+        [
+            'vpvr',
+            [
+                'settings.profileUp',
+                'settings.profileDown',
+                'settings.profilePoc',
+                'settings.profileValueArea',
+            ],
+        ],
+    ] as const)('%s: the style tab has its colour fields only', (defId, keys) => {
+        const { styleTab, inst } = open(defId);
+        const panel = styleTab();
+        for (const key of keys) expect(panel.getByRole('group', { name: t(key) })).toBeTruthy();
+        expect(panel.queryByRole('button', { name: t('settings.addLevel') })).toBeNull();
+        const field = panel
+            .getByRole('group', { name: t(keys[0]) })
+            .parentElement!.querySelector<HTMLInputElement>('input.props-hex')!;
+        enter(field, '#112233');
+        expect(inst().colors).toEqual({ up: '#112233' });
+        fireEvent.click(screen.getByRole('button', { name: t('settings.reset') }));
+        expect(inst()).not.toHaveProperty('colors');
+    });
+
     it('inputs come from the formula with their bounds', () => {
         const { dialog } = open('macd');
         expect(screen.getByRole('dialog', { name: 'MACD MACD 12 26 9' })).toBe(dialog);
@@ -125,8 +164,8 @@ describe('IndicatorSettings', () => {
         const { dialog } = open('vpvr');
         expect(within(dialog).queryByLabelText(t('indicator.input.excludeAuction'))).toBeNull();
         expect(within(dialog).getByText(t('indicators.vpvrNote'))).toBeTruthy();
-        // Engine vẽ VPVR thẳng từ nến: không có thẻ kiểu.
-        expect(within(dialog).getAllByRole('tab')).toHaveLength(1);
+        // Thẻ kiểu của VPVR chỉ có ô màu (ca "colour fields only" ở trên).
+        expect(within(dialog).getAllByRole('tab')).toHaveLength(2);
         cleanup();
         expect(within(open('obv').dialog).getByText(t('settings.noInputs'))).toBeTruthy();
     });

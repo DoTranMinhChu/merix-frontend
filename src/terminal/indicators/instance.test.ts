@@ -17,6 +17,30 @@ const inst = (defId: IndicatorInstance['defId'], n: number): IndicatorInstance =
 });
 
 describe('readIndicators', () => {
+    it('colors keeps only the allowed keys with #rrggbb colours', () => {
+        const [volume, vpvr, sma] = readIndicators([
+            {
+                id: 'volume:a',
+                defId: 'volume',
+                colors: { up: '#112233', down: 'red', poc: '#445566', extra: '#000000' },
+            },
+            {
+                id: 'vpvr:a',
+                defId: 'vpvr',
+                colors: { up: '#111111', down: '#222222', poc: '#333333', valueArea: '#444444' },
+            },
+            { id: 'sma:a', defId: 'sma', colors: { up: '#112233' } },
+        ]);
+        expect(volume!.colors).toEqual({ up: '#112233' });
+        expect(vpvr!.colors).toEqual({
+            up: '#111111',
+            down: '#222222',
+            poc: '#333333',
+            valueArea: '#444444',
+        });
+        expect(sma).not.toHaveProperty('colors');
+    });
+
     it('reads only what it can trust', () => {
         expect(readIndicators(null)).toEqual([]);
         expect(readIndicators({ id: 'sma:a', defId: 'sma' })).toEqual([]);

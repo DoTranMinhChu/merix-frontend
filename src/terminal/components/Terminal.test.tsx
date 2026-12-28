@@ -6,6 +6,7 @@ import type { Drawing } from '@merix/chart';
 import type { CellStatus } from '../chartCell';
 import type { FakeDrawings } from '../drawings/fakeDrawings';
 import { LAYOUT_QUERIES } from '../workspace/layout-mode';
+import { terminalT } from '../i18n';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
 import { ChartLink } from '../workspace/link';
 import { encodeView } from '../workspace/share';
@@ -25,6 +26,8 @@ interface FakeCell {
     destroy: ReturnType<typeof vi.fn>;
     status(s: CellStatus): void;
     drawings: FakeDrawings;
+    /** Người nghe chuột phải của `ContextMenu`. */
+    menu?(e: { x: number; y: number; drawingId: null; region: 'plot' | 'priceAxis' }): void;
     host: HTMLElement;
     chart: object;
     readout?(index: number | null): object;
@@ -104,7 +107,11 @@ vi.mock('../chartCell', async () => {
                     drawings: () => drawings,
                     setCrosshairStyle() {},
                     subscribeMeasure: () => () => {},
-                    subscribeContextMenu: () => () => {},
+                    subscribeContextMenu: (fn: NonNullable<FakeCell['menu']>) => {
+                        cell.menu = fn;
+                        return () => {};
+                    },
+                    priceScale: () => ({ isAutoScaled: () => true }),
                 },
                 setState: cell.setState,
                 destroy: cell.destroy,
@@ -131,6 +138,13 @@ vi.mock('../chartCell', async () => {
                 onVisibleRange: off,
                 onView: off,
                 applySettings() {},
+                settingDefaults: () => ({
+                    upColor: '#089981',
+                    downColor: '#F23645',
+                    wickUpColor: '#089981',
+                    wickDownColor: '#F23645',
+                    rightMargin: 5,
+                }),
                 goTo: cell.goTo,
                 resetView: cell.resetView,
                 toLatest: cell.toLatest,
@@ -849,6 +863,57 @@ describe('Terminal indicators', () => {
         expect(notices.textContent).toContain('Đã gỡ SMA 20');
         fireEvent.click(within(notices).getByRole('button', { name: 'Hoàn tác' }));
         expect(smaIds()).toEqual(before);
+    });
+});
+
+describe('Terminal chart menus', () => {
+    /** Chuột phải vùng trống của ô `i` rồi chọn mục. */
+    const pick = (i: number, name: string) => {
+        cells[i]!.menu!({ x: 10, y: 10, drawingId: null, region: 'plot' });
+        fireEvent.click(screen.getByRole('menuitem', { name }));
+    };
+    const tt = terminalT('vi');
+
+    it('the right-click compare entry opens the compare search', () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        pick(0, tt('menu.compare'));
+        expect(screen.getByRole('dialog', { name: tt('compare.pick') })).toBeTruthy();
+    });
+
+    it('a right-click on the price axis opens the scale menu of that cell', async () => {
+        data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, layout: 'two' }));
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        cells[1]!.menu!({ x: 10, y: 10, drawingId: null, region: 'priceAxis' });
+        const menu = await screen.findByRole('menu', { name: tt('scaleMenu.label') });
+        expect(screen.getAllByRole('menu')).toEqual([menu]);
+        fireEvent.click(screen.getByRole('menuitemradio', { name: tt('scaleMenu.logarithmic') }));
+        expect(screen.queryByRole('menu')).toBeNull();
+        const saved = JSON.parse(data.get(WORKSPACE_KEY)!);
+        expect(saved.activeSlot).toBe(1);
+        expect(saved.slots[1].scale.mode).toBe('logarithmic');
+    });
+
+    it('chart settings asked before the cell is registered do not pop up later', async () => {
+        data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, layout: 'two' }));
+        // Chunk nạp sẵn: hộp (nếu sống lại) hiện ngay, test không phụ thuộc tốc độ nạp.
+        await import('./settings/ChartSettings');
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        const get = Map.prototype.get;
+        const spy = vi.spyOn(Map.prototype, 'get').mockImplementation(function (
+            this: Map<unknown, unknown>,
+            key: unknown,
+        ) {
+            const value = get.call(this, key);
+            const isCell =
+                typeof value === 'object' && value !== null && 'settingDefaults' in value;
+            return isCell ? undefined : value;
+        });
+        pick(0, tt('menu.chartSettings'));
+        spy.mockRestore();
+        // Đổi ô đang chọn: yêu cầu cũ không được sống lại.
+        fireEvent.focusIn(slots()[1]!);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(screen.queryByRole('dialog', { name: tt('settings.chartTitle') })).toBeNull();
     });
 });
 

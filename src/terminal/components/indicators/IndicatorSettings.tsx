@@ -13,13 +13,16 @@
  * rather than re-write its default. Changes apply immediately.
  */
 import { createMemo, createSignal, createUniqueId, For, Index, Show, type JSX } from 'solid-js';
-import { DEFAULT_LINE_STYLE } from '@merix/chart';
+import { DEFAULT_LINE_STYLE, DEFAULT_VOLUME_STYLE, profileColors } from '@merix/chart';
 import type { InputDeclaration, ParameterValue } from '@merix/formula';
 import type { Locale } from '@core/i18n';
-import { type TerminalT } from '../../i18n';
+import { type TerminalKey, type TerminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import {
+    isColoured,
     MAX_LEVELS,
+    type COLOUR_KEYS,
+    type ColouredId,
     type FillStyle,
     type IndicatorInstance,
     type IndicatorPatch,
@@ -45,7 +48,34 @@ import { InputControl } from './InputControl';
 const WIDTHS = [1, 2, 3, 4];
 const DASHES = ['solid', 'dashed', 'dotted'] as const;
 /** Các trường hộp cài đặt sửa: Về mặc định xoá chúng, Huỷ trả chúng về lúc mở. */
-const FIELDS = ['params', 'plots', 'levels', 'fills'] as const;
+const FIELDS = ['params', 'plots', 'levels', 'fills', 'colors'] as const;
+/** `rgb()`/`rgba()` của engine thành `#rrggbb` (ô màu chỉ nhận màu đục); dạng khác giữ nguyên. */
+export const opaque = (colour: string): string => {
+    const rgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(colour);
+    if (!rgb) return colour;
+    return (
+        '#' +
+        rgb
+            .slice(1)
+            .map((part) => Number(part).toString(16).padStart(2, '0'))
+            .join('')
+    );
+};
+/** Tên ô màu và màu mặc định của engine (đục hẳn) theo công thức và khoá của `COLOUR_KEYS`. */
+const COLOURS: {
+    [Id in ColouredId]: Record<(typeof COLOUR_KEYS)[Id][number], [TerminalKey, string]>;
+} = {
+    volume: {
+        up: ['settings.volumeUp', opaque(DEFAULT_VOLUME_STYLE.upColor)],
+        down: ['settings.volumeDown', opaque(DEFAULT_VOLUME_STYLE.downColor)],
+    },
+    vpvr: {
+        up: ['settings.profileUp', profileColors('dark').up],
+        down: ['settings.profileDown', profileColors('dark').down],
+        poc: ['settings.profilePoc', profileColors('dark').poc],
+        valueArea: ['settings.profileValueArea', profileColors('dark').valueArea],
+    },
+};
 type Fields = Pick<IndicatorInstance, (typeof FIELDS)[number]>;
 /** Đủ bốn khoá, `undefined` khi thiếu: dùng làm bản vá thì trường thiếu được xoá. */
 const fieldsOf = (inst: Fields): IndicatorPatch =>
@@ -89,6 +119,12 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
     const opened = fieldsOf(JSON.parse(JSON.stringify(fieldsOf(props.instance))) as Fields);
     const inst = () => props.instance;
     const def = () => builtinById(inst().defId)!;
+    // Theo `defId` để mỗi bản vá màu không dựng lại (và làm mất tiêu điểm) các ô màu.
+    const defId = createMemo(() => inst().defId);
+    const colours = createMemo(() => {
+        const id = defId();
+        return isColoured(id) ? Object.entries<[TerminalKey, string]>(COLOURS[id]) : undefined;
+    });
     // VPVR trên nến ngày: tuỳ chọn bỏ phiên ATO/ATC không có nghĩa, luôn tắt (ràng buộc chung).
     const inputs = () =>
         definitionInputs(inst().defId).filter(
@@ -168,8 +204,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
 
             <div class="indicator-tabs" role="tablist">
                 {tabButton('inputs')}
-                {/* VPVR do engine vẽ thẳng từ nến: không có đường, mức hay vùng tô để chỉnh. */}
-                <Show when={def().volumeProfile !== true}>{tabButton('style')}</Show>
+                {tabButton('style')}
             </div>
 
             <div
@@ -183,13 +218,44 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
                         <Show
                             when={tab() === 'inputs'}
                             fallback={
-                                <StyleTab
-                                    instance={inst()}
-                                    onPatch={props.onPatch}
-                                    latest={props.latest}
-                                    t={t}
-                                    locale={props.locale}
-                                />
+                                // Khối lượng và VPVR do engine vẽ thẳng từ nến: chỉ có màu.
+                                <Show
+                                    when={colours()}
+                                    fallback={
+                                        <StyleTab
+                                            instance={inst()}
+                                            onPatch={props.onPatch}
+                                            latest={props.latest}
+                                            t={t}
+                                            locale={props.locale}
+                                        />
+                                    }
+                                >
+                                    {(entries) => (
+                                        <For each={entries()}>
+                                            {([key, [label, fallback]]) => {
+                                                return (
+                                                    <div class="settings-part">
+                                                        <p class="settings-section">{t(label)}</p>
+                                                        <ColourField
+                                                            value={inst().colors?.[key] ?? fallback}
+                                                            label={t(label)}
+                                                            onColour={(color) =>
+                                                                props.onPatch({
+                                                                    colors: {
+                                                                        ...inst().colors,
+                                                                        [key]: color,
+                                                                    },
+                                                                })
+                                                            }
+                                                            t={t}
+                                                        />
+                                                    </div>
+                                                );
+                                            }}
+                                        </For>
+                                    )}
+                                </Show>
                             }
                         >
                             <For each={inputs()}>
@@ -225,6 +291,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
                             plots: undefined,
                             levels: undefined,
                             fills: undefined,
+                            colors: undefined,
                         });
                         setGeneration((n) => n + 1);
                     }}

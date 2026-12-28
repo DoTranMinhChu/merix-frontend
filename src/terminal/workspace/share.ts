@@ -39,7 +39,10 @@ const changed = <T>(value: T, fallback: T): T | undefined =>
 
 function packSlot(slot: ChartSlot, lean: boolean) {
     let indicators: IndicatorInstance[] = byPosition(slot.indicators);
-    if (lean) indicators = indicators.map(({ plots: _p, levels: _l, fills: _f, ...rest }) => rest);
+    if (lean)
+        indicators = indicators.map(
+            ({ plots: _p, levels: _l, fills: _f, colors: _c, ...rest }) => rest,
+        );
     return {
         y: slot.symbol,
         t: changed(slot.timeframe, DEFAULT_SLOT.timeframe),

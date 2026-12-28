@@ -104,6 +104,7 @@ export { DEFAULT_LINE_STYLE } from './renderer/line.js';
 export { PLOT_SHAPES } from './renderer/plot-styles.js';
 export type { PlotShape } from './renderer/plot-styles.js';
 export type { VolumeStyle } from './renderer/volume.js';
+export { DEFAULT_VOLUME_STYLE } from './renderer/volume.js';
 export type { GridStyle } from './renderer/grid.js';
 export type { CrosshairPosition, CrosshairStyle } from './renderer/crosshair.js';
 export type { Unsubscribe } from './interaction/pointer.js';

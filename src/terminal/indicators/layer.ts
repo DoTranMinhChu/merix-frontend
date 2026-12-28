@@ -91,6 +91,7 @@ function profileOptions(inst: IndicatorInstance): VolumeProfileOptions {
         valueArea: Number(params['valueArea']) / 100,
         developingPoc: params['developingPoc'] === true,
         excludeAuction: false,
+        ...(inst.colors && { colors: inst.colors }),
     };
 }
 
@@ -151,6 +152,20 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
      */
     let bars: readonly Bar[] = [];
     let profileKey = 'null';
+    const defaultVolume = chart.volumeStyle();
+    let volumeKey = JSON.stringify(defaultVolume);
+    /** Màu người dùng chọn đục một nửa như màu mặc định của engine (`#rrggbb80`). */
+    function styleVolume(colors: IndicatorInstance['colors']): void {
+        const half = (chosen: string | undefined, fallback: string) =>
+            chosen === undefined ? fallback : chosen + '80';
+        const style = {
+            upColor: half(colors?.['up'], defaultVolume.upColor),
+            downColor: half(colors?.['down'], defaultVolume.downColor),
+        };
+        if (JSON.stringify(style) === volumeKey) return;
+        volumeKey = JSON.stringify(style);
+        chart.setVolumeStyle(style);
+    }
     const listeners = new Set<(heights: Readonly<Record<string, number>>) => void>();
     /** Tỉ lệ chiều cao đã biết của mỗi khung, để chỉ báo khi người dùng kéo. */
     let known: Record<string, number> = {};
@@ -259,7 +274,8 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
         try {
             const volume = list.find((inst) => inst.defId === 'volume' && !inst.hidden);
             const signed = (inst: IndicatorInstance | undefined) =>
-                inst && { ...inst, height: undefined };
+                // Màu khối lượng đổi tại chỗ (`setVolumeStyle`): không dựng lại khung.
+                inst && { ...inst, height: undefined, colors: undefined };
             const wanted = new Map(
                 list.map((inst) => {
                     const pane = paneOf(inst, volume !== undefined);
@@ -278,6 +294,7 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
                 built.delete(id);
             }
 
+            styleVolume(list.find((inst) => inst.defId === 'volume')?.colors);
             bars = chart.bars();
             const heights: Record<string, number> = {};
             // Khối lượng dựng trước: Vol MA vẽ vào khung của nó.

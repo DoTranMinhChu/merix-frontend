@@ -44,7 +44,19 @@ export interface IndicatorInstance {
     readonly levels?: readonly LevelStyle[];
     /** Khoá là chỉ số vùng tô. */
     readonly fills?: Readonly<Record<string, FillStyle>>;
+    /** Chỉ Khối lượng và VPVR (`COLOUR_KEYS`): engine vẽ chúng thẳng từ nến, không qua đường vẽ. */
+    readonly colors?: Readonly<Record<string, string>>;
 }
+
+/** Khoá màu cho phép theo công thức. */
+export const COLOUR_KEYS = {
+    volume: ['up', 'down'],
+    vpvr: ['up', 'down', 'poc', 'valueArea'],
+} as const satisfies Partial<Record<BuiltinId, readonly string[]>>;
+
+export type ColouredId = keyof typeof COLOUR_KEYS;
+
+export const isColoured = (id: BuiltinId): id is ColouredId => Object.hasOwn(COLOUR_KEYS, id);
 
 export const MAX_INDICATORS = 12;
 export const ONE_PER_CHART: readonly BuiltinId[] = ['volume', 'vpvr'];
@@ -94,6 +106,15 @@ function readIndexed<T extends object>(
         const style = STYLE_INDEX.test(key) && isRecord(entry) ? read(entry) : undefined;
         return style === undefined ? [] : [[key, style] as const];
     });
+    return kept.length > 0 ? Object.fromEntries(kept) : undefined;
+}
+
+function readColours(defId: BuiltinId, value: unknown): IndicatorInstance['colors'] {
+    if (!isRecord(value)) return undefined;
+    const keys: readonly string[] = isColoured(defId) ? COLOUR_KEYS[defId] : [];
+    const kept = keys.flatMap((key) =>
+        colour(value[key]) === undefined ? [] : [[key, value[key] as string] as const],
+    );
     return kept.length > 0 ? Object.fromEntries(kept) : undefined;
 }
 
@@ -158,6 +179,7 @@ function readInstance(raw: unknown): IndicatorInstance | undefined {
                 hidden: yes(entry['hidden']),
             }),
         ),
+        colors: readColours(defId, raw['colors']),
         levels: readLevels(raw['levels']),
         fills: readIndexed(raw['fills'], (entry) =>
             defined<FillStyle>({

@@ -58,6 +58,7 @@ export interface CommandContext {
     onChartType?(type: ChartDataType): void;
     /** Mở ô tìm mã ở chế độ so sánh cho ô đang chọn. */
     onCompare?(): void;
+    onChartSettings?(): void;
 }
 
 const RECENTS_KEY = 'merix.commandRecents';
@@ -137,6 +138,7 @@ export function buildCommands(context: CommandContext): readonly Command[] {
     };
     optional('screenshot', 'toolbar.screenshot', context.onScreenshot);
     optional('share', 'toolbar.shareLink', context.onShare);
+    optional('chartSettings', 'settings.chartTitle', context.onChartSettings);
     const { onCompare } = context;
     if (onCompare)
         add(

@@ -654,6 +654,27 @@ describe('mountChartCell', () => {
         cell.destroy();
     });
 
+    it('automatic decimals are the display precision, even for adjusted prices', async () => {
+        const cell = mount();
+        await cell.setState({});
+        cell.applySettings({});
+        expect(cell.chart.formatPrice(55.71754)).toBe('55,72');
+        cell.applySettings({ precision: 4 });
+        expect(cell.chart.formatPrice(55.71754)).toBe('55,7175');
+        cell.applySettings({ precision: 0 });
+        expect(cell.chart.formatPrice(55.71754)).toBe('56');
+        // Lượt nạp sau không trả lại nhãn "đủ chữ số" của giá thô.
+        cell.applySettings({});
+        await cell.setState({ symbol: 'HPG' });
+        expect(cell.chart.formatPrice(55.71754)).toBe('55,72');
+        expect(cell.settingDefaults()).toMatchObject({
+            upColor: cell.chart.candleStyle().upColor,
+            watermark: false,
+            events: true,
+        });
+        cell.destroy();
+    });
+
     it('settings apply and missing fields return to the cell defaults', async () => {
         eventItems = [{ exDate: '2026-11-18', code: 'DIV', valuePerShare: 2000, ratio: null }];
         const cell = mount();
@@ -714,7 +735,7 @@ describe('mountChartCell', () => {
 
         cell.applySettings({});
         expect(chart.candleStyle()).toEqual(before.candle);
-        expect(chart.pricePrecision()).toBe(before.precision);
+        expect(chart.pricePrecision()).toBe(2);
         expect(chart.lastPriceLineVisible()).toBe(before.lastPrice);
         expect(chart.previousCloseLineVisible()).toBe(before.prevClose);
         expect(chart.rangeLabelsVisible()).toBe(before.range);

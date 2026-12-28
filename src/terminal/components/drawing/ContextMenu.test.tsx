@@ -11,7 +11,7 @@ import { createDrawingStore } from '../../state/drawing';
 import { createNotices } from '../../state/notices';
 import { createWorkspaceStore } from '../../state/workspace';
 import { DEFAULT_WORKSPACE } from '../../workspace/storage';
-import { ContextMenu, type ContextMenuProps } from './ContextMenu';
+import { ContextMenu, type ChartMenus, type ContextMenuProps } from './ContextMenu';
 
 const t = terminalT('vi');
 const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
@@ -54,12 +54,14 @@ function makeCell(initial: readonly Drawing[], state: CellDrawingState) {
             drawings: () => drawings,
             setCrosshairStyle: vi.fn(),
             subscribeMeasure: () => () => {},
+            resetTimeScale: vi.fn(),
             subscribeContextMenu: (fn: (e: ContextMenuEvent) => void) => {
                 listener = fn;
                 return () => (listener = null);
             },
         },
         resetView: resetViewport,
+        toLatest: vi.fn(),
         // Nến dưới điểm bấm: theo toạ độ màn hình như engine.
         indexAtX: vi.fn((clientX: number) => clientX * 2),
     } as unknown as ChartCell;
@@ -80,6 +82,7 @@ function setup(
     initial: readonly Drawing[],
     state: CellDrawingState = 'ready',
     other?: readonly Drawing[],
+    chartMenus: ChartMenus = { goToDate: vi.fn() },
 ) {
     const a = makeCell(initial, state);
     const b = other ? makeCell(other, 'ready') : undefined;
@@ -102,9 +105,18 @@ function setup(
         if (b) store.register(1, b.cell, b.binding);
         return (
             <>
-                <Menu store={store} slot={0} cell={a.cell} host={a.host} t={t} volume={volume} />
+                <Menu
+                    store={store}
+                    slot={0}
+                    cell={a.cell}
+                    host={a.host}
+                    t={t}
+                    volume={volume}
+                    menus={chartMenus}
+                />
                 {b && (
                     <Menu
+                        menus={chartMenus}
                         store={store}
                         slot={1}
                         cell={b.cell}
@@ -119,12 +131,12 @@ function setup(
     return { store, volume, ...a, b };
 }
 
-/** Như `ChartCell`: nghe engine, mỗi lần bấm phải lên vùng vẽ dựng một menu mới. */
+/** Như `ChartCell`: mỗi lần bấm phải dựng một menu mới (trục giá thì ô mở menu thang). */
 function Menu(props: Omit<ContextMenuProps, 'request' | 'onClose'>) {
     const [ask, setAsk] = createSignal<ContextMenuEvent | null>(null);
     onCleanup(
         props.cell.chart.subscribeContextMenu((e) => {
-            if (e.region === 'plot') setAsk(e);
+            if (e.region !== 'priceAxis') setAsk(e);
         }),
     );
     return (
@@ -265,6 +277,7 @@ describe('ContextMenu', () => {
                     volume={{ on: false, toggle: () => {} }}
                     startReplay={startReplay}
                     replayReady={ready()}
+                    menus={{ goToDate: () => {} }}
                 />
             );
         });
@@ -331,11 +344,34 @@ describe('ContextMenu', () => {
         expect((item('tool.clear') as HTMLButtonElement).disabled).toBe(true);
     });
 
-    it('only the plot has this menu', () => {
-        const { open } = setup([shape('a')]);
-        open(null, 'priceAxis');
+    it('the time axis has a menu of three items', () => {
+        const chartMenus = { goToDate: vi.fn() };
+        const { open, cell } = setup([shape('a')], 'ready', undefined, chartMenus);
         open(null, 'timeAxis');
-        expect(screen.queryByRole('menu')).toBeNull();
+        expect(items()).toEqual(names('timeMenu.reset', 'nav.goToDate', 'chart.goToRealtime'));
+        fireEvent.click(item('timeMenu.reset'));
+        expect(cell.chart.resetTimeScale).toHaveBeenCalledTimes(1);
+        open(null, 'timeAxis');
+        fireEvent.click(item('nav.goToDate'));
+        expect(chartMenus.goToDate).toHaveBeenCalledTimes(1);
+        open(null, 'timeAxis');
+        fireEvent.click(item('chart.goToRealtime'));
+        expect(cell.toLatest).toHaveBeenCalledTimes(1);
+    });
+
+    it('the empty-area menu compares and opens the chart settings', async () => {
+        const chartMenus = { goToDate: vi.fn(), compare: vi.fn(), openSettings: vi.fn() };
+        const { open } = setup([], 'ready', undefined, chartMenus);
+        await settle();
+        open(null);
+        expect(items()).toEqual(
+            names('menu.resetView', 'menu.compare', 'menu.chartSettings', 'tool.clear'),
+        );
+        fireEvent.click(item('menu.compare'));
+        open(null);
+        fireEvent.click(item('menu.chartSettings'));
+        expect(chartMenus.compare).toHaveBeenCalledTimes(1);
+        expect(chartMenus.openSettings).toHaveBeenCalledTimes(1);
     });
 
     it('keyboard and Escape', () => {

@@ -39,6 +39,9 @@ export interface ChartGridProps {
     goToDateAsks?: Accessor<number>;
     /** Số lần trang xin phát lại cho ô đang chọn (thanh trên, Alt+Shift+R). */
     replayAsks?: Accessor<number>;
+    /** Menu chuột phải: so sánh ở ô đang chọn, và hộp cài đặt biểu đồ. */
+    onCompare?(): void;
+    onChartSettings?(): void;
 }
 
 export function ChartGrid(props: ChartGridProps): JSX.Element {
@@ -75,6 +78,8 @@ export function ChartGrid(props: ChartGridProps): JSX.Element {
                         onReadout={props.onReadout}
                         goToDateAsks={props.goToDateAsks}
                         replayAsks={props.replayAsks}
+                        onCompare={props.onCompare}
+                        onChartSettings={props.onChartSettings}
                     />
                 )}
             </For>
