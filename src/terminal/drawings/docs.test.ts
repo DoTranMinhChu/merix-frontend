@@ -352,6 +352,56 @@ describe('createDrawingDocs', () => {
         expect(stored().drawings).toEqual([line('d-1', 90), line('d-2')]);
     });
 
+    it('drawings too large to save survive a bfcache restore and a retried rebase', async () => {
+        setup({ [KEY]: doc('T1', [line('d-1')]) });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        const big = line('d-2', 100, { text: 'x'.repeat(1_000_001) });
+        docs.publish('FPT', [line('d-1'), big], a);
+        expect(notify).toHaveBeenCalledWith('drawing.tooLarge');
+        const applied = a.apply.mock.calls.length;
+
+        // Khoá vẫn là bản cũ (chỉ d-1): đọc lại khoá thì mất hình quá cỡ.
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+        expect(a.apply).toHaveBeenCalledTimes(applied);
+
+        // Tính lại sang T2 hỏng, rồi thử lại: tính từ bộ nhớ, không từ khoá.
+        fetchAdjustments.mockRejectedValueOnce(new Error('TIMEOUT'));
+        const b = sink();
+        docs.attach('FPT', 'T2', b);
+        await flush();
+        expect(states(b).at(-1)).toBe('failed');
+        const c = sink();
+        docs.attach('FPT', 'T2', c);
+        await flush();
+        expect(lastApplied(c)?.map((d) => d.id)).toEqual(['d-1', 'd-2']);
+    });
+
+    it('a bfcache restore whose read throws keeps what is shown', () => {
+        setup({ [KEY]: doc('T1', [line('d-1')]) });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        vi.spyOn(storage, 'getItem').mockImplementation(() => {
+            throw new DOMException('denied', 'SecurityError');
+        });
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+        expect(lastApplied(a)).toEqual([line('d-1')]);
+        expect(a.apply).toHaveBeenCalledTimes(1);
+    });
+
+    it('an unreadable key reports not saved once, not on every edit', () => {
+        setup();
+        vi.spyOn(storage, 'getItem').mockImplementation(() => {
+            throw new DOMException('denied', 'SecurityError');
+        });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        docs.publish('FPT', [line('d-1')], a);
+        docs.publish('FPT', [line('d-1'), line('d-2')], a);
+        docs.publish('FPT', [line('d-2')], a);
+        expect(notify.mock.calls.filter(([n]) => n === 'drawing.notSaved')).toHaveLength(1);
+    });
+
     it('a flush inside state(loading) is ignored, not overwritten later', async () => {
         setup({ [KEY]: doc('T1', [line('d-1')]) });
         const a = sink();

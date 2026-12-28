@@ -194,6 +194,19 @@ describe('mountChartCell', () => {
         expect(barCalls()).toHaveLength(2);
     });
 
+    it('the first frame does not pull the 1,500-session page while the view is far from the edge', async () => {
+        data.FPT = sessions('2015-01-01', '2026-12-18', 100_500);
+        const cell = mount();
+        await cell.setState({});
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(barCalls()).toHaveLength(1);
+        expect(cell.chart.bars()).toHaveLength(499);
+        // Kéo tới gần mép trái thì mới tải trang sau.
+        cell.chart.timeScale().setVisibleLogicalRange({ from: 10, to: 130 });
+        await vi.waitFor(() => expect(barCalls()).toHaveLength(2));
+        cell.destroy();
+    });
+
     it('D→W→D fetches daily bars once', async () => {
         const cell = mount();
         await cell.setState({ timeframe: '1W' });
@@ -232,6 +245,7 @@ describe('mountChartCell', () => {
 
         // Engine tự tải trang 2 khi khung đang thấy gần nến cũ nhất.
         const shown = vi.mocked(cell.chart.setEvents).mock.calls.length;
+        cell.chart.timeScale().setVisibleLogicalRange({ from: 0, to: 100 });
         await vi.waitFor(() => expect(gates).toHaveLength(2));
         gates[1]!.release();
         await vi.waitFor(() => expect(cell.chart.bars()).toHaveLength(700));
@@ -508,7 +522,8 @@ describe('mountChartCell', () => {
         const statuses: CellStatus[] = [];
         cell.onStatus((s) => statuses.push(s));
         await cell.setState({});
-        // Trang đầu 500 phiên, rồi trang 1.500 phiên engine tự xin sau khung đầu.
+        // Trang đầu 500 phiên, rồi kéo về mép trái thì engine xin trang 1.500 phiên.
+        cell.chart.timeScale().setVisibleLogicalRange({ from: 0, to: 100 });
         await vi.waitFor(() => expect(cell.chart.bars().length).toBeGreaterThan(1500));
         // Giá được tính lại (một nửa) trước khi người dùng xem cả lịch sử.
         const NEW = '2026-12-09T14:20:31.123456Z';
@@ -522,6 +537,26 @@ describe('mountChartCell', () => {
         expect(statuses.some((s) => s.kind === 'error')).toBe(false);
         expect(cell.chart.bars()).toHaveLength(3000);
         expect(new Set(cell.chart.bars().map((b) => b.close))).toEqual(new Set([50.25]));
+        cell.destroy();
+    });
+
+    it('a reload while scrolled back keeps the visible time range', async () => {
+        data.FPT = sessions('2015-01-01', '2026-12-18', 100_500).slice(-3000);
+        const cell = mount();
+        await cell.setState({});
+        cell.chart.timeScale().setVisibleLogicalRange({ from: 0, to: 100 });
+        await vi.waitFor(() => expect(cell.chart.bars().length).toBeGreaterThan(1500));
+        // Người dùng đang xem một đoạn giữa lịch sử đã tải.
+        cell.chart.timeScale().setVisibleLogicalRange({ from: 600.5, to: 700.5 });
+        const timeAt = (i: number) => cell.chart.barAt(i)!.time;
+        const before = { from: timeAt(601), to: timeAt(700), count: cell.chart.barCount() };
+        data.FPT = sessions('2015-01-01', '2026-12-18', 50_250).slice(-3000);
+        await cell.reload();
+        expect(cell.chart.barCount()).toBe(before.count);
+        expect(cell.chart.barAt(0)!.close).toBe(50.25);
+        const { from, to } = cell.chart.timeScale().visibleLogicalRange();
+        expect(timeAt(Math.ceil(from))).toBe(before.from);
+        expect(timeAt(Math.floor(to))).toBe(before.to);
         cell.destroy();
     });
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import type { Drawing } from '@merix/chart';
 import { sessionTime } from '@merix/market';
 import type { CellStatus, ChartCell } from '../chartCell';
-import { bindCellDrawings } from './bind';
+import { bindCellDrawings, RETRY_MS } from './bind';
 import { createDrawingDocs, type DocNotice, type DrawingDocs } from './docs';
 import { fakeDrawings, type FakeDrawings } from './fakeDrawings';
 
@@ -131,6 +131,8 @@ afterEach(() => {
     docs.dispose();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    // Spy trên `JSON.stringify` (và mọi `vi.spyOn` khác) không được sống sang test sau.
+    vi.restoreAllMocks();
 });
 
 describe('bindCellDrawings', () => {
@@ -546,6 +548,72 @@ describe('bindCellDrawings', () => {
         // Ô đã `ready`: các lần sau không gọi lại.
         target.dispatchEvent(new Event('online'));
         expect(fetchAdjustments).toHaveBeenCalledTimes(3);
+    });
+
+    it('a failed rebase retries on a growing delay while the tab stays shown and online', async () => {
+        fetchAdjustments.mockRejectedValue(new Error('BACKEND_UNREACHABLE'));
+        setup({
+            'merix.drawings.FPT': JSON.stringify({
+                version: 1,
+                symbol: 'FPT',
+                priceBasis: OLD,
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                drawings: [line('d-1')],
+            }),
+        });
+        const a = boundCell('FPT', NEW);
+        // Không dùng `vi.waitFor`: với đồng hồ giả nó tự đẩy giờ và làm lệch các mốc dưới đây.
+        await vi.advanceTimersByTimeAsync(0);
+        expect(a.bound.state()).toBe('failed');
+        expect(fetchAdjustments).toHaveBeenCalledTimes(1);
+
+        // Không có `online` hay `visibilitychange`: ô tự thử lại sau 5 s, rồi 30 s, rồi 2 phút.
+        for (const [i, ms] of RETRY_MS.entries()) {
+            await vi.advanceTimersByTimeAsync(ms - 1);
+            expect(fetchAdjustments).toHaveBeenCalledTimes(i + 1);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(fetchAdjustments).toHaveBeenCalledTimes(i + 2);
+            expect(a.bound.state()).toBe('failed');
+        }
+        // Hết các mốc: thôi tự thử, chờ mạng hay tab báo.
+        await vi.advanceTimersByTimeAsync(3_600_000);
+        expect(fetchAdjustments).toHaveBeenCalledTimes(RETRY_MS.length + 1);
+
+        // Lần thử do sự kiện thành công: các mốc về đầu cho lần hỏng sau.
+        fetchAdjustments.mockResolvedValue({ basis: NEW, items: [] });
+        target.dispatchEvent(new Event('online'));
+        await vi.waitFor(() => expect(a.bound.state()).toBe('ready'));
+        expect(ids(a.drawings)).toEqual(['d-1']);
+        a.bound.destroy();
+    });
+
+    it('a bfcache restore with a newer basis from another tab locks the cell and reloads its bars', async () => {
+        const stored = (basis: string, ...drawings: Drawing[]) =>
+            JSON.stringify({
+                version: 1,
+                symbol: 'FPT',
+                priceBasis: basis,
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                drawings,
+            });
+        setup({ 'merix.drawings.FPT': stored(OLD, line('d-1')) });
+        const a = boundCell('FPT', OLD);
+        expect(a.bound.state()).toBe('ready');
+
+        // Tab khác ghi theo NEW trong lúc trang nằm ở bfcache: không có sự kiện `storage`.
+        storage.setItem('merix.drawings.FPT', stored(NEW, line('d-1'), line('d-2')));
+        fetchAdjustments.mockResolvedValue({ basis: NEW, items: [] });
+        target.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+        await vi.waitFor(() => expect(a.reload).toHaveBeenCalledTimes(1));
+        expect(a.bound.state()).toBe('loading');
+        // Hình theo NEW không lên nến OLD.
+        expect(ids(a.drawings)).toEqual(['d-1']);
+
+        a.status({ kind: 'loading' });
+        a.status(ready('FPT', NEW));
+        frames();
+        expect(a.bound.state()).toBe('ready');
+        expect(ids(a.drawings)).toEqual(['d-1', 'd-2']);
     });
 
     it('hover and selection do not serialize the document', () => {

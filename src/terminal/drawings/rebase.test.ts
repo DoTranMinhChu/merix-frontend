@@ -45,6 +45,21 @@ describe('rebaseDrawings', () => {
         expect(prices(a!)).toEqual([5, 10]);
     });
 
+    it('a weekend or holiday between two adjacent segments takes the earlier one', () => {
+        // Hai lần chia: phiên trước 12/01 nhân 0,5, phiên 12/01–16/01 nhân 0,8. Thứ Bảy 10/01 không
+        // có phiên, giá hiệu lực là của thứ Sáu 09/01.
+        const segments = toSegments([
+            { from: '2026-01-05', to: '2026-01-09', factor: 0.5 },
+            { from: '2026-01-12', to: '2026-01-16', factor: 0.8 },
+        ]);
+        const [a] = rebaseDrawings(
+            [line('d-1', ['2026-01-10', 10], ['2026-01-11', 10], ['2026-01-17', 10])],
+            segments,
+        );
+        // Sau đoạn cuối (không còn đoạn nào sau) thì giữ nguyên.
+        expect(prices(a!)).toEqual([5, 5, 10]);
+    });
+
     it('pattern bars follow the first anchor', () => {
         const segments = toSegments([{ from: '2026-01-05', to: '2026-01-09', factor: 0.5 }]);
         const pattern: Drawing = {

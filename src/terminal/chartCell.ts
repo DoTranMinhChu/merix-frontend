@@ -70,6 +70,13 @@ export interface ChartCell {
     destroy(): void;
 }
 
+/** Khung người dùng đang xem (chỉ số nến logic) và số nến lúc ấy, để nạp lại giữ nguyên. */
+interface Keep {
+    count: number;
+    from: number;
+    to: number;
+}
+
 /** Màu tham chiếu của MERIX, cho dấu sự kiện. */
 const EVENT_COLOR = '#f2b705';
 const FIRST_FRAME = 'merix:first-chart-frame';
@@ -206,8 +213,21 @@ export function mountChartCell(
 
     let ticket = 0;
     let controller: AbortController | null = null;
-    /** Tải trang đầu của mã và khung hiện tại bằng một nguồn mới, rồi cho engine tải lùi tiếp. */
-    async function loadBars(clear: boolean): Promise<void> {
+    /** Số lượt đặt khung theo mốc đang chờ engine tải trang cũ hơn. */
+    let framing = 0;
+    const frame = async () => {
+        framing++;
+        try {
+            await chart.applyRangePreset(state.range);
+        } finally {
+            framing--;
+        }
+    };
+    /**
+     * Tải trang đầu của mã và khung hiện tại bằng một nguồn mới, rồi cho engine tải lùi tiếp.
+     * `keep`: nạp lại đủ số nến đang có và giữ khung người dùng đang xem thay vì đặt theo mốc.
+     */
+    async function loadBars(clear: boolean, keep: Keep | null): Promise<void> {
         const mine = ++ticket;
         const previous = controller;
         const current = new AbortController();
@@ -224,10 +244,11 @@ export function mountChartCell(
         const source = createMerixDataSource(history, timeframe, current.signal);
         // Nguồn xin thêm một nến cho nhóm cũ nhất bị bỏ: trừ nến ấy để lượt đầu không quá
         // `FIRST_PAGE_SESSIONS` phiên (trước đây 1D xin 501).
+        const count = Math.floor(FIRST_PAGE_SESSIONS / perBar) - 1;
         const first = source.loadHistory({
             ...base,
             to: Infinity,
-            count: Math.floor(FIRST_PAGE_SESSIONS / perBar) - 1,
+            count: keep ? Math.max(keep.count, count) : count,
         });
         // Huỷ lượt cũ sau khi lượt mới đã xếp hàng: cùng mã (chỉ đổi khung) thì lượt mới chờ chung
         // trang đang bay nên trang ấy không bị huỷ; khác mã thì lượt cũ hết người chờ và bị huỷ.
@@ -240,7 +261,7 @@ export function mountChartCell(
         } catch (error) {
             if (mine !== ticket || isAbort(error)) return;
             if (codeOf(error) === BASIS_CHANGED) {
-                void reloadBars();
+                void reloadBars(keep);
                 return;
             }
             series.setData([]);
@@ -263,18 +284,32 @@ export function mountChartCell(
                 performance.mark(FIRST_FRAME);
         });
         ready();
-        chart.setDataSource(source, base, Math.ceil(PAGE_SIZE / perBar));
+        const pageSize = Math.ceil(PAGE_SIZE / perBar);
+        if (keep) {
+            // Cùng mã, cùng khung, đã tải lại đủ số nến cũ: canh theo nến mới nhất.
+            const shift = chart.barCount() - keep.count;
+            chart
+                .timeScale()
+                .setVisibleLogicalRange({ from: keep.from + shift, to: keep.to + shift });
+            chart.setDataSource(source, base, pageSize);
+            return;
+        }
+        // Đặt khung theo mốc trước khi gắn nguồn: `setData` vừa phủ cả trang đầu lên khung, gắn
+        // nguồn lúc ấy thì engine thấy khung chạm mép trái và xin ngay trang `PAGE_SIZE` phiên.
+        await frame();
+        if (mine !== ticket) return;
+        chart.setDataSource(source, base, pageSize);
         // Engine tự tải thêm trang tới khi phủ mốc; `ALL` thì tới hết lịch sử.
-        await chart.applyRangePreset(state.range);
+        await frame();
     }
     // Khung mà lần tải đặt (nến đầu, rồi mốc đã lưu) là việc của ô, không phải người dùng kéo:
     // `onVisibleRange` im lặng tới khi lượt tải mới nhất xong, kẻo ô vừa gắn kéo cả nhóm theo mốc
     // của nó. shortcut: người dùng kéo trong lúc tải (nhất là mốc `ALL`) cũng không được báo;
     // nâng cấp khi engine phân biệt khung do lệnh đặt với khung do người dùng kéo.
     let quiet = false;
-    const load = async (clear: boolean) => {
+    const load = async (clear: boolean, keep: Keep | null = null) => {
         quiet = true;
-        const done = loadBars(clear);
+        const done = loadBars(clear, keep);
         const mine = ticket;
         try {
             await done;
@@ -283,10 +318,19 @@ export function mountChartCell(
         }
     };
     let loading = load(false);
+    /**
+     * Khung người dùng đang xem. null khi ô đang tự tải (nến trên màn hình có thể của khung cũ)
+     * hay đang đặt khung theo mốc: nạp lại khi ấy đặt lại mốc.
+     */
+    const userView = (): Keep | null => {
+        if (quiet || framing > 0 || chart.barCount() === 0) return null;
+        const { from, to } = chart.timeScale().visibleLogicalRange();
+        return { count: chart.barCount(), from, to };
+    };
     /** Bỏ lịch sử ngày đang dùng (ô khác cùng mã đã bỏ thì thôi) và tải lại từ trang đầu. */
-    function reloadBars(): Promise<void> {
+    function reloadBars(keep = userView()): Promise<void> {
         forgetDailyHistory(history);
-        loading = load(false);
+        loading = load(false, keep);
         return loading;
     }
 
@@ -308,9 +352,9 @@ export function mountChartCell(
             }
             await loading;
             // Mốc là một thao tác: kéo hay phóng xong, bấm lại mốc đang chọn vẫn đặt lại khung.
-            if (patch.range !== undefined) await chart.applyRangePreset(state.range);
+            if (patch.range !== undefined) await frame();
         },
-        reload: reloadBars,
+        reload: () => reloadBars(),
         readout(index) {
             // Gọi mỗi lần rê chuột: đọc từng nến (`barAt`), không chép cả mảng như `bars()`.
             const count = chart.barCount();

@@ -10,12 +10,17 @@
  * - Tài liệu theo `priceBasis` khác nến của ô (tab khác đã ghi basis mới hơn) thì ô khoá và tải lại
  *   nến; lần `ready` sau mang basis mới và gắn lại như thường, còn mang basis cũ hay lỗi thì ô
  *   chuyển sang `failed` và báo `drawing.rebaseFailed`.
- * - Ô `failed` thử gắn lại khi mạng có lại (`online`) hay tab hiện lại (`visibilitychange`).
+ * - Ô `failed` thử gắn lại khi mạng có lại (`online`) hay tab hiện lại (`visibilitychange`), và tự
+ *   thử lại sau `RETRY_MS` (backend mất kết nối mà tab vẫn hiện, vẫn online thì không có sự kiện
+ *   nào báo); hết các mốc thì chờ hai sự kiện kia.
  */
 import type { CellStatus, ChartCell } from '../chartCell';
 import { signature, type DocSink, type DocState, type DrawingDocs } from './docs';
 
 export type CellDrawingState = DocState | 'idle';
+
+/** Các lần tự thử gắn lại liên tiếp của ô `failed`, giãn dần; về đầu khi ô `ready` hay đổi mã. */
+export const RETRY_MS = [5_000, 30_000, 120_000] as const;
 
 export interface CellDrawings {
     /** Gọi **trước** `cell.setState({ symbol })`. */
@@ -63,8 +68,18 @@ export function bindCellDrawings(
     let pending: (() => void) | null = null;
     let last: CellStatus = { kind: 'loading' };
     let dead = false;
+    /** Số lần tự thử lại đã hẹn từ lần `ready` sau cùng. */
+    let retries = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    function stopRetrying(): void {
+        clearTimeout(retryTimer);
+        retryTimer = undefined;
+        retries = 0;
+    }
 
     function setState(next: CellDrawingState): void {
+        if (next === 'ready' || next === 'idle') stopRetrying();
         if (next !== 'ready') {
             // Thay đổi chưa ghi mà tài liệu không còn `ready` thì `publish` cũng bỏ qua nó.
             clearTimeout(timer);
@@ -117,6 +132,14 @@ export function bindCellDrawings(
         detach?.();
         detach = null;
         sink = null;
+        clearTimeout(retryTimer);
+        const delay = RETRY_MS[retries];
+        if (delay === undefined) return;
+        retries++;
+        retryTimer = setTimeout(() => {
+            retryTimer = undefined;
+            retry();
+        }, delay);
     }
 
     function attach(priceBasis: string | null): void {
@@ -244,6 +267,7 @@ export function bindCellDrawings(
             if (dead) return;
             unbind();
             dead = true;
+            stopRetrying();
             offStatus();
             offChange();
             target.removeEventListener('pagehide', flush);

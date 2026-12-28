@@ -81,6 +81,11 @@ interface Entry {
     sig: string;
     backup: string | null;
     unread: boolean;
+    /**
+     * Thông báo của lần ghi sau cùng không xuống được khoá (null: khoá giữ đúng bản trong bộ nhớ).
+     * Khác null thì bộ nhớ mới hơn khoá: đọc lại khoá sẽ làm mất hình chưa ghi được.
+     */
+    unsaved: DocNotice | null;
     /** Mỗi ô kèm chữ ký của bản nó đã nhận (null: chưa nhận), để không `apply` lại bản y hệt. */
     readonly sinks: Map<DocSink, string | null>;
     /** Lượt tính lại đang chạy; kết quả của lượt không còn là lượt này thì bị bỏ. */
@@ -139,6 +144,12 @@ export function createDrawingDocs(deps: {
     }
 
     function write(entry: Entry): void {
+        // Báo một lần mỗi khi việc ghi chuyển sang hỏng (hay đổi lý do), không phải mỗi lần sửa:
+        // khoá chưa đọc được thì mọi lần ghi đều hỏng.
+        const unsaved = (n: DocNotice) => {
+            if (entry.unsaved !== n) notify(n);
+            entry.unsaved = n;
+        };
         const doc: DrawingDoc = {
             version: DOC_VERSION,
             symbol: entry.symbol,
@@ -147,14 +158,9 @@ export function createDrawingDocs(deps: {
             drawings: entry.drawings,
         };
         const json = JSON.stringify(doc);
-        if (new TextEncoder().encode(json).length > MAX_DOC_BYTES) {
-            notify('drawing.tooLarge');
-            return;
-        }
-        if (!storage || entry.unread) {
-            notify('drawing.notSaved');
-            return;
-        }
+        if (new TextEncoder().encode(json).length > MAX_DOC_BYTES)
+            return unsaved('drawing.tooLarge');
+        if (!storage || entry.unread) return unsaved('drawing.notSaved');
         try {
             if (entry.backup !== null) {
                 const key = BACKUP_PREFIX + entry.symbol;
@@ -163,8 +169,9 @@ export function createDrawingDocs(deps: {
                 entry.backup = null;
             }
             storage.setItem(KEY_PREFIX + entry.symbol, json);
+            entry.unsaved = null;
         } catch {
-            notify('drawing.notSaved');
+            unsaved('drawing.notSaved');
         }
     }
 
@@ -200,6 +207,7 @@ export function createDrawingDocs(deps: {
         if (source) {
             entry.backup = source.backup ?? entry.backup;
             entry.unread = source.unread ?? false;
+            entry.unsaved = null;
             if (source.priceBasis === undefined || source.priceBasis === basis) {
                 settle(entry, basis, source.drawings);
                 deliver(entry);
@@ -260,7 +268,14 @@ export function createDrawingDocs(deps: {
     /** Trang ở bfcache không nhận sự kiện `storage`: về lại thì đọc lại mọi khoá. */
     function onPageShow(event: Event): void {
         if (!(event as PageTransitionEvent).persisted) return;
-        for (const entry of entries.values()) reread(entry, readStored(entry.symbol));
+        for (const entry of entries.values()) {
+            // Bộ nhớ có hình chưa ghi được (quá cỡ, bộ nhớ đầy): đọc lại khoá là mất chúng.
+            if (entry.unsaved !== null) continue;
+            const source = readStored(entry.symbol);
+            // Khoá không đọc được: không biết nó chứa gì, giữ bản đang hiện thay vì áp danh sách rỗng.
+            if (source.unread) continue;
+            reread(entry, source);
+        }
     }
     target?.addEventListener('storage', onStorage);
     target?.addEventListener('pageshow', onPageShow);
@@ -279,6 +294,7 @@ export function createDrawingDocs(deps: {
                     sig: '[]',
                     backup: null,
                     unread: false,
+                    unsaved: null,
                     sinks: new Map(),
                     pass: null,
                 };
@@ -288,8 +304,9 @@ export function createDrawingDocs(deps: {
                 // Basis khác thì tính lại cả mục từ bản trong bộ nhớ.
                 if (entry.basis !== basis) load(entry, basis, null);
             } else if (entry.state === 'failed' || entry.want !== basis) {
-                // Hỏng thì thử lại từ khoá; đang tải cho basis khác thì tải lại cho basis này.
-                load(entry, basis, readStored(symbol));
+                // Hỏng thì thử lại từ khoá; đang tải cho basis khác thì tải lại cho basis này. Bộ nhớ có
+                // hình chưa ghi được thì tính lại từ bộ nhớ: khoá cũ hơn nó.
+                load(entry, basis, entry.unsaved === null ? readStored(symbol) : null);
             }
             // Đang tải đúng basis này thì ô mới chờ cùng lượt. Thêm ô sau `load` để nó không nhận
             // `loading` hai lần.

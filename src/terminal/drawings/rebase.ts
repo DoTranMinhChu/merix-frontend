@@ -36,11 +36,25 @@ export function toSegments(
     });
 }
 
-/** Tích hệ số của mọi đoạn chứa `time`: hai lần tính lại chồng nhau cho hệ số tích. */
+/**
+ * Tích hệ số của mọi đoạn chứa `time`: hai lần tính lại chồng nhau cho hệ số tích. Mốc nằm giữa
+ * hai đoạn (cuối tuần, ngày lễ) lấy hệ số của đoạn trước, như giá hiệu lực của phiên gần nhất trước
+ * nó: giữa hai đoạn của backend không có phiên nào, vì phiên không đổi giá chỉ đứng sau mọi đoạn.
+ */
 function factorAt(segments: readonly AdjustmentSegment[], time: number): number {
     let factor = 1;
-    for (const s of segments) if (time >= s.from && time < s.to) factor *= s.factor;
-    return factor;
+    let inside = false;
+    let before: AdjustmentSegment | null = null;
+    let after = false;
+    for (const s of segments) {
+        if (time >= s.from && time < s.to) {
+            factor *= s.factor;
+            inside = true;
+        } else if (s.to <= time) {
+            if (before === null || s.to > before.to) before = s;
+        } else after = true;
+    }
+    return !inside && before !== null && after ? before.factor : factor;
 }
 
 /**

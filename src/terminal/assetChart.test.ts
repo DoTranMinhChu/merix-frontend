@@ -385,6 +385,8 @@ describe('mountAssetChart', () => {
         const status = document.createElement('p');
         await mountAssetChart(el, { ...stockOpts, status }).setState({});
         expect(made.charts[0]!.bars()).toHaveLength(499);
+        // Kéo về mép trái thì engine mới tải lùi.
+        made.charts[0]!.timeScale().setVisibleLogicalRange({ from: 0, to: 100 });
         await vi.waitFor(() => expect(status.textContent).toBe(viCatalog['error.TIMEOUT']));
 
         el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
