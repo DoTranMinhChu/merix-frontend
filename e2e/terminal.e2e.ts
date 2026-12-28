@@ -167,6 +167,38 @@ test('Alt+ArrowUp keeps moving the focused watchlist row', async ({ page }) => {
     await expect(hpg).toBeFocused();
 });
 
+test('the narrowest watchlist has no overlapping numbers', async ({ page }) => {
+    await seed(page, {
+        'merix.workspace': JSON.stringify({
+            version: 1,
+            sidebar: { collapsed: false, width: 260, page: 'watchlist' },
+        }),
+        'merix-watchlist': '["VNINDEX","FPT","VCB"]',
+    });
+    await page.goto('/chart/FPT');
+    await expect(page.locator('.watchlist-row .num').first()).not.toHaveText('—');
+    // Chữ của mỗi ô (không phải hộp của ô: số căn phải tràn sang trái khi chật) không chạm chữ ô bên.
+    const clashes = await page.locator('.watchlist-head, .watchlist-row').evaluateAll((rows) =>
+        rows.flatMap((row, i) => {
+            const spans = [...row.children].map((cell) => {
+                const range = document.createRange();
+                range.selectNodeContents(cell);
+                const r = range.getBoundingClientRect();
+                return { left: r.left, right: r.right };
+            });
+            return spans.slice(1).flatMap((s, k) => (s.left < spans[k]!.right ? [i] : []));
+        }),
+    );
+    expect(clashes).toEqual([]);
+    // Tiêu đề cột đọc trọn, không bị cắt thành "Thay đ…".
+    const cut = await page
+        .locator('.watchlist-sort')
+        .evaluateAll((heads) =>
+            heads.filter((h) => h.scrollWidth > h.clientWidth).map((h) => h.textContent),
+        );
+    expect(cut).toEqual([]);
+});
+
 test('unknown symbol', async ({ page }) => {
     const res = await page.goto('/chart/NOPE123');
     expect(res!.status()).toBe(404);

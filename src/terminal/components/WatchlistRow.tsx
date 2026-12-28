@@ -15,6 +15,42 @@ import { formatNumber } from '../i18n/numbers';
 import type { WatchColumn } from '../workspace/watchlists';
 import { Icon } from './icons';
 
+/**
+ * Cột bỏ trước khi thanh bên quá hẹp, theo thứ tự: chữ trước số, đổi tuyệt đối trước phần trăm (hai
+ * cột nói cùng một điều), giá sau cùng.
+ */
+const DROP_FIRST: readonly WatchColumn[] = [
+    'exchange',
+    'name',
+    'volume',
+    'change',
+    'changePercent',
+    'last',
+];
+/** Bề rộng tối thiểu ở tỉ lệ 1: cột mã (8ch in đậm), một cột số ("1.234,56", "+10,25%"), khe. */
+const SYMBOL_MIN = 62;
+const COLUMN_MIN = 60;
+const GAP = 8;
+
+/**
+ * Các cột vừa `width` px (phần trong của dòng) ở tỉ lệ giao diện `scale`, giữ thứ tự của người
+ * dùng; chưa đo (`width` 0) thì giữ hết. Danh mục 260 px với giá, đổi, phần trăm thì bỏ cột đổi.
+ */
+export function fitColumns(
+    columns: readonly WatchColumn[],
+    width: number,
+    scale: number,
+): readonly WatchColumn[] {
+    if (width <= 0) return columns;
+    let kept = columns;
+    const need = () => (SYMBOL_MIN + kept.length * COLUMN_MIN) * scale + kept.length * GAP;
+    for (const column of DROP_FIRST) {
+        if (need() <= width) break;
+        kept = kept.filter((each) => each !== column);
+    }
+    return kept;
+}
+
 export const heading = (column: WatchColumn) =>
     `watchlist.column${column[0]!.toUpperCase()}${column.slice(1)}` as TerminalKey;
 const numeric = (column: string) => column !== 'name' && column !== 'exchange';

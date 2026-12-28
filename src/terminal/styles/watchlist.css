@@ -286,7 +286,9 @@
         opacity: 1;
     }
 
-    .watchlist-row {
+    /* Tiêu đề chừa cùng chỗ cho nút gỡ như dòng, kẻo cột số của tiêu đề lệch khỏi số bên dưới. */
+    .watchlist-row,
+    .watchlist-head {
         padding-right: 34px;
     }
 }

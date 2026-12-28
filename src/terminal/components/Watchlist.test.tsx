@@ -9,6 +9,7 @@ import type { WorkspaceActions } from '../state/workspace';
 import { DEFAULT_WORKSPACE } from '../workspace/storage';
 import { WATCHLISTS_KEY } from '../workspace/watchlists';
 import { Watchlist } from './Watchlist';
+import { fitColumns } from './WatchlistRow';
 
 vi.mock('../watchlist/io', async (orig) => ({
     ...(await orig<typeof import('../watchlist/io')>()),
@@ -125,6 +126,42 @@ describe('Watchlist', () => {
         fireEvent.click(header);
         expect(order()).toEqual(['FPT', 'VCB']);
         expect(header.textContent).toContain('▼');
+    });
+
+    it('a narrow sidebar drops the absolute change before the columns overlap', () => {
+        // Phần trong của tiêu đề 260 px (test không nạp CSS nên không có đệm): ba cột số cần 266.
+        const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(260);
+        setup();
+        expect(screen.queryByRole('button', { name: /^Thay đổi$/ })).toBeNull();
+        expect(screen.getByRole('button', { name: /^Thay đổi %/ })).toBeTruthy();
+        expect(row('FPT').textContent).not.toContain('+0,35');
+        expect(row('FPT').textContent).toContain('+0,75%');
+        expect(row('FPT').style.gridTemplateColumns.split('minmax')).toHaveLength(4);
+        width.mockRestore();
+    });
+
+    it('fits columns to the width and the interface scale', () => {
+        const all = ['last', 'change', 'changePercent', 'volume', 'name', 'exchange'] as const;
+        expect(fitColumns(all, 0, 1)).toBe(all);
+        expect(fitColumns(['last', 'change', 'changePercent'], 232, 1)).toEqual([
+            'last',
+            'changePercent',
+        ]);
+        expect(fitColumns(['last', 'change', 'changePercent'], 272, 1)).toEqual([
+            'last',
+            'change',
+            'changePercent',
+        ]);
+        // Chữ to hơn (tỉ lệ 1,25): cùng bề rộng giữ ít cột hơn; thứ tự của người dùng giữ nguyên.
+        expect(fitColumns(['changePercent', 'name', 'last', 'volume'], 400, 1.25)).toEqual([
+            'changePercent',
+            'last',
+            'volume',
+        ]);
+        expect(fitColumns(['changePercent', 'name', 'last', 'volume'], 300, 1.25)).toEqual([
+            'changePercent',
+            'last',
+        ]);
     });
 
     it('drops a column the reader unticks', () => {

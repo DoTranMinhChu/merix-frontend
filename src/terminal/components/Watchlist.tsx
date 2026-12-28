@@ -5,7 +5,16 @@
  * dòng, mở trong ô khác và cảnh báo (kế hoạch sau). Đổi chỗ bằng Alt+↑/↓ khi không sắp theo cột.
  * Dòng ở `WatchlistRow.tsx`, menu danh mục ở `WatchlistMenu.tsx`.
  */
-import { createMemo, createSignal, For, Show, type Accessor, type JSX } from 'solid-js';
+import {
+    createMemo,
+    createSignal,
+    For,
+    onCleanup,
+    onMount,
+    Show,
+    type Accessor,
+    type JSX,
+} from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT } from '../i18n';
 import { defaultWatchColumns, type QuoteStore, type WatchlistStore } from '../state/watchlists';
@@ -18,7 +27,7 @@ import { MAX_LIST_SYMBOLS, MAX_LISTS } from '../workspace/watchlists';
 import { Icon } from './icons';
 import { SymbolSearch } from './SymbolSearch';
 import { ListNameForm, WatchlistMenu } from './WatchlistMenu';
-import { columnValue, heading, SortHeader, WatchlistRow } from './WatchlistRow';
+import { columnValue, fitColumns, heading, SortHeader, WatchlistRow } from './WatchlistRow';
 
 export interface WatchlistProps {
     lists: WatchlistStore;
@@ -46,11 +55,27 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
         );
     });
     const activeSymbol = () => props.ws.slots[props.ws.activeSlot]?.symbol;
+    // Bề rộng phần trong của hàng tiêu đề (bằng của dòng): thanh bên hẹp thì bớt cột cho khỏi chồng
+    // chữ. Xuất CSV vẫn đủ mọi cột đã chọn.
+    const [room, setRoom] = createSignal(0);
+    let head: HTMLDivElement | undefined;
+    onMount(() => {
+        const measure = () => {
+            const s = getComputedStyle(head!);
+            const pad = (parseFloat(s.paddingLeft) || 0) + (parseFloat(s.paddingRight) || 0);
+            setRoom(head!.clientWidth - pad);
+        };
+        measure();
+        const seen = new ResizeObserver(measure);
+        seen.observe(head!);
+        onCleanup(() => seen.disconnect());
+    });
+    const fitted = () => fitColumns(columns(), room(), props.ws.uiScale);
     // Cột mã lấy phần còn lại nhưng không hẹp hơn 8ch: `ch` là chữ số thường, mã in đậm 7 chữ
     // ("VNINDEX") cần hơn 7ch; đủ cả cho "Symbol ▲". Mỗi cột số chọn một phần cố định, để các dòng
     // thẳng hàng.
     const grid = () =>
-        `minmax(8ch, 1fr) ${columns()
+        `minmax(8ch, 1fr) ${fitted()
             .map(() => 'minmax(0, 78px)')
             .join(' ')}`;
 
@@ -203,8 +228,12 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
                 </Show>
             </div>
 
-            <div class="watchlist-head" style={{ 'grid-template-columns': grid() }}>
-                <For each={['symbol' as const, ...columns()]}>
+            <div
+                ref={(el) => (head = el)}
+                class="watchlist-head"
+                style={{ 'grid-template-columns': grid() }}
+            >
+                <For each={['symbol' as const, ...fitted()]}>
                     {(column) => (
                         <SortHeader
                             column={column}
@@ -225,7 +254,7 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
                         {(symbol) => (
                             <WatchlistRow
                                 symbol={symbol}
-                                columns={columns()}
+                                columns={fitted()}
                                 grid={grid()}
                                 asset={props.quotes.quote(symbol)}
                                 selected={symbol === activeSymbol()}
