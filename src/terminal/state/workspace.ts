@@ -93,6 +93,14 @@ export interface WorkspaceActions {
 
 const activeSymbol = (ws: TerminalWorkspace) => ws.slots[ws.activeSlot]?.symbol;
 
+/**
+ * Bản sao không còn tham chiếu chung nào. `reconcile` sửa tại chỗ: một đối tượng hai ô cùng trỏ tới
+ * (hay của `DEFAULT_WORKSPACE`) sẽ đổi theo ô kia. `structuredClone` giữ tham chiếu chung, JSON thì
+ * không, và kho vốn chỉ chứa dữ liệu JSON.
+ */
+const detach = (value: TerminalWorkspace): TerminalWorkspace =>
+    JSON.parse(JSON.stringify(value)) as TerminalWorkspace;
+
 export function createWorkspaceStore(opts: {
     initial: TerminalWorkspace;
     storage: Storage | null;
@@ -100,8 +108,7 @@ export function createWorkspaceStore(opts: {
 }): { ws: TerminalWorkspace; actions: WorkspaceActions } {
     const { storage, locale } = opts;
     const t = useTranslations(locale);
-    // Bản sao: `reconcile` sửa tại chỗ, không được chạm vào `DEFAULT_WORKSPACE` dùng chung.
-    const [ws, setWs] = createStore<TerminalWorkspace>(structuredClone(opts.initial));
+    const [ws, setWs] = createStore<TerminalWorkspace>(detach(opts.initial));
     // Thanh bên đã lưu: lần mở/đóng ngăn kéo không lọt vào các lần ghi sau.
     let savedSidebar = opts.initial.sidebar;
     let savedPanel = opts.initial.panel;
@@ -243,12 +250,16 @@ export function createWorkspaceStore(opts: {
         setChartSettings: (patch) => commit(setChartSettings(cur(), patch)),
         resetChartSettings: () => commit(resetChartSettings(cur())),
         setPanel: (patch, persist = true) => {
+            // Bản lưu dựng từ bản đã lưu, giống `setSidebar`: lần mở/đóng tạm không được lưu kèm.
+            const savedBefore = savedPanel;
+            if (persist) savedPanel = setPanel({ ...cur(), panel: savedPanel }, patch).panel;
             const next = setPanel(cur(), patch);
-            // Bản lưu chỉ nhận phần đã lưu, giống `setSidebar`.
-            if (persist) savedPanel = setPanel({ ...next, panel: savedPanel }, patch).panel;
-            commit(next, persist);
+            if (next !== cur()) commit(next, persist);
+            // Màn hình không đổi nhưng bản lưu đổi (đóng tạm rồi đóng thật): vẫn phải ghi.
+            else if (savedPanel !== savedBefore)
+                writeWorkspace({ ...next, sidebar: savedSidebar, panel: savedPanel }, storage);
         },
-        replaceWorkspace: (next) => commit(next),
+        replaceWorkspace: (next) => commit(detach(next)),
     };
     return { ws, actions };
 }

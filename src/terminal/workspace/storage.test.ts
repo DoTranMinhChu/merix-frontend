@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { IndicatorInstance } from '../indicators/instance';
 import { quickInstance } from '../indicators/quick';
 import {
@@ -19,8 +19,8 @@ import {
     setSlot,
     toggleComparisonHidden,
     visibleSlots,
-    WORKSPACE_KEY,
     writeWorkspace,
+    type ChartSlot,
     type TerminalWorkspace,
 } from './storage';
 
@@ -172,24 +172,16 @@ describe('readWorkspace', () => {
         expect(r.slots[0]!.symbol).toBe('FPT');
     });
 
-    it('version 2 opens as 3 with defaults and is not rewritten', () => {
+    // Phần "không ghi lại" kiểm ở mức store (`state/workspace.test.ts`): hàm đọc không có kho.
+    it('version 2 opens as 3 with defaults', () => {
         const indicators = [{ id: 'rsi:a', defId: 'rsi' }];
-        const data = new Map([
-            [
-                WORKSPACE_KEY,
-                JSON.stringify({
-                    version: 2,
-                    layout: 'two',
-                    slots: [{ symbol: 'FPT', timeframe: '1W', indicators }],
-                }),
-            ],
-        ]);
-        const storage = {
-            getItem: (k: string) => data.get(k) ?? null,
-            setItem: vi.fn(),
-        } as unknown as Storage;
-        const r = readWorkspace(storage.getItem(WORKSPACE_KEY));
-        expect(storage.setItem).not.toHaveBeenCalled();
+        const r = readWorkspace(
+            JSON.stringify({
+                version: 2,
+                layout: 'two',
+                slots: [{ symbol: 'FPT', timeframe: '1W', indicators }],
+            }),
+        );
         expect(r.version).toBe(3);
         expect(r.layout).toBe('two');
         expect(r.slots[0]).toEqual({
@@ -337,6 +329,21 @@ describe('comparisons', () => {
         });
         expect(toggleComparisonHidden(full, 0, 'ZZZ')).toBe(full);
     });
+
+    it('a duplicate is refused below the limit, in any case', () => {
+        const one = addComparison(DEFAULT_WORKSPACE, 0, 'HPG');
+        expect(addComparison(one, 0, 'HPG')).toBe(one);
+        expect(addComparison(one, 0, ' hpg ')).toBe(one);
+    });
+
+    it('remove and hide read the symbol the way add does', () => {
+        const one = addComparison(DEFAULT_WORKSPACE, 0, 'HPG');
+        expect(toggleComparisonHidden(one, 0, 'hpg').slots[0]!.compare).toEqual([
+            { symbol: 'HPG', hidden: true },
+        ]);
+        expect(removeComparison(one, 0, ' hpg ').slots[0]!.compare).toEqual([]);
+        expect(removeComparison(one, 0, '<x>')).toBe(one);
+    });
 });
 
 describe('chart settings and panel', () => {
@@ -362,6 +369,37 @@ describe('chart settings and panel', () => {
         });
         expect(setPanel(DEFAULT_WORKSPACE, { height: Number.NaN }).panel.height).toBe(240);
     });
+
+    it('a bad value is ignored, not a reason to drop the saved one', () => {
+        const one = setChartSettings(DEFAULT_WORKSPACE, { upColor: '#00ff00', rightMargin: 5 });
+        const two = setChartSettings(one, { upColor: 'red', rightMargin: 99, gridVertical: false });
+        expect(two.chartSettings).toEqual({
+            upColor: '#00ff00',
+            rightMargin: 5,
+            gridVertical: false,
+        });
+    });
+
+    it('a change that changes nothing returns the same workspace', () => {
+        const one = setChartSettings(DEFAULT_WORKSPACE, { upColor: '#00ff00' });
+        expect(setChartSettings(one, { upColor: '#00ff00' })).toBe(one);
+        expect(setChartSettings(one, { upColor: 'red', downColor: undefined })).toBe(one);
+        expect(setChartSettings(DEFAULT_WORKSPACE, {})).toBe(DEFAULT_WORKSPACE);
+        expect(setPanel(DEFAULT_WORKSPACE, { open: false, height: 240 })).toBe(DEFAULT_WORKSPACE);
+        expect(setPanel(DEFAULT_WORKSPACE, { height: Number.NaN })).toBe(DEFAULT_WORKSPACE);
+    });
+
+    it('every default slot owns its nested objects', () => {
+        const [a, b] = DEFAULT_WORKSPACE.slots as [ChartSlot, ChartSlot];
+        expect(a.chartTypeParams).not.toBe(b.chartTypeParams);
+        expect(a.chartTypeParams.renkoBox).not.toBe(b.chartTypeParams.renkoBox);
+        expect(a.chartTypeParams.renkoBox).not.toBe(DEFAULT_CHART_TYPE_PARAMS.renkoBox);
+        expect(a.scale).not.toBe(b.scale);
+        expect(a.compare).not.toBe(b.compare);
+        const [c, d] = readWorkspace('{"version":2}').slots as [ChartSlot, ChartSlot];
+        expect(c.chartTypeParams.renkoBox).not.toBe(d.chartTypeParams.renkoBox);
+        expect(c.chartTypeParams.renkoBox).not.toBe(a.chartTypeParams.renkoBox);
+    });
 });
 
 describe('applySync', () => {
@@ -383,6 +421,14 @@ describe('applySync', () => {
         });
         expect(on.slots.every((s) => s.timeframe === '1W')).toBe(true);
         expect(on.slots.map((s) => s.symbol)).toEqual(DEFAULT_WORKSPACE.slots.map((s) => s.symbol));
+    });
+
+    it('a timeframe not in canonical form is ignored', () => {
+        for (const timeframe of ['3d', '61D', '5H', ''])
+            expect(applySync(DEFAULT_WORKSPACE, 0, { timeframe })).toBe(DEFAULT_WORKSPACE);
+        // Mã đi cùng vẫn được đổi.
+        const r = applySync(DEFAULT_WORKSPACE, 0, { symbol: 'SSI', timeframe: '3d' });
+        expect(r.slots[0]).toMatchObject({ symbol: 'SSI', timeframe: '1D' });
     });
 });
 

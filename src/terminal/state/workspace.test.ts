@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'solid-js';
 import { quickInstance } from '../indicators/quick';
 import {
+    DEFAULT_CHART_TYPE_PARAMS,
     DEFAULT_WORKSPACE,
     LAST_SYMBOL_KEY,
     readWorkspace,
@@ -288,6 +289,72 @@ describe('createWorkspaceStore', () => {
                 actions.setIndicatorHeights(0, { 'rsi:a': Number.NaN, 'volume:v': Infinity });
                 expect(storage.setItem).not.toHaveBeenCalled();
                 expect(ws.slots[0]!.indicators[1]!.height).toBe(0.9);
+            },
+            { storage },
+        );
+    });
+
+    it('a v2 workspace is not rewritten by reading it', () => {
+        const storage = memoryStorage();
+        const v2 = JSON.stringify({ version: 2, layout: 'two', slots: [{ symbol: 'FPT' }] });
+        storage.data.set(WORKSPACE_KEY, v2);
+        withStore(
+            ({ ws, actions }) => {
+                expect(ws.version).toBe(3);
+                expect(ws.slots[0]!.chartType).toBe('regular');
+                expect(storage.setItem).not.toHaveBeenCalled();
+                expect(storage.data.get(WORKSPACE_KEY)).toBe(v2);
+                actions.setLayout('quad');
+                expect(JSON.parse(storage.data.get(WORKSPACE_KEY)!).version).toBe(3);
+            },
+            { storage, initial: readWorkspace(storage.getItem(WORKSPACE_KEY)) },
+        );
+    });
+
+    it('a nested change to one slot leaves the other slots alone', () => {
+        for (const initial of [DEFAULT_WORKSPACE, readWorkspace('{"version":2}')]) {
+            const storage = memoryStorage();
+            withStore(
+                ({ ws, actions }) => {
+                    const params = ws.slots[0]!.chartTypeParams;
+                    actions.setSlot(0, {
+                        chartTypeParams: { ...params, renkoBox: { kind: 'atr', value: 20 } },
+                        scale: { ...ws.slots[0]!.scale, mode: 'logarithmic' },
+                    });
+                    expect(ws.slots[0]!.chartTypeParams.renkoBox.value).toBe(20);
+                    expect(ws.slots[1]!.chartTypeParams.renkoBox.value).toBe(14);
+                    expect(ws.slots[1]!.scale.mode).toBe('linear');
+                    const saved = JSON.parse(storage.data.get(WORKSPACE_KEY)!);
+                    expect(saved.slots[1].chartTypeParams.renkoBox.value).toBe(14);
+                    expect(saved.slots[1].scale.mode).toBe('linear');
+                    expect(DEFAULT_CHART_TYPE_PARAMS.renkoBox.value).toBe(14);
+                },
+                { storage, initial },
+            );
+        }
+    });
+
+    it('a change that changes nothing writes nothing', () => {
+        const storage = memoryStorage();
+        withStore(
+            ({ ws, actions }) => {
+                actions.setChartSettings({ upColor: '#00ff00' });
+                actions.setPanel({ height: 300 });
+                storage.setItem.mockClear();
+                actions.setChartSettings({ upColor: '#00ff00' });
+                actions.setChartSettings({ upColor: 'red' });
+                actions.setPanel({ height: 300 });
+                actions.setTimeframe(0, '3d');
+                expect(storage.setItem).not.toHaveBeenCalled();
+                expect(ws.chartSettings).toEqual({ upColor: '#00ff00' });
+                expect(ws.slots[0]!.timeframe).toBe('1D');
+                // Đóng tạm rồi đóng thật: màn hình không đổi, bản lưu đổi thì vẫn ghi.
+                actions.setPanel({ open: true });
+                actions.setPanel({ open: false }, false);
+                storage.setItem.mockClear();
+                actions.setPanel({ open: false });
+                expect(storage.setItem).toHaveBeenCalledOnce();
+                expect(JSON.parse(storage.data.get(WORKSPACE_KEY)!).panel.open).toBe(false);
             },
             { storage },
         );

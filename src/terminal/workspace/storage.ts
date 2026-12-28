@@ -20,6 +20,9 @@ export { LAST_SYMBOL_KEY, SYMBOL_PATTERN };
 
 export const WORKSPACE_KEY = 'merix.workspace';
 export const WORKSPACE_VERSION = 3;
+/** Các bản đọc được; bản cũ ra `WORKSPACE_VERSION` trong bộ nhớ. */
+const READABLE_VERSIONS = [1, 2, WORKSPACE_VERSION] as const;
+type ReadableVersion = (typeof READABLE_VERSIONS)[number];
 export const DEFAULT_SYMBOL = 'VNINDEX';
 
 export type LayoutId = 'single' | 'two' | 'three' | 'quad' | 'six' | 'eight';
@@ -196,7 +199,8 @@ export const DEFAULT_WORKSPACE: TerminalWorkspace = {
         range: DEFAULT_ASSET_CHART_STATE.range,
         indicators: DEFAULT_ASSET_CHART_STATE.quick.map((id) => quickInstance(id)),
         chartType: 'regular',
-        chartTypeParams: DEFAULT_CHART_TYPE_PARAMS,
+        // Mỗi ô một bản riêng: `reconcile` của store sửa tại chỗ, đối tượng dùng chung sẽ lan sang ô khác.
+        chartTypeParams: structuredClone(DEFAULT_CHART_TYPE_PARAMS),
         realPrices: true,
         scale: { mode: 'linear', inverted: false, side: 'right' },
         compare: [],
@@ -257,13 +261,13 @@ function readSize(
     kinds: readonly ChartTypeSize['kind'][],
     fallback: ChartTypeSize,
 ): ChartTypeSize {
-    if (!isObject(raw)) return fallback;
+    if (!isObject(raw)) return { ...fallback };
     const { kind, value } = raw;
     return kinds.includes(kind as ChartTypeSize['kind']) &&
         typeof value === 'number' &&
         SIZE_OK[kind as ChartTypeSize['kind']](value)
         ? { kind: kind as ChartTypeSize['kind'], value }
-        : fallback;
+        : { ...fallback };
 }
 
 function readChartTypeParams(raw: unknown): ChartTypeParams {
@@ -290,7 +294,7 @@ function readCompare(raw: unknown): CompareEntry[] {
     return out;
 }
 
-function readSlot(raw: unknown, fallback: ChartSlot, version: 1 | 2 | 3): ChartSlot {
+function readSlot(raw: unknown, fallback: ChartSlot, version: ReadableVersion): ChartSlot {
     const s = isObject(raw) ? raw : {};
     const stored = version === 1 ? s.quick : s.indicators;
     const scale = isObject(s.scale) ? s.scale : {};
@@ -371,9 +375,9 @@ export function readWorkspace(raw: string | null): TerminalWorkspace {
     } catch {
         return DEFAULT_WORKSPACE;
     }
-    if (!isObject(saved) || (saved.version !== 1 && saved.version !== 2 && saved.version !== 3))
+    if (!isObject(saved) || !READABLE_VERSIONS.includes(saved.version as ReadableVersion))
         return DEFAULT_WORKSPACE;
-    const version = saved.version;
+    const version = saved.version as ReadableVersion;
 
     const d = DEFAULT_WORKSPACE;
     const layout = oneOf(LAYOUTS, saved.layout, d.layout);
@@ -434,12 +438,20 @@ export function writeWorkspace(ws: TerminalWorkspace, storage: Storage | null): 
     }
 }
 
-/** Đổi mã/khung của một ô; bật đồng bộ trục nào thì mọi ô đổi theo trục đó. */
+/**
+ * Đổi mã/khung của một ô; bật đồng bộ trục nào thì mọi ô đổi theo trục đó. Khung không ở dạng chuẩn
+ * bị bỏ qua: ghi vào thì lần đọc sau cũng bỏ nó.
+ */
 export function applySync(
     ws: TerminalWorkspace,
     slotIndex: number,
-    change: { readonly symbol?: string; readonly timeframe?: ChartTimeframe },
+    request: { readonly symbol?: string; readonly timeframe?: ChartTimeframe },
 ): TerminalWorkspace {
+    const tf = request.timeframe;
+    const change = {
+        symbol: request.symbol,
+        timeframe: tf !== undefined && parseChartTimeframe(tf) === tf ? tf : undefined,
+    };
     if (ws.slots[slotIndex] === undefined) return ws;
     if (change.symbol === undefined && change.timeframe === undefined) return ws;
     return {
@@ -544,8 +556,9 @@ export function removeComparison(
     symbol: string,
 ): TerminalWorkspace {
     const slot = ws.slots[index];
-    if (!slot?.compare.some((each) => each.symbol === symbol)) return ws;
-    const compare = slot.compare.filter((each) => each.symbol !== symbol);
+    const clean = cleanSymbol(symbol);
+    if (!slot?.compare.some((each) => each.symbol === clean)) return ws;
+    const compare = slot.compare.filter((each) => each.symbol !== clean);
     if (compare.length > 0) return setSlot(ws, index, { compare });
     return setSlot(ws, index, {
         compare,
@@ -563,46 +576,57 @@ export function toggleComparisonHidden(
     symbol: string,
 ): TerminalWorkspace {
     const slot = ws.slots[index];
-    if (!slot?.compare.some((each) => each.symbol === symbol)) return ws;
+    const clean = cleanSymbol(symbol);
+    if (clean === null || !slot?.compare.some((each) => each.symbol === clean)) return ws;
     return setSlot(ws, index, {
         compare: slot.compare.map((each) =>
-            each.symbol !== symbol
+            each.symbol !== clean
                 ? each
                 : each.hidden
-                  ? { symbol }
-                  : { symbol, hidden: true as const },
+                  ? { symbol: clean }
+                  : { symbol: clean, hidden: true as const },
         ),
     });
 }
 
-/** Gộp vào cài đặt đã lưu rồi đọc lại: giá trị `undefined` (hay sai miền) làm mất trường đó. */
+/**
+ * `undefined` xoá trường (về mặc định của ô); giá trị sai kiểu hay sai miền bị bỏ qua, giữ giá trị
+ * đang có. Không đổi gì thì trả nguyên `ws`, để store không ghi.
+ */
 export function setChartSettings(
     ws: TerminalWorkspace,
     patch: { [K in keyof ChartSettings]?: ChartSettings[K] | undefined },
 ): TerminalWorkspace {
-    return { ...ws, chartSettings: readChartSettings({ ...ws.chartSettings, ...patch }) };
+    const next: Record<string, unknown> = { ...ws.chartSettings, ...readChartSettings(patch) };
+    for (const [key, value] of Object.entries(patch)) if (value === undefined) delete next[key];
+    const before = ws.chartSettings as Record<string, unknown>;
+    const keys = Object.keys(next);
+    const same =
+        keys.length === Object.keys(before).length && keys.every((k) => next[k] === before[k]);
+    return same ? ws : { ...ws, chartSettings: next as ChartSettings };
 }
 
 export function resetChartSettings(ws: TerminalWorkspace): TerminalWorkspace {
     return Object.keys(ws.chartSettings).length === 0 ? ws : { ...ws, chartSettings: {} };
 }
 
-/** Chiều cao kẹp vào `MIN_PANEL_HEIGHT`–`MAX_PANEL_HEIGHT`; không hữu hạn thì giữ chiều cao cũ. */
+/**
+ * Chiều cao kẹp vào `MIN_PANEL_HEIGHT`–`MAX_PANEL_HEIGHT`; không hữu hạn thì giữ chiều cao cũ.
+ * Không đổi gì thì trả nguyên `ws`.
+ */
 export function setPanel(
     ws: TerminalWorkspace,
     patch: Partial<TerminalWorkspace['panel']>,
 ): TerminalWorkspace {
-    const height = patch.height;
-    return {
-        ...ws,
-        panel: {
-            open: patch.open ?? ws.panel.open,
-            height:
-                height !== undefined && Number.isFinite(height)
-                    ? Math.min(MAX_PANEL_HEIGHT, Math.max(MIN_PANEL_HEIGHT, Math.round(height)))
-                    : ws.panel.height,
-        },
-    };
+    const h = patch.height;
+    const open = patch.open ?? ws.panel.open;
+    const height =
+        h !== undefined && Number.isFinite(h)
+            ? Math.min(MAX_PANEL_HEIGHT, Math.max(MIN_PANEL_HEIGHT, Math.round(h)))
+            : ws.panel.height;
+    return open === ws.panel.open && height === ws.panel.height
+        ? ws
+        : { ...ws, panel: { open, height } };
 }
 
 /** Các ô đang hiện: điện thoại một ô, phóng to một ô, còn lại theo bố cục. */
