@@ -293,6 +293,17 @@ describe('ChartGrid sync', () => {
         expect(pressed()).toEqual(['1N']);
     });
 
+    it('the scale buttons while comparing keep percent and change the scale given back later, like the keys', () => {
+        const { ws, actions } = grid();
+        actions.addComparison(0, 'VNM');
+        const host = document.querySelector<HTMLElement>('[data-slot="0"]')!;
+        fireEvent.click(within(host).getByRole('button', { name: 'Thang logarit' }));
+        expect(ws.slots[0]!.scale.mode).toBe('percentage');
+        expect(ws.slots[0]!.scaleBeforeCompare).toBe('logarithmic');
+        fireEvent.click(within(host).getByRole('button', { name: 'Thang logarit' }));
+        expect(ws.slots[0]!.scaleBeforeCompare).toBe('linear');
+    });
+
     it('the latest-bar button shows away from the newest bar and hands focus back to the chart', () => {
         const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700);
         grid();

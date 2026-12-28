@@ -45,16 +45,20 @@ describe('RangeBar', () => {
         expect((screen.getByText('1N') as HTMLButtonElement).disabled).toBe(false);
     });
 
-    it('% writes percentage, and again goes back to linear', () => {
+    it('each switch asks to toggle its own mode and shows the current one', () => {
         const [mode, setMode] = createSignal<PriceScaleMode>('linear');
-        const onScaleMode = vi.fn(setMode);
+        // Như `toggleScaleMode` khi không so sánh: bấm lại công tắc đang bật thì về tuyến tính.
+        const onScaleMode = vi.fn((m: 'logarithmic' | 'percentage') =>
+            setMode((now) => (now === m ? 'linear' : m)),
+        );
         render(() => <RangeBar {...props({ onScaleMode })} scaleMode={mode()} />);
         const percent = screen.getByRole('button', { name: 'Thang phần trăm' });
         fireEvent.click(percent);
         expect(onScaleMode).toHaveBeenLastCalledWith('percentage');
         expect(percent.getAttribute('aria-pressed')).toBe('true');
         fireEvent.click(percent);
-        expect(onScaleMode).toHaveBeenLastCalledWith('linear');
+        expect(onScaleMode).toHaveBeenLastCalledWith('percentage');
+        expect(percent.getAttribute('aria-pressed')).toBe('false');
         fireEvent.click(screen.getByRole('button', { name: 'Thang logarit' }));
         expect(onScaleMode).toHaveBeenLastCalledWith('logarithmic');
     });

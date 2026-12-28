@@ -48,7 +48,13 @@ import { removeWithUndo, type SettingsChannel } from '../state/indicators';
 import type { NoticeStore } from '../state/notices';
 import type { WorkspaceActions } from '../state/workspace';
 import type { ChartLink } from '../workspace/link';
-import type { ChartSettings, ChartSlot, RangeId, SyncState } from '../workspace/storage';
+import {
+    toggleScaleMode,
+    type ChartSettings,
+    type ChartSlot,
+    type RangeId,
+    type SyncState,
+} from '../workspace/storage';
 import { browserStorage } from '../workspace/watchlists';
 import { ContextMenu } from './drawing/ContextMenu';
 import { DonePill } from './drawing/DonePill';
@@ -801,7 +807,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 scaleMode={props.slot.scale.mode}
                 autoScaled={view().autoScaled}
                 onScaleMode={(mode) =>
-                    props.actions.setSlot(props.index, { scale: { ...props.slot.scale, mode } })
+                    props.actions.setSlot(props.index, toggleScaleMode(props.slot, mode))
                 }
                 onAutoScale={() => {
                     cell?.chart.setAutoScale('main', true);
