@@ -18,6 +18,8 @@ export const vi = {
     'toolbar.linkFailed': 'Không sao chép được liên kết',
     'toolbar.linkPrompt': 'Sao chép liên kết này',
     'toolbar.linkTrimmed': 'Đã sao chép liên kết, bỏ bớt kiểu chỉ báo vì quá dài',
+    'toolbar.linkTrimmedCharts':
+        'Đã sao chép liên kết chỉ gồm biểu đồ đang chọn, vì cả bố cục quá dài',
     'share.opened': 'Đã mở biểu đồ từ liên kết',
     'share.invalid': 'Liên kết không hợp lệ',
 
@@ -28,6 +30,7 @@ export const vi = {
     'template.delete': 'Xoá mẫu {name}',
     'template.deleted': 'Đã xoá mẫu {name}',
     'template.applied': 'Đã áp mẫu {name}',
+    'template.undoStale': 'Biểu đồ đã thay đổi sau đó, nên không hoàn tác được việc áp mẫu',
     'template.empty': 'Chưa có mẫu nào',
     'template.full': 'Đã đủ 50 mẫu',
 

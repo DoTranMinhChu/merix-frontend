@@ -14,6 +14,8 @@ export const en: Record<TerminalKey, string> = {
     'toolbar.linkFailed': 'Could not copy the link',
     'toolbar.linkPrompt': 'Copy this link',
     'toolbar.linkTrimmed': 'Link copied, without some indicator styles (too long for a link)',
+    'toolbar.linkTrimmedCharts':
+        'Copied a link to the selected chart only; the whole layout was too long',
     'share.opened': 'Opened the chart from the link',
     'share.invalid': 'The link is not valid',
 
@@ -24,6 +26,7 @@ export const en: Record<TerminalKey, string> = {
     'template.delete': 'Delete template {name}',
     'template.deleted': 'Deleted template {name}',
     'template.applied': 'Applied template {name}',
+    'template.undoStale': 'The chart has changed since, so the template was not undone',
     'template.empty': 'No templates yet',
     'template.full': '50 templates is the limit',
 

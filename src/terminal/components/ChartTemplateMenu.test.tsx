@@ -33,7 +33,7 @@ function setup() {
         );
     });
     const open = () => fireEvent.click(screen.getByRole('button', { name: 'Mẫu biểu đồ' }));
-    return { storage, push, open, ws: () => store.ws };
+    return { storage, push, open, ws: () => store.ws, actions: () => store.actions };
 }
 
 const item = (name: string) => screen.getByRole('menuitem', { name });
@@ -64,7 +64,43 @@ describe('ChartTemplateMenu', () => {
         fireEvent.click(item('Tuần'));
         expect(ws().slots[0]).toMatchObject({ timeframe: '1W', symbol: 'VNINDEX', indicators: [] });
         expect(ws().slots[1]!.timeframe).toBe('1D');
-        expect(push).toHaveBeenCalledWith('template.applied', { name: 'Tuần' });
+        expect(push).toHaveBeenCalledWith(
+            'template.applied',
+            { name: 'Tuần' },
+            expect.objectContaining({ labelKey: 'toast.undo' }),
+        );
+    });
+
+    const lastUndo = (push: ReturnType<typeof setup>['push']) =>
+        (push.mock.calls.at(-1) as unknown as [string, object, { run(): void }])[2];
+
+    it('undoes an apply, synced timeframes included, unless the chart changed since', () => {
+        const { storage, open, push, ws, actions } = setup();
+        saveChartTemplate(
+            'Tuần',
+            { ...DEFAULT_WORKSPACE.slots[0]!, timeframe: '1W', indicators: [] },
+            storage,
+        );
+        actions().setLayout('two');
+        actions().setSync('timeframe', true);
+        open();
+        fireEvent.click(item('Tuần'));
+        expect(ws().slots[1]!.timeframe).toBe('1W');
+        actions().setSlot(0, { range: 'ALL' });
+        lastUndo(push).run();
+        expect(ws().slots[0]).toMatchObject({ timeframe: '1D', range: 'ALL' });
+        expect(ws().slots[0]!.indicators).toHaveLength(
+            DEFAULT_WORKSPACE.slots[0]!.indicators.length,
+        );
+        expect(ws().slots[1]!.timeframe).toBe('1D');
+
+        open();
+        fireEvent.click(item('Tuần'));
+        const undo = lastUndo(push);
+        actions().setSlot(0, { seriesType: 'line' });
+        undo.run();
+        expect(ws().slots[0]).toMatchObject({ timeframe: '1W', seriesType: 'line' });
+        expect(push).toHaveBeenLastCalledWith('template.undoStale');
     });
 
     it('deletes with undo', () => {

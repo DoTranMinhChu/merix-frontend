@@ -30,9 +30,16 @@ import { createWorkspaceStore } from '../state/workspace';
 import { currentLayoutMode, watchLayoutMode } from '../workspace/layout-mode';
 import { ChartLink } from '../workspace/link';
 import { decodeView, encodeView, type ViewRange } from '../workspace/share';
-import { LAST_SYMBOL_KEY, openSymbol, readWorkspace, WORKSPACE_KEY } from '../workspace/storage';
+import {
+    LAST_SYMBOL_KEY,
+    openSymbol,
+    readWorkspace,
+    SYNC_AXES,
+    WORKSPACE_KEY,
+    type TerminalWorkspace,
+} from '../workspace/storage';
 import { browserStorage } from '../workspace/watchlists';
-import type { CellViews } from './ChartCell';
+import type { CellView, CellViews } from './ChartCell';
 import { ChartGrid } from './ChartGrid';
 import { DrawingRail } from './drawing/DrawingRail';
 import { LazyIndicatorBrowser as IndicatorBrowser, LazyPanel } from './LazyPanel';
@@ -72,25 +79,9 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     }
     const link = new ChartLink();
     const notices = createNotices();
-    // Liên kết chia sẻ: đọc hash một lần, trước khi ô nào được gắn.
+    // Khoảng thời gian của từng ô đang gắn, và khoảng của liên kết đang chờ ô đang chọn.
+    const cellViews = new Map<number, CellView>();
     let sharedRange: ViewRange | null = null;
-    if (location.hash.startsWith('#view=')) {
-        const decoded = decodeView(location.hash, unwrap(ws));
-        history.replaceState(history.state, '', location.pathname + location.search);
-        if (decoded === null) notices.push('share.invalid');
-        else {
-            // Hoàn tác về đúng bố cục đã lưu, không phải bản đã mang mã trên URL của liên kết.
-            const saved = readWorkspace(raw);
-            actions.replaceWorkspace(decoded.ws);
-            sharedRange = decoded.range;
-            notices.push('share.opened', undefined, {
-                labelKey: 'toast.undo',
-                run: () => actions.replaceWorkspace(saved),
-            });
-        }
-    }
-    // Khoảng thời gian của từng ô đang gắn, và khoảng của liên kết cho ô đang chọn (một lần).
-    const ranges = new Map<number, () => ViewRange | null>();
     const views: CellViews = {
         take: (index) => {
             if (sharedRange === null || index !== ws.activeSlot) return undefined;
@@ -98,13 +89,47 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
             sharedRange = null;
             return range;
         },
-        register: (index, read) => {
-            ranges.set(index, read);
+        register: (index, view) => {
+            cellViews.set(index, view);
             return () => {
-                if (ranges.get(index) === read) ranges.delete(index);
+                if (cellViews.get(index) === view) cellViews.delete(index);
             };
         },
     };
+    // Liên kết chia sẻ `#view=`: áp rồi xoá hash. `saved` là thứ nút hoàn tác trả về.
+    const openShared = (saved: () => TerminalWorkspace) => {
+        if (!location.hash.startsWith('#view=')) return;
+        const decoded = decodeView(location.hash, unwrap(ws));
+        history.replaceState(history.state, '', location.pathname + location.search);
+        if (decoded === null) return void notices.push('share.invalid');
+        const before = saved();
+        const off = SYNC_AXES.filter((axis) => unwrap(ws).sync[axis] && !decoded.ws.sync[axis]);
+        sharedRange = decoded.range;
+        actions.replaceWorkspace(decoded.ws);
+        // Ô đang chọn đã gắn sẵn thì không gọi `take` nữa: đặt thẳng.
+        const mounted = cellViews.get(ws.activeSlot);
+        if (sharedRange !== null && mounted) {
+            mounted.show(sharedRange);
+            sharedRange = null;
+        }
+        // Chỉ trả lại phần liên kết đã thay; thanh bên, ưa thích, cài đặt đổi sau đó được giữ.
+        const undo = () => {
+            const now = unwrap(ws);
+            const { layout, activeSlot, maximizedSlot, slots } = before;
+            const sync = { ...now.sync };
+            for (const axis of off) sync[axis] = true;
+            actions.replaceWorkspace({ ...now, layout, activeSlot, maximizedSlot, slots, sync });
+        };
+        notices.push('share.opened', undefined, { labelKey: 'toast.undo', run: undo });
+    };
+    // Lúc mở trang, trước khi ô nào được gắn: hoàn tác về bố cục đã lưu, không phải bản đã mang mã
+    // trên URL của liên kết.
+    openShared(() => readWorkspace(raw));
+    // Dán liên kết vào tab đang mở chỉ đổi hash, không tải lại trang.
+    const onHash = () =>
+        openShared(() => JSON.parse(JSON.stringify(unwrap(ws))) as TerminalWorkspace);
+    window.addEventListener('hashchange', onHash);
+    onCleanup(() => window.removeEventListener('hashchange', onHash));
     // Liên kết phải chép tay (clipboard bị từ chối), và nút đã mở để trả tiêu điểm.
     const [linkPrompt, setLinkPrompt] = createSignal<{ url: string; opener: HTMLElement }>();
     const closePrompt = () => {
@@ -112,12 +137,18 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         setLinkPrompt(undefined);
     };
     const share = async (opener: HTMLElement) => {
-        const range = ranges.get(ws.activeSlot)?.() ?? null;
+        const range = cellViews.get(ws.activeSlot)?.read() ?? null;
         const { link, trimmed } = encodeView(unwrap(ws), range);
         const url = location.origin + localePath(props.locale, '/chart/' + active()) + link;
         try {
             await navigator.clipboard.writeText(url);
-            notices.push(trimmed ? 'toolbar.linkTrimmed' : 'toolbar.linkCopied');
+            notices.push(
+                trimmed === 'charts'
+                    ? 'toolbar.linkTrimmedCharts'
+                    : trimmed === 'styles'
+                      ? 'toolbar.linkTrimmed'
+                      : 'toolbar.linkCopied',
+            );
         } catch {
             setLinkPrompt({ url, opener });
         }

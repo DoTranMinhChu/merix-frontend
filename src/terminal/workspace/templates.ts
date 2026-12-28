@@ -32,7 +32,8 @@ const cleanName = (name: string) =>
     Array.from(name.normalize('NFC').trim()).slice(0, MAX_TEMPLATE_NAME).join('').trim();
 const nameKey = (name: string) => name.toLocaleLowerCase('vi');
 
-const pick = (slot: ChartSlot) =>
+/** Phần của ô mà mẫu giữ. */
+export const templateFields = (slot: ChartSlot) =>
     Object.fromEntries(FIELDS.map((f) => [f, slot[f]])) as Pick<ChartSlot, (typeof FIELDS)[number]>;
 
 function readTemplate(raw: unknown): ChartTemplate | undefined {
@@ -44,7 +45,7 @@ function readTemplate(raw: unknown): ChartTemplate | undefined {
     if (clean === '') return undefined;
     // Trường hỏng về mặc định của ô, như kho; thiếu danh sách chỉ báo là không có chỉ báo.
     const fallback = { ...DEFAULT_WORKSPACE.slots[0]!, indicators: [] };
-    return { id, name: clean, ...pick(readSlot(raw, fallback, WORKSPACE_VERSION)) };
+    return { id, name: clean, ...templateFields(readSlot(raw, fallback, WORKSPACE_VERSION)) };
 }
 
 /** Theo thứ tự lưu. Đọc không bao giờ ghi; mẫu hỏng, id hay tên trùng bị bỏ từng mẫu. */
@@ -91,7 +92,11 @@ export function saveChartTemplate(
     const current = loadChartTemplates(storage);
     const at = current.findIndex((each) => nameKey(each.name) === nameKey(clean));
     if (at < 0 && current.length >= MAX_CHART_TEMPLATES) return 'full';
-    const template = { id: current[at]?.id ?? `tpl-${uuid()}`, name: clean, ...pick(slot) };
+    const template = {
+        id: current[at]?.id ?? `tpl-${uuid()}`,
+        name: clean,
+        ...templateFields(slot),
+    };
     const next = [...current];
     next.splice(at < 0 ? next.length : at, 1, template);
     if (!write(next, storage)) return 'failed';
@@ -119,12 +124,21 @@ export function restoreChartTemplate(
     return write(next, storage) ? next : current;
 }
 
-/** Giữ mã, mốc và so sánh của ô. Mọi đối tượng là bản riêng, chỉ báo nhận id mới. */
+/**
+ * Giữ mã, mốc và so sánh của ô. Mọi đối tượng là bản riêng, chỉ báo nhận id mới. Đang so sánh thì ô
+ * vẫn ở phần trăm; thang của mẫu là thang trả lại khi gỡ mã cuối.
+ */
 export function applyChartTemplate(slot: ChartSlot, t: ChartTemplate): ChartSlot {
-    const copy = structuredClone(pick(t as unknown as ChartSlot));
-    return {
+    const copy = structuredClone(templateFields(t as unknown as ChartSlot));
+    const next = {
         ...slot,
         ...copy,
         indicators: copy.indicators.map((each) => ({ ...each, id: newInstance(each.defId).id })),
+    };
+    if (slot.compare.length === 0) return next;
+    return {
+        ...next,
+        scale: { ...copy.scale, mode: 'percentage' },
+        scaleBeforeCompare: copy.scale.mode,
     };
 }

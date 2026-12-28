@@ -898,3 +898,66 @@ describe('Terminal view link', () => {
         expect(screen.queryByRole('textbox', { name: 'Sao chép liên kết này' })).toBeNull();
     });
 });
+
+describe('Terminal view link in an open tab', () => {
+    const stored = () => JSON.parse(data.get(WORKSPACE_KEY) ?? 'null');
+    const two = {
+        ...DEFAULT_WORKSPACE,
+        layout: 'two' as const,
+        slots: DEFAULT_WORKSPACE.slots.map((s, i) => (i === 0 ? { ...s, symbol: 'HPG' } : s)),
+    };
+    const paste = (hash: string) => {
+        history.replaceState(null, '', `/chart/HPG${hash}`);
+        fireEvent(window, new HashChangeEvent('hashchange'));
+    };
+    const undo = () =>
+        fireEvent.click(
+            within(document.querySelector<HTMLElement>('.terminal-notices')!).getByRole('button', {
+                name: 'Hoàn tác',
+            }),
+        );
+    const mount = () => {
+        history.replaceState(null, '', '/chart/HPG');
+        data.set(WORKSPACE_KEY, JSON.stringify(DEFAULT_WORKSPACE));
+        render(() => <Terminal symbol="HPG" locale="vi" />);
+    };
+    afterEach(() => history.replaceState(null, '', '/'));
+
+    it('applies a pasted link and its time range, and clears the hash', async () => {
+        mount();
+        paste(encodeView(two, { from: 5, to: 9 }).link);
+        expect(slots()).toHaveLength(2);
+        expect(location.hash).toBe('');
+        await vi.waitFor(() =>
+            expect(cells[0]!.setVisibleTimeRange).toHaveBeenCalledExactlyOnceWith({
+                from: 5,
+                to: 9,
+            }),
+        );
+    });
+
+    it('undo restores the charts only, keeping what changed meanwhile', () => {
+        mount();
+        paste(encodeView(two, null).link);
+        fireEvent.click(screen.getByRole('button', { name: 'Ẩn bảng bên' }));
+        undo();
+        expect(slots()).toHaveLength(1);
+        expect(stored()).toMatchObject({ layout: 'single', sidebar: { collapsed: true } });
+    });
+
+    it('undo puts back a sync flag the link turned off', () => {
+        history.replaceState(null, '', '/chart/HPG');
+        data.set(
+            WORKSPACE_KEY,
+            JSON.stringify({
+                ...DEFAULT_WORKSPACE,
+                sync: { ...DEFAULT_WORKSPACE.sync, symbol: true },
+            }),
+        );
+        render(() => <Terminal symbol="HPG" locale="vi" />);
+        paste(encodeView(two, null).link);
+        expect(stored().sync.symbol).toBe(false);
+        undo();
+        expect(stored().sync.symbol).toBe(true);
+    });
+});

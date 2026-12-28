@@ -103,15 +103,33 @@ describe('chart templates', () => {
             symbol: target.symbol,
             range: 'ALL',
             compare: target.compare,
-            scaleBeforeCompare: 'linear',
+            scaleBeforeCompare: 'logarithmic',
             timeframe: '1W',
             chartType: 'heikinAshi',
-            scale: slot.scale,
+            scale: { ...slot.scale, mode: 'percentage' },
         });
         expect(a.indicators[0]).toMatchObject({ defId: 'rsi', params: { length: 7 } });
         expect(a.indicators[0]!.id).not.toBe(b.indicators[0]!.id);
         expect(a.indicators[0]!.params).not.toBe(b.indicators[0]!.params);
         expect(a.scale).not.toBe(b.scale);
         expect(a.chartTypeParams).not.toBe(b.chartTypeParams);
+    });
+});
+
+describe('chart templates on a comparing slot', () => {
+    it('keeps the percentage scale and remembers the template mode', () => {
+        const storage = memory();
+        saveChartTemplate('t', slot, storage);
+        const out = applyChartTemplate(
+            {
+                ...DEFAULT_WORKSPACE.slots[1]!,
+                compare: [{ symbol: 'VNINDEX' }],
+                scale: { mode: 'percentage', inverted: false, side: 'right' },
+                scaleBeforeCompare: 'linear',
+            },
+            loadChartTemplates(storage)[0]!,
+        );
+        expect(out.scale).toEqual({ mode: 'percentage', inverted: true, side: 'left' });
+        expect(out.scaleBeforeCompare).toBe('logarithmic');
     });
 });

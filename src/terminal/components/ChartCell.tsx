@@ -68,12 +68,18 @@ export interface PhoneDrawing {
     stopErasing(): void;
 }
 
+export interface CellView {
+    read(): { from: number; to: number } | null;
+    /** Đặt khoảng sau khi lượt nạp đang chạy của ô xong. */
+    show(range: { from: number; to: number }): void;
+}
+
 /** Khoảng thời gian của các ô, cho liên kết chia sẻ (đọc khi sao chép, đặt khi mở). */
 export interface CellViews {
     /** Khoảng phải đặt cho ô này sau lượt nạp đầu; chỉ trả một lần. */
     take(index: number): { from: number; to: number } | undefined;
     /** Trả hàm gỡ đăng ký. */
-    register(index: number, read: () => { from: number; to: number } | null): () => void;
+    register(index: number, view: CellView): () => void;
 }
 
 export interface ChartCellProps {
@@ -322,21 +328,26 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             : undefined;
         setMounted(c);
 
-        const offView = props.views?.register(props.index, () => c.visibleTimeRange());
         let gone = false;
+        // `setState({})` không đổi gì, chỉ xong khi lượt nạp đang chạy (kể cả đặt khung theo mốc) xong.
+        // TODO(task 3 merge): goTo(from) khi from cũ hơn dữ liệu
+        const show = (range: { from: number; to: number }) => {
+            const symbol = props.slot.symbol;
+            void c.setState({}).then(() => {
+                // Ô đã gỡ hay đã đổi mã (hoàn tác) trong lúc chờ thì thôi.
+                if (!gone && props.slot.symbol === symbol) c.setVisibleTimeRange(range);
+            });
+        };
+        const offView = props.views?.register(props.index, {
+            read: () => c.visibleTimeRange(),
+            show,
+        });
         onCleanup(() => {
             gone = true;
             offView?.();
         });
         const shared = props.views?.take(props.index);
-        const sharedSymbol = prev.symbol;
-        // `setState({})` không đổi gì, chỉ xong khi lượt nạp đầu (kể cả đặt khung theo mốc) xong.
-        // TODO(task 3 merge): goTo(from) khi from cũ hơn dữ liệu
-        if (shared)
-            void c.setState({}).then(() => {
-                // Ô đã gỡ hay đã đổi mã (hoàn tác) trong lúc chờ thì thôi.
-                if (!gone && props.slot.symbol === sharedSymbol) c.setVisibleTimeRange(shared);
-            });
+        if (shared) show(shared);
 
         // Pha capture của ô, trước engine (lắng nghe trên khung biểu đồ): công cụ sang ô này trước
         // lần bấm, và tẩy xoá hình dưới con trỏ mà engine không bắt đầu kéo nó.

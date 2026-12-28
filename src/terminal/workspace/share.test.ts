@@ -73,7 +73,7 @@ describe('view links', () => {
             })),
         }));
         const a = encodeView(styled, null);
-        expect(a.trimmed).toBe(true);
+        expect(a.trimmed).toBe('styles');
         expect(a.link.length).toBeLessThanOrEqual(MAX_VIEW_LINK);
         const lean = decodeView(a.link, DEFAULT_WORKSPACE)!.ws;
         expect(lean.layout).toBe('eight');
@@ -94,7 +94,7 @@ describe('view links', () => {
             })),
         }));
         const b = encodeView(heavy, null);
-        expect(b.trimmed).toBe(true);
+        expect(b.trimmed).toBe('charts');
         const one = decodeView(b.link, DEFAULT_WORKSPACE)!.ws;
         expect(one).toMatchObject({ layout: 'single', activeSlot: 0 });
         expect(one.slots[0]!.symbol).toBe(heavy.slots[2]!.symbol);
@@ -136,6 +136,25 @@ describe('view links', () => {
             chartType: 'regular',
             scale: { mode: 'linear', inverted: false, side: 'right' },
             indicators: [],
+        });
+    });
+});
+
+describe('view links and the recipient sync flags', () => {
+    const synced = {
+        ...DEFAULT_WORKSPACE,
+        sync: { ...DEFAULT_WORKSPACE.sync, symbol: true, timeframe: true },
+    };
+    const open = (s: object[]) => decodeView(hash({ l: 'two', a: 0, s }), synced)!.ws.sync;
+
+    it('turns off a flag the linked charts contradict', () => {
+        expect(open([{ y: 'FPT' }, { y: 'HPG' }])).toMatchObject({
+            symbol: false,
+            timeframe: true,
+        });
+        expect(open([{ y: 'FPT', t: '1W' }, { y: 'FPT' }])).toMatchObject({
+            symbol: true,
+            timeframe: false,
         });
     });
 });

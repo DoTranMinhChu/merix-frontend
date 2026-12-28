@@ -71,7 +71,7 @@ function fromBase64Url(text: string): string {
 export function encodeView(
     ws: TerminalWorkspace,
     range: ViewRange | null,
-): { link: string; trimmed: boolean } {
+): { link: string; trimmed: 'styles' | 'charts' | false } {
     const build = (layout: LayoutId, active: number, slots: readonly ChartSlot[], lean: boolean) =>
         PREFIX +
         toBase64Url(
@@ -86,8 +86,9 @@ export function encodeView(
     let link = build(ws.layout, ws.activeSlot, shown, false);
     if (link.length <= MAX_VIEW_LINK) return { link, trimmed: false };
     link = build(ws.layout, ws.activeSlot, shown, true);
-    if (link.length > MAX_VIEW_LINK) link = build('single', 0, [ws.slots[ws.activeSlot]!], true);
-    return { link, trimmed: true };
+    // Bố cục một ô thì giữ riêng ô đang chọn không bỏ thêm biểu đồ nào.
+    if (link.length <= MAX_VIEW_LINK || shown.length === 1) return { link, trimmed: 'styles' };
+    return { link: build('single', 0, [ws.slots[ws.activeSlot]!], true), trimmed: 'charts' };
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -154,5 +155,14 @@ export function decodeView(
         if (slot === null) return null;
         slots[i] = slot;
     }
-    return { ws: { ...base, layout, activeSlot: a, maximizedSlot: null, slots }, range };
+    // Cờ đồng bộ mà chính các ô đang hiện đã trái thì tắt, kẻo lần đổi đầu tiên kéo cả nhóm.
+    const shown = slots.slice(0, SLOTS_PER_LAYOUT[layout]);
+    const differ = (key: 'symbol' | 'timeframe') =>
+        new Set(shown.map((slot) => slot[key])).size > 1;
+    const sync = {
+        ...base.sync,
+        symbol: base.sync.symbol && !differ('symbol'),
+        timeframe: base.sync.timeframe && !differ('timeframe'),
+    };
+    return { ws: { ...base, layout, activeSlot: a, maximizedSlot: null, slots, sync }, range };
 }
