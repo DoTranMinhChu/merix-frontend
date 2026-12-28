@@ -97,11 +97,12 @@ const savedSidebar = () =>
     data.has(WORKSPACE_KEY) ? JSON.parse(data.get(WORKSPACE_KEY)!).sidebar : null;
 
 describe('Sidebar', () => {
-    it('the open page button folds the panel; another page shows symbol info', () => {
+    it('the open page button folds the panel; another page shows symbol info', async () => {
         const { setSidebar } = setup(() => 'desktop');
         expect(document.querySelector('.watchlist')).toBeTruthy();
         fireEvent.click(page('Chi tiết mã'));
-        expect(document.querySelector('.symbol-info')).toBeTruthy();
+        // Thông tin mã nạp chậm.
+        await vi.waitFor(() => expect(document.querySelector('.symbol-info')).toBeTruthy());
         expect(document.querySelector('.watchlist')).toBeNull();
         fireEvent.click(page('Chi tiết mã'));
         expect(setSidebar).toHaveBeenLastCalledWith({ collapsed: true }, true);

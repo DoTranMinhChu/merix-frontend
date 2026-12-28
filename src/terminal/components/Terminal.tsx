@@ -63,12 +63,12 @@ import {
     LazyIndicatorBrowser as IndicatorBrowser,
     LazyPanel,
     LazyShortcutHelp as ShortcutHelp,
+    LazySymbolInfo as SymbolInfo,
 } from './LazyPanel';
 import { MobileTabBar, type PhoneTab } from './MobileTabBar';
 import { MoreDrawer } from './MoreDrawer';
 import { NoticeRegion } from './NoticeRegion';
 import { Sidebar } from './Sidebar';
-import { SymbolInfo } from './SymbolInfo';
 import {
     FullscreenButton,
     LayoutMenu,
@@ -617,11 +617,14 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                             ?.focus();
                     }}
                 >
-                    <SymbolInfo
-                        symbol={active()}
-                        quote={quotes.quote(active())}
-                        locale={props.locale}
-                    />
+                    {/* Hỏng thì chỉ thiếu phần thông tin mã, các mục khác vẫn dùng được. */}
+                    <LazyPanel onFail={() => {}} notices={notices}>
+                        <SymbolInfo
+                            symbol={active()}
+                            quote={quotes.quote(active())}
+                            locale={props.locale}
+                        />
+                    </LazyPanel>
                     <SeriesTypeMenu ws={ws} actions={actions} locale={props.locale} labelled />
                     <LayoutMenu ws={ws} actions={actions} locale={props.locale} labelled />
                     <UiScaleMenu ws={ws} actions={actions} locale={props.locale} labelled />

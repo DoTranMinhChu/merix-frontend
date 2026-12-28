@@ -37,8 +37,7 @@ import {
 import { ChartTypeFields } from './ChartTypeFields';
 import { Icon, type IconName } from './icons';
 import { formatTimeframe, IntervalEntry } from './IntervalEntry';
-import { LayoutPicker } from './LayoutPicker';
-import { LazyPanel } from './LazyPanel';
+import { LazyMenu, LazyPanel, OnArrive } from './LazyPanel';
 import { MenuButton, MenuSeparator } from './MenuButton';
 import { SlotSwitcher } from './SlotSwitcher';
 import { SymbolSearch } from './SymbolSearch';
@@ -86,6 +85,16 @@ interface ToolProps {
 const ChartTemplateMenu = lazy(() =>
     import('./ChartTemplateMenu').then((m) => ({ default: m.ChartTemplateMenu })),
 );
+// Các ô lưới của menu "Lưới biểu đồ": nạp sẵn khi nút dựng, nên lần mở đầu thường dựng đồng bộ.
+const LayoutPicker = lazy(() =>
+    import('./LayoutPicker').then((m) => ({ default: m.LayoutPicker })),
+);
+/** Nội dung menu tới sau khi menu đã mở: tiêu điểm vào mục đầu như `MenuButton` làm lúc mở. */
+const focusFirstItem = (here: HTMLElement) => {
+    const menu = here.closest('[role="menu"]');
+    if (!menu?.contains(document.activeElement))
+        menu?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
+};
 
 const MARGIN = 8;
 const POPOVER_WIDTH = 420;
@@ -190,20 +199,25 @@ export function SeriesTypeMenu(props: ToolProps): JSX.Element {
 
 export function LayoutMenu(props: ToolProps): JSX.Element {
     const tt = terminalT(props.locale);
+    // Tải hỏng thì lần mở tải lại; vẫn hỏng thì menu đóng.
+    LayoutPicker.preload().catch(() => {});
     return (
         <MenuButton
             class={toolClass(props.labelled)}
             label={tt('toolbar.layout')}
             align="right"
             menu={(close) => (
-                <LayoutPicker
-                    layout={props.ws.layout}
-                    locale={props.locale}
-                    onPick={(layout) => {
-                        props.actions.setLayout(layout);
-                        close();
-                    }}
-                />
+                <LazyPanel onFail={close}>
+                    <LayoutPicker
+                        layout={props.ws.layout}
+                        locale={props.locale}
+                        onPick={(layout) => {
+                            props.actions.setLayout(layout);
+                            close();
+                        }}
+                    />
+                    <OnArrive run={focusFirstItem} />
+                </LazyPanel>
             )}
         >
             <Icon name="layoutGrid" size={18} />
@@ -523,11 +537,11 @@ export function TopBar(props: TopBarProps): JSX.Element {
 
                 <Show when={props.templates}>
                     {(templates) => (
-                        // Ô giữ chỗ cùng cỡ nút: thanh trên không xê dịch khi nút tới.
-                        <LazyPanel
-                            onFail={() => {}}
+                        <LazyMenu
+                            class="tb-button"
+                            label={tt('template.menu')}
+                            face={<Icon name="template" size={18} />}
                             notices={templates().notices}
-                            fallback={<span class="tb-button" aria-hidden="true" />}
                         >
                             <ChartTemplateMenu
                                 ws={props.ws}
@@ -535,7 +549,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
                                 locale={props.locale}
                                 {...templates()}
                             />
-                        </LazyPanel>
+                        </LazyMenu>
                     )}
                 </Show>
 

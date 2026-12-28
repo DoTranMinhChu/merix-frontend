@@ -328,7 +328,9 @@ describe('phone layout', () => {
             fireEvent.click(
                 within(drawer()!).getByRole('button', { name: new RegExp(tt('toolbar.layout')) }),
             );
-            fireEvent.click(screen.getByRole('menuitemradio', { name: tt('layout.single') }));
+            fireEvent.click(
+                await screen.findByRole('menuitemradio', { name: tt('layout.single') }),
+            );
             const now = slots()[0]!.dataset.symbol!;
             expect(now).not.toBe(before);
             if (how === 'button')
@@ -376,13 +378,14 @@ describe('phone layout', () => {
         expect(drawer()).toBeTruthy();
     });
 
-    it('More holds symbol info, the chart type, the grid, the interface size and the asset link', () => {
+    it('More holds symbol info, the chart type, the grid, the interface size and the asset link', async () => {
         open();
         fireEvent.click(tab(tt('phone.tab.more')));
         const d = within(drawer()!);
         expect(d.getByRole('button', { name: new RegExp(tt('toolbar.layout')) })).toBeTruthy();
         expect(d.getByRole('button', { name: new RegExp(tt('toolbar.uiScale')) })).toBeTruthy();
-        expect(d.getByRole('link', { name: tt('details.openAssetPage') })).toBeTruthy();
+        // Thông tin mã nạp chậm.
+        expect(await d.findByRole('link', { name: tt('details.openAssetPage') })).toBeTruthy();
     });
 
     it('the phone keyboard (a height-only resize) keeps the symbol search open', () => {

@@ -4,7 +4,7 @@
  * ném khỏi lượt cập nhật: bảng đóng qua `onFail` và có thông báo `panel.loadFailed`. Lần mở sau
  * `lazy()` thử tải lại.
  */
-import { ErrorBoundary, lazy, Suspense, type JSX } from 'solid-js';
+import { createSignal, ErrorBoundary, lazy, onMount, Show, Suspense, type JSX } from 'solid-js';
 import type { NoticeStore } from '../state/notices';
 
 /**
@@ -18,6 +18,11 @@ export const LazyIndicatorBrowser = lazy(() =>
 /** Hộp phím tắt: chunk riêng, tải lần đầu bấm `?`. */
 export const LazyShortcutHelp = lazy(() =>
     import('./ShortcutHelp').then((m) => ({ default: m.ShortcutHelp })),
+);
+
+/** Thông tin mã: chunk riêng, tải lần đầu mở trang "Chi tiết" của thanh bên hay ngăn "Thêm". */
+export const LazySymbolInfo = lazy(() =>
+    import('./SymbolInfo').then((m) => ({ default: m.SymbolInfo })),
 );
 
 /** Bảng lệnh (Ctrl/Cmd+K): cả danh sách lệnh nằm trong chunk này. */
@@ -53,5 +58,77 @@ export function LazyPanel(props: {
         >
             <Suspense fallback={props.fallback}>{props.children}</Suspense>
         </ErrorBoundary>
+    );
+}
+
+/**
+ * Gọi `run(here)` khi mọi chunk của `LazyPanel` chứa nó đã tới và đã vào trang: `Suspense` hoãn
+ * effect của các con tới lúc ấy. `here` là một phần tử rỗng đặt tại chỗ.
+ */
+export function OnArrive(props: { run(here: HTMLElement): void }): JSX.Element {
+    let here: HTMLElement | undefined;
+    onMount(() => props.run(here!));
+    return <span ref={(el) => (here = el)} hidden />;
+}
+
+/**
+ * Nút menu nạp chậm mà nút mở nằm trong chính chunk (mẫu biểu đồ, thao tác danh mục). Trong lúc
+ * chunk đang tới, một nút giữ chỗ cùng dáng và tên đứng thay: lần bấm lên nó được giữ rồi bấm lại vào
+ * nút thật khi nút tới (menu mở, tiêu điểm vào mục đầu), tiêu điểm đang ở nó thì sang nút thật. Chunk
+ * hỏng thì nút giữ chỗ ở lại, bấm nó là tải lại.
+ */
+export function LazyMenu(props: {
+    label: string;
+    class: string;
+    /** Mặt nút giữ chỗ, như mặt nút thật. */
+    face: JSX.Element;
+    notices?: Pick<NoticeStore, 'push'>;
+    children: JSX.Element;
+}): JSX.Element {
+    let held = false;
+    let focused = false;
+    const [failed, setFailed] = createSignal(false);
+    const placeholder = () => (
+        <button
+            type="button"
+            class={props.class}
+            aria-label={props.label}
+            title={props.label}
+            aria-haspopup="menu"
+            aria-expanded="false"
+            onFocus={() => (focused = true)}
+            onBlur={() => (focused = false)}
+            onClick={() => {
+                held = true;
+                setFailed(false);
+            }}
+        >
+            {props.face}
+        </button>
+    );
+    // Khung không có hộp riêng (`display: contents`): nút đứng trong thanh như nút thường.
+    return (
+        <span style={{ display: 'contents' }}>
+            <Show when={!failed()} fallback={placeholder()}>
+                <LazyPanel
+                    onFail={() => {
+                        held = false;
+                        setFailed(true);
+                    }}
+                    notices={props.notices}
+                    fallback={placeholder()}
+                >
+                    {props.children}
+                    <OnArrive
+                        run={(here) => {
+                            const real = here.parentElement?.querySelector('button');
+                            if (focused) real?.focus();
+                            if (held) real?.click();
+                            held = focused = false;
+                        }}
+                    />
+                </LazyPanel>
+            </Show>
+        </span>
     );
 }

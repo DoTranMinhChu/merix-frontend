@@ -31,9 +31,12 @@ import { removeComparisonWithUndo, type WorkspaceActions } from '../state/worksp
 import { isDrawerMode, type LayoutMode } from '../workspace/layout-mode';
 import type { SidebarPage, SidebarState, TerminalWorkspace } from '../workspace/storage';
 import { Icon } from './icons';
-import { LazyIndicatorBrowser as IndicatorBrowser, LazyPanel } from './LazyPanel';
+import {
+    LazyIndicatorBrowser as IndicatorBrowser,
+    LazyPanel,
+    LazySymbolInfo as SymbolInfo,
+} from './LazyPanel';
 import { Resizer } from './Resizer';
-import { SymbolInfo } from './SymbolInfo';
 import { Watchlist } from './Watchlist';
 import { WidgetBar } from './WidgetBar';
 
@@ -256,11 +259,16 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                             }
                         >
                             <Match when={sb().page === 'details'}>
-                                <SymbolInfo
-                                    symbol={symbol()}
-                                    quote={quotes.quote(symbol())}
-                                    locale={props.locale}
-                                />
+                                <LazyPanel
+                                    onFail={() => set({ page: 'watchlist' })}
+                                    notices={props.notices}
+                                >
+                                    <SymbolInfo
+                                        symbol={symbol()}
+                                        quote={quotes.quote(symbol())}
+                                        locale={props.locale}
+                                    />
+                                </LazyPanel>
                             </Match>
                             <Match when={sb().page === 'objects'}>
                                 <LazyPanel

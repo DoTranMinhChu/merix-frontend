@@ -227,9 +227,12 @@ describe('TopBar', () => {
         expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Nến tháng' }));
     });
 
-    it('picks a layout from the grid menu', () => {
+    it('picks a layout from the grid menu', async () => {
         const actions = setup();
         fireEvent.click(screen.getByRole('button', { name: 'Lưới biểu đồ' }));
+        // Các ô lưới nạp chậm: lần mở đầu có thể tới sau, tiêu điểm vẫn vào mục đầu.
+        const first = await screen.findByRole('menuitemradio', { name: '1 biểu đồ' });
+        await vi.waitFor(() => expect(document.activeElement).toBe(first));
         fireEvent.click(screen.getByRole('menuitemradio', { name: '4 biểu đồ' }));
         expect(actions.setLayout).toHaveBeenCalledWith('quad');
     });

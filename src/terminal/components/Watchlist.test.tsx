@@ -88,7 +88,14 @@ const row = (symbol: string) =>
 const order = () =>
     [...document.querySelectorAll('.watchlist-row .ticker')].map((r) => r.textContent);
 const menuButton = () => screen.getByRole('button', { name: /Thao tác danh mục|List actions/ });
-const openMenu = () => fireEvent.click(menuButton());
+/** Menu nạp chậm: bấm (lên nút giữ chỗ hay nút thật) rồi chờ menu mở. */
+const openMenu = async () => {
+    fireEvent.click(menuButton());
+    return screen.findByRole('menu');
+};
+/** Chunk menu đã tới: nút thật (và ô chọn tệp nhập của nó) đã vào trang. */
+const menuReady = () =>
+    vi.waitFor(() => expect(document.querySelector('input[type="file"]')).not.toBeNull());
 const useSymbols = (symbols: string[]) =>
     storage.setItem(
         WATCHLISTS_KEY,
@@ -189,11 +196,11 @@ describe('Watchlist', () => {
         ]);
     });
 
-    it('drops a column the reader unticks', () => {
+    it('drops a column the reader unticks', async () => {
         const { lists } = setup();
         const spy = vi.spyOn(lists.actions, 'setColumns');
         expect(screen.getByRole('button', { name: /^Thay đổi$/ })).toBeTruthy();
-        openMenu();
+        await openMenu();
         fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /^Thay đổi$/ }));
         expect(spy).toHaveBeenCalledWith(['last', 'changePercent']);
         expect(screen.queryByRole('button', { name: /^Thay đổi$/ })).toBeNull();
@@ -212,9 +219,9 @@ describe('Watchlist', () => {
         expect(lists.state.lists[0]!.symbols).toEqual(['VCB', 'FPT']);
     });
 
-    it('the default list cannot be deleted or renamed', () => {
+    it('the default list cannot be deleted or renamed', async () => {
         setup();
-        openMenu();
+        await openMenu();
         expect(screen.queryByRole('menuitem', { name: 'Xoá danh mục' })).toBeNull();
         expect(screen.queryByRole('menuitem', { name: 'Đổi tên danh mục' })).toBeNull();
         expect(screen.getByRole('menuitem', { name: 'Danh mục mới' })).toBeTruthy();
@@ -224,11 +231,13 @@ describe('Watchlist', () => {
         );
     });
 
-    it('a new list is named in place; a taken name is refused with a reason', () => {
+    it('a new list is named in place; a taken name is refused with a reason', async () => {
         const { lists } = setup();
-        openMenu();
+        await openMenu();
         fireEvent.click(screen.getByRole('menuitem', { name: 'Danh mục mới' }));
-        const input = screen.getByRole('textbox', { name: 'Tên danh mục' }) as HTMLInputElement;
+        const input = (await screen.findByRole('textbox', {
+            name: 'Tên danh mục',
+        })) as HTMLInputElement;
         input.value = 'Danh mục của tôi';
         fireEvent.submit(input.form!);
         expect(screen.getByText('Tên này đã được dùng')).toBeTruthy();
@@ -238,12 +247,12 @@ describe('Watchlist', () => {
         expect(screen.queryByRole('textbox', { name: 'Tên danh mục' })).toBeNull();
     });
 
-    it('clearing the list offers an undo that brings the symbols back', () => {
+    it('clearing the list offers an undo that brings the symbols back', async () => {
         const { lists } = setup();
         // Vùng đọc to phải có sẵn trước câu báo, thì trình đọc màn hình mới đọc câu thêm vào.
         const region = screen.getByRole('status');
         expect(region.textContent).toBe('');
-        openMenu();
+        await openMenu();
         fireEvent.click(screen.getByRole('menuitem', { name: 'Xoá hết mã' }));
         expect(lists.state.lists[0]!.symbols).toEqual([]);
         expect(screen.getByRole('status')).toBe(region);
@@ -266,9 +275,10 @@ describe('Watchlist', () => {
         expect(actions.setSymbol).not.toHaveBeenCalled();
     });
 
-    it('focus moves to the next row after removing one', () => {
+    it('focus moves to the next row after removing one', async () => {
         useSymbols(['FPT', 'VCB', 'HPG']);
         setup();
+        await menuReady();
         removeRow('VCB');
         expect(row('HPG').parentElement!.contains(document.activeElement)).toBe(true);
         // Dòng cuối thì về dòng trước.
@@ -281,28 +291,30 @@ describe('Watchlist', () => {
 
     it('focus returns to the menu button after renaming', async () => {
         setup();
-        openMenu();
+        await openMenu();
         fireEvent.click(screen.getByRole('menuitem', { name: 'Danh mục mới' }));
-        await Promise.resolve();
-        const input = screen.getByRole('textbox', { name: 'Tên danh mục' }) as HTMLInputElement;
-        expect(document.activeElement).toBe(input);
+        const input = (await screen.findByRole('textbox', {
+            name: 'Tên danh mục',
+        })) as HTMLInputElement;
+        await vi.waitFor(() => expect(document.activeElement).toBe(input));
         input.value = 'Banks';
         fireEvent.submit(input.form!);
         expect(document.activeElement).toBe(menuButton());
 
-        openMenu();
+        await openMenu();
         fireEvent.click(screen.getByRole('menuitem', { name: 'Đổi tên danh mục' }));
-        await Promise.resolve();
-        const rename = screen.getByRole('textbox', { name: 'Tên danh mục' }) as HTMLInputElement;
-        expect(document.activeElement).toBe(rename);
+        const rename = (await screen.findByRole('textbox', {
+            name: 'Tên danh mục',
+        })) as HTMLInputElement;
+        await vi.waitFor(() => expect(document.activeElement).toBe(rename));
         rename.value = 'Ngân hàng';
         fireEvent.submit(rename.form!);
         expect(document.activeElement).toBe(menuButton());
     });
 
-    it('exports CSV as raw numbers in display units', () => {
+    it('exports CSV as raw numbers in display units', async () => {
         setup('vi');
-        openMenu();
+        await openMenu();
         fireEvent.click(screen.getByRole('menuitem', { name: 'Xuất .csv' }));
         const [name, text, type] = vi.mocked(download).mock.calls[0]!;
         expect(name).toBe('Danh mục của tôi.csv');

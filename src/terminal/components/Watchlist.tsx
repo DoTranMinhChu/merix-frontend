@@ -9,6 +9,7 @@ import {
     createMemo,
     createSignal,
     For,
+    lazy,
     onCleanup,
     onMount,
     Show,
@@ -25,9 +26,18 @@ import type { NameError } from '../workspace/names';
 import type { TerminalWorkspace } from '../workspace/storage';
 import { MAX_LIST_SYMBOLS, MAX_LISTS } from '../workspace/watchlists';
 import { Icon } from './icons';
+import { LazyMenu, LazyPanel } from './LazyPanel';
 import { SymbolSearch } from './SymbolSearch';
-import { ListNameForm, WatchlistMenu } from './WatchlistMenu';
 import { columnValue, fitColumns, heading, SortHeader, WatchlistRow } from './WatchlistRow';
+
+// Menu danh mục (nhập, xuất, cột) và ô đặt tên: chunk riêng, ngoài phần nạp ngay của `/chart`. Nút
+// menu tải ngay khi danh mục dựng; ô đặt tên chỉ mở từ menu nên chunk đã có sẵn.
+const WatchlistMenu = lazy(() =>
+    import('./WatchlistMenu').then((m) => ({ default: m.WatchlistMenu })),
+);
+const ListNameForm = lazy(() =>
+    import('./WatchlistMenu').then((m) => ({ default: m.ListNameForm })),
+);
 
 export interface WatchlistProps {
     lists: WatchlistStore;
@@ -161,29 +171,37 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
                 >
                     <Icon name="plus" />
                 </button>
-                <WatchlistMenu
-                    lists={props.lists}
-                    quotes={props.quotes}
-                    columns={columns()}
-                    shown={shown()}
-                    listName={listName(st().active)}
-                    locale={props.locale}
-                    onNaming={startNaming}
-                    roomForList={roomForList}
-                    onNotice={setNotice}
-                    buttonRef={(el) => (menuButton = el)}
-                />
+                <LazyMenu
+                    class="panel-action"
+                    label={tt('watchlist.menu')}
+                    face={<Icon name="more" />}
+                >
+                    <WatchlistMenu
+                        lists={props.lists}
+                        quotes={props.quotes}
+                        columns={columns()}
+                        shown={shown()}
+                        listName={listName(st().active)}
+                        locale={props.locale}
+                        onNaming={startNaming}
+                        roomForList={roomForList}
+                        onNotice={setNotice}
+                        buttonRef={(el) => (menuButton = el)}
+                    />
+                </LazyMenu>
             </div>
 
             <Show when={naming()}>
                 {(n) => (
-                    <ListNameForm
-                        initial={n().initial}
-                        error={nameErr()}
-                        locale={props.locale}
-                        onSave={commitName}
-                        onCancel={stopNaming}
-                    />
+                    <LazyPanel onFail={stopNaming}>
+                        <ListNameForm
+                            initial={n().initial}
+                            error={nameErr()}
+                            locale={props.locale}
+                            onSave={commitName}
+                            onCancel={stopNaming}
+                        />
+                    </LazyPanel>
                 )}
             </Show>
 
