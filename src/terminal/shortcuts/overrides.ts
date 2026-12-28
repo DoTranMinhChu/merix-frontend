@@ -14,6 +14,8 @@ export const SHORTCUTS_KEY = 'merix.shortcuts';
 export interface Chord {
     /** Ký tự gõ ra, chữ thường (`k`, `1`, `?`); phím không ra ký tự thì là `code` (`End`, `F2`). */
     readonly key: string;
+    /** `code` lúc ghi: chỉ để so trùng với phím mặc định khớp theo vị trí; khớp phím theo `key`. */
+    readonly code?: string;
     readonly ctrl: boolean;
     readonly meta: boolean;
     readonly alt: boolean;
@@ -59,6 +61,7 @@ export function chordFromEvent(event: KeyboardEvent): Chord | null {
     if (key === '') return null;
     return {
         key,
+        ...(event.code && { code: event.code }),
         ctrl: event.ctrlKey,
         meta: event.metaKey,
         alt: event.altKey,
@@ -119,7 +122,7 @@ export function resolveShortcut(
 function eventOf(chord: Chord): KeyboardEvent {
     return {
         key: chord.key,
-        code: '',
+        code: chord.code ?? '',
         ctrlKey: chord.ctrl,
         metaKey: chord.meta,
         altKey: chord.alt,
@@ -155,6 +158,7 @@ export function loadShortcutOverrides(storage: Storage | null): ShortcutOverride
             if (!known.has(id) || typeof raw?.key !== 'string' || raw.key === '') continue;
             out[id as ShortcutId] = {
                 key: raw.key,
+                ...(typeof raw.code === 'string' && raw.code !== '' && { code: raw.code }),
                 ctrl: raw.ctrl === true,
                 meta: raw.meta === true,
                 alt: raw.alt === true,

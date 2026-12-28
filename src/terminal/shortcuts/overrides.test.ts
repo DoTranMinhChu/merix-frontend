@@ -53,7 +53,7 @@ function memory(initial?: string): Storage {
 describe('reading a chord off an event', () => {
     it('keeps the key position when Option on a Mac rewrites the character', () => {
         expect(chordFromEvent(key({ key: '¬', code: 'KeyL', altKey: true }))).toEqual(
-            chord('l', { alt: true }),
+            chord('l', { alt: true, code: 'KeyL' }),
         );
         expect(chordFromEvent(key({ key: 'Dead', code: 'KeyI', altKey: true }))?.key).toBe('i');
     });
@@ -61,7 +61,7 @@ describe('reading a chord off an event', () => {
     it('records and matches the character on an AZERTY-like layout', () => {
         const a = key({ key: 'a', code: 'KeyQ', altKey: true });
         const recorded = chordFromEvent(a)!;
-        expect(recorded).toEqual(chord('a', { alt: true }));
+        expect(recorded).toEqual(chord('a', { alt: true, code: 'KeyQ' }));
         expect(matchesChord(recorded, a)).toBe(true);
         expect(matchesChord(recorded, key({ key: 'q', code: 'KeyA', altKey: true }))).toBe(false);
         expect(describeChord(recorded)).toBe('Alt + A');
@@ -70,7 +70,7 @@ describe('reading a chord off an event', () => {
     it('keeps every modifier that was held', () => {
         expect(
             chordFromEvent(key({ key: 'S', code: 'KeyS', ctrlKey: true, shiftKey: true })),
-        ).toEqual(chord('s', { ctrl: true, shift: true }));
+        ).toEqual(chord('s', { ctrl: true, shift: true, code: 'KeyS' }));
     });
 
     it('leaves a bare modifier key, and a key with no code, out', () => {
@@ -131,6 +131,19 @@ describe('resolving a shortcut with overrides', () => {
 });
 
 describe('conflicts', () => {
+    // AZERTY: phím "1" gõ "&", phím ở chỗ W gõ "z". Mặc định còn khớp theo vị trí, nên phải báo trùng.
+    it('sees the position a recorded chord was pressed at', () => {
+        const amp = chordFromEvent(key({ key: '&', code: 'Digit1', altKey: true }))!;
+        expect(amp).toEqual(chord('&', { alt: true, code: 'Digit1' }));
+        expect(conflictsOf('undo', amp, {})).toEqual(['timeframe1']);
+        const z = chordFromEvent(key({ key: 'z', code: 'KeyW', altKey: true }))!;
+        expect(conflictsOf('undo', z, {})).toEqual(['tool.text']);
+
+        const storage = memory();
+        saveShortcutOverrides({ undo: amp }, storage);
+        expect(loadShortcutOverrides(storage).undo).toEqual(amp);
+    });
+
     it('names the shortcuts a chord takes over', () => {
         expect(conflictsOf('redo', chord('z', { ctrl: true }), {})).toEqual(['undo']);
         expect(conflictsOf('undo', chord('t', { alt: true }), {})).toEqual(['tool.trendline']);
