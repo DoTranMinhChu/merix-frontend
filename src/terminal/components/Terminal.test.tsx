@@ -17,6 +17,7 @@ interface FakeCell {
     symbol: string;
     setState: ReturnType<typeof vi.fn>;
     setVisibleTimeRange: ReturnType<typeof vi.fn>;
+    goTo: ReturnType<typeof vi.fn>;
     destroy: ReturnType<typeof vi.fn>;
     status(s: CellStatus): void;
     drawings: FakeDrawings;
@@ -56,6 +57,7 @@ vi.mock('../chartCell', async () => {
                 symbol: opts.state.symbol,
                 setState: vi.fn(async () => {}),
                 setVisibleTimeRange: vi.fn(),
+                goTo: vi.fn(async () => ({ reached: true, earliest: 0 })),
                 destroy: vi.fn(),
                 status: (s) => listeners.forEach((cb) => cb(s)),
                 drawings,
@@ -105,6 +107,7 @@ vi.mock('../chartCell', async () => {
                 onVisibleRange: off,
                 onView: off,
                 applySettings() {},
+                goTo: cell.goTo,
                 showLinkedCrosshair() {},
                 setVisibleTimeRange: cell.setVisibleTimeRange,
                 visibleTimeRange: () => ({ from: 100, to: 200 }),
@@ -1226,6 +1229,11 @@ describe('Terminal view link', () => {
                 from: 5,
                 to: 9,
             }),
+        );
+        // Đi tới `from` trước (tải lùi khi cũ hơn nến đã có), rồi mới đặt đúng khoảng.
+        expect(cells[0]!.goTo).toHaveBeenCalledExactlyOnceWith(5);
+        expect(cells[0]!.goTo.mock.invocationCallOrder[0]).toBeLessThan(
+            cells[0]!.setVisibleTimeRange.mock.invocationCallOrder[0]!,
         );
     });
 

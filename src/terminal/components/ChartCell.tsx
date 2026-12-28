@@ -355,13 +355,15 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         props.cells?.set(props.index, c);
 
         let gone = false;
-        // `setState({})` không đổi gì, chỉ xong khi lượt nạp đang chạy (kể cả đặt khung theo mốc) xong.
-        // TODO(task 3 merge): goTo(from) khi from cũ hơn dữ liệu
+        // `goTo` chờ lượt nạp đang chạy (kể cả đặt khung theo mốc) xong, rồi tải lùi tới `from` khi
+        // `from` cũ hơn nến đã có; sau đó mới đặt đúng khoảng của liên kết.
         const show = (range: { from: number; to: number }) => {
             const symbol = props.slot.symbol;
-            void c.setState({}).then(() => {
+            void c.goTo(range.from).then(() => {
                 // Ô đã gỡ hay đã đổi mã (hoàn tác) trong lúc chờ thì thôi.
-                if (!gone && props.slot.symbol === symbol) c.setVisibleTimeRange(range);
+                if (gone || props.slot.symbol !== symbol) return;
+                c.setVisibleTimeRange(range);
+                setOffPreset(true);
             });
         };
         const offView = props.views?.register(props.index, {

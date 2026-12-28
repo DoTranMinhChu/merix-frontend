@@ -71,6 +71,7 @@ vi.mock('../chartCell', async () => {
                 onVisibleRange: off,
                 onView: off,
                 applySettings() {},
+                goTo: async () => ({ reached: true, earliest: 0 }),
                 showLinkedCrosshair() {},
                 setVisibleTimeRange() {},
                 barIndexAt: () => -1,
