@@ -602,6 +602,7 @@ export const en: Record<TerminalKey, string> = {
     'shortcuts.groupEdit': 'Editing',
     'shortcuts.groupPanel': 'Panels',
     'shortcuts.conflict': 'Same keys as {name}; they now run the one just changed',
+    'shortcuts.aliasConflict': 'Alternate keys {keys} now run {name}',
     'shortcuts.percentScale': 'Percent scale',
     'shortcuts.replay': 'Replay',
     'shortcuts.dataWindow': 'Data window',

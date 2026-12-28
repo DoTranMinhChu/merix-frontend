@@ -1,6 +1,6 @@
 /**
  * Dựa trên broker_intelligence `frontend/src/shortcuts/overrides.ts` (`750b1eb`); đã sửa:
- * `Chord.key` là `KeyboardEvent.code`, tổ hợp đặt sau thắng tổ hợp đặt trước, thêm lưu/đọc
+ * `Chord.key` là ký tự gõ ra (theo bố cục bàn phím), tổ hợp đặt sau thắng tổ hợp đặt trước, thêm lưu/đọc
  * `merix.shortcuts` và `conflictsOf`.
  */
 import { SHORTCUTS, type Shortcut, type ShortcutId } from './registry';
@@ -12,6 +12,7 @@ export const SHORTCUTS_KEY = 'merix.shortcuts';
  * they held.
  */
 export interface Chord {
+    /** Ký tự gõ ra, chữ thường (`k`, `1`, `?`); phím không ra ký tự thì là `code` (`End`, `F2`). */
     readonly key: string;
     readonly ctrl: boolean;
     readonly meta: boolean;
@@ -25,30 +26,7 @@ export type ShortcutOverrides = Readonly<Partial<Record<ShortcutId, Chord>>>;
 /** The modifier keys alone are not a chord; they are half of one. */
 const BARE_MODIFIERS = new Set(['Control', 'Meta', 'Alt', 'AltGraph', 'Shift']);
 
-/** What the reader just pressed, or null while they are still holding a modifier alone. */
-export function chordFromEvent(event: KeyboardEvent): Chord | null {
-    if (BARE_MODIFIERS.has(event.key) || !event.code) return null;
-    return {
-        key: event.code,
-        ctrl: event.ctrlKey,
-        meta: event.metaKey,
-        alt: event.altKey,
-        shift: event.shiftKey,
-    };
-}
-
-/** Whether an event is exactly a chord — the same key and no more, no fewer, modifiers. */
-export function matchesChord(chord: Chord, event: KeyboardEvent): boolean {
-    return (
-        event.code === chord.key &&
-        event.ctrlKey === chord.ctrl &&
-        event.metaKey === chord.meta &&
-        event.altKey === chord.alt &&
-        event.shiftKey === chord.shift
-    );
-}
-
-const PRINTED: Readonly<Record<string, string>> = {
+const PUNCTUATION: Readonly<Record<string, string>> = {
     BracketLeft: '[',
     BracketRight: ']',
     Slash: '/',
@@ -60,13 +38,51 @@ const PRINTED: Readonly<Record<string, string>> = {
     Comma: ',',
     Period: '.',
     Backquote: '`',
+};
+
+/**
+ * Ký tự của phím, để ghi, khớp, hiện và so trùng cùng một dạng. Theo ký tự gõ ra nên đúng bố cục
+ * bàn phím; chỉ dùng vị trí phím khi không có ký tự, hay khi Option trên Mac (hoặc AltGr) đổi ký
+ * tự thành "¬", "†" (K-44): vị trí ấy đọc theo bàn phím US.
+ */
+function keyOf(event: KeyboardEvent): string {
+    const { key, code = '' } = event;
+    if (key.length === 1 && !(event.altKey && !/^[!-~]$/u.test(key))) return key.toLowerCase();
+    if (/^Key[A-Z]$/u.test(code)) return code.slice(3).toLowerCase();
+    if (/^Digit\d$/u.test(code)) return code.slice(5);
+    return PUNCTUATION[code] ?? code;
+}
+
+/** What the reader just pressed, or null while they are still holding a modifier alone. */
+export function chordFromEvent(event: KeyboardEvent): Chord | null {
+    const key = BARE_MODIFIERS.has(event.key) ? '' : keyOf(event);
+    if (key === '') return null;
+    return {
+        key,
+        ctrl: event.ctrlKey,
+        meta: event.metaKey,
+        alt: event.altKey,
+        shift: event.shiftKey,
+    };
+}
+
+/** Whether an event is exactly a chord — the same key and no more, no fewer, modifiers. */
+export function matchesChord(chord: Chord, event: KeyboardEvent): boolean {
+    return (
+        keyOf(event) === chord.key &&
+        event.ctrlKey === chord.ctrl &&
+        event.metaKey === chord.meta &&
+        event.altKey === chord.alt &&
+        event.shiftKey === chord.shift
+    );
+}
+
+const ARROWS: Readonly<Record<string, string>> = {
     ArrowLeft: '←',
     ArrowRight: '→',
     ArrowUp: '↑',
     ArrowDown: '↓',
 };
-
-const printed = (code: string) => PRINTED[code] ?? code.replace(/^(Key|Digit)/u, '');
 
 /** How a chord reads in the shortcuts dialog. */
 export function describeChord(chord: Chord): string {
@@ -75,7 +91,7 @@ export function describeChord(chord: Chord): string {
     if (chord.meta) parts.push('Cmd');
     if (chord.alt) parts.push('Alt');
     if (chord.shift) parts.push('Shift');
-    parts.push(printed(chord.key));
+    parts.push(chord.key.length === 1 ? chord.key.toUpperCase() : (ARROWS[chord.key] ?? chord.key));
     return parts.join(' + ');
 }
 
@@ -101,18 +117,9 @@ export function resolveShortcut(
 
 /** Sự kiện mà một tổ hợp sinh ra, để hỏi `match` mặc định của các phím tắt khác. */
 function eventOf(chord: Chord): KeyboardEvent {
-    const letter = printed(chord.key);
-    const key =
-        chord.key === 'Slash' && chord.shift
-            ? '?'
-            : /^Key[A-Z]$/u.test(chord.key)
-              ? letter.toLowerCase()
-              : chord.key.startsWith('Arrow')
-                ? chord.key
-                : letter;
     return {
-        key,
-        code: chord.key,
+        key: chord.key,
+        code: '',
         ctrlKey: chord.ctrl,
         metaKey: chord.meta,
         altKey: chord.alt,

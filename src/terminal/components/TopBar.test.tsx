@@ -136,6 +136,25 @@ describe('TopBar', () => {
         chart.remove();
     });
 
+    it('search opened through the api with no text returns focus to where it was', () => {
+        let api: PopoverApi | undefined;
+        render(() => (
+            <TopBar
+                ws={DEFAULT_WORKSPACE}
+                actions={fakeActions() as unknown as WorkspaceActions}
+                locale="vi"
+                root={document.createElement('div')}
+                onPopoverApi={(a) => (api = a)}
+            />
+        ));
+        const chart = document.body.appendChild(document.createElement('button'));
+        chart.focus();
+        api!.openSearch('');
+        fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+        expect(document.activeElement).toBe(chart);
+        chart.remove();
+    });
+
     it('choosing a plain interval from the custom button keeps the focus on the bar', () => {
         const [ws, setWs] = createSignal<TerminalWorkspace>({
             ...DEFAULT_WORKSPACE,

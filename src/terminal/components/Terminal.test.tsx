@@ -840,7 +840,7 @@ describe('Terminal shortcuts', () => {
                 version: 1,
                 overrides: {
                     'tool.trendline': {
-                        key: 'KeyY',
+                        key: 'y',
                         ctrl: false,
                         meta: false,
                         alt: true,
@@ -869,9 +869,10 @@ describe('Terminal shortcuts', () => {
 
         fireEvent.click(within(dialog).getByRole('button', { name: 'Đổi Đường xu hướng' }));
         fireEvent.keyDown(dialog, { key: 'y', code: 'KeyY', altKey: true });
-        expect(JSON.parse(data.get('merix.shortcuts')!).overrides['tool.trendline'].key).toBe(
-            'KeyY',
-        );
+        expect(JSON.parse(data.get('merix.shortcuts')!).overrides['tool.trendline'].key).toBe('y');
+        // Việc chưa có hành động thì chưa liệt kê.
+        expect(within(dialog).queryByText('Phát lại')).toBeNull();
+        expect(within(dialog).queryByText('Tìm lệnh')).toBeNull();
         expect(cells[0]!.drawings.active()).toBeNull();
 
         fireEvent.keyDown(dialog, question);

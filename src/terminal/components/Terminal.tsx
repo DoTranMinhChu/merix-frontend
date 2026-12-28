@@ -24,19 +24,18 @@ import { terminalT } from '../i18n';
 import type { IndicatorInstance } from '../indicators/instance';
 import type { BuiltinId } from '../indicators/registry';
 import { indicatorName } from '../indicators/resolve';
+import { bindKeyboard } from '../shortcuts/keyboard';
 import {
     loadShortcutOverrides,
-    resolveShortcut,
     saveShortcutOverrides,
     type ShortcutOverrides,
 } from '../shortcuts/overrides';
-import { inField, shortcutFor, type ShortcutId } from '../shortcuts/registry';
-import { createDrawingStore, type DrawingCommand } from '../state/drawing';
+import { createDrawingStore } from '../state/drawing';
 import { applySetWithUndo, createSettingsChannel } from '../state/indicators';
 import { createNotices } from '../state/notices';
 import { createQuoteStore } from '../state/watchlists';
 import { createWorkspaceStore } from '../state/workspace';
-import { currentLayoutMode, isDrawerMode, watchLayoutMode } from '../workspace/layout-mode';
+import { currentLayoutMode, watchLayoutMode } from '../workspace/layout-mode';
 import { ChartLink } from '../workspace/link';
 import { decodeView, encodeView, type ViewRange } from '../workspace/share';
 import {
@@ -258,9 +257,8 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     const quotes = createQuoteStore();
     quotes.watch(() => [active()], more);
 
-    // --- Bàn phím.
+    // --- Bàn phím (`shortcuts/keyboard`).
     const cells = new Map<number, ChartCell>();
-    const chart = () => cells.get(ws.activeSlot)?.chart;
     let popovers: PopoverApi | undefined;
     const [help, setHelp] = createSignal(false);
     const [overrides, setOverrides] = createSignal<ShortcutOverrides>(
@@ -270,97 +268,20 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         setOverrides(next);
         if (!saveShortcutOverrides(next, storage)) notices.push('watchlist.notSaved');
     };
-
-    const draw = (command: DrawingCommand) => () => drawing.actions.run(command);
-    const setScaleMode = (next: 'logarithmic' | 'percentage') => () => {
-        const { scale } = ws.slots[ws.activeSlot]!;
-        const mode = scale.mode === next ? 'linear' : next;
-        actions.setSlot(ws.activeSlot, { scale: { ...scale, mode } });
-    };
-    const setTimeframe = (tf: '1D' | '1W' | '1M') => () => actions.setTimeframe(ws.activeSlot, tf);
-    const toggleSidebar = () => {
-        const { collapsed } = ws.sidebar;
-        if (mode() === 'phone') onTab(collapsed ? 'watchlist' : 'chart');
-        // Ngăn kéo mở đóng không được lưu, như ở thanh bên.
-        else actions.setSidebar({ collapsed: !collapsed }, !isDrawerMode(mode()));
-    };
-    // Việc chưa có ở đây thì phím giữ nghĩa của trình duyệt; trả `false` cũng vậy.
-    // TODO(task 3 merge): goToDate, goToRealtime, goToStart
-    const run: Partial<Record<ShortcutId, () => unknown>> = {
-        help: () => setHelp(true),
-        symbolSearch: () => popovers?.openSearch(''),
-        indicatorSearch: () => {
-            // Điện thoại chỉ có một trình duyệt chỉ báo: ngăn của thẻ "Chỉ báo", không chồng hộp.
-            if (mode() === 'phone') onTab('indicators');
-            else openBrowser(document.activeElement as HTMLElement | null);
-        },
-        sidebar: toggleSidebar,
-        undo: draw('undo'),
-        redo: draw('redo'),
-        copy: draw('copy'),
-        paste: draw('paste'),
-        bringToFront: draw('bringToFront'),
-        sendToBack: draw('sendToBack'),
-        magnet: draw('toggleMagnet'),
-        stay: draw('toggleStay'),
-        'tool.trendline': draw({ tool: 'trendline' }),
-        'tool.horizontal': draw({ tool: 'horizontal' }),
-        'tool.vertical': draw({ tool: 'vertical' }),
-        'tool.fib': draw({ tool: 'fib' }),
-        'tool.rectangle': draw({ tool: 'rectangle' }),
-        'tool.text': draw({ tool: 'text' }),
-        timeframe1: setTimeframe('1D'),
-        timeframe2: setTimeframe('1W'),
-        timeframe3: setTimeframe('1M'),
-        panLeft: () => chart()?.timeScale().shiftBy(-10),
-        panRight: () => chart()?.timeScale().shiftBy(10),
-        zoomIn: () => chart()?.zoomBy(1.25),
-        zoomOut: () => chart()?.zoomBy(0.8),
-        resetViewport: () => chart()?.resetViewport(),
-        logScale: setScaleMode('logarithmic'),
-        percentScale: setScaleMode('percentage'),
-    };
-
-    // Gõ để tìm: chỉ khi tiêu điểm ở trang trống hay ô biểu đồ, không ở hộp hay menu trong ô.
-    const typeToSearch = (e: KeyboardEvent) => {
-        if (e.ctrlKey || e.metaKey || e.altKey || inField(e.target)) return;
-        const target = e.target as Element;
-        if (
-            target !== document.body &&
-            (!target.closest?.('.chart-cell') || target.closest('[role="dialog"], [role="menu"]'))
-        )
-            return;
-        if (/^[a-z]$/i.test(e.key)) popovers?.openSearch(e.key);
-        else if (/^[1-9]$/.test(e.key)) popovers?.openInterval(e.key);
-        else return;
-        // Chữ đã nằm trong ô vừa mở: không gõ lần hai.
-        e.preventDefault();
-    };
-
-    const onKey = (e: KeyboardEvent) => {
-        if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-        const found = shortcutFor(e, (s, event) => resolveShortcut(s, overrides(), event));
-        // Hộp modal (chỉ báo, phím tắt): phím không tới biểu đồ khuất sau nền tối.
-        if (browser()) {
-            if (found?.id === 'indicatorSearch') e.preventDefault();
-            return;
-        }
-        if (help()) {
-            if (found?.id !== 'help') return;
-            e.preventDefault();
-            setHelp(false);
-            return;
-        }
-        // Hộp cài đặt chỉ báo không chặn, nhưng phím ở nút trong hộp (Ctrl+Z, Alt+T…) là của hộp,
-        // không sửa hình vẽ khuất sau nó.
-        const inSettings = (e.target as Element | null)?.closest?.('.indicator-settings');
-        if (inSettings && found?.id !== 'indicatorSearch') return;
-        if (!found) return typeToSearch(e);
-        const action = run[found.id];
-        if (action && action() !== false) e.preventDefault();
-    };
-    document.addEventListener('keydown', onKey);
-    onCleanup(() => document.removeEventListener('keydown', onKey));
+    const available = bindKeyboard({
+        ws,
+        actions,
+        drawing,
+        cells,
+        mode,
+        onTab,
+        openBrowser,
+        browserOpen: browser,
+        help,
+        setHelp,
+        overrides,
+        popovers: () => popovers,
+    });
 
     // Thanh trên cần chính phần tử `.terminal` (toàn màn hình): dựng nó sau khi phần tử có.
     const [root, setRoot] = createSignal<HTMLElement>();
@@ -452,6 +373,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                 <LazyPanel onFail={() => setHelp(false)} notices={notices}>
                     <ShortcutHelp
                         locale={props.locale}
+                        available={available}
                         overrides={overrides()}
                         onRebind={(id, chord) => {
                             // Đưa về cuối: tổ hợp đặt sau thắng.

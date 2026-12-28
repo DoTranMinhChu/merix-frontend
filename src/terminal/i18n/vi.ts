@@ -620,6 +620,7 @@ export const vi = {
     'shortcuts.groupEdit': 'Chỉnh sửa',
     'shortcuts.groupPanel': 'Bảng',
     'shortcuts.conflict': 'Trùng với {name}; phím này giờ dùng cho việc vừa đổi',
+    'shortcuts.aliasConflict': 'Phím phụ {keys} giờ dùng cho {name}',
     'shortcuts.percentScale': 'Thang phần trăm',
     'shortcuts.replay': 'Phát lại',
     'shortcuts.dataWindow': 'Cửa sổ dữ liệu',

@@ -21,7 +21,7 @@ import {
     type ShortcutGroup,
     type ShortcutId,
 } from '../shortcuts/registry';
-import { holdDialogFocus } from './dialogFocus';
+import { holdDialogFocus, trapTab } from './dialogFocus';
 import { Icon } from './icons';
 
 const GROUPS: readonly (readonly [ShortcutGroup, TerminalKey])[] = [
@@ -33,6 +33,8 @@ const GROUPS: readonly (readonly [ShortcutGroup, TerminalKey])[] = [
 
 export function ShortcutHelp(props: {
     locale: Locale;
+    /** Việc đã có hành động: chỉ liệt kê những việc này. */
+    available: ReadonlySet<ShortcutId>;
     overrides: ShortcutOverrides;
     onRebind(id: ShortcutId, chord: Chord): void;
     onReset(id: ShortcutId): void;
@@ -49,10 +51,14 @@ export function ShortcutHelp(props: {
         if (e.isComposing || e.keyCode === 229) return;
         const id = listening();
         // Tab vẫn đi tiêu điểm: bỏ ghi chứ không lấy phím.
-        if (id !== null && e.key === 'Tab') return setListening(null);
+        if (e.key === 'Tab') {
+            setListening(null);
+            if (panel) trapTab(e, panel, 'button:not([disabled])');
+            return;
+        }
         if (e.key !== 'Escape') {
-            // Enter bấm nút, Delete và Backspace là của engine: không gán được.
-            if (id === null || ['Enter', 'Delete', 'Backspace'].includes(e.key)) return;
+            // Enter và Space bấm nút, Delete và Backspace là của engine: không gán được.
+            if (id === null || [' ', 'Enter', 'Delete', 'Backspace'].includes(e.key)) return;
         }
         e.preventDefault();
         e.stopPropagation();
@@ -70,16 +76,32 @@ export function ShortcutHelp(props: {
     document.addEventListener('keydown', onKey, true);
     onCleanup(() => document.removeEventListener('keydown', onKey, true));
 
-    /** Việc đã lấy phím của dòng này (đặt sau cùng), nếu có. */
-    const takenBy = (shortcut: Shortcut): Shortcut | undefined => {
+    const shown = (group: ShortcutGroup) =>
+        SHORTCUTS.filter((s) => s.group === group && props.available.has(s.id));
+
+    /**
+     * Dòng báo của việc bị lấy phím (đặt sau cùng thắng). Chỉ phím phụ bị lấy (Ctrl+Y của làm lại)
+     * thì phím chính vẫn chạy: nói đúng thế.
+     */
+    const conflictNote = (shortcut: Shortcut): string | undefined => {
         const ids = Object.keys(props.overrides) as ShortcutId[];
-        const later = ids.slice(ids.indexOf(shortcut.id) + 1);
-        const id = later.findLast(
-            (other) =>
-                other !== shortcut.id &&
-                conflictsOf(other, props.overrides[other]!, props.overrides).includes(shortcut.id),
-        );
-        return SHORTCUTS.find((s) => s.id === id);
+        const takers = ids
+            .slice(ids.indexOf(shortcut.id) + 1)
+            .filter(
+                (other) =>
+                    other !== shortcut.id &&
+                    conflictsOf(other, props.overrides[other]!, props.overrides).includes(
+                        shortcut.id,
+                    ),
+            );
+        const aliasOnly = (id: ShortcutId) =>
+            !props.overrides[shortcut.id] && describeChord(props.overrides[id]!) === shortcut.alias;
+        const id = takers.findLast((each) => !aliasOnly(each)) ?? takers.at(-1);
+        if (id === undefined) return undefined;
+        const name = tt(SHORTCUTS.find((s) => s.id === id)!.labelKey);
+        return aliasOnly(id)
+            ? tt('shortcuts.aliasConflict', { keys: shortcut.alias!, name })
+            : tt('shortcuts.conflict', { name });
     };
 
     return (
@@ -107,12 +129,12 @@ export function ShortcutHelp(props: {
                     </button>
                 </header>
                 <div class="shortcut-groups">
-                    <For each={GROUPS}>
+                    <For each={GROUPS.filter(([group]) => shown(group).length > 0)}>
                         {([group, heading]) => (
                             <section>
                                 <h3>{tt(heading)}</h3>
                                 <ul>
-                                    <For each={SHORTCUTS.filter((s) => s.group === group)}>
+                                    <For each={shown(group)}>
                                         {(shortcut) => {
                                             const own = () => props.overrides[shortcut.id];
                                             const label = tt(shortcut.labelKey);
@@ -158,12 +180,10 @@ export function ShortcutHelp(props: {
                                                             {tt('shortcuts.reset')}
                                                         </button>
                                                     </span>
-                                                    <Show when={takenBy(shortcut)}>
-                                                        {(other) => (
+                                                    <Show when={conflictNote(shortcut)}>
+                                                        {(note) => (
                                                             <span class="shortcut-conflict">
-                                                                {tt('shortcuts.conflict', {
-                                                                    name: tt(other().labelKey),
-                                                                })}
+                                                                {note()}
                                                             </span>
                                                         )}
                                                     </Show>

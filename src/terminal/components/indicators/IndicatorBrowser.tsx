@@ -34,6 +34,7 @@ import {
     type IndicatorSet,
 } from '../../indicators/sets';
 import type { NoticeStore } from '../../state/notices';
+import { trapTab } from '../dialogFocus';
 import { Icon } from '../icons';
 import { SearchPicker } from '../SearchPicker';
 
@@ -307,13 +308,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                 event.preventDefault();
                 props.onClose();
             } else if (event.key === 'Tab' && box) {
-                const stops = [
-                    ...box.querySelectorAll<HTMLElement>('[role="tab"][tabindex="0"], input'),
-                ];
-                const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
-                if (document.activeElement !== edge) return;
-                event.preventDefault();
-                (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
+                trapTab(event, box, '[role="tab"][tabindex="0"], input');
             }
         };
         return (

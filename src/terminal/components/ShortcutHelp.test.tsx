@@ -8,17 +8,18 @@ import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-lib
 import { createSignal } from 'solid-js';
 import { en } from '../i18n';
 import type { ShortcutOverrides } from '../shortcuts/overrides';
-import { SHORTCUTS } from '../shortcuts/registry';
+import { SHORTCUTS, type ShortcutId } from '../shortcuts/registry';
 import { ShortcutHelp } from './ShortcutHelp';
 
 afterEach(cleanup);
 
-function setup() {
+function setup(available: readonly ShortcutId[] = SHORTCUTS.map((s) => s.id)) {
     const [overrides, setOverrides] = createSignal<ShortcutOverrides>({});
     const onClose = vi.fn();
     render(() => (
         <ShortcutHelp
             locale="en"
+            available={new Set(available)}
             overrides={overrides()}
             onRebind={(id, chord) => setOverrides((o) => ({ ...o, [id]: chord }))}
             onReset={(id) =>
@@ -77,7 +78,7 @@ describe('ShortcutHelp', () => {
 
         fireEvent.click(rebind('Undo'));
         expect(press({ key: 'u', code: 'KeyU', ctrlKey: true })).toBe(false);
-        expect(overrides()['undo']?.key).toBe('KeyU');
+        expect(overrides()['undo']?.key).toBe('u');
         expect(kbd('Undo')).toBe('Ctrl + U');
     });
 
@@ -87,6 +88,51 @@ describe('ShortcutHelp', () => {
         press({ key: 'u', code: 'KeyU', ctrlKey: true });
         fireEvent.click(reset('Undo'));
         expect(kbd('Undo')).toBe('Ctrl/Cmd + Z');
+    });
+
+    it('lists only the shortcuts that have an action', () => {
+        setup(['undo', 'help']);
+        expect(document.querySelectorAll('.shortcut-row')).toHaveLength(2);
+        expect(row(en['shortcuts.replay'])).toBeUndefined();
+        expect(screen.queryByRole('heading', { name: 'Chart' })).toBeNull();
+    });
+
+    it('keeps Tab and Shift+Tab inside the box', () => {
+        setup();
+        const dialog = screen.getByRole('dialog');
+        const stops = [...dialog.querySelectorAll<HTMLButtonElement>('button:not([disabled])')];
+        const [first, last] = [stops[0]!, stops.at(-1)!];
+        expect(fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true })).toBe(false);
+        expect(document.activeElement).toBe(last);
+        expect(fireEvent.keyDown(last, { key: 'Tab' })).toBe(false);
+        expect(document.activeElement).toBe(first);
+        expect(fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })).toBe(false);
+        expect(document.activeElement).toBe(last);
+        // Ở giữa thì trình duyệt tự đi.
+        stops[1]!.focus();
+        expect(fireEvent.keyDown(stops[1]!, { key: 'Tab' })).toBe(true);
+        // Tiêu điểm đã lọt ra ngoài (nút vừa bị tắt): Tab đưa về hộp.
+        stops[1]!.blur();
+        expect(press({ key: 'Tab' })).toBe(false);
+        expect(document.activeElement).toBe(first);
+    });
+
+    it('does not record Space, Enter, Delete or Backspace', () => {
+        const { overrides } = setup();
+        fireEvent.click(rebind('Undo'));
+        for (const key of [' ', 'Enter', 'Delete', 'Backspace'])
+            expect(press({ key, code: key === ' ' ? 'Space' : key }), key).toBe(true);
+        expect(overrides()).toEqual({});
+        expect(rebind('Undo').textContent).toBe(en['shortcuts.listening']);
+    });
+
+    it('says when only the alternate keys were taken', () => {
+        setup();
+        fireEvent.click(rebind('Undo'));
+        press({ key: 'y', code: 'KeyY', ctrlKey: true });
+        expect(row('Redo').querySelector('.shortcut-conflict')!.textContent).toBe(
+            en['shortcuts.aliasConflict'].replace('{keys}', 'Ctrl + Y').replace('{name}', 'Undo'),
+        );
     });
 
     it('says on the overridden row which shortcut took its keys', () => {

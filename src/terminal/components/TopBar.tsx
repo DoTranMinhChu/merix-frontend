@@ -267,14 +267,14 @@ export function TopBar(props: TopBarProps): JSX.Element {
         // Chọn khung thường thì nút khung tuỳ chỉnh (có thể là chỗ đã mở) bị gỡ: về nút mở ô.
         if (refocus) (opener?.isConnected ? opener : anchor)?.focus();
     };
-    const openPopover = (kind: 'search' | 'interval', initial = '') => {
+    const openPopover = (kind: 'search' | 'interval', initial = '', keyboard = false) => {
         anchor = kind === 'search' ? symbolButton! : intervalButton!;
         // Mở bằng bàn phím thì đóng trả tiêu điểm về chỗ cũ (ô biểu đồ); còn lại về nút mở.
         const active = document.activeElement as HTMLElement | null;
+        const back = keyboard || kind === 'interval';
         // Đang đứng trong ô nổi sắp bị thay thì giữ chỗ trả tiêu điểm của lần mở trước.
-        const typed = kind === 'interval' || initial !== '';
         if (!popover?.contains(active))
-            opener = typed && active && active !== document.body ? active : anchor;
+            opener = back && active && active !== document.body ? active : anchor;
         const r = anchor.getBoundingClientRect();
         openWidth = window.innerWidth;
         const max = kind === 'search' ? POPOVER_WIDTH : INTERVAL_WIDTH;
@@ -284,8 +284,8 @@ export function TopBar(props: TopBarProps): JSX.Element {
         setOpen({ kind, initial, style });
     };
     props.onPopoverApi?.({
-        openSearch: (initial) => openPopover('search', initial),
-        openInterval: (initial) => openPopover('interval', initial),
+        openSearch: (initial) => openPopover('search', initial, true),
+        openInterval: (initial) => openPopover('interval', initial, true),
     });
     // Bàn phím ảo của điện thoại mở ra làm khung nhìn thấp đi (và có thể cuộn trang): lúc đang
     // gõ trong ô tìm thì bỏ qua lần đổi cỡ chỉ đổi chiều cao và lần cuộn của cả trang.

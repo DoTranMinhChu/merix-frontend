@@ -1,6 +1,6 @@
 /**
  * Dựa trên broker_intelligence `frontend/test/shortcut-overrides.test.ts` và
- * `shortcut-overrides-store.test.ts` (`750b1eb`); đã sửa: `Chord.key` là `KeyboardEvent.code`, lưu ở
+ * `shortcut-overrides-store.test.ts` (`750b1eb`); đã sửa: `Chord.key` là ký tự gõ ra, lưu ở
  * khoá riêng `merix.shortcuts`, thêm `conflictsOf`.
  */
 import { describe, expect, it } from 'vitest';
@@ -29,8 +29,8 @@ function key(init: Partial<KeyboardEvent> = {}): KeyboardEvent {
     } as KeyboardEvent;
 }
 
-const chord = (code: string, mods: Partial<Chord> = {}): Chord => ({
-    key: code,
+const chord = (char: string, mods: Partial<Chord> = {}): Chord => ({
+    key: char,
     ctrl: false,
     meta: false,
     alt: false,
@@ -51,16 +51,26 @@ function memory(initial?: string): Storage {
 }
 
 describe('reading a chord off an event', () => {
-    it('keeps the physical key, so Option on a Mac records the same chord', () => {
+    it('keeps the key position when Option on a Mac rewrites the character', () => {
         expect(chordFromEvent(key({ key: '¬', code: 'KeyL', altKey: true }))).toEqual(
-            chord('KeyL', { alt: true }),
+            chord('l', { alt: true }),
         );
+        expect(chordFromEvent(key({ key: 'Dead', code: 'KeyI', altKey: true }))?.key).toBe('i');
+    });
+
+    it('records and matches the character on an AZERTY-like layout', () => {
+        const a = key({ key: 'a', code: 'KeyQ', altKey: true });
+        const recorded = chordFromEvent(a)!;
+        expect(recorded).toEqual(chord('a', { alt: true }));
+        expect(matchesChord(recorded, a)).toBe(true);
+        expect(matchesChord(recorded, key({ key: 'q', code: 'KeyA', altKey: true }))).toBe(false);
+        expect(describeChord(recorded)).toBe('Alt + A');
     });
 
     it('keeps every modifier that was held', () => {
         expect(
             chordFromEvent(key({ key: 'S', code: 'KeyS', ctrlKey: true, shiftKey: true })),
-        ).toEqual(chord('KeyS', { ctrl: true, shift: true }));
+        ).toEqual(chord('s', { ctrl: true, shift: true }));
     });
 
     it('leaves a bare modifier key, and a key with no code, out', () => {
@@ -71,12 +81,12 @@ describe('reading a chord off an event', () => {
 });
 
 describe('matching a chord against an event', () => {
-    const k = chord('KeyK', { ctrl: true });
+    const k = chord('k', { ctrl: true });
     const press = (init: Partial<KeyboardEvent>) => key({ key: 'k', code: 'KeyK', ...init });
 
     it('wants the same key and exactly the same modifiers', () => {
         expect(matchesChord(k, press({ ctrlKey: true }))).toBe(true);
-        expect(matchesChord(k, press({ ctrlKey: true, code: 'KeyJ' }))).toBe(false);
+        expect(matchesChord(k, press({ ctrlKey: true, key: 'j', code: 'KeyJ' }))).toBe(false);
         expect(matchesChord(k, press({ ctrlKey: true, shiftKey: true }))).toBe(false);
         expect(matchesChord(k, press({}))).toBe(false);
     });
@@ -84,13 +94,13 @@ describe('matching a chord against an event', () => {
 
 describe('describing a chord', () => {
     it('names every modifier held, in a fixed order', () => {
-        expect(describeChord(chord('KeyK', { ctrl: true, alt: true }))).toBe('Ctrl + Alt + K');
+        expect(describeChord(chord('k', { ctrl: true, alt: true }))).toBe('Ctrl + Alt + K');
     });
 
     it('names keys the way they are printed', () => {
-        expect(describeChord(chord('Digit1', { alt: true }))).toBe('Alt + 1');
-        expect(describeChord(chord('BracketRight'))).toBe(']');
-        expect(describeChord(chord('Slash', { shift: true }))).toBe('Shift + /');
+        expect(describeChord(chord('1', { alt: true }))).toBe('Alt + 1');
+        expect(describeChord(chord(']'))).toBe(']');
+        expect(describeChord(chord('/', { shift: true }))).toBe('Shift + /');
         expect(describeChord(chord('ArrowLeft'))).toBe('←');
         expect(describeChord(chord('F2'))).toBe('F2');
     });
@@ -102,19 +112,19 @@ describe('resolving a shortcut with overrides', () => {
     });
 
     it('uses the override instead of the default once one is set', () => {
-        const o = { undo: chord('KeyU', { ctrl: true }) };
+        const o = { undo: chord('u', { ctrl: true }) };
         expect(resolveShortcut(by('undo'), o, ctrlZ())).toBe(false);
         expect(resolveShortcut(by('undo'), o, ctrlU())).toBe(true);
     });
 
     it('gives a chord to whoever claimed it', () => {
-        const o = { redo: chord('KeyZ', { ctrl: true }) };
+        const o = { redo: chord('z', { ctrl: true }) };
         expect(resolveShortcut(by('undo'), o, ctrlZ())).toBe(false);
         expect(resolveShortcut(by('redo'), o, ctrlZ())).toBe(true);
     });
 
     it('lets the chord set last win over an earlier override', () => {
-        const o = { redo: chord('KeyU', { ctrl: true }), undo: chord('KeyU', { ctrl: true }) };
+        const o = { redo: chord('u', { ctrl: true }), undo: chord('u', { ctrl: true }) };
         expect(resolveShortcut(by('redo'), o, ctrlU())).toBe(false);
         expect(resolveShortcut(by('undo'), o, ctrlU())).toBe(true);
     });
@@ -122,18 +132,18 @@ describe('resolving a shortcut with overrides', () => {
 
 describe('conflicts', () => {
     it('names the shortcuts a chord takes over', () => {
-        expect(conflictsOf('redo', chord('KeyZ', { ctrl: true }), {})).toEqual(['undo']);
-        expect(conflictsOf('undo', chord('KeyT', { alt: true }), {})).toEqual(['tool.trendline']);
-        expect(conflictsOf('undo', chord('Slash', { shift: true }), {})).toEqual(['help']);
+        expect(conflictsOf('redo', chord('z', { ctrl: true }), {})).toEqual(['undo']);
+        expect(conflictsOf('undo', chord('t', { alt: true }), {})).toEqual(['tool.trendline']);
+        expect(conflictsOf('undo', chord('?', { shift: true }), {})).toEqual(['help']);
         expect(conflictsOf('undo', chord('ArrowLeft', { shift: true }), {})).toEqual(['panLeft']);
         expect(conflictsOf('undo', chord('End'), {})).toEqual(['goToRealtime']);
     });
 
     it("compares against another shortcut's own chord, not its default", () => {
-        const o = { redo: chord('KeyU', { ctrl: true }) };
-        expect(conflictsOf('undo', chord('KeyU', { ctrl: true }), o)).toEqual(['redo']);
+        const o = { redo: chord('u', { ctrl: true }) };
+        expect(conflictsOf('undo', chord('u', { ctrl: true }), o)).toEqual(['redo']);
         // Ctrl+Y là alias mặc định của redo: redo đã đổi phím thì alias cũng đi theo.
-        expect(conflictsOf('undo', chord('KeyY', { ctrl: true }), o)).toEqual([]);
+        expect(conflictsOf('undo', chord('y', { ctrl: true }), o)).toEqual([]);
     });
 });
 
@@ -144,7 +154,7 @@ describe('stored overrides', () => {
             '{',
             'null',
             '[]',
-            JSON.stringify({ version: 2, overrides: { undo: chord('KeyU') } }),
+            JSON.stringify({ version: 2, overrides: { undo: chord('u') } }),
         ]) {
             expect(loadShortcutOverrides(memory(raw))).toEqual({});
         }
@@ -159,7 +169,7 @@ describe('stored overrides', () => {
 
     it('survives a reload, in the order they were set', () => {
         const storage = memory();
-        const o = { redo: chord('KeyU', { ctrl: true }), undo: chord('KeyU', { ctrl: true }) };
+        const o = { redo: chord('u', { ctrl: true }), undo: chord('u', { ctrl: true }) };
         expect(saveShortcutOverrides(o, storage)).toBe(true);
         expect(Object.keys(loadShortcutOverrides(storage))).toEqual(['redo', 'undo']);
         expect(loadShortcutOverrides(storage)).toEqual(o);
@@ -167,8 +177,8 @@ describe('stored overrides', () => {
 
     it('drops unknown ids and chords with no key', () => {
         const raw = `{"version":1,"overrides":{"__proto__":{"key":"KeyA"},"nope":{"key":"KeyA"},
-            "undo":{"ctrl":true},"redo":{"key":""},"copy":null,"paste":{"key":"KeyP","ctrl":1}}}`;
-        expect(loadShortcutOverrides(memory(raw))).toEqual({ paste: chord('KeyP') });
+            "undo":{"ctrl":true},"redo":{"key":""},"copy":null,"paste":{"key":"p","ctrl":1}}}`;
+        expect(loadShortcutOverrides(memory(raw))).toEqual({ paste: chord('p') });
     });
 
     it('says when saving failed', () => {
