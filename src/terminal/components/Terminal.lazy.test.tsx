@@ -1,0 +1,222 @@
+// @vitest-environment happy-dom
+/**
+ * Bảng nạp chậm của `Terminal` với chunk thật (đếm lần nạp module, chunk hỏng rồi thử lại).
+ *
+ * Tách khỏi `Terminal.test` vì các ca này đọc trạng thái cấp module: sổ module của Vitest và
+ * `lazy()` của `ChartCell` nhớ chunk đã tải. Mỗi file test có sổ module riêng; trong file này mỗi ca
+ * chạm một chunk khác nhau (bảng thuộc tính, trình duyệt chỉ báo), nên chạy theo thứ tự nào cũng
+ * được (`--sequence.shuffle`).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
+import type { Drawing } from '@merix/chart';
+import type { CellStatus } from '../chartCell';
+import type { FakeDrawings } from '../drawings/fakeDrawings';
+import { WORKSPACE_KEY } from '../workspace/storage';
+import { Terminal } from './Terminal';
+
+interface FakeCell {
+    symbol: string;
+    status(s: CellStatus): void;
+    drawings: FakeDrawings;
+    host: HTMLElement;
+}
+const cells: FakeCell[] = [];
+
+// Đếm số lần module bảng thuộc tính được nạp: nó phải nằm ngoài lần tải đầu của trang. `fail` giả
+// chunk không tải được; module hỏng không vào cache, nên lần mở sau nạp lại thật.
+const panelLoads = vi.hoisted(() => ({ count: 0, fail: false }));
+vi.mock('./drawing/DrawingProperties', async (importOriginal) => {
+    panelLoads.count++;
+    if (panelLoads.fail) throw new Error('chunk failed');
+    return importOriginal();
+});
+
+// Trình duyệt chỉ báo cũng phải nằm ngoài lần tải đầu.
+const browserLoads = vi.hoisted(() => ({ count: 0 }));
+vi.mock('./indicators/IndicatorBrowser', async (importOriginal) => {
+    browserLoads.count++;
+    return importOriginal();
+});
+
+vi.mock('../chartCell', async () => {
+    const { fakeDrawings } = await import('../drawings/fakeDrawings');
+    return {
+        mountChartCell: (el: HTMLElement, opts: { state: { symbol: string } }) => {
+            const listeners = new Set<(s: CellStatus) => void>();
+            const drawings = fakeDrawings();
+            const cell: FakeCell = {
+                symbol: opts.state.symbol,
+                status: (s) => listeners.forEach((cb) => cb(s)),
+                drawings,
+                host: el,
+            };
+            cells.push(cell);
+            const off = () => () => {};
+            return {
+                chart: {
+                    paneRect: () => ({ x: 0, y: 0, width: 700, height: 400 }),
+                    panes: () => [{ id: 'main', heightRatio: 1 }],
+                    subscribeLayoutChange: () => () => {},
+                    drawings: () => drawings,
+                    setCrosshairStyle() {},
+                    subscribeMeasure: () => () => {},
+                    subscribeContextMenu: () => () => {},
+                },
+                setState: async () => {},
+                destroy() {},
+                readout: () => ({ bar: null, prevClose: null, indicators: [] }),
+                layer: { onHeights: off },
+                onCrosshair: off,
+                onVisibleRange: off,
+                showLinkedCrosshair() {},
+                setVisibleTimeRange() {},
+                barIndexAt: () => -1,
+                onStatus(cb: (s: CellStatus) => void) {
+                    listeners.add(cb);
+                    cb({ kind: 'loading' });
+                    return () => listeners.delete(cb);
+                },
+            };
+        },
+    };
+});
+
+let data: Map<string, string>;
+
+beforeEach(() => {
+    cells.length = 0;
+    // Node 22+ có `localStorage` toàn cục riêng che mất bản của happy-dom: thay bằng kho trong bộ nhớ.
+    data = new Map();
+    vi.stubGlobal('localStorage', {
+        getItem: (k: string) => data.get(k) ?? null,
+        setItem: (k: string, v: string) => void data.set(k, v),
+    });
+    // Máy tính để bàn: không câu media nào khớp.
+    vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener() {},
+        removeEventListener() {},
+    }));
+    // Thanh trên hỏi tên mã: trả rỗng, khỏi gọi mạng thật.
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(JSON.stringify({ items: [] }))),
+    );
+});
+afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    panelLoads.fail = false;
+});
+
+const line = (id: string): Drawing => ({
+    id,
+    kind: 'trendline',
+    anchors: [
+        { time: 1, price: 10 },
+        { time: 2, price: 11 },
+    ],
+    style: {
+        color: '#fff',
+        lineWidth: 1,
+        lineStyle: 'solid',
+        opacity: 1,
+        fill: false,
+        fontSize: 12,
+    },
+    locked: false,
+    visible: true,
+});
+
+/** Nến của ô đầu về `ready`, rồi chờ tài liệu hình vẽ gắn xong (store mở tương tác của engine). */
+async function readyCell() {
+    const cell = cells[0]!;
+    cell.status({
+        kind: 'ready',
+        first: '2026-01-02',
+        last: '2026-12-18',
+        unit: 'VND',
+        symbol: cell.symbol,
+        priceBasis: null,
+    });
+    await vi.waitFor(() => expect(cell.drawings.interactive()).toBe(true));
+}
+
+describe('Terminal lazy panels', () => {
+    // Một ca cho cả chuỗi: ca tách đôi sẽ phụ thuộc thứ tự (ca nạp được để module trong cache).
+    it('the properties panel loads only when opened, and a failed chunk retries', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell();
+        const d = cells[0]!.drawings;
+        d.edit(line('d-1'));
+        await Promise.resolve();
+        expect(panelLoads.count).toBe(0);
+
+        // Chunk hỏng: bảng đóng và báo lỗi.
+        panelLoads.fail = true;
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        // Nhấn đúp lên một hình không phải chữ mở bảng thuộc tính của nó.
+        d.drawingAt = () => 'd-1';
+        fireEvent.dblClick(cells[0]!.host);
+        const notices = document.querySelector<HTMLElement>('.terminal-notices')!;
+        await vi.waitFor(() =>
+            expect(notices.textContent).toContain('Không tải được bảng này, thử lại sau'),
+        );
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(panelLoads.count).toBe(1);
+        expect(logged).toHaveBeenCalled();
+
+        // `propertiesId` đã về null: mở lại thì thử tải lại chunk (vẫn hỏng).
+        fireEvent.dblClick(cells[0]!.host);
+        await vi.waitFor(() => expect(panelLoads.count).toBe(2));
+        await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+        // Mạng trở lại: lần mở sau tải được bảng.
+        panelLoads.fail = false;
+        fireEvent.dblClick(cells[0]!.host);
+        // Lần đầu nạp module thật (biên dịch, chạy): máy bận có thể quá hạn 1 giây mặc định.
+        const dialog = await screen.findByRole('dialog', {}, { timeout: 5000 });
+        expect(dialog.closest('[data-slot="0"]')).not.toBeNull();
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Đỏ' }));
+        expect(d.get('d-1')!.style.color).toBe('#EF4444');
+
+        fireEvent.keyDown(dialog, { key: 'Escape' });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        // Không có chỗ mở nào có tiêu điểm: tiêu điểm về biểu đồ của ô.
+        await Promise.resolve();
+        expect(document.activeElement).toBe(cells[0]!.host);
+        expect(panelLoads.count).toBe(3);
+    });
+
+    it('the browser module is not imported until opened', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell();
+        expect(browserLoads.count).toBe(0);
+        const opener = document.querySelector<HTMLButtonElement>(
+            '.tb-button[aria-haspopup="dialog"]',
+        )!;
+        opener.focus();
+        fireEvent.click(opener);
+        // Lần đầu nạp module thật: máy bận có thể quá hạn 1 giây mặc định.
+        const dialog = await screen.findByRole('dialog', { name: 'Chỉ báo' }, { timeout: 5000 });
+        expect(browserLoads.count).toBe(1);
+
+        // Chọn thì thêm vào ô đang chọn, hộp vẫn mở.
+        const rsi = [...dialog.querySelectorAll<HTMLElement>('[role=option]')].find(
+            (row) => row.querySelector('.search-label')?.textContent === 'RSI',
+        )!;
+        fireEvent.click(rsi);
+        const saved = JSON.parse(data.get(WORKSPACE_KEY)!);
+        expect(
+            saved.slots[saved.activeSlot].indicators.map((i: { defId: string }) => i.defId),
+        ).toContain('rsi');
+        expect(screen.getByRole('dialog', { name: 'Chỉ báo' })).toBe(dialog);
+
+        fireEvent.keyDown(within(dialog).getByRole('combobox'), { key: 'Escape' });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(document.activeElement).toBe(opener);
+    });
+});

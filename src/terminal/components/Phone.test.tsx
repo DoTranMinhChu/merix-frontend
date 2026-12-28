@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import type { ContextMenuEvent, Drawing } from '@merix/chart';
 import type { CellStatus } from '../chartCell';
@@ -14,6 +14,17 @@ import { Terminal } from './Terminal';
 
 const mount = vi.fn();
 const destroyed: string[] = [];
+
+// Chờ chunk của các bảng nạp chậm tải xong trước khi chạy: lần nạp đầu (biên dịch module) lúc máy
+// bận có thể quá hạn 1 giây của `findByRole`. Các ca vẫn đi qua `lazy()` thật của từng bảng.
+beforeAll(async () => {
+    await Promise.all([
+        import('./drawing/DrawingPalette'),
+        import('./drawing/DrawingProperties'),
+        import('./indicators/IndicatorSettings'),
+        import('./indicators/IndicatorBrowser'),
+    ]);
+}, 30_000);
 
 // Bảng công cụ nạp chậm: bật `fail` thì bảng hỏng khi dựng, đi cùng đường lỗi của `LazyPanel` như
 // chunk không tải được. Hỏng lúc dựng chứ không lúc import: module đã nằm trong cache sau ca đầu,

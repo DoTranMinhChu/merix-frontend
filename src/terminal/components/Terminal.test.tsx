@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { createRoot } from 'solid-js';
 import type { Drawing } from '@merix/chart';
@@ -21,21 +21,17 @@ interface FakeCell {
     host: HTMLElement;
 }
 const cells: FakeCell[] = [];
-
-// Đếm số lần module bảng thuộc tính được nạp: nó phải nằm ngoài lần tải đầu của trang.
-const panelLoads = vi.hoisted(() => ({ count: 0, fail: false }));
-vi.mock('./drawing/DrawingProperties', async (importOriginal) => {
-    panelLoads.count++;
-    if (panelLoads.fail) throw new Error('chunk failed');
-    return importOriginal();
-});
-
-// Trình duyệt chỉ báo cũng phải nằm ngoài lần tải đầu.
-const browserLoads = vi.hoisted(() => ({ count: 0 }));
-vi.mock('./indicators/IndicatorBrowser', async (importOriginal) => {
-    browserLoads.count++;
-    return importOriginal();
-});
+// Bảng nạp chậm với chunk thật (đếm lần nạp, chunk hỏng rồi thử lại) ở `Terminal.lazy.test`: các
+// ca đó đọc cache module, ở chung file này thì phụ thuộc thứ tự chạy. Ở đây nạp sẵn các chunk một
+// lần: lần biên dịch đầu lúc máy bận có thể quá hạn 1 giây của `findByRole`.
+beforeAll(async () => {
+    await Promise.all([
+        import('./drawing/DrawingProperties'),
+        import('./drawing/ObjectTree'),
+        import('./indicators/IndicatorSettings'),
+        import('./indicators/IndicatorBrowser'),
+    ]);
+}, 30_000);
 
 const legendRows = vi.hoisted(() => ({ on: false }));
 /** Khung của biểu đồ giả, khung giá đầu tiên; rỗng là chỉ một khung giá 700×400. */
@@ -142,9 +138,6 @@ afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    // Ca hỏng giữa chừng không để cờ lại cho ca sau.
-    panelLoads.fail = false;
-    panelLoads.count = 0;
     legendRows.on = false;
     paneLayout.rects = [];
 });
@@ -384,55 +377,6 @@ describe('Terminal drawing', () => {
         expect(d.all()).toHaveLength(1);
         // Lựa chọn của máy tính vẫn được giữ.
         expect(JSON.parse(data.get(WORKSPACE_KEY)!).tools.cursor).toBe('eraser');
-    });
-
-    // Chạy trước ca nạp được: module đã nạp xong thì import sau không hỏng nữa.
-    it('a properties panel that fails to load closes and says so', async () => {
-        panelLoads.fail = true;
-        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-        render(() => <Terminal symbol="FPT" locale="vi" />);
-        await readyCell(0);
-        const d = cells[0]!.drawings;
-        d.edit(line('d-1'));
-        d.drawingAt = () => 'd-1';
-        fireEvent.dblClick(cells[0]!.host);
-        const notices = document.querySelector<HTMLElement>('.terminal-notices')!;
-        await vi.waitFor(() =>
-            expect(notices.textContent).toContain('Không tải được bảng này, thử lại sau'),
-        );
-        expect(screen.queryByRole('dialog')).toBeNull();
-        expect(panelLoads.count).toBe(1);
-
-        // `propertiesId` đã về null: mở lại thì thử tải lại chunk (vẫn hỏng ở đây, để ca sau còn
-        // thấy module chưa nạp).
-        fireEvent.dblClick(cells[0]!.host);
-        await vi.waitFor(() => expect(panelLoads.count).toBe(2));
-        await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-        expect(logged).toHaveBeenCalled();
-    });
-
-    it('the properties panel is loaded only when it opens', async () => {
-        render(() => <Terminal symbol="FPT" locale="vi" />);
-        await readyCell(0);
-        const d = cells[0]!.drawings;
-        d.edit(line('d-1'));
-        await Promise.resolve();
-        expect(panelLoads.count).toBe(0);
-
-        // Nhấn đúp lên một hình không phải chữ mở bảng thuộc tính của nó.
-        d.drawingAt = () => 'd-1';
-        fireEvent.dblClick(cells[0]!.host);
-        const dialog = await screen.findByRole('dialog');
-        expect(panelLoads.count).toBe(1);
-        expect(dialog.closest('[data-slot="0"]')).not.toBeNull();
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Đỏ' }));
-        expect(d.get('d-1')!.style.color).toBe('#EF4444');
-
-        fireEvent.keyDown(dialog, { key: 'Escape' });
-        expect(screen.queryByRole('dialog')).toBeNull();
-        // Không có chỗ mở nào có tiêu điểm: tiêu điểm về biểu đồ của ô.
-        await Promise.resolve();
-        expect(document.activeElement).toBe(cells[0]!.host);
     });
 
     it('indicator settings and the properties panel never stack', async () => {
@@ -689,32 +633,6 @@ describe('Terminal drawing', () => {
 describe('Terminal indicators', () => {
     const topBarButton = () =>
         document.querySelector<HTMLButtonElement>('.tb-button[aria-haspopup="dialog"]')!;
-
-    it('the browser module is not imported until opened', async () => {
-        render(() => <Terminal symbol="FPT" locale="vi" />);
-        await readyCell(0);
-        expect(browserLoads.count).toBe(0);
-        const opener = topBarButton();
-        opener.focus();
-        fireEvent.click(opener);
-        const dialog = await screen.findByRole('dialog', { name: 'Chỉ báo' });
-        expect(browserLoads.count).toBe(1);
-
-        // Chọn thì thêm vào ô đang chọn, hộp vẫn mở.
-        const rsi = [...dialog.querySelectorAll<HTMLElement>('[role=option]')].find(
-            (row) => row.querySelector('.search-label')?.textContent === 'RSI',
-        )!;
-        fireEvent.click(rsi);
-        const saved = JSON.parse(data.get(WORKSPACE_KEY)!);
-        expect(
-            saved.slots[saved.activeSlot].indicators.map((i: { defId: string }) => i.defId),
-        ).toContain('rsi');
-        expect(screen.getByRole('dialog', { name: 'Chỉ báo' })).toBe(dialog);
-
-        fireEvent.keyDown(within(dialog).getByRole('combobox'), { key: 'Escape' });
-        expect(screen.queryByRole('dialog')).toBeNull();
-        expect(document.activeElement).toBe(opener);
-    });
 
     it('Alt+I opens the browser, not inside the symbol search', async () => {
         render(() => <Terminal symbol="FPT" locale="vi" />);
