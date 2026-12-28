@@ -407,6 +407,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         onTab,
         openBrowser,
         openGoToDate: () => setGoToDateAsks((n) => n + 1),
+        notices,
         browserOpen: browser,
         help,
         setHelp,

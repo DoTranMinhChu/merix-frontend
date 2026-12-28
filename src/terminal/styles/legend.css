@@ -285,7 +285,7 @@
 }
 
 .range-preset:hover:not(:disabled),
-.range-switch:hover {
+.range-switch:hover:not(:disabled) {
     background: var(--color-line);
 }
 
@@ -296,6 +296,12 @@
 
 .range-preset:disabled {
     cursor: progress;
+    opacity: 0.6;
+}
+
+/* Đang so sánh: thang khoá ở phần trăm. */
+.range-switch:disabled {
+    cursor: not-allowed;
     opacity: 0.6;
 }
 

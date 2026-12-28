@@ -293,15 +293,27 @@ describe('ChartGrid sync', () => {
         expect(pressed()).toEqual(['1N']);
     });
 
-    it('the scale buttons while comparing keep percent and change the scale given back later, like the keys', () => {
+    it('while comparing the scale switches are locked to percent, and the earlier scale comes back after', () => {
         const { ws, actions } = grid();
-        actions.addComparison(0, 'VNM');
         const host = document.querySelector<HTMLElement>('[data-slot="0"]')!;
-        fireEvent.click(within(host).getByRole('button', { name: 'Thang logarit' }));
+        const log = () =>
+            within(host).getByRole<HTMLButtonElement>('button', { name: 'Thang logarit' });
+        const percent = () =>
+            within(host).getByRole<HTMLButtonElement>('button', { name: 'Thang phần trăm' });
+        fireEvent.click(log());
+        expect(ws.slots[0]!.scale.mode).toBe('logarithmic');
+        actions.addComparison(0, 'VNM');
         expect(ws.slots[0]!.scale.mode).toBe('percentage');
-        expect(ws.slots[0]!.scaleBeforeCompare).toBe('logarithmic');
-        fireEvent.click(within(host).getByRole('button', { name: 'Thang logarit' }));
-        expect(ws.slots[0]!.scaleBeforeCompare).toBe('linear');
+        const locked = 'Đang so sánh nên thang giá giữ phần trăm';
+        for (const button of [log(), percent()]) {
+            expect(button.disabled).toBe(true);
+            expect(button.title).toBe(locked);
+            expect(button.getAttribute('aria-description')).toBe(locked);
+        }
+        actions.removeComparison(0, 'VNM');
+        expect(ws.slots[0]!.scale.mode).toBe('logarithmic');
+        expect(log().disabled).toBe(false);
+        expect(log().title).toBe('Thang logarit');
     });
 
     it('the latest-bar button shows away from the newest bar and hands focus back to the chart', () => {

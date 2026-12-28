@@ -87,6 +87,7 @@ export const en: Record<TerminalKey, string> = {
     'scale.percent': 'Percentage scale',
     'scale.log': 'Logarithmic scale',
     'scale.auto': 'Auto-fit the price scale',
+    'scale.lockedByCompare': 'Comparing, so the scale stays in percent',
 
     'legend.closeOnly': 'Close only',
     'legend.rawClose': 'Raw close',

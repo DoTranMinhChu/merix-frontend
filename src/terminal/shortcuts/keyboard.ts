@@ -6,9 +6,10 @@ import { onCleanup, type Accessor } from 'solid-js';
 import type { ChartCell } from '../chartCell';
 import type { PopoverApi } from '../components/TopBar';
 import type { DrawingCommand, DrawingStore } from '../state/drawing';
+import type { NoticeStore } from '../state/notices';
 import type { WorkspaceActions } from '../state/workspace';
 import { isDrawerMode, type LayoutMode } from '../workspace/layout-mode';
-import { toggleScaleMode, type TerminalWorkspace } from '../workspace/storage';
+import { scaleLocked, toggleScaleMode, type TerminalWorkspace } from '../workspace/storage';
 import { resolveShortcut, type ShortcutOverrides } from './overrides';
 import { inField, shortcutFor, type ShortcutId } from './registry';
 
@@ -24,6 +25,7 @@ export interface KeyboardDeps {
     openBrowser(opener: HTMLElement | null): void;
     /** Mở hộp "Tới ngày" của ô đang chọn. */
     openGoToDate(): void;
+    notices: Pick<NoticeStore, 'push'>;
     browserOpen: Accessor<boolean>;
     help: Accessor<boolean>;
     setHelp(open: boolean): void;
@@ -46,8 +48,11 @@ export function bindKeyboard(deps: KeyboardDeps): ReadonlySet<ShortcutId> {
     const cell = () => deps.cells.get(ws.activeSlot);
     const chart = () => cell()?.chart;
     const draw = (command: DrawingCommand) => () => deps.drawing.actions.run(command);
-    const setScaleMode = (next: 'logarithmic' | 'percentage') => () =>
-        actions.setSlot(ws.activeSlot, toggleScaleMode(ws.slots[ws.activeSlot]!, next));
+    const setScaleMode = (next: 'logarithmic' | 'percentage') => () => {
+        const slot = ws.slots[ws.activeSlot]!;
+        if (scaleLocked(slot)) deps.notices.push('scale.lockedByCompare');
+        else actions.setSlot(ws.activeSlot, toggleScaleMode(slot, next));
+    };
     /** Home/End chỉ của biểu đồ khi tiêu điểm ở trang trống hay ô (không ở menu, hộp, danh sách). */
     const onChart = (target: EventTarget | null) => {
         const el = target as Element;

@@ -93,6 +93,7 @@ export const vi = {
     'scale.percent': 'Thang phần trăm',
     'scale.log': 'Thang logarit',
     'scale.auto': 'Tự khớp thang giá',
+    'scale.lockedByCompare': 'Đang so sánh nên thang giá giữ phần trăm',
 
     'legend.closeOnly': 'Chỉ giá đóng cửa',
     'legend.rawClose': 'Đóng cửa gốc',

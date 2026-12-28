@@ -49,6 +49,7 @@ import type { NoticeStore } from '../state/notices';
 import type { WorkspaceActions } from '../state/workspace';
 import type { ChartLink } from '../workspace/link';
 import {
+    scaleLocked,
     toggleScaleMode,
     type ChartSettings,
     type ChartSlot,
@@ -375,9 +376,10 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         // `from` cũ hơn nến đã có; sau đó mới đặt đúng khoảng của liên kết và phát nó một lần.
         const show = (range: { from: number; to: number }) => {
             const symbol = props.slot.symbol;
+            const clicks = rangeClicks;
             void c.goTo(range.from, range).then(() => {
-                // Ô đã gỡ hay đã đổi mã (hoàn tác) trong lúc chờ thì thôi.
-                if (gone || props.slot.symbol !== symbol) return;
+                // Ô đã gỡ, đã đổi mã (hoàn tác) hay mốc được bấm trong lúc chờ thì thôi.
+                if (gone || props.slot.symbol !== symbol || rangeClicks !== clicks) return;
                 setOffPreset(true);
             });
         };
@@ -805,6 +807,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 locale={props.locale}
                 onRange={onRange}
                 scaleMode={props.slot.scale.mode}
+                scaleLocked={scaleLocked(props.slot)}
                 autoScaled={view().autoScaled}
                 onScaleMode={(mode) =>
                     props.actions.setSlot(props.index, toggleScaleMode(props.slot, mode))

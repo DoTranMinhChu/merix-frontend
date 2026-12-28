@@ -43,6 +43,8 @@ beforeAll(async () => {
 }, 30_000);
 
 const legendRows = vi.hoisted(() => ({ on: false }));
+/** `goTo` của ô giả chờ lời hứa này khi có. */
+const goToGate = vi.hoisted(() => ({ wait: null as Promise<void> | null }));
 /** Khung của biểu đồ giả, khung giá đầu tiên; rỗng là chỉ một khung giá 700×400. */
 const paneLayout = vi.hoisted(() => ({
     rects: [] as [string, { x: number; y: number; width: number; height: number }][],
@@ -61,7 +63,10 @@ vi.mock('../chartCell', async () => {
                 symbol: opts.state.symbol,
                 setState: vi.fn(async () => {}),
                 setVisibleTimeRange: vi.fn(),
-                goTo: vi.fn(async () => ({ reached: true, earliest: 0 })),
+                goTo: vi.fn(async () => {
+                    await goToGate.wait;
+                    return { reached: true, earliest: 0 };
+                }),
                 resetView: vi.fn(),
                 toLatest: vi.fn(),
                 toStart: vi.fn(async () => {}),
@@ -140,6 +145,7 @@ let data: Map<string, string>;
 
 beforeEach(() => {
     cells.length = 0;
+    goToGate.wait = null;
     // Node 22+ có `localStorage` toàn cục riêng che mất bản của happy-dom: thay bằng kho trong bộ nhớ.
     data = new Map();
     vi.stubGlobal('localStorage', {
@@ -1000,7 +1006,7 @@ describe('Terminal shortcuts', () => {
         expect(await screen.findByRole('dialog', { name: 'Tới ngày' })).toBeTruthy();
     });
 
-    it('Alt+L and Alt+P while comparing keep percent and change the scale given back later', () => {
+    it('Alt+L and Alt+P while comparing change nothing and say the scale stays in percent', async () => {
         data.set(
             WORKSPACE_KEY,
             JSON.stringify({
@@ -1011,7 +1017,7 @@ describe('Terminal shortcuts', () => {
                               ...s,
                               compare: [{ symbol: 'VNM' }],
                               scale: { ...s.scale, mode: 'percentage' },
-                              scaleBeforeCompare: 'linear',
+                              scaleBeforeCompare: 'logarithmic',
                           }
                         : s,
                 ),
@@ -1024,15 +1030,14 @@ describe('Terminal shortcuts', () => {
                 code: `Key${letter.toUpperCase()}`,
                 altKey: true,
             });
-        const slot = () => JSON.parse(data.get(WORKSPACE_KEY)!).slots[0];
+        const before = data.get(WORKSPACE_KEY);
         altKey('l');
-        expect(slot().scale.mode).toBe('percentage');
-        expect(slot().scaleBeforeCompare).toBe('logarithmic');
-        altKey('l');
-        expect(slot().scaleBeforeCompare).toBe('linear');
         altKey('p');
-        expect(slot().scale.mode).toBe('percentage');
-        expect(slot().scaleBeforeCompare).toBe('percentage');
+        expect(data.get(WORKSPACE_KEY)).toBe(before);
+        const notices = document.querySelector<HTMLElement>('.terminal-notices')!;
+        expect(
+            await within(notices).findAllByText('Đang so sánh nên thang giá giữ phần trăm'),
+        ).not.toHaveLength(0);
     });
 });
 
@@ -1306,6 +1311,20 @@ describe('Terminal view link', () => {
             expect(cells[0]!.goTo).toHaveBeenCalledExactlyOnceWith(5, { from: 5, to: 9 }),
         );
         expect(cells[0]!.setVisibleTimeRange).not.toHaveBeenCalled();
+    });
+
+    it('a range clicked while the shared link still goes stays highlighted', async () => {
+        let arrive!: () => void;
+        goToGate.wait = new Promise((resolve) => (arrive = resolve));
+        open(encodeView(DEFAULT_WORKSPACE, { from: 5, to: 9 }).link);
+        await vi.waitFor(() => expect(cells[0]!.goTo).toHaveBeenCalledTimes(1));
+        const slot = slots()[0]!;
+        fireEvent.click(within(slot).getByText('1N'));
+        arrive();
+        await cells[0]!.goTo.mock.results[0]!.value;
+        await Promise.resolve();
+        const pressed = slot.querySelector('.range-preset[aria-pressed="true"]');
+        expect(pressed?.textContent).toBe('1N');
     });
 
     it('copies a link to the active chart', async () => {

@@ -415,6 +415,8 @@ export function mountChartCell(
     const rangeListeners = new Set<(range: { from: number; to: number }) => void>();
     /** Số lượt "tới ngày" đang chạy: engine dời khung nhiều lần, chỉ khung cuối được phát. */
     let going = 0;
+    /** Số lần bấm mốc (`setState({ range })`): mốc bấm trong lúc "tới ngày" thắng khoảng của nó. */
+    let presets = 0;
     /** Phát khung đang thấy theo thời gian nến: mép trái làm tròn lên, mép phải làm tròn xuống. */
     const publishView = () => {
         // Phát mỗi khung hình khi kéo: đọc hai nến mép, không chép cả mảng.
@@ -487,6 +489,7 @@ export function mountChartCell(
                 loading = load(newSymbol);
                 return loading;
             }
+            if (patch.range !== undefined) presets++;
             await loading;
             // Mốc là một thao tác: kéo hay phóng xong, bấm lại mốc đang chọn vẫn đặt lại khung.
             if (patch.range !== undefined) await frame();
@@ -563,6 +566,7 @@ export function mountChartCell(
             showEvents();
         },
         async goTo(time, range) {
+            const clicked = presets;
             await loading;
             const mine = ticket;
             // Cùng chốt với mốc: nạp lại giữa chừng thì đặt lại theo mốc, không giữ khung dở dang.
@@ -570,8 +574,9 @@ export function mountChartCell(
             going++;
             try {
                 const result = await chart.goToTime(time);
-                // Đổi mã hay khung trong lúc đi thì khoảng ấy không còn là của nến đang nạp.
-                if (range && mine === ticket) showTimeRange(range);
+                // Đổi mã hay khung trong lúc đi thì khoảng ấy không còn là của nến đang nạp; mốc
+                // được bấm trong lúc đi thì mốc thắng.
+                if (range && mine === ticket && clicked === presets) showTimeRange(range);
                 return result;
             } finally {
                 framing--;

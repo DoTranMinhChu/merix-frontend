@@ -749,6 +749,26 @@ describe('mountChartCell', () => {
         cell.destroy();
     });
 
+    it('a range clicked while goTo with a range pages history wins over that range', async () => {
+        data.FPT = sessions('2015-01-01', '2026-12-18', 100_500).slice(-3000);
+        const cell = mount();
+        await cell.setState({});
+        const ranges: { from: number; to: number }[] = [];
+        cell.onVisibleRange((r) => ranges.push(r));
+        held = new Set(['FPT']);
+        const shared = { from: sessionTime('2016-06-01'), to: sessionTime('2016-08-31') };
+        const going = cell.goTo(shared.from, shared);
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+        const clicked = cell.setState({ range: '1M' });
+        held = new Set();
+        gates[0]!.release();
+        await Promise.all([going, clicked]);
+        const last = cell.chart.bars().at(-1)!.time;
+        expect(cell.visibleTimeRange()!.to).toBe(last);
+        expect(ranges).not.toContainEqual(shared);
+        cell.destroy();
+    });
+
     it('a range clicked while goTo pages history wins, and its view is the one published', async () => {
         data.FPT = sessions('2015-01-01', '2026-12-18', 100_500).slice(-3000);
         const cell = mount();
@@ -818,6 +838,8 @@ describe('mountChartCell', () => {
         await cell.setState({});
         expect(cell.chart.bars()).toHaveLength(700);
         expect(cell.chart.isAtRealtime()).toBe(true);
+        // Khung mặc định (khoảng nến chuẩn ở nến mới nhất), không phải mốc ALL phủ cả 700 nến.
+        expect(cell.chart.timeScale().visibleLogicalRange().from).toBeGreaterThan(0);
         expect(ranges).toEqual([cell.visibleTimeRange()]);
         cell.destroy();
     });

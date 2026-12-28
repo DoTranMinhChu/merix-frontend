@@ -22,6 +22,8 @@ export interface RangeBarProps {
     autoScaled: boolean;
     /** Bật tắt thang của nút (`toggleScaleMode`): bấm lại nút đang sáng thì về tuyến tính. */
     onScaleMode(mode: 'logarithmic' | 'percentage'): void;
+    /** Ô đang so sánh: thang khoá ở phần trăm, hai công tắc tắt. */
+    scaleLocked?: boolean;
     onAutoScale(): void;
     onGoToDate(): void;
 }
@@ -38,7 +40,7 @@ export function RangeBar(props: RangeBarProps): JSX.Element {
         setBusy(true);
         void done.then(() => setBusy(false));
     };
-    // Hai công tắc thang, cùng quy tắc với Alt+L và Alt+P (`toggleScaleMode`).
+    // Hai công tắc thang, cùng quy tắc với Alt+L và Alt+P (`toggleScaleMode`); khoá khi so sánh.
     const switches = [
         { mode: 'percentage', label: tt('scale.percent'), text: '%' },
         { mode: 'logarithmic', label: tt('scale.log'), text: 'log' },
@@ -86,8 +88,12 @@ export function RangeBar(props: RangeBarProps): JSX.Element {
                             class="range-switch"
                             classList={{ on: props.scaleMode === each.mode }}
                             aria-pressed={props.scaleMode === each.mode}
-                            title={each.label}
+                            title={props.scaleLocked ? tt('scale.lockedByCompare') : each.label}
                             aria-label={each.label}
+                            aria-description={
+                                props.scaleLocked ? tt('scale.lockedByCompare') : undefined
+                            }
+                            disabled={props.scaleLocked}
                             onClick={() => props.onScaleMode(each.mode)}
                         >
                             {each.text}
