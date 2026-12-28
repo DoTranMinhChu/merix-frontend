@@ -36,6 +36,7 @@ import {
     writeWorkspace,
     type ChartSettings,
     type ChartSlot,
+    type CompareEntry,
     type LayoutId,
     type SidebarState,
     type SyncAxis,
@@ -43,6 +44,7 @@ import {
     type ToolState,
     type UiScale,
 } from '../workspace/storage';
+import type { NoticeStore } from './notices';
 
 export interface WorkspaceActions {
     setLayout(layout: LayoutId): void;
@@ -266,4 +268,31 @@ export function createWorkspaceStore(opts: {
         replaceWorkspace: (next) => commit(detach(next)),
     };
     return { ws, actions };
+}
+
+/** Gỡ mã so sánh kèm "Đã bỏ so sánh {symbol}" có nút hoàn tác; dùng chung cho chú giải và cây đối tượng. */
+export function removeComparisonWithUndo(
+    actions: Pick<
+        WorkspaceActions,
+        'addComparison' | 'removeComparison' | 'toggleComparisonHidden'
+    >,
+    notices: Pick<NoticeStore, 'push'> | undefined,
+    index: number,
+    entry: CompareEntry,
+): void {
+    // Đọc trước khi gỡ: store sửa mục tại chỗ.
+    const { symbol, hidden } = entry;
+    actions.removeComparison(index, symbol);
+    notices?.push(
+        'compare.removed',
+        { symbol },
+        {
+            labelKey: 'toast.undo',
+            // shortcut: hoàn tác thêm lại ở cuối danh sách, không về chỗ cũ; nâng cấp khi cần giữ thứ tự.
+            run: () => {
+                if (actions.addComparison(index, symbol) && hidden)
+                    actions.toggleComparisonHidden(index, symbol);
+            },
+        },
+    );
 }

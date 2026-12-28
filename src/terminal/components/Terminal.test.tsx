@@ -115,8 +115,10 @@ vi.mock('../chartCell', async () => {
                                   error: false,
                               }))
                             : [],
+                        compare: [],
                     },
                 layer: { onHeights: off },
+                onCompareStatus: off,
                 onCrosshair: off,
                 onVisibleRange: off,
                 onView: off,

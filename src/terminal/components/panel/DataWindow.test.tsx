@@ -5,7 +5,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@solidjs/testing-library';
 import type { IndicatorInstance } from '../../indicators/instance';
-import { DataWindow, type DataReadout, type DataWindowProps } from './DataWindow';
+import type { CellReadout } from '../../chartCell';
+import { DataWindow, type DataWindowProps } from './DataWindow';
 
 const RAW = { open: 88.1, high: 89.4, low: 87.6, close: 89 };
 const BAR = {
@@ -30,11 +31,12 @@ const reading = (id: string, ...values: (number | null)[]) => ({
     hidden: false,
     error: false,
 });
-const READOUT: DataReadout = {
+const READOUT: CellReadout = {
     bar: BAR,
     real: BAR,
     prevClose: 88.4,
     indicators: [reading('a', 87.42), reading('b', 0.31, 0.18, 0.13)],
+    compare: [],
 };
 
 const show = (patch: Partial<DataWindowProps> = {}) =>

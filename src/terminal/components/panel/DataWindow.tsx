@@ -18,19 +18,8 @@ import { lineNames } from '../../indicators/lines';
 import type { ChartDataType } from '../../workspace/storage';
 import { formatTimeframe } from '../IntervalEntry';
 
-export interface CompareReading {
-    readonly symbol: string;
-    readonly color: string;
-    readonly close: number | null;
-    readonly percent: number | null;
-    readonly hidden: boolean;
-    readonly error: boolean;
-}
-export interface DataReadout extends CellReadout {
-    compare?: readonly CompareReading[];
-}
 export interface DataWindowProps {
-    readonly readout: DataReadout | null;
+    readonly readout: CellReadout | null;
     readonly symbol: string;
     readonly timeframe: ChartTimeframe;
     readonly unit: 'VND' | 'POINT' | null;
@@ -66,7 +55,7 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
         </div>
     );
     // Mọi dòng của một lượt đọc; dựng lại cả khối mỗi lượt (nhiều nhất một lần mỗi khung hình).
-    const rows = (readout: DataReadout, b: MerixBar) => {
+    const rows = (readout: CellReadout, b: MerixBar) => {
         const points = readout.prevClose ? b.close - readout.prevClose : null;
         const rawDiffers = OHLC.some((key) => {
             const raw = b.raw[key];
@@ -127,7 +116,7 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
                         ),
                     )}
                 {readout.compare
-                    ?.filter((each) => !each.hidden)
+                    .filter((each) => !each.hidden)
                     .map((each) =>
                         row(
                             each.symbol,

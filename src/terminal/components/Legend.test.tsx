@@ -60,7 +60,14 @@ type Options = Partial<Omit<LegendProps, 'readout'>> & { paneRect?: Rect };
 function show(readout: Partial<CellReadout>, options: Options = {}) {
     const { paneRect = PANE, ...rest } = options;
     const props: LegendProps = {
-        readout: { bar: bar(), real: null, prevClose: 46.5, indicators: [], ...readout },
+        readout: {
+            bar: bar(),
+            real: null,
+            prevClose: 46.5,
+            indicators: [],
+            compare: [],
+            ...readout,
+        },
         indicators: [],
         symbol: 'FPT',
         timeframe: '1D',
@@ -218,6 +225,7 @@ describe('Legend', () => {
             real: null,
             prevClose: 46.5,
             indicators: indicators(46.9),
+            compare: [],
         });
         render(() => (
             <Legend
@@ -240,7 +248,13 @@ describe('Legend', () => {
         button.focus();
         const eye = document.querySelector('.legend-eye path');
         // Con trỏ di: mỗi khung hình một bản đọc mới, đối tượng mới.
-        setReadout({ bar: bar(), real: null, prevClose: 46.5, indicators: indicators(47.3) });
+        setReadout({
+            bar: bar(),
+            real: null,
+            prevClose: 46.5,
+            indicators: indicators(47.3),
+            compare: [],
+        });
         expect(document.activeElement).toBe(button);
         // Hình con mắt không đổi thì không dựng lại SVG (mỗi lần rê chuột, mỗi dòng).
         expect(document.querySelector('.legend-eye path')).toBe(eye);
@@ -256,6 +270,7 @@ describe('Legend', () => {
             real: null,
             prevClose: 46.5,
             indicators: [],
+            compare: [],
         });
         render(() => (
             <Legend
@@ -279,7 +294,13 @@ describe('Legend', () => {
         expect(before.length).toBeGreaterThanOrEqual(4);
         expect(before[0]!.className).toContain('up');
         const raw = { open: 48.2, high: 48.5, low: 47.6, close: 47.9 };
-        setReadout({ bar: { ...bar(), ...raw, raw }, real: null, prevClose: 46.5, indicators: [] });
+        setReadout({
+            bar: { ...bar(), ...raw, raw },
+            real: null,
+            prevClose: 46.5,
+            indicators: [],
+            compare: [],
+        });
         const after = values();
         expect(after).toHaveLength(before.length);
         after.forEach((node, i) => expect(node).toBe(before[i]));
@@ -339,6 +360,7 @@ describe('Legend', () => {
                           paneId: inst.defId === 'rsi' ? 'pane:rsi:a' : 'main',
                       }),
             ),
+            compare: [],
         });
         render(() => (
             <div class="chart-overlay">
@@ -416,6 +438,7 @@ describe('Legend', () => {
                     indicators: hidden.map((inst) =>
                         reading(inst.id, 0, '', { hidden: true, values: [] }),
                     ),
+                    compare: [],
                 }}
                 symbol="FPT"
                 timeframe="1D"
@@ -448,6 +471,7 @@ describe('Legend', () => {
                     paneId: inst.pane === 'main' ? 'main' : `pane:${inst.id}`,
                 }),
             ),
+            compare: [],
         });
         render(() => (
             <div class="chart-overlay">
@@ -641,5 +665,41 @@ describe('Legend', () => {
         expect(document.querySelector('.legend-row')!.textContent).toContain(
             terminalT('vi')('legend.failed'),
         );
+    });
+
+    it('a comparison row has its eye and ×, and × removes it', () => {
+        const onCompareToggle = vi.fn();
+        const onCompareRemove = vi.fn();
+        const hpg = {
+            symbol: 'HPG',
+            color: '#FF9800',
+            close: 20.5,
+            percent: 1.25,
+            hidden: false,
+            error: false,
+        };
+        show(
+            { compare: [hpg, { ...hpg, symbol: 'NOPE', close: null, percent: null, error: true }] },
+            { onCompareToggle, onCompareRemove },
+        );
+        const rows = [...document.querySelectorAll<HTMLElement>('.compare-row')];
+        expect(rows.map((row) => row.dataset.symbol)).toEqual(['HPG', 'NOPE']);
+        expect(rows[0]!.textContent).toContain('20,5');
+        expect(rows[0]!.textContent).toContain('+1,25%');
+        expect(rows[0]!.querySelector<HTMLElement>('.legend-swatch')!.style.background).toBe(
+            '#FF9800',
+        );
+        expect(rows[1]!.textContent).toContain('Không tải được NOPE');
+        fireEvent.click(screen.getByRole('button', { name: 'Ẩn HPG' }));
+        expect(onCompareToggle).toHaveBeenCalledWith('HPG');
+        fireEvent.click(screen.getByRole('button', { name: 'Bỏ so sánh HPG' }));
+        expect(onCompareRemove).toHaveBeenCalledWith('HPG');
+        cleanup();
+        // Dòng ẩn vẫn còn, không có số, nút mắt nói "Hiện".
+        show({ compare: [{ ...hpg, hidden: true }] }, { onCompareToggle, onCompareRemove });
+        const hidden = document.querySelector<HTMLElement>('.compare-row')!;
+        expect(hidden.classList.contains('is-hidden')).toBe(true);
+        expect(hidden.textContent).not.toContain('20,5');
+        expect(screen.getByRole('button', { name: 'Hiện HPG' })).toBeTruthy();
     });
 });

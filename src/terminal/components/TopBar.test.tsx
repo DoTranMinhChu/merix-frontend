@@ -159,6 +159,36 @@ describe('TopBar', () => {
         chart.remove();
     });
 
+    it('compare opens the search in compare mode; a pick adds, a refusal is said', () => {
+        const actions = setup({
+            slots: [
+                { ...DEFAULT_WORKSPACE.slots[0]!, symbol: 'FPT', compare: [{ symbol: 'VCB' }] },
+            ],
+        });
+        actions.addComparison = vi.fn(() => false);
+        const pick = (symbol: string) => {
+            const box = screen.getByRole('combobox', { name: 'Chọn mã để so sánh' });
+            fireEvent.input(box, { target: { value: symbol } });
+            fireEvent.keyDown(box, { key: 'Enter' });
+        };
+        fireEvent.click(screen.getByRole('button', { name: 'So sánh với mã khác' }));
+        // Mã của ô hay mã đã so sánh: không thêm, hộp vẫn mở và nói lý do.
+        for (const symbol of ['FPT', 'VCB']) {
+            pick(symbol);
+            expect(screen.getByRole('status').textContent).toBe('Mã này đã có trên biểu đồ');
+        }
+        expect(actions.addComparison).not.toHaveBeenCalled();
+        // Đã đủ 5 mã: store từ chối.
+        pick('HPG');
+        expect(actions.addComparison).toHaveBeenCalledWith(0, 'HPG');
+        expect(screen.getByRole('status').textContent).toBe('Chỉ so sánh tối đa 5 mã');
+        actions.addComparison = vi.fn(() => true);
+        pick('HPG');
+        expect(actions.addComparison).toHaveBeenCalledWith(0, 'HPG');
+        expect(actions.setSymbol).not.toHaveBeenCalled();
+        expect(screen.queryByRole('combobox')).toBeNull();
+    });
+
     it('choosing a plain interval from the custom button keeps the focus on the bar', () => {
         const [ws, setWs] = createSignal<TerminalWorkspace>({
             ...DEFAULT_WORKSPACE,

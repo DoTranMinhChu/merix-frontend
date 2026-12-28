@@ -3,6 +3,7 @@
  * engine `@merix/chart`, nến tải lùi từng trang từ lịch sử ngày dùng chung (`merixBars.ts`), chỉ
  * báo (lớp `indicators/layer.ts`), dấu sự kiện doanh nghiệp, và trạng thái tải để bên ngoài hiện
  * thành chữ. Kiểu biến đổi (Heikin Ashi, Renko…) nạp sẵn lịch sử rồi vẽ nến biến đổi trên nến thật.
+ * Mã so sánh vẽ bằng lớp nạp chậm `data/compare.ts` (chỉ terminal truyền bộ nạp).
  */
 import { createChart, type IChart, type NavigationResult } from '@merix/chart';
 import { baseTimeframe, sessionTime } from '@merix/market';
@@ -29,6 +30,7 @@ import {
     type IndicatorReading,
 } from './indicators/layer';
 import type { ChartSettings, ChartSlot, SlotScale } from './workspace/storage';
+import type { CompareLayer, CompareStatus } from './data/compare';
 
 type ViewKey = 'chartType' | 'chartTypeParams' | 'realPrices' | 'scale' | 'compare';
 export type CellState = Pick<
@@ -63,6 +65,18 @@ export interface CellReadout {
     prevClose: number | null;
     /** Theo thứ tự danh sách chỉ báo của ô. */
     indicators: readonly IndicatorReading[];
+    /** Mỗi mã so sánh được vẽ (trừ mục trùng mã của ô), theo thứ tự danh sách. */
+    compare: readonly CompareReading[];
+}
+export interface CompareReading {
+    readonly symbol: string;
+    readonly color: string;
+    /** Giá đóng cửa của chính mã so sánh ở nến đang đọc; null trước phiên đầu của nó hay khi lỗi. */
+    readonly close: number | null;
+    /** Phần trăm so với lúc bắt đầu khung nhìn. */
+    readonly percent: number | null;
+    readonly hidden: boolean;
+    readonly error: boolean;
 }
 export interface ChartCell {
     readonly chart: IChart;
@@ -75,6 +89,11 @@ export interface ChartCell {
     /** Chỉ số nến cuối có `time <= time`; -1 khi không có. Không chép mảng nến (đường nóng). */
     barIndexAt(time: number): number;
     onStatus(cb: (s: CellStatus) => void): () => void;
+    /**
+     * Gọi ngay rồi mỗi lần đổi: trạng thái tải của từng mã so sánh. Cũng gọi sau mỗi lần vẽ lại đường
+     * (tối đa một lần mỗi khung hình), vì phần trăm trong `readout` tính từ đầu khung nhìn.
+     */
+    onCompareStatus(cb: (s: ReadonlyMap<string, CompareStatus>) => void): () => void;
     onCrosshair(cb: (time: number | null, index: number | null) => void): () => void;
     onVisibleRange(cb: (range: { from: number; to: number }) => void): () => void;
     /** Thời gian hai nến mép đang hiện; `null` khi chưa có nến. */
@@ -156,6 +175,8 @@ export function mountChartCell(
          * biến đổi. Không có thì ô luôn vẽ nến thường.
          */
         chartTypes?: () => Promise<typeof import('./data/chartTypes')>;
+        /** Nạp `data/compare.ts` khi ô có mã so sánh, cùng lý do như `chartTypes`. */
+        compare?: () => Promise<typeof import('./data/compare')>;
     },
 ): ChartCell {
     const t = useTranslations(opts.locale);
@@ -299,6 +320,34 @@ export function mountChartCell(
     el.addEventListener('wheel', retry, { signal: listening.signal, passive: true });
     layer.set(state.indicators);
     loadEvents();
+
+    // So sánh mã: lớp nạp chậm lần đầu ô có mã so sánh; trang mã không truyền bộ nạp.
+    let compare: CompareLayer | null = null;
+    let compareLoading = false;
+    let compareStatus: ReadonlyMap<string, CompareStatus> = new Map();
+    const compareListeners = new Set<(s: ReadonlyMap<string, CompareStatus>) => void>();
+    const syncCompare = () => {
+        const list = state.compare ?? [];
+        if (compare) return compare.set(list, state.symbol, state.timeframe);
+        if (list.length === 0 || !opts.compare || compareLoading) return;
+        compareLoading = true;
+        opts.compare().then(
+            (mod) => {
+                if (dead) return;
+                compare = mod.createCompareLayer(chart, (s) => {
+                    compareStatus = s;
+                    for (const cb of compareListeners) cb(s);
+                });
+                syncCompare();
+            },
+            // Chunk không tải được: lần đổi danh sách sau thử lại.
+            (error: unknown) => {
+                compareLoading = false;
+                console.warn('Compare chunk:', error);
+            },
+        );
+    };
+    syncCompare();
 
     let ticket = 0;
     let controller: AbortController | null = null;
@@ -548,6 +597,7 @@ export function mountChartCell(
             if (patch.indicators) layer.set(state.indicators);
             if (patch.scale) applyScale();
             const newSymbol = state.symbol !== before.symbol;
+            if (patch.compare || newSymbol || state.timeframe !== before.timeframe) syncCompare();
             if (newSymbol) loadEvents();
             if (settings && (newSymbol || state.timeframe !== before.timeframe)) showWatermark();
             if (newSymbol || state.timeframe !== before.timeframe) {
@@ -570,16 +620,19 @@ export function mountChartCell(
         readout(index) {
             // Gọi mỗi lần rê chuột: đọc từng nến (`barAt`), không chép cả mảng như `bars()`.
             const count = chart.barCount();
-            if (count === 0) return { bar: null, real: null, prevClose: null, indicators: [] };
+            if (count === 0)
+                return { bar: null, real: null, prevClose: null, indicators: [], compare: [] };
             const i =
                 index === null ? count - 1 : Math.min(Math.max(Math.round(index), 0), count - 1);
             const bar = asMerix(chart.barAt(i)!);
+            const rows = compare?.readout(i) ?? [];
             if (real === null)
                 return {
                     bar,
                     real: bar,
                     prevClose: chart.barAt(i - 1)?.close ?? null,
                     indicators: layer.valuesAt(i),
+                    compare: rows,
                 };
             // Nến thật cuối có `time <=` nến vẽ; nến vẽ mới nhất là nến thật cuối (Chg của BI).
             const source = real;
@@ -592,12 +645,18 @@ export function mountChartCell(
                 real: source[at] ?? null,
                 prevClose: source[at - 1]?.close ?? null,
                 indicators: layer.valuesAt(i),
+                compare: rows,
             };
         },
         onStatus(cb) {
             statusListeners.add(cb);
             cb(status);
             return () => void statusListeners.delete(cb);
+        },
+        onCompareStatus(cb) {
+            compareListeners.add(cb);
+            cb(compareStatus);
+            return () => void compareListeners.delete(cb);
         },
         onCrosshair(cb) {
             return chart.subscribeCrosshairMove((p) => cb(p?.time ?? null, p?.index ?? null));
@@ -695,6 +754,8 @@ export function mountChartCell(
             controller?.abort();
             statusListeners.clear();
             rangeListeners.clear();
+            compareListeners.clear();
+            compare?.dispose();
             offView();
             offData();
             offHistory();

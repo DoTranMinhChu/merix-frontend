@@ -56,7 +56,7 @@ export interface CommandContext {
     onShare?(): void;
     onReplay?(): void;
     onChartType?(type: ChartDataType): void;
-    /** Chưa sinh dòng: task 5 thêm dòng cùng nhãn i18n của mình khi truyền vào. */
+    /** Mở ô tìm mã ở chế độ so sánh cho ô đang chọn. */
     onCompare?(): void;
 }
 
@@ -137,6 +137,15 @@ export function buildCommands(context: CommandContext): readonly Command[] {
     };
     optional('screenshot', 'toolbar.screenshot', context.onScreenshot);
     optional('share', 'toolbar.shareLink', context.onShare);
+    const { onCompare } = context;
+    if (onCompare)
+        add(
+            'command',
+            'compare',
+            tt('compare.title'),
+            every('compare.title', 'compare.add'),
+            onCompare,
+        );
     // Đã nối bằng phím thì dòng phím tắt ở trên đã có.
     if (!actions.replay) optional('replay', 'shortcuts.replay', context.onReplay);
 

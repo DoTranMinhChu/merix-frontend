@@ -525,6 +525,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                             addIndicator: addFromDrawer,
                             screenshot: chartActions.screenshot,
                             share,
+                            compare: () => popovers?.openCompare(),
                         }}
                         onClose={() => setCommandsOpen(false)}
                     />

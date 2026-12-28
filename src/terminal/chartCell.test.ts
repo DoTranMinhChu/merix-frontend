@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Drawing, IChart } from '@merix/chart';
+import type { Drawing, IChart, ILineSeries } from '@merix/chart';
 import { sessionTime } from '@merix/market';
 import type { ChartBarDto, ChartEventDto } from '@core/api/types';
 import { errorMessage, useTranslations } from '@core/i18n';
@@ -42,6 +42,14 @@ vi.mock('@merix/chart', async (importOriginal) => {
             });
             vi.spyOn(chart, 'setEvents');
             vi.spyOn(chart, 'setDataSource');
+            // Đường so sánh: đếm `setPoints` và `remove` của từng đường.
+            const addLine = chart.addLineSeries.bind(chart);
+            vi.spyOn(chart, 'addLineSeries').mockImplementation((options) => {
+                const line = addLine(options);
+                vi.spyOn(line, 'setPoints');
+                vi.spyOn(line, 'remove');
+                return line;
+            });
             return chart;
         },
     };
@@ -177,7 +185,16 @@ const mount = (patch: Partial<CellState> = {}, locale: 'vi' | 'en' = 'vi') =>
         locale,
         // Như terminal (`ChartCell.tsx`): bộ nạp kiểu biến đổi do bên gắn ô truyền vào.
         chartTypes: () => import('./data/chartTypes'),
+        compare: () => import('./data/compare'),
     });
+
+/** Các đường mà ô đã thêm vào engine (chỉ đường so sánh khi ô không có chỉ báo), kèm màu. */
+const linesOf = (chart: IChart) =>
+    vi.mocked(chart.addLineSeries).mock.results.map((result, i) => ({
+        line: result.value as ILineSeries,
+        color: vi.mocked(chart.addLineSeries).mock.calls[i]![0]?.style?.color,
+    }));
+const lastPoints = (line: ILineSeries) => vi.mocked(line.setPoints).mock.lastCall?.[0] ?? [];
 
 const SMA: IndicatorInstance = { id: 'sma:a', defId: 'sma' };
 const RSI: IndicatorInstance = { id: 'rsi:a', defId: 'rsi' };
@@ -1141,5 +1158,147 @@ describe('mountChartCell', () => {
         performance.clearMarks('merix:first-chart-frame');
         await Promise.all([mount().setState({}), mount({ symbol: 'HPG' }).setState({})]);
         expect(performance.getEntriesByName('merix:first-chart-frame')).toHaveLength(1);
+    });
+});
+
+describe('compare', () => {
+    const callsFor = (symbol: string) =>
+        barCalls().filter(
+            ([url]) => new URL(String(url), 'http://x').searchParams.get('symbol') === symbol,
+        );
+
+    it("first comparison line starts at the other symbol's first session", async () => {
+        // Mã mới niêm yết: ít phiên hơn mã chính.
+        data.NEW = sessions('2026-12-01', '2026-12-18', 30_000).map((b, i) => ({
+            ...b,
+            close: 30_000 + i * 500,
+        }));
+        const cell = mount({ compare: [{ symbol: 'NEW' }] });
+        await cell.setState({});
+        await vi.waitFor(() => expect(linesOf(cell.chart)).toHaveLength(1));
+        const { line } = linesOf(cell.chart)[0]!;
+        await vi.waitFor(() => expect(lastPoints(line).length).toBeGreaterThan(0));
+        const points = lastPoints(line);
+        const first = cell.barIndexAt(sessionTime('2026-12-01'));
+        expect(cell.chart.barAt(first)!.time).toBe(sessionTime('2026-12-01'));
+        expect(points[0]!.index).toBe(first);
+        expect(points).toHaveLength(cell.chart.barCount() - first);
+        // Không có điểm 0 hay NaN trước phiên đầu của mã so sánh.
+        for (const point of points)
+            expect(Number.isFinite(point.value) && point.value! > 0).toBe(true);
+        // Đường bắt đầu ngay ở giá của nến chính (mép trái nằm trước phiên đầu của mã mới).
+        expect(points[0]!.value).toBeCloseTo(cell.chart.barAt(first)!.close, 9);
+        const row = cell.readout(null).compare[0]!;
+        expect(row).toMatchObject({ symbol: 'NEW', hidden: false, error: false, close: 36.5 });
+        expect(row.percent).toBeCloseTo((36.5 / 30 - 1) * 100, 9);
+        cell.destroy();
+    });
+
+    it('paging the main symbol pages the comparison', async () => {
+        data.FPT = sessions('2024-03-01', '2026-12-18', 100_500).slice(-700);
+        data.HPG = sessions('2024-03-01', '2026-12-18', 20_500).slice(-700);
+        const cell = mount({ compare: [{ symbol: 'HPG' }] });
+        await cell.setState({});
+        await vi.waitFor(() => expect(linesOf(cell.chart)).toHaveLength(1));
+        const { line } = linesOf(cell.chart)[0]!;
+        await vi.waitFor(() => expect(lastPoints(line)[0]?.index).toBe(0));
+        expect(callsFor('HPG')).toHaveLength(1);
+
+        cell.chart.timeScale().setVisibleLogicalRange({ from: 0, to: 100 });
+        await vi.waitFor(() => expect(cell.chart.bars()).toHaveLength(700));
+        await vi.waitFor(() => expect(callsFor('HPG')).toHaveLength(2));
+        // Sau trang cũ, đường phủ cả các nến vừa nối vào đầu.
+        await vi.waitFor(() => expect(lastPoints(line)).toHaveLength(700));
+        expect(lastPoints(line)[0]!.index).toBe(0);
+        cell.destroy();
+    });
+
+    it('hidden removes the line but keeps the reading', async () => {
+        const cell = mount({ compare: [{ symbol: 'HPG' }] });
+        await cell.setState({});
+        await vi.waitFor(() => expect(linesOf(cell.chart)).toHaveLength(1));
+        const { line } = linesOf(cell.chart)[0]!;
+        await vi.waitFor(() => expect(lastPoints(line).length).toBeGreaterThan(0));
+
+        await cell.setState({ compare: [{ symbol: 'HPG', hidden: true }] });
+        expect(line.remove).toHaveBeenCalled();
+        expect(cell.readout(null).compare).toEqual([
+            expect.objectContaining({ symbol: 'HPG', hidden: true, error: false, close: 20.5 }),
+        ]);
+        // Hiện lại thì có đường mới.
+        await cell.setState({ compare: [{ symbol: 'HPG' }] });
+        await vi.waitFor(() => expect(linesOf(cell.chart)).toHaveLength(2));
+        cell.destroy();
+    });
+
+    it('one failing symbol does not stop the others', async () => {
+        const cell = mount({ compare: [{ symbol: 'NOPE' }, { symbol: 'HPG' }] });
+        const statuses: ReadonlyMap<string, string>[] = [];
+        cell.onCompareStatus((s) => statuses.push(new Map(s)));
+        await cell.setState({});
+        await vi.waitFor(() =>
+            expect(Object.fromEntries(statuses.at(-1) ?? [])).toEqual({
+                NOPE: 'error',
+                HPG: 'ready',
+            }),
+        );
+        await vi.waitFor(() => expect(linesOf(cell.chart)).toHaveLength(1));
+        await vi.waitFor(() =>
+            expect(lastPoints(linesOf(cell.chart)[0]!.line).length).toBeGreaterThan(0),
+        );
+        const rows = cell.readout(null).compare;
+        expect(rows.map((row) => [row.symbol, row.error])).toEqual([
+            ['NOPE', true],
+            ['HPG', false],
+        ]);
+        expect(rows[0]).toMatchObject({ close: null, percent: null });
+        // Hai màu khác nhau, theo thứ tự thêm.
+        expect(rows[0]!.color).not.toBe(rows[1]!.color);
+        expect(linesOf(cell.chart)[0]!.color).toBe(rows[1]!.color);
+        cell.destroy();
+    });
+
+    it('same symbol as the cell is not drawn', async () => {
+        const cell = mount({ compare: [{ symbol: 'FPT' }, { symbol: 'HPG' }] });
+        await cell.setState({});
+        await vi.waitFor(() => expect(cell.readout(null).compare[0]?.close).toBe(20.5));
+        expect(cell.readout(null).compare.map((row) => row.symbol)).toEqual(['HPG']);
+        expect(linesOf(cell.chart)).toHaveLength(1);
+        // Ô đổi sang mã khác thì mục ấy lại được vẽ.
+        await cell.setState({ symbol: 'HPG' });
+        await vi.waitFor(() =>
+            expect(cell.readout(null).compare.map((row) => row.symbol)).toEqual(['FPT']),
+        );
+        cell.destroy();
+    });
+
+    it('redraws at most once per frame', async () => {
+        const frames: FrameRequestCallback[] = [];
+        vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+        vi.stubGlobal('cancelAnimationFrame', () => {});
+        const flush = () => frames.splice(0).forEach((cb) => cb(0));
+        data.FPT = sessions('2026-01-01', '2026-12-18', 100_500);
+        data.HPG = sessions('2026-01-01', '2026-12-18', 20_500);
+        const cell = mount({ compare: [{ symbol: 'HPG' }] });
+        await cell.setState({});
+        await vi.waitFor(() => {
+            flush();
+            expect(linesOf(cell.chart)).toHaveLength(1);
+            expect(linesOf(cell.chart)[0]!.line.setPoints).toHaveBeenCalled();
+        });
+        flush();
+        const { line } = linesOf(cell.chart)[0]!;
+        vi.mocked(line.setPoints).mockClear();
+        for (let i = 0; i < 10; i++)
+            cell.chart.timeScale().setVisibleLogicalRange({ from: 20 + i, to: 120 + i });
+        expect(line.setPoints).not.toHaveBeenCalled();
+        flush();
+        expect(line.setPoints).toHaveBeenCalledTimes(1);
+        // Điểm đầu khung nhìn (nến 29) là gốc: đường gặp giá đóng cửa của nến chính ở đó.
+        expect(lastPoints(line).find((p) => p.index === 29)?.value).toBeCloseTo(100.5, 9);
+        // Không đổi khoảng nhìn thì không vẽ lại.
+        flush();
+        expect(line.setPoints).toHaveBeenCalledTimes(1);
+        cell.destroy();
     });
 });

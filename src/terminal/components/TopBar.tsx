@@ -65,6 +65,8 @@ export interface TopBarProps {
 export interface PopoverApi {
     openSearch(initial: string): void;
     openInterval(initial: string): void;
+    /** Ô tìm mã ở chế độ so sánh cho ô đang chọn (bảng lệnh). */
+    openCompare(): void;
 }
 
 /** Các nút dùng cả trên thanh trên lẫn trong ngăn "Thêm" (`labelled`: kèm tên và giá trị). */
@@ -298,12 +300,13 @@ export function TopBar(props: TopBarProps): JSX.Element {
     // cuộn thì đóng. Mỗi lúc chỉ một ô.
     let symbolButton: HTMLButtonElement | undefined;
     let intervalButton: HTMLButtonElement | undefined;
+    let compareButton: HTMLButtonElement | undefined;
     let popover: HTMLDivElement | undefined;
     let anchor: HTMLButtonElement | undefined;
     /** Nơi nhận lại tiêu điểm khi đóng. */
     let opener: HTMLElement | null = null;
     const [open, setOpen] = createSignal<{
-        kind: 'search' | 'interval';
+        kind: 'search' | 'interval' | 'compare';
         initial: string;
         style: JSX.CSSProperties;
     } | null>(null);
@@ -314,8 +317,20 @@ export function TopBar(props: TopBarProps): JSX.Element {
         // Chọn khung thường thì nút khung tuỳ chỉnh (có thể là chỗ đã mở) bị gỡ: về nút mở ô.
         if (refocus) (opener?.isConnected ? opener : anchor)?.focus();
     };
-    const openPopover = (kind: 'search' | 'interval', initial = '', keyboard = false) => {
-        anchor = kind === 'search' ? symbolButton! : intervalButton!;
+    const openPopover = (
+        kind: 'search' | 'interval' | 'compare',
+        initial = '',
+        keyboard = false,
+    ) => {
+        // Điện thoại không có nút so sánh: ô mở dưới nút mã.
+        anchor =
+            kind === 'interval'
+                ? intervalButton!
+                : kind === 'compare'
+                  ? compareButton?.isConnected
+                      ? compareButton
+                      : symbolButton!
+                  : symbolButton!;
         // Mở bằng bàn phím thì đóng trả tiêu điểm về chỗ cũ (ô biểu đồ); còn lại về nút mở.
         const active = document.activeElement as HTMLElement | null;
         const back = keyboard || kind === 'interval';
@@ -324,7 +339,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
             opener = back && active && active !== document.body ? active : anchor;
         const r = anchor.getBoundingClientRect();
         openWidth = window.innerWidth;
-        const max = kind === 'search' ? POPOVER_WIDTH : INTERVAL_WIDTH;
+        const max = kind === 'interval' ? INTERVAL_WIDTH : POPOVER_WIDTH;
         const width = Math.min(max, openWidth - 2 * MARGIN);
         const left = Math.max(MARGIN, Math.min(r.left, openWidth - width - MARGIN));
         const style = { top: `${r.bottom + 2}px`, left: `${left}px`, width: `${width}px` };
@@ -333,6 +348,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
     props.onPopoverApi?.({
         openSearch: (initial) => openPopover('search', initial, true),
         openInterval: (initial) => openPopover('interval', initial, true),
+        openCompare: () => openPopover('compare', '', true),
     });
     // Bàn phím ảo của điện thoại mở ra làm khung nhìn thấp đi (và có thể cuộn trang): lúc đang
     // gõ trong ô tìm thì bỏ qua lần đổi cỡ chỉ đổi chiều cao và lần cuộn của cả trang.
@@ -479,6 +495,21 @@ export function TopBar(props: TopBarProps): JSX.Element {
                         </button>
                     )}
                 </Show>
+                <button
+                    ref={(el) => (compareButton = el)}
+                    type="button"
+                    class="tb-button"
+                    title={tt('compare.add')}
+                    aria-label={tt('compare.add')}
+                    aria-haspopup="dialog"
+                    aria-expanded={open()?.kind === 'compare'}
+                    onClick={() => {
+                        if (open()?.kind !== 'compare') return openPopover('compare');
+                        closePopover(false);
+                    }}
+                >
+                    <Icon name="compare" size={18} />
+                </button>
 
                 <Show when={props.templates}>
                     {(templates) => (
@@ -584,7 +615,11 @@ export function TopBar(props: TopBarProps): JSX.Element {
                             class="symbol-popover"
                             role="dialog"
                             aria-label={tt(
-                                popup.kind === 'search' ? 'search.symbol' : 'nav.intervalEntry',
+                                popup.kind === 'search'
+                                    ? 'search.symbol'
+                                    : popup.kind === 'compare'
+                                      ? 'compare.pick'
+                                      : 'nav.intervalEntry',
                             )}
                             style={popup.style}
                             onKeyDown={(event) => {
@@ -596,7 +631,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
                             }}
                         >
                             <Show
-                                when={popup.kind === 'search'}
+                                when={popup.kind !== 'interval'}
                                 fallback={
                                     <IntervalEntry
                                         locale={props.locale}
@@ -614,8 +649,20 @@ export function TopBar(props: TopBarProps): JSX.Element {
                                     actions={props.actions}
                                     locale={props.locale}
                                     initialQuery={popup.initial}
+                                    label={
+                                        popup.kind === 'compare' ? tt('compare.pick') : undefined
+                                    }
                                     onPick={(symbol) => {
-                                        props.actions.setSymbol(index(), symbol);
+                                        if (popup.kind === 'compare') {
+                                            const s = slot();
+                                            if (
+                                                symbol === s.symbol ||
+                                                s.compare.some((each) => each.symbol === symbol)
+                                            )
+                                                return tt('compare.same');
+                                            if (!props.actions.addComparison(index(), symbol))
+                                                return tt('compare.full');
+                                        } else props.actions.setSymbol(index(), symbol);
                                         closePopover(true);
                                     }}
                                     onClose={() => closePopover(true)}

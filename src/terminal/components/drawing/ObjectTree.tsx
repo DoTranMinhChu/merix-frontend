@@ -1,7 +1,7 @@
 /**
  * Cây đối tượng: trang `objects` của thanh bên, luôn nạp chậm. Dựa trên broker_intelligence
- * `frontend/src/components/ObjectTree.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, không có so
- * sánh mã, thêm hàng tiêu đề nhóm, danh sách hình là `treegrid` nhiều lựa chọn có phím (↑/↓,
+ * `frontend/src/components/ObjectTree.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, mã so sánh là
+ * một danh sách thường riêng ở đầu (mắt và nút gỡ), thêm hàng tiêu đề nhóm, danh sách hình là `treegrid` nhiều lựa chọn có phím (↑/↓,
  * Home/End, Space, Delete, F2, Alt+↑/↓, ←/→ giữa hàng và các nút của nó), và hàng của hình không
  * thuộc khung đang xem được đánh dấu. Treegrid chứ không `listbox`: `option` không được chứa nút.
  * Hàng là `row` (thành viên nhóm ở `aria-level` 2), tên và cụm nút là hai `gridcell`. Hàng nhóm có
@@ -41,6 +41,7 @@ import type { TerminalKey, TerminalT } from '../../i18n';
 import type { IndicatorInstance } from '../../indicators/instance';
 import { indicatorName } from '../../indicators/resolve';
 import type { DrawingStore } from '../../state/drawing';
+import type { CompareEntry } from '../../workspace/storage';
 import { Icon } from '../icons';
 
 /** Khoá của hàng tiêu đề nhóm; hàng hình dùng chính id của hình. */
@@ -64,6 +65,12 @@ export interface ObjectTreeProps {
         onToggle(id: string): void;
         onSettings(id: string, opener: HTMLElement): void;
         onRemove(id: string): void;
+    };
+    /** Mã so sánh của ô đang chọn; rỗng thì không có mục "So sánh". */
+    compare?: {
+        list: readonly CompareEntry[];
+        onToggle(symbol: string): void;
+        onRemove(symbol: string): void;
     };
 }
 
@@ -333,6 +340,7 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
     const indicatorIds = () => props.indicators?.list.map((each) => each.id) ?? [];
     const indicatorRows = new Map<string, HTMLElement>();
     const indicatorsHeading = createUniqueId();
+    const compareHeading = createUniqueId();
     /** Gỡ: tiêu điểm rơi theo dòng thì sang nút gỡ của dòng gần nhất còn lại, hết thì sang hình. */
     const removeIndicator = (id: string) => {
         const list = indicatorIds();
@@ -374,6 +382,40 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
     return (
         <section class="object-tree">
             <h2 class="object-tree-title">{t('objects.title')}</h2>
+            <Show when={props.compare?.list.length}>
+                <h3 id={compareHeading} class="object-tree-subtitle">
+                    {t('compare.title')}
+                </h3>
+                <ul class="object-rows" role="list" aria-labelledby={compareHeading}>
+                    <For each={props.compare!.list}>
+                        {(entry) => (
+                            <li
+                                class="object-row indicator-row"
+                                classList={{ 'is-hidden': entry.hidden === true }}
+                            >
+                                <span class="object-name">{entry.symbol}</span>
+                                <span class="object-controls">
+                                    <IndicatorButton
+                                        key={entry.hidden ? 'legend.show' : 'legend.hide'}
+                                        name={entry.symbol}
+                                        icon={entry.hidden ? 'eyeOff' : 'eye'}
+                                        onClick={() => props.compare!.onToggle(entry.symbol)}
+                                    />
+                                    <button
+                                        type="button"
+                                        class="row-button danger"
+                                        title={t('compare.remove', { symbol: entry.symbol })}
+                                        aria-label={t('compare.remove', { symbol: entry.symbol })}
+                                        onClick={() => props.compare!.onRemove(entry.symbol)}
+                                    >
+                                        <Icon name="trash" />
+                                    </button>
+                                </span>
+                            </li>
+                        )}
+                    </For>
+                </ul>
+            </Show>
             <Show when={indicatorIds().length > 0}>
                 <h3 id={indicatorsHeading} class="object-tree-subtitle">
                     {t('objects.indicators')}
@@ -440,7 +482,9 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                         }}
                     </For>
                 </ul>
-                {/* Có mục "Chỉ báo" thì hình vẽ cũng có tiêu đề, kẻo đọc như một phần của nó. */}
+            </Show>
+            {/* Có mục "So sánh" hay "Chỉ báo" thì hình vẽ cũng có tiêu đề, kẻo đọc như một phần của nó. */}
+            <Show when={indicatorIds().length > 0 || props.compare?.list.length}>
                 <h3 class="object-tree-subtitle">{t('objects.drawings')}</h3>
             </Show>
             <Show

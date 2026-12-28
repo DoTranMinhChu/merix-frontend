@@ -186,6 +186,19 @@ describe('the command list', () => {
         expect(calls).toEqual(['renko']);
     });
 
+    it('compare: a row only when wired, found by either language', () => {
+        expect(buildCommands(context([])).some((c) => c.id === 'compare')).toBe(false);
+        let opened = 0;
+        const onCompare = () => void opened++;
+        const vi = buildCommands(context([], { locale: 'vi', onCompare }));
+        expect(find(vi, 'compare').label).toBe('So sánh');
+        expect(rankCommands(vi, 'compare', [])[0]?.id).toBe('compare');
+        const en = buildCommands(context([], { onCompare }));
+        expect(rankCommands(en, 'so sanh', [])[0]?.id).toBe('compare');
+        find(en, 'compare').run();
+        expect(opened).toBe(1);
+    });
+
     it('runs what each row names', () => {
         const calls: string[] = [];
         const commands = buildCommands(context(calls));

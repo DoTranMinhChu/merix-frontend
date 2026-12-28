@@ -34,10 +34,13 @@ export interface SymbolSearchProps {
     ws: TerminalWorkspace;
     actions: WorkspaceActions;
     locale: Locale;
-    onPick(symbol: string): void;
+    /** Trả một câu thì hộp không đóng mà hiện câu ấy (so sánh: đã đủ mã, mã trùng). */
+    onPick(symbol: string): string | void;
     onClose(): void;
     /** Chữ đã gõ trên biểu đồ. */
     initialQuery?: string;
+    /** Nhãn ô nhập; thiếu là "Mã" (chế độ so sánh: "Chọn mã để so sánh"). */
+    label?: string;
 }
 
 interface Row {
@@ -201,15 +204,15 @@ export function SymbolSearch(props: SymbolSearchProps): JSX.Element {
             </div>
             <SearchPicker
                 items={rows()}
-                label={tt('search.symbol')}
-                placeholder={tt('search.symbol')}
+                label={props.label ?? tt('search.symbol')}
+                placeholder={props.label ?? tt('search.symbol')}
                 emptyText={emptyText()}
                 onQuery={setQuery}
                 initialQuery={props.initialQuery}
                 onChoose={(row) => {
                     // Tên đã có trong kết quả: nút mã khỏi phải hỏi lại.
                     if (row.name) rememberName(row.id, row.name);
-                    props.onPick(row.id.toUpperCase());
+                    setNotice(props.onPick(row.id.toUpperCase()) ?? '');
                 }}
                 onClose={props.onClose}
                 onAction={(row) => toggleStar(row.id)}

@@ -93,6 +93,13 @@ const PATHS = {
         </>
     ),
     share: () => <path d="M8 10V2M5 4.5L8 1.5l3 3M4 7H3v7h10V7h-1" />,
+    // Nút "So sánh": hai đường giá chồng nhau, đường thứ hai nét đứt.
+    compare: () => (
+        <>
+            <path d="M1.5 12.5l4-5 3 3 6-7" />
+            <path d="M1.5 9l4 2.5 3-5 6 3" stroke-dasharray="2 1.5" />
+        </>
+    ),
     more: () => <path d="M3.5 8h.5M7.75 8h.5M12 8h.5" />,
     close: () => <path d="M4 4l8 8M12 4l-8 8" />,
     // Nút "Tới ngày" và nút nổi "Về nến mới nhất": hình `calendar`, `realtime` của BI.

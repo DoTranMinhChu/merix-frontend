@@ -47,6 +47,7 @@ function setup(
     initial: readonly Drawing[],
     state: CellDrawingState = 'ready',
     indicators?: ObjectTreeProps['indicators'],
+    compare?: ObjectTreeProps['compare'],
 ) {
     const drawings = fakeDrawings(initial);
     let current = state;
@@ -87,6 +88,7 @@ function setup(
                     locale="vi"
                     timeframe={timeframe()}
                     indicators={indicators}
+                    compare={compare}
                 />
             </Show>
         );
@@ -208,6 +210,42 @@ describe('ObjectTree indicators', () => {
         expect(screen.queryByRole('list', { name: t('objects.indicators') })).toBeNull();
         // Không có mục chỉ báo thì cũng không cần tiêu đề "Hình vẽ".
         expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+    });
+});
+
+describe('ObjectTree comparisons', () => {
+    it('the compare group has one row per symbol with an eye and remove', async () => {
+        const compare = {
+            list: [{ symbol: 'HPG' }, { symbol: 'VCB', hidden: true as const }],
+            onToggle: vi.fn(),
+            onRemove: vi.fn(),
+        };
+        setup([shape('a')], 'ready', undefined, compare);
+        await settle();
+        const list = screen.getByRole('list', { name: t('compare.title') });
+        const rows = within(list).getAllByRole('listitem');
+        expect(rows.map((r) => r.querySelector('.object-name')?.textContent)).toEqual([
+            'HPG',
+            'VCB',
+        ]);
+        expect(rows[1]!.classList.contains('is-hidden')).toBe(true);
+        fireEvent.click(within(list).getByRole('button', { name: `${t('legend.show')} VCB` }));
+        expect(compare.onToggle).toHaveBeenCalledWith('VCB');
+        fireEvent.click(
+            within(list).getByRole('button', { name: t('compare.remove', { symbol: 'HPG' }) }),
+        );
+        expect(compare.onRemove).toHaveBeenCalledWith('HPG');
+        // Có mục so sánh thì hình vẽ có tiêu đề riêng.
+        expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+            t('compare.title'),
+            t('objects.drawings'),
+        ]);
+    });
+
+    it('no comparisons, no group', async () => {
+        setup([shape('a')], 'ready', undefined, { list: [], onToggle: vi.fn(), onRemove: vi.fn() });
+        await settle();
+        expect(screen.queryByRole('list', { name: t('compare.title') })).toBeNull();
     });
 });
 

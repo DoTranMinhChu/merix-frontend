@@ -27,7 +27,7 @@ import type { DrawingStore } from '../state/drawing';
 import { applySetWithUndo, removeWithUndo, type SettingsChannel } from '../state/indicators';
 import type { NoticeStore } from '../state/notices';
 import { createQuoteStore, createWatchlistStore } from '../state/watchlists';
-import type { WorkspaceActions } from '../state/workspace';
+import { removeComparisonWithUndo, type WorkspaceActions } from '../state/workspace';
 import { isDrawerMode, type LayoutMode } from '../workspace/layout-mode';
 import type { SidebarPage, SidebarState, TerminalWorkspace } from '../workspace/storage';
 import { Icon } from './icons';
@@ -184,6 +184,19 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                 );
         },
     };
+    // Mã so sánh của ô đang chọn: gỡ có hoàn tác như chú giải.
+    const compare = {
+        get list() {
+            return props.ws.slots[props.ws.activeSlot]!.compare;
+        },
+        onToggle: (symbol: string) =>
+            props.actions.toggleComparisonHidden(props.ws.activeSlot, symbol),
+        onRemove: (symbol: string) => {
+            const entry = compare.list.find((each) => each.symbol === symbol);
+            if (entry)
+                removeComparisonWithUndo(props.actions, props.notices, props.ws.activeSlot, entry);
+        },
+    };
 
     return (
         <>
@@ -254,6 +267,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                                             props.ws.slots[props.ws.activeSlot]!.timeframe,
                                         )}
                                         indicators={indicators}
+                                        compare={compare}
                                     />
                                 </LazyPanel>
                             </Match>

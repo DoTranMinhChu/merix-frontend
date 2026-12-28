@@ -173,6 +173,8 @@ export interface PaletteDeps {
     addIndicator(defId: BuiltinId): AddOutcome;
     screenshot(): void;
     share(opener: HTMLElement): void;
+    /** Mở ô tìm mã ở chế độ so sánh cho ô đang chọn. */
+    compare?(): void;
 }
 
 /** Dựng danh sách lệnh một lần mỗi lần mở. */
@@ -204,6 +206,7 @@ export function CommandPaletteHost(props: { deps: PaletteDeps; onClose(): void }
         onTimeframe: (timeframe) => actions.setTimeframe(ws.activeSlot, timeframe),
         onSeriesType: (seriesType) => actions.setSlot(ws.activeSlot, { seriesType }),
         onChartType: (chartType) => actions.setSlot(ws.activeSlot, { chartType }),
+        onCompare: props.deps.compare,
         onLayout: (layout) => actions.setLayout(layout),
         onTemplate: (template) => applyTemplate(template, { ws, actions, notices }),
         onScreenshot: props.deps.screenshot,

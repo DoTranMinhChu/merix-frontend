@@ -9,7 +9,7 @@ import {
     readWorkspace,
     WORKSPACE_KEY,
 } from '../workspace/storage';
-import { createWorkspaceStore } from './workspace';
+import { createWorkspaceStore, removeComparisonWithUndo } from './workspace';
 
 /** Kho giả ghi lại mọi lần `setItem`. */
 function memoryStorage() {
@@ -381,6 +381,24 @@ describe('createWorkspaceStore', () => {
             },
             { storage },
         );
+    });
+
+    it('removing a comparison says so, and undo brings it back hidden as it was', () => {
+        withStore(({ ws, actions }) => {
+            actions.addComparison(0, 'HPG');
+            actions.toggleComparisonHidden(0, 'HPG');
+            const push = vi.fn();
+            removeComparisonWithUndo(actions, { push }, 0, ws.slots[0]!.compare[0]!);
+            expect(ws.slots[0]!.compare).toEqual([]);
+            expect(push).toHaveBeenCalledWith(
+                'compare.removed',
+                { symbol: 'HPG' },
+                expect.objectContaining({ labelKey: 'toast.undo' }),
+            );
+            push.mock.lastCall![2].run();
+            expect(ws.slots[0]!.compare).toEqual([{ symbol: 'HPG', hidden: true }]);
+            expect(ws.slots[0]!.scale.mode).toBe('percentage');
+        });
     });
 
     it('replaceWorkspace commits once', () => {

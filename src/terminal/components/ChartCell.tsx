@@ -46,7 +46,7 @@ import { indicatorName, placementOf } from '../indicators/resolve';
 import type { DrawingStore } from '../state/drawing';
 import { removeWithUndo, type SettingsChannel } from '../state/indicators';
 import type { NoticeStore } from '../state/notices';
-import type { WorkspaceActions } from '../state/workspace';
+import { removeComparisonWithUndo, type WorkspaceActions } from '../state/workspace';
 import type { ChartLink } from '../workspace/link';
 import {
     scaleLocked,
@@ -144,11 +144,19 @@ const GoToDate = lazy(() => import('./GoToDate').then((m) => ({ default: m.GoToD
 // Kiểu biến đổi nạp lần đầu chọn: `import()` ở đây chứ không ở `chartCell.ts`, để gói trang mã
 // không mang helper nạp chậm của Vite.
 const loadChartTypes = () => import('../data/chartTypes');
+// So sánh mã cũng vậy: nạp lần đầu ô có mã so sánh.
+const loadCompare = () => import('../data/compare');
 
 const KEYS = ['symbol', 'timeframe', 'seriesType', 'range', 'chartType', 'realPrices'] as const;
 /** Trường lồng nhau: so bằng JSON. */
 const DEEP_KEYS = ['indicators', 'chartTypeParams', 'scale', 'compare'] as const;
-const NO_READOUT: CellReadout = { bar: null, real: null, prevClose: null, indicators: [] };
+const NO_READOUT: CellReadout = {
+    bar: null,
+    real: null,
+    prevClose: null,
+    indicators: [],
+    compare: [],
+};
 /** Cạnh nút bút (px), khớp `.draw-fab` của `phone.css`. */
 const PENCIL = 48;
 /** Khoảng chừa dưới bảng thuộc tính: `max-height: calc(100% - 76px)` của CSS trừ `top: 36px`. */
@@ -355,6 +363,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             drawingId,
             groupId,
             chartTypes: loadChartTypes,
+            compare: loadCompare,
         });
         cell = c;
         const drawn = props.docs ? bindCellDrawings(c, props.docs) : null;
@@ -490,6 +499,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 setStatus(s);
                 refresh();
             }),
+            // Mã so sánh tải xong, lỗi, hay vẽ lại theo khung nhìn mới (phần trăm tính từ đầu khung).
+            c.onCompareStatus(refresh),
             c.onCrosshair((time) => {
                 own = time;
                 refresh();
@@ -770,6 +781,19 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                         })
                     }
                     onRemove={removeIndicator}
+                    onCompareToggle={(symbol) =>
+                        props.actions.toggleComparisonHidden(props.index, symbol)
+                    }
+                    onCompareRemove={(symbol) => {
+                        const entry = props.slot.compare.find((each) => each.symbol === symbol);
+                        if (entry)
+                            removeComparisonWithUndo(
+                                props.actions,
+                                props.notices,
+                                props.index,
+                                entry,
+                            );
+                    }}
                     onSettings={props.settings ? openSettings : undefined}
                     onMove={(id, delta) => props.actions.moveIndicator(props.index, id, delta)}
                     onPlace={(id, where) => {
