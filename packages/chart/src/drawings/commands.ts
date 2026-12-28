@@ -103,7 +103,9 @@ export class CommandStack {
      */
     takeBack(match: (command: Command) => boolean): boolean {
         const top = this.#done.at(-1);
-        if (top === undefined || !match(top)) return false;
+        // Còn bước để làm lại thì không lấy lại: làm lại bước sau sẽ dựng lại hình đã lấy lại mà
+        // không còn bước nào để hoàn tác nó. Người gọi xoá như thường.
+        if (top === undefined || this.#undone.length > 0 || !match(top)) return false;
         this.#done.pop();
         top.undo();
         this.#lastKey = null;

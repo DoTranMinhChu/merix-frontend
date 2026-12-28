@@ -112,10 +112,13 @@ export class HistoryLoader {
 
         // Half a page of headroom: far enough ahead that the page usually lands
         // before the user reaches the edge, close enough not to prefetch forever.
-        // Capped at one screen: a small first page under a large page size would
-        // otherwise sit inside the headroom and fetch the second page at once.
+        // Capped at half of what is held, or one screen if that is more: a small
+        // first page under a large page size would otherwise sit inside the
+        // headroom and fetch the second page at once. Once the store is large the
+        // cap is the half page again, so a fling through history keeps it.
         const { from, to } = this.#deps.timeScale.visibleLogicalRange();
-        if (from > Math.min(this.#pageSize / 2, to - from)) return;
+        const held = this.#deps.store.length;
+        if (from > Math.min(this.#pageSize / 2, Math.max(to - from, held / 2))) return;
 
         await this.#loadPage();
     }

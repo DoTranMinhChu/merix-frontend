@@ -129,6 +129,20 @@ describe('HistoryLoader', () => {
             expect(source.loadHistory).toHaveBeenCalledTimes(1);
         });
 
+        it('keeps half a page of headroom once more than a page is held', async () => {
+            store.setData(makeBars(2000, { startTime: Date.UTC(2026, 5, 1) }));
+            loader = new HistoryLoader(source, BASE, 1500, {
+                store,
+                timeScale,
+                onLoaded,
+                onStateChange,
+            });
+            // 700 nến tới mép trái, khung 120 nến: còn dưới nửa trang (750) thì tải tiếp.
+            timeScale.setVisibleLogicalRange({ from: 700, to: 820 });
+            await loader.maybeLoadOlder();
+            expect(source.loadHistory).toHaveBeenCalledTimes(1);
+        });
+
         it('asks for bars older than the oldest it holds', async () => {
             const oldest = store.at(0)!.time;
             timeScale.setVisibleLogicalRange({ from: 10, to: 110 });

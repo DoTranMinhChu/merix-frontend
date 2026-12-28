@@ -178,7 +178,12 @@ export function fakeDrawings(initial: readonly Drawing[] = []): FakeDrawings {
         // Như engine: chỉ lấy lại khi bước mới nhất là bước thêm đúng hình ấy.
         takeBack(id) {
             const prev = past.at(-1);
-            if (!prev || prev.some((d) => d.id === id) || !drawings.some((d) => d.id === id))
+            if (
+                !prev ||
+                future.length > 0 ||
+                prev.some((d) => d.id === id) ||
+                !drawings.some((d) => d.id === id)
+            )
                 return false;
             past.pop();
             drawings = prev;

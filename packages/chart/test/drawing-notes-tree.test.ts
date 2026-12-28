@@ -265,6 +265,21 @@ describe('on a chart', () => {
         expect(chart.drawings().all()).toHaveLength(0);
         expect(chart.drawings().canUndo()).toBe(false);
     });
+
+    it('does not take back a note while a later step waits to be redone', () => {
+        chart.drawings().activate('text');
+        click(300, 250);
+        const note = chart.drawings().all()[0]!.id;
+        chart.drawings().update(note, { text: 'Hỗ trợ' });
+        // Hoàn tác chữ: ghi chú trống trở lại, bước "đặt chữ" chờ làm lại.
+        chart.drawings().undo();
+        expect(chart.drawings().takeBack(note)).toBe(false);
+        // Người gọi xoá như thường: hoàn tác đem ghi chú lại, làm lại không dựng ghi chú lên lần nữa.
+        chart.drawings().remove(note);
+        expect(chart.drawings().canRedo()).toBe(false);
+        chart.drawings().undo();
+        expect(chart.drawings().get(note)).toBeDefined();
+    });
 });
 
 // WP-12 review round 1.
