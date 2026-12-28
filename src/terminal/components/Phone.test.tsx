@@ -82,7 +82,7 @@ vi.mock('../chartCell', async () => {
                 },
                 setState: async () => {},
                 destroy: () => destroyed.push(opts.state.symbol),
-                readout: () => ({ bar: null, prevClose: null, indicators: readings }),
+                readout: () => ({ bar: null, real: null, prevClose: null, indicators: readings }),
                 layer: { onHeights: off },
                 onCrosshair: off,
                 onVisibleRange: off,

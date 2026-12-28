@@ -104,6 +104,7 @@ vi.mock('../chartCell', async () => {
                 readout: (index: number | null) =>
                     cell.readout?.(index) ?? {
                         bar: null,
+                        real: null,
                         prevClose: null,
                         indicators: legendRows.on
                             ? opts.state.indicators.map(({ id }) => ({
@@ -1228,7 +1229,12 @@ describe('Terminal data window and chart actions', () => {
         ) {
             names.push(this.download);
         });
-        cells[0]!.readout = (index) => ({ bar: bar(index!), prevClose: null, indicators: [] });
+        cells[0]!.readout = (index) => ({
+            bar: bar(index!),
+            real: bar(index!),
+            prevClose: null,
+            indicators: [],
+        });
         alt('x');
         await vi.waitFor(() => expect(names).toHaveLength(1));
         expect(names[0]).toMatch(/^FPT_1D_\d{8}\.csv$/);
@@ -1274,7 +1280,7 @@ describe('Terminal data window and chart actions', () => {
     };
     const readyChart = (url: string | null = 'data:image/png;base64,') => {
         Object.assign(cells[0]!.chart, { toDataURL: () => url });
-        cells[0]!.readout = () => ({ bar: bar(1), prevClose: null, indicators: [] });
+        cells[0]!.readout = () => ({ bar: bar(1), real: bar(1), prevClose: null, indicators: [] });
     };
     const clipboard = (write: () => Promise<void>) => {
         vi.stubGlobal('navigator', { clipboard: { write }, userAgent: 'test', platform: 'test' });
@@ -1344,7 +1350,12 @@ describe('Terminal data window and chart actions', () => {
             barCount: () => 1,
             timeScale: () => ({ visibleLogicalRange: () => ({ from: 0, to: 0 }) }),
         });
-        cells[active]!.readout = () => ({ bar: bar(1), prevClose: null, indicators: [] });
+        cells[active]!.readout = () => ({
+            bar: bar(1),
+            real: bar(1),
+            prevClose: null,
+            indicators: [],
+        });
         const names = downloads();
         alt('x');
         // Đổi ô trong lúc mã xuất còn đang nạp.

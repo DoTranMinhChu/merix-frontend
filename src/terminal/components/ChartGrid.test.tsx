@@ -61,7 +61,7 @@ vi.mock('../chartCell', () => ({
             view: (v) => views.forEach((cb) => cb(v)),
             goTo: vi.fn(async () => ({ reached: true, earliest: 0 })),
             toLatest: vi.fn(),
-            readout: vi.fn(() => ({ bar: null, prevClose: null, indicators: [] })),
+            readout: vi.fn(() => ({ bar: null, real: null, prevClose: null, indicators: [] })),
             bars: [],
             status: () => statuses.forEach((cb) => cb({ kind: 'loading' })),
             setState: vi.fn(async () => {}),
@@ -154,6 +154,7 @@ function grid(
 async function openSettings(store: ReturnType<typeof grid>, slot: number, cell = slot) {
     cells[cell]!.readout.mockImplementation(() => ({
         bar: null,
+        real: null,
         prevClose: null,
         indicators: store.ws.slots[slot]!.indicators.map((each) => ({
             id: each.id,
@@ -341,6 +342,7 @@ describe('ChartGrid sync', () => {
         // Bản đọc theo đúng danh sách của ô, như lớp chỉ báo thật.
         cells[0]!.readout.mockImplementation(() => ({
             bar: null,
+            real: null,
             prevClose: null,
             indicators: store.ws.slots[0]!.indicators.map((each) => ({
                 id: each.id,
@@ -461,6 +463,7 @@ describe('ChartGrid sync', () => {
                 ohlcFilled: false,
                 raw: { open: 23400, high: 23500, low: 23300, close: 23456.7 },
             },
+            real: null,
             prevClose: null,
             indicators: store.ws.slots[0]!.indicators.map((each) => ({
                 id: each.id,

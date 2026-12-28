@@ -344,7 +344,6 @@ export function mountChartCell(
         const perBar = sessionsPerBar(timeframe);
         const base = { instrumentId: symbol, timeframe };
         history = dailyHistory(symbol);
-        const source = createMerixDataSource(history, timeframe, current.signal);
         // Nguồn xin thêm một nến cho nhóm cũ nhất bị bỏ: trừ nến ấy để lượt đầu không quá
         // `FIRST_PAGE_SESSIONS` phiên (trước đây 1D xin 501).
         // Khung rất dài (`52W`, `24M`) có nến dài hơn cả trang đầu: vẫn xin ít nhất một nến.
@@ -354,6 +353,8 @@ export function mountChartCell(
         // `chartTypes.ts` nạp động.
         const { chartType = 'regular', chartTypeParams } = state;
         const daily = history;
+        // Chỉ nến thường tải lùi qua nguồn; kiểu biến đổi nạp đủ lịch sử một lần nên không có nguồn.
+        let source: ReturnType<typeof createMerixDataSource> | null = null;
         const first =
             chartType !== 'regular' && chartTypeParams && opts.chartTypes
                 ? // Chunk và lịch sử nạp song song; huỷ thì rơi vào nhánh `isAbort` bên dưới.
@@ -361,7 +362,7 @@ export function mountChartCell(
                       opts.chartTypes(),
                       daily.ensure(Infinity, TRANSFORMED_BARS * perBar, current.signal),
                   ]).then(([mod]) => mod.shapeHistory(daily, timeframe, chartType, chartTypeParams))
-                : source
+                : (source = createMerixDataSource(daily, timeframe, current.signal))
                       .loadHistory({
                           ...base,
                           to: Infinity,
@@ -414,18 +415,17 @@ export function mountChartCell(
         });
         ready();
         const pageSize = Math.ceil(PAGE_SIZE / perBar);
-        // Kiểu biến đổi đã nạp đủ lịch sử ở trên: không gắn nguồn, chạm đầu lịch sử thì thôi.
-        const paging = real === null;
         if (keep) {
             // Cùng mã, cùng khung, đã tải lại đủ số nến cũ: canh theo nến mới nhất.
             const shift = chart.barCount() - keep.count;
             chart
                 .timeScale()
                 .setVisibleLogicalRange({ from: keep.from + shift, to: keep.to + shift });
-            if (paging) chart.setDataSource(source, base, pageSize);
+            if (source) chart.setDataSource(source, base, pageSize);
             return;
         }
-        if (!paging) return frame();
+        // Kiểu biến đổi đã nạp đủ lịch sử ở trên: không gắn nguồn, chạm đầu lịch sử thì thôi.
+        if (!source) return frame();
         // Đặt khung theo mốc trước khi gắn nguồn: `setData` vừa phủ cả trang đầu lên khung, gắn
         // nguồn lúc ấy thì engine thấy khung chạm mép trái và xin ngay trang `PAGE_SIZE` phiên.
         await frame();
