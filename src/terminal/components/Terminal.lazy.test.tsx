@@ -329,20 +329,22 @@ describe('Terminal lazy panels', () => {
         expect(screen.queryByRole('menu')).toBeNull();
         expect(logged).toHaveBeenCalled();
 
-        // Chunk còn đang tới mà người dùng lăn hay bấm tiếp trong ô: yêu cầu bị huỷ, nên chunk tới
-        // (ở đây vẫn hỏng) không còn khung nào chờ để báo lỗi.
-        const errors = logged.mock.calls.length;
-        const late = gate();
-        menuLoads.wait = late.shut;
-        cell.menu!({ x: 40, y: 60, drawingId: null, region: 'plot' });
-        await vi.waitFor(() => expect(menuLoads.count).toBe(before + 2));
-        fireEvent.wheel(cell.host);
-        cell.menu!({ x: 40, y: 60, drawingId: null, region: 'plot' });
-        fireEvent.pointerDown(cell.host);
-        late.open();
-        await new Promise((r) => setTimeout(r, 20));
-        expect(logged.mock.calls.length).toBe(errors);
-        expect(screen.queryByRole('menu')).toBeNull();
+        // Chunk còn đang tới mà người dùng chỉ lăn, hay chỉ bấm tiếp trong ô: yêu cầu bị huỷ, nên
+        // chunk tới (ở đây vẫn hỏng) không còn khung nào chờ để báo lỗi. Mỗi lần một lượt nạp mới.
+        const cancelledBy = async (input: () => void, loads: number) => {
+            const errors = logged.mock.calls.length;
+            const late = gate();
+            menuLoads.wait = late.shut;
+            cell.menu!({ x: 40, y: 60, drawingId: null, region: 'plot' });
+            await vi.waitFor(() => expect(menuLoads.count).toBe(loads));
+            input();
+            late.open();
+            await new Promise((r) => setTimeout(r, 20));
+            expect(logged.mock.calls.length).toBe(errors);
+            expect(screen.queryByRole('menu')).toBeNull();
+        };
+        await cancelledBy(() => fireEvent.wheel(cell.host), before + 2);
+        await cancelledBy(() => fireEvent.pointerDown(cell.host), before + 3);
 
         // Lần bấm sau tải lại; chunk còn đang tới thì lần bấm được giữ, menu mở khi chunk tới.
         menuLoads.fail = false;
