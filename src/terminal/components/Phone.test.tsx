@@ -60,6 +60,7 @@ let readings: IndicatorReading[] = [];
 vi.mock('../chartCell', async () => {
     const { fakeDrawings } = await import('../drawings/fakeDrawings');
     return {
+        shapeKey: () => '',
         mountChartCell: (_el: HTMLElement, opts: { state: { symbol: string } }) => {
             mount(opts.state.symbol);
             const off = () => () => {};

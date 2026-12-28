@@ -36,9 +36,11 @@ import {
     type IndicatorReading,
 } from './indicators/layer';
 import type {
+    ChartDataType,
     ChartSettings,
     ChartSettingsDefaults,
     ChartSlot,
+    ChartTypeParams,
     SlotScale,
 } from './workspace/storage';
 import type { CompareLayer, CompareStatus } from './data/compare';
@@ -93,7 +95,10 @@ export interface ChartCell {
     readonly chart: IChart;
     readonly layer: IndicatorLayer;
     setState(patch: Partial<CellState>): Promise<void>;
-    /** Tải lại nến của mã hiện tại từ API (giá đã được tính lại, `priceBasis` mới). */
+    /**
+     * Tải lại nến của mã hiện tại từ API (giá đã được tính lại, `priceBasis` mới); mã so sánh đã hỏng
+     * cũng được hỏi lại.
+     */
     reload(): Promise<void>;
     /** null = nến cuối. */
     readout(index: number | null): CellReadout;
@@ -175,9 +180,28 @@ interface Flight {
     before: TimeRange | null;
     last: TimeRange | null;
 }
-/** Kiểu biến đổi và tham số của nó; nến thường (hay thiếu kiểu) là ''. Đổi khoá thì dựng lại. */
-const shapeKey = ({ chartType, chartTypeParams }: CellInit) =>
-    chartType && chartType !== 'regular' ? JSON.stringify([chartType, chartTypeParams]) : '';
+/** Tham số mà từng kiểu biến đổi đọc (`transformBars`). */
+const SHAPE_PARAMS: Readonly<
+    Record<Exclude<ChartDataType, 'regular'>, readonly (keyof ChartTypeParams)[]>
+> = {
+    heikinAshi: [],
+    renko: ['renkoBox'],
+    kagi: ['kagiReversal'],
+    pointAndFigure: ['pnfBox', 'pnfReversal'],
+    lineBreak: ['lineBreakLines'],
+};
+/**
+ * Kiểu biến đổi và các tham số chính nó đọc; nến thường (hay thiếu kiểu) là ''. Đổi khoá thì dựng
+ * lại và thoát phát lại (`ChartCell.tsx` cũng theo khoá này); đổi tham số mà kiểu đang vẽ không đọc
+ * (mẫu, liên kết mang hộp Renko lên biểu đồ Kagi) thì không.
+ */
+export const shapeKey = ({
+    chartType,
+    chartTypeParams,
+}: Pick<CellInit, 'chartType' | 'chartTypeParams'>) =>
+    chartType && chartType !== 'regular'
+        ? JSON.stringify([chartType, ...SHAPE_PARAMS[chartType].map((k) => chartTypeParams?.[k])])
+        : '';
 /** Chỉ số cuối có `timeAt(i) <= time` trong dãy tăng dần (tìm nhị phân); -1 khi không có. */
 function lastAtOrBefore(count: number, timeAt: (i: number) => number, time: number): number {
     let found = -1;
@@ -214,6 +238,8 @@ export function mountChartCell(
         chartTypes?: () => Promise<typeof import('./data/chartTypes')>;
         /** Nạp `data/compare.ts` khi ô có mã so sánh, cùng lý do như `chartTypes`. */
         compare?: () => Promise<typeof import('./data/compare')>;
+        /** Tên ngắn của khung trên tên mã mờ, như thanh trên (`6Th`); thiếu thì ghi nguyên khung. */
+        timeframeLabel?: (timeframe: ChartSlot['timeframe']) => string;
     },
 ): ChartCell {
     const t = useTranslations(opts.locale);
@@ -276,7 +302,10 @@ export function mountChartCell(
     // màu là "đã chọn", và thôi cho lưới theo chủ đề.
     let gridColorSet = false;
     const showWatermark = () =>
-        chart.setWatermark({ symbol: state.symbol, timeframe: state.timeframe });
+        chart.setWatermark({
+            symbol: state.symbol,
+            timeframe: opts.timeframeLabel?.(state.timeframe) ?? state.timeframe,
+        });
     const applyScale = () => {
         const scale = state.scale ?? DEFAULT_SCALE;
         chart.setPriceScaleMode(scale.mode);
@@ -299,7 +328,7 @@ export function mountChartCell(
     let cursor = 0;
     /** Nến vẽ khi chỉ biết `count` phiên thật đầu (`shapeHistory`); null: phát lại cắt nến vẽ. */
     let drawnUpTo: ((count: number) => Bar[]) | null = null;
-    /** Gắn lại nguồn tải lùi của lượt nạp gần nhất; null khi lượt ấy chưa gắn. */
+    /** Gắn (lại) nguồn tải lùi của lượt nạp gần nhất; null khi lượt ấy chưa có nến. */
     let resume: (() => void) | null = null;
     let events: ChartEventDto[] = [];
     /** Nến thật đã gộp theo khung dưới một kiểu biến đổi; null với kiểu `regular`. */
@@ -361,8 +390,10 @@ export function mountChartCell(
         else if (historyFailed) ready();
         historyFailed = error !== null;
     });
-    const retry = () => {
+    const retry = (event: Event) => {
         if (chart.historyState()?.error) chart.retryHistory();
+        // Mã so sánh hỏng chỉ hỏi lại khi được bảo: lần bấm, không phải lần cuộn (phát liên tục).
+        if (event.type === 'pointerdown') compare?.retry();
     };
     const listening = new AbortController();
     el.addEventListener('pointerdown', retry, { signal: listening.signal });
@@ -383,10 +414,14 @@ export function mountChartCell(
         opts.compare().then(
             (mod) => {
                 if (dead) return;
-                compare = mod.createCompareLayer(chart, (s) => {
-                    compareStatus = s;
-                    for (const cb of compareListeners) cb(s);
-                });
+                compare = mod.createCompareLayer(
+                    chart,
+                    (s) => {
+                        compareStatus = s;
+                        for (const cb of compareListeners) cb(s);
+                    },
+                    () => history.bars(),
+                );
                 // Thêm mã so sánh giữa lúc phát lại: cắt ngay theo con trỏ.
                 if (captured) hideCompareAfterCursor(chart.barCount() - 1);
                 syncCompare();
@@ -528,14 +563,14 @@ export function mountChartCell(
             if (performance.getEntriesByName(FIRST_FRAME).length === 0)
                 performance.mark(FIRST_FRAME);
         });
+        const pageSize = Math.ceil(PAGE_SIZE / perBar);
+        // Có trước `ready`: phát lại bắt đầu từ đây (người nghe `ready`, hay trong lúc đặt khung) thì
+        // lúc thoát gắn lại nguồn này, không tải lại cả lịch sử. Kiểu biến đổi đã nạp đủ, không gắn gì.
+        resume = source ? () => chart.setDataSource(source, base, pageSize) : () => {};
         ready();
         // Người nghe `ready` (báo đồng bộ) có thể vừa bắt đầu phát lại: lượt này dừng ở đây.
         if (mine !== ticket) return;
-        const pageSize = Math.ceil(PAGE_SIZE / perBar);
-        const attach = () => {
-            resume = () => chart.setDataSource(source, base, pageSize);
-            resume();
-        };
+        const attach = () => resume?.();
         if (keep) {
             // Cùng mã, cùng khung, đã tải lại đủ số nến cũ: canh theo nến mới nhất.
             const shift = chart.barCount() - keep.count;
@@ -717,8 +752,6 @@ export function mountChartCell(
             ticket++;
             flight = null;
             quiet = false;
-            // Lượt ấy chưa kịp gắn nguồn (cửa sổ một microtask): thoát thì nạp lại.
-            deferred ||= resume === null;
         }
         captured = chart.bars();
         chart.setDataSource(null);
@@ -763,14 +796,9 @@ export function mountChartCell(
                 state.symbol !== before.symbol ||
                 state.timeframe !== before.timeframe ||
                 shapeKey(state) !== shapeKey(before);
-            if (
-                reloads ||
-                state.chartType !== before.chartType ||
-                JSON.stringify(state.chartTypeParams) !== JSON.stringify(before.chartTypeParams)
-            )
-                // Đổi mã, khung hay hình nến tự nạp lại ngay dưới đây: không gắn lại nguồn cũ, lần
-                // nạp đã hoãn nhập vào lượt ấy.
-                stopReplay(!reloads);
+            // Đổi mã, khung hay hình nến tự nạp lại ngay dưới đây: không gắn lại nguồn cũ, lần nạp
+            // đã hoãn nhập vào lượt ấy.
+            if (reloads) stopReplay(false);
             if (state.seriesType !== before.seriesType) chart.setSeriesType(state.seriesType);
             // Lớp chỉ dựng lại phiên bản đổi; gọi trước `await` để chú giải đọc ngay dòng mới.
             if (patch.indicators) layer.set(state.indicators);
@@ -795,7 +823,10 @@ export function mountChartCell(
             // Mốc là một thao tác: kéo hay phóng xong, bấm lại mốc đang chọn vẫn đặt lại khung.
             if (patch.range !== undefined) await frame();
         },
-        reload: () => reloadBars(),
+        reload: () => {
+            compare?.retry();
+            return reloadBars();
+        },
         readout(index) {
             // Gọi mỗi lần rê chuột: đọc từng nến (`barAt`), không chép cả mảng như `bars()`.
             const count = chart.barCount();

@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { copyCanvas, snapshotCanvas, snapshotFileName } from './snapshot';
+import { sessionTime } from '@merix/market';
+import type { ChartCell } from '../chartCell';
+import { terminalT } from '../i18n';
+import type { ChartSlot } from '../workspace/storage';
+import { copyCanvas, snapshotCanvas, snapshotFileName, takeImage } from './snapshot';
 
 /** happy-dom không có canvas 2D: ghi lại lời vẽ. */
 function fakeContext() {
@@ -51,6 +55,42 @@ describe('chart snapshot', () => {
         expect(await copyCanvas(canvas)).toBe(true);
         write.mockRejectedValueOnce(new Error('NotAllowedError'));
         expect(await copyCanvas(canvas)).toBe(false);
+    });
+
+    it('titles the image with the last real session, not the last drawn brick', async () => {
+        const ctx = fakeContext();
+        vi.stubGlobal(
+            'Image',
+            class {
+                src = '';
+                width = 800;
+                height = 400;
+                decode = async () => {};
+            },
+        );
+        vi.stubGlobal('navigator', { clipboard: { write: async () => {} } });
+        vi.stubGlobal('ClipboardItem', class {});
+        HTMLCanvasElement.prototype.toBlob ??= () => {};
+        vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) =>
+            done(new Blob()),
+        );
+        // Renko: viên cuối từ 10/12, phiên thật cuối 29/12.
+        const cell = {
+            chart: { toDataURL: () => 'data:image/png;base64,' },
+            readout: () => ({
+                bar: { time: sessionTime('2026-12-10') },
+                real: { time: sessionTime('2026-12-29') },
+            }),
+        } as unknown as ChartCell;
+        const slot = { symbol: 'FPT', timeframe: '1D' } as ChartSlot;
+        expect(await takeImage(cell, slot, 'vi', terminalT('vi'), true)).toBe(
+            'toolbar.imageCopied',
+        );
+        expect(ctx.fillText).toHaveBeenCalledWith(
+            expect.stringContaining('29/12/2026'),
+            expect.any(Number),
+            expect.any(Number),
+        );
     });
 
     it('names the file SYMBOL_TF_YYYYMMDD in Vietnam time', () => {

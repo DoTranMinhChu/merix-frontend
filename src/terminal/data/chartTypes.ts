@@ -1,6 +1,8 @@
 // Dựa trên broker_intelligence `frontend/src/data/chartTypes.ts` (`750b1eb`); đã sửa: đổi import
 // sang `@merix/chart`, `ChartTypeSize` lấy từ kho của ô, thêm `transformBars`, `KEEPS_TIME` và
-// `shapeHistory` (phần nạp của ô biểu đồ, để trang mã không tải nó).
+// `shapeHistory` (phần nạp của ô biểu đồ, để trang mã không tải nó). Các lớp `*Stream` và
+// `SeriesStep` vẫn xuất như BI nhưng MERIX chưa dùng ngoài test chép theo (chỉ gọi hàm dựng cả dãy):
+// để lại cho lần dọn bản chép sau.
 import type { Bar } from '@merix/chart';
 import { aggregateBars, type ChartTimeframe } from '@merix/market';
 // Kho chỉ import kiểu: chunk nạp chậm này không kéo theo `storage`.

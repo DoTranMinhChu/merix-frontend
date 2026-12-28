@@ -350,6 +350,34 @@ describe('Terminal replay with real cells', () => {
         history.replaceState(null, '', '/');
     });
 
+    it('a pasted link that changes only a parameter the chart type does not read keeps replaying', async () => {
+        store(['FPT'], 'single');
+        history.replaceState(null, '', '/chart/FPT');
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await ready(0);
+        await startReplay();
+        const fpt = cellOf(0);
+        const kinds = statuses(fpt);
+
+        // Hộp Renko khác trên biểu đồ nến thường: không có gì để vẽ lại.
+        const { link } = encodeView(
+            workspace(['FPT'], 'single', {
+                chartTypeParams: {
+                    ...DEFAULT_WORKSPACE.slots[0]!.chartTypeParams,
+                    renkoBox: { kind: 'fixed', value: 3 },
+                },
+            }),
+            null,
+        );
+        history.replaceState(null, '', `/chart/FPT${link}`);
+        fireEvent(window, new HashChangeEvent('hashchange'));
+        await settle();
+        expect(fpt.isReplaying()).toBe(true);
+        expect(replayBar()).not.toBeNull();
+        expect(kinds).toEqual([]);
+        history.replaceState(null, '', '/');
+    });
+
     it('alt+l on a replaying cell keeps replaying', async () => {
         store(['FPT'], 'single');
         render(() => <Terminal symbol="FPT" locale="vi" />);

@@ -38,6 +38,7 @@ import { useTranslations, type Locale } from '@core/i18n';
 import { statusText } from '../assetChart';
 import {
     mountChartCell,
+    shapeKey,
     type CellReadout,
     type CellState,
     type CellStatus,
@@ -69,6 +70,7 @@ import { DrawingChip } from './drawing/DrawingChip';
 import { MeasureReadout } from './drawing/MeasureReadout';
 import { watchTextEdits } from './drawing/textEdits';
 import { Icon } from './icons';
+import { formatTimeframe } from './IntervalEntry';
 import { LazyPanel, LazyReplayController, OnArrive } from './LazyPanel';
 import type { ReplayAsk } from './replay/ReplayController';
 import { Legend } from './Legend';
@@ -471,6 +473,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             groupId,
             chartTypes: loadChartTypes,
             compare: loadCompare,
+            timeframeLabel: (tf) => formatTimeframe(tf, tt, t).short,
         });
         cell = c;
         const drawn = props.docs ? bindCellDrawings(c, props.docs) : null;
@@ -667,19 +670,15 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     (key) => JSON.stringify(next[key]) !== JSON.stringify(prev[key]),
                 ).map((key) => [key, next[key]]),
             ]);
+            // Cùng luật với ô (`shapeKey`): tham số mà kiểu đang vẽ không đọc không đổi nến.
+            const reshaped = shapeKey(next) !== shapeKey(prev);
             prev = next;
             if (Object.keys(patch).length === 0) return;
             // Ghi và gỡ hình của mã cũ trước khi ô đổi sang nến mã mới.
             if (patch.symbol !== undefined) drawn?.setSymbol(patch.symbol);
             // Nến khác (ô tự thoát phát lại trong `setState`): thanh phát lại và lớp chọn nến đóng.
-            if (
-                patch.symbol !== undefined ||
-                patch.timeframe !== undefined ||
-                patch.chartType !== undefined ||
-                patch.chartTypeParams !== undefined
-            ) {
+            if (patch.symbol !== undefined || patch.timeframe !== undefined || reshaped)
                 setReplayAsk(null);
-            }
             void c.setState(patch);
             // Chỉ báo được gắn ngay trong `setState`: chú giải đọc lại để có dòng mới.
             refresh();

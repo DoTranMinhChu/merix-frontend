@@ -756,6 +756,20 @@ describe('mountChartCell', () => {
         cell.destroy();
     });
 
+    it('the watermark writes the timeframe the way the page does', async () => {
+        const cell = mountChartCell(document.createElement('div'), {
+            state: state({ timeframe: '6M' }),
+            locale: 'vi',
+            timeframeLabel: (tf) => `<${tf}>`,
+        });
+        const setWatermark = vi.spyOn(cell.chart, 'setWatermark');
+        cell.applySettings({ watermark: true });
+        expect(setWatermark).toHaveBeenLastCalledWith({ symbol: 'FPT', timeframe: '<6M>' });
+        await cell.setState({ timeframe: '1W' });
+        expect(setWatermark).toHaveBeenLastCalledWith({ symbol: 'FPT', timeframe: '<1W>' });
+        cell.destroy();
+    });
+
     it('goTo publishes the view once', async () => {
         data.FPT = sessions('2015-01-01', '2026-12-18', 100_500).slice(-3000);
         const cell = mount();
@@ -1274,6 +1288,39 @@ describe('compare', () => {
         cell.destroy();
     });
 
+    it('a failed comparison is fetched again only on reload, a new timeframe or a press', async () => {
+        const el = document.createElement('div');
+        const cell = mountChartCell(el, {
+            state: state({ compare: [{ symbol: 'NOPE' }] }),
+            locale: 'vi',
+            compare: () => import('./data/compare'),
+        });
+        const failed = () => cell.readout(null).compare[0]?.error === true;
+        const quiet = () => new Promise((resolve) => setTimeout(resolve, 50));
+        await cell.setState({});
+        await vi.waitFor(() => expect(failed()).toBe(true));
+        let calls = callsFor('NOPE').length;
+        // Mỗi bước phát lại là một lần đổi dữ liệu: không bước nào hỏi lại mã đã hỏng.
+        cell.startReplay(5);
+        for (let i = 6; i < 16; i++) cell.replayTo(i);
+        cell.stopReplay();
+        await quiet();
+        expect(callsFor('NOPE')).toHaveLength(calls);
+
+        for (const retry of [
+            () => cell.reload(),
+            () => cell.setState({ timeframe: '1W' }),
+            () => el.dispatchEvent(new Event('pointerdown')),
+        ]) {
+            await retry();
+            await vi.waitFor(() => expect(callsFor('NOPE').length).toBeGreaterThan(calls));
+            await vi.waitFor(() => expect(failed()).toBe(true));
+            await quiet();
+            calls = callsFor('NOPE').length;
+        }
+        cell.destroy();
+    });
+
     it('same symbol as the cell is not drawn', async () => {
         const cell = mount({ compare: [{ symbol: 'FPT' }, { symbol: 'HPG' }] });
         await cell.setState({});
@@ -1596,6 +1643,75 @@ describe('replay', () => {
         expect(attach.mock.calls.filter(([source]) => source !== null)).toEqual([]);
         expect(cell.chart.timeScale().visibleLogicalRange()).toEqual(view);
         expect(ranges).toEqual([]);
+        cell.destroy();
+    });
+
+    it('a replay started as a reload turns ready re-attaches that load on exit, without refetching', async () => {
+        const cell = mount();
+        await cell.setState({});
+        held = new Set(['FPT']);
+        const reloading = cell.reload();
+        await vi.waitFor(() => expect(gates).toHaveLength(1));
+        const off = cell.onStatus((s) => {
+            if (s.kind === 'ready' && !cell.isReplaying()) cell.startReplay(10);
+        });
+        gates[0]!.release();
+        await reloading;
+        await settle();
+        off();
+        held = new Set();
+        expect(cell.isReplaying()).toBe(true);
+        const calls = barCalls().length;
+        const attach = vi.spyOn(cell.chart, 'setDataSource');
+        cell.stopReplay();
+        await cell.setState({});
+        await settle();
+        expect(barCalls()).toHaveLength(calls);
+        expect(attach.mock.calls.some(([source]) => source !== null)).toBe(true);
+        cell.destroy();
+    });
+
+    it('a parameter the chart type does not read neither rebuilds the chart nor ends the replay', async () => {
+        data.FPT = wave(data.FPT!);
+        const cell = mount({ chartType: 'kagi' });
+        await cell.setState({});
+        const kinds: string[] = [];
+        cell.onStatus((s) => kinds.push(s.kind));
+        cell.startReplay(10);
+        const params = (patch: Partial<typeof DEFAULT_CHART_TYPE_PARAMS>) => ({
+            chartTypeParams: { ...DEFAULT_CHART_TYPE_PARAMS, ...patch },
+        });
+        // Hộp Renko, như của một mẫu hay liên kết: Kagi không đọc nó.
+        await cell.setState(params({ renkoBox: { kind: 'fixed', value: 3 } }));
+        expect(cell.isReplaying()).toBe(true);
+        expect(kinds).not.toContain('loading');
+        // Tham số Kagi đọc thì vẫn dựng lại.
+        await cell.setState(params({ kagiReversal: { kind: 'percent', value: 5 } }));
+        expect(cell.isReplaying()).toBe(false);
+        expect(kinds).toContain('loading');
+        cell.destroy();
+    });
+
+    it('a custom-day comparison never reads a session after the main bar it sits on', async () => {
+        // HPG có phiên mà FPT nghỉ: nhóm 3D của hai mã lệch nhau nếu mỗi mã tự đếm nhóm.
+        const all = sessions('2026-09-01', '2026-12-18', 100_500);
+        data.FPT = all.filter((_, i) => i !== all.length - 4);
+        data.HPG = all.map((b, i) => ({ ...b, close: 20_000 + i * 10 }));
+        const cell = mount({ timeframe: '3D', compare: [{ symbol: 'HPG' }] });
+        await cell.setState({});
+        await vi.waitFor(() => expect(cell.readout(null).compare[0]?.close).not.toBeNull());
+        const hpgBefore = (time: number) =>
+            data.HPG!.findLast((b) => sessionTime(b.date) < time)!.close / 1000;
+        const total = cell.chart.barCount();
+        for (const at of [total - 4, total - 8, total - 12]) {
+            const next = cell.chart.barAt(at + 1)!.time;
+            expect(cell.readout(at).compare[0]!.close).toBe(hpgBefore(next));
+            cell.startReplay(at);
+            await vi.waitFor(() =>
+                expect(cell.readout(null).compare[0]!.close).toBe(hpgBefore(next)),
+            );
+            cell.stopReplay();
+        }
         cell.destroy();
     });
 

@@ -64,6 +64,7 @@ const paneLayout = vi.hoisted(() => ({
 vi.mock('../chartCell', async () => {
     const { fakeDrawings } = await import('../drawings/fakeDrawings');
     return {
+        shapeKey: () => '',
         mountChartCell: (
             el: HTMLElement,
             opts: { state: { symbol: string; indicators: { id: string }[] } },

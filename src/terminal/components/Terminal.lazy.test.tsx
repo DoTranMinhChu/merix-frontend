@@ -95,6 +95,7 @@ vi.mock('./indicators/IndicatorBrowser', async (importOriginal) => {
 vi.mock('../chartCell', async () => {
     const { fakeDrawings } = await import('../drawings/fakeDrawings');
     return {
+        shapeKey: () => '',
         mountChartCell: (el: HTMLElement, opts: { state: { symbol: string } }) => {
             const listeners = new Set<(s: CellStatus) => void>();
             const drawings = fakeDrawings();

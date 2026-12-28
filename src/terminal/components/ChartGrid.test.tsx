@@ -40,6 +40,7 @@ interface FakeCell {
 const cells: FakeCell[] = [];
 
 vi.mock('../chartCell', () => ({
+    shapeKey: () => '',
     mountChartCell: () => {
         const crosshair = new Set<(t: number | null, i: number | null) => void>();
         const ranges = new Set<(r: Range) => void>();

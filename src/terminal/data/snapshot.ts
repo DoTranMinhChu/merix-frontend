@@ -90,7 +90,10 @@ export async function takeImage(
     copy: boolean,
 ): Promise<TerminalKey | null> {
     const url = cell.chart.toDataURL();
-    const last = cell.readout(null).bar;
+    // Phiên thật cuối (đang phát lại: phiên ở con trỏ), không phải viên Renko cuối có thể từ nhiều
+    // phiên trước.
+    const reading = cell.readout(null);
+    const last = reading.real ?? reading.bar;
     if (url === null || last === null) return 'toolbar.imageFailed';
     const short = formatTimeframe(slot.timeframe, tt, useTranslations(locale)).short;
     const canvas = await captureChart(

@@ -1,10 +1,11 @@
 /**
  * Dựa trên broker_intelligence `frontend/src/data/compare.ts` (`750b1eb`); đã sửa: import
  * `@merix/chart`, thêm `createCompareLayer` (phần mới, cuối file): lớp đường so sánh của một ô, nạp
- * chậm qua tuỳ chọn `compare` của `mountChartCell`.
+ * chậm qua tuỳ chọn `compare` của `mountChartCell`. `compareReading` là bản chép BI mà MERIX chưa
+ * dùng ngoài test chép theo: để lại cho lần dọn bản chép sau.
  */
 import type { Bar, IChart, ILineSeries, LinePoint } from '@merix/chart';
-import { aggregateBars, type ChartTimeframe } from '@merix/market';
+import { aggregateBars, timeframeCount, timeframeUnit, type ChartTimeframe } from '@merix/market';
 import type { CompareReading } from '../chartCell';
 import type { CompareEntry } from '../workspace/storage';
 import { BASIS_CHANGED, dailyHistory, sessionsPerBar, type DailyHistory } from './merixBars';
@@ -18,7 +19,10 @@ import { BASIS_CHANGED, dailyHistory, sessionsPerBar, type DailyHistory } from '
  * close is carried (the nearest earlier one): the alternative draws a cliff
  * down to nothing and back. Null before the other has traded at all.
  */
-export function alignedCloses(main: readonly Bar[], other: readonly Bar[]): (number | null)[] {
+export function alignedCloses(
+    main: readonly { readonly time: number }[],
+    other: readonly Bar[],
+): (number | null)[] {
     const out: (number | null)[] = [];
     let next = 0;
     let carried: number | null = null;
@@ -133,6 +137,29 @@ export function compareColours(
 
 // --- Phần mới của MERIX: lớp so sánh của một ô.
 
+/**
+ * Khung `nD`: mốc cuối của từng nến chính, để giá so sánh là giá ngày cuối không sau mốc ấy. Nhóm
+ * `nD` của mã so sánh tự đếm lùi từ phiên cuối của chính nó, nên lệch nhóm khi hai mã khác phiên
+ * (tạm ngừng, niêm yết sau): giá của nhóm có thể sau nến chính, lộ tương lai khi phát lại. Nến có
+ * nến kế: ngay trước nến kế. Nến cuối (đang phát lại thì nến kế chưa vẽ): phiên thứ `n` của nó trong
+ * lịch sử ngày `sessions` của mã chính, không có thì chính thời gian của nến.
+ * shortcut: nhóm cũ nhất có thể thiếu phiên, nên phát lại đúng ở nến đầu vẫn có thể đọc trước tới
+ * n−1 phiên; nâng cấp khi nguồn trả kèm phiên cuối của từng nhóm.
+ */
+export function groupEnds(
+    main: readonly Bar[],
+    sessions: readonly Bar[],
+    n: number,
+): { time: number }[] {
+    return main.map((bar, i) => {
+        const next = main[i + 1];
+        if (next) return { time: next.time - 1 };
+        const start = indexAtOrBefore(sessions, bar.time);
+        const end = start < 0 ? undefined : sessions[Math.min(start + n - 1, sessions.length - 1)];
+        return { time: end?.time ?? bar.time };
+    });
+}
+
 export type CompareStatus = 'loading' | 'ready' | 'error';
 
 export interface CompareLayer {
@@ -142,6 +169,8 @@ export interface CompareLayer {
     readout(index: number): CompareReading[];
     /** Phát lại: bỏ điểm sau nến `last` (null: không bỏ). */
     cutAfter(last: number | null): void;
+    /** Hỏi lại các mã đã hỏng (nạp lại, người dùng bấm lên biểu đồ); đổi dữ liệu thì không. */
+    retry(): void;
     dispose(): void;
 }
 
@@ -163,10 +192,14 @@ interface Item {
 export function createCompareLayer(
     chart: IChart,
     onStatus: (status: ReadonlyMap<string, CompareStatus>) => void,
+    /** Lịch sử ngày của mã chính, cho mốc nhóm của khung `nD` (`groupEnds`). */
+    sessions: () => readonly Bar[] = () => [],
 ): CompareLayer {
     const items = new Map<string, Item>();
     let colours = new Map<string, string>();
     let timeframe: ChartTimeframe = '1D';
+    /** Mã của ô ở lần `set` trước. */
+    let owner = '';
     let main: readonly Bar[] = [];
     /** Nến của ô hay của mã so sánh đã đổi: tính lại `closes` trước lần đọc kế tiếp. */
     let dirty = true;
@@ -192,11 +225,17 @@ export function createCompareLayer(
         dirty = false;
         stale = true;
         main = chart.bars();
+        const n = timeframeUnit(timeframe) === 'D' ? timeframeCount(timeframe) : 1;
+        // Khung `nD` canh theo phiên của mã chính; ngày và tuần/tháng (mốc lịch cố định, chung cho
+        // hai mã) thì gộp mã so sánh theo khung.
+        const ends = n > 1 ? groupEnds(main, sessions(), n) : null;
         for (const it of items.values())
             it.closes =
-                it.status === 'ready'
-                    ? alignedCloses(main, aggregateBars(it.history.bars(), timeframe))
-                    : null;
+                it.status !== 'ready'
+                    ? null
+                    : ends
+                      ? alignedCloses(ends, it.history.bars())
+                      : alignedCloses(main, aggregateBars(it.history.bars(), timeframe));
     };
     const draw = () => {
         frame = null;
@@ -260,16 +299,29 @@ export function createCompareLayer(
         if (was !== 'ready') tell();
     };
 
-    // Ô nối trang cũ hay thay nến: mã so sánh tải theo, rồi tính lại.
+    /** Hỏi lại mã đã hỏng: lịch sử ngày không giữ lượt hỏng, nên mỗi lần gọi là một yêu cầu mới. */
+    const retry = () => {
+        for (const it of items.values())
+            if (it.status === 'error') {
+                it.status = 'loading';
+                void load(it);
+            }
+        tell();
+    };
+    // Ô nối trang cũ hay thay nến: mã so sánh tải theo, rồi tính lại. Mã đã hỏng thì không: mỗi bước
+    // phát lại cũng đổi dữ liệu, hỏi lại mỗi bước là dội API. Nó chỉ được hỏi lại qua `retry`.
     const offData = chart.subscribeDataChange(() => {
         dirty = true;
-        for (const it of items.values()) void load(it);
+        for (const it of items.values()) if (it.status !== 'error') void load(it);
         schedule();
     });
     const offView = chart.timeScale().onChange(schedule);
 
     return {
         set(entries, symbol, nextTimeframe) {
+            // Ô đổi mã hay khung: mã đã hỏng được hỏi lại (lượt mới, khung mới).
+            const moved = symbol !== owner || nextTimeframe !== timeframe;
+            owner = symbol;
             const wanted = entries.filter((entry) => entry.symbol !== symbol);
             const keep = new Set(wanted.map((entry) => entry.symbol));
             for (const [key, it] of items)
@@ -302,8 +354,10 @@ export function createCompareLayer(
                 items.set(entry.symbol, it);
                 showLine(it);
             }
-            tell();
+            if (moved) retry();
+            else tell();
         },
+        retry,
         readout(index) {
             fresh();
             const from = firstVisible();
