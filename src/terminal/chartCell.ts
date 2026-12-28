@@ -371,6 +371,8 @@ export function mountChartCell(
                     compareStatus = s;
                     for (const cb of compareListeners) cb(s);
                 });
+                // Thêm mã so sánh giữa lúc phát lại: cắt ngay theo con trỏ.
+                if (captured) hideCompareAfterCursor(chart.barCount() - 1);
                 syncCompare();
             },
             // Chunk không tải được: lần đổi danh sách sau thử lại.
@@ -634,8 +636,11 @@ export function mountChartCell(
         return loading;
     }
 
-    // task 5: cắt điểm so sánh sau con trỏ (`at`: chỉ số phiên của con trỏ; null là hết phát lại).
-    const hideCompareAfterCursor = (_at: number | null) => {};
+    /**
+     * Mã so sánh bỏ điểm sau nến vẽ `last` (null: hiện lại hết). Lớp so sánh canh theo nến vẽ, nên
+     * với kiểu bước theo phiên thì đây là nến vẽ cuối, không phải chỉ số phiên.
+     */
+    const hideCompareAfterCursor = (last: number | null) => compare?.cutAfter(last);
     /** Vẽ `bars` thay nến đang có, giữ khoảng nhìn theo chỉ số; không phát khung cho ô liên kết. */
     const redraw = (bars: readonly Bar[]) => {
         const view = chart.timeScale().visibleLogicalRange();
@@ -669,7 +674,7 @@ export function mountChartCell(
             series.update(captured![count - 1]!);
             if (real) showReal();
         } else redraw(captured!.slice(0, count));
-        hideCompareAfterCursor(count - 1);
+        hideCompareAfterCursor(chart.barCount() - 1);
         if (!following) return;
         const was = quiet;
         quiet = true;

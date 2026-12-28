@@ -1709,6 +1709,54 @@ describe('replay', () => {
         cell.destroy();
     });
 
+    it('comparison points and readings stop at the cursor and come back on exit', async () => {
+        data.FPT = sessions('2026-01-01', '2026-12-18', 100_500);
+        // Giá mã so sánh đổi mỗi phiên: giá ở con trỏ khác giá mới nhất.
+        data.HPG = sessions('2026-01-01', '2026-12-18', 20_000).map((b, i) => ({
+            ...b,
+            close: 20_000 + i * 10,
+        }));
+        // Lớp so sánh thật, theo dõi `cutAfter`.
+        const cuts: (number | null)[] = [];
+        const cell = mountChartCell(document.createElement('div'), {
+            state: state({ compare: [{ symbol: 'HPG' }] }),
+            locale: 'vi',
+            compare: () =>
+                import('./data/compare').then((mod) => ({
+                    ...mod,
+                    createCompareLayer: (...args: Parameters<typeof mod.createCompareLayer>) => {
+                        const made = mod.createCompareLayer(...args);
+                        const cutAfter = made.cutAfter.bind(made);
+                        made.cutAfter = (last) => (cuts.push(last), cutAfter(last));
+                        return made;
+                    },
+                })),
+        });
+        await cell.setState({});
+        await vi.waitFor(() => expect(linesOf(cell.chart)).toHaveLength(1));
+        const { line } = linesOf(cell.chart)[0]!;
+        const total = cell.chart.barCount();
+        await vi.waitFor(() => expect(lastPoints(line).at(-1)?.index).toBe(total - 1));
+        const closeAt = (i: number) => data.HPG![i]!.close / 1000;
+
+        cell.startReplay(30);
+        expect(cuts).toEqual([30]);
+        await vi.waitFor(() => expect(lastPoints(line).at(-1)?.index).toBe(30));
+        expect(lastPoints(line).every((p) => p.index <= 30)).toBe(true);
+        expect(cell.readout(null).compare[0]!.close).toBe(closeAt(30));
+        // Chỉ số sau con trỏ kẹp về nến ở con trỏ: không đọc được giá sau nó.
+        expect(cell.readout(total - 1).compare[0]!.close).toBe(closeAt(30));
+        cell.replayTo(31);
+        await vi.waitFor(() => expect(lastPoints(line).at(-1)?.index).toBe(31));
+        expect(cell.readout(null).compare[0]!.close).toBe(closeAt(31));
+
+        cell.stopReplay();
+        expect(cuts).toEqual([30, 31, null]);
+        await vi.waitFor(() => expect(lastPoints(line).at(-1)?.index).toBe(total - 1));
+        expect(cell.readout(null).compare[0]!.close).toBe(closeAt(total - 1));
+        cell.destroy();
+    });
+
     it('a chart type change while a reload waits runs one load, on fresh bars', async () => {
         const cell = mount();
         await cell.setState({});
