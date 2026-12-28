@@ -230,8 +230,10 @@ describe('Legend', () => {
 
     it('a crosshair move rewrites the header fields, not their nodes', () => {
         // Mỗi lần rê chuột là một khung hình: dựng lại span của từng ô giá tốn thời gian khung.
+        // Nến tăng rồi nến giảm: màu của ô giá phải đổi theo, không chỉ chữ.
+        const up = { open: 47.1, high: 47.5, low: 46.7, close: 47.4 };
         const [readout, setReadout] = createSignal<CellReadout>({
-            bar: bar(),
+            bar: { ...bar(), ...up, raw: up },
             prevClose: 46.5,
             indicators: [],
         });
@@ -255,6 +257,7 @@ describe('Legend', () => {
         const values = () => [...document.querySelectorAll('.chart-header .field-value')];
         const before = values();
         expect(before.length).toBeGreaterThanOrEqual(4);
+        expect(before[0]!.className).toContain('up');
         const raw = { open: 48.2, high: 48.5, low: 47.6, close: 47.9 };
         setReadout({ bar: { ...bar(), ...raw, raw }, prevClose: 46.5, indicators: [] });
         const after = values();
@@ -262,6 +265,7 @@ describe('Legend', () => {
         after.forEach((node, i) => expect(node).toBe(before[i]));
         expect(after[0]!.textContent).toBe('48,20');
         expect(after[0]!.className).toContain('down');
+        expect(after[0]!.className).not.toContain('up');
     });
 
     it('sub-pane rows sit at their pane top', () => {
