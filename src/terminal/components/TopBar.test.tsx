@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import { createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import type { DrawingStore } from '../state/drawing';
 import type { WorkspaceActions } from '../state/workspace';
@@ -136,17 +137,17 @@ describe('TopBar', () => {
     });
 
     it('choosing a plain interval from the custom button keeps the focus on the bar', () => {
-        const [ws, setWs] = createStore<TerminalWorkspace>({
+        const [ws, setWs] = createSignal<TerminalWorkspace>({
             ...DEFAULT_WORKSPACE,
             slots: [{ ...DEFAULT_WORKSPACE.slots[0]!, timeframe: '2W' }],
         });
         const actions = fakeActions();
         actions.setTimeframe.mockImplementation((_: number, timeframe: string) =>
-            setWs('slots', [{ ...ws.slots[0]!, timeframe }]),
+            setWs((w) => ({ ...w, slots: [{ ...w.slots[0]!, timeframe }] })),
         );
         render(() => (
             <TopBar
-                ws={ws}
+                ws={ws()}
                 actions={actions as unknown as WorkspaceActions}
                 locale="vi"
                 root={document.createElement('div')}
