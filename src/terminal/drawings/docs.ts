@@ -25,7 +25,11 @@ export interface DrawingDoc {
 
 export type DocState = 'loading' | 'ready' | 'failed';
 export type DocNotice =
-    'drawing.notSaved' | 'drawing.tooLarge' | 'drawing.rebaseFailed' | 'drawing.replaced';
+    | 'drawing.notSaved'
+    | 'drawing.tooLarge'
+    | 'drawing.rebaseFailed'
+    | 'drawing.replaced'
+    | 'drawing.storedWins';
 
 export interface DocSink {
     apply(drawings: readonly Drawing[]): void;
@@ -159,43 +163,62 @@ export function createDrawingDocs(deps: {
     const replaced = (entry: Entry) => notify('drawing.replaced', { symbol: entry.symbol });
 
     /**
-     * Đọc lại khoá của một mục có hình chưa ghi được (bộ nhớ mới hơn khoá). Trả null khi bản trong
-     * bộ nhớ (có thể vừa gộp) là bản đúng; khi ấy người gọi đưa nó tới các ô.
+     * Khoá của một mục có hình chưa ghi được (bộ nhớ mới hơn khoá), theo chuỗi `raw` vừa đọc hay vừa
+     * nhận qua sự kiện `storage`. Trả bản cần nạp, `'merged'` khi đã gộp vào bộ nhớ, null khi giữ bộ
+     * nhớ như cũ.
      *
-     * - Khoá không đọc được, hay y như lần tab này đọc hay ghi được sau cùng: giữ bộ nhớ.
+     * - Khoá y như lần tab này đọc hay ghi được sau cùng: giữ bộ nhớ.
      * - Khoá trước đây chưa đọc được lần nào: nội dung của nó có thể là bản có sẵn từ đầu, không phải
      *   tab khác vừa ghi. Gộp theo id (bản của tab này thắng khi trùng id) rồi ghi, không báo gì.
      * - Khoá đã đổi so với lần đọc hay ghi sau cùng: tab khác đã lưu, bản ấy thắng (giữ bộ nhớ thì
      *   lần ghi được kế tiếp âm thầm đè lên nó). Hình chưa ghi được của tab này mất, kèm thông báo.
      */
-    function changedSince(entry: Entry): Source | null {
+    function storedOver(entry: Entry, raw: string | null): Source | 'merged' | null {
+        if (raw === entry.raw) return null;
+        if (entry.unread) {
+            const stored = parse(entry.symbol, raw);
+            // shortcut: bản đã lưu theo basis khác bộ nhớ thì không gộp được nếu không tính lại,
+            // nên bản đã lưu thắng, với thông báo không đổ cho tab khác (có thể là bản có sẵn từ
+            // đầu); nâng cấp nếu gặp ca này thật.
+            if (stored.priceBasis !== undefined && stored.priceBasis !== entry.basis) {
+                notify('drawing.storedWins', { symbol: entry.symbol });
+                return { ...stored, raw };
+            }
+            const mine = new Set(entry.drawings.map((d) => d.id));
+            entry.drawings = [...stored.drawings.filter((d) => !mine.has(d.id)), ...entry.drawings];
+            entry.sig = JSON.stringify(entry.drawings);
+            entry.backup = stored.backup ?? entry.backup;
+            entry.unread = false;
+            entry.raw = raw;
+            write(entry);
+            return 'merged';
+        }
+        replaced(entry);
+        return { ...parse(entry.symbol, raw), raw };
+    }
+
+    /** `storedOver` theo khoá đọc lại lúc này; khoá không đọc được thì giữ bộ nhớ. */
+    function changedSince(entry: Entry): Source | 'merged' | null {
         let raw: string | null;
         try {
             raw = storage?.getItem(KEY_PREFIX + entry.symbol) ?? null;
         } catch {
             return null;
         }
-        if (raw === entry.raw) return null;
-        if (entry.unread) {
-            const stored = parse(entry.symbol, raw);
-            // shortcut: bản đã lưu theo basis khác bộ nhớ thì không gộp được nếu không tính lại,
-            // nên bản đã lưu thắng như khi tab khác ghi; nâng cấp nếu gặp ca này thật.
-            if (stored.priceBasis === undefined || stored.priceBasis === entry.basis) {
-                const mine = new Set(entry.drawings.map((d) => d.id));
-                entry.drawings = [
-                    ...stored.drawings.filter((d) => !mine.has(d.id)),
-                    ...entry.drawings,
-                ];
-                entry.sig = JSON.stringify(entry.drawings);
-                entry.backup = stored.backup ?? entry.backup;
-                entry.unread = false;
-                entry.raw = raw;
-                write(entry);
-                return null;
-            }
-        }
-        replaced(entry);
-        return { ...parse(entry.symbol, raw), raw };
+        return storedOver(entry, raw);
+    }
+
+    /**
+     * Áp kết quả của `storedOver` cho một mục đang có ô xem. Bản gộp phải tới các ô (ô đã có bản y
+     * hệt thì `deliver` không áp lại). Mục đang tính lại cho basis mới thì tính lại từ bản gộp: lượt
+     * đang chạy đã chụp bản trước khi gộp, để nó xong thì nó ghi đè bản gộp. Mục hỏng chờ lần gắn sau
+     * (gắn lại cũng tính từ bộ nhớ).
+     */
+    function applyStored(entry: Entry, result: Source | 'merged' | null): void {
+        if (result === null) return;
+        if (result !== 'merged') return reread(entry, result);
+        if (entry.state === 'ready') deliver(entry);
+        else if (entry.state === 'loading') load(entry, entry.want, null);
     }
 
     function write(entry: Entry): void {
@@ -319,10 +342,11 @@ export function createDrawingDocs(deps: {
         // `sessionStorage` của một khung cùng nguồn không phải tài liệu dùng chung.
         if (storage && storageArea && storageArea !== storage) return;
         const entry = entries.get(key.slice(KEY_PREFIX.length));
+        // Tab khác vừa ghi: bản đã lưu của nó thắng hình chưa ghi được của tab này (có thông báo),
+        // trừ khi tab này chưa đọc được khoá lần nào: khi ấy gộp, như lúc về từ bfcache.
         if (!entry) return;
-        // Tab khác vừa ghi: bản đã lưu của nó thắng, kể cả hình chưa ghi được của tab này.
-        if (entry.unsaved !== null) replaced(entry);
-        reread(entry, { ...parse(entry.symbol, newValue), raw: newValue });
+        if (entry.unsaved !== null) applyStored(entry, storedOver(entry, newValue));
+        else reread(entry, { ...parse(entry.symbol, newValue), raw: newValue });
     }
 
     /** Trang ở bfcache không nhận sự kiện `storage`: về lại thì đọc lại mọi khoá. */
@@ -330,10 +354,7 @@ export function createDrawingDocs(deps: {
         if (!(event as PageTransitionEvent).persisted) return;
         for (const entry of entries.values()) {
             if (entry.unsaved !== null) {
-                const source = changedSince(entry);
-                if (source) reread(entry, source);
-                // Bản gộp phải tới các ô; ô đã có bản y hệt thì `deliver` không áp lại.
-                else if (entry.state === 'ready') deliver(entry);
+                applyStored(entry, changedSince(entry));
                 continue;
             }
             const source = readStored(entry.symbol);
@@ -373,11 +394,8 @@ export function createDrawingDocs(deps: {
                 // Hỏng thì thử lại từ khoá; đang tải cho basis khác thì tải lại cho basis này. Bộ nhớ có
                 // hình chưa ghi được thì tính lại từ bộ nhớ, trừ khi khoá đã đổi (`changedSince`;
                 // khoá trước đây không đọc được cũng được đọc lại ở đó).
-                load(
-                    entry,
-                    basis,
-                    entry.unsaved === null ? readStored(symbol) : changedSince(entry),
-                );
+                const result = entry.unsaved === null ? readStored(symbol) : changedSince(entry);
+                load(entry, basis, result === 'merged' ? null : result);
             }
             // Đang tải đúng basis này thì ô mới chờ cùng lượt. Thêm ô sau `load` để nó không nhận
             // `loading` hai lần.

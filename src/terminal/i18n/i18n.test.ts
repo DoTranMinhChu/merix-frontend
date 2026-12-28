@@ -68,6 +68,12 @@ describe('catalog terminal', () => {
         expect(terminalT('en')('drawing.replaced', { symbol: 'FPT' })).toBe(
             'Another tab saved the drawings for FPT: the ones this tab could not save were replaced',
         );
+        expect(terminalT('vi')('drawing.storedWins', { symbol: 'FPT' })).toBe(
+            'Bản đã lưu của FPT theo giá điều chỉnh khác: hình chưa lưu được ở tab này đã bị thay thế',
+        );
+        expect(terminalT('en')('drawing.storedWins', { symbol: 'FPT' })).toBe(
+            'The saved drawings for FPT are on other adjusted prices: the ones this tab could not save were replaced',
+        );
     });
 
     it('swatches are named, not read out as hex codes', () => {

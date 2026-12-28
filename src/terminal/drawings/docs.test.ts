@@ -418,7 +418,7 @@ describe('createDrawingDocs', () => {
         expect(notify).not.toHaveBeenCalledWith('drawing.replaced', expect.anything());
     });
 
-    it('a key that could not be read and now holds a copy on another basis yields to it', async () => {
+    it('a key that could not be read and now holds a copy on another basis yields to it, without blaming another tab', async () => {
         setup();
         const getItem = vi.spyOn(storage, 'getItem').mockImplementation(() => {
             throw new DOMException('denied', 'SecurityError');
@@ -431,23 +431,66 @@ describe('createDrawingDocs', () => {
         window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
         await flush();
         expect(lastApplied(a)?.map((d) => d.id)).toEqual(['d-9']);
-        expect(notify).toHaveBeenCalledWith('drawing.replaced', { symbol: 'FPT' });
+        expect(notify).toHaveBeenCalledWith('drawing.storedWins', { symbol: 'FPT' });
+        expect(notify).not.toHaveBeenCalledWith('drawing.replaced', expect.anything());
+    });
+
+    it('a storage event over a key this tab could not read merges instead of replacing', () => {
+        setup();
+        const getItem = vi.spyOn(storage, 'getItem').mockImplementation(() => {
+            throw new DOMException('denied', 'SecurityError');
+        });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        docs.publish('FPT', [line('d-1')], a);
+        getItem.mockRestore();
+        window.dispatchEvent(
+            new StorageEvent('storage', { key: KEY, newValue: doc('T1', [line('d-9')]) }),
+        );
+        expect(lastApplied(a)).toEqual([line('d-9'), line('d-1')]);
+        expect(stored().drawings).toEqual([line('d-9'), line('d-1')]);
+        expect(notify).not.toHaveBeenCalledWith('drawing.replaced', expect.anything());
+    });
+
+    it('a merge on a bfcache restore is not overwritten by the rebase already running', async () => {
+        setup();
+        const getItem = vi.spyOn(storage, 'getItem').mockImplementation(() => {
+            throw new DOMException('denied', 'SecurityError');
+        });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        docs.publish('FPT', [line('d-1')], a);
+        // Ô khác gắn theo T2: mục tính lại từ bộ nhớ (chỉ d-1), lượt tính lại còn đang chờ API.
+        let answer: (value: ChartAdjustments) => void = () => {};
+        fetchAdjustments.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+        const b = sink();
+        docs.attach('FPT', 'T2', b);
+        expect(states(b).at(-1)).toBe('loading');
+
+        getItem.mockRestore();
+        storage.setItem(KEY, doc('T1', [line('d-9')]));
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+        // Lượt cũ (chụp bản trước khi gộp) trả lời sau cùng: không được ghi đè bản gộp.
+        answer({ basis: 'T2', items: [SEGMENT] });
+        await flush();
+        expect(stored().drawings.map((d) => d.id)).toEqual(['d-9', 'd-1']);
+        expect(lastApplied(b)?.map((d) => d.id)).toEqual(['d-9', 'd-1']);
     });
 
     it("another tab's write over unsaved drawings says so, naming the symbol", () => {
         setup({ [KEY]: doc('T1', [line('d-1')]) });
         const a = sink();
         docs.attach('FPT', 'T1', a);
-        const fire = () =>
+        const fire = (id: string) =>
             window.dispatchEvent(
-                new StorageEvent('storage', { key: KEY, newValue: doc('T1', [line('d-5')]) }),
+                new StorageEvent('storage', { key: KEY, newValue: doc('T1', [line(id)]) }),
             );
         // Đã lưu được: bản tab kia thắng như thường, không cần báo.
-        fire();
+        fire('d-5');
         expect(notify).not.toHaveBeenCalledWith('drawing.replaced', expect.anything());
         docs.publish('FPT', [line('d-2', 100, { text: 'x'.repeat(1_000_001) })], a);
-        fire();
-        expect(lastApplied(a)).toEqual([line('d-5')]);
+        fire('d-6');
+        expect(lastApplied(a)).toEqual([line('d-6')]);
         expect(notify).toHaveBeenCalledWith('drawing.replaced', { symbol: 'FPT' });
     });
 

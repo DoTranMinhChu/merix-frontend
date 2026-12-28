@@ -438,6 +438,8 @@ export const en: Record<TerminalKey, string> = {
     'drawing.tooLarge': "Drawings could not be saved: this symbol's drawings exceed 1 MB",
     'drawing.replaced':
         'Another tab saved the drawings for {symbol}: the ones this tab could not save were replaced',
+    'drawing.storedWins':
+        'The saved drawings for {symbol} are on other adjusted prices: the ones this tab could not save were replaced',
     'drawing.textNotSaved': 'The note text was not saved: the drawing is locked or reloading',
     'phone.erasing': 'Erasing: tap a drawing to delete it',
     'phone.stopErasing': 'Stop erasing',

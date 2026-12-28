@@ -449,6 +449,8 @@ export const vi = {
     'drawing.tooLarge': 'Chưa lưu được hình vẽ: hình vẽ của mã này vượt quá 1 MB',
     'drawing.replaced':
         'Tab khác đã lưu hình vẽ của {symbol}: hình chưa lưu được ở tab này đã bị thay thế',
+    'drawing.storedWins':
+        'Bản đã lưu của {symbol} theo giá điều chỉnh khác: hình chưa lưu được ở tab này đã bị thay thế',
     'drawing.textNotSaved': 'Chưa lưu được chữ của ghi chú: hình đang khoá hoặc đang tải lại',
     'phone.erasing': 'Đang tẩy: chạm vào hình để xoá',
     'phone.stopErasing': 'Thôi tẩy',
