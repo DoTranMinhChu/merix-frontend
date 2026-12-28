@@ -1,6 +1,7 @@
 import type { DrawingProjection } from './projection.js';
 import type { DrawingAnchor, DrawingKind } from './types.js';
 import type { BarSource } from '../renderer/volume-profile.js';
+import { numberFormat } from '../renderer/intl.js';
 
 /**
  * What a measuring tool says.
@@ -61,7 +62,7 @@ export function measurement(
 }
 
 function format(value: number, locale: string, decimals = 2): string {
-    return new Intl.NumberFormat(locale, {
+    return numberFormat(locale, {
         minimumFractionDigits: decimals,
         maximumFractionDigits: decimals,
     }).format(value);

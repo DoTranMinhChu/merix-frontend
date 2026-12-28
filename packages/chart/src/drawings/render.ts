@@ -19,6 +19,7 @@ import {
 } from './measure.js';
 import type { DrawingProjection } from './projection.js';
 import { regressionLine } from './regression.js';
+import { numberFormat } from '../renderer/intl.js';
 import type { Bar } from '../types.js';
 import {
     drawVolumeProfile,
@@ -153,7 +154,7 @@ function arrowHead(ctx: CanvasRenderingContext2D, from: Point, tip: Point, size:
 }
 
 function levelLabel(level: number, price: number, locale: string): string {
-    const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const format = numberFormat(locale, { maximumFractionDigits: 2 });
     return `${(level * 100).toFixed(1)}%  ${format.format(price)}`;
 }
 
@@ -255,7 +256,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             ctx.stroke();
 
             const ratios = cypherRatios(drawing.anchors);
-            const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
+            const format = numberFormat(locale, { maximumFractionDigits: 3 });
             ctx.font = font;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -531,7 +532,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             ctx.fillText(
                 readout.ratio === null
                     ? '—'
-                    : `1 : ${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(readout.ratio)}`,
+                    : `1 : ${numberFormat(locale, { maximumFractionDigits: 2 }).format(readout.ratio)}`,
                 left + 4,
                 entryY - 4,
             );
@@ -560,8 +561,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             ctx.textBaseline = 'middle';
             const price = drawing.anchors[0]!.price;
             const shown =
-                drawing.text ??
-                new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(price);
+                drawing.text ?? numberFormat(locale, { maximumFractionDigits: 2 }).format(price);
             strokeSegment(ctx, { x: rect.x, y: first.y }, { x: rect.x + rect.width, y: first.y });
             noteText(ctx, shown, first.x + 4, first.y - 8, drawing);
             return;
@@ -1235,7 +1235,7 @@ function drawLineOptions(
     const [left, right] = a.x <= b.x ? [a, b] : [b, a];
 
     if (style.showPriceLabels === true) {
-        const format = new Intl.NumberFormat(args.locale, { maximumFractionDigits: 2 });
+        const format = numberFormat(args.locale, { maximumFractionDigits: 2 });
         ctx.textBaseline = 'middle';
         drawing.anchors.forEach((anchor, index) => {
             const point = index === 0 ? a : b;

@@ -962,6 +962,22 @@ function mergeRange(a: PriceRange | null, b: PriceRange | null): PriceRange | nu
     return { min: Math.min(a.min, b.min), max: Math.max(a.max, b.max) };
 }
 
+/**
+ * Thấp nhất và cao nhất của các điểm có chỉ số trong `[from, to)`, bỏ điểm trống hay không hữu hạn.
+ * Hai số thay vì một object mỗi điểm: autoscale chạy mỗi khung hình trên mọi điểm của mọi đường.
+ */
+function pointsRange(points: readonly LinePoint[], from: number, to: number): PriceRange | null {
+    let min = Infinity;
+    let max = -Infinity;
+    for (const point of points) {
+        if (point.value === null || !Number.isFinite(point.value)) continue;
+        if (point.index < from || point.index >= to) continue;
+        if (point.value < min) min = point.value;
+        if (point.value > max) max = point.value;
+    }
+    return min <= max ? { min, max } : null;
+}
+
 interface VolumeLayerEntry {
     readonly paneId: string;
     readonly mode: 'base' | 'overlay';
@@ -1431,7 +1447,8 @@ class Chart implements IChart {
 
         return {
             setPoints: (points) => {
-                entry.points = points;
+                // Dải vẫn là dải: chép như `setBand`, vì `drawBand` giữ bảng chỉ số theo mảng.
+                entry.points = entry.bound === null ? points : [...points];
                 this.#invalidateContent();
             },
             setMarkers: (markers: readonly SeriesMarker[]) => {
@@ -3387,21 +3404,12 @@ class Chart implements IChart {
 
     /** Lowest and highest value across every line drawn into one pane. */
     #lineRange(paneId: string, from: number, to: number): PriceRange | null {
-        // Hai số thay vì một object mỗi điểm: hàm chạy mỗi khung hình trên mọi điểm của mọi đường.
-        let min = Infinity;
-        let max = -Infinity;
-
+        let range: PriceRange | null = null;
         for (const line of this.#lines) {
             if (line.paneId !== paneId || !this.#readsPane(line)) continue;
-            for (const point of line.points) {
-                if (point.value === null || !Number.isFinite(point.value)) continue;
-                if (point.index < from || point.index >= to) continue;
-                if (point.value < min) min = point.value;
-                if (point.value > max) max = point.value;
-            }
+            range = mergeRange(range, pointsRange(line.points, from, to));
         }
-
-        return min <= max ? { min, max } : null;
+        return range;
     }
 
     #applyAutoScale(): void {
@@ -3424,11 +3432,9 @@ class Chart implements IChart {
             const key = ownScaleKey(entry.paneId, entry.ownScale.group);
             let range = ownRanges.get(key) ?? null;
             if ('points' in entry) {
-                for (const point of [...entry.points, ...(entry.bound ?? [])]) {
-                    if (point.value === null || !Number.isFinite(point.value)) continue;
-                    if (point.index < from || point.index >= to) continue;
-                    range = mergeRange(range, { min: point.value, max: point.value });
-                }
+                range = mergeRange(range, pointsRange(entry.points, from, to));
+                if (entry.bound !== null)
+                    range = mergeRange(range, pointsRange(entry.bound, from, to));
             } else {
                 range = mergeRange(range, this.#store.priceRange(from, to));
             }

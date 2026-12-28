@@ -143,7 +143,7 @@ export function drawStepLine(ctx: CanvasRenderingContext2D, args: LineDrawArgs):
 
 /**
  * Bảng chỉ số → giá trị của một cận, dựng một lần cho mỗi mảng chứ không mỗi khung hình (hai cận
- * của dải Bollinger hay mây Ichimoku là vài nghìn điểm). Engine chép mảng trong `setBand` nên mảng
+ * của dải Bollinger hay mây Ichimoku là vài nghìn điểm). Engine chép mảng của dải (`setBand`, `setPoints`) nên mảng
  * làm khoá không bị ai sửa tại chỗ.
  */
 const indexMaps = new WeakMap<readonly LinePoint[], Map<number, number | null>>();
