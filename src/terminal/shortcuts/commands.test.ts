@@ -112,6 +112,38 @@ describe('the command list', () => {
         for (const ticker of ['FPT', 'HPG', 'VNINDEX']) expect(leading(ticker)).toEqual([]);
     });
 
+    it('only a name holds that place: category words leave the typed ticker first', () => {
+        const list = buildCommands(
+            context([], {
+                locale: 'vi',
+                onCompare: () => {},
+                onChartSettings: () => {},
+                onChartType: () => {},
+            }),
+        );
+        const leading = (query: string) =>
+            list.filter((c) => startsName(c, query)).map((c) => c.id);
+        // Từ chỉ loại ("Layout", "Chart template") vẫn tìm ra, không giữ chỗ; "sha" cũng không.
+        expect(rankCommands(list, 'lay', []).length).toBeGreaterThan(0);
+        expect(leading('lay')).toEqual([]);
+        expect(leading('sha')).toEqual([]);
+        // Chỉ lệnh có chính tên bắt đầu bằng chữ đã gõ, không phải mọi chỉ báo hay công cụ vẽ.
+        expect(leading('ind')).toEqual([
+            'shortcut:indicatorSearch',
+            'page:indicators',
+            'indicator:mfi',
+            'indicator:adx',
+            'indicator:rsi',
+            'indicator:cci',
+        ]);
+        expect(leading('com')).toEqual(['compare', 'indicator:cci', 'tool:elliottCombination']);
+        expect(leading('pan')).toEqual([
+            'shortcut:sidebar',
+            'shortcut:panLeft',
+            'shortcut:panRight',
+        ]);
+    });
+
     it("offers every wired shortcut but its own, a drawing tool's on the tool's row", () => {
         const ids = buildCommands(context([])).map((c) => c.id);
         for (const { id } of SHORTCUTS) {

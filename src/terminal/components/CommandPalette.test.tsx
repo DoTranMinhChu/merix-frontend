@@ -17,9 +17,13 @@ afterEach(() => {
 });
 beforeEach(() => vi.mocked(searchSymbols).mockClear());
 
-function setup(run = vi.fn(), label = 'Alpha', keywords = '') {
+function setup(run = vi.fn(), label = 'Alpha', names: string[] = [], before: Command[] = []) {
     const onSymbol = vi.fn();
-    const commands: Command[] = [{ id: 'x', label, group: 'command', keywords, run }];
+    const keywords = names.join(' ');
+    const commands: Command[] = [
+        ...before,
+        { id: 'x', label, group: 'command', keywords, names, run },
+    ];
     const [open, setOpen] = createSignal(false);
     render(() => (
         <>
@@ -101,11 +105,33 @@ describe('CommandPalette', () => {
 
     it('a command named in the other language also stays ahead: "replay" runs Phát lại', () => {
         vi.useFakeTimers();
-        const { input, onSymbol, run } = setup(vi.fn(), 'Phát lại', 'Phát lại Replay');
+        const { input, onSymbol, run } = setup(vi.fn(), 'Phát lại', ['Phát lại', 'Replay']);
         fireEvent.input(input, { target: { value: 'replay' } });
         fireEvent.keyDown(input, { key: 'Enter' });
         expect(run).toHaveBeenCalledOnce();
         expect(onSymbol).not.toHaveBeenCalled();
+    });
+
+    it('before results, a match by category word only stays below the typed ticker', () => {
+        vi.useFakeTimers();
+        const other = vi.fn();
+        const loose: Command = {
+            id: 'y',
+            label: 'Khác',
+            group: 'command',
+            keywords: 'replay',
+            run: other,
+        };
+        const { input, run } = setup(vi.fn(), 'Phát lại', ['Phát lại', 'Replay'], [loose]);
+        fireEvent.input(input, { target: { value: 'replay' } });
+        expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+            expect.stringContaining('Phát lại'),
+            expect.stringContaining('REPLAY'),
+            expect.stringContaining('Khác'),
+        ]);
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(run).toHaveBeenCalledOnce();
+        expect(other).not.toHaveBeenCalled();
     });
 
     it('does not say nothing matches while the search is still running', () => {

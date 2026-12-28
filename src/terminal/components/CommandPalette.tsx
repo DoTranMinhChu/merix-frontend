@@ -99,12 +99,16 @@ export function CommandPalette(props: {
             recents,
         );
         // Kết quả chưa về: như ô tìm mã của thanh trên, mã vừa gõ đứng đầu để Enter mở đúng mã đó.
-        // Trừ khi có lệnh mà tên, ở ngôn ngữ nào, bắt đầu bằng chữ đã gõ ("rsi", "replay"): lệnh đó
-        // giữ chỗ.
+        // Trừ khi có lệnh mà tên, ở ngôn ngữ nào, bắt đầu bằng chữ đã gõ ("rsi", "replay"): các lệnh
+        // ấy đứng trên mã, lệnh chỉ khớp chỗ khác đứng dưới.
         const typed = query().trim().toUpperCase();
         if (!pending() || !SYMBOL_PATTERN.test(typed)) return ranked;
-        const at = ranked.findLastIndex((command) => startsName(command, query())) + 1;
-        return ranked.toSpliced(at, 0, ...symbols([{ symbol: typed, name: '' }]));
+        const named = (command: Command) => startsName(command, query());
+        return [
+            ...ranked.filter(named),
+            ...symbols([{ symbol: typed, name: '' }]),
+            ...ranked.filter((command) => !named(command)),
+        ];
     });
 
     onMount(() => {

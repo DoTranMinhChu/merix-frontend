@@ -34,8 +34,10 @@ export interface Command {
     /** Hiện cạnh tên: phím hiện tại, tên đầy đủ của chỉ báo hay công ty. */
     readonly detail?: string;
     readonly group: 'command' | 'symbol' | 'drawing' | 'indicator' | 'panel' | 'settings';
-    /** Tìm được nhưng không hiện: tên ở mọi ngôn ngữ. */
+    /** Tìm được nhưng không hiện: tên ở mọi ngôn ngữ, tên loại, mã khung. */
     readonly keywords: string;
+    /** Tên của chính lệnh ở vi và en (không có tên loại): giữ chỗ trước mã vừa gõ. */
+    readonly names?: readonly string[];
     run(): void;
 }
 
@@ -96,8 +98,8 @@ export function buildCommands(context: CommandContext): readonly Command[] {
     const t = useTranslations(locale);
     const [vi, en] = [useTranslations('vi'), useTranslations('en')];
     const languages = [terminalT('vi'), terminalT('en')];
-    const every = (...keys: TerminalKey[]) =>
-        keys.flatMap((key) => languages.map((each) => each(key))).join(' ');
+    const named = (key: TerminalKey) => languages.map((each) => each(key));
+    const every = (...keys: TerminalKey[]) => keys.flatMap(named).join(' ');
     const commands: Command[] = [];
     const add = (
         group: Command['group'],
@@ -106,7 +108,17 @@ export function buildCommands(context: CommandContext): readonly Command[] {
         keywords: string,
         run: () => void,
         detail?: string,
-    ) => commands.push({ id, label, group, keywords, run, ...(detail ? { detail } : {}) });
+        names?: readonly string[],
+    ) =>
+        commands.push({
+            id,
+            label,
+            group,
+            keywords,
+            run,
+            ...(detail ? { detail } : {}),
+            ...(names ? { names } : {}),
+        });
 
     const keysOf = (id: string) => keysFor(id, overrides);
 
@@ -125,10 +137,11 @@ export function buildCommands(context: CommandContext): readonly Command[] {
             every(key, shortcut.labelKey),
             run,
             keysOf(shortcut.id),
+            named(key),
         );
     }
     const optional = (id: string, key: TerminalKey, run: (() => void) | undefined) => {
-        if (run) add('command', id, tt(key), every(key), run);
+        if (run) add('command', id, tt(key), every(key), run, undefined, named(key));
     };
     optional('screenshot', 'toolbar.screenshot', context.onScreenshot);
     optional('share', 'toolbar.shareLink', context.onShare);
@@ -141,13 +154,22 @@ export function buildCommands(context: CommandContext): readonly Command[] {
             tt('compare.title'),
             every('compare.title', 'compare.add'),
             onCompare,
+            undefined,
+            // Tiêu đề tiếng Anh là "Comparisons": tên trên nút ("Compare another symbol") cũng là tên.
+            [...named('compare.title'), ...named('compare.add')],
         );
     // Đã nối bằng phím thì dòng phím tắt ở trên đã có.
     if (!actions.replay) optional('replay', 'shortcuts.replay', context.onReplay);
 
     for (const page of SIDEBAR_PAGES)
-        add('panel', `page:${page}`, tt(`widget.${page}`), every(`widget.${page}`), () =>
-            context.onPage(page),
+        add(
+            'panel',
+            `page:${page}`,
+            tt(`widget.${page}`),
+            every(`widget.${page}`),
+            () => context.onPage(page),
+            undefined,
+            named(`widget.${page}`),
         );
 
     for (const tf of DAILY_TIMEFRAMES)
@@ -157,6 +179,8 @@ export function buildCommands(context: CommandContext): readonly Command[] {
             t(`chart.tfName.${tf}`),
             `${tf} ${vi(`chart.tfName.${tf}`)} ${en(`chart.tfName.${tf}`)}`,
             () => context.onTimeframe(tf),
+            undefined,
+            [vi(`chart.tfName.${tf}`), en(`chart.tfName.${tf}`)],
         );
     for (const type of SERIES_TYPES)
         add(
@@ -167,6 +191,8 @@ export function buildCommands(context: CommandContext): readonly Command[] {
                 .map((each) => `${each('chart.types')} ${each(`chart.type.${type}`)}`)
                 .join(' '),
             () => context.onSeriesType(type),
+            undefined,
+            [vi(`chart.type.${type}`), en(`chart.type.${type}`)],
         );
     const { onChartType } = context;
     if (onChartType)
@@ -177,6 +203,8 @@ export function buildCommands(context: CommandContext): readonly Command[] {
                 tt(`dataType.${type}`),
                 every(`dataType.${type}`, 'toolbar.dataType'),
                 () => onChartType(type),
+                undefined,
+                named(`dataType.${type}`),
             );
     for (const layout of LAYOUTS)
         add(
@@ -185,6 +213,8 @@ export function buildCommands(context: CommandContext): readonly Command[] {
             tt(`layout.${layout}`),
             every(`layout.${layout}`, 'toolbar.layout'),
             () => context.onLayout(layout),
+            undefined,
+            named(`layout.${layout}`),
         );
     for (const template of context.templates)
         add(
@@ -204,6 +234,7 @@ export function buildCommands(context: CommandContext): readonly Command[] {
             every(def.labelKey, 'palette.indicator'),
             () => context.onIndicator(def.id),
             def.short ? tt(def.labelKey) : undefined,
+            named(def.labelKey),
         );
 
     for (const group of TOOL_GROUPS)
@@ -216,6 +247,7 @@ export function buildCommands(context: CommandContext): readonly Command[] {
                 every(tool.key, group.key, 'palette.drawing'),
                 () => context.onTool(tool.kind),
                 keysOf(shortcut),
+                named(tool.key),
             );
         }
 
@@ -251,15 +283,17 @@ export function symbolCommands(
     }));
 }
 
-/**
- * Tên đúng, bắt đầu, hay có một từ bắt đầu bằng chữ đã gõ; từ khoá (tên ở mọi ngôn ngữ) tính như
- * tên.
- */
+/** Tên (ở vi hay en) đúng, bắt đầu, hay có một từ bắt đầu bằng chữ đã gõ. */
 export function startsName(command: Command, query: string): boolean {
     const needle = foldVi(query.trim()).replace(/\s+/gu, ' ');
-    const rank = score(command, needle);
-    if (rank !== null && rank <= 2) return true;
-    return ` ${foldVi(command.keywords).replace(/[^\p{L}\p{N}]+/gu, ' ')}`.includes(` ${needle}`);
+    return [command.label, ...(command.names ?? [])].some((name) => {
+        const folded = foldVi(name);
+        // Cả tên từ đầu (kể cả dấu câu), hay từ đầu một từ bên trong.
+        return (
+            ` ${folded}`.includes(` ${needle}`) ||
+            folded.split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(needle))
+        );
+    });
 }
 
 /** Lower is better; null is no match. */
