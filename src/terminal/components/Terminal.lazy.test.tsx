@@ -196,7 +196,7 @@ describe('Terminal lazy panels', () => {
         await readyCell();
         expect(browserLoads.count).toBe(0);
         const opener = document.querySelector<HTMLButtonElement>(
-            '.tb-button[aria-haspopup="dialog"]',
+            '.tb-button.with-text[aria-haspopup="dialog"]',
         )!;
         opener.focus();
         fireEvent.click(opener);

@@ -105,6 +105,52 @@ describe('daily', () => {
     });
 });
 
+describe('custom timeframe groups', () => {
+    /** Các phiên thứ Hai tới thứ Sáu từ `from` tới `to`. */
+    const weekdays = (from: string, to: string): Bar[] => {
+        const out: Bar[] = [];
+        for (let day = Date.parse(from); day <= Date.parse(to); day += 86_400_000) {
+            const date = new Date(day);
+            if (date.getUTCDay() % 6 !== 0)
+                out.push(bar(date.toISOString().slice(0, 10), 1, 2, 0.5, 1.5, 10));
+        }
+        return out;
+    };
+    const times = (bars: readonly Bar[]) => bars.map((b) => b.time);
+
+    it('3M groups quarters', () => {
+        const out = aggregateBars(weekdays('2026-01-02', '2026-06-30'), '3M');
+        expect(times(out)).toEqual([sessionTime('2026-01-01'), sessionTime('2026-04-01')]);
+    });
+
+    it('2W groups from the fixed Monday', () => {
+        const daily = [
+            bar('2026-12-21', 1, 2, 0.5, 1.5),
+            bar('2026-12-24', 1, 2, 0.5, 1.5),
+            bar('2026-12-28', 1, 2, 0.5, 1.5),
+        ];
+        expect(times(aggregateBars(daily, '2W'))).toEqual([
+            sessionTime('2026-12-14'),
+            sessionTime('2026-12-28'),
+        ]);
+        expect(periodStart(sessionTime('2000-01-16'), '2W')).toBe(sessionTime('2000-01-03'));
+    });
+
+    it('3D counts sessions back from the newest', () => {
+        const daily = weekdays('2026-12-07', '2026-12-18');
+        const out = aggregateBars(daily, '3D');
+        expect(out.map((b) => b.volume)).toEqual([10, 30, 30, 30]);
+        expect(times(out)).toEqual([0, 1, 4, 7].map((i) => daily[i]!.time));
+        expect(periodStart(daily[2]!.time, '3D')).toBe(daily[2]!.time);
+    });
+
+    it('paging older days keeps the newest groups', () => {
+        const newer = weekdays('2026-12-07', '2026-12-18');
+        const all = [...weekdays('2026-11-27', '2026-12-04'), ...newer];
+        expect(aggregateBars(all, '3D').slice(-3)).toEqual(aggregateBars(newer, '3D').slice(-3));
+    });
+});
+
 describe('chart timeframes', () => {
     it('parseChartTimeframe đọc số ngày, tuần, tháng và trả dạng chuẩn', () => {
         const cases: [string, string][] = [

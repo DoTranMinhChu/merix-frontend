@@ -7,12 +7,13 @@
  */
 import { createSignal, For, Index, Show, type JSX } from 'solid-js';
 import type { Rect } from '@merix/chart';
-import { baseTimeframe, type ChartTimeframe } from '@merix/market';
+import { type ChartTimeframe } from '@merix/market';
 import { useTranslations, type Locale } from '@core/i18n';
 import { formatBoardDate } from '@core/i18n/format';
 import type { CellReadout } from '../chartCell';
 import { dayOf } from '../data/merixBars';
 import { terminalT } from '../i18n';
+import { formatTimeframe } from './IntervalEntry';
 import { formatNumber } from '../i18n/numbers';
 import type { IndicatorInstance } from '../indicators/instance';
 import { hasOwnPane, type IndicatorReading } from '../indicators/layer';
@@ -132,9 +133,8 @@ export function Legend(props: LegendProps): JSX.Element {
                     {/* Ô hẹp chỉ giữ mã, giá đóng cửa và thay đổi %: phần còn lại cần chỗ rộng hơn. */}
                     <Show when={!narrow()}>
                         <span class="legend-sep">·</span>
-                        {/* shortcut: khung tuỳ chỉnh tạm hiện tên khung gốc; task 2 thêm `formatTimeframe`. */}
                         <span class="chart-meta">
-                            {t(`chart.tf.${baseTimeframe(props.timeframe)}`)}
+                            {formatTimeframe(props.timeframe, tt, t).short}
                         </span>
                     </Show>
                     <Show when={bar()}>

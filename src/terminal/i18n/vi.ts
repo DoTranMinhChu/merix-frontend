@@ -14,6 +14,14 @@ export const vi = {
     'toolbar.uiScale': 'Cỡ giao diện',
     'toolbar.indicators': 'Chỉ báo',
 
+    'toolbar.customTimeframe': 'Khung khác, ví dụ 3D, 2W hay 6M',
+    'nav.intervalEntry': 'Đổi khung thời gian',
+    'nav.intervalInvalid':
+        'Không phải khung hợp lệ. Thử 3, 2W hay 6M (tối đa 60 ngày, 52 tuần, 24 tháng)',
+    'timeframe.name.D': 'Nến {n} ngày',
+    'timeframe.name.W': 'Nến {n} tuần',
+    'timeframe.name.M': 'Nến {n} tháng',
+
     'search.symbol': 'Tìm mã',
     'search.noMatch': 'Không có kết quả',
     'search.filterType': 'Loại',

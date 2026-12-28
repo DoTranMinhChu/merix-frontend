@@ -8,6 +8,7 @@
  * thái thu gọn. Mở/đóng ngăn kéo không được lưu (`setSidebar(patch, false)`); về màn rộng thì
  * thanh bên trở lại đúng trạng thái người dùng đã chọn ở đó.
  */
+import { baseTimeframe } from '@merix/market';
 import {
     createEffect,
     lazy,
@@ -249,7 +250,9 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                                         store={props.drawing}
                                         t={tt}
                                         locale={props.locale}
-                                        timeframe={props.ws.slots[props.ws.activeSlot]!.timeframe}
+                                        timeframe={baseTimeframe(
+                                            props.ws.slots[props.ws.activeSlot]!.timeframe,
+                                        )}
                                         indicators={indicators}
                                     />
                                 </LazyPanel>

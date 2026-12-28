@@ -362,7 +362,7 @@ describe('mountAssetChart', () => {
 
         await mounted.setState({ timeframe: '1M' });
         // Nến tháng 11 là nến cũ nhất, bắt đầu từ thứ Hai 02/11; tháng 12 từ thứ Ba 01/12.
-        expect(markedBars(chart)).toEqual([sessionTime('2026-12-01')]);
+        expect(markedBars(chart)).toEqual([sessionTime('2026-11-02'), sessionTime('2026-12-01')]);
     });
 
     it('trang lịch sử cũ hỏng: bấm vào biểu đồ thì tải lại và xoá dòng lỗi', async () => {

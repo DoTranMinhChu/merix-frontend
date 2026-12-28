@@ -11,6 +11,7 @@
  * Điện thoại (`phone`): ô đang chọn có nút bút mở bảng công cụ vẽ (ngăn kéo của `Terminal`), dải
  * "đang vẽ" khi cầm công cụ, và bảng thuộc tính là tấm ở đáy màn hình mà Back đóng được.
  */
+import { baseTimeframe } from '@merix/market';
 import {
     createComputed,
     createEffect,
@@ -583,7 +584,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                         <DrawingProperties
                             store={store!}
                             drawingId={id()}
-                            timeframe={props.slot.timeframe}
+                            timeframe={baseTimeframe(props.slot.timeframe)}
                             variant={sheet() ? 'sheet' : 'panel'}
                             style={panelStyle(id())}
                             onClose={() => store!.actions.openProperties(null)}

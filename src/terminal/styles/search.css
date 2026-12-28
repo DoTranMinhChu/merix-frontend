@@ -21,6 +21,12 @@
     gap: 6px;
 }
 
+.interval-entry {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
 .search-kinds {
     display: flex;
     flex-wrap: wrap;

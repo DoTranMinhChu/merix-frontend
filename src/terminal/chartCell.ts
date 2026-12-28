@@ -5,7 +5,7 @@
  * thành chữ.
  */
 import { createChart, type Bar, type IChart } from '@merix/chart';
-import { baseTimeframe, periodStart, sessionTime } from '@merix/market';
+import { baseTimeframe, sessionTime } from '@merix/market';
 import type { ChartEventDto } from '@core/api/types';
 import { errorMessage, useTranslations, type Locale } from '@core/i18n';
 import {
@@ -17,7 +17,7 @@ import {
     fetchEvents,
     FIRST_PAGE_SESSIONS,
     PAGE_SIZE,
-    SESSIONS_PER_BAR,
+    sessionsPerBar,
     type DailyHistory,
     type MerixBar,
 } from './data/merixBars';
@@ -117,7 +117,9 @@ export function mountChartCell(
     const series = chart.addCandlestickSeries();
     chart.setSeriesType(state.seriesType);
     const setDrawingContext = () =>
-        chart.drawings().setContext({ symbol: state.symbol, timeframe: state.timeframe });
+        chart
+            .drawings()
+            .setContext({ symbol: state.symbol, timeframe: baseTimeframe(state.timeframe) });
     setDrawingContext();
 
     let status: CellStatus = { kind: 'loading' };
@@ -158,18 +160,22 @@ export function mountChartCell(
 
     let dead = false;
     let events: ChartEventDto[] = [];
-    // Nến tuần/tháng mang `time` của phiên đầu kỳ, mà engine đặt dấu lên nến đầu tiên có
-    // `time >= event.time`: đưa sự kiện về đầu kỳ thì dấu nằm đúng nến của kỳ chứa nó.
-    // shortcut: kỳ của nến cũ nhất đang có mà không mở đầu bằng thứ Hai hay ngày 1 thì dấu của kỳ
-    // ấy bị engine bỏ (mốc sớm hơn nến); nâng cấp khi engine cho gắn sự kiện theo kỳ.
-    const showEvents = () =>
+    // Sự kiện nằm trên nến cuối có `time <= ngày sự kiện`, đúng với mọi khung. Trước nến đầu (trang
+    // cũ chưa tải) hay sau phiên cuối (chưa tới ngày) thì giữ nguyên ngày: engine bỏ mốc ngoài dải nến.
+    const showEvents = () => {
+        const lastSession = history.bars().at(-1)?.time ?? -Infinity;
         chart.setEvents(
-            events.map((each) => ({
-                time: periodStart(sessionTime(each.exDate), baseTimeframe(state.timeframe)),
-                label: t(`chart.event.${each.code}`),
-                color: EVENT_COLOR,
-            })),
+            events.map((each) => {
+                const day = sessionTime(each.exDate);
+                const at = day > lastSession ? -1 : barIndexAt(day);
+                return {
+                    time: at < 0 ? day : chart.barAt(at)!.time,
+                    label: t(`chart.event.${each.code}`),
+                    color: EVENT_COLOR,
+                };
+            }),
         );
+    };
     const loadEvents = () => {
         const symbol = state.symbol;
         events = [];
@@ -241,15 +247,15 @@ export function mountChartCell(
         historyFailed = false;
         emit({ kind: 'loading' });
         const { symbol } = state;
-        // shortcut: khung tuỳ chỉnh (`3D`) tạm vẽ nến của khung gốc (`1D`); task 2 gộp thật.
-        const timeframe = baseTimeframe(state.timeframe);
-        const perBar = SESSIONS_PER_BAR[timeframe];
+        const { timeframe } = state;
+        const perBar = sessionsPerBar(timeframe);
         const base = { instrumentId: symbol, timeframe };
         history = dailyHistory(symbol);
         const source = createMerixDataSource(history, timeframe, current.signal);
         // Nguồn xin thêm một nến cho nhóm cũ nhất bị bỏ: trừ nến ấy để lượt đầu không quá
         // `FIRST_PAGE_SESSIONS` phiên (trước đây 1D xin 501).
-        const count = Math.floor(FIRST_PAGE_SESSIONS / perBar) - 1;
+        // Khung rất dài (`52W`, `24M`) có nến dài hơn cả trang đầu: vẫn xin ít nhất một nến.
+        const count = Math.max(1, Math.floor(FIRST_PAGE_SESSIONS / perBar) - 1);
         const first = source.loadHistory({
             ...base,
             to: Infinity,

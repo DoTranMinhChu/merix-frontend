@@ -17,7 +17,7 @@ import {
     type JSX,
 } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import { DAILY_TIMEFRAMES } from '@merix/market';
+import { DAILY_TIMEFRAMES, isDailyTimeframe } from '@merix/market';
 import { useTranslations, type Locale } from '@core/i18n';
 import { SERIES_TYPES } from '../assetChart';
 import { symbolName } from '../data/symbols';
@@ -31,6 +31,7 @@ import {
     type TerminalWorkspace,
 } from '../workspace/storage';
 import { Icon } from './icons';
+import { formatTimeframe, IntervalEntry } from './IntervalEntry';
 import { LayoutPicker } from './LayoutPicker';
 import { MenuButton } from './MenuButton';
 import { SlotSwitcher } from './SlotSwitcher';
@@ -48,6 +49,8 @@ export interface TopBarProps {
     drawing?: DrawingStore;
     /** Mở trình duyệt chỉ báo cho ô đang chọn; không có thì không có nút "Chỉ báo". */
     onIndicators?(opener: HTMLButtonElement): void;
+    /** Nhận cách mở ô nhập khung từ ngoài (gõ số trên biểu đồ). */
+    onIntervalApi?(api: { open(initial: string): void }): void;
 }
 
 /** Các nút dùng cả trên thanh trên lẫn trong ngăn "Thêm" (`labelled`: kèm tên và giá trị). */
@@ -60,6 +63,7 @@ interface ToolProps {
 
 const MARGIN = 8;
 const POPOVER_WIDTH = 420;
+const INTERVAL_WIDTH = 280;
 const percent = (scale: number) => `${Math.round(scale * 100)}%`;
 const toolClass = (labelled?: boolean) => (labelled ? 'phone-more-item' : 'tb-button');
 
@@ -232,40 +236,57 @@ export function TopBar(props: TopBarProps): JSX.Element {
     );
     const name = () => (named.latest?.symbol === slot().symbol ? named.latest.name : '');
 
-    // --- Ô tìm mã: đặt dưới nút mã, kẹp trong khung nhìn; bấm ra ngoài, đổi cỡ, cuộn thì đóng.
+    // --- Ô tìm mã và ô nhập khung: đặt dưới nút mở, kẹp trong khung nhìn; bấm ra ngoài, đổi cỡ,
+    // cuộn thì đóng. Mỗi lúc chỉ một ô.
     let symbolButton: HTMLButtonElement | undefined;
+    let intervalButton: HTMLButtonElement | undefined;
     let popover: HTMLDivElement | undefined;
-    const [search, setSearch] = createSignal<JSX.CSSProperties | null>(null);
+    let anchor: HTMLButtonElement | undefined;
+    /** Nơi nhận lại tiêu điểm khi đóng. */
+    let opener: HTMLElement | null = null;
+    const [open, setOpen] = createSignal<{
+        kind: 'search' | 'interval';
+        initial: string;
+        style: JSX.CSSProperties;
+    } | null>(null);
+    const searching = () => open()?.kind === 'search';
     let openWidth = 0;
-    const closeSearch = (refocus: boolean) => {
-        setSearch(null);
-        if (refocus) symbolButton?.focus();
+    const closePopover = (refocus: boolean) => {
+        setOpen(null);
+        if (refocus) opener?.focus();
     };
-    const openSearch = () => {
-        const r = symbolButton!.getBoundingClientRect();
+    const openPopover = (kind: 'search' | 'interval', initial = '') => {
+        anchor = kind === 'search' ? symbolButton! : intervalButton!;
+        // Mở bằng bàn phím thì đóng trả tiêu điểm về chỗ cũ (ô biểu đồ); còn lại về nút mở.
+        const active = document.activeElement as HTMLElement | null;
+        opener = kind === 'interval' && active && active !== document.body ? active : anchor;
+        const r = anchor.getBoundingClientRect();
         openWidth = window.innerWidth;
-        const width = Math.min(POPOVER_WIDTH, openWidth - 2 * MARGIN);
+        const max = kind === 'search' ? POPOVER_WIDTH : INTERVAL_WIDTH;
+        const width = Math.min(max, openWidth - 2 * MARGIN);
         const left = Math.max(MARGIN, Math.min(r.left, openWidth - width - MARGIN));
-        setSearch({ top: `${r.bottom + 2}px`, left: `${left}px`, width: `${width}px` });
+        const style = { top: `${r.bottom + 2}px`, left: `${left}px`, width: `${width}px` };
+        setOpen({ kind, initial, style });
     };
+    props.onIntervalApi?.({ open: (initial) => openPopover('interval', initial) });
     // Bàn phím ảo của điện thoại mở ra làm khung nhìn thấp đi (và có thể cuộn trang): lúc đang
     // gõ trong ô tìm thì bỏ qua lần đổi cỡ chỉ đổi chiều cao và lần cuộn của cả trang.
     const typing = () => popover?.contains(document.activeElement) === true;
     createEffect(() => {
-        if (search() === null) return;
+        if (open() === null) return;
         const onOutside = (event: Event) => {
             const target = event.target as Node;
-            if (popover?.contains(target) || symbolButton?.contains(target)) return;
-            closeSearch(false);
+            if (popover?.contains(target) || anchor?.contains(target)) return;
+            closePopover(false);
         };
         const onScroll = (event: Event) => {
             const target = event.target as Node;
             if (popover?.contains(target) || (target === document && typing())) return;
-            closeSearch(false);
+            closePopover(false);
         };
         const onResize = () => {
             if (window.innerWidth === openWidth && typing()) return;
-            closeSearch(false);
+            closePopover(false);
         };
         document.addEventListener('pointerdown', onOutside);
         document.addEventListener('scroll', onScroll, true);
@@ -296,10 +317,10 @@ export function TopBar(props: TopBarProps): JSX.Element {
                 aria-label={`${tt('search.symbol')}: ${slot().symbol}`}
                 title={tt('search.symbol')}
                 aria-haspopup="dialog"
-                aria-expanded={search() !== null}
+                aria-expanded={searching()}
                 onClick={() => {
-                    if (search() === null) return openSearch();
-                    closeSearch(false);
+                    if (!searching()) return openPopover('search');
+                    closePopover(false);
                 }}
             >
                 <Icon name="search" class="symbol-search-icon" />
@@ -330,7 +351,33 @@ export function TopBar(props: TopBarProps): JSX.Element {
                         </button>
                     )}
                 </For>
+                <Show when={!isDailyTimeframe(slot().timeframe)}>
+                    <button
+                        type="button"
+                        class="active"
+                        aria-pressed="true"
+                        aria-label={formatTimeframe(slot().timeframe, tt, t).name}
+                        title={formatTimeframe(slot().timeframe, tt, t).name}
+                    >
+                        {formatTimeframe(slot().timeframe, tt, t).short}
+                    </button>
+                </Show>
             </div>
+            <button
+                ref={(el) => (intervalButton = el)}
+                type="button"
+                class="tb-button"
+                aria-label={tt('toolbar.customTimeframe')}
+                title={tt('toolbar.customTimeframe')}
+                aria-haspopup="dialog"
+                aria-expanded={open()?.kind === 'interval'}
+                onClick={() => {
+                    if (open()?.kind !== 'interval') return openPopover('interval');
+                    closePopover(false);
+                }}
+            >
+                <Icon name="plus" size={18} />
+            </button>
 
             <Show
                 when={!props.phone}
@@ -435,8 +482,9 @@ export function TopBar(props: TopBarProps): JSX.Element {
                 <FullscreenButton root={props.root} locale={props.locale} />
             </Show>
 
-            <Show when={search()}>
-                {(style) => (
+            {/* `keyed`: mở lại với số khác là ô mới. */}
+            <Show when={open()} keyed>
+                {(popup) => (
                     <Portal
                         mount={(document.fullscreenElement as HTMLElement | null) ?? document.body}
                     >
@@ -444,28 +492,43 @@ export function TopBar(props: TopBarProps): JSX.Element {
                             ref={(el) => (popover = el)}
                             class="symbol-popover"
                             role="dialog"
-                            aria-label={tt('search.symbol')}
-                            style={style()}
+                            aria-label={tt(
+                                popup.kind === 'search' ? 'search.symbol' : 'nav.intervalEntry',
+                            )}
+                            style={popup.style}
                             onKeyDown={(event) => {
                                 if (event.key !== 'Escape') return;
                                 // `defaultPrevented`: ngăn "Thêm" và ngăn kéo bên dưới không đóng theo.
                                 event.preventDefault();
                                 event.stopPropagation();
-                                closeSearch(true);
+                                closePopover(true);
                             }}
                         >
-                            <SymbolSearch
-                                ws={props.ws}
-                                actions={props.actions}
-                                locale={props.locale}
-                                onPick={(symbol) => {
-                                    props.actions.setSymbol(index(), symbol);
-                                    closeSearch(true);
-                                }}
-                                onClose={() => {
-                                    closeSearch(true);
-                                }}
-                            />
+                            <Show
+                                when={popup.kind === 'search'}
+                                fallback={
+                                    <IntervalEntry
+                                        locale={props.locale}
+                                        initial={popup.initial}
+                                        onChoose={(tf) => {
+                                            props.actions.setTimeframe(index(), tf);
+                                            closePopover(true);
+                                        }}
+                                        onClose={() => closePopover(true)}
+                                    />
+                                }
+                            >
+                                <SymbolSearch
+                                    ws={props.ws}
+                                    actions={props.actions}
+                                    locale={props.locale}
+                                    onPick={(symbol) => {
+                                        props.actions.setSymbol(index(), symbol);
+                                        closePopover(true);
+                                    }}
+                                    onClose={() => closePopover(true)}
+                                />
+                            </Show>
                         </div>
                     </Portal>
                 )}

@@ -632,7 +632,7 @@ describe('Terminal drawing', () => {
 
 describe('Terminal indicators', () => {
     const topBarButton = () =>
-        document.querySelector<HTMLButtonElement>('.tb-button[aria-haspopup="dialog"]')!;
+        document.querySelector<HTMLButtonElement>('.tb-button.with-text[aria-haspopup="dialog"]')!;
 
     it('Alt+I opens the browser, not inside the symbol search', async () => {
         render(() => <Terminal symbol="FPT" locale="vi" />);

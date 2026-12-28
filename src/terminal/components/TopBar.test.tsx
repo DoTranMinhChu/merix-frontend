@@ -75,6 +75,38 @@ describe('TopBar', () => {
         expect(actions.setTimeframe).toHaveBeenCalledWith(2, '1W');
     });
 
+    it('a custom timeframe shows as a fourth pressed button', () => {
+        setup({ slots: [{ ...DEFAULT_WORKSPACE.slots[0]!, timeframe: '2W' }] });
+        const custom = screen.getByRole('button', { name: 'Nến 2 tuần' });
+        expect(custom.textContent).toBe('2T');
+        expect(custom.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('the other-interval button opens the entry box and applies the choice', () => {
+        const actions = setup();
+        fireEvent.click(screen.getByRole('button', { name: /^Khung khác/ }));
+        const box = screen.getByRole('textbox', { name: 'Đổi khung thời gian' });
+        fireEvent.input(box, { target: { value: '6m' } });
+        fireEvent.keyDown(box, { key: 'Enter' });
+        expect(actions.setTimeframe).toHaveBeenCalledWith(0, '6M');
+        expect(screen.queryByRole('textbox')).toBeNull();
+    });
+
+    it('the interval api opens the box with the typed digit', () => {
+        let api: { open(initial: string): void } | undefined;
+        render(() => (
+            <TopBar
+                ws={DEFAULT_WORKSPACE}
+                actions={fakeActions() as unknown as WorkspaceActions}
+                locale="vi"
+                root={document.createElement('div')}
+                onIntervalApi={(a) => (api = a)}
+            />
+        ));
+        api!.open('3');
+        expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('3');
+    });
+
     it('arrow keys walk the timeframe buttons', () => {
         setup();
         const day = screen.getByRole('button', { name: 'Nến ngày' });

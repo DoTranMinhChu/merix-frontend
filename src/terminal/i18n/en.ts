@@ -10,6 +10,14 @@ export const en: Record<TerminalKey, string> = {
     'toolbar.uiScale': 'Interface size',
     'toolbar.indicators': 'Indicators',
 
+    'toolbar.customTimeframe': 'Other interval, e.g. 3D, 2W or 6M',
+    'nav.intervalEntry': 'Change interval',
+    'nav.intervalInvalid':
+        'Not a valid interval. Try 3, 2W or 6M (up to 60 days, 52 weeks, 24 months)',
+    'timeframe.name.D': '{n}-day bars',
+    'timeframe.name.W': '{n}-week bars',
+    'timeframe.name.M': '{n}-month bars',
+
     'search.symbol': 'Search symbols',
     'search.noMatch': 'No match',
     'search.filterType': 'Type',

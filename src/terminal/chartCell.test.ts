@@ -253,6 +253,60 @@ describe('mountChartCell', () => {
         expect(lastEvents(cell.chart)[0]!.time).toBe(sessionTime(oldest));
     });
 
+    it('events land on the bar at or before them on a custom timeframe', async () => {
+        eventItems = [
+            { exDate: '2026-11-02', code: 'DIV', valuePerShare: 1000, ratio: null },
+            { exDate: '2026-12-10', code: 'ISS', valuePerShare: null, ratio: 0.1 },
+            // Chưa tới ngày: không dồn vào nến cuối.
+            { exDate: '2026-12-31', code: 'DIV', valuePerShare: 1000, ratio: null },
+        ];
+        const cell = mount({ timeframe: '3D' });
+        await cell.setState({});
+        const at = cell.chart.barAt(cell.barIndexAt(sessionTime('2026-12-10')))!.time;
+        expect(at).toBeLessThanOrEqual(sessionTime('2026-12-10'));
+        await vi.waitFor(() =>
+            expect(lastEvents(cell.chart).map((e) => e.time)).toEqual([
+                sessionTime('2026-11-02'),
+                at,
+                sessionTime('2026-12-31'),
+            ]),
+        );
+        cell.destroy();
+    });
+
+    it('drawing context uses the base timeframe', async () => {
+        const cell = mountChartCell(document.createElement('div'), {
+            state: state({ timeframe: '2W' }),
+            locale: 'vi',
+            drawingId,
+            groupId,
+        });
+        const drawings = cell.chart.drawings();
+        const shape: Drawing = {
+            id: 'x',
+            kind: 'trendline',
+            anchors: [
+                { time: sessionTime('2026-12-01'), price: 100 },
+                { time: sessionTime('2026-12-02'), price: 101 },
+            ],
+            style: {
+                color: '#60A5FA',
+                lineWidth: 1.5,
+                lineStyle: 'solid',
+                opacity: 1,
+                fill: true,
+                fontSize: 12,
+            },
+            locked: false,
+            visible: true,
+        };
+        drawings.replaceAll([{ ...shape, timeframes: ['1W'] }]);
+        expect(drawings.here()).toHaveLength(1);
+        await cell.setState({ timeframe: '3D' });
+        expect(drawings.here()).toHaveLength(0);
+        cell.destroy();
+    });
+
     it('readout', async () => {
         data.FPT!.at(-1)!.ohlcFilled = true;
         const cell = mount({ indicators: [SMA] });

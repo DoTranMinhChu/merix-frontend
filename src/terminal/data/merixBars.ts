@@ -3,13 +3,21 @@
  * từng trang theo con trỏ `before` vào một lịch sử ngày dùng chung cho mọi khung.
  */
 import type { Bar, ChartDataSource, HistoryRequest } from '@merix/chart';
-import { aggregateBars, sessionTime, toDisplayUnit, type DailyTimeframe } from '@merix/market';
+import {
+    aggregateBars,
+    sessionTime,
+    timeframeCount,
+    timeframeUnit,
+    toDisplayUnit,
+    type ChartTimeframe,
+} from '@merix/market';
 import type { ChartAdjustments, ChartBars, ChartEventDto, ChartEvents } from '@core/api/types';
 
 /** Số phiên ngày mỗi trang mà trang mã nên xin engine. */
 export const PAGE_SIZE = 1500;
 /** Số phiên ngày xấp xỉ trong một nến của mỗi khung, để đổi số nến ra số phiên. */
-export const SESSIONS_PER_BAR: Record<DailyTimeframe, number> = { '1D': 1, '1W': 5, '1M': 21 };
+export const sessionsPerBar = (tf: ChartTimeframe): number =>
+    timeframeCount(tf) * { D: 1, W: 5, M: 21 }[timeframeUnit(tf)];
 const MIN_LIMIT = 500;
 /** Backend trả 400 khi `limit` vượt mức này. */
 const MAX_LIMIT = 5000;
@@ -299,18 +307,18 @@ export function clearDailyHistory(): void {
 }
 
 /**
- * Nguồn lịch sử cho engine ở một khung, đọc từ lịch sử ngày dùng chung rồi gộp tuần/tháng.
+ * Nguồn lịch sử cho engine ở một khung, đọc từ lịch sử ngày dùng chung rồi gộp theo khung.
  *
  * Khi chưa hết lịch sử, nhóm cũ nhất có thể còn thiếu phiên ở trang chưa tải nên không trả; lần
- * xin sau (`to` là nến cũ nhất đã trả) sẽ trả nó đủ phiên. Một tuần hay một tháng không bao giờ
- * ra hai nến.
+ * xin sau (`to` là nến cũ nhất đã trả) sẽ trả nó đủ phiên. Một nhóm không bao giờ ra hai nến (nhóm
+ * `nD` đếm lùi từ `to`, là đầu của một nhóm đã trả).
  */
 export function createMerixDataSource(
     history: DailyHistory,
-    timeframe: DailyTimeframe,
+    timeframe: ChartTimeframe,
     signal?: AbortSignal,
 ): ChartDataSource & { readonly exhausted: boolean } {
-    const perBar = SESSIONS_PER_BAR[timeframe];
+    const perBar = sessionsPerBar(timeframe);
     return {
         get exhausted() {
             return history.exhausted;

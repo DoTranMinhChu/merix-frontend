@@ -12,6 +12,7 @@ import {
     fetchAdjustments,
     fetchBarsPage,
     fetchEvents,
+    sessionsPerBar,
     toEngineBars,
 } from './merixBars';
 
@@ -354,6 +355,28 @@ describe('createMerixDataSource', () => {
         });
         expect(source.exhausted).toBe(true);
         expect(calls).toHaveLength(3);
+    });
+
+    it('a 3D source returns aggregated bars', async () => {
+        const dates = ['07', '08', '09', '10', '11', '14', '15'];
+        pages = [
+            page(
+                dates.map((d) => bar(`2026-12-${d}`, 47000)),
+                null,
+            ),
+        ];
+        const source = createMerixDataSource(dailyHistory('FPT'), '3D');
+        const got = await source.loadHistory({
+            instrumentId: 'FPT',
+            timeframe: '3D',
+            to: Infinity,
+            count: 50,
+        });
+        expect(got.map((b) => b.time)).toEqual(
+            ['07', '08', '11'].map((d) => sessionTime(`2026-12-${d}`)),
+        );
+        expect(got.map((b) => b.volume)).toEqual([100, 300, 300]);
+        expect(sessionsPerBar('2W')).toBe(10);
     });
 
     it('exhausted', async () => {
