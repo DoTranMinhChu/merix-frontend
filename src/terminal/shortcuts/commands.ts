@@ -16,6 +16,7 @@ import { foldVi } from '../i18n/fold';
 import { terminalT, type TerminalKey } from '../i18n';
 import { BUILTINS, type BuiltinId } from '../indicators/registry';
 import {
+    CHART_DATA_TYPES,
     LAYOUTS,
     SIDEBAR_PAGES,
     type ChartDataType,
@@ -54,8 +55,8 @@ export interface CommandContext {
     onScreenshot?(): void;
     onShare?(): void;
     onReplay?(): void;
-    /** Chưa sinh dòng: task 4 và 5 thêm dòng cùng nhãn i18n của mình khi truyền vào. */
     onChartType?(type: ChartDataType): void;
+    /** Chưa sinh dòng: task 5 thêm dòng cùng nhãn i18n của mình khi truyền vào. */
     onCompare?(): void;
 }
 
@@ -162,6 +163,16 @@ export function buildCommands(context: CommandContext): readonly Command[] {
                 .join(' '),
             () => context.onSeriesType(type),
         );
+    const { onChartType } = context;
+    if (onChartType)
+        for (const type of CHART_DATA_TYPES)
+            add(
+                'settings',
+                `dataType:${type}`,
+                tt(`dataType.${type}`),
+                every(`dataType.${type}`, 'toolbar.dataType'),
+                () => onChartType(type),
+            );
     for (const layout of LAYOUTS)
         add(
             'settings',

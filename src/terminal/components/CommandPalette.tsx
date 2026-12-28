@@ -203,6 +203,7 @@ export function CommandPaletteHost(props: { deps: PaletteDeps; onClose(): void }
         },
         onTimeframe: (timeframe) => actions.setTimeframe(ws.activeSlot, timeframe),
         onSeriesType: (seriesType) => actions.setSlot(ws.activeSlot, { seriesType }),
+        onChartType: (chartType) => actions.setSlot(ws.activeSlot, { chartType }),
         onLayout: (layout) => actions.setLayout(layout),
         onTemplate: (template) => applyTemplate(template, { ws, actions, notices }),
         onScreenshot: props.deps.screenshot,

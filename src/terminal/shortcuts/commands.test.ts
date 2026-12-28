@@ -171,6 +171,21 @@ describe('the command list', () => {
         expect(rankCommands(en, 'nen tuan', [])[0]?.id).toBe('timeframe:1W');
     });
 
+    it('data types: rows only when wired, found by either language, and run with their type', () => {
+        expect(buildCommands(context([])).some((c) => c.id.startsWith('dataType:'))).toBe(false);
+        const calls: string[] = [];
+        const onChartType = (type: string) => void calls.push(type);
+        const vi = buildCommands(context([], { locale: 'vi', onChartType }));
+        expect(vi.filter((c) => c.id.startsWith('dataType:'))).toHaveLength(6);
+        expect(find(vi, 'dataType:regular').label).toBe('Thường');
+        expect(rankCommands(vi, 'regular', [])[0]?.id).toBe('dataType:regular');
+        const en = buildCommands(context([], { onChartType }));
+        expect(find(en, 'dataType:regular').label).toBe('Regular');
+        expect(rankCommands(en, 'thuong', [])[0]?.id).toBe('dataType:regular');
+        find(en, 'dataType:renko').run();
+        expect(calls).toEqual(['renko']);
+    });
+
     it('runs what each row names', () => {
         const calls: string[] = [];
         const commands = buildCommands(context(calls));

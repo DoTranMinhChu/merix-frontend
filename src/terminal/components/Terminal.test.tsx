@@ -1099,6 +1099,13 @@ describe('Terminal shortcuts', () => {
         expect(saved().slots[0].symbol).toBe('HPG');
     });
 
+    it('a data type from the palette sets the active slot', async () => {
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        await readyCell(0);
+        await runCommand('renko');
+        expect(saved().slots[0].chartType).toBe('renko');
+    });
+
     it('newest and first bar run from the palette', async () => {
         render(() => <Terminal symbol="FPT" locale="vi" />);
         await readyCell(0);
