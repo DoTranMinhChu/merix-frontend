@@ -1,14 +1,19 @@
 ---
 /**
  * `/indicator/[slug]` — trang của một chỉ báo trong thư viện; `?version=x.y.z` chọn phiên bản.
- * Hai nút là liên kết vào trang biểu đồ, nên trang này không cần JS. Mã nguồn chỉ in khi chính
- * phiên bản đang xem là `OPEN`; mức trên thẻ là của bản mới nhất, không dùng ở đây.
+ * Đọc cả trang không cần JS; thích và bình luận thì cần. Mã nguồn chỉ in khi chính phiên bản đang
+ * xem là `OPEN`; mức trên thẻ là của bản mới nhất, không dùng ở đây.
  */
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import { formatCount, formatDate } from '@core/i18n/format';
+import { getSocial } from '@core/api/community';
 import { getIndicator } from '@core/api/library';
+import { readSession } from '@core/api/session';
+import { communityT } from '@core/i18n/community';
+import Comments from '@modules/community/Comments.astro';
+import SocialBar from '@modules/community/SocialBar.astro';
 import Level from '@modules/library/Level.astro';
 import LineageTrail from '@modules/library/LineageTrail.astro';
 import { categoryName } from '@modules/library/names';
@@ -30,20 +35,37 @@ const res = wellFormed
 
 let problem: string | null = null;
 if (res.kind === 'error') {
-    const removed = res.code === 'INDICATOR_REMOVED';
+    const gone = {
+        INDICATOR_REMOVED: t('indicatorPage.removed'),
+        AUTHOR_LOCKED: communityT(locale)('indicator.notShown'),
+    }[res.code];
     // Như `/library`: giữ 4xx của backend, còn lại 503.
-    Astro.response.status = removed
-        ? 410
-        : res.status >= 400 && res.status < 500
-          ? res.status
-          : 503;
-    problem = removed
-        ? t('indicatorPage.removed')
-        : res.status === 404
-          ? t('indicatorPage.notFound')
-          : errorMessage(t, res);
+    Astro.response.status = gone ? 410 : res.status >= 400 && res.status < 500 ? res.status : 503;
+    problem = gone ?? (res.status === 404 ? t('indicatorPage.notFound') : errorMessage(t, res));
 }
 const data = res.kind === 'ok' ? res.data : null;
+
+// `?thread=<mã>` xem một chuỗi, `?comments=<mã>` xem trang cũ hơn. Sai mẫu thì coi như không có.
+const commentId = (name: string) => {
+    const value = Astro.url.searchParams.get(name);
+    return value && /^[1-9]\d{0,17}$/.test(value) ? value : null;
+};
+const thread = commentId('thread');
+const before = thread ? null : commentId('comments');
+// Không chờ ở đây: đầu trang được gửi đi trong lúc hỏi. Lỗi, chậm hay sai dạng đều là `null`.
+const social = data
+    ? getSocial(
+          {
+              // Không có người dùng thì trang dựng cho khách, dù cookie còn lại gì.
+              token: (Astro.locals.user && readSession(Astro.cookies).token) || undefined,
+              clientIp: Astro.clientAddress,
+          },
+          data.card.indicatorId,
+          { before, thread },
+      ).then((page) =>
+          page.kind === 'ok' && Array.isArray(page.data?.comments) ? page.data : null,
+      )
+    : Promise.resolve(null);
 const open = data?.selected.visibility === 'OPEN';
 const unlisted = data?.state === 'UNLISTED';
 // `inputs` là `InputDeclaration` của `@merix/formula` do máy chủ lưu; chữ trong đó là của người dùng.
@@ -124,6 +146,7 @@ const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
                                 </a>
                             )}
                         </p>
+                        <SocialBar social={social} slug={slug} handle={data.card.author.handle} />
                     </>
                 )}
             </div>
@@ -246,6 +269,13 @@ const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
                     </section>
                     <LineageTrail detail={data} />
                 </div>
+                <Comments
+                    social={social}
+                    slug={slug}
+                    version={version}
+                    thread={thread}
+                    older={before !== null}
+                />
             </>
         )}
     </div>

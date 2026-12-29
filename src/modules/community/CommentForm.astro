@@ -1,0 +1,38 @@
+---
+/** Ô viết bình luận, trả lời hay sửa. */
+import '@modules/library/library.css';
+import './community.css';
+
+interface Props {
+    method: 'POST' | 'PATCH';
+    path: string;
+    /** Phần thân cố định gửi kèm `body`. */
+    fixed?: Record<string, string | null>;
+    /** Như `data-goto` của `social.ts`; thiếu thì ở lại trang. */
+    goto?: string;
+    label: string;
+    hint?: string;
+    submit: string;
+    /** Chữ đang có, khi sửa. */
+    text?: string;
+}
+const { method, path, fixed, goto, label, hint, submit, text = '' } = Astro.props;
+---
+
+<form
+    class="social-form comment-form"
+    data-social
+    data-method={method}
+    data-path={path}
+    data-body={fixed && JSON.stringify(fixed)}
+    data-goto={goto}
+>
+    <label>
+        {label}
+        <textarea name="body" rows="3" maxlength="2000" required set:text={text} />
+    </label>
+    {hint && <p class="mute">{hint}</p>}
+    <button class="lib-btn" disabled>
+        {submit}
+    </button>
+</form>

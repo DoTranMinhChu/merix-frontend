@@ -18,9 +18,10 @@ const t = communityT(locale);
 ---
 
 {signedIn ? (
-    <details class="report">
-        <summary>{t(`report.${kind}`)}</summary>
+    <details>
+        <summary class="social-act">{t(`report.${kind}`)}</summary>
         <form
+            class="social-form"
             data-social
             data-method="POST"
             data-path="reports"
@@ -47,7 +48,7 @@ const t = communityT(locale);
         </form>
     </details>
 ) : (
-    <a class="report-link" href={loginUrl(Astro.url, locale)}>
+    <a class="social-act" href={loginUrl(Astro.url, locale)}>
         {t(`report.${kind}`)}
     </a>
 )}

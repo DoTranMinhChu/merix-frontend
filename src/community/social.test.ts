@@ -102,6 +102,29 @@ describe('bindSocial', () => {
         expect(reload).toHaveBeenCalledTimes(2);
     });
 
+    it('what is half typed in another form survives the reload, what was sent does not', async () => {
+        const REPLY = `<details>${FORM.replace('"replyToId":null', '"replyToId":"5"').replace('Chữ đã gõ', '')}</details>`;
+        const boxes = () => [...document.querySelectorAll('textarea')].map((box) => box.value);
+        reply = () => Response.json({ likeCount: 1 });
+        page(LIKE + FORM + REPLY);
+        document.querySelectorAll('textarea')[1]!.value = 'half';
+        $('button').click();
+        await settle();
+        document.body.innerHTML = LIKE + FORM + REPLY;
+        bindSocial(document);
+        expect(boxes()).toEqual(['Chữ đã gõ', 'half']);
+        expect($<HTMLDetailsElement>('details').open).toBe(true);
+        // Gửi chính ô đó thì trang mới có ô trống.
+        document
+            .querySelectorAll('form')[1]!
+            .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        await settle();
+        document.body.innerHTML = LIKE + FORM + REPLY;
+        bindSocial(document);
+        expect(boxes()).toEqual(['Chữ đã gõ', '']);
+        await settle();
+    });
+
     it('the reloaded page scrolls to the new comment, once', async () => {
         const scrolled = vi
             .spyOn(HTMLElement.prototype, 'scrollIntoView')

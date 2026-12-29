@@ -1,0 +1,113 @@
+---
+/**
+ * Một bình luận hay câu trả lời, với các việc người xem làm được. Đã xoá hay đang ẩn thì chỉ còn một
+ * câu, giống nhau với mọi người, dù backend có gửi thừa gì.
+ */
+import '@modules/library/library.css';
+import './comments.css';
+import { communityT } from '@core/i18n/community';
+import { formatDateTime } from '@core/i18n/format';
+import CommentForm from './CommentForm.astro';
+import ReportForm from './ReportForm.astro';
+import RichText from './RichText.astro';
+import type { CommentView } from '../../community/types';
+
+interface Props {
+    comment: CommentView;
+    indicatorId: string;
+    /** Địa chỉ mở đúng chuỗi có bình luận này. */
+    href: string;
+    /** Nơi mở sau khi trả lời; thiếu thì ở lại trang. */
+    replyGoto?: string;
+    pinned?: boolean;
+    /** Có nút ghim: chỉ bình luận gốc, chỉ với tác giả chỉ báo. */
+    canPin?: boolean;
+}
+const { comment, indicatorId, href, replyGoto, pinned = false, canPin = false } = Astro.props;
+const { commentId, author, body, mine } = comment;
+const { locale } = Astro.locals;
+const t = communityT(locale);
+const signedIn = !!Astro.locals.user;
+---
+
+<article class="comment" id={`comment-${commentId}`}>
+    {comment.state === 'VISIBLE' && author && body !== null ? (
+        <>
+            <p class="lib-meta">
+                <span>
+                    <bdi class="comment-name">{author.displayName}</bdi> (@{author.handle})
+                </span>
+                {comment.byIndicatorAuthor && (
+                    <span class="tag tag-none">{t('comment.byAuthor')}</span>
+                )}
+                {pinned && <span class="tag tag-none">{t('comment.pinned')}</span>}
+                <a class="social-act" href={href}>
+                    <time datetime={comment.createdAt}>
+                        {formatDateTime(locale, comment.createdAt)}
+                    </time>
+                    <span class="sr-only">{t('comment.link')}</span>
+                </a>
+                {comment.editedAt && <span>{t('comment.edited')}</span>}
+            </p>
+            <RichText body={body} />
+            <div class="comment-acts">
+                {signedIn && (
+                    <details>
+                        <summary class="social-act">{t('comment.reply')}</summary>
+                        <CommentForm
+                            method="POST"
+                            path="comments"
+                            fixed={{ indicatorId, replyToId: commentId }}
+                            goto={replyGoto}
+                            label={t('comment.replyTo', { name: `@${author.handle}` })}
+                            submit={t('comment.sendReply')}
+                        />
+                    </details>
+                )}
+                {signedIn && mine && (
+                    <>
+                        <details>
+                            <summary class="social-act">{t('comment.edit')}</summary>
+                            <CommentForm
+                                method="PATCH"
+                                path={`comments/${commentId}`}
+                                label={t('comment.editLabel')}
+                                submit={t('comment.save')}
+                                text={body}
+                            />
+                        </details>
+                        <details>
+                            <summary class="social-act">{t('comment.delete')}</summary>
+                            <p>{t('comment.deleteQuestion')}</p>
+                            <button
+                                type="button"
+                                class="lib-btn"
+                                disabled
+                                data-social
+                                data-method="DELETE"
+                                data-path={`comments/${commentId}`}
+                            >
+                                {t('comment.deleteYes')}
+                            </button>
+                        </details>
+                    </>
+                )}
+                {canPin && (
+                    <button
+                        type="button"
+                        class="social-act"
+                        disabled
+                        data-social
+                        data-method={pinned ? 'DELETE' : 'PUT'}
+                        data-path={`pins/${commentId}`}
+                    >
+                        {t(pinned ? 'comment.unpin' : 'comment.pin')}
+                    </button>
+                )}
+                {!mine && <ReportForm kind="COMMENT" target={commentId} signedIn={signedIn} />}
+            </div>
+        </>
+    ) : (
+        <p class="mute">{t(comment.state === 'DELETED' ? 'comment.deleted' : 'comment.hidden')}</p>
+    )}
+</article>

@@ -90,6 +90,8 @@ function stub(body: unknown, status = 200) {
     vi.stubGlobal(
         'fetch',
         vi.fn(async (url: string) => {
+            // Phần bình luận có test riêng (`modules/community/comments.test.ts`).
+            if (url.includes('/indicator-social/')) return Response.json({}, { status: 503 });
             calls.push(url.replace('http://backend.test', ''));
             return reply();
         }),

@@ -35,17 +35,42 @@ function send(el: HTMLElement) {
     );
 }
 
-/** Nạp lại ở `target`. Có neo thì `arrive` của trang mới cuộn tới đó, thay vì trình duyệt về chỗ cũ. */
-function go(target: string): void {
-    history.replaceState({ toHash: true }, '', target);
+/** Các ô chữ của trang, kèm khoá nhận ra đúng ô đó sau khi nạp lại. */
+function textBoxes(): [string, HTMLTextAreaElement][] {
+    const boxes = document.querySelectorAll<HTMLTextAreaElement>('form[data-social] textarea');
+    return [...boxes].map((box) => {
+        const { method, path, body } = box.form!.dataset;
+        return [[method, path, body, box.name].join(' '), box];
+    });
+}
+
+/**
+ * Nạp lại ở `target`. Có neo thì `arrive` của trang mới cuộn tới đó, thay vì trình duyệt về chỗ cũ.
+ * Chữ đang gõ dở ở form khác `sent` đi theo sang trang mới.
+ * shortcut: trang mới không có form đó (trả lời làm mở một chuỗi riêng) thì chữ mất; cần giữ cả lúc đó
+ * thì cất nháp vào `sessionStorage`.
+ */
+function go(target: string, sent: HTMLElement): void {
+    const drafts = Object.fromEntries(
+        textBoxes()
+            .filter(([, box]) => box.form !== sent && box.value !== box.defaultValue)
+            .map(([key, box]) => [key, box.value]),
+    );
+    history.replaceState({ toHash: true, drafts }, '', target);
     if (location.hash) history.scrollRestoration = 'manual';
     location.reload();
 }
 
 /** Trình duyệt không cuộn tới neo khi nạp lại, nên phải tự cuộn, đúng một lần. */
 function arrive(): void {
-    if (!(history.state as { toHash?: boolean } | null)?.toHash) return;
+    const state = history.state as { toHash?: true; drafts: Record<string, string> } | null;
+    if (!state?.toHash) return;
     history.replaceState(null, '');
+    for (const [key, box] of textBoxes()) {
+        if (!Object.hasOwn(state.drafts, key)) continue;
+        box.value = state.drafts[key]!;
+        box.closest('details')?.setAttribute('open', '');
+    }
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
     // Trả lại sau khi trang nạp xong, để nút Quay lại về đúng chỗ đang đọc; trả sớm hơn thì trình duyệt
     // còn cuộn về chỗ trước khi gửi.
@@ -64,8 +89,8 @@ function finish(el: HTMLElement, commentId: string | undefined): void {
         el.replaceWith(status);
         // Nút đang có tiêu điểm vừa mất.
         status.focus();
-    } else if (goto) go(goto.replaceAll('{id}', commentId ?? ''));
-    else go(location.pathname + location.search + (commentId ? `#comment-${commentId}` : ''));
+    } else if (goto) go(goto.replaceAll('{id}', commentId ?? ''), el);
+    else go(location.pathname + location.search + (commentId ? `#comment-${commentId}` : ''), el);
 }
 
 function alertFor(code: string, retryAfter?: number): HTMLElement {

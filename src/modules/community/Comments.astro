@@ -1,0 +1,141 @@
+---
+/** Phần bình luận của trang chỉ báo: trang mới nhất, một trang cũ hơn, hay đúng một chuỗi. */
+import '@modules/library/library.css';
+import './comments.css';
+import { localePath } from '@core/i18n';
+import { loginUrl } from '@core/api/session';
+import { communityT } from '@core/i18n/community';
+import { formatCount } from '@core/i18n/format';
+import CommentForm from './CommentForm.astro';
+import CommentItem from './CommentItem.astro';
+import type { SocialPage } from '../../community/types';
+
+interface Props {
+    /** `null`: chưa tải được. */
+    social: Promise<SocialPage | null>;
+    slug: string;
+    /** Phiên bản ghi trên địa chỉ; các liên kết ở đây giữ nguyên nó. */
+    version: string | null;
+    /** Mã bất kỳ trong chuỗi cần xem riêng. */
+    thread: string | null;
+    /** Đang xem một trang cũ hơn. */
+    older: boolean;
+}
+const { slug, version, thread, older } = Astro.props;
+const social = await Astro.props.social;
+const { locale } = Astro.locals;
+const t = communityT(locale);
+const signedIn = !!Astro.locals.user;
+
+/** Số trả lời backend gửi kèm mỗi chuỗi trong danh sách. */
+const FIRST_REPLIES = 20;
+
+/** `param` và `hash` chỉ gồm mã số hoặc chỗ trống `{id}` của `social.ts`, nên không mã hoá. */
+const at = (param: string | null, hash: string) => {
+    const query = [version && `version=${version}`, param].filter(Boolean).join('&');
+    return localePath(locale, `/indicator/${slug}${query && `?${query}`}${hash}`);
+};
+
+const pinned = social?.pinned;
+const roots = [
+    ...(pinned ? [pinned] : []),
+    ...(social?.comments ?? []).filter((root) => root.commentId !== pinned?.commentId),
+].filter(
+    (root) => !thread || [root, ...root.replies].some((comment) => comment.commentId === thread),
+);
+---
+
+<section class="pn comments" id="comments">
+    <div class="ph">
+        <h2>{t('comment.title')}</h2>
+    </div>
+    <div class="pb">
+        {!social && <p class="stale-line">{t('comment.unavailable')}</p>}
+        {(thread || older) && (
+            <p>
+                {roots.length > 0 && thread && t('comment.threadOnly')}
+                <a class="social-act" href={at(null, '#comments')}>
+                    {t(thread ? 'comment.all' : 'comment.newest')}
+                </a>
+            </p>
+        )}
+        {social && !signedIn && (
+            <p>
+                <a class="lib-btn" href={loginUrl(Astro.url, locale)}>
+                    {t('comment.signIn')}
+                </a>
+            </p>
+        )}
+        {social && signedIn && (
+            <noscript>
+                <p>{t('needsScript')}</p>
+            </noscript>
+        )}
+        {social && signedIn && !thread && (
+            <CommentForm
+                method="POST"
+                path="comments"
+                fixed={{ indicatorId: social.indicatorId, replyToId: null }}
+                goto={at(null, '#comment-{id}')}
+                label={t('comment.write')}
+                hint={t('comment.hint')}
+                submit={t('comment.send')}
+            />
+        )}
+        {social && roots.length === 0 && (thread || !older) && (
+            <p class="mute">{t(thread ? 'comment.threadGone' : 'comment.empty')}</p>
+        )}
+        {social && roots.length > 0 && (
+            <ol class="comment-list">
+                {roots.map((root) => {
+                    const open = (id: string) => at(`thread=${id}`, `#comment-${id}`);
+                    // Câu trả lời mới đứng cuối: quá 20 thì chỉ thấy nó khi mở cả chuỗi.
+                    const replyGoto =
+                        thread || root.replyCount < FIRST_REPLIES ? undefined : open('{id}');
+                    return (
+                        <li>
+                            <CommentItem
+                                comment={root}
+                                indicatorId={social.indicatorId}
+                                href={open(root.commentId)}
+                                replyGoto={replyGoto}
+                                pinned={root === pinned}
+                                canPin={signedIn && !!social.viewer?.isAuthor}
+                            />
+                            {root.replies.length > 0 && (
+                                <ol class="comment-replies" aria-label={t('comment.replies')}>
+                                    {root.replies.map((reply) => (
+                                        <li>
+                                            <CommentItem
+                                                comment={reply}
+                                                indicatorId={social.indicatorId}
+                                                href={open(reply.commentId)}
+                                                replyGoto={replyGoto}
+                                            />
+                                        </li>
+                                    ))}
+                                </ol>
+                            )}
+                            {!thread && root.replyCount > root.replies.length && (
+                                <p>
+                                    <a class="social-act" href={open(root.commentId)}>
+                                        {t('comment.wholeThread', {
+                                            n: formatCount(locale, root.replyCount),
+                                        })}
+                                    </a>
+                                </p>
+                            )}
+                        </li>
+                    );
+                })}
+            </ol>
+        )}
+        {!thread && social?.nextBefore && (
+            <p>
+                <a class="lib-btn" href={at(`comments=${social.nextBefore}`, '#comments')}>
+                    {t('comment.older')}
+                </a>
+            </p>
+        )}
+    </div>
+</section>
