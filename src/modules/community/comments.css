@@ -1,7 +1,10 @@
-/* Thanh thích và phần bình luận của `/indicator/[slug]`. Form và liên kết nhỏ dùng `community.css`. */
+/* Khung thích và phần bình luận của `/indicator/[slug]`. Form và liên kết nhỏ dùng `community.css`. */
 
 .social-bar {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    gap: 8px;
 }
 
 .like svg {

@@ -35,43 +35,103 @@ function send(el: HTMLElement) {
     );
 }
 
-/** Các ô chữ của trang, kèm khoá nhận ra đúng ô đó sau khi nạp lại. */
-function textBoxes(): [string, HTMLTextAreaElement][] {
-    const boxes = document.querySelectorAll<HTMLTextAreaElement>('form[data-social] textarea');
-    return [...boxes].map((box) => {
-        const { method, path, body } = box.form!.dataset;
-        return [[method, path, body, box.name].join(' '), box];
+type Field = HTMLTextAreaElement | HTMLSelectElement;
+
+/** Các ô chữ và ô chọn của trang, kèm khoá nhận ra đúng ô đó sau khi nạp lại. */
+function fields(): [string, Field][] {
+    const all = document.querySelectorAll<Field>(
+        'form[data-social] textarea, form[data-social] select',
+    );
+    return [...all].map((field) => {
+        const { method, path, body } = field.form!.dataset;
+        return [[method, path, body, field.name].join(' '), field];
     });
+}
+
+const DRAFTS = 'merix.drafts';
+
+/** Nháp cất trong thẻ này, lấy ra là hết. Của tài khoản khác thì bỏ. */
+function takeDrafts(): Record<string, string> {
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(DRAFTS) ?? 'null');
+        sessionStorage.removeItem(DRAFTS);
+        if (saved?.account === document.documentElement.dataset.account) return saved?.drafts ?? {};
+    } catch {
+        /* Kho bị chặn hay hỏng: không có nháp. */
+    }
+    return {};
+}
+
+function saveDrafts(drafts: Record<string, string>): void {
+    if (!Object.keys(drafts).length) return;
+    const { account } = document.documentElement.dataset;
+    try {
+        sessionStorage.setItem(DRAFTS, JSON.stringify({ account, drafts }));
+    } catch {
+        /* Không cất được thì chỉ mất nháp; việc vừa làm đã xong. */
+    }
+}
+
+/** Đưa nháp về đúng ô. Ô chưa có trên trang này (đang xem một chuỗi riêng) thì cất tiếp cho trang sau. */
+function restoreDrafts(): void {
+    const drafts = takeDrafts();
+    for (const [key, field] of fields()) {
+        if (!Object.hasOwn(drafts, key)) continue;
+        field.value = drafts[key]!;
+        field.closest('details')?.setAttribute('open', '');
+        delete drafts[key];
+    }
+    saveDrafts(drafts);
+}
+
+/** Nơi nhận tiêu điểm sau khi nạp lại, xếp theo thứ tự nên chọn: trang mới có cái nào trước thì lấy. */
+function focusTargets(sent: HTMLElement): string[] {
+    const items = [...document.querySelectorAll('article[id]')];
+    const at = items.indexOf(sent.closest('article[id]')!);
+    const near = at < 0 ? [] : [items[at], items[at + 1], items[at - 1]];
+    return [
+        // Mã bình luận vừa tạo; trang chuyển tới đó.
+        location.hash,
+        sent instanceof HTMLFormElement ? '' : `button[data-path="${sent.dataset.path}"]`,
+        ...near.map((item) => (item ? `#${item.id}` : '')),
+        '#comments',
+    ].filter(Boolean);
 }
 
 /**
  * Nạp lại ở `target`. Có neo thì `arrive` của trang mới cuộn tới đó, thay vì trình duyệt về chỗ cũ.
- * Chữ đang gõ dở ở form khác `sent` đi theo sang trang mới.
- * shortcut: trang mới không có form đó (trả lời làm mở một chuỗi riêng) thì chữ mất; cần giữ cả lúc đó
- * thì cất nháp vào `sessionStorage`.
+ * Chữ đang gõ dở và lý do đã chọn ở form khác `sent` đi theo.
  */
 function go(target: string, sent: HTMLElement): void {
-    const drafts = Object.fromEntries(
-        textBoxes()
-            .filter(([, box]) => box.form !== sent && box.value !== box.defaultValue)
-            .map(([key, box]) => [key, box.value]),
-    );
-    history.replaceState({ toHash: true, drafts }, '', target);
+    const drafts = takeDrafts();
+    for (const [key, field] of fields()) {
+        const changed =
+            field instanceof HTMLSelectElement
+                ? field.selectedIndex > 0
+                : field.value !== field.defaultValue;
+        if (field.form !== sent && changed) drafts[key] = field.value;
+    }
+    saveDrafts(drafts);
+    history.replaceState(null, '', target);
+    history.replaceState({ focus: focusTargets(sent) }, '');
     if (location.hash) history.scrollRestoration = 'manual';
     location.reload();
 }
 
-/** Trình duyệt không cuộn tới neo khi nạp lại, nên phải tự cuộn, đúng một lần. */
+/** Trình duyệt không cuộn tới neo khi nạp lại và bỏ mất tiêu điểm, nên phải tự đặt, đúng một lần. */
 function arrive(): void {
-    const state = history.state as { toHash?: true; drafts: Record<string, string> } | null;
-    if (!state?.toHash) return;
+    const state = history.state as { focus?: string[] } | null;
+    if (!state?.focus) return;
     history.replaceState(null, '');
-    for (const [key, box] of textBoxes()) {
-        if (!Object.hasOwn(state.drafts, key)) continue;
-        box.value = state.drafts[key]!;
-        box.closest('details')?.setAttribute('open', '');
-    }
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    for (const selector of state.focus) {
+        const el = document.querySelector<HTMLElement>(selector);
+        if (!el) continue;
+        if (!(el instanceof HTMLButtonElement)) el.tabIndex = -1;
+        // Chỗ đang đọc do trình duyệt hay dòng trên giữ.
+        el.focus({ preventScroll: true });
+        break;
+    }
     // Trả lại sau khi trang nạp xong, để nút Quay lại về đúng chỗ đang đọc; trả sớm hơn thì trình duyệt
     // còn cuộn về chỗ trước khi gửi.
     const restore = () => setTimeout(() => (history.scrollRestoration = 'auto'));
@@ -143,7 +203,7 @@ function whenSeen(action: () => void): void {
 }
 
 export function bindSocial(root: ParentNode): void {
-    arrive();
+    restoreDrafts();
     for (const el of root.querySelectorAll<HTMLElement>('[data-social]')) {
         if (el.dataset.social === 'auto') {
             whenSeen(() => void send(el).then((res) => res.ok && refreshBell()));
@@ -159,4 +219,6 @@ export function bindSocial(root: ParentNode): void {
             void run(el, button);
         });
     }
+    // Sau khi mở khoá các nút: nút đang khoá không nhận được tiêu điểm.
+    arrive();
 }

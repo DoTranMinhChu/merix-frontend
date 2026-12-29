@@ -10,16 +10,20 @@ interface Props {
     kind: TargetKind;
     /** Slug của chỉ báo, mã bình luận, hoặc handle. */
     target: string;
+    /** Handle của người viết bình luận: trình đọc màn hình phân biệt được các nút giống nhau. */
+    by?: string;
     signedIn: boolean;
 }
-const { kind, target, signedIn } = Astro.props;
+const { kind, target, by, signedIn } = Astro.props;
 const { locale } = Astro.locals;
 const t = communityT(locale);
 ---
 
 {signedIn ? (
     <details>
-        <summary class="social-act">{t(`report.${kind}`)}</summary>
+        <summary class="social-act">
+            {t(`report.${kind}`)} {by && <span class="sr-only">@{by}</span>}
+        </summary>
         <form
             class="social-form"
             data-social
@@ -49,6 +53,6 @@ const t = communityT(locale);
     </details>
 ) : (
     <a class="social-act" href={loginUrl(Astro.url, locale)}>
-        {t(`report.${kind}`)}
+        {t(`report.${kind}`)} {by && <span class="sr-only">@{by}</span>}
     </a>
 )}

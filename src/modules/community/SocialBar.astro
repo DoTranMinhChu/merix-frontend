@@ -1,5 +1,5 @@
 ---
-/** Hàng nút dưới tên chỉ báo: thích, theo dõi tác giả, báo cáo. Chưa tải được thì chỉ còn báo cáo. */
+/** Khung cuối cột phải: thích, theo dõi tác giả, báo cáo. Chưa tải được thì chỉ còn báo cáo. */
 import '@modules/library/library.css';
 import './comments.css';
 import { loginUrl } from '@core/api/session';
@@ -25,31 +25,35 @@ const { liked = false, followsAuthor = false, isAuthor = false } = social?.viewe
 const likes = social ? formatCount(locale, social.likeCount) : '';
 ---
 
-<div class="ind-actions social-bar">
-    {social && !isAuthor && signedIn && (
-        <button
-            type="button"
-            class="lib-btn like"
-            aria-pressed={liked ? 'true' : 'false'}
-            disabled
-            data-social
-            data-method={liked ? 'DELETE' : 'PUT'}
-            data-path={`likes/${social.indicatorId}`}
-        >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 21 4 13a5 5 0 0 1 8-6 5 5 0 0 1 8 6z" />
-            </svg>
-            {t('like.button')} <span>{likes}</span>
-        </button>
-    )}
-    {social && !isAuthor && !signedIn && (
-        <a class="lib-btn" href={loginUrl(Astro.url, locale)}>
-            {t('like.signIn')}
-        </a>
-    )}
-    {social && !isAuthor && (
-        <FollowButton handle={handle} following={followsAuthor} signedIn={signedIn} />
-    )}
-    {social && (isAuthor || !signedIn) && <span class="mute">{t('like.count', { n: likes })}</span>}
-    {!isAuthor && <ReportForm kind="INDICATOR" target={slug} signedIn={signedIn} />}
-</div>
+<section class="pn">
+    <div class="pb social-bar">
+        {social && !isAuthor && signedIn && (
+            <button
+                type="button"
+                class="lib-btn like"
+                aria-pressed={liked ? 'true' : 'false'}
+                disabled
+                data-social
+                data-method={liked ? 'DELETE' : 'PUT'}
+                data-path={`likes/${social.indicatorId}`}
+            >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 21 4 13a5 5 0 0 1 8-6 5 5 0 0 1 8 6z" />
+                </svg>
+                {t('like.button')} <span>{likes}</span>
+            </button>
+        )}
+        {social && !isAuthor && !signedIn && (
+            <a class="lib-btn" href={loginUrl(Astro.url, locale)}>
+                {t('like.signIn')}
+            </a>
+        )}
+        {social && !isAuthor && (
+            <FollowButton handle={handle} following={followsAuthor} signedIn={signedIn} />
+        )}
+        {social && (isAuthor || !signedIn) && (
+            <span class="mute">{t('like.count', { n: likes })}</span>
+        )}
+        {!isAuthor && <ReportForm kind="INDICATOR" target={slug} signedIn={signedIn} />}
+    </div>
+</section>

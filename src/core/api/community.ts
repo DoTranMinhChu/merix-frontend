@@ -10,9 +10,11 @@ import type { Caller } from './account';
 import type {
     AuthorProfile,
     CasePage,
+    CommentView,
     DecisionInput,
     NotificationItem,
     SocialPage,
+    ThreadView,
 } from '../../community/types';
 
 /** Khách cũng đọc được; có token thì câu trả lời thêm phần `viewer`. */
@@ -51,16 +53,35 @@ export async function getAuthor(
     return { kind: 'ok', data: complete ? { ...author, viewer: author.viewer ?? null } : null };
 }
 
+const isId = (value: unknown) => typeof value === 'string' && /^[1-9]\d{0,17}$/.test(value);
+const isComment = (value: Partial<CommentView> | null) =>
+    isId(value?.commentId) &&
+    typeof (value!.body ?? '') === 'string' &&
+    typeof (value!.author ?? { handle: '' }).handle === 'string';
+const isThread = (value: Partial<ThreadView> | null) =>
+    isComment(value) &&
+    Number.isSafeInteger(value!.replyCount) &&
+    Array.isArray(value!.replies) &&
+    value!.replies.every(isComment);
+/** Đủ những gì trang dựng: thiếu một thứ thì trang vỡ giữa chừng, khi phần đầu đã gửi đi. */
+const isSocialPage = (value: Partial<SocialPage> | null) =>
+    isId(value?.indicatorId) &&
+    Number.isSafeInteger(value!.likeCount) &&
+    (!value!.pinned || isThread(value!.pinned)) &&
+    Array.isArray(value!.comments) &&
+    value!.comments.every(isThread);
+
 /** Hạn ngắn: trang chỉ báo không chờ phần bình luận. `thread` nhận mã bất kỳ trong chuỗi. */
-export function getSocial(
+export async function getSocial(
     caller: Reader,
     indicatorId: string | number,
     { before, thread }: { before?: string | null; thread?: string | null } = {},
-) {
-    return request<SocialPage | null>(
+): Promise<FetchState<SocialPage | null>> {
+    const res = await request<SocialPage | null>(
         `/api/v1/indicator-social/${indicatorId}${query({ before, thread })}`,
         { ...caller, timeoutMs: SSR_BUDGET_MS.optional },
     );
+    return res.kind === 'ok' && !isSocialPage(res.data) ? { kind: 'ok', data: null } : res;
 }
 
 export function getNotifications(caller: Caller) {

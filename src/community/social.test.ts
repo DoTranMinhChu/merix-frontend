@@ -39,6 +39,7 @@ const submit = async () => {
 
 beforeEach(() => {
     calls = [];
+    sessionStorage.clear();
     hidden = false;
     refreshBell.mockClear();
     reply = () => Response.json({ commentId: '34' });
@@ -123,6 +124,84 @@ describe('bindSocial', () => {
         bindSocial(document);
         expect(boxes()).toEqual(['Chữ đã gõ', '']);
         await settle();
+    });
+
+    describe('a draft whose form is not on the next page', () => {
+        const REPLY = FORM.replace('"replyToId":null', '"replyToId":"5"');
+        const REPORT = `<details><form data-social data-method="POST" data-path="reports" data-body='{"target":"6"}'>
+            <select name="rule"><option value="">?</option><option value="SCAM">x</option></select>
+            <textarea name="note"></textarea><button disabled>Gửi</button></form></details>`;
+        const main = () => $<HTMLTextAreaElement>('form textarea').value;
+        /** Gõ dở ở ô đầu, chọn lý do báo cáo, rồi gửi câu trả lời. */
+        const replyWithDrafts = async () => {
+            page(FORM.replace('Chữ đã gõ', '') + REPLY + REPORT);
+            $<HTMLTextAreaElement>('textarea').value = 'half';
+            $<HTMLSelectElement>('select').value = 'SCAM';
+            document
+                .querySelectorAll('form')[1]!
+                .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+            await settle();
+        };
+
+        it('waits for a page that has it, and comes back once', async () => {
+            await replyWithDrafts();
+            // Chuỗi riêng: không có ô viết bình luận mới, nhưng có form báo cáo.
+            document.body.innerHTML = REPORT;
+            bindSocial(document);
+            expect($<HTMLSelectElement>('select').value).toBe('SCAM');
+            expect($<HTMLDetailsElement>('details').open).toBe(true);
+            page(FORM.replace('Chữ đã gõ', ''));
+            expect(main()).toBe('half');
+            page(FORM.replace('Chữ đã gõ', ''));
+            expect(main()).toBe('');
+            await settle();
+        });
+
+        it('is never shown to another account', async () => {
+            await replyWithDrafts();
+            document.documentElement.dataset.account = '8';
+            document.body.innerHTML = FORM.replace('Chữ đã gõ', '');
+            bindSocial(document);
+            expect(main()).toBe('');
+            expect(sessionStorage.length).toBe(0);
+            await settle();
+        });
+    });
+
+    describe('the focus after the reload', () => {
+        const item = (id: number) =>
+            `<article id="comment-${id}"><details><button type="button" disabled data-social
+                data-method="DELETE" data-path="comments/${id}">Xoá</button></details></article>`;
+        const press = async (html: string, selector: string, after: string) => {
+            reply = () => new Response(null, { status: 204 });
+            page(html);
+            $(selector).click();
+            await settle();
+            document.body.innerHTML = after;
+            bindSocial(document);
+            await settle();
+            return document.activeElement;
+        };
+
+        it('is on the same button after a like, a follow or a pin', async () => {
+            for (const path of ['likes/12', 'follows/anh', 'pins/5']) {
+                const button = LIKE.replace('likes/12', path);
+                const focused = await press(button, 'button', button.replace('PUT', 'DELETE'));
+                expect((focused as HTMLElement).dataset).toMatchObject({ path, method: 'DELETE' });
+            }
+        });
+
+        it('is on what is left after a delete', async () => {
+            const list = `<section id="comments">${item(1)}${item(2)}${item(3)}</section>`;
+            const second = '[data-path="comments/2"]';
+            const placeholder = list.replace(item(2), '<article id="comment-2">x</article>');
+            expect((await press(list, second, placeholder))!.id).toBe('comment-2');
+            expect((await press(list, second, list.replace(item(2), '')))!.id).toBe('comment-3');
+            const last = `<section id="comments">${item(2)}</section>`;
+            expect((await press(last, second, '<section id="comments"></section>'))!.id).toBe(
+                'comments',
+            );
+        });
     });
 
     it('the reloaded page scrolls to the new comment, once', async () => {

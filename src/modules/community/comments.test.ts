@@ -272,6 +272,16 @@ describe('comments', () => {
         expect(shown(html)).toContain('Trả lời @lan');
     });
 
+    it('the controls of a comment say whose comment it is', async () => {
+        const page = { comments: [thread('5')], viewer: { ...reader, isAuthor: true } };
+        const member = item((await open(social(page), { signedIn: true })).comments, '5');
+        const names = (member.match(/<summary[\s\S]*?<\/summary>/g) ?? []).map(shown);
+        expect(names).toEqual(['Trả lời @lan', 'Báo cáo bình luận @lan']);
+        expect(shown(/<button[^>]*pins\/5[\s\S]*?<\/button>/.exec(member)![0])).toBe('Ghim @lan');
+        const guest = item((await open(social({ comments: [thread('5')] }))).comments, '5');
+        expect(shown(guest)).toMatch(/Báo cáo bình luận @lan$/);
+    });
+
     it('a signed-out visitor sees comments and a sign-in link, no form', async () => {
         const { comments, bar, main } = await open(social({ comments: [thread('5')] }), {
             path: '/en/indicator/rsi?version=1.1.0',
@@ -370,6 +380,20 @@ describe('comments', () => {
         ['not JSON', () => new Response('<html>')],
         ['another shape', () => Response.json({})],
         ['null', () => new Response('null')],
+        ...(
+            [
+                ['no like count', { likeCount: undefined }],
+                ['a null thread', { comments: [null] }],
+                ['no replies', { comments: [{ ...thread('5'), replies: undefined }] }],
+                ['no reply count', { comments: [{ ...thread('5'), replyCount: undefined }] }],
+                ['a null reply', { comments: [{ ...thread('5'), replies: [null] }] }],
+                ['a body that is not text', { comments: [{ ...thread('5'), body: 5 }] }],
+                ['a pinned thread without replies', { pinned: comment('5') }],
+            ] as const
+        ).map(([name, over]): [string, () => Response] => [
+            name,
+            () => Response.json({ ...social({ viewer: reader }), ...over }),
+        ]),
     ])('the page still renders when comments cannot be loaded: %s', async (_, reply) => {
         socialReply = reply;
         const { status, main, comments, bar } = await open(null, { signedIn: true });
@@ -379,6 +403,35 @@ describe('comments', () => {
         expect(shown(comments)).not.toContain('Chưa có bình luận nào');
         expect(bar).not.toContain('likes/');
         expect(bar).toContain('data-path="reports"');
+    });
+
+    it('everything else on the page is sent before the community answers', async () => {
+        let answer!: (res: Response) => void;
+        socialReply = () => new Promise((resolve) => (answer = resolve));
+        const request = new Request('http://localhost/indicator/rsi');
+        Reflect.set(request, Symbol.for('astro.clientAddress'), '203.0.113.7');
+        const container = await AstroContainer.create({ streaming: true });
+        const res = await container.renderToResponse(Indicator, {
+            request,
+            params: { slug: 'rsi' },
+            locals: { locale: 'vi', user: null, profile: null },
+        });
+        const reader = res.body!.getReader();
+        const decoder = new TextDecoder();
+        let html = '';
+        const read = async () => {
+            const { done, value } = await reader.read();
+            html += decoder.decode(value, { stream: true });
+            return !done;
+        };
+        // Phần nguồn gốc là phần cuối cùng không thuộc cộng đồng.
+        while (!html.includes('Các bản sửa')) await read();
+        expect(html).toContain('About it');
+        expect(html).toContain('plot(close)');
+        expect(html).not.toContain('Bình luận');
+        answer(Response.json(social({ comments: [thread('5')] })));
+        while (await read());
+        expect(html).toContain('Text 5');
     });
 
     it.each([

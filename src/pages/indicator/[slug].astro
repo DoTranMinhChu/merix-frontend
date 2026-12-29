@@ -52,7 +52,8 @@ const commentId = (name: string) => {
 };
 const thread = commentId('thread');
 const before = thread ? null : commentId('comments');
-// Không chờ ở đây: đầu trang được gửi đi trong lúc hỏi. Lỗi, chậm hay sai dạng đều là `null`.
+// Không chờ ở đây: HTML gửi đi theo thứ tự, nên phần nào dùng `social` phải đứng sau mọi phần khác.
+// Lỗi, chậm hay sai dạng đều là `null`.
 const social = data
     ? getSocial(
           {
@@ -62,9 +63,7 @@ const social = data
           },
           data.card.indicatorId,
           { before, thread },
-      ).then((page) =>
-          page.kind === 'ok' && Array.isArray(page.data?.comments) ? page.data : null,
-      )
+      ).then((page) => (page.kind === 'ok' ? page.data : null))
     : Promise.resolve(null);
 const open = data?.selected.visibility === 'OPEN';
 const unlisted = data?.state === 'UNLISTED';
@@ -146,137 +145,139 @@ const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
                                 </a>
                             )}
                         </p>
-                        <SocialBar social={social} slug={slug} handle={data.card.author.handle} />
                     </>
                 )}
             </div>
         </section>
 
+        {/* Ba phần rời, không bọc trong `<>`: Astro dựng xong cả một `<>` rồi mới gửi. */}
         {data && (
-            <>
-                <div class="ind-col">
+            <div class="ind-col">
+                <section class="pn">
+                    <div class="ph">
+                        <h2>{t('indicatorPage.about')}</h2>
+                    </div>
+                    <div class="pb">
+                        {data.description ? (
+                            <p class="lib-long">{data.description}</p>
+                        ) : (
+                            <p class="mute">{t('indicatorPage.noDescription')}</p>
+                        )}
+                    </div>
+                </section>
+
+                <section class="pn">
+                    <div class="ph">
+                        <h2>{t('indicatorPage.params')}</h2>
+                    </div>
+                    {inputs.length === 0 ? (
+                        <p class="pb mute">{t('indicatorPage.noParams')}</p>
+                    ) : (
+                        <div class="scroll">
+                            <table class="ind-params">
+                                <caption class="sr-only">{t('indicatorPage.params')}</caption>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">{t('indicatorPage.paramName')}</th>
+                                        <th scope="col">{t('indicatorPage.paramType')}</th>
+                                        <th scope="col">{t('indicatorPage.paramDefault')}</th>
+                                        <th scope="col">{t('indicatorPage.paramMin')}</th>
+                                        <th scope="col">{t('indicatorPage.paramMax')}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {inputs.map((input) => (
+                                        <tr>
+                                            <td>{input.bounds.title ?? input.name}</td>
+                                            <td>{kindName(input.type?.kind)}</td>
+                                            <td>{String(input.defaultValue ?? '—')}</td>
+                                            <td>{input.bounds.min ?? '—'}</td>
+                                            <td>{input.bounds.max ?? '—'}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </section>
+
+                {open ? (
                     <section class="pn">
                         <div class="ph">
-                            <h2>{t('indicatorPage.about')}</h2>
+                            <h2 id="source-heading">{t('indicatorPage.source')}</h2>
+                        </div>
+                        {data.selected.runsOnServer && (
+                            <p class="pb">{t('indicatorPage.runsOnServer')}</p>
+                        )}
+                        <pre
+                            class="ind-source"
+                            tabindex="0"
+                            role="region"
+                            aria-labelledby="source-heading"
+                        >{data.selected.source}</pre>
+                    </section>
+                ) : (
+                    <section class="pn">
+                        <div class="ph">
+                            <h2>{t('indicatorPage.protectedTitle')}</h2>
                         </div>
                         <div class="pb">
-                            {data.description ? (
-                                <p class="lib-long">{data.description}</p>
-                            ) : (
-                                <p class="mute">{t('indicatorPage.noDescription')}</p>
-                            )}
-                        </div>
-                    </section>
-
-                    <section class="pn">
-                        <div class="ph">
-                            <h2>{t('indicatorPage.params')}</h2>
-                        </div>
-                        {inputs.length === 0 ? (
-                            <p class="pb mute">{t('indicatorPage.noParams')}</p>
-                        ) : (
-                            <div class="scroll">
-                                <table class="ind-params">
-                                    <caption class="sr-only">{t('indicatorPage.params')}</caption>
-                                    <thead>
-                                        <tr>
-                                            <th scope="col">{t('indicatorPage.paramName')}</th>
-                                            <th scope="col">{t('indicatorPage.paramType')}</th>
-                                            <th scope="col">{t('indicatorPage.paramDefault')}</th>
-                                            <th scope="col">{t('indicatorPage.paramMin')}</th>
-                                            <th scope="col">{t('indicatorPage.paramMax')}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {inputs.map((input) => (
-                                            <tr>
-                                                <td>{input.bounds.title ?? input.name}</td>
-                                                <td>{kindName(input.type?.kind)}</td>
-                                                <td>{String(input.defaultValue ?? '—')}</td>
-                                                <td>{input.bounds.min ?? '—'}</td>
-                                                <td>{input.bounds.max ?? '—'}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        )}
-                    </section>
-
-                    {open ? (
-                        <section class="pn">
-                            <div class="ph">
-                                <h2 id="source-heading">{t('indicatorPage.source')}</h2>
-                            </div>
-                            {data.selected.runsOnServer && (
-                                <p class="pb">{t('indicatorPage.runsOnServer')}</p>
-                            )}
+                            <p>{t('indicatorPage.protectedBody')}</p>
+                            <h3 class="lib-sub" id="call-heading">
+                                {t('indicatorPage.protectedCall')}
+                            </h3>
                             <pre
-                                class="ind-source"
+                                class="ind-call"
                                 tabindex="0"
                                 role="region"
-                                aria-labelledby="source-heading"
-                            >{data.selected.source}</pre>
-                        </section>
-                    ) : (
-                        <section class="pn">
-                            <div class="ph">
-                                <h2>{t('indicatorPage.protectedTitle')}</h2>
-                            </div>
-                            <div class="pb">
-                                <p>{t('indicatorPage.protectedBody')}</p>
-                                <h3 class="lib-sub" id="call-heading">
-                                    {t('indicatorPage.protectedCall')}
-                                </h3>
-                                <pre
-                                    class="ind-call"
-                                    tabindex="0"
-                                    role="region"
-                                    aria-labelledby="call-heading"
-                                >{`import ${data.card.slug}@${data.selected.version} as ${data.card.slug}`}</pre>
-                            </div>
-                        </section>
-                    )}
-                </div>
-
-                <div class="ind-col">
-                    <section class="pn">
-                        <div class="ph">
-                            <h2>{t('indicatorPage.versions')}</h2>
+                                aria-labelledby="call-heading"
+                            >{`import ${data.card.slug}@${data.selected.version} as ${data.card.slug}`}</pre>
                         </div>
-                        <ul class="ind-versions">
-                            {data.versions.map((v) => (
-                                <li>
-                                    <a
-                                        href={localePath(
-                                            locale,
-                                            `/indicator/${data.card.slug}?version=${v.version}`,
-                                        )}
-                                        aria-current={
-                                            v.versionId === data.selected.versionId
-                                                ? 'true'
-                                                : undefined
-                                        }
-                                    >
-                                        {v.version}
-                                    </a>
-                                    <span class="mute">{formatDate(locale, v.publishedAt)}</span>
-                                    <Level visibility={v.visibility} />
-                                    {v.notes && <p class="lib-long">{v.notes}</p>}
-                                </li>
-                            ))}
-                        </ul>
                     </section>
-                    <LineageTrail detail={data} />
-                </div>
-                <Comments
-                    social={social}
-                    slug={slug}
-                    version={version}
-                    thread={thread}
-                    older={before !== null}
-                />
-            </>
+                )}
+            </div>
+        )}
+
+        {data && (
+            <div class="ind-col">
+                <section class="pn">
+                    <div class="ph">
+                        <h2>{t('indicatorPage.versions')}</h2>
+                    </div>
+                    <ul class="ind-versions">
+                        {data.versions.map((v) => (
+                            <li>
+                                <a
+                                    href={localePath(
+                                        locale,
+                                        `/indicator/${data.card.slug}?version=${v.version}`,
+                                    )}
+                                    aria-current={
+                                        v.versionId === data.selected.versionId ? 'true' : undefined
+                                    }
+                                >
+                                    {v.version}
+                                </a>
+                                <span class="mute">{formatDate(locale, v.publishedAt)}</span>
+                                <Level visibility={v.visibility} />
+                                {v.notes && <p class="lib-long">{v.notes}</p>}
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+                <LineageTrail detail={data} />
+                <SocialBar social={social} slug={slug} handle={data.card.author.handle} />
+            </div>
+        )}
+
+        {data && (
+            <Comments
+                social={social}
+                slug={slug}
+                version={version}
+                thread={thread}
+                older={before !== null}
+            />
         )}
     </div>
 </PublicLayout>
