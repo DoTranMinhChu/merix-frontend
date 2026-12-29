@@ -86,10 +86,26 @@ const stub = http.createServer((req, res) => {
                 },
             ],
         });
-    if (url === '/api/v1/auth/login') {
-        const claims = { sub: '7', email: 'a@b.test', roles: ['user'], exp: Date.now() };
-        const accessToken = `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`;
-        return send(200, { accessToken, refreshToken: 'a'.repeat(64), expiresIn: 900 });
+    const claims = { sub: '7', email: 'a@b.test', roles: ['user'], exp: Date.now() };
+    const accessToken = `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`;
+    const tokens = { accessToken, refreshToken: 'a'.repeat(64), expiresIn: 900 };
+    if (req.method === 'POST' && url.startsWith('/api/v1/auth/') && !url.endsWith('/logout')) {
+        let raw = '';
+        req.on('data', (chunk) => (raw += chunk));
+        return void req.on('end', () => {
+            const body = JSON.parse(raw);
+            if (url.endsWith('/login'))
+                return body.email === 'new@b.test'
+                    ? send(403, { code: 'EMAIL_NOT_VERIFIED' })
+                    : send(200, tokens);
+            if (url.endsWith('/verify-email'))
+                return body.password === 'sai mat khau'
+                    ? send(400, { code: 'PASSWORD_WRONG' })
+                    : send(200, tokens);
+            if (url.endsWith('/reset-password')) return send(200, tokens);
+            if (body.email === 'limit@b.test') return send(429, { code: 'RATE_LIMITED' });
+            send(202, {});
+        });
     }
     if (url === '/api/v1/me') return send(200, { handle: 'anh', displayName: 'Ánh' });
     if (url === '/api/v1/auth/logout') return send(204, null);
@@ -254,7 +270,7 @@ try {
             if (value === 'deleted') jar.delete(name);
             else jar.set(name, value);
         }
-        await res.text();
+        res.html = await res.text();
         return res;
     };
     await send('/account/sign-in');
@@ -287,6 +303,90 @@ try {
         (await send('/admin/login?next=%2Fadmin')).headers.get('location'),
         '/account/sign-in?next=%2Fadmin',
     );
+
+    // Các nhánh POST còn lại của trang tài khoản.
+    const shows = (res, text, what) => {
+        assert.equal(res.status, 200, `${what} status`);
+        assert.ok(res.html.includes(text), `${what} lacks "${text}"`);
+    };
+    const token = 'b'.repeat(64);
+    const account = {
+        email: 'c@b.test',
+        handle: 'anh_nt',
+        displayName: 'Ánh',
+        password: 'mat khau dai',
+        locale: 'vi',
+    };
+    shows(await send('/account/sign-up', account), 'Đã gửi thư tới c@b.test', 'sign-up');
+    const invalid = await send('/account/sign-up', { ...account, handle: 'admin' });
+    shows(invalid, 'được giữ cho hệ thống', 'sign-up reserved handle');
+    assert.match(
+        invalid.html,
+        /<input[^>]*id="handle"[^>]*autofocus|<input[^>]*autofocus[^>]*id="handle"/,
+    );
+    shows(
+        await send('/account/sign-up', { action: 'resend', email: 'c@b.test' }),
+        'thư mới đã được gửi',
+        'resend',
+    );
+    const unverified = await send('/account/sign-in?next=%2Fmethodology', {
+        email: 'new@b.test',
+        password: 'mat khau dai',
+    });
+    shows(unverified, 'value="resend"', 'EMAIL_NOT_VERIFIED');
+    assert.ok(unverified.html.includes('/account/sign-up?next=%2Fmethodology'), 'next dropped');
+    const wrong = await send('/account/verify', { token, password: 'sai mat khau' });
+    shows(wrong, 'không khớp với lần đăng ký gần nhất', 'PASSWORD_WRONG');
+    assert.ok(wrong.html.includes(`value="${token}"`), 'PASSWORD_WRONG drops the token');
+    const lost = await send('/account/verify');
+    shows(lost, 'Hãy mở lại liên kết trong thư', 'verify without token');
+    assert.ok(lost.html.includes('value="resend"'), 'verify without token lacks resend');
+    assert.ok(lost.html.includes('href="/account/sign-in"'), 'verify without token lacks sign-in');
+    shows(await send('/account/reset'), 'Hãy mở lại liên kết trong thư', 'reset without token');
+    shows(
+        await send('/account/verify', { action: 'resend', email: 'c@b.test' }),
+        'thư mới đã được gửi',
+        'resend from verify',
+    );
+    shows(
+        await send('/account/forgot', { email: 'c@b.test' }),
+        'thư đặt lại mật khẩu đã được gửi',
+        'forgot',
+    );
+    shows(
+        await send('/account/forgot', { email: 'limit@b.test' }),
+        'value="limit@b.test"',
+        'forgot keeps the email',
+    );
+    shows(
+        await send('/account/reset', { token, password: 'mat khau dai', confirm: 'khac' }),
+        'Hai mật khẩu không khớp',
+        'reset mismatch',
+    );
+    for (const [path, form, notice] of [
+        ['/account/verify', { token, password: 'mat khau dai' }, 'verified'],
+        [
+            '/en/account/reset',
+            { token, password: 'new password 1', confirm: 'new password 1' },
+            'reset',
+        ],
+    ]) {
+        const done = await send(path, form);
+        const prefix = path.startsWith('/en/') ? '/en' : '';
+        assert.equal(done.status, 303, `${path} status`);
+        assert.equal(done.headers.get('location'), `${prefix}/account?notice=${notice}`);
+        assert.ok(jar.get('merix_rt'), `${path} sets no session`);
+        await send('/account/sign-out', {});
+    }
+
+    // Vào bằng `[::1]`, như e2e: form cùng nguồn vẫn qua.
+    const csrf = 'c'.repeat(64);
+    const loopback = await fetch(`${base}/account/forgot`, {
+        method: 'POST',
+        headers: { origin: base, cookie: `merix_csrf=${csrf}` },
+        body: new URLSearchParams({ _csrf: csrf, email: 'c@b.test' }),
+    });
+    assert.equal(loopback.status, 200, '[::1] form POST');
 
     // Client giả mạo X-Forwarded-For: backend phải thấy địa chỉ TCP thật, không bao giờ 6.6.6.6.
     const before = calls.length;

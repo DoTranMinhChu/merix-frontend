@@ -366,7 +366,8 @@ export const en: Catalog = {
     'account.confirmPassword': 'Repeat the new password',
     'account.passwordMismatch': 'The two passwords do not match.',
     'account.checkInbox': (email: string) =>
-        `We sent an email to ${email}. Open it and follow the link to verify your email, then sign in.`,
+        `We sent an email to ${email}. Open it, follow the link and enter your password: that verifies your email and signs you in.`,
+    'account.openLinkAgain': 'This page no longer has your link. Open the link in the email again.',
     'account.resend': 'Resend the verification email',
     'account.resent': 'If this email is waiting for verification, a new message is on its way.',
     'account.verifyTitle': 'Verify your email',

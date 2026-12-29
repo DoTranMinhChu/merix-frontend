@@ -11,10 +11,12 @@ import AuthCard from '@modules/account/AuthCard.astro';
 import Field from '@modules/account/Field.astro';
 import Notice from '@modules/account/Notice.astro';
 import ResendForm from '@modules/account/ResendForm.astro';
-import { errorFields, LINK_CLASS, readSignUp, SUBMIT_CLASS } from '@modules/account/forms';
+import { LINK_CLASS, SUBMIT_CLASS } from '@modules/account/classes';
+import { errorFields, focusField, readSignUp, withNext } from '@modules/account/forms';
 
 const locale = Astro.locals.locale;
 const t = useTranslations(locale);
+const rawNext = Astro.url.searchParams.get('next');
 
 let values = { email: '', handle: '', displayName: '' };
 let code: string | null = null;
@@ -48,6 +50,7 @@ if (Astro.request.method === 'POST') {
     }
 }
 const invalid = errorFields(code);
+const focus = focusField(['email', 'handle', 'displayName', 'password'], invalid, values);
 ---
 
 <AuthCard title={t('account.signUp')}>
@@ -72,8 +75,8 @@ const invalid = errorFields(code);
                 type="email"
                 label={t('auth.email')}
                 value={values.email}
-                autocomplete="email"
-                autofocus
+                autocomplete="username"
+                autofocus={focus === 'email'}
                 invalid={invalid.includes('email')}
             />
             <Field
@@ -82,9 +85,10 @@ const invalid = errorFields(code);
                 label={t('account.handle')}
                 hint={t('account.handleHint')}
                 value={values.handle}
-                autocomplete="username"
+                autocomplete="off"
                 autocapitalize="none"
                 spellcheck="false"
+                autofocus={focus === 'handle'}
                 invalid={invalid.includes('handle')}
             />
             <Field
@@ -93,6 +97,7 @@ const invalid = errorFields(code);
                 label={t('account.displayName')}
                 value={values.displayName}
                 autocomplete="name"
+                autofocus={focus === 'displayName'}
                 invalid={invalid.includes('displayName')}
             />
             <Field
@@ -101,6 +106,7 @@ const invalid = errorFields(code);
                 label={t('auth.password')}
                 hint={t('account.passwordHint')}
                 autocomplete="new-password"
+                autofocus={focus === 'password'}
                 invalid={invalid.includes('password')}
             />
             <button type="submit" class={SUBMIT_CLASS}>
@@ -111,7 +117,7 @@ const invalid = errorFields(code);
 
     <p class="mt-4">
         {t('account.haveAccount')}{' '}
-        <a class={LINK_CLASS} href={localePath(locale, '/account/sign-in')}>
+        <a class={LINK_CLASS} href={withNext(localePath(locale, '/account/sign-in'), rawNext)}>
             {t('auth.signIn')}
         </a>
     </p>

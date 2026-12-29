@@ -36,10 +36,23 @@ export function readReset(form: FormData) {
     return { password, error };
 }
 
-/** Nút gửi của các form tài khoản. */
-export const SUBMIT_CLASS =
-    'w-full bg-[var(--color-up)] text-[var(--color-surface)] font-semibold rounded px-3 py-2 text-sm';
-export const LINK_CLASS = 'text-[var(--color-accent)] underline';
+/** Ô nhận con trỏ: ô lỗi đầu tiên, nếu không thì ô trống đầu tiên. */
+export function focusField(
+    order: string[],
+    invalid: string[],
+    values: Record<string, string>,
+): string {
+    return (
+        order.find((name) => invalid.includes(name)) ??
+        order.find((name) => !values[name]) ??
+        order[0]
+    );
+}
+
+/** Liên kết giữa các trang tài khoản giữ `next`; trang đích tự kiểm nó. */
+export function withNext(href: string, next: string | null): string {
+    return next ? `${href}?next=${encodeURIComponent(next)}` : href;
+}
 
 /** Token trong liên kết của thư: 64 ký tự hex. */
 export function isToken(value: string): boolean {

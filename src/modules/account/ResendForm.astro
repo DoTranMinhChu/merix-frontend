@@ -1,19 +1,28 @@
 ---
-/** Gửi lại thư xác minh: form riêng, POST về chính trang đang mở với `action=resend`. */
+/**
+ * Gửi lại thư xác minh: form riêng, POST về chính trang đang mở với `action=resend`. Không có
+ * `email` thì hỏi.
+ */
 import { useTranslations } from '@core/i18n';
 import CsrfField from '@modules/admin/CsrfField.astro';
-import { LINK_CLASS } from './forms';
+import Field from './Field.astro';
+import { LINK_CLASS } from './classes';
 
 interface Props {
-    email: string;
+    email?: string;
 }
+const { email } = Astro.props;
 const t = useTranslations(Astro.locals.locale);
 ---
 
-<form method="post" class="mb-6">
+<form method="post" class="mb-6 space-y-4">
     <CsrfField />
     <input type="hidden" name="action" value="resend" />
-    <input type="hidden" name="email" value={Astro.props.email} />
+    {email === undefined ? (
+        <Field name="email" type="email" label={t('auth.email')} autocomplete="username" />
+    ) : (
+        <input type="hidden" name="email" value={email} />
+    )}
     <button type="submit" class={LINK_CLASS}>
         {t('account.resend')}
     </button>

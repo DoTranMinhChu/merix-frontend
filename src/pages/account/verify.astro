@@ -1,16 +1,19 @@
 ---
 /**
  * Xác minh email. GET chỉ hiện form để trình quét liên kết của hộp thư không tiêu mất token; POST
- * kèm mật khẩu mới xác minh. Token sai dạng thì báo ngay, không gọi backend.
+ * kèm mật khẩu mới xác minh. Token sai dạng thì báo ngay, không gọi backend. Không có token (tải
+ * lại trang sau khi nó đã bị bỏ khỏi thanh địa chỉ) thì liên kết trong thư vẫn còn dùng được.
  */
 import { errorMessage, localePath, useTranslations } from '@core/i18n';
-import { verifyEmail } from '@core/api/account';
+import { resendVerification, verifyEmail } from '@core/api/account';
 import { isSameOrigin, isSecureRequest, rejectCrossOrigin, startSession } from '@core/api/session';
 import CsrfField from '@modules/admin/CsrfField.astro';
 import AuthCard from '@modules/account/AuthCard.astro';
 import Field from '@modules/account/Field.astro';
 import Notice from '@modules/account/Notice.astro';
-import { errorFields, isToken, LINK_CLASS, SUBMIT_CLASS } from '@modules/account/forms';
+import ResendForm from '@modules/account/ResendForm.astro';
+import { LINK_CLASS, SUBMIT_CLASS } from '@modules/account/classes';
+import { errorFields, isToken } from '@modules/account/forms';
 
 const locale = Astro.locals.locale;
 const t = useTranslations(locale);
@@ -18,13 +21,19 @@ const t = useTranslations(locale);
 let token = Astro.url.searchParams.get('token') ?? '';
 let code: string | null = null;
 let error: string | null = null;
+let resend: 'sent' | 'failed' | null = null;
 
 if (Astro.request.method === 'POST') {
     if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
 
     const form = await Astro.request.formData();
     token = String(form.get('token') ?? '');
-    if (isToken(token)) {
+    if (form.get('action') === 'resend') {
+        const email = String(form.get('email') ?? '').trim();
+        const res = await resendVerification(email, Astro.clientAddress);
+        resend = res.kind === 'ok' ? 'sent' : 'failed';
+        if (res.kind === 'error') error = errorMessage(t, res);
+    } else if (isToken(token)) {
         const password = String(form.get('password') ?? '');
         const res = await verifyEmail(token, password, Astro.clientAddress);
         if (res.kind === 'ok') {
@@ -38,7 +47,8 @@ if (Astro.request.method === 'POST') {
 }
 
 const usable = isToken(token) && code !== 'TOKEN_INVALID';
-if (!usable) error = t('error.TOKEN_INVALID');
+if (!usable && !resend)
+    error = token === '' ? t('account.openLinkAgain') : t('error.TOKEN_INVALID');
 ---
 
 <AuthCard title={t('account.verifyTitle')} intro={usable ? t('account.verifyIntro') : undefined}>
@@ -47,8 +57,9 @@ if (!usable) error = t('error.TOKEN_INVALID');
             {error}
         </Notice>
     )}
+    {resend === 'sent' && <Notice>{t('account.resent')}</Notice>}
 
-    {usable && (
+    {usable ? (
         <form method="post" class="space-y-4">
             <CsrfField />
             <input type="hidden" name="token" value={token} />
@@ -57,12 +68,22 @@ if (!usable) error = t('error.TOKEN_INVALID');
                 type="password"
                 label={t('auth.password')}
                 autocomplete="current-password"
+                autofocus
                 invalid={errorFields(code).includes('password')}
             />
             <button type="submit" class={SUBMIT_CLASS}>
                 {t('account.verifyTitle')}
             </button>
         </form>
+    ) : (
+        <>
+            <ResendForm />
+            <p>
+                <a class={LINK_CLASS} href={localePath(locale, '/account/sign-in')}>
+                    {t('auth.signIn')}
+                </a>
+            </p>
+        </>
     )}
 
     {code === 'PASSWORD_WRONG' && (

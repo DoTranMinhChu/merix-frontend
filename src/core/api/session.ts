@@ -169,7 +169,9 @@ export function safeRedirectPath(raw: string | null, fallback = '/account'): str
     // Dấu `\` bị một số trình duyệt chuẩn hoá thành `/`; ký tự điều khiển bị bỏ khi phân tích URL
     // (`/\t/host` thành `//host`) hoặc dùng để chèn header vào `Location`.
     if (/[\\\p{Cc}]/u.test(raw)) return fallback;
-    return raw;
+    // Header `Location` chỉ nhận ASCII. Chỉ mã hoá phần ngoài ASCII: dựng lại qua `URL` có thể
+    // biến `/.//host` thành `//host`.
+    return raw.replace(/\P{ASCII}+/gu, encodeURIComponent);
 }
 
 /** URL đăng nhập mang theo đường dẫn hiện tại, để quay lại đúng chỗ sau khi đăng nhập. */

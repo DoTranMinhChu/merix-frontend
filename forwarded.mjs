@@ -8,6 +8,20 @@ const plain = (address) =>
         .replace(/^::ffff:(?=\d+\.)/, '');
 
 /**
+ * `security.allowedDomains` của Astro không khai được `[::1]` (nó tách tên máy theo dấu `:`), nên
+ * form vào bằng `http://[::1]:<cổng>` bị 403. Đổi `Host`, và `Origin` chỉ khi đúng cùng nguồn,
+ * thành `localhost`; `Origin` lạ giữ nguyên nên vẫn bị từ chối.
+ *
+ * @param {{ host?: string, origin?: string }} headers
+ */
+export function loopbackAsLocalhost(headers) {
+    const host = headers.host;
+    if (!host || !/^\[::1\](:\d+)?$/.test(host)) return;
+    headers.host = host.replace('[::1]', 'localhost');
+    if (headers.origin === `http://${host}`) headers.origin = `http://${headers.host}`;
+}
+
+/**
  * @param {string | undefined} list `TRUSTED_PROXIES`: các địa chỉ, cách nhau bằng dấu phẩy.
  * @returns {Set<string>}
  */

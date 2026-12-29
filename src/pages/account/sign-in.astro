@@ -17,12 +17,14 @@ import AuthCard from '@modules/account/AuthCard.astro';
 import Field from '@modules/account/Field.astro';
 import Notice from '@modules/account/Notice.astro';
 import ResendForm from '@modules/account/ResendForm.astro';
-import { errorFields, LINK_CLASS, SUBMIT_CLASS } from '@modules/account/forms';
+import { LINK_CLASS, SUBMIT_CLASS } from '@modules/account/classes';
+import { errorFields, focusField, withNext } from '@modules/account/forms';
 
 const locale = Astro.locals.locale;
 const t = useTranslations(locale);
 const fallback = localePath(locale, '/account');
-const next = safeRedirectPath(Astro.url.searchParams.get('next'), fallback);
+const rawNext = Astro.url.searchParams.get('next');
+const next = safeRedirectPath(rawNext, fallback);
 
 if (Astro.request.method === 'GET' && Astro.locals.user) return Astro.redirect(next, 303);
 
@@ -59,6 +61,7 @@ if (Astro.request.method === 'POST') {
     }
 }
 const invalid = errorFields(code);
+const focus = focusField(['email', 'password'], invalid, { email });
 ---
 
 <AuthCard title={t('account.signInTitle')} intro={t('account.signInIntro')}>
@@ -79,7 +82,7 @@ const invalid = errorFields(code);
             label={t('auth.email')}
             value={email}
             autocomplete="username"
-            autofocus
+            autofocus={focus === 'email'}
             invalid={invalid.includes('email')}
         />
         <Field
@@ -87,6 +90,7 @@ const invalid = errorFields(code);
             type="password"
             label={t('auth.password')}
             autocomplete="current-password"
+            autofocus={focus === 'password'}
             invalid={invalid.includes('password')}
         />
         <button type="submit" class={SUBMIT_CLASS}>
@@ -95,13 +99,13 @@ const invalid = errorFields(code);
     </form>
 
     <p class="mt-4">
-        <a class={LINK_CLASS} href={localePath(locale, '/account/forgot')}>
+        <a class={LINK_CLASS} href={withNext(localePath(locale, '/account/forgot'), rawNext)}>
             {t('account.forgotLink')}
         </a>
     </p>
     <p class="mt-2">
         {t('account.noAccount')}{' '}
-        <a class={LINK_CLASS} href={localePath(locale, '/account/sign-up')}>
+        <a class={LINK_CLASS} href={withNext(localePath(locale, '/account/sign-up'), rawNext)}>
             {t('account.signUp')}
         </a>
     </p>

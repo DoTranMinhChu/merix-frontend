@@ -137,5 +137,8 @@ describe('đường dẫn', () => {
     it('safeRedirectPath mặc định về /account và chặn tab', () => {
         expect(safeRedirectPath(null)).toBe('/account');
         expect(safeRedirectPath('/\t/site-gia/')).toBe('/account');
+        // Header `Location` chỉ nhận ASCII; phần ASCII giữ nguyên, kể cả `%` đã mã hoá.
+        expect(safeRedirectPath('/ế')).toBe('/%E1%BA%BF');
+        expect(safeRedirectPath('/.//a?q=%2F+b&t=😀')).toBe('/.//a?q=%2F+b&t=%F0%9F%98%80');
     });
 });

@@ -7,7 +7,8 @@ import CsrfField from '@modules/admin/CsrfField.astro';
 import AuthCard from '@modules/account/AuthCard.astro';
 import Field from '@modules/account/Field.astro';
 import Notice from '@modules/account/Notice.astro';
-import { errorFields, isToken, LINK_CLASS, readReset, SUBMIT_CLASS } from '@modules/account/forms';
+import { LINK_CLASS, SUBMIT_CLASS } from '@modules/account/classes';
+import { errorFields, focusField, isToken, readReset } from '@modules/account/forms';
 
 const locale = Astro.locals.locale;
 const t = useTranslations(locale);
@@ -41,8 +42,10 @@ if (Astro.request.method === 'POST') {
 }
 
 const usable = isToken(token) && code !== 'TOKEN_INVALID';
-if (!usable) error = t('error.TOKEN_INVALID');
+// Không có token là tải lại trang: liên kết trong thư vẫn còn dùng được.
+if (!usable) error = token === '' ? t('account.openLinkAgain') : t('error.TOKEN_INVALID');
 const invalid = errorFields(code);
+const focus = focusField(['password', 'confirm'], invalid, {});
 ---
 
 <AuthCard title={t('account.resetTitle')}>
@@ -62,7 +65,7 @@ const invalid = errorFields(code);
                 label={t('account.newPassword')}
                 hint={t('account.passwordHint')}
                 autocomplete="new-password"
-                autofocus
+                autofocus={focus === 'password'}
                 invalid={invalid.includes('password')}
             />
             <Field
@@ -70,6 +73,7 @@ const invalid = errorFields(code);
                 type="password"
                 label={t('account.confirmPassword')}
                 autocomplete="new-password"
+                autofocus={focus === 'confirm'}
                 invalid={invalid.includes('confirm')}
             />
             <button type="submit" class={SUBMIT_CLASS}>
@@ -77,9 +81,12 @@ const invalid = errorFields(code);
             </button>
         </form>
     ) : (
-        <p>
+        <p class="flex gap-4">
             <a class={LINK_CLASS} href={localePath(locale, '/account/forgot')}>
                 {t('account.forgotLink')}
+            </a>
+            <a class={LINK_CLASS} href={localePath(locale, '/account/sign-in')}>
+                {t('auth.signIn')}
             </a>
         </p>
     )}

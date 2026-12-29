@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { errorFields, isToken, readReset, readSignUp } from './forms';
+import { errorFields, focusField, isToken, readReset, readSignUp, withNext } from './forms';
 
 function form(fields: Record<string, string>): FormData {
     const data = new FormData();
@@ -53,6 +53,25 @@ describe('readReset', () => {
             password: ' mat khau dai',
             error: null,
         });
+    });
+});
+
+describe('focusField', () => {
+    const order = ['email', 'handle', 'password'];
+    it('ô lỗi đầu tiên, nếu không thì ô trống đầu tiên', () => {
+        expect(focusField(order, ['handle'], { email: 'a@b.c', handle: 'x' })).toBe('handle');
+        expect(focusField(order, ['email', 'password'], {})).toBe('email');
+        expect(focusField(order, [], { email: 'a@b.c' })).toBe('handle');
+        expect(focusField(order, [], {})).toBe('email');
+    });
+});
+
+describe('withNext', () => {
+    it('mang next sang trang khác khi có', () => {
+        expect(withNext('/account/sign-up', null)).toBe('/account/sign-up');
+        expect(withNext('/account/sign-up', '/chart/FPT?a=1')).toBe(
+            '/account/sign-up?next=%2Fchart%2FFPT%3Fa%3D1',
+        );
     });
 });
 

@@ -436,7 +436,7 @@ describe('phiên đăng nhập', () => {
     });
 
     // `no-referrer` sẽ làm trình duyệt gửi `Origin: null` cho chính form của trang.
-    it.each(['/account/verify', '/account/reset', '/en/account/reset'])(
+    it.each(['/account/verify', '/account/reset', '/en/account/reset', '/en/account/verify/'])(
         '%s không để token lọt qua Referer',
         async (path) => {
             const { res } = await run(ctx(`${path}?token=abc`, { jar: {} }));

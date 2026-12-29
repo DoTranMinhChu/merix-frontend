@@ -7,11 +7,14 @@ import CsrfField from '@modules/admin/CsrfField.astro';
 import AuthCard from '@modules/account/AuthCard.astro';
 import Field from '@modules/account/Field.astro';
 import Notice from '@modules/account/Notice.astro';
-import { LINK_CLASS, SUBMIT_CLASS } from '@modules/account/forms';
+import { LINK_CLASS, SUBMIT_CLASS } from '@modules/account/classes';
+import { withNext } from '@modules/account/forms';
 
 const locale = Astro.locals.locale;
 const t = useTranslations(locale);
+const rawNext = Astro.url.searchParams.get('next');
 
+let email = '';
 let error: string | null = null;
 let sent = false;
 
@@ -19,7 +22,7 @@ if (Astro.request.method === 'POST') {
     if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
 
     const form = await Astro.request.formData();
-    const email = String(form.get('email') ?? '').trim();
+    email = String(form.get('email') ?? '').trim();
     const res = await forgotPassword(email, Astro.clientAddress);
     // Lỗi ở đây là giới hạn tần suất hay mất kết nối, không phụ thuộc email có tài khoản hay không.
     if (res.kind === 'ok') sent = true;
@@ -42,6 +45,7 @@ if (Astro.request.method === 'POST') {
                 name="email"
                 type="email"
                 label={t('auth.email')}
+                value={email}
                 autocomplete="email"
                 autofocus
             />
@@ -51,7 +55,7 @@ if (Astro.request.method === 'POST') {
         </form>
     )}
     <p class="mt-4">
-        <a class={LINK_CLASS} href={localePath(locale, '/account/sign-in')}>
+        <a class={LINK_CLASS} href={withNext(localePath(locale, '/account/sign-in'), rawNext)}>
             {t('auth.signIn')}
         </a>
     </p>

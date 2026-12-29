@@ -3,7 +3,7 @@
 // rate limit. Chỉ proxy có trong `TRUSTED_PROXIES` (mặc định không có ai) mới được chuyển địa chỉ
 // trình duyệt qua header; còn lại `clientAddress` là địa chỉ TCP thật của kết nối.
 import http from 'node:http';
-import { clientForwardedFor, parseTrusted } from './forwarded.mjs';
+import { clientForwardedFor, loopbackAsLocalhost, parseTrusted } from './forwarded.mjs';
 
 const trusted = parseTrusted(process.env.TRUSTED_PROXIES);
 
@@ -17,6 +17,7 @@ http.Server.prototype.emit = function (event, req, ...rest) {
         );
         if (client) req.headers['x-forwarded-for'] = client;
         else delete req.headers['x-forwarded-for'];
+        loopbackAsLocalhost(req.headers);
     }
     return emit.call(this, event, req, ...rest);
 };

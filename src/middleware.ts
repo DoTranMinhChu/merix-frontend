@@ -200,7 +200,7 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
     // ket ra ngoai, va gui origin (khong gui duong dan) la muc vua du de khong ro ma chung tra.
     // Trang xác minh và đặt lại mang token trong URL: chỉ gửi origin, kể cả cùng nguồn. Không dùng
     // `no-referrer`: nó làm trình duyệt gửi `Origin: null` và form của chính trang bị từ chối.
-    const tokenPage = effectivePath === '/account/verify' || effectivePath === '/account/reset';
+    const tokenPage = /^\/account\/(verify|reset)\/?$/.test(effectivePath);
     res.headers.set(
         'referrer-policy',
         tokenPage ? 'strict-origin' : 'strict-origin-when-cross-origin',

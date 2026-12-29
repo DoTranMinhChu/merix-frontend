@@ -397,7 +397,8 @@ export const vi = {
     'account.confirmPassword': 'Nhập lại mật khẩu mới',
     'account.passwordMismatch': 'Hai mật khẩu không khớp.',
     'account.checkInbox': (email: string) =>
-        `Đã gửi thư tới ${email}. Mở thư và bấm liên kết để xác minh email, rồi đăng nhập.`,
+        `Đã gửi thư tới ${email}. Mở thư, bấm liên kết rồi nhập mật khẩu: email được xác minh và bạn được đăng nhập.`,
+    'account.openLinkAgain': 'Trang này không còn giữ liên kết. Hãy mở lại liên kết trong thư.',
     'account.resend': 'Gửi lại thư xác minh',
     'account.resent': 'Nếu email này đang chờ xác minh, thư mới đã được gửi.',
     'account.verifyTitle': 'Xác minh email',
