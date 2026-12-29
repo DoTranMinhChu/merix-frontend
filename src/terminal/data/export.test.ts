@@ -45,6 +45,15 @@ describe('exporting what is on screen', () => {
         expect(head).toBe('date,open,high,low,close,volume,"Env 20 2,5 ""up"""');
     });
 
+    it('a column named by a stranger never runs as a spreadsheet formula', () => {
+        const names = ['=1+1', '+a', '-a', '@a', 'a=1'];
+        const head = barsToCsv(
+            [],
+            names.map((name) => ({ name, values: [] })),
+        );
+        expect(head).toBe("date,open,high,low,close,volume,'=1+1,'+a,'-a,'@a,a=1");
+    });
+
     it('names the file SYMBOL_TF_YYYYMMDD', () => {
         expect(csvFileName('HPG', '1D', BARS[0]!.time)).toBe('HPG_1D_20231115.csv');
     });

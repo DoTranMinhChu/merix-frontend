@@ -87,6 +87,19 @@ describe('chart templates', () => {
         expect(loaded[0]).toMatchObject({ name: 'n0', timeframe: '1D', indicators: [] });
     });
 
+    it('keeps user indicators, even ones this device cannot load', () => {
+        const storage = memory();
+        const mine: ChartSlot['indicators'] = [
+            { id: 'custom:gone:a', defId: 'custom:gone', params: { length: 7 } },
+            { id: 'lib:42:a', defId: 'lib:42', pane: 'own', height: 0.3 },
+        ];
+        saveChartTemplate('t', { ...slot, indicators: mine }, storage);
+        const applied = applyChartTemplate(slot, loadChartTemplates(storage)[0]!).indicators;
+        expect(applied).toEqual(mine.map((each, i) => ({ ...each, id: applied[i]!.id })));
+        expect(applied[1]!.id).toMatch(/^lib:42:/);
+        expect(applied[1]!.id).not.toBe('lib:42:a');
+    });
+
     it('apply keeps symbol, range and comparisons and mints new ids', () => {
         const storage = memory();
         saveChartTemplate('t', slot, storage);

@@ -7,9 +7,15 @@ import {
     patchInstance,
     readIndicators,
     restoreInstance,
+    upgradeInstance,
     type IndicatorInstance,
     type IndicatorPatch,
 } from './instance';
+import { fakeUserHost, ready } from './fakeUserHost';
+import { effectiveParams } from './resolve';
+import { setUserHost } from './user';
+
+type Ready = ReturnType<typeof ready>;
 
 const inst = (defId: IndicatorInstance['defId'], n: number): IndicatorInstance => ({
     id: `${defId}:n${n}`,
@@ -234,6 +240,66 @@ describe('instance list', () => {
         expect(restoreInstance(restored, b, 1)).toEqual([a, b, c]);
         expect(restoreInstance([a], b, 99)).toEqual([a, b]);
         expect(restoreInstance([a], b, -3)).toEqual([b, a]);
+    });
+
+    const DRAFT = 'custom:3f2c1b7a-1111-4222-8333-444455556666';
+    const STYLED: Omit<IndicatorInstance, 'id' | 'defId'> = {
+        params: { length: 9, src: 'high', on: false },
+        pane: 'own',
+        height: 0.3,
+        hidden: true,
+        plots: { '15': { color: '#112233' } },
+        levels: [{ value: 70, dash: 'dashed' }],
+        fills: { '0': { opacity: 0.4 } },
+    };
+
+    it('reads back custom and lib instances', () => {
+        const stored: IndicatorInstance[] = [
+            { id: `${DRAFT}:a`, defId: DRAFT, ...STYLED },
+            { id: 'lib:42:b', defId: 'lib:42', ...STYLED },
+        ];
+        // Chưa có host nào: đọc kho không được phụ thuộc việc chỉ báo đã nạp hay còn tồn tại.
+        expect(readIndicators(JSON.parse(JSON.stringify(stored)))).toEqual(stored);
+        expect(patchInstance(stored[1]!, { hidden: undefined }).params).toEqual(STYLED.params);
+
+        const outcome = addInstance([], 'lib:42');
+        const added = outcome.ok ? outcome.list : [];
+        expect(added).toHaveLength(1);
+        expect(readIndicators(added)).toEqual(added);
+    });
+
+    it('drops a user id that is not well formed or does not match the instance id', () => {
+        expect(
+            readIndicators([
+                { id: 'lib:0:a', defId: 'lib:0' },
+                { id: 'custom:../x:a', defId: 'custom:../x' },
+                { id: 'lib:43:a', defId: 'lib:42' },
+                { id: 'lib:42', defId: 'lib:42' },
+                { id: 'lib:42:<b>', defId: 'lib:42' },
+            ]),
+        ).toEqual([]);
+    });
+
+    it('upgrade keeps parameters that still fit', () => {
+        const old: IndicatorInstance = { id: 'lib:42:a', defId: 'lib:42', ...STYLED };
+        const next = upgradeInstance(old, 43);
+        expect(next).toEqual({ ...old, id: next.id, defId: 'lib:43' });
+        expect(next.id).toMatch(/^lib:43:[A-Za-z0-9-]{1,40}$/);
+
+        // Tham số bản mới không còn thì vẫn được giữ trong kho, nhưng không tới công thức.
+        const length = { name: 'length', type: { kind: 'int' }, defaultValue: 20, min: 1 };
+        const inputs = [{ ...length, span: { start: 0, end: 0 } }] as Ready['inputs'];
+        setUserHost(fakeUserHost({ 'lib:43': ready({ inputs }) }).host);
+        expect(effectiveParams(next)).toEqual({ length: 9 });
+        setUserHost(null);
+    });
+
+    it('layout from an old build still reads', () => {
+        const old = [
+            { id: 'volume:volume', defId: 'volume' },
+            { id: 'sma:ma50', defId: 'sma', params: { length: 50 } },
+        ];
+        expect(readIndicators(old)).toEqual(old);
     });
 
     it('restore after the user re-added volume changes nothing', () => {

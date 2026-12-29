@@ -6,7 +6,8 @@
 // Đọc kho không biên dịch công thức: tham số chỉ được kiểm kiểu thô ở đây, còn có hợp khai báo
 // `input` hay không thì `effectiveParams` (resolve.ts) quyết khi tính.
 import { uuid } from '../ids';
-import { isBuiltinId, type BuiltinId } from './registry';
+import type { BuiltinId } from './registry';
+import { isDefId, type DefId } from './user';
 
 export interface PlotStyle {
     readonly color?: string;
@@ -30,7 +31,7 @@ export interface FillStyle {
 export interface IndicatorInstance {
     /** `${defId}:${hậu tố}`, hậu tố /^[A-Za-z0-9-]{1,40}$/ (uuid khi thêm mới). */
     readonly id: string;
-    readonly defId: BuiltinId;
+    readonly defId: DefId;
     /** Theo tên `input` của công thức. */
     readonly params?: Readonly<Record<string, number | boolean | string>>;
     readonly hidden?: true;
@@ -56,10 +57,10 @@ export const COLOUR_KEYS = {
 
 export type ColouredId = keyof typeof COLOUR_KEYS;
 
-export const isColoured = (id: BuiltinId): id is ColouredId => Object.hasOwn(COLOUR_KEYS, id);
+export const isColoured = (id: DefId): id is ColouredId => Object.hasOwn(COLOUR_KEYS, id);
 
 export const MAX_INDICATORS = 12;
-export const ONE_PER_CHART: readonly BuiltinId[] = ['volume', 'vpvr'];
+export const ONE_PER_CHART: readonly DefId[] = ['volume', 'vpvr'];
 
 /** Gán `undefined` là xoá trường (nút "Về mặc định"). */
 export type IndicatorPatch = {
@@ -109,7 +110,7 @@ function readIndexed<T extends object>(
     return kept.length > 0 ? Object.fromEntries(kept) : undefined;
 }
 
-function readColours(defId: BuiltinId, value: unknown): IndicatorInstance['colors'] {
+function readColours(defId: DefId, value: unknown): IndicatorInstance['colors'] {
     if (!isRecord(value)) return undefined;
     const keys: readonly string[] = isColoured(defId) ? COLOUR_KEYS[defId] : [];
     const kept = keys.flatMap((key) =>
@@ -161,7 +162,7 @@ function readLevels(value: unknown): readonly LevelStyle[] | undefined {
 function readInstance(raw: unknown): IndicatorInstance | undefined {
     if (!isRecord(raw)) return undefined;
     const { id, defId } = raw;
-    if (!isBuiltinId(defId) || typeof id !== 'string') return undefined;
+    if (!isDefId(defId) || typeof id !== 'string') return undefined;
     if (!id.startsWith(`${defId}:`) || !ID_SUFFIX.test(id.slice(defId.length + 1)))
         return undefined;
     const pane = raw['pane'];
@@ -207,8 +208,16 @@ export function readIndicators(raw: unknown): IndicatorInstance[] {
     return fitList(out);
 }
 
-export function newInstance(defId: BuiltinId): IndicatorInstance {
+export function newInstance(defId: DefId): IndicatorInstance {
     return { id: `${defId}:${uuid()}`, defId };
+}
+
+/**
+ * Cùng chỉ báo thư viện ở phiên bản khác: id mới, giữ tham số, kiểu và khung. Tham số bản mới không
+ * còn vẫn nằm trong kho; `effectiveParams` không đưa nó vào công thức.
+ */
+export function upgradeInstance(inst: IndicatorInstance, versionId: number): IndicatorInstance {
+    return { ...inst, ...newInstance(`lib:${versionId}`) };
 }
 
 /** Có ít nhất một giá trị khác `undefined` ở đâu đó bên trong (`{ '0': { hidden: undefined } }` thì không). */
@@ -233,12 +242,12 @@ export function patchInstance(inst: IndicatorInstance, patch: IndicatorPatch): I
 }
 
 /** Lý do không thêm được `defId` vào danh sách, hoặc `null` nếu được. */
-function refusal(list: readonly IndicatorInstance[], defId: BuiltinId): 'limit' | 'once' | null {
+function refusal(list: readonly IndicatorInstance[], defId: DefId): 'limit' | 'once' | null {
     if (ONE_PER_CHART.includes(defId) && list.some((each) => each.defId === defId)) return 'once';
     return list.length >= MAX_INDICATORS ? 'limit' : null;
 }
 
-export function addInstance(list: readonly IndicatorInstance[], defId: BuiltinId): AddOutcome {
+export function addInstance(list: readonly IndicatorInstance[], defId: DefId): AddOutcome {
     const reason = refusal(list, defId);
     if (reason !== null) return { ok: false, reason };
     const added = newInstance(defId);

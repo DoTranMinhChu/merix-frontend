@@ -12,7 +12,7 @@ import { formatNumber } from '../../i18n/numbers';
 import type { IndicatorInstance } from '../../indicators/instance';
 import type { IndicatorReading } from '../../indicators/layer';
 import { builtinById } from '../../indicators/registry';
-import { placementOf, resolveSample } from '../../indicators/resolve';
+import { FALLBACK_COLOR, placementOf, resolveSample } from '../../indicators/resolve';
 import { Icon } from '../icons';
 import { MenuButton } from '../MenuButton';
 
@@ -23,6 +23,10 @@ export interface LegendRowCallbacks {
     onPlace(id: string, pane: 'main' | 'own'): void;
     /** Không có thì không có nút bánh răng. */
     onSettings?(id: string, opener: HTMLElement): void;
+    /** Chỉ cho chỉ báo của người dùng: sửa công thức, lên bản mới, chạy lại sau lỗi. */
+    onEdit?(id: string): void;
+    onUpgrade?(id: string): void;
+    onRetry?(id: string): void;
 }
 
 export interface LegendRowProps extends LegendRowCallbacks {
@@ -40,12 +44,12 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
     const named = (key: TerminalKey) => `${t(key)} ${props.label}`;
     const value = (v: number | null) =>
         v === null ? '—' : formatNumber(v, props.locale, { precision: 2, compact: true });
-    const def = () => builtinById(props.instance.defId)!;
+    const def = () => builtinById(props.instance.defId);
     // Khối lượng, VPVR và Vol MA đang nằm trong khung khối lượng không đổi khung được.
     const placeable = () =>
-        def().source !== null &&
-        def().volumeProfile !== true &&
-        !(def().onVolume === true && props.reading.paneId === 'volume');
+        def()?.source !== null &&
+        def()?.volumeProfile !== true &&
+        !(def()?.onVolume === true && props.reading.paneId === 'volume');
     // Dòng ẩn không có giá trị: ô màu giữ màu đường đầu của phiên bản (màu người chọn, không thì của
     // công thức, như khi hiện; rồi CSS làm mờ). Chạy công thức trên nến giả một lần mỗi khi tham số
     // hay kiểu đổi, không mỗi lần rê chuột (chú giải đọc lại mỗi lần).
@@ -53,7 +57,8 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
     const sampleColour = createMemo(() =>
         valueless() ? resolveSample(props.instance).plots[0]?.color : undefined,
     );
-    const swatch = () => props.reading.values[0]?.color ?? sampleColour() ?? def().color;
+    const swatch = () =>
+        props.reading.values[0]?.color ?? sampleColour() ?? def()?.color ?? FALLBACK_COLOR;
     let row: HTMLDivElement | undefined;
     /**
      * Chạy `fn` (ẩn hiện, gỡ) khi tiêu điểm đang ở dòng này. Dòng có thể bị dựng lại ở khối khác hay

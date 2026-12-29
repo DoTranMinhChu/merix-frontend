@@ -101,6 +101,39 @@ describe('view links', () => {
         expect(one.slots[1]).toBe(DEFAULT_WORKSPACE.slots[1]);
     });
 
+    it('drafts are left out both ways, library indicators stay', () => {
+        const mine: ChartSlot['indicators'] = [
+            { id: 'custom:a:1', defId: 'custom:a' },
+            { id: 'lib:42:1', defId: 'lib:42', params: { length: 7 } },
+            { id: 'rsi:1', defId: 'rsi' },
+            { id: 'custom:b:1', defId: 'custom:b' },
+        ];
+        const ws: TerminalWorkspace = {
+            ...withSlots((slot) => ({ ...slot, indicators: mine })),
+            layout: 'two',
+            activeSlot: 1,
+        };
+        const { link, dropped } = encodeView(ws, null);
+        // Chỉ đếm các ô mà liên kết mang theo, không đếm ô đang ẩn.
+        expect(dropped).toBe(4);
+        const out = decodeView(link, DEFAULT_WORKSPACE)!.ws;
+        for (const slot of out.slots.slice(0, 2)) {
+            expect(slot.indicators).toEqual([
+                { id: expect.stringMatching(/^lib:42:/), defId: 'lib:42', params: { length: 7 } },
+                { id: expect.stringMatching(/^rsi:/), defId: 'rsi' },
+            ]);
+        }
+        // Liên kết dựng tay: nháp của máy khác không bao giờ có ở máy này.
+        const crafted = { y: 'FPT', i: [mine[0], { id: 'lib:9:1', defId: 'lib:9' }] };
+        const opened = decodeView(hash({ l: 'single', a: 0, s: [crafted] }), DEFAULT_WORKSPACE)!;
+        expect(opened.ws.slots[0]!.indicators.map((each) => each.defId)).toEqual(['lib:9']);
+
+        expect(encodeView(DEFAULT_WORKSPACE, null).dropped).toBe(0);
+        const only = withSlots((slot) => ({ ...slot, indicators: [mine[0]!] }));
+        const none = decodeView(encodeView(only, null).link, DEFAULT_WORKSPACE)!.ws;
+        expect(none.slots[0]!.indicators).toEqual([]);
+    });
+
     const slot = { y: 'FPT' };
     const good = { l: 'single', a: 0, s: [slot] };
     it.each([

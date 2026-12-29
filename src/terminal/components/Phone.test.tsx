@@ -56,6 +56,15 @@ interface FakeCell {
 const cells: FakeCell[] = [];
 /** Dòng chú giải mà ô giả báo (mặc định không có). */
 let readings: IndicatorReading[] = [];
+const EMPTY_READING: IndicatorReading = {
+    id: 'sma:ma20',
+    paneId: 'main',
+    values: [],
+    hidden: false,
+    error: false,
+    pending: false,
+    failure: null,
+};
 
 vi.mock('../chartCell', async () => {
     const { fakeDrawings } = await import('../drawings/fakeDrawings');
@@ -998,7 +1007,7 @@ describe('phone indicators', () => {
     it('a tab or the pencil closes an open settings or properties sheet', async () => {
         asyncBack();
         vi.mocked(fetch).mockImplementation(() => new Promise(() => {}));
-        readings = [{ id: 'sma:ma20', paneId: 'main', values: [], hidden: false, error: false }];
+        readings = [EMPTY_READING];
         open();
         await readyCell();
         fireEvent.click(document.querySelector<HTMLElement>('.legend-toggle')!);
@@ -1031,7 +1040,7 @@ describe('phone indicators', () => {
     });
 
     it('settings open as a sheet on the phone', async () => {
-        readings = [{ id: 'sma:ma20', paneId: 'main', values: [], hidden: false, error: false }];
+        readings = [EMPTY_READING];
         open();
         await readyCell();
         // Chú giải điện thoại mở đầu thu gọn: mở ra trước.

@@ -32,6 +32,19 @@ const TREND: IndicatorInstance[] = [
 ];
 
 describe('indicator sets', () => {
+    it('keeps user indicators and gives them new ids when applied', () => {
+        const storage = memoryStorage();
+        const mine: IndicatorInstance[] = [
+            { id: 'custom:gone:a', defId: 'custom:gone', params: { length: 7 } },
+            { id: 'lib:42:a', defId: 'lib:42', pane: 'own' },
+        ];
+        const { sets } = saveIndicatorSet('Mine', mine, storage);
+        expect(sets[0]!.indicators).toEqual(mine);
+        const applied = instancesOf(sets[0]!);
+        expect(applied).toEqual(mine.map((each, i) => ({ ...each, id: applied[i]!.id })));
+        expect(applied[1]!.id).toMatch(/^lib:42:(?!a$)/);
+    });
+
     it('saves and reads back', () => {
         const storage = memoryStorage();
         const { sets, result } = saveIndicatorSet('  Xu hướng  ', TREND, storage);

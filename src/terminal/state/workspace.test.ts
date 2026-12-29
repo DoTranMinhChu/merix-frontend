@@ -204,6 +204,42 @@ describe('createWorkspaceStore', () => {
         });
     });
 
+    it('upgradeIndicator swaps the version in place and saves it', () => {
+        const storage = memoryStorage();
+        withStore(
+            ({ ws, actions }) => {
+                const added = actions.addIndicator(0, 'lib:42');
+                const id = added.ok ? added.added.id : '';
+                actions.updateIndicator(0, id, { params: { length: 9 }, pane: 'own' });
+                actions.addIndicator(0, 'rsi');
+
+                const next = actions.upgradeIndicator(0, id, 43)!;
+                expect(next).toMatchObject({
+                    defId: 'lib:43',
+                    params: { length: 9 },
+                    pane: 'own',
+                });
+                expect(ws.slots[0]!.indicators.map((each) => each.defId)).toEqual([
+                    'volume',
+                    'sma',
+                    'lib:43',
+                    'rsi',
+                ]);
+                expect(ws.slots[0]!.indicators[2]).toEqual(next);
+                expect(
+                    readWorkspace(storage.data.get(WORKSPACE_KEY)!).slots[0]!.indicators,
+                ).toEqual(ws.slots[0]!.indicators);
+
+                // Phiên bản đã đi mất, ô không có, hay số phiên bản không đúng: không đổi gì.
+                expect(actions.upgradeIndicator(0, id, 44)).toBeNull();
+                expect(actions.upgradeIndicator(9, next.id, 44)).toBeNull();
+                expect(actions.upgradeIndicator(0, next.id, 0)).toBeNull();
+                expect(ws.slots[0]!.indicators[2]).toEqual(next);
+            },
+            { storage },
+        );
+    });
+
     it('updateIndicator patches one instance; setIndicators fits the list', () => {
         withStore(({ ws, actions }) => {
             actions.updateIndicator(0, 'sma:ma20', { params: { length: 50 }, hidden: true });

@@ -30,6 +30,8 @@ const reading = (id: string, ...values: (number | null)[]) => ({
     values: values.map((value) => ({ color: '#fff', value })),
     hidden: false,
     error: false,
+    pending: false,
+    failure: null,
 });
 const READOUT: CellReadout = {
     bar: BAR,

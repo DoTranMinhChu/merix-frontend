@@ -12,12 +12,13 @@ import {
     addInstance,
     fitList,
     patchInstance,
+    upgradeInstance,
     type AddOutcome,
     type IndicatorInstance,
     type IndicatorPatch,
 } from '../indicators/instance';
 import { hasOwnPane } from '../indicators/layer';
-import type { BuiltinId } from '../indicators/registry';
+import { isUserDefId, type DefId } from '../indicators/user';
 import {
     addComparison,
     applySync,
@@ -74,8 +75,13 @@ export interface WorkspaceActions {
     /** Thay cả không gian làm việc trong một lần ghi (liên kết chia sẻ, hoàn tác). */
     replaceWorkspace(next: TerminalWorkspace): void;
     /** Bị từ chối (đủ 12, Khối lượng hay VPVR thứ hai) thì không ghi gì. */
-    addIndicator(index: number, defId: BuiltinId): AddOutcome;
+    addIndicator(index: number, defId: DefId): AddOutcome;
     updateIndicator(index: number, id: string, patch: IndicatorPatch): void;
+    /**
+     * Đổi một chỉ báo thư viện sang phiên bản khác, giữ chỗ trong danh sách. Trả phiên bản mới (id
+     * mới); `null` khi không có gì để đổi.
+     */
+    upgradeIndicator(index: number, id: string, versionId: number): IndicatorInstance | null;
     /** Phiên bản đã gỡ và chỗ của nó, cho hoàn tác; `null` khi không có. */
     removeIndicator(index: number, id: string): { removed: IndicatorInstance; at: number } | null;
     /** Đổi chỗ với phiên bản liền trước hay liền sau có khung riêng (PF14); ở đầu hay cuối thì thôi. */
@@ -182,6 +188,19 @@ export function createWorkspaceStore(opts: {
                 index,
                 list.map((each) => (each.id === id ? patchInstance(each, patch) : each)),
             );
+        },
+        upgradeIndicator: (index, id, versionId) => {
+            const list = indicatorsOf(index) ?? [];
+            const old = list.find((each) => each.id === id);
+            // Số sai thì lần đọc kho sau sẽ bỏ cả chỉ báo: thà không đổi.
+            if (old === undefined || !isUserDefId(`lib:${versionId}`)) return null;
+            // Bản sao: store sửa đối tượng tại chỗ.
+            const next = upgradeInstance(structuredClone(old), versionId);
+            writeIndicators(
+                index,
+                list.map((each) => (each === old ? next : each)),
+            );
+            return structuredClone(next);
         },
         removeIndicator: (index, id) => {
             const list = indicatorsOf(index) ?? [];

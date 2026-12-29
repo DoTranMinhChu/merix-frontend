@@ -55,7 +55,10 @@ describe('indicator favourites', () => {
             memoryStorage({ [FAVOURITE_INDICATORS_KEY]: JSON.stringify(value) });
         expect(
             loadFavouriteIndicators(
-                stored({ version: 1, ids: ['rsi', 'vwap', 7, '__proto__', 'rsi', 'sma'] }),
+                stored({
+                    version: 1,
+                    ids: ['rsi', 'vwap', 7, '__proto__', 'rsi', 'custom:a', 'lib:42', 'sma'],
+                }),
             ),
         ).toEqual(['rsi', 'sma']);
         expect(loadFavouriteIndicators(stored({ version: 2, ids: ['rsi'] }))).toEqual([]);

@@ -10,14 +10,15 @@ import {
     type IndicatorInstance,
     type IndicatorPatch,
 } from '../../indicators/instance';
-import type { BuiltinId } from '../../indicators/registry';
+import { fakeUserHost, level, output, plot, ready } from '../../indicators/fakeUserHost';
+import { setUserHost, type DefId } from '../../indicators/user';
 import { IndicatorSettings, opaque } from './IndicatorSettings';
 
 const t = terminalT('vi');
 afterEach(cleanup);
 
 /** Hộp cài đặt trên một phiên bản giữ trong signal, mỗi lần sửa đi qua `patchInstance` như store. */
-function open(defId: BuiltinId, rest: Partial<IndicatorInstance> = {}, latest?: number) {
+function open(defId: DefId, rest: Partial<IndicatorInstance> = {}, latest?: number) {
     const [inst, setInst] = createSignal<IndicatorInstance>({ id: `${defId}:t`, defId, ...rest });
     const [shown, setShown] = createSignal(true);
     const onPatch = vi.fn((patch: IndicatorPatch) => setInst((i) => patchInstance(i, patch)));
@@ -424,5 +425,35 @@ describe('IndicatorSettings', () => {
         expect(restoreFocus).not.toHaveBeenCalled();
         expect(document.activeElement).toBe(drawer);
         drawer.remove();
+    });
+
+    it('a user indicator shows its own name, inputs and part names', () => {
+        const inputs = [
+            { name: 'span', type: { kind: 'int' }, defaultValue: 9, span: { start: 0, end: 0 } },
+        ] as ReturnType<typeof ready>['inputs'];
+        // 'Signal' và 'Overbought' có trong từ điển của chỉ báo dựng sẵn: chữ của tác giả giữ nguyên.
+        const sample = output({ plots: [plot('Signal', [1])], levels: [level(70)] });
+        setUserHost(fakeUserHost({ 'custom:a': ready({ inputs, sample }) }).host);
+        try {
+            const { dialog, onPatch, styleTab } = open('custom:a');
+            expect(within(dialog).getByRole('heading').textContent!.trim()).toBe('My line');
+            enter(within(dialog).getByRole('spinbutton'), '12');
+            expect(onPatch).toHaveBeenLastCalledWith({ params: { span: 12 } });
+            styleTab();
+            expect([...dialog.querySelectorAll('legend')].map((each) => each.textContent)).toEqual([
+                'Signal',
+                'Overbought',
+            ]);
+        } finally {
+            setUserHost(null);
+        }
+    });
+
+    it('opens on a user indicator that has not loaded', () => {
+        const { dialog, styleTab } = open('lib:42', { params: { length: 9 } });
+        expect(within(dialog).getByRole('heading').textContent!.trim()).toBe(
+            t('indicator.user.loading'),
+        );
+        expect(styleTab().getByRole('button', { name: t('settings.addLevel') })).toBeTruthy();
     });
 });

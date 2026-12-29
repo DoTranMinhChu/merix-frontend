@@ -43,8 +43,12 @@ const byPosition = (list: readonly IndicatorInstance[]) =>
 const changed = <T>(value: T, fallback: T): T | undefined =>
     JSON.stringify(value) === JSON.stringify(fallback) ? undefined : value;
 
+/** Bản nháp chỉ có trên máy đã viết nó: máy khác mở liên kết sẽ không bao giờ tìm thấy. */
+const isDraft = (each: IndicatorInstance) => each.defId.startsWith('custom:');
+const shareable = (list: readonly IndicatorInstance[]) => list.filter((each) => !isDraft(each));
+
 function packSlot(slot: ChartSlot, lean: boolean) {
-    let indicators: IndicatorInstance[] = byPosition(slot.indicators);
+    let indicators: IndicatorInstance[] = byPosition(shareable(slot.indicators));
     if (lean)
         indicators = indicators.map(
             ({ plots: _p, levels: _l, fills: _f, colors: _c, ...rest }) => rest,
@@ -83,10 +87,13 @@ function fromBase64Url(text: string): string {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 }
 
+/** `dropped`: số bản nháp không đi theo, tính trên các ô mà liên kết mang theo. */
 export function encodeView(
     ws: TerminalWorkspace,
     range: ViewRange | null,
-): { link: string; trimmed: 'styles' | 'charts' | false } {
+): { link: string; trimmed: 'styles' | 'charts' | false; dropped: number } {
+    const drafts = (slots: readonly ChartSlot[]) =>
+        slots.reduce((sum, slot) => sum + slot.indicators.filter(isDraft).length, 0);
     const build = (layout: LayoutId, active: number, slots: readonly ChartSlot[], lean: boolean) =>
         PREFIX +
         toBase64Url(
@@ -98,12 +105,15 @@ export function encodeView(
             }),
         );
     const shown = ws.slots.slice(0, SLOTS_PER_LAYOUT[ws.layout]);
+    const dropped = drafts(shown);
     let link = build(ws.layout, ws.activeSlot, shown, false);
-    if (link.length <= MAX_VIEW_LINK) return { link, trimmed: false };
+    if (link.length <= MAX_VIEW_LINK) return { link, trimmed: false, dropped };
     link = build(ws.layout, ws.activeSlot, shown, true);
     // Bố cục một ô thì giữ riêng ô đang chọn không bỏ thêm biểu đồ nào.
-    if (link.length <= MAX_VIEW_LINK || shown.length === 1) return { link, trimmed: 'styles' };
-    return { link: build('single', 0, [ws.slots[ws.activeSlot]!], true), trimmed: 'charts' };
+    if (link.length <= MAX_VIEW_LINK || shown.length === 1)
+        return { link, trimmed: 'styles', dropped };
+    const one = [ws.slots[ws.activeSlot]!];
+    return { link: build('single', 0, one, true), trimmed: 'charts', dropped: drafts(one) };
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -140,7 +150,7 @@ function unpackSlot(raw: unknown, mine: ChartSlot): ChartSlot | null {
     return {
         ...slot,
         // Bản riêng và id mới cho từng ô: `reconcile` của store gắn phần tử mảng theo tham chiếu.
-        indicators: slot.indicators.map((each) => ({
+        indicators: shareable(slot.indicators).map((each) => ({
             ...structuredClone(each),
             id: newInstance(each.defId).id,
         })),

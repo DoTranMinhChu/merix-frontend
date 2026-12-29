@@ -9,7 +9,9 @@ import type { MerixBar } from '../data/merixBars';
 import { terminalT } from '../i18n';
 import type { IndicatorInstance } from '../indicators/instance';
 import type { IndicatorReading } from '../indicators/layer';
-import { resolveSample } from '../indicators/resolve';
+import { FALLBACK_COLOR, resolveSample } from '../indicators/resolve';
+import { fakeUserHost, ready } from '../indicators/fakeUserHost';
+import { setUserHost } from '../indicators/user';
 import { Legend, type LegendProps } from './Legend';
 
 // Đếm số lần chạy công thức trên nến giả (ô màu của dòng ẩn).
@@ -54,6 +56,8 @@ const reading = (
     values: [{ color, value }],
     hidden: false,
     error: false,
+    pending: false,
+    failure: null,
     ...patch,
 });
 
@@ -780,5 +784,34 @@ describe('Legend', () => {
         expect(document.activeElement).toBe(
             screen.getByRole('button', { name: 'Thu gọn chú giải' }),
         );
+    });
+
+    it('a user indicator that is not there yet still has a working row', () => {
+        const inst: IndicatorInstance = { id: 'lib:42:a', defId: 'lib:42' };
+        const swatch = () =>
+            document.querySelector<HTMLElement>('.legend-swatch')!.style.background;
+        const row = (patch: Partial<IndicatorReading>) => {
+            cleanup();
+            show(
+                { indicators: [reading(inst.id, 1, '', { values: [], ...patch })] },
+                { indicators: [inst] },
+            );
+            return document.querySelector('.legend-row')!.textContent!;
+        };
+        // Chưa tải: có tên tạm và ô màu, gỡ được.
+        expect(row({ pending: true })).toContain(terminalT('vi')('indicator.user.loading'));
+        expect(swatch()).toBe(FALLBACK_COLOR);
+        expect(document.querySelector('.legend-button.danger')).not.toBeNull();
+        expect(row({ error: true, failure: 'missing' })).toContain(
+            terminalT('vi')('legend.failed'),
+        );
+
+        setUserHost(fakeUserHost({ 'lib:42': ready() }).host);
+        try {
+            expect(row({ hidden: true })).toContain('My line');
+            expect(swatch()).toBe('#112233');
+        } finally {
+            setUserHost(null);
+        }
     });
 });

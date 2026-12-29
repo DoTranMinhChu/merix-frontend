@@ -3,6 +3,8 @@
 // (`profileOptions`) (`750b1eb`); đã sửa: mỗi phiên bản một khung, không có composition hay lớp giá
 // phụ; dựng lại theo chữ ký từng phiên bản; chiều cao khung báo một lần sau khi kéo xong (PF1);
 // chỉ báo dao động đưa vào khung giá đọc thang riêng ẩn (PF9); VPVR bỏ `tickAt`, `auctionsApart`.
+// Chỉ báo của người dùng chạy trong worker (`userHost`): khung và series dựng ngay theo lần chạy
+// mẫu, còn số thì vẽ khi kết quả tới.
 // Không import Solid hay catalog chữ: trang mã cũng dùng file này.
 import {
     INDICATOR_HEIGHT_RATIO,
@@ -11,12 +13,24 @@ import {
     type IChart,
     type ILineSeries,
     type LinePoint,
+    type SeriesMarker,
     type VolumeProfileOptions,
 } from '@merix/chart';
+import type { Failure, FailureReason, Ran, SafeOutput, UserDefId } from '../formula/protocol';
 import { MAX_OFFSET } from './catalogue';
 import type { IndicatorInstance } from './instance';
 import { builtinById } from './registry';
-import { effectiveParams, placementOf, resolveInstance, type Resolved } from './resolve';
+import {
+    effectiveParams,
+    EMPTY,
+    FALLBACK_COLOR,
+    placementOf,
+    resolveInstance,
+    resolveSample,
+    styled,
+    type Resolved,
+} from './resolve';
+import { isUserDefId, onUserInfo, userHost, userInfo } from './user';
 
 export interface IndicatorReading {
     readonly id: string;
@@ -25,6 +39,10 @@ export interface IndicatorReading {
     readonly values: readonly { color: string; value: number | null }[];
     readonly hidden: boolean;
     readonly error: boolean;
+    /** Chỉ báo của người dùng đang tải, hay đang chờ kết quả cho nến mới nhất. */
+    readonly pending: boolean;
+    /** Vì sao chỉ báo của người dùng không vẽ được; `null` khi không lỗi và với mọi dựng sẵn. */
+    readonly failure: FailureReason | null;
 }
 
 export interface IndicatorLayer {
@@ -32,6 +50,11 @@ export interface IndicatorLayer {
     recompute(): void;
     valuesAt(index: number): readonly IndicatorReading[];
     onHeights(cb: (heights: Readonly<Record<string, number>>) => void): () => void;
+    /**
+     * `valuesAt` đổi mà không do `set` hay `recompute`: kết quả của worker vừa được vẽ hay báo lỗi,
+     * hoặc host vừa tải xong (hay không tải được) một chỉ báo trên ô.
+     */
+    onAsync(cb: () => void): () => void;
     dispose(): void;
 }
 
@@ -55,18 +78,42 @@ interface Built {
     plots: readonly ILineSeries[];
     levels: readonly ILineSeries[];
     fills: readonly ILineSeries[];
+    /** Series rỗng mang dấu, khi công thức chỉ có dấu mà không có đường nào. */
+    marks: ILineSeries | null;
+    /** `looksOf` của kết quả mà các series trên được dựng theo. */
+    looks: string;
+    /** Đọc thang giá của nến (không phải khung con hay thang riêng ẩn). */
+    onPrice: boolean;
     /** `null`: không chạy công thức (ẩn, Khối lượng, VPVR). */
     resolved: Resolved | null;
     height: number | undefined;
 }
 
+/**
+ * Các lần chạy của một phiên bản do người dùng viết. Nằm ngoài `Built` để đổi kiểu hay khung (dựng
+ * lại series) không phải chạy lại công thức.
+ */
+interface UserRun {
+    /** Host, công thức và tham số: đổi thì mọi kết quả trước đó bỏ đi. */
+    readonly key: string;
+    /** Số lần đã gọi, và số thứ tự của lần gọi mà ba trường dưới thuộc về. */
+    asked: number;
+    settled: number;
+    bars: readonly Bar[];
+    output: SafeOutput | null;
+    failure: FailureReason | null;
+}
+
+/** Mỗi lớp một số, để hai ô có cùng id phiên bản không thay việc của nhau trong host. */
+let layers = 0;
+
 /** Khung vẽ của phiên bản, khi Khối lượng đang hiện hay không. */
 function paneOf(inst: IndicatorInstance, volumeShown: boolean): string {
-    const def = builtinById(inst.defId)!;
+    const def = builtinById(inst.defId);
     if (inst.hidden === true) return MAIN;
-    if (def.source === null) return VOLUME;
+    if (def?.source === null) return VOLUME;
     if (placementOf(inst) === 'main') return MAIN;
-    return def.onVolume === true && inst.pane === undefined && volumeShown
+    return def?.onVolume === true && inst.pane === undefined && volumeShown
         ? VOLUME
         : paneIdOf(inst.id);
 }
@@ -120,9 +167,69 @@ function shifted(
     return points;
 }
 
-function draw(entry: Built, count: number): void {
+/** Những gì của kết quả nằm trong tuỳ chọn của series: đổi thì phải dựng lại series. */
+const looksOf = ({ plots, levels, fills, shapes }: Resolved): string =>
+    JSON.stringify([
+        plots.map((plot) => [plot.shape, plot.color, plot.width]),
+        levels.map((level) => [level.color, level.dash]),
+        fills.map((fill) => fill.color),
+        plots.length === 0 && shapes.length > 0,
+    ]);
+
+/** Cùng các series nhưng không có số nào. */
+const blank = (resolved: Resolved): Resolved => ({
+    ...resolved,
+    plots: resolved.plots.map((plot) => ({ ...plot, values: [], colors: null })),
+    fills: resolved.fills.map((fill) => ({ ...fill, lower: [], upper: [] })),
+    shapes: resolved.shapes.map((shape) => ({ ...shape, points: [] })),
+});
+
+/** `now` là `before` nối thêm nến ở cuối: kết quả tính trên `before` vẫn nằm đúng nến. */
+function continues(before: readonly Bar[], now: readonly Bar[]): boolean {
+    const last = before.length - 1;
+    const same = (at: number) =>
+        before[at]!.time === now[at]!.time && before[at]!.close === now[at]!.close;
+    return last >= 0 && last < now.length && same(0) && same(last);
+}
+
+/**
+ * Dấu không nêu giá thì công thức muốn nó đứng cạnh nến, còn engine chỉ đặt được theo giá: lấy đỉnh
+ * hay đáy nến. Ở thang khác thang giá thì đứng cạnh đường đầu tiên; không có số nào để dựa thì ghim
+ * vào mép khung, kẻo dấu rơi ra ngoài khung.
+ */
+function markersOf({ resolved, onPrice }: Built, bars: readonly Bar[]): SeriesMarker[] {
+    const line = resolved?.plots[0];
+    return (resolved?.shapes ?? []).flatMap(({ shape, location, size, color, points }) =>
+        points.map(({ index, price, text }): SeriesMarker => {
+            const pinned = location === 'top' || location === 'bottom';
+            const below = location === 'belowBar';
+            const bar = bars[index];
+            const beside = onPrice
+                ? below
+                    ? bar?.low
+                    : location === 'aboveBar'
+                      ? bar?.high
+                      : bar?.close
+                : line?.values[index - shiftOf(line.offset)];
+            const at = pinned ? null : (price ?? beside ?? null);
+            return {
+                index,
+                price: at,
+                shape,
+                size,
+                color: color ?? FALLBACK_COLOR,
+                text: text ?? '',
+                location: at !== null || pinned ? location : below ? 'bottom' : 'top',
+            };
+        }),
+    );
+}
+
+function draw(entry: Built, count: number, bars: readonly Bar[]): void {
     const resolved = entry.resolved;
     if (resolved === null) return;
+    if (resolved.shapes.length > 0)
+        (entry.plots[0] ?? entry.marks)?.setMarkers(markersOf(entry, bars));
     resolved.plots.forEach((plot, i) =>
         entry.plots[i]?.setPoints(
             plot.hidden ? [] : shifted(plot.values, plot.offset, plot.colors),
@@ -144,7 +251,13 @@ function draw(entry: Built, count: number): void {
 }
 
 export function createIndicatorLayer(chart: IChart): IndicatorLayer {
+    const layerId = ++layers;
     const built = new Map<string, Built>();
+    /** Theo id phiên bản; chỉ những chỉ báo người dùng đang hiện và đã tải xong. */
+    const runs = new Map<string, UserRun>();
+    const asyncListeners = new Set<() => void>();
+    /** Tăng mỗi lần đổi host: `rev` của host mới có thể trùng của host cũ. */
+    let hostTurn = 0;
     let current: readonly IndicatorInstance[] = [];
     /**
      * Nến của lần `set` hay `recompute` gần nhất (mỗi lần đổi dữ liệu ô đều gọi `recompute`):
@@ -173,27 +286,127 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
     let applying = false;
     let settle: ReturnType<typeof setTimeout> | undefined;
 
-    function build(
-        inst: IndicatorInstance,
-        pane: string,
-        key: string,
-        bars: readonly Bar[],
-    ): Built {
-        const def = builtinById(inst.defId)!;
-        const empty = { inst, key, pane, plots: [], levels: [], fills: [], resolved: null };
-        if (inst.hidden === true || def.volumeProfile === true) {
-            return { ...empty, ownPane: null, height: undefined };
+    /**
+     * Phần chữ ký dựng đọc từ host; `null` với chỉ báo dựng sẵn và chỉ báo đang ẩn (ẩn thì không
+     * tải, không chạy). Có cả trạng thái: tải xong hay đổi lý do lỗi không nhất thiết tăng `rev`.
+     */
+    function hostState(inst: IndicatorInstance) {
+        if (inst.hidden === true || !isUserDefId(inst.defId)) return null;
+        const info = userInfo(inst.defId);
+        return [hostTurn, info.rev, info.state === 'failed' ? info.reason : info.state];
+    }
+
+    function build(inst: IndicatorInstance, pane: string, key: string): Built {
+        const def = builtinById(inst.defId);
+        const empty = {
+            inst,
+            key,
+            pane,
+            plots: [],
+            levels: [],
+            fills: [],
+            marks: null,
+            looks: looksOf(EMPTY),
+            onPrice: false,
+            resolved: null,
+            height: undefined,
+        };
+        if (inst.hidden === true || def?.volumeProfile === true) {
+            runs.delete(inst.id);
+            return { ...empty, ownPane: null };
         }
-        if (def.source === null) {
+        if (def?.source === null) {
             chart.addVolumePane();
-            return { ...empty, ownPane: VOLUME, height: undefined };
+            return { ...empty, ownPane: VOLUME };
         }
         const ownPane = pane === paneIdOf(inst.id) ? pane : null;
         if (ownPane !== null) chart.addPane(ownPane);
-        const entry: Built = { ...empty, ownPane, height: undefined };
-        addSeries(entry, resolveInstance(inst, bars));
-        draw(entry, bars.length);
+        const entry: Built = { ...empty, ownPane };
+        if (isUserDefId(inst.defId)) {
+            startRun(inst, inst.defId);
+            refreshUser(entry);
+        } else apply(entry, resolveInstance(inst, bars));
         return entry;
+    }
+
+    /** Gọi host lần đầu cho phiên bản; công thức và tham số như cũ thì giữ các kết quả đã có. */
+    function startRun(inst: IndicatorInstance, defId: UserDefId): void {
+        if (userInfo(defId).state !== 'ready') {
+            runs.delete(inst.id);
+            return;
+        }
+        const key = JSON.stringify([hostState(inst), effectiveParams(inst)]);
+        if (runs.get(inst.id)?.key === key) return;
+        const run = { key, asked: 0, settled: 0, bars: [], output: null, failure: null };
+        runs.set(inst.id, run);
+        ask(inst, defId, run);
+    }
+
+    function ask(inst: IndicatorInstance, defId: UserDefId, run: UserRun): void {
+        const host = userHost();
+        if (host === null || bars.length === 0) return;
+        const turn = ++run.asked;
+        const ranOn = bars;
+        /**
+         * Công thức chậm hơn nhịp nến thì lượt nào về cũng đã trễ: vẫn nhận nó khi nến của nó là
+         * phần đầu của nến đang có, rồi lượt mới hơn thay vào. Không bao giờ lùi về lượt cũ hơn.
+         */
+        const receive = (reply: Ran | Failure) => {
+            const entry = built.get(inst.id);
+            if (entry === undefined || runs.get(inst.id) !== run || turn <= run.settled) return;
+            if (!reply.ok && reply.reason === 'superseded') return;
+            if (!continues(ranOn, bars)) return;
+            run.settled = turn;
+            run.bars = ranOn;
+            run.output = reply.ok ? reply.output : null;
+            run.failure = reply.ok ? null : reply.reason;
+            refreshUser(entry);
+            tellAsync();
+        };
+        host.run(defId, effectiveParams(inst), ranOn, `${layerId}:${inst.id}`).then(receive, () =>
+            receive({ ok: false, reason: 'crashed', diagnostics: [] }),
+        );
+    }
+
+    /** Vẽ thứ đang biết về một phiên bản của người dùng: kết quả gần nhất, lỗi, hay chỗ trống. */
+    function refreshUser(entry: Built): void {
+        const { inst } = entry;
+        const run = runs.get(inst.id);
+        if (run?.output) apply(entry, styled(inst, run.output));
+        else if (failureOf(inst) !== null) apply(entry, { ...EMPTY, error: true });
+        else apply(entry, blank(resolveSample(inst)), 0);
+    }
+
+    function failureOf(inst: IndicatorInstance): FailureReason | null {
+        if (inst.hidden === true || !isUserDefId(inst.defId)) return null;
+        const run = runs.get(inst.id);
+        if (run !== undefined) return run.failure;
+        const info = userInfo(inst.defId);
+        return info.state === 'failed' ? info.reason : null;
+    }
+
+    function pendingOf(inst: IndicatorInstance): boolean {
+        if (inst.hidden === true || !isUserDefId(inst.defId)) return false;
+        const run = runs.get(inst.id);
+        if (run !== undefined) return run.asked > run.settled;
+        return userInfo(inst.defId).state === 'loading';
+    }
+
+    const tellAsync = () => {
+        for (const listener of asyncListeners) listener();
+    };
+
+    /** Vẽ `resolved` lên phiên bản; `count`: mức kẻ qua bao nhiêu nến. */
+    function apply(entry: Built, resolved: Resolved, count = bars.length): void {
+        entry.resolved = resolved;
+        // Vào hay ra khỏi lỗi, hay kết quả thật khác lần chạy mẫu: dựng lại series, giữ khung.
+        const looks = looksOf(resolved);
+        if (looks !== entry.looks) {
+            removeSeries(entry);
+            addSeries(entry, resolved);
+            entry.looks = looks;
+        }
+        draw(entry, count, bars);
     }
 
     /** Dựng series theo kết quả tính, trong khung đã có của phiên bản. */
@@ -205,7 +418,11 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
             paneId: pane,
             ...(oscillator ? { ownScale: { group: inst.id, side: 'overlay' as const } } : {}),
         };
-        entry.resolved = resolved;
+        entry.onPrice = pane === MAIN && !oscillator;
+        entry.marks =
+            resolved.plots.length === 0 && resolved.shapes.length > 0
+                ? chart.addLineSeries(where)
+                : null;
         entry.plots = resolved.plots.map((plot) =>
             chart.addLineSeries({
                 ...where,
@@ -232,6 +449,7 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
 
     function removeSeries(entry: Built): void {
         for (const series of [...entry.plots, ...entry.levels, ...entry.fills]) series.remove();
+        entry.marks?.remove();
     }
 
     function teardown(entry: Built): void {
@@ -267,6 +485,17 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
         settle = setTimeout(report, HEIGHT_SETTLE_MS);
     });
 
+    const offUserInfo = onUserInfo((defId) => {
+        if (defId === null) hostTurn += 1;
+        if (
+            !current.some((inst) => isUserDefId(inst.defId) && inst.defId === (defId ?? inst.defId))
+        )
+            return;
+        // Chữ ký có trạng thái của host, nên `set` chỉ dựng lại phiên bản có trạng thái đổi.
+        set(current);
+        tellAsync();
+    });
+
     function set(list: readonly IndicatorInstance[]): void {
         applying = true;
         /** Khung `set` này tạo hoặc đặt chiều cao: chỉ chúng được cập nhật tỉ lệ đã biết. */
@@ -283,7 +512,11 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
                     const host = pane === VOLUME && inst !== volume ? signed(volume) : null;
                     return [
                         inst.id,
-                        { inst, pane, key: JSON.stringify([pane, signed(inst), host]) },
+                        {
+                            inst,
+                            pane,
+                            key: JSON.stringify([pane, signed(inst), host, hostState(inst)]),
+                        },
                     ];
                 }),
             );
@@ -292,6 +525,7 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
                 if (wanted.get(id)?.key === entry.key) continue;
                 teardown(entry);
                 built.delete(id);
+                if (!wanted.has(id)) runs.delete(id);
             }
 
             styleVolume(list.find((inst) => inst.defId === 'volume')?.colors);
@@ -305,7 +539,7 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
                 let entry = built.get(inst.id);
                 const fresh = entry === undefined;
                 if (entry === undefined) {
-                    entry = build(inst, pane, key, bars);
+                    entry = build(inst, pane, key);
                     built.set(inst.id, entry);
                     if (entry.ownPane !== null) touched.push(entry.ownPane);
                 }
@@ -354,19 +588,20 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
         bars = chart.bars();
         for (const entry of built.values()) {
             if (entry.resolved === null) continue;
-            const resolved = resolveInstance(entry.inst, bars);
-            entry.resolved = resolved;
-            // Lỗi cho kết quả rỗng: số series đổi khi vào hay ra khỏi lỗi, nên dựng lại series
-            // (giữ khung) thì phiên bản lỗi lúc dựng vẫn hồi lại.
-            if (
-                resolved.plots.length !== entry.plots.length ||
-                resolved.levels.length !== entry.levels.length ||
-                resolved.fills.length !== entry.fills.length
-            ) {
-                removeSeries(entry);
-                addSeries(entry, resolved);
+            const { inst } = entry;
+            if (!isUserDefId(inst.defId)) {
+                apply(entry, resolveInstance(inst, bars));
+                continue;
             }
-            draw(entry, bars.length);
+            const run = runs.get(inst.id);
+            if (run === undefined) continue;
+            // Nến khác hẳn, hay phát lại lùi về: đường cũ nằm sai nến hoặc lộ giá sau con trỏ.
+            if (!continues(run.bars, bars)) {
+                run.output = null;
+                run.failure = null;
+            }
+            ask(inst, inst.defId, run);
+            refreshUser(entry);
         }
     }
 
@@ -378,6 +613,8 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
                 paneId: entry?.pane ?? MAIN,
                 hidden: inst.hidden === true,
                 error: entry?.resolved?.error === true,
+                pending: pendingOf(inst),
+                failure: failureOf(inst),
             };
             if (entry?.ownPane === VOLUME && inst.defId === 'volume') {
                 const bar = bars[index];
@@ -410,12 +647,19 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
             listeners.add(cb);
             return () => listeners.delete(cb);
         },
+        onAsync(cb) {
+            asyncListeners.add(cb);
+            return () => asyncListeners.delete(cb);
+        },
         dispose() {
             unsubscribe();
+            offUserInfo();
             clearTimeout(settle);
             listeners.clear();
+            asyncListeners.clear();
             for (const entry of built.values()) teardown(entry);
             built.clear();
+            runs.clear();
             if (profileKey !== 'null') chart.setVolumeProfile(null);
             profileKey = 'null';
             current = [];

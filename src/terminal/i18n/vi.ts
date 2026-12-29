@@ -51,6 +51,8 @@ export const vi = {
         'Đã sao chép liên kết chỉ gồm biểu đồ đang chọn, vì cả lưới biểu đồ quá dài',
     'share.opened': 'Đã mở biểu đồ từ liên kết',
     'share.invalid': 'Liên kết không hợp lệ',
+    'share.draftsLeftOut':
+        'Đã chép liên kết. {count} chỉ báo nháp không đi kèm; hãy đăng lên thư viện để chia sẻ.',
 
     'template.menu': 'Mẫu biểu đồ',
     'template.save': 'Lưu mẫu biểu đồ…',
@@ -153,6 +155,18 @@ export const vi = {
     'legend.removed': 'Đã gỡ {name}',
     'legend.toMain': 'Đưa vào khung giá',
     'legend.toOwn': 'Đưa ra khung riêng',
+    // Chỉ báo người dùng tự viết: lý do không vẽ được đứng ngay sau tên, nên viết thường.
+    'legend.user.missing': 'không tìm thấy bản nháp',
+    'legend.user.removed': 'đã bị gỡ khỏi MERIX',
+    'legend.user.compile': 'công thức có lỗi',
+    'legend.user.timeout': 'chạy quá lâu, đã dừng',
+    'legend.user.budget': 'dùng quá nhiều tài nguyên, đã dừng',
+    'legend.user.offline': 'chưa tải được',
+    'legend.user.crashed': 'không chạy được',
+    'legend.retry': 'Thử lại',
+    'legend.edit': 'Sửa công thức',
+    'legend.upgrade': 'Cập nhật lên {version}',
+    'legend.newVersion': 'Có bản mới',
 
     // Trình duyệt chỉ báo: khoá và chữ BI; `indicators.limit`, `indicators.once` là của MERIX.
     'indicators.title': 'Chỉ báo',
@@ -193,6 +207,8 @@ export const vi = {
     'indicators.noRecent': 'Chỉ báo bạn đã thêm sẽ hiện ở đây',
     'indicators.limit': 'Mỗi biểu đồ tối đa {max} chỉ báo',
     'indicators.once': 'Biểu đồ đã có {name}',
+    'indicators.upgraded': 'Đã cập nhật {name} lên {version}',
+    'indicators.linkInvalid': 'Liên kết thêm chỉ báo không đúng.',
 
     // Hộp cài đặt chỉ báo: khoá và chữ BI; `settings.cancel`, `settings.done`, `settings.noInputs`,
     // `indicators.vpvrNote` là của MERIX. Màu, độ dày, nét, độ mờ dùng lại `style.*` của 1c.
@@ -594,6 +610,7 @@ export const vi = {
     // Tên 30 chỉ báo dựng sẵn (`indicators/registry.ts`) và tên input của công thức: khoá và chữ
     // BI; `volume`, `cmf`, `envelope`, `aroon`, `stochRsi`, ba input cuối là của MERIX, `pivots`
     // đổi chữ vì mốc là tháng trước.
+    'indicator.user.loading': 'Đang tải chỉ báo',
     'indicator.volume': 'Khối lượng',
     'indicator.volumeMa': 'Trung bình khối lượng',
     'indicator.obv': 'Khối lượng cân bằng (OBV)',
@@ -694,6 +711,11 @@ export const vi = {
     'panel.resize': 'Đổi chiều cao bảng dưới',
     'panel.raw': 'Giá gốc',
     'panel.real': 'Giá thực',
+    'panel.title': 'Bảng dưới biểu đồ',
+    'panel.tab.editor': 'Soạn công thức',
+    'panel.tab.data': 'Dữ liệu',
+    'panel.tab.results': 'Kết quả',
+    'toolbar.formulaEditor': 'Soạn công thức',
     'shortcuts.title': 'Phím tắt',
     'shortcuts.rebind': 'Đổi',
     'shortcuts.listening': 'Nhấn một phím…',

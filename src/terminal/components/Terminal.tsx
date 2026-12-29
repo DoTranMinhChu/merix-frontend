@@ -29,8 +29,8 @@ import { clearDailyHistory, fetchAdjustments, getMarket } from '../data/merixBar
 import { createDrawingDocs } from '../drawings/docs';
 import { terminalT, type TerminalKey } from '../i18n';
 import type { IndicatorInstance } from '../indicators/instance';
-import type { BuiltinId } from '../indicators/registry';
 import { indicatorName } from '../indicators/resolve';
+import type { DefId } from '../indicators/user';
 import { bindKeyboard, type ChartActions } from '../shortcuts/keyboard';
 import {
     keysFor,
@@ -566,7 +566,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         root()?.querySelector<HTMLElement>('.mobile-tab-bar [data-tab="indicators"]')?.focus();
     };
     // Ngăn đóng ngay khi chọn: dấu "✓ Đã thêm" không kịp thấy, nên báo bằng thông báo.
-    const addFromDrawer = (defId: BuiltinId) => {
+    const addFromDrawer = (defId: DefId) => {
         const outcome = actions.addIndicator(ws.activeSlot, defId);
         if (outcome.ok)
             notices.push('indicators.addedOne', {

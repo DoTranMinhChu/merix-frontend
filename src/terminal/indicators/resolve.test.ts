@@ -1,7 +1,7 @@
 // Dựa trên broker_intelligence `frontend/test/resolve-indicator.test.ts` và
 // `frontend/test/legend-label.test.ts` (`750b1eb`); đã sửa: chỉ chỉ báo dựng sẵn, kiểu theo chỉ số
 // đường, chạy công thức thật (`run` chỉ được bọc để một test giả lỗi lúc chạy).
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Bar } from '@merix/chart';
 import type { RunOutcome } from '@merix/formula';
 import { sessionTime } from '@merix/market';
@@ -19,6 +19,10 @@ import {
     resolveSample,
     shortLabel,
 } from './resolve';
+import { fakeUserHost, level, output, plot, ready } from './fakeUserHost';
+import { setUserHost } from './user';
+
+const SPAN = { start: 0, end: 0 };
 
 // Bọc `run` để một test giả lỗi lúc chạy (như vượt ngân sách); mặc định vẫn chạy thật.
 const failing = vi.hoisted(() => ({ on: false }));
@@ -108,7 +112,7 @@ describe('parameters', () => {
 
 describe('resolveInstance', () => {
     it('volume and vpvr are drawn by the engine, not here', () => {
-        const empty = { plots: [], levels: [], fills: [], error: false };
+        const empty = { plots: [], levels: [], fills: [], shapes: [], error: false };
         expect(resolveInstance(of('volume'), BARS)).toEqual(empty);
         expect(resolveInstance(of('vpvr'), BARS)).toEqual(empty);
     });
@@ -120,6 +124,7 @@ describe('resolveInstance', () => {
                 plots: [],
                 levels: [],
                 fills: [],
+                shapes: [],
                 error: true,
             });
         } finally {
@@ -212,6 +217,70 @@ describe('resolveInstance', () => {
         const february = bars.findIndex((bar) => bar.time >= sessionTime('2026-02-01'));
         expect(p.values.slice(0, february).every((value) => value === null)).toBe(true);
         expect(p.values.slice(february).every((value) => value !== null)).toBe(true);
+    });
+});
+
+describe('user indicators', () => {
+    afterEach(() => setUserHost(null));
+    const user: IndicatorInstance = { id: 'lib:42:t', defId: 'lib:42' };
+    const vi_ = terminalT('vi');
+    const inputs: ReturnType<typeof ready>['inputs'] = [
+        { name: 'length', type: { kind: 'int' }, defaultValue: 20, min: 1, span: SPAN },
+        { name: 'src', type: { kind: 'series' }, defaultValue: 'close', span: SPAN },
+    ];
+
+    it('reads inputs, placement, name and styles from the host', () => {
+        const sample = output({
+            plots: [plot('Upper', [1], '#111111'), plot('Lower', [2], null)],
+            levels: [level(70)],
+        });
+        const info = ready({ name: 'RSI của tôi', overlay: false, inputs, sample });
+        setUserHost(fakeUserHost({ 'lib:42': info }).host);
+
+        expect(definitionInputs('lib:42')).toBe(inputs);
+        const stored = { ...user, params: { length: 9, src: 'bogus', gone: 1 } };
+        expect(effectiveParams(stored)).toEqual({ length: 9, src: 'close' });
+        expect(placementOf(user)).toBe('own');
+        expect(placementOf({ ...user, pane: 'main' })).toBe('main');
+        expect(indicatorName(user, 'vi', vi_)).toBe('RSI của tôi');
+        expect(shortLabel(user, 'vi')).toBe('RSI của tôi');
+        const styled = resolveSample({ ...user, plots: { '1': { color: '#222222', width: 3 } } });
+        expect(styled.plots.map((p) => [p.title, p.color, p.width])).toEqual([
+            ['Upper', '#111111', null],
+            ['Lower', '#222222', 3],
+        ]);
+        expect(defaultLevels(user)).toEqual([{ value: 70, color: '#445566' }]);
+        expect(levelTitle(user, 0)).toBe('Overbought');
+        // Không bao giờ chạy đồng bộ ở luồng chính.
+        expect(resolveInstance(user, BARS)).toMatchObject({ plots: [], error: false });
+    });
+
+    it('a new sample is seen at once, not the one kept from before', () => {
+        const fake = fakeUserHost({ 'lib:42': ready() });
+        setUserHost(fake.host);
+        expect(resolveSample(user).plots.map((p) => p.title)).toEqual(['Line']);
+        fake.change('lib:42', ready({ rev: 2, sample: output({ plots: [plot('New', [1])] }) }));
+        expect(resolveSample(user).plots.map((p) => p.title)).toEqual(['New']);
+    });
+
+    it('until it is ready it sits on the price pane with no inputs', () => {
+        const own = { ...user, pane: 'own' as const, params: { length: 9 } };
+        const check = (name: string) => {
+            expect(definitionInputs('lib:42')).toEqual([]);
+            expect(effectiveParams(own)).toEqual({});
+            expect(placementOf(own)).toBe('main');
+            expect(resolveSample(own).plots).toEqual([]);
+            expect(defaultLevels(own)).toEqual([]);
+            expect(levelTitle(own, 0)).toBe('');
+            expect(indicatorName(own, 'vi', vi_)).toBe(name);
+        };
+        check('Đang tải chỉ báo');
+        const fake = fakeUserHost();
+        setUserHost(fake.host);
+        fake.change('lib:42', { state: 'loading', rev: 1, name: 'Đã biết tên' });
+        check('Đã biết tên');
+        fake.change('lib:42', { state: 'failed', rev: 1, name: 'Đã biết tên', reason: 'offline' });
+        check('Đã biết tên');
     });
 });
 

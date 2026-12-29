@@ -34,8 +34,10 @@ import {
     saveIndicatorSet,
     type IndicatorSet,
 } from '../../indicators/sets';
+import type { DefId } from '../../indicators/user';
 import type { NoticeStore } from '../../state/notices';
 import { trapTab } from '../dialogFocus';
+import type { EditorTarget } from '../editor/EditorPanel';
 import { Icon } from '../icons';
 import { SearchPicker } from '../SearchPicker';
 
@@ -84,7 +86,9 @@ export interface IndicatorBrowserProps {
     variant: 'dialog' | 'panel';
     /** Chỉ báo của ô đang chọn. */
     indicators: readonly IndicatorInstance[];
-    onAdd(defId: BuiltinId): AddOutcome;
+    onAdd(defId: DefId): AddOutcome;
+    /** Mở trình soạn: công thức mới, sửa bản nháp, hay chép một bản đã xuất bản. */
+    onEdit?(target: EditorTarget): void;
     /** Áp một bộ lên ô đang chọn: `list` đã có id mới và đã `fitList`; người gọi báo kèm hoàn tác. */
     onApplySet(list: readonly IndicatorInstance[], name: string): void;
     onClose(): void;

@@ -19,7 +19,7 @@ import type { Locale } from '@core/i18n';
 import { searchSymbols, type SymbolHit } from '../data/symbols';
 import { loadTerminalCatalog, terminalT } from '../i18n';
 import { MAX_INDICATORS, type AddOutcome } from '../indicators/instance';
-import type { BuiltinId } from '../indicators/registry';
+import type { DefId } from '../indicators/user';
 import {
     buildCommands,
     loadCommandRecents,
@@ -198,7 +198,7 @@ export interface PaletteDeps {
     overrides: ShortcutOverrides;
     mode: LayoutMode;
     onTab(tab: 'indicators' | 'watchlist' | 'chart'): void;
-    addIndicator(defId: BuiltinId): AddOutcome;
+    addIndicator(defId: DefId): AddOutcome;
     screenshot(): void;
     share(opener: HTMLElement): void;
     /** Mở ô tìm mã ở chế độ so sánh cho ô đang chọn. */

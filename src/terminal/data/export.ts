@@ -32,7 +32,9 @@ const csvNumber = (value: number | null | undefined): string =>
     value === null || value === undefined || !Number.isFinite(value) ? '' : String(value);
 
 export function barsToCsv(rows: readonly CsvRow[], columns: readonly CsvColumn[]): string {
-    const header = ['date', 'open', 'high', 'low', 'close', 'volume', ...columns.map((c) => c.name)]
+    // Tên chỉ báo có thể do người lạ đặt: bảng tính coi ô mở đầu bằng các dấu này là công thức.
+    const names = columns.map(({ name }) => name.replace(/^[=+\-@]/u, "'$&"));
+    const header = ['date', 'open', 'high', 'low', 'close', 'volume', ...names]
         .map(csvField)
         .join(',');
     const lines = rows.map((row, i) =>
