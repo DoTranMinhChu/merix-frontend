@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { accountBox, forgetAccounts, newAccount, signIn, test } from './account';
 import { open, ready, seed, workspace } from './chart';
 import { horizontalOverflow } from './overflow';
 
@@ -6,6 +7,8 @@ import { horizontalOverflow } from './overflow';
 // `e2e/top-bar.e2e.ts` (`750b1eb`); viết lại cho MERIX: thứ tự ưu tiên của `PRIORITY` ở `TopBar`.
 
 const bar = (page: import('@playwright/test').Page) => page.locator('.top-bar');
+
+test.afterAll(forgetAccounts);
 
 test.beforeEach(async ({ page }) => {
     await seed(page, { 'merix.workspace': workspace({}) });
@@ -46,4 +49,27 @@ test('at 1440 px no button is folded', async ({ page }) => {
     const menu = page.getByRole('menu', { name: 'Thao tác khác' });
     await expect(menu.getByRole('menuitem', { name: 'Sao chép liên kết' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Lưới biểu đồ' })).toHaveCount(0);
+});
+
+test('the account box never widens the site bar', async ({ page }) => {
+    const acc = await newAccount();
+    for (const user of [null, acc]) {
+        if (user) await signIn(page, user);
+        for (const width of [390, 768]) {
+            await page.setViewportSize({ width, height: 900 });
+            for (const path of ['/', '/chart/FPT']) {
+                await page.goto(path);
+                await expect(accountBox(page)).toBeInViewport({ ratio: 1 });
+                expect(
+                    await page.evaluate(() => document.documentElement.scrollWidth),
+                    `${path} at ${width}`,
+                ).toBeLessThanOrEqual(width);
+                // Hàng thẻ cuộn ngang là chủ ý; ô tài khoản phải nằm ngoài nó.
+                const bad = await horizontalOverflow(page, 'header.top');
+                expect(bad.filter((el) => !el.includes('tabs-top'))).toEqual([]);
+            }
+            if (user && width === 390)
+                await page.screenshot({ path: test.info().outputPath('top-bar-390.png') });
+        }
+    }
 });

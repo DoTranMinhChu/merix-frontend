@@ -33,6 +33,8 @@ export default defineConfig({
                 '**/share-templates.e2e.ts',
                 '**/settings-panel.e2e.ts',
                 '**/top-bar.e2e.ts',
+                '**/account.e2e.ts',
+                '**/account-sync.e2e.ts',
             ],
             use: {
                 channel: 'msedge',
@@ -46,6 +48,10 @@ export default defineConfig({
         command: 'node server.mjs',
         url: 'http://[::1]:4410/',
         reuseExistingServer: false,
-        env: { PORT: '4410', HOST: '::1', BACKEND_URL: 'http://127.0.0.1:8080' },
+        env: {
+            PORT: '4410',
+            HOST: '::1',
+            BACKEND_URL: process.env.BACKEND_URL ?? 'http://127.0.0.1:8080',
+        },
     },
 });
