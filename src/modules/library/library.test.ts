@@ -90,7 +90,11 @@ async function page(
         params: { slug: new URL(request.url).pathname.split('/')[2] },
         locals: { locale, user: null, profile: null },
     });
-    const html = await res.text();
+    // Container chèn `data-astro-source-*`; bản build không có.
+    const html = (await res.text())
+        .replace(/\s+data-astro-[\w-]+(="[^"]*")?/g, '')
+        .replace(/<bdi>\s+/g, '<bdi>')
+        .replace(/\s+<\/bdi>/g, '</bdi>');
     const main = /<main[\s\S]*<\/main>/.exec(html)?.[0] ?? '';
     const shown = main
         .replace(/<[^>]*>/g, ' ')
@@ -183,7 +187,54 @@ describe('/library', () => {
     });
 });
 
+// Tên chứa ký tự đảo chiều không được lật phần handle đứng sau nó.
+describe('names are isolated', () => {
+    const spoof = 'MERIX Official\u202e';
+    const by = { handle: 'anh', displayName: spoof };
+    const isolated = `<bdi>${spoof}</bdi>`;
+
+    it('on the card, the indicator page and the lineage', async () => {
+        const base = ref('rsi', { author: by, name: spoof });
+        stub({ items: [card({ author: by, derivedFrom: base })], nextCursor: null });
+        const list = await page(Library, '/library');
+        // Tác giả, tên gốc, tác giả gốc.
+        expect(list.main.split(isolated)).toHaveLength(4);
+        stub(detail({ card: card({ author: by, name: spoof }), lineage: [base] }));
+        const one = await page(Indicator, '/indicator/rsi_plus');
+        // Tiêu đề, tác giả, tên trong phả hệ.
+        expect(one.main.split(isolated)).toHaveLength(4);
+        expect(one.shown).toContain('(@anh)');
+    });
+});
+
 describe('/indicator/[slug]', () => {
+    it('an empty title falls back to the name, and kinds are words', async () => {
+        const data = detail();
+        data.selected.inputs = [
+            { name: 'do_dai', type: { kind: 'int' }, defaultValue: 2, title: '  ' },
+            { name: 'nguon', type: { kind: 'series' }, defaultValue: 'close' },
+        ];
+        stub(data);
+        const { shown, html } = await page(Indicator, '/indicator/rsi_plus');
+        expect(shown).toContain('do_dai Số nguyên');
+        expect(shown).toContain('nguon Chuỗi giá');
+        expect(html).toMatch(/<pre[^>]*role="region"/);
+        expect(html).toContain('<caption class="sr-only">Tham số</caption>');
+    });
+
+    it('keeps a backend 4xx status', async () => {
+        stub({ code: 'RATE_LIMITED' }, 429);
+        expect((await page(Indicator, '/indicator/rsi_plus')).status).toBe(429);
+    });
+
+    it('a search the backend finds too short says so', async () => {
+        stub({ code: 'BAD_REQUEST' }, 400);
+        const { status, shown } = await page(Library, '/library?q=%25%25');
+        expect(status).toBe(400);
+        expect(shown).toContain('ít nhất 2 ký tự');
+        expect(shown).not.toContain('không hợp lệ');
+    });
+
     it('shows description, parameters, source, versions and the chart links', async () => {
         stub(detail());
         const { status, html, shown } = await page(Indicator, '/indicator/rsi_plus?version=1.1.0');
@@ -194,7 +245,7 @@ describe('/indicator/[slug]', () => {
         expect(html).toContain('href="/chart/VNINDEX#fork=11"');
         expect(html).toContain('href="/indicator/rsi_plus?version=1.0.0"');
         expect(html).toMatch(/<pre[^>]*>indicator\(&quot;x&quot;\)\nplot\(close\)<\/pre>/);
-        for (const text of ['Length', 'int', '14', 'newer']) expect(shown).toContain(text);
+        for (const text of ['Length', 'Số nguyên', '14', 'newer']) expect(shown).toContain(text);
     });
 
     it('is English on /en and keeps the prefix on its links', async () => {

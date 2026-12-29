@@ -55,7 +55,7 @@ const parts: { title: string; refs: (VersionRef | ImportRef)[] }[] = [
                                                 `/indicator/${ref.slug}?version=${ref.version}`,
                                             )}
                                         >
-                                            {ref.name}
+                                            <bdi>{ref.name}</bdi>
                                         </a>
                                         <span class="mute">
                                             {ref.version} · @{ref.author.handle}

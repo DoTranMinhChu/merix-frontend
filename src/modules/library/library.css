@@ -176,3 +176,39 @@
     gap: 0 8px;
     padding: 2px 0;
 }
+
+/* Điện thoại: cho ô xuống dòng để cả năm cột nằm trong khung. */
+@media (max-width: 480px) {
+    .pn .ind-params th,
+    .pn .ind-params td {
+        padding-inline: 6px;
+        white-space: normal;
+    }
+}
+
+/* Màn cảm ứng: mọi đích bấm của hai trang cao ít nhất 44px; chuột giữ cỡ cũ. */
+@media (pointer: coarse) {
+    .lib .tools input,
+    .lib .tools select,
+    .lib .chip,
+    .lib-btn {
+        height: auto;
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .lib-name a,
+    .lib-back,
+    .lib-refs a,
+    .ind-versions a {
+        display: inline-flex;
+        align-items: center;
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .lib-refs li,
+    .ind-versions li {
+        align-items: center;
+    }
+}

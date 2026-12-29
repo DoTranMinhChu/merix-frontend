@@ -29,6 +29,8 @@ const res = tooShort ? null : await listIndicators(params, Astro.clientAddress);
 if (res?.kind === 'error')
     Astro.response.status = res.status >= 400 && res.status < 500 ? res.status : 503;
 const page = res?.kind === 'ok' ? res.data : null;
+// Backend đếm sau khi bỏ dấu và ký hiệu: `%%` đủ 2 ký tự ở đây mà vẫn quá ngắn ở đó.
+const refused = res?.kind === 'error' && res.status === 400 && q !== '';
 if (page?.nextCursor) params.set('after', page.nextCursor);
 const action = localePath(locale, '/library');
 ---
@@ -67,12 +69,12 @@ const action = localePath(locale, '/library');
                     {t('library.apply')}
                 </button>
             </form>
-            {tooShort && (
+            {(tooShort || refused) && (
                 <p class="pb" role="alert">
                     {t('library.tooShort')}
                 </p>
             )}
-            {res?.kind === 'error' && (
+            {res?.kind === 'error' && !refused && (
                 <p class="pb" role="alert">
                     {errorMessage(t, res)}
                 </p>

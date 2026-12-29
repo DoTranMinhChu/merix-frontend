@@ -163,7 +163,7 @@ describe('/api/library', () => {
         'uses/x',
         '..%2Fdev%2Foutbox',
         '',
-    ])('rejects admin paths, dot segments and unknown methods: "%s"', async (path) => {
+    ])('rejects admin and unknown paths, encoded dots and slashes: "%s"', async (path) => {
         for (const method of ['GET', 'POST', 'PATCH', 'PUT']) {
             const res = await call(path, { method });
             expect(res.status).toBe(404);

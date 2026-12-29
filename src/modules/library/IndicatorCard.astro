@@ -17,12 +17,14 @@ const base = card.derivedFrom;
 
 <li class="lib-item">
     <h2 class="lib-name">
-        <a href={localePath(locale, `/indicator/${card.slug}`)}>{card.name}</a>
+        <a href={localePath(locale, `/indicator/${card.slug}`)}>
+            <bdi>{card.name}</bdi>
+        </a>
     </h2>
     {card.summary && <p class="lib-text">{card.summary}</p>}
     <p class="lib-meta">
         <span>
-            {card.author.displayName} (@{card.author.handle})
+            <bdi>{card.author.displayName}</bdi> (@{card.author.handle})
         </span>
         <span>{categoryName(t, card.category)}</span>
         {card.visibility === 'OPEN' && <span>{t('library.open')}</span>}
@@ -30,9 +32,15 @@ const base = card.derivedFrom;
     </p>
     {base && (
         <p class="lib-meta">
-            {base.state === 'REMOVED'
-                ? t('library.basedOnRemoved')
-                : t('library.basedOn', base.name, base.author.displayName)}
+            {base.state === 'REMOVED' ? (
+                t('library.basedOnRemoved')
+            ) : (
+                // Một phần tử duy nhất: hàng flex không được tách câu thành từng mảnh.
+                <span>
+                    {t('library.basedOn')} <bdi>{base.name}</bdi> {t('library.by')}{' '}
+                    <bdi>{base.author.displayName}</bdi>
+                </span>
+            )}
         </p>
     )}
 </li>
