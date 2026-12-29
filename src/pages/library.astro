@@ -3,7 +3,8 @@
  * `/library` — thư viện chỉ báo công khai. Form GET, không cần JS.
  */
 import PublicLayout from '@layouts/PublicLayout.astro';
-import { errorMessage, localePath, useTranslations } from '@core/i18n';
+import { errorMessage, localePath } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
 import { listIndicators } from '@core/api/library';
 import IndicatorCard from '@modules/library/IndicatorCard.astro';
 import { categoryName, isCategory } from '@modules/library/names';
@@ -11,7 +12,7 @@ import '@modules/library/library.css';
 import { CATEGORIES } from '../library/types';
 
 const locale = Astro.locals.locale;
-const t = useTranslations(locale);
+const t = usePageTranslations(locale);
 const read = (name: string) => (Astro.url.searchParams.get(name) ?? '').trim();
 
 const q = read('q').slice(0, 80);

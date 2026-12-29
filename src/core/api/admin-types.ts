@@ -11,7 +11,7 @@
  * chuyen ai goi HTTP nhu the nao.
  */
 
-import type { Translate } from '@core/i18n';
+import type { PageTranslate } from '@core/i18n/page';
 import type { AccountRole } from './account-types';
 
 export { ACCOUNT_ROLES, type AccountRole } from './account-types';
@@ -124,12 +124,12 @@ export interface ModelVersion {
 }
 
 /** Nhãn của một trạng thái job. Khoá dịch dựng từ chính mã — xem `types.ts::validationLabel`. */
-export function jobStatusLabel(t: Translate, status: JobRun['status']): string {
+export function jobStatusLabel(t: PageTranslate, status: JobRun['status']): string {
     return t(`jobStatus.${status}`);
 }
 
 /** Mô tả một loại job, cho ô chọn ở trang admin. */
-export function jobTypeDescription(t: Translate, jobType: JobType): string {
+export function jobTypeDescription(t: PageTranslate, jobType: JobType): string {
     return t(`jobType.${jobType}`);
 }
 
@@ -140,7 +140,7 @@ export function jobTypeDescription(t: Translate, jobType: JobType): string {
  * so ma loi nam trong `stats` ma khong ai doc `stats` cua job thanh cong. Nen trang admin phai
  * **tu doc** `stats` va noi ra.
  */
-export function jobNeedsAttention(t: Translate, j: JobRun): string | null {
+export function jobNeedsAttention(t: PageTranslate, j: JobRun): string | null {
     if (j.status === 'FAILED' || j.status === 'CANCELLED') return null;
     const s = j.stats;
     if (!s) return null;

@@ -13,7 +13,8 @@
  * tắc `servesAdjustedReads`: nó chọn nguồn nào cấp chuỗi giá điều chỉnh, một lựa chọn vận hành
  * chứ không phải một con số tốc độ, và một công tắc bật/tắt không thể gõ nhầm thành giá trị lạ.
  */
-import { errorMessage, useTranslations } from '@core/i18n';
+import { errorMessage } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import CsrfField from '@modules/admin/CsrfField.astro';
 import {
@@ -33,7 +34,7 @@ import {
     rejectCrossOrigin,
 } from '@core/api/session';
 
-const t = useTranslations(Astro.locals.locale);
+const t = usePageTranslations(Astro.locals.locale);
 
 const token = readToken(Astro.cookies);
 if (!token) return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);

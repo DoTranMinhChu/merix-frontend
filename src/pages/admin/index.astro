@@ -7,7 +7,8 @@
  * Nên nó đặt ba thứ cạnh nhau: lần chạy job gần nhất, cảnh báo chưa xử lý, và một nút xếp job.
  * Không có biểu đồ; số đếm và màu sắc đọc nhanh hơn.
  */
-import { errorMessage, useTranslations } from '@core/i18n';
+import { errorMessage } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import JobTable from '@modules/admin/JobTable.astro';
 import CsrfField from '@modules/admin/CsrfField.astro';
@@ -29,7 +30,7 @@ import {
     clearSession,
 } from '@core/api/session';
 
-const t = useTranslations(Astro.locals.locale);
+const t = usePageTranslations(Astro.locals.locale);
 
 const token = readToken(Astro.cookies);
 if (!token) return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);

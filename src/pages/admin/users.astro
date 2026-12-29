@@ -6,7 +6,8 @@
  * trong danh sách đóng `ACCOUNT_ROLES`, kiểm lại ở SSR và ở backend. Form không đặt `action`, nên
  * POST giữ nguyên `?q=` và `?after=` đang xem.
  */
-import { errorMessage, useTranslations } from '@core/i18n';
+import { errorMessage } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
 import { formatDateTime } from '@core/i18n/format';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import CsrfField from '@modules/admin/CsrfField.astro';
@@ -28,7 +29,7 @@ import {
 } from '@core/api/session';
 
 const locale = Astro.locals.locale;
-const t = useTranslations(locale);
+const t = usePageTranslations(locale);
 const signIn = () => {
     clearSession(Astro.cookies);
     return Astro.redirect(loginUrl(Astro.url, locale), 303);

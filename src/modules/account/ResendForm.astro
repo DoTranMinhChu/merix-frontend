@@ -3,7 +3,7 @@
  * Gửi lại thư xác minh: form riêng, POST về chính trang đang mở với `action=resend`. Không có
  * `email` thì hỏi.
  */
-import { useTranslations } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
 import CsrfField from '@modules/admin/CsrfField.astro';
 import Field from './Field.astro';
 import { LINK_CLASS } from './classes';
@@ -12,7 +12,7 @@ interface Props {
     email?: string;
 }
 const { email } = Astro.props;
-const t = useTranslations(Astro.locals.locale);
+const t = usePageTranslations(Astro.locals.locale);
 ---
 
 <form method="post" class="mb-6 space-y-4">

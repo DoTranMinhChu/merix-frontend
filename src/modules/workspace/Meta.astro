@@ -1,13 +1,14 @@
 ---
 import { PUBLIC_APP_NAME } from 'astro:env/client';
-import { LOCALES, useTranslations } from '@core/i18n';
+import { LOCALES } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
 import { intlTag } from '@core/i18n/format';
 interface Props {
     title: string;
     description?: string;
     noindex?: boolean;
 }
-const t = useTranslations(Astro.locals.locale);
+const t = usePageTranslations(Astro.locals.locale);
 const { title, description = t('meta.defaultDescription'), noindex = false } = Astro.props;
 const configured = import.meta.env.PUBLIC_SITE_URL as string | undefined;
 let site: URL | null = null;

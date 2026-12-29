@@ -1,6 +1,7 @@
 ---
 /** Quên mật khẩu. Câu trả lời không cho biết email có tài khoản hay không. */
-import { errorMessage, localePath, useTranslations } from '@core/i18n';
+import { errorMessage, localePath } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
 import { forgotPassword } from '@core/api/account';
 import { isSameOrigin, rejectCrossOrigin } from '@core/api/session';
 import CsrfField from '@modules/admin/CsrfField.astro';
@@ -11,7 +12,7 @@ import { LINK_CLASS, SUBMIT_CLASS } from '@modules/account/classes';
 import { withNext } from '@modules/account/forms';
 
 const locale = Astro.locals.locale;
-const t = useTranslations(locale);
+const t = usePageTranslations(locale);
 const rawNext = Astro.url.searchParams.get('next');
 
 let email = '';

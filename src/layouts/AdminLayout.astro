@@ -11,14 +11,15 @@ import '@core/styles/workspace.css';
 import Meta from '@modules/workspace/Meta.astro';
 import CsrfField from '@modules/admin/CsrfField.astro';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
-import { localePath, useTranslations } from '@core/i18n';
+import { localePath } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
 
 interface Props {
     title: string;
 }
 const { title } = Astro.props;
 const locale = Astro.locals.locale;
-const t = useTranslations(locale);
+const t = usePageTranslations(locale);
 
 const MENU: { href: string; label: string }[] = [
     { href: '/admin', label: t('admin.jobsAndAlerts') },

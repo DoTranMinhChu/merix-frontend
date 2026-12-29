@@ -4,7 +4,8 @@
  * kê dựng từ series 63 phiên của lượt tải trang; biểu đồ tự tải nến ở trình duyệt (`asset.ts`).
  */
 import PublicLayout from '@layouts/PublicLayout.astro';
-import { errorMessage, useTranslations } from '@core/i18n';
+import { errorMessage } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
 import { SSR_BUDGET_MS } from '@core/api/client';
 import { cachedApiGet } from '@core/api/cache';
 import type { ForecastResponse } from '@core/api/types';
@@ -22,7 +23,7 @@ import PriceBar from '@modules/workspace/PriceBar.astro';
 import CandleChart from '@modules/workspace/CandleChart.astro';
 import ForecastBoard from '@modules/workspace/ForecastBoard.astro';
 import { positiveOrNull, priceStats } from '@modules/workspace/candles';
-const t = useTranslations(Astro.locals.locale);
+const t = usePageTranslations(Astro.locals.locale);
 const ma = (Astro.params.symbol ?? '').trim().toUpperCase();
 const core = { timeoutMs: SSR_BUDGET_MS.core, clientIp: Astro.clientAddress };
 const [res, series] = await Promise.all([

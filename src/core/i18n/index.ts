@@ -56,7 +56,7 @@ export function resolveLocale(url: URL, acceptLanguage?: string | null): Locale 
 }
 
 /** Tham số của một khoá: `[]` nếu mục là chuỗi, đúng tham số của hàm nếu là hàm. */
-type Args<K extends MessageKey> = Catalog[K] extends (...args: infer P) => string ? P : [];
+type Args<V> = V extends (...args: infer P) => string ? P : [];
 
 /**
  * Hàm dịch của một locale.
@@ -74,8 +74,12 @@ type Args<K extends MessageKey> = Catalog[K] extends (...args: infer P) => strin
  * `formatDecimal(t.locale, …)`.
  */
 export function useTranslations(locale: Locale) {
-    const catalog = CATALOGS[locale] ?? CATALOGS[DEFAULT_LOCALE];
-    const t = function <K extends MessageKey>(key: K, ...args: Args<K>): string {
+    return translator(locale, CATALOGS[locale] ?? CATALOGS[DEFAULT_LOCALE]);
+}
+
+/** Hàm `t` trên một catalog; `page.ts` dùng lại nó cho cả hai cặp catalog. */
+export function translator<C>(locale: Locale, catalog: C) {
+    const t = function <K extends keyof C>(key: K, ...args: Args<C[K]>): string {
         const entry = catalog[key];
         return typeof entry === 'function'
             ? (entry as (...a: unknown[]) => string)(...args)
@@ -84,7 +88,7 @@ export function useTranslations(locale: Locale) {
     return Object.assign(t, { locale });
 }
 
-export type Translate = ReturnType<typeof useTranslations>;
+export type Translate = ReturnType<typeof translator<Catalog>>;
 
 /**
  * Hàm dịch cho mã chạy **trong trình duyệt**.

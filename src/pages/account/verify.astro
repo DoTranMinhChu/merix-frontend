@@ -4,7 +4,8 @@
  * kèm mật khẩu mới xác minh. Token sai dạng thì báo ngay, không gọi backend. Không có token (tải
  * lại trang sau khi nó đã bị bỏ khỏi thanh địa chỉ) thì liên kết trong thư vẫn còn dùng được.
  */
-import { errorMessage, localePath, useTranslations } from '@core/i18n';
+import { errorMessage, localePath } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
 import { resendVerification, verifyEmail } from '@core/api/account';
 import { isSameOrigin, isSecureRequest, rejectCrossOrigin, startSession } from '@core/api/session';
 import CsrfField from '@modules/admin/CsrfField.astro';
@@ -16,7 +17,7 @@ import { LINK_CLASS, SUBMIT_CLASS } from '@modules/account/classes';
 import { errorFields, isToken } from '@modules/account/forms';
 
 const locale = Astro.locals.locale;
-const t = useTranslations(locale);
+const t = usePageTranslations(locale);
 
 let token = Astro.url.searchParams.get('token') ?? '';
 let code: string | null = null;

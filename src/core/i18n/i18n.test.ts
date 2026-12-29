@@ -13,10 +13,17 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_LOCALE, LOCALES, errorMessage, resolveLocale, useTranslations } from './index';
-import { en } from './en';
+import { en as commonEn } from './en';
 import { formatDateTime } from './format';
 import { DIACRITIC, hardcodedLines } from './hardcoded';
-import { vi } from './vi';
+import { usePageTranslations } from './page';
+import { pageEn } from './page-en';
+import { pageVi } from './page-vi';
+import { vi as commonVi } from './vi';
+
+// Mọi phép kiểm catalog chạy trên cả hai cặp file.
+const vi = { ...commonVi, ...pageVi };
+const en = { ...commonEn, ...pageEn };
 
 describe('formatDateTime', () => {
     it('hiện giờ Việt Nam, không phải giờ UTC của máy chủ', () => {
@@ -60,6 +67,10 @@ describe('catalog i18n', () => {
             if (typeof value === 'string' && DIACRITIC.test(value)) soTay.push(key);
         }
         expect(soTay, 'khoá tiếng Anh còn dấu tiếng Việt ⇒ chưa dịch').toEqual([]);
+    });
+
+    it('một khoá chỉ nằm ở một trong hai cặp file', () => {
+        expect(Object.keys(pageVi).filter((key) => key in commonVi)).toEqual([]);
     });
 
     it('mỗi mục là chuỗi hoặc hàm, ở cả hai locale', () => {
@@ -117,7 +128,7 @@ describe('catalog i18n', () => {
 
     it('t() trả chuỗi không rỗng cho mọi khoá, ở mọi locale', () => {
         for (const locale of LOCALES) {
-            const t = useTranslations(locale);
+            const t = usePageTranslations(locale);
             for (const key of Object.keys(vi) as (keyof typeof vi)[]) {
                 const entry = vi[key];
                 // Hàm cần tham số; truyền mẫu tối thiểu để gọi được.

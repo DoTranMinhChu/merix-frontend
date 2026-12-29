@@ -7,14 +7,15 @@
  * đã tải (`chart.captionLoaded`).
  */
 import { DAILY_TIMEFRAMES } from '@merix/market';
-import { localePath, useTranslations } from '@core/i18n';
+import { localePath } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
 import { DEFAULT_ASSET_CHART_STATE as D, RANGES, SERIES_TYPES } from '../../terminal/assetChart';
 import { QUICK_INDICATORS } from '../../terminal/indicators/quick';
 interface Props {
     symbol: string;
 }
 const { symbol } = Astro.props;
-const t = useTranslations(Astro.locals.locale);
+const t = usePageTranslations(Astro.locals.locale);
 ---
 
 <section class="pn candle-panel" aria-labelledby="candle-title">

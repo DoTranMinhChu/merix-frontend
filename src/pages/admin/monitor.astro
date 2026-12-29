@@ -6,7 +6,8 @@
  * để lọc một phần không làm mất lựa chọn của phần khác. Giá trị lọc được kiểm dạng trước khi
  * chuyển tiếp cho backend: backend vẫn kiểm lại, nhưng trang không nên gửi rác lên.
  */
-import { errorMessage, useTranslations } from '@core/i18n';
+import { errorMessage } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import {
     RECONCILIATION_CHECKS,
@@ -23,7 +24,7 @@ import {
 } from '@core/api/admin';
 import { loginUrl, readToken, clearSession } from '@core/api/session';
 
-const t = useTranslations(Astro.locals.locale);
+const t = usePageTranslations(Astro.locals.locale);
 
 const token = readToken(Astro.cookies);
 if (!token) return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);

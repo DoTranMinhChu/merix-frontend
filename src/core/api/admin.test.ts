@@ -26,13 +26,13 @@ import {
     type JobRun,
     type SourceRouteHealth,
 } from './admin-types';
-import { useTranslations } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
 import { safeRedirectPath, isSameOrigin } from './session';
 import { OPEN_ALERT_COUNTS_PATH } from './admin';
 
 const OPENAPI = join(import.meta.dirname, '../../../contracts/openapi.json');
 
-const t = useTranslations('vi');
+const t = usePageTranslations('vi');
 
 /**
  * Các giá trị của một schema enum trong hợp đồng sinh từ backend (`contracts/openapi.json`).
@@ -98,7 +98,7 @@ describe('JOB_TYPES', () => {
     it('mỗi loại job đều có mô tả, ở mọi ngôn ngữ', () => {
         // Một <option> chỉ có tên SCREAMING_SNAKE buộc người vận hành phải đoán.
         for (const locale of ['vi', 'en'] as const) {
-            const translate = useTranslations(locale);
+            const translate = usePageTranslations(locale);
             for (const jobType of JOB_TYPES) {
                 const described = jobTypeDescription(translate, jobType);
                 expect(described, `${locale} thiếu mô tả cho ${jobType}`).toBeTruthy();

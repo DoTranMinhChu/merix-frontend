@@ -10,13 +10,13 @@
  * Nen bang nay doc `stats` thay nguoi dung va keu lên: mot dong xanh co canh bao vang ben canh.
  */
 import { jobNeedsAttention, jobStatusLabel, type JobRun } from '@core/api/admin';
-import { useTranslations } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
 
 interface Props {
     jobs: JobRun[];
 }
 const { jobs } = Astro.props;
-const t = useTranslations(Astro.locals.locale);
+const t = usePageTranslations(Astro.locals.locale);
 
 const STATUS_COLOUR: Record<JobRun['status'], string> = {
     PENDING: 'text-[var(--color-muted)]',
