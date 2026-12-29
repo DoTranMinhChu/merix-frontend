@@ -198,6 +198,7 @@ export const pageEn: PageCatalog = {
     'jobType.COMPUTE_FORECAST': 'Run forecasts across every engine × horizon',
     'jobType.EVALUATE_FORECAST': 'Score matured forecasts against what happened',
     'jobType.RUN_VALIDATION': 'Aggregate validation scores (Brier, skill) per model version',
+    'jobType.CLEAN_ACCOUNT_DATA': 'Remove expired account tokens and old mail',
     'jobType.ARCHIVE_RAW_PAYLOADS':
         'Archive raw payload months older than 90 days to files and drop them',
 

@@ -207,6 +207,7 @@ export const pageVi = {
     'jobType.COMPUTE_FORECAST': 'Chạy dự báo cho toàn bộ engine × kỳ hạn',
     'jobType.EVALUATE_FORECAST': 'Đối chiếu dự báo đã đáo hạn với kết quả thật',
     'jobType.RUN_VALIDATION': 'Tổng hợp điểm kiểm chứng (Brier, skill) theo phiên bản mô hình',
+    'jobType.CLEAN_ACCOUNT_DATA': 'Dọn mã xác nhận hết hạn và thư cũ của tài khoản',
     'jobType.ARCHIVE_RAW_PAYLOADS':
         'Lưu trữ ra file các tháng phản hồi thô cũ hơn 90 ngày rồi gỡ khỏi cơ sở dữ liệu',
 
