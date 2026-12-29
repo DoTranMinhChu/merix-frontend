@@ -1,3 +1,6 @@
+import { spawn } from 'node:child_process';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { chromium, expect, type Page } from '@playwright/test';
 import {
     accountBox,
@@ -46,6 +49,7 @@ test.describe.configure({ timeout: 90_000 });
 test.afterAll(forgetAccounts);
 
 const API = '**/api/account/**';
+const BACKEND = new URL(process.env.BACKEND_URL ?? 'http://127.0.0.1:8080');
 const layoutOf = async (acc: TestAccount) => rangeOf(await serverDoc(acc, 'workspace'));
 
 /** Tài khoản có danh mục và một hình trên máy chủ: thứ không được lọt sang ai khác. */
@@ -374,6 +378,97 @@ test('signing out does not wait for an API or a chunk that never answers', async
     expect(await stored(page, 'merix.sync')).toBeNull();
     // Việc chưa gửi được cất dưới tên chủ.
     expect(await stored(page, `merix.sync.kept.${(await profile(acc)).id}`)).toContain('shortcuts');
+});
+
+test('the same person signs in again in a second tab: the first one goes on syncing', async ({
+    page,
+}) => {
+    // Lỗi đã biết ở 59a19b0 (Important 3), đang sửa ở fe-p2-final: sửa xong thì xoá dòng này.
+    test.fail();
+    const acc = await newAccount();
+    await signIn(page, acc);
+    await page.goto('/asset/FPT');
+    await expect.poll(async () => (await stored(page, 'merix.sync')) !== null).toBe(true);
+    const other = await page.context().newPage();
+    await expireSession(page.context());
+    await signIn(other, acc);
+
+    // Không tải lại, không rời thẻ: hai cửa sổ cạnh nhau.
+    await page.locator('#asset-watch').click();
+    await expect.poll(() => serverSymbols(acc), SYNCED).toEqual(['FPT']);
+    await expect(page.getByRole('alert').getByRole('button', { name: at('reload') })).toHaveCount(
+        0,
+    );
+});
+
+/** Server của trang với một backend mà phần đăng nhập có lúc không trả lời. */
+async function siteWithSilentAuth() {
+    let silent = false;
+    const held = new Set<http.ServerResponse>();
+    const proxy = http.createServer((req, res) => {
+        if (silent && req.url!.startsWith('/api/v1/auth/')) return void held.add(res);
+        const { method, headers, url: path } = req;
+        const { hostname: host, port } = BACKEND;
+        const up = http.request({ host, port, path, method, headers }, (answer) => {
+            res.writeHead(answer.statusCode!, answer.headers);
+            answer.pipe(res);
+        });
+        up.on('error', () => res.destroy());
+        req.pipe(up);
+    });
+    await new Promise<void>((done) => proxy.listen(0, '127.0.0.1', done));
+    const baseURL = 'http://[::1]:4412';
+    const backend = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
+    const server = spawn(process.execPath, ['server.mjs'], {
+        env: { ...process.env, PORT: '4412', HOST: '::1', BACKEND_URL: backend },
+        stdio: 'ignore',
+    });
+    const up = async () => (await fetch(`${baseURL}/healthz`).catch(() => null))?.ok;
+    await expect.poll(up, { timeout: 20_000 }).toBe(true);
+    return {
+        baseURL,
+        hold: () => (silent = true),
+        release() {
+            silent = false;
+            for (const res of held) res.destroy();
+            held.clear();
+        },
+        close() {
+            server.kill();
+            proxy.close();
+            proxy.closeAllConnections();
+        },
+    };
+}
+
+test('a backend that does not answer when the session is due signs nobody out', async ({
+    browser,
+}) => {
+    // Lỗi đã biết ở 59a19b0 (Important 1), đang sửa ở fe-p2-final: sửa xong thì xoá dòng này.
+    test.fail();
+    const site = await siteWithSilentAuth();
+    const context = await browser.newContext({ baseURL: site.baseURL });
+    try {
+        const page = await context.newPage();
+        const acc = await accountWithData(page);
+        // Access token đã hết hạn, refresh token còn: trang kế tiếp phải hỏi backend.
+        site.hold();
+        await context.clearCookies({ name: 'merix_at' });
+        await openChart(page);
+        expect(await localDrawings(page)).toBe(1);
+        await expect(watchRows(page)).toHaveText(['FPT', 'HPG']);
+        await drawHorizontal(page, 0.6);
+
+        site.release();
+        await openChart(page);
+        await expect(accountBox(page)).toContainText(`@${acc.handle}`);
+        await expect.poll(() => serverDrawings(acc), SYNCED).toBe(2);
+        expect(await localDrawings(page)).toBe(2);
+        expect(await serverSymbols(acc)).toEqual(['FPT', 'HPG']);
+    } finally {
+        await context.close();
+        site.close();
+    }
 });
 
 /** Lấp kho của trình duyệt, chừa đúng `free` ký tự. */
