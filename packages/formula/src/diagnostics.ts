@@ -18,7 +18,24 @@ export interface Diagnostic {
     readonly code: string;
     readonly severity: Severity;
     readonly message: string;
-    /** Định danh đã ghép vào `message`, để nơi hiển thị viết lại câu bằng ngôn ngữ khác. */
+    /**
+     * Phần đã ghép vào `message`, để nơi hiển thị viết lại câu bằng ngôn ngữ khác.
+     *
+     * Chỉ chép nguyên được vào câu tiếng Việt khi nó là chữ của tác giả:
+     *
+     * - Định danh: FL2001, FL2005, FL3003, FL3007, FL3008, FL3009. FL3005 cũng vậy
+     *   khi gọi qua tên; gọi một biểu thức thì là tên kiểu (`series`).
+     * - Chữ trong mã nguồn: FL1001 là ký tự trong ngoặc kép (`"$"`), FL1003 là số
+     *   viết sai (`1.2.3`).
+     * - Lẫn lộn, FL2002: token trong ngoặc kép (`"close"`), số, từ khoá hay tên hàm
+     *   vẽ để trần (`input`, `plot`), hoặc cụm tiếng Anh `a string`, `end of line`,
+     *   `end of file`.
+     * - Thứ đang chờ, FL2003: dấu trong ngoặc kép (`"("`) hoặc cụm tiếng Anh `a name`,
+     *   `a function name`, `a parameter name`, `a version, such as @1.0.0`.
+     * - Cụm tiếng Anh, đừng chép: FL3001, FL3002, FL3004 (`a negative offset`), FL3006
+     *   (`this input`).
+     * - Không có: FL1002, FL1004, FL2004, FL2006 và mọi mã FL4xxx.
+     */
     readonly name?: string;
     readonly start: Position;
     readonly end: Position;
@@ -96,7 +113,7 @@ const MESSAGES: Record<string, (name: string) => string> = {
     [DIAGNOSTIC_CODES.unknownIdentifier]: (name) => `${name} is not defined.`,
     [DIAGNOSTIC_CODES.unexpectedToken]: (name) => `Unexpected ${name}.`,
     [DIAGNOSTIC_CODES.expectedToken]: (name) => `Expected ${name}.`,
-    [DIAGNOSTIC_CODES.nestingTooDeep]: () => 'This expression is nested too deeply.',
+    [DIAGNOSTIC_CODES.nestingTooDeep]: () => 'This is too long or nested too deeply.',
     [DIAGNOSTIC_CODES.duplicateDeclaration]: (name) => `${name} is already defined.`,
     [DIAGNOSTIC_CODES.missingIndicatorDeclaration]: () =>
         'A formula must begin with an indicator declaration.',

@@ -223,6 +223,43 @@ describe('the budget across a call', () => {
         expect(outcome.plots).toEqual([]);
     });
 
+    it('charges a call for the program it sets up, even when it yields nothing', () => {
+        // Mỗi lần gọi chép nến và tạo đủ thanh ghi trước khi chạy lệnh nào.
+        const inputs = Array.from({ length: 500 }, (_value, i) => `input a${i} = int(1)`);
+        const empty = published(`indicator("Empty")\n${inputs.join('\n')}`);
+        const calls = 50;
+        const outcome = callWith(
+            `indicator("Mine")\nimport e@1.0.0 as e\n${'e()\n'.repeat(calls)}`,
+            { e: empty },
+        );
+
+        expect(empty.lowered.registerCount).toBeGreaterThan(500);
+        expect(outcome.stats.instructions).toBeGreaterThan(calls * empty.lowered.registerCount);
+    });
+
+    it('looks a long module path up a handful of times, not once per segment', () => {
+        let lookups = 0;
+        class Counting extends Map<string, ImportedProgram> {
+            override get(key: string): ImportedProgram | undefined {
+                lookups += 1;
+                return super.get(key);
+            }
+        }
+        const steps = Array.from(
+            { length: 20 },
+            (_value, i) => `p${i + 1} = p${i}${'.a'.repeat(200)}`,
+        );
+        const outcome = run(
+            caller(
+                `indicator("Mine")\nimport t@1.0.0 as t\np0 = t.a\n${steps.join('\n')}\nplot(p20())`,
+            ),
+            { bars: BARS, imports: new Counting([['t', THEIRS]]) },
+        );
+
+        expect(outcome.plots[0]!.values.every((value) => value === null)).toBe(true);
+        expect(lookups).toBeLessThanOrEqual(8);
+    });
+
     it("charges each call's series to the caller's allocations", () => {
         // Mỗi lần gọi giữ lại một dãy dài bằng số nến: không tính thì hàng nghìn
         // lời gọi giữ hàng trăm MB mà trần bộ nhớ không hay biết.

@@ -6,6 +6,7 @@ import {
     positionAt,
     type Diagnostic,
 } from '../src/diagnostics.js';
+import { compile } from '../src/index.js';
 
 describe('positionAt', () => {
     const source = 'a = 1\nb = 2\n\nc = 3';
@@ -77,6 +78,43 @@ describe('diagnostic', () => {
         expect(named.name).toBe('nope');
         const bare = diagnostic(DIAGNOSTIC_CODES.timeBudget, source, 0, 0);
         expect(bare).not.toHaveProperty('name');
+    });
+
+    // Bảng ở `Diagnostic.name`: nơi dịch thông báo dựa vào nó để biết khi nào được chép `name`.
+    it.each([
+        ['unexpectedCharacter', '$', '"$"'],
+        ['invalidNumber', 'x = 1.2.3', '1.2.3'],
+        ['unterminatedString', 'x = "abc', undefined],
+        ['unterminatedComment', '/* abc', undefined],
+        ['unknownIdentifier', 'plot(nope)', 'nope'],
+        ['unknownIdentifier', 'm = macd(close)\nplot(m.nope)', 'nope'],
+        ['unexpectedToken', 'plot(close close)', '"close"'],
+        ['unexpectedToken', 'x = )', '")"'],
+        ['unexpectedToken', 'x = 1 2', '2'],
+        ['unexpectedToken', 'x = 1 "s"', 'a string'],
+        ['unexpectedToken', 'x =', 'end of file'],
+        ['unexpectedToken', 'x =\ny = 1', 'end of line'],
+        ['unexpectedToken', 'fn f(x) {\ninput n = int(1)\nx\n}', 'input'],
+        ['unexpectedToken', 'fn f(x) {\nplot(x)\nx\n}', 'plot'],
+        ['expectedToken', 'x = (1', '")"'],
+        ['expectedToken', 'import a', 'a version, such as @1.0.0'],
+        ['expectedToken', 'import @1.0.0', 'a name'],
+        ['nestingTooDeep', `x = ${'('.repeat(200)}`, undefined],
+        ['duplicateDeclaration', 'x = 1\nx = 2', 'x'],
+        ['typeMismatch', 'if close {\n}', 'a condition must be true or false, not series'],
+        ['wrongArgumentCount', 'plot(abs())', 'abs needs value'],
+        ['unknownFunction', 'plot(nope(1))', 'nope'],
+        ['lookAhead', 'plot(close[-1])', 'a negative offset'],
+        ['notCallable', 'x = 1\nplot(x(1))', 'x'],
+        ['notCallable', 'plot(close[1](1))', 'series'],
+        ['inputDefaultMismatch', 'input n = int("a")', 'this input'],
+        ['unknownArgument', 'plot(close, nope = 1)', 'nope'],
+        ['recursion', 'fn f(x) = f(x)', 'f'],
+    ] as const)('%s for `%s` names %s', (code, body, name) => {
+        const found = compile(`indicator("T")\n${body}`).diagnostics.filter(
+            (item) => item.code === DIAGNOSTIC_CODES[code],
+        );
+        expect(found.map((item) => item.name)).toContain(name);
     });
 
     it('never quotes a span of the source itself', () => {

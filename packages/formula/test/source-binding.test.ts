@@ -60,6 +60,29 @@ describe('source input binding', () => {
         }
     });
 
+    it("gives an input named like an object's own machinery its default", () => {
+        const plain = exec('indicator("t")\nplot(sma(close, 3))').plots[0]!.values;
+        for (const name of ['constructor', '__proto__', 'toString', 'valueOf']) {
+            const source = `indicator("t")\ninput ${name} = int(3)\nplot(sma(close, ${name}))`;
+            expect(exec(source).plots[0]!.values, name).toEqual(plain);
+        }
+    });
+
+    it("never reads an object's own machinery as a field", () => {
+        // `x` không có kiểu trong thân hàm nên bước kiểm kiểu không chặn được.
+        const inherited = [1, 2, 3, 4, 5];
+        Object.defineProperty(Object.prototype, 'inherited', {
+            value: Float64Array.from(inherited),
+            configurable: true,
+        });
+        try {
+            const result = exec('indicator("t")\nfn f(x) = x.inherited\nplot(f(macd(close)))');
+            expect(result.plots[0]!.values).toEqual([null, null, null, null, null]);
+        } finally {
+            delete (Object.prototype as Record<string, unknown>)['inherited'];
+        }
+    });
+
     it('reads only series the host gave, never one inherited from a prototype', () => {
         // Array-shaped, so an inherited lookup would read real numbers.
         Object.defineProperty(Object.prototype, '@inherited', {

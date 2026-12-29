@@ -100,11 +100,13 @@ const MAX_INLINE_DEPTH = 8;
 export const MAX_REGISTERS = 10_000;
 
 /**
- * Tổng công khai triển: mỗi nút đi qua tính 1, mỗi ký tự chép vào lệnh tính 1.
+ * Tổng công khai triển: mỗi nút đi qua tính 1, mỗi lệnh sinh ra tính theo
+ * {@link instructionCost}.
  *
  * Trần thanh ghi không đủ một mình. Hàm chỉ gồm hằng số gộp hết, không tốn thanh
- * ghi nào mà vẫn nhân cấp số; một tên dài 30 kB chép vào vài nghìn lệnh thì ra
- * hàng trăm MB. Mã nguồn 64 kB không gọi hàm nào chỉ tốn chừng một nửa số này.
+ * ghi nào mà vẫn nhân cấp số; `plot` và `if` cũng không tốn; một tên dài 30 kB
+ * chép vào vài nghìn lệnh thì ra hàng trăm MB. Mã nguồn 64 kB không gọi hàm nào
+ * tốn nhiều nhất chừng 165.000 (toàn dòng `plot(n)`).
  */
 const MAX_WORK = 200_000;
 
@@ -115,24 +117,29 @@ const MAX_WORK = 200_000;
  * cùng một ngăn xếp. Phải lớn hơn tổng hai trần của parser để công thức không
  * gọi hàm không bao giờ chạm tới.
  */
-const MAX_NEST = 400;
+export const MAX_NEST = 400;
 
-/** Số ký tự một lệnh mang theo, thứ duy nhất trong lệnh dài tuỳ ý. */
-function textLength(instruction: Instruction): number {
+/** Phần cố định của một lệnh (mã lệnh, thanh ghi, vị trí): chừng 90 byte JSON. */
+const INSTRUCTION_BASE = 6;
+
+/** Giá của một lệnh: phần cố định, cộng chữ và ô tham số nó mang theo. */
+function instructionCost(instruction: Instruction): number {
     switch (instruction.op) {
         case OPCODES.Text:
-            return instruction.value.length;
+            return INSTRUCTION_BASE + instruction.value.length;
         case OPCODES.Field:
-            return instruction.field.length;
+            return INSTRUCTION_BASE + instruction.field.length;
         case OPCODES.Input:
-            return instruction.name.length;
+            return INSTRUCTION_BASE + instruction.name.length;
+        case OPCODES.Emit:
+            return INSTRUCTION_BASE + instruction.args.length;
         case OPCODES.Call:
             return (instruction.argNames ?? []).reduce(
                 (total, name) => total + (name?.length ?? 0),
-                instruction.name.length,
+                INSTRUCTION_BASE + instruction.name.length,
             );
         default:
-            return 0;
+            return INSTRUCTION_BASE;
     }
 }
 
@@ -155,12 +162,12 @@ class Lowerer {
     readonly #frames: Frame[] = [frame()];
     #inlineDepth = 0;
     /**
-     * Set when a nest of helpers went past what is worth compiling.
+     * Where a nest of helpers went past what is worth compiling.
      *
      * Đặt rồi thì mọi biểu thức và câu lệnh sau đó bị bỏ qua: chương trình đằng
      * nào cũng bị vứt, khai triển tiếp chỉ tốn thời gian và bộ nhớ.
      */
-    #tooDeep = false;
+    #tooDeep: Span | null = null;
     #work = 0;
     #nest = 0;
     /** The list being appended to — a branch body while one is being lowered. */
@@ -178,16 +185,21 @@ class Lowerer {
             instructions: this.#sweep(this.#target, new Set()),
             registerCount: this.#next,
             inputs: checked.inputs,
-            tooDeep: this.#tooDeep,
+            ...(this.#tooDeep === null ? {} : { tooDeep: this.#tooDeep }),
             debugNames: this.#debugNames,
         };
+    }
+
+    /** Chạm một trần: ghi lại câu lệnh đang hạ mã, chỉ lần đầu. */
+    #giveUp(): void {
+        this.#tooDeep ??= this.#currentSpan ?? { start: 0, end: 0 };
     }
 
     // --------------------------------------------------------------- frames
 
     #allocate(): Register {
         if (this.#next >= MAX_REGISTERS) {
-            this.#tooDeep = true;
+            this.#giveUp();
             return 0;
         }
         const register = this.#next;
@@ -197,7 +209,7 @@ class Lowerer {
 
     #charge(cost: number): void {
         this.#work += cost;
-        if (this.#work > MAX_WORK) this.#tooDeep = true;
+        if (this.#work > MAX_WORK) this.#giveUp();
     }
 
     /** Ghi tên cho trình gỡ lỗi. */
@@ -207,7 +219,7 @@ class Lowerer {
     }
 
     #emit(instruction: Instruction): void {
-        this.#charge(textLength(instruction));
+        this.#charge(instructionCost(instruction));
         this.#target.push(
             this.#currentSpan === undefined
                 ? instruction
@@ -289,13 +301,12 @@ class Lowerer {
     // ----------------------------------------------------------- statements
 
     #statement(statement: Statement): void {
-        this.#charge(1);
-        if (this.#tooDeep) return;
-
         // Every instruction this statement goes on to emit — directly, or later
         // when a deferred constant first materialises — is tagged with where it
         // came from, so a debugger can pause here and an editor can point at it.
         this.#currentSpan = spanOf(statement);
+        this.#charge(1);
+        if (this.#tooDeep !== null) return;
 
         switch (statement.kind) {
             case 'declaration':
@@ -393,7 +404,7 @@ class Lowerer {
 
     #scoped(run: () => void): void {
         if (this.#nest >= MAX_NEST) {
-            this.#tooDeep = true;
+            this.#giveUp();
             return;
         }
         this.#nest += 1;
@@ -424,8 +435,8 @@ class Lowerer {
 
     #expression(node: Expression): Value {
         this.#charge(1);
-        if (this.#nest >= MAX_NEST) this.#tooDeep = true;
-        if (this.#tooDeep) return { kind: 'const', value: NA };
+        if (this.#nest >= MAX_NEST) this.#giveUp();
+        if (this.#tooDeep !== null) return { kind: 'const', value: NA };
 
         this.#nest += 1;
         const value = this.#evaluate(node);
@@ -624,7 +635,7 @@ class Lowerer {
         node: Extract<Expression, { kind: 'call' }>,
     ): Value {
         if (this.#inlineDepth >= MAX_INLINE_DEPTH) {
-            this.#tooDeep = true;
+            this.#giveUp();
             return { kind: 'const', value: NA };
         }
 

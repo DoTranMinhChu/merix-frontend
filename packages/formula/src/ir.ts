@@ -193,14 +193,14 @@ export type Instruction =
 
 export interface LoweredProgram {
     /**
-     * True when a nest of declared functions went past what is worth compiling.
-     * Các lệnh khi đó là một chương trình dở dang, không được chạy.
+     * The statement at which the program went past what is worth compiling.
+     * Có mặt thì các lệnh là một chương trình dở dang, không được chạy.
      *
      * Reported rather than thrown: the rest of the formula is still worth
      * checking, and the author needs to be told which of their helpers to
      * unpick rather than handed a stack trace.
      */
-    readonly tooDeep?: boolean;
+    readonly tooDeep?: Span;
     readonly instructions: readonly Instruction[];
     readonly registerCount: number;
     readonly inputs: readonly InputDeclaration[];

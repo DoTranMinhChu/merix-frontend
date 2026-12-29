@@ -363,6 +363,14 @@ describe('records', () => {
         );
     });
 
+    it("reports a field named like an object's own machinery", () => {
+        for (const name of ['constructor', '__proto__', 'toString']) {
+            expect(codes(`m = macd(close)\nplot(m.${name})`), name).toEqual([
+                DIAGNOSTIC_CODES.unknownIdentifier,
+            ]);
+        }
+    });
+
     it('reports reaching into something that has no fields', () => {
         expect(codes('x = 1\nplot(x.y)')).toContain(DIAGNOSTIC_CODES.typeMismatch);
     });

@@ -486,7 +486,9 @@ class Checker {
                     return this.#record(node, UNKNOWN);
                 }
                 if (object.kind === 'record') {
-                    const field = object.fields[node.property];
+                    const field = Object.hasOwn(object.fields, node.property)
+                        ? object.fields[node.property]
+                        : undefined;
                     if (field === undefined) {
                         this.#report(DIAGNOSTIC_CODES.unknownIdentifier, node, node.property);
                         return this.#record(node, UNKNOWN);

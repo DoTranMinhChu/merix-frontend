@@ -209,14 +209,9 @@ export function compile(source: string): CompileResult {
     // how far they actually go. Reported like any other error, so the author is
     // told which helper to unpick rather than handed a program that compiles
     // into a million instructions.
-    if (lowered?.tooDeep === true) {
-        const spanned = checked.functions.at(-1)?.span ?? { start: 0, end: 0 };
-        const tooDeep = diagnostic(
-            DIAGNOSTIC_CODES.nestingTooDeep,
-            source,
-            spanned.start,
-            spanned.end,
-        );
+    if (lowered?.tooDeep !== undefined) {
+        const { start, end } = lowered.tooDeep;
+        const tooDeep = diagnostic(DIAGNOSTIC_CODES.nestingTooDeep, source, start, end);
         const all = [...diagnostics, tooDeep].sort(compareDiagnostics);
         return {
             program: null,

@@ -119,6 +119,14 @@ const NO_IMPORTS: ReadonlyMap<string, ImportedProgram> = new Map();
  */
 const MAX_IMPORT_DEPTH = 8;
 
+/**
+ * Một bí danh dài nhất mấy đoạn.
+ *
+ * Trong mã nguồn nó chỉ là một định danh. Thử mọi tiền tố của một đường dẫn 30.000
+ * đoạn thì một lệnh gọi mất nhiều giây, mà ngân sách chỉ xem đồng hồ giữa các lệnh.
+ */
+const MAX_ALIAS_SEGMENTS = 8;
+
 export interface RunOptions {
     /** Only used to place a diagnostic; never echoed into one. */
     readonly source: string;
@@ -390,7 +398,10 @@ class Interpreter {
                     !(source instanceof Float64Array)
                         ? source
                         : null;
-                this.#registers[instruction.dest] = fields?.[instruction.field] ?? NA;
+                this.#registers[instruction.dest] =
+                    fields !== null && Object.hasOwn(fields, instruction.field)
+                        ? (fields[instruction.field] ?? NA)
+                        : NA;
                 return;
             }
 
@@ -448,7 +459,8 @@ class Interpreter {
         const bound = this.#options.bound?.get(name);
         if (bound !== undefined) return bound;
 
-        const supplied = this.#params[name];
+        // Tham số có thể tên là `constructor`: chỉ đọc cái người gọi thật sự gửi.
+        const supplied = Object.hasOwn(this.#params, name) ? this.#params[name] : undefined;
         if (supplied === undefined) return this.#read(fallback);
         if (typeof supplied === 'boolean') return fromBoolean(supplied);
         if (typeof supplied === 'number') return normalize(supplied);
@@ -718,7 +730,7 @@ class Interpreter {
         // Longest alias first, so `team.rsi.signal` prefers the import named
         // `team.rsi` over one named `team`.
         const segments = path.split('.');
-        for (let take = segments.length; take > 0; take -= 1) {
+        for (let take = Math.min(segments.length, MAX_ALIAS_SEGMENTS); take > 0; take -= 1) {
             const alias = segments.slice(0, take).join('.');
             const program = imports.get(alias);
             if (program === undefined) continue;
@@ -736,7 +748,12 @@ class Interpreter {
         args: readonly (Register | null)[],
         argNames: readonly (string | null)[],
     ): Value {
+        // Dựng chương trình con chép nến và tạo đủ thanh ghi: tính trước khi làm, kể cả
+        // khi nó không vẽ gì.
+        this.#context.step(this.#length + program.lowered.registerCount);
+
         const declared = new Set(program.inputs.map((input) => input.name));
+        const named = new Set(argNames);
         const bound = new Map<string, Value>();
 
         // Named arguments bind to the input of that name; the unnamed fill the
@@ -746,7 +763,7 @@ class Interpreter {
         // beyond what they are already shown.
         const positional = program.inputs
             .map((input) => input.name)
-            .filter((name) => !argNames.includes(name));
+            .filter((name) => !named.has(name));
         let next = 0;
 
         args.forEach((register, index) => {

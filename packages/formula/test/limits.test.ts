@@ -1,21 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { compile, encodeProgram, MAX_REGISTERS, run } from '../src/index.js';
+import { check } from '../src/checker.js';
 import { DIAGNOSTIC_CODES } from '../src/diagnostics.js';
+import { lower } from '../src/lower.js';
+import { parse } from '../src/parser.js';
 
 const HEADER = 'indicator("T")\ninput n = int(1)\n';
+const SWITCH = 'input b = bool(true)\n';
 /** Bằng trần mã nguồn của hộp cát: mọi đầu vào ác ý dưới đây dài cỡ này. */
 const SOURCE_BYTES = 65_536;
 const LONG = 'a'.repeat(30_000);
 
 function codes(source: string): string[] {
     return compile(source).diagnostics.map((item) => item.code);
-}
-
-/** Biên dịch và đo; trả thêm số mili giây. */
-function timed(source: string) {
-    const started = performance.now();
-    const result = compile(source);
-    return { result, elapsed: performance.now() - started };
 }
 
 /** `levels` hàm, mỗi hàm gọi hàm trước `calls` lần. */
@@ -33,23 +30,48 @@ function fill(unit: string, before = '', after = ''): string {
     return HEADER + before + unit.repeat(Math.floor(room / unit.length)) + after;
 }
 
+/** Số lần bước hạ mã đọc nút trong cùng của `f1`: đo công mà không cần đồng hồ. */
+function innermostReads(source: string): number {
+    const program = parse(source);
+    const checked = check(program, source);
+    const first = program.statements.find((statement) => statement.kind === 'function');
+    const body = first?.kind === 'function' ? first.body[0] : undefined;
+    if (body?.kind !== 'expression') throw new Error('no helper to count');
+
+    const { kind } = body.expression;
+    let reads = 0;
+    Object.defineProperty(body.expression, 'kind', {
+        get: () => {
+            reads += 1;
+            return kind;
+        },
+    });
+    lower(program, checked);
+    return reads;
+}
+
 describe('inlined helpers', () => {
     it('fan-out helpers stop at the register cap', () => {
-        const { result, elapsed } = timed(fanOut(8, 8, 'x + 1'));
-        expect(result.program).toBeNull();
-        expect(result.diagnostics.map((item) => item.code)).toEqual([
-            DIAGNOSTIC_CODES.nestingTooDeep,
-        ]);
-        expect(elapsed).toBeLessThan(500);
+        const started = performance.now();
+        expect(codes(fanOut(8, 8, 'x + 1'))).toEqual([DIAGNOSTIC_CODES.nestingTooDeep]);
+        // Đủ rộng cho máy đang bận; không có trần thì hết bộ nhớ trước khi tới đây.
+        expect(performance.now() - started).toBeLessThan(5_000);
     });
 
-    it('fan-out helpers that fold to constants, and so take no register, stop too', () => {
-        const { result, elapsed } = timed(fanOut(8, 50, '1'));
-        expect(result.program).toBeNull();
-        expect(result.diagnostics.map((item) => item.code)).toEqual([
-            DIAGNOSTIC_CODES.nestingTooDeep,
-        ]);
-        expect(elapsed).toBeLessThan(500);
+    it.each([
+        ['take registers', 'x + 1'],
+        ['fold to constants, and so take no register', '1'],
+    ])('stops expanding helpers that %s soon after the cap', (_name, base) => {
+        const source = fanOut(8, 8, base);
+        expect(codes(source)).toEqual([DIAGNOSTIC_CODES.nestingTooDeep]);
+        // Khai triển hết là 8^7, hơn hai triệu lần.
+        expect(innermostReads(source)).toBeLessThan(200_000);
+    });
+
+    it('points at the statement that hit the cap', () => {
+        const source = fanOut(8, 8, 'x + 1');
+        const [item] = compile(`${source}\nfn after(x) = x\n`).diagnostics;
+        expect(item!.start.offset).toBe(source.lastIndexOf('plot('));
     });
 
     it('takes exactly the cap and refuses one more', () => {
@@ -67,12 +89,35 @@ describe('inlined helpers', () => {
         ['a long argument name', `import a@1.0.0 as m\nfn f() = m(${LONG} = 1)\n`, 'f()\n'],
         ['a long local name', `fn f(x) {\n${LONG} = x\nx\n}\n`, 'plot(f(close))\n'],
     ])('does not copy %s into thousands of instructions', (_name, before, unit) => {
-        const { result } = timed(fill(unit, before));
-        const size =
-            result.program === null
-                ? 0
-                : JSON.stringify(encodeProgram(result.program.lowered)).length;
-        expect(size).toBeLessThan(4_000_000);
+        expect(codes(fill(unit, before))).toEqual([DIAGNOSTIC_CODES.nestingTooDeep]);
+    });
+
+    // Hai loại lệnh không chiếm thanh ghi nào: vài kB mã nguồn từng ra hơn 8 MB.
+    it.each([
+        ['plots', `fn f() {\nif n > 0 {\n${'plot(n)\n'.repeat(300)}}\n1\n}\n`, 300],
+        ['branches', `${SWITCH}fn f() {\n${'if b {}\n'.repeat(1_000)}1\n}\n`, 95],
+    ])('does not multiply %s, which take no register', (_name, before, calls) => {
+        expect(codes(HEADER + before + 'f()\n'.repeat(calls))).toEqual([
+            DIAGNOSTIC_CODES.nestingTooDeep,
+        ]);
+    });
+
+    it.each([
+        ['plots', fill('plot(n)\n')],
+        ['empty branches', fill('if b {}\n', SWITCH)],
+        // Ngay dưới trần công: chương trình to nhất vẫn được nhận.
+        [
+            'copied branches',
+            `${HEADER}${SWITCH}fn f() {\n${'if b {}\n'.repeat(100)}1\n}\n${'f()\n'.repeat(240)}`,
+        ],
+        [
+            'copied plots',
+            `${HEADER}fn f() {\nif n > 0 {\n${'plot(n)\n'.repeat(100)}}\n1\n}\n${'f()\n'.repeat(95)}`,
+        ],
+    ])('keeps a formula made only of %s, at under 4 MB of JSON', (_name, source) => {
+        const { program, diagnostics } = compile(source);
+        expect(diagnostics).toEqual([]);
+        expect(JSON.stringify(encodeProgram(program!.lowered)).length).toBeLessThan(4_000_000);
     });
 });
 
@@ -92,12 +137,8 @@ describe('source that would overflow the stack', () => {
             `${HEADER}plot(${'('.repeat(100)}1${`${'+1'.repeat(200)})`.repeat(100)})`,
         ],
     ])('answers %s with a diagnostic', (_name, source) => {
-        const { result, elapsed } = timed(source);
-        expect(result.program).toBeNull();
-        expect(result.diagnostics.map((item) => item.code)).toContain(
-            DIAGNOSTIC_CODES.nestingTooDeep,
-        );
-        expect(elapsed).toBeLessThan(1_000);
+        expect(compile(source).program).toBeNull();
+        expect(codes(source)).toContain(DIAGNOSTIC_CODES.nestingTooDeep);
     });
 
     it('survives helpers that are each as deep as the parser allows', () => {
@@ -124,11 +165,11 @@ describe('a flood of mistakes', () => {
         ['broken statements', fill(')\n')],
         ['bad calls', fill('sma()\n')],
     ])('keeps %s to a list an editor can show', (_name, source) => {
-        const { result, elapsed } = timed(source);
+        const result = compile(source);
         expect(result.program).toBeNull();
+        // Mỗi lỗi đọc mã nguồn hai lần để tìm dòng, nên số lỗi cũng là số công.
         expect(result.diagnostics.length).toBeGreaterThan(0);
         expect(result.diagnostics.length).toBeLessThanOrEqual(600);
-        expect(elapsed).toBeLessThan(1_000);
     });
 });
 
