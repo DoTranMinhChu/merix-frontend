@@ -5,7 +5,7 @@ import { mountAssetChart } from '../terminal/assetChart';
 import { createDrawingDocs } from '../terminal/drawings/docs';
 import { toggleFavourite } from '../terminal/drawings/favourites';
 import { saveTemplate } from '../terminal/drawings/templates';
-import { toggleFavouriteIndicator } from '../terminal/indicators/prefs';
+import { pushRecentIndicator, toggleFavouriteIndicator } from '../terminal/indicators/prefs';
 import { saveIndicatorSet } from '../terminal/indicators/sets';
 import { saveShortcutOverrides } from '../terminal/shortcuts/overrides';
 import { DEFAULT_WORKSPACE, writeWorkspace } from '../terminal/workspace/storage';
@@ -117,6 +117,11 @@ describe('announceWrite', () => {
 
     it.each(SAVES)('%s: a failed write announces nothing', (_key, save) => {
         save(memoryStorage(true));
+        expect(keys).toEqual([]);
+    });
+
+    it('recent indicators are not synced, so not announced', () => {
+        pushRecentIndicator('sma', memoryStorage());
         expect(keys).toEqual([]);
     });
 

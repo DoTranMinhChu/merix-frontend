@@ -66,6 +66,27 @@ describe('account client', () => {
         expect(await fetchSnapshot()).toEqual({ ok: false, status: 403, code: 'UNKNOWN' });
     });
 
+    it('a 204 is a success only for DELETE', async () => {
+        respond(() => new Response(null, { status: 204 }));
+        const lost = { ok: false, status: 0, code: 'NETWORK' };
+        const list = { name: 'A', position: 0, sort: null, symbols: [] };
+        expect(await fetchSnapshot()).toEqual(lost);
+        expect(await getDoc(DOC)).toEqual(lost);
+        expect(await putDoc(DOC, '{}', 1)).toEqual(lost);
+        expect(await putList('w-1', list, 1)).toEqual(lost);
+    });
+
+    it('a 429 carries retryAfter in seconds', async () => {
+        const limited = { code: 'RATE_LIMITED' };
+        respond(() => Response.json(limited, { status: 429, headers: { 'Retry-After': '17' } }));
+        expect(await fetchSnapshot()).toEqual({
+            ok: false,
+            status: 429,
+            code: 'RATE_LIMITED',
+            retryAfter: 17,
+        });
+    });
+
     it('network errors become status 0', async () => {
         const lost = { ok: false, status: 0, code: 'NETWORK' };
         respond(() => {

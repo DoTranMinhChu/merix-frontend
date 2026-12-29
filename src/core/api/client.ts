@@ -29,7 +29,9 @@ export class ApiError extends Error {
 
 /** Trạng thái đường truyền, tách biệt với trạng thái dự báo. */
 export type FetchState<T> =
-    { kind: 'ok'; data: T } | { kind: 'error'; status: number; code: string; message: string };
+    | { kind: 'ok'; data: T }
+    /** `retryAfter`: số giây của header `Retry-After` trên 429. */
+    | { kind: 'error'; status: number; code: string; message: string; retryAfter?: number };
 
 interface RequestOptions {
     method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -79,7 +81,9 @@ export async function request<T>(
             ({ code?: string; message?: string } & Record<string, unknown>) | null;
 
         if (!res.ok) {
+            const retryAfter = res.status === 429 ? Number(res.headers.get('Retry-After')) : 0;
             return {
+                ...(retryAfter > 0 && { retryAfter }),
                 kind: 'error',
                 status: res.status,
                 // Mã của backend là thứ quyết định chữ hiển thị. Không có mã thì `UNKNOWN`, và

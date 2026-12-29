@@ -6,7 +6,8 @@
  */
 import type { APIRoute } from 'astro';
 import { request as callBackend } from '@core/api/client';
-import { isSameOrigin, readSession, rejectCrossOrigin } from '@core/api/session';
+import { readTextLimited } from '@core/api/body';
+import { isSameOrigin, readSession } from '@core/api/session';
 import { DOC_KINDS } from '../../../account/units';
 
 /** Trên trần 1 MiB của một tài liệu, chừa chỗ cho phần bọc `{"body":…,"version":n}`. */
@@ -52,7 +53,7 @@ export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) =>
     if (!target.methods.includes(method)) return fail(405, 'METHOD_NOT_ALLOWED');
 
     if (method !== 'GET') {
-        if (!isSameOrigin(request, url)) return rejectCrossOrigin();
+        if (!isSameOrigin(request, url)) return fail(403, 'FORBIDDEN');
         const type = request.headers.get('content-type')?.toLowerCase() ?? '';
         if (!type.startsWith('application/json')) return fail(415, 'UNSUPPORTED_MEDIA_TYPE');
     }
@@ -67,12 +68,9 @@ export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) =>
         if (!/^\d+$/.test(version)) return fail(400, 'BAD_REQUEST');
         path += `?version=${version}`;
     } else if (method === 'PUT') {
-        // `Content-Length` chặn sớm; độ dài thật mới quyết định (request chunked không khai).
-        if (Number(request.headers.get('content-length')) > MAX_BODY_BYTES)
-            return fail(413, 'DOCUMENT_TOO_LARGE');
-        rawBody = await request.text();
-        if (new TextEncoder().encode(rawBody).length > MAX_BODY_BYTES)
-            return fail(413, 'DOCUMENT_TOO_LARGE');
+        const text = await readTextLimited(request, MAX_BODY_BYTES);
+        if (text === null) return fail(413, 'DOCUMENT_TOO_LARGE');
+        rawBody = text;
     }
 
     const result = await callBackend<unknown>(path, {
@@ -81,14 +79,18 @@ export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) =>
         rawBody,
         clientIp: clientAddress,
     });
-    const headers = { 'Cache-Control': 'no-store' };
-    if (result.kind === 'error')
+    const headers: Record<string, string> = { 'Cache-Control': 'no-store' };
+    if (result.kind === 'error') {
+        if (result.retryAfter !== undefined) headers['Retry-After'] = String(result.retryAfter);
         return Response.json(
             { code: result.code, message: result.message },
             { status: result.status >= 400 ? result.status : 503, headers },
         );
-    // 204 của DELETE: `data` là `null`.
-    return result.data === null
+    }
+    if (result.data !== null) return Response.json(result.data, { headers });
+    // `data` rỗng chỉ đúng với 204 của DELETE; ở GET và PUT đó là thân đứt giữa chừng hay không
+    // phải JSON.
+    return method === 'DELETE'
         ? new Response(null, { status: 204, headers })
-        : Response.json(result.data, { headers });
+        : fail(502, 'BAD_GATEWAY');
 };

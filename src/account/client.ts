@@ -2,7 +2,10 @@
 import type { ServerList, SyncSnapshot } from './plan';
 import type { DocRef } from './units';
 
-export type Result<T> = { ok: true; data: T } | { ok: false; status: number; code: string };
+export type Result<T> =
+    | { ok: true; data: T }
+    /** `retryAfter`: giây phải chờ, chỉ có ở 429. */
+    | { ok: false; status: number; code: string; retryAfter?: number };
 
 const NETWORK = { ok: false, status: 0, code: 'NETWORK' } as const;
 
@@ -20,9 +23,18 @@ async function call<T>(
             ...(body !== undefined && { body }),
             keepalive,
         });
-        if (res.status === 204) return { ok: true, data: null as T };
+        if (res.status === 204)
+            return method === 'DELETE' ? { ok: true, data: null as T } : NETWORK;
         const data = (await res.json().catch(() => null)) as (T & { code?: string }) | null;
-        if (!res.ok) return { ok: false, status: res.status, code: data?.code ?? 'UNKNOWN' };
+        if (!res.ok) {
+            const retryAfter = res.status === 429 ? Number(res.headers.get('Retry-After')) : 0;
+            return {
+                ok: false,
+                status: res.status,
+                code: data?.code ?? 'UNKNOWN',
+                ...(retryAfter > 0 && { retryAfter }),
+            };
+        }
         return data === null ? NETWORK : { ok: true, data };
     } catch {
         return NETWORK;

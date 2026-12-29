@@ -35,7 +35,8 @@ function writeIds(storage: Storage | null, key: string, ids: BuiltinId[]): Built
     try {
         if (storage === null) throw new Error('no storage');
         storage.setItem(key, JSON.stringify({ version: 1, ids }));
-        announceWrite(key);
+        // Danh sách dùng gần đây không đồng bộ.
+        if (key === FAVOURITE_INDICATORS_KEY) announceWrite(key);
         unsaved.get(owner)?.delete(key);
     } catch {
         // Tiện ích, không phải hồ sơ: lưu không được thì vẫn nhớ trong phiên này.

@@ -113,7 +113,7 @@ describe('/api/account', () => {
         'watchlists/a.b',
         'sync/extra',
         'dev/outbox',
-        '%2E%2E/dev/outbox',
+        '..%2Fdev%2Foutbox',
     ])('rejects unknown kinds, dot keys and encoded slashes: %s', async (path) => {
         const res = await call(path);
         expect(res.status).toBe(400);
@@ -121,16 +121,45 @@ describe('/api/account', () => {
         expect(calls).toEqual([]);
     });
 
-    it('rejects a cross-origin write', async () => {
-        const res = await put('documents/workspace/default', { origin: 'https://evil.test' });
+    const WRITES = [
+        ['PUT', 'documents/workspace/default'],
+        ['DELETE', 'documents/workspace/default?version=1'],
+    ] as const;
+
+    it.each(WRITES)('rejects a cross-origin %s', async (method, path) => {
+        const res = await call(path, { method, origin: 'https://evil.test' });
         expect(res.status).toBe(403);
+        expect(res.headers.get('Cache-Control')).toBe('no-store');
+        expect(await res.json()).toEqual({ code: 'FORBIDDEN' });
         expect(calls).toEqual([]);
     });
 
-    it('rejects a non-JSON write', async () => {
-        const res = await put('documents/workspace/default', { type: 'text/plain' });
+    it.each(WRITES)('rejects a non-JSON %s', async (method, path) => {
+        const res = await call(path, { method, type: 'text/plain' });
         expect(res.status).toBe(415);
         expect(calls).toEqual([]);
+    });
+
+    it.each(['', '<html>', '{"version":'])(
+        'a broken 2xx answer to GET or PUT is a 502, not a 204: "%s"',
+        async (broken) => {
+            reply = () => new Response(broken);
+            for (const res of [await call('sync'), await put('documents/workspace/default')]) {
+                expect(res.status).toBe(502);
+                expect(await res.json()).toEqual({ code: 'BAD_GATEWAY' });
+            }
+        },
+    );
+
+    it('passes Retry-After through on 429', async () => {
+        reply = () =>
+            Response.json(
+                { code: 'RATE_LIMITED', message: 'x' },
+                { status: 429, headers: { 'Retry-After': '17' } },
+            );
+        const res = await call('sync');
+        expect(res.status).toBe(429);
+        expect(res.headers.get('Retry-After')).toBe('17');
     });
 
     it('rejects a body over 1.1 MB', async () => {
