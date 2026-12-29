@@ -89,7 +89,7 @@ const stub = http.createServer((req, res) => {
     if (url === '/api/v1/auth/login') {
         const claims = { sub: '7', email: 'a@b.test', roles: ['user'], exp: Date.now() };
         const accessToken = `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`;
-        return send(200, { accessToken, refreshToken: 'rt', expiresIn: 900 });
+        return send(200, { accessToken, refreshToken: 'a'.repeat(64), expiresIn: 900 });
     }
     if (url === '/api/v1/me') return send(200, { handle: 'anh', displayName: 'Ánh' });
     if (url === '/api/v1/auth/logout') return send(204, null);
@@ -269,6 +269,17 @@ try {
         assert.ok(jar.get(name), `sign-in lacks ${name}`);
     const again = await send('/account/sign-in?next=%2Fmethodology');
     assert.equal(again.headers.get('location'), '/methodology', 'signed-in user keeps the form');
+    const foreign = await fetch(`${site}/account/sign-out`, {
+        method: 'POST',
+        redirect: 'manual',
+        headers: {
+            origin: 'https://evil.test',
+            cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '),
+        },
+        body: new URLSearchParams({ _csrf: jar.get('merix_csrf') }),
+    });
+    assert.equal(foreign.status, 403, 'cross-origin sign-out');
+    assert.equal(foreign.headers.getSetCookie().length, 0, 'cross-origin sign-out sets cookies');
     const out = await send('/account/sign-out', {});
     assert.equal(out.status, 303, 'sign-out status');
     assert.equal(jar.get('merix_rt'), undefined, 'sign-out keeps merix_rt');

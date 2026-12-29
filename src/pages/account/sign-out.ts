@@ -7,14 +7,23 @@
 import type { APIRoute } from 'astro';
 import { localePath } from '@core/i18n';
 import { signOutBackend } from '@core/api/account';
-import { clearSession, isSameOrigin, readSession, rejectCrossOrigin } from '@core/api/session';
+import {
+    clearSession,
+    forgetRefresh,
+    isSameOrigin,
+    readSession,
+    rejectCrossOrigin,
+} from '@core/api/session';
 
 export const POST: APIRoute = async ({ cookies, locals, request, url, clientAddress }) => {
     if (!isSameOrigin(request, url)) return rejectCrossOrigin();
 
     const { refresh } = readSession(cookies);
     // Backend không với tới được vẫn đăng xuất: phiên ở trình duyệt này phải mất.
-    if (refresh) await signOutBackend(refresh, clientAddress);
+    if (refresh) {
+        forgetRefresh(refresh);
+        await signOutBackend(refresh, clientAddress);
+    }
     clearSession(cookies);
     return new Response(null, {
         status: 303,

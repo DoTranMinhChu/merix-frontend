@@ -86,23 +86,42 @@ export function readToken(cookies: AstroCookies): string | null {
     return cookies.get(TOKEN_COOKIE)?.value ?? null;
 }
 
+/**
+ * Refresh token của backend luôn là 64 ký tự hex. Giá trị khác bị xoá và coi như không có, để
+ * cookie bịa không gọi được backend và không chiếm chỗ trong Map của `refreshOnce`.
+ */
+function readRefresh(cookies: AstroCookies): string | null {
+    const value = cookies.get(REFRESH_COOKIE)?.value;
+    if (value === undefined) return null;
+    if (/^[0-9a-f]{64}$/.test(value)) return value;
+    cookies.delete(REFRESH_COOKIE, { path: '/' });
+    return null;
+}
+
 export function readSession(cookies: AstroCookies) {
     return {
         token: readToken(cookies),
-        refresh: cookies.get(REFRESH_COOKIE)?.value ?? null,
+        refresh: readRefresh(cookies),
         profile: decodeProfile(cookies.get(PROFILE_COOKIE)?.value),
     };
 }
 
 const KEEP_MS = 30_000;
-const refreshes = new Map<string, { result: Promise<FetchState<TokenPair>>; until: number }>();
+interface Refresh {
+    result: Promise<FetchState<TokenPair>>;
+    until: number;
+    /** Refresh token mới mà lượt này nhận được. */
+    issued?: string;
+}
+const refreshes = new Map<string, Refresh>();
 
 /**
  * Một lượt làm mới cho mọi request cùng refresh token. Token xoay vòng mỗi lần, nên request song
  * song hay đến muộn phải nhận đúng cặp mới đó thay vì tự gọi backend.
  *
- * shortcut: Map trong bộ nhớ của một tiến trình SSR; nhiều tiến trình thì cần kho chung (backend
- * đã có khoảng ân hạn 30 giây khi xoay vòng).
+ * shortcut: Map trong bộ nhớ của một tiến trình SSR. Với nhiều tiến trình, tiến trình thứ hai gửi
+ * token đã xoay, backend trả 401 (kể cả trong khoảng ân hạn) và phiên bị xoá; trước khi chạy
+ * nhiều tiến trình phải có kho chung hoặc ghim người dùng vào một tiến trình.
  */
 export function refreshOnce(
     refresh: string,
@@ -112,15 +131,24 @@ export function refreshOnce(
     for (const [key, entry] of refreshes) if (entry.until <= now()) refreshes.delete(key);
     const hit = refreshes.get(refresh);
     if (hit) return hit.result;
-    const entry = { result: call(), until: Infinity };
+    const entry: Refresh = { result: call(), until: Infinity };
     refreshes.set(refresh, entry);
     void entry.result.then((res) => {
-        // Lỗi mạng hay 5xx không được giữ lại: request sau phải thử lại ngay.
-        if (res.kind === 'ok' || (res.status >= 400 && res.status < 500))
-            entry.until = now() + KEEP_MS;
-        else refreshes.delete(refresh);
+        if (res.kind === 'ok') entry.issued = res.data.refreshToken;
+        // Lỗi mạng, 429 hay 5xx không được giữ lại: request sau phải thử lại ngay.
+        else if (res.status < 400 || res.status >= 500 || res.status === 429) {
+            refreshes.delete(refresh);
+            return;
+        }
+        entry.until = now() + KEEP_MS;
     });
     return entry.result;
+}
+
+/** Đăng xuất: bỏ cặp token đang nhớ, kể cả lượt đã sinh ra `refresh`. */
+export function forgetRefresh(refresh: string): void {
+    for (const [key, entry] of refreshes)
+        if (key === refresh || entry.issued === refresh) refreshes.delete(key);
 }
 
 /** Chỉ cho test. */

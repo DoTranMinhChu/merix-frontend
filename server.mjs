@@ -1,12 +1,23 @@
-// Điểm vào production: bỏ `X-Forwarded-For` do client gửi TRƯỚC khi adapter Astro đọc nó.
-// Adapter lấy `clientAddress` từ giá trị đầu của header này, nên client có thể tự chọn danh tính
-// rate limit. Sau khi xoá, `clientAddress` là địa chỉ TCP thật của kết nối.
-// shortcut: không hỗ trợ reverse proxy đứng trước SSR; khi có proxy tin cậy, chỉ giữ header từ proxy đó.
+// Điểm vào production: lọc `X-Forwarded-For` TRƯỚC khi adapter Astro đọc nó. Adapter lấy
+// `clientAddress` từ giá trị đầu của header này, nên để nguyên thì client tự chọn được danh tính
+// rate limit. Chỉ proxy có trong `TRUSTED_PROXIES` (mặc định không có ai) mới được chuyển địa chỉ
+// trình duyệt qua header; còn lại `clientAddress` là địa chỉ TCP thật của kết nối.
 import http from 'node:http';
+import { clientForwardedFor, parseTrusted } from './forwarded.mjs';
+
+const trusted = parseTrusted(process.env.TRUSTED_PROXIES);
 
 const emit = http.Server.prototype.emit;
 http.Server.prototype.emit = function (event, req, ...rest) {
-    if (event === 'request') delete req.headers['x-forwarded-for'];
+    if (event === 'request') {
+        const client = clientForwardedFor(
+            req.headers['x-forwarded-for'],
+            req.socket.remoteAddress,
+            trusted,
+        );
+        if (client) req.headers['x-forwarded-for'] = client;
+        else delete req.headers['x-forwarded-for'];
+    }
     return emit.call(this, event, req, ...rest);
 };
 

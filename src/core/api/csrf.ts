@@ -1,7 +1,7 @@
 /**
- * CSRF double-submit cho form POST trong khu vực `/admin`.
+ * CSRF double-submit cho form POST dưới `/admin` và `/account`.
  *
- * # Vì sao thêm token khi đã có `SameSite=Strict` và kiểm `Origin`
+ * # Vì sao thêm token khi đã có `SameSite=Lax` và kiểm `Origin`
  *
  * Hai lớp kia dựa vào hành vi của trình duyệt. Token thì không: một form chỉ hợp lệ khi nó mang
  * đúng giá trị mà trang trước đó đã đặt vào cookie `merix_csrf`, và một trang ở site khác không

@@ -44,7 +44,7 @@ let notice: { ok: boolean; text: string } | null = null;
 let pending: { sourceId: string; value: 'true' | 'false' } | null = null;
 
 if (Astro.request.method === 'POST') {
-    // Lớp thứ hai sau `SameSite=Strict` và token CSRF của middleware.
+    // Lớp thứ hai sau `SameSite=Lax` và token CSRF của middleware.
     if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
 
     const form = await Astro.request.formData();

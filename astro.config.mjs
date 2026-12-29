@@ -3,6 +3,15 @@ import { defineConfig, envField } from 'astro/config';
 import solid from '@astrojs/solid-js';
 import node from '@astrojs/node';
 import tailwindcss from '@tailwindcss/vite';
+import { loadEnv } from 'vite';
+
+// Astro không nạp `.env` vào `process.env` cho file cấu hình, nên phải nạp ở đây.
+const { PUBLIC_SITE_URL } = {
+    ...loadEnv(process.env.NODE_ENV || 'production', process.cwd(), 'PUBLIC_'),
+    ...process.env,
+};
+if (!PUBLIC_SITE_URL && process.argv.includes('build'))
+    console.warn('PUBLIC_SITE_URL trống: bản build này chỉ nhận form từ localhost và 127.0.0.1.');
 
 export default defineConfig({
     srcDir: 'src',
@@ -19,9 +28,7 @@ export default defineConfig({
         allowedDomains: [
             { hostname: 'localhost' },
             { hostname: '127.0.0.1' },
-            ...(process.env.PUBLIC_SITE_URL
-                ? [{ hostname: new URL(process.env.PUBLIC_SITE_URL).hostname }]
-                : []),
+            ...(PUBLIC_SITE_URL ? [{ hostname: new URL(PUBLIC_SITE_URL).hostname }] : []),
         ],
     },
 

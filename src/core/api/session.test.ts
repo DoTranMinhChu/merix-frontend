@@ -99,7 +99,7 @@ describe('refreshOnce', () => {
         expect(call).toHaveBeenCalledTimes(2);
     });
 
-    it.each([0, 503])('lỗi %i không được giữ lại', async (status) => {
+    it.each([0, 429, 503])('lỗi %i không được giữ lại', async (status) => {
         const error = { kind: 'error' as const, status, code: 'X', message: '' };
         const call = vi.fn(async () => error);
         await refreshOnce('rt', call);

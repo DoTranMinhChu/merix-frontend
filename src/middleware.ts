@@ -37,18 +37,34 @@ function isUnder(base: string, pathname: string): boolean {
 /** Đường dẫn không đọc phiên: dữ liệu công khai và kiểm tra sống. */
 const NO_SESSION = new Set(['/api/market', '/healthz']);
 
+const PUBLIC_REFRESH_WAIT_MS = 3000;
+
+/**
+ * Chờ tối đa `ms`, hết hạn thì `null`. Chỉ thôi chờ, không huỷ lời gọi: backend có thể đã xoay
+ * token, và `refreshOnce` giữ cặp mới cho request sau.
+ */
+function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+    let timer: ReturnType<typeof setTimeout>;
+    const timeout = new Promise<null>((ok) => (timer = setTimeout(() => ok(null), ms)));
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 /**
  * Người đang đăng nhập của request; làm mới cặp token khi access token sắp hết hạn.
- * Backend từ chối thì xoá phiên; không với tới được thì giữ cookie cho lần sau.
+ * Chỉ 401 xoá phiên; lỗi khác hay quá hạn chờ thì giữ cookie cho lần sau.
  */
-async function sessionUser(context: APIContext): Promise<SessionUser | null> {
+async function sessionUser(context: APIContext, path: string): Promise<SessionUser | null> {
     const { token, refresh, profile } = readSession(context.cookies);
     let claims = token ? tokenClaims(token) : null;
     if (!claims || claims.exp * 1000 - Date.now() <= 60_000) {
         if (!refresh) return null;
-        const res = await refreshOnce(refresh, () => refreshTokens(refresh, context.clientAddress));
+        const pending = refreshOnce(refresh, () => refreshTokens(refresh, context.clientAddress));
+        // Trang cần đăng nhập thì chờ hết; trang công khai dựng như chưa đăng nhập.
+        const gated = isUnder('/admin', path) || isUnder('/account', path);
+        const res = await (gated ? pending : within(pending, PUBLIC_REFRESH_WAIT_MS));
+        if (res === null) return null;
         if (res.kind === 'error') {
-            if ([400, 401, 403].includes(res.status)) clearSession(context.cookies);
+            if (res.status === 401) clearSession(context.cookies);
             return null;
         }
         const secure = isSecureRequest(context.request, context.url);
@@ -152,7 +168,9 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
                 // Cố ý không HttpOnly — xem `core/api/csrf.ts`.
                 httpOnly: false,
                 secure: isSecureRequest(context.request, context.url),
-                sameSite: 'strict',
+                // `Lax` như phiên: mở liên kết từ thư không được cấp token mới, kẻo form đang mở
+                // ở tab khác bị 403.
+                sameSite: 'lax',
                 path: '/',
             });
             context.locals.csrfToken = token;
@@ -162,7 +180,7 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
     context.locals.user = null;
     context.locals.profile = null;
     if (!NO_SESSION.has(effectivePath)) {
-        context.locals.user = await sessionUser(context);
+        context.locals.user = await sessionUser(context, effectivePath);
         if (context.locals.user) context.locals.profile = readSession(context.cookies).profile;
         const redirect = gate(context, effectivePath);
         if (redirect) return redirect;

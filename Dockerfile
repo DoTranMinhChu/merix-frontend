@@ -10,6 +10,10 @@ WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
+# Tên miền thật, cần lúc BUILD: thiếu nó thì mọi form POST từ tên miền đó bị 403.
+#   docker build --build-arg PUBLIC_SITE_URL=https://your-domain.example .
+ARG PUBLIC_SITE_URL=
+ENV PUBLIC_SITE_URL=$PUBLIC_SITE_URL
 RUN npm run build
 
 # Tang rieng chi de lay node_modules khong co devDependencies.
@@ -29,7 +33,7 @@ COPY --from=builder /build/dist ./dist
 COPY --from=deps /deps/node_modules ./node_modules
 COPY --from=builder /build/package.json ./
 # `server.mjs` bỏ X-Forwarded-For do client gửi; bỏ qua nó thì client giả mạo được IP rate limit.
-COPY --from=builder /build/server.mjs ./
+COPY --from=builder /build/server.mjs /build/forwarded.mjs ./
 USER merix
 ENV HOST=0.0.0.0 PORT=4321 NODE_ENV=production
 EXPOSE 4321

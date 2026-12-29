@@ -110,8 +110,8 @@ describe('CSRF cho POST dưới /admin', () => {
         }
     });
 
-    it('cũng chặn POST tới /admin/logout và /admin/login', async () => {
-        for (const path of ['/admin/logout', '/admin/login']) {
+    it('cũng chặn POST tới /account/sign-out và /admin/login', async () => {
+        for (const path of ['/account/sign-out', '/admin/login']) {
             const { res } = await run(ctx(path, { method: 'POST', body: 'x=1' }));
             expect(res.status, path).toBe(403);
         }
@@ -136,14 +136,14 @@ describe('CSRF cho POST dưới /admin', () => {
         expect(reached).toBe(true);
     });
 
-    it('GET /admin cấp cookie không HttpOnly, SameSite=Strict, và đưa token vào locals', async () => {
+    it('GET /admin cấp cookie không HttpOnly, SameSite=Lax, và đưa token vào locals', async () => {
         const c = ctx('/admin');
         await run(c);
         expect(c.sent).toHaveLength(1);
         const [cookie] = c.sent;
         expect(cookie.name).toBe(CSRF_COOKIE);
         expect(cookie.opts.httpOnly).toBe(false);
-        expect(cookie.opts.sameSite).toBe('strict');
+        expect(cookie.opts.sameSite).toBe('lax');
         expect(c.locals.csrfToken).toBe(cookie.value);
         expect(cookie.value).toMatch(/^[0-9a-f]{64}$/);
     });
@@ -275,11 +275,13 @@ describe('csrfMatches', () => {
 });
 
 describe('phiên đăng nhập', () => {
+    const rt1 = '1'.repeat(64);
+    const rt2 = '2'.repeat(64);
     let calls: { url: string; xff: string | null; body: unknown }[];
     let reply: () => Response;
     const fresh = () => ({
         accessToken: jwt(['user']),
-        refreshToken: 'rt2',
+        refreshToken: rt2,
         expiresIn: 900,
     });
 
@@ -304,25 +306,25 @@ describe('phiên đăng nhập', () => {
     const location = (res: Response) => res.headers.get('location');
 
     it('an expired access cookie with a refresh cookie refreshes once and sets locals.user', async () => {
-        const jar = { merix_at: jwt(['user'], 30), merix_rt: 'rt1' };
+        const jar = { merix_at: jwt(['user'], 30), merix_rt: rt1 };
         const both = [ctx('/', { jar }), ctx('/', { jar })];
         await Promise.all(both.map(run));
         expect(calls).toEqual([
             {
                 url: 'http://backend.test/api/v1/auth/refresh',
                 xff: '203.0.113.7',
-                body: { refreshToken: 'rt1' },
+                body: { refreshToken: rt1 },
             },
         ]);
         for (const c of both) {
             expect(c.locals.user).toEqual({ id: 7, email: 'a@b.test', roles: ['user'] });
-            expect(c.cookies.get('merix_rt')?.value).toBe('rt2');
+            expect(c.cookies.get('merix_rt')?.value).toBe(rt2);
         }
     });
 
     it('a refused refresh clears every session cookie', async () => {
         reply = () => new Response('{"code":"UNAUTHORIZED"}', { status: 401 });
-        const c = ctx('/', { jar: { merix_rt: 'rt1', merix_me: 'x' } });
+        const c = ctx('/', { jar: { merix_rt: rt1, merix_me: 'x' } });
         await run(c);
         expect(c.deleted).toEqual(['merix_at', 'merix_rt', 'merix_me']);
         expect(c.locals.user).toBeNull();
@@ -332,11 +334,62 @@ describe('phiên đăng nhập', () => {
         reply = () => {
             throw new TypeError('down');
         };
-        const c = ctx('/', { jar: { merix_rt: 'rt1' } });
+        const c = ctx('/', { jar: { merix_rt: rt1 } });
         const { reached } = await run(c);
         expect(reached).toBe(true);
         expect(c.deleted).toEqual([]);
         expect(c.locals.user).toBeNull();
+    });
+
+    it.each([429, 503])('refresh bị %i thì giữ cookie', async (status) => {
+        reply = () => new Response('{}', { status });
+        const c = ctx('/', { jar: { merix_rt: rt1 } });
+        await run(c);
+        expect(c.deleted).toEqual([]);
+    });
+
+    it('merix_rt sai dạng bị xoá, không gọi backend', async () => {
+        const c = ctx('/', { jar: { merix_rt: 'x'.repeat(64) } });
+        await run(c);
+        expect(calls).toEqual([]);
+        expect(c.deleted).toEqual(['merix_rt']);
+    });
+
+    it('trang công khai chờ refresh tối đa 3 giây, lượt sau nhận cặp token mới', async () => {
+        vi.useFakeTimers();
+        try {
+            let release = () => {};
+            vi.stubGlobal(
+                'fetch',
+                vi.fn(
+                    () =>
+                        new Promise<Response>((ok) => {
+                            release = () => ok(new Response(JSON.stringify(fresh())));
+                        }),
+                ),
+            );
+            const slow = ctx('/', { jar: { merix_rt: rt1 } });
+            const first = run(slow);
+            await vi.advanceTimersByTimeAsync(3000);
+            expect((await first).reached).toBe(true);
+            expect(slow.locals.user).toBeNull();
+            expect(slow.deleted).toEqual([]);
+            release();
+            await vi.advanceTimersByTimeAsync(0);
+            const next = ctx('/', { jar: { merix_rt: rt1 } });
+            await run(next);
+            expect(next.cookies.get('merix_rt')?.value).toBe(rt2);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('một moderator không vào được khu quản trị', async () => {
+        const { res, reached } = await run(
+            ctx('/admin/users', { jar: { merix_at: jwt(['moderator']) } }),
+        );
+        expect(reached).toBe(false);
+        expect(location(res)).toBe('/account?notice=adminRequired');
     });
 
     it('/admin as a user redirects to /account?notice=adminRequired', async () => {
@@ -406,7 +459,7 @@ describe('phiên đăng nhập', () => {
     });
 
     it.each(['/api/market', '/healthz'])('%s never refreshes', async (path) => {
-        await run(ctx(path, { jar: { merix_rt: 'rt1' } }));
+        await run(ctx(path, { jar: { merix_rt: rt1 } }));
         expect(calls).toEqual([]);
     });
 });

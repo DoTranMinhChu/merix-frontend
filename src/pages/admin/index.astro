@@ -38,7 +38,7 @@ const caller = { token, clientIp: Astro.clientAddress };
 let notice: { ok: boolean; text: string } | null = null;
 
 if (Astro.request.method === 'POST') {
-    // Lớp thứ hai sau `SameSite=Strict`: một form POST khởi phát từ site khác không được xếp job.
+    // Lớp thứ hai sau `SameSite=Lax`: một form POST khởi phát từ site khác không được xếp job.
     if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
 
     const form = await Astro.request.formData();
