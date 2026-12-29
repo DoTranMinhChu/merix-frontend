@@ -206,14 +206,14 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 
         <form method="post" class="flex flex-wrap items-end gap-3">
             <CsrfField />
-            <label class="block">
+            <label class="block max-w-full min-w-0">
                 <span class="block text-xs text-[var(--color-muted)] mb-1">
                     {t('admin.jobs.jobType')}
                 </span>
                 <select
                     name="jobType"
                     required
-                    class="bg-[var(--color-panel)] border border-[var(--color-control)] rounded px-3 py-2 text-sm"
+                    class="max-w-full bg-[var(--color-panel)] border border-[var(--color-control)] rounded px-3 py-2 text-sm"
                 >
                     {JOB_TYPES.map((jobType) => (
                         <option value={jobType}>

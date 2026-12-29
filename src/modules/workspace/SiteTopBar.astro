@@ -80,14 +80,14 @@ const tabs = [
     </form>
     {through && (
         <span class="clock">
-            {t('shell.dataThrough')} <b>{through}</b>
+            <span class="words">{t('shell.dataThrough')}</span> <b>{through}</b>
         </span>
     )}
     {user ? (
         <a
             class="account"
             href={localePath(locale, '/account')}
-            aria-label={profile ? t('account.menu', name) : t('account.title')}
+            aria-label={profile ? t('account.menu', name) : `${t('account.title')}: ${name}`}
         >
             <span class="avatar" aria-hidden="true">
                 {initial}
@@ -153,12 +153,76 @@ const tabs = [
         }
     }
 
+    /* Cùng mốc với `terminal.css`. Hàng đầu: logo, ngày dữ liệu, ô tài khoản; hàng hai: các thẻ,
+       một hàng cuộn ngang; hàng ba: ô tìm. Thứ tự Tab giữ như trên máy tính. */
+    @media (max-width: 1180px) {
+        .logo {
+            min-height: 32px;
+        }
+
+        .clock {
+            order: 1;
+            padding-left: 0;
+        }
+
+        .account {
+            order: 2;
+            margin-left: 0;
+        }
+
+        .tabs-top {
+            order: 3;
+            flex: 1 1 100%;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+
+        .tabs-top a {
+            flex: none;
+            white-space: nowrap;
+        }
+
+        /* Khung cuộn cắt viền focus nằm ngoài thẻ. */
+        .tabs-top a:focus-visible {
+            outline-offset: -2px;
+        }
+
+        .search {
+            order: 4;
+        }
+    }
+
+    /* Màn hình thấp: các thẻ lên hàng đầu, để thanh trên nhiều nhất hai hàng. */
+    @media (max-width: 1180px) and (max-height: 499px) {
+        .tabs-top {
+            order: 0;
+            flex: 1 1 0;
+            min-width: 0;
+        }
+
+        .sp {
+            display: none;
+        }
+    }
+
+    /* Thiếu chỗ thì bỏ chữ trước ngày; trình đọc màn hình vẫn đọc. */
+    @media (max-width: 639px), (max-width: 1180px) and (max-height: 499px) {
+        .words {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+        }
+    }
+
     /* Điện thoại nằm ngang (cùng câu media với `phone.css`), trang biểu đồ: ô tài khoản thu còn
        một nút tròn để thanh trên không xuống hàng và lấy chiều cao của biểu đồ. */
     @media (max-height: 499px) and (pointer: coarse) {
         :global(body:has(> .chart-main)) .account {
-            width: 28px;
-            height: 28px;
+            width: 32px;
+            height: 32px;
             margin-left: 0;
             padding: 0;
             justify-content: center;

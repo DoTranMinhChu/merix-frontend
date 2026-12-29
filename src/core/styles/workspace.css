@@ -14,79 +14,83 @@
     --amber: #d9bd82;
     font-synthesis: none;
 }
-* {
-    box-sizing: border-box;
-}
-body {
-    margin: 0;
-    background: var(--ground);
-    color: var(--ink);
-    font-size: 13px;
-    -webkit-font-smoothing: antialiased;
-}
-button,
-input,
-select {
-    font: inherit;
-}
-button,
-a,
-input,
-select {
-    -webkit-tap-highlight-color: transparent;
-}
-button {
-    cursor: pointer;
-    color: inherit;
-}
-button {
-    border: 0;
-    background: none;
-}
-a {
-    color: inherit;
-    text-decoration: none;
-}
-button,
-input,
-select {
-    outline-offset: 4px;
-}
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible {
-    outline: 2px solid var(--mint);
-}
-svg {
-    width: 19px;
-    height: 19px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    flex-shrink: 0;
-}
-h1,
-h2,
-p {
-    margin: 0;
-}
-h2 {
-    font-size: 16px;
-    font-weight: 600;
-    letter-spacing: -0.3px;
-}
-button {
-    transition:
-        background 0.18s,
-        color 0.18s,
-        border-color 0.18s,
-        transform 0.18s;
-}
-button:active {
-    transform: translateY(1px);
+/* Luật cho thẻ trần phải nằm trong lớp `base`: để ngoài lớp thì chúng thắng mọi lớp tiện ích của
+   Tailwind (mất viền và nền nút, mất lề đoạn văn, mất gạch chân liên kết). */
+@layer base {
+    * {
+        box-sizing: border-box;
+    }
+    body {
+        margin: 0;
+        background: var(--ground);
+        color: var(--ink);
+        font-size: 13px;
+        -webkit-font-smoothing: antialiased;
+    }
+    button,
+    input,
+    select {
+        font: inherit;
+    }
+    button,
+    a,
+    input,
+    select {
+        -webkit-tap-highlight-color: transparent;
+    }
+    button {
+        cursor: pointer;
+        color: inherit;
+    }
+    button {
+        border: 0;
+        background: none;
+    }
+    a {
+        color: inherit;
+        text-decoration: none;
+    }
+    button,
+    input,
+    select {
+        outline-offset: 4px;
+    }
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+        outline: 2px solid var(--mint);
+    }
+    svg {
+        width: 19px;
+        height: 19px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
+    }
+    h1,
+    h2,
+    p {
+        margin: 0;
+    }
+    h2 {
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: -0.3px;
+    }
+    button {
+        transition:
+            background 0.18s,
+            color 0.18s,
+            border-color 0.18s,
+            transform 0.18s;
+    }
+    button:active {
+        transform: translateY(1px);
+    }
 }
 
 .brand {
@@ -584,7 +588,7 @@ button:disabled {
     height: 40px;
 }
 .admin-shell nav {
-    overflow-x: auto;
+    flex-wrap: wrap;
     white-space: nowrap;
 }
 .admin-shell table {

@@ -34,6 +34,14 @@ function count() {
         .forEach((el) => (el.textContent = String(saved.length)));
 }
 count();
+// Dưới 1180 px các thẻ là một hàng cuộn ngang: đưa thẻ đang mở vào giữa.
+const tabs = document.querySelector<HTMLElement>('.tabs-top');
+const current = tabs?.querySelector<HTMLElement>('[aria-current="page"]');
+if (tabs && current)
+    tabs.scrollLeft +=
+        current.getBoundingClientRect().left -
+        tabs.getBoundingClientRect().left -
+        (tabs.clientWidth - current.offsetWidth) / 2;
 window.addEventListener('merix-watchlist', count);
 window.addEventListener('storage', count);
 toggles.forEach((button) =>

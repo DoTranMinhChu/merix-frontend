@@ -9,6 +9,20 @@ async function load(path: string, body: string) {
     await import('./shell');
 }
 
+describe('thanh thẻ', () => {
+    it('cuộn để thẻ đang mở nằm giữa', async () => {
+        const rect = vi
+            .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+            .mockImplementation(function (this: HTMLElement) {
+                return { left: this.tagName === 'A' ? 400 : 10 } as DOMRect;
+            });
+        await load('/', '<nav class="tabs-top"><a aria-current="page">d</a></nav>');
+        // happy-dom không dàn trang: bề rộng bằng 0, nên còn lại đúng khoảng cách hai mép.
+        expect(document.querySelector('.tabs-top')?.scrollLeft).toBe(390);
+        rect.mockRestore();
+    });
+});
+
 describe('token trên thanh địa chỉ', () => {
     it('bị bỏ khi form đã giữ nó trong trường ẩn', async () => {
         await load('/account/verify?token=abc', '<input type="hidden" name="token" value="abc">');
