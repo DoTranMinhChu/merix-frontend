@@ -88,9 +88,16 @@ vi.mock('./drawing/DrawingProperties', async (importOriginal) => {
     return importOriginal();
 });
 
-// Câu báo của đồng bộ tài khoản: hỏng ở mọi ca.
-vi.mock('../state/accountSync', () => {
-    throw new Error('chunk failed');
+// Câu báo của đồng bộ tài khoản: hỏng, rồi treo tới khi ca test mở cổng.
+const syncLoads = vi.hoisted(() => ({
+    fail: true,
+    wait: null as Promise<void> | null,
+    showSyncEvent: vi.fn(),
+}));
+vi.mock('../state/accountSync', async () => {
+    if (syncLoads.fail) throw new Error('chunk failed');
+    if (syncLoads.wait) await syncLoads.wait;
+    return { showSyncEvent: syncLoads.showSyncEvent };
 });
 
 // Trình duyệt chỉ báo cũng phải nằm ngoài lần tải đầu.
@@ -654,6 +661,29 @@ describe('Terminal lazy panels', () => {
         expect(labels()).toEqual(['Tải lại']);
         fireEvent.click(within(notices).getByRole('button'));
         expect(replace).toHaveBeenCalledOnce();
+        expect(takeEarlyEvents()).toEqual([conflict]);
+
+        // Chunk treo: như hỏng, sau 5 giây. Một việc thôi: Vitest không giữ lần `import()` thứ hai ở cổng.
+        const arrive = gate();
+        Object.assign(syncLoads, { fail: false, wait: arrive.shut });
+        vi.useFakeTimers();
+        const fire = (detail: SyncEvent) =>
+            window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail }));
+        fire(conflict);
+        await vi.advanceTimersByTimeAsync(4900);
+        expect(notices.textContent).toBe('');
+        await vi.advanceTimersByTimeAsync(100);
+        expect(notices.textContent).toContain('Không tải được thông báo về tài khoản.');
+        vi.useRealTimers();
+        // Tới muộn: việc đã vào câu chung không hiện lần nữa, việc sau thì có câu của nó.
+        arrive.open();
+        await import('../state/accountSync');
+        fire({ type: 'signedOut' });
+        await vi.waitFor(() => expect(syncLoads.showSyncEvent).toHaveBeenCalled());
+        expect(syncLoads.showSyncEvent.mock.calls.map(([event]) => event)).toEqual([
+            { type: 'signedOut' },
+        ]);
+        expect(notices.querySelectorAll('p')).toHaveLength(1);
         expect(takeEarlyEvents()).toEqual([conflict]);
     });
 });

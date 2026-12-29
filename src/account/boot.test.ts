@@ -48,7 +48,7 @@ const setHidden = (now: boolean) => {
 };
 const { setItem } = Storage.prototype;
 /** `localStorage` ở đây là bản giả, còn thứ trang bị chặn là hàm ghi chung của trình duyệt. */
-const write = () => Storage.prototype.setItem('merix.workspace', '{}');
+const write = (to = localStorage) => Storage.prototype.setItem.call(to, 'merix.workspace', '{}');
 // happy-dom gắn hàm vào từng kho ở lần đọc đầu: đọc trước để `sessionStorage` giữ hàm thật.
 void sessionStorage.setItem;
 
@@ -423,6 +423,55 @@ describe('a tab left behind by another tab', () => {
         elsewhere(null, mark(7));
         // Ném như khi kho đầy: mọi chỗ ghi đều đã xử lý lỗi đó.
         expect(write).toThrow(DOMException);
+    });
+
+    it('sessionStorage still works then: it is this tab’s own and outlives the reload', async () => {
+        terminal();
+        const original = vi.fn();
+        Storage.prototype.setItem = original;
+        await load();
+        elsewhere(null, mark(7));
+        // Báo lại thì chặn thêm lần nữa: vẫn chỉ `localStorage`.
+        elsewhere(null, mark(7));
+        expect(write).toThrow(DOMException);
+        write(sessionStorage);
+        expect(original.mock.calls).toEqual([['merix.workspace', '{}']]);
+        expect(original.mock.contexts).toEqual([sessionStorage]);
+    });
+
+    it.each([
+        ['a note', '<textarea>old</textarea>'],
+        ['a search', '<input value="old">'],
+        ['a text input', '<input type="text">'],
+        ['an editor', '<div contenteditable="true"></div>'],
+    ])('never reloads by itself over %s being typed', async (_name, html) => {
+        history.replaceState(null, '', '/indicator/rsi');
+        document.body.innerHTML = html;
+        const field = document.body.firstElementChild as HTMLInputElement;
+        const type = (text: string) =>
+            'value' in field ? (field.value = text) : ((field as Element).textContent = text);
+        const old = field.defaultValue ?? '';
+        await load();
+        type('half a sen');
+        hidden = true;
+        elsewhere(null, mark(7));
+        await vi.waitFor(() => expect(alert()).not.toBeNull());
+        setHidden(false);
+        setHidden(true);
+        expect(replace).not.toHaveBeenCalled();
+        // Đã gửi hay bỏ đi thì lần ẩn sau tải lại.
+        type(old);
+        setHidden(true);
+        expect(replace).toHaveBeenCalledOnce();
+    });
+
+    it('a ticked box or a hidden field is not typed text', async () => {
+        document.body.innerHTML = '<input type="checkbox" checked><input type="hidden" value="a">';
+        document.querySelector<HTMLInputElement>('[type=hidden]')!.value = 'b';
+        await load();
+        hidden = true;
+        elsewhere(null, mark(7));
+        expect(replace).toHaveBeenCalledOnce();
     });
 
     it('nor after a sign-out elsewhere: the layout would be back for the next visitor', async () => {

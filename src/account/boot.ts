@@ -33,9 +33,12 @@ export const reloadPage = (): void => location.replace(location.pathname + locat
 
 /** Trang sắp bỏ còn bản cũ trong bộ nhớ: ghi ra thì bản đó thành dữ liệu của người vừa đăng nhập. */
 function blockWrites(): void {
-    // Như khi kho đầy: mọi chỗ ghi đều đã xử lý lỗi đó, kể cả lần ghi lúc trang đóng.
-    Storage.prototype.setItem = () => {
-        throw new DOMException('page left behind', 'QuotaExceededError');
+    const { setItem } = Storage.prototype;
+    Storage.prototype.setItem = function (key, value) {
+        // Như khi kho đầy: mọi chỗ ghi đều đã xử lý lỗi đó, kể cả lần ghi lúc trang đóng.
+        if (this === localStorage) throw new DOMException('page left behind', 'QuotaExceededError');
+        // `sessionStorage` chỉ của thẻ này, và giữ thứ cần sống qua lần tải lại.
+        setItem.call(this, key, value);
     };
 }
 
@@ -166,6 +169,24 @@ window.addEventListener('pageshow', ({ persisted }) => {
     if (behind && hasTerminal()) reloadPage();
 });
 
+const TEXT_FIELDS =
+    'textarea, input:not([type]), input[type=text], input[type=search], [contenteditable]:not([contenteditable=false])';
+/** Có chữ người dùng đang gõ dở. Vùng `contenteditable` không nhớ chữ ban đầu: có chữ là tính. */
+const hasTypedText = (): boolean =>
+    [...document.querySelectorAll<HTMLElement>(TEXT_FIELDS)].some((el) =>
+        el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
+            ? el.value !== el.defaultValue
+            : el.textContent?.trim(),
+    );
+
+/** Tự tải lại khi không ai nhìn, trừ khi trang có thể đang giữ thứ gõ dở. */
+function reloadUnseen(): boolean {
+    const form = /^(\/en)?\/(account|admin)(\/|$)/.test(location.pathname);
+    if (form || !document.hidden || hasTypedText()) return false;
+    reloadPage();
+    return true;
+}
+
 window.addEventListener(SYNC_EVENT, (event) => {
     const { detail } = event as CustomEvent<SyncEvent>;
     if (detail.type !== 'accountChanged') {
@@ -174,12 +195,8 @@ window.addEventListener(SYNC_EVENT, (event) => {
     }
     const first = !behind;
     behind = true;
-    // Tự tải lại khi không ai nhìn, trừ trang có thể đang giữ một form gõ dở.
-    if (!/^(\/en)?\/(account|admin)(\/|$)/.test(location.pathname)) {
-        if (document.hidden) return reloadPage();
-        if (first)
-            document.addEventListener('visibilitychange', () => document.hidden && reloadPage());
-    }
+    if (reloadUnseen()) return;
+    if (first) document.addEventListener('visibilitychange', reloadUnseen);
     if (!hasTerminal())
         import('./prompts').then(
             (m) => m.offerReload(),

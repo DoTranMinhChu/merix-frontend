@@ -111,6 +111,9 @@ const DrawingPalette = lazy(() =>
     import('./drawing/DrawingPalette').then((m) => ({ default: m.DrawingPalette })),
 );
 
+/** Chờ chunk câu báo đồng bộ nhiều nhất chừng này trước khi hiện câu chung. */
+const SYNC_NOTICE_MS = 5000;
+
 export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element {
     let storage = browserStorage();
     let raw: string | null = null;
@@ -136,24 +139,26 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     const notices = createNotices();
     // Đồng bộ tài khoản: phần chọn câu báo ở chunk riêng, chỉ tải khi có sự kiện (đã đăng nhập).
     // Xếp hàng: trong lúc chunk đang tải, Vite trả các `import()` sau trước lần đầu, mà `synced` phải tới
-    // sau câu báo nó đóng.
+    // sau câu báo nó đóng. Chunk treo thì như hỏng: mỗi việc hoặc có câu của nó, hoặc vào câu chung.
     let notLoaded = 0;
     let shown = Promise.resolve();
     const onSync = (detail: SyncEvent) => {
-        shown = shown
-            .then(() => import('../state/accountSync'))
-            .then(
-                (m) => m.showSyncEvent(detail, notices, props.locale),
-                (error: unknown) => {
-                    console.error(error);
-                    if (detail.type === 'synced' || detail.type === 'offline') return;
-                    // Tải lại xong thì câu báo thật hiện lại.
-                    keepNews(detail);
-                    notices.dismiss(notLoaded);
-                    const reload = { labelKey: 'notice.reload', run: reloadPage } as const;
-                    notLoaded = notices.show(tt('notice.syncNotLoaded'), reload, !leftBehind());
-                },
-            );
+        const tooLong = new Promise<never>((_, reject) =>
+            setTimeout(reject, SYNC_NOTICE_MS, new Error('sync notices not loaded in time')),
+        );
+        const chunk = Promise.race([import('../state/accountSync'), tooLong]);
+        shown = Promise.all([chunk, shown]).then(
+            ([m]) => m.showSyncEvent(detail, notices, props.locale),
+            (error: unknown) => {
+                console.error(error);
+                if (detail.type === 'synced' || detail.type === 'offline') return;
+                // Tải lại xong thì câu báo thật hiện lại.
+                keepNews(detail);
+                notices.dismiss(notLoaded);
+                const reload = { labelKey: 'notice.reload', run: reloadPage } as const;
+                notLoaded = notices.show(tt('notice.syncNotLoaded'), reload, !leftBehind());
+            },
+        );
     };
     const listenSync = (e: Event) => onSync((e as CustomEvent<SyncEvent>).detail);
     // Cũng là mốc "trang đã đọc kho": cùng một lượt chạy với lần đọc bố cục ở đầu hàm.
