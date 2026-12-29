@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { compile, run } from '../src/index.js';
+import { check } from '../src/checker.js';
 import { DIAGNOSTIC_CODES } from '../src/diagnostics.js';
+import { lower } from '../src/lower.js';
+import { parse } from '../src/parser.js';
 
 const HEADER = 'indicator("T")\n';
 
@@ -227,6 +230,32 @@ plot(g(m))`,
     });
 
     describe('what it refuses', () => {
+        it.each([
+            ['a helper', 'fn h(x) = x + 1\nfn g(h) = h(1)\nplot(g(2))', 'h'],
+            ['a built-in', 'fn g(abs) = abs(close)\nplot(g(2))', 'abs'],
+            ['an output', 'fn g(plot) {\nif 1 > 0 {\nplot(close)\n}\nplot\n}\nplot(g(2))', 'plot'],
+            ['nothing else', 'fn g(p) = p(1)\nplot(g(2))', 'p'],
+        ])('refuses to call a parameter named like %s', (_name, body, parameter) => {
+            // Tham số là một giá trị. Bỏ qua thì chỗ gọi lặng lẽ thành khoảng trống.
+            const found = compile(HEADER + body).diagnostics;
+            expect(found.map((item) => [item.code, item.name])).toEqual([
+                [DIAGNOSTIC_CODES.notCallable, parameter],
+            ]);
+        });
+
+        it('refuses it under another name too', () => {
+            expect(codes('fn g(p) {\n  q = p\n  q(1)\n}\nplot(g(2))')).toEqual([
+                DIAGNOSTIC_CODES.notCallable,
+            ]);
+        });
+
+        it('lowers such a call to nothing, never to the built-in it is named like', () => {
+            const source = `${HEADER}fn g(abs) = abs(close)\nplot(g(2))`;
+            const program = parse(source);
+            const lowered = lower(program, check(program, source));
+            expect(lowered.instructions.map((instruction) => instruction.op)).not.toContain('call');
+        });
+
         it('refuses a call with the wrong number of arguments', () => {
             expect(codes('fn double(x) = x * 2\nplot(double(close, 3))')).toContain(
                 DIAGNOSTIC_CODES.wrongArgumentCount,

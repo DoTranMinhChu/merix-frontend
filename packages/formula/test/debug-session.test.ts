@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from '../src/parser.js';
 import { check } from '../src/checker.js';
+import { positionAt } from '../src/diagnostics.js';
 import { lower } from '../src/lower.js';
 import { createDebugSession, execute, type RunOptions } from '../src/runtime/interpreter.js';
 import { DEFAULT_LIMITS } from '../src/runtime/budget.js';
@@ -116,6 +117,30 @@ describe('stepping through a formula', () => {
 
         expect(names).toContain('x');
         expect(names).not.toContain('y');
+    });
+
+    it('steps through the body of a helper, then back to the line that called it', () => {
+        const { source, session: dbg } = session(
+            `fn band(src) {
+  mid = sma(src, 3)
+  mid + 1
+}
+
+total = band(close) * open + 3
+plot(total)`,
+        );
+
+        const steps: [number, readonly string[]][] = [];
+        for (let next = dbg.step(); next !== null; next = dbg.step()) {
+            steps.push([positionAt(source, next.span!.start).line, next.names]);
+        }
+        expect(steps).toEqual([
+            [7, []], // `close`, đọc trước khi vào hàm
+            [3, ['mid']],
+            [4, []],
+            [7, ['total']],
+            [8, []],
+        ]);
     });
 
     it('produces exactly the output a plain run produces, once drained', () => {

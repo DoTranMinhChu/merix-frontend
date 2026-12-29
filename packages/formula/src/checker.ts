@@ -86,6 +86,14 @@ export interface CheckResult {
     readonly declaration: IndicatorDeclaration | null;
 }
 
+/**
+ * Kiểu của một tham số: không biết, nhưng chắc chắn là giá trị nên không gọi được.
+ *
+ * So bằng định danh đối tượng, để `q = p` cũng mang theo; mọi nơi khác nó là
+ * `unknown` như thường. `UNKNOWN` thì vẫn gọi được, vì `f = m.line` có kiểu đó.
+ */
+const PARAMETER: Type = { kind: 'unknown' };
+
 /** Types arithmetic will accept. */
 function isNumeric(type: Type): boolean {
     return (
@@ -367,7 +375,7 @@ class Checker {
             // A parameter's type is whatever is passed. `unknown` broadcasts with
             // everything, which is what lets one helper take a series from one
             // caller and a number from the next.
-            this.#scopes.at(-1)!.set(parameter, UNKNOWN);
+            this.#scopes.at(-1)!.set(parameter, PARAMETER);
         }
 
         const last = statement.body.at(-1);
@@ -640,7 +648,7 @@ class Checker {
                     return UNKNOWN;
                 }
 
-                if (local.kind === 'unknown' || local.kind === 'module') {
+                if (local !== PARAMETER && (local.kind === 'unknown' || local.kind === 'module')) {
                     for (const argument of node.args) this.#expression(argument.value);
                     return UNKNOWN;
                 }

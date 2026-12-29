@@ -569,7 +569,10 @@ class Lowerer {
             }
         }
 
-        if (callee.kind !== 'identifier') return { kind: 'const', value: NA };
+        // Tên đã gắn với một giá trị thì không gọi được, dù trùng tên một hàm dựng sẵn.
+        if (callee.kind !== 'identifier' || this.#lookup(callee.name) !== undefined) {
+            return { kind: 'const', value: NA };
+        }
 
         const signature = FUNCTIONS.get(callee.name);
         if (signature === undefined) return { kind: 'const', value: NA };
@@ -654,12 +657,15 @@ class Lowerer {
         // Thay cả ngăn khung chứ không chồng lên: tham số của hàm gọi trùng tên với thứ
         // thân hàm này đọc thì không được che nó, đúng như bước kiểm kiểu đã hiểu.
         const caller = this.#frames;
+        const callSpan = this.#currentSpan;
         this.#frames = [...declared.scope, bindings];
         this.#inlineDepth += 1;
         try {
             let result: Value = { kind: 'const', value: NA };
             for (const statement of declared.body) {
                 if (statement.kind === 'expression') {
+                    // Hàm một biểu thức thì thuộc về dòng gọi nó: không có bước nào bên trong.
+                    if (declared.body.length > 1) this.#currentSpan = spanOf(statement);
                     result = this.#expression(statement.expression);
                     continue;
                 }
@@ -669,6 +675,7 @@ class Lowerer {
         } finally {
             this.#inlineDepth -= 1;
             this.#frames = caller;
+            this.#currentSpan = callSpan;
         }
     }
 

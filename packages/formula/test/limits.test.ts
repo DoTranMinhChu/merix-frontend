@@ -72,6 +72,12 @@ describe('inlined helpers', () => {
         const source = fanOut(8, 8, 'x + 1');
         const [item] = compile(`${source}\nfn after(x) = x\n`).diagnostics;
         expect(item!.start.offset).toBe(source.lastIndexOf('plot('));
+
+        // Chạm trần sau khi hàm đã trả về: vẫn là dòng gọi, không phải dòng trong hàm.
+        const later = `${HEADER}fn f(x) {\ny = x\ny + 1\n}\n${'-close\n'.repeat(MAX_REGISTERS - 20)}plot(f(close)${' + close'.repeat(50)})`;
+        expect(compile(later).diagnostics.map((found) => found.start.offset)).toEqual([
+            later.lastIndexOf('plot('),
+        ]);
     });
 
     it('takes exactly the cap and refuses one more', () => {
