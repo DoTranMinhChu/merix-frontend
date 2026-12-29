@@ -413,6 +413,11 @@ describe('mergeDrawings', () => {
     const d = (basis: string | null, ...drawings: object[]) =>
         JSON.stringify({ version: 1, symbol: 'FPT', priceBasis: basis, drawings });
     const none = vi.fn(() => Promise.reject(new Error('not needed')));
+    const kept = new Map<string, string>();
+    const storage = {
+        getItem: (k: string) => kept.get(k) ?? null,
+        setItem: (k: string, v: string) => void kept.set(k, v),
+    };
     const line = (id: string, price: number) => ({
         id,
         kind: 'trendline',
@@ -433,6 +438,7 @@ describe('mergeDrawings', () => {
             d('b', { id: 'x', n: 1 }),
             d('b', { id: 'x', n: 2 }, { id: 'y' }),
             none,
+            storage,
         );
         expect(JSON.parse(out).drawings).toEqual([{ id: 'x', n: 1 }, { id: 'y' }]);
     });
@@ -443,6 +449,7 @@ describe('mergeDrawings', () => {
             d('new', line('x', 10)),
             d('old', line('x', 99), line('y', 40)),
             fetch,
+            storage,
         );
         expect(fetch.mock.calls).toEqual([['FPT', 'old']]);
         expect(JSON.parse(out).priceBasis).toBe('new');
@@ -458,7 +465,12 @@ describe('mergeDrawings', () => {
             basis: 'new',
             items: since === 'old' ? [halved] : [],
         }));
-        const out = await mergeDrawings(d('old', line('x', 10)), d('new', line('y', 40)), fetch);
+        const out = await mergeDrawings(
+            d('old', line('x', 10)),
+            d('new', line('y', 40)),
+            fetch,
+            storage,
+        );
         expect(JSON.parse(out).priceBasis).toBe('new');
         expect(prices(out)).toEqual([
             ['x', 5],
@@ -466,15 +478,39 @@ describe('mergeDrawings', () => {
         ]);
     });
 
+    it('keeps the raw copy when rebasing drops an unreadable drawing', async () => {
+        const fetch = async () => ({ symbol: 'FPT', basis: 'new', items: [] });
+        const unknown = { id: 'z', kind: 'fromTheFuture' };
+        const behind = d('old', line('x', 10), unknown);
+        const device = d('new', line('y', 40));
+        kept.clear();
+        await mergeDrawings(behind, device, fetch, storage);
+        expect([...kept]).toEqual([['merix.drawingsBackup.FPT', behind]]);
+
+        const stale = d('old', line('y', 40), unknown);
+        kept.clear();
+        await mergeDrawings(d('new', line('x', 10)), stale, fetch, storage);
+        expect([...kept]).toEqual([['merix.drawingsBackup.FPT', stale]]);
+
+        // Không sao lưu được thì không trả bản gộp, để không gì bị ghi đè.
+        const full = {
+            getItem: () => null,
+            setItem: () => {
+                throw new Error('quota');
+            },
+        };
+        await expect(mergeDrawings(behind, device, fetch, full)).rejects.toThrow('quota');
+    });
+
     it('fails instead of dropping drawings when the factors cannot be read', async () => {
         await expect(
-            mergeDrawings(d('new', line('x', 1)), d('old', line('y', 1)), none),
+            mergeDrawings(d('new', line('x', 1)), d('old', line('y', 1)), none, storage),
         ).rejects.toThrow();
     });
 
     it('mergeDrawings with a corrupt device copy returns the server copy', async () => {
         const remote = d(null, { id: 'x' });
         for (const bad of ['{', 'null', '{"version":2,"drawings":[{"id":"y"}]}', null])
-            expect(await mergeDrawings(remote, bad, none)).toBe(remote);
+            expect(await mergeDrawings(remote, bad, none, storage)).toBe(remote);
     });
 });

@@ -4,6 +4,7 @@
  */
 import { readDrawings } from '@merix/chart';
 import type { fetchAdjustments as FetchAdjustments } from '../terminal/data/merixBars';
+import { keepBackup } from '../terminal/drawings/docs';
 import { rebaseDrawings, toSegments } from '../terminal/drawings/rebase';
 import type { WatchlistSort } from '../terminal/watchlist/sort';
 import {
@@ -131,15 +132,18 @@ const drawingId = (d: unknown): string | null => {
 /**
  * Bản máy chủ cộng các hình chỉ có trên máy. Hai bản khác `priceBasis` thì tính lại giá neo trước khi
  * gộp; không lấy được hệ số thì ném lỗi, để người gọi giữ nguyên bản trên máy và thử lại.
+ *
+ * Tính lại thì phần không đọc được bị bỏ: chuỗi gốc được giữ ở `storage` như `drawings/docs.ts` làm.
  */
 export async function mergeDrawings(
     remoteRaw: string,
     localRaw: string | null,
     fetchAdjustments: typeof FetchAdjustments,
+    storage: Pick<Storage, 'getItem' | 'setItem'>,
 ): Promise<string> {
     const remote = parseDrawings(remoteRaw);
     const local = parseDrawings(localRaw);
-    if (!remote || !local) return remoteRaw;
+    if (!remote || !local || localRaw === null) return remoteRaw;
     const ids = new Set(remote.drawings.map(drawingId));
     const extra = local.drawings.filter((d) => {
         const id = drawingId(d);
@@ -152,23 +156,27 @@ export async function mergeDrawings(
     let mine = extra;
     if ((local.priceBasis ?? null) !== basis) {
         // API chỉ tính lại từ một mốc tới mốc hiện hành.
-        const toCurrent = async (drawings: unknown[], since: string | null) => {
-            const result = await fetchAdjustments(remote.symbol, since);
-            const read = readDrawings(drawings).drawings;
-            return {
-                basis: result.basis,
-                drawings: rebaseDrawings(read, toSegments(result.items)),
-            };
+        const rebased = (
+            drawings: unknown[],
+            { items }: Awaited<ReturnType<typeof FetchAdjustments>>,
+            raw: string,
+        ) => {
+            const read = readDrawings(drawings);
+            // shortcut: mỗi mã chỉ giữ một bản sao, nên cả hai bên cùng có phần lạ thì chỉ giữ bản
+            // máy chủ; cần khoá sao lưu thứ hai nếu gặp ca này thật.
+            if (read.dropped > 0) keepBackup(storage, remote.symbol, raw);
+            return rebaseDrawings(read.drawings, toSegments(items));
         };
-        const device = await toCurrent(extra, local.priceBasis ?? null);
-        mine = device.drawings;
+        const device = await fetchAdjustments(remote.symbol, local.priceBasis ?? null);
         if (device.basis !== basis) {
-            // Bản máy chủ cũng cũ hơn mốc hiện hành: đưa cả hai về đó.
-            const server = await toCurrent(base, basis);
+            // Bản máy chủ cũng cũ hơn mốc hiện hành: đưa cả hai về đó. Làm trước bản trên máy để
+            // bản sao duy nhất dành cho bản máy chủ.
+            const server = await fetchAdjustments(remote.symbol, basis);
             if (server.basis !== device.basis) throw new Error('Price basis changed while merging');
-            base = server.drawings;
+            base = rebased(base, server, remoteRaw);
             basis = device.basis;
         }
+        mine = rebased(extra, device, localRaw);
     }
     return JSON.stringify({ ...remote, priceBasis: basis, drawings: [...base, ...mine] });
 }

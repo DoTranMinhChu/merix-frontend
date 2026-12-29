@@ -137,6 +137,19 @@ function parse(symbol: string, raw: string | null): Source {
     };
 }
 
+/**
+ * Giữ chuỗi gốc của một tài liệu có phần không đọc được, trước khi ghi đè khoá chính. Chỉ bản hỏng
+ * đầu tiên của mã được giữ. Ném lỗi khi không ghi được, để người gọi không ghi đè.
+ */
+export function keepBackup(
+    storage: Pick<Storage, 'getItem' | 'setItem'>,
+    symbol: string,
+    raw: string,
+): void {
+    const key = BACKUP_PREFIX + symbol;
+    if (storage.getItem(key) === null) storage.setItem(key, raw);
+}
+
 export function createDrawingDocs(deps: {
     storage: Storage | null;
     fetchAdjustments: typeof FetchAdjustments;
@@ -241,9 +254,7 @@ export function createDrawingDocs(deps: {
         if (!storage || entry.unread) return unsaved('drawing.notSaved');
         try {
             if (entry.backup !== null) {
-                const key = BACKUP_PREFIX + entry.symbol;
-                // Chỉ bản hỏng đầu tiên được giữ; sao lưu không được thì không ghi đè khoá chính.
-                if (storage.getItem(key) === null) storage.setItem(key, entry.backup);
+                keepBackup(storage, entry.symbol, entry.backup);
                 entry.backup = null;
             }
             storage.setItem(KEY_PREFIX + entry.symbol, json);
