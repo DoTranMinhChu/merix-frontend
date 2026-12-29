@@ -292,6 +292,9 @@ try {
     }
     assert.ok(en['/asset/VCB'].html.includes('href="/library"'), 'top bar lacks /library');
 
+    // CSP riêng của file script: worker chạy công thức chỉ theo header này.
+    const chunk = await fetch(base + terminalChunks['/chart/FPT'][0]);
+    assert.equal(chunk.headers.get('content-security-policy'), "default-src 'none'", 'script CSP');
     // Liên kết phải nằm trong khung báo mã lạ: thẻ "Biểu đồ" trên thanh trên cũng trỏ VNINDEX.
     // Trang 404 không tải gói terminal.
     for (const [path, href, page] of [

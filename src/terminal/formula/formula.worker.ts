@@ -6,8 +6,8 @@ import type { FromWorker, ToWorker } from './host';
  *
  * Công thức vốn không với tới được chúng: bộ thông dịch không có `eval` hay đối tượng của trình
  * duyệt. Đây là lớp thứ hai, cho ngày bộ thông dịch có lỗi. `import()` là cú pháp nên không bỏ được;
- * chỉ CSP chặn được nó, và CSP của trang không áp vào đây: worker nạp từ một file dùng CSP trong
- * header của chính file ấy, mà `/_astro/*` hiện không có header này.
+ * CSP mà `server.mjs` gửi kèm file này chặn nó (CSP của trang không áp vào worker). CSP đó cũng chặn
+ * `import` tĩnh, nên worker phải luôn được gói thành một file.
  */
 const OUTSIDE = [
     'fetch',
