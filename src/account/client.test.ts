@@ -41,6 +41,19 @@ describe('account client', () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 
+    it('every call gives up after 15 s, the snapshot after 30 s', async () => {
+        const fetch = respond(() => Response.json({}));
+        const timeout = vi.spyOn(AbortSignal, 'timeout');
+        await Promise.all(everyCall());
+        expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([
+            30_000, 15_000, 15_000, 15_000, 15_000, 15_000,
+        ]);
+        fetch.mock.calls.forEach(([, init], i) =>
+            expect(init.signal).toBe(timeout.mock.results[i]!.value),
+        );
+        timeout.mockRestore();
+    });
+
     it('putDoc sends the raw JSON string untouched', async () => {
         const fetch = respond(() => Response.json({ version: 4 }));
         const body = '{"s":"\\u2028","n":1e21}';

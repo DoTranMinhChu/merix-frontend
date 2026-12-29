@@ -66,6 +66,14 @@ describe('meta', () => {
         expect(bad({}, { a: { v: 1, digest: 'd', error: 'other' } })).toBeNull();
     });
 
+    it('browser values not copied yet count as unsent and are checked on read', () => {
+        const owed = { ...emptyMeta(1), unsaved: { 'merix.workspace': 'd' } };
+        expect(readMeta(JSON.stringify(owed))).toEqual(owed);
+        expect(dirtyCount(owed)).toBe(1);
+        for (const unsaved of [[], 'x', { a: 1 }])
+            expect(readMeta(JSON.stringify({ ...owed, unsaved }))).toBeNull();
+    });
+
     it('dirty count', () => {
         expect(dirtyCount(meta)).toBe(2);
         expect(hasDirty(meta)).toBe(true);

@@ -15,7 +15,7 @@ import {
     type NamedWatchlist,
     type WatchlistState,
 } from '../terminal/workspace/watchlists';
-import { emptyMeta, type DocEntry, type SyncMeta } from './meta';
+import { browserKeys, emptyMeta, own, parseJson, type DocEntry, type SyncMeta } from './meta';
 import {
     WATCHLISTS_STORAGE_KEY,
     docRefOf,
@@ -59,25 +59,66 @@ export interface PullPlan {
     pushLists: string[];
     deleteLists: string[];
     conflictLists: string[];
-    /** Bản trên máy sắp bị thay ở lần đầu, hay `merix.watchlists` hỏng sắp bị ghi đè. */
+    /** Giá trị có từ trước khi đăng nhập sắp bị thay, hay `merix.watchlists` hỏng sắp bị ghi đè. */
     backup: Record<string, string> | null;
     meta: SyncMeta; // meta sau khi áp kế hoạch (chưa tính body vừa tải)
 }
 
-const own = <T>(map: Record<string, T>, key: string): T | undefined =>
-    Object.hasOwn(map, key) ? map[key] : undefined;
-
 export const listDigest = (list: NamedWatchlist, position: number): string =>
     JSON.stringify([list.name, position, list.sort, list.symbols]);
+
+/**
+ * Vị trí của từng danh mục để thứ tự `lists` giữ được mà đổi ít danh mục nhất: vị trí trong `meta`
+ * được giữ khi còn theo thứ tự (vị trí, id) như `composeWatchlists` xếp, chỗ hở không sao. Danh mục
+ * mặc định luôn đứng đầu nên vị trí của nó không tính.
+ */
+export function listPositions(
+    lists: readonly NamedWatchlist[],
+    meta: Pick<SyncMeta, 'lists'>,
+): number[] {
+    const known = lists.map((l) => {
+        // Vị trí nằm sẵn trong `digest` (xem `listDigest`).
+        const seen = parseJson(own(meta.lists, l.id)?.digest ?? null) as [string, number] | null;
+        return typeof seen?.[1] === 'number' ? seen[1] : undefined;
+    });
+    /** `j` đứng ngay sau `i` trong các danh mục giữ chỗ: giữa chúng có đủ chỗ cho phần phải dời. */
+    const follows = (i: number, j: number) => {
+        const [from, to] = [i === 0 ? 0 : known[i]!, known[j]!];
+        const between = j - i - 1;
+        if (between > 0) return to - from > between;
+        return to > from || (to === from && (i === 0 || lists[i]!.id < lists[j]!.id));
+    };
+    // Dãy giữ chỗ dài nhất, neo ở danh mục mặc định.
+    const best = lists.map(() => ({ length: 0, prev: 0 }));
+    let last = 0;
+    for (let j = 1; j < lists.length; j += 1) {
+        if (known[j] === undefined) continue;
+        for (let i = 0; i < j; i += 1)
+            if ((i === 0 || best[i]!.length > 0) && follows(i, j)) {
+                if (best[i]!.length + 1 > best[j]!.length)
+                    best[j] = { length: best[i]!.length + 1, prev: i };
+            }
+        if (best[j]!.length > best[last]!.length) last = j;
+    }
+    const kept = new Set<number>();
+    for (; last > 0; last = best[last]!.prev) kept.add(last);
+    const out: number[] = [];
+    lists.forEach((_list, i) => {
+        if (i === 0) out.push(known[0] ?? 0);
+        else out.push(kept.has(i) ? known[i]! : (i === 1 ? 0 : out[i - 1]!) + 1);
+    });
+    return out;
+}
 
 export const accountHasLists = (server: readonly ServerList[]): boolean =>
     server.some((l) => l.id !== DEFAULT_LIST_ID || l.symbols.length > 0);
 
 export function diffLists(state: WatchlistState, meta: SyncMeta): { put: string[]; del: string[] } {
+    const positions = listPositions(state.lists, meta);
     const put = state.lists
         .filter((list, i) => {
             const entry = own(meta.lists, list.id);
-            return !entry || entry.deleted || entry.digest !== listDigest(list, i);
+            return !entry || entry.deleted || entry.digest !== listDigest(list, positions[i]!);
         })
         .map((l) => l.id);
     const ids = new Set(state.lists.map((l) => l.id));
@@ -123,6 +164,8 @@ function parseDrawings(raw: string | null): DrawingsBody | null {
         return null;
     }
 }
+
+export const isDrawingsDoc = (raw: string | null): boolean => parseDrawings(raw) !== null;
 
 const drawingId = (d: unknown): string | null => {
     const id = (d as { id?: unknown } | null)?.id;
@@ -181,7 +224,10 @@ export async function mergeDrawings(
     return JSON.stringify({ ...remote, priceBasis: basis, drawings: [...base, ...mine] });
 }
 
-function planDocs(local: LocalView, plan: PullPlan, snap: SyncSnapshot, first: boolean) {
+/** `fresh`: khoá phải theo luật của lần đăng nhập đầu (giá trị trên máy có trước tài khoản). */
+type Fresh = (key: string) => boolean;
+
+function planDocs(local: LocalView, plan: PullPlan, snap: SyncSnapshot, fresh: Fresh) {
     const before = plan.meta.docs;
     const after: Record<string, DocEntry> = {};
     const refs = new Map<string, DocRef>();
@@ -210,13 +256,16 @@ function planDocs(local: LocalView, plan: PullPlan, snap: SyncSnapshot, first: b
     for (const [id, ref] of refs) {
         const storageKey = storageKeyOf(ref);
         const value = local.get(storageKey);
-        const entry = own(before, id);
+        let entry = own(before, id);
+        // Mỗi lượt kéo xét lại từ đầu bản đang bị giữ.
+        if (entry?.error === 'held') entry = { ...entry, error: undefined };
         const version = server.get(id);
         const drawings = ref.kind === 'drawings';
         // Quá cỡ thì giữ cờ và không đẩy, tới khi giá trị trên máy đổi (bộ điều phối xoá cờ).
         const pushNew = () => {
-            after[id] = { v: 0, dirty: true, ...(entry?.error && { error: entry.error }) };
-            if (!entry?.error) plan.pushDocs.push(ref);
+            const error = entry?.error;
+            after[id] = { v: 0, dirty: true, ...(error && { error }) };
+            if (!error) plan.pushDocs.push(ref);
         };
 
         if (version === undefined) {
@@ -228,7 +277,7 @@ function planDocs(local: LocalView, plan: PullPlan, snap: SyncSnapshot, first: b
                 if (entry.dirty) plan.conflictDocs.push(ref);
                 plan.removeKeys.push(storageKey);
             } else if (value !== null) pushNew();
-        } else if (first) {
+        } else if (fresh(storageKey)) {
             if (value !== null) (plan.backup ??= {})[storageKey] = value;
             // `refetch`: nếu lần tải này hỏng, lượt kéo sau vẫn lấy bản máy chủ.
             after[id] = { v: 0, refetch: true };
@@ -249,16 +298,18 @@ function planDocs(local: LocalView, plan: PullPlan, snap: SyncSnapshot, first: b
     plan.meta.docs = after;
 }
 
-function planLists(local: LocalView, plan: PullPlan, snap: SyncSnapshot, first: boolean) {
+function planLists(local: LocalView, plan: PullPlan, snap: SyncSnapshot, fresh: Fresh) {
+    const first = fresh(WATCHLISTS_STORAGE_KEY) || fresh(LEGACY_WATCHLIST_KEY);
     const raw = local.get(WATCHLISTS_STORAGE_KEY);
     const legacy = local.get(LEGACY_WATCHLIST_KEY);
     const { state, source } = readWatchlists(raw, legacy);
+    const before = plan.meta.lists;
+    const at = listPositions(state.lists, plan.meta);
     // Chưa lưu gì (hay hỏng) thì máy không có danh mục nào, không phải có một danh mục rỗng.
     const mine = new Map(
-        source === 'default' ? [] : state.lists.map((l, i) => [l.id, { ...l, position: i }]),
+        source === 'default' ? [] : state.lists.map((l, i) => [l.id, { ...l, position: at[i]! }]),
     );
     const theirs = new Map(snap.watchlists.map((l) => [l.id, l]));
-    const before = plan.meta.lists;
     const takeAll = first && accountHasLists(snap.watchlists);
     const backUp = (key: string, value: string | null) => {
         if (value !== null) (plan.backup ??= {})[key] = value;
@@ -324,8 +375,9 @@ function planLists(local: LocalView, plan: PullPlan, snap: SyncSnapshot, first: 
     // Danh mục bị cắt không được có mục trong `meta`, kẻo `diffLists` coi là đã xoá.
     const shown = new Set(next.lists.map((l) => l.id));
     for (const l of kept) if (!shown.has(l.id)) delete after[l.id];
+    const placed = new Map(kept.map((l) => [l.id, l.position]));
     next.lists.forEach((list, i) => {
-        const digest = listDigest(list, i);
+        const digest = listDigest(list, placed.get(list.id) ?? i);
         if (push.has(list.id)) {
             after[list.id] = { ...after[list.id]!, digest };
             delete after[list.id]!.deleted;
@@ -363,9 +415,14 @@ export function planPull(
         backup: null,
         meta: first ? emptyMeta(userId) : { ...meta },
     };
-    // Dữ liệu của tài khoản khác sẽ bị xoá: coi như máy trống.
-    const view: LocalView = wipeFirst ? { get: () => null, keys: () => [] } : local;
-    planDocs(view, plan, snap, first);
-    planLists(view, plan, snap, first);
+    // Dữ liệu của tài khoản khác sẽ bị xoá: coi như máy chỉ còn phần của trình duyệt.
+    const left = new Set(wipeFirst ? browserKeys(local.get, meta) : []);
+    const view: LocalView = wipeFirst
+        ? { get: (key) => (left.has(key) ? local.get(key) : null), keys: () => [...left] }
+        : local;
+    const fresh = (key: string) => first || own(meta.unsaved, key) !== undefined;
+    delete plan.meta.unsaved;
+    planDocs(view, plan, snap, fresh);
+    planLists(view, plan, snap, fresh);
     return plan;
 }

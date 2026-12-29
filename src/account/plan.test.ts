@@ -8,6 +8,7 @@ import {
     composeWatchlists,
     diffLists,
     listDigest,
+    listPositions,
     mergeDrawings,
     planPull,
     type LocalView,
@@ -406,6 +407,48 @@ describe('diffLists', () => {
             },
         );
         expect(diffLists(state, m)).toEqual({ put: ['a', 'new'], del: ['gone'] });
+    });
+
+    it('removing a list, or a pull that leaves gaps, changes no other list', () => {
+        const [def, a, b] = [llist('default'), llist('a'), llist('b')];
+        const m = meta({}, { default: synced(def, 0), a: synced(a, 1), b: synced(b, 2) });
+        const without = readWatchlists(stored([def, b]), null).state;
+        expect(diffLists(without, m)).toEqual({ put: [], del: ['a'] });
+
+        const remote = [slist('default', 0), slist('b', 4), slist('c', 4), slist('d', 9)];
+        const p = planPull(view(), meta(), snap([], remote), 7);
+        expect(p.meta.lists.d).toEqual(synced(llist('d'), 9));
+        expect(diffLists(p.watchlists!, p.meta)).toEqual({ put: [], del: [] });
+    });
+});
+
+describe('listPositions', () => {
+    /** Vị trí mới của các danh mục theo thứ tự `order`, khi `meta` nhớ các vị trí `known`. */
+    const positions = (order: string[], known: Record<string, number>) => {
+        const state = readWatchlists(stored(order.map((id) => llist(id))), null).state;
+        const lists = Object.fromEntries(
+            Object.entries(known).map(([id, p]) => [id, synced(llist(id), p)]),
+        );
+        return listPositions(state.lists, meta({}, lists));
+    };
+    const known = { default: 0, a: 1, b: 2, c: 3 };
+
+    it.each([
+        ['unchanged', ['default', 'a', 'b', 'c'], known, [0, 1, 2, 3]],
+        ['never synced', ['default', 'a', 'b'], {}, [0, 1, 2]],
+        ['one removed', ['default', 'b', 'c'], known, [0, 2, 3]],
+        ['added at the end', ['default', 'b', 'c', 'n'], known, [0, 2, 3, 4]],
+        ['added into a gap', ['default', 'n', 'b', 'c'], known, [0, 1, 2, 3]],
+        ['added without a gap', ['default', 'a', 'n', 'b'], known, [0, 1, 2, 3]],
+        ['first moved to the end', ['default', 'b', 'c', 'a'], known, [0, 2, 3, 4]],
+        // Không còn chỗ trước `a`: giữ `c`, đánh số lại hai danh mục sau nó.
+        ['last moved to the front', ['default', 'c', 'a', 'b'], known, [0, 3, 4, 5]],
+        // Hai máy cùng thêm: máy chủ có hai danh mục cùng vị trí, xếp theo id.
+        ['a tie in id order', ['default', 'a', 'b'], { default: 0, a: 1, b: 1 }, [0, 1, 1]],
+        ['a tie turned round', ['default', 'b', 'a'], { default: 0, a: 1, b: 1 }, [0, 1, 2]],
+        ['position 0 beside default', ['default', 'a'], { default: 0, a: 0 }, [0, 0]],
+    ])('%s', (_name, order, before, after) => {
+        expect(positions(order, before)).toEqual(after);
     });
 });
 

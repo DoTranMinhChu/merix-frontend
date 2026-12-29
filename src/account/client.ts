@@ -11,12 +11,16 @@ export type Result<T> =
 export const ACCOUNT_MISMATCH = 'ACCOUNT_MISMATCH';
 
 const NETWORK = { ok: false, status: 0, code: 'NETWORK' } as const;
+/** Đồng bộ gọi mạng khi đang giữ khoá chung của mọi tab: request treo không được giữ nó mãi. */
+const TIMEOUT_MS = 15_000;
+const SNAPSHOT_TIMEOUT_MS = 30_000;
 
 async function call<T>(
     method: 'GET' | 'PUT' | 'DELETE',
     path: string,
     body?: string,
     keepalive?: boolean,
+    timeoutMs = TIMEOUT_MS,
 ): Promise<Result<T>> {
     // Cookie là chung của mọi tab, còn trang thuộc về một tài khoản: nói rõ để proxy từ chối khi
     // người khác đã đăng nhập ở tab khác.
@@ -32,6 +36,7 @@ async function call<T>(
             },
             ...(body !== undefined && { body }),
             keepalive,
+            signal: AbortSignal.timeout(timeoutMs),
         });
         if (res.status === 204)
             return method === 'DELETE' ? { ok: true, data: null as T } : NETWORK;
@@ -54,7 +59,8 @@ async function call<T>(
 const docPath = (ref: DocRef) => `documents/${ref.kind}/${encodeURIComponent(ref.key)}`;
 const listPath = (id: string) => `watchlists/${encodeURIComponent(id)}`;
 
-export const fetchSnapshot = () => call<SyncSnapshot>('GET', 'sync');
+export const fetchSnapshot = () =>
+    call<SyncSnapshot>('GET', 'sync', undefined, undefined, SNAPSHOT_TIMEOUT_MS);
 
 export const getDoc = (ref: DocRef) =>
     call<{ body: unknown; version: number }>('GET', docPath(ref));
