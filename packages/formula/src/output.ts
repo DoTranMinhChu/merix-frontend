@@ -230,22 +230,66 @@ export function asShapeSize(value: string | null): ShapeSize {
 }
 
 /**
- * A stable id for a plot, from its title.
+ * Stable ids for a run's plots, from their titles.
  *
  * Used by a client to keep a plot's colour override attached to the right plot
  * across a re-run. Two plots with the same title get `-2`, `-3` and so on, so
  * the id stays unique without the author having to think about it.
+ *
+ * Thời gian tỉ lệ với số đường, dù chúng trùng tên hay tên rất dài: ngân sách không đo việc
+ * này. Id được nhớ theo phần gốc và phần số chứ không cả chuỗi, vì V8 băm chuỗi trên 16 kB
+ * chỉ theo độ dài, nên một `Set` chứa nghìn id dài như thế thành một danh sách.
  */
-export function plotIdFrom(title: string, taken: ReadonlySet<string>): string {
-    const base =
-        title
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-+|-+$/g, '') || 'plot';
+export class PlotIds {
+    readonly #groups = new Map<string, IdGroup>();
+    readonly #titles = new Map<string, () => string>();
 
-    if (!taken.has(base)) return base;
+    from(title: string): string {
+        let next = this.#titles.get(title);
+        if (next === undefined) {
+            next = this.#idsOf(title);
+            this.#titles.set(title, next);
+        }
+        return next();
+    }
 
-    let suffix = 2;
-    while (taken.has(`${base}-${suffix}`)) suffix += 1;
-    return `${base}-${suffix}`;
+    #group(stem: string): IdGroup {
+        let group = this.#groups.get(stem);
+        if (group === undefined) {
+            group = { numbers: new Set(), next: 2 };
+            this.#groups.set(stem, group);
+        }
+        return group;
+    }
+
+    #idsOf(title: string): () => string {
+        const base =
+            title
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-+|-+$/g, '') || 'plot';
+        // `a-2` có thể là tên tác giả đặt, hay là số 2 của `a`: hai cách phải gặp nhau ở một chỗ.
+        const dash = base.lastIndexOf('-');
+        const number =
+            /^[0-9]+$/.test(base.slice(dash + 1)) && dash > 0 ? base.slice(dash + 1) : '';
+        const home = this.#group(number === '' ? base : base.slice(0, dash));
+        const own = this.#group(base);
+
+        return () => {
+            if (!home.numbers.has(number)) {
+                home.numbers.add(number);
+                return base;
+            }
+            while (own.numbers.has(String(own.next))) own.next += 1;
+            own.numbers.add(String(own.next));
+            return `${base}-${own.next}`;
+        };
+    }
+}
+
+/** Các id chung một gốc: phần số của mỗi id đã phát, `''` là chính gốc đó. */
+interface IdGroup {
+    readonly numbers: Set<string>;
+    /** Mọi số từ 2 tới trước số này đều đã phát. */
+    next: number;
 }

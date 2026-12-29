@@ -12,12 +12,12 @@ import { DIAGNOSTIC_CODES, diagnostic, type Diagnostic } from '../diagnostics.js
 import { controlBounds, type InputDeclaration } from '../types.js';
 import {
     MAIN_PANE,
+    PlotIds,
     asLineStyle,
     asPlotKind,
     asShapeLocation,
     asShapeSize,
     asShapeStyle,
-    plotIdFrom,
     type FillOutput,
     type FormulaOutput,
     type LevelOutput,
@@ -257,12 +257,12 @@ class Interpreter {
     readonly #fills: FillOutput[] = [];
     readonly #shapes: ShapeOutput[] = [];
     readonly #columns: ColumnOutput[] = [];
-    readonly #columnIds = new Set<string>();
+    readonly #columnIds = new PlotIds();
     #filter: boolean[] | null = null;
     #buy: boolean[] | null = null;
     #sell: boolean[] | null = null;
     /** Plot ids handed out so far, so a repeated title still gets a unique one. */
-    readonly #plotIds = new Set<string>();
+    readonly #plotIds = new PlotIds();
 
     readonly #options: RunOptions;
     readonly #depth: number;
@@ -601,8 +601,7 @@ class Interpreter {
                 this.#budget.emit(values.length);
 
                 const title = this.#titleOr(at(1), 'plot');
-                const plotId = plotIdFrom(title, this.#plotIds);
-                this.#plotIds.add(plotId);
+                const plotId = this.#plotIds.from(title);
 
                 this.#plots.push({
                     plotId,
@@ -659,8 +658,7 @@ class Interpreter {
                 const values = this.#asSeries(at(1));
                 this.#budget.emit(values.length);
 
-                const columnId = plotIdFrom(name, this.#columnIds);
-                this.#columnIds.add(columnId);
+                const columnId = this.#columnIds.from(name);
 
                 this.#columns.push({
                     columnId,

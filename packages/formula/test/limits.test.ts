@@ -179,6 +179,75 @@ describe('a flood of mistakes', () => {
     });
 });
 
+describe('ids of plots and columns', () => {
+    const ids = (source: string) => {
+        const { plots, columns } = run(compile(`indicator("T")\n${source}`).program!, {
+            bars: { close: [1] },
+        });
+        return { plots: plots.map((plot) => plot.plotId), columns: columns.map((c) => c.columnId) };
+    };
+
+    it.each([
+        ['a short title', 8_000, 'a'],
+        ['a title as long as the source allows', 3_000, 'a '.repeat(15_000)],
+    ])('thousands of plots may share %s', (_name, count, title) => {
+        const source = `indicator("T")\nx = "${title}"\n${'plot(1,x)\n'.repeat(count)}`;
+        const program = compile(source).program!;
+        const started = performance.now();
+        const { plots } = run(program, { bars: { close: [1] } });
+        // Tính lại từ đầu cho từng đường thì mất nhiều giây; bây giờ là vài trăm mili giây.
+        expect(performance.now() - started).toBeLessThan(2_000);
+        expect(plots).toHaveLength(count);
+        expect(plots.at(-1)!.plotId.endsWith(`a-${count}`)).toBe(true);
+    });
+
+    it('are the first free number after the title, whatever other titles look like', () => {
+        const titles = [
+            'a',
+            'A!',
+            'a 2',
+            'a-2',
+            'a-3',
+            'a',
+            'a-2-2',
+            'a-2',
+            'a-9',
+            '',
+            'plot',
+            '★',
+        ];
+        // Cách chậm mà ai cũng đọc ra được: thử lần lượt từ `-2`.
+        const naive = (all: readonly string[]) => {
+            const taken = new Set<string>();
+            for (const title of all) {
+                const base = title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                const name = base.replace(/^-+|-+$/g, '') || 'plot';
+                let id = name;
+                for (let n = 2; taken.has(id); n += 1) id = `${name}-${n}`;
+                taken.add(id);
+            }
+            return [...taken];
+        };
+
+        let state = 1;
+        for (let round = 0; round < 50; round += 1) {
+            const all = Array.from({ length: 60 }, () => {
+                state = (state * 48_271) % 2_147_483_647;
+                return titles[state % titles.length]!;
+            });
+            // Tên trống thì công cụ tự đặt "plot N", nên ở đây thay bằng tên chỉ có ký hiệu.
+            const named = all.map((title) => title || '!');
+            const expected = naive(named);
+            expect(ids(named.map((title) => `plot(1, "${title}")`).join('\n')).plots).toEqual(
+                expected,
+            );
+            expect(ids(named.map((title) => `column("${title}", 1)`).join('\n')).columns).toEqual(
+                expected,
+            );
+        }
+    });
+});
+
 describe('a normal formula', () => {
     it('stays far below the cap', () => {
         const samples = [
