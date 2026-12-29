@@ -5,6 +5,7 @@
  *
  * Ưa thích và gần đây là thói quen của máy này, không thuộc bố cục: nằm ngoài `merix.workspace`.
  */
+import { announceWrite } from '../../account/announce';
 import { isBuiltinId, type BuiltinId } from './registry';
 
 export const FAVOURITE_INDICATORS_KEY = 'merix.indicatorFavourites';
@@ -34,6 +35,7 @@ function writeIds(storage: Storage | null, key: string, ids: BuiltinId[]): Built
     try {
         if (storage === null) throw new Error('no storage');
         storage.setItem(key, JSON.stringify({ version: 1, ids }));
+        announceWrite(key);
         unsaved.get(owner)?.delete(key);
     } catch {
         // Tiện ích, không phải hồ sơ: lưu không được thì vẫn nhớ trong phiên này.

@@ -70,5 +70,9 @@ describe('asset page imports', () => {
                 /src\/terminal\/(state|components|drawings|shortcuts|replay)\//.test(f),
             ),
         ).toEqual([]);
+        // Phần đồng bộ luôn nạp bằng `import()`.
+        expect(
+            files.filter((f) => /src\/account\/(sync|plan|units|meta|client|page)\.ts$/.test(f)),
+        ).toEqual([]);
     });
 });

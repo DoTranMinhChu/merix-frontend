@@ -3,6 +3,7 @@
  * `Chord.key` là ký tự gõ ra (theo bố cục bàn phím), tổ hợp đặt sau thắng tổ hợp đặt trước, thêm lưu/đọc
  * `merix.shortcuts` và `conflictsOf`.
  */
+import { announceWrite } from '../../account/announce';
 import { SHORTCUTS, shortcutLabel, type Shortcut, type ShortcutId } from './registry';
 
 export const SHORTCUTS_KEY = 'merix.shortcuts';
@@ -186,6 +187,7 @@ export function saveShortcutOverrides(o: ShortcutOverrides, storage: Storage | n
     try {
         if (!storage) return false;
         storage.setItem(SHORTCUTS_KEY, JSON.stringify({ version: 1, overrides: o }));
+        announceWrite(SHORTCUTS_KEY);
         return true;
     } catch {
         return false;

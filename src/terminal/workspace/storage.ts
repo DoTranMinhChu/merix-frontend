@@ -10,6 +10,7 @@
 // cửa sổ, nên không đọc theo tab khác; đồng bộ theo tài khoản là việc của dự án 2.
 import { PRICE_SCALE_MODES, type PriceScaleMode } from '@merix/chart';
 import { parseChartTimeframe, type ChartTimeframe } from '@merix/market';
+import { announceWrite } from '../../account/announce';
 import { DEFAULT_ASSET_CHART_STATE, RANGES, SERIES_TYPES } from '../assetChart';
 import { HEX_COLOUR, readIndicators, type IndicatorInstance } from '../indicators/instance';
 import { QUICK_INDICATORS, quickInstance, type QuickId } from '../indicators/quick';
@@ -442,6 +443,7 @@ export function writeWorkspace(ws: TerminalWorkspace, storage: Storage | null): 
     if (storage === null) return false;
     try {
         storage.setItem(WORKSPACE_KEY, JSON.stringify(ws));
+        announceWrite(WORKSPACE_KEY);
         return true;
     } catch {
         return false;

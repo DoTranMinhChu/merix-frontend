@@ -2,6 +2,7 @@
 // broker_intelligence `workspace/storage.ts` (`750b1eb`) nhưng tách thành khoá riêng.
 // Đọc chịu mọi dữ liệu hỏng; chỉ ghi khi người dùng đổi, hoặc khi chuyển khoá cũ mà khoá mới
 // hoàn toàn vắng mặt. Khoá mới hỏng thì không bao giờ bị ghi đè hay làm mất khoá cũ.
+import { announceWrite } from '../../account/announce';
 import { uuid } from '../ids';
 import type { WatchlistSort } from '../watchlist/sort';
 
@@ -176,6 +177,7 @@ export function loadWatchlists(storage: Storage | null): WatchlistState {
             // Khoá cũ chỉ bị xoá khi khoá mới đã nằm đó (không mất dữ liệu nếu ghi lỗi).
             if (source === 'legacy' && !saveWatchlists(state, storage)) return state;
             storage.removeItem(LEGACY_WATCHLIST_KEY);
+            announceWrite(LEGACY_WATCHLIST_KEY);
         } catch {
             /* storage lỗi: giữ nguyên */
         }
@@ -187,6 +189,7 @@ export function saveWatchlists(state: WatchlistState, storage: Storage | null): 
     try {
         if (!storage) return false;
         storage.setItem(WATCHLISTS_KEY, JSON.stringify(state));
+        announceWrite(WATCHLISTS_KEY);
         return true;
     } catch {
         return false;

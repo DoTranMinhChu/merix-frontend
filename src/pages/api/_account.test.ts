@@ -1,0 +1,169 @@
+/**
+ * Proxy `/api/account`. Tên file bắt đầu bằng `_` để Astro không biến nó thành một route.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
+import { ALL } from './account/[...path]';
+
+let calls: { url: string; init: RequestInit }[];
+let reply: () => Response;
+
+beforeEach(() => {
+    calls = [];
+    reply = () => Response.json({ version: 4, updatedAt: '2026-12-29T00:00:00Z' });
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string, init: RequestInit) => {
+            calls.push({ url, init });
+            return reply();
+        }),
+    );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+interface Call {
+    method?: string;
+    body?: string;
+    origin?: string;
+    type?: string;
+    token?: string | null;
+}
+
+function call(path: string, options: Call = {}): Promise<Response> {
+    const {
+        method = 'GET',
+        body,
+        origin = 'http://localhost',
+        type = 'application/json',
+        token = 'jwt',
+    } = options;
+    const url = new URL(`http://localhost/api/account/${path}`);
+    const headers: Record<string, string> = { origin };
+    if (method !== 'GET') headers['content-type'] = type;
+    return ALL({
+        url,
+        request: new Request(url, { method, headers, body }),
+        cookies: {
+            get: (name: string) =>
+                name === 'merix_at' && token !== null ? { value: token } : undefined,
+        },
+        clientAddress: '203.0.113.7',
+    } as unknown as Parameters<typeof ALL>[0]) as Promise<Response>;
+}
+
+const BODY = '{"body":{"n":1e21,"s":"\\u2028"},"version":3}';
+const put = (path: string, options: Call = {}) =>
+    call(path, { method: 'PUT', body: BODY, ...options });
+
+describe('/api/account', () => {
+    it('forwards an allowed document write with the session token', async () => {
+        const res = await put('documents/drawings/FPT');
+        expect(res.status).toBe(200);
+        expect(res.headers.get('Cache-Control')).toBe('no-store');
+        expect(await res.json()).toEqual({ version: 4, updatedAt: '2026-12-29T00:00:00Z' });
+        expect(calls[0]!.url).toBe('http://backend.test/api/v1/me/documents/drawings/FPT');
+        expect(calls[0]!.init.method).toBe('PUT');
+        expect(calls[0]!.init.body).toBe(BODY);
+        expect(calls[0]!.init.headers).toMatchObject({
+            Authorization: 'Bearer jwt',
+            'X-Forwarded-For': '203.0.113.7',
+        });
+    });
+
+    it('forwards sync, document reads and watchlist writes', async () => {
+        await call('sync');
+        await call('documents/workspace/default');
+        await put('watchlists/w-1');
+        expect(calls.map((c) => `${c.init.method} ${c.url}`)).toEqual([
+            'GET http://backend.test/api/v1/me/sync',
+            'GET http://backend.test/api/v1/me/documents/workspace/default',
+            'PUT http://backend.test/api/v1/me/watchlists/w-1',
+        ]);
+    });
+
+    it('passes a 204 delete and a backend error through', async () => {
+        reply = () => new Response(null, { status: 204 });
+        const gone = await call('watchlists/w-1?version=2', { method: 'DELETE' });
+        expect(gone.status).toBe(204);
+        expect(gone.headers.get('Cache-Control')).toBe('no-store');
+        expect(calls[0]!.url).toBe('http://backend.test/api/v1/me/watchlists/w-1?version=2');
+
+        reply = () => Response.json({ code: 'VERSION_CONFLICT', message: 'x' }, { status: 409 });
+        const conflict = await put('documents/workspace/default');
+        expect(conflict.status).toBe(409);
+        expect(await conflict.json()).toEqual({ code: 'VERSION_CONFLICT', message: 'x' });
+    });
+
+    it('answers 503 when the backend cannot be reached', async () => {
+        reply = () => {
+            throw new Error('down');
+        };
+        const res = await call('sync');
+        expect(res.status).toBe(503);
+        expect(await res.json()).toMatchObject({ code: 'BACKEND_UNREACHABLE' });
+    });
+
+    it.each([
+        'documents/evil/x',
+        'documents/workspace/.x',
+        'documents/workspace/..%2F..',
+        'documents/workspace/%E0%A4%A',
+        'documents/workspace',
+        'watchlists/a.b',
+        'sync/extra',
+        'dev/outbox',
+        '%2E%2E/dev/outbox',
+    ])('rejects unknown kinds, dot keys and encoded slashes: %s', async (path) => {
+        const res = await call(path);
+        expect(res.status).toBe(400);
+        expect(await res.json()).toEqual({ code: 'BAD_REQUEST' });
+        expect(calls).toEqual([]);
+    });
+
+    it('rejects a cross-origin write', async () => {
+        const res = await put('documents/workspace/default', { origin: 'https://evil.test' });
+        expect(res.status).toBe(403);
+        expect(calls).toEqual([]);
+    });
+
+    it('rejects a non-JSON write', async () => {
+        const res = await put('documents/workspace/default', { type: 'text/plain' });
+        expect(res.status).toBe(415);
+        expect(calls).toEqual([]);
+    });
+
+    it('rejects a body over 1.1 MB', async () => {
+        // 'đ' dài 2 byte: ngưỡng đếm byte UTF-8, không đếm ký tự.
+        const res = await put('documents/workspace/default', { body: 'đ'.repeat(550_001) });
+        expect(res.status).toBe(413);
+        expect(await res.json()).toEqual({ code: 'DOCUMENT_TOO_LARGE' });
+        expect(calls).toEqual([]);
+    });
+
+    it.each(['', '?version=', '?version=-1', '?version=1.5', '?version=x'])(
+        'DELETE needs an integer version: "%s"',
+        async (query) => {
+            const res = await call(`documents/workspace/default${query}`, { method: 'DELETE' });
+            expect(res.status).toBe(400);
+            expect(calls).toEqual([]);
+        },
+    );
+
+    it('answers 401 without a session', async () => {
+        const res = await call('sync', { token: null });
+        expect(res.status).toBe(401);
+        expect(await res.json()).toEqual({ code: 'UNAUTHORIZED' });
+        expect(calls).toEqual([]);
+    });
+
+    it.each([
+        ['POST', 'documents/workspace/default'],
+        ['PUT', 'sync'],
+        ['GET', 'watchlists/w-1'],
+    ])('%s is not allowed on %s', async (method, path) => {
+        const res = await call(path, { method });
+        expect(res.status).toBe(405);
+        expect(calls).toEqual([]);
+    });
+});

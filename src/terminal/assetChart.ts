@@ -9,6 +9,7 @@ import type { AssetLevel } from '@core/api/types';
 import type { BoardQuote } from '@core/api/board';
 import { useTranslations, type Locale, type Translate } from '@core/i18n';
 import { formatBoardDate } from '@core/i18n/format';
+import { announceWrite } from '../account/announce';
 import { mountChartCell, type CellStatus } from './chartCell';
 import { QUICK_INDICATORS, quickInstance, type QuickId } from './indicators/quick';
 
@@ -127,6 +128,7 @@ export function mountAssetChart(
             state = { ...state, ...patch };
             try {
                 localStorage.setItem(ASSET_CHART_KEY, JSON.stringify(state));
+                announceWrite(ASSET_CHART_KEY);
             } catch {}
             const { quick, ...rest } = patch;
             return cell.setState(quick ? { ...rest, indicators: indicatorsOf(quick) } : rest);

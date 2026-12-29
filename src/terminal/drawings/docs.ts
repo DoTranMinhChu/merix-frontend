@@ -6,6 +6,7 @@
  * Không import Solid hay `chartCell.ts`: task 6 nối file này vào ô.
  */
 import { readDrawings, type Drawing } from '@merix/chart';
+import { announceWrite } from '../../account/announce';
 import type { fetchAdjustments as FetchAdjustments } from '../data/merixBars';
 import { rebaseDrawings, toSegments } from './rebase';
 
@@ -258,6 +259,7 @@ export function createDrawingDocs(deps: {
                 entry.backup = null;
             }
             storage.setItem(KEY_PREFIX + entry.symbol, json);
+            announceWrite(KEY_PREFIX + entry.symbol);
             entry.unsaved = null;
             entry.raw = json;
         } catch {

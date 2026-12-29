@@ -9,6 +9,7 @@
  * Kept in the browser beside the drawing templates, since it is a habit of
  * this reader's hands rather than part of a layout.
  */
+import { announceWrite } from '../../account/announce';
 import { DRAWING_KINDS, type DrawingKind } from '@merix/chart';
 
 export const FAVOURITES_KEY = 'merix.drawingFavourites';
@@ -42,6 +43,7 @@ export function toggleFavourite(
         : [...favourites, kind];
     try {
         storage?.setItem(FAVOURITES_KEY, JSON.stringify({ version: 1, kinds: next }));
+        if (storage) announceWrite(FAVOURITES_KEY);
     } catch {
         // A convenience, not the record: the star still shows for this session.
     }

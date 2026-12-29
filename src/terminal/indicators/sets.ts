@@ -7,6 +7,7 @@
  * A set carries no symbol and no timeframe: it is a study, not a chart, so it can be applied to any
  * instrument.
  */
+import { announceWrite } from '../../account/announce';
 import { uuid } from '../ids';
 import { fitList, newInstance, readIndicators, type IndicatorInstance } from './instance';
 
@@ -74,6 +75,7 @@ function write(sets: readonly IndicatorSet[], storage: Storage | null): boolean 
     try {
         if (storage === null) return false;
         storage.setItem(SETS_KEY, JSON.stringify({ version: 1, sets }));
+        announceWrite(SETS_KEY);
         return true;
     } catch {
         return false;

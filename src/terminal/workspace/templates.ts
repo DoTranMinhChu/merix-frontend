@@ -3,6 +3,7 @@
  * thang giá, chỉ báo; không có mã, so sánh hay hình vẽ. Viết lại quanh `IndicatorInstance` theo ý
  * của broker_intelligence `workspace/templates.ts` (`750b1eb`), không chép mẫu dựng sẵn.
  */
+import { announceWrite } from '../../account/announce';
 import { uuid } from '../ids';
 import { newInstance } from '../indicators/instance';
 import type { SaveResult } from '../indicators/sets';
@@ -75,6 +76,7 @@ function write(templates: readonly ChartTemplate[], storage: Storage | null): bo
     try {
         if (storage === null) return false;
         storage.setItem(CHART_TEMPLATES_KEY, JSON.stringify({ version: 1, templates }));
+        announceWrite(CHART_TEMPLATES_KEY);
         return true;
     } catch {
         return false;

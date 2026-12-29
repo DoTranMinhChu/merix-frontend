@@ -9,6 +9,7 @@
  * Stored in the browser beside the workspace, since it is a preference
  * rather than a record.
  */
+import { announceWrite } from '../../account/announce';
 import type { DrawingStyle } from '@merix/chart';
 
 export const TEMPLATES_KEY = 'merix.drawingTemplates';
@@ -90,6 +91,7 @@ export function loadTemplates(storage: Storage | null): readonly DrawingTemplate
 function write(templates: readonly DrawingTemplate[], storage: Storage | null): void {
     try {
         storage?.setItem(TEMPLATES_KEY, JSON.stringify({ version: 1, templates }));
+        if (storage) announceWrite(TEMPLATES_KEY);
     } catch {
         // Same reasoning as the workspace: a convenience, not the record.
     }
