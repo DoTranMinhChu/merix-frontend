@@ -1,4 +1,3 @@
-import { tokenize } from '@merix/formula';
 import { describe, expect, it } from 'vitest';
 import { highlight } from './highlight';
 
@@ -17,9 +16,6 @@ function bestOfFive(run: () => void): number {
     }
     return best;
 }
-
-/** Trần số lỗi của bộ tách từ (task 2); chưa có thì mỗi ký tự lạ phải đọc lại cả mã nguồn. */
-const capped = tokenize('?'.repeat(201)).diagnostics.length <= 200;
 
 describe('highlight', () => {
     it('highlight covers every character once', () => {
@@ -53,8 +49,8 @@ describe('highlight', () => {
         expect(spans).toBe(65_536);
     });
 
-    // Tự bật khi trần lỗi của task 2 được gộp vào.
-    it.skipIf(!capped)('finishes 64 KB of junk quickly', () => {
+    // Nhờ trần số lỗi của bộ tách từ; không có trần thì ca này mất hơn một phút.
+    it('finishes 64 KB of junk quickly', () => {
         const source = '?'.repeat(65_536);
         const start = performance.now();
         expect(joined(source)).toBe(source);

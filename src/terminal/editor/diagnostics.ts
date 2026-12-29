@@ -51,6 +51,9 @@ function shown(name: string): string | null {
         return null;
     }
 
+    // Nửa của một cặp thay thế (không có mã nguồn để ghép lại): không nêu còn hơn nêu nửa mã.
+    if (/\p{Cs}/u.test(text)) return null;
+
     const chars = [...text];
     if (chars.length > MAX_SHOWN) text = `${chars.slice(0, MAX_SHOWN).join('')}…`;
     return text.replace(
@@ -59,8 +62,26 @@ function shown(name: string): string | null {
     );
 }
 
-/** Câu báo lỗi theo ngôn ngữ của người đọc, dựng từ mã chứ không từ `message` tiếng Anh. */
-export function diagnosticText(d: { code: string; name?: string }, t: EditorT): string {
+/**
+ * Bộ tách từ báo ký tự lạ theo từng đơn vị UTF-16, nên emoji thành hai lỗi, mỗi lỗi giữ một nửa.
+ * Đọc lại cả ký tự từ mã nguồn.
+ */
+function wholeCharacter(source: string, offset: number): string | undefined {
+    // Đứng ở nửa sau thì lùi một: `codePointAt` ở nửa trước trả về cả ký tự.
+    const start = (source.codePointAt(offset - 1) ?? 0) > 0xffff ? offset - 1 : offset;
+    const code = source.codePointAt(start) ?? 0;
+    return code > 0xffff ? JSON.stringify(String.fromCodePoint(code)) : undefined;
+}
+
+/**
+ * Câu báo lỗi theo ngôn ngữ của người đọc, dựng từ mã chứ không từ `message` tiếng Anh.
+ * `source` là mã nguồn đã biên dịch ra lỗi; có nó thì ký tự ngoài BMP (emoji) mới hiện đủ.
+ */
+export function diagnosticText(
+    d: { code: string; name?: string; start?: { offset: number } },
+    t: EditorT,
+    source?: string,
+): string {
     const key = `diag.${d.code}`;
     if (!(key in editorVi)) return t('diag.unknown', { code: d.code });
 
@@ -68,6 +89,10 @@ export function diagnosticText(d: { code: string; name?: string }, t: EditorT): 
         d.name !== undefined &&
         NAMED.has(d.code) &&
         !(d.code === 'FL3005' && TYPE_NAMES.has(d.name));
-    const name = usable ? shown(d.name!) : null;
+    const whole =
+        d.code === 'FL1001' && source !== undefined && d.start !== undefined
+            ? wholeCharacter(source, d.start.offset)
+            : undefined;
+    const name = usable ? shown(whole ?? d.name!) : null;
     return `${t(key as EditorKey)}${name === null ? '' : `: “${name}”`}.`;
 }

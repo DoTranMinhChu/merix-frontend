@@ -6,51 +6,22 @@ import { diagnosticText } from './diagnostics';
 
 const vi = editorT('vi');
 
-/**
- * Trường `name` do task 2 thêm. Gói chưa có trường đó thì lấy lại đúng phần đã ghép vào câu
- * tiếng Anh, nên ca kiểm chạy như nhau trước và sau khi gộp.
- */
-const INTERPOLATED = [
-    /^Unexpected character (.*)\.$/s,
-    /^(.*) is not a valid number\.$/s,
-    /^(.*) is not defined\.$/s,
-    /^Unexpected (.*)\.$/s,
-    /^Expected (.*)\.$/s,
-    /^(.*) is already defined\.$/s,
-    /^Type mismatch: (.*)\.$/s,
-    /^Wrong number of arguments: (.*)\.$/s,
-    /^(.*) is not a known function\.$/s,
-    /^(.*) cannot call itself\./s,
-    /^(.*) would read a future bar/s,
-    /^(.*) is not a function\.$/s,
-    /^The default for (.*) does not match/s,
-    /^(.*) is not an argument this function takes\.$/s,
-    /^(.*) is not a setting this indicator has\.$/s,
-];
-
-function named(found: Diagnostic): { code: string; name?: string } {
-    const name =
-        (found as { name?: string }).name ??
-        INTERPOLATED.map((pattern) => pattern.exec(found.message)?.[1]).find(Boolean);
-    return { code: found.code, ...(name === undefined ? {} : { name }) };
-}
-
 const HEAD = 'indicator("t")\n';
 
-function compiled(source: string, code: string): { code: string; name?: string } {
+function compiled(source: string, code: string): Diagnostic {
     const whole = code === 'FL2006' ? source : HEAD + source;
     const found = compile(whole).diagnostics.find((d) => d.code === code);
     expect(found, `${code}: ${source}`).toBeDefined();
-    return named(found!);
+    return found!;
 }
 
-function ran(request: Partial<RunRequest>, code: string): { code: string; name?: string } {
+function ran(request: Partial<RunRequest>, code: string): Diagnostic {
     const program = compile(`${HEAD}plot(sma(close, 2))`).program!;
     const found = run(program, { bars: { close: [1, 2, 3] }, ...request }).diagnostics.find(
         (d) => d.code === code,
     );
     expect(found, code).toBeDefined();
-    return named(found!);
+    return found!;
 }
 
 /** Mỗi mã: công thức làm nó xuất hiện, và phần được chèn vào câu (`null`: không chèn gì). */
@@ -119,6 +90,17 @@ describe('diagnostics', () => {
 
     it.each(RUN_CASES)('%s from a run', (code, request, shown) => {
         expect(diagnosticText(ran(request, code), vi)).toBe(expected(code, shown));
+    });
+
+    it('shows a whole emoji, never half of its code', () => {
+        const source = `${HEAD}x = 1 😀`;
+        const found = compile(source).diagnostics.filter((d) => d.code === 'FL1001');
+        expect(found.length).toBeGreaterThan(0);
+        for (const d of found) {
+            expect(diagnosticText(d, vi, source)).toBe(expected('FL1001', '😀'));
+            // Không có mã nguồn thì thà không nêu ký tự còn hơn nêu một nửa mã của nó.
+            expect(diagnosticText(d, vi)).toBe(expected('FL1001', null));
+        }
     });
 
     it('diagnosticText keeps the name but not English phrases', () => {
