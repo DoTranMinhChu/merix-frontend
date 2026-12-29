@@ -1,0 +1,347 @@
+import { describe, expect, it } from 'vitest';
+import type { Bar } from '@merix/chart';
+import { aggregateBars, sessionTime } from '@merix/market';
+import { BarSeriesStore } from '../../chart/src/data/series-store.js';
+import { createProjection } from '../../chart/src/drawings/projection.js';
+import { PriceScale } from '../../chart/src/scales/price-scale.js';
+import { TimeScale } from '../../chart/src/scales/time-scale.js';
+import {
+    alertGeometry,
+    conditionFiredAt,
+    firedAt,
+    lineLevels,
+    type AlertCondition,
+    type LineGeometry,
+} from '../src/index.js';
+
+const DAY = 86_400_000;
+
+type Anchors = LineGeometry['anchors'];
+
+function barAt(time: number, close = 50): Bar {
+    return { time, open: close, high: close + 1, low: close - 1, close, volume: 1, isClosed: true };
+}
+
+const daysOf = (count: number): Bar[] =>
+    Array.from({ length: count }, (_v, index) => barAt(index * DAY));
+
+/** Các ngày làm việc từ `from` tới `to`, bỏ kỳ nghỉ Tết 16–20/02/2026. */
+function sessions2026(from: string, to: string): Bar[] {
+    const bars: Bar[] = [];
+    for (let time = Date.parse(from); time <= Date.parse(to); time += DAY) {
+        const date = new Date(time).toISOString().slice(0, 10);
+        const weekend = [0, 6].includes(new Date(time).getUTCDay());
+        if (!weekend && (date < '2026-02-16' || date > '2026-02-20'))
+            bars.push(barAt(sessionTime(date)));
+    }
+    return bars;
+}
+
+const sloped = (anchors: Anchors, log = false): LineGeometry => ({ anchors, flat: false, log });
+
+const on = (date: string, price: number) => ({ time: sessionTime(date), price });
+
+/** Giá của đường tại từng nến, đọc từ điểm ảnh mà biểu đồ thật vẽ ra. */
+function drawnLevels(anchors: Anchors, bars: readonly Bar[], log: boolean): number[] {
+    const store = new BarSeriesStore();
+    store.setData(bars);
+    const timeScale = new TimeScale();
+    timeScale.setWidth(1_000);
+    timeScale.setVisibleLogicalRange({ from: 0, to: bars.length });
+    const priceScale = new PriceScale();
+    priceScale.setHeight(500);
+    priceScale.setManualRange(10, 200);
+    if (log) priceScale.setMode('logarithmic');
+    const rect = { x: 30, y: 20, width: 1_000, height: 500 };
+    const chart = createProjection({ store, timeScale, priceScale, rect });
+
+    const [from, to] = anchors.map(({ time, price }) => ({
+        x: chart.timeToX(time),
+        y: chart.priceToY(price),
+    })) as [{ x: number; y: number }, { x: number; y: number }];
+    return bars.map(({ time }) => {
+        const share = (chart.timeToX(time) - from.x) / (to.x - from.x);
+        return chart.yToPrice(from.y + share * (to.y - from.y));
+    });
+}
+
+function expectAsDrawn(geometry: LineGeometry, bars: readonly Bar[], firstBar: number): void {
+    const levels = lineLevels(geometry, bars);
+    const drawn = drawnLevels(geometry.anchors, bars, geometry.log);
+    expect(levels).toHaveLength(bars.length);
+    levels.forEach((level, index) => {
+        if (index < firstBar) expect(level, `bar ${index}`).toBeNull();
+        else expect(level, `bar ${index}`).toBeCloseTo(drawn[index]!, 6);
+    });
+}
+
+describe('lineLevels', () => {
+    const anchors = [
+        { time: 0, price: 100 },
+        { time: 10 * DAY, price: 200 },
+    ];
+
+    it('reads the price along the line', () => {
+        expect(lineLevels(sloped(anchors), daysOf(11))[5]).toBe(150);
+    });
+
+    it('extends the line past its last anchor', () => {
+        expect(lineLevels(sloped(anchors), daysOf(21))[20]).toBe(300);
+    });
+
+    it('gives nothing for a line with one anchor or none', () => {
+        expect(lineLevels(sloped([anchors[0]!]), daysOf(2))).toEqual([null, null]);
+        expect(lineLevels(sloped([]), daysOf(2))).toEqual([null, null]);
+        expect(lineLevels({ anchors: [], flat: true, log: false }, daysOf(2))).toEqual([
+            null,
+            null,
+        ]);
+    });
+
+    it('gives nothing for two anchors at the same moment', () => {
+        const vertical = sloped([anchors[0]!, { time: 0, price: 200 }]);
+        expect(lineLevels(vertical, daysOf(2))).toEqual([null, null]);
+    });
+
+    it('a flat line has one level everywhere, wherever it was anchored', () => {
+        const flat = { anchors: [{ time: 50 * DAY, price: 42.05 }], flat: true, log: true };
+        expect(lineLevels(flat, daysOf(3))).toEqual([42.05, 42.05, 42.05]);
+    });
+
+    it('a sloped line after Tet sits where the chart draws it', () => {
+        const bars = sessions2026('2026-02-02', '2026-03-13');
+        const line = sloped([on('2026-02-10', 50), on('2026-02-13', 53)]);
+        const after = bars.findIndex((bar) => bar.time === sessionTime('2026-02-23'));
+
+        // Phiên liền sau 13/02 là 23/02: thêm một bước, không phải mười ngày lịch.
+        expect(lineLevels(line, bars)[after]).toBeCloseTo(54, 9);
+        expectAsDrawn(line, bars, 6);
+    });
+
+    it('anchors off the bars sit where the chart puts them', () => {
+        const bars = sessions2026('2026-02-02', '2026-03-13');
+        // Giữa kỳ nghỉ, ở khoảng trống bên phải nến cuối, và trước nến đầu.
+        expectAsDrawn(sloped([on('2026-02-18', 50), on('2026-03-01', 60)]), bars, 10);
+        expectAsDrawn(sloped([on('2026-02-10', 50), on('2026-04-20', 60)]), bars, 6);
+        expectAsDrawn(sloped([on('2025-12-01', 50), on('2026-02-11', 60)]), bars, 0);
+    });
+
+    it('a line on a log scale is straight in log space', () => {
+        const levels = lineLevels(
+            sloped(
+                [
+                    { time: 0, price: 20 },
+                    { time: 2 * DAY, price: 80 },
+                ],
+                true,
+            ),
+            daysOf(4),
+        );
+        [20, 40, 80, 160].forEach((price, index) => expect(levels[index]).toBeCloseTo(price, 9));
+
+        const bars = sessions2026('2026-02-02', '2026-03-13');
+        expectAsDrawn(sloped([on('2026-02-04', 40), on('2026-02-25', 60)], true), bars, 2);
+    });
+
+    it('a price without a logarithm gives nothing, not NaN', () => {
+        const levels = lineLevels(sloped([{ time: 0, price: 0 }, anchors[1]!], true), daysOf(3));
+        expect(levels).toEqual([null, null, null]);
+    });
+
+    it.each(['1W', '1M', '3D'])(
+        'on grouped %s bars the line sits where the chart draws it',
+        (tf) => {
+            const bars = aggregateBars(sessions2026('2025-06-02', '2026-04-15'), tf);
+            // Điểm neo đặt trên nến ngày rơi vào giữa một nến gộp; điểm sau nằm trong nến gộp cuối.
+            const anchorsInside = [on('2025-09-04', 50), on('2026-04-15', 60)];
+            const firstBar = bars.findIndex((bar) => bar.time >= anchorsInside[0]!.time);
+            expectAsDrawn(sloped(anchorsInside), bars, firstBar);
+        },
+    );
+});
+
+describe('alertGeometry', () => {
+    const forward = [
+        { time: 0, price: 100 },
+        { time: DAY, price: 110 },
+    ];
+    const backward = [...forward].reverse();
+
+    it('a sloped line, as drawn', () => {
+        for (const kind of ['trendline', 'ray', 'extended', 'infoLine', 'trendAngle'])
+            expect(alertGeometry({ kind, anchors: forward }, true), kind).toEqual({
+                anchors: forward,
+                flat: false,
+                log: true,
+            });
+    });
+
+    it('a horizontal line, as a flat one', () => {
+        for (const kind of ['horizontal', 'horizontalRay']) {
+            const geometry = alertGeometry({ kind, anchors: [{ time: 5, price: 42 }] }, false)!;
+            expect(geometry.flat).toBe(true);
+            expect(lineLevels(geometry, daysOf(3))[2]).toBe(42);
+        }
+    });
+
+    it('not a shape, a vertical line or a drawing that lost its anchors', () => {
+        expect(alertGeometry({ kind: 'rectangle', anchors: forward }, false)).toBeNull();
+        expect(alertGeometry({ kind: 'vertical', anchors: [forward[0]!] }, false)).toBeNull();
+        expect(alertGeometry({ kind: 'trendline', anchors: [forward[0]!] }, false)).toBeNull();
+        expect(alertGeometry({ kind: 'horizontal', anchors: [] }, false)).toBeNull();
+        const upright = [forward[0]!, { time: 0, price: 110 }];
+        expect(alertGeometry({ kind: 'trendline', anchors: upright }, false)).toBeNull();
+    });
+
+    it('a line drawn from right to left cannot be watched', () => {
+        // Tia đi về quá khứ: không phiên nào sau này chạm được nó.
+        expect(alertGeometry({ kind: 'ray', anchors: backward }, false)).toBeNull();
+        expect(lineLevels(sloped(backward), daysOf(3))).toEqual([null, null, null]);
+    });
+
+    it('a trend line is the same line whichever end was drawn first', () => {
+        for (const kind of ['trendline', 'extended', 'infoLine', 'trendAngle'])
+            expect(alertGeometry({ kind, anchors: backward }, false)?.anchors, kind).toEqual(
+                forward,
+            );
+    });
+
+    it('a line through zero has no place on a log scale', () => {
+        const anchors = [{ time: 0, price: -1 }, forward[1]!];
+        expect(alertGeometry({ kind: 'trendline', anchors }, true)).toBeNull();
+        expect(alertGeometry({ kind: 'trendline', anchors }, false)).not.toBeNull();
+    });
+});
+
+/** Các phiên báo khi mức đứng yên ở 100. */
+function fired(
+    closes: readonly (number | null)[],
+    condition: AlertCondition,
+    after = 0,
+    first = false,
+): readonly number[] {
+    return firedAt(
+        closes,
+        closes.map(() => 100),
+        condition,
+        after,
+        first,
+    );
+}
+
+describe('firedAt', () => {
+    it('crossing goes either way, touching included', () => {
+        expect(fired([90, 100], 'CROSS')).toEqual([1]);
+        expect(fired([110, 99], 'CROSS')).toEqual([1]);
+        expect(fired([101, 105], 'CROSS')).toEqual([]);
+    });
+
+    it('crossing up and down each go one way', () => {
+        expect(fired([90, 110], 'CROSS_UP')).toEqual([1]);
+        expect(fired([110, 90], 'CROSS_UP')).toEqual([]);
+        expect(fired([110, 90], 'CROSS_DOWN')).toEqual([1]);
+        expect(fired([90, 110], 'CROSS_DOWN')).toEqual([]);
+    });
+
+    it('follows a level that moves', () => {
+        expect(firedAt([99, 106], [100, 105], 'CROSS_UP', 0, false)).toEqual([1]);
+        expect(firedAt([99, 110], [100, 115], 'CROSS_UP', 0, false)).toEqual([]);
+        // Giá đứng yên, đường đi xuống qua nó.
+        expect(firedAt([99, 99], [100, 98], 'CROSS_UP', 0, false)).toEqual([1]);
+    });
+
+    it('touching counts as crossing once', () => {
+        expect(fired([90, 100, 110], 'CROSS')).toEqual([1]);
+        expect(fired([90, 100, 100, 110], 'CROSS')).toEqual([1]);
+        expect(fired([90, 100, 90, 110], 'CROSS_UP')).toEqual([1, 3]);
+        expect(fired([110, 100, 90], 'CROSS_DOWN')).toEqual([1]);
+    });
+
+    it('starting exactly on the level still fires when the price leaves it', () => {
+        expect(fired([100, 105], 'CROSS_UP', 0, true)).toEqual([1]);
+        expect(fired([100, 105], 'CROSS_DOWN', 0, true)).toEqual([]);
+        // Hôm trước nữa giá ở phía nào cũng vậy: với người đặt, giá đi từ mức ra.
+        expect(fired([90, 100, 105], 'CROSS_UP', 1, true)).toEqual([2]);
+        expect(fired([110, 100, 105], 'CROSS_UP', 1, true)).toEqual([2]);
+        // Chưa từng khác mức: chưa lần chạm nào được báo, nên lúc rời mức vẫn báo.
+        expect(fired([100, 100, 95], 'CROSS', 0, true)).toEqual([2]);
+    });
+
+    it('set on the level and still there the next session counts as the touch', () => {
+        // Từ phiên sau không còn biết lần chạm đã báo hay chưa, nên báo ngay ở phiên đầu.
+        expect(fired([90, 100, 100, 105], 'CROSS', 1, true)).toEqual([2]);
+    });
+
+    it('above fires when it starts to hold, not every day', () => {
+        expect(fired([90, 101, 102, 100, 103], 'ABOVE')).toEqual([1, 4]);
+        expect(fired([110, 99, 98], 'BELOW')).toEqual([1]);
+        expect(fired([100, 100], 'BELOW')).toEqual([]);
+    });
+
+    it('above already true fires on the first session', () => {
+        expect(fired([110, 111, 112], 'ABOVE', 0, true)).toEqual([1]);
+        expect(fired([110, 111, 112], 'ABOVE', 0, false)).toEqual([]);
+        expect(fired([90, 89], 'BELOW', 0, true)).toEqual([1]);
+    });
+
+    it('a crossing needs a session before it, even right after it was set', () => {
+        expect(fired([110], 'CROSS', -1, true)).toEqual([]);
+        expect(fired([110], 'ABOVE', -1, true)).toEqual([0]);
+        expect(fired([], 'ABOVE', -1, true)).toEqual([]);
+    });
+
+    it('every session after the last checked one is judged', () => {
+        const closes = [90, 110, 90, 110, 100, 100, 90, 90, 101];
+        expect(fired(closes, 'CROSS')).toEqual([1, 2, 3, 4, 8]);
+        expect(fired(closes, 'CROSS', 2)).toEqual([3, 4, 8]);
+
+        // Xét một lần cả đoạn hay từng phiên một thì ra cùng kết quả.
+        for (const condition of ['CROSS', 'CROSS_UP', 'CROSS_DOWN', 'ABOVE', 'BELOW'] as const) {
+            const oneByOne = closes.flatMap((_close, last) =>
+                last === 0 ? [] : fired(closes.slice(0, last + 1), condition, last - 1, last === 1),
+            );
+            expect(oneByOne, condition).toEqual(fired(closes, condition, 0, true));
+        }
+    });
+
+    it('a gap in the indicator fires nothing', () => {
+        const levels = [100, null, 100, null, 100];
+        expect(firedAt([110, 110, 110, 110, 110], levels, 'ABOVE', 0, false)).toEqual([]);
+        expect(firedAt([110, 90, 110, 90, 110], levels, 'CROSS', 0, false)).toEqual([]);
+        expect(firedAt([110, 110], [null, null], 'ABOVE', 0, true)).toEqual([]);
+        expect(firedAt([110, Number.NaN], [100, 100], 'BELOW', 0, true)).toEqual([]);
+        // Giá đi qua mức trong khoảng trống: so với phiên gần nhất có số.
+        expect(firedAt([90, 90, 110], levels.slice(0, 3), 'CROSS_UP', 0, false)).toEqual([2]);
+    });
+
+    it('rounding noise is not a move', () => {
+        // Đường trung bình của một giá đứng yên lệch giá đó ở chữ số thứ 15.
+        const level = [47.05, 47.050000000000004, 47.05, 47.04999999999999];
+        const still = level.map(() => 47.05);
+        expect(firedAt(still, level, 'CROSS', 0, true)).toEqual([]);
+        expect(firedAt(still, level, 'ABOVE', 0, true)).toEqual([]);
+        // Bước giá nhỏ nhất vẫn là một bước.
+        expect(firedAt([47.05, 47.06], [47.05, 47.05], 'CROSS_UP', 0, true)).toEqual([1]);
+    });
+
+    it('values and levels of different lengths are refused', () => {
+        expect(() => firedAt([1, 2], [1], 'CROSS', 0, false)).toThrow(RangeError);
+    });
+});
+
+describe('conditionFiredAt', () => {
+    it('fires when the condition starts to hold, not while it goes on', () => {
+        expect(conditionFiredAt([false, true, true, false, true], 0)).toEqual([1, 4]);
+        expect(conditionFiredAt([true, true, true], 0)).toEqual([]);
+    });
+
+    it('judges only the sessions after the last checked one', () => {
+        expect(conditionFiredAt([false, true, false, true], 1)).toEqual([3]);
+        expect(conditionFiredAt([false, true], 1)).toEqual([]);
+    });
+
+    it('needs a session before it', () => {
+        expect(conditionFiredAt([true], -1)).toEqual([]);
+        expect(conditionFiredAt([], -1)).toEqual([]);
+    });
+});

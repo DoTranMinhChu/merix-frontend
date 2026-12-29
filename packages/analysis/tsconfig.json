@@ -5,6 +5,7 @@
     "baseUrl": "../..",
     "paths": {
       "@merix/chart": ["packages/chart/src/index.ts"],
+      "@merix/formula": ["packages/formula/src/index.ts"],
       "@merix/market": ["packages/market/src/index.ts"]
     }
   },

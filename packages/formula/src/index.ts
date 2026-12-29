@@ -180,13 +180,42 @@ export interface RunOutcome extends FormulaOutput {
  * `bí_danh.foreign`, và không hàm hay bí danh nào được đặt tên `foreign`, nên không thể lẫn.
  */
 export function usesForeign(program: LoweredProgram): boolean {
-    const calls = (instructions: readonly Instruction[]): boolean =>
-        instructions.some((item) =>
-            item.op === OPCODES.Branch
-                ? calls(item.consequent) || calls(item.alternate)
-                : item.op === OPCODES.Call && item.name === 'foreign',
-        );
-    return calls(program.instructions);
+    return someInstruction(
+        program.instructions,
+        (item) => item.op === OPCODES.Call && item.name === 'foreign',
+    );
+}
+
+/** Tìm trong mọi nhánh, kể cả nhánh không chạy với tham số hiện tại. */
+function someInstruction(
+    instructions: readonly Instruction[],
+    test: (item: Instruction) => boolean,
+): boolean {
+    return instructions.some((item) =>
+        item.op === OPCODES.Branch
+            ? someInstruction(item.consequent, test) || someInstruction(item.alternate, test)
+            : test(item),
+    );
+}
+
+export type Signal = 'FILTER' | 'COLUMN' | 'BUY' | 'SELL';
+
+const SIGNALS: readonly Signal[] = ['FILTER', 'COLUMN', 'BUY', 'SELL'];
+
+/**
+ * Công thức khai báo những gì cho lọc mã và kiểm thử, theo thứ tự trên, mỗi thứ một lần.
+ *
+ * Đọc lệnh đã biên dịch như `usesForeign`. Chỉ tính lời gọi của chính nó: `filter()` trong một
+ * chỉ báo được import không ra khỏi chỉ báo ấy. Lời gọi trong khối `if` vẫn tính, nên một lần chạy
+ * có thể trả `null` cho thứ có tên ở đây.
+ */
+export function signalsOf(program: LoweredProgram): readonly Signal[] {
+    return SIGNALS.filter((signal) =>
+        someInstruction(
+            program.instructions,
+            (item) => item.op === OPCODES.Emit && item.form === signal.toLowerCase(),
+        ),
+    );
 }
 
 /**
