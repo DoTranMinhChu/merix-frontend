@@ -3,6 +3,7 @@
 import { localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import { formatCount } from '@core/i18n/format';
+import Level from './Level.astro';
 import { categoryName } from './names';
 import type { IndicatorCard } from '../../library/types';
 
@@ -27,7 +28,7 @@ const base = card.derivedFrom;
             <bdi>{card.author.displayName}</bdi> (@{card.author.handle})
         </span>
         <span>{categoryName(t, card.category)}</span>
-        {card.visibility === 'OPEN' && <span>{t('library.open')}</span>}
+        <Level visibility={card.visibility} />
         <span>{t('library.users', card.useCount, formatCount(locale, card.useCount))}</span>
     </p>
     {base && (

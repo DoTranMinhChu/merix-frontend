@@ -66,6 +66,22 @@
     font-size: 12px;
 }
 
+.lib-level {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--color-muted);
+}
+
+.lib-level svg {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+}
+
 .lib-title {
     font-size: 20px;
     font-weight: 700;
@@ -128,7 +144,20 @@
     tab-size: 4;
 }
 
+/* Một dòng để chép: bấm là chọn cả dòng, dài thì cuộn trong khung của nó. */
+.ind-call {
+    margin: 6px 0 0;
+    padding: 8px 10px;
+    overflow-x: auto;
+    border: 1px solid var(--color-line);
+    border-radius: 4px;
+    background: var(--color-panel2);
+    font-size: 12px;
+    user-select: all;
+}
+
 /* Khung cuộn cắt viền focus nằm ngoài nó. */
+.ind-call:focus-visible,
 .ind-source:focus-visible {
     outline-offset: -3px;
 }

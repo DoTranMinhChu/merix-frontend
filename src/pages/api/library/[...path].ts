@@ -10,8 +10,8 @@ import { readTextLimited } from '@core/api/body';
 import { isSameOrigin, readSession } from '@core/api/session';
 
 const MAX_BODY_BYTES = 200_000;
-/** Đăng phải dài hơn hạn 5 giây của `main-service`. */
-const PUBLISH_TIMEOUT_MS = 6000;
+/** Đăng, chạy và đọc mã ẩn: phải dài hơn hạn 5 giây của `main-service`. */
+const SLOW_TIMEOUT_MS = 6000;
 const ID = '[1-9]\\d{0,14}';
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT';
@@ -22,6 +22,8 @@ interface Route {
     path: (id: string) => string;
     /** Không cần phiên và không gửi token. */
     open?: true;
+    /** Có phiên thì gửi token, không có vẫn chuyển tiếp. */
+    guest?: true;
     /** Tham số truy vấn được chuyển tiếp. */
     query?: string[];
     timeoutMs?: number;
@@ -41,9 +43,17 @@ const ROUTES: Route[] = [
     }),
     route('bundle', 'GET', () => 'indicator-bundles', { open: true, query: ['id', 'refs'] }),
     route('mine', 'GET', () => 'me/indicators'),
-    route('mine', 'POST', () => 'me/indicators', { timeoutMs: PUBLISH_TIMEOUT_MS }),
+    route('mine', 'POST', () => 'me/indicators', { timeoutMs: SLOW_TIMEOUT_MS }),
     route(`mine/(${ID})/versions`, 'POST', (id) => `me/indicators/${id}/versions`, {
-        timeoutMs: PUBLISH_TIMEOUT_MS,
+        timeoutMs: SLOW_TIMEOUT_MS,
+    }),
+    route(`mine/versions/(${ID})/source`, 'GET', (id) => `me/indicator-versions/${id}/source`, {
+        timeoutMs: SLOW_TIMEOUT_MS,
+    }),
+    route('draft-run', 'POST', () => 'me/formula-runs', { timeoutMs: SLOW_TIMEOUT_MS }),
+    route(`run/(${ID})`, 'POST', (id) => `indicator-versions/${id}/run`, {
+        guest: true,
+        timeoutMs: SLOW_TIMEOUT_MS,
     }),
     route(`mine/(${ID})`, 'PATCH', (id) => `me/indicators/${id}`),
     route(`uses/(${ID})`, 'PUT', (id) => `me/indicator-uses/${id}`),
@@ -71,7 +81,8 @@ export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) =>
     if (!target.open) {
         // Middleware đã thử làm mới phiên trước khi tới đây.
         token = readSession(cookies).token ?? undefined;
-        if (!token) return fail(401, 'UNAUTHORIZED');
+        if (!token && !target.guest) return fail(401, 'UNAUTHORIZED');
+        // So `X-Merix-Account` với token ở đây, trừ route `guest` (sau kế hoạch 2, task 11).
     }
 
     let rawBody: string | undefined;

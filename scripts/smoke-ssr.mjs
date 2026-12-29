@@ -277,6 +277,11 @@ try {
         ['/library?q=loi', 503, 'role="alert"'],
         ['/indicator/rsi_plus', 200, 'href="/chart/VNINDEX#add=11"'],
         ['/en/indicator/rsi_plus', 200, 'href="/en/chart/VNINDEX#fork=11"'],
+        [
+            '/indicator/dong_tien_lon_theo_phien_va_khoi_luong_a',
+            200,
+            'import dong_tien_lon_theo_phien_va_khoi_luong_a@1.2.0 as ',
+        ],
         ['/indicator/da_an', 200, 'Tác giả đã gỡ khỏi thư viện'],
         ['/indicator/da_go', 410, 'Chỉ báo này đã bị gỡ khỏi MERIX.'],
         ['/indicator/khong_co_that', 404, 'Không tìm thấy chỉ báo này.'],

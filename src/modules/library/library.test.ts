@@ -46,13 +46,29 @@ const detail = (over: Partial<IndicatorDetail> = {}): IndicatorDetail => ({
         version: '1.1.0',
         notes: 'notes',
         publishedAt: '2026-12-20T00:00:00Z',
+        visibility: 'OPEN',
+        runsOnServer: false,
         source: 'indicator("x")\nplot(close)',
         inputs: [{ name: 'len', type: { kind: 'int' }, defaultValue: 14, title: 'Length', min: 1 }],
         imports: [],
     },
     versions: [
-        { versionId: 11, version: '1.1.0', notes: 'newer', publishedAt: '2026-12-20T00:00:00Z' },
-        { versionId: 10, version: '1.0.0', notes: '', publishedAt: '2026-12-10T00:00:00Z' },
+        {
+            versionId: 11,
+            version: '1.1.0',
+            notes: 'newer',
+            publishedAt: '2026-12-20T00:00:00Z',
+            visibility: 'OPEN',
+            runsOnServer: false,
+        },
+        {
+            versionId: 10,
+            version: '1.0.0',
+            notes: '',
+            publishedAt: '2026-12-10T00:00:00Z',
+            visibility: 'OPEN',
+            runsOnServer: false,
+        },
     ],
     lineage: [],
     importedBy: [],
@@ -128,6 +144,18 @@ describe('/library', () => {
         expect(html).toContain('href="/library?sort=popular&#38;after=5%3A2"');
         expect(html).not.toContain(NOINDEX);
         expect(html).toMatch(/href="\/library"[^>]*aria-current="page"/);
+    });
+
+    it('cards tell open from hidden without relying on colour', async () => {
+        stub({ items: [card(), card({ visibility: 'PROTECTED' })], nextCursor: null });
+        const { main } = await page(Library, '/library');
+        const [open, hidden] = main.split('<li class="lib-item">').slice(1);
+        expect(open).toContain('Mã nguồn mở');
+        expect(open).not.toContain('<svg');
+        expect(hidden).toContain('Ẩn công thức');
+        expect(hidden).not.toContain('Mã nguồn mở');
+        // Khoá chỉ để trang trí: chữ bên cạnh đã nói đủ.
+        expect(hidden).toMatch(/<svg[^>]*aria-hidden="true"/);
     });
 
     it('sends the filters and marks searches noindex', async () => {
@@ -256,12 +284,82 @@ describe('/indicator/[slug]', () => {
         expect(html).not.toContain('undefined');
     });
 
-    it('never prints the source of a version that is not open', async () => {
-        stub(detail({ card: card({ visibility: 'PROTECTED' }) }));
-        const { html, shown } = await page(Indicator, '/indicator/rsi_plus');
-        expect(html).not.toContain('plot(close)');
+    it('a protected page has no source block and no fork link', async () => {
+        // Câu trả lời sai: bản ẩn mà vẫn kèm mã, và thẻ (bản mới nhất) thì mở.
+        const data = detail({ lineage: [ref('base')] });
+        Object.assign(data.selected, {
+            visibility: 'PROTECTED',
+            runsOnServer: true,
+            source: 'bimat_4821 = 0.7391',
+        });
+        stub(data);
+        const { html, main, shown } = await page(Indicator, '/indicator/rsi_plus?version=1.1.0');
+        expect(calls).toEqual(['/api/v1/indicators/rsi_plus?version=1.1.0']);
+        expect(html).not.toContain('bimat_4821');
+        expect(html).not.toContain('0.7391');
         expect(html).not.toContain('#fork=');
-        expect(shown).not.toContain('Mã nguồn mở');
+        expect(main).not.toContain('ind-source');
+        expect(html).toContain('href="/chart/VNINDEX#add=11"');
+        for (const text of [
+            'Tác giả giữ kín công thức này',
+            'chỉ gửi về kết quả.',
+            'Gọi trong công thức của bạn',
+            'Length',
+            'Name of base',
+            'newer',
+        ])
+            expect(shown).toContain(text);
+        const head = /<p class="lib-meta">[\s\S]*?<\/p>/.exec(main)![0];
+        expect(head).toContain('Ẩn công thức');
+        expect(head).not.toContain('Mã nguồn mở');
+    });
+
+    it('an open version keeps its source when the latest one is hidden', async () => {
+        stub(detail({ card: card({ visibility: 'PROTECTED' }) }));
+        const { html, main, shown } = await page(Indicator, '/indicator/rsi_plus?version=1.1.0');
+        expect(html).toContain('plot(close)');
+        expect(html).toContain('#fork=11');
+        expect(main).not.toContain('import rsi_plus@');
+        expect(shown).not.toContain('Tác giả giữ kín');
+        expect(shown).not.toContain('Ẩn công thức');
+    });
+
+    it('the import line names the selected version', async () => {
+        const data = detail();
+        Object.assign(data.selected, {
+            versionId: 10,
+            version: '1.0.0',
+            visibility: 'PROTECTED',
+            source: null,
+        });
+        stub(data);
+        const { main } = await page(Indicator, '/indicator/rsi_plus?version=1.0.0');
+        expect(main).toMatch(/<pre[^>]*>import rsi_plus@1\.0\.0 as rsi_plus<\/pre>/);
+    });
+
+    it('each version shows its level', async () => {
+        const data = detail();
+        data.versions[0]!.visibility = 'PROTECTED';
+        stub(data);
+        const { main } = await page(Indicator, '/indicator/rsi_plus');
+        const list = /<ul class="ind-versions">[\s\S]*?<\/ul>/.exec(main)![0];
+        const [newer, older] = list.split('</li>');
+        expect(newer).toContain('Ẩn công thức');
+        expect(newer).not.toContain('Mã nguồn mở');
+        expect(older).toContain('Mã nguồn mở');
+        expect(older).not.toContain('Ẩn công thức');
+    });
+
+    it('an open version that calls a hidden one says it runs on the server', async () => {
+        const line = 'gọi một chỉ báo ẩn nên được tính trên máy chủ';
+        stub(detail());
+        expect((await page(Indicator, '/indicator/rsi_plus')).shown).not.toContain(line);
+        const data = detail();
+        data.selected.runsOnServer = true;
+        stub(data);
+        const { shown } = await page(Indicator, '/indicator/rsi_plus');
+        expect(shown).toContain(line);
+        expect(shown).toContain('plot(close)');
     });
 
     it('an unlisted indicator says so and is noindex', async () => {

@@ -408,6 +408,7 @@ export const pageEn: PageCatalog = {
     'library.empty': 'No indicators found.',
     'library.next': 'Next page',
     'library.open': 'Open source',
+    'library.protected': 'Hidden formula',
     'library.users': (n: number, shown: string) => `${shown} ${n === 1 ? 'user' : 'users'}`,
     'library.basedOn': 'Based on',
     'library.by': 'by',
@@ -434,6 +435,13 @@ export const pageEn: PageCatalog = {
     'indicatorPage.paramMin': 'Minimum',
     'indicatorPage.paramMax': 'Maximum',
     'indicatorPage.source': 'Source code',
+    'indicatorPage.runsOnServer':
+        'This formula calls a hidden indicator, so it is computed on the server.',
+    'indicatorPage.protectedTitle': 'The author keeps this formula hidden',
+    'indicatorPage.protectedBody':
+        'You can still add it to a chart and call it from your own formula. MERIX computes it on ' +
+        'the server and only sends back the result.',
+    'indicatorPage.protectedCall': 'Call it from your formula',
     'indicatorPage.versions': 'Versions',
     'indicatorPage.lineage': 'Lineage',
     'indicatorPage.basedOn': 'Based on',

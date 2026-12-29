@@ -1,0 +1,17 @@
+---
+/** Nhãn mức chia sẻ. Bản ẩn có thêm hình khoá; chữ mới là thứ nói lên mức, không phải màu. */
+import { usePageTranslations } from '@core/i18n/page';
+import Icon from '@modules/workspace/Icon.astro';
+import type { Visibility } from '../../library/types';
+
+interface Props {
+    visibility: Visibility;
+}
+const open = Astro.props.visibility === 'OPEN';
+const t = usePageTranslations(Astro.locals.locale);
+---
+
+<span class="lib-level">
+    {!open && <Icon name="lock" />}
+    {t(open ? 'library.open' : 'library.protected')}
+</span>

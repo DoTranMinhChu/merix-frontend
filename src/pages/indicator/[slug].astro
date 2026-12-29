@@ -1,14 +1,15 @@
 ---
 /**
  * `/indicator/[slug]` — trang của một chỉ báo trong thư viện; `?version=x.y.z` chọn phiên bản.
- * Hai nút là liên kết vào trang biểu đồ, nên trang này không cần JS. Mã nguồn chỉ in khi mức
- * chia sẻ là `OPEN`.
+ * Hai nút là liên kết vào trang biểu đồ, nên trang này không cần JS. Mã nguồn chỉ in khi chính
+ * phiên bản đang xem là `OPEN`; mức trên thẻ là của bản mới nhất, không dùng ở đây.
  */
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import { formatCount, formatDate } from '@core/i18n/format';
 import { getIndicator } from '@core/api/library';
+import Level from '@modules/library/Level.astro';
 import LineageTrail from '@modules/library/LineageTrail.astro';
 import { categoryName } from '@modules/library/names';
 import '@modules/library/library.css';
@@ -43,7 +44,7 @@ if (res.kind === 'error') {
           : errorMessage(t, res);
 }
 const data = res.kind === 'ok' ? res.data : null;
-const open = data?.card.visibility === 'OPEN';
+const open = data?.selected.visibility === 'OPEN';
 const unlisted = data?.state === 'UNLISTED';
 // `inputs` là `InputDeclaration` của `@merix/formula` do máy chủ lưu; chữ trong đó là của người dùng.
 const inputs = (
@@ -97,7 +98,7 @@ const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
                                 {data.card.slug}@{data.selected.version}
                             </code>
                             <span>{categoryName(t, data.card.category)}</span>
-                            {open && <span>{t('library.open')}</span>}
+                            <Level visibility={data.selected.visibility} />
                             <span>
                                 {t(
                                     'library.users',
@@ -179,17 +180,38 @@ const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
                         )}
                     </section>
 
-                    {open && (
+                    {open ? (
                         <section class="pn">
                             <div class="ph">
                                 <h2 id="source-heading">{t('indicatorPage.source')}</h2>
                             </div>
+                            {data.selected.runsOnServer && (
+                                <p class="pb">{t('indicatorPage.runsOnServer')}</p>
+                            )}
                             <pre
                                 class="ind-source"
                                 tabindex="0"
                                 role="region"
                                 aria-labelledby="source-heading"
                             >{data.selected.source}</pre>
+                        </section>
+                    ) : (
+                        <section class="pn">
+                            <div class="ph">
+                                <h2>{t('indicatorPage.protectedTitle')}</h2>
+                            </div>
+                            <div class="pb">
+                                <p>{t('indicatorPage.protectedBody')}</p>
+                                <h3 class="lib-sub" id="call-heading">
+                                    {t('indicatorPage.protectedCall')}
+                                </h3>
+                                <pre
+                                    class="ind-call"
+                                    tabindex="0"
+                                    role="region"
+                                    aria-labelledby="call-heading"
+                                >{`import ${data.card.slug}@${data.selected.version} as ${data.card.slug}`}</pre>
+                            </div>
                         </section>
                     )}
                 </div>
@@ -216,6 +238,7 @@ const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
                                         {v.version}
                                     </a>
                                     <span class="mute">{formatDate(locale, v.publishedAt)}</span>
+                                    <Level visibility={v.visibility} />
                                     {v.notes && <p class="lib-long">{v.notes}</p>}
                                 </li>
                             ))}

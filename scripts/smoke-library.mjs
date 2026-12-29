@@ -1,5 +1,5 @@
 // Phần thư viện chỉ báo của backend giả (`smoke-ssr.mjs`): có dữ liệu (một chỉ báo mô tả dài,
-// mã dài, tổ tiên đã bị gỡ), không tìm thấy, đã bị gỡ và backend lỗi.
+// mã dài, tổ tiên đã bị gỡ; một chỉ báo ẩn công thức), không tìm thấy, đã bị gỡ và backend lỗi.
 const author = { handle: 'anh_nguyen', displayName: 'Nguyễn Ánh' };
 const ref = (slug, name, more) => ({
     versionId: 3,
@@ -42,6 +42,8 @@ const detail = {
         version: '1.2.0',
         notes: 'Thêm vùng tô theo biến động.',
         publishedAt: '2026-12-20T02:00:00Z',
+        visibility: 'OPEN',
+        runsOnServer: false,
         source: [
             'indicator("RSI plus", overlay = false)',
             'length = input.int(14, title = "Độ dài", min = 2, max = 200)',
@@ -68,6 +70,8 @@ const detail = {
         version,
         notes: i === 0 ? 'Thêm vùng tô theo biến động.' : '',
         publishedAt: `2026-12-${20 - i}T02:00:00Z`,
+        visibility: 'OPEN',
+        runsOnServer: false,
     })),
     lineage: [ref('rsi_goc', 'RSI gốc'), removed],
     importedBy: [ref('bo_loc_rsi', 'Bộ lọc RSI')],
@@ -76,8 +80,27 @@ const detail = {
     forkCount: 0,
 };
 
+// Bản mới nhất ẩn công thức, các bản cũ vẫn mở. Tên dài nhất cho phép (40 ký tự).
+const hiddenCard = {
+    ...card,
+    indicatorId: 4,
+    slug: 'dong_tien_lon_theo_phien_va_khoi_luong_a',
+    name: 'Dòng tiền lớn',
+    visibility: 'PROTECTED',
+    derivedFrom: null,
+};
+const hidden = {
+    ...detail,
+    card: hiddenCard,
+    selected: { ...detail.selected, visibility: 'PROTECTED', runsOnServer: true, source: null },
+    versions: detail.versions.map((v, i) =>
+        i === 0 ? { ...v, visibility: 'PROTECTED', runsOnServer: true } : v,
+    ),
+};
+
 const items = [
     card,
+    hiddenCard,
     {
         ...card,
         indicatorId: 2,
@@ -113,6 +136,7 @@ export function library(url, send) {
     if (!pathname.startsWith('/api/v1/indicators/')) return false;
     const slug = pathname.slice('/api/v1/indicators/'.length);
     if (slug === 'rsi_plus') send(200, detail);
+    else if (slug === hiddenCard.slug) send(200, hidden);
     else if (slug === 'da_an') send(200, { ...detail, state: 'UNLISTED' });
     else if (slug === 'da_go') send(404, { code: 'INDICATOR_REMOVED' });
     else if (slug === 'loi_may_chu') send(500, { code: 'INTERNAL_ERROR' });

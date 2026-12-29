@@ -423,6 +423,7 @@ export const pageVi = {
     'library.empty': 'Không tìm thấy chỉ báo nào.',
     'library.next': 'Trang sau',
     'library.open': 'Mã nguồn mở',
+    'library.protected': 'Ẩn công thức',
     'library.users': (_n: number, shown: string) => `${shown} người dùng`,
     // Hai nửa của "Dựa trên <tên> của <tác giả>": tên nằm trong `<bdi>` riêng.
     'library.basedOn': 'Dựa trên',
@@ -450,6 +451,12 @@ export const pageVi = {
     'indicatorPage.paramMin': 'Nhỏ nhất',
     'indicatorPage.paramMax': 'Lớn nhất',
     'indicatorPage.source': 'Mã nguồn',
+    'indicatorPage.runsOnServer': 'Công thức này gọi một chỉ báo ẩn nên được tính trên máy chủ.',
+    'indicatorPage.protectedTitle': 'Tác giả giữ kín công thức này',
+    'indicatorPage.protectedBody':
+        'Bạn vẫn thêm được vào biểu đồ và gọi nó trong công thức của mình. MERIX tính trên máy ' +
+        'chủ và chỉ gửi về kết quả.',
+    'indicatorPage.protectedCall': 'Gọi trong công thức của bạn',
     'indicatorPage.versions': 'Phiên bản',
     'indicatorPage.lineage': 'Nguồn gốc',
     'indicatorPage.basedOn': 'Dựa trên',

@@ -3,7 +3,10 @@ import {
     bundleById,
     bundleByRefs,
     publishVersion,
+    ownSource,
     recordUse,
+    runDraft,
+    runVersion,
     searchLibrary,
     updateIndicator,
 } from './client';
@@ -38,13 +41,14 @@ describe('library client', () => {
             notes: '',
             source: 'x',
             derivedFromVersionId: null,
+            visibility: 'PROTECTED',
         });
         await updateIndicator(3, { listed: false });
         expect(fetch.mock.calls.map((c) => [c[1]?.method, c[0], c[1]?.body])).toEqual([
             [
                 'POST',
                 '/api/library/mine/3/versions',
-                '{"version":"1.0.1","notes":"","source":"x","derivedFromVersionId":null}',
+                '{"version":"1.0.1","notes":"","source":"x","derivedFromVersionId":null,"visibility":"PROTECTED"}',
             ],
             ['PATCH', '/api/library/mine/3', '{"listed":false}'],
         ]);
@@ -65,6 +69,64 @@ describe('library client', () => {
         // Thân đứt giữa chừng cũng là lỗi mạng, không phải dữ liệu rỗng.
         stub(() => new Response('{"items":'));
         expect(await searchLibrary({})).toEqual(network);
+    });
+
+    const input = { window: null, params: { length: 14 } };
+
+    it('asks the server to run a version or a draft, and reads own source', async () => {
+        const fetch = stub(() => Response.json({}));
+        await runVersion(5, input);
+        await runDraft({ ...input, source: 'plot(close)' });
+        await ownSource(5);
+        expect(fetch.mock.calls.map((c) => [c[1]?.method, c[0], c[1]?.body])).toEqual([
+            ['POST', '/api/library/run/5', '{"window":null,"params":{"length":14}}'],
+            [
+                'POST',
+                '/api/library/draft-run',
+                '{"window":null,"params":{"length":14},"source":"plot(close)"}',
+            ],
+            ['GET', '/api/library/mine/versions/5/source', undefined],
+        ]);
+    });
+
+    it('a refused run keeps its code and wait', async () => {
+        const refuse = (headers?: HeadersInit) => () =>
+            Response.json({ code: 'RATE_LIMITED', message: 'x' }, { status: 429, headers });
+        stub(refuse({ 'Retry-After': '17' }));
+        const refused = { ok: false, status: 429, code: 'RATE_LIMITED' };
+        expect(await runVersion(5, input)).toStrictEqual({ ...refused, retryAfter: 17 });
+        stub(refuse());
+        expect(await runVersion(5, input)).toStrictEqual(refused);
+    });
+
+    it('an aborted run is a NETWORK result', async () => {
+        const network = { ok: false, status: 0, code: 'NETWORK' };
+        const stopped = () => new DOMException('stop', 'AbortError');
+        // Huỷ khi đang chờ trả lời.
+        vi.stubGlobal(
+            'fetch',
+            (_url: string, init: RequestInit) =>
+                new Promise((_ok, fail) =>
+                    init.signal!.addEventListener('abort', () => fail(stopped())),
+                ),
+        );
+        const waiting = new AbortController();
+        const run = runVersion(5, input, waiting.signal);
+        waiting.abort();
+        expect(await run).toEqual(network);
+        // Huỷ khi đang đọc thân của một phản hồi lỗi.
+        const reading = new AbortController();
+        vi.stubGlobal('fetch', async () => ({
+            ok: false,
+            status: 503,
+            headers: new Headers(),
+            json: async () => {
+                reading.abort();
+                throw stopped();
+            },
+        }));
+        const draft = runDraft({ ...input, source: 'x' }, reading.signal);
+        expect(await draft).toEqual(network);
     });
 
     it('recordUse never rejects', async () => {

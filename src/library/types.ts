@@ -1,4 +1,8 @@
-/** Kiểu của "Hợp đồng API" thư viện chỉ báo (kế hoạch 3a). JSON camelCase. */
+/** Kiểu của "Hợp đồng API" thư viện chỉ báo (kế hoạch 3a và 4a). JSON camelCase. */
+import type { SafeOutput } from '../terminal/formula/protocol';
+
+/** Mức của từng phiên bản: một chỉ báo có thể có cả bản mở lẫn bản ẩn. */
+export type Visibility = 'OPEN' | 'PROTECTED';
 
 export interface AuthorRef {
     handle: string;
@@ -27,7 +31,8 @@ export interface IndicatorCard {
     /** 160 ký tự đầu của mô tả. */
     summary: string;
     category: string;
-    visibility: string;
+    /** Mức của bản mới nhất. */
+    visibility: Visibility;
     author: AuthorRef;
     latestVersionId: number;
     latestVersion: string;
@@ -46,10 +51,14 @@ export interface VersionSummary {
     version: string;
     notes: string;
     publishedAt: string;
+    visibility: Visibility;
+    /** Bản ẩn, hoặc bản gọi một bản ẩn (trực tiếp hay qua nhiều lớp). */
+    runsOnServer: boolean;
 }
 
 export interface VersionDetail extends VersionSummary {
-    source: string;
+    /** `null` khi `PROTECTED`. */
+    source: string | null;
     inputs: object[];
     imports: ImportRef[];
 }
@@ -74,14 +83,29 @@ export interface BundleImport {
     versionId: number;
 }
 
+/** Tham số mà ai cũng thấy; không có vị trí trong mã nguồn. */
+export interface PublicInput {
+    name: string;
+    type: { kind: string };
+    defaultValue: number | string | boolean | null;
+    title?: string;
+    min?: number;
+    max?: number;
+    step?: number;
+}
+
 export interface BundleVersion {
     versionId: number;
     slug: string;
     name: string;
     version: string;
     author: AuthorRef;
-    visibility: string;
-    source: string;
+    visibility: Visibility;
+    /** `null` khi `PROTECTED`. */
+    source: string | null;
+    runsOnServer: boolean;
+    overlay: boolean;
+    inputs: PublicInput[];
     imports: BundleImport[];
     latest: { versionId: number; version: string };
     derivedFrom: VersionRef | null;
@@ -100,6 +124,32 @@ export interface OwnIndicator {
     state: string;
     description: string;
     derivedFromVersionId: number | null;
+    /** Các lần quản trị đọc mã ẩn, mới trước, ≤ 20. */
+    sourceReads: { version: string; reason: string; at: string }[];
+}
+
+/** Khoảng nến biểu đồ đang có. Máy chủ tự đọc nến; không bao giờ gửi nến lên. */
+export interface BarWindow {
+    symbol: string;
+    /** `1D`, `3D`, `2W`, `6M`… */
+    timeframe: string;
+    /** Phiên đầu và phiên cuối. */
+    from: string;
+    to: string;
+    priceBasis: string | null;
+}
+
+export interface RunInput {
+    /** `null`: chỉ xin cấu trúc. */
+    window: BarWindow | null;
+    params: Record<string, number | boolean | string>;
+}
+
+export interface RunResult {
+    times: number[];
+    /** `false`: có nhìn nến cuối, nên không dùng được khi phát lại. */
+    causal: boolean;
+    output: SafeOutput;
 }
 
 export interface Published {
@@ -114,6 +164,7 @@ export interface PublishVersion {
     notes: string;
     source: string;
     derivedFromVersionId: number | null;
+    visibility: Visibility;
 }
 
 export interface PublishNew extends PublishVersion {

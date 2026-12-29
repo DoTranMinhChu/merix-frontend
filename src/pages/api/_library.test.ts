@@ -103,7 +103,64 @@ describe('/api/library', () => {
         expect(calls[4]!.init.body).toBeUndefined();
     });
 
-    it('gives the two publish routes 6 seconds, the rest the SSR budget', async () => {
+    it('run works signed out and passes the token when signed in', async () => {
+        for (const token of [null, 'jwt'])
+            expect((await call('run/12?x=1', { method: 'POST', token })).status).toBe(200);
+        expect(sent()).toEqual(Array(2).fill('POST /api/v1/indicator-versions/12/run'));
+        expect(auth(0)).toBeUndefined();
+        expect(auth(1)).toBe('Bearer jwt');
+        for (const { init } of calls) {
+            expect(init.body).toBe('{"a":1}');
+            // Khách bị đếm theo địa chỉ này.
+            expect((init.headers as Record<string, string>)['X-Forwarded-For']).toBe('203.0.113.7');
+        }
+    });
+
+    it('draft-run needs a session', async () => {
+        expect((await call('draft-run', { method: 'POST', token: null })).status).toBe(401);
+        expect(calls).toEqual([]);
+        expect((await call('draft-run', { method: 'POST' })).status).toBe(200);
+        expect(sent()).toEqual(['POST /api/v1/me/formula-runs']);
+        expect(auth()).toBe('Bearer jwt');
+    });
+
+    it('the author reads their own source with the session', async () => {
+        const path = 'mine/versions/12/source';
+        expect((await call(path, { token: null })).status).toBe(401);
+        expect(calls).toEqual([]);
+        const res = await call(path);
+        expect(res.headers.get('Cache-Control')).toBe('no-store');
+        expect(sent()).toEqual(['GET /api/v1/me/indicator-versions/12/source']);
+        expect(auth()).toBe('Bearer jwt');
+    });
+
+    it.each(['run/1', 'draft-run'])('Retry-After is forwarded on %s', async (path) => {
+        reply = () =>
+            Response.json(
+                { code: 'RATE_LIMITED' },
+                { status: 429, headers: { 'Retry-After': '1' } },
+            );
+        const res = await call(path, { method: 'POST' });
+        expect(res.status).toBe(429);
+        expect(res.headers.get('Retry-After')).toBe('1');
+        expect((await res.json()).code).toBe('RATE_LIMITED');
+    });
+
+    it.each([
+        'admin/source-reads',
+        'admin/indicator-audit',
+        'source-reads',
+        'run/../admin/source-reads',
+        'run/..%2F..%2Fadmin%2Fsource-reads',
+        'mine/versions/1%2F..%2Fsource',
+        'dev/outbox',
+    ])('admin source reads are not reachable: "%s"', async (path) => {
+        for (const method of ['GET', 'POST'])
+            expect((await call(path, { method })).status).toBe(404);
+        expect(calls).toEqual([]);
+    });
+
+    it('gives the publish and hidden-formula routes 6 seconds, the rest the SSR budget', async () => {
         vi.useFakeTimers();
         const aborted: number[] = [];
         vi.stubGlobal(
@@ -122,12 +179,15 @@ describe('/api/library', () => {
         const all = [
             call('mine', { method: 'POST' }),
             call('mine/1/versions', { method: 'POST' }),
+            call('run/1', { method: 'POST' }),
+            call('draft-run', { method: 'POST' }),
+            call('mine/versions/1/source'),
             call('mine/1', { method: 'PATCH' }),
             call('mine'),
         ];
         await vi.advanceTimersByTimeAsync(10000);
         for (const res of await Promise.all(all)) expect(res.status).toBe(503);
-        expect(aborted.sort()).toEqual([3000, 3000, 6000, 6000]);
+        expect(aborted.sort()).toEqual([3000, 3000, 6000, 6000, 6000, 6000, 6000]);
     });
 
     it('passes backend errors and Retry-After through', async () => {
@@ -156,6 +216,12 @@ describe('/api/library', () => {
         'mine/01/versions',
         'mine/1234567890123456',
         'mine/1/versions/2',
+        'mine/versions/1',
+        'mine/versions/0/source',
+        'run',
+        'run/0',
+        'run/1/2',
+        'draft-run/1',
         'mine/%2E%2E',
         'mine/1%2Fversions',
         'mine/%E0%A4%A',
@@ -181,26 +247,31 @@ describe('/api/library', () => {
         ['GET', 'mine/1/versions'],
         ['POST', 'uses/1'],
         ['DELETE', 'uses/1'],
+        ['GET', 'run/1'],
+        ['GET', 'draft-run'],
+        ['POST', 'mine/versions/1/source'],
     ])('%s is not allowed on %s', async (method, path) => {
         const res = await call(path, { method });
         expect(res.status).toBe(405);
         expect(calls).toEqual([]);
     });
 
+    const RUN = ['POST', 'run/1'] as const;
     const WRITES = [
         ['POST', 'mine'],
         ['POST', 'mine/1/versions'],
         ['PATCH', 'mine/1'],
+        ['POST', 'draft-run'],
         ['PUT', 'uses/1'],
     ] as const;
 
-    it.each(WRITES)('rejects a cross-origin %s %s', async (method, path) => {
+    it.each([...WRITES, RUN])('rejects a cross-origin %s %s', async (method, path) => {
         const res = await call(path, { method, origin: 'https://evil.test' });
         expect(res.status).toBe(403);
         expect(calls).toEqual([]);
     });
 
-    it.each(WRITES.slice(0, 3))('rejects a non-JSON %s %s', async (method, path) => {
+    it.each([...WRITES.slice(0, 4), RUN])('rejects a non-JSON %s %s', async (method, path) => {
         const res = await call(path, { method, type: 'text/plain' });
         expect(res.status).toBe(415);
         expect(calls).toEqual([]);
@@ -217,14 +288,17 @@ describe('/api/library', () => {
         expect(calls).toEqual([]);
     });
 
-    it('rejects a body over 200,000 bytes', async () => {
-        // 'đ' dài 2 byte: ngưỡng đếm byte UTF-8.
-        const res = await call('mine', { method: 'POST', body: 'đ'.repeat(100_001) });
-        expect(res.status).toBe(413);
-        expect(res.headers.get('connection')).toBe('close');
-        expect(calls).toEqual([]);
-        expect((await call('mine', { method: 'POST', body: 'a'.repeat(200_000) })).status).toBe(
-            200,
-        );
-    });
+    it.each(['mine', 'run/1', 'draft-run'])(
+        'rejects a body over 200,000 bytes on %s',
+        async (path) => {
+            // 'đ' dài 2 byte: ngưỡng đếm byte UTF-8.
+            const res = await call(path, { method: 'POST', body: 'đ'.repeat(100_001) });
+            expect(res.status).toBe(413);
+            expect(res.headers.get('connection')).toBe('close');
+            expect(calls).toEqual([]);
+            expect((await call(path, { method: 'POST', body: 'a'.repeat(200_000) })).status).toBe(
+                200,
+            );
+        },
+    );
 });
