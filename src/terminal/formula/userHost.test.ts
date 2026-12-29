@@ -1,0 +1,621 @@
+// @vitest-environment happy-dom
+import type { Bar } from '@merix/chart';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LibResult } from '../../library/client';
+import type { BundleVersion, IndicatorBundle } from '../../library/types';
+import { deleteDraft, DRAFT_PREFIX, newDraft, saveDraft, type Draft } from '../indicators/drafts';
+import { answer, createEngine, type EngineReply } from './engine';
+import type { FromWorker, ToWorker } from './host';
+import { PREVIEW_ID, type Ran, type UserDefId, type Workbench } from './protocol';
+import { createUserHost } from './userHost';
+
+/** Worker thật thu gọn: engine chạy thẳng trong test, trả lời ở lượt sau. */
+class EngineWorker {
+    onmessage: ((event: { data: FromWorker }) => void) | null = null;
+    onerror = null;
+    onmessageerror = null;
+    readonly got: ToWorker[] = [];
+    private readonly engine = createEngine();
+    constructor() {
+        queueMicrotask(() => this.onmessage?.({ data: 'ready' }));
+    }
+    postMessage(message: ToWorker) {
+        const { id, request } = structuredClone(message);
+        this.got.push(message);
+        void Promise.resolve(intercept?.(message)).then((other) => {
+            const reply = other ?? answer(this.engine, request);
+            this.onmessage?.({ data: { id, reply, held: this.engine.held() } });
+        });
+    }
+    terminate() {}
+    kinds = () => this.got.map(({ request }) => request.kind);
+}
+
+const SMA = 'indicator("S")\ninput n = int(2)\nplot(sma(close, n))';
+const PLAIN = 'indicator("P", overlay = true)\nplot(close)';
+const importing = (...refs: string[]) =>
+    `indicator("I")\n${refs.map((ref, i) => `import ${ref} as l${i}\n`).join('')}` +
+    `plot(${refs.map((_, i) => `l${i}(close)`).join(' + ')})`;
+const BARS: Bar[] = [1, 2, 3, 4].map((close, i) => ({
+    time: i * 86_400_000,
+    open: close,
+    high: close,
+    low: close,
+    close,
+    volume: 10,
+    isClosed: true,
+}));
+
+const version = (versionId: number, over: Partial<BundleVersion> = {}): BundleVersion => ({
+    versionId,
+    slug: `lib_${versionId}`,
+    name: `Library ${versionId}`,
+    version: '1.0.0',
+    author: { handle: 'an', displayName: 'An' },
+    visibility: 'OPEN',
+    source: SMA,
+    runsOnServer: false,
+    signals: [],
+    overlay: false,
+    inputs: [],
+    imports: [],
+    latest: { versionId, version: '1.0.0' },
+    derivedFrom: null,
+    ...over,
+});
+const bundle = (over: Partial<IndicatorBundle>): LibResult<IndicatorBundle> => ({
+    ok: true,
+    data: { roots: [], versions: [], problems: [], ...over },
+});
+const byId = (root: BundleVersion, ...rest: BundleVersion[]) =>
+    bundle({
+        roots: [{ ref: String(root.versionId), versionId: root.versionId }],
+        versions: [root, ...rest],
+    });
+const refused = (code: string, status = 404): LibResult<never> => ({ ok: false, status, code });
+const OFFLINE = refused('NETWORK', 0);
+
+/** Môi trường test không có `localStorage`. */
+function memoryStorage(): Storage {
+    const data = new Map<string, string>();
+    return {
+        getItem: (key) => data.get(key) ?? null,
+        setItem: (key, value) => void data.set(key, value),
+        removeItem: (key) => void data.delete(key),
+        clear: () => data.clear(),
+        key: (at) => [...data.keys()][at] ?? null,
+        get length() {
+            return data.size;
+        },
+    };
+}
+
+let storage: Storage;
+let workers: EngineWorker[];
+/** Thay câu trả lời của worker cho một yêu cầu; `undefined` thì engine trả lời. */
+let intercept: ((message: ToWorker) => Promise<EngineReply> | EngineReply | undefined) | null;
+let host: Workbench;
+const api = {
+    bundleById: vi.fn<(id: number) => Promise<LibResult<IndicatorBundle>>>(),
+    bundleByRefs: vi.fn<(refs: readonly string[]) => Promise<LibResult<IndicatorBundle>>>(),
+};
+const changed = vi.fn<(id: UserDefId) => void>();
+
+const draftOf = (source: string, over: Partial<Draft> = {}): Draft => ({
+    ...newDraft({ name: 'My line', source }),
+    ...over,
+});
+const idOf = (draft: Draft): UserDefId => `custom:${draft.id}`;
+function saved(source: string, over?: Partial<Draft>): Draft {
+    const draft = draftOf(source, over);
+    expect(saveDraft(draft, storage)).toBe('saved');
+    return draft;
+}
+const reach = (id: UserDefId, state: string) =>
+    vi.waitFor(() => expect(host.info(id).state).toBe(state), { interval: 1 });
+const readyOf = async (id: UserDefId) => {
+    await reach(id, 'ready');
+    const info = host.info(id);
+    if (info.state !== 'ready') throw new Error('not ready');
+    return info;
+};
+const settle = () => new Promise((done) => setTimeout(done, 5));
+const lastOf = async (run: Promise<unknown>) => ((await run) as Ran).output.plots[0]!.values.at(-1);
+
+beforeEach(() => {
+    storage = memoryStorage();
+    workers = [];
+    intercept = null;
+    changed.mockReset();
+    api.bundleById.mockReset().mockResolvedValue(OFFLINE);
+    api.bundleByRefs.mockReset().mockResolvedValue(OFFLINE);
+    host = createUserHost({
+        storage,
+        api,
+        spawn: () => {
+            const worker = new EngineWorker();
+            workers.push(worker);
+            return worker as unknown as Worker;
+        },
+    });
+    host.onChange(changed);
+});
+afterEach(() => host.dispose());
+
+describe('drafts', () => {
+    it('loads a draft on first sight and never notifies from inside info()', async () => {
+        const id = idOf(saved(PLAIN));
+        const gone: UserDefId = 'custom:00000000-0000-4000-8000-000000000000';
+        expect(host.info(id)).toMatchObject({ state: 'loading', name: 'My line' });
+        expect(host.info(gone)).toMatchObject({ state: 'failed', reason: 'missing' });
+        expect(changed).not.toHaveBeenCalled();
+        expect(await readyOf(id)).toMatchObject({
+            name: 'My line',
+            overlay: true,
+            inputs: [],
+            origin: null,
+            newer: null,
+            sample: { plots: [{}] },
+        });
+        expect(changed.mock.calls).toEqual([[id]]);
+        expect(api.bundleByRefs).not.toHaveBeenCalled();
+    });
+
+    it('a draft with imports resolves them once', async () => {
+        const id = idOf(saved(importing('lib_1@1.0.0', 'lib_2@1.0.0', 'lib_1@1.0.0')));
+        api.bundleByRefs.mockResolvedValue(
+            bundle({
+                roots: [
+                    { ref: 'lib_1@1.0.0', versionId: 1 },
+                    { ref: 'lib_2@1.0.0', versionId: 2 },
+                ],
+                versions: [
+                    version(1, { source: PLAIN }),
+                    version(2, {
+                        source: importing('lib_3@1.0.0'),
+                        imports: [{ alias: 'l0', versionId: 3 }],
+                    }),
+                    version(3, { source: PLAIN }),
+                ],
+            }),
+        );
+        host.info(id);
+        await readyOf(id);
+        expect(api.bundleByRefs.mock.calls).toEqual([[['lib_1@1.0.0', 'lib_2@1.0.0']]]);
+        expect(await lastOf(host.run(id, {}, BARS))).toBe(12);
+        expect(api.bundleByRefs).toHaveBeenCalledTimes(1);
+    });
+
+    it('saving a draft bumps rev and notifies, keeping the old line until the new one is ready', async () => {
+        const draft = saved(PLAIN);
+        const id = idOf(draft);
+        const { rev } = await readyOf(id);
+        changed.mockClear();
+        saveDraft({ ...draft, source: 'indicator("P")\nplot(close * 2)' }, storage);
+        expect(host.info(id)).toMatchObject({ state: 'ready', rev });
+        await vi.waitFor(() => expect(host.info(id).rev).toBeGreaterThan(rev));
+        expect(changed.mock.calls).toEqual([[id]]);
+        expect(await lastOf(host.run(id, {}, BARS))).toBe(8);
+    });
+
+    it('saving a formula that is broken says so', async () => {
+        const draft = saved(PLAIN);
+        const { rev } = await readyOf(idOf(draft));
+        saveDraft({ ...draft, source: 'indicator("P")\nplot(nope)' }, storage);
+        await reach(idOf(draft), 'failed');
+        expect(host.info(idOf(draft))).toMatchObject({ reason: 'compile', name: 'My line' });
+        expect(host.info(idOf(draft)).rev).toBeGreaterThan(rev);
+    });
+
+    it('a new name is shown without running the formula again', async () => {
+        const draft = saved(PLAIN);
+        const { rev } = await readyOf(idOf(draft));
+        const asked = workers[0]!.got.length;
+        changed.mockClear();
+        saveDraft({ ...draft, name: 'Đường mới', params: { n: 3 } }, storage);
+        expect(host.info(idOf(draft))).toMatchObject({ state: 'ready', rev, name: 'Đường mới' });
+        expect(changed).toHaveBeenCalledTimes(1);
+        await settle();
+        expect(workers[0]!.got).toHaveLength(asked);
+    });
+
+    it('follows a draft edited in another tab', async () => {
+        const draft = saved(PLAIN);
+        const { rev } = await readyOf(idOf(draft));
+        const key = DRAFT_PREFIX + draft.id;
+        storage.setItem(key, JSON.stringify({ ...draft, source: SMA }));
+        window.dispatchEvent(new StorageEvent('storage', { key }));
+        await vi.waitFor(() => expect(host.info(idOf(draft)).rev).toBeGreaterThan(rev));
+        expect((await readyOf(idOf(draft))).inputs).toMatchObject([{ name: 'n' }]);
+    });
+
+    it('catches up with a draft that changed while the page was frozen', async () => {
+        const draft = saved(PLAIN);
+        const { rev } = await readyOf(idOf(draft));
+        storage.setItem(DRAFT_PREFIX + draft.id, JSON.stringify({ ...draft, source: SMA }));
+        document.dispatchEvent(new Event('visibilitychange'));
+        await vi.waitFor(() => expect(host.info(idOf(draft)).rev).toBeGreaterThan(rev));
+    });
+
+    it('a draft deleted while its indicator is on the chart is missing at once, and may come back', async () => {
+        const draft = saved(PLAIN);
+        const id = idOf(draft);
+        await readyOf(id);
+        changed.mockClear();
+        deleteDraft(draft.id, storage);
+        expect(host.info(id)).toMatchObject({
+            state: 'failed',
+            reason: 'missing',
+            name: 'My line',
+        });
+        expect(changed.mock.calls).toEqual([[id]]);
+        expect(await host.run(id, {}, BARS)).toMatchObject({ ok: false, reason: 'missing' });
+        saveDraft(draft, storage);
+        await readyOf(id);
+    });
+
+    it('a slow answer for an older text never replaces the newer one', async () => {
+        const draft = saved(importing('lib_1@1.0.0'));
+        const id = idOf(draft);
+        let reply!: (value: LibResult<IndicatorBundle>) => void;
+        api.bundleByRefs.mockReturnValue(new Promise((done) => (reply = done)));
+        host.info(id);
+        await vi.waitFor(() => expect(api.bundleByRefs).toHaveBeenCalled());
+        saveDraft({ ...draft, source: PLAIN }, storage);
+        const { rev } = await readyOf(id);
+        reply(bundle({ problems: [{ ref: 'lib_1@1.0.0', code: 'INDICATOR_REMOVED' }] }));
+        await settle();
+        expect(host.info(id)).toMatchObject({ state: 'ready', rev });
+    });
+
+    it('two indicators with the same draft share one program and both get their lines', async () => {
+        const id = idOf(saved(SMA));
+        await readyOf(id);
+        const [two, three] = await Promise.all([
+            lastOf(host.run(id, { n: 2 }, BARS, '1:a')),
+            lastOf(host.run(id, { n: 3 }, BARS, '1:b')),
+        ]);
+        expect([two, three]).toEqual([3.5, 3]);
+        expect(workers).toHaveLength(1);
+        expect(workers[0]!.kinds()).toEqual(['check', 'describe', 'run', 'run']);
+    });
+
+    it('cuts and cleans a name', async () => {
+        const id = idOf(saved(PLAIN, { name: `\u202e${'😀'.repeat(59)}` }));
+        expect((await readyOf(id)).name).toBe('😀'.repeat(59));
+        api.bundleById.mockResolvedValue(byId(version(5, { name: `a\u200b${'😀'.repeat(200)}` })));
+        expect((await readyOf('lib:5')).name).toBe(`a${'😀'.repeat(59)}`);
+    });
+});
+
+describe('library versions', () => {
+    it('loads a bundle once however many cells use it', async () => {
+        api.bundleById.mockResolvedValue(byId(version(7)));
+        host.info('lib:7');
+        host.info('lib:7');
+        expect(await readyOf('lib:7')).toMatchObject({
+            name: 'Library 7',
+            origin: { slug: 'lib_7', version: '1.0.0', author: 'an' },
+            newer: null,
+        });
+        await Promise.all([host.run('lib:7', {}, BARS, '1:a'), host.run('lib:7', {}, BARS, '2:a')]);
+        expect(api.bundleById.mock.calls).toEqual([[7]]);
+    });
+
+    it('a newer version is reported, not applied', async () => {
+        api.bundleById.mockResolvedValue(
+            byId(version(7, { latest: { versionId: 9, version: '2.0.0' } })),
+        );
+        expect(await readyOf('lib:7')).toMatchObject({
+            newer: { versionId: 9, version: '2.0.0' },
+            origin: { version: '1.0.0' },
+        });
+        expect(await lastOf(host.run('lib:7', {}, BARS))).toBe(3.5);
+    });
+
+    it.each([
+        ['INDICATOR_REMOVED', 404, 'removed'],
+        ['INDICATOR_NOT_FOUND', 404, 'missing'],
+        ['NETWORK', 0, 'offline'],
+        ['BAD_GATEWAY', 503, 'offline'],
+        ['RATE_LIMITED', 429, 'offline'],
+        ['UNAUTHORIZED', 401, 'offline'],
+        ['ACCOUNT_MISMATCH', 401, 'offline'],
+    ])('removed, missing and offline are told apart: %s', async (code, status, reason) => {
+        api.bundleById.mockResolvedValue(refused(code, status));
+        await reach('lib:7', 'failed');
+        expect(host.info('lib:7')).toMatchObject({ reason });
+        expect(await host.run('lib:7', {}, BARS)).toMatchObject({ ok: false, reason });
+    });
+
+    it('a hidden formula cannot run here, on its own or through an import', async () => {
+        const hidden = { visibility: 'PROTECTED', source: null, runsOnServer: true } as const;
+        api.bundleById.mockResolvedValue(byId(version(7, hidden)));
+        await reach('lib:7', 'failed');
+        expect(host.info('lib:7')).toMatchObject({ reason: 'unsupported', name: 'Library 7' });
+
+        api.bundleById.mockResolvedValue(
+            byId(
+                version(8, {
+                    source: importing('lib_7@1.0.0'),
+                    imports: [{ alias: 'l0', versionId: 7 }],
+                }),
+                version(7, hidden),
+            ),
+        );
+        await reach('lib:8', 'failed');
+        expect(host.info('lib:8')).toMatchObject({ reason: 'unsupported' });
+
+        api.bundleByRefs.mockResolvedValue(
+            bundle({
+                roots: [{ ref: 'lib_7@1.0.0', versionId: 7 }],
+                versions: [version(7, hidden)],
+            }),
+        );
+        const id = idOf(saved(importing('lib_7@1.0.0')));
+        await reach(id, 'failed');
+        expect(host.info(id)).toMatchObject({ reason: 'unsupported' });
+        // Không một mã nào được gửi đi kiểm khi biết trước là không chạy được.
+        expect(workers[0]!.kinds()).toEqual(['check']);
+    });
+
+    it('an answer without the version asked for is a failure, not an endless wait', async () => {
+        api.bundleById.mockResolvedValue(bundle({ versions: [version(1)] }));
+        await reach('lib:7', 'failed');
+        api.bundleById.mockResolvedValue({ ok: true, data: { versions: [version(8)] } } as never);
+        await readyOf('lib:8');
+    });
+});
+
+describe('recovering', () => {
+    it.each([
+        ['coming online', () => window.dispatchEvent(new Event('online'))],
+        ['coming back to the tab', () => document.dispatchEvent(new Event('visibilitychange'))],
+    ])('offline at start, then %s', async (_name, back) => {
+        const id = idOf(saved(importing('lib_1@1.0.0')));
+        host.info('lib:7');
+        host.info(id);
+        await reach('lib:7', 'failed');
+        await reach(id, 'failed');
+        expect(host.info(id)).toMatchObject({ reason: 'offline' });
+        api.bundleById.mockResolvedValue(byId(version(7)));
+        api.bundleByRefs.mockResolvedValue(
+            bundle({
+                roots: [{ ref: 'lib_1@1.0.0', versionId: 1 }],
+                versions: [version(1)],
+            }),
+        );
+        back();
+        await readyOf('lib:7');
+        await readyOf(id);
+    });
+
+    it('asks again only for what the network stopped', async () => {
+        api.bundleById.mockResolvedValue(refused('INDICATOR_REMOVED'));
+        await reach('lib:7', 'failed');
+        api.bundleById.mockResolvedValue(byId(version(8)));
+        const { rev } = await readyOf('lib:8');
+        window.dispatchEvent(new Event('online'));
+        await settle();
+        expect(api.bundleById).toHaveBeenCalledTimes(2);
+        expect(host.info('lib:8').rev).toBe(rev);
+    });
+
+    it('a worker that cannot load without a network is offline, not broken', async () => {
+        const id = idOf(saved(PLAIN));
+        const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+        intercept = () => ({ ok: false, reason: 'crashed', diagnostics: [] });
+        await reach(id, 'failed');
+        expect(host.info(id)).toMatchObject({ reason: 'offline' });
+        online.mockRestore();
+        intercept = null;
+        window.dispatchEvent(new Event('online'));
+        await readyOf(id);
+    });
+
+    it('retry always ends in another rev, and a program that crashed runs again', async () => {
+        const id = idOf(saved(SMA));
+        const { rev } = await readyOf(id);
+        intercept = () => ({ ok: false, reason: 'crashed', diagnostics: [] });
+        expect(await host.run(id, {}, BARS)).toMatchObject({ reason: 'crashed' });
+        intercept = null;
+        expect(await host.run(id, {}, BARS)).toMatchObject({ reason: 'crashed' });
+        changed.mockClear();
+        host.retry(id);
+        expect(host.info(id)).toMatchObject({ state: 'ready' });
+        expect(host.info(id).rev).toBeGreaterThan(rev);
+        expect(changed.mock.calls).toEqual([[id]]);
+        expect(await lastOf(host.run(id, {}, BARS))).toBe(3.5);
+    });
+
+    it('retry of a failed one loads it again, even to the same end', async () => {
+        await reach('lib:7', 'failed');
+        const { rev } = host.info('lib:7');
+        host.retry('lib:7');
+        expect(host.info('lib:7').state).toBe('loading');
+        await reach('lib:7', 'failed');
+        expect(host.info('lib:7').rev).toBeGreaterThan(rev);
+
+        const gone: UserDefId = 'custom:00000000-0000-4000-8000-000000000000';
+        const before = host.info(gone).rev;
+        host.retry(gone);
+        expect(host.info(gone)).toMatchObject({ state: 'failed', reason: 'missing' });
+        expect(host.info(gone).rev).toBeGreaterThan(before);
+    });
+});
+
+describe('running', () => {
+    it('gives a bar without volume to the formula as a gap', async () => {
+        const id = idOf(saved('indicator("V")\nplot(volume)'));
+        await readyOf(id);
+        const bars = BARS.map((bar, i) => (i === 1 ? { ...bar, volume: undefined } : bar));
+        const out = await host.run(id, {}, bars as Bar[]);
+        expect(out.ok && out.output.plots[0]!.values).toEqual([10, null, 10, 10]);
+    });
+
+    it('a newer run replaces the one waiting in the same slot, not in another cell', async () => {
+        const id = idOf(saved(SMA));
+        await readyOf(id);
+        const [running, waiting, other, newest] = [
+            host.run(id, {}, BARS, '1:a'),
+            host.run(id, {}, BARS, '1:a'),
+            host.run(id, {}, BARS, '2:a'),
+            host.run(id, {}, BARS, '1:a'),
+        ];
+        expect(await waiting).toMatchObject({ ok: false, reason: 'superseded' });
+        for (const each of [running, other, newest]) expect((await each)!.ok).toBe(true);
+    });
+
+    it('a run asked for before the formula is ready is told to wait for the next change', async () => {
+        const id = idOf(saved(PLAIN));
+        expect(await host.run(id, {}, BARS)).toMatchObject({ ok: false, reason: 'superseded' });
+        await readyOf(id);
+    });
+});
+
+describe('the editor', () => {
+    it('check answers only the last source', async () => {
+        const [first, second, third] = [
+            host.check(PLAIN),
+            host.check('indicator("X")\nplot('),
+            host.check(SMA),
+        ];
+        expect(await first).toMatchObject({ ok: false, reason: 'superseded' });
+        expect(await second).toMatchObject({ ok: false, reason: 'superseded' });
+        expect(await third).toMatchObject({ ok: true, valid: true, inputs: [{ name: 'n' }] });
+        // Worker đã sẵn sàng nên lần này chạy ngay: xong rồi thì câu trả lời của nó vẫn là cũ.
+        const running = host.check(PLAIN);
+        const newest = host.check(SMA);
+        expect(await running).toMatchObject({ ok: false, reason: 'superseded' });
+        expect(await newest).toMatchObject({ ok: true });
+    });
+
+    it('previews in its own worker and keeps the last good formula', async () => {
+        await readyOf(idOf(saved(PLAIN)));
+        expect(host.info(PREVIEW_ID)).toMatchObject({ state: 'loading' });
+        changed.mockClear();
+        expect(await host.setPreview(SMA)).toMatchObject({ ok: true, title: 'S', sample: {} });
+        expect(changed.mock.calls).toEqual([[PREVIEW_ID]]);
+        const good = await readyOf(PREVIEW_ID);
+        expect(good.name).toBe('S');
+        expect(await lastOf(host.run(PREVIEW_ID, {}, BARS, 'results'))).toBe(3.5);
+        expect(workers).toHaveLength(2);
+
+        const broken = await host.setPreview('indicator("X")\nplot(nope)');
+        expect(broken).toMatchObject({ reason: 'compile', diagnostics: [{ code: 'FL2001' }] });
+        expect(host.info(PREVIEW_ID)).toBe(good);
+    });
+
+    it('a preview with nothing good before it is a failure', async () => {
+        await host.setPreview('indicator("X")\nplot(nope)');
+        expect(host.info(PREVIEW_ID)).toMatchObject({ state: 'failed', reason: 'compile' });
+    });
+
+    it('only the last preview counts', async () => {
+        const [first, second] = [host.setPreview(PLAIN), host.setPreview(SMA)];
+        expect(await first).toMatchObject({ ok: false, reason: 'superseded' });
+        expect(await second).toMatchObject({ ok: true });
+        expect(await readyOf(PREVIEW_ID)).toMatchObject({ name: 'S' });
+
+        let reply!: (value: LibResult<IndicatorBundle>) => void;
+        api.bundleByRefs.mockReturnValue(new Promise((done) => (reply = done)));
+        const loading = host.setPreview(importing('lib_1@1.0.0'));
+        await vi.waitFor(() => expect(api.bundleByRefs).toHaveBeenCalled());
+        await host.setPreview(PLAIN);
+        reply(bundle({ roots: [{ ref: 'lib_1@1.0.0', versionId: 1 }], versions: [version(1)] }));
+        expect(await loading).toMatchObject({ ok: false, reason: 'superseded' });
+        expect(host.info(PREVIEW_ID)).toMatchObject({ name: 'P' });
+    });
+
+    it('says which imports are gone', async () => {
+        const missing = { ref: 'lib_1@1.0.0', code: 'INDICATOR_NOT_FOUND' };
+        const removed = { ref: 'lib_2@1.0.0', code: 'INDICATOR_REMOVED' };
+        const source = importing('lib_1@1.0.0', 'lib_2@1.0.0');
+        api.bundleByRefs.mockResolvedValue(bundle({ problems: [missing] }));
+        expect(await host.setPreview(source)).toMatchObject({
+            reason: 'compile',
+            problems: [missing],
+        });
+        api.bundleByRefs.mockResolvedValue(bundle({ problems: [missing, removed] }));
+        expect(await host.setPreview(source)).toMatchObject({
+            reason: 'removed',
+            problems: [missing, removed],
+        });
+    });
+
+    it('imports the server refuses as too large point at the last import', async () => {
+        api.bundleByRefs.mockResolvedValue(refused('IMPORT_TOO_LARGE', 400));
+        const out = await host.setPreview(importing('lib_1@1.0.0', 'lib_2@1.0.0'));
+        expect(out).toMatchObject({
+            reason: 'compile',
+            diagnostics: [{ code: 'FL2004', name: 'l1', start: { line: 3 } }],
+        });
+    });
+
+    it('a preview stopped by the network comes back with it', async () => {
+        const source = importing('lib_1@1.0.0');
+        expect(await host.setPreview(source)).toMatchObject({ reason: 'offline' });
+        api.bundleByRefs.mockResolvedValue(
+            bundle({ roots: [{ ref: 'lib_1@1.0.0', versionId: 1 }], versions: [version(1)] }),
+        );
+        window.dispatchEvent(new Event('online'));
+        await readyOf(PREVIEW_ID);
+    });
+});
+
+describe('debugging', () => {
+    const SOURCE = 'indicator("X")\na = close * 2\nplot(a)';
+
+    it('steps through a formula and tells the worker to stop once', async () => {
+        await host.setPreview(SOURCE);
+        const asked = workers[0]!.got.length;
+        expect(await host.debugStart(SOURCE, {}, BARS)).toMatchObject({ done: false });
+        expect(await host.debugStep('end', 3)).toMatchObject({
+            done: true,
+            values: [{ name: 'a', value: 8 }],
+        });
+        host.debugStop();
+        host.debugStop();
+        expect(await host.debugStep('next', 0)).toMatchObject({ ok: false, reason: 'missing' });
+        // Mã đã xem trước thì không kiểm hay nạp import lại.
+        expect(workers[0]!.kinds().slice(asked)).toEqual(['debugStart', 'debugStep', 'debugStop']);
+    });
+
+    it('stopping or stepping without a session wakes no worker', async () => {
+        host.debugStop();
+        expect(await host.debugStep('next', 0)).toMatchObject({ reason: 'missing' });
+        expect(workers).toHaveLength(0);
+    });
+
+    it('a session stopped while its imports are loading never starts', async () => {
+        let reply!: (value: LibResult<IndicatorBundle>) => void;
+        api.bundleByRefs.mockReturnValue(new Promise((done) => (reply = done)));
+        const start = host.debugStart(importing('lib_1@1.0.0'), {}, BARS);
+        await vi.waitFor(() => expect(api.bundleByRefs).toHaveBeenCalled());
+        host.debugStop();
+        reply(bundle({ roots: [{ ref: 'lib_1@1.0.0', versionId: 1 }], versions: [version(1)] }));
+        expect(await start).toMatchObject({ reason: 'superseded' });
+        expect(workers[0]!.kinds()).toEqual(['check']);
+    });
+
+    it('a formula that cannot start leaves no older session behind', async () => {
+        await host.debugStart(SOURCE, {}, BARS);
+        expect(await host.debugStart('indicator("X")\nplot(', {}, BARS)).toMatchObject({
+            reason: 'compile',
+        });
+        expect(await host.debugStep('next', 0)).toMatchObject({ reason: 'missing' });
+    });
+});
+
+it('dispose leaves nothing waiting, listening or loading', async () => {
+    const draft = saved(PLAIN);
+    host.info(idOf(draft));
+    const preview = host.setPreview(SMA);
+    host.dispose();
+    expect(await preview).toMatchObject({ ok: false });
+    saveDraft({ ...draft, source: SMA }, storage);
+    window.dispatchEvent(new Event('online'));
+    await settle();
+    expect(changed).not.toHaveBeenCalled();
+    expect(host.info(idOf(draft)).state).toBe('loading');
+});
