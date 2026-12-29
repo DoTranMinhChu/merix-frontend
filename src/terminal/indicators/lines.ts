@@ -2,7 +2,7 @@
 import type { Locale } from '@core/i18n';
 import { vi, type TerminalKey, type TerminalT } from '../i18n';
 import type { IndicatorInstance } from './instance';
-import { indicatorName, resolveSample } from './resolve';
+import { indicatorName } from './resolve';
 import { isUserDefId, type DefId } from './user';
 
 /**
@@ -24,12 +24,16 @@ export function partName(
 }
 
 /**
- * Tên từng giá trị của `IndicatorReading.values`, cùng thứ tự (các đường không ẩn). Một đường thì
- * chỉ tên chỉ báo; nhiều đường thì thêm tên đường. Không có đường nào (VPVR, ẩn hết) thì rỗng.
+ * Tên từng đường trong `lines` (`IndicatorReading.values` của `inst`). Một đường thì chỉ tên chỉ
+ * báo; nhiều đường thì thêm tên đường.
  */
-export function lineNames(inst: IndicatorInstance, locale: Locale, t: TerminalT): string[] {
+export function lineNames(
+    inst: IndicatorInstance,
+    lines: readonly { readonly title: string }[],
+    locale: Locale,
+    t: TerminalT,
+): string[] {
     const name = indicatorName(inst, locale, t);
-    const plots = resolveSample(inst).plots.filter((plot) => !plot.hidden);
-    if (plots.length === 1) return [name];
-    return plots.map((plot) => `${name} ${partName(plot.title, t, 'plot', inst.defId)}`);
+    if (lines.length === 1) return [name];
+    return lines.map(({ title }) => `${name} ${partName(title, t, 'plot', inst.defId)}`);
 }

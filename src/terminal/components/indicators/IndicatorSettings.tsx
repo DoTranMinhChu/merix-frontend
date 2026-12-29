@@ -19,6 +19,7 @@ import type { Locale } from '@core/i18n';
 import { type TerminalKey, type TerminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import {
+    HEX_COLOUR,
     isColoured,
     MAX_LEVELS,
     type COLOUR_KEYS,
@@ -62,6 +63,19 @@ export const opaque = (colour: string): string => {
             .join('')
     );
 };
+/**
+ * Màu trong công thức của người dùng có thể là tên CSS hay hex 3, 4, 8 chữ số, còn kho chỉ giữ
+ * `#rrggbb`. Để trình duyệt đọc giúp: canvas trả màu đục ở dạng `#rrggbb`, màu có alpha ở dạng
+ * `rgba()` (phần trong suốt mất ở đây), và giữ màu đặt trước khi chuỗi không phải màu.
+ */
+function hexOf(colour: string): string {
+    if (HEX_COLOUR.test(colour)) return colour;
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (ctx === null) return LEVEL_COLOR;
+    ctx.fillStyle = LEVEL_COLOR;
+    ctx.fillStyle = colour;
+    return opaque(ctx.fillStyle);
+}
 /** Tên ô màu và màu mặc định của engine (đục hẳn) theo công thức và khoá của `COLOUR_KEYS`. */
 const COLOURS: {
     [Id in ColouredId]: Record<(typeof COLOUR_KEYS)[Id][number], [TerminalKey, string]>;
@@ -329,7 +343,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
     );
 }
 
-/** Đường, mức và vùng tô. Mỗi lần sửa ghi đúng phần nó chạm, theo chỉ số; mức thì cả danh sách. */
+/** Đường, mức và vùng tô. Mỗi lần sửa ghi đúng phần nó chạm, theo khoá; mức thì cả danh sách. */
 function StyleTab(props: {
     instance: IndicatorInstance;
     onPatch(patch: IndicatorPatch): void;
@@ -348,13 +362,19 @@ function StyleTab(props: {
             : Number(props.latest.toPrecision(4)));
     // Kiểu đang áp trên nến giả: màu của công thức khi người dùng chưa đổi.
     const sample = createMemo(() => resolveSample(inst()));
-    const patchPlot = (i: number, patch: PlotStyle) =>
-        props.onPatch({ plots: { ...inst().plots, [i]: { ...inst().plots?.[i], ...patch } } });
-    const patchFill = (i: number, patch: FillStyle) =>
-        props.onPatch({ fills: { ...inst().fills, [i]: { ...inst().fills?.[i], ...patch } } });
+    const patchPlot = (key: string, patch: PlotStyle) =>
+        props.onPatch({ plots: { ...inst().plots, [key]: { ...inst().plots?.[key], ...patch } } });
+    const patchFill = (key: string, patch: FillStyle) =>
+        props.onPatch({ fills: { ...inst().fills, [key]: { ...inst().fills?.[key], ...patch } } });
     // Danh sách người dùng khi đã có, không thì của công thức; sửa là ghi cả danh sách.
     const levels = () => inst().levels ?? defaultLevels(inst());
-    const setLevels = (next: readonly LevelStyle[]) => props.onPatch({ levels: next });
+    // Màu của các mức không sửa cũng phải ở dạng kho giữ được, kẻo chúng mất màu theo.
+    const setLevels = (next: readonly LevelStyle[]) =>
+        props.onPatch({
+            levels: next.map((level) =>
+                level.color === undefined ? level : { ...level, color: hexOf(level.color) },
+            ),
+        });
     const patchLevel = (i: number, patch: Partial<LevelStyle>) =>
         setLevels(levels().map((level, at) => (at === i ? { ...level, ...patch } : level)));
     const nameOf = (title: string, kind: 'level' | 'plot' | 'fill') =>
@@ -368,7 +388,7 @@ function StyleTab(props: {
                 <p class="settings-section">{t('settings.plots')}</p>
             </Show>
             <Index each={sample().plots}>
-                {(plot, i) => (
+                {(plot) => (
                     <fieldset class="settings-part">
                         <legend>{nameOf(plot().title, 'plot')}</legend>
                         <label class="props-check">
@@ -376,7 +396,7 @@ function StyleTab(props: {
                                 type="checkbox"
                                 checked={!plot().hidden}
                                 onChange={(e) =>
-                                    patchPlot(i, {
+                                    patchPlot(plot().key, {
                                         hidden: e.currentTarget.checked ? undefined : true,
                                     })
                                 }
@@ -386,7 +406,7 @@ function StyleTab(props: {
                         <ColourField
                             value={plot().color}
                             label={`${t('style.colour')} ${nameOf(plot().title, 'plot')}`}
-                            onColour={(color) => patchPlot(i, { color })}
+                            onColour={(color) => patchPlot(plot().key, { color })}
                             t={t}
                         />
                         <div
@@ -404,7 +424,7 @@ function StyleTab(props: {
                                         aria-pressed={
                                             width === (plot().width ?? DEFAULT_LINE_STYLE.lineWidth)
                                         }
-                                        onClick={() => patchPlot(i, { width })}
+                                        onClick={() => patchPlot(plot().key, { width })}
                                     >
                                         <span
                                             class="selection-rule"
@@ -501,7 +521,7 @@ function StyleTab(props: {
                 <p class="settings-section">{t('settings.fills')}</p>
             </Show>
             <Index each={sample().fills}>
-                {(fill, i) => {
+                {(fill) => {
                     const percent = () => Math.round(fill().opacity * 100);
                     return (
                         <fieldset class="settings-part">
@@ -509,7 +529,7 @@ function StyleTab(props: {
                             <ColourField
                                 value={fill().color}
                                 label={`${t('style.colour')} ${nameOf(fill().title, 'fill')}`}
-                                onColour={(color) => patchFill(i, { color })}
+                                onColour={(color) => patchFill(fill().key, { color })}
                                 t={t}
                             />
                             <label class="props-field">
@@ -525,7 +545,7 @@ function StyleTab(props: {
                                     aria-label={`${t('style.opacity')} ${nameOf(fill().title, 'fill')}`}
                                     aria-valuetext={`${percent()}%`}
                                     onChange={(e) =>
-                                        patchFill(i, {
+                                        patchFill(fill().key, {
                                             opacity: Number(e.currentTarget.value) / 100,
                                         })
                                     }

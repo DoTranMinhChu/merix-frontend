@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { localePath } from '../../core/i18n';
 import { DIACRITIC, hardcodedLines } from '../../core/i18n/hardcoded';
 import { colourName, PALETTE } from '../drawings/palette';
+import type { FailureReason } from '../formula/protocol';
 import { en } from './en';
 import { terminalT, vi, type TerminalKey } from './index';
 import { formatNumber } from './numbers';
@@ -37,6 +38,22 @@ describe('catalog terminal', () => {
 
     it('same placeholders', () => {
         for (const k of keys) expect(placeholders(en[k]), k).toEqual(placeholders(vi[k]));
+    });
+
+    it('every way a user indicator can fail has a text', () => {
+        // `superseded` không phải lỗi để hiện. `satisfies`: thêm lý do mới thì ca này không biên dịch.
+        const reasons = {
+            missing: 1,
+            removed: 1,
+            compile: 1,
+            timeout: 1,
+            budget: 1,
+            offline: 1,
+            unsupported: 1,
+            crashed: 1,
+        } satisfies Record<Exclude<FailureReason, 'superseded'>, 1>;
+        for (const reason of Object.keys(reasons))
+            expect(vi).toHaveProperty([`legend.user.${reason}`]);
     });
 
     it('no forecast words', () => {

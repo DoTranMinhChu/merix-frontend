@@ -163,6 +163,7 @@ export const vi = {
     'legend.user.budget': 'dùng quá nhiều tài nguyên, đã dừng',
     'legend.user.offline': 'chưa tải được',
     'legend.user.crashed': 'không chạy được',
+    'legend.user.unsupported': 'dùng tính năng chưa được hỗ trợ',
     'legend.retry': 'Thử lại',
     'legend.edit': 'Sửa công thức',
     'legend.upgrade': 'Cập nhật lên {version}',
@@ -611,6 +612,7 @@ export const vi = {
     // BI; `volume`, `cmf`, `envelope`, `aroon`, `stochRsi`, ba input cuối là của MERIX, `pivots`
     // đổi chữ vì mốc là tháng trước.
     'indicator.user.loading': 'Đang tải chỉ báo',
+    'indicator.user.unnamed': 'Chỉ báo tự viết',
     'indicator.volume': 'Khối lượng',
     'indicator.volumeMa': 'Trung bình khối lượng',
     'indicator.obv': 'Khối lượng cân bằng (OBV)',

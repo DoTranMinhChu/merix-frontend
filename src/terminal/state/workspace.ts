@@ -79,7 +79,7 @@ export interface WorkspaceActions {
     updateIndicator(index: number, id: string, patch: IndicatorPatch): void;
     /**
      * Đổi một chỉ báo thư viện sang phiên bản khác, giữ chỗ trong danh sách. Trả phiên bản mới (id
-     * mới); `null` khi không có gì để đổi.
+     * mới); `null` khi không có gì để đổi, kể cả khi nó là chỉ báo dựng sẵn hay bản nháp.
      */
     upgradeIndicator(index: number, id: string, versionId: number): IndicatorInstance | null;
     /** Phiên bản đã gỡ và chỗ của nó, cho hoàn tác; `null` khi không có. */
@@ -193,7 +193,9 @@ export function createWorkspaceStore(opts: {
             const list = indicatorsOf(index) ?? [];
             const old = list.find((each) => each.id === id);
             // Số sai thì lần đọc kho sau sẽ bỏ cả chỉ báo: thà không đổi.
-            if (old === undefined || !isUserDefId(`lib:${versionId}`)) return null;
+            const defId = `lib:${versionId}`;
+            if (!old?.defId.startsWith('lib:') || old.defId === defId || !isUserDefId(defId))
+                return null;
             // Bản sao: store sửa đối tượng tại chỗ.
             const next = upgradeInstance(structuredClone(old), versionId);
             writeIndicators(

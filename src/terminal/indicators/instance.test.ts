@@ -74,7 +74,16 @@ describe('readIndicators', () => {
             {
                 id: 'sma:a',
                 defId: 'sma',
-                params: { _len: 7, length: 50, src: 'volume', on: true },
+                params: {
+                    constructor: 1,
+                    prototype: 2,
+                    _len: 7,
+                    // Tên dài hơn 40 ký tự vẫn là tên hợp lệ của một `input`.
+                    ['k'.repeat(41)]: 1,
+                    length: 50,
+                    src: 'volume',
+                    on: true,
+                },
                 plots: { '1': { color: '#ff0000' }, '2': { width: 3, hidden: true } },
                 fills: { '0': { color: '#00ff00' }, '1': { opacity: 0.3 } },
             },
@@ -248,10 +257,27 @@ describe('instance list', () => {
         pane: 'own',
         height: 0.3,
         hidden: true,
-        plots: { '15': { color: '#112233' } },
+        plots: { '1:Đường nhanh': { color: '#112233' }, '16:': { width: 2 } },
         levels: [{ value: 70, dash: 'dashed' }],
-        fills: { '0': { opacity: 0.4 } },
+        fills: { '1:Mây 0': { opacity: 0.4 } },
     };
+
+    it('styles are keyed by title for user indicators and by position for built-in ones', () => {
+        const width = { width: 2 };
+        const wrong = { '0': width, '0:A': width, '17:A': width, [`1:${'x'.repeat(61)}`]: width };
+        const right = { '1:A': width, '2:A': width, [`1:${'Đ'.repeat(60)}`]: width };
+        const plots = { ...wrong, ...right };
+        // Mục sai dạng chỉ mất chính nó: chỉ báo và các tham số của nó ở lại.
+        expect(
+            readIndicators([
+                { id: 'lib:42:a', defId: 'lib:42', params: { n: 1 }, plots },
+                { id: 'sma:a', defId: 'sma', plots },
+            ]),
+        ).toEqual([
+            { id: 'lib:42:a', defId: 'lib:42', params: { n: 1 }, plots: right },
+            { id: 'sma:a', defId: 'sma', plots: { '0': width } },
+        ]);
+    });
 
     it('reads back custom and lib instances', () => {
         const stored: IndicatorInstance[] = [

@@ -528,6 +528,8 @@ export function mountChartCell(
             // Trước `setData`: lần đổi dữ liệu đặt lại dấu sự kiện theo `keepsTime` mới.
             ({ real, keepsTime, drawnUpTo } = loaded);
             showReal();
+            // `keep` là tải lại cùng mã, khung và kiểu nến: đường đang vẽ ở lại tới khi có kết quả mới.
+            if (!keep) layer.forget();
             // Engine ném lỗi với nến hỏng: phải báo, không để trạng thái "đang tải" treo mãi.
             series.setData(loaded.bars);
         } catch (error) {
@@ -741,6 +743,9 @@ export function mountChartCell(
     function replayTo(index: number): void {
         if (!captured || !Number.isFinite(index)) return;
         const count = replayCount(index);
+        // Lùi về: nến cuối của Kagi, Renko có thể giữ nguyên giờ mà chỉ lùi giá, lớp chỉ báo không tự
+        // nhận ra kết quả đang có đã biết các phiên sau con trỏ.
+        if (count < cursor) layer.forget();
         if (count !== cursor) showUpTo(count, count === cursor + 1);
     }
     function startReplay(index: number): void {
@@ -755,6 +760,7 @@ export function mountChartCell(
         }
         captured = chart.bars();
         chart.setDataSource(null);
+        layer.forget();
         showUpTo(replayCount(index), false);
     }
     /** `reattach = false`: người gọi tự nạp lại ngay (đổi mã, khung), không gắn lại nguồn cũ. */

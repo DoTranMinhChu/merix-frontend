@@ -36,7 +36,11 @@ export interface IndicatorReading {
     readonly id: string;
     /** `'main'` hoặc id khung con. */
     readonly paneId: string;
-    readonly values: readonly { color: string; value: number | null }[];
+    /**
+     * Các đường đang hiện. `title` là tên trong công thức của đúng đường mang số ấy ("" với Khối
+     * lượng); chỉ khi chưa có kết quả nào thì các đường mới lấy từ lần chạy mẫu, giá trị `null`.
+     */
+    readonly values: readonly { title: string; color: string; value: number | null }[];
     readonly hidden: boolean;
     readonly error: boolean;
     /** Chỉ báo của người dùng đang tải, hay đang chờ kết quả cho nến mới nhất. */
@@ -48,6 +52,11 @@ export interface IndicatorReading {
 export interface IndicatorLayer {
     set(list: readonly IndicatorInstance[]): void;
     recompute(): void;
+    /**
+     * Nến sắp thay không phải là nến đang có đi tiếp (mã, khung hay kiểu nến khác, phát lại lùi về):
+     * bỏ kết quả đang giữ và mọi kết quả còn trên đường về. Gọi ngay trước khi đổi dữ liệu.
+     */
+    forget(): void;
     valuesAt(index: number): readonly IndicatorReading[];
     onHeights(cb: (heights: Readonly<Record<string, number>>) => void): () => void;
     /**
@@ -184,12 +193,16 @@ const blank = (resolved: Resolved): Resolved => ({
     shapes: resolved.shapes.map((shape) => ({ ...shape, points: [] })),
 });
 
-/** `now` là `before` nối thêm nến ở cuối: kết quả tính trên `before` vẫn nằm đúng nến. */
+/**
+ * `now` là `before` đi tiếp: kết quả tính trên `before` vẫn nằm đúng nến. Nến cuối của `before` có
+ * thể còn chạy nên chỉ so giờ. Chiều đi thì không nhìn ra từ nến: lùi về hay sang dữ liệu khác,
+ * người gọi phải `forget`.
+ */
 function continues(before: readonly Bar[], now: readonly Bar[]): boolean {
     const last = before.length - 1;
     const same = (at: number) =>
-        before[at]!.time === now[at]!.time && before[at]!.close === now[at]!.close;
-    return last >= 0 && last < now.length && same(0) && same(last);
+        before[at]!.time === now[at]!.time && (at === last || before[at]!.close === now[at]!.close);
+    return last >= 0 && last < now.length && same(0) && same(Math.max(0, last - 1)) && same(last);
 }
 
 /**
@@ -584,8 +597,17 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
         }
     }
 
+    function forget(): void {
+        for (const run of runs.values()) {
+            run.settled = run.asked;
+            run.bars = [];
+        }
+    }
+
     function recompute(): void {
         bars = chart.bars();
+        // Đổi mã đi qua biểu đồ rỗng; không có nến thì cũng không có gì để chờ.
+        if (bars.length === 0) forget();
         for (const entry of built.values()) {
             if (entry.resolved === null) continue;
             const { inst } = entry;
@@ -595,7 +617,7 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
             }
             const run = runs.get(inst.id);
             if (run === undefined) continue;
-            // Nến khác hẳn, hay phát lại lùi về: đường cũ nằm sai nến hoặc lộ giá sau con trỏ.
+            // Sau `forget`, hay nến khác hẳn: đường cũ nằm sai nến hoặc lộ giá sau con trỏ.
             if (!continues(run.bars, bars)) {
                 run.output = null;
                 run.failure = null;
@@ -620,7 +642,7 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
                 const bar = bars[index];
                 const style = chart.volumeStyle();
                 const color = bar && bar.close < bar.open ? style.downColor : style.upColor;
-                return { ...base, values: [{ color, value: bar?.volume ?? null }] };
+                return { ...base, values: [{ title: '', color, value: bar?.volume ?? null }] };
             }
             const plots = entry?.resolved?.plots ?? [];
             return {
@@ -631,6 +653,7 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
                         // Đường vẽ lệch thì nến `index` đọc giá trị tính ở nến `index - offset`.
                         const at = index - shiftOf(plot.offset);
                         return {
+                            title: plot.title,
                             color: plot.colors?.[at] ?? plot.color,
                             value: plot.values[at] ?? null,
                         };
@@ -642,6 +665,7 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
     return {
         set,
         recompute,
+        forget,
         valuesAt,
         onHeights(cb) {
             listeners.add(cb);

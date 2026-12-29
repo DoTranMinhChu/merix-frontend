@@ -12,12 +12,14 @@ import {
     defaultLevels,
     definitionInputs,
     effectiveParams,
+    FALLBACK_COLOR,
     indicatorName,
     levelTitle,
     placementOf,
     resolveInstance,
     resolveSample,
     shortLabel,
+    styled,
 } from './resolve';
 import { fakeUserHost, level, output, plot, ready } from './fakeUserHost';
 import { setUserHost } from './user';
@@ -244,7 +246,10 @@ describe('user indicators', () => {
         expect(placementOf({ ...user, pane: 'main' })).toBe('main');
         expect(indicatorName(user, 'vi', vi_)).toBe('RSI của tôi');
         expect(shortLabel(user, 'vi')).toBe('RSI của tôi');
-        const styled = resolveSample({ ...user, plots: { '1': { color: '#222222', width: 3 } } });
+        const styled = resolveSample({
+            ...user,
+            plots: { '1:Lower': { color: '#222222', width: 3 } },
+        });
         expect(styled.plots.map((p) => [p.title, p.color, p.width])).toEqual([
             ['Upper', '#111111', null],
             ['Lower', '#222222', 3],
@@ -281,6 +286,26 @@ describe('user indicators', () => {
         check('Đã biết tên');
         fake.change('lib:42', { state: 'failed', rev: 1, name: 'Đã biết tên', reason: 'offline' });
         check('Đã biết tên');
+        // Không nạp được mà cũng chưa từng biết tên: không nói "đang tải" cạnh một lỗi.
+        fake.change('lib:42', { state: 'failed', rev: 1, name: null, reason: 'missing' });
+        check('Chỉ báo tự viết');
+        expect(indicatorName(own, 'en', terminalT('en'))).toBe('Custom indicator');
+    });
+
+    it('fills follow their title as well', () => {
+        const fill = (title: string) => ({
+            title,
+            pane: 'main',
+            lower: [1],
+            upper: [2],
+            color: null,
+            opacity: null,
+        });
+        const inst = { ...user, fills: { '1:Cloud': { color: '#222222' } } };
+        const colours = (...titles: string[]) =>
+            styled(inst, output({ fills: titles.map(fill) })).fills.map((each) => each.color);
+        expect(colours('Band', 'Cloud')).toEqual([FALLBACK_COLOR, '#222222']);
+        expect(colours('Cloud', 'Cloud')).toEqual(['#222222', FALLBACK_COLOR]);
     });
 });
 

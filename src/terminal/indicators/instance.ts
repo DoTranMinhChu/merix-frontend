@@ -7,7 +7,7 @@
 // `input` hay không thì `effectiveParams` (resolve.ts) quyết khi tính.
 import { uuid } from '../ids';
 import type { BuiltinId } from './registry';
-import { isDefId, type DefId } from './user';
+import { isDefId, isUserDefId, type DefId } from './user';
 
 export interface PlotStyle {
     readonly color?: string;
@@ -39,11 +39,14 @@ export interface IndicatorInstance {
     readonly pane?: 'main' | 'own';
     /** Tỉ lệ chiều cao khung con, 0,05–0,9. */
     readonly height?: number;
-    /** Khoá là chỉ số đường "0".."15". */
+    /**
+     * Khoá của chỉ báo dựng sẵn là chỉ số đường "0".."15"; của người dùng là "<lần thứ>:<tên>" theo
+     * tên trong công thức (`styleKeys` ở resolve.ts).
+     */
     readonly plots?: Readonly<Record<string, PlotStyle>>;
     /** Có thì thay hẳn mức của công thức; tối đa 20. */
     readonly levels?: readonly LevelStyle[];
-    /** Khoá là chỉ số vùng tô. */
+    /** Khoá như của `plots`. */
     readonly fills?: Readonly<Record<string, FillStyle>>;
     /** Chỉ Khối lượng và VPVR (`COLOUR_KEYS`): engine vẽ chúng thẳng từ nến, không qua đường vẽ. */
     readonly colors?: Readonly<Record<string, string>>;
@@ -75,11 +78,16 @@ export type AddOutcome =
 export const MAX_LEVELS = 20;
 export const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
 const ID_SUFFIX = /^[A-Za-z0-9-]{1,40}$/;
-/** Tên `input` là định danh của công thức (được mở đầu bằng `_`), tối đa 40 ký tự. */
-const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/;
-/** Hợp mẫu định danh nhưng chạm nguyên mẫu đối tượng: không bao giờ nhận. */
-const UNSAFE_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
+/**
+ * Tên `input` là định danh của công thức. Ngôn ngữ không giới hạn độ dài, nên ở đây cũng không: tên
+ * bị bỏ là người dùng mất giá trị đã đặt sau khi tải lại.
+ * shortcut: `input` tên `__proto__` vẫn mất giá trị đã đặt, vì store của Solid gán khoá này là đổi
+ * nguyên mẫu thay vì ghi; nâng cấp (đổi khoá lưu) khi có công thức thật đặt tên như vậy.
+ */
+const PARAM_NAME = /^(?!__proto__$)[A-Za-z_][A-Za-z0-9_]*$/;
+/** Tối đa 16 đường mỗi công thức; tên đã qua hộp cát dài tối đa 60 ký tự (`sanitise.ts`). */
 const STYLE_INDEX = /^(?:\d|1[0-5])$/;
+const STYLE_TITLE = /^(?:[1-9]|1[0-6]):.{0,60}$/su;
 const MAX_PARAM_TEXT = 20;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -97,14 +105,16 @@ const inRange = (v: unknown, min: number, max: number) =>
     typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : undefined;
 const yes = (v: unknown) => (v === true ? (true as const) : undefined);
 
-/** Bảng `"0".."15"` → kiểu; mỗi mục xét riêng, mục hỏng chỉ mất chính nó. */
-function readIndexed<T extends object>(
+/** Bảng khoá đường hay vùng tô → kiểu; mỗi mục xét riêng, mục hỏng chỉ mất chính nó. */
+function readStyles<T extends object>(
+    defId: DefId,
     value: unknown,
     read: (entry: Record<string, unknown>) => T | undefined,
 ): Record<string, T> | undefined {
     if (!isRecord(value)) return undefined;
+    const keys = isUserDefId(defId) ? STYLE_TITLE : STYLE_INDEX;
     const kept = Object.entries(value).flatMap(([key, entry]) => {
-        const style = STYLE_INDEX.test(key) && isRecord(entry) ? read(entry) : undefined;
+        const style = keys.test(key) && isRecord(entry) ? read(entry) : undefined;
         return style === undefined ? [] : [[key, style] as const];
     });
     return kept.length > 0 ? Object.fromEntries(kept) : undefined;
@@ -126,7 +136,6 @@ function readParams(value: unknown): IndicatorInstance['params'] {
             const [name, v] = entry;
             return (
                 PARAM_NAME.test(name) &&
-                !UNSAFE_NAMES.has(name) &&
                 ((typeof v === 'number' && Number.isFinite(v)) ||
                     typeof v === 'boolean' ||
                     (typeof v === 'string' && v.length <= MAX_PARAM_TEXT))
@@ -173,7 +182,7 @@ function readInstance(raw: unknown): IndicatorInstance | undefined {
         hidden: yes(raw['hidden']),
         pane: pane === 'main' || pane === 'own' ? pane : undefined,
         height: inRange(raw['height'], 0.05, 0.9),
-        plots: readIndexed(raw['plots'], (entry) =>
+        plots: readStyles(defId, raw['plots'], (entry) =>
             defined<PlotStyle>({
                 color: colour(entry['color']),
                 width: Number.isInteger(entry['width']) ? inRange(entry['width'], 1, 4) : undefined,
@@ -182,7 +191,7 @@ function readInstance(raw: unknown): IndicatorInstance | undefined {
         ),
         colors: readColours(defId, raw['colors']),
         levels: readLevels(raw['levels']),
-        fills: readIndexed(raw['fills'], (entry) =>
+        fills: readStyles(defId, raw['fills'], (entry) =>
             defined<FillStyle>({
                 color: colour(entry['color']),
                 opacity: inRange(entry['opacity'], 0, 1),

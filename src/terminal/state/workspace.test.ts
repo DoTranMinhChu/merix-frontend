@@ -234,7 +234,27 @@ describe('createWorkspaceStore', () => {
                 expect(actions.upgradeIndicator(0, id, 44)).toBeNull();
                 expect(actions.upgradeIndicator(9, next.id, 44)).toBeNull();
                 expect(actions.upgradeIndicator(0, next.id, 0)).toBeNull();
+                // Cùng phiên bản, chỉ báo dựng sẵn hay bản nháp: không phải lên bản mới.
+                expect(actions.upgradeIndicator(0, next.id, 43)).toBeNull();
+                expect(actions.upgradeIndicator(0, 'sma:ma20', 44)).toBeNull();
+                const draft = actions.addIndicator(0, 'custom:a');
+                expect(actions.upgradeIndicator(0, draft.ok ? draft.added.id : '', 44)).toBeNull();
                 expect(ws.slots[0]!.indicators[2]).toEqual(next);
+            },
+            { storage },
+        );
+    });
+
+    it('an input with an awkward name keeps its setting through the store and a reload', () => {
+        const storage = memoryStorage();
+        const params = { constructor: 5, prototype: 6, [`n${'x'.repeat(200)}`]: 7 };
+        withStore(
+            ({ ws, actions }) => {
+                const added = actions.addIndicator(0, 'lib:42');
+                actions.updateIndicator(0, added.ok ? added.added.id : '', { params });
+                expect({ ...ws.slots[0]!.indicators[2]!.params }).toEqual(params);
+                const stored = readWorkspace(storage.data.get(WORKSPACE_KEY)!);
+                expect(stored.slots[0]!.indicators[2]!.params).toEqual(params);
             },
             { storage },
         );

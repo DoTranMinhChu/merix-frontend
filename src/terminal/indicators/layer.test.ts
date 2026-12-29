@@ -584,7 +584,7 @@ describe('user indicators', () => {
         expect(layer.valuesAt(0)[0]).toEqual({
             id: MINE.id,
             paneId: 'main',
-            values: [{ color: '#112233', value: null }],
+            values: [{ title: 'Line', color: '#112233', value: null }],
             hidden: false,
             error: false,
             pending: true,
@@ -886,7 +886,7 @@ describe('user indicators', () => {
         layer.set([MINE]);
         await runs[0]!.answer(closes(bars));
 
-        layer.set([{ ...MINE, plots: { '0': { color: '#abcdef' } }, pane: 'own' }]);
+        layer.set([{ ...MINE, plots: { '1:Line': { color: '#abcdef' } }, pane: 'own' }]);
         expect(runs).toHaveLength(1);
         expect(drawn()).toEqual([50]);
         expect(lines.at(-1)!.color).toBe('#abcdef');
@@ -913,6 +913,96 @@ describe('user indicators', () => {
         ]);
     });
 
+    it('names and styles stay on their line when a parameter turns another line off', async () => {
+        // Chạy bằng engine thật: nhánh `if` không chạy thì đường của nó không có trong kết quả. Tên
+        // tiếng Việt vì `plotId` của engine chỉ giữ a-z0-9: cả ba đường dưới đây chung một gốc.
+        const engine = createEngine();
+        const source =
+            'indicator("X")\ninput show = bool(true)\nif show {\n    plot(close, "Đỏ")\n}\n' +
+            'plot(volume, "Đà")\nplot(high, "Đà")';
+        const bundle = { key: 'k', source, imports: [], library: [] };
+        const info = engine.describe(bundle);
+        if (!info.ok) throw new Error(info.reason);
+        const { layer, runs, lines, bars } = setup({
+            'custom:a': ready({ inputs: info.inputs, sample: info.sample }),
+        });
+        const plots = {
+            '1:Đỏ': { color: '#ff0000' },
+            '1:Đà': { color: '#00ff00' },
+            '2:Đà': { color: '#0000ff' },
+        };
+        const read = () => layer.valuesAt(49)[0]!.values;
+        const run = async (at: number) =>
+            runs[at]!.answer(engine.run(bundle, runs[at]!.params, toColumns(bars)));
+
+        layer.set([{ ...MINE, params: { show: false }, plots }]);
+        await run(0);
+        expect(read()).toEqual([
+            { title: 'Đà', color: '#00ff00', value: bars[49]!.volume },
+            { title: 'Đà', color: '#0000ff', value: bars[49]!.high },
+        ]);
+        expect(lines.filter((line) => !line.removed).map((line) => line.color)).toEqual([
+            '#00ff00',
+            '#0000ff',
+        ]);
+
+        layer.set([{ ...MINE, plots }]);
+        await run(1);
+        expect(read().map(({ title, color }) => [title, color])).toEqual([
+            ['Đỏ', '#ff0000'],
+            ['Đà', '#00ff00'],
+            ['Đà', '#0000ff'],
+        ]);
+    });
+
+    it('a last bar that moves keeps the old line until the new result', async () => {
+        const { layer, runs, show, drawn, bars } = setup();
+        layer.set([MINE]);
+        await runs[0]!.answer(closes(bars));
+        const moved = (close: number) => [...bars.slice(0, -1), { ...bars[49]!, high: 999, close }];
+
+        show(moved(200));
+        expect(drawn()).toEqual([50]);
+        show(moved(201));
+        // Lượt trễ một nhịp vẫn vẽ: nến đang chạy không làm chỉ báo biến mất mãi.
+        await runs[1]!.answer(closes(moved(200)));
+        expect(layer.valuesAt(49)[0]).toMatchObject({ values: [{ value: 200 }], pending: true });
+        await runs[2]!.answer(closes(moved(201)));
+        expect(layer.valuesAt(49)[0]).toMatchObject({ values: [{ value: 201 }], pending: false });
+
+        // Nến đã đóng mà khác giá thì là dữ liệu khác.
+        show(bars.map((bar, i) => (i === 48 ? { ...bar, low: 1, close: 1 } : bar)));
+        expect(drawn()).toEqual([0]);
+    });
+
+    it('forget drops the line and every result still on its way', async () => {
+        const { layer, runs, show, drawn, bars } = setup();
+        layer.set([MINE]);
+        await runs[0]!.answer(closes(bars));
+        show(bars);
+        layer.forget();
+        show(bars);
+        expect(drawn()).toEqual([0]);
+        await runs[1]!.answer(closes(bars));
+        expect(drawn()).toEqual([0]);
+        await runs[2]!.answer(closes(bars));
+        expect(drawn()).toEqual([50]);
+    });
+
+    it('an emptied chart is not waiting, and takes no result asked for before', async () => {
+        const { layer, runs, show, drawn, bars } = setup();
+        layer.set([MINE]);
+        show([]);
+        expect(layer.valuesAt(0)[0]).toMatchObject({ pending: false, failure: null });
+        // Mã mới có nến trùng giờ và giá với mã cũ: kết quả của mã cũ vẫn không phải của nó.
+        show(bars);
+        await runs[0]!.answer(closes(bars));
+        expect(drawn()).toEqual([0]);
+        expect(layer.valuesAt(0)[0]!.pending).toBe(true);
+        await runs[1]!.answer(closes(bars));
+        expect(drawn()).toEqual([50]);
+    });
+
     it('two charts never share a slot, one indicator always uses the same one', () => {
         const { layer, runs, show, bars } = setup();
         layer.set([MINE]);
@@ -930,6 +1020,7 @@ describe('user indicators', () => {
         const { layer, runs, show, drawn } = setup({ 'custom:a': ready() }, []);
         layer.set([MINE]);
         expect(runs).toHaveLength(0);
+        expect(layer.valuesAt(0)[0]!.pending).toBe(false);
         const bars = barsOf(5);
         show(bars);
         await runs[0]!.answer(closes(bars));

@@ -4,7 +4,9 @@
 // định dạng riêng của chỉ báo.
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@solidjs/testing-library';
+import { fakeUserHost, ready } from '../../indicators/fakeUserHost';
 import type { IndicatorInstance } from '../../indicators/instance';
+import { setUserHost } from '../../indicators/user';
 import type { CellReadout } from '../../chartCell';
 import { DataWindow, type DataWindowProps } from './DataWindow';
 
@@ -27,7 +29,11 @@ const INDICATORS = [
 const reading = (id: string, ...values: (number | null)[]) => ({
     id,
     paneId: 'main',
-    values: values.map((value) => ({ color: '#fff', value })),
+    values: values.map((value, i) => ({
+        title: ['MACD', 'Signal', 'Histogram'][i]!,
+        color: '#fff',
+        value,
+    })),
     hidden: false,
     error: false,
     pending: false,
@@ -116,6 +122,20 @@ describe('the data window', () => {
         expect(
             new Set(macd.map((each) => each.querySelector('.data-label')!.textContent)).size,
         ).toBe(3);
+    });
+
+    it('names the lines of a user indicator from what it drew, not from its sample', () => {
+        setUserHost(fakeUserHost({ 'lib:42': ready({ name: 'X' }) }).host);
+        try {
+            show({
+                indicators: [{ id: 'u', defId: 'lib:42' }] as unknown as IndicatorInstance[],
+                readout: { ...READOUT, indicators: [reading('u', 1, 2)] },
+            });
+            expect(value('X MACD')).toBe('1.00');
+            expect(value('X Signal')).toBe('2.00');
+        } finally {
+            setUserHost(null);
+        }
     });
 
     it('does not repeat the volume as an indicator row', () => {

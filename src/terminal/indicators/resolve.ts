@@ -26,6 +26,8 @@ import { builtinById, type BuiltinId } from './registry';
 import { isUserDefId, userInfo, type DefId } from './user';
 
 export interface ResolvedPlot {
+    /** Khoá kiểu của đường trong `IndicatorInstance.plots` (xem `styleKeys`). */
+    readonly key: string;
     readonly title: string;
     readonly color: string;
     /** `null`: độ dày mặc định của engine. */
@@ -49,6 +51,8 @@ export interface ResolvedLevel {
 }
 
 export interface ResolvedFill {
+    /** Khoá kiểu của vùng tô trong `IndicatorInstance.fills`. */
+    readonly key: string;
     /** Tiêu đề trong công thức ("Band", "Cloud"), cho hộp cài đặt. */
     readonly title: string;
     readonly lower: readonly (number | null)[];
@@ -167,7 +171,23 @@ function runOf(inst: IndicatorInstance, bars: readonly Bar[]): RunOutcome | null
     return out.diagnostics.some((d) => d.severity === 'error') ? null : out;
 }
 
-/** Đường được vẽ, kèm hình của nó; chỉ số trong danh sách này là khoá `plots` của phiên bản. */
+/**
+ * Khoá kiểu đã lưu của từng đường hay vùng tô. Chỉ báo dựng sẵn theo vị trí ("0", "1"): công thức
+ * cố định. Chỉ báo của người dùng theo tên và lần thứ mấy của đúng tên ấy ("1:Nhanh", "2:Nhanh"), vì
+ * nhánh `if` không chạy thì đường của nó vắng mặt và vị trí dồn lên. Không dùng `plotId` của engine:
+ * nó đánh số chung mọi tên cùng phần a-z0-9, nên bỏ đường "Đỏ" là đổi id của đường "Đà".
+ */
+function styleKeys(defId: DefId, items: readonly { readonly title: string }[]): string[] {
+    if (!isUserDefId(defId)) return items.map((_, i) => String(i));
+    const seen = new Map<string, number>();
+    return items.map(({ title }) => {
+        const nth = (seen.get(title) ?? 0) + 1;
+        seen.set(title, nth);
+        return `${nth}:${title}`;
+    });
+}
+
+/** Đường được vẽ, kèm hình của nó. */
 const drawn = (out: FormulaOutput) =>
     out.plots.flatMap((plot) => {
         const shape = SHAPE_FOR[plot.kind];
@@ -211,9 +231,16 @@ export function resolveInstance(inst: IndicatorInstance, bars: readonly Bar[]): 
 
 /** Áp kiểu theo `withStyle` của BI: màu người chọn là màu cả đường, thay màu theo nến. */
 export function styled(inst: IndicatorInstance, out: FormulaOutput): Resolved {
-    const plots = drawn(out).map(({ plot, shape }, i): ResolvedPlot => {
-        const style = inst.plots?.[String(i)];
+    const lines = drawn(out);
+    const plotKeys = styleKeys(
+        inst.defId,
+        lines.map(({ plot }) => plot),
+    );
+    const plots = lines.map(({ plot, shape }, i): ResolvedPlot => {
+        const key = plotKeys[i]!;
+        const style = inst.plots?.[key];
         return {
+            key,
             title: plot.title,
             color: style?.color ?? plot.style.color ?? FALLBACK_COLOR,
             width: style?.width ?? plot.style.width,
@@ -245,9 +272,12 @@ export function styled(inst: IndicatorInstance, out: FormulaOutput): Resolved {
                             },
                         ],
               );
+    const fillKeys = styleKeys(inst.defId, out.fills);
     const fills = out.fills.map((fill, i): ResolvedFill => {
-        const style = inst.fills?.[String(i)];
+        const key = fillKeys[i]!;
+        const style = inst.fills?.[key];
         return {
+            key,
             title: fill.title,
             lower: gaps(fill.lower),
             upper: gaps(fill.upper),
@@ -278,8 +308,11 @@ export function shortLabel(inst: IndicatorInstance, locale: Locale): string {
 
 /** Tên cho thông báo và aria-label: tên tắt, không có thì tên trong catalog (PF12). */
 export function indicatorName(inst: IndicatorInstance, locale: Locale, t: TerminalT): string {
-    const key = builtinById(inst.defId)?.labelKey ?? 'indicator.user.loading';
-    return shortLabel(inst, locale) || t(key);
+    const short = shortLabel(inst, locale);
+    if (short !== '') return short;
+    if (!isUserDefId(inst.defId)) return t(builtinById(inst.defId)!.labelKey);
+    const loading = userInfo(inst.defId).state === 'loading';
+    return t(loading ? 'indicator.user.loading' : 'indicator.user.unnamed');
 }
 
 /** Một nến giả: đủ để công thức khai báo đường và mức, không cần dữ liệu thật. */

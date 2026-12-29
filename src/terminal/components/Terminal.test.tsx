@@ -1437,7 +1437,17 @@ describe('Terminal data window and chart actions', () => {
             bar: bar(index!),
             real: bar(index!),
             prevClose: null,
-            indicators: [],
+            indicators: [
+                {
+                    id: 'sma:ma20',
+                    paneId: 'main',
+                    values: [{ title: 'SMA', color: '#fff', value: null }],
+                    hidden: false,
+                    error: false,
+                    pending: false,
+                    failure: null,
+                },
+            ],
             compare: [],
         });
         alt('x');

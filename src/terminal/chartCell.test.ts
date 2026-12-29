@@ -8,8 +8,10 @@ import { resolveSize, transformBars } from './data/chartTypes';
 import { clearDailyHistory, dailyHistory } from './data/merixBars';
 import { drawingId, groupId } from './drawings/ids';
 import { sessions } from './fakeChart';
+import { fakeUserHost, output, plot, ran, ready } from './indicators/fakeUserHost';
 import type { IndicatorInstance } from './indicators/instance';
 import { resolveInstance } from './indicators/resolve';
+import { setUserHost } from './indicators/user';
 import { DEFAULT_CHART_TYPE_PARAMS } from './workspace/storage';
 import { mountChartCell, type CellInit, type CellState, type CellStatus } from './chartCell';
 
@@ -1422,6 +1424,108 @@ describe('compare', () => {
         ]);
         for (const gate of gates) gate.release();
         await switching;
+        cell.destroy();
+    });
+});
+
+describe('user indicators', () => {
+    const MINE: IndicatorInstance = { id: 'lib:42:a', defId: 'lib:42' };
+    const closes = (bars: readonly Bar[]) =>
+        ran(
+            output({
+                plots: [
+                    plot(
+                        'Line',
+                        bars.map((bar) => bar.close),
+                    ),
+                ],
+            }),
+        );
+    const host = () => {
+        const fake = fakeUserHost({ 'lib:42': ready() });
+        setUserHost(fake.host);
+        return fake;
+    };
+    afterEach(() => setUserHost(null));
+
+    it('a result asked for on another timeframe is not used', async () => {
+        // Cả lịch sử nằm trong một tuần, nên nến tuần duy nhất trùng ngày với nến ngày đầu tiên.
+        data.FPT = sessions('2026-12-14', '2026-12-18', 100_500, 1000);
+        const { runs } = host();
+        const cell = mount({ timeframe: '1W', indicators: [MINE] });
+        await cell.setState({});
+        const week = runs.at(-1)!;
+        expect(week.bars).toHaveLength(1);
+        await cell.setState({ timeframe: '1D' });
+        const day = runs.at(-1)!;
+        expect(day.bars[0]!.time).toBe(week.bars[0]!.time);
+        await week.answer(closes(week.bars));
+        expect(cell.layer.valuesAt(0)[0]).toMatchObject({
+            values: [{ value: null }],
+            pending: true,
+        });
+        await day.answer(closes(day.bars));
+        expect(cell.layer.valuesAt(0)[0]!.values[0]!.value).toBe(day.bars[0]!.close);
+        cell.destroy();
+    });
+
+    it('stepping a replay back never shows a result that knew later sessions', async () => {
+        data.FPT = wave(sessions('2026-01-01', '2026-12-18', 100_500));
+        const { runs } = host();
+        const cell = mount({ chartType: 'kagi', indicators: [MINE] });
+        await cell.setState({});
+        const last = () => cell.chart.bars().at(-1)!;
+        cell.startReplay(20);
+        // Phiên kế chỉ kéo dài đường đang vẽ: cùng số nến, cùng ngày, khác giá.
+        let at = 20;
+        for (; ; at++) {
+            const [before, count] = [last(), cell.chart.barCount()];
+            cell.replayTo(at + 1);
+            const same = count === cell.chart.barCount() && before.time === last().time;
+            if (same && before.close !== last().close) break;
+        }
+        const read = () => cell.layer.valuesAt(cell.chart.barCount() - 1)[0]!.values[0]!.value;
+        const later = runs.at(-1)!;
+        await later.answer(closes(later.bars));
+        expect(read()).toBe(last().close);
+
+        cell.replayTo(at);
+        expect(last().close).not.toBe(later.bars.at(-1)!.close);
+        expect(read()).toBeNull();
+        const now = runs.at(-1)!;
+        await now.answer(closes(now.bars));
+        expect(read()).toBe(last().close);
+
+        // Lượt chạy của phiên sau tới trễ, sau khi đã lùi.
+        cell.replayTo(at + 1);
+        const late = runs.at(-1)!;
+        cell.replayTo(at);
+        await late.answer(closes(late.bars));
+        expect(read()).toBeNull();
+        cell.destroy();
+    });
+
+    it('starting a replay hides the result of the whole history', async () => {
+        data.FPT = wave(sessions('2026-01-01', '2026-12-18', 100_500));
+        const { runs } = host();
+        const cell = mount({ chartType: 'kagi', indicators: [MINE] });
+        await cell.setState({});
+        const full = cell.chart.bars();
+        // Phiên bắt đầu mà đường cuối đã có, chỉ chưa kéo dài hết.
+        let at = 0;
+        cell.startReplay(cell.replayTotal() - 1);
+        for (at = cell.replayTotal() - 1; at > 0; at--) {
+            cell.replayTo(at);
+            const now = cell.chart.bars();
+            if (now.length !== full.length) throw new Error('the last line never moves');
+            if (now.at(-1)!.close !== full.at(-1)!.close) break;
+        }
+        cell.stopReplay();
+        await runs.at(-1)!.answer(closes(full));
+        expect(cell.layer.valuesAt(full.length - 1)[0]!.values[0]!.value).not.toBeNull();
+        cell.startReplay(at);
+        expect(cell.chart.barCount()).toBe(full.length);
+        expect(cell.layer.valuesAt(full.length - 1)[0]!.values[0]!.value).toBeNull();
         cell.destroy();
     });
 });

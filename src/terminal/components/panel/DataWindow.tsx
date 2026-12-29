@@ -5,7 +5,7 @@
  * phiên đã tải và dòng dữ liệu mô phỏng.
  */
 import '../../styles/panel.css';
-import { createMemo, Show, type JSX } from 'solid-js';
+import { Show, type JSX } from 'solid-js';
 import { useTranslations, type Locale } from '@core/i18n';
 import type { ChartTimeframe } from '@merix/market';
 import type { CellReadout } from '../../chartCell';
@@ -25,7 +25,7 @@ export interface DataWindowProps {
     readonly unit: 'VND' | 'POINT' | null;
     readonly locale: Locale;
     readonly chartType: ChartDataType;
-    /** Chỉ báo của ô, để đặt tên đường theo `readout.indicators`. */
+    /** Chỉ báo của ô: `readout.indicators` chỉ mang id và tên đường. */
     readonly indicators: readonly IndicatorInstance[];
 }
 
@@ -39,10 +39,6 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
     const price = (v: number | null | undefined) =>
         v == null ? DASH : formatNumber(v, props.locale, { precision: 2 });
     const percent = (v: number) => `${signed(v, price(v))}%`;
-    // Chạy công thức trên nến giả: một lần mỗi khi chỉ báo đổi, không mỗi khung hình.
-    const names = createMemo(
-        () => new Map(props.indicators.map((inst) => [inst.id, lineNames(inst, props.locale, tt)])),
-    );
     const row = (label: string, value: string, tone = '', swatch?: string) => (
         <div class="data-row">
             <span class="data-label">
@@ -92,29 +88,25 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
                         : formatNumber(b.volume, props.locale, { compact: true }),
                 )}
                 {real && row(tt('panel.real'), price(real.close))}
-                {readout.indicators
-                    .filter(
-                        // Khối lượng đã có dòng riêng ở trên.
-                        (reading) =>
-                            !reading.hidden &&
-                            props.indicators.find((each) => each.id === reading.id)?.defId !==
-                                'volume',
-                    )
-                    .flatMap((reading) =>
-                        reading.values.map((line, i) =>
-                            row(
-                                names().get(reading.id)?.[i] ?? '',
-                                line.value === null
-                                    ? DASH
-                                    : formatNumber(line.value, props.locale, {
-                                          precision: 2,
-                                          compact: true,
-                                      }),
-                                '',
-                                line.color,
-                            ),
+                {readout.indicators.flatMap((reading) => {
+                    const inst = props.indicators.find((each) => each.id === reading.id);
+                    // Khối lượng đã có dòng riêng ở trên.
+                    if (reading.hidden || inst === undefined || inst.defId === 'volume') return [];
+                    const names = lineNames(inst, reading.values, props.locale, tt);
+                    return reading.values.map((line, i) =>
+                        row(
+                            names[i]!,
+                            line.value === null
+                                ? DASH
+                                : formatNumber(line.value, props.locale, {
+                                      precision: 2,
+                                      compact: true,
+                                  }),
+                            '',
+                            line.color,
                         ),
-                    )}
+                    );
+                })}
                 {readout.compare
                     .filter((each) => !each.hidden)
                     .map((each) =>

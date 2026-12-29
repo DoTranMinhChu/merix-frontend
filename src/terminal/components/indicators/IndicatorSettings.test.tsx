@@ -449,6 +449,57 @@ describe('IndicatorSettings', () => {
         }
     });
 
+    it('styles a line of a user indicator by its title', () => {
+        const sample = output({ plots: [plot('A', [1]), plot('A', [1])] });
+        setUserHost(fakeUserHost({ 'custom:a': ready({ sample }) }).host);
+        try {
+            const { inst, styleTab } = open('custom:a');
+            const second = styleTab().getAllByRole('group', { name: 'Màu A' })[1]!;
+            fireEvent.click(within(second).getByRole('button', { name: t('colour.red') }));
+            expect(Object.keys(inst().plots!)).toEqual(['2:A']);
+        } finally {
+            setUserHost(null);
+        }
+    });
+
+    it('editing one level keeps the colours the formula gave the others', () => {
+        // Canvas giả đọc lại màu như trình duyệt: tên và màu đục thành `#rrggbb`, có alpha thì `rgba()`,
+        // chuỗi không phải màu thì giữ giá trị cũ.
+        const known: Record<string, string> = {
+            red: '#ff0000',
+            '#0f0': '#00ff00',
+            '#0000ff80': 'rgba(0, 0, 255, 0.5)',
+        };
+        let current = '#000000';
+        const context = {
+            get fillStyle() {
+                return current;
+            },
+            set fillStyle(next: string) {
+                current =
+                    known[next] ?? (/^#[0-9a-f]{6}$/i.test(next) ? next.toLowerCase() : current);
+            },
+        };
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
+        const colours = ['red', '#0f0', '#0000ff80', 'nocolour', '#445566'];
+        const sample = output({ levels: colours.map((color, i) => level(i, color)) });
+        setUserHost(fakeUserHost({ 'custom:a': ready({ sample }) }).host);
+        try {
+            const { inst, styleTab } = open('custom:a');
+            enter(styleTab().getAllByRole('spinbutton')[0]!, '70');
+            expect(inst().levels).toEqual([
+                { value: 70, color: '#ff0000' },
+                { value: 1, color: '#00ff00' },
+                { value: 2, color: '#0000ff' },
+                { value: 3, color: '#64748b' },
+                { value: 4, color: '#445566' },
+            ]);
+        } finally {
+            setUserHost(null);
+            vi.restoreAllMocks();
+        }
+    });
+
     it('opens on a user indicator that has not loaded', () => {
         const { dialog, styleTab } = open('lib:42', { params: { length: 9 } });
         expect(within(dialog).getByRole('heading').textContent!.trim()).toBe(

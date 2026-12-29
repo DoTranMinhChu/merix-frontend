@@ -53,7 +53,7 @@ const reading = (
 ): IndicatorReading => ({
     id,
     paneId: id.startsWith('volume:') ? 'volume' : 'main',
-    values: [{ color, value }],
+    values: [{ title: '', color, value }],
     hidden: false,
     error: false,
     pending: false,

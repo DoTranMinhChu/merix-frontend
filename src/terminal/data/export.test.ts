@@ -1,7 +1,17 @@
 // Dựa trên broker_intelligence `frontend/test/export-and-watchlists.test.ts` (phần xuất CSV,
 // `750b1eb`); đã sửa: chỉ nến ngày (bỏ ca giờ trong phiên), tiêu đề chữ thường, cột chỉ báo truyền rời.
-import { describe, expect, it } from 'vitest';
-import { barsToCsv, csvFileName } from './export';
+import { describe, expect, it, vi } from 'vitest';
+import type { ChartCell } from '../chartCell';
+import { terminalT } from '../i18n';
+import { fakeUserHost, ready } from '../indicators/fakeUserHost';
+import { setUserHost } from '../indicators/user';
+import { DEFAULT_WORKSPACE } from '../workspace/storage';
+import { barsToCsv, csvFileName, exportVisible } from './export';
+
+const saved = vi.hoisted(() => [] as string[]);
+vi.mock('../watchlist/io', () => ({
+    download: (_name: string, text: string) => void saved.push(text),
+}));
 
 const BARS = [
     // 22:13 UTC ngày 14 là 05:13 ngày 15 ở Việt Nam.
@@ -56,6 +66,40 @@ describe('exporting what is on screen', () => {
 
     it('names the file SYMBOL_TF_YYYYMMDD', () => {
         expect(csvFileName('HPG', '1D', BARS[0]!.time)).toBe('HPG_1D_20231115.csv');
+    });
+
+    it('a column carries the name of the line it reads, not of the one the sample has there', () => {
+        // Mẫu (tham số mặc định) chỉ có "Line"; lần chạy thật vẽ hai đường khác.
+        setUserHost(fakeUserHost({ 'lib:42': ready({ name: 'X' }) }).host);
+        const reading = {
+            id: 'lib:42:a',
+            paneId: 'main',
+            values: [
+                { title: 'Vol', color: '#fff', value: 7 },
+                { title: 'High', color: '#fff', value: 2 },
+            ],
+            hidden: false,
+            error: false,
+            pending: false,
+            failure: null,
+        };
+        const cell = {
+            chart: {
+                barCount: () => 1,
+                timeScale: () => ({ visibleLogicalRange: () => ({ from: 0, to: 0 }) }),
+            },
+            readout: () => ({ bar: BARS[0], indicators: [reading], compare: [] }),
+        } as unknown as ChartCell;
+        const slot = {
+            ...DEFAULT_WORKSPACE.slots[0]!,
+            indicators: [{ id: 'lib:42:a', defId: 'lib:42' as const }],
+        };
+        expect(exportVisible(cell, slot, 'vi', terminalT('vi'))).toBe(true);
+        expect(saved.at(-1)!.split('\n')).toEqual([
+            'date,open,high,low,close,volume,X Vol,X High',
+            '2023-11-15,1,2,0.5,1.5,10,7,2',
+        ]);
+        setUserHost(null);
     });
 
     it('exports an empty range as a header and nothing else', () => {

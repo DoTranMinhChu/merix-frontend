@@ -71,15 +71,13 @@ export function exportVisible(
     // Khối lượng đã là cột riêng.
     const columns = slot.indicators
         .filter((inst) => inst.defId !== 'volume' && !inst.hidden)
-        .flatMap((inst) =>
-            lineNames(inst, locale, t).map((name, line) => ({
+        .flatMap((inst) => {
+            const readings = readouts.map((r) => r.indicators.find((row) => row.id === inst.id));
+            return lineNames(inst, readings[0]?.values ?? [], locale, t).map((name, line) => ({
                 name,
-                values: readouts.map(
-                    (r) =>
-                        r.indicators.find((row) => row.id === inst.id)?.values[line]?.value ?? null,
-                ),
-            })),
-        );
+                values: readings.map((each) => each?.values[line]?.value ?? null),
+            }));
+        });
     const csv = barsToCsv(
         readouts.map((r) => r.bar!),
         columns,
