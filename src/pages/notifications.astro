@@ -1,0 +1,71 @@
+---
+/**
+ * `/notifications` — 100 thông báo mới nhất. Middleware đã chặn người chưa đăng nhập. Đọc không cần
+ * JS; đánh dấu đã đọc do `community/social.ts` gửi khi trang thật sự được nhìn thấy, kèm tài khoản mà
+ * trang được dựng cho, nên đổi tài khoản ở thẻ khác thì không đánh dấu nhầm cho người sau.
+ */
+import PublicLayout from '@layouts/PublicLayout.astro';
+import { getNotifications } from '@core/api/community';
+import { clearSession, loginUrl, readToken } from '@core/api/session';
+import { communityT } from '@core/i18n/community';
+import NotificationItem from '@modules/community/NotificationItem.astro';
+import { groupNotices } from '@modules/community/notices';
+import '@modules/community/notices.css';
+
+const locale = Astro.locals.locale;
+const t = communityT(locale);
+
+const token = readToken(Astro.cookies);
+if (!token) return Astro.redirect(loginUrl(Astro.url, locale), 303);
+const res = await getNotifications({ token, clientIp: Astro.clientAddress });
+if (res.kind === 'error' && res.status === 401) {
+    clearSession(Astro.cookies);
+    return Astro.redirect(loginUrl(Astro.url, locale), 303);
+}
+
+const items = res.kind === 'ok' && Array.isArray(res.data) ? res.data : null;
+if (!items)
+    Astro.response.status =
+        res.kind === 'error' && res.status >= 400 && res.status < 500 ? res.status : 503;
+const { unread, earlier, upTo } = groupNotices(items ?? [], locale);
+const groups = [
+    { key: 'unread', title: t('notice.unread'), notices: unread },
+    { key: 'earlier', title: t('notice.earlier'), notices: earlier },
+].filter((group) => group.notices.length > 0);
+---
+
+<PublicLayout title={t('notice.title')} noindex>
+    <div class="board notices">
+        <section class="pn">
+            <div class="ph">
+                <h1>{t('notice.title')}</h1>
+            </div>
+            {!items && (
+                <p class="pb" role="alert">
+                    {t('notice.unavailable')}
+                </p>
+            )}
+            {items && groups.length === 0 && <p class="pb">{t('notice.empty')}</p>}
+            {groups.map(({ key, title, notices }) => (
+                <div class={`notices-${key}`}>
+                    <h2>{title}</h2>
+                    <ul>
+                        {notices.map((notice) => (
+                            <NotificationItem notice={notice} />
+                        ))}
+                    </ul>
+                </div>
+            ))}
+            {groups.length > 0 && <p class="pb mute">{t('notice.retention')}</p>}
+        </section>
+        {upTo && (
+            <div
+                hidden
+                data-social="auto"
+                data-method="PUT"
+                data-path="notifications/read"
+                data-body={JSON.stringify({ upTo })}
+            />
+        )}
+    </div>
+</PublicLayout>

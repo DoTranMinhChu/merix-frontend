@@ -1,0 +1,17 @@
+---
+/** Một dòng thông báo: câu (là liên kết nếu còn nơi để mở), giờ, và lý do hay ghi chú nếu có. */
+import './notices.css';
+import { formatDateTime } from '@core/i18n/format';
+import type { Notice } from './notices';
+
+interface Props {
+    notice: Notice;
+}
+const { notice } = Astro.props;
+---
+
+<li class="notice">
+    {notice.href ? <a href={notice.href}>{notice.text}</a> : <span>{notice.text}</span>}
+    <time datetime={notice.at}>{formatDateTime(Astro.locals.locale, notice.at)}</time>
+    {notice.note && <p class="notice-note" set:text={notice.note} />}
+</li>

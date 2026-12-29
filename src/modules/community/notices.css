@@ -1,0 +1,64 @@
+/* `/notifications`. Khung `.pn/.ph/.pb` dùng của trang công khai. */
+
+.notices {
+    max-width: 760px;
+}
+
+.notices h1 {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.notices h2 {
+    padding: 10px 12px 4px;
+    color: var(--color-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* Tên và ghi chú là chữ của người dùng: chuỗi dài không dấu cách không được đẩy trang rộng ra. */
+.notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--color-line);
+    overflow-wrap: anywhere;
+}
+
+.notice > :first-child {
+    flex: 1 1 260px;
+    min-width: 0;
+}
+
+.notice a {
+    color: var(--color-accent);
+}
+
+/* Chưa đọc khác đã đọc bằng nhóm và độ đậm, không chỉ bằng màu. */
+.notices-unread .notice > :first-child {
+    font-weight: 600;
+}
+
+.notice time {
+    flex: none;
+    color: var(--color-muted);
+    font-size: 12px;
+}
+
+.notice-note {
+    flex-basis: 100%;
+    color: var(--color-muted);
+    font-size: 12px;
+    white-space: pre-line;
+    unicode-bidi: isolate;
+}
+
+@media (pointer: coarse) {
+    .notice a {
+        min-height: 44px;
+        align-content: center;
+    }
+}
