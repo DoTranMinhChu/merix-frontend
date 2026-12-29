@@ -2,8 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NamedWatchlist } from '../terminal/workspace/watchlists';
 import { LOCAL_BACKUP_KEY, LOCAL_WRITE_EVENT, SYNC_EVENT, SYNC_META_KEY } from './announce';
+import { backupEntries, type BackupEntry } from './backup';
 import type { ListInput, Result } from './client';
-import { emptyMeta, readMeta, type SyncMeta } from './meta';
+import { KEPT_MAX_AGE_MS, keptKeyOf } from './kept';
+import { digest, emptyMeta, readMeta, type SyncMeta } from './meta';
 import { listDigest } from './plan';
 import * as sync from './sync';
 import { unitId, type DocKind, type DocRef } from './units';
@@ -240,8 +242,15 @@ const bigAccount = (owner: string) => {
 /** Các khoá đồng bộ đang có trên máy. */
 const stored = () =>
     [...storage.data.keys()].filter((k) => k === WS || k === LISTS || k.startsWith('merix.draw'));
-const backups = () =>
-    (local(LOCAL_BACKUP_KEY)?.entries ?? []) as { key: string; value: string; savedAt: string }[];
+const backups = () => (local(LOCAL_BACKUP_KEY)?.entries ?? []) as BackupEntry[];
+/** Việc chưa gửi đang cất cho một tài khoản, theo khoá. */
+const kept = (userId = ME): Record<string, unknown> =>
+    Object.fromEntries(
+        Object.entries(local(keptKeyOf(userId))?.values ?? {}).map(([key, value]) => [
+            key,
+            JSON.parse(value as string),
+        ]),
+    );
 const only = (type: sync.SyncEvent['type']) => events.filter((e) => e.type === type);
 /** Mở lại trang cho một tài khoản, với máy chủ của tài khoản đó. */
 const reopen = async (userId: number, its = new Server()) => {
@@ -733,6 +742,33 @@ describe('push', () => {
         expect(only('conflict')).toEqual([{ type: 'conflict', keys: [FPT] }]);
     });
 
+    it('a drawing deleted on another device does not come back silently', async () => {
+        server.set('drawings', drawings([line('d1'), line('d2')]), 1, 'FPT');
+        await start();
+        await tick();
+        server.set('drawings', drawings([line('d2')]), 2, 'FPT');
+        edit(FPT, drawings([line('d1'), line('d2'), line('d5')]));
+        await tick(5000);
+        expect(only('conflict')).toEqual([{ type: 'conflict', keys: [FPT] }]);
+
+        // Kể cả khi máy kia đã xoá cả tài liệu.
+        events.length = 0;
+        server.docs.delete('drawings/FPT');
+        edit(FPT, drawings([line('d2'), line('d5'), line('d6')]));
+        await tick(5000);
+        expect(only('conflict')).toEqual([{ type: 'conflict', keys: [FPT] }]);
+        await tick(60_000);
+        expect(only('conflict')).toHaveLength(1);
+
+        // Hình mới vẽ ở máy này, máy chủ chưa từng có, thì không phải xung đột.
+        events.length = 0;
+        server.set('drawings', drawings([line('d2'), line('d5'), line('d6')]), 9, 'FPT');
+        edit(FPT, drawings([line('d2'), line('d5'), line('d6'), line('d7')]));
+        await tick(5000);
+        expect(ids(FPT)).toEqual(['d2', 'd5', 'd6', 'd7']);
+        expect(only('conflict')).toEqual([]);
+    });
+
     it('a server drawing document that cannot be read replaces the device copy only after a backup', async () => {
         const mine = drawings([line('d1'), line('new')]);
         const seed = async () => {
@@ -844,6 +880,22 @@ describe('push', () => {
         await tick(1500);
         expect(meta().docs['workspace/default']).toMatchObject({ v: 1 });
         expect(sync.status().dirty).toBe(0);
+    });
+
+    it('an account that is full is not told that one document is too large', async () => {
+        await start();
+        await tick();
+        server.before = (c) => (c.startsWith('put') ? fail(413, 'STORAGE_FULL') : null);
+        edit(WS, { a: 1 });
+        await tick(20_000);
+        expect(only('tooLarge')).toEqual([]);
+        expect(only('rejected')).toEqual([{ type: 'rejected', key: WS, code: 'STORAGE_FULL' }]);
+        expect(local(WS)).toEqual({ a: 1 });
+        expect(sync.status()).toMatchObject({ state: 'pending', dirty: 1 });
+        server.before = () => null;
+        edit(WS, { a: 2 });
+        await tick(1500);
+        expect(server.docs.get('workspace/default')?.body).toEqual({ a: 2 });
     });
 
     it('any other 4xx marks the unit rejected until its value changes', async () => {
@@ -1171,14 +1223,62 @@ describe('first sign-in', () => {
 
     it('unsent work under corrupt marks is backed up before the server copy replaces it', async () => {
         server.set('workspace', { a: 1 });
-        for (const marks of ['{bad', '{"version":9,"userId":7}']) {
+        for (const [marks, owner] of [
+            ['{bad', undefined],
+            ['{"version":9,"userId":7}', ME],
+        ] as const) {
             storage.clear();
             storage.setItem(WS, '{"mine":"unsent"}');
             storage.setItem(SYNC_META_KEY, marks);
             await reopen(ME, server);
             expect(local(WS)).toEqual({ a: 1 });
             expect(backups()).toMatchObject([{ key: WS, value: '{"mine":"unsent"}' }]);
+            expect(backups()[0]!.owner).toBe(owner);
         }
+    });
+
+    it('data under marks that name nobody goes to the backup, not into the account', async () => {
+        storage.setItem(WS, '{"whose":1}');
+        storage.setItem(SYNC_META_KEY, '{bad');
+        consumed = true;
+        await start();
+        await tick(20_000);
+        expect(server.docs.size).toBe(0);
+        expect(storage.getItem(WS)).toBeNull();
+        expect(backups()).toMatchObject([{ key: WS, value: '{"whose":1}' }]);
+        expect(backups()[0]!.owner).toBeUndefined();
+        // Trang còn giữ dữ liệu đó trong bộ nhớ.
+        edit(WS, { whose: 1, edited: 1 });
+        expect(only('dropped')).toEqual([{ type: 'dropped', keys: [WS] }]);
+        expect(storage.getItem(WS)).toBeNull();
+    });
+
+    it('such data stays untouched, and nothing is synced, while it cannot be backed up', async () => {
+        storage.setItem(WS, '{"whose":1}');
+        storage.setItem(SYNC_META_KEY, '{bad');
+        storage.refuse = (key) => key === LOCAL_BACKUP_KEY;
+        await start();
+        await tick(20_000);
+        expect(server.docs.size).toBe(0);
+        expect(local(WS)).toEqual({ whose: 1 });
+        expect(only('backupFailed')).toEqual([{ type: 'backupFailed', keys: [WS] }]);
+        roomy();
+        await sync.pull();
+        expect(storage.getItem(WS)).toBeNull();
+        expect(backups()).toHaveLength(1);
+        expect(meta().userId).toBe(ME);
+    });
+
+    it('an edit made over such data before the first pull is the user’s, the rest is not', async () => {
+        storage.setItem(WS, '{"whose":1}');
+        storage.setItem(SYNC_META_KEY, '{bad');
+        server.before = () => fail(0, 'NETWORK');
+        await start();
+        edit(FPT, drawings([line('mine')]));
+        server.before = () => null;
+        await tick(20_000);
+        expect([...server.docs.keys()]).toEqual(['drawings/FPT']);
+        expect(backups()).toMatchObject([{ key: WS, value: '{"whose":1}' }]);
     });
 
     it('pushes what the account does not have', async () => {
@@ -1250,7 +1350,12 @@ describe('first sign-in', () => {
             await tick(20_000);
             expect(server.writes()).toEqual([]);
             expect(await sync.signOut()).toBe(false);
-            expect(local(key)).toEqual(value);
+            expect(storage.getItem(key)).toBeNull();
+            expect(kept()[key]).toEqual(value);
+            await start();
+            // Trở lại máy, hay đã sang bản sao nếu bản sao của nó vừa.
+            const copies = backups().map((e) => e.value);
+            expect([storage.getItem(key), ...copies]).toContain(JSON.stringify(value));
         }
     });
 });
@@ -1260,7 +1365,8 @@ describe('full storage', () => {
 
     it('an account larger than the storage never lands under the mark of another one', async () => {
         storage.setItem(WS, '{"owner":"A"}');
-        putMeta({ userId: OTHER, docs: { 'workspace/default': { v: 3 } } });
+        const synced = { v: 3, digest: digest('{"owner":"A"}') };
+        putMeta({ userId: OTHER, docs: { 'workspace/default': synced } });
         bigAccount('B');
         quota(6000);
         await start();
@@ -1287,7 +1393,7 @@ describe('full storage', () => {
         await reopen(OTHER, a);
         expect(a.writes()).toEqual([]);
         expect(a.docs.get('workspace/default')).toMatchObject({ body: { owner: 'A' } });
-        expect(stored().sort()).toEqual([LISTS, WS]);
+        expect(stored()).toEqual([WS]);
     });
 
     it('signing out of such an account leaves nothing for the next one', async () => {
@@ -1337,10 +1443,43 @@ describe('full storage', () => {
         expect(only('storageFull')).toEqual([{ type: 'storageFull', keys: [] }]);
         expect(sync.status().state).toBe('pending');
 
-        // Việc làm trong lúc đó không có dấu: đăng xuất không được coi là sạch.
+        // Không ghi được chủ của nó thì không giữ: nếu không, người đăng nhập kế tiếp sẽ nhận nó.
+        events.length = 0;
         edit(WS, { b: 2 });
-        expect(await sync.signOut()).toBe(false);
-        expect(local(WS)).toEqual({ b: 2 });
+        expect(storage.getItem(WS)).toBeNull();
+        expect(events).toEqual([{ type: 'storageFull', keys: [WS] }]);
+        roomy();
+        expect((await reopen(OTHER)).docs.size).toBe(0);
+    });
+
+    it('an edit takes the room of its own value for the mark that names its owner', async () => {
+        storage.setItem('merix.shortcuts', '{"browser":1}');
+        storage.setItem('merix.commandRecents', 'x'.repeat(900));
+        const value = { owner: 'A', pad: 'y'.repeat(200) };
+        storage.setItem(WS, JSON.stringify({ owner: '-', pad: 'z'.repeat(400) }));
+        const used = [...storage.data].reduce((n, [k, v]) => n + k.length + v.length, 0);
+        server.before = () => fail(0, 'NETWORK');
+        await start(OTHER);
+        // Bản mới nhỏ hơn 200 ký tự; phần trống không đủ cho dấu đầy đủ, chỉ đủ cho dấu ngắn.
+        quota(used - 200 + 70);
+        edit(WS, value);
+        expect(local(WS)).toEqual(value);
+        expect(readMeta(storage.getItem(SYNC_META_KEY))).toBeNull();
+        const saved = new Map(storage.data);
+        roomy();
+
+        // Người khác đăng nhập: chỉ phần có từ trước của trình duyệt theo luật lần đầu.
+        const theirs = new Server();
+        theirs.set('shortcuts', { b: 1 });
+        await reopen(ME, theirs);
+        expect([...theirs.docs.keys()]).toEqual(['shortcuts/default']);
+        expect(backups()).toMatchObject([{ key: 'merix.shortcuts', value: '{"browser":1}' }]);
+        // Và chính người đó về lại thì việc của họ được gửi.
+        expect((await reopen(OTHER)).docs.get('workspace/default')?.body).toEqual(value);
+
+        storage.data = saved;
+        const mine = await reopen(OTHER);
+        expect(mine.docs.get('workspace/default')?.body).toEqual(value);
     });
 
     it('an edit whose mark did not fit is still reported when the server copy replaces it', async () => {
@@ -1369,15 +1508,26 @@ describe('full storage', () => {
     });
 
     it('an edit that leaves room for the owner only is still not the next account’s', async () => {
-        storage.refuse = (key, value) => key === SYNC_META_KEY && value.length > 30;
+        storage.setItem('merix.shortcuts', '{"browser":1}');
+        storage.refuse = (key, value) => key === SYNC_META_KEY && value.length > 80;
         await start();
+        edit(WS, { b: 1 });
+        edit(FPT, drawings([]));
         edit(WS, { b: 2 });
-        expect(await sync.signOut()).toBe(false);
-        roomy();
         const saved = new Map(storage.data);
-        expect((await reopen(OTHER)).docs.size).toBe(0);
-        storage.data = saved;
-        expect((await reopen(ME)).docs.get('workspace/default')?.body).toEqual({ b: 2 });
+        expect(await sync.signOut()).toBe(false);
+        expect(stored()).toEqual([]);
+        roomy();
+        const signedOut = new Map(storage.data);
+        for (const data of [saved, signedOut]) {
+            storage.data = new Map(data);
+            const theirs = await reopen(OTHER);
+            expect([...theirs.docs.keys()]).toEqual(['shortcuts/default']);
+            storage.data = new Map(data);
+            const mine = await reopen(ME);
+            expect(mine.docs.get('workspace/default')?.body).toEqual({ b: 2 });
+            expect(mine.docs.has('drawings/FPT')).toBe(true);
+        }
     });
 
     it('a final mark that never fits is reported even when nothing can be dropped', async () => {
@@ -1473,8 +1623,7 @@ describe('late data', () => {
         storage.setItem('merix.shortcuts', '{"mine":3}');
         expect(await sync.signOut()).toBe(false);
         expect(only('lateEdit').at(-1)).toEqual({ type: 'lateEdit', keys: ['merix.shortcuts'] });
-        expect(local(WS)).toEqual({ mine: 2 });
-        expect(local('merix.shortcuts')).toEqual({ mine: 3 });
+        expect(kept()).toEqual({ [WS]: { mine: 2 }, 'merix.shortcuts': { mine: 3 } });
         expect(sync.status().dirty).toBe(2);
     });
 
@@ -1490,7 +1639,7 @@ describe('late data', () => {
         expect(server.writes()).toEqual([]);
         expect(only('lateEdit')).toHaveLength(1);
         expect(await sync.signOut()).toBe(false);
-        expect(local(WS)).toEqual({ mine: 1 });
+        expect(kept()).toEqual({ [WS]: { mine: 1 } });
     });
 
     it('data pulled by another tab is late in this one', async () => {
@@ -1515,14 +1664,267 @@ describe('late data', () => {
 });
 
 describe('sign-out', () => {
-    it('signOut keeps unsent changes', async () => {
+    /** A có một thay đổi ở mỗi loại mà chưa gửi được, rồi đăng xuất. */
+    const signOutWithWork = async () => {
+        server.set('workspace', { a: 1 });
+        server.set('shortcuts', { a: 1 });
+        server.set('indicatorSets', { a: 1 });
+        server.set('drawings', drawings([line('d1'), line('d2')]), 1, 'FPT');
+        server.setList('default', 0, ['FPT']);
+        server.setList('w-1', 1, ['VNM']);
+        server.setList('w-2', 2, ['HPG']);
         await start();
         await tick();
-        edit(WS, { a: 1 });
+        events.length = 0;
         server.before = () => fail(0, 'NETWORK');
+        edit(WS, { a: 2 });
+        edit('merix.shortcuts', null);
+        edit(FPT, drawings([line('d2'), line('d3')]));
+        edit(LISTS, lists(list('default', ['FPT', 'SSI']), list('w-2', ['HPG'])));
+        const out = await sync.signOut();
+        server.before = () => null;
+        return out;
+    };
+    const expectSent = (theirs = server) => {
+        expect(theirs.docs.get('workspace/default')?.body).toEqual({ a: 2 });
+        expect(theirs.docs.has('shortcuts/default')).toBe(false);
+        const { drawings: items } = theirs.docs.get('drawings/FPT')!.body as { drawings: [] };
+        expect(items.map((d: { id: string }) => d.id).sort()).toEqual(['d2', 'd3']);
+        expect(theirs.lists.get('default')?.symbols).toEqual(['FPT', 'SSI']);
+        expect([...theirs.lists.keys()].sort()).toEqual(['default', 'w-2']);
+        expect(storage.getItem(keptKeyOf(ME))).toBeNull();
+        expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
+    };
+
+    it('unsent work is kept under its owner’s name, and the browser is clean', async () => {
+        storage.setItem('merix.lastSymbol', 'FPT');
+        expect(await signOutWithWork()).toBe(false);
+        expect([...storage.data.keys()].sort()).toEqual(['merix.lastSymbol', keptKeyOf(ME)].sort());
+        expect(sync.status()).toMatchObject({ state: 'signedOut', dirty: 5 });
+        expect(types()).not.toContain('storageFull');
+    });
+
+    it('kept work is restored and pushed when its owner comes back, or stays', async () => {
+        await signOutWithWork();
+        // "Ở lại" tải lại trang khi vẫn còn đăng nhập: đúng như một lần `start` nữa.
+        await reopen(ME, server);
+        expectSent();
+        expect(local('merix.indicatorSets')).toEqual({ a: 1 });
+        expect(types()).not.toContain('conflict');
+        expect(storage.getItem(LOCAL_BACKUP_KEY)).toBeNull();
+    });
+
+    it('kept work is on the page before the network answers', async () => {
+        await signOutWithWork();
+        const its = new Server();
+        its.before = () => fail(0, 'NETWORK');
+        await reopen(ME, its);
+        expect(local(WS)).toEqual({ a: 2 });
+        expect(ids(FPT)).toEqual(['d2', 'd3']);
+        expect(sync.status().dirty).toBe(5);
+    });
+
+    it('kept work meets newer versions under the usual conflict rules', async () => {
+        await signOutWithWork();
+        server.set('workspace', { a: 'newer' }, 2);
+        server.set('drawings', drawings([line('d1'), line('d2'), line('d4')]), 2, 'FPT');
+        await reopen(ME, server);
+        expect(local(WS)).toEqual({ a: 'newer' });
+        expect(ids(FPT).sort()).toEqual(['d1', 'd2', 'd3', 'd4']);
+        expect(only('conflict')).toEqual([{ type: 'conflict', keys: [WS, FPT] }]);
+    });
+
+    it('people who use the browser in between neither get nor lose anything', async () => {
+        await signOutWithWork();
+        // Một khách làm việc khi không ai đăng nhập.
+        sync.stop();
+        const guest = {
+            [FPT]: JSON.stringify(drawings([line('guest')])),
+            [LISTS]: JSON.stringify(lists(list('default', ['GUEST']))),
+        };
+        for (const [key, value] of Object.entries(guest)) storage.setItem(key, value);
+        sync.cleanupSignedOut(deps());
+        for (const [key, value] of Object.entries(guest)) expect(storage.getItem(key)).toBe(value);
+        const a = server;
+        const data = new Map(storage.data);
+
+        // A về: việc của A đi lên, việc của khách sang bản sao mà không ai bị giấu.
+        await reopen(ME, a);
+        expectSent(a);
+        for (const [key, value] of Object.entries(guest)) {
+            const copy = backups().find((e) => e.key === key);
+            expect(copy).toMatchObject({ value });
+            expect(copy!.owner).toBeUndefined();
+        }
+
+        // Hoặc B đăng nhập trước: không đụng tới phần cất của A.
+        storage.data = data;
+        const mine = storage.getItem(keptKeyOf(ME));
+        const b = await reopen(8);
+        expect([...b.docs.keys()]).toEqual(['drawings/FPT']);
+        expect(JSON.stringify([...b.docs.values()])).toContain('guest');
+        expect(b.lists.get('default')?.symbols).toEqual(['GUEST']);
+        expect(storage.getItem(keptKeyOf(ME))).toBe(mine);
+        expect(await sync.signOut()).toBe(true);
+        expect([...storage.data.keys()]).toEqual([keptKeyOf(ME)]);
+    });
+
+    it('an edit made before the kept copy came back wins, and the copy goes to its owner’s backup', async () => {
+        await signOutWithWork();
+        sync.stop();
+        const gate = until();
+        locks = { request: (_n: string, fn: () => unknown) => gate.promise.then(fn) } as never;
+        const starting = start();
+        edit(WS, { a: 3 });
+        gate.open();
+        await starting;
+        await tick(20_000);
+        // Máy chủ đã có bản khác từ trước, nên theo luật của giá trị chưa rõ gốc: bản sao rồi thay.
+        expect(only('conflict')[0]).toEqual({ type: 'conflict', keys: [WS] });
+        const copies = backups().filter((e) => e.key === WS);
+        expect(copies.map((e) => [e.value, e.owner])).toEqual([
+            ['{"a":2}', ME],
+            ['{"a":3}', ME],
+        ]);
+        expect(storage.getItem(keptKeyOf(ME))).toBeNull();
+    });
+
+    it('a page that read the storage earlier cannot silently overwrite restored work', async () => {
+        await signOutWithWork();
+        sync.stop();
+        consumed = true;
+        const its = new Server();
+        its.before = () => fail(0, 'NETWORK');
+        server = its;
+        await start();
+        expect(only('late')).toEqual([{ type: 'late', keys: expect.arrayContaining([WS]) }]);
+        edit(WS, { stale: 1 });
+        expect(only('lateEdit')).toEqual([{ type: 'lateEdit', keys: [WS] }]);
+        expect(backups()).toMatchObject([{ key: WS, value: '{"a":2}', owner: ME }]);
+    });
+
+    it('nearly full storage moves what fits, says so, and loses nothing', async () => {
+        server.set('workspace', { clean: 'c'.repeat(300) });
+        await start();
+        await tick();
+        events.length = 0;
+        server.before = () => fail(0, 'NETWORK');
+        const small = drawings([line('small')]);
+        const big = { pad: '"'.repeat(700) };
+        edit(FPT, small);
+        edit('merix.shortcuts', big);
+        const used = [...storage.data].reduce((n, [k, v]) => n + k.length + v.length, 0);
+        // Chép vào khoá đang cất thì mỗi dấu nháy tốn thêm hai ký tự: bản lớn không vừa.
+        quota(used + 100);
         expect(await sync.signOut()).toBe(false);
-        expect(local(WS)).toEqual({ a: 1 });
-        expect(meta().docs['workspace/default']).toMatchObject({ dirty: true });
+        expect(only('storageFull')).toEqual([{ type: 'storageFull', keys: ['merix.shortcuts'] }]);
+        expect(local('merix.shortcuts')).toEqual(big);
+        expect(storage.getItem(WS)).toBeNull();
+        expect(kept()).toEqual({ [FPT]: small });
+        expect(meta()).toMatchObject({
+            userId: ME,
+            docs: { 'shortcuts/default': { dirty: true } },
+        });
+        // Trang sau khi đăng xuất không động tới phần còn lại, và chủ của nó lấy lại được cả hai.
+        sync.stop();
+        sync.cleanupSignedOut(deps());
+        roomy();
+        server.before = () => null;
+        await reopen(ME, server);
+        expect(server.docs.get('shortcuts/default')?.body).toEqual(big);
+        expect(server.docs.has('drawings/FPT')).toBe(true);
+        expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
+    });
+
+    it('after such a sign-out, work on the emptied keys does not wipe the server copies', async () => {
+        server.set('workspace', { a: 1 });
+        server.setList('default', 0, ['FPT']);
+        server.setList('w-1', 1, ['VNM']);
+        await start();
+        await tick();
+        server.before = () => fail(0, 'NETWORK');
+        edit('merix.shortcuts', { mine: 1 });
+        storage.refuse = (key) => key === keptKeyOf(ME);
+        expect(await sync.signOut()).toBe(false);
+        expect(stored()).toEqual([]);
+        await reopen(ME, server);
+        edit(WS, { fresh: 1 });
+        edit(LISTS, lists(list('default', ['HPG'])));
+        server.before = () => null;
+        await tick(120_000);
+        expect(server.docs.get('workspace/default')?.body).toEqual({ a: 1 });
+        expect(server.docs.get('shortcuts/default')?.body).toEqual({ mine: 1 });
+        expect([...server.lists].map(([id, l]) => [id, l.symbols])).toEqual([
+            ['default', ['FPT']],
+            ['w-1', ['VNM']],
+        ]);
+        expect(
+            only('conflict')
+                .flatMap((e) => ('keys' in e ? e.keys : []))
+                .sort(),
+        ).toEqual([LISTS, WS].sort());
+    });
+
+    it('kept work that does not fit back waits, and sign-out still says it is there', async () => {
+        await signOutWithWork();
+        storage.refuse = (key, value) => key === WS && value === '{"a":2}';
+        await reopen(ME, server);
+        expect(Object.keys(kept())).toEqual([WS]);
+        expect(server.docs.get('workspace/default')?.body).toEqual({ a: 1 });
+        expect(only('storageFull')).toEqual([{ type: 'storageFull', keys: [WS] }]);
+        expect(sync.status().state).toBe('pending');
+        expect(await sync.signOut()).toBe(false);
+        roomy();
+        await reopen(ME, server);
+        expectSent();
+    });
+
+    it('newer unsent work of the same key moves the older kept copy to its owner’s backup', async () => {
+        await signOutWithWork();
+        storage.refuse = (key, value) => key === WS && value === '{"a":2}';
+        await reopen(ME, server);
+        server.before = () => fail(0, 'NETWORK');
+        edit(WS, { a: 9 });
+        expect(await sync.signOut()).toBe(false);
+        expect(kept()).toEqual({ [WS]: { a: 9 } });
+        // Bản cũ vẫn nằm trong phần cất, để người đăng nhập ở giữa không làm mất nó.
+        roomy();
+        const mine = server;
+        mine.before = () => null;
+        await reopen(8);
+        await reopen(ME, mine);
+        expect(mine.docs.get('workspace/default')?.body).toEqual({ a: 9 });
+        expect(backups()).toMatchObject([{ key: WS, value: '{"a":2}', owner: ME }]);
+        expect(only('conflict')).toEqual([{ type: 'conflict', keys: [WS] }]);
+        expect(local(WS)).toEqual({ a: 9 });
+        expect(storage.getItem(keptKeyOf(ME))).toBeNull();
+    });
+
+    it('kept work that nobody claims is removed after 90 days, but never from its owner', async () => {
+        await signOutWithWork();
+        const data = new Map(storage.data);
+        sync.stop();
+        vi.setSystemTime(Date.now() + KEPT_MAX_AGE_MS);
+        sync.cleanupSignedOut(deps());
+        expect(storage.getItem(keptKeyOf(ME))).not.toBeNull();
+        vi.setSystemTime(Date.now() + 1);
+        sync.cleanupSignedOut(deps());
+        expect(storage.getItem(keptKeyOf(ME))).toBeNull();
+        storage.data = new Map(data);
+        await start(8);
+        expect(storage.getItem(keptKeyOf(ME))).toBeNull();
+        storage.data = new Map(data);
+        await reopen(ME, server);
+        expectSent();
+    });
+
+    it('a damaged kept copy goes to its owner’s backup', async () => {
+        storage.setItem(keptKeyOf(ME), '{"version":1,');
+        await start();
+        expect(storage.getItem(keptKeyOf(ME))).toBeNull();
+        expect(backups()).toMatchObject([
+            { key: keptKeyOf(ME), value: '{"version":1,', owner: ME },
+        ]);
     });
 
     it('signOut gives up after 3 s and does not wipe later', async () => {
@@ -1536,7 +1938,11 @@ describe('sign-out', () => {
         expect(await out).toBe(false);
         gate.open();
         await tick(60_000);
-        expect(local(WS)).toEqual({ a: 1 });
+        expect(kept()).toEqual({ [WS]: { a: 1 } });
+        // Lần gửi đó đã tới nơi mà không ai nghe câu trả lời: nhận ra nó, không báo xung đột.
+        await reopen(ME, server);
+        expect(server.docs.get('workspace/default')).toMatchObject({ body: { a: 1 }, version: 1 });
+        expect(types()).toEqual(['synced']);
     });
 
     it('signOut wipes account keys and keeps the local backup', async () => {
@@ -1611,12 +2017,12 @@ describe('sign-out', () => {
         edit(LISTS, lists(list('default', ['FPT'])));
         expect(sync.status().dirty).toBeGreaterThan(0);
         expect(await sync.signOut()).toBe(false);
-        expect(ids(FPT)).toEqual(['d1']);
-        const saved = new Map(storage.data);
+        expect(stored()).toEqual([WS]);
         const next = await reopen(8);
         expect([...next.docs.keys()]).toEqual(['workspace/default']);
         expect([...next.lists.values()].flatMap((l) => l.symbols)).toEqual([]);
-        storage.data = saved;
+        expect(await sync.signOut()).toBe(true);
+        storage.setItem(WS, '{"browser":1}');
         const own = await reopen(ME);
         expect([...own.docs.keys()].sort()).toEqual(['drawings/FPT', 'workspace/default']);
         expect(own.lists.get('default')?.symbols).toEqual(['FPT']);
@@ -1627,9 +2033,20 @@ describe('sign-out', () => {
         await start();
         await tick();
         expect(await sync.signOut()).toBe(true);
+        events.length = 0;
         edit(WS, { a: 1 });
         edit('merix.lastSymbol', 'FPT');
         expect([...storage.data.keys()]).toEqual(['merix.lastSymbol']);
+        expect(events).toEqual([]);
+
+        // Một lần sửa thật thì phải nói là nó không được giữ.
+        edit(FPT, drawings([line('just drawn')]));
+        edit(WS, { a: 2 });
+        expect([...storage.data.keys()]).toEqual(['merix.lastSymbol']);
+        expect(events).toEqual([
+            { type: 'dropped', keys: [FPT] },
+            { type: 'dropped', keys: [WS] },
+        ]);
     });
 });
 
@@ -1670,6 +2087,57 @@ describe('two accounts on one browser', () => {
         expect(seen).toEqual(expect.arrayContaining([LISTS, FPT]));
         expect(local(LISTS).lists).toEqual([list('default')]);
         expect(events).toContainEqual({ type: 'late', keys: [WS] });
+
+        // Phiên của người kia hết giữa chừng: việc chưa gửi của họ được cất, chờ họ về.
+        expect(kept(OTHER)).toMatchObject({ [WS]: { theirs: 1 }, [LISTS]: {} });
+        const theirs = new Server();
+        theirs.set('workspace', { theirs: 0 });
+        consumed = false;
+        await reopen(OTHER, theirs);
+        expect(theirs.docs.get('workspace/default')?.body).toEqual({ theirs: 1 });
+        expect(theirs.lists.get('default')?.symbols).toEqual(['FPT']);
+    });
+
+    it('unsent work of the other account that cannot be moved stops the sync, not the work', async () => {
+        storage.setItem(WS, '{"theirs":1}');
+        putMeta({ userId: OTHER, docs: { 'workspace/default': { v: 1, dirty: true } } });
+        server.set('shortcuts', { mine: 1 });
+        storage.refuse = (key) => key === keptKeyOf(OTHER);
+        await start();
+        await tick(20_000);
+        expect(local(WS)).toEqual({ theirs: 1 });
+        expect(meta().userId).toBe(OTHER);
+        expect(stored()).toEqual([WS]);
+        expect(only('storageFull')).toEqual([{ type: 'storageFull', keys: [] }]);
+        roomy();
+        await sync.pull();
+        expect(kept(OTHER)).toEqual({ [WS]: { theirs: 1 } });
+        expect(local('merix.shortcuts')).toEqual({ mine: 1 });
+    });
+
+    it('account work in the backup is seen by its owner only, and leaves with the next account', async () => {
+        storage.setItem('merix.shortcuts', '{"browser":1}');
+        server.set('drawings', drawings([line('srv')]), 1, 'FPT');
+        server.set('shortcuts', { a: 1 });
+        server.before = () => fail(0, 'NETWORK');
+        await start();
+        edit(FPT, drawings([line('private')]));
+        server.before = () => null;
+        await tick(20_000);
+        const seenBy = (userId: number | null) =>
+            backupEntries(storage.getItem(LOCAL_BACKUP_KEY), userId).map((e) => e.key);
+        expect(backups().map((e) => [e.key, e.owner])).toEqual([
+            ['merix.shortcuts', undefined],
+            [FPT, ME],
+        ]);
+        expect(seenBy(ME)).toEqual(['merix.shortcuts', FPT]);
+        expect(seenBy(OTHER)).toEqual(['merix.shortcuts']);
+        expect(seenBy(null)).toEqual(['merix.shortcuts']);
+        expect(await sync.signOut()).toBe(true);
+        await reopen(ME, server);
+        expect(seenBy(ME)).toHaveLength(2);
+        await reopen(OTHER);
+        expect(backups().map((e) => e.key)).toEqual(['merix.shortcuts']);
     });
 
     it.each([false, true])(
@@ -1719,12 +2187,12 @@ describe('two accounts on one browser', () => {
         await start();
         edit(WS, { theirs: 1, edited: 1 });
         expect(only('dropped')).toEqual([{ type: 'dropped', keys: [WS] }]);
-        expect(storage.getItem(WS)).toBeNull();
-        const theirs = new Server();
-        theirs.set('workspace', { theirs: 1 }, 3);
-        await reopen(OTHER, theirs);
-        expect(theirs.writes()).toEqual([]);
+        // Bản của người kia trở lại: đó có thể là việc họ chưa gửi được.
         expect(local(WS)).toEqual({ theirs: 1 });
+        const theirs = new Server();
+        theirs.set('workspace', { theirs: 0 }, 3);
+        await reopen(OTHER, theirs);
+        expect(theirs.docs.get('workspace/default')?.body).toEqual({ theirs: 1 });
     });
 
     it('corrupt marks that still name another account wipe its data', async () => {
@@ -1866,8 +2334,9 @@ describe('two accounts on one browser', () => {
         await start();
         expect(storage.data).toEqual(theirs);
         edit(WS, { a: 'old account' });
-        expect(storage.getItem(WS)).toBeNull();
-        expect(meta().docs['workspace/default']).toEqual({ v: 5, refetch: true });
+        expect(storage.data).toEqual(theirs);
+        edit(FPT, drawings([line('old account')]));
+        expect(storage.data).toEqual(theirs);
     });
 
     it('page hide sends nothing once the browser belongs to another account', async () => {

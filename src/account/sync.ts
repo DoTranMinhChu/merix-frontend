@@ -20,15 +20,20 @@ import {
     LEGACY_WATCHLIST_KEY,
     readWatchlists,
 } from '../terminal/workspace/watchlists';
-import {
-    LOCAL_BACKUP_KEY,
-    LOCAL_WRITE_EVENT,
-    quietly,
-    SYNC_EVENT,
-    SYNC_META_KEY,
-} from './announce';
+import { LOCAL_WRITE_EVENT, quietly, SYNC_EVENT, SYNC_META_KEY } from './announce';
+import { dropForeignBackups, keepLocal } from './backup';
 import * as client from './client';
 import type { Result } from './client';
+import {
+    bringBack,
+    dropExpiredKept,
+    forgetMissing,
+    keptKeyOf,
+    moveOut,
+    readKept,
+    refOf,
+    unsentKeys,
+} from './kept';
 import {
     browserKeys,
     digest,
@@ -39,6 +44,7 @@ import {
     own,
     parseJson,
     readMeta,
+    writeAll,
     type SyncMeta,
 } from './meta';
 import {
@@ -58,7 +64,6 @@ import {
     syncedKeys,
     unitId,
     WATCHLISTS_STORAGE_KEY,
-    type DocKind,
     type DocRef,
 } from './units';
 
@@ -152,16 +157,21 @@ const idsOf = (ref: DocRef | null, raw: string | null): string[] | undefined =>
     ref?.kind === 'drawings' ? [...drawingsIn(raw).keys()] : undefined;
 
 /**
- * Bản máy chủ làm mất một thay đổi về hình của máy này: hình cùng id mà hai bản khác nhau, hay hình
- * đã xoá ở máy (có trong `base`, là các id của lần đồng bộ trước) mà quay lại.
+ * Gộp với bản máy chủ làm mất một thay đổi về hình, ở máy này hay ở máy kia: hình cùng id mà hai bản
+ * khác nhau, hay hình có trong `base` (các id của lần đồng bộ trước) đã xoá ở một bên mà quay lại.
  *
  * shortcut: không giữ bản gốc của từng hình nên không biết bên nào đã sửa, và hình chỉ sửa ở máy kia
  * (hay chỉ khác mốc giá) cũng tính; cần dấu riêng từng hình trong `merix.sync` nếu báo thừa gây phiền.
  */
-function losesDrawing(serverRaw: string, deviceRaw: string | null, base: string[] = []): boolean {
-    const mine = drawingsIn(deviceRaw);
-    return [...drawingsIn(serverRaw)].some(([id, seen]) =>
-        mine.has(id) ? mine.get(id) !== seen : base.includes(id),
+function losesDrawing(
+    serverRaw: string | null,
+    deviceRaw: string | null,
+    base: string[] = [],
+): boolean {
+    const [theirs, mine] = [drawingsIn(serverRaw), drawingsIn(deviceRaw)];
+    return (
+        [...theirs].some(([id, seen]) => mine.has(id) && mine.get(id) !== seen) ||
+        base.some((id) => theirs.has(id) !== mine.has(id))
     );
 }
 
@@ -177,21 +187,23 @@ const isNewer = (ref: DocRef, serverRaw: string, deviceRaw: string | null): bool
     versionOf(serverRaw) >
     Math.max(ref.kind === 'workspace' ? WORKSPACE_VERSION : 1, versionOf(deviceRaw));
 
-function refOf(id: string): DocRef | null {
-    const slash = id.indexOf('/');
-    const ref = { kind: id.slice(0, slash) as DocKind, key: id.slice(slash + 1) };
-    return docRefOf(storageKeyOf(ref)) && ref;
-}
-
-/** Dấu hỏng mà còn đọc ra chủ thì vẫn là dữ liệu của người đó, chưa rõ đã đồng bộ tới đâu. */
+/**
+ * Dấu hỏng mà còn đọc ra chủ thì vẫn là dữ liệu của người đó, chưa rõ đã đồng bộ tới đâu. Dấu ngắn
+ * `{ userId, edited }` (ghi khi gần hết chỗ, xem `markEdit`) thì chỉ các khoá trong `edited` là của
+ * người đó, còn lại là của trình duyệt.
+ */
 function loadMeta(storage: Storage): SyncMeta | null {
     const raw = storage.getItem(SYNC_META_KEY);
     const meta = readMeta(raw);
     if (meta || raw === null) return meta;
     const userId = Number(/"userId":\s*(\d{1,15})\b/.exec(raw)?.[1] ?? NaN);
     if (Number.isNaN(userId)) return null;
-    const keys = syncedKeys(storage).filter((key) => storage.getItem(key) !== null);
-    return { ...emptyMeta(userId), unsaved: Object.fromEntries(keys.map((key) => [key, ''])) };
+    const short = parseJson(raw);
+    const edited = isRecord(short) && Array.isArray(short.edited) ? short.edited : null;
+    const { unsaved } = claim(storage, userId);
+    for (const key of Object.keys(unsaved!))
+        if (!edited || edited.includes(key)) unsaved![key] = '';
+    return { ...emptyMeta(userId), unsaved };
 }
 
 /**
@@ -206,15 +218,10 @@ function saveMeta(storage: Storage, meta: SyncMeta): boolean {
     }
 }
 
-/** Dấu chủ đầu tiên: mọi thứ đang có là của trình duyệt, trừ khi dưới một dấu hỏng không rõ chủ. */
+/** Dấu chủ đầu tiên: mọi thứ đang có là của trình duyệt. */
 function claim(storage: Storage, userId: number): SyncMeta {
-    const known = storage.getItem(SYNC_META_KEY) === null || loadMeta(storage) !== null;
-    const unsaved: Record<string, string> = {};
-    for (const key of syncedKeys(storage)) {
-        const value = storage.getItem(key);
-        if (value !== null) unsaved[key] = known ? digest(value) : '';
-    }
-    return { ...emptyMeta(userId), unsaved };
+    const values = [...valuesIn(storage)].map(([key, value]) => [key, digest(value)]);
+    return { ...emptyMeta(userId), unsaved: Object.fromEntries(values) };
 }
 
 /** Danh mục đang lưu, hay null khi khoá vắng hoặc hỏng: không được hiểu là người dùng đã xoá hết. */
@@ -268,7 +275,7 @@ function note(
     const refetch = held || entry?.refetch;
     const error = held ? 'held' : undefined;
     meta.docs[id] = { v, digest: seen, dirty: true, refetch, error, sent, ids };
-    return isLate && !entry?.dirty;
+    return isLate && !(entry?.dirty && entry.error === 'held');
 }
 
 const NOT_LATE: ReadonlySet<string> = new Set();
@@ -276,68 +283,18 @@ const NOT_LATE: ReadonlySet<string> = new Set();
 /** Tìm mọi thay đổi chưa được đánh dấu. Trả các khoá mà `note` trả `true`. */
 function scan(storage: Storage, meta: SyncMeta, late: ReadonlySet<string>): string[] {
     const lateEdits = syncedKeys(storage).filter((key) => note(storage, meta, key, late));
-    for (const [id, entry] of Object.entries(meta.docs)) {
-        const ref = refOf(id);
-        // Lệnh xoá thật có `digest` rỗng. Biến mất kiểu khác thì tải lại.
-        if (!ref || !entry.digest || storage.getItem(storageKeyOf(ref)) !== null) continue;
-        if (entry.v > 0) meta.docs[id] = { v: entry.v, refetch: true };
-        else delete meta.docs[id];
-    }
+    forgetMissing(storage, meta);
     return lateEdits;
 }
 
-/** Còn việc của tài khoản này chỉ nằm trên máy. Khoá của trình duyệt chưa ai sửa thì không tính. */
-function hasUnsent(storage: Storage, meta: SyncMeta): boolean {
-    const untouched = new Set(browserKeys((key) => storage.getItem(key), meta));
-    return (
-        hasDirty({ ...meta, unsaved: undefined }) ||
-        Object.keys(meta.unsaved ?? {}).some(
-            (key) => !untouched.has(key) && storage.getItem(key) !== null,
-        )
+/** Mọi giá trị đồng bộ được đang có trên máy. */
+const valuesIn = (storage: Storage): Map<string, string> =>
+    new Map(
+        syncedKeys(storage).flatMap((key): [string, string][] => {
+            const value = storage.getItem(key);
+            return value === null ? [] : [[key, value]];
+        }),
     );
-}
-
-/** Xoá dữ liệu của tài khoản khỏi máy; phần của trình duyệt (và `merix.localBackup`) ở lại. */
-function wipe(storage: Storage, meta: SyncMeta): Set<string> {
-    const kept = new Set(browserKeys((key) => storage.getItem(key), meta));
-    // `merix.sync` sau cùng: dừng giữa chừng thì phần còn lại vẫn được biết là của tài khoản nào.
-    for (const key of [...syncedKeys(storage), SYNC_META_KEY])
-        if (!kept.has(key)) storage.removeItem(key);
-    return kept;
-}
-
-/**
- * Thêm các giá trị vào `merix.localBackup`: không đè mục cũ, bỏ qua giá trị đã có. Trả các khoá
- * không giữ được (kho đầy, hay bản sao đang có không đọc được).
- */
-function keepLocal(storage: Storage, values: [string, string][], now: number): Set<string> {
-    const raw = storage.getItem(LOCAL_BACKUP_KEY);
-    const old = raw === null ? { version: 1, entries: [] } : parseJson(raw);
-    if (!isRecord(old) || old.version !== 1 || !Array.isArray(old.entries))
-        return new Set(values.map(([key]) => key));
-    let entries: unknown[] = old.entries;
-    const savedAt = new Date(now).toISOString();
-    const missing = values
-        .filter(
-            ([key, value]) =>
-                !entries.some((e) => isRecord(e) && e.key === key && e.value === value),
-        )
-        .map(([key, value]) => ({ key, value, savedAt }));
-    const write = (more: unknown[]) => {
-        const next = [...entries, ...more];
-        try {
-            storage.setItem(LOCAL_BACKUP_KEY, JSON.stringify({ version: 1, entries: next }));
-        } catch {
-            return false;
-        }
-        entries = next;
-        return true;
-    };
-    if (!missing.length || write(missing)) return new Set();
-    // Không vừa cả bộ: từng giá trị một, nhỏ trước, để giữ được nhiều nhất.
-    missing.sort((a, b) => a.value.length - b.value.length);
-    return new Set(missing.filter((entry) => !write([entry])).map(({ key }) => key));
-}
 
 function createEngine(userId: number, deps: SyncDeps) {
     // Tách khỏi `deps`: gọi `setTimeout` như phương thức của một đối tượng khác thì trình duyệt ném.
@@ -352,6 +309,8 @@ function createEngine(userId: number, deps: SyncDeps) {
     let joined = false;
     /** Chủ của `merix.sync` lúc lượt kéo đầu bắt đầu. */
     let owner: number | undefined;
+    /** Dữ liệu của tài khoản khác có trên máy lúc trang mở: có thể có việc họ chưa gửi. */
+    let foreign = new Map<string, string>();
     let needPull = false;
     /** `Retry-After` (giây) của lượt tải dở, nếu máy chủ có nói. */
     let pullAfter: number | undefined;
@@ -365,10 +324,12 @@ function createEngine(userId: number, deps: SyncDeps) {
     const strange = new Set<string>();
     /** Lượt kéo sau cùng để lại phần chưa theo kịp máy chủ (kho đầy, phiên bản mới hơn). */
     let behind = false;
-    /** Có lần ghi của người này mà kho không còn chỗ để ghi dấu chủ. */
-    let unmarked = false;
-    /** Sau lần đăng xuất sạch: các khoá của trình duyệt còn ở lại. */
-    let signedOut: ReadonlySet<string> | null = null;
+    /** Các khoá mà việc đang cất của người này chưa trả lại được (kho đầy). */
+    let unrestored: string[] = [];
+    /** Việc vừa được trả lại, theo khoá: chỉ có trên máy này cho tới khi đẩy xong. */
+    const restored = new Map<string, string>();
+    /** Đã đăng xuất và dọn máy: các giá trị ngay trước lúc dọn và ngay sau đó. */
+    let signedOut: { had: Map<string, string>; left: Map<string, string> } | null = null;
     /** Trang đang đóng: phần còn lại của trần `keepalive`; null khi trang còn sống. */
     let leaving: number | null = null;
     /** Các bản đang bay trong lúc trang đóng, để không gửi hai lần. */
@@ -383,7 +344,7 @@ function createEngine(userId: number, deps: SyncDeps) {
         found: string[],
         fine = !found.length,
     ): void {
-        const keys = [...found].sort();
+        const keys = [...new Set(found)].sort();
         const state = fine ? 'fine' : keys.join();
         if ((reported.get(type) ?? 'fine') === state) return;
         reported.set(type, state);
@@ -531,10 +492,100 @@ function createEngine(userId: number, deps: SyncDeps) {
         }
     }
 
+    /**
+     * Kho vừa đổi ngoài kế hoạch kéo về: báo cho trang này. `theirs`: các giá trị bị bỏ không phải của
+     * người này, nên trang không được ghi lại chúng.
+     */
+    function tell(had: Map<string, string>, theirs: boolean): void {
+        const has = valuesIn(storage);
+        const changed = [...new Set([...had.keys(), ...has.keys()])].filter(
+            (key) => had.get(key) !== has.get(key),
+        );
+        if (deps.pageConsumed()) {
+            for (const key of theirs ? changed : [])
+                if (!isLiveKey(key) || key === WATCHLISTS_STORAGE_KEY) strange.add(key);
+            markLate(changed);
+        }
+        for (const key of changed) announce(key, had.get(key) ?? null);
+    }
+
+    /** Ngoài `quietly`: bộ nghe có thể gộp rồi ghi lại, và lần ghi đó phải được đẩy. */
+    function announce(key: string, oldValue: string | null): void {
+        const init = { key, oldValue, newValue: storage.getItem(key), storageArea: storage };
+        target.dispatchEvent(new StorageEvent('storage', init));
+    }
+
+    /**
+     * Dấu hỏng không rõ chủ: không biết là việc của ai, nên các giá trị (trừ `except`) sang bản sao
+     * thay vì đi lên tài khoản của người đang đăng nhập. `false`: không sao lưu được, để yên tất cả.
+     */
+    function disown(except?: string): boolean {
+        const had = valuesIn(storage);
+        const older = [...had].filter(([key]) => key !== except);
+        const failed = keepLocal(storage, older, now());
+        report('backupFailed', [...failed]);
+        if (failed.size) return false;
+        for (const [key] of older) storage.removeItem(key);
+        storage.removeItem(SYNC_META_KEY);
+        tell(had, true);
+        return true;
+    }
+
+    /**
+     * Đưa trình duyệt về tay người này, liền một mạch: dọn phần của tài khoản trước (việc chưa gửi của
+     * họ được cất dưới tên họ), ghi dấu chủ đầy đủ, rồi trả lại việc đang cất của chính người này.
+     * `false` khi không làm được: không gì của người này được ghi vào kho.
+     */
+    function enter(): boolean {
+        const refuse = () => {
+            behind = true;
+            report('storageFull', [], false);
+            return false;
+        };
+        let meta = loadMeta(storage);
+        if (meta && meta.userId !== userId) {
+            const had = valuesIn(storage);
+            scan(storage, meta, NOT_LATE);
+            const stuck = moveOut(storage, meta, now());
+            tell(had, true);
+            if (stuck.length) return refuse();
+            meta = null;
+        } else if (!meta && storage.getItem(SYNC_META_KEY) !== null && !disown()) {
+            behind = true;
+            return false;
+        }
+        // Dấu ngắn chưa đủ: nó coi mọi khoá khác là của trình duyệt.
+        if (!readMeta(storage.getItem(SYNC_META_KEY))) {
+            if (!meta) dropForeignBackups(storage, userId);
+            meta ??= claim(storage, userId);
+            if (!saveMeta(storage, meta)) return refuse();
+        }
+        restore(meta!);
+        return true;
+    }
+
+    function restore(meta: SyncMeta): void {
+        if (storage.getItem(keptKeyOf(userId)) === null) return void (unrestored = []);
+        const lateEdits = scan(storage, meta, late);
+        const had = valuesIn(storage);
+        const { stuck, conflicts } = bringBack(storage, meta, now());
+        unrestored = stuck;
+        for (const [key, value] of valuesIn(storage))
+            if (had.get(key) !== value) restored.set(key, value);
+        saveMeta(storage, meta);
+        reportLateEdits(lateEdits);
+        tell(had, false);
+        if (conflicts.length) emit({ type: 'conflict', keys: conflicts });
+    }
+
     /** Kéo về và áp. `false` khi phải dừng ở đây (đã hẹn thử lại, hay đã ngừng hẳn). */
     async function doPull(): Promise<boolean> {
         if (!joined) owner = loadMeta(storage)?.userId;
         if (!ours()) return (halt(), false);
+        // Việc đang cất về trước khi trang đọc kho, không chờ mạng. Máy đang thuộc người khác, hay chưa
+        // rõ của ai, thì chờ máy chủ xác nhận người đăng nhập đã.
+        const known = storage.getItem(SYNC_META_KEY) === null || owner === userId || joined;
+        if (known && storage.getItem(keptKeyOf(userId)) !== null) enter();
         needPull = false;
         pullAfter = undefined;
         const r = await fetchData(() => api.fetchSnapshot());
@@ -552,11 +603,10 @@ function createEngine(userId: number, deps: SyncDeps) {
         for (;;) {
             // Người dùng có thể đã sửa trong lúc tải: mỗi vòng lập lại kế hoạch từ dữ liệu lúc này,
             // và chỉ áp khi không còn gì phải chờ.
-            const before = loadMeta(storage);
-            if (before?.userId === userId) {
-                scan(storage, before, late);
-                adopt(before, snap, bodies);
-            }
+            if (!enter()) return false;
+            const before = loadMeta(storage)!;
+            scan(storage, before, late);
+            adopt(before, snap, bodies);
             const view = {
                 get: (k: string) => storage.getItem(k),
                 keys: () => syncedKeys(storage),
@@ -587,23 +637,21 @@ function createEngine(userId: number, deps: SyncDeps) {
             }
             if (!ours()) return (halt(), false);
             if (waited) continue;
-            return apply(plan, plan.wipeFirst ? null : before, bodies, merges);
+            apply(plan, before, bodies, merges);
+            return true;
         }
     }
 
-    /**
-     * Áp kế hoạch, liền một mạch. `before` là `meta` cũ của chính người này, nếu có. `false` khi kho
-     * không còn chỗ cho cả dấu chủ, nên không áp gì.
-     */
+    /** Áp kế hoạch, liền một mạch. `before` là `meta` của người này mà kế hoạch dựa vào. */
     function apply(
         plan: PullPlan,
-        before: SyncMeta | null,
+        before: SyncMeta,
         bodies: Map<string, Body | null>,
         merges: Map<string, { value: string | null }>,
-    ): boolean {
+    ): void {
         const { meta } = plan;
         const conflicts: string[] = [];
-        const full: string[] = [];
+        const full = [...unrestored];
         const newer: string[] = [];
         const unbacked: string[] = [];
         const changed = new Map<string, string | null>();
@@ -620,45 +668,32 @@ function createEngine(userId: number, deps: SyncDeps) {
             if (!changed.has(key)) changed.set(key, old);
             return true;
         };
-        // Ngoài `quietly`: bộ nghe có thể gộp rồi ghi lại, và lần ghi đó phải được đẩy.
-        const announce = () => {
-            for (const [key, oldValue] of changed) {
-                const newValue = storage.getItem(key);
-                const init = { key, oldValue, newValue, storageArea: storage };
-                target.dispatchEvent(new StorageEvent('storage', init));
-            }
-        };
         const oldLists = storedLists(storage);
-
-        if (plan.wipeFirst) {
-            const left = browserKeys((key) => storage.getItem(key), loadMeta(storage)!);
-            for (const key of syncedKeys(storage)) if (!left.includes(key)) put(key, null);
-            // Trang đang mở còn danh mục của người trước trong bộ nhớ và bỏ qua khoá bị xoá: phải
-            // đưa cho nó một bản rỗng.
-            if (changed.size && !left.includes(WATCHLISTS_STORAGE_KEY))
-                plan.watchlists ??= readWatchlists(null, null).state;
-            if (deps.pageConsumed())
-                for (const key of changed.keys())
-                    if (!isLiveKey(key) || key === WATCHLISTS_STORAGE_KEY) strange.add(key);
-        }
-        // Dấu chủ mới phải có trước mọi dữ liệu: không có nó, dữ liệu của người này sẽ thuộc về dấu cũ,
-        // hay về người đăng nhập kế tiếp.
-        if (!before && !saveMeta(storage, claim(storage, userId))) {
-            if (plan.wipeFirst) storage.removeItem(SYNC_META_KEY);
-            behind = true;
-            announce();
-            report('storageFull', [], false);
-            return false;
-        }
+        // Phần còn y nguyên từ trước khi đăng nhập là của trình duyệt, còn lại là của người này.
+        const browser = new Set(browserKeys((key) => storage.getItem(key), before));
+        const backUp = (values: [string, string][]) => {
+            const [older, mine] = [true, false].map((is) =>
+                values.filter(([key]) => browser.has(key) === is),
+            );
+            const failed = keepLocal(storage, older!, now());
+            return new Set([...failed, ...keepLocal(storage, mine!, now(), userId)]);
+        };
 
         for (const key of plan.removeKeys) {
             const lost = plan.conflictDocs.some((ref) => storageKeyOf(ref) === key);
             if (lost && storage.getItem(key) !== null) conflicts.push(key);
             put(key, null);
         }
+        // Máy khác đã xoá cả tài liệu hình mà máy này còn sửa: các hình đó quay lại máy chủ.
+        for (const ref of plan.pushDocs) {
+            const last = ref.kind === 'drawings' && own(before.docs, unitId(ref));
+            if (!last || !last.v || meta.docs[unitId(ref)]!.v) continue;
+            const key = storageKeyOf(ref);
+            if (losesDrawing(null, storage.getItem(key), last.ids)) conflicts.push(key);
+        }
 
         // Giá trị có trước tài khoản chỉ bị thay khi người dùng đã có bản sao của nó.
-        const owed = loadMeta(storage)?.unsaved;
+        const owed = before.unsaved;
         const unsaved: Record<string, string> = {};
         const keepUnsaved = (key: string) =>
             (unsaved[key] = own(owed, key) ?? digest(storage.getItem(key)));
@@ -672,7 +707,7 @@ function createEngine(userId: number, deps: SyncDeps) {
                 ? body && digest(body.raw) !== digest(value)
                 : plan.watchlists !== null;
         });
-        const failed = keepLocal(storage, replaced, now());
+        const failed = backUp(replaced);
 
         const conflicted = new Set(plan.conflictDocs);
         /** Bản vừa kéo về mà máy chủ còn giữ y nguyên: bỏ ra được khi kho không còn chỗ. */
@@ -710,10 +745,7 @@ function createEngine(userId: number, deps: SyncDeps) {
             const broken =
                 merging && old !== null && !(isDrawingsDoc(body.raw) && isDrawingsDoc(old));
             const same = digest(old) === digest(value);
-            if (
-                failed.has(key) ||
-                (broken && !same && keepLocal(storage, [[key, old]], now()).size)
-            ) {
+            if (failed.has(key) || (broken && !same && backUp([[key, old]]).size)) {
                 hold(unbacked);
                 continue;
             }
@@ -734,7 +766,8 @@ function createEngine(userId: number, deps: SyncDeps) {
 
         const listKeys = [WATCHLISTS_STORAGE_KEY, LEGACY_WATCHLIST_KEY];
         const listsUnbacked = listKeys.some((key) => failed.has(key));
-        // Lượt trước chưa đưa được bản rỗng cho trang.
+        // Trang đang mở còn danh mục của người trước trong bộ nhớ và bỏ qua khoá bị xoá: phải đưa cho
+        // nó một bản rỗng.
         if (strange.has(WATCHLISTS_STORAGE_KEY))
             plan.watchlists ??= readWatchlists(null, null).state;
         if (
@@ -792,12 +825,11 @@ function createEngine(userId: number, deps: SyncDeps) {
         behind = !marked || full.length + newer.length > 0;
 
         if (deps.pageConsumed()) markLate([...changed.keys()]);
-        announce();
+        for (const [key, oldValue] of changed) announce(key, oldValue);
         if (conflicts.length) emit({ type: 'conflict', keys: conflicts });
         report('storageFull', full, marked && !full.length);
         report('newerVersion', newer);
         report('backupFailed', unbacked);
-        return true;
     }
 
     function markLate(changed: string[]): void {
@@ -920,7 +952,11 @@ function createEngine(userId: number, deps: SyncDeps) {
         if (r.status === 401) return (refused(r), 'stop');
         if (isTransient(r)) return (retryLater((r as Failure).retryAfter), 'stop');
 
-        const tooLarge = !job.list && (r.status === 413 || r.code === 'DOCUMENT_TOO_LARGE');
+        // 413 `STORAGE_FULL` là cả tài khoản đầy, không phải tài liệu này quá cỡ.
+        const tooLarge =
+            !job.list &&
+            r.code !== 'STORAGE_FULL' &&
+            (r.status === 413 || r.code === 'DOCUMENT_TOO_LARGE');
         if (!unchanged) return 'done';
         entry.error = tooLarge ? 'tooLarge' : 'rejected';
         saveMeta(storage, meta);
@@ -1035,32 +1071,50 @@ function createEngine(userId: number, deps: SyncDeps) {
         await flush({ timeoutMs: SIGN_OUT_FLUSH_MS });
         halt();
         const meta = loadMeta(storage);
-        // Chưa kéo về được lần nào: dữ liệu trên máy là của trình duyệt, trừ khi có việc của người này
-        // không ghi được dấu, hay có dấu hỏng không rõ chủ.
-        if (!meta) return !unmarked && storage.getItem(SYNC_META_KEY) === null;
-        if (meta.userId !== userId) return false;
-        const lateEdits = scan(storage, meta, late);
-        if (hasUnsent(storage, meta)) {
-            saveMeta(storage, meta);
+        const nothingKept = () => storage.getItem(keptKeyOf(userId)) === null;
+        // Máy đang thuộc người khác: không đụng tới, và trên đó không có gì của người này ngoài phần cất.
+        if (meta && meta.userId !== userId) return nothingKept();
+        const had = valuesIn(storage);
+        let stuck: string[] = [];
+        if (meta) {
+            const lateEdits = scan(storage, meta, late);
+            stuck = moveOut(storage, meta, now());
             reportLateEdits(lateEdits);
-            return false;
-        }
-        signedOut = wipe(storage, meta);
-        return true;
+            if (stuck.length) emit({ type: 'storageFull', keys: stuck });
+        } else if (storage.getItem(SYNC_META_KEY) !== null) disown();
+        // Không có dấu là chưa kéo về được lần nào: dữ liệu trên máy là của trình duyệt.
+        const clean = storage.getItem(SYNC_META_KEY) === null;
+        if (clean) signedOut = { had, left: valuesIn(storage) };
+        return clean && nothingKept();
     }
 
-    /** Lần ghi khi máy không có dấu chủ: chưa kéo được lần nào, hay đã đăng xuất ở đâu đó. */
-    function writeUnmarked(key: string): void {
-        if (signedOut) {
-            // Trang ghi nốt bản trong bộ nhớ của nó: máy chủ đã có đủ.
-            if (!signedOut.has(key)) storage.removeItem(key);
-        } else if (storage.getItem(key) !== null) {
-            const mark = claim(storage, userId);
-            mark.unsaved![key] = '';
-            // Gần hết chỗ thì ghi riêng chủ: `loadMeta` hiểu là mọi thứ của người này, đều chưa gửi.
-            unmarked =
-                !saveMeta(storage, mark) && !saveMeta(storage, { userId } as unknown as SyncMeta);
-        }
+    /** Lần ghi của trang sau khi đã đăng xuất: không giá trị nào của tài khoản được quay lại máy. */
+    function writeSignedOut(key: string, { had, left }: NonNullable<typeof signedOut>): void {
+        if (left.has(key)) return;
+        const value = storage.getItem(key);
+        storage.removeItem(key);
+        // Trang ghi nốt bản trong bộ nhớ của nó thì không có gì để báo.
+        if (digest(value) !== digest(had.get(key) ?? null)) emit({ type: 'dropped', keys: [key] });
+    }
+
+    /**
+     * Lần ghi khi máy chưa có dấu chủ đầy đủ: chưa kéo được lần nào, hay đã đăng xuất ở tab khác. Gần
+     * hết chỗ thì chỉ ghi chủ và các khoá họ đã sửa; đến thế cũng không được thì không giữ lần ghi:
+     * giá trị không rõ chủ sẽ thuộc về người đăng nhập kế tiếp.
+     */
+    function markEdit(key: string): void {
+        const value = storage.getItem(key);
+        if (value === null) return;
+        const first = loadMeta(storage) === null;
+        const lost = first && storage.getItem(SYNC_META_KEY) !== null && !disown(key);
+        if (first && !lost) dropForeignBackups(storage, userId);
+        const meta = loadMeta(storage) ?? claim(storage, userId);
+        meta.unsaved![key] = '';
+        const edited = Object.keys(meta.unsaved!).filter((k) => meta.unsaved![k] === '');
+        const short: [string, string] = [SYNC_META_KEY, JSON.stringify({ userId, edited })];
+        if (!lost && (saveMeta(storage, meta) || writeAll(storage, [short, [key, value]]))) return;
+        storage.removeItem(key);
+        emit({ type: 'storageFull', keys: [key] });
     }
 
     function onWrite(event: Event): void {
@@ -1070,17 +1124,27 @@ function createEngine(userId: number, deps: SyncDeps) {
         const meta = loadMeta(storage);
         /** Bỏ bản vừa ghi; lượt kéo sau tải lại bản của chủ máy. */
         const discard = () => {
+            const emitDropped = () => emit({ type: 'dropped', keys: [key] });
+            const theirs = meta?.userId === userId ? undefined : foreign.get(key);
+            if (theirs !== undefined && writeAll(storage, [[key, theirs]])) return emitDropped();
             storage.removeItem(key);
             const entry = ref && own(meta?.docs, unitId(ref));
             if (entry) meta!.docs[unitId(ref)] = { v: entry.v, refetch: true };
             if (meta?.unsaved) delete meta.unsaved[key];
             if (meta) saveMeta(storage, meta);
-            emit({ type: 'dropped', keys: [key] });
+            emitDropped();
         };
         // Lần ghi này gồm cả dữ liệu của tài khoản trước: phải tải lại trang rồi mới sửa được.
-        if (strange.has(key)) discard();
-        else if (!meta) writeUnmarked(key);
+        if (!meta && signedOut) writeSignedOut(key, signedOut);
+        else if (strange.has(key)) discard();
+        else if (!meta || (meta.userId === userId && !readMeta(storage.getItem(SYNC_META_KEY))))
+            markEdit(key);
         else if (meta.userId === userId) {
+            // Trang còn dùng bản cũ vừa đè lên việc mới được trả lại mà chưa kịp gửi.
+            const over = late.has(key) ? restored.get(key) : undefined;
+            const entry = ref && own(meta.docs, unitId(ref));
+            if (over !== undefined && entry?.dirty && entry.digest === digest(over))
+                keepLocal(storage, [[key, over]], now(), userId);
             const lateEdit = note(storage, meta, key, late, true);
             saveMeta(storage, meta);
             if (lateEdit) reportLateEdits([key]);
@@ -1134,6 +1198,8 @@ function createEngine(userId: number, deps: SyncDeps) {
         async start(): Promise<void> {
             // Nghe trước khi kéo, để lần sửa trong lúc chờ mạng cũng được đánh dấu.
             for (const [name, fn] of listeners) target.addEventListener(name, fn);
+            dropExpiredKept(storage, now(), userId);
+            if ((loadMeta(storage)?.userId ?? userId) !== userId) foreign = valuesIn(storage);
             await locked(async () => void (await doPull()));
             if (!joined) return;
             // Tải dở thì chờ rồi kéo tiếp, thay vì gọi lại ngay.
@@ -1144,7 +1210,8 @@ function createEngine(userId: number, deps: SyncDeps) {
         flush,
         signOut,
         status(): SyncStatus {
-            const meta = mine();
+            // Sau khi đăng xuất thì đếm phần đang cất.
+            const meta = mine() ?? readKept(storage, userId)?.meta;
             const dirty = meta ? dirtyCount(meta) : 0;
             const state =
                 halted || expired
@@ -1190,17 +1257,23 @@ export const pull = async (): Promise<void> => engine?.pull();
 export const flush = async (opts?: { keepalive?: boolean; timeoutMs?: number }): Promise<boolean> =>
     (await engine?.flush(opts)) ?? false;
 
-/** Đẩy nốt rồi xoá dữ liệu của tài khoản khỏi máy; `false` (giữ nguyên) khi còn thay đổi chưa gửi. */
+/**
+ * Đẩy nốt rồi dọn dữ liệu của tài khoản khỏi máy. `false` khi còn thay đổi chưa gửi: chúng được cất
+ * dưới tên chủ và trở lại ở lần `start` kế tiếp của người đó.
+ */
 export const signOut = async (): Promise<boolean> => (await engine?.signOut()) ?? false;
 
 /** Trang mở khi chưa đăng nhập mà còn dữ liệu của tài khoản: xoá, trừ khi còn thay đổi chưa gửi. */
 export function cleanupSignedOut(deps: Partial<SyncDeps> = {}): void {
     const storage = deps.storage ?? browserStorage();
-    const meta = storage && loadMeta(storage);
+    if (!storage) return;
+    const at = (deps.now ?? Date.now)();
+    dropExpiredKept(storage, at);
+    const meta = loadMeta(storage);
     if (!meta) return;
     scan(storage, meta, NOT_LATE);
-    if (hasUnsent(storage, meta)) saveMeta(storage, meta);
-    else wipe(storage, meta);
+    if (unsentKeys(storage, meta).size) saveMeta(storage, meta);
+    else moveOut(storage, meta, at);
 }
 
 export const status = (): SyncStatus =>

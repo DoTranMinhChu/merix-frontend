@@ -14,13 +14,17 @@ const NETWORK = { ok: false, status: 0, code: 'NETWORK' } as const;
 /** Đồng bộ gọi mạng khi đang giữ khoá chung của mọi tab: request treo không được giữ nó mãi. */
 const TIMEOUT_MS = 15_000;
 const SNAPSHOT_TIMEOUT_MS = 30_000;
+/** Đường truyền chậm nhất còn phục vụ (10 KB/s): thân lớn được thêm giờ theo mức này. */
+const SLOWEST_BYTES_PER_MS = 10;
+/** Tải về thì không biết trước cỡ: đủ cho một tài liệu ở trần 1 MiB. */
+const DOWNLOAD_TIMEOUT_MS = 105_000;
 
 async function call<T>(
     method: 'GET' | 'PUT' | 'DELETE',
     path: string,
     body?: string,
     keepalive?: boolean,
-    timeoutMs = TIMEOUT_MS,
+    timeoutMs = Math.max(TIMEOUT_MS, Math.ceil((body?.length ?? 0) / SLOWEST_BYTES_PER_MS)),
 ): Promise<Result<T>> {
     // Cookie là chung của mọi tab, còn trang thuộc về một tài khoản: nói rõ để proxy từ chối khi
     // người khác đã đăng nhập ở tab khác.
@@ -63,7 +67,13 @@ export const fetchSnapshot = () =>
     call<SyncSnapshot>('GET', 'sync', undefined, undefined, SNAPSHOT_TIMEOUT_MS);
 
 export const getDoc = (ref: DocRef) =>
-    call<{ body: unknown; version: number }>('GET', docPath(ref));
+    call<{ body: unknown; version: number }>(
+        'GET',
+        docPath(ref),
+        undefined,
+        undefined,
+        DOWNLOAD_TIMEOUT_MS,
+    );
 
 /** `body` là chuỗi JSON đang nằm trong kho: ghép thẳng, không parse lại. */
 export const putDoc = (ref: DocRef, body: string, version: number, keepalive?: boolean) =>

@@ -41,17 +41,32 @@ describe('account client', () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 
-    it('every call gives up after 15 s, the snapshot after 30 s', async () => {
+    it('small calls give up after 15 s, the snapshot after 30 s', async () => {
         const fetch = respond(() => Response.json({}));
         const timeout = vi.spyOn(AbortSignal, 'timeout');
         await Promise.all(everyCall());
         expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([
-            30_000, 15_000, 15_000, 15_000, 15_000, 15_000,
+            30_000, 105_000, 15_000, 15_000, 15_000, 15_000,
         ]);
         fetch.mock.calls.forEach(([, init], i) =>
             expect(init.signal).toBe(timeout.mock.results[i]!.value),
         );
         timeout.mockRestore();
+    });
+
+    it('a large body gets time to go up, or come down, a slow line', async () => {
+        respond(() => Response.json({ version: 2, body: {} }));
+        const timeout = vi.spyOn(AbortSignal, 'timeout');
+        await putDoc(DOC, `{"a":"${'x'.repeat(100_000)}"}`, 1);
+        await putDoc(DOC, `{"a":"${'x'.repeat(1_000_000)}"}`, 1);
+        await getDoc(DOC);
+        const [small, large, down] = timeout.mock.calls.map(([ms]) => ms!);
+        timeout.mockRestore();
+        expect(small).toBe(15_000);
+        // 1 MB ở 10 KB/s.
+        expect(large).toBeGreaterThanOrEqual(100_000);
+        expect(large).toBeLessThan(110_000);
+        expect(down).toBe(105_000);
     });
 
     it('putDoc sends the raw JSON string untouched', async () => {
