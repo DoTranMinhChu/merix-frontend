@@ -35,7 +35,8 @@ const signIn = () => {
 };
 
 const token = readToken(Astro.cookies);
-if (!token) return signIn();
+// Chỉ 401 mới xoá phiên.
+if (!token) return Astro.redirect(loginUrl(Astro.url, locale), 303);
 const caller = { token, clientIp: Astro.clientAddress };
 
 const selfId = Astro.locals.user?.id ?? null;
@@ -90,14 +91,19 @@ const nextHref = cursor
 const date = (iso: string | null) => formatDateTime(locale, iso) ?? t('common.emptyValue');
 
 const COLUMNS = ['email', 'handle', 'name', 'role', 'status', 'verifiedAt', 'createdAt'] as const;
-const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1 disabled:opacity-50';
+// `!`: luật không lớp của `workspace.css` (viền nút, lề `p`, gạch chân `a`) thắng lớp Tailwind.
+const CONTROL =
+    'border! border-[var(--color-control)]! rounded px-3 py-1 disabled:opacity-50 whitespace-nowrap';
 const CELL = 'py-2 pr-3';
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
 <AdminLayout title={t('admin.users.title')}>
-    <p class="text-sm text-[var(--color-muted)] mb-6 max-w-3xl" set:html={t('admin.users.intro')} />
+    <p
+        class="text-sm text-[var(--color-muted)] mb-6! max-w-3xl"
+        set:html={t('admin.users.intro')}
+    />
 
     <form method="get" role="search" class="flex flex-wrap items-end gap-2 mb-6 text-sm">
         <label class="flex flex-col gap-1 grow max-w-sm">
@@ -224,7 +230,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 
     {nextHref && (
         <p class="mt-4 text-sm">
-            <a class="text-[var(--color-accent)] underline" href={nextHref}>
+            <a class="text-[var(--color-accent)] underline!" href={nextHref}>
                 {t('admin.users.nextPage')}
             </a>
         </p>

@@ -4,14 +4,16 @@
  */
 import { errorMessage, localePath, useTranslations } from '@core/i18n';
 import { changePassword, getMe, updateMe } from '@core/api/account';
-import { encodeProfile, PROFILE_COOKIE } from '@core/api/account-types';
 import {
     clearSession,
+    forgetRefresh,
     isSameOrigin,
     isSecureRequest,
     loginUrl,
+    readSession,
     readToken,
     rejectCrossOrigin,
+    saveProfile,
     saveSession,
 } from '@core/api/session';
 import CsrfField from '@modules/admin/CsrfField.astro';
@@ -29,8 +31,10 @@ const signIn = () => {
 };
 
 let token = readToken(Astro.cookies);
-if (!token) return signIn();
+// Chỉ 401 mới xoá phiên: thiếu access token thì refresh token vẫn còn dùng được.
+if (!token) return Astro.redirect(loginUrl(Astro.url, locale), 303);
 const clientIp = Astro.clientAddress;
+const secure = isSecureRequest(Astro.request, Astro.url);
 
 let action: string | null = null;
 let code: string | null = null;
@@ -42,7 +46,6 @@ if (Astro.request.method === 'POST') {
     if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
 
     const form = await Astro.request.formData();
-    const secure = isSecureRequest(Astro.request, Astro.url);
     action = String(form.get('action'));
     if (action === 'profile') {
         typed = {
@@ -55,14 +58,8 @@ if (Astro.request.method === 'POST') {
         if (res.kind === 'ok') {
             typed = null;
             done = t('account.saved');
-            // Cùng thuộc tính với `merix_me` của `saveSession`, hàm cần cả cặp token.
-            Astro.cookies.set(PROFILE_COOKIE, encodeProfile(res.data), {
-                httpOnly: true,
-                secure,
-                sameSite: 'lax',
-                path: '/',
-                maxAge: 30 * 24 * 3600,
-            });
+            // `getMe` bên dưới có thể lỗi: ghi `merix_me` ngay.
+            saveProfile(Astro.cookies, secure, res.data);
         } else if (res.status === 401) return signIn();
         else {
             code = res.code;
@@ -80,6 +77,9 @@ if (Astro.request.method === 'POST') {
             const current = String(form.get('currentPassword') ?? '');
             const res = await changePassword({ token, clientIp }, current, read.password);
             if (res.kind === 'ok') {
+                // Cặp token đang nhớ cho refresh token cũ đã bị thu hồi cùng lúc đổi mật khẩu.
+                const { refresh } = readSession(Astro.cookies);
+                if (refresh) forgetRefresh(refresh);
                 saveSession(Astro.cookies, secure, res.data, Astro.locals.profile ?? undefined);
                 token = res.data.accessToken;
                 done = t('account.passwordChanged');
@@ -96,8 +96,11 @@ if (Astro.request.method === 'POST') {
 const me = await getMe({ token, clientIp });
 if (me.kind === 'error' && me.status === 401) return signIn();
 const account = me.kind === 'ok' ? me.data : null;
-// Thanh trên hiện tên mới nhất, kể cả ngay sau khi vừa lưu.
-if (account) Astro.locals.profile = account;
+// Thanh trên hiện tên mới nhất; `merix_me` thiếu hay cũ thì được ghi lại.
+if (account) {
+    Astro.locals.profile = account;
+    saveProfile(Astro.cookies, secure, account);
+}
 const role = account?.role === 'admin' || account?.role === 'moderator' ? account.role : null;
 
 const NOTICES = {
@@ -125,15 +128,13 @@ const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(co
 
     {account && (
         <>
-            {(role || account.role === 'admin') && (
+            {role && (
                 <p class="mb-4 flex gap-3 items-center text-sm">
-                    {role && (
-                        <span class="border border-[var(--color-control)] rounded px-2 py-0.5">
-                            {t(`admin.users.role.${role}`)}
-                        </span>
-                    )}
+                    <span class="border border-[var(--color-control)] rounded px-2 py-0.5">
+                        {t(`admin.users.role.${role}`)}
+                    </span>
                     {role === 'admin' && (
-                        <a class={LINK_CLASS} href="/admin">
+                        <a class={LINK_CLASS} href={localePath(locale, '/admin')}>
                             {t('account.adminLink')}
                         </a>
                     )}
@@ -154,6 +155,7 @@ const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(co
                     type="email"
                     label={t('account.emailReadOnly')}
                     value={account.email}
+                    autocomplete="username"
                     readonly
                 />
                 <Field
@@ -162,9 +164,10 @@ const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(co
                     label={t('account.handle')}
                     hint={t('account.handleHint')}
                     value={typed?.handle ?? account.handle}
-                    autocomplete="username"
+                    autocomplete="off"
                     autocapitalize="none"
                     spellcheck="false"
+                    autofocus={invalid.includes('handle')}
                     invalid={invalid.includes('handle')}
                 />
                 <Field
@@ -173,6 +176,7 @@ const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(co
                     label={t('account.displayName')}
                     value={typed?.displayName ?? account.displayName}
                     autocomplete="name"
+                    autofocus={invalid.includes('displayName')}
                     invalid={invalid.includes('displayName')}
                 />
                 <button type="submit" class={SUBMIT_CLASS}>
@@ -194,6 +198,7 @@ const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(co
                     type="password"
                     label={t('account.currentPassword')}
                     autocomplete="current-password"
+                    autofocus={invalid.includes('currentPassword')}
                     invalid={invalid.includes('currentPassword')}
                 />
                 <Field
@@ -202,6 +207,7 @@ const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(co
                     label={t('account.newPassword')}
                     hint={t('account.passwordHint')}
                     autocomplete="new-password"
+                    autofocus={invalid.includes('password')}
                     invalid={invalid.includes('password')}
                 />
                 <Field
@@ -209,6 +215,7 @@ const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(co
                     type="password"
                     label={t('account.confirmPassword')}
                     autocomplete="new-password"
+                    autofocus={invalid.includes('confirm')}
                     invalid={invalid.includes('confirm')}
                 />
                 <button type="submit" class={SUBMIT_CLASS}>

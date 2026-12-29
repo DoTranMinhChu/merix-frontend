@@ -7,6 +7,7 @@
 import { localePath, useTranslations } from '@core/i18n';
 import { formatDate } from '@core/i18n/format';
 import { loginUrl } from '@core/api/session';
+import { withNext } from '@modules/account/forms';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
 
 interface Props {
@@ -20,12 +21,12 @@ const locale = Astro.locals.locale;
 const t = useTranslations(locale);
 const through = formatDate(locale, dataThrough);
 const { user, profile } = Astro.locals;
-// Thiếu cookie `merix_me` thì vẫn có ô tài khoản, gọi tên theo phần đầu email.
-const handle = profile?.handle ?? user?.email.split('@')[0] ?? '';
-const initial = [...(profile?.displayName ?? handle)][0]?.toUpperCase();
-// Không quay lại trang tài khoản: địa chỉ của trang xác minh và đặt lại mang token.
+// Thiếu cookie `merix_me` thì vẫn có ô tài khoản, gọi theo phần đầu email (không phải `handle`).
+const name = profile?.handle ?? user?.email.split('@')[0] ?? '';
+const initial = [...(profile?.displayName ?? name)][0]?.toUpperCase();
+// Trang tài khoản chỉ giữ `next` sẵn có: địa chỉ của trang xác minh và đặt lại mang token.
 const signInHref = /^(\/en)?\/account(\/|$)/.test(Astro.url.pathname)
-    ? localePath(locale, '/account/sign-in')
+    ? withNext(localePath(locale, '/account/sign-in'), Astro.url.searchParams.get('next'))
     : loginUrl(Astro.url, locale);
 
 const tabs = [
@@ -86,16 +87,19 @@ const tabs = [
         <a
             class="account"
             href={localePath(locale, '/account')}
-            aria-label={t('account.menu', handle)}
+            aria-label={profile ? t('account.menu', name) : t('account.title')}
         >
             <span class="avatar" aria-hidden="true">
                 {initial}
             </span>
-            <span class="handle">@{handle}</span>
+            <span class="handle">{profile ? `@${name}` : name}</span>
         </a>
     ) : (
         <a class="account signin" href={signInHref}>
-            {t('auth.signIn')}
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0" />
+            </svg>
+            <span class="label">{t('auth.signIn')}</span>
         </a>
     )}
 </header>
@@ -128,16 +132,54 @@ const tabs = [
         font-weight: 600;
     }
 
+    .handle {
+        max-width: 24ch;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .signin svg {
+        display: none;
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+    }
+
     @media (max-width: 639px) {
         .handle {
             display: none;
         }
     }
 
-    /* Cùng mốc với `terminal.css`: ô tìm kiếm xuống hàng riêng, ô tài khoản ở lại hàng đầu. */
-    @media (max-width: 1180px) {
-        .search {
-            order: 1;
+    /* Điện thoại nằm ngang (cùng câu media với `phone.css`), trang biểu đồ: ô tài khoản thu còn
+       một nút tròn để thanh trên không xuống hàng và lấy chiều cao của biểu đồ. */
+    @media (max-height: 499px) and (pointer: coarse) {
+        :global(body:has(> .chart-main)) .account {
+            width: 28px;
+            height: 28px;
+            margin-left: 0;
+            padding: 0;
+            justify-content: center;
+            border-radius: 50%;
+        }
+
+        :global(body:has(> .chart-main)) .handle {
+            display: none;
+        }
+
+        :global(body:has(> .chart-main)) .signin svg {
+            display: block;
+        }
+
+        /* Chữ vẫn là tên của liên kết cho trình đọc màn hình. */
+        :global(body:has(> .chart-main)) .label {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
         }
     }
 </style>

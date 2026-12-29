@@ -59,8 +59,11 @@ export function saveSession(
     const maxAge = Math.max(60, tokens.expiresIn - 30);
     cookies.set(TOKEN_COOKIE, tokens.accessToken, cookieOpts(secure, maxAge));
     cookies.set(REFRESH_COOKIE, tokens.refreshToken, cookieOpts(secure, LONG_LIVED));
-    if (profile)
-        cookies.set(PROFILE_COOKIE, encodeProfile(profile), cookieOpts(secure, LONG_LIVED));
+    if (profile) saveProfile(cookies, secure, profile);
+}
+
+export function saveProfile(cookies: AstroCookies, secure: boolean, profile: Profile): void {
+    cookies.set(PROFILE_COOKIE, encodeProfile(profile), cookieOpts(secure, LONG_LIVED));
 }
 
 export function clearSession(cookies: AstroCookies): void {

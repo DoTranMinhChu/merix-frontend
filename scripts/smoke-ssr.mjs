@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 const STUB_PORT = 18080;
 const APP_PORT = 4329;
 const calls = []; // { url, xff }
+let me = { handle: 'anh', displayName: 'Ánh' };
 
 const stub = http.createServer((req, res) => {
     const url = req.url ?? '';
@@ -108,7 +109,28 @@ const stub = http.createServer((req, res) => {
             send(202, {});
         });
     }
-    if (url === '/api/v1/me') return send(200, { handle: 'anh', displayName: 'Ánh' });
+    if (url === '/api/v1/me') {
+        const account = () => send(200, { email: 'a@b.test', role: 'admin', ...me });
+        if (req.method !== 'PATCH') return account();
+        let raw = '';
+        req.on('data', (chunk) => (raw += chunk));
+        return void req.on('end', () => {
+            me = { ...me, ...JSON.parse(raw) };
+            account();
+        });
+    }
+    if (url === '/api/v1/me/password') {
+        let raw = '';
+        req.on('data', (chunk) => (raw += chunk));
+        return void req.on('end', () => {
+            const { currentPassword } = JSON.parse(raw);
+            if (currentPassword === 'sai mat khau') return send(400, { code: 'PASSWORD_WRONG' });
+            if (currentPassword === 'da doi noi khac') return send(409, { code: 'CONFLICT' });
+            if (currentPassword === 'thu qua nhieu') return send(429, { code: 'RATE_LIMITED' });
+            const next = tokens();
+            send(200, { ...next, accessToken: `${next.accessToken}2` });
+        });
+    }
     if (url === '/api/v1/auth/logout') return send(204, null);
     // `/admin/users`: một người khác, và lệnh khoá bị từ chối vì là admin cuối.
     if (url.startsWith('/api/v1/admin/users?'))
@@ -137,7 +159,8 @@ const stub = http.createServer((req, res) => {
 function tokens() {
     const claims = { sub: '7', email: 'a@b.test', roles: ['user'], exp: Date.now() };
     const accessToken = `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`;
-    return { accessToken, refreshToken: 'a'.repeat(64), expiresIn: 900 };
+    // Mỗi lượt một refresh token như backend thật: token đã đăng xuất không được cấp lại.
+    return { accessToken, refreshToken: String(calls.length).padStart(64, '0'), expiresIn: 900 };
 }
 await new Promise((ok) => stub.listen(STUB_PORT, '127.0.0.1', ok));
 
@@ -434,6 +457,7 @@ try {
         body: new URLSearchParams({ _csrf: csrf, email: 'c@b.test' }),
     });
     assert.equal(loopback.status, 200, '[::1] form POST');
+
     // Ô tài khoản trên thanh trên, `/account` và `/admin/users`.
     for (const [path, href] of [
         ['/asset/VCB', '/account/sign-in?next=%2Fasset%2FVCB'],
@@ -445,24 +469,25 @@ try {
     // Token trong địa chỉ trang đặt lại không được chép sang liên kết đăng nhập.
     const reset = (await get(`/account/reset?token=${'a'.repeat(64)}`)).html;
     assert.ok(reset.includes('href="/account/sign-in"'), 'reset page leaks its token into next');
+    const keepsNext = (await get('/account/sign-up?next=%2Fmethodology')).html;
+    assert.match(
+        keepsNext,
+        /class="account signin"[^>]*href="\/account\/sign-in\?next=%2Fmethodology"/,
+        'top bar drops next on account pages',
+    );
     const anon = await fetch(`${site}/account`, { redirect: 'manual' });
     assert.equal(anon.status, 303, 'signed-out /account status');
     assert.equal(anon.headers.get('location'), '/account/sign-in?next=%2Faccount');
     const text = async (path, form) => {
-        const res = await fetch(site + path, {
-            method: form ? 'POST' : 'GET',
-            headers: {
-                origin: site,
-                cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '),
-            },
-            body: form && new URLSearchParams({ _csrf: jar.get('merix_csrf') ?? '', ...form }),
-        });
+        const res = await send(path, form);
         assert.equal(res.status, 200, `${path} status`);
-        return res.text();
+        return res.html;
     };
-    const claims = { sub: '7', email: 'a@b.test', roles: ['admin'], exp: Date.now() };
-    jar.set('merix_at', `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`);
-    const profilePage = await text('/account');
+
+    // Thiếu `merix_me`: mở `/account` là ghi lại.
+    await send('/account/sign-in', { email: 'a@b.test', password: 'mat khau dai' });
+    jar.delete('merix_me');
+    const account7 = await text('/account');
     for (const mark of [
         'data-account="7"',
         'href="/account"',
@@ -470,12 +495,48 @@ try {
         'data-local-backup',
         'data-sign-out',
     ])
-        assert.ok(profilePage.includes(mark), `/account lacks ${mark}`);
-    assert.equal(
-        profilePage.match(/<script(?![^>]*\bsrc=)[^>]*>/g),
-        null,
-        '/account inline script',
-    );
+        assert.ok(account7.includes(mark), `/account lacks ${mark}`);
+    assert.equal(account7.match(/<script(?![^>]*\bsrc=)[^>]*>/g), null, '/account inline script');
+    const savedName = () => JSON.parse(Buffer.from(jar.get('merix_me') ?? '', 'base64url'));
+    assert.ok(jar.get('merix_me'), '/account does not repair merix_me');
+    assert.equal(savedName().handle, 'anh');
+
+    // Lưu hồ sơ: `merix_me` và thanh trên đổi theo.
+    const renamed = await text('/account', {
+        action: 'profile',
+        handle: 'anh_moi',
+        displayName: 'Ánh Mới',
+    });
+    assert.ok(renamed.includes('Đã lưu.'), 'profile not saved');
+    assert.ok(renamed.includes('>@anh_moi<'), 'top bar keeps the old handle');
+    assert.equal(savedName().handle, 'anh_moi', 'merix_me keeps the old handle');
+
+    // Đổi mật khẩu: lỗi thì giữ nguyên cookie, được thì thay cả cặp token.
+    const change = (currentPassword) =>
+        text('/account', {
+            action: 'password',
+            currentPassword,
+            password: 'mat khau moi 1',
+            confirm: 'mat khau moi 1',
+        });
+    const session = () => [jar.get('merix_at'), jar.get('merix_rt')];
+    for (const [current, shown] of [
+        ['sai mat khau', 'Mật khẩu hiện tại không đúng.'],
+        ['da doi noi khac', 'Mật khẩu vừa được đổi ở nơi khác.'],
+        ['thu qua nhieu', 'Bạn thử quá nhiều lần.'],
+    ]) {
+        const before = session();
+        assert.ok((await change(current)).includes(shown), `password change lacks "${shown}"`);
+        assert.deepEqual(session(), before, `${current}: the session changed`);
+    }
+    const [oldAccess, oldRefresh] = session();
+    assert.ok((await change('mat khau dai')).includes('Đã đổi mật khẩu.'), 'password unchanged');
+    assert.notEqual(jar.get('merix_at'), oldAccess, 'merix_at kept');
+    assert.notEqual(jar.get('merix_rt'), oldRefresh, 'merix_rt kept');
+
+    const claims = { sub: '7', email: 'a@b.test', roles: ['admin'], exp: Date.now() };
+    jar.set('merix_at', `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`);
+    assert.ok((await text('/en/account')).includes('href="/en/admin"'), 'admin link drops /en');
     const users = await text('/admin/users?q=binh');
     assert.ok(users.includes('@binh'), '/admin/users lacks the row');
     assert.ok(users.includes('after=c9'), '/admin/users lacks the next page link');
