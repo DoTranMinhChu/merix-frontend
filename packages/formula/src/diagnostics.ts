@@ -35,7 +35,7 @@ export interface Diagnostic {
      *   `a function name`, `a parameter name`, `a version, such as @1.0.0`.
      * - Cụm tiếng Anh, đừng chép: FL3001, FL3002, FL3004 (`a negative offset`), FL3006
      *   (`this input`).
-     * - Không có: FL1002, FL1004, FL2004, FL2006 và mọi mã FL4xxx.
+     * - Không có: FL1002, FL1004, FL2004, FL2006, mọi mã FL4xxx và FL5xxx.
      */
     readonly name?: string;
     readonly start: Position;
@@ -90,6 +90,10 @@ export const DIAGNOSTIC_CODES = {
     allocationBudget: 'FL4002',
     outputBudget: 'FL4003',
     timeBudget: 'FL4004',
+
+    // 5xxx — calls into hidden indicators
+    protectedArgument: 'FL5001',
+    protectedCalls: 'FL5002',
 } as const;
 
 export type DiagnosticCode = (typeof DIAGNOSTIC_CODES)[keyof typeof DIAGNOSTIC_CODES];
@@ -136,6 +140,11 @@ const MESSAGES: Record<string, (name: string) => string> = {
     [DIAGNOSTIC_CODES.allocationBudget]: () => 'This formula used too much memory and was stopped.',
     [DIAGNOSTIC_CODES.outputBudget]: () => 'This formula produced too much output and was stopped.',
     [DIAGNOSTIC_CODES.timeBudget]: () => 'This formula exceeded its time limit and was stopped.',
+
+    [DIAGNOSTIC_CODES.protectedArgument]: () =>
+        'A hidden indicator only accepts open, high, low, close, volume and numbers within its limits.',
+    [DIAGNOSTIC_CODES.protectedCalls]: () =>
+        'A formula may call hidden indicators at most 8 times.',
 };
 
 /** Resolve an offset to a human position. Clamped, so a bad offset still points somewhere. */

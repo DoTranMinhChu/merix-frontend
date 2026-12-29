@@ -101,6 +101,9 @@ export const editorVi = {
     'diag.FL4002': 'Công thức dùng quá nhiều bộ nhớ nên đã bị dừng',
     'diag.FL4003': 'Công thức vẽ ra quá nhiều dữ liệu nên đã bị dừng',
     'diag.FL4004': 'Công thức chạy quá thời gian cho phép nên đã bị dừng',
+    'diag.FL5001':
+        'Chỉ báo ẩn chỉ nhận open, high, low, close, volume và số trong giới hạn đã khai',
+    'diag.FL5002': 'Mỗi công thức chỉ được gọi chỉ báo ẩn tối đa 8 lần',
     'diag.unknown': 'Công thức có lỗi (mã {code}).',
 };
 
@@ -204,6 +207,9 @@ export const editorEn: Record<EditorKey, string> = {
     'diag.FL4002': 'The formula used too much memory and was stopped',
     'diag.FL4003': 'The formula produced too much output and was stopped',
     'diag.FL4004': 'The formula exceeded its time limit and was stopped',
+    'diag.FL5001':
+        'A hidden indicator only accepts open, high, low, close, volume and numbers within its limits',
+    'diag.FL5002': 'A formula may call hidden indicators at most 8 times',
     'diag.unknown': 'The formula has an error (code {code}).',
 };
 

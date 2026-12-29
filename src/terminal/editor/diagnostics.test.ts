@@ -15,8 +15,8 @@ function compiled(source: string, code: string): Diagnostic {
     return found!;
 }
 
-function ran(request: Partial<RunRequest>, code: string): Diagnostic {
-    const program = compile(`${HEAD}plot(sma(close, 2))`).program!;
+function ran(request: Partial<RunRequest>, code: string, body = 'plot(sma(close, 2))'): Diagnostic {
+    const program = compile(HEAD + body).program!;
     const found = run(program, { bars: { close: [1, 2, 3] }, ...request }).diagnostics.find(
         (d) => d.code === code,
     );
@@ -52,18 +52,29 @@ const COMPILE_CASES: [code: string, source: string, shown: string | null][] = [
     ['FL3004', 'x = close[-1]', null],
     ['FL3005', 'x = close\ny = x(1)', 'x'],
     ['FL3005', 'y = close[1](2)', null],
+    ['FL3005', 'fn f(a) = a\ny = f(1)(2)', null],
     ['FL3006', 'input a = int("x")', null],
     ['FL3007', 'x = sma(close, speed = 2)', 'speed'],
     ['FL3009', 'fn f(a) {\n f(a)\n}\nx = f(1)', 'f'],
 ];
 
+const hidden = compile(`${HEAD}input a = source(close)\nplot(a)`).program!;
+const imports = new Map([['h', { ...hidden, imports: new Map(), sealed: true }]]);
+
 let tick = 0;
-const RUN_CASES: [code: string, request: Partial<RunRequest>, shown: string | null][] = [
+const RUN_CASES: [
+    code: string,
+    request: Partial<RunRequest>,
+    shown: string | null,
+    body?: string,
+][] = [
     ['FL3008', { params: { zz: 1 } }, 'zz'],
     ['FL4001', { budget: { instructions: 0 } }, null],
     ['FL4002', { budget: { allocations: 0 } }, null],
     ['FL4003', { budget: { outputPoints: 0 } }, null],
     ['FL4004', { budget: { milliseconds: 0, timeCheckInterval: 1 }, now: () => (tick += 1) }, null],
+    ['FL5001', { imports }, null, 'import h@1.0.0 as h\nplot(h(1))'],
+    ['FL5002', { imports }, null, `import h@1.0.0 as h\n${'h()\n'.repeat(9)}`],
 ];
 
 const expected = (code: string, shown: string | null) =>
@@ -88,8 +99,8 @@ describe('diagnostics', () => {
         expect(diagnosticText(compiled(source, code), vi)).toBe(expected(code, shown));
     });
 
-    it.each(RUN_CASES)('%s from a run', (code, request, shown) => {
-        expect(diagnosticText(ran(request, code), vi)).toBe(expected(code, shown));
+    it.each(RUN_CASES)('%s from a run', (code, request, shown, body) => {
+        expect(diagnosticText(ran(request, code, body), vi)).toBe(expected(code, shown));
     });
 
     it('shows a whole emoji, never half of its code', () => {

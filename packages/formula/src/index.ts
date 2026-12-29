@@ -22,7 +22,8 @@ import type { FormulaOutput } from './output.js';
 import type { ImportDeclaration, IndicatorDeclaration, InputDeclaration } from './types.js';
 
 export { DIAGNOSTIC_CODES, compareDiagnostics } from './diagnostics.js';
-export { DEFAULT_LIMITS } from './runtime/budget.js';
+export { isCausal } from './causal.js';
+export { DEFAULT_LIMITS, MAX_SEALED_CALLS } from './runtime/budget.js';
 export { typeName } from './types.js';
 export { KEYWORDS, tokenize, TokenKind } from './lexer.js';
 export { MAX_REGISTERS } from './lower.js';
@@ -148,6 +149,13 @@ export interface RunRequest {
      * before a run starts, so every entry here is something the caller may call.
      */
     readonly imports?: ReadonlyMap<string, ImportedProgram>;
+    /**
+     * Nghe mỗi lời gọi vào một chỉ báo ẩn, ở mọi độ sâu, ngay trước khi nó chạy.
+     *
+     * `args` là JSON các cặp `[tên input, số | tên trường giá]` xếp theo tên, chỉ gồm input
+     * được truyền: cùng một bộ đối số thì luôn cùng một chuỗi, để nơi chạy đếm số bộ khác nhau.
+     */
+    readonly onSealedCall?: (program: ImportedProgram, args: string) => void;
 }
 
 export interface RunOutcome extends FormulaOutput {
@@ -259,6 +267,7 @@ function optionsFrom(
         ...(request.imports === undefined ? {} : { imports: request.imports }),
         ...(request.foreign === undefined ? {} : { foreign: request.foreign }),
         ...(request.series === undefined ? {} : { series: request.series }),
+        ...(request.onSealedCall === undefined ? {} : { onSealedCall: request.onSealedCall }),
     };
 }
 

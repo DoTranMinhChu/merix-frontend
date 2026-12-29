@@ -1,3 +1,4 @@
+import type { Span } from '../ast.js';
 import { DIAGNOSTIC_CODES, type DiagnosticCode } from '../diagnostics.js';
 
 export interface BudgetLimits {
@@ -42,6 +43,13 @@ export interface BudgetStats {
 }
 
 /**
+ * Số lần một lần chạy được gọi chỉ báo ẩn, tính ở mọi độ sâu.
+ *
+ * Mỗi lời gọi là một lần dò: không có trần thì một công thức thử được cả dải tham số.
+ */
+export const MAX_SEALED_CALLS = 8;
+
+/**
  * Thrown when a formula exceeds what it was given.
  *
  * Carries a diagnostic code rather than a message, since that code is all a
@@ -49,11 +57,14 @@ export interface BudgetStats {
  */
 export class BudgetExceeded extends Error {
     readonly code: DiagnosticCode;
+    /** Chỉ lời gọi bị từ chối trong chính công thức người chạy viết mới có vị trí. */
+    readonly span: Span;
 
-    constructor(code: DiagnosticCode) {
+    constructor(code: DiagnosticCode, span: Span = { start: 0, end: 0 }) {
         super(`Budget exceeded: ${code}`);
         this.name = 'BudgetExceeded';
         this.code = code;
+        this.span = span;
     }
 }
 
@@ -71,6 +82,7 @@ export class Budget {
     #instructions = 0;
     #allocations = 0;
     #outputPoints = 0;
+    #sealedCalls = 0;
     #nextTimeCheck: number;
     /** Once stopped, always stopped: unwinding must not be able to resume. */
     #stopped: DiagnosticCode | null = null;
@@ -86,12 +98,12 @@ export class Budget {
         this.#guard();
         this.#instructions += count;
         if (this.#instructions > this.#limits.instructions) {
-            this.#stop(DIAGNOSTIC_CODES.instructionBudget);
+            this.stop(DIAGNOSTIC_CODES.instructionBudget);
         }
         if (this.#instructions >= this.#nextTimeCheck) {
             this.#nextTimeCheck = this.#instructions + Math.max(1, this.#limits.timeCheckInterval);
             if (this.#now() - this.#started > this.#limits.milliseconds) {
-                this.#stop(DIAGNOSTIC_CODES.timeBudget);
+                this.stop(DIAGNOSTIC_CODES.timeBudget);
             }
         }
     }
@@ -100,7 +112,7 @@ export class Budget {
         this.#guard();
         this.#allocations += count;
         if (this.#allocations > this.#limits.allocations) {
-            this.#stop(DIAGNOSTIC_CODES.allocationBudget);
+            this.stop(DIAGNOSTIC_CODES.allocationBudget);
         }
     }
 
@@ -108,8 +120,15 @@ export class Budget {
         this.#guard();
         this.#outputPoints += points;
         if (this.#outputPoints > this.#limits.outputPoints) {
-            this.#stop(DIAGNOSTIC_CODES.outputBudget);
+            this.stop(DIAGNOSTIC_CODES.outputBudget);
         }
+    }
+
+    /** Đếm ở đây vì chương trình con dùng chung một `Budget` với người gọi nó. */
+    sealedCall(span?: Span): void {
+        this.#guard();
+        this.#sealedCalls += 1;
+        if (this.#sealedCalls > MAX_SEALED_CALLS) this.stop(DIAGNOSTIC_CODES.protectedCalls, span);
     }
 
     stats(): BudgetStats {
@@ -124,8 +143,8 @@ export class Budget {
         if (this.#stopped !== null) throw new BudgetExceeded(this.#stopped);
     }
 
-    #stop(code: DiagnosticCode): never {
+    stop(code: DiagnosticCode, span?: Span): never {
         this.#stopped = code;
-        throw new BudgetExceeded(code);
+        throw new BudgetExceeded(code, span);
     }
 }

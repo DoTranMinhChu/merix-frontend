@@ -8,8 +8,8 @@ import {
     type Register,
 } from '../ir.js';
 import type { Span } from '../ast.js';
-import { diagnostic, type Diagnostic } from '../diagnostics.js';
-import type { InputDeclaration } from '../types.js';
+import { DIAGNOSTIC_CODES, diagnostic, type Diagnostic } from '../diagnostics.js';
+import { controlBounds, type InputDeclaration } from '../types.js';
 import {
     MAIN_PANE,
     asLineStyle,
@@ -105,9 +105,52 @@ export interface ImportedProgram {
      * trong đọc ra khoảng trống, không mượn bảng của người gọi.
      */
     readonly imports?: ReadonlyMap<string, ImportedProgram>;
+    /**
+     * Chỉ báo ẩn: đối số bị giới hạn ở {@link sealedArgument}, và mỗi lần gọi đều được đếm.
+     *
+     * Ai dựng bảng này phải đặt cờ ở mọi tầng, kể cả khi nó nằm trong một bản mở.
+     */
+    readonly sealed?: boolean;
 }
 
 const NO_IMPORTS: ReadonlyMap<string, ImportedProgram> = new Map();
+
+const PRICE_FIELDS = ['open', 'high', 'low', 'close', 'volume'] as const;
+
+/**
+ * Năm dãy giá mà mỗi lần chạy tự dựng, kèm tên của chúng.
+ *
+ * Chung cho cả module vì mỗi chương trình con chép lại nến: dãy nó nhận là của người gọi,
+ * không trùng với dãy nào của chính nó. Không hàm dựng sẵn nào trả lại hay ghi vào dãy đầu
+ * vào, nên có mặt ở đây nghĩa là đúng nguyên dãy giá.
+ */
+const PRICE_SERIES = new WeakMap<Float64Array, (typeof PRICE_FIELDS)[number]>();
+
+/**
+ * Đối số một chỉ báo ẩn nhận cho `input`, ở dạng ghi lại được; `null` khi không nhận.
+ *
+ * Dãy tuỳ ý là cách đọc trộm công thức: đưa một xung vào `sma` thì kết quả là chính các
+ * trọng số của nó. `barIndex` và `time` là dãy đều nên cũng dò được, vì vậy không có ở đây.
+ */
+function sealedArgument(input: InputDeclaration, value: Value): number | string | null {
+    if (input.type.kind === 'series') {
+        return value instanceof Float64Array ? (PRICE_SERIES.get(value) ?? null) : null;
+    }
+    if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+
+    switch (input.type.kind) {
+        case 'bool':
+            return value === 0 || value === 1 ? value : null;
+        case 'int':
+        case 'number': {
+            const { min = -Infinity, max = Infinity } = controlBounds(input);
+            const whole = input.type.kind === 'number' || Number.isInteger(value);
+            return whole && value >= min && value <= max ? value : null;
+        }
+        default:
+            return null;
+    }
+}
 
 /**
  * How deep a chain of imports may go.
@@ -136,6 +179,8 @@ export interface RunOptions {
     readonly now: () => number;
     /** Alias to program, for every import this formula is allowed to call. */
     readonly imports?: ReadonlyMap<string, ImportedProgram>;
+    /** Được gọi trước mỗi lời gọi vào một chỉ báo ẩn; xem `RunRequest.onSealedCall`. */
+    readonly onSealedCall?: (program: ImportedProgram, args: string) => void;
     /** Values bound by a caller, which take precedence over this program's own. */
     readonly bound?: ReadonlyMap<string, Value>;
     /** Series the host computed elsewhere, by name, for `source` inputs to read. */
@@ -240,6 +285,7 @@ class Interpreter {
         const series = Object.fromEntries(
             BAR_FIELDS.map((field) => [field, fromBars([...(options.bars[field] ?? [])])]),
         ) as Record<BarField, Float64Array>;
+        for (const field of PRICE_FIELDS) PRICE_SERIES.set(series[field], field);
         this.#context = makeContext(this.#length, series, budget, {
             ...(options.timeZone === undefined ? {} : { timeZone: options.timeZone }),
             ...(options.intervalMinutes === undefined
@@ -413,6 +459,7 @@ class Interpreter {
                         instruction.name,
                         instruction.args,
                         instruction.argNames ?? [],
+                        instruction.span,
                     );
                     return;
                 }
@@ -721,6 +768,7 @@ class Interpreter {
         path: string,
         args: readonly (Register | null)[],
         argNames: readonly (string | null)[],
+        span: Span | undefined,
     ): Value {
         if (this.#depth >= MAX_IMPORT_DEPTH) return NA;
 
@@ -736,7 +784,7 @@ class Interpreter {
             if (program === undefined) continue;
 
             const member = segments.slice(take).join('.');
-            return this.#runImport(program, member, args, argNames);
+            return this.#runImport(program, member, args, argNames, span);
         }
 
         return NA;
@@ -747,6 +795,7 @@ class Interpreter {
         member: string,
         args: readonly (Register | null)[],
         argNames: readonly (string | null)[],
+        span: Span | undefined,
     ): Value {
         // Dựng chương trình con chép nến và tạo đủ thanh ghi: tính trước khi làm, kể cả
         // khi nó không vẽ gì.
@@ -782,6 +831,8 @@ class Interpreter {
             if (name !== undefined) bound.set(name, value);
         });
 
+        if (program.sealed === true) this.#sealedCall(program, bound, span);
+
         const nested = new Interpreter(
             program.lowered,
             {
@@ -809,6 +860,34 @@ class Interpreter {
             series[i] = plot.values[i] ?? NA;
         }
         return series;
+    }
+
+    /** Đếm, kiểm đối số rồi báo cho nơi chạy; không đạt thì dừng cả lần chạy. */
+    #sealedCall(
+        program: ImportedProgram,
+        bound: ReadonlyMap<string, Value>,
+        span: Span | undefined,
+    ): void {
+        // Trong một chương trình thư viện, vị trí là của mã người khác: không nêu ra.
+        const at = this.#depth === 0 ? span : undefined;
+        this.#budget.sealedCall(at);
+
+        // Kiểm cái đã buộc, không phải cái đã viết: đó mới là thứ chương trình ẩn đọc. Hai input
+        // ở hai nhánh có thể trùng tên, nên giá trị phải hợp với mọi khai báo của tên đó.
+        const accepted = new Map<string, number | string>();
+        for (const input of program.inputs) {
+            const value = bound.get(input.name);
+            if (value === undefined) continue;
+            const argument = sealedArgument(input, value);
+            if (argument === null) this.#budget.stop(DIAGNOSTIC_CODES.protectedArgument, at);
+            accepted.set(input.name, argument);
+        }
+
+        const names = [...accepted.keys()].sort();
+        this.#options.onSealedCall?.(
+            program,
+            JSON.stringify(names.map((name) => [name, accepted.get(name)])),
+        );
     }
 
     /** A title the author gave, or a numbered one so nothing is nameless. */
@@ -988,7 +1067,9 @@ export function execute(program: LoweredProgram, options: RunOptions): RunResult
         if (error instanceof BudgetExceeded) {
             return {
                 ...emptyOutput(),
-                diagnostics: [diagnostic(error.code, options.source, 0, 0)],
+                diagnostics: [
+                    diagnostic(error.code, options.source, error.span.start, error.span.end),
+                ],
                 stats: budget.stats(),
             };
         }
