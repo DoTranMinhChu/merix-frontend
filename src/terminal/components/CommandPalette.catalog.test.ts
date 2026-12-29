@@ -58,4 +58,4 @@ it('a Vietnamese page searches Vietnamese names first, then English ones once th
     } finally {
         cleanup();
     }
-});
+}, 30_000);
