@@ -339,6 +339,9 @@ input b = int(20, title = "   ")`;
         expect(a).not.toHaveProperty('max');
         expect(a).not.toHaveProperty('step');
         expect(b).not.toHaveProperty('title');
+        expect(controlBounds({ title: 'x'.repeat(39) + '📈📈' })).toEqual({
+            title: 'x'.repeat(39) + '📈',
+        });
         expect(controlBounds({ title: 3, min: '1', max: Infinity, step: 2 })).toEqual({ step: 2 });
     });
 

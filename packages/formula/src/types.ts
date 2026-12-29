@@ -211,7 +211,11 @@ export function controlBounds(raw: {
     readonly step?: unknown;
 }): ControlBounds {
     const out: { title?: string; min?: number; max?: number; step?: number } = {};
-    const title = typeof raw.title === 'string' ? raw.title.trim().slice(0, MAX_INPUT_TITLE) : '';
+    // By code point: half an emoji is not valid text and no database stores it.
+    const title =
+        typeof raw.title === 'string'
+            ? [...raw.title.trim()].slice(0, MAX_INPUT_TITLE).join('')
+            : '';
     if (title !== '') out.title = title;
     const finite = (value: unknown): value is number =>
         typeof value === 'number' && Number.isFinite(value);
