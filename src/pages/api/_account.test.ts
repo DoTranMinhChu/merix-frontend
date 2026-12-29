@@ -98,6 +98,19 @@ describe('/api/account', () => {
         ]);
     });
 
+    it('forwards indicator drafts', async () => {
+        const path = 'documents/customIndicators/0b0c1d2e-0000-4000-8000-000000000000';
+        expect((await put(path)).status).toBe(200);
+        await call(path);
+        await call(`${path}?version=4`, { method: 'DELETE' });
+        const url = `http://backend.test/api/v1/me/${path}`;
+        expect(calls.map((c) => `${c.init.method} ${c.url}`)).toEqual([
+            `PUT ${url}`,
+            `GET ${url}`,
+            `DELETE ${url}?version=4`,
+        ]);
+    });
+
     it('passes a 204 delete and a backend error through', async () => {
         reply = () => new Response(null, { status: 204 });
         const gone = await call('watchlists/w-1?version=2', { method: 'DELETE' });

@@ -1,5 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    DRAFT_PREFIX,
+    EDITOR_BUFFER_KEY,
+    loadDrafts,
+    splitConflict,
+    type Draft,
+} from '../terminal/indicators/drafts';
 import type { NamedWatchlist } from '../terminal/workspace/watchlists';
 import { LOCAL_BACKUP_KEY, LOCAL_WRITE_EVENT, SYNC_EVENT, SYNC_META_KEY } from './announce';
 import { backupEntries, type BackupEntry } from './backup';
@@ -2228,6 +2235,389 @@ describe('sign-out', () => {
             { type: 'dropped', keys: [FPT] },
             { type: 'dropped', keys: [WS] },
         ]);
+    });
+});
+
+describe('indicator drafts', () => {
+    const idOf = (n: number) => `0b0c1d2e-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    const keyOf = (n: number) => DRAFT_PREFIX + idOf(n);
+    const X = keyOf(1);
+    const draft = (n: number, source: string, over: Partial<Draft> = {}): Draft => ({
+        version: 1,
+        id: idOf(n),
+        name: `N${n}`,
+        source,
+        params: {},
+        derivedFrom: null,
+        published: null,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        ...over,
+    });
+    const put = (n: number, source: string, version = 1, over: Partial<Draft> = {}, its = server) =>
+        its.set('customIndicators', draft(n, source, over), version, idOf(n));
+    const here = () =>
+        loadDrafts(storage)
+            .map((d) => `${d.name}: ${d.source}`)
+            .sort();
+    const there = (its = server) =>
+        [...its.docs.values()]
+            .filter((d) => d.ref.kind === 'customIndicators')
+            .map((d) => d.body as Draft)
+            .map((d) => `${d.name}: ${d.source}`)
+            .sort();
+    /** X đã đồng bộ, rồi đổi cả ở đây (`mine`) lẫn trên máy chủ (`theirs`). */
+    const clash = async (mine: Partial<Draft> = {}, theirs: Partial<Draft> = {}) => {
+        put(1, 'base');
+        await start();
+        await tick();
+        events.length = 0;
+        put(1, 'theirs', 2, theirs);
+        edit(X, draft(1, 'mine', mine));
+    };
+    const both = ['N1 (2): mine', 'N1: theirs'];
+
+    it('conflict keeps both drafts', async () => {
+        const seen: (string | null)[] = [];
+        const listen = (e: Event) => seen.push((e as StorageEvent).key);
+        await clash();
+        window.addEventListener('storage', listen);
+        await tick(1500);
+        window.removeEventListener('storage', listen);
+        expect(here()).toEqual(both);
+        expect(there()).toEqual(both);
+        expect(local(X).source).toBe('theirs');
+        expect(only('conflict')).toEqual([{ type: 'conflict', keys: [X] }]);
+        // Danh sách nháp đang mở thấy cả hai.
+        const copy = loadDrafts(storage).find((d) => d.id !== idOf(1))!;
+        expect(seen.sort()).toEqual([X, DRAFT_PREFIX + copy.id].sort());
+        expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
+        expect(storage.getItem(LOCAL_BACKUP_KEY)).toBeNull();
+
+        const writes = server.writes().length;
+        await sync.pull();
+        await tick(20_000);
+        expect(server.writes()).toHaveLength(writes);
+    });
+
+    it('parameters count as content, a name alone does not', async () => {
+        await clash({ source: 'same', params: { n: 2 } }, { source: 'same', params: { n: 1 } });
+        await tick(1500);
+        expect(local(X).params).toEqual({ n: 1 });
+        expect(there()).toEqual(['N1 (2): same', 'N1: same']);
+    });
+
+    it('a rename against another rename keeps one draft and says so', async () => {
+        await clash({ source: 'same', name: 'mine' }, { source: 'same', name: 'theirs' });
+        await tick(1500);
+        expect(here()).toEqual(['theirs: same']);
+        expect(there()).toEqual(['theirs: same']);
+        expect(only('conflict')).toEqual([{ type: 'conflict', keys: [X] }]);
+    });
+
+    it('the same content saved on two devices is no conflict', async () => {
+        await clash({ source: 'same', updatedAt: 'a' }, { source: 'same', updatedAt: 'b' });
+        await tick(1500);
+        expect(here()).toEqual(['N1: same']);
+        expect(types()).not.toContain('conflict');
+    });
+
+    it('a draft deleted elsewhere but edited here comes back, and says so', async () => {
+        await clash();
+        server.docs.clear();
+        await sync.pull();
+        await tick(20_000);
+        expect(there()).toEqual(['N1: mine']);
+        expect(only('conflict')).toEqual([{ type: 'conflict', keys: [X] }]);
+    });
+
+    it('a draft deleted here but edited elsewhere comes back, and says so', async () => {
+        await clash();
+        edit(X, null);
+        await tick(1500);
+        expect(here()).toEqual(['N1: theirs']);
+        expect(there()).toEqual(['N1: theirs']);
+        expect(only('conflict')).toEqual([{ type: 'conflict', keys: [X] }]);
+    });
+
+    it('a device draft that cannot be read is replaced only after a backup', async () => {
+        await clash();
+        edit(X, { ...draft(1, 'mine'), params: [] });
+        await tick(1500);
+        expect(here()).toEqual(['N1: theirs']);
+        expect(backups()).toMatchObject([{ key: X, owner: ME }]);
+        expect(backups()[0]!.value).toContain('mine');
+        expect(only('conflict')).toEqual([{ type: 'conflict', keys: [X] }]);
+    });
+
+    it('a copy the user went on editing is never overwritten by the next split', async () => {
+        await clash();
+        await tick(1500);
+        const copy = loadDrafts(storage).find((d) => d.id !== idOf(1))!;
+        edit(DRAFT_PREFIX + copy.id, { ...copy, source: 'edited copy' });
+        await tick(1500);
+        put(1, 'theirs again', 9);
+        edit(X, draft(1, 'mine'));
+        await tick(1500);
+        const all = ['N1 (2): edited copy', 'N1 (3): mine', 'N1: theirs again'];
+        expect(here()).toEqual(all);
+        expect(there()).toEqual(all);
+    });
+
+    describe('without room', () => {
+        const long = (c: string) => c.repeat(2000);
+        const used = () => [...storage.data].reduce((n, [k, v]) => n + k.length + v.length, 0);
+        const settles = async () => {
+            roomy();
+            await sync.pull();
+            await tick(120_000);
+            const all = [`N1 (2): ${long('m')}`, `N1: ${long('t')}`];
+            expect(here()).toEqual(all);
+            expect(there()).toEqual(all);
+            expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
+        };
+
+        it('for the copy: the device draft stays as it is, unsent and reported', async () => {
+            await clash({ source: long('m') }, { source: long('t') });
+            quota(used() + 500);
+            await tick(1500);
+            expect(here()).toEqual([`N1: ${long('m')}`]);
+            expect(there()).toEqual([`N1: ${long('t')}`]);
+            expect(only('storageFull')).toEqual([{ type: 'storageFull', keys: [X] }]);
+            expect(sync.status()).toMatchObject({ state: 'pending', dirty: 1 });
+            const calls = server.calls.length;
+            await tick(120_000);
+            expect(server.calls).toHaveLength(calls);
+            await settles();
+        });
+
+        it('for the server copy: the split is undone', async () => {
+            await clash({ source: long('m') }, { source: long('t').repeat(3) });
+            quota(used() + 3000);
+            const seen = vi.fn();
+            window.addEventListener('storage', seen);
+            await tick(1500);
+            window.removeEventListener('storage', seen);
+            expect(seen).not.toHaveBeenCalled();
+            expect(here()).toEqual([`N1: ${long('m')}`]);
+            expect(there()).toEqual([`N1: ${long('t').repeat(3)}`]);
+            expect(only('storageFull')).toEqual([{ type: 'storageFull', keys: [X] }]);
+            // Đăng xuất rồi về vẫn còn nguyên.
+            expect(await sync.signOut()).toBe(false);
+            put(1, long('t'), 3);
+            roomy();
+            await reopen(ME, server);
+            await settles();
+        });
+
+        it('for the final mark: both drafts are known again at the next start', async () => {
+            await clash();
+            storage.refuse = (key, value) => key === SYNC_META_KEY && value.length > 330;
+            await tick(1500);
+            expect(here()).toEqual(both);
+            roomy();
+            await reopen(ME, server);
+            expect(here()).toEqual(both);
+            expect(there()).toEqual(both);
+        });
+
+        it('for all drafts of the account: the rest comes first, nothing is sent or deleted', async () => {
+            for (let n = 1; n <= 20; n += 1) put(n, long('d'));
+            server.set('workspace', { a: long('w').repeat(3) });
+            server.set('drawings', drawings([line('d1')]), 1, 'FPT');
+            quota(20_000);
+            await start();
+            await tick(120_000);
+            expect(local(WS)).toEqual({ a: long('w').repeat(3) });
+            expect(ids(FPT)).toEqual(['d1']);
+            const fits = here().length;
+            expect(fits).toBeGreaterThan(3);
+            expect(fits).toBeLessThan(20);
+            const told = only('storageFull').flatMap((e) => ('keys' in e ? e.keys : []));
+            expect(told).toHaveLength(20 - fits);
+            expect(server.writes()).toEqual([]);
+            expect(await sync.signOut()).toBe(true);
+            expect(server.docs.size).toBe(22);
+        });
+    });
+
+    it('a browser killed at any moment of a split ends with exactly the two drafts', async () => {
+        await clash();
+        const [device, account] = [new Map(storage.data), server.docs];
+        const states: Map<string, string>[] = [];
+        for (const name of ['setItem', 'removeItem'] as const) {
+            const real = storage[name].bind(storage) as (k: string, v: string) => void;
+            storage[name] = (k: string, v?: string) => {
+                real(k, v!);
+                states.push(new Map(storage.data));
+            };
+        }
+        await sync.flush();
+        expect(states.length).toBeGreaterThan(3);
+        expect(device.size).toBeGreaterThan(0);
+        for (const [i, state] of states.entries()) {
+            storage = new MemoryStorage();
+            storage.data = new Map(state);
+            const its = new Server();
+            // Trình duyệt sập trước khi gửi được gì, hay sau khi máy chủ đã nhận bản tách.
+            its.docs = new Map(account);
+            await reopen(ME, its);
+            expect(here(), `step ${i}`).toEqual(both);
+            expect(there(), `step ${i}`).toEqual(both);
+        }
+    });
+
+    describe('on two sides at once', () => {
+        /** Một tab hay một máy nữa: bản thứ hai của module, với kho và cửa sổ riêng nếu cần. */
+        const second = async (its: MemoryStorage) => {
+            vi.resetModules();
+            const other = await import('./sync');
+            const target = new EventTarget();
+            await other.start(
+                ME,
+                deps({ storage: its, target, locks: null, pageConsumed: () => false }),
+            );
+            return other;
+        };
+
+        it('two tabs without a lock make one copy', async () => {
+            await clash();
+            const gate = until();
+            server.after = (c) => (c === 'sync' ? gate.promise : undefined);
+            const other = second(storage);
+            const pulling = sync.pull();
+            await tick(1500);
+            gate.open();
+            await Promise.all([pulling, other]);
+            await tick(120_000);
+            (await other).stop();
+            expect(here()).toEqual(both);
+            expect(there()).toEqual(both);
+        });
+
+        it.each([
+            ['the same edit', 'mine', ['mine', 'theirs']],
+            ['different edits', 'other', ['mine', 'other', 'theirs']],
+        ])('two devices with %s settle without endless copies', async (_name, source, all) => {
+            const sources = (names: string[]) => names.map((n) => n.split(': ')[1]).sort();
+            await clash();
+            const [first, device] = [storage, new MemoryStorage()];
+            device.data = new Map(storage.data);
+            device.setItem(X, JSON.stringify(draft(1, source, { updatedAt: 'later' })));
+            const other = await second(device);
+            await tick(120_000);
+            for (let round = 0; round < 3; round += 1) {
+                await Promise.all([sync.pull(), other.pull()]);
+                await tick(120_000);
+            }
+            const writes = server.writes().length;
+            await Promise.all([sync.pull(), other.pull()]);
+            await tick(120_000);
+            other.stop();
+            expect(server.writes()).toHaveLength(writes);
+            for (const its of [device, first]) {
+                storage = its;
+                expect(here()).toEqual(there());
+            }
+            expect(sources(there())).toEqual(all);
+        });
+    });
+
+    it('unsent drafts wait for their owner after sign-out and meet newer ones as two drafts', async () => {
+        await clash();
+        edit(keyOf(2), draft(2, 'new'));
+        server.before = () => fail(0, 'NETWORK');
+        expect(await sync.signOut()).toBe(false);
+        expect(here()).toEqual([]);
+        expect(Object.keys(kept()).sort()).toEqual([X, keyOf(2)]);
+        const mine = server;
+        mine.before = () => null;
+        const b = await reopen(8);
+        expect(there(b)).toEqual([]);
+        await sync.signOut();
+        await reopen(ME, mine);
+        expect(here()).toEqual([...both, 'N2: new']);
+        expect(there(mine)).toEqual([...both, 'N2: new']);
+    });
+
+    it('a copy that another device already made and changed is left alone', async () => {
+        await clash();
+        const { id } = splitConflict(JSON.stringify(draft(1, 'theirs')), storage.getItem(X)!, [])!;
+        server.set('customIndicators', draft(1, 'changed there', { id, name: 'Other' }), 5, id);
+        await tick(1500);
+        const all = ['N1 (2): mine', 'N1: theirs', 'Other: changed there'];
+        expect(here()).toEqual(all);
+        expect(there()).toEqual(all);
+    });
+
+    it('a page that still shows a draft of the last account cannot save it into the next one', async () => {
+        put(1, 'private');
+        put(3, 'on both accounts');
+        await start();
+        await tick();
+        edit(X, draft(1, 'private too'));
+        sync.stop();
+        consumed = true;
+        const b = new Server();
+        put(3, 'on both accounts', 1, {}, b);
+        await reopen(8, b);
+        expect(here()).toEqual(['N3: on both accounts']);
+        edit(X, draft(1, 'private, saved again'));
+        await tick(20_000);
+        expect(there(b)).toEqual(['N3: on both accounts']);
+        expect(here()).toEqual(['N3: on both accounts']);
+        expect(only('dropped').at(-1)).toEqual({ type: 'dropped', keys: [X] });
+        // Nháp của chính người này thì vẫn lưu được.
+        edit(keyOf(2), draft(2, 'mine'));
+        edit(keyOf(3), draft(3, 'mine too'));
+        await tick(20_000);
+        expect(there(b)).toEqual(['N2: mine', 'N3: mine too']);
+    });
+
+    describe('text not saved yet', () => {
+        const typed = '{"source":"typing"}';
+        const buffer = () => sessionStorage.getItem(EDITOR_BUFFER_KEY);
+        beforeEach(() => sessionStorage.clear());
+        afterEach(() => sessionStorage.clear());
+
+        it('sign-out clears the editor buffer', async () => {
+            await start();
+            sessionStorage.setItem(EDITOR_BUFFER_KEY, typed);
+            expect(await sync.signOut()).toBe(true);
+            expect(sessionStorage.length).toBe(0);
+        });
+
+        it('comes back when the user stays, and is gone for anyone else', async () => {
+            for (const next of [ME, 8]) {
+                await start();
+                await tick();
+                sessionStorage.setItem(EDITOR_BUFFER_KEY, typed);
+                server.before = () => fail(0, 'NETWORK');
+                edit(X, draft(1, `for ${next}`));
+                expect(await sync.signOut()).toBe(false);
+                expect(buffer()).toBeNull();
+                await reopen(next);
+                expect(buffer()).toBe(next === ME ? typed : null);
+                expect(JSON.stringify({ ...sessionStorage }).includes('typing')).toBe(next === ME);
+            }
+        });
+
+        it('survives an expired session for its owner only', async () => {
+            await start();
+            sessionStorage.setItem(EDITOR_BUFFER_KEY, typed);
+            await reopen(ME);
+            expect(buffer()).toBe(typed);
+            sync.stop();
+            sync.cleanupSignedOut(deps());
+            await reopen(8);
+            expect(buffer()).toBeNull();
+        });
+
+        it('typed before signing in stays', async () => {
+            sessionStorage.setItem(EDITOR_BUFFER_KEY, typed);
+            await start();
+            expect(buffer()).toBe(typed);
+        });
     });
 });
 

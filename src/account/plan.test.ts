@@ -62,6 +62,7 @@ const synced = (list: NamedWatchlist, position: number, v = 1) => ({
 });
 
 const WS = 'workspace/default';
+const DRAFT = '0b0c1d2e-0000-4000-8000-000000000000';
 const ref = (kind: DocKind, key = 'default') => ({ kind, key });
 const local = view({ 'merix.workspace': '{"a":1}' });
 
@@ -146,6 +147,26 @@ describe('planPull: documents', () => {
         expect(p.fetchDocs).toEqual([]);
     });
 
+    it('a draft deleted on the server but edited here is pushed again', () => {
+        const l = view({ [`merix.customIndicators.${DRAFT}`]: '{}' });
+        const id = `customIndicators/${DRAFT}`;
+        const p = planPull(l, meta({ [id]: { v: 4, dirty: true } }), snap(), 7);
+        expect(p.pushDocs).toEqual([ref('customIndicators', DRAFT)]);
+        expect(p.removeKeys).toEqual([]);
+        expect(p.conflictDocs).toEqual([]);
+        expect(p.meta.docs).toEqual({ [id]: { v: 0, dirty: true } });
+        // Không sửa gì thì xoá theo.
+        const clean = planPull(l, meta({ [id]: { v: 4 } }), snap(), 7);
+        expect(clean.removeKeys).toEqual([`merix.customIndicators.${DRAFT}`]);
+    });
+
+    it('a draft unknown to meta is a conflict, never overwritten', () => {
+        const l = view({ [`merix.customIndicators.${DRAFT}`]: '{}' });
+        const p = planPull(l, meta(), snap([doc('customIndicators', 3, DRAFT)]), 7);
+        expect(p.conflictDocs).toEqual([ref('customIndicators', DRAFT)]);
+        expect(p.fetchDocs).toEqual([]);
+    });
+
     it('server documents that map to no local key are ignored', () => {
         const s = snap([doc('drawings', 1, 'fpt'), doc('workspace', 1, 'other')]);
         expect(planPull(view(), meta(), s, 7).fetchDocs).toEqual([]);
@@ -199,6 +220,16 @@ describe('planPull: first sign-in', () => {
         expect(p.removeKeys).toEqual([]);
         expect(p.meta.userId).toBe(7);
         expect(p.meta.lists.a).toMatchObject({ v: 0, dirty: true });
+    });
+
+    it('first sign-in keeps drafts the account does not have', () => {
+        const other = DRAFT.replace('0', '1');
+        const l = view({ [`merix.customIndicators.${DRAFT}`]: '{}' });
+        const p = planPull(l, null, snap([doc('customIndicators', 2, other)]), 7);
+        expect(p.pushDocs).toEqual([ref('customIndicators', DRAFT)]);
+        expect(p.fetchDocs).toEqual([ref('customIndicators', other)]);
+        expect(p.removeKeys).toEqual([]);
+        expect(p.backup).toBeNull();
     });
 
     it('first sign-in on an account with data takes it and backs up only the replaced units', () => {

@@ -19,6 +19,7 @@ import { browserKeys, emptyMeta, own, parseJson, type DocEntry, type SyncMeta } 
 import {
     WATCHLISTS_STORAGE_KEY,
     docRefOf,
+    isMany,
     storageKeyOf,
     unitId,
     type DocKind,
@@ -260,7 +261,7 @@ function planDocs(local: LocalView, plan: PullPlan, snap: SyncSnapshot, fresh: F
         // Mỗi lượt kéo xét lại từ đầu bản đang bị giữ.
         if (entry?.error === 'held') entry = { ...entry, error: undefined };
         const version = server.get(id);
-        const drawings = ref.kind === 'drawings';
+        const keepsMine = isMany(ref.kind);
         // Quá cỡ thì giữ cờ và không đẩy, tới khi giá trị trên máy đổi (bộ điều phối xoá cờ).
         const pushNew = () => {
             const error = entry?.error;
@@ -270,7 +271,7 @@ function planDocs(local: LocalView, plan: PullPlan, snap: SyncSnapshot, fresh: F
 
         if (version === undefined) {
             if (entry && entry.v > 0) {
-                if (entry.dirty && drawings) {
+                if (entry.dirty && keepsMine) {
                     if (value !== null) pushNew();
                     continue;
                 }
@@ -283,8 +284,8 @@ function planDocs(local: LocalView, plan: PullPlan, snap: SyncSnapshot, fresh: F
             after[id] = { v: 0, refetch: true };
             plan.fetchDocs.push(ref);
         } else if (!entry) {
-            // Hình có trên máy mà `meta` chưa biết thì gộp, không ghi đè.
-            if (drawings && value !== null) {
+            // Hình hay nháp có trên máy mà `meta` chưa biết thì gộp hay tách, không ghi đè.
+            if (keepsMine && value !== null) {
                 after[id] = { v: 0, dirty: true };
                 plan.conflictDocs.push(ref);
             } else plan.fetchDocs.push(ref);

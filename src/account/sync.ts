@@ -14,6 +14,13 @@
  * bản trên máy ở lại, kèm sự kiện.
  */
 import { fetchAdjustments } from '../terminal/data/merixBars';
+import {
+    DRAFT_PREFIX,
+    EDITOR_BUFFER_KEY,
+    loadDrafts,
+    readDraft,
+    splitConflict,
+} from '../terminal/indicators/drafts';
 import { WORKSPACE_VERSION } from '../terminal/workspace/storage';
 import {
     browserStorage,
@@ -52,6 +59,7 @@ import {
 import {
     docRefOf,
     isLiveKey,
+    isMany,
     storageKeyOf,
     syncedKeys,
     unitId,
@@ -174,6 +182,61 @@ function losesDrawing(
         [...theirs].some(([id, seen]) => mine.has(id) && mine.get(id) !== seen) ||
         base.some((id) => theirs.has(id) !== mine.has(id))
     );
+}
+
+/** Phần của nháp chỉ báo mà khác nhau thì không tách thành hai nháp (xem `splitConflict`). */
+function labelOf(raw: string | null): string {
+    const { name, derivedFrom, published } = readDraft(raw) ?? {};
+    return digest(JSON.stringify({ name, derivedFrom, published }));
+}
+
+/**
+ * Bản trên máy của một nháp sắp bị bản máy chủ thay, dưới dạng nháp mới (`[khoá, giá trị]`). null khi
+ * không có gì phải giữ: hai bản cùng nội dung, hay nội dung đó đã nằm ở một bản tách từ trước (lần
+ * trước bị ngắt giữa chừng, tab khác hay máy khác vừa tách xong).
+ */
+function draftCopy(storage: Storage, serverRaw: string, raw: string): [string, string] | null {
+    const id = readDraft(raw)?.id;
+    const names = loadDrafts(storage).flatMap((d) => (d.id === id ? [] : [d.name]));
+    names.push(readDraft(serverRaw)?.name ?? '');
+    for (let [other, mine] = [serverRaw, raw]; ;) {
+        const copy = splitConflict(other, mine, names);
+        if (!copy) return null;
+        const there = storage.getItem(DRAFT_PREFIX + copy.id);
+        mine = JSON.stringify(copy);
+        if (there === null) return [DRAFT_PREFIX + copy.id, mine];
+        // Người dùng đã sửa bản tách lần trước: nó cũng phải được để yên.
+        other = there;
+    }
+}
+
+/** Chữ đang gõ trong trình soạn (`EDITOR_BUFFER_KEY`) là của ai, và bản cất khi người đó đăng xuất. */
+const BUFFER_OWNER_KEY = `${EDITOR_BUFFER_KEY}.owner`;
+const BUFFER_KEPT_KEY = `${EDITOR_BUFFER_KEY}.kept`;
+
+/**
+ * Chữ chưa lưu chỉ nằm ở tab này, ngoài mọi phép dời của `kept.ts`, nên có luật riêng: phiên hết hay
+ * "ở lại" sau khi đăng xuất dở thì chủ của nó gặp lại; người khác đăng nhập thì nó bị xoá.
+ */
+function editorBuffer(userId: number, event: 'start' | 'signedOut' | 'unsent'): void {
+    try {
+        const { sessionStorage: session } = globalThis;
+        const kept = session.getItem(BUFFER_KEPT_KEY);
+        const typed = session.getItem(EDITOR_BUFFER_KEY);
+        const owner = session.getItem(BUFFER_OWNER_KEY);
+        session.removeItem(BUFFER_KEPT_KEY);
+        if (event !== 'start') {
+            session.removeItem(EDITOR_BUFFER_KEY);
+            session.removeItem(BUFFER_OWNER_KEY);
+            if (event === 'signedOut' || typed === null) return;
+            session.setItem(BUFFER_KEPT_KEY, typed);
+        } else if (owner !== null && owner !== String(userId))
+            session.removeItem(EDITOR_BUFFER_KEY);
+        else if (kept !== null && typed === null) session.setItem(EDITOR_BUFFER_KEY, kept);
+        session.setItem(BUFFER_OWNER_KEY, String(userId));
+    } catch {
+        // `sessionStorage` bị chặn: trình soạn cũng không ghi được gì vào đó.
+    }
 }
 
 function versionOf(raw: string | null): number {
@@ -526,11 +589,20 @@ function createEngine(userId: number, deps: SyncDeps) {
             (key) => had.get(key) !== has.get(key),
         );
         if (deps.pageConsumed()) {
-            for (const key of theirs ? changed : [])
-                if (!isLiveKey(key) || key === WATCHLISTS_STORAGE_KEY) strange.add(key);
+            // Hình bị bỏ khỏi bộ nhớ khi khoá bị xoá; trình soạn thì còn giữ chữ của nháp đang mở.
+            if (theirs)
+                for (const key of changed) if (docRefOf(key)?.kind !== 'drawings') strange.add(key);
             markLate(changed);
         }
-        for (const key of changed) announce(key, had.get(key) ?? null);
+        for (const key of changed) {
+            if (!theirs) arrived(key);
+            announce(key, had.get(key) ?? null);
+        }
+    }
+
+    /** Bản của chính người này vừa vào khoá; trang nhận nó qua sự kiện `storage` nếu là nháp. */
+    function arrived(key: string): void {
+        if (docRefOf(key)?.kind === 'customIndicators') strange.delete(key);
     }
 
     /** Ngoài `quietly`: bộ nghe có thể gộp rồi ghi lại, và lần ghi đó phải được đẩy. */
@@ -697,6 +769,7 @@ function createEngine(userId: number, deps: SyncDeps) {
                 return false;
             }
             if (!changed.has(key)) changed.set(key, old);
+            if (value !== null) arrived(key);
             return true;
         };
         const oldLists = storedLists(storage);
@@ -715,12 +788,14 @@ function createEngine(userId: number, deps: SyncDeps) {
             if (lost && storage.getItem(key) !== null) conflicts.push(key);
             put(key, null);
         }
-        // Máy khác đã xoá cả tài liệu hình mà máy này còn sửa: các hình đó quay lại máy chủ.
+        // Máy khác đã xoá cả tài liệu hình hay nháp mà máy này còn sửa: nó quay lại máy chủ.
         for (const ref of plan.pushDocs) {
-            const last = ref.kind === 'drawings' && own(before.docs, unitId(ref));
+            const last = isMany(ref.kind) && own(before.docs, unitId(ref));
             if (!last || !last.v || meta.docs[unitId(ref)]!.v) continue;
             const key = storageKeyOf(ref);
-            if (losesDrawing(null, storage.getItem(key), last.ids)) conflicts.push(key);
+            const lost =
+                ref.kind !== 'drawings' || losesDrawing(null, storage.getItem(key), last.ids);
+            if (lost) conflicts.push(key);
         }
 
         // Giá trị có trước tài khoản chỉ bị thay khi người dùng đã có bản sao của nó.
@@ -742,14 +817,20 @@ function createEngine(userId: number, deps: SyncDeps) {
 
         const conflicted = new Set(plan.conflictDocs);
         /** Bản vừa kéo về mà máy chủ còn giữ y nguyên: bỏ ra được khi kho không còn chỗ. */
-        const droppable: { id: string; key: string; size: number }[] = [];
-        for (const ref of [...plan.fetchDocs, ...plan.conflictDocs]) {
+        const droppable: { ref: DocRef; key: string; size: number }[] = [];
+        // Nháp chỉ báo sau cùng: 100 nháp có thể lớn hơn cả kho, không được chiếm chỗ của bố cục hay hình.
+        // Trong đó bản kéo về trước bản xung đột, để lần tách thấy các bản tách mà máy khác đã đẩy lên.
+        const draftsLast = (a: DocRef, b: DocRef) =>
+            +(a.kind === 'customIndicators') - +(b.kind === 'customIndicators');
+        const incoming = [...plan.fetchDocs, ...plan.conflictDocs].sort(draftsLast);
+        for (const ref of incoming) {
             const id = unitId(ref);
             const key = storageKeyOf(ref);
             const body = bodies.get(id);
             if (plan.removeKeys.includes(key)) continue;
             const conflict = conflicted.has(ref);
             const merging = conflict && ref.kind === 'drawings';
+            const splitting = conflict && ref.kind === 'customIndicators';
             const old = storage.getItem(key);
             const last = own(before?.docs, id);
             const wasThere = own(plan.backup ?? {}, key) !== undefined;
@@ -772,26 +853,49 @@ function createEngine(userId: number, deps: SyncDeps) {
                 hold(newer);
                 continue;
             }
-            // Một trong hai bản không đọc được thì không gộp được: bản trên máy bị thay cả bộ.
+            // Một trong hai bản hình, hay nháp trên máy, không đọc được thì không gộp hay tách được: bản
+            // trên máy bị thay cả bộ.
             const broken =
-                merging && old !== null && !(isDrawingsDoc(body.raw) && isDrawingsDoc(old));
+                old !== null &&
+                ((merging && !(isDrawingsDoc(body.raw) && isDrawingsDoc(old))) ||
+                    (splitting && !readDraft(old)));
             const same = digest(old) === digest(value);
             if (failed.has(key) || (broken && !same && backUp([[key, old]]).size)) {
                 hold(unbacked);
                 continue;
             }
-            if (!same && !put(key, value)) {
+            // Bản tách được ghi trước khi bản máy chủ đè lên: ngắt giữa chừng thì lần sau gặp lại đúng nó.
+            const copy =
+                splitting && !same && !broken && old !== null
+                    ? draftCopy(storage, body.raw, old)
+                    : null;
+            if ((copy && !put(...copy)) || (!same && !put(key, value))) {
+                if (copy) {
+                    put(copy[0], null);
+                    changed.delete(copy[0]);
+                }
                 hold(full);
                 continue;
             }
-            const lost = merging ? broken || losesDrawing(body.raw, old, last?.ids) : conflict;
+            if (copy) {
+                const at = unitId(docRefOf(copy[0])!);
+                const { v = 0, refetch } = own(meta.docs, at) ?? {};
+                meta.docs[at] = { v, digest: digest(copy[1]), dirty: true, refetch };
+            }
+            const lost =
+                broken ||
+                (merging
+                    ? losesDrawing(body.raw, old, last?.ids)
+                    : splitting
+                      ? copy !== null || labelOf(old) !== labelOf(body.raw)
+                      : conflict);
             if (!same && lost) conflicts.push(key);
             const seen = digest(value);
             meta.docs[id] = { v: body.version, digest: seen, ids: idsOf(ref, body.raw) };
             if (seen !== digest(body.raw)) meta.docs[id].dirty = true;
             else if (!same) {
                 meta.docs[id].pulled = true;
-                droppable.push({ id, key, size: value.length });
+                droppable.push({ ref, key, size: value.length });
             }
         }
 
@@ -842,14 +946,15 @@ function createEngine(userId: number, deps: SyncDeps) {
             if (last.error && last.digest === entry.digest) entry.error = last.error;
         }
         if (Object.keys(unsaved).length) meta.unsaved = unsaved;
-        // Không còn chỗ cho dấu sau cùng: bỏ bớt bản vừa kéo về, lớn trước.
-        droppable.sort((a, b) => a.size - b.size);
+        // Không còn chỗ cho dấu sau cùng: bỏ bớt bản vừa kéo về, nháp chỉ báo trước, rồi lớn trước.
+        droppable.sort((a, b) => draftsLast(a.ref, b.ref) || a.size - b.size);
         let marked = saveMeta(storage, meta);
         // Hết thứ để bỏ thì dấu trước đó vẫn đúng chủ, và `digest` nhận ra phần còn lại.
         for (let drop = droppable.pop(); drop && !marked; drop = droppable.pop()) {
             put(drop.key, null);
             full.push(drop.key);
-            meta.docs[drop.id] = { v: meta.docs[drop.id]!.v, refetch: true, error: 'held' };
+            const id = unitId(drop.ref);
+            meta.docs[id] = { v: meta.docs[id]!.v, refetch: true, error: 'held' };
             marked = saveMeta(storage, meta);
         }
         joined = true;
@@ -1130,6 +1235,13 @@ function createEngine(userId: number, deps: SyncDeps) {
     async function signOut(): Promise<boolean> {
         await flush({ timeoutMs: SIGN_OUT_FLUSH_MS });
         halt();
+        const clean = wipe();
+        editorBuffer(userId, clean ? 'signedOut' : 'unsent');
+        return clean;
+    }
+
+    /** Dọn dữ liệu của người này khỏi máy. `false` khi còn việc chưa gửi của họ. */
+    function wipe(): boolean {
         const meta = loadMeta(storage);
         const nothingKept = () => storage.getItem(keptKeyOf(userId)) === null;
         // Máy đang thuộc người khác: không đụng tới, và trên đó không có gì của người này ngoài phần cất.
@@ -1258,6 +1370,7 @@ function createEngine(userId: number, deps: SyncDeps) {
         async start(): Promise<void> {
             // Nghe trước khi kéo, để lần sửa trong lúc chờ mạng cũng được đánh dấu.
             for (const [name, fn] of listeners) target.addEventListener(name, fn);
+            editorBuffer(userId, 'start');
             dropExpiredKept(storage, now(), userId);
             if ((loadMeta(storage)?.userId ?? userId) !== userId) foreign = valuesIn(storage);
             await locked(async () => void (await doPull()));
