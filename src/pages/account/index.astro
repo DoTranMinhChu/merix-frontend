@@ -6,7 +6,7 @@ import { errorMessage, localePath, useTranslations } from '@core/i18n';
 import { changePassword, getMe, updateMe } from '@core/api/account';
 import {
     clearSession,
-    forgetRefresh,
+    dropRefresh,
     isSameOrigin,
     isSecureRequest,
     loginUrl,
@@ -79,7 +79,7 @@ if (Astro.request.method === 'POST') {
             if (res.kind === 'ok') {
                 // Cặp token đang nhớ cho refresh token cũ đã bị thu hồi cùng lúc đổi mật khẩu.
                 const { refresh } = readSession(Astro.cookies);
-                if (refresh) forgetRefresh(refresh);
+                if (refresh) dropRefresh(refresh);
                 saveSession(Astro.cookies, secure, res.data, Astro.locals.profile ?? undefined);
                 token = res.data.accessToken;
                 done = t('account.passwordChanged');
