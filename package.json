@@ -20,7 +20,7 @@
     "check:contract": "node scripts/gen-contract.mjs --check",
     "test:e2e": "playwright test",
     "budget": "node scripts/bundle-budget.mjs",
-    "check:packages": "tsc -p packages/chart/tsconfig.test.json --noEmit && tsc -p packages/formula/tsconfig.test.json --noEmit && tsc -p packages/market/tsconfig.test.json --noEmit && tsc -p services/formula-runner/tsconfig.json --noEmit"
+    "check:packages": "tsc -p packages/analysis/tsconfig.test.json --noEmit && tsc -p packages/chart/tsconfig.test.json --noEmit && tsc -p packages/formula/tsconfig.test.json --noEmit && tsc -p packages/market/tsconfig.test.json --noEmit && tsc -p services/formula-runner/tsconfig.json --noEmit"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.4",

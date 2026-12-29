@@ -1,0 +1,12 @@
+{
+  "name": "@merix/analysis",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kiểm thử chiến lược, dò tham số, điều kiện lọc mã và cảnh báo; trình duyệt và máy chủ dùng chung.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}
