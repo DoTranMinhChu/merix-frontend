@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SYNC_EVENT, SYNC_META_KEY } from './announce';
+import { EDITOR_BUFFER_KEY } from './editorBuffer';
 import { KEPT_MAX_AGE_MS, keptKeyOf } from './keptAge';
 import type { SyncEvent } from './sync';
 
@@ -296,6 +297,36 @@ describe('a page whose server could not ask who is signed in', () => {
         elsewhere(mark(7), now);
         expect(boot.leftBehind()).toBe(true);
         expect(write).toThrow(DOMException);
+    });
+});
+
+describe('text the editor has not saved yet', () => {
+    const buffer = () => sessionStorage.getItem(EDITOR_BUFFER_KEY);
+    /** Trang của tài khoản 7 đã mở trong thẻ này, và người đó đang gõ dở. */
+    const typed = async () => {
+        await (await load('7')).accountReady();
+        sessionStorage.setItem(EDITOR_BUFFER_KEY, 'typing');
+        delete root.dataset.account;
+        vi.resetModules();
+    };
+
+    it.each<[string, string | undefined, string | undefined]>([
+        ['a visitor, after a sign-out in another tab', undefined, undefined],
+        ['a visitor, after the session expired', undefined, mark(7)],
+        ['the next account', '8', undefined],
+    ])('%s does not see it, not even while sync is loading', async (_who, account, meta) => {
+        await typed();
+        fake.start.mockImplementation(never);
+        const boot = await load(account, meta);
+        // Terminal có thể đọc kho ngay khi hết giờ chờ: phải xong trước mọi lần chờ.
+        void boot.accountReady();
+        expect(buffer()).toBeNull();
+    });
+
+    it('its owner still sees it', async () => {
+        await typed();
+        void (await load('7')).accountReady();
+        expect(buffer()).toBe('typing');
     });
 });
 

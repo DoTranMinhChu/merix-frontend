@@ -10,7 +10,7 @@ import { uuid } from '../ids';
 
 export const DRAFT_PREFIX = 'merix.customIndicators.';
 /** `sessionStorage`: chữ đang gõ mà chưa lưu, không đồng bộ. */
-export const EDITOR_BUFFER_KEY = 'merix.editorBuffer';
+export { EDITOR_BUFFER_KEY } from '../../account/editorBuffer';
 /** Chỉ chặn lúc tạo nháp mới: đồng bộ có thể mang về nhiều hơn, và không nháp nào bị bỏ vì thế. */
 export const MAX_DRAFTS = 100;
 export const DRAFT_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -120,14 +120,27 @@ export function loadDrafts(storage: Storage | null): Draft[] {
     } catch {
         // `localStorage` bị chặn: như không có nháp nào.
     }
-    return drafts.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+    return drafts.sort((a, b) => +(a.updatedAt < b.updatedAt) - +(a.updatedAt > b.updatedAt));
+}
+
+/**
+ * Bản đang lưu khi nó không còn là bản đã mở (`openedAt` là `updatedAt` lúc mở; `null`: nháp chưa từng
+ * lưu): tab khác hay thiết bị khác vừa đổi nó, và `saveDraft` sẽ đè lên. `null` khi không có bản nào khác.
+ */
+export function changedDraft(
+    id: string,
+    openedAt: string | null,
+    storage: Storage | null,
+): Draft | null {
+    const stored = getDraft(id, storage);
+    return stored?.updatedAt === openedAt ? null : stored;
 }
 
 const byteLength = (text: string) => new TextEncoder().encode(text).length;
 
 /**
  * Lưu, đóng dấu `updatedAt` lúc này. Ghi đè bản đang có mà không so: người gọi giữ nháp trong bộ nhớ
- * phải theo `onDraftsChange`.
+ * phải hỏi `changedDraft` trước.
  */
 export function saveDraft(
     draft: Draft,

@@ -1,0 +1,130 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+    claimEditorBuffer,
+    clearEditorBuffer,
+    EDITOR_BUFFER_KEY,
+    storeEditorBuffer,
+    takeSetAsideText,
+} from './editorBuffer';
+
+const [ME, OTHER] = [7, 8];
+const type = (text: string) => sessionStorage.setItem(EDITOR_BUFFER_KEY, text);
+const shown = () => sessionStorage.getItem(EDITOR_BUFFER_KEY);
+/** Mở một trang trong thẻ này; trả chữ mà trình soạn sẽ đọc được. */
+const open = (userId: number | null) => (claimEditorBuffer(userId), shown());
+
+beforeEach(() => sessionStorage.clear());
+afterEach(() => vi.unstubAllGlobals());
+
+it('belongs to the person whose page it was typed on', () => {
+    open(ME);
+    type('mine');
+    expect(open(ME)).toBe('mine');
+    expect(open(null)).toBeNull();
+    expect(open(null)).toBeNull();
+    expect(open(OTHER)).toBeNull();
+    expect(open(null)).toBeNull();
+    expect(open(ME)).toBe('mine');
+    // Đã trả lại: không còn bản thứ hai.
+    expect(takeSetAsideText(ME)).toBeNull();
+});
+
+it('text typed by a visitor goes to the next person who signs in, then stays theirs', () => {
+    open(null);
+    type('visitor');
+    expect(open(null)).toBe('visitor');
+    expect(open(ME)).toBe('visitor');
+    expect(open(null)).toBeNull();
+    expect(open(OTHER)).toBeNull();
+});
+
+it('two people in turn each find their own text', () => {
+    for (const [who, text] of [
+        [ME, 'A'],
+        [OTHER, 'B'],
+    ] as const) {
+        open(who);
+        type(text);
+    }
+    expect([open(ME), open(OTHER), open(ME)]).toEqual(['A', 'B', 'A']);
+});
+
+it('text set aside is not lost when something else is typed in the meantime', () => {
+    for (const text of ['first', 'second', 'second', 'third']) {
+        open(ME);
+        type(text);
+        open(null);
+        type('visitor');
+    }
+    // Chữ vừa gõ ở lại trình soạn; phần cất lấy ra được từng cái, mới nhất trước.
+    expect(open(ME)).toBe('visitor');
+    const rest = [1, 2, 3, 4].map(() => takeSetAsideText(ME));
+    expect(rest).toEqual(['third', 'second', 'first', null]);
+    expect(shown()).toBe('visitor');
+});
+
+it('what is left set aside comes back once the editor is empty', () => {
+    open(ME);
+    type('old');
+    open(null);
+    type('new');
+    expect(open(ME)).toBe('new');
+    sessionStorage.removeItem(EDITOR_BUFFER_KEY);
+    expect(open(ME)).toBe('old');
+});
+
+it('a clean sign-out removes the text; written again while the page closes, it is still known', () => {
+    open(ME);
+    type('mine');
+    clearEditorBuffer();
+    expect(shown()).toBeNull();
+    type('mine');
+    expect(open(null)).toBeNull();
+    expect(open(OTHER)).toBeNull();
+});
+
+it('text stored by a page belongs to the account of that page', () => {
+    open(ME);
+    expect(storeEditorBuffer(ME, 'one')).toBe(true);
+    open(null);
+    // Trang cũ của ME, về lại từ bộ nhớ của trình duyệt, ghi chữ của nó khi thẻ đã là của khách.
+    expect(storeEditorBuffer(ME, 'two')).toBe(true);
+    expect(open(null)).toBeNull();
+    // Trang của khách thì ngược lại.
+    open(ME);
+    expect(storeEditorBuffer(null, 'visitor')).toBe(true);
+    expect(open(null)).toBe('visitor');
+    // Đang gõ thì phần cất không chen vào, và cũng không mất.
+    expect([1, 2, 3].map(() => takeSetAsideText(ME))).toEqual(['two', 'one', null]);
+});
+
+it('no room to set it aside: it is gone rather than shown to someone else', () => {
+    open(ME);
+    type('mine');
+    const real = sessionStorage;
+    vi.stubGlobal('sessionStorage', {
+        getItem: (k: string) => real.getItem(k),
+        removeItem: (k: string) => real.removeItem(k),
+        setItem: () => {
+            throw new DOMException('full', 'QuotaExceededError');
+        },
+    });
+    expect(open(null)).toBeNull();
+    expect(storeEditorBuffer(null, 'visitor')).toBe(false);
+});
+
+it('a broken set-aside value counts as empty, and blocked storage does nothing', () => {
+    for (const raw of ['{', '"text"', '[1]', 'null']) {
+        sessionStorage.setItem(`${EDITOR_BUFFER_KEY}.kept.${ME}`, raw);
+        expect(open(ME)).toBeNull();
+    }
+    vi.stubGlobal('sessionStorage', {
+        getItem: () => {
+            throw new DOMException('blocked', 'SecurityError');
+        },
+    });
+    expect(() => claimEditorBuffer(ME)).not.toThrow();
+    expect(() => clearEditorBuffer()).not.toThrow();
+    expect(takeSetAsideText(ME)).toBeNull();
+});

@@ -1,16 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-    DRAFT_PREFIX,
-    EDITOR_BUFFER_KEY,
-    loadDrafts,
-    splitConflict,
-    type Draft,
-} from '../terminal/indicators/drafts';
+import { DRAFT_PREFIX, loadDrafts, splitConflict, type Draft } from '../terminal/indicators/drafts';
 import type { NamedWatchlist } from '../terminal/workspace/watchlists';
 import { LOCAL_BACKUP_KEY, LOCAL_WRITE_EVENT, SYNC_EVENT, SYNC_META_KEY } from './announce';
 import { backupEntries, type BackupEntry } from './backup';
 import type { ListInput, Result } from './client';
+import { claimEditorBuffer, EDITOR_BUFFER_KEY } from './editorBuffer';
 import { dropExpiredKept, KEPT_MAX_AGE_MS, keptKeyOf } from './keptAge';
 import { digest, emptyMeta, readMeta, type SyncMeta } from './meta';
 import { listDigest } from './plan';
@@ -2315,6 +2310,35 @@ describe('indicator drafts', () => {
         expect(only('conflict')).toEqual([{ type: 'conflict', keys: [X] }]);
     });
 
+    describe('published here, changed on another device', () => {
+        const published = { indicatorId: 5, slug: 'rsi_plus' };
+
+        it.each([
+            ['renamed', { source: 'same', name: 'Renamed' }, ['Renamed: same'], true],
+            ['saved again', { source: 'same', updatedAt: 'b' }, ['N1: same'], false],
+            ['edited', { source: 'theirs' }, ['N1 (2): same', 'N1: theirs'], true],
+        ])('%s: the link to the published indicator stays', async (_how, theirs, all, told) => {
+            await clash({ source: 'same', published }, theirs);
+            await tick(20_000);
+            expect(here()).toEqual(all);
+            expect(there()).toEqual(all);
+            expect(local(X).published).toEqual(published);
+            expect(server.docs.get(`customIndicators/${idOf(1)}`)!.body).toMatchObject({
+                published,
+            });
+            expect(types().includes('conflict')).toBe(told);
+            expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
+        });
+
+        it('a link the account already has wins', async () => {
+            const other = { indicatorId: 6, slug: 'other' };
+            await clash({ source: 'same', published }, { source: 'same', published: other });
+            await tick(20_000);
+            expect(local(X).published).toEqual(other);
+            expect(only('conflict')).toHaveLength(1);
+        });
+    });
+
     it('the same content saved on two devices is no conflict', async () => {
         await clash({ source: 'same', updatedAt: 'a' }, { source: 'same', updatedAt: 'b' });
         await tick(1500);
@@ -2419,6 +2443,70 @@ describe('indicator drafts', () => {
             await reopen(ME, server);
             expect(here()).toEqual(both);
             expect(there()).toEqual(both);
+        });
+
+        it('what does not fit is downloaded again only for a new version or when there is room', async () => {
+            const gets = () => server.calls.filter((c) => c.startsWith('get')).length;
+            /** Mở lại trang rồi quay về thẻ vài lần: số lần tải. */
+            const visits = async () => {
+                await reopen(ME, server);
+                const before = gets();
+                for (let i = 0; i < 3; i += 1) {
+                    await sync.pull();
+                    await tick(60_000);
+                }
+                return gets() - before;
+            };
+            for (let n = 1; n <= 20; n += 1) put(n, long('d'));
+            quota(20_000);
+            await start();
+            await tick(60_000);
+            const fits = here().length;
+            expect(fits).toBeLessThan(15);
+            server.calls.length = 0;
+            expect(await visits()).toBe(0);
+            expect(gets()).toBe(0);
+            expect(only('storageFull')).toHaveLength(1);
+            expect(sync.status().state).toBe('pending');
+
+            // Có chỗ cho đúng một nháp.
+            quota(20_000 + long('d').length + 700);
+            await sync.pull();
+            await tick(60_000);
+            expect(here()).toHaveLength(fits + 1);
+            expect(gets()).toBeLessThanOrEqual(2);
+
+            // Bản mới trên máy chủ nhỏ hơn nhiều, và giờ thì vừa.
+            const missing = [...server.docs.values()].find(
+                (d) => storage.getItem(DRAFT_PREFIX + d.ref.key) === null,
+            )!;
+            const n = Number((missing.body as Draft).name.slice(1));
+            put(n, 'short', 2);
+            await sync.pull();
+            await tick(60_000);
+            expect(local(keyOf(n)).source).toBe('short');
+
+            roomy();
+            await sync.pull();
+            await tick(60_000);
+            expect(here()).toHaveLength(20);
+            expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
+        });
+
+        it('a clash that does not fit is not downloaded again, not even after more edits here', async () => {
+            await clash({ source: long('m') }, { source: long('t') });
+            quota(used() + 500);
+            await tick(1500);
+            server.calls.length = 0;
+            edit(X, draft(1, long('n')));
+            await sync.pull();
+            await tick(60_000);
+            expect(server.calls).toEqual(['sync']);
+            expect(here()).toEqual([`N1: ${long('n')}`]);
+            roomy();
+            await sync.pull();
+            await tick(60_000);
+            expect(there()).toEqual([`N1 (2): ${long('n')}`, `N1: ${long('t')}`]);
         });
 
         it('for all drafts of the account: the rest comes first, nothing is sent or deleted', async () => {
@@ -2579,44 +2667,70 @@ describe('indicator drafts', () => {
         const buffer = () => sessionStorage.getItem(EDITOR_BUFFER_KEY);
         beforeEach(() => sessionStorage.clear());
         afterEach(() => sessionStorage.clear());
+        /** Mở một trang trong thẻ này, theo thứ tự của `boot.ts`; trả chữ trình soạn đọc được. */
+        const open = async (userId: number | null, its?: Server) => {
+            sync.stop();
+            claimEditorBuffer(userId);
+            if (userId === null) sync.cleanupSignedOut(deps());
+            else await reopen(userId, its);
+            return buffer();
+        };
+        const tabValues = () =>
+            Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i)!).map(
+                (key) => [key, sessionStorage.getItem(key)!] as const,
+            );
+        const edited = () => {
+            sessionStorage.setItem(EDITOR_BUFFER_KEY, typed);
+            edit(X, draft(1, 'not sent'));
+        };
 
-        it('sign-out clears the editor buffer', async () => {
-            await start();
+        it('sign-out clears it in its own tab', async () => {
+            await open(ME);
             sessionStorage.setItem(EDITOR_BUFFER_KEY, typed);
             expect(await sync.signOut()).toBe(true);
-            expect(sessionStorage.length).toBe(0);
+            expect(JSON.stringify(tabValues())).not.toContain('typing');
         });
 
-        it('comes back when the user stays, and is gone for anyone else', async () => {
-            for (const next of [ME, 8]) {
-                await start();
-                await tick();
-                sessionStorage.setItem(EDITOR_BUFFER_KEY, typed);
-                server.before = () => fail(0, 'NETWORK');
-                edit(X, draft(1, `for ${next}`));
-                expect(await sync.signOut()).toBe(false);
-                expect(buffer()).toBeNull();
-                await reopen(next);
-                expect(buffer()).toBe(next === ME ? typed : null);
-                expect(JSON.stringify({ ...sessionStorage }).includes('typing')).toBe(next === ME);
-            }
-        });
-
-        it('survives an expired session for its owner only', async () => {
-            await start();
+        it('a second tab does not show it after the sign-out, and never gives it to the next account', async () => {
+            await open(ME);
             sessionStorage.setItem(EDITOR_BUFFER_KEY, typed);
-            await reopen(ME);
-            expect(buffer()).toBe(typed);
-            sync.stop();
-            sync.cleanupSignedOut(deps());
-            await reopen(8);
-            expect(buffer()).toBeNull();
+            const secondTab = tabValues();
+            expect(await sync.signOut()).toBe(true);
+            for (const [key, value] of secondTab) sessionStorage.setItem(key, value);
+
+            // Khách lưu thứ trình soạn đang hiện: nháp đó sẽ lên tài khoản đăng nhập kế tiếp.
+            const shown = await open(null);
+            if (shown !== null) edit(keyOf(2), draft(2, shown));
+            expect(shown).toBeNull();
+            const b = new Server();
+            expect(await open(8, b)).toBeNull();
+            expect(there(b)).toEqual([]);
+            expect(await open(ME)).toBe(typed);
+        });
+
+        it('a sign-out with unsent work leaves it to the user who stays, and to nobody else', async () => {
+            await open(ME);
+            server.before = () => fail(0, 'NETWORK');
+            edited();
+            expect(await sync.signOut()).toBe(false);
+            expect(await open(ME)).toBe(typed);
+            expect(await open(null)).toBeNull();
+            expect(await open(8)).toBeNull();
+            expect(await open(ME)).toBe(typed);
+        });
+
+        it('an expired session shows it to its owner only', async () => {
+            await open(ME);
+            edited();
+            expect(await open(null)).toBeNull();
+            expect(await open(ME)).toBe(typed);
+            expect(await open(8)).toBeNull();
         });
 
         it('typed before signing in stays', async () => {
+            await open(null);
             sessionStorage.setItem(EDITOR_BUFFER_KEY, typed);
-            await start();
-            expect(buffer()).toBe(typed);
+            expect(await open(ME)).toBe(typed);
         });
     });
 });

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LOCAL_WRITE_EVENT } from '../../account/announce';
 import {
+    changedDraft,
     copyName,
     deleteDraft,
     DRAFT_PREFIX,
@@ -83,6 +84,26 @@ describe('reading and saving', () => {
         saveDraft(a, storage);
         expect(loadDrafts(storage).map((d) => d.name)).toEqual(['A', 'B']);
         expect(getDraft(a.id, storage)!.createdAt).toBe(a.createdAt);
+    });
+
+    it('drafts of the same time keep the order of the storage', () => {
+        for (const name of ['A', 'B', 'C']) saveDraft(draft({ name }), storage);
+        expect(loadDrafts(storage).map((d) => d.name)).toEqual(['A', 'B', 'C']);
+    });
+
+    it('tells when the stored draft is no longer the one that was opened', () => {
+        const mine = draft();
+        expect(changedDraft(mine.id, null, storage)).toBeNull();
+        saveDraft(mine, storage);
+        const { updatedAt } = getDraft(mine.id, storage)!;
+        expect(changedDraft(mine.id, updatedAt, storage)).toBeNull();
+        vi.advanceTimersByTime(1000);
+        saveDraft({ ...mine, source: 'plot(open)' }, storage);
+        expect(changedDraft(mine.id, updatedAt, storage)?.source).toBe('plot(open)');
+        // Chưa từng lưu mà đã có trong kho: cũng là bản khác.
+        expect(changedDraft(mine.id, null, storage)?.source).toBe('plot(open)');
+        deleteDraft(mine.id, storage);
+        expect(changedDraft(mine.id, updatedAt, storage)).toBeNull();
     });
 
     it('reads junk as null', () => {

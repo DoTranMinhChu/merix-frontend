@@ -55,6 +55,7 @@ describe('meta', () => {
                     dirty: true,
                 },
                 'shortcuts/default': { v: 2, digest: 'd', pulled: true },
+                'drawings/FPT': { v: 2, error: 'held', unfit: { v: 3, size: 9 } },
             },
             lists: { 'w-1': { v: 0, digest: 'd', sent: ['s'], error: 'rejected', dirty: true } },
         };
@@ -63,6 +64,8 @@ describe('meta', () => {
             readMeta(JSON.stringify({ ...meta, docs, lists }));
         expect(bad({ 'workspace/default': { v: 1, sent: 'x' } }, {})).toBeNull();
         expect(bad({ 'workspace/default': { v: 1, digest: 5 } }, {})).toBeNull();
+        for (const unfit of [null, 3, { v: 1 }, { v: 1, size: 'x' }])
+            expect(bad({ 'workspace/default': { v: 1, unfit } }, {})).toBeNull();
         expect(bad({}, { a: { v: 1, digest: 'd', error: 'other' } })).toBeNull();
     });
 

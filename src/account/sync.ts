@@ -14,13 +14,7 @@
  * bản trên máy ở lại, kèm sự kiện.
  */
 import { fetchAdjustments } from '../terminal/data/merixBars';
-import {
-    DRAFT_PREFIX,
-    EDITOR_BUFFER_KEY,
-    loadDrafts,
-    readDraft,
-    splitConflict,
-} from '../terminal/indicators/drafts';
+import { DRAFT_PREFIX, loadDrafts, readDraft, splitConflict } from '../terminal/indicators/drafts';
 import { WORKSPACE_VERSION } from '../terminal/workspace/storage';
 import {
     browserStorage,
@@ -31,6 +25,7 @@ import { LOCAL_WRITE_EVENT, quietly, SYNC_EVENT, SYNC_META_KEY } from './announc
 import { dropForeignBackups, keepLocal } from './backup';
 import * as client from './client';
 import type { Result } from './client';
+import { clearEditorBuffer } from './editorBuffer';
 import { bringBack, forgetMissing, moveOut, readKept, refOf, unsentKeys } from './kept';
 import { dropExpiredKept, keptKeyOf } from './keptAge';
 import {
@@ -39,11 +34,13 @@ import {
     dirtyCount,
     emptyMeta,
     hasDirty,
+    hasRoom,
     isRecord,
     own,
     parseJson,
     readMeta,
     writeAll,
+    type DocEntry,
     type SyncMeta,
 } from './meta';
 import {
@@ -111,7 +108,7 @@ export type SyncEvent =
     | { type: 'lateEdit'; keys: string[] }
     /** Lần ghi vừa rồi bị bỏ vì trang còn hiện dữ liệu của tài khoản khác: phải tải lại trang. */
     | { type: 'dropped'; keys: string[] }
-    /** Bản máy chủ đã thay một thay đổi của máy này. */
+    /** Bản máy chủ đã thay một thay đổi của máy này. Nháp chỉ báo thì thường cả hai bản cùng ở lại. */
     | { type: 'conflict'; keys: string[] }
     /** Không đủ chỗ cho bản máy chủ của các khoá này; không khoá nào: chưa đồng bộ được gì. */
     | { type: 'storageFull'; keys: string[] }
@@ -190,6 +187,14 @@ function labelOf(raw: string | null): string {
     return digest(JSON.stringify({ name, derivedFrom, published }));
 }
 
+/** Nháp của máy chủ, kèm liên kết tới chỉ báo đã đăng khi chỉ bản trên máy có: máy kia chưa biết nó. */
+function withPublished(serverRaw: string, raw: string | null): string {
+    const { published } = readDraft(raw) ?? {};
+    const theirs = readDraft(serverRaw);
+    if (!published || !theirs || theirs.published) return serverRaw;
+    return JSON.stringify({ ...JSON.parse(serverRaw), published });
+}
+
 /**
  * Bản trên máy của một nháp sắp bị bản máy chủ thay, dưới dạng nháp mới (`[khoá, giá trị]`). null khi
  * không có gì phải giữ: hai bản cùng nội dung, hay nội dung đó đã nằm ở một bản tách từ trước (lần
@@ -207,35 +212,6 @@ function draftCopy(storage: Storage, serverRaw: string, raw: string): [string, s
         if (there === null) return [DRAFT_PREFIX + copy.id, mine];
         // Người dùng đã sửa bản tách lần trước: nó cũng phải được để yên.
         other = there;
-    }
-}
-
-/** Chữ đang gõ trong trình soạn (`EDITOR_BUFFER_KEY`) là của ai, và bản cất khi người đó đăng xuất. */
-const BUFFER_OWNER_KEY = `${EDITOR_BUFFER_KEY}.owner`;
-const BUFFER_KEPT_KEY = `${EDITOR_BUFFER_KEY}.kept`;
-
-/**
- * Chữ chưa lưu chỉ nằm ở tab này, ngoài mọi phép dời của `kept.ts`, nên có luật riêng: phiên hết hay
- * "ở lại" sau khi đăng xuất dở thì chủ của nó gặp lại; người khác đăng nhập thì nó bị xoá.
- */
-function editorBuffer(userId: number, event: 'start' | 'signedOut' | 'unsent'): void {
-    try {
-        const { sessionStorage: session } = globalThis;
-        const kept = session.getItem(BUFFER_KEPT_KEY);
-        const typed = session.getItem(EDITOR_BUFFER_KEY);
-        const owner = session.getItem(BUFFER_OWNER_KEY);
-        session.removeItem(BUFFER_KEPT_KEY);
-        if (event !== 'start') {
-            session.removeItem(EDITOR_BUFFER_KEY);
-            session.removeItem(BUFFER_OWNER_KEY);
-            if (event === 'signedOut' || typed === null) return;
-            session.setItem(BUFFER_KEPT_KEY, typed);
-        } else if (owner !== null && owner !== String(userId))
-            session.removeItem(EDITOR_BUFFER_KEY);
-        else if (kept !== null && typed === null) session.setItem(EDITOR_BUFFER_KEY, kept);
-        session.setItem(BUFFER_OWNER_KEY, String(userId));
-    } catch {
-        // `sessionStorage` bị chặn: trình soạn cũng không ghi được gì vào đó.
     }
 }
 
@@ -333,12 +309,12 @@ function note(
     if (value === null && !(announced && entry)) return false;
     const seen = digest(value);
     if (entry?.digest === seen) return false;
-    const { v = 0, sent, ids } = entry ?? {};
+    const { v = 0, sent, ids, unfit } = entry ?? {};
     // Bản ghi từ dữ liệu cũ thì không đẩy, nhưng là việc của người dùng: giữ lại và tính là chưa gửi.
     const held = isLate || entry?.error === 'held';
     const refetch = held || entry?.refetch;
     const error = held ? 'held' : undefined;
-    meta.docs[id] = { v, digest: seen, dirty: true, refetch, error, sent, ids };
+    meta.docs[id] = { v, digest: seen, dirty: true, refetch, error, sent, ids, unfit };
     return isLate && !(entry?.dirty && entry.error === 'held');
 }
 
@@ -716,9 +692,29 @@ function createEngine(userId: number, deps: SyncDeps) {
             const plan = planPull(view, before, snap, userId);
             const removed = new Set(plan.removeKeys);
             // Bản máy này đã sửa trước: chưa tải được chúng thì lượt nào cũng phải kéo lại.
-            const missing = [...plan.conflictDocs, ...plan.fetchDocs].filter(
-                (ref) => !bodies.has(unitId(ref)) && !removed.has(storageKeyOf(ref)),
+            const wanted = [...plan.conflictDocs, ...plan.fetchDocs].filter(
+                (ref) => !removed.has(storageKeyOf(ref)),
             );
+            const unfitOf = (ref: DocRef) => own(plan.meta.docs, unitId(ref))?.unfit;
+            const growth = (ref: DocRef, size: number) =>
+                Math.max(0, size - (storage.getItem(storageKeyOf(ref))?.length ?? 0));
+            /** Chỗ mà các bản đã tải và sắp tải cần thêm. */
+            let needed = 0;
+            for (const ref of wanted) {
+                const body = bodies.get(unitId(ref));
+                if (body) needed += growth(ref, Math.max(body.raw.length, unfitOf(ref)?.size ?? 0));
+            }
+            /** Bản này đã biết là không vừa, và vẫn chưa có chỗ cho nó cùng các bản trên. */
+            const stillUnfit = (ref: DocRef) => {
+                const unfit = unfitOf(ref);
+                const same = snap.documents.find((d) => d.kind === ref.kind && d.key === ref.key);
+                if (!unfit || same?.version !== unfit.v) return false;
+                const total = needed + growth(ref, unfit.size);
+                if (!hasRoom(storage, total)) return true;
+                needed = total;
+                return false;
+            };
+            const missing = wanted.filter((ref) => !bodies.has(unitId(ref)) && !stillUnfit(ref));
             if (missing.length) {
                 await loadBodies(missing, snap, bodies);
                 if (!ours()) return (halt(), false);
@@ -835,14 +831,25 @@ function createEngine(userId: number, deps: SyncDeps) {
             const last = own(before?.docs, id);
             const wasThere = own(plan.backup ?? {}, key) !== undefined;
             /** Để yên cả hai bên tới lượt kéo sau. */
-            const hold = (why: string[]) => {
+            const hold = (why: string[], unfit?: DocEntry['unfit']) => {
                 why.push(key);
                 if (wasThere) return (delete meta.docs[id], keepUnsaved(key));
                 const { v, dirty } = meta.docs[id] ?? { v: 0 };
                 const seen = old === null ? undefined : digest(old);
-                meta.docs[id] = { v, dirty, digest: seen, refetch: true, error: 'held' };
+                meta.docs[id] = { v, dirty, digest: seen, refetch: true, error: 'held', unfit };
             };
-            const value = body && (merging ? merges.get(id)!.value : body.raw);
+            // Không tải lại vì vẫn chưa có chỗ (`stillUnfit`).
+            if (!bodies.has(id)) {
+                hold(full, meta.docs[id]?.unfit);
+                continue;
+            }
+            const value =
+                body &&
+                (merging
+                    ? merges.get(id)!.value
+                    : splitting
+                      ? withPublished(body.raw, old)
+                      : body.raw);
             if (!body || !value) {
                 // Chưa tải được hay chưa gộp được: giữ bản trên máy, lượt kéo sau làm lại.
                 if (wasThere) hold([]);
@@ -874,7 +881,8 @@ function createEngine(userId: number, deps: SyncDeps) {
                     put(copy[0], null);
                     changed.delete(copy[0]);
                 }
-                hold(full);
+                const size = [key, value, ...(copy ?? [])].join('').length;
+                hold(full, { v: body.version, size });
                 continue;
             }
             if (copy) {
@@ -887,7 +895,7 @@ function createEngine(userId: number, deps: SyncDeps) {
                 (merging
                     ? losesDrawing(body.raw, old, last?.ids)
                     : splitting
-                      ? copy !== null || labelOf(old) !== labelOf(body.raw)
+                      ? copy !== null || labelOf(old) !== labelOf(value)
                       : conflict);
             if (!same && lost) conflicts.push(key);
             const seen = digest(value);
@@ -895,7 +903,7 @@ function createEngine(userId: number, deps: SyncDeps) {
             if (seen !== digest(body.raw)) meta.docs[id].dirty = true;
             else if (!same) {
                 meta.docs[id].pulled = true;
-                droppable.push({ ref, key, size: value.length });
+                droppable.push({ ref, key, size: key.length + value.length });
             }
         }
 
@@ -954,7 +962,9 @@ function createEngine(userId: number, deps: SyncDeps) {
             put(drop.key, null);
             full.push(drop.key);
             const id = unitId(drop.ref);
-            meta.docs[id] = { v: meta.docs[id]!.v, refetch: true, error: 'held' };
+            const { v } = meta.docs[id]!;
+            const unfit = { v, size: drop.size };
+            meta.docs[id] = { v, refetch: true, error: 'held', unfit };
             marked = saveMeta(storage, meta);
         }
         joined = true;
@@ -1236,7 +1246,7 @@ function createEngine(userId: number, deps: SyncDeps) {
         await flush({ timeoutMs: SIGN_OUT_FLUSH_MS });
         halt();
         const clean = wipe();
-        editorBuffer(userId, clean ? 'signedOut' : 'unsent');
+        if (clean) clearEditorBuffer();
         return clean;
     }
 
@@ -1370,7 +1380,6 @@ function createEngine(userId: number, deps: SyncDeps) {
         async start(): Promise<void> {
             // Nghe trước khi kéo, để lần sửa trong lúc chờ mạng cũng được đánh dấu.
             for (const [name, fn] of listeners) target.addEventListener(name, fn);
-            editorBuffer(userId, 'start');
             dropExpiredKept(storage, now(), userId);
             if ((loadMeta(storage)?.userId ?? userId) !== userId) foreign = valuesIn(storage);
             await locked(async () => void (await doPull()));

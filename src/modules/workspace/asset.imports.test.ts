@@ -82,7 +82,7 @@ describe('asset page imports', () => {
                 files.filter(
                     (f) =>
                         f.startsWith('src/account/') &&
-                        !/^src\/account\/(boot|announce|keptAge)\.ts$/.test(f),
+                        !/^src\/account\/(boot|announce|editorBuffer|keptAge)\.ts$/.test(f),
                 ),
             ).toEqual([]);
             // Câu báo cũng vậy: `state/accountSync.ts` và catalog của nó.

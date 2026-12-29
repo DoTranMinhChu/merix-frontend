@@ -16,6 +16,8 @@ export interface DocEntry {
     sent?: string[];
     /** Nội dung của phiên bản `v` là từ máy chủ về, không phải từ máy này đẩy lên. */
     pulled?: true;
+    /** Bản `v` của máy chủ không vừa kho: chỉ tải lại khi có chừng `size` ký tự cho nó, hay khi nó đổi. */
+    unfit?: { v: number; size: number };
 }
 export interface ListEntry {
     v: number;
@@ -93,6 +95,19 @@ export function writeAll(storage: Storage, changes: [string, string | null][]): 
     return false;
 }
 
+/** Còn chỗ cho chừng `chars` ký tự nữa, và cho dấu đồng bộ của chúng. Trình duyệt không cho hỏi, chỉ thử được. */
+export function hasRoom(storage: Storage, chars: number): boolean {
+    const key = 'merix.sync.probe';
+    try {
+        storage.setItem(key, 'x'.repeat(Math.max(0, chars) + 300));
+        return true;
+    } catch {
+        return false;
+    } finally {
+        storage.removeItem(key);
+    }
+}
+
 /**
  * Dấu của nội dung, không phụ thuộc thứ tự khoá: `jsonb` của máy chủ không giữ thứ tự. Khoá không
  * có thì là chuỗi rỗng.
@@ -133,6 +148,7 @@ const docEntry = (e: Record<string, unknown>): boolean =>
     isFlag(e.pulled) &&
     isSent(e.sent) &&
     isSent(e.ids) &&
+    (e.unfit === undefined || (isRecord(e.unfit) && isCount(e.unfit.v) && isCount(e.unfit.size))) &&
     (e.digest === undefined || typeof e.digest === 'string') &&
     (e.error === undefined || ['tooLarge', 'rejected', 'held', 'full'].includes(e.error as string));
 const listEntry = (e: Record<string, unknown>): boolean =>

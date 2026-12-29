@@ -10,6 +10,7 @@ import { createNotices, NOTICE_ACTION_MS, type NoticeStore } from './notices';
 const LISTS = 'merix.watchlists';
 const FPT = 'merix.drawings.FPT';
 const WS = 'merix.workspace';
+const DRAFT = 'merix.customIndicators.0b0c1d2e-0000-4000-8000-000000000001';
 
 const withNotices = <T>(fn: (notices: NoticeStore) => T): T =>
     createRoot((dispose) => {
@@ -35,6 +36,7 @@ const ALL: SyncEvent[] = [
     { type: 'accountChanged' },
     { type: 'newerVersion', keys: [WS] },
     { type: 'conflict', keys: [WS] },
+    { type: 'conflict', keys: [DRAFT] },
     { type: 'signedOut' },
     { type: 'storageFull', keys: [WS] },
     { type: 'storageFull', keys: [] },
@@ -112,6 +114,25 @@ describe('showSyncEvent', () => {
         ]);
     });
 
+    it('a clash on drafts says that both copies are kept, not that one was replaced', () => {
+        const inVietnamese =
+            'Bản nháp chỉ báo đã được sửa ở cả máy này và thiết bị khác. Nếu nội dung hai bản khác nhau thì cả hai đều được giữ, và bản của máy này có thêm số ở tên, ví dụ “RSI (2)”.';
+        expect(texts({ type: 'conflict', keys: [DRAFT] })).toEqual([
+            inVietnamese,
+            'An indicator draft was changed on this device and on another one. If their contents differ, both are kept, and the one from this device has a number added to its name, such as “RSI (2)”.',
+        ]);
+        const all = shown([{ type: 'conflict', keys: [WS, DRAFT, keptKeyOf(7)] }]);
+        expect(all.map((n) => n.text)).toEqual([
+            expect.stringMatching(/^Không mở lại được/),
+            inVietnamese,
+            'Thay đổi trên máy này đã bị thay bằng bản mới hơn từ thiết bị khác: Bố cục biểu đồ.',
+        ]);
+        expect(texts({ type: 'tooLarge', key: DRAFT })).toEqual([
+            expect.stringContaining('Bản nháp chỉ báo'),
+            expect.stringContaining('Indicator drafts'),
+        ]);
+    });
+
     it('a full account has one text, whichever limit was reached', () => {
         const [bytes, count] = ['STORAGE_FULL', 'TOO_MANY_DOCUMENTS'].map((code) =>
             texts({ type: 'rejected', key: FPT, code }),
@@ -176,6 +197,7 @@ describe('showSyncEvent', () => {
             'lateEdit',
             'dropped',
             'newerVersion',
+            'conflict',
             'conflict',
         ]);
         expect(types([{ type: 'conflict', keys: [keptKeyOf(7)] }])).toEqual(['conflict']);

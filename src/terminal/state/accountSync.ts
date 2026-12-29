@@ -8,6 +8,7 @@ import { reloadPage } from '../../account/boot';
 import { accountTranslations } from '../../account/i18n';
 import { dataNames, isKeptKey } from '../../account/names';
 import type { SyncEvent } from '../../account/sync';
+import { docRefOf } from '../../account/units';
 import { accountSyncText, type AccountSyncKey } from '../i18n/accountSync';
 import { MAX_LISTS } from '../workspace/watchlists';
 import type { NoticeStore } from './notices';
@@ -67,10 +68,15 @@ export function showSyncEvent(event: SyncEvent, notices: NoticeStore, locale: Lo
     if (event.type === 'accountChanged') for (const { id } of notices.list()) notices.dismiss(id);
     const keys = 'keys' in event ? event.keys : 'key' in event ? [event.key] : [];
     if (event.type === 'conflict') {
-        const replaced = keys.filter((key) => !isKeptKey(key));
-        if (replaced.length < keys.length)
-            say('keptDamaged', keys.filter(isKeptKey), event, notices, locale);
-        if (replaced.length) say('conflict', replaced, event, notices, locale);
+        const isDraft = (key: string) => docRefOf(key)?.kind === 'customIndicators';
+        const parts: [AccountSyncKey, string[]][] = [
+            ['keptDamaged', keys.filter(isKeptKey)],
+            // Nháp thì hai bản cùng ở lại (`splitConflict`), không bản nào bị thay.
+            ['draftConflict', keys.filter(isDraft)],
+            ['conflict', keys.filter((key) => !isKeptKey(key) && !isDraft(key))],
+        ];
+        for (const [textKey, its] of parts)
+            if (its.length) say(textKey, its, event, notices, locale);
     } else say(textKeyOf(event, keys), keys, event, notices, locale);
 }
 
