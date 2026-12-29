@@ -22,7 +22,10 @@ const stub = (reply: () => Response | Promise<Response>) => {
 const page = (account?: string) =>
     vi.stubGlobal('document', { documentElement: { dataset: { account } } });
 beforeEach(() => page('7'));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+});
 
 describe('library client', () => {
     describe('names the account the page was built for', () => {
@@ -67,6 +70,34 @@ describe('library client', () => {
         });
     });
 
+    describe('when the session of the page has ended', () => {
+        const ended = () => Response.json({ code: 'UNAUTHORIZED' }, { status: 401 });
+        const run = { window: null, params: {} };
+
+        it('a run is sent once more, after the session had time to refresh', async () => {
+            vi.useFakeTimers();
+            const fetch = stub(() => Response.json({}));
+            fetch.mockImplementationOnce(async () => ended());
+            const result = runVersion(1, run);
+            await vi.advanceTimersByTimeAsync(400);
+            expect(fetch).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(200);
+            expect(await result).toEqual({ ok: true, data: {} });
+        });
+
+        it('a second refusal is final, and other refusals are not retried', async () => {
+            vi.useFakeTimers();
+            const fetch = stub(ended);
+            const result = runVersion(1, run);
+            await vi.advanceTimersByTimeAsync(5_000);
+            expect(await result).toEqual({ ok: false, status: 401, code: 'UNAUTHORIZED' });
+            expect(fetch).toHaveBeenCalledTimes(2);
+            const other = stub(() => Response.json({ code: 'ACCOUNT_MISMATCH' }, { status: 401 }));
+            expect(await runVersion(1, run)).toMatchObject({ code: 'ACCOUNT_MISMATCH' });
+            expect(other).toHaveBeenCalledTimes(1);
+        });
+    });
+
     it('a refused draft keeps the position of its error', async () => {
         const position = { line: 3, column: 14 };
         stub(() => Response.json({ code: 'PROTECTED_ARGUMENT', position }, { status: 400 }));
@@ -84,10 +115,12 @@ describe('library client', () => {
             ok: true,
             data: { items: [], nextCursor: null },
         });
+        await searchLibrary({ signal: 'FILTER' });
         await bundleById(7);
         await bundleByRefs(['rsi@1.0.0', 'ema@2.0.0']);
         expect(fetch.mock.calls.map((c) => c[0])).toEqual([
             '/api/library/indicators?q=a+b&sort=new',
+            '/api/library/indicators?signal=FILTER',
             '/api/library/bundle?id=7',
             '/api/library/bundle?refs=rsi%401.0.0%2Cema%402.0.0',
         ]);

@@ -11,7 +11,18 @@ import type {
     ShapeOutput,
     ShapePoint,
 } from '@merix/formula';
-import type { IndicatorDetail, IndicatorPage, RunResult } from '../../library/types';
+import type {
+    AuthorRef,
+    BundleImport,
+    BundleVersion,
+    IndicatorBundle,
+    IndicatorCard,
+    IndicatorDetail,
+    IndicatorPage,
+    PublicInput,
+    RunResult,
+    VersionRef,
+} from '../../library/types';
 import { pick, type ShapeOf } from './pick';
 
 const get = <T>(path: string, clientIp: string) =>
@@ -32,7 +43,7 @@ export async function getIndicator(slug: string, version: string | null, clientI
 }
 
 /** Xoá mã nguồn ở mọi tầng, trừ của đối tượng tự ghi là `OPEN`: thiếu mức cũng là ẩn. */
-export function hideSources(value: unknown): unknown {
+function hideSources(value: unknown): unknown {
     if (Array.isArray(value)) return value.map(hideSources);
     if (typeof value !== 'object' || value === null) return value;
     const open = (value as { visibility?: unknown }).visibility === 'OPEN';
@@ -43,6 +54,69 @@ export function hideSources(value: unknown): unknown {
         ]),
     );
 }
+
+const AUTHOR = { handle: null, displayName: null } satisfies ShapeOf<AuthorRef>;
+
+const VERSION_REF = {
+    versionId: null,
+    slug: null,
+    name: null,
+    version: null,
+    author: AUTHOR,
+    state: null,
+} satisfies ShapeOf<VersionRef>;
+
+const PAGE = {
+    items: {
+        indicatorId: null,
+        slug: null,
+        name: null,
+        summary: null,
+        category: null,
+        visibility: null,
+        author: AUTHOR,
+        latestVersionId: null,
+        latestVersion: null,
+        publishedAt: null,
+        useCount: null,
+        derivedFrom: VERSION_REF,
+    } satisfies ShapeOf<IndicatorCard>,
+    nextCursor: null,
+} satisfies ShapeOf<IndicatorPage>;
+
+const BUNDLE = {
+    roots: { ref: null, versionId: null } satisfies ShapeOf<IndicatorBundle['roots'][number]>,
+    versions: {
+        versionId: null,
+        slug: null,
+        name: null,
+        version: null,
+        author: AUTHOR,
+        visibility: null,
+        source: null,
+        runsOnServer: null,
+        signals: null,
+        overlay: null,
+        inputs: {
+            name: null,
+            type: { kind: null },
+            defaultValue: null,
+            title: null,
+            min: null,
+            max: null,
+            step: null,
+        } satisfies ShapeOf<PublicInput>,
+        imports: { alias: null, versionId: null } satisfies ShapeOf<BundleImport>,
+        latest: { versionId: null, version: null } satisfies ShapeOf<BundleVersion['latest']>,
+        derivedFrom: VERSION_REF,
+    } satisfies ShapeOf<BundleVersion>,
+    problems: { ref: null, code: null } satisfies ShapeOf<IndicatorBundle['problems'][number]>,
+} satisfies ShapeOf<IndicatorBundle>;
+
+/** Danh sách thẻ, không có mã nguồn nào. */
+export const pickPage = (data: unknown): unknown => pick(data, PAGE);
+/** Bundle với mã nguồn của riêng các bản `OPEN`. */
+export const pickBundle = (data: unknown): unknown => hideSources(pick(data, BUNDLE));
 
 const STYLE = {
     color: null,

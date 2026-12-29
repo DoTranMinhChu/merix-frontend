@@ -2,6 +2,7 @@
  * Client trình duyệt của lọc mã, kiểm thử ở máy chủ và cảnh báo, gọi qua proxy `/api/tools/*`.
  * Không ném: mọi lỗi là một `Result`. `code` là `signIn` khi phiên đã hết hay chưa đăng nhập.
  */
+import { retryExpired } from '../account/retry';
 import type { LibResult as Result } from '../library/client';
 import type {
     AlertFire,
@@ -18,8 +19,6 @@ import type {
 const NETWORK = { ok: false, status: 0, code: 'NETWORK' } as const;
 /** Đủ cho thân 140 KB đi lên trên đường truyền 10 KB/s; request treo không được chờ mãi. */
 const TIMEOUT_MS = 30_000;
-/** Như đồng bộ tài khoản: lượt làm mới phiên có thể xong ngay sau khi request này bị từ chối. */
-const AUTH_RETRY_MS = 500;
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
@@ -71,13 +70,11 @@ export function createToolsClient(fetcher: typeof fetch = fetch) {
     ): Promise<Result<T>> {
         // Trang thuộc về một tài khoản, còn cookie là chung của mọi tab: proxy so hai bên.
         const account = document.documentElement.dataset.account;
-        const ended = (r: Result<T>) => !r.ok && r.code === 'UNAUTHORIZED';
-        let res = await send<T>(method, path, body, keepalive, account);
-        if (account && ended(res)) {
-            await new Promise((ok) => setTimeout(ok, AUTH_RETRY_MS));
-            res = await send<T>(method, path, body, keepalive, account);
-        }
-        return ended(res) ? { ok: false, status: 401, code: 'signIn' } : res;
+        const once = () => send<T>(method, path, body, keepalive, account);
+        const res = await (account ? retryExpired(once) : once());
+        return !res.ok && res.code === 'UNAUTHORIZED'
+            ? { ok: false, status: 401, code: 'signIn' }
+            : res;
     }
 
     const scanPath = (id: string) => `scans/${encodeURIComponent(id)}`;

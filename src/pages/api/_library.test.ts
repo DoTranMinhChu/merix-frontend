@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
 import { ALL } from './library/[...path]';
+import type { IndicatorBundle, IndicatorPage, VersionRef } from '../../library/types';
 
 let calls: { url: string; init: RequestInit }[];
 let reply: () => Response;
@@ -95,6 +96,19 @@ describe('/api/library', () => {
         );
     });
 
+    it('forwards one of the four signals and refuses anything else', async () => {
+        for (const signal of ['FILTER', 'COLUMN', 'BUY', 'SELL'])
+            expect((await call(`indicators?signal=${signal}`)).status).toBe(200);
+        expect(sent()[3]).toBe('GET /api/v1/indicators?signal=SELL');
+        expect(calls).toHaveLength(4);
+        for (const signal of ['', 'buy', 'BUY,SELL', 'BUY%26sort%3Dnew', 'constructor']) {
+            const res = await call(`indicators?signal=${signal}`);
+            expect(res.status).toBe(400);
+            expect(await res.json()).toEqual({ code: 'BAD_REQUEST' });
+        }
+        expect(calls).toHaveLength(4);
+    });
+
     it('forwards each account route with the session token', async () => {
         await call('mine');
         await call('mine', { method: 'POST' });
@@ -128,6 +142,16 @@ describe('/api/library', () => {
             // Khách bị đếm theo địa chỉ này.
             expect((init.headers as Record<string, string>)['X-Forwarded-For']).toBe('203.0.113.7');
         }
+    });
+
+    // Trang ghi tên một người mà phiên đã hết: không lặng lẽ chạy theo hạn mức của khách.
+    it('run is refused when the session of the page has ended', async () => {
+        for (const token of [null, 'rac']) {
+            const res = await call('run/12', { method: 'POST', token });
+            expect(res.status).toBe(401);
+            expect(await res.json()).toEqual({ code: 'UNAUTHORIZED' });
+        }
+        expect(calls).toEqual([]);
     });
 
     it('draft-run needs a session', async () => {
@@ -173,28 +197,32 @@ describe('/api/library', () => {
         const SECRET = 'bimat_4821 = 0.7391';
 
         it('bundles keep the source of open versions only', async () => {
-            const signals = ['FILTER', 'BUY'];
-            const open = { versionId: 1, visibility: 'OPEN', source: 'plot(close)', signals };
+            const open = { versionId: 1, visibility: 'OPEN', source: 'plot(close)' };
             const linked = { versionId: 9, slug: 'goc', source: SECRET };
             reply = () =>
                 Response.json({
                     roots: [{ ref: '1', versionId: 1, source: SECRET }],
                     versions: [
                         { ...open, derivedFrom: linked, latest: { version: '1.0.0' } },
-                        { versionId: 2, visibility: 'PROTECTED', source: SECRET, signals },
+                        { versionId: 2, visibility: 'PROTECTED', source: SECRET, imports: [] },
                         { versionId: 3, source: SECRET, imports: [linked] },
+                        { versionId: 4, visibility: ['OPEN'], source: SECRET },
                     ],
                     problems: [],
                 });
             const text = await (await call('bundle?id=1')).text();
             expect(text).not.toContain('bimat_4821');
-            const hidden = { ...linked, source: null };
             expect(JSON.parse(text)).toEqual({
-                roots: [{ ref: '1', versionId: 1, source: null }],
+                roots: [{ ref: '1', versionId: 1 }],
                 versions: [
-                    { ...open, derivedFrom: hidden, latest: { version: '1.0.0' } },
-                    { versionId: 2, visibility: 'PROTECTED', source: null, signals },
-                    { versionId: 3, source: null, imports: [hidden] },
+                    {
+                        ...open,
+                        derivedFrom: { versionId: 9, slug: 'goc' },
+                        latest: { version: '1.0.0' },
+                    },
+                    { versionId: 2, visibility: 'PROTECTED', source: null, imports: [] },
+                    { versionId: 3, source: null, imports: [{ versionId: 9 }] },
+                    { versionId: 4, visibility: ['OPEN'], source: null },
                 ],
                 problems: [],
             });
@@ -275,6 +303,90 @@ describe('/api/library', () => {
                     }
                   : value;
 
+        const author = { handle: 'anh', displayName: 'Anh' };
+        const origin: VersionRef = {
+            versionId: 9,
+            slug: 'goc',
+            name: 'Gốc',
+            version: '1.0.0',
+            author,
+            state: 'LISTED',
+        };
+        const list: IndicatorPage = {
+            items: [
+                {
+                    indicatorId: 1,
+                    slug: 'rsi_plus',
+                    name: 'RSI plus',
+                    summary: 'x',
+                    category: 'TREND',
+                    visibility: 'PROTECTED',
+                    author,
+                    latestVersionId: 2,
+                    latestVersion: '1.0.0',
+                    publishedAt: '2026-12-20T00:00:00Z',
+                    useCount: 3,
+                    derivedFrom: origin,
+                },
+            ],
+            nextCursor: '1:2',
+        };
+        const bundle: IndicatorBundle = {
+            roots: [{ ref: 'rsi_plus@1.0.0', versionId: 2 }],
+            versions: [
+                {
+                    versionId: 2,
+                    slug: 'rsi_plus',
+                    name: 'RSI plus',
+                    version: '1.0.0',
+                    author,
+                    visibility: 'PROTECTED',
+                    source: null,
+                    runsOnServer: true,
+                    signals: ['FILTER', 'BUY'],
+                    overlay: false,
+                    inputs: [
+                        {
+                            name: 'length',
+                            type: { kind: 'int' },
+                            defaultValue: 14,
+                            title: 'Độ dài',
+                            min: 1,
+                            max: 200,
+                            step: 1,
+                        },
+                    ],
+                    imports: [{ alias: 'g', versionId: 9 }],
+                    latest: { versionId: 2, version: '1.0.0' },
+                    derivedFrom: origin,
+                },
+            ],
+            problems: [{ ref: 'x@1.0.0', code: 'INDICATOR_REMOVED' }],
+        };
+
+        it.each([
+            ['indicators', list],
+            ['bundle?id=2', bundle],
+        ])('%s answers only the fields of the contract', async (path, right) => {
+            const extra = (value: unknown): unknown =>
+                Array.isArray(value)
+                    ? value.map(extra)
+                    : typeof value === 'object' && value !== null
+                      ? {
+                            ir: SECRET,
+                            sealedSource: { ciphertext: SECRET },
+                            span: [3, 14],
+                            ...Object.fromEntries(
+                                Object.entries(value).map(([key, v]) => [key, extra(v)]),
+                            ),
+                        }
+                      : value;
+            reply = () => Response.json(extra(pollute(right)));
+            expect(await (await call(path)).json()).toEqual(right);
+            reply = () => Response.json(SECRET);
+            expect((await call(path)).status).toBe(502);
+        });
+
         it.each(['run/1', 'draft-run'])(
             '%s answers only the fields of the contract',
             async (path) => {
@@ -353,10 +465,24 @@ describe('/api/library', () => {
             expect(await draft()).toEqual({ code: 'PROTECTED_ARGUMENT' });
         });
 
-        // Ở đây người gọi không gửi mã nào: vị trí chỉ có thể là của công thức người khác.
-        it('stays out of the answer to run', async () => {
+        it.each(['mine', 'mine/1/versions'])('is forwarded when publishing: %s', async (path) => {
             reply = refuse({ line: 3, column: 14 });
-            const res = await call('run/1', { method: 'POST' });
+            const res = await call(path, { method: 'POST' });
+            expect(await res.json()).toMatchObject({ position: { line: 3, column: 14 } });
+        });
+
+        // Ở đây người gọi không gửi mã nào: vị trí chỉ có thể là của công thức người khác.
+        it.each([
+            ['POST', 'run/1'],
+            ['GET', 'indicators'],
+            ['GET', 'bundle'],
+            ['GET', 'mine'],
+            ['PATCH', 'mine/1'],
+            ['GET', 'mine/versions/1/source'],
+            ['PUT', 'uses/1'],
+        ])('stays out of the answer to %s %s', async (method, path) => {
+            reply = refuse({ line: 3, column: 14 });
+            const res = await call(path, { method });
             expect(await res.json()).toEqual({ code: 'PROTECTED_ARGUMENT' });
         });
     });

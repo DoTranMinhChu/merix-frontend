@@ -1,5 +1,7 @@
 /** Client của thư viện chỉ báo ở trình duyệt, gọi qua proxy `/api/library/*`. */
 import type { ErrorPosition } from '@core/api/client';
+import type { Signal } from '@merix/formula';
+import { retryExpired } from '../account/retry';
 import type {
     IndicatorBundle,
     IndicatorPage,
@@ -45,7 +47,19 @@ async function accountCall<T>(
         : { ok: false, status: 401, code: 'UNAUTHORIZED' };
 }
 
-async function call<T>(
+/** Có tài khoản thì 401 vì phiên hết được thử lại một lần. */
+function call<T>(
+    path: string,
+    method?: string,
+    body?: unknown,
+    signal?: AbortSignal,
+    account?: string,
+): Promise<LibResult<T>> {
+    const once = () => send<T>(path, method, body, signal, account);
+    return account ? retryExpired(once) : once();
+}
+
+async function send<T>(
     path: string,
     method = 'GET',
     body?: unknown,
@@ -98,6 +112,7 @@ export function bundleByRefs(refs: readonly string[]) {
 export function searchLibrary(q: {
     q?: string;
     category?: string;
+    signal?: Signal;
     sort?: 'popular' | 'new';
     after?: string;
 }) {

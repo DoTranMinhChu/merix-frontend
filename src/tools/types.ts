@@ -1,5 +1,5 @@
 /** Kiểu của "Hợp đồng API" lọc mã, kiểm thử và cảnh báo (kế hoạch 6a). JSON camelCase. */
-import type { Axis, Cell, Report, Trade } from '@merix/analysis';
+import type { AlertCondition, Axis, Cell, LineGeometry, Report, Trade } from '@merix/analysis';
 import type { BarWindow } from '../library/types';
 import type { Params } from '../terminal/formula/protocol';
 
@@ -64,9 +64,7 @@ export type TestReply =
     | { kind: 'sweep'; split: string; cells: Cell[] };
 
 export type AlertKind = 'PRICE' | 'DRAWING' | 'INDICATOR' | 'FORMULA';
-// shortcut: `AlertCondition` và kiểu của `geometry` (`LineGeometry`) có sẵn trong `@merix/analysis` trên
-// nhánh fe-p6-t2; nhánh đó merge xong thì import.
-export type AlertCondition = 'CROSS' | 'CROSS_UP' | 'CROSS_DOWN' | 'ABOVE' | 'BELOW';
+
 export type StopReason = 'REMOVED' | 'FAILED' | 'DELISTED' | 'EXPIRED';
 
 export interface AlertInput {
@@ -77,11 +75,7 @@ export interface AlertInput {
     /** Đơn vị của biểu đồ. `INDICATOR`: `null` là so với giá đóng cửa. */
     level: number | null;
     priceBasis: string | null;
-    geometry: {
-        readonly anchors: readonly { readonly time: number; readonly price: number }[];
-        readonly flat: boolean;
-        readonly log: boolean;
-    } | null;
+    geometry: LineGeometry | null;
     target: FormulaTarget | null;
     params: Params;
     plotId: string | null;

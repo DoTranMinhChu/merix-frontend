@@ -1,14 +1,9 @@
 /** Kiểu của "Hợp đồng API" thư viện chỉ báo (kế hoạch 3a và 4a). JSON camelCase. */
+import type { Signal } from '@merix/formula';
 import type { SafeOutput } from '../terminal/formula/protocol';
 
 /** Mức của từng phiên bản: một chỉ báo có thể có cả bản mở lẫn bản ẩn. */
 export type Visibility = 'OPEN' | 'PROTECTED';
-
-/**
- * Công thức làm được gì: `filter()`, `column()`, `buy()`, `sell()`.
- * shortcut: `@merix/formula` có cùng kiểu này trên nhánh fe-p6-t2; nhánh đó merge xong thì import.
- */
-export type Signal = 'FILTER' | 'COLUMN' | 'BUY' | 'SELL';
 
 export interface AuthorRef {
     handle: string;
