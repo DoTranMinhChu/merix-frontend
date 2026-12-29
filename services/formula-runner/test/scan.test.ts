@@ -132,6 +132,16 @@ describe('a scan', () => {
         expect(reply).toMatchObject({ failed: 1, heavy: 0 });
     });
 
+    it('a close that is not a number fails its symbol, instead of leaving as null', () => {
+        const source = draft('indicator("F")\ncolumn("One", 1 + 0 * barIndex)');
+        for (const close of [Number.NaN, Infinity]) {
+            const symbols = { A: CHART_BARS, B: last(5, () => ({ close })), C: CHART_BARS };
+            const reply = accepted(scan(source, symbols));
+            expect(reply.rows.map((row) => row.symbol)).toEqual(['A', 'C']);
+            expect(reply).toMatchObject({ failed: 1, heavy: 0 });
+        }
+    });
+
     it('slow symbols are counted, and too many of them stop the batch', () => {
         // 50 đường trên 12.000 phiên quá trần điểm vẽ, trên 2 phiên thì không: chắc hơn là đua với
         // đồng hồ của một máy bận. Phần giờ thì xem hạn đã gửi đi.
@@ -163,6 +173,25 @@ if lastValue(close) > 100 {
         expect(reply.columns).toMatchObject([{ name: 'Low' }]);
         expect(reply.rows.map((row) => row.symbol)).toEqual(['A', 'C']);
         expect(reply.failed).toBe(1);
+    });
+
+    it('a symbol without columns leaves the names to the next one, and has blanks under them', () => {
+        const source = `indicator("B")
+filter(close > 0)
+if lastValue(close) > 100 {
+  column("High", close)
+}`;
+        const cheap = last(5);
+        const dear = last(5, (bar) => ({ close: bar.close * 10, high: bar.high * 10 }));
+        const reply = accepted(scan(draft(source), { A: cheap, B: dear, C: dear, D: cheap }));
+        expect(reply.columns).toMatchObject([{ name: 'High' }]);
+        expect(reply.rows.map(({ symbol, values }) => [symbol, values])).toEqual([
+            ['A', [null]],
+            ['B', [618]],
+            ['C', [618]],
+            ['D', [null]],
+        ]);
+        expect(reply.failed).toBe(0);
     });
 });
 
@@ -227,6 +256,29 @@ column("Gap", close - bimat_71c0)`;
         // Cùng bộ tham số ở mọi mã là một lần thử, không phải một lần mỗi mã.
         expect(reply.sealedCalls).toEqual([{ id: 7, args: '[]' }]);
         expect(JSON.stringify(reply)).not.toMatch(/bimat|0\.7391|stats|elapsed|filter|plots/);
+    });
+
+    it('an argument refused on the prices of one symbol costs that symbol only', () => {
+        // Mã mới niêm yết chưa có trung bình 200 phiên: đối số thứ hai trống. Lượt đầu của nó đã chạy.
+        const source = `${CALLER}count = lastValue(barIndex % 50) + 1
+filter(h(close, count) + h(close, lastValue(floor(sma(close, 200) / 10))) > 0)`;
+        const symbols = { OLD: last(300), NEW: last(20), ALSO: last(310) };
+        const body = { ...draft(source, BIND), programs };
+        const reply = accepted(scan(body, symbols));
+        expect(reply.rows.map((row) => row.symbol)).toEqual(['OLD', 'ALSO']);
+        expect(reply).toMatchObject({ failed: 1, heavy: 0 });
+        expect(reply.sealedCalls).toContainEqual({ id: 7, args: '[["n",20],["src","close"]]' });
+
+        // Không mã nào chạy được thì mới là lỗi của công thức; mã chưa có nến không tính.
+        const empty: DailyBarsPayload = { unit: 'VND', bars: [] };
+        expect(scan(body, { NIL: empty, NEW: last(20), NEWER: last(10) })).toMatchObject({
+            ok: false,
+            reason: 'ARGUMENT',
+            sealedCalls: [
+                { id: 7, args: '[["n",20],["src","close"]]' },
+                { id: 7, args: '[["n",10],["src","close"]]' },
+            ],
+        });
     });
 
     it('every try is reported, whatever stopped the scan', () => {

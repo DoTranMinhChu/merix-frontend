@@ -1,6 +1,6 @@
 import type { DailyBarsPayload } from '@merix/market';
 import { sessionTime } from '@merix/market';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { alertsBytes, type AlertCheck, type AlertsReply } from '../src/alerts';
 import { frame, longHistory, stored } from './fixtures/programs';
 
@@ -218,6 +218,25 @@ describe('a failing alert', () => {
         expect(check([alert(1, { level: 21 })], { NEW: closes([]) })).toEqual([
             { id: 1, fires: [], problem: null },
         ]);
+        const last = PRICES.bars.length - 1;
+        const blank = PRICES.bars.map((bar, i) => (i === last ? { ...bar, close: NaN } : bar));
+        const holds = { ...draft('indicator("F")\nfilter(barIndex > 0)'), condition: null };
+        expect(check([alert(1, holds)], { FPT: { ...PRICES, bars: blank } })).toEqual([
+            { id: 1, fires: [], problem: 'FAILED' },
+        ]);
+    });
+
+    it('alerts not reached in time are HEAVY, the ones before keep their results', () => {
+        let now = 1_000_000;
+        const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 1_000));
+        const results = check(Array.from({ length: 30 }, (_, i) => alert(i, { level: 21 })));
+        clock.mockRestore();
+        expect(results.map((each) => each.id)).toEqual(Array.from({ length: 30 }, (_, i) => i));
+        const reached = results.findIndex((each) => each.problem !== null);
+        expect(reached).toBeGreaterThan(5);
+        for (const each of results.slice(0, reached)) expect(each.fires).toHaveLength(2);
+        for (const { fires, problem } of results.slice(reached))
+            expect({ fires, problem }).toEqual({ fires: [], problem: 'HEAVY' });
     });
 });
 

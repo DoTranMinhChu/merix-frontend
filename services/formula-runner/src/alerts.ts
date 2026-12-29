@@ -58,6 +58,12 @@ export interface AlertsReply {
 /** Nghỉ lâu rồi xét lại thì chỉ báo chuyện của ngần này phiên gần nhất. */
 const MAX_SESSIONS = 5;
 
+/**
+ * Dừng trước khi tiến trình bị giết ở 15 giây (`main.ts`): lúc ấy mất câu trả lời của cả lô. Phần dư
+ * đủ cho cảnh báo đang chạy dở trên một máy bận.
+ */
+const BATCH_MS = 12_000;
+
 /** Nến cuối không muộn hơn một ngày; −1 khi mọi nến đều muộn hơn. */
 function indexOf(date: string, bars: readonly DailyBar[]): number {
     const time = sessionTime(date);
@@ -121,6 +127,7 @@ function firesOf(
 /** Mỗi cảnh báo một câu trả lời, đúng thứ tự: cái hỏng không kéo theo cái khác. */
 function alertsJob(frame: Frame): AlertsReply {
     const { alerts, programs } = frame.head as unknown as AlertHead;
+    const deadline = Date.now() + BATCH_MS;
     const links = linker(programs);
     const loaded = new Map<number, DailyBar[]>();
     const barsOf = (symbol: number) => {
@@ -130,6 +137,7 @@ function alertsJob(frame: Frame): AlertsReply {
     };
     return {
         results: alerts.map((alert) => {
+            if (Date.now() >= deadline) return { id: alert.id, fires: [], problem: 'HEAVY' };
             let found: ReturnType<typeof firesOf>;
             try {
                 found = firesOf(alert, barsOf(alert.symbol), links);

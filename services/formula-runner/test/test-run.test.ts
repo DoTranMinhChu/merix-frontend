@@ -253,6 +253,19 @@ describe('hidden strategies', () => {
         }
     });
 
+    it('a cell that got no time never ran, so it is not reported as a try', () => {
+        let now = 1_000_000;
+        const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 300));
+        const grid = [{ name: 'fast', from: 1, to: 36, step: 1 }];
+        const reply = ask({ grid }, hidden);
+        clock.mockRestore();
+        const { cells, sealedCalls } = accepted(reply, 'sweep');
+        expect(cells).toHaveLength(36);
+        expect(cells.at(-1)).toMatchObject({ failure: 'HEAVY' });
+        expect(sealedCalls.length).toBeGreaterThan(0);
+        expect(sealedCalls.length).toBeLessThan(10);
+    });
+
     it('every cell reports its sealed calls', () => {
         const grid = [{ name: 'fast', from: 5, to: 7, step: 1 }];
         const own = (fast: number) => ({ id: 7, args: `[["fast",${fast}],["slow",30]]` });

@@ -64,31 +64,36 @@ function scanJob(frame: Frame): ScanReply {
         // Nến cũ mà biết nến cuối thì dòng của nó chưa từng có vào ngày ấy.
         if (within > 1 && !opened.causal) return refuse('NOT_CAUSAL');
 
-        let columns: ScanColumn[] | null = null;
+        let columns: ScanColumn[] = [];
         const rows: ScanRow[] = [];
         let heavy = 0;
         let failed = 0;
+        let anyRan = false;
+        let refused: Refusal['reason'] | null = null;
         for (const [index, { symbol }] of symbols.entries()) {
             try {
                 const bars = aggregateBars(frame.bars(index), timeframe);
+                // Mã chưa có nến thì không có gì để thoả, cũng không nói gì về công thức.
+                if (bars.length === 0) continue;
                 const ran = opened.run(params, toColumns(bars), sealedCalls, SYMBOL_MS);
                 if (!ran.ok) {
-                    if (ran.reason === 'ARGUMENT' || ran.reason === 'CALLS')
-                        return refuse(ran.reason);
+                    // Đối số có thể tính từ giá: mã này bị từ chối, mã khác thì không.
+                    if (ran.reason === 'ARGUMENT' || ran.reason === 'CALLS') refused = ran.reason;
                     if (ran.reason === 'HEAVY') heavy += 1;
                     else failed += 1;
                     if (heavy > MAX_HEAVY) return refuse('HEAVY');
                     continue;
                 }
+                anyRan = true;
                 const own = ran.output.columns.map(({ name, format, decimals, align }) => ({
                     name,
                     format,
                     decimals,
                     align,
                 }));
-                columns ??= own;
+                if (columns.length === 0) columns = own;
                 // `column()` trong một nhánh tuỳ giá: số của mã này không thuộc các cột đang có.
-                if (JSON.stringify(own) !== JSON.stringify(columns)) {
+                if (own.length > 0 && JSON.stringify(own) !== JSON.stringify(columns)) {
                     failed += 1;
                     continue;
                 }
@@ -100,7 +105,11 @@ function scanJob(frame: Frame): ScanReply {
                 failed += 1;
             }
         }
-        return { ok: true, columns: columns ?? [], rows, heavy, failed };
+        if (!anyRan && refused !== null) return refuse(refused);
+        // Mã không có cột nào thì để trống dưới các cột của mã khác.
+        const blank = columns.map(() => null);
+        const filled = rows.map((row) => (row.values.length > 0 ? row : { ...row, values: blank }));
+        return { ok: true, columns, rows: filled, heavy, failed };
     });
     // Mã nào cũng gọi cùng một bộ tham số: nơi nhận đếm bộ, không đếm mã.
     const distinct = new Map(reply.sealedCalls.map((call) => [`${call.id} ${call.args}`, call]));

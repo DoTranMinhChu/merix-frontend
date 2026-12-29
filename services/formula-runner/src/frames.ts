@@ -18,7 +18,10 @@ export interface FrameHead {
 
 export interface Frame {
     readonly head: FrameHead & Record<string, unknown>;
-    /** Nến ngày của mã thứ `index`, dựng lúc gọi: mỗi lúc chỉ một mã nằm trong bộ nhớ. */
+    /**
+     * Nến ngày của mã thứ `index`, dựng lúc gọi: mỗi lúc chỉ một mã nằm trong bộ nhớ. Ném lỗi khi có
+     * ngày hay giá đóng cửa không phải là số.
+     */
     bars(index: number): DailyBar[];
 }
 
@@ -77,6 +80,8 @@ export function readFrame(bytes: Uint8Array): Frame | null {
                 Float64Array,
                 Float64Array,
             ];
+            // Giá đóng cửa là số bắt buộc trong mọi câu trả lời, mà JSON viết `NaN` thành `null`.
+            if (!close.every(Number.isFinite)) throw new RangeError('close');
             return toDailyBars({
                 unit,
                 bars: Array.from(day, (days, i) => {
