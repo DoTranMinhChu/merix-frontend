@@ -65,9 +65,18 @@ function cleanSymbols(value: unknown): string[] {
     return [...new Set(ok)].slice(0, MAX_LIST_SYMBOLS);
 }
 
-/** Id thay cho id rỗng hay trùng: theo vị trí, để hai lần đọc cùng dữ liệu ra cùng id. */
-function repairId(taken: ReadonlySet<string>, index: number): string {
-    for (let n = index; ; n += 1) if (!taken.has(`w-repair-${n}`)) return `w-repair-${n}`;
+/**
+ * Id thay cho id rỗng hay trùng: theo vị trí và nội dung, để hai lần đọc cùng dữ liệu ra cùng id mà
+ * hai máy sửa hai danh mục khác nhau không ra trùng id.
+ */
+function repairId(taken: ReadonlySet<string>, index: number, content: string): string {
+    // FNV-1a 32 bit.
+    let hash = 0x811c9dc5;
+    for (const c of content) hash = Math.imul(hash ^ c.codePointAt(0)!, 0x01000193);
+    const base = `w-repair-${index}-${(hash >>> 0).toString(16)}`;
+    let id = base;
+    for (let n = 1; taken.has(id); n += 1) id = `${base}-${n}`;
+    return id;
 }
 
 function parseState(raw: string): WatchlistState | null {
@@ -87,7 +96,8 @@ function parseState(raw: string): WatchlistState | null {
         if (typeof item !== 'object' || item === null) return;
         const r = item as Record<string, unknown>;
         let id = typeof r.id === 'string' && r.id !== '' ? r.id : '';
-        if (id === '' || ids.has(id)) id = repairId(ids, index);
+        if (id === '' || ids.has(id))
+            id = repairId(ids, index, JSON.stringify([r.name, cleanSymbols(r.symbols)]));
         ids.add(id);
         const s = r.sort as Record<string, unknown> | null | undefined;
         const sort: WatchlistSort | null =

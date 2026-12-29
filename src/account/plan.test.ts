@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import type { Drawing } from '@merix/chart';
+import { sessionTime } from '@merix/market';
+import { describe, expect, it, vi } from 'vitest';
 import { readWatchlists, type NamedWatchlist } from '../terminal/workspace/watchlists';
 import type { SyncMeta } from './meta';
 import {
@@ -149,6 +151,37 @@ describe('planPull: documents', () => {
     });
 });
 
+describe('planPull: too large and aliasing', () => {
+    it('a too large doc that was never pushed is not sent again', () => {
+        const big = { v: 0, dirty: true, error: 'tooLarge' } as const;
+        const p = planPull(local, meta({ [WS]: big }), snap(), 7);
+        expect(p.pushDocs).toEqual([]);
+        expect(p.meta.docs[WS]).toEqual(big);
+        const gone = planPull(
+            view({ 'merix.drawings.FPT': '{}' }),
+            meta({ 'drawings/FPT': { ...big, v: 2 } }),
+            snap(),
+            7,
+        );
+        expect(gone.pushDocs).toEqual([]);
+        expect(gone.meta.docs['drawings/FPT']).toEqual(big);
+    });
+
+    it('shares no entry with the input meta', () => {
+        const m = meta({ [WS]: { v: 2 } }, { default: synced(llist('default'), 0) });
+        const before = structuredClone(m);
+        const p = planPull(
+            view({ 'merix.workspace': '{}', 'merix.watchlists': stored([llist('default')]) }),
+            m,
+            snap([doc('workspace', 2)], [slist('default', 0)]),
+            7,
+        );
+        p.meta.docs[WS]!.v = 9;
+        p.meta.lists.default!.v = 9;
+        expect(m).toEqual(before);
+    });
+});
+
 describe('planPull: first sign-in', () => {
     it('first sign-in on an empty account pushes everything and writes no backup', () => {
         const l = view({
@@ -215,6 +248,24 @@ describe('planPull: first sign-in', () => {
         const p = planPull(view({ 'merix-watchlist': '["FPT"]' }), null, snap(), 7);
         expect(p.watchlists!.lists[0]!.symbols).toEqual(['FPT']);
         expect(p.pushLists).toEqual(['default']);
+    });
+
+    it('backs up both watchlist keys before the account replaces them', () => {
+        const l = view({ 'merix.watchlists': '{', 'merix-watchlist': '["FPT"]' });
+        const p = planPull(l, null, snap([], [slist('default', 0, ['VCB'])]), 7);
+        expect(p.backup).toEqual({ 'merix.watchlists': '{', 'merix-watchlist': '["FPT"]' });
+    });
+
+    it('a corrupt watchlist key is backed up before it is overwritten', () => {
+        const p = planPull(
+            view({ 'merix.watchlists': '{' }),
+            meta(),
+            snap([], [slist('default', 0, ['VCB'])]),
+            7,
+        );
+        expect(p.watchlists).not.toBeNull();
+        expect(p.backup).toEqual({ 'merix.watchlists': '{' });
+        expect(planPull(view({ 'merix.watchlists': '{' }), meta(), snap(), 7).backup).toBeNull();
     });
 
     it("another account's data is wiped, not backed up", () => {
@@ -302,6 +353,24 @@ describe('planPull: watchlists', () => {
     });
 });
 
+describe('planPull: more lists than the cap', () => {
+    it('cuts only server lists, without deleting them', () => {
+        const mine = [llist('default'), ...Array.from({ length: 14 }, (_, i) => llist(`m${i}`))];
+        const remote = Array.from({ length: 15 }, (_, i) => slist(`a${i}`, i));
+        // Một danh mục đã đồng bộ trước đó nhưng không còn trên máy cũng không được thành lệnh xoá.
+        const m = meta({}, { a14: synced(llist('a14'), 14) });
+        const p = planPull(view({ 'merix.watchlists': stored(mine) }), m, snap([], remote), 7);
+        const ids = p.watchlists!.lists.map((l) => l.id);
+        expect(ids).toHaveLength(20);
+        for (const list of mine) expect(ids).toContain(list.id);
+        expect(ids.filter((id) => id.startsWith('a'))).toHaveLength(5);
+        expect(p.pushLists).toHaveLength(15);
+        expect(p.deleteLists).toEqual([]);
+        expect(Object.values(p.meta.lists).some((e) => e.deleted)).toBe(false);
+        expect(diffLists(p.watchlists!, p.meta).del).toEqual([]);
+    });
+});
+
 describe('composeWatchlists', () => {
     it('keeps the active list by id and the columns', () => {
         const mine = readWatchlists(
@@ -341,25 +410,71 @@ describe('diffLists', () => {
 });
 
 describe('mergeDrawings', () => {
-    const d = (basis: string | null, ...drawings: { id: string; n?: number }[]) =>
+    const d = (basis: string | null, ...drawings: object[]) =>
         JSON.stringify({ version: 1, symbol: 'FPT', priceBasis: basis, drawings });
+    const none = vi.fn(() => Promise.reject(new Error('not needed')));
+    const line = (id: string, price: number) => ({
+        id,
+        kind: 'trendline',
+        anchors: [
+            { time: sessionTime('2026-01-05'), price },
+            { time: sessionTime('2026-01-06'), price },
+        ],
+    });
+    const halved = { from: '2026-01-05', to: '2026-01-09', factor: 0.5 };
+    const prices = (raw: string) =>
+        (JSON.parse(raw) as { drawings: Drawing[] }).drawings.map((x) => [
+            x.id,
+            x.anchors[0]!.price,
+        ]);
 
-    it('mergeDrawings keeps device-only drawings and the server copy of shared ids', () => {
-        const out = mergeDrawings(
+    it('mergeDrawings keeps device-only drawings and the server copy of shared ids', async () => {
+        const out = await mergeDrawings(
             d('b', { id: 'x', n: 1 }),
             d('b', { id: 'x', n: 2 }, { id: 'y' }),
+            none,
         );
         expect(JSON.parse(out).drawings).toEqual([{ id: 'x', n: 1 }, { id: 'y' }]);
     });
 
-    it('mergeDrawings with different price bases keeps the server copy', () => {
-        const remote = d('b', { id: 'x' });
-        expect(mergeDrawings(remote, d('c', { id: 'y' }))).toBe(remote);
+    it('rebases device-only drawings to the server price basis', async () => {
+        const fetch = vi.fn(async () => ({ symbol: 'FPT', basis: 'new', items: [halved] }));
+        const out = await mergeDrawings(
+            d('new', line('x', 10)),
+            d('old', line('x', 99), line('y', 40)),
+            fetch,
+        );
+        expect(fetch.mock.calls).toEqual([['FPT', 'old']]);
+        expect(JSON.parse(out).priceBasis).toBe('new');
+        expect(prices(out)).toEqual([
+            ['x', 10],
+            ['y', 20],
+        ]);
     });
 
-    it('mergeDrawings with a corrupt device copy returns the server copy', () => {
+    it('brings both sides to the current basis when the server copy is behind', async () => {
+        const fetch = vi.fn(async (_symbol: string, since: string | null) => ({
+            symbol: 'FPT',
+            basis: 'new',
+            items: since === 'old' ? [halved] : [],
+        }));
+        const out = await mergeDrawings(d('old', line('x', 10)), d('new', line('y', 40)), fetch);
+        expect(JSON.parse(out).priceBasis).toBe('new');
+        expect(prices(out)).toEqual([
+            ['x', 5],
+            ['y', 40],
+        ]);
+    });
+
+    it('fails instead of dropping drawings when the factors cannot be read', async () => {
+        await expect(
+            mergeDrawings(d('new', line('x', 1)), d('old', line('y', 1)), none),
+        ).rejects.toThrow();
+    });
+
+    it('mergeDrawings with a corrupt device copy returns the server copy', async () => {
         const remote = d(null, { id: 'x' });
         for (const bad of ['{', 'null', '{"version":2,"drawings":[{"id":"y"}]}', null])
-            expect(mergeDrawings(remote, bad)).toBe(remote);
+            expect(await mergeDrawings(remote, bad, none)).toBe(remote);
     });
 });

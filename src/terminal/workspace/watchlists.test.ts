@@ -241,6 +241,14 @@ describe('list ids', () => {
         expect(new Set(read()).size).toBe(4);
         expect(read()).toEqual(read());
     });
+
+    it('gives different lists at the same position different repaired ids', () => {
+        const id = (name: string, symbols: string[]) =>
+            readWatchlists(stored([def(), { id: '', name, symbols }]), null).state.lists[1]!.id;
+        expect(id('A', ['FPT'])).not.toBe(id('B', ['FPT']));
+        expect(id('A', ['FPT'])).not.toBe(id('A', ['VCB']));
+        expect(id('A', ['FPT'])).toMatch(/^w-repair-1-[0-9a-f]+$/);
+    });
 });
 
 describe('SYMBOL_PATTERN', () => {

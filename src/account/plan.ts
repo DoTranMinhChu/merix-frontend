@@ -2,10 +2,14 @@
  * Kế hoạch kéo về, thuần: so bản chụp của máy chủ với `meta` và dữ liệu trên máy. Không ghi gì;
  * bộ điều phối áp kế hoạch.
  */
+import { readDrawings } from '@merix/chart';
+import type { fetchAdjustments as FetchAdjustments } from '../terminal/data/merixBars';
+import { rebaseDrawings, toSegments } from '../terminal/drawings/rebase';
 import type { WatchlistSort } from '../terminal/watchlist/sort';
 import {
     DEFAULT_LIST_ID,
     LEGACY_WATCHLIST_KEY,
+    MAX_LISTS,
     readWatchlists,
     type NamedWatchlist,
     type WatchlistState,
@@ -54,7 +58,8 @@ export interface PullPlan {
     pushLists: string[];
     deleteLists: string[];
     conflictLists: string[];
-    backup: Record<string, string> | null; // chỉ ở lần đầu; null khi không có gì để sao
+    /** Bản trên máy sắp bị thay ở lần đầu, hay `merix.watchlists` hỏng sắp bị ghi đè. */
+    backup: Record<string, string> | null;
     meta: SyncMeta; // meta sau khi áp kế hoạch (chưa tính body vừa tải)
 }
 
@@ -104,7 +109,8 @@ export function composeWatchlists(
 
 interface DrawingsBody {
     version: 1;
-    priceBasis?: unknown;
+    symbol: string;
+    priceBasis?: string | null;
     drawings: unknown[];
 }
 
@@ -122,20 +128,49 @@ const drawingId = (d: unknown): string | null => {
     return typeof id === 'string' ? id : null;
 };
 
-export function mergeDrawings(remoteRaw: string, localRaw: string | null): string {
+/**
+ * Bản máy chủ cộng các hình chỉ có trên máy. Hai bản khác `priceBasis` thì tính lại giá neo trước khi
+ * gộp; không lấy được hệ số thì ném lỗi, để người gọi giữ nguyên bản trên máy và thử lại.
+ */
+export async function mergeDrawings(
+    remoteRaw: string,
+    localRaw: string | null,
+    fetchAdjustments: typeof FetchAdjustments,
+): Promise<string> {
     const remote = parseDrawings(remoteRaw);
     const local = parseDrawings(localRaw);
-    // Khác `priceBasis`: hình neo ở hai mốc giá, gộp lại sẽ lệch.
-    if (!remote || !local || (remote.priceBasis ?? null) !== (local.priceBasis ?? null))
-        return remoteRaw;
+    if (!remote || !local) return remoteRaw;
     const ids = new Set(remote.drawings.map(drawingId));
     const extra = local.drawings.filter((d) => {
         const id = drawingId(d);
         return id !== null && !ids.has(id);
     });
-    return extra.length
-        ? JSON.stringify({ ...remote, drawings: [...remote.drawings, ...extra] })
-        : remoteRaw;
+    if (!extra.length) return remoteRaw;
+
+    let basis = remote.priceBasis ?? null;
+    let base = remote.drawings;
+    let mine = extra;
+    if ((local.priceBasis ?? null) !== basis) {
+        // API chỉ tính lại từ một mốc tới mốc hiện hành.
+        const toCurrent = async (drawings: unknown[], since: string | null) => {
+            const result = await fetchAdjustments(remote.symbol, since);
+            const read = readDrawings(drawings).drawings;
+            return {
+                basis: result.basis,
+                drawings: rebaseDrawings(read, toSegments(result.items)),
+            };
+        };
+        const device = await toCurrent(extra, local.priceBasis ?? null);
+        mine = device.drawings;
+        if (device.basis !== basis) {
+            // Bản máy chủ cũng cũ hơn mốc hiện hành: đưa cả hai về đó.
+            const server = await toCurrent(base, basis);
+            if (server.basis !== device.basis) throw new Error('Price basis changed while merging');
+            base = server.drawings;
+            basis = device.basis;
+        }
+    }
+    return JSON.stringify({ ...remote, priceBasis: basis, drawings: [...base, ...mine] });
 }
 
 function planDocs(local: LocalView, plan: PullPlan, snap: SyncSnapshot, first: boolean) {
@@ -170,9 +205,10 @@ function planDocs(local: LocalView, plan: PullPlan, snap: SyncSnapshot, first: b
         const entry = own(before, id);
         const version = server.get(id);
         const drawings = ref.kind === 'drawings';
+        // Quá cỡ thì giữ cờ và không đẩy, tới khi giá trị trên máy đổi (bộ điều phối xoá cờ).
         const pushNew = () => {
-            after[id] = { v: 0, dirty: true };
-            plan.pushDocs.push(ref);
+            after[id] = { v: 0, dirty: true, ...(entry?.error && { error: entry.error }) };
+            if (!entry?.error) plan.pushDocs.push(ref);
         };
 
         if (version === undefined) {
@@ -196,7 +232,7 @@ function planDocs(local: LocalView, plan: PullPlan, snap: SyncSnapshot, first: b
                 plan.conflictDocs.push(ref);
             } else plan.fetchDocs.push(ref);
         } else {
-            after[id] = entry;
+            after[id] = { ...entry };
             if (entry.v === version && !entry.refetch) {
                 if (entry.dirty && !entry.error) plan.pushDocs.push(ref);
             } else (entry.dirty ? plan.conflictDocs : plan.fetchDocs).push(ref);
@@ -216,10 +252,12 @@ function planLists(local: LocalView, plan: PullPlan, snap: SyncSnapshot, first: 
     const theirs = new Map(snap.watchlists.map((l) => [l.id, l]));
     const before = plan.meta.lists;
     const takeAll = first && accountHasLists(snap.watchlists);
-    if (takeAll) {
-        const [key, value] =
-            raw !== null ? [WATCHLISTS_STORAGE_KEY, raw] : [LEGACY_WATCHLIST_KEY, legacy];
+    const backUp = (key: string, value: string | null) => {
         if (value !== null) (plan.backup ??= {})[key] = value;
+    };
+    if (takeAll) {
+        backUp(WATCHLISTS_STORAGE_KEY, raw);
+        backUp(LEGACY_WATCHLIST_KEY, legacy);
     }
 
     const kept: ServerList[] = [];
@@ -248,7 +286,7 @@ function planLists(local: LocalView, plan: PullPlan, snap: SyncSnapshot, first: 
             } else if (s) take(s);
         } else if (s) {
             if (entry && entry.v === s.version) {
-                after[id] = entry;
+                after[id] = { ...entry };
                 if (entry.dirty && entry.deleted && !l) plan.deleteLists.push(id);
                 else if (!l) take(s);
                 else {
@@ -268,9 +306,16 @@ function planLists(local: LocalView, plan: PullPlan, snap: SyncSnapshot, first: 
         }
     }
 
-    // shortcut: quá MAX_LISTS thì `composeWatchlists` cắt phần cuối; khi người dùng thật chạm trần
-    // từ hai máy cùng lúc thì cần báo cho họ.
-    const next = composeWatchlists(state, kept);
+    // Quá trần thì chỉ cắt danh mục chỉ có trên máy chủ (chúng vẫn nằm ở đó): máy không bao giờ có
+    // quá MAX_LISTS danh mục của chính nó.
+    const rank = (l: ServerList) => (l.id === DEFAULT_LIST_ID ? 0 : mine.has(l.id) ? 1 : 2);
+    const fits = [...kept]
+        .sort((a, b) => rank(a) - rank(b) || a.position - b.position)
+        .slice(0, MAX_LISTS);
+    const next = composeWatchlists(state, fits);
+    // Danh mục bị cắt không được có mục trong `meta`, kẻo `diffLists` coi là đã xoá.
+    const shown = new Set(next.lists.map((l) => l.id));
+    for (const l of kept) if (!shown.has(l.id)) delete after[l.id];
     next.lists.forEach((list, i) => {
         const digest = listDigest(list, i);
         if (push.has(list.id)) {
@@ -285,6 +330,8 @@ function planLists(local: LocalView, plan: PullPlan, snap: SyncSnapshot, first: 
     // Khoá cũ thì luôn ghi sang khoá mới, để lượt đẩy đọc được.
     if (source === 'legacy' || JSON.stringify(next) !== JSON.stringify(state))
         plan.watchlists = next;
+    // Khoá mới hỏng sắp bị ghi đè: giữ lại chuỗi gốc.
+    if (plan.watchlists && source !== 'stored') backUp(WATCHLISTS_STORAGE_KEY, raw);
 }
 
 export function planPull(
