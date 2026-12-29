@@ -1,0 +1,37 @@
+---
+/** Một dòng của danh sách thư viện. Mọi chữ của người dùng đi qua `{…}`, không `set:html`. */
+import { localePath, useTranslations } from '@core/i18n';
+import { formatCount } from '@core/i18n/format';
+import { categoryName } from './names';
+import type { IndicatorCard } from '../../library/types';
+
+interface Props {
+    card: IndicatorCard;
+}
+const { card } = Astro.props;
+const locale = Astro.locals.locale;
+const t = useTranslations(locale);
+const base = card.derivedFrom;
+---
+
+<li class="lib-item">
+    <h2 class="lib-name">
+        <a href={localePath(locale, `/indicator/${card.slug}`)}>{card.name}</a>
+    </h2>
+    {card.summary && <p class="lib-text">{card.summary}</p>}
+    <p class="lib-meta">
+        <span>
+            {card.author.displayName} (@{card.author.handle})
+        </span>
+        <span>{categoryName(t, card.category)}</span>
+        {card.visibility === 'OPEN' && <span>{t('library.open')}</span>}
+        <span>{t('library.users', card.useCount, formatCount(locale, card.useCount))}</span>
+    </p>
+    {base && (
+        <p class="lib-meta">
+            {base.state === 'REMOVED'
+                ? t('library.basedOnRemoved')
+                : t('library.basedOn', base.name, base.author.displayName)}
+        </p>
+    )}
+</li>

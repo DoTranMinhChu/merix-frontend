@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import assert from 'node:assert/strict';
+import { library } from './smoke-library.mjs';
 
 const STUB_PORT = 18080;
 const APP_PORT = 4329;
@@ -154,6 +155,7 @@ const stub = http.createServer((req, res) => {
         });
     if (url === '/api/v1/admin/user-locks/9')
         return send(400, { code: 'LAST_ACTIVE_ADMIN', message: 'stub' });
+    if (library(url, send)) return;
     send(503, { code: 'STUB_UNAVAILABLE', message: 'stub' });
 });
 function tokens() {
@@ -267,6 +269,29 @@ try {
         );
         assert.ok(terminalChunks[path].length > 0, `${path} lacks the terminal script`);
     }
+    // Thư viện chỉ báo: có dữ liệu, không thấy gì, đã bị gỡ, không có, backend lỗi.
+    for (const [path, status, mark] of [
+        ['/library', 200, 'href="/indicator/rsi_plus"'],
+        ['/en/library', 200, 'href="/en/indicator/rsi_plus"'],
+        ['/library?q=khongco', 200, 'Không tìm thấy chỉ báo nào.'],
+        ['/library?q=loi', 503, 'role="alert"'],
+        ['/indicator/rsi_plus', 200, 'href="/chart/VNINDEX#add=11"'],
+        ['/en/indicator/rsi_plus', 200, 'href="/en/chart/VNINDEX#fork=11"'],
+        ['/indicator/da_an', 200, 'Tác giả đã gỡ khỏi thư viện'],
+        ['/indicator/da_go', 410, 'Chỉ báo này đã bị gỡ khỏi MERIX.'],
+        ['/indicator/khong_co_that', 404, 'Không tìm thấy chỉ báo này.'],
+        ['/indicator/loi_may_chu', 503, 'role="alert"'],
+    ]) {
+        const r = await get(path);
+        console.log(`${path} -> ${r.status}`);
+        assert.equal(r.status, status, `${path} status`);
+        assert.ok(r.html.includes(mark), `${path} lacks ${mark}`);
+        assert.ok(/<h1[\s>]/.test(r.html), `${path} lacks <h1>`);
+        assert.ok(r.html.includes('data-nav="library"'), `${path} lacks the library tab`);
+        assert.equal(r.html.match(/<script(?![^>]*\bsrc=)[^>]*>/g), null, `${path} inline script`);
+    }
+    assert.ok(en['/asset/VCB'].html.includes('href="/library"'), 'top bar lacks /library');
+
     // Liên kết phải nằm trong khung báo mã lạ: thẻ "Biểu đồ" trên thanh trên cũng trỏ VNINDEX.
     // Trang 404 không tải gói terminal.
     for (const [path, href, page] of [

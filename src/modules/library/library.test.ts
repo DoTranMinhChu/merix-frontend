@@ -1,0 +1,303 @@
+/** Render thật hai trang thư viện với backend giả. */
+import { experimental_AstroContainer as AstroContainer } from 'astro/container';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
+
+import Library from '../../pages/library.astro';
+import Indicator from '../../pages/indicator/[slug].astro';
+import LineageTrail from './LineageTrail.astro';
+import type { IndicatorCard, IndicatorDetail, VersionRef } from '../../library/types';
+
+const DIACRITIC = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
+const EVIL = '<img src=x onerror=alert(1)>';
+
+const author = { handle: 'anh', displayName: 'Anh' };
+const ref = (slug: string, over: Partial<VersionRef> = {}): VersionRef => ({
+    versionId: 3,
+    slug,
+    name: `Name of ${slug}`,
+    version: '1.0.0',
+    author,
+    state: 'LISTED',
+    ...over,
+});
+const card = (over: Partial<IndicatorCard> = {}): IndicatorCard => ({
+    indicatorId: 1,
+    slug: 'rsi_plus',
+    name: 'RSI plus',
+    summary: 'Short text',
+    category: 'MOMENTUM',
+    visibility: 'OPEN',
+    author,
+    latestVersionId: 11,
+    latestVersion: '1.1.0',
+    publishedAt: '2026-12-20T00:00:00Z',
+    useCount: 1,
+    derivedFrom: null,
+    ...over,
+});
+const detail = (over: Partial<IndicatorDetail> = {}): IndicatorDetail => ({
+    card: card(),
+    description: 'Line one\nLine two',
+    state: 'LISTED',
+    selected: {
+        versionId: 11,
+        version: '1.1.0',
+        notes: 'notes',
+        publishedAt: '2026-12-20T00:00:00Z',
+        source: 'indicator("x")\nplot(close)',
+        inputs: [{ name: 'len', type: { kind: 'int' }, defaultValue: 14, title: 'Length', min: 1 }],
+        imports: [],
+    },
+    versions: [
+        { versionId: 11, version: '1.1.0', notes: 'newer', publishedAt: '2026-12-20T00:00:00Z' },
+        { versionId: 10, version: '1.0.0', notes: '', publishedAt: '2026-12-10T00:00:00Z' },
+    ],
+    lineage: [],
+    importedBy: [],
+    importedByCount: 0,
+    forks: [],
+    forkCount: 0,
+    ...over,
+});
+
+let calls: string[] = [];
+let reply: () => Response;
+function stub(body: unknown, status = 200) {
+    calls = [];
+    reply = () => Response.json(body, { status });
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => {
+            calls.push(url.replace('http://backend.test', ''));
+            return reply();
+        }),
+    );
+}
+afterEach(() => vi.unstubAllGlobals());
+
+async function page(
+    Page: Parameters<AstroContainer['renderToString']>[0],
+    path: string,
+    locale: 'vi' | 'en' = 'vi',
+) {
+    const container = await AstroContainer.create();
+    const request = new Request(`http://localhost${path}`);
+    Reflect.set(request, Symbol.for('astro.clientAddress'), '203.0.113.7');
+    const res = await container.renderToResponse(Page, {
+        request,
+        params: { slug: new URL(request.url).pathname.split('/')[2] },
+        locals: { locale, user: null, profile: null },
+    });
+    const html = await res.text();
+    const main = /<main[\s\S]*<\/main>/.exec(html)?.[0] ?? '';
+    const shown = main
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    return { status: res.status, html, main, shown };
+}
+
+const NOINDEX = '<meta name="robots" content="noindex,nofollow">';
+
+describe('/library', () => {
+    it('lists cards with author, sharing level, users and base', async () => {
+        stub({
+            items: [card({ derivedFrom: ref('rsi') }), card({ slug: 'other', useCount: 1200 })],
+            nextCursor: '5:2',
+        });
+        const { status, html, shown } = await page(Library, '/library');
+        expect(status).toBe(200);
+        expect(calls).toEqual(['/api/v1/indicators?sort=popular']);
+        expect(html).toContain('<h1');
+        expect(html).toContain('href="/indicator/rsi_plus"');
+        for (const text of [
+            'RSI plus',
+            'Short text',
+            '@anh',
+            'Mã nguồn mở',
+            '1.200 người dùng',
+            'Dựa trên Name of rsi của Anh',
+        ])
+            expect(shown).toContain(text);
+        expect(html).toContain('href="/library?sort=popular&#38;after=5%3A2"');
+        expect(html).not.toContain(NOINDEX);
+        expect(html).toMatch(/href="\/library"[^>]*aria-current="page"/);
+    });
+
+    it('sends the filters and marks searches noindex', async () => {
+        stub({ items: [], nextCursor: null });
+        const { html, shown } = await page(
+            Library,
+            '/en/library?q=%20du%20&category=TREND&sort=new&after=1%3A2',
+            'en',
+        );
+        expect(calls).toEqual(['/api/v1/indicators?q=du&category=TREND&sort=new&after=1%3A2']);
+        expect(html).toContain(NOINDEX);
+        expect(html).toContain('value="du"');
+        expect(shown).toContain('No indicators found');
+        expect(DIACRITIC.test(shown)).toBe(false);
+    });
+
+    it('drops unknown category and sort values', async () => {
+        stub({ items: [], nextCursor: null });
+        await page(Library, '/library?category=x&sort=y&q=');
+        expect(calls).toEqual(['/api/v1/indicators?sort=popular']);
+    });
+
+    it('one character asks for two and does not call the backend', async () => {
+        stub({});
+        const { status, shown } = await page(Library, '/library?q=a');
+        expect(status).toBe(200);
+        expect(calls).toEqual([]);
+        expect(shown).toContain('ít nhất 2 ký tự');
+    });
+
+    it('a backend error is a 503 with a message, not an empty list', async () => {
+        stub({ code: 'X' }, 500);
+        const { status, shown } = await page(Library, '/library');
+        expect(status).toBe(503);
+        expect(shown).toContain('500');
+        expect(shown).not.toContain('Không tìm thấy');
+    });
+
+    it('page escapes names and descriptions', async () => {
+        stub({
+            items: [card({ name: EVIL, summary: EVIL, author: { ...author, displayName: EVIL } })],
+            nextCursor: null,
+        });
+        const list = await page(Library, '/library');
+        stub(detail({ card: card({ name: EVIL }), description: EVIL }));
+        const one = await page(Indicator, '/indicator/rsi_plus');
+        for (const { main } of [list, one]) {
+            expect(main).toContain('&lt;img src=x onerror=alert(1)&gt;');
+            expect(main).not.toContain('<img src=x');
+        }
+        // Trong `<head>` tên nằm trong thuộc tính: `<` vô hại ở đó, dấu nháy thì không.
+        stub(detail({ card: card({ name: `"${EVIL}`, summary: `"${EVIL}` }) }));
+        const head = await page(Indicator, '/indicator/rsi_plus');
+        expect(head.html).not.toContain(`""<img`);
+        expect(head.html).not.toContain(`content=""<`);
+        expect(head.html).toMatch(/content="&#34;<img[^"]*"/);
+    });
+});
+
+describe('/indicator/[slug]', () => {
+    it('shows description, parameters, source, versions and the chart links', async () => {
+        stub(detail());
+        const { status, html, shown } = await page(Indicator, '/indicator/rsi_plus?version=1.1.0');
+        expect(status).toBe(200);
+        expect(calls).toEqual(['/api/v1/indicators/rsi_plus?version=1.1.0']);
+        expect(html).toContain('Line one\nLine two');
+        expect(html).toContain('href="/chart/VNINDEX#add=11"');
+        expect(html).toContain('href="/chart/VNINDEX#fork=11"');
+        expect(html).toContain('href="/indicator/rsi_plus?version=1.0.0"');
+        expect(html).toMatch(/<pre[^>]*>indicator\(&quot;x&quot;\)\nplot\(close\)<\/pre>/);
+        for (const text of ['Length', 'int', '14', 'newer']) expect(shown).toContain(text);
+    });
+
+    it('is English on /en and keeps the prefix on its links', async () => {
+        stub(detail());
+        const { html, shown } = await page(Indicator, '/en/indicator/rsi_plus', 'en');
+        expect(html).toContain('href="/en/chart/VNINDEX#add=11"');
+        expect(DIACRITIC.test(shown)).toBe(false);
+        expect(html).not.toContain('undefined');
+    });
+
+    it('never prints the source of a version that is not open', async () => {
+        stub(detail({ card: card({ visibility: 'PROTECTED' }) }));
+        const { html, shown } = await page(Indicator, '/indicator/rsi_plus');
+        expect(html).not.toContain('plot(close)');
+        expect(html).not.toContain('#fork=');
+        expect(shown).not.toContain('Mã nguồn mở');
+    });
+
+    it('an unlisted indicator says so and is noindex', async () => {
+        stub(detail({ state: 'UNLISTED' }));
+        const { status, html, shown } = await page(Indicator, '/indicator/rsi_plus');
+        expect(status).toBe(200);
+        expect(shown).toContain('Tác giả đã gỡ khỏi thư viện');
+        expect(html).toContain(NOINDEX);
+    });
+
+    it('a removed indicator is a 410', async () => {
+        stub({ code: 'INDICATOR_REMOVED' }, 404);
+        const { status, shown } = await page(Indicator, '/indicator/rsi_plus');
+        expect(status).toBe(410);
+        expect(shown).toContain('Chỉ báo này đã bị gỡ khỏi MERIX.');
+    });
+
+    it('a missing indicator is a 404', async () => {
+        stub({ code: 'INDICATOR_NOT_FOUND' }, 404);
+        expect((await page(Indicator, '/indicator/khong_co_that')).status).toBe(404);
+    });
+
+    it.each(['/indicator/RSI', '/indicator/rsi_plus?version=1.2', '/indicator/a%2Fb'])(
+        '%s is a 404 without a backend call',
+        async (path) => {
+            stub(detail());
+            expect((await page(Indicator, path)).status).toBe(404);
+            expect(calls).toEqual([]);
+        },
+    );
+
+    it('a backend error is a 503', async () => {
+        stub({ code: 'X' }, 500);
+        const { status, shown } = await page(Indicator, '/indicator/rsi_plus');
+        expect(status).toBe(503);
+        expect(shown).toContain('500');
+    });
+});
+
+describe('lineage', () => {
+    const render = async (data: IndicatorDetail) => {
+        const container = await AstroContainer.create();
+        const html = await container.renderToString(LineageTrail, {
+            props: { detail: data },
+            locals: { locale: 'vi', user: null, profile: null },
+        });
+        return {
+            html,
+            shown: html
+                .replace(/<[^>]*>/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim(),
+        };
+    };
+
+    it('lineage shows base, imports, importers and forks', async () => {
+        const data = detail({
+            lineage: [ref('base')],
+            importedBy: [ref('user_of_it')],
+            importedByCount: 25,
+            forks: [ref('forked')],
+            forkCount: 1,
+        });
+        data.selected.imports = [{ ...ref('dep'), alias: 'd', relation: 'EXTEND' }];
+        const { html, shown } = await render(data);
+        for (const slug of ['base', 'dep', 'user_of_it', 'forked'])
+            expect(html).toContain(`href="/indicator/${slug}?version=1.0.0"`);
+        for (const text of [
+            'Dựa trên',
+            'Đang gọi',
+            'extend d',
+            'Đang được gọi bởi (25)',
+            'Các bản sửa (1)',
+        ])
+            expect(shown).toContain(text);
+    });
+
+    it('always shows all four parts', async () => {
+        const { shown } = await render(detail());
+        expect(shown.match(/Không có/g)).toHaveLength(4);
+    });
+
+    it('a removed ancestor shows as removed without its name', async () => {
+        const gone = ref('secret_slug', { state: 'REMOVED', name: 'Secret name' });
+        const { html, shown } = await render(detail({ lineage: [gone] }));
+        expect(shown).toContain('Chỉ báo đã bị gỡ');
+        expect(html).not.toContain('secret_slug');
+        expect(shown).not.toContain('Secret name');
+    });
+});

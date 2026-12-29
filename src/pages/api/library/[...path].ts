@@ -1,0 +1,117 @@
+/**
+ * Proxy `/api/library/*` → thư viện chỉ báo của backend.
+ *
+ * Chỉ đúng các cặp phương thức và đường dẫn dưới đây: không bao giờ chuyển tiếp đường dẫn tuỳ ý
+ * (kể cả `/api/v1/admin/*`). Mọi phản hồi `no-store`: bundle mang `latest` và trạng thái gỡ.
+ */
+import type { APIRoute } from 'astro';
+import { request as callBackend, SSR_BUDGET_MS } from '@core/api/client';
+import { readTextLimited } from '@core/api/body';
+import { isSameOrigin, readSession } from '@core/api/session';
+
+const MAX_BODY_BYTES = 200_000;
+/** Đăng phải dài hơn hạn 5 giây của `main-service`. */
+const PUBLISH_TIMEOUT_MS = 6000;
+const ID = '[1-9]\\d{0,14}';
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT';
+
+interface Route {
+    pattern: RegExp;
+    method: Method;
+    path: (id: string) => string;
+    /** Không cần phiên và không gửi token. */
+    open?: true;
+    /** Tham số truy vấn được chuyển tiếp. */
+    query?: string[];
+    timeoutMs?: number;
+}
+
+const route = (pattern: string, method: Method, path: Route['path'], more?: Partial<Route>) => ({
+    ...more,
+    pattern: new RegExp(`^${pattern}$`),
+    method,
+    path,
+});
+
+const ROUTES: Route[] = [
+    route('indicators', 'GET', () => 'indicators', {
+        open: true,
+        query: ['q', 'category', 'sort', 'after', 'limit'],
+    }),
+    route('bundle', 'GET', () => 'indicator-bundles', { open: true, query: ['id', 'refs'] }),
+    route('mine', 'GET', () => 'me/indicators'),
+    route('mine', 'POST', () => 'me/indicators', { timeoutMs: PUBLISH_TIMEOUT_MS }),
+    route(`mine/(${ID})/versions`, 'POST', (id) => `me/indicators/${id}/versions`, {
+        timeoutMs: PUBLISH_TIMEOUT_MS,
+    }),
+    route(`mine/(${ID})`, 'PATCH', (id) => `me/indicators/${id}`),
+    route(`uses/(${ID})`, 'PUT', (id) => `me/indicator-uses/${id}`),
+];
+
+const NO_STORE = { 'Cache-Control': 'no-store' };
+const fail = (status: number, code: string) =>
+    Response.json({ code }, { status, headers: NO_STORE });
+
+export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) => {
+    // So trên đường dẫn thô: mọi đoạn hợp lệ chỉ gồm chữ thường và số, không cần giải mã.
+    const path = url.pathname.replace(/^\/api\/library\//, '');
+    const matches = ROUTES.filter((r) => r.pattern.test(path));
+    if (!matches.length) return fail(404, 'NOT_FOUND');
+    const target = matches.find((r) => r.method === request.method);
+    if (!target) return fail(405, 'METHOD_NOT_ALLOWED');
+
+    const write = target.method !== 'GET';
+    const hasBody = write && target.method !== 'PUT';
+    if (write && !isSameOrigin(request, url)) return fail(403, 'FORBIDDEN');
+    const type = request.headers.get('content-type')?.toLowerCase() ?? '';
+    if (hasBody && !type.startsWith('application/json')) return fail(415, 'UNSUPPORTED_MEDIA_TYPE');
+
+    let token: string | undefined;
+    if (!target.open) {
+        // Middleware đã thử làm mới phiên trước khi tới đây.
+        token = readSession(cookies).token ?? undefined;
+        if (!token) return fail(401, 'UNAUTHORIZED');
+    }
+
+    let rawBody: string | undefined;
+    if (hasBody) {
+        const text = await readTextLimited(request, MAX_BODY_BYTES);
+        if (text === null) {
+            const res = fail(413, 'SOURCE_TOO_LARGE');
+            // Phần thân còn lại không được đọc: kết nối này không dùng lại được.
+            res.headers.set('Connection', 'close');
+            return res;
+        }
+        rawBody = text;
+    }
+
+    const params = new URLSearchParams();
+    for (const name of target.query ?? []) {
+        const value = url.searchParams.get(name);
+        if (value !== null) params.set(name, value);
+    }
+    const query = params.size ? `?${params}` : '';
+    const id = target.pattern.exec(path)![1] ?? '';
+
+    const result = await callBackend<unknown>(`/api/v1/${target.path(id)}${query}`, {
+        method: target.method,
+        token,
+        rawBody,
+        clientIp: clientAddress,
+        timeoutMs: target.timeoutMs ?? SSR_BUDGET_MS.core,
+    });
+    if (result.kind === 'error') {
+        const headers: Record<string, string> = { ...NO_STORE };
+        if (result.retryAfter !== undefined) headers['Retry-After'] = String(result.retryAfter);
+        return Response.json(
+            { code: result.code, message: result.message },
+            { status: result.status >= 400 ? result.status : 503, headers },
+        );
+    }
+    if (result.data !== null) return Response.json(result.data, { headers: NO_STORE });
+    // Chỉ `uses` trả 204; ở chỗ khác `data` rỗng là thân đứt giữa chừng hay không phải JSON.
+    return target.method === 'PUT'
+        ? new Response(null, { status: 204, headers: NO_STORE })
+        : fail(502, 'BAD_GATEWAY');
+};

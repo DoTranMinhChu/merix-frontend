@@ -1,0 +1,71 @@
+---
+/**
+ * Nguồn gốc của một chỉ báo: dựa trên, đang gọi, ai đang gọi nó, các bản sửa. Cả bốn phần luôn
+ * hiện. Phiên bản đã bị gỡ chỉ hiện là đã gỡ: không tên, không liên kết.
+ */
+import { localePath, useTranslations } from '@core/i18n';
+import { formatCount } from '@core/i18n/format';
+import type { ImportRef, IndicatorDetail, VersionRef } from '../../library/types';
+
+interface Props {
+    detail: IndicatorDetail;
+}
+const { detail } = Astro.props;
+const locale = Astro.locals.locale;
+const t = useTranslations(locale);
+const count = (n: number) => formatCount(locale, n);
+const parts: { title: string; refs: (VersionRef | ImportRef)[] }[] = [
+    { title: t('indicatorPage.basedOn'), refs: detail.lineage },
+    { title: t('indicatorPage.imports'), refs: detail.selected.imports },
+    {
+        title: t('indicatorPage.importedBy', count(detail.importedByCount)),
+        refs: detail.importedBy,
+    },
+    { title: t('indicatorPage.forks', count(detail.forkCount)), refs: detail.forks },
+];
+---
+
+<section class="pn">
+    <div class="ph">
+        <h2>{t('indicatorPage.lineage')}</h2>
+    </div>
+    <div class="pb">
+        {parts.map((part) => (
+            <>
+                <h3 class="lib-sub">{part.title}</h3>
+                {part.refs.length === 0 ? (
+                    <p class="mute">{t('indicatorPage.none')}</p>
+                ) : (
+                    <ul class="lib-refs">
+                        {part.refs.map((ref) => (
+                            <li>
+                                {'alias' in ref && (
+                                    <code>
+                                        {ref.relation.toLowerCase()} {ref.alias}
+                                    </code>
+                                )}
+                                {ref.state === 'REMOVED' ? (
+                                    <span class="mute">{t('indicatorPage.removedRef')}</span>
+                                ) : (
+                                    <>
+                                        <a
+                                            href={localePath(
+                                                locale,
+                                                `/indicator/${ref.slug}?version=${ref.version}`,
+                                            )}
+                                        >
+                                            {ref.name}
+                                        </a>
+                                        <span class="mute">
+                                            {ref.version} · @{ref.author.handle}
+                                        </span>
+                                    </>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </>
+        ))}
+    </div>
+</section>

@@ -14,7 +14,7 @@ interface Props {
     /** Ngày dữ liệu giá mới nhất (`YYYY-MM-DD`); không có thì thanh trên không hiện dòng ngày. */
     dataThrough?: string | null;
     /** Tab đang mở trên thanh trên. */
-    active?: 'market' | 'watchlist' | 'chart' | 'method';
+    active?: 'market' | 'watchlist' | 'chart' | 'library' | 'method';
 }
 const { dataThrough, active } = Astro.props;
 const locale = Astro.locals.locale;
@@ -33,6 +33,7 @@ const tabs = [
     { key: 'market', href: '/', label: t('shell.market') },
     { key: 'watchlist', href: '/?view=watchlist', label: t('shell.watchlist') },
     { key: 'chart', href: localePath(locale, '/chart/VNINDEX'), label: t('shell.chart') },
+    { key: 'library', href: localePath(locale, '/library'), label: t('shell.library') },
     { key: 'method', href: '/methodology', label: t('shell.method', PUBLIC_APP_NAME) },
 ] as const;
 ---

@@ -1,0 +1,178 @@
+/* `/library` và `/indicator/[slug]`. Khung `.pn/.ph/.pb`, `.chip`, `.tools` dùng của terminal. */
+
+.lib {
+    max-width: 980px;
+}
+
+.ph h1 {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.lib .tools input {
+    flex: 1 1 200px;
+    min-width: 0;
+    height: 24px;
+    padding: 0 8px;
+    border: 1px solid var(--color-control);
+    border-radius: 4px;
+    background: var(--color-panel2);
+    color: var(--color-ink);
+    font-size: 12px;
+}
+
+/* Chữ của người dùng: một chuỗi dài không dấu cách không được đẩy trang rộng ra. */
+.lib-item,
+.lib-title,
+.lib-long,
+.lib-meta,
+.lib-refs,
+.ind-versions {
+    overflow-wrap: anywhere;
+}
+
+.lib-item {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--color-line);
+}
+
+.lib-item:last-child {
+    border-bottom: 0;
+}
+
+.lib-name {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.lib-name a,
+.lib-link,
+.lib-refs a,
+.ind-versions a {
+    color: var(--color-accent);
+}
+
+.lib-text {
+    margin-top: 2px;
+}
+
+.lib-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin-top: 4px;
+    color: var(--color-muted);
+    font-size: 12px;
+}
+
+.lib-title {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.ind {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+}
+
+.ind-head {
+    grid-column: 1 / -1;
+}
+
+.ind-col {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+
+.ind-head .stale-line {
+    margin-top: 8px;
+}
+
+.ind-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.lib-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 14px;
+    border: 1px solid var(--color-control);
+    border-radius: 6px;
+    background: var(--color-panel2);
+    color: var(--color-ink);
+    font-weight: 600;
+}
+
+.lib-btn.primary {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 25%, var(--color-panel));
+}
+
+.lib-long {
+    white-space: pre-line;
+}
+
+.ind-source {
+    max-height: 70vh;
+    margin: 0;
+    padding: 10px 12px;
+    overflow: auto;
+    font-size: 12px;
+    line-height: 1.55;
+    tab-size: 4;
+}
+
+/* Khung cuộn cắt viền focus nằm ngoài nó. */
+.ind-source:focus-visible {
+    outline-offset: -3px;
+}
+
+.ind-versions {
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.ind-versions li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--color-line);
+}
+
+.ind-versions li:last-child {
+    border-bottom: 0;
+}
+
+.ind-versions p {
+    flex-basis: 100%;
+    font-size: 12px;
+}
+
+.ind-versions a[aria-current] {
+    color: var(--color-ink);
+    font-weight: 700;
+}
+
+.lib-sub {
+    margin-top: 10px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.lib-sub:first-child {
+    margin-top: 0;
+}
+
+.lib-refs li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    padding: 2px 0;
+}

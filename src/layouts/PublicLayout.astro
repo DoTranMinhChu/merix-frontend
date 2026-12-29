@@ -16,9 +16,10 @@ interface Props {
     /** Ngày dữ liệu giá mới nhất (`YYYY-MM-DD`); không có thì thanh trên không hiện dòng ngày. */
     dataThrough?: string | null;
     /** Tab đang mở trên thanh trên. */
-    active?: 'market' | 'watchlist' | 'method';
+    active?: 'market' | 'watchlist' | 'library' | 'method';
+    noindex?: boolean;
 }
-const { title, description, dataThrough, active } = Astro.props;
+const { title, description, dataThrough, active, noindex } = Astro.props;
 const locale = Astro.locals.locale;
 const t = useTranslations(locale);
 ---
@@ -31,7 +32,7 @@ const t = useTranslations(locale);
         <Meta
             title={title}
             description={description}
-            noindex={(Astro.response.status ?? 200) >= 400 || !!Astro.url.search}
+            noindex={noindex || (Astro.response.status ?? 200) >= 400 || !!Astro.url.search}
         />
     </head>
     <body>
