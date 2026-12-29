@@ -5,6 +5,7 @@
 import { LEGACY_WATCHLIST_KEY } from '../terminal/workspace/watchlists';
 import { LOCAL_BACKUP_KEY, SYNC_META_KEY } from './announce';
 import { withBackup } from './backup';
+import { keptKeyOf } from './keptAge';
 import {
     browserKeys,
     digest,
@@ -25,12 +26,6 @@ import {
     type DocKind,
     type DocRef,
 } from './units';
-
-const PREFIX = 'merix.sync.kept.';
-/** Chủ của nó không quay lại trong chừng này thì phần đang cất bị xoá. */
-export const KEPT_MAX_AGE_MS = 90 * 24 * 3600 * 1000;
-
-export const keptKeyOf = (userId: number): string => PREFIX + userId;
 
 interface Kept {
     version: 1;
@@ -71,18 +66,6 @@ function openKept(storage: Storage, userId: number): Kept {
             older,
         }
     );
-}
-
-/** Xoá phần đang cất đã quá hạn, trừ của người đang mở trang. */
-export function dropExpiredKept(storage: Storage, now: number, userId?: number): void {
-    const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? '');
-    for (const key of keys) {
-        if (!key.startsWith(PREFIX) || (userId !== undefined && key === keptKeyOf(userId)))
-            continue;
-        const kept = parseJson(storage.getItem(key));
-        const savedAt = isRecord(kept) ? Date.parse(String(kept.savedAt)) : NaN;
-        if (now - savedAt > KEPT_MAX_AGE_MS) storage.removeItem(key);
-    }
 }
 
 export function refOf(id: string): DocRef | null {
@@ -164,11 +147,13 @@ export function moveOut(storage: Storage, meta: SyncMeta, now: number): string[]
         const value = get(key);
         const rest = structuredClone(left);
         const older = own(kept.values, key);
-        moveMark(rest, kept.meta, key);
+        // Trình duyệt sập giữa lúc trả lại: đúng giá trị này đang được cất rồi, và dấu ở đó mới đủ.
+        const same = older !== undefined && digest(older) === digest(value);
+        moveMark(rest, same ? emptyMeta(userId) : kept.meta, key);
         delete kept.values[key];
         if (value !== null) kept.values[key] = value;
         // Lần trước chưa trả lại hết: bản cũ hơn vẫn là việc của người này.
-        if (older !== undefined && digest(older) !== digest(value)) kept.older.push([key, older]);
+        if (older !== undefined && !same) kept.older.push([key, older]);
         kept.savedAt = new Date(now).toISOString();
         const moved = [keptKeyOf(userId), JSON.stringify(kept)] as [string, string];
         if (writeAll(storage, [moved, [key, null]])) left = rest;
@@ -254,16 +239,17 @@ export function bringBack(
             : theirs.flatMap((k): [string, string][] =>
                   browser.includes(k) && digest(get(k)) !== digest(value) ? [[k, get(k)!]] : [],
               );
+        // Thứ tự để trình duyệt sập ở giữa cũng không mất gì: bản sao trước khi đè, giá trị trước dấu
+        // riêng của nó (máy đã mang dấu của người này rồi), bản đang cất sau cùng.
         const changes: [string, string | null][] = [];
+        const backup = withBackup(get(LOCAL_BACKUP_KEY), copies, now, newer ? userId : undefined);
+        if (copies.length) changes.push([LOCAL_BACKUP_KEY, backup]);
         if (!newer) {
             const gone = theirs.slice(1).filter((k) => browser.includes(k));
             for (const k of gone) delete next.unsaved![k];
-            // Dấu trước giá trị, và bản đang cất sau cùng.
-            changes.push([SYNC_META_KEY, JSON.stringify(next)], [key, value]);
-            changes.push(...gone.map((k): [string, null] => [k, null]));
+            changes.push([key, value], ...gone.map((k): [string, null] => [k, null]));
+            changes.push([SYNC_META_KEY, JSON.stringify(next)]);
         }
-        const backup = withBackup(get(LOCAL_BACKUP_KEY), copies, now, newer ? userId : undefined);
-        if (copies.length) changes.push([LOCAL_BACKUP_KEY, backup]);
         changes.push(remaining(rest));
         if ((copies.length && backup === null) || !writeAll(storage, changes)) {
             stuck.push(key);

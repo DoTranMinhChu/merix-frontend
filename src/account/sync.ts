@@ -24,16 +24,8 @@ import { LOCAL_WRITE_EVENT, quietly, SYNC_EVENT, SYNC_META_KEY } from './announc
 import { dropForeignBackups, keepLocal } from './backup';
 import * as client from './client';
 import type { Result } from './client';
-import {
-    bringBack,
-    dropExpiredKept,
-    forgetMissing,
-    keptKeyOf,
-    moveOut,
-    readKept,
-    refOf,
-    unsentKeys,
-} from './kept';
+import { bringBack, forgetMissing, moveOut, readKept, refOf, unsentKeys } from './kept';
+import { dropExpiredKept, keptKeyOf } from './keptAge';
 import {
     browserKeys,
     digest,
@@ -311,6 +303,10 @@ function createEngine(userId: number, deps: SyncDeps) {
     let owner: number | undefined;
     /** Dữ liệu của tài khoản khác có trên máy lúc trang mở: có thể có việc họ chưa gửi. */
     let foreign = new Map<string, string>();
+    /** Tài khoản đầy: tài liệu duy nhất được thử lại ở lần mở trang này; undefined khi chưa chọn. */
+    let probe: string | null | undefined;
+    /** Các tài liệu đã bị từ chối vì tài khoản đầy: người dùng biết rồi. */
+    const noRoom = new Set<string>();
     let needPull = false;
     /** `Retry-After` (giây) của lượt tải dở, nếu máy chủ có nói. */
     let pullAfter: number | undefined;
@@ -546,8 +542,13 @@ function createEngine(userId: number, deps: SyncDeps) {
         if (meta && meta.userId !== userId) {
             const had = valuesIn(storage);
             scan(storage, meta, NOT_LATE);
+            const moving = [...unsentKeys(storage, meta)].filter((key) => had.has(key));
             const stuck = moveOut(storage, meta, now());
             tell(had, true);
+            // Có thể một khách đã làm việc trên đó sau khi phiên của người kia hết: không phân biệt được
+            // ai viết, nên cất cho người kia và nói rằng các khoá này không còn ở đây.
+            const moved = moving.filter((key) => !stuck.includes(key));
+            if (moved.length) emit({ type: 'dropped', keys: moved });
             if (stuck.length) return refuse();
             meta = null;
         } else if (!meta && storage.getItem(SYNC_META_KEY) !== null && !disown()) {
@@ -845,7 +846,7 @@ function createEngine(userId: number, deps: SyncDeps) {
         const ids = (map: Record<string, { dirty?: true; refetch?: true; error?: string }>) =>
             Object.keys(map).filter((id) => {
                 const { dirty, refetch, error } = map[id]!;
-                return dirty && !refetch && !error;
+                return dirty && !refetch && (!error || (error === 'full' && id === probe));
             });
         return [
             ...ids(meta.docs).map((id) => ({ id, list: false })),
@@ -945,6 +946,11 @@ function createEngine(userId: number, deps: SyncDeps) {
                 }
             }
             delete (entry as { sent?: string[] }).sent;
+            // Tài khoản vừa có chỗ: gửi nốt các bản còn lại.
+            if (!job.list && (job.remove || noRoom.has(job.id))) {
+                for (const e of Object.values(meta.docs)) if (e.error === 'full') delete e.error;
+                noRoom.clear();
+            }
             saveMeta(storage, meta);
             return 'done';
         }
@@ -952,11 +958,22 @@ function createEngine(userId: number, deps: SyncDeps) {
         if (r.status === 401) return (refused(r), 'stop');
         if (isTransient(r)) return (retryLater((r as Failure).retryAfter), 'stop');
 
-        // 413 `STORAGE_FULL` là cả tài khoản đầy, không phải tài liệu này quá cỡ.
-        const tooLarge =
-            !job.list &&
-            r.code !== 'STORAGE_FULL' &&
-            (r.status === 413 || r.code === 'DOCUMENT_TOO_LARGE');
+        // Cả tài khoản đầy, không phải tài liệu này quá cỡ: gửi tiếp tài liệu nào cũng vậy.
+        if (!job.list && r.code === 'STORAGE_FULL') {
+            const known = noRoom.has(job.id);
+            probe = null;
+            noRoom.add(job.id);
+            for (const { id, list } of pending(meta)) {
+                // Lệnh xoá vẫn đi; bản vừa đổi trong lúc gửi thì được thử một lần nữa.
+                if (list || !meta.docs[id]!.digest || (id === job.id && !unchanged)) continue;
+                meta.docs[id]!.error = 'full';
+                noRoom.add(id);
+            }
+            saveMeta(storage, meta);
+            if (!known) emit({ type: 'rejected', key: job.key, code: r.code });
+            return 'done';
+        }
+        const tooLarge = !job.list && (r.status === 413 || r.code === 'DOCUMENT_TOO_LARGE');
         if (!unchanged) return 'done';
         entry.error = tooLarge ? 'tooLarge' : 'rejected';
         saveMeta(storage, meta);
@@ -971,9 +988,21 @@ function createEngine(userId: number, deps: SyncDeps) {
     async function pushAll(): Promise<Outcome> {
         let outcome: Outcome = 'done';
         const start = mine();
+        if (start && probe === undefined) {
+            for (const [id, e] of Object.entries(start.docs))
+                if (e.error === 'full') noRoom.add(id);
+            // Bản nhỏ nhất dễ vừa nhất.
+            const size = (id: string) => {
+                const ref = refOf(id);
+                return (ref && storage.getItem(storageKeyOf(ref))?.length) ?? Infinity;
+            };
+            probe = [...noRoom].sort((a, b) => size(a) - size(b))[0] ?? null;
+        }
         for (const { id, list } of start ? pending(start) : []) {
             const meta = halted ? null : mine();
             if (!meta) return (halt(), 'stop');
+            // Tài khoản vừa đầy ở một lần gửi trước trong lượt này.
+            if (!list && own(meta.docs, id)?.error === 'full' && id !== probe) continue;
             const job = prepare(meta, id, list);
             if (!job) {
                 outcome = 'stale';

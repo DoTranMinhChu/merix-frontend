@@ -4,7 +4,7 @@ import type { NamedWatchlist } from '../terminal/workspace/watchlists';
 import { LOCAL_BACKUP_KEY, LOCAL_WRITE_EVENT, SYNC_EVENT, SYNC_META_KEY } from './announce';
 import { backupEntries, type BackupEntry } from './backup';
 import type { ListInput, Result } from './client';
-import { KEPT_MAX_AGE_MS, keptKeyOf } from './kept';
+import { dropExpiredKept, KEPT_MAX_AGE_MS, keptKeyOf } from './keptAge';
 import { digest, emptyMeta, readMeta, type SyncMeta } from './meta';
 import { listDigest } from './plan';
 import * as sync from './sync';
@@ -896,6 +896,62 @@ describe('push', () => {
         edit(WS, { a: 2 });
         await tick(1500);
         expect(server.docs.get('workspace/default')?.body).toEqual({ a: 2 });
+    });
+
+    it('a full account is asked once, then one document per start until there is room', async () => {
+        await start();
+        await tick();
+        let isFull = true;
+        const full = (c: string) =>
+            isFull && c.startsWith('put') && !c.startsWith('put list')
+                ? fail(413, 'STORAGE_FULL')
+                : null;
+        server.before = full;
+        edit(FPT, drawings([line('d1')]));
+        edit(WS, { pad: 'x'.repeat(500) });
+        edit('merix.shortcuts', { a: 1 });
+        edit(LISTS, lists(list('default', ['FPT'])));
+        await tick(120_000);
+        const docPuts = () =>
+            server.writes().filter((c) => c.startsWith('put') && !c.startsWith('put list'));
+        expect(docPuts()).toHaveLength(1);
+        expect(only('rejected')).toEqual([{ type: 'rejected', key: FPT, code: 'STORAGE_FULL' }]);
+        // Trần chỉ tính tài liệu, danh mục vẫn đi lên.
+        expect(server.lists.get('default')?.symbols).toEqual(['FPT']);
+        expect(sync.status()).toMatchObject({ state: 'pending', dirty: 3 });
+
+        // Trang mới, tài khoản vẫn đầy: đúng một lần thử, bản nhỏ nhất, và không báo lại.
+        await reopen(ME, server);
+        await tick(120_000);
+        expect(docPuts().slice(1)).toEqual(['put shortcuts/default@0']);
+        expect(only('rejected')).toEqual([]);
+
+        // Có chỗ rồi thì lần thử đó thông, và mọi bản còn lại đi theo.
+        isFull = false;
+        await reopen(ME, server);
+        expect([...server.docs.keys()].sort()).toEqual([
+            'drawings/FPT',
+            'shortcuts/default',
+            'workspace/default',
+        ]);
+        expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
+    });
+
+    it('deleting a document lets the others try again at once', async () => {
+        server.set('shortcuts', { a: 1 });
+        await start();
+        await tick();
+        server.before = (c) =>
+            c.startsWith('put') && server.docs.has('shortcuts/default')
+                ? fail(413, 'STORAGE_FULL')
+                : null;
+        edit(WS, { a: 1 });
+        await tick(5000);
+        expect(server.docs.has('workspace/default')).toBe(false);
+        edit('merix.shortcuts', null);
+        await tick(10_000);
+        expect(server.docs.get('workspace/default')?.body).toEqual({ a: 1 });
+        expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
     });
 
     it('any other 4xx marks the unit rejected until its value changes', async () => {
@@ -1927,6 +1983,70 @@ describe('sign-out', () => {
         ]);
     });
 
+    it('kept keys expire without the engine, damaged ones too', () => {
+        const [cut, undated] = [keptKeyOf(1), keptKeyOf(2)];
+        storage.setItem(cut, '{"version":1,');
+        storage.setItem(undated, '{"savedAt":"?","values":{"merix.workspace":"{}"}}');
+        // Chủ của bản cắt cụt đang mở trang thì để engine xử lý.
+        expect(dropExpiredKept(storage, Date.now(), 1)).toBe(true);
+        expect(storage.getItem(cut)).not.toBeNull();
+        expect(dropExpiredKept(storage, Date.now())).toBe(true);
+        expect(storage.getItem(cut)).toBeNull();
+        expect(local(undated)).toEqual({
+            savedAt: '2026-12-29T03:00:00.000Z',
+            values: { [WS]: '{}' },
+        });
+        expect(dropExpiredKept(storage, Date.now() + KEPT_MAX_AGE_MS)).toBe(true);
+        expect(dropExpiredKept(storage, Date.now() + KEPT_MAX_AGE_MS + 1)).toBe(false);
+        expect(storage.data.size).toBe(0);
+    });
+
+    it('a browser killed at any moment of the restore loses neither side', async () => {
+        const down = () => fail(0, 'NETWORK');
+        const account = () => {
+            const s = new Server();
+            s.set('drawings', drawings([line('d1')]), 1, 'FPT');
+            return s;
+        };
+        server = account();
+        await start();
+        await tick();
+        server.before = down;
+        edit(FPT, drawings([line('d1'), line('mine')]));
+        await sync.signOut();
+        storage.setItem(FPT, JSON.stringify(drawings([line('guest')])));
+
+        const states: Map<string, string>[] = [];
+        for (const name of ['setItem', 'removeItem'] as const) {
+            const real = storage[name].bind(storage) as (k: string, v: string) => void;
+            storage[name] = (k: string, v?: string) => {
+                real(k, v!);
+                states.push(new Map(storage.data));
+            };
+        }
+        await reopen(ME, server);
+        expect(states.length).toBeGreaterThan(4);
+        // Người mở trang kế tiếp là chính chủ, hoặc một người khác rồi mới tới chủ.
+        for (const between of [false, true])
+            for (const [i, state] of states.entries()) {
+                const step = `step ${i}, someone else first: ${between}`;
+                storage = new MemoryStorage();
+                storage.data = new Map(state);
+                if (between) {
+                    const b = await reopen(ME + 1);
+                    expect(JSON.stringify([...b.docs.values()]), step).not.toContain('"mine"');
+                    await sync.signOut();
+                }
+                const a = await reopen(ME, account());
+                const sent = JSON.stringify(a.docs.get('drawings/FPT')!.body);
+                expect(sent, step).toContain('"mine"');
+                expect(sent, step).not.toContain('guest');
+                if (between) continue;
+                const open = backupEntries(storage.getItem(LOCAL_BACKUP_KEY), null);
+                expect(JSON.stringify(open), step).toContain('guest');
+            }
+    });
+
     it('signOut gives up after 3 s and does not wipe later', async () => {
         await start();
         await tick();
@@ -2088,7 +2208,11 @@ describe('two accounts on one browser', () => {
         expect(local(LISTS).lists).toEqual([list('default')]);
         expect(events).toContainEqual({ type: 'late', keys: [WS] });
 
-        // Phiên của người kia hết giữa chừng: việc chưa gửi của họ được cất, chờ họ về.
+        // Phiên của người kia hết giữa chừng: việc chưa gửi của họ được cất, chờ họ về. Trong đó có thể
+        // có việc của một khách dùng máy sau đó, nên phải nói là nó không còn ở đây.
+        expect(only('dropped')).toEqual([
+            { type: 'dropped', keys: expect.arrayContaining([WS, FPT, LISTS]) },
+        ]);
         expect(kept(OTHER)).toMatchObject({ [WS]: { theirs: 1 }, [LISTS]: {} });
         const theirs = new Server();
         theirs.set('workspace', { theirs: 0 });
@@ -2171,6 +2295,7 @@ describe('two accounts on one browser', () => {
         storage.refuse = (key) => key === LISTS;
         await start();
         roomy();
+        events.length = 0;
         edit(LISTS, theirs);
         expect(storage.getItem(LISTS)).toBeNull();
         expect(only('dropped')).toEqual([{ type: 'dropped', keys: [LISTS] }]);

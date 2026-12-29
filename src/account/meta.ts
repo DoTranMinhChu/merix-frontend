@@ -6,7 +6,8 @@ export interface DocEntry {
     dirty?: true;
     refetch?: true;
     /** `held`: bản máy chủ chưa thay được bản trên máy; để yên cả hai tới lượt kéo sau. */
-    error?: 'tooLarge' | 'rejected' | 'held';
+    /** `full`: tài khoản hết chỗ; mỗi lần mở trang thử lại một bản. */
+    error?: 'tooLarge' | 'rejected' | 'held' | 'full';
     /** `digest` của id các hình trong phiên bản `v`: hình vắng trên máy là đã xoá hay là hình mới. */
     ids?: string[];
     /** Của giá trị mà đồng bộ thấy sau cùng: khác giá trị đang có là có lần ghi chưa đánh dấu. */
@@ -133,7 +134,7 @@ const docEntry = (e: Record<string, unknown>): boolean =>
     isSent(e.sent) &&
     isSent(e.ids) &&
     (e.digest === undefined || typeof e.digest === 'string') &&
-    (e.error === undefined || ['tooLarge', 'rejected', 'held'].includes(e.error as string));
+    (e.error === undefined || ['tooLarge', 'rejected', 'held', 'full'].includes(e.error as string));
 const listEntry = (e: Record<string, unknown>): boolean =>
     typeof e.digest === 'string' &&
     isFlag(e.dirty) &&
