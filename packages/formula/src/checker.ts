@@ -28,6 +28,7 @@ import {
     INT,
     MODULE,
     NUMBER,
+    PLAIN,
     SERIES,
     STRING,
     UNKNOWN,
@@ -85,6 +86,11 @@ export interface CheckResult {
     readonly functions: readonly FunctionDeclaration[];
     /** Null when the formula opens without a header at all. */
     readonly declaration: IndicatorDeclaration | null;
+}
+
+/** Có thể là một import hay một đường của nó: kiểu duy nhất gọi được mà không phải hàm. */
+function mayBeModule(type: Type): boolean {
+    return type.kind === 'module' || (type.kind === 'unknown' && type !== VALUE && type !== PLAIN);
 }
 
 /** Types arithmetic will accept. */
@@ -372,6 +378,7 @@ class Checker {
         }
 
         const last = statement.body.at(-1);
+        let result: Type = UNKNOWN;
         this.#defining.push(statement.name);
         for (const [index, inner] of statement.body.entries()) {
             this.#statement(inner, index + 1);
@@ -384,19 +391,27 @@ class Checker {
                 statement,
                 'a function ends with the value it produces',
             );
-        } else if ((this.#types.get(last.expression) ?? UNKNOWN).kind === 'void') {
-            this.#report(
-                DIAGNOSTIC_CODES.typeMismatch,
-                last,
-                'a function ends with the value it produces',
-            );
+        } else {
+            result = this.#types.get(last.expression) ?? UNKNOWN;
+            if (result.kind === 'void') {
+                this.#report(
+                    DIAGNOSTIC_CODES.typeMismatch,
+                    last,
+                    'a function ends with the value it produces',
+                );
+            }
         }
 
         this.#scopes.pop();
 
+        const plain = result === PLAIN || !['unknown', 'module', 'record'].includes(result.kind);
         this.#declare(
             statement.name,
-            { kind: 'function', parameters: statement.parameters },
+            {
+                kind: 'function',
+                parameters: statement.parameters,
+                returns: plain ? PLAIN : VALUE,
+            },
             statement,
         );
         if (statement.name !== '') {
@@ -483,7 +498,7 @@ class Checker {
 
             case 'member': {
                 const object = this.#expression(node.object);
-                if (object.kind === 'module' || object.kind === 'unknown') {
+                if (object !== PLAIN && (object.kind === 'module' || object.kind === 'unknown')) {
                     return this.#record(node, UNKNOWN);
                 }
                 if (object.kind === 'record') {
@@ -499,7 +514,7 @@ class Checker {
                 this.#report(
                     DIAGNOSTIC_CODES.typeMismatch,
                     node,
-                    `${typeName(object)} has no parts to read`,
+                    `${object === PLAIN ? 'this value' : typeName(object)} has no parts to read`,
                 );
                 return this.#record(node, UNKNOWN);
             }
@@ -521,7 +536,7 @@ class Checker {
                         );
                         return this.#record(node, UNKNOWN);
                     }
-                    return this.#record(node, operand.kind === 'unknown' ? VALUE : operand);
+                    return this.#record(node, operand.kind === 'unknown' ? PLAIN : operand);
                 }
 
                 if (!isBoolish(operand)) {
@@ -638,12 +653,12 @@ class Checker {
                             this.#report(DIAGNOSTIC_CODES.unknownArgument, argument, argument.name);
                         }
                     }
-                    return VALUE;
+                    return local.returns;
                 }
 
-                if (local !== VALUE && (local.kind === 'unknown' || local.kind === 'module')) {
+                if (mayBeModule(local)) {
                     for (const argument of node.args) this.#expression(argument.value);
-                    return VALUE;
+                    return PLAIN;
                 }
                 this.#report(DIAGNOSTIC_CODES.notCallable, callee, callee.name);
                 for (const argument of node.args) this.#expression(argument.value);
@@ -696,19 +711,16 @@ class Checker {
         }
 
         const calleeType = this.#expression(callee);
-        if (
-            calleeType !== VALUE &&
-            (calleeType.kind === 'unknown' || calleeType.kind === 'module')
-        ) {
+        if (mayBeModule(calleeType)) {
             for (const argument of node.args) this.#expression(argument.value);
-            return VALUE;
+            return PLAIN;
         }
 
         // `unknown` không phải chữ để nói với tác giả: không nêu tên thì câu là "This value…".
         this.#report(
             DIAGNOSTIC_CODES.notCallable,
             callee,
-            calleeType === VALUE ? '' : typeName(calleeType),
+            calleeType.kind === 'unknown' ? '' : typeName(calleeType),
         );
         for (const argument of node.args) this.#expression(argument.value);
         return UNKNOWN;

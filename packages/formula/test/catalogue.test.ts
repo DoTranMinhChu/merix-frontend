@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FUNCTIONS, IMPLEMENTATIONS } from '../src/builtins/registry.js';
+import { compile } from '../src/index.js';
+import { FUNCTIONS, IMPLEMENTATIONS, VARIABLES } from '../src/builtins/registry.js';
 import { makeContext, type Value } from '../src/builtins/context.js';
 import { Budget, DEFAULT_LIMITS } from '../src/runtime/budget.js';
 import { fromBars, isNA } from '../src/runtime/values.js';
@@ -47,7 +48,6 @@ const P0_CATALOGUE = [
     'iif',
     'nz',
     'lastValue',
-    'barIndex',
     // 4.7 math
     'abs',
     'sqrt',
@@ -304,8 +304,12 @@ describe('scalars and bar numbers', () => {
         expect(run('lastValue', [series([1, Number.NaN])])).toEqual([null]);
     });
 
-    it('numbers the bars from zero', () => {
-        expect(run('barIndex', [], rising(4))).toEqual([0, 1, 2, 3]);
+    it('offers no function named like a bar variable, which could never be called', () => {
+        // Tra tên thì biến thắng: `barIndex()` luôn là lỗi, nên không được mời gọi.
+        expect([...VARIABLES.keys()].filter((name) => FUNCTIONS.has(name))).toEqual([]);
+        const { diagnostics } = compile('indicator("T")\nplot(barIndex())');
+        expect(diagnostics.map((item) => [item.code, item.name])).toEqual([['FL3005', 'barIndex']]);
+        expect(compile('indicator("T")\nplot(barIndex)').diagnostics).toEqual([]);
     });
 });
 

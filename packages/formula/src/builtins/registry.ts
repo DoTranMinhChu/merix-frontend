@@ -229,9 +229,6 @@ const SIGNATURES: readonly FunctionSignature[] = [
     { name: 'barsSince', parameters: [required('condition', SERIES)], returns: SERIES },
     // A scalar, not a series: the point of it is to collapse one.
     { name: 'lastValue', parameters: [required('source', SERIES)], returns: NUMBER },
-    // Also available as the bar variable of the same name, because AmiBroker
-    // spells it as a call and TradingView as a variable, and both are cheap.
-    { name: 'barIndex', parameters: [], returns: SERIES },
     {
         name: 'iif',
         parameters: [

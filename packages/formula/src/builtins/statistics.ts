@@ -213,12 +213,6 @@ export const STATISTICS_BUILTINS: Readonly<Record<string, Implementation>> = {
         return context.length === 0 ? NA : at(source, context.length - 1);
     },
 
-    barIndex: (context) => {
-        const out = context.allocate();
-        for (let i = 0; i < context.length; i += 1) out[i] = i;
-        return out;
-    },
-
     bbands: (context, args) => {
         const source = args[0] ?? null;
         const length = asLength(args[1] ?? null, 20);

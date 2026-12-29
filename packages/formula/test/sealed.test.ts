@@ -277,6 +277,122 @@ describe('how often a run may call hidden indicators', () => {
     });
 });
 
+/**
+ * Đốt sẵn một lượng ngân sách rồi gọi `h()`: chạy được hay không cho biết `h` tốn bao nhiêu, và
+ * dò nhị phân ra đúng số lệnh, từ đó ra độ dài cửa sổ. Nên người gọi chỉ trả cho dãy nó nhận.
+ */
+describe('what a hidden indicator costs its caller', () => {
+    const hidden = (body: string, imports: Imports = {}) =>
+        library(`indicator("H")\n${body}`, imports, true);
+    /** Đường đầu tiên luôn bằng 0 ở mọi nến, nên kết quả không phân biệt được chúng. */
+    const window = (n: number) => `plot(nz(iif(sma(close, ${n}) > 1000000, 1, 0)))`;
+    const busy = `${window(9)}
+${Array.from({ length: 6 }, (_v, i) => `plot(ema(close, ${i + 2}), title = "p${i}")`).join('\n')}
+plotShape(close > open)
+fill(low, high)
+hline(5)
+column("c", close)
+buy(close > 0)`;
+    const PROGRAMS = [window(3), window(7), busy].map((body) => hidden(body));
+
+    /** Mọi đường đưa tới một chương trình ẩn. */
+    const ROUTES: [name: string, imports: (h: ImportedProgram) => Map<string, ImportedProgram>][] =
+        [
+            ['directly', (h) => new Map([['h', h]])],
+            [
+                'through an open wrapper',
+                (h) =>
+                    new Map([
+                        ['h', library('indicator("O")\nimport h@1.0.0 as h\nplot(h())', { h })],
+                    ]),
+            ],
+            [
+                'through a hidden program',
+                (h) => new Map([['h', hidden('import h@1.0.0 as h\nplot(h())', { h })]]),
+            ],
+        ];
+
+    /** Đủ nặng để trần của người gọi luôn cao hơn cái chương trình ẩn tự dùng. */
+    const BURN = `${'plot(sma(close, 10) + sma(open, 10))\n'.repeat(20)}plot(h())`;
+    const outcome = (h: ImportedProgram, route: (typeof ROUTES)[number][1], request = {}) => {
+        const { elapsedMs: _elapsed, ...rest } = call(BURN, { imports: route(h), ...request });
+        return rest;
+    };
+
+    it.each(ROUTES)('is the same for every program with the same output, %s', (_name, route) => {
+        const [first, ...others] = PROGRAMS.map((h) => outcome(h, route));
+        expect(first!.codes).toEqual([]);
+        for (const other of others) expect(other).toEqual(first);
+    });
+
+    it.each(
+        ROUTES.flatMap(([name, route]) =>
+            (['instructions', 'allocations', 'outputPoints'] as const).map(
+                (limit) => [name, limit, route] as const,
+            ),
+        ),
+    )('stops at the same budget, %s: %s', (_name, limit, route) => {
+        const smallest = PROGRAMS.map((h) => {
+            let [stops, passes] = [0, 1_000_000];
+            while (passes - stops > 1) {
+                const middle = Math.floor((stops + passes) / 2);
+                const { codes } = outcome(h, route, { budget: { [limit]: middle } });
+                if (codes.length === 0) passes = middle;
+                else stops = middle;
+            }
+            // Ngay dưới trần thì chính người gọi bị dừng, và mọi thứ nhìn thấy đều như nhau.
+            return { passes, below: outcome(h, route, { budget: { [limit]: stops } }) };
+        });
+        expect(smallest[0]!.passes).toBe(outcome(PROGRAMS[0]!, route).stats[limit]);
+        for (const other of smallest) expect(other).toEqual(smallest[0]);
+    });
+
+    it('is the same whether or not it has the plot that was asked for', () => {
+        const route = ROUTES[0]![1];
+        const has = hidden(`${window(3)}\nplot(close / 0, title = "extra")`);
+        const [without, empty] = [PROGRAMS[0]!, has].map((h) =>
+            call('x = h.extra()\nplot(x)', { imports: route(h) }),
+        );
+        expect(without!.stats).toEqual(empty!.stats);
+        expect(without!.plots).toEqual(empty!.plots);
+    });
+
+    it.each(ROUTES)('says nothing about which limit of its own it ran into, %s', (_name, route) => {
+        const heavy = {
+            instructions: `plot(${Array(10).fill('sma(close, 10)').join(' + ')})`,
+            allocations: `plot(${Array(40).fill('close').join(' + ')})`,
+            outputPoints: 'plot(close)\n'.repeat(30),
+        };
+        const budget = { instructions: 900, allocations: 30, outputPoints: 500 };
+        const seen = Object.entries(heavy).map(([limit, body]) => {
+            const { elapsedMs: _elapsed, ...rest } = call('plot(h())', {
+                imports: route(hidden(body)),
+                // Chỉ một trần là thấp: chắc chắn nó dừng vì đúng trần đó.
+                budget: { [limit]: budget[limit as keyof typeof budget] },
+            });
+            return rest;
+        });
+        expect(seen[0]!.diagnostics).toEqual([
+            expect.objectContaining({
+                code: 'FL4001',
+                message: 'This formula ran too long and was stopped.',
+                start: { line: 1, column: 1, offset: 0 },
+                end: { line: 1, column: 1, offset: 0 },
+            }),
+        ]);
+        expect(seen[0]!.plots).toEqual([]);
+        for (const other of seen) expect(other).toEqual(seen[0]);
+    });
+
+    it('still runs on the clock of the whole run', () => {
+        let time = 0;
+        const limits = { ...DEFAULT_LIMITS, milliseconds: 10, timeCheckInterval: 1 };
+        const budget = new Budget(limits, () => time);
+        time = 20;
+        expect(() => budget.forSealed().forSealed().step()).toThrow('FL4004');
+    });
+});
+
 describe('what the host is told', () => {
     it('each call reports sorted arguments', () => {
         const { calls } = call(`plot(h(high, 3, 1.5))
@@ -297,7 +413,7 @@ plot(h.raw())`);
         });
         expect(seen).toEqual([HIDDEN]);
         expect(seen[0]).toBe(HIDDEN);
-        expect(codes).toEqual(['FL4003']);
+        expect(codes).toEqual(['FL4001']);
     });
 
     it("the position is the caller's own line, and 0 inside a library program", () => {

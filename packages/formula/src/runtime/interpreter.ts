@@ -762,7 +762,8 @@ class Interpreter {
      * mean a call whose behaviour depends on settings neither party chose.
      *
      * The budget is the caller's. A chain of imports cannot multiply the limit,
-     * because there is one meter and it is passed down.
+     * because there is one meter and it is passed down. A hidden program is the
+     * exception: see {@link Budget.forSealed}.
      */
     #callImport(
         path: string,
@@ -799,7 +800,9 @@ class Interpreter {
     ): Value {
         // Dựng chương trình con chép nến và tạo đủ thanh ghi: tính trước khi làm, kể cả
         // khi nó không vẽ gì.
-        this.#context.step(this.#length + program.lowered.registerCount);
+        const sealed = program.sealed === true;
+        const budget = sealed ? this.#budget.forSealed() : this.#budget;
+        budget.step(this.#length + program.lowered.registerCount);
 
         const declared = new Set(program.inputs.map((input) => input.name));
         const named = new Set(argNames);
@@ -831,7 +834,7 @@ class Interpreter {
             if (name !== undefined) bound.set(name, value);
         });
 
-        if (program.sealed === true) this.#sealedCall(program, bound, span);
+        if (sealed) this.#sealedCall(program, bound, span);
 
         const nested = new Interpreter(
             program.lowered,
@@ -844,7 +847,7 @@ class Interpreter {
                 bound,
                 depth: this.#depth + 1,
             },
-            this.#budget,
+            budget,
         );
 
         const output = nested.run(program.lowered.instructions);
@@ -852,12 +855,14 @@ class Interpreter {
             member === ''
                 ? output.plots[0]
                 : output.plots.find((candidate) => candidate.plotId === member);
-        if (plot === undefined) return NA;
+        // Chỉ báo ẩn thì vẫn trả một dãy trống, cùng giá với một đường toàn khoảng trống: nó có
+        // vẽ đường đó hay không là chuyện bên trong nó.
+        if (plot === undefined && !sealed) return NA;
 
         // Qua ngân sách như mọi dãy khác: người gọi giữ dãy này tới hết lần chạy.
         const series = this.#context.allocate();
         for (let i = 0; i < this.#length; i += 1) {
-            series[i] = plot.values[i] ?? NA;
+            series[i] = plot?.values[i] ?? NA;
         }
         return series;
     }

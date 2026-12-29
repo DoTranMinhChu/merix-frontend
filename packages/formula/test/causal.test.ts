@@ -63,8 +63,6 @@ function argument({ name, type }: FunctionSignature['parameters'][number]): stri
 
 /** Công thức vẽ hết những gì một hàm trả về. */
 function plotting(signature: FunctionSignature): string {
-    // Trong ngôn ngữ nó là một biến: `barIndex()` bị từ chối.
-    if (signature.name === 'barIndex') return 'plot(barIndex)';
     const args = signature.parameters.map(argument).join(', ');
     const value = `x = ${signature.name}(${args})\n`;
     const { returns } = signature;

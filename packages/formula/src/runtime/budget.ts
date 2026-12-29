@@ -46,6 +46,8 @@ export interface BudgetStats {
  * Số lần một lần chạy được gọi chỉ báo ẩn, tính ở mọi độ sâu.
  *
  * Mỗi lời gọi là một lần dò: không có trần thì một công thức thử được cả dải tham số.
+ * Vì đếm chung, người gọi dùng sẵn bảy lần thì biết được một chỉ báo ẩn có gọi chỉ báo ẩn
+ * khác hay không: chấp nhận, vì mỗi lần dò tốn một bộ tham số của hạn mức ngày.
  */
 export const MAX_SEALED_CALLS = 8;
 
@@ -82,16 +84,31 @@ export class Budget {
     #instructions = 0;
     #allocations = 0;
     #outputPoints = 0;
-    #sealedCalls = 0;
+    /** Một ô chung cho cả lần chạy, kể cả các ngân sách từ {@link forSealed}. */
+    readonly #sealedCalls: { count: number };
+    readonly #sealed: boolean;
     #nextTimeCheck: number;
     /** Once stopped, always stopped: unwinding must not be able to resume. */
     #stopped: DiagnosticCode | null = null;
 
-    constructor(limits: BudgetLimits, now: () => number) {
+    constructor(limits: BudgetLimits, now: () => number, caller?: Budget) {
         this.#limits = limits;
         this.#now = now;
-        this.#started = now();
+        this.#started = caller === undefined ? now() : caller.#started;
+        this.#sealedCalls = caller === undefined ? { count: 0 } : caller.#sealedCalls;
+        this.#sealed = caller !== undefined;
         this.#nextTimeCheck = Math.max(1, limits.timeCheckInterval);
+    }
+
+    /**
+     * Ngân sách riêng cho một lời gọi vào chỉ báo ẩn: cùng trần, cùng đồng hồ, đếm lại từ 0.
+     *
+     * Dùng chung thì người gọi đốt sẵn một lượng rồi xem chạy được hay không, dò nhị phân ra
+     * đúng số lệnh của chỉ báo ẩn, và từ đó ra độ dài các cửa sổ của nó. Đổi lại, một lần chạy
+     * tốn tới {@link MAX_SEALED_CALLS} + 1 ngân sách; đồng hồ chung vẫn chặn tổng thời gian.
+     */
+    forSealed(): Budget {
+        return new Budget(this.#limits, this.#now, this);
     }
 
     step(count = 1): void {
@@ -124,11 +141,12 @@ export class Budget {
         }
     }
 
-    /** Đếm ở đây vì chương trình con dùng chung một `Budget` với người gọi nó. */
     sealedCall(span?: Span): void {
         this.#guard();
-        this.#sealedCalls += 1;
-        if (this.#sealedCalls > MAX_SEALED_CALLS) this.stop(DIAGNOSTIC_CODES.protectedCalls, span);
+        this.#sealedCalls.count += 1;
+        if (this.#sealedCalls.count > MAX_SEALED_CALLS) {
+            this.stop(DIAGNOSTIC_CODES.protectedCalls, span);
+        }
     }
 
     stats(): BudgetStats {
@@ -144,7 +162,11 @@ export class Budget {
     }
 
     stop(code: DiagnosticCode, span?: Span): never {
-        this.#stopped = code;
-        throw new BudgetExceeded(code, span);
+        // Chỉ báo ẩn hết bộ nhớ hay hết điểm vẽ thì chỉ nói "chạy quá lâu": trần nào là chuyện
+        // bên trong nó. Hết giờ thì giữ nguyên, vì đồng hồ là của cả lần chạy.
+        const inside =
+            code === DIAGNOSTIC_CODES.allocationBudget || code === DIAGNOSTIC_CODES.outputBudget;
+        this.#stopped = this.#sealed && inside ? DIAGNOSTIC_CODES.instructionBudget : code;
+        throw new BudgetExceeded(this.#stopped, span);
     }
 }

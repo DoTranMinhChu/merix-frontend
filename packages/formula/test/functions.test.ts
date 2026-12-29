@@ -286,6 +286,50 @@ plot(g(m))`,
             expect(outcome.plots[0]!.values).toEqual([200, 202, 204].map((value) => value + added));
         });
 
+        it.each([
+            ['what an import returned', 'x = m(close)\ny = x.line', 'x.line'],
+            ['an import, directly', 'y = m(close).line', 'm(close).line'],
+            ['a plot of an import', 'y = m.line(close).line', 'm.line(close).line'],
+            ['a plot of an import a helper was given', 'fn g(i) = i.line(close).x\ny = 1', null],
+            ['what a helper computed', 'y = f(close).line', 'f(close).line'],
+            ['a series a helper returned', 'fn g(x) = sma(x, 5)\ny = g(close).line', null],
+            ['arithmetic', 'y = (f(close) + 1).line', null],
+            ['a negated value', 'y = (-m.line).line', null],
+            ['a part it then calls', 'y = m(close).line(1)', 'm(close).line'],
+        ])('refuses to read a part of %s', (_name, body, at) => {
+            const source = HEADER + CALLS + body;
+            const found = compile(source).diagnostics;
+            expect(found.map((item) => [item.code, item.message])).toEqual([
+                [
+                    DIAGNOSTIC_CODES.typeMismatch,
+                    expect.stringMatching(
+                        /^Type mismatch: (this value|series) has no parts to read\.$/,
+                    ),
+                ],
+            ]);
+            const { start, end } = found[0]!;
+            if (at !== null) expect(source.slice(start.offset, end.offset)).toBe(at);
+        });
+
+        it.each([
+            ['a record a helper returned', 'fn g(x) = bbands(x, 2)\nplot(g(close).middle)'],
+            ['a record given to a helper', 'fn g(b) = b.middle\nplot(g(bbands(close, 2)))'],
+            [
+                'a record through two helpers',
+                'fn g(x) = bbands(x, 2)\nfn k(x) {\n  b = g(x)\n  b\n}\nx = k(close)\nplot(x.middle)',
+            ],
+            ['an import a helper returned', 'fn g(i) = i\nx = g(m)\nplot(x.line(close))'],
+        ])('still reads a part of %s', (_name, body) => {
+            const theirs = compile(`${HEADER}plot(sma(close, 2), title = "line")`).program!;
+            const compiled = compile(HEADER + CALLS + body);
+            expect(compiled.diagnostics).toEqual([]);
+            const outcome = run(compiled.program!, {
+                bars: bars(3),
+                imports: new Map([['m', { lowered: theirs.lowered, inputs: theirs.inputs }]]),
+            });
+            expect(outcome.plots[0]!.values).toEqual([null, 100.5, 101.5]);
+        });
+
         it('lowers such a call to nothing, never to the built-in it is named like', () => {
             const source = `${HEADER}fn g(abs) = abs(close)\nplot(g(2))`;
             const program = parse(source);
