@@ -1,3 +1,17 @@
 # Nguồn gốc
 
 `src/backtest` chép từ broker_intelligence `frontend/src/backtest` (`simulate.ts`, `report.ts`, `optimize.ts`) ở commit `750b1eb` ngày 29/12/2026; từ đây MERIX phát triển riêng.
+
+Lỗi của bản gốc đã sửa:
+
+- Đường vốn ghi sau khi khớp lệnh của nến; lệnh còn mở ở cuối trừ đủ trượt giá, phí, thuế và nằm trong điểm cuối của đường vốn.
+- Sharpe quy ra năm theo khung (√250, √52, √12), không luôn √252.
+- Giá trị của một tham số tính bằng `from + i × step`, không cộng dồn số thực; bước quá nhỏ bị từ chối.
+- Đếm số tổ hợp trước khi dựng; mỗi lý do từ chối có mã riêng, tổ hợp chạy lỗi không thành "0 lệnh".
+- Tổ hợp xếp theo lãi sau phí của phần dò, dưới 10 lệnh xếp cuối; không xếp theo tỉ lệ thắng.
+- Dưới một năm thì không có lãi mỗi năm.
+- Tỉ lệ thắng, tỉ số lãi trên lỗ và số lệnh chỉ tính lệnh đã đóng.
+
+Luật của thị trường Việt Nam thêm vào: khớp ở giá mở cửa nến sau (bản gốc dùng giá đóng cửa nến sau), thuế bán, T+2, lô 100, trần sàn cứng, phiên không có khối lượng, lệnh bán hụt thì thử lại.
+
+Cũng khác bản gốc: chỉ mua bán trong khoảng được chọn; có số "mua và giữ" để so; lệnh ghi theo giờ của nến, không theo chỉ số. Phần chạy công thức trong `optimize.ts` không chép: nơi gọi tự chạy từng tổ hợp.
