@@ -30,7 +30,7 @@ if (res?.kind === 'error')
     Astro.response.status = res.status >= 400 && res.status < 500 ? res.status : 503;
 const page = res?.kind === 'ok' ? res.data : null;
 // Backend đếm sau khi bỏ dấu và ký hiệu: `%%` đủ 2 ký tự ở đây mà vẫn quá ngắn ở đó.
-const refused = res?.kind === 'error' && res.status === 400 && q !== '';
+const refused = res?.kind === 'error' && res.status === 400 && q !== '' && !after;
 if (page?.nextCursor) params.set('after', page.nextCursor);
 const action = localePath(locale, '/library');
 ---
