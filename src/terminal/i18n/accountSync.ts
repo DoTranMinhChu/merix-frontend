@@ -16,7 +16,7 @@ export const accountSyncVi = {
         'Chưa đồng bộ được: {what}. Dữ liệu này được lưu bằng phiên bản MERIX mới hơn. Tải lại trang để cập nhật.',
     conflict: 'Thay đổi trên máy này đã bị thay bằng bản mới hơn từ thiết bị khác: {what}.',
     draftConflict:
-        'Bản nháp chỉ báo đã được sửa ở cả máy này và thiết bị khác. Nếu nội dung hai bản khác nhau thì cả hai đều được giữ, và bản của máy này có thêm số ở tên, ví dụ “RSI (2)”.',
+        'Có hai bản sửa của cùng một nháp chỉ báo, thường là từ hai thiết bị. Nếu nội dung khác nhau thì cả hai đều được giữ: bản của máy này có thêm số ở tên, ví dụ “RSI (2)”, hoặc nằm trong phần bản cũ ở trang Tài khoản.',
     keptDamaged:
         'Không mở lại được các thay đổi chưa gửi từ lần đăng nhập trước. Bản lưu của chúng ở trang Tài khoản.',
     signedOut: 'Phiên đăng nhập đã hết. Thay đổi được giữ trên máy này tới khi bạn đăng nhập lại.',
@@ -50,7 +50,7 @@ export const accountSyncEn: Record<AccountSyncKey, string> = {
         'Not synced yet: {what}. This data was saved by a newer version of MERIX. Reload the page to update.',
     conflict: 'A newer copy from another device replaced your change on this device: {what}.',
     draftConflict:
-        'An indicator draft was changed on this device and on another one. If their contents differ, both are kept, and the one from this device has a number added to its name, such as “RSI (2)”.',
+        'The same indicator draft was edited twice, usually on two devices. If the contents differ, both are kept: the one from this device has a number added to its name, such as “RSI (2)”, or is with the old copies on the Account page.',
     keptDamaged:
         'Your unsent changes from last time could not be opened again. A saved copy of them is on the Account page.',
     signedOut: 'Your session ended. Changes stay on this device until you sign in again.',

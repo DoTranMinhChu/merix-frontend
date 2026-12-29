@@ -6,10 +6,12 @@
 
 export const EDITOR_BUFFER_KEY = 'merix.editorBuffer';
 const OWNER_KEY = `${EDITOR_BUFFER_KEY}.owner`;
+/** Như trong `OWNER_KEY`; `null` là khách. */
+type Owner = number | string | null;
 /** Mảng các bản đang cất, cũ trước. */
-const keptKeyOf = (userId: number | string) => `${EDITOR_BUFFER_KEY}.kept.${userId}`;
+const keptKeyOf = (userId: Owner) => `${EDITOR_BUFFER_KEY}.kept.${userId}`;
 
-function keptOf(userId: number | string): string[] {
+function keptOf(userId: Owner): string[] {
     try {
         const kept: unknown = JSON.parse(sessionStorage.getItem(keptKeyOf(userId)) ?? '[]');
         return Array.isArray(kept) ? kept.filter((text) => typeof text === 'string') : [];
@@ -18,8 +20,13 @@ function keptOf(userId: number | string): string[] {
     }
 }
 
+function setAside(owner: Owner, text: string): void {
+    const kept = [...keptOf(owner).filter((other) => other !== text), text];
+    sessionStorage.setItem(keptKeyOf(owner), JSON.stringify(kept));
+}
+
 /** Lấy ra bản cất sau cùng của người này; `null` khi không còn bản nào. */
-export function takeSetAsideText(userId: number): string | null {
+export function takeSetAsideText(userId: number | null): string | null {
     const kept = keptOf(userId);
     const text = kept.pop();
     if (text === undefined) return null;
@@ -36,10 +43,7 @@ function changeOwner(userId: number | null): void {
         // Bỏ ra trước: hết chỗ để cất thì thà mất còn hơn để người khác thấy.
         sessionStorage.removeItem(EDITOR_BUFFER_KEY);
         sessionStorage.removeItem(OWNER_KEY);
-        if (typed !== null) {
-            const kept = [...keptOf(owner).filter((text) => text !== typed), typed];
-            sessionStorage.setItem(keptKeyOf(owner), JSON.stringify(kept));
-        }
+        if (typed !== null) setAside(owner, typed);
     }
     if (userId !== null) sessionStorage.setItem(OWNER_KEY, String(userId));
 }
@@ -51,9 +55,9 @@ function changeOwner(userId: number | null): void {
 export function claimEditorBuffer(userId: number | null): void {
     try {
         changeOwner(userId);
-        if (userId === null || sessionStorage.getItem(EDITOR_BUFFER_KEY) !== null) return;
-        const mine = takeSetAsideText(userId);
-        if (mine !== null) sessionStorage.setItem(EDITOR_BUFFER_KEY, mine);
+        if (sessionStorage.getItem(EDITOR_BUFFER_KEY) !== null) return;
+        const text = takeSetAsideText(userId) ?? takeSetAsideText(null);
+        if (text !== null) sessionStorage.setItem(EDITOR_BUFFER_KEY, text);
     } catch {
         // `sessionStorage` bị chặn hay đầy: trình soạn cũng không ghi được gì vào đó.
     }
@@ -65,6 +69,12 @@ export function claimEditorBuffer(userId: number | null): void {
  */
 export function storeEditorBuffer(userId: number | null, text: string): boolean {
     try {
+        const typed = sessionStorage.getItem(EDITOR_BUFFER_KEY);
+        // Chữ không có chủ là của khách: trang này đã mở từ trước khi thẻ sang tay khách.
+        if (userId !== null && typed !== null && sessionStorage.getItem(OWNER_KEY) === null) {
+            setAside(null, typed);
+            sessionStorage.removeItem(EDITOR_BUFFER_KEY);
+        }
         changeOwner(userId);
         sessionStorage.setItem(EDITOR_BUFFER_KEY, text);
         return true;

@@ -99,6 +99,35 @@ it('text stored by a page belongs to the account of that page', () => {
     expect([1, 2, 3].map(() => takeSetAsideText(ME))).toEqual(['two', 'one', null]);
 });
 
+it('an old page never overwrites the unsaved text of a visitor', () => {
+    open(null);
+    expect(storeEditorBuffer(null, 'visitor')).toBe(true);
+    expect(storeEditorBuffer(ME, 'mine')).toBe(true);
+    expect(storeEditorBuffer(ME, 'mine, longer')).toBe(true);
+    expect(open(null)).toBe('visitor');
+    expect(storeEditorBuffer(ME, 'mine, later')).toBe(true);
+    // Như mọi chữ của khách: thuộc về người đăng nhập kế tiếp, khi trình soạn của họ trống.
+    expect(open(OTHER)).toBe('visitor');
+    expect(open(null)).toBeNull();
+    expect(open(ME)).toBe('mine, later');
+    expect([1, 2].map(() => takeSetAsideText(ME))).toEqual(['mine, longer', null]);
+});
+
+it('no room to set the text of a visitor aside: it stays, and the old page is told', () => {
+    open(null);
+    type('visitor');
+    const real = sessionStorage;
+    vi.stubGlobal('sessionStorage', {
+        getItem: (k: string) => real.getItem(k),
+        removeItem: (k: string) => real.removeItem(k),
+        setItem: () => {
+            throw new DOMException('full', 'QuotaExceededError');
+        },
+    });
+    expect(storeEditorBuffer(ME, 'mine')).toBe(false);
+    expect(open(null)).toBe('visitor');
+});
+
 it('no room to set it aside: it is gone rather than shown to someone else', () => {
     open(ME);
     type('mine');

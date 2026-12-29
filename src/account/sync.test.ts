@@ -1,6 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DRAFT_PREFIX, loadDrafts, splitConflict, type Draft } from '../terminal/indicators/drafts';
+import {
+    changedDraft,
+    DRAFT_PREFIX,
+    loadDrafts,
+    splitConflict,
+    type Draft,
+} from '../terminal/indicators/drafts';
 import type { NamedWatchlist } from '../terminal/workspace/watchlists';
 import { LOCAL_BACKUP_KEY, LOCAL_WRITE_EVENT, SYNC_EVENT, SYNC_META_KEY } from './announce';
 import { backupEntries, type BackupEntry } from './backup';
@@ -2329,6 +2335,22 @@ describe('indicator drafts', () => {
             expect(types().includes('conflict')).toBe(told);
             expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
         });
+
+        it.each([
+            ['before', '2026-12-20T00:00:00.000Z', '2026-12-25T00:00:00.001Z'],
+            ['after', '2026-12-28T00:00:00.000Z', '2026-12-28T00:00:00.001Z'],
+        ])(
+            'published %s the other edit: an editor open on either device sees the change',
+            async (_when, mine, stamped) => {
+                const theirs = '2026-12-25T00:00:00.000Z';
+                await clash({ published, updatedAt: mine }, { updatedAt: theirs });
+                await tick(20_000);
+                expect(server.docs.get(`customIndicators/${idOf(1)}`)!.body).toEqual(local(X));
+                const now = { source: 'theirs', published, updatedAt: stamped };
+                for (const opened of [mine, theirs])
+                    expect(changedDraft(idOf(1), opened, storage)).toMatchObject(now);
+            },
+        );
 
         it('a link the account already has wins', async () => {
             const other = { indicatorId: 6, slug: 'other' };

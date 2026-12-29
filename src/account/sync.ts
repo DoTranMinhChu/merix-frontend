@@ -187,12 +187,18 @@ function labelOf(raw: string | null): string {
     return digest(JSON.stringify({ name, derivedFrom, published }));
 }
 
-/** Nháp của máy chủ, kèm liên kết tới chỉ báo đã đăng khi chỉ bản trên máy có: máy kia chưa biết nó. */
+/**
+ * Nháp của máy chủ, kèm liên kết tới chỉ báo đã đăng khi chỉ bản trên máy có: máy kia chưa biết nó. Đó là
+ * bản thứ ba nên mang giờ sau cả hai bản kia, để trình soạn đang mở một trong hai nhận ra (`changedDraft`).
+ */
 function withPublished(serverRaw: string, raw: string | null): string {
-    const { published } = readDraft(raw) ?? {};
-    const theirs = readDraft(serverRaw);
-    if (!published || !theirs || theirs.published) return serverRaw;
-    return JSON.stringify({ ...JSON.parse(serverRaw), published });
+    const [theirs, mine] = [readDraft(serverRaw), readDraft(raw)];
+    if (!mine?.published || !theirs || theirs.published) return serverRaw;
+    const { published } = mine;
+    // Giờ không đọc được thì tính là 0.
+    const times = [theirs, mine].map((d) => Date.parse(d.updatedAt) || 0);
+    const updatedAt = new Date(Math.max(...times) + 1).toISOString();
+    return JSON.stringify({ ...JSON.parse(serverRaw), published, updatedAt });
 }
 
 /**

@@ -116,10 +116,10 @@ describe('showSyncEvent', () => {
 
     it('a clash on drafts says that both copies are kept, not that one was replaced', () => {
         const inVietnamese =
-            'Bản nháp chỉ báo đã được sửa ở cả máy này và thiết bị khác. Nếu nội dung hai bản khác nhau thì cả hai đều được giữ, và bản của máy này có thêm số ở tên, ví dụ “RSI (2)”.';
+            'Có hai bản sửa của cùng một nháp chỉ báo, thường là từ hai thiết bị. Nếu nội dung khác nhau thì cả hai đều được giữ: bản của máy này có thêm số ở tên, ví dụ “RSI (2)”, hoặc nằm trong phần bản cũ ở trang Tài khoản.';
         expect(texts({ type: 'conflict', keys: [DRAFT] })).toEqual([
             inVietnamese,
-            'An indicator draft was changed on this device and on another one. If their contents differ, both are kept, and the one from this device has a number added to its name, such as “RSI (2)”.',
+            'The same indicator draft was edited twice, usually on two devices. If the contents differ, both are kept: the one from this device has a number added to its name, such as “RSI (2)”, or is with the old copies on the Account page.',
         ]);
         const all = shown([{ type: 'conflict', keys: [WS, DRAFT, keptKeyOf(7)] }]);
         expect(all.map((n) => n.text)).toEqual([
