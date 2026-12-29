@@ -314,6 +314,19 @@ describe('/indicator/[slug]', () => {
         expect(head).not.toContain('Mã nguồn mở');
     });
 
+    it('a version without a level counts as hidden', async () => {
+        const data = detail();
+        Reflect.deleteProperty(data.selected, 'visibility');
+        Reflect.deleteProperty(data.versions[0]!, 'visibility');
+        stub(data);
+        const { html, shown } = await page(Indicator, '/indicator/rsi_plus');
+        expect(html).not.toContain('plot(close)');
+        expect(html).not.toContain('#fork=');
+        expect(shown).toContain('Tác giả giữ kín công thức này');
+        // Ở đầu trang và ở dòng của phiên bản đó.
+        expect(shown.split('Ẩn công thức')).toHaveLength(3);
+    });
+
     it('an open version keeps its source when the latest one is hidden', async () => {
         stub(detail({ card: card({ visibility: 'PROTECTED' }) }));
         const { html, main, shown } = await page(Indicator, '/indicator/rsi_plus?version=1.1.0');

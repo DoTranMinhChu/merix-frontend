@@ -1,4 +1,5 @@
 /** Client của thư viện chỉ báo ở trình duyệt, gọi qua proxy `/api/library/*`. */
+import type { ErrorPosition } from '@core/api/client';
 import type {
     IndicatorBundle,
     IndicatorPage,
@@ -11,27 +12,55 @@ import type {
     RunResult,
 } from './types';
 
-/** Lỗi mạng hay đã huỷ: `status` 0, `code` `NETWORK`. `retryAfter`: số giây phải chờ. */
+/**
+ * Lỗi mạng hay đã huỷ: `status` 0, `code` `NETWORK`. `retryAfter`: số giây phải chờ.
+ * `position`: chỗ sai trong mã vừa gửi. `ACCOUNT_MISMATCH`: phiên đã sang tài khoản khác ở tab
+ * khác, phải tải lại trang.
+ */
 export type LibResult<T> =
-    { ok: true; data: T } | { ok: false; status: number; code: string; retryAfter?: number };
+    | { ok: true; data: T }
+    | {
+          ok: false;
+          status: number;
+          code: string;
+          retryAfter?: number;
+          position?: ErrorPosition;
+      };
 
 const NETWORK = { ok: false, status: 0, code: 'NETWORK' } as const;
+
+/** Tài khoản mà trang này được dựng cho; proxy từ chối khi phiên là của người khác. */
+const pageAccount = () => document.documentElement.dataset.account;
+
+/** Request cần đăng nhập: trang của khách thì không gửi gì. */
+async function accountCall<T>(
+    path: string,
+    method?: string,
+    body?: unknown,
+    signal?: AbortSignal,
+): Promise<LibResult<T>> {
+    const account = pageAccount();
+    return account
+        ? call<T>(path, method, body, signal, account)
+        : { ok: false, status: 401, code: 'UNAUTHORIZED' };
+}
 
 async function call<T>(
     path: string,
     method = 'GET',
     body?: unknown,
     signal?: AbortSignal,
+    account?: string,
 ): Promise<LibResult<T>> {
     try {
         const res = await fetch(`/api/library/${path}`, {
             method,
             signal,
-            // `X-Merix-Account` thêm ở đây, cho `mine*` và `draft-run` (sau kế hoạch 2, task 11).
-            ...(body !== undefined && {
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body),
-            }),
+            headers: {
+                ...(account && { 'X-Merix-Account': account }),
+                ...(body !== undefined && { 'Content-Type': 'application/json' }),
+            },
+            ...(body !== undefined && { body: JSON.stringify(body) }),
         });
         const data = await res.json().catch(() => null);
         if (signal?.aborted) return NETWORK;
@@ -42,6 +71,7 @@ async function call<T>(
                 status: res.status,
                 code: data?.code ?? 'UNKNOWN',
                 ...(retryAfter > 0 && { retryAfter }),
+                ...(data?.position && { position: data.position }),
             };
         }
         return data === null ? NETWORK : { ok: true, data: data as T };
@@ -70,39 +100,43 @@ export function searchLibrary(q: {
 }
 
 export function myIndicators() {
-    return call<OwnIndicator[]>('mine');
+    return accountCall<OwnIndicator[]>('mine');
 }
 
 export function publishNew(input: PublishNew) {
-    return call<Published>('mine', 'POST', input);
+    return accountCall<Published>('mine', 'POST', input);
 }
 
 export function publishVersion(indicatorId: number, input: PublishVersion) {
-    return call<Published>(`mine/${indicatorId}/versions`, 'POST', input);
+    return accountCall<Published>(`mine/${indicatorId}/versions`, 'POST', input);
 }
 
 export function updateIndicator(indicatorId: number, patch: IndicatorPatchInput) {
-    return call<OwnIndicator>(`mine/${indicatorId}`, 'PATCH', patch);
+    return accountCall<OwnIndicator>(`mine/${indicatorId}`, 'PATCH', patch);
 }
 
 /** Nhờ máy chủ tính một phiên bản đã đăng; chưa đăng nhập vẫn chạy được. */
 export function runVersion(versionId: number, input: RunInput, signal?: AbortSignal) {
-    return call<RunResult>(`run/${versionId}`, 'POST', input, signal);
+    return call<RunResult>(`run/${versionId}`, 'POST', input, signal, pageAccount());
 }
 
 /** Nhờ máy chủ tính một bản nháp có gọi chỉ báo ẩn; cần đăng nhập. */
 export function runDraft(input: RunInput & { source: string }, signal?: AbortSignal) {
-    return call<RunResult>('draft-run', 'POST', input, signal);
+    return accountCall<RunResult>('draft-run', 'POST', input, signal);
 }
 
 /** Mã nguồn bản ẩn của chính mình. */
 export function ownSource(versionId: number) {
-    return call<{ source: string }>(`mine/versions/${versionId}/source`);
+    return accountCall<{ source: string }>(`mine/versions/${versionId}/source`);
 }
 
-/** Đếm người dùng: không chờ, không báo lỗi. */
+/** Đếm người dùng: không chờ, không báo lỗi. Khách không được đếm. */
 export function recordUse(versionId: number): void {
-    void fetch(`/api/library/uses/${versionId}`, { method: 'PUT', keepalive: true }).catch(
-        () => {},
-    );
+    const account = pageAccount();
+    if (!account) return;
+    void fetch(`/api/library/uses/${versionId}`, {
+        method: 'PUT',
+        keepalive: true,
+        headers: { 'X-Merix-Account': account },
+    }).catch(() => {});
 }

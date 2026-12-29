@@ -3,9 +3,14 @@
  *
  * Chỉ đúng các cặp phương thức và đường dẫn dưới đây: không bao giờ chuyển tiếp đường dẫn tuỳ ý
  * (kể cả `/api/v1/admin/*`). Mọi phản hồi `no-store`: bundle mang `latest` và trạng thái gỡ.
+ *
+ * Lớp chặn thứ hai cho công thức ẩn, phòng khi backend trả sai: bundle bỏ mã của bản không mở,
+ * kết quả chạy chỉ gồm các trường của hợp đồng, lỗi không kèm `message`.
  */
 import type { APIRoute } from 'astro';
+import { tokenClaims } from '@core/api/account-types';
 import { request as callBackend, SSR_BUDGET_MS } from '@core/api/client';
+import { hideSources, pickRun } from '@core/api/library';
 import { readTextLimited } from '@core/api/body';
 import { isSameOrigin, readSession } from '@core/api/session';
 
@@ -27,6 +32,10 @@ interface Route {
     /** Tham số truy vấn được chuyển tiếp. */
     query?: string[];
     timeoutMs?: number;
+    /** Lọc dữ liệu trước khi trả cho trình duyệt. */
+    clean?: (data: unknown) => unknown;
+    /** Trình duyệt bỏ request thì bỏ luôn lời gọi backend. Không dùng cho request ghi. */
+    abortable?: true;
 }
 
 const route = (pattern: string, method: Method, path: Route['path'], more?: Partial<Route>) => ({
@@ -41,7 +50,11 @@ const ROUTES: Route[] = [
         open: true,
         query: ['q', 'category', 'sort', 'after', 'limit'],
     }),
-    route('bundle', 'GET', () => 'indicator-bundles', { open: true, query: ['id', 'refs'] }),
+    route('bundle', 'GET', () => 'indicator-bundles', {
+        open: true,
+        query: ['id', 'refs'],
+        clean: hideSources,
+    }),
     route('mine', 'GET', () => 'me/indicators'),
     route('mine', 'POST', () => 'me/indicators', { timeoutMs: SLOW_TIMEOUT_MS }),
     route(`mine/(${ID})/versions`, 'POST', (id) => `me/indicators/${id}/versions`, {
@@ -50,10 +63,16 @@ const ROUTES: Route[] = [
     route(`mine/versions/(${ID})/source`, 'GET', (id) => `me/indicator-versions/${id}/source`, {
         timeoutMs: SLOW_TIMEOUT_MS,
     }),
-    route('draft-run', 'POST', () => 'me/formula-runs', { timeoutMs: SLOW_TIMEOUT_MS }),
+    route('draft-run', 'POST', () => 'me/formula-runs', {
+        timeoutMs: SLOW_TIMEOUT_MS,
+        clean: pickRun,
+        abortable: true,
+    }),
     route(`run/(${ID})`, 'POST', (id) => `indicator-versions/${id}/run`, {
         guest: true,
         timeoutMs: SLOW_TIMEOUT_MS,
+        clean: pickRun,
+        abortable: true,
     }),
     route(`mine/(${ID})`, 'PATCH', (id) => `me/indicators/${id}`),
     route(`uses/(${ID})`, 'PUT', (id) => `me/indicator-uses/${id}`),
@@ -80,16 +99,23 @@ export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) =>
     let token: string | undefined;
     if (!target.open) {
         // Middleware đã thử làm mới phiên trước khi tới đây.
-        token = readSession(cookies).token ?? undefined;
-        if (!token && !target.guest) return fail(401, 'UNAUTHORIZED');
-        // So `X-Merix-Account` với token ở đây, trừ route `guest` (sau kế hoạch 2, task 11).
+        const session = readSession(cookies).token;
+        const claims = session && tokenClaims(session);
+        if (session && claims) {
+            // Trang dựng cho một tài khoản, cookie có thể đã sang tài khoản khác ở tab khác. Cả
+            // `run` cũng từ chối: nó tính vào hạn mức của tài khoản.
+            if (request.headers.get('x-merix-account') !== String(claims.id))
+                return fail(401, 'ACCOUNT_MISMATCH');
+            token = session;
+        } else if (!target.guest) return fail(401, 'UNAUTHORIZED');
     }
 
     let rawBody: string | undefined;
     if (hasBody) {
         const text = await readTextLimited(request, MAX_BODY_BYTES);
         if (text === null) {
-            const res = fail(413, 'SOURCE_TOO_LARGE');
+            // `run` không mang mã nguồn.
+            const res = fail(413, target.guest ? 'REQUEST_TOO_LARGE' : 'SOURCE_TOO_LARGE');
             // Phần thân còn lại không được đọc: kết nối này không dùng lại được.
             res.headers.set('Connection', 'close');
             return res;
@@ -111,16 +137,20 @@ export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) =>
         rawBody,
         clientIp: clientAddress,
         timeoutMs: target.timeoutMs ?? SSR_BUDGET_MS.core,
+        signal: target.abortable && request.signal,
     });
     if (result.kind === 'error') {
         const headers: Record<string, string> = { ...NO_STORE };
         if (result.retryAfter !== undefined) headers['Retry-After'] = String(result.retryAfter);
+        // Người gọi `run` không gửi mã nào: vị trí ở đó chỉ có thể là của công thức người khác.
+        const position = target.guest ? undefined : result.position;
         return Response.json(
-            { code: result.code, message: result.message },
+            { code: result.code, position },
             { status: result.status >= 400 ? result.status : 503, headers },
         );
     }
-    if (result.data !== null) return Response.json(result.data, { headers: NO_STORE });
+    const data = target.clean ? target.clean(result.data) : result.data;
+    if (data !== null) return Response.json(data, { headers: NO_STORE });
     // Chỉ `uses` trả 204; ở chỗ khác `data` rỗng là thân đứt giữa chừng hay không phải JSON.
     return target.method === 'PUT'
         ? new Response(null, { status: 204, headers: NO_STORE })

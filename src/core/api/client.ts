@@ -27,11 +27,30 @@ export class ApiError extends Error {
     }
 }
 
+/** Chỗ sai trong mã nguồn mà người gọi vừa gửi, đếm từ 1. */
+export interface ErrorPosition {
+    line: number;
+    column: number;
+}
+
+function positionOf(value: unknown): ErrorPosition | null {
+    const { line, column } = (value ?? {}) as Record<string, unknown>;
+    const counts = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) > 0;
+    return counts(line) && counts(column) ? { line, column } : null;
+}
+
 /** Trạng thái đường truyền, tách biệt với trạng thái dự báo. */
 export type FetchState<T> =
     | { kind: 'ok'; data: T }
     /** `retryAfter`: số giây của header `Retry-After` trên 429. */
-    | { kind: 'error'; status: number; code: string; message: string; retryAfter?: number };
+    | {
+          kind: 'error';
+          status: number;
+          code: string;
+          message: string;
+          retryAfter?: number;
+          position?: ErrorPosition;
+      };
 
 interface RequestOptions {
     method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -44,6 +63,8 @@ interface RequestOptions {
     timeoutMs?: number;
     /** IP trình duyệt, gửi làm `X-Forwarded-For` để rate limit đếm theo người dùng, không theo SSR. */
     clientIp?: string;
+    /** Huỷ sớm hơn hạn, ví dụ khi trình duyệt đã bỏ request. */
+    signal?: AbortSignal;
 }
 
 /**
@@ -74,7 +95,9 @@ export async function request<T>(
             method,
             headers,
             body: sent,
-            signal: controller.signal,
+            signal: options.signal
+                ? AbortSignal.any([controller.signal, options.signal])
+                : controller.signal,
         });
 
         const parsed = (await res.json().catch(() => null)) as
@@ -82,8 +105,10 @@ export async function request<T>(
 
         if (!res.ok) {
             const retryAfter = res.status === 429 ? Number(res.headers.get('Retry-After')) : 0;
+            const position = positionOf(parsed?.position);
             return {
                 ...(retryAfter > 0 && { retryAfter }),
+                ...(position && { position }),
                 kind: 'error',
                 status: res.status,
                 // Mã của backend là thứ quyết định chữ hiển thị. Không có mã thì `UNKNOWN`, và

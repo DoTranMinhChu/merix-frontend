@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     bundleById,
     bundleByRefs,
-    publishVersion,
+    myIndicators,
     ownSource,
+    publishNew,
+    publishVersion,
     recordUse,
     runDraft,
     runVersion,
@@ -16,9 +18,66 @@ const stub = (reply: () => Response | Promise<Response>) => {
     vi.stubGlobal('fetch', fn);
     return fn;
 };
+/** Trang dựng cho tài khoản này (`data-account` của `<html>`). */
+const page = (account?: string) =>
+    vi.stubGlobal('document', { documentElement: { dataset: { account } } });
+beforeEach(() => page('7'));
 afterEach(() => vi.unstubAllGlobals());
 
 describe('library client', () => {
+    describe('names the account the page was built for', () => {
+        const run = { window: null, params: {} };
+        const version = {
+            version: '1.0.0',
+            notes: '',
+            source: 'x',
+            derivedFromVersionId: null,
+            visibility: 'OPEN' as const,
+        };
+        const accountCalls = () => [
+            myIndicators(),
+            publishNew({ ...version, slug: 'a_b', name: 'A', description: '', category: 'OTHER' }),
+            publishVersion(1, version),
+            updateIndicator(1, {}),
+            ownSource(1),
+            runDraft({ ...run, source: 'x' }),
+        ];
+        const named = (fetch: ReturnType<typeof stub>) =>
+            fetch.mock.calls.map(([, init]) => new Headers(init?.headers).get('X-Merix-Account'));
+
+        it('on every account call, on run and on recordUse', async () => {
+            const fetch = stub(() => Response.json({}));
+            await Promise.all([...accountCalls(), runVersion(1, run)]);
+            recordUse(1);
+            expect(named(fetch)).toEqual(Array(8).fill('7'));
+            fetch.mockClear();
+            await Promise.all([bundleById(1), searchLibrary({})]);
+            expect(named(fetch)).toEqual([null, null]);
+        });
+
+        it('a signed-out page sends no account call, but still runs', async () => {
+            const fetch = stub(() => Response.json({}));
+            page(undefined);
+            for (const result of await Promise.all(accountCalls()))
+                expect(result).toEqual({ ok: false, status: 401, code: 'UNAUTHORIZED' });
+            recordUse(1);
+            expect(fetch).not.toHaveBeenCalled();
+            expect(await runVersion(1, run)).toEqual({ ok: true, data: {} });
+            expect(named(fetch)).toEqual([null]);
+        });
+    });
+
+    it('a refused draft keeps the position of its error', async () => {
+        const position = { line: 3, column: 14 };
+        stub(() => Response.json({ code: 'PROTECTED_ARGUMENT', position }, { status: 400 }));
+        expect(await runDraft({ window: null, params: {}, source: 'x' })).toStrictEqual({
+            ok: false,
+            status: 400,
+            code: 'PROTECTED_ARGUMENT',
+            position,
+        });
+    });
+
     it('returns the data of a 2xx answer and builds the proxy URL', async () => {
         const fetch = stub(() => Response.json({ items: [], nextCursor: null }));
         expect(await searchLibrary({ q: 'a b', sort: 'new', category: '' })).toEqual({
@@ -52,7 +111,10 @@ describe('library client', () => {
             ],
             ['PATCH', '/api/library/mine/3', '{"listed":false}'],
         ]);
-        expect(fetch.mock.calls[0]![1]!.headers).toEqual({ 'Content-Type': 'application/json' });
+        expect(fetch.mock.calls[0]![1]!.headers).toEqual({
+            'Content-Type': 'application/json',
+            'X-Merix-Account': '7',
+        });
     });
 
     it('keeps the backend error code', async () => {

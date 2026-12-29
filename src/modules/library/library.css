@@ -153,6 +153,7 @@
     border-radius: 4px;
     background: var(--color-panel2);
     font-size: 12px;
+    -webkit-user-select: all; /* Safari chỉ hiểu tên này. */
     user-select: all;
 }
 
@@ -224,6 +225,11 @@
         height: auto;
         min-width: 44px;
         min-height: 44px;
+    }
+
+    .ind-call {
+        min-height: 44px;
+        align-content: center;
     }
 
     .lib-name a,

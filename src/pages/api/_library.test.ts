@@ -31,22 +31,34 @@ interface Call {
     origin?: string;
     type?: string;
     token?: string | null;
+    /** Tài khoản trang nói nó thuộc về; null là không gửi. */
+    account?: string | null;
+    signal?: AbortSignal;
 }
+
+const jwt = (sub: string) => {
+    const claims = JSON.stringify({ sub, email: 'a@b.test', roles: ['user'], exp: 4e9 });
+    return `x.${Buffer.from(claims).toString('base64url')}.y`;
+};
+const TOKEN = jwt('7');
 
 function call(path: string, options: Call = {}): Promise<Response> {
     const {
         method = 'GET',
         origin = 'http://localhost',
         type = 'application/json',
-        token = 'jwt',
+        token = TOKEN,
+        account = '7',
+        signal,
     } = options;
     const body = method === 'GET' || method === 'PUT' ? undefined : (options.body ?? '{"a":1}');
     const url = new URL(`http://localhost/api/library/${path}`);
     const headers: Record<string, string> = { origin };
     if (body !== undefined) headers['content-type'] = type;
+    if (account !== null) headers['x-merix-account'] = account;
     return ALL({
         url,
-        request: new Request(url, { method, headers, body }),
+        request: new Request(url, { method, headers, body, signal }),
         cookies: {
             get: (name: string) =>
                 name === 'merix_at' && token !== null ? { value: token } : undefined,
@@ -60,8 +72,8 @@ const auth = (i = 0) => (calls[i]!.init.headers as Record<string, string>).Autho
 
 describe('/api/library', () => {
     it.each(['indicators', 'bundle'])('GET %s needs no session and sends none', async (path) => {
-        for (const token of [null, 'jwt']) {
-            const res = await call(path, { token });
+        for (const token of [null, TOKEN]) {
+            const res = await call(path, { token, account: null });
             expect(res.status).toBe(200);
             expect(res.headers.get('Cache-Control')).toBe('no-store');
         }
@@ -98,17 +110,19 @@ describe('/api/library', () => {
             'PATCH /api/v1/me/indicators/12',
             'PUT /api/v1/me/indicator-uses/34',
         ]);
-        for (let i = 0; i < calls.length; i++) expect(auth(i)).toBe('Bearer jwt');
+        for (let i = 0; i < calls.length; i++) expect(auth(i)).toBe(`Bearer ${TOKEN}`);
         expect(calls[1]!.init.body).toBe('{"a":1}');
         expect(calls[4]!.init.body).toBeUndefined();
     });
 
     it('run works signed out and passes the token when signed in', async () => {
-        for (const token of [null, 'jwt'])
-            expect((await call('run/12?x=1', { method: 'POST', token })).status).toBe(200);
-        expect(sent()).toEqual(Array(2).fill('POST /api/v1/indicator-versions/12/run'));
-        expect(auth(0)).toBeUndefined();
-        expect(auth(1)).toBe('Bearer jwt');
+        const run = (options: Call) => call('run/12?x=1', { method: 'POST', ...options });
+        expect((await run({ token: null, account: null })).status).toBe(200);
+        expect((await run({})).status).toBe(200);
+        // Cookie hỏng không phải là một phiên: chạy như khách.
+        expect((await run({ token: 'rac', account: null })).status).toBe(200);
+        expect(sent()).toEqual(Array(3).fill('POST /api/v1/indicator-versions/12/run'));
+        expect([0, 1, 2].map(auth)).toEqual([undefined, `Bearer ${TOKEN}`, undefined]);
         for (const { init } of calls) {
             expect(init.body).toBe('{"a":1}');
             // Khách bị đếm theo địa chỉ này.
@@ -121,17 +135,251 @@ describe('/api/library', () => {
         expect(calls).toEqual([]);
         expect((await call('draft-run', { method: 'POST' })).status).toBe(200);
         expect(sent()).toEqual(['POST /api/v1/me/formula-runs']);
-        expect(auth()).toBe('Bearer jwt');
+        expect(auth()).toBe(`Bearer ${TOKEN}`);
     });
 
     it('the author reads their own source with the session', async () => {
         const path = 'mine/versions/12/source';
         expect((await call(path, { token: null })).status).toBe(401);
         expect(calls).toEqual([]);
+        reply = () => Response.json({ source: 'bimat_4821 = 0.7391' });
         const res = await call(path);
         expect(res.headers.get('Cache-Control')).toBe('no-store');
+        expect(await res.json()).toEqual({ source: 'bimat_4821 = 0.7391' });
         expect(sent()).toEqual(['GET /api/v1/me/indicator-versions/12/source']);
-        expect(auth()).toBe('Bearer jwt');
+        expect(auth()).toBe(`Bearer ${TOKEN}`);
+    });
+
+    // Trang dựng cho một tài khoản, cookie có thể đã sang tài khoản khác ở tab khác.
+    it.each([
+        ['GET', 'mine'],
+        ['POST', 'mine'],
+        ['POST', 'mine/1/versions'],
+        ['PATCH', 'mine/1'],
+        ['GET', 'mine/versions/1/source'],
+        ['POST', 'draft-run'],
+        ['POST', 'run/1'],
+        ['PUT', 'uses/1'],
+    ])('%s %s is refused when the session is of another account', async (method, path) => {
+        for (const account of ['8', '', '07', null]) {
+            const res = await call(path, { method, account });
+            expect(res.status).toBe(401);
+            expect(await res.json()).toEqual({ code: 'ACCOUNT_MISMATCH' });
+        }
+        expect(calls).toEqual([]);
+    });
+
+    describe('a wrong backend answer does not leak a formula', () => {
+        const SECRET = 'bimat_4821 = 0.7391';
+
+        it('bundles keep the source of open versions only', async () => {
+            const open = { versionId: 1, visibility: 'OPEN', source: 'plot(close)' };
+            const linked = { versionId: 9, slug: 'goc', source: SECRET };
+            reply = () =>
+                Response.json({
+                    roots: [{ ref: '1', versionId: 1, source: SECRET }],
+                    versions: [
+                        { ...open, derivedFrom: linked, latest: { version: '1.0.0' } },
+                        { versionId: 2, visibility: 'PROTECTED', source: SECRET, imports: [] },
+                        { versionId: 3, source: SECRET, imports: [linked] },
+                    ],
+                    problems: [],
+                });
+            const text = await (await call('bundle?id=1')).text();
+            expect(text).not.toContain('bimat_4821');
+            const hidden = { ...linked, source: null };
+            expect(JSON.parse(text)).toEqual({
+                roots: [{ ref: '1', versionId: 1, source: null }],
+                versions: [
+                    { ...open, derivedFrom: hidden, latest: { version: '1.0.0' } },
+                    { versionId: 2, visibility: 'PROTECTED', source: null, imports: [] },
+                    { versionId: 3, source: null, imports: [hidden] },
+                ],
+                problems: [],
+            });
+        });
+
+        const style = {
+            color: '#fff',
+            width: 1,
+            opacity: null,
+            lineStyle: 'solid',
+            baseline: null,
+            offset: null,
+            trackPrice: false,
+        };
+        const named = { title: 'A', pane: 'main' };
+        const result = {
+            times: [1, 2],
+            causal: true,
+            output: {
+                plots: [
+                    {
+                        ...named,
+                        plotId: 'a',
+                        kind: 'line',
+                        values: [1, null],
+                        style,
+                        colors: ['#fff', null],
+                    },
+                ],
+                levels: [{ ...named, level: 30, style }],
+                fills: [
+                    {
+                        ...named,
+                        lower: [1, 2],
+                        upper: [3, null],
+                        color: null,
+                        opacity: 1,
+                        offset: 2,
+                    },
+                ],
+                shapes: [
+                    {
+                        ...named,
+                        shape: 'circle',
+                        location: 'top',
+                        size: 'tiny',
+                        color: null,
+                        points: [{ index: 1, price: null, text: 'x' }],
+                    },
+                ],
+                filter: null,
+                buy: [true, false],
+                sell: null,
+                columns: [
+                    {
+                        columnId: 'c',
+                        name: 'C',
+                        format: 'number',
+                        decimals: 2,
+                        colorScale: 'none',
+                        align: 'left',
+                        values: [1],
+                    },
+                ],
+                truncated: false,
+            },
+        };
+        /** Thêm một trường lạ vào mọi đối tượng, ở mọi tầng. */
+        const pollute = (value: unknown): unknown =>
+            Array.isArray(value)
+                ? value.map(pollute)
+                : typeof value === 'object' && value !== null
+                  ? {
+                        ...Object.fromEntries(
+                            Object.entries(value).map(([key, v]) => [key, pollute(v)]),
+                        ),
+                        source: SECRET,
+                    }
+                  : value;
+
+        it.each(['run/1', 'draft-run'])(
+            '%s answers only the fields of the contract',
+            async (path) => {
+                reply = () =>
+                    Response.json({
+                        ...(pollute(result) as object),
+                        elapsedMs: 12,
+                        stats: { steps: 9 },
+                    });
+                const res = await call(path, { method: 'POST' });
+                expect(await res.json()).toEqual(result);
+                // Đối tượng nằm ở chỗ của một giá trị đơn, hay chữ ở chỗ của một đối tượng.
+                reply = () =>
+                    Response.json({ times: [{ source: SECRET }], causal: true, output: SECRET });
+                expect(await (await call(path, { method: 'POST' })).json()).toEqual({
+                    times: [null],
+                    causal: true,
+                    output: null,
+                });
+                reply = () => Response.json(SECRET);
+                expect((await call(path, { method: 'POST' })).status).toBe(502);
+            },
+        );
+
+        it.each([
+            ['GET', 'indicators'],
+            ['GET', 'bundle'],
+            ['GET', 'mine'],
+            ['POST', 'mine'],
+            ['POST', 'mine/1/versions'],
+            ['PATCH', 'mine/1'],
+            ['GET', 'mine/versions/1/source'],
+            ['POST', 'draft-run'],
+            ['POST', 'run/1'],
+            ['PUT', 'uses/1'],
+        ])('errors of %s %s carry no message', async (method, path) => {
+            reply = () =>
+                Response.json(
+                    { code: 'RUN_FAILED', message: `line 3: ${SECRET}`, source: SECRET },
+                    { status: 400 },
+                );
+            const res = await call(path, { method });
+            expect(res.status).toBe(400);
+            expect(await res.json()).toEqual({ code: 'RUN_FAILED' });
+        });
+    });
+
+    describe('the position of an error', () => {
+        const refuse = (position: unknown) => () =>
+            Response.json({ code: 'PROTECTED_ARGUMENT', message: 'x', position }, { status: 400 });
+        const draft = async () => (await call('draft-run', { method: 'POST' })).json();
+
+        it('is forwarded as two numbers and nothing else', async () => {
+            reply = refuse({ line: 3, column: 14, source: 'bimat' });
+            expect(await draft()).toEqual({
+                code: 'PROTECTED_ARGUMENT',
+                position: { line: 3, column: 14 },
+            });
+        });
+
+        it.each(
+            [
+                null,
+                'line 3',
+                [3, 14],
+                {},
+                { line: 3 },
+                { line: 0, column: 1 },
+                { line: 3, column: -1 },
+                { line: 1.5, column: 1 },
+                { line: '3', column: 1 },
+                { line: 1e300, column: 1 },
+            ].map((position) => ({ position })),
+        )('is dropped when it is not two positive whole numbers: %j', async ({ position }) => {
+            reply = refuse(position);
+            expect(await draft()).toEqual({ code: 'PROTECTED_ARGUMENT' });
+        });
+
+        // Ở đây người gọi không gửi mã nào: vị trí chỉ có thể là của công thức người khác.
+        it('stays out of the answer to run', async () => {
+            reply = refuse({ line: 3, column: 14 });
+            const res = await call('run/1', { method: 'POST' });
+            expect(await res.json()).toEqual({ code: 'PROTECTED_ARGUMENT' });
+        });
+    });
+
+    it('a browser abort stops a run, never a write', async () => {
+        const browser = new AbortController();
+        const signals: AbortSignal[] = [];
+        vi.stubGlobal(
+            'fetch',
+            (_url: string, init: RequestInit) =>
+                new Promise((ok, fail) => {
+                    const signal = init.signal!;
+                    signals.push(signal);
+                    signal.addEventListener('abort', () => fail(signal.reason));
+                    setTimeout(() => ok(Response.json({})), 50);
+                }),
+        );
+        const { signal } = browser;
+        const post = { method: 'POST', signal };
+        const all = [call('run/1', post), call('draft-run', post), call('mine', post)];
+        await vi.waitFor(() => expect(signals).toHaveLength(3));
+        browser.abort();
+        expect(signals.map((s) => s.aborted)).toEqual([true, true, false]);
+        expect((await Promise.all(all)).map((res) => res.status)).toEqual([503, 503, 200]);
     });
 
     it.each(['run/1', 'draft-run'])('Retry-After is forwarded on %s', async (path) => {
@@ -199,7 +447,7 @@ describe('/api/library', () => {
         const res = await call('mine', { method: 'POST' });
         expect(res.status).toBe(429);
         expect(res.headers.get('Retry-After')).toBe('17');
-        expect(await res.json()).toEqual({ code: 'RATE_LIMITED', message: 'x' });
+        expect(await res.json()).toEqual({ code: 'RATE_LIMITED' });
     });
 
     it('a broken 2xx answer is a 502', async () => {
@@ -288,17 +536,17 @@ describe('/api/library', () => {
         expect(calls).toEqual([]);
     });
 
-    it.each(['mine', 'run/1', 'draft-run'])(
-        'rejects a body over 200,000 bytes on %s',
-        async (path) => {
-            // 'đ' dài 2 byte: ngưỡng đếm byte UTF-8.
-            const res = await call(path, { method: 'POST', body: 'đ'.repeat(100_001) });
-            expect(res.status).toBe(413);
-            expect(res.headers.get('connection')).toBe('close');
-            expect(calls).toEqual([]);
-            expect((await call(path, { method: 'POST', body: 'a'.repeat(200_000) })).status).toBe(
-                200,
-            );
-        },
-    );
+    it.each([
+        ['mine', 'SOURCE_TOO_LARGE'],
+        ['draft-run', 'SOURCE_TOO_LARGE'],
+        ['run/1', 'REQUEST_TOO_LARGE'],
+    ])('rejects a body over 200,000 bytes on %s as %s', async (path, code) => {
+        // 'đ' dài 2 byte: ngưỡng đếm byte UTF-8.
+        const res = await call(path, { method: 'POST', body: 'đ'.repeat(100_001) });
+        expect(res.status).toBe(413);
+        expect(res.headers.get('connection')).toBe('close');
+        expect(await res.json()).toEqual({ code });
+        expect(calls).toEqual([]);
+        expect((await call(path, { method: 'POST', body: 'a'.repeat(200_000) })).status).toBe(200);
+    });
 });
