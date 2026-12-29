@@ -226,8 +226,33 @@ const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(co
         </>
     )}
 
-    <section data-sync-status></section>
-    <section data-local-backup hidden></section>
+    <section class="mb-8 text-sm">
+        <h2 class="font-semibold text-base mb-3">{t('account.sync')}</h2>
+        <p class="text-[var(--color-muted)] mb-2">{t('account.syncIntro')}</p>
+        <p role="status" data-sync-status></p>
+    </section>
+    <section class="mb-8 text-sm" data-local-backup hidden>
+        <h2 class="font-semibold text-base mb-3">{t('account.backupTitle')}</h2>
+        <p class="text-[var(--color-muted)] mb-2">{t('account.backupIntro')}</p>
+        <ul class="space-y-1 mb-3 break-words" data-backup-list></ul>
+        <div class="flex flex-wrap gap-2">
+            <button
+                type="button"
+                class="border border-[var(--color-control)] rounded px-3 py-2"
+                data-backup-download
+            >
+                {t('account.backupDownload')}
+            </button>
+            <button
+                type="button"
+                class="border border-[var(--color-control)] rounded px-3 py-2"
+                aria-live="polite"
+                data-backup-delete
+            >
+                {t('account.backupDelete')}
+            </button>
+        </div>
+    </section>
 
     <form method="post" action={localePath(locale, '/account/sign-out')} data-sign-out>
         <CsrfField />
@@ -239,4 +264,5 @@ const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(co
             {t('account.signOut')}
         </button>
     </form>
+    <script src="../../account/page.ts"></script>
 </AuthCard>

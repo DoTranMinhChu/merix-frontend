@@ -21,6 +21,9 @@
 import { createEffect, createSignal, lazy, on, onCleanup, Show, type JSX } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import { localePath, type Locale } from '@core/i18n';
+import { SYNC_EVENT } from '../../account/announce';
+import { takeEarlyEvents } from '../../account/boot';
+import type { SyncEvent } from '../../account/sync';
 import { createFreshnessWatch } from '../data/freshness';
 import { clearDailyHistory, fetchAdjustments, getMarket } from '../data/merixBars';
 import { createDrawingDocs } from '../drawings/docs';
@@ -131,6 +134,16 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     }
     const link = new ChartLink();
     const notices = createNotices();
+    // Đồng bộ tài khoản: phần chọn câu báo ở chunk riêng, chỉ tải khi có sự kiện (đã đăng nhập).
+    const onSync = (detail: SyncEvent) =>
+        void import('../state/accountSync').then(
+            (m) => m.showSyncEvent(detail, notices, props.locale),
+            (error: unknown) => console.error(error),
+        );
+    const listenSync = (e: Event) => onSync((e as CustomEvent<SyncEvent>).detail);
+    takeEarlyEvents().forEach(onSync);
+    window.addEventListener(SYNC_EVENT, listenSync);
+    onCleanup(() => window.removeEventListener(SYNC_EVENT, listenSync));
     // Khoảng thời gian của từng ô đang gắn, và khoảng của liên kết đang chờ ô đang chọn.
     const cellViews = new Map<number, CellView>();
     let sharedRange: ViewRange | null = null;

@@ -3,6 +3,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { createRoot } from 'solid-js';
 import type { Drawing } from '@merix/chart';
+import { SYNC_EVENT } from '../../account/announce';
+import { waitForAccount } from '../../account/boot';
+import type { SyncEvent } from '../../account/sync';
 import type { CellStatus } from '../chartCell';
 import type { FakeDrawings } from '../drawings/fakeDrawings';
 import { LAYOUT_QUERIES } from '../workspace/layout-mode';
@@ -302,6 +305,36 @@ describe('Terminal', () => {
         await vi.waitFor(() =>
             expect(region.textContent).toBe(
                 'Chưa tính lại được hình vẽ theo giá điều chỉnh mới; tải lại trang để thử lại',
+            ),
+        );
+    });
+
+    const syncEvent = (detail: SyncEvent) =>
+        window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail }));
+
+    it('a late sync event shows a reload notice with an action', async () => {
+        const reload = vi.spyOn(location, 'reload').mockImplementation(() => {});
+        const { unmount } = render(() => <Terminal symbol="FPT" locale="vi" />);
+        const region = document.querySelector<HTMLElement>('.terminal-notices')!;
+        syncEvent({ type: 'synced' });
+        syncEvent({ type: 'late', keys: [WORKSPACE_KEY] });
+        const button = await within(region).findByRole('button', { name: 'Tải lại' });
+        expect(region.querySelector('p span')!.textContent).toBe(
+            'Có bản mới từ tài khoản: Bố cục biểu đồ. Tải lại trang để áp dụng.',
+        );
+        fireEvent.click(button);
+        expect(reload).toHaveBeenCalledOnce();
+        unmount();
+    });
+
+    it('shows what the first pull said before the terminal was there', async () => {
+        void waitForAccount(0);
+        syncEvent({ type: 'conflict', keys: ['merix.drawings.FPT'] });
+        render(() => <Terminal symbol="FPT" locale="en" />);
+        const region = document.querySelector<HTMLElement>('.terminal-notices')!;
+        await vi.waitFor(() =>
+            expect(region.textContent).toBe(
+                'A newer copy from another device replaced the change made here: Drawings on FPT.',
             ),
         );
     });

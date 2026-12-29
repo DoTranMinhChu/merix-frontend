@@ -84,6 +84,8 @@ body:has(> .chart-main) {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    /* Không có dòng này thì `left: 50%` chỉ cho nửa bề rộng: câu dài thành một cột hẹp trên điện thoại. */
+    width: max-content;
     max-width: min(560px, calc(100% - 24px));
     transform: translateX(-50%);
     pointer-events: none;
@@ -104,5 +106,6 @@ body:has(> .chart-main) {
 
 /* Vùng không nhận chuột để không che biểu đồ; riêng nút của thông báo thì bấm được. */
 .terminal-notices button {
+    flex: none;
     pointer-events: auto;
 }

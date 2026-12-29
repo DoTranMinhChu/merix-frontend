@@ -22,6 +22,8 @@ export interface Notice {
 export interface NoticeAction {
     readonly labelKey: TerminalKey;
     run(): void;
+    /** Ở lại tới khi bấm: trang không dùng tiếp được nếu chưa bấm. */
+    readonly keep?: boolean;
     /** Thông báo đã tắt (hết giờ, bấm nút, hay bị tắt sớm): gỡ những gì nút còn theo dõi. */
     onClose?(): void;
 }
@@ -52,7 +54,7 @@ export function createNotices(): NoticeStore {
     const expire = (n: Notice) => {
         clearTimeout(timers.get(n.id));
         timers.delete(n.id);
-        if (held) return;
+        if (held || n.action?.keep) return;
         const ms = n.action ? NOTICE_ACTION_MS : NOTICE_MS;
         timers.set(
             n.id,

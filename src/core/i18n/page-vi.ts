@@ -353,6 +353,48 @@ export const pageVi = {
     'account.adminLink': 'Khu quản trị',
     'account.signOut': 'Đăng xuất',
     'account.signOutNote': 'Đăng xuất sẽ xoá dữ liệu tài khoản khỏi trình duyệt này.',
+    'account.signingOut': 'Đang đăng xuất…',
+    // Đồng bộ (`src/account/{page,prompts,names}` và `terminal/state/accountSync`).
+    'account.signOutKept':
+        'Một số thay đổi chưa được lưu lên tài khoản. Nếu đăng xuất, chúng ở lại máy này và được gửi khi bạn đăng nhập lại ở đây.',
+    'account.signOutAnyway': 'Vẫn đăng xuất',
+    'account.signOutStay': 'Ở lại',
+    'account.changed':
+        'Bạn đã đăng nhập, đăng xuất hoặc đổi tài khoản ở một thẻ khác. Tải lại trang trước khi làm tiếp.',
+    'account.reload': 'Tải lại',
+    'account.sync': 'Đồng bộ',
+    'account.syncIntro':
+        'Danh mục theo dõi, bố cục biểu đồ, hình vẽ, mẫu, bộ chỉ báo, phím tắt và cài đặt được lưu vào tài khoản. Mã và lệnh dùng gần đây chỉ ở máy này.',
+    'account.syncIdle': (time: string) => `Đã đồng bộ lúc ${time}.`,
+    'account.syncPending': (n: number) => `Còn ${n} thay đổi chờ lưu lên tài khoản.`,
+    'account.syncRefused': (n: number) =>
+        `${n} thay đổi không lưu được lên tài khoản, có thể vì quá lớn hoặc tài khoản đã hết chỗ. Dữ liệu vẫn ở trên máy này.`,
+    'account.syncBehind':
+        'Một số dữ liệu của tài khoản chưa về máy này. Hãy tải lại trang; nếu vẫn vậy, bộ nhớ trình duyệt có thể đã đầy.',
+    'account.syncOffline': 'Chưa lưu được lên tài khoản. Sẽ thử lại.',
+    'account.syncSignedOut': 'Phiên đăng nhập đã hết. Đăng nhập lại để lưu các thay đổi.',
+    'account.backupTitle': 'Bản cũ giữ trên máy này',
+    'account.backupIntro':
+        'Khi bản của tài khoản thay dữ liệu trên máy này, bản cũ được giữ ở đây, kể cả sau khi đăng xuất.',
+    'account.backupUnreadable':
+        'Các bản cũ ở đây đã hỏng và không mở được. Hãy xoá chúng để MERIX giữ được các bản cũ sau này.',
+    'account.backupNewer':
+        'Các bản cũ ở đây được lưu bằng phiên bản MERIX mới hơn. Tải lại trang để xem.',
+    'account.backupDownload': 'Tải về (JSON)',
+    'account.backupDelete': 'Xoá tất cả bản cũ',
+    'account.backupDeleteConfirm': 'Bấm lần nữa để xoá hẳn',
+    'account.data.watchlists': 'Danh mục theo dõi',
+    'account.data.workspace': 'Bố cục biểu đồ',
+    'account.data.chartTemplates': 'Mẫu biểu đồ',
+    'account.data.drawingTemplates': 'Mẫu hình vẽ',
+    'account.data.drawingFavourites': 'Công cụ vẽ ưa thích',
+    'account.data.indicatorFavourites': 'Chỉ báo ưa thích',
+    'account.data.indicatorSets': 'Bộ chỉ báo',
+    'account.data.shortcuts': 'Phím tắt',
+    'account.data.assetChart': 'Cài đặt biểu đồ ở trang mã',
+    'account.data.drawings': (symbol: string) => `Hình vẽ của ${symbol}`,
+    'account.data.other': 'Dữ liệu khác',
+    'account.data.more': (names: string, n: number) => `${names} và ${n} mục khác`,
     'admin.users.handle': 'Tên người dùng',
     'admin.users.lock': 'Khoá',
     'admin.users.unlock': 'Mở khoá',

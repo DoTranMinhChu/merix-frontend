@@ -70,9 +70,22 @@ describe('asset page imports', () => {
                 /src\/terminal\/(state|components|drawings|shortcuts|replay)\//.test(f),
             ),
         ).toEqual([]);
-        // Phần đồng bộ luôn nạp bằng `import()`.
-        expect(
-            files.filter((f) => /src\/account\/(sync|plan|units|meta|client|page)\.ts$/.test(f)),
-        ).toEqual([]);
     });
+
+    it.each(['modules/workspace/asset.ts', 'modules/workspace/shell.ts', 'terminal/main.ts'])(
+        '%s loads account sync only with import()',
+        (entry) => {
+            const { files } = staticGraph(resolve(ROOT, 'src', entry));
+            // `/asset` và `/chart` cùng có `shell.ts`: phần nạp ngay của tài khoản nằm ở `boot.ts`.
+            if (!entry.endsWith('asset.ts')) expect(files).toContain('src/account/boot.ts');
+            expect(
+                files.filter(
+                    (f) =>
+                        f.startsWith('src/account/') &&
+                        !/^src\/account\/(boot|announce)\.ts$/.test(f),
+                ),
+            ).toEqual([]);
+            expect(files).not.toContain('src/terminal/state/accountSync.ts');
+        },
+    );
 });

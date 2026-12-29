@@ -6,8 +6,10 @@ import {
     SYMBOL_PATTERN,
 } from '../../terminal/workspace/watchlists';
 import { clientTranslations, localePath } from '@core/i18n';
+import { accountReady } from '../../account/boot';
 
 const t = clientTranslations();
+void accountReady();
 // Thẻ "Biểu đồ" mở lại mã xem gần nhất; khoá thiếu hay hỏng thì giữ VNINDEX của máy chủ.
 const chartNav = document.querySelector<HTMLAnchorElement>('a[data-nav="chart"]');
 try {

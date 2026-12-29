@@ -340,6 +340,48 @@ export const pageEn: PageCatalog = {
     'account.adminLink': 'Admin area',
     'account.signOut': 'Sign out',
     'account.signOutNote': 'Signing out removes your account data from this browser.',
+    'account.signingOut': 'Signing out…',
+    'account.signOutKept':
+        'Some changes are not saved to your account yet. If you sign out, they stay on this device and are sent when you sign in here again.',
+    'account.signOutAnyway': 'Sign out anyway',
+    'account.signOutStay': 'Stay signed in',
+    'account.changed':
+        'You signed in, signed out or switched accounts in another tab. Reload the page before you continue.',
+    'account.reload': 'Reload',
+    'account.sync': 'Sync',
+    'account.syncIntro':
+        'Watchlists, chart layouts, drawings, templates, indicator sets, shortcuts and settings are saved to your account. Recent symbols and commands stay on this device.',
+    'account.syncIdle': (time: string) => `Synced at ${time}.`,
+    'account.syncPending': (n: number) =>
+        `${n} ${n === 1 ? 'change' : 'changes'} waiting to be saved to your account.`,
+    'account.syncRefused': (n: number) =>
+        `${n} ${n === 1 ? 'change' : 'changes'} could not be saved to your account. Either the data is too large or your account is full. It is still on this device.`,
+    'account.syncBehind':
+        'Some of your account data is not on this device yet. Reload the page; if this stays, browser storage may be full.',
+    'account.syncOffline': 'Could not save to your account yet. Will retry.',
+    'account.syncSignedOut': 'Your session ended. Sign in again to save your changes.',
+    'account.backupTitle': 'Old copies kept on this device',
+    'account.backupIntro':
+        'When the copy in your account replaces data on this device, the old copy is kept here, even after you sign out.',
+    'account.backupUnreadable':
+        'The old copies here are damaged and cannot be opened. Delete them so that MERIX can keep new ones.',
+    'account.backupNewer':
+        'The old copies here were saved by a newer version of MERIX. Reload the page to see them.',
+    'account.backupDownload': 'Download (JSON)',
+    'account.backupDelete': 'Delete all old copies',
+    'account.backupDeleteConfirm': 'Press again to delete for good',
+    'account.data.watchlists': 'Watchlists',
+    'account.data.workspace': 'Chart layout',
+    'account.data.chartTemplates': 'Chart templates',
+    'account.data.drawingTemplates': 'Drawing templates',
+    'account.data.drawingFavourites': 'Favourite drawing tools',
+    'account.data.indicatorFavourites': 'Favourite indicators',
+    'account.data.indicatorSets': 'Indicator sets',
+    'account.data.shortcuts': 'Keyboard shortcuts',
+    'account.data.assetChart': 'Chart settings on symbol pages',
+    'account.data.drawings': (symbol: string) => `Drawings on ${symbol}`,
+    'account.data.other': 'Other data',
+    'account.data.more': (names: string, n: number) => `${names} and ${n} more`,
     'admin.users.handle': 'Username',
     'admin.users.lock': 'Lock',
     'admin.users.unlock': 'Unlock',
