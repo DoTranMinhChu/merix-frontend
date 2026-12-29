@@ -1,7 +1,8 @@
 import { compile, encodeProgram } from '@merix/formula';
 import type { DailyBarsPayload } from '@merix/market';
 import chartBars from '../../../../packages/market/test/fixtures/chart-bars.json';
-import type { RunBody, RunProgram } from '../../src/run';
+import type { RunProgram } from '../../src/programs';
+import type { RunBody } from '../../src/run';
 
 export const CHART_BARS = chartBars as DailyBarsPayload;
 
@@ -45,3 +46,33 @@ export const longHistory = (count: number): DailyBarsPayload => ({
         };
     }),
 });
+
+/** Thân `/scan`, `/alerts`: đầu mục rồi sáu cột của từng mã. Giá API đã lấp thì thành `NaN` như trong DB. */
+export function frame(head: object, symbols: Readonly<Record<string, DailyBarsPayload>>): Buffer {
+    const blank = Number.NaN;
+    const listed = Object.entries(symbols).map(([symbol, { unit, bars }]) => ({
+        symbol,
+        unit,
+        count: bars.length,
+    }));
+    const json = Buffer.from(JSON.stringify({ programs: [], ...head, symbols: listed }));
+    const length = Buffer.alloc(4);
+    length.writeUInt32LE(json.length);
+    const columns = Object.values(symbols).flatMap(({ bars }) => {
+        const price = (field: 'open' | 'high' | 'low') =>
+            bars.map((bar) => (bar.ohlcFilled && bar[field] === bar.close ? blank : bar[field]));
+        return [
+            bars.map((bar) => Date.parse(bar.date) / 86_400_000),
+            price('open'),
+            price('high'),
+            price('low'),
+            bars.map((bar) => bar.close),
+            bars.map((bar) => bar.volume ?? blank),
+        ];
+    });
+    return Buffer.concat([
+        length,
+        json,
+        ...columns.map((values) => Buffer.from(Float64Array.from(values).buffer)),
+    ]);
+}

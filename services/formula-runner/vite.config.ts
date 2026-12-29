@@ -7,6 +7,7 @@ export default defineConfig({
     publicDir: false,
     resolve: {
         alias: {
+            '@merix/analysis': at('../../packages/analysis/src/index.ts'),
             '@merix/formula': at('../../packages/formula/src/index.ts'),
             '@merix/market': at('../../packages/market/src/index.ts'),
         },

@@ -13,8 +13,10 @@ import type { CompileReply } from '../src/compile';
 import { createChildren, type ChildOptions } from '../src/children';
 import { createCompilers, MAX_QUEUE } from '../src/compilers';
 import type { Pool } from '../src/pool';
-import { MAX_RUN_BYTES, createServer } from '../src/server';
-import { bodyOf, stored } from './fixtures/programs';
+import { alertsBytes } from '../src/alerts';
+import { scanBytes } from '../src/scan';
+import { MAX_FRAME_BYTES, MAX_RUN_BYTES, createServer } from '../src/server';
+import { bodyOf, CHART_BARS, frame, stored } from './fixtures/programs';
 
 const KEY = 'k'.repeat(32);
 const TOO_COMPLEX = { ok: false, reason: 'TOO_COMPLEX', diagnostics: [] };
@@ -45,8 +47,9 @@ type Service = Parameters<typeof createServer>[0];
 async function listen(
     compile: Service['compile'],
     run: Service['run'] = () => Promise.reject(new Error('must not run')),
+    frames: Pick<Service, 'scan' | 'alerts'> = { scan: run, alerts: run },
 ): Promise<string> {
-    const server = createServer({ key: KEY, compile, run });
+    const server = createServer({ key: KEY, compile, run, ...frames });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     cleanups.push(() => {
@@ -80,7 +83,7 @@ describe('http', () => {
 
     it('404 for any other path or method', async () => {
         const base = await listen(never);
-        expect((await post(base, '{"source":"x"}', KEY, '/scan')).status).toBe(404);
+        expect((await post(base, '{"source":"x"}', KEY, '/other')).status).toBe(404);
         const get = await fetch(`${base}/compile`, { headers: { 'x-merix-runner-key': KEY } });
         expect(get.status).toBe(404);
     });
@@ -187,6 +190,56 @@ describe('/run', { timeout: 40_000 }, () => {
             expect(await (await run(base, 'reply')).text()).toBe('{"ok":true}');
         }
         expect(lines.join()).not.toContain('bí mật');
+    });
+
+    it('/scan and /alerts: 401, 404 and 413 before a child sees anything', async () => {
+        const never = vi.fn(() => Promise.reject(new Error('must not run')));
+        const base = await listen(unused, never);
+        const whole = vi.fn((body: Buffer) => Promise.resolve(Buffer.from(String(body.length))));
+        const wide = await listen(unused, never, { scan: whole, alerts: whole });
+        for (const path of ['/scan', '/alerts']) {
+            expect((await post(base, 'reply', 'x'.repeat(32), path)).status).toBe(401);
+            const headers = { 'x-merix-runner-key': KEY };
+            expect((await fetch(base + path, { headers })).status).toBe(404);
+            const over = await post(base, Buffer.alloc(MAX_FRAME_BYTES + 1), KEY, path);
+            expect(over.status).toBe(413);
+            const full = await post(wide, Buffer.alloc(MAX_FRAME_BYTES), KEY, path);
+            expect(await full.text()).toBe('8000000');
+        }
+        expect(never).not.toHaveBeenCalled();
+    });
+
+    it('/scan and /alerts: 400 for a frame cut short or lying about its length', async () => {
+        const base = await listen(unused, undefined, {
+            scan: (body) => Promise.resolve(scanBytes(body)),
+            alerts: (body) => Promise.resolve(alertsBytes(body)),
+        });
+        const root = { source: 'indicator("C")\ncolumn("C", close)', imports: [] };
+        const head = { root, params: {}, timeframe: '1D', within: 1, alerts: [] };
+        const good = frame(head, { FPT: CHART_BARS });
+        const lying = Buffer.from(good.toString('latin1').replace(':700}', ':701}'), 'latin1');
+        for (const path of ['/scan', '/alerts']) {
+            expect((await post(base, new Uint8Array(good), KEY, path)).status).toBe(200);
+            for (const bad of [good.subarray(0, -8), good.subarray(0, 30), lying]) {
+                const reply = await post(base, new Uint8Array(bad), KEY, path);
+                expect([reply.status, await reply.text()]).toEqual([400, '{"code":"BAD_REQUEST"}']);
+            }
+        }
+    });
+
+    it('a batch that exhausts memory does not stop the service, and says so', async () => {
+        const batch = children();
+        const base = await listen(pool(1, 5_000).run, undefined, { scan: batch, alerts: batch });
+        const scanned = await post(base, 'array', KEY, '/scan');
+        expect([scanned.status, await scanned.text()]).toEqual([
+            200,
+            '{"ok":false,"reason":"CRASHED","sealedCalls":[]}',
+        ]);
+        expect((await compile(base, 'x')).status).toBe(200);
+        // Không biết cảnh báo nào trong lô làm sập: cả lô không có câu trả lời.
+        const checked = await post(base, 'outside', KEY, '/alerts');
+        expect([checked.status, await checked.text()]).toEqual([500, '{"code":"CRASHED"}']);
+        expect(await (await post(base, 'reply', KEY, '/scan')).text()).toBe('{"ok":true}');
     });
 
     it('a full run queue still compiles', async () => {
@@ -454,6 +507,75 @@ describe('the built service', () => {
         await vi.waitFor(() => expect(printed).toContain('"status":400'));
         expect(printed).not.toMatch(/bimat|0\.7391|instructions|JSON|kkk/);
     }, 40_000);
+
+    it('scans, checks alerts and tests a hidden program, and never logs source, ir, params or symbols', async () => {
+        const child = start(KEY, {
+            FORMULA_RUNNER_WORKERS: '1',
+            FORMULA_RUNNER_SCAN_PROCESSES: '1',
+        });
+        let printed = '';
+        child.stdout.on('data', (chunk) => (printed += chunk));
+        child.stderr.on('data', (chunk) => (printed += chunk));
+        const [line] = await once(createInterface({ input: child.stdout }), 'line');
+        const base = `http://${JSON.parse(line).listening}`;
+
+        const source = `indicator("H")
+input bimat_len = int(5, min = 1, max = 50)
+bimat_8e02 = ema(close, bimat_len) * 0.7391
+filter(close > bimat_8e02)
+column("Close", close)
+buy(close > bimat_8e02)`;
+        const programs = [stored(5, source, { sealed: true })];
+        const root = { programId: 5 };
+        const params = { bimat_len: 17 };
+        const ask = (path: string, body: Uint8Array | string) =>
+            vi.waitFor(
+                async () => {
+                    const reply = await post(base, body as BodyInit, KEY, path);
+                    expect(reply.status).toBe(200);
+                    return reply.json();
+                },
+                { timeout: 20_000 },
+            );
+        const head = { root, programs, params, timeframe: '1D', within: 1 };
+        const symbols = { BIMATSYM: CHART_BARS };
+        const sealedCalls = [{ id: 5, args: '[["bimat_len",17]]' }];
+        expect(await ask('/scan', new Uint8Array(frame(head, symbols)))).toMatchObject({
+            ok: true,
+            columns: [{ name: 'Close' }],
+            rows: [{ symbol: 'BIMATSYM', date: '2025-09-22' }],
+            sealedCalls,
+        });
+        const alert = {
+            id: 3,
+            symbol: 0,
+            condition: null,
+            level: null,
+            geometry: null,
+            root,
+            params,
+            plotId: null,
+            after: '2025-09-19',
+            armed: '2025-09-19',
+        };
+        const checked = await ask(
+            '/alerts',
+            new Uint8Array(frame({ ...head, alerts: [alert] }, symbols)),
+        );
+        expect(checked).toMatchObject({ results: [{ id: 3, problem: null }] });
+        const rules = { capital: 100_000, size: 1, fee: 0.0015, tax: 0.001, slippage: 0.001 };
+        const test = { rules, from: '2024-01-02', grid: null };
+        expect(await ask('/run', JSON.stringify(bodyOf({ ...head, test })))).toMatchObject({
+            ok: true,
+            result: { kind: 'test', report: { trades: 0 } },
+            sealedCalls,
+        });
+        const broken = await post(base, 'BIMATSYM bimat', KEY, '/scan');
+        expect(broken.status).toBe(400);
+
+        await vi.waitFor(() => expect(printed).toContain('"status":400'));
+        expect(printed).not.toMatch(/bimat|0\.7391|instructions|FPT|kkk/i);
+    }, 60_000);
 
     it('its worker is stopped mid-compile and replaced, twice', async () => {
         // 64 kB lệnh vẽ mất hàng chục mili giây để biên dịch, nên 1 ms luôn hết giờ trước.

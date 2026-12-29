@@ -6,12 +6,18 @@ import { createCompilers } from './compilers';
 import { createServer } from './server';
 
 const key = process.env.FORMULA_RUNNER_KEY ?? '';
-const workers = Number(process.env.FORMULA_RUNNER_WORKERS || 3);
+const sizes = {
+    FORMULA_RUNNER_WORKERS: Number(process.env.FORMULA_RUNNER_WORKERS || 3),
+    FORMULA_RUNNER_SCAN_PROCESSES: Number(process.env.FORMULA_RUNNER_SCAN_PROCESSES || 4),
+};
+const wrong = Object.entries(sizes).find(
+    ([, size]) => !Number.isInteger(size) || size < 1 || size > 32,
+);
 if (key.length < 32) {
     console.error('FORMULA_RUNNER_KEY thiếu hoặc ngắn hơn 32 ký tự.');
     process.exitCode = 2;
-} else if (!Number.isInteger(workers) || workers < 1 || workers > 32) {
-    console.error('FORMULA_RUNNER_WORKERS phải là số nguyên từ 1 tới 32.');
+} else if (wrong !== undefined) {
+    console.error(`${wrong[0]} phải là số nguyên từ 1 tới 32.`);
     process.exitCode = 2;
 } else {
     // Bản build đặt `worker.js` và `child.js` cạnh `main.js`.
@@ -22,7 +28,7 @@ if (key.length < 32) {
     // 0,3 giây thay tiến trình, 2,5 giây chạy (ngân sách trong công thức là 2 giây).
     const children = createChildren({
         entry: at('child.js'),
-        size: workers,
+        size: sizes.FORMULA_RUNNER_WORKERS,
         timeoutMs: 2_500,
         queue: 24,
         waitMs: 1_500,
@@ -31,10 +37,23 @@ if (key.length < 32) {
         heapMb: 256,
         rssMb: 640,
     });
+    // Lô lọc mã và cảnh báo chạy hàng giây: chung nhóm thì mọi biểu đồ phải đứng chờ một lượt quét.
+    // Backend chờ 32 giây: 16 giây trong hàng (một lô trước nó), 0,5 giây thay tiến trình, 15 giây chạy.
+    const batches = createChildren({
+        entry: at('child.js'),
+        size: sizes.FORMULA_RUNNER_SCAN_PROCESSES,
+        timeoutMs: 15_000,
+        queue: 8,
+        waitMs: 16_000,
+        heapMb: 256,
+        rssMb: 480,
+    });
     const server = createServer({
         key,
         compile: compilers.run,
         run: (body, signal) => children.run('run', body, signal),
+        scan: (body, signal) => batches.run('scan', body, signal),
+        alerts: (body, signal) => batches.run('alerts', body, signal),
     });
     server.listen(Number(process.env.FORMULA_RUNNER_PORT || 8090), '127.0.0.1', () => {
         const { address, port } = server.address() as AddressInfo;

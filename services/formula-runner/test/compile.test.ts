@@ -91,6 +91,13 @@ describe('compileSource', () => {
         expect(flagged('// foreign("VNINDEX", close)\nplot(close)')).toBe(false);
     });
 
+    it('says what the formula declares for scans and tests, in a fixed order', () => {
+        const signals = (body: string) => accepted(`indicator("A")\n${body}`).signals;
+        expect(signals('plot(close)')).toEqual([]);
+        const all = 'sell(close < 1)\nbuy(close > 1)\ncolumn("C", close)\nfilter(close > 0)';
+        expect(signals(all)).toEqual(['FILTER', 'COLUMN', 'BUY', 'SELL']);
+    });
+
     it('team.rsi@1.0.0 and a two-part version are invalid', () => {
         for (const path of [
             'team.rsi@1.0.0',

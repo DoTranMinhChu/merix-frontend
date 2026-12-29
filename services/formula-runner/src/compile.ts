@@ -5,10 +5,12 @@ import {
     DIAGNOSTIC_CODES,
     encodeProgram,
     positionAt,
+    signalsOf,
     tokenize,
     TokenKind,
     usesForeign,
     type InputDeclaration,
+    type Signal,
 } from '@merix/formula';
 import { MAX_SOURCE_BYTES } from '../../../src/terminal/formula/protocol';
 
@@ -35,6 +37,7 @@ export type CompileReply =
               readonly relation: 'IMPORT' | 'EXTEND';
           }[];
           readonly usesForeign: boolean;
+          readonly signals: readonly Signal[];
       }
     | {
           readonly ok: false;
@@ -94,5 +97,6 @@ export function compileSource(source: string): CompileReply {
             relation: form === 'extend' ? 'EXTEND' : 'IMPORT',
         })),
         usesForeign: usesForeign(program.lowered),
+        signals: signalsOf(program.lowered),
     };
 }

@@ -1,0 +1,123 @@
+import { scanHit } from '@merix/analysis';
+import { aggregateBars, isDailyTimeframe, sessionDate } from '@merix/market';
+import type { ColumnOutput } from '@merix/formula';
+import { toColumns } from '../../../src/terminal/formula/columns';
+import { readFrame, type Frame, type FrameHead } from './frames';
+import {
+    counted,
+    isObject,
+    isRoot,
+    linker,
+    open,
+    refuse,
+    type Counted,
+    type Refusal,
+    type Root,
+} from './programs';
+
+export interface ScanHead extends FrameHead {
+    readonly root: Root;
+    readonly params: Readonly<Record<string, unknown>>;
+    /** Thoả trong bao nhiêu nến gần nhất, 1–20. */
+    readonly within: number;
+}
+
+export type ScanColumn = Pick<ColumnOutput, 'name' | 'format' | 'decimals' | 'align'>;
+
+export interface ScanRow {
+    readonly symbol: string;
+    /** `Bar.time` của nến thoả, theo giờ Việt Nam: với nến tuần, tháng là phiên đầu của nó. */
+    readonly date: string;
+    /** Đơn vị của biểu đồ. */
+    readonly close: number;
+    readonly volume: number | null;
+    readonly values: readonly (number | null)[];
+}
+
+interface Scanned {
+    readonly ok: true;
+    /** Rỗng khi không mã nào chạy được. */
+    readonly columns: readonly ScanColumn[];
+    readonly rows: readonly ScanRow[];
+    /** Số mã quá giờ, và số mã hỏng vì lý do khác. */
+    readonly heavy: number;
+    readonly failed: number;
+}
+
+export type ScanReply = (Scanned | Refusal) & Counted;
+
+/** Thời gian của một mã, tính cả mọi chỉ báo nó gọi. */
+export const SYMBOL_MS = 200;
+/** Quá ngần này mã nặng thì dừng: chạy tiếp là giữ tiến trình cho một công thức sẽ bị từ chối. */
+const MAX_HEAVY = 5;
+const MAX_WITHIN = 20;
+
+function scanJob(frame: Frame): ScanReply {
+    const { root, programs, params, timeframe, within, symbols } =
+        frame.head as unknown as ScanHead;
+    const reply = counted((sealedCalls): Scanned | Refusal => {
+        const opened = open(root, linker(programs));
+        if (!opened.ok) return refuse(opened.reason);
+        if (!opened.accepts(params)) return refuse('PARAMS');
+        if (!opened.signals.some((signal) => signal === 'FILTER' || signal === 'COLUMN'))
+            return refuse('NOTHING');
+        // Nến cũ mà biết nến cuối thì dòng của nó chưa từng có vào ngày ấy.
+        if (within > 1 && !opened.causal) return refuse('NOT_CAUSAL');
+
+        let columns: ScanColumn[] | null = null;
+        const rows: ScanRow[] = [];
+        let heavy = 0;
+        let failed = 0;
+        for (const [index, { symbol }] of symbols.entries()) {
+            try {
+                const bars = aggregateBars(frame.bars(index), timeframe);
+                const ran = opened.run(params, toColumns(bars), sealedCalls, SYMBOL_MS);
+                if (!ran.ok) {
+                    if (ran.reason === 'ARGUMENT' || ran.reason === 'CALLS')
+                        return refuse(ran.reason);
+                    if (ran.reason === 'HEAVY') heavy += 1;
+                    else failed += 1;
+                    if (heavy > MAX_HEAVY) return refuse('HEAVY');
+                    continue;
+                }
+                const own = ran.output.columns.map(({ name, format, decimals, align }) => ({
+                    name,
+                    format,
+                    decimals,
+                    align,
+                }));
+                columns ??= own;
+                // `column()` trong một nhánh tuỳ giá: số của mã này không thuộc các cột đang có.
+                if (JSON.stringify(own) !== JSON.stringify(columns)) {
+                    failed += 1;
+                    continue;
+                }
+                const hit = scanHit(ran.output, bars.length, within);
+                if (hit === null) continue;
+                const { time, close, volume = null } = bars[hit.index]!;
+                rows.push({ symbol, date: sessionDate(time), close, volume, values: hit.values });
+            } catch {
+                failed += 1;
+            }
+        }
+        return { ok: true, columns: columns ?? [], rows, heavy, failed };
+    });
+    // Mã nào cũng gọi cùng một bộ tham số: nơi nhận đếm bộ, không đếm mã.
+    const distinct = new Map(reply.sealedCalls.map((call) => [`${call.id} ${call.args}`, call]));
+    return { ...reply, sealedCalls: [...distinct.values()] };
+}
+
+/** Thân `/scan` thành JSON của `ScanReply`; `null` khi thân sai dạng. */
+export function scanBytes(bytes: Uint8Array): Buffer | null {
+    const frame = readFrame(bytes);
+    if (frame === null) return null;
+    const { root, params, timeframe, within } = frame.head;
+    const valid =
+        isRoot(root) &&
+        isObject(params) &&
+        isDailyTimeframe(timeframe) &&
+        Number.isInteger(within) &&
+        (within as number) >= 1 &&
+        (within as number) <= MAX_WITHIN;
+    return valid ? Buffer.from(JSON.stringify(scanJob(frame))) : null;
+}
