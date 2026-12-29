@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AstroCookies } from 'astro';
 import {
     clearSession,
+    isDropped,
+    isSignedOut,
     loginUrl,
     markSaved,
     refreshOnce,
@@ -17,10 +19,11 @@ vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
 const tokens = { accessToken: 'a', refreshToken: 'r', expiresIn: 900 };
 const ok = { kind: 'ok' as const, data: tokens };
 
-function jar() {
+function jar(incoming: Record<string, string> = {}) {
     const set = new Map<string, { value: string; opts: Record<string, unknown> }>();
     const deleted: string[] = [];
     const cookies = {
+        get: (name: string) => (name in incoming ? { value: incoming[name] } : undefined),
         set: (name: string, value: string, opts: Record<string, unknown>) =>
             void set.set(name, { value, opts }),
         delete: (name: string) => void deleted.push(name),
@@ -75,6 +78,30 @@ describe('startSession', () => {
         await startSession(cookies, false, tokens, '203.0.113.7');
         expect([...set.keys()]).toEqual(names);
         expect(deleted).toContain('merix_me');
+        vi.unstubAllGlobals();
+    });
+
+    it('phiên bị thay được bỏ và thu hồi, không làm chậm việc đăng nhập', async () => {
+        const old = '1'.repeat(64);
+        const calls: [string, unknown][] = [];
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string, req?: RequestInit) => {
+                calls.push([url, req?.body]);
+                // Backend không bao giờ trả lời lệnh thu hồi: đăng nhập vẫn phải xong.
+                if (url.endsWith('/logout')) return new Promise<Response>(() => {});
+                return Promise.resolve(new Response('{}'));
+            }),
+        );
+        const { cookies } = jar({ merix_rt: old });
+        await startSession(cookies, false, tokens, '203.0.113.7');
+        expect(isDropped(old)).toBe(true);
+        // Không đánh dấu đăng xuất: request đang chờ không được xoá cookie của phiên mới.
+        expect(isSignedOut(old)).toBe(false);
+        expect(calls).toContainEqual([
+            'http://backend.test/api/v1/auth/logout',
+            JSON.stringify({ refreshToken: old }),
+        ]);
         vi.unstubAllGlobals();
     });
 });

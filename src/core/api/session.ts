@@ -14,7 +14,7 @@
  */
 import type { AstroCookies } from 'astro';
 import { localePath, resolveLocale, type Locale } from '@core/i18n';
-import { getMe } from './account';
+import { getMe, signOutBackend } from './account';
 import type { FetchState } from './client';
 import {
     encodeProfile,
@@ -75,6 +75,13 @@ export async function startSession(
     tokens: TokenPair,
     clientIp: string,
 ): Promise<void> {
+    // Phiên cũ của trình duyệt này bị thay: request đang chờ refresh không được đè hay xoá cookie
+    // mới. Thu hồi ở backend nhưng không chờ; lỗi thì token tự hết hạn.
+    const old = readRefresh(cookies);
+    if (old) {
+        dropRefresh(old);
+        void signOutBackend(old, clientIp);
+    }
     const me = await getMe({ token: tokens.accessToken, clientIp });
     // Xoá trước: không lấy được tên thì không để lại tên của người đăng nhập trước.
     clearSession(cookies);

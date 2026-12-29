@@ -156,7 +156,12 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
     // Astro bỏ một dấu `/` đầu khi chọn route, nên `//account` vẫn ra trang mà mọi phép so đường
     // dẫn dưới đây đều trượt; và `/en//host` rewrite thành URL khác host. Không đường dẫn thật nào
     // có `//` (`\` đã được URL đổi thành `/`): từ chối trước mọi thứ.
-    if (context.url.pathname.includes('//')) {
+    // `%25` giải mã thành `%`, và `next(target)` giải mã thêm lần nữa: `/en/%2561ccount` qua mọi
+    // phép so ở đây rồi vẫn ra `/account`. Không đường dẫn thật nào chứa ký tự `%`.
+    if (
+        context.url.pathname.includes('//') ||
+        new URL(context.request.url).pathname.includes('%25')
+    ) {
         return new Response('Not found.', {
             status: 404,
             headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },

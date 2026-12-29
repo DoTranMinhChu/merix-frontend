@@ -421,6 +421,10 @@ try {
         ['/./account', 303, 403],
         ['/account/', 303, 403],
         ['/en/%61dmin/users', 303, 403],
+        // Mã hoá hai lần: `next()` giải mã thêm một lần sau khi middleware đã so đường dẫn.
+        ['/en/%2561ccount/sign-in', 404, 404],
+        ['/en/%25%36%31ccount/sign-in', 404, 404],
+        ['/en/%2561dmin/users', 404, 404],
     ]) {
         const got = [
             (await raw('GET', path)).status,

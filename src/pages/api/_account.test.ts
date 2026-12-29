@@ -166,6 +166,7 @@ describe('/api/account', () => {
         // 'đ' dài 2 byte: ngưỡng đếm byte UTF-8, không đếm ký tự.
         const res = await put('documents/workspace/default', { body: 'đ'.repeat(550_001) });
         expect(res.status).toBe(413);
+        expect(res.headers.get('connection')).toBe('close');
         expect(await res.json()).toEqual({ code: 'DOCUMENT_TOO_LARGE' });
         expect(calls).toEqual([]);
     });

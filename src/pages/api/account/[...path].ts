@@ -69,7 +69,12 @@ export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) =>
         path += `?version=${version}`;
     } else if (method === 'PUT') {
         const text = await readTextLimited(request, MAX_BODY_BYTES);
-        if (text === null) return fail(413, 'DOCUMENT_TOO_LARGE');
+        if (text === null) {
+            const res = fail(413, 'DOCUMENT_TOO_LARGE');
+            // Như form: phần thân còn lại không được đọc, kết nối này không dùng lại được.
+            res.headers.set('Connection', 'close');
+            return res;
+        }
         rawBody = text;
     }
 

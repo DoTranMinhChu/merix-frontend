@@ -268,6 +268,25 @@ describe('/en/admin gets the /admin protections', () => {
     });
 });
 
+describe('cách viết đường dẫn: POST không token không bao giờ tới trang', () => {
+    const spellings = ['account/sign-in', 'admin/users'].flatMap((page) =>
+        ['a', '%61', '%2561', '%25%36%31'].flatMap((a) =>
+            ['/', '/en/', '//', '/en//', '/./', '/en/./', '/en/%2e/'].map(
+                (prefix) => prefix + page.replace('a', a),
+            ),
+        ),
+    );
+
+    it.each(spellings)('%s', async (path) => {
+        const c = ctx(path, { method: 'POST', body: 'x=1' });
+        // Như Astro: `context.url` đã giải mã một lần, `request.url` còn nguyên.
+        c.url.pathname = decodeURI(c.url.pathname);
+        const { res, reached } = await run(c);
+        expect(reached).toBe(false);
+        expect([403, 404]).toContain(res.status);
+    });
+});
+
 describe('csrfMatches', () => {
     it('rỗng không khớp rỗng', () => {
         expect(csrfMatches('', '')).toBe(false);
