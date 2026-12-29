@@ -354,14 +354,7 @@ export const pageVi = {
     'account.signOut': 'Đăng xuất',
     'account.signOutNote': 'Đăng xuất sẽ xoá dữ liệu tài khoản khỏi trình duyệt này.',
     'account.signingOut': 'Đang đăng xuất…',
-    // Đồng bộ (`src/account/{page,prompts,names}` và `terminal/state/accountSync`).
-    'account.signOutKept':
-        'Một số thay đổi chưa được lưu lên tài khoản. Nếu đăng xuất, chúng ở lại máy này và được gửi khi bạn đăng nhập lại ở đây.',
-    'account.signOutAnyway': 'Vẫn đăng xuất',
-    'account.signOutStay': 'Ở lại',
-    'account.changed':
-        'Bạn đã đăng nhập, đăng xuất hoặc đổi tài khoản ở một thẻ khác. Tải lại trang trước khi làm tiếp.',
-    'account.reload': 'Tải lại',
+    // Chỉ `/account`; chữ của đồng bộ mà biểu đồ cũng nạp thì ở `vi.ts`.
     'account.sync': 'Đồng bộ',
     'account.syncIntro':
         'Danh mục theo dõi, bố cục biểu đồ, hình vẽ, mẫu, bộ chỉ báo, phím tắt và cài đặt được lưu vào tài khoản. Mã và lệnh dùng gần đây chỉ ở máy này.',
@@ -383,18 +376,6 @@ export const pageVi = {
     'account.backupDownload': 'Tải về (JSON)',
     'account.backupDelete': 'Xoá tất cả bản cũ',
     'account.backupDeleteConfirm': 'Bấm lần nữa để xoá hẳn',
-    'account.data.watchlists': 'Danh mục theo dõi',
-    'account.data.workspace': 'Bố cục biểu đồ',
-    'account.data.chartTemplates': 'Mẫu biểu đồ',
-    'account.data.drawingTemplates': 'Mẫu hình vẽ',
-    'account.data.drawingFavourites': 'Công cụ vẽ ưa thích',
-    'account.data.indicatorFavourites': 'Chỉ báo ưa thích',
-    'account.data.indicatorSets': 'Bộ chỉ báo',
-    'account.data.shortcuts': 'Phím tắt',
-    'account.data.assetChart': 'Cài đặt biểu đồ ở trang mã',
-    'account.data.drawings': (symbol: string) => `Hình vẽ của ${symbol}`,
-    'account.data.other': 'Dữ liệu khác',
-    'account.data.more': (names: string, n: number) => `${names} và ${n} mục khác`,
     'admin.users.handle': 'Tên người dùng',
     'admin.users.lock': 'Khoá',
     'admin.users.unlock': 'Mở khoá',

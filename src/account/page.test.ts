@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useTranslations } from '@core/i18n';
-import { LOCAL_BACKUP_KEY, SYNC_EVENT } from './announce';
-import { backupFileName, isOwnBackup, syncStatusText } from './page';
+import { usePageTranslations } from '@core/i18n/page';
+import { LOCAL_BACKUP_KEY, SYNC_EVENT, SYNC_META_KEY } from './announce';
+import { keptKeyOf } from './keptAge';
+import { backupFileName, syncStatusText } from './page';
 import type { SyncStatus } from './sync';
 
 const fake = vi.hoisted(() => ({
@@ -17,8 +18,8 @@ vi.mock('./boot', () => ({
 vi.mock('./sync', () => ({ status: () => fake.status }));
 vi.mock('../terminal/watchlist/io', () => ({ download: fake.download }));
 
-const vn = useTranslations('vi');
-const en = useTranslations('en');
+const vn = usePageTranslations('vi');
+const en = usePageTranslations('en');
 /** 14:05 theo giờ của máy chạy test, ở múi giờ nào cũng vậy. */
 const AT = new Date(2026, 11, 29, 14, 5).toISOString();
 const state = (s: Partial<SyncStatus>): SyncStatus => ({
@@ -48,9 +49,25 @@ describe('syncStatusText', () => {
 
     it('never says "0 changes", and says nothing before the first sync', () => {
         expect(syncStatusText(state({ state: 'pending' }), vn)).toBe(
-            'Chưa lấy được hết dữ liệu của tài khoản về máy này.',
+            'Một số dữ liệu của tài khoản chưa về máy này. Hãy tải lại trang; nếu vẫn vậy, bộ nhớ trình duyệt có thể đã đầy.',
         );
         expect(syncStatusText(state({ lastSyncAt: null }), vn)).toBe('');
+    });
+
+    it('changes the account refused are not "waiting"', () => {
+        const refused =
+            '2 thay đổi không lưu được lên tài khoản, có thể vì quá lớn hoặc tài khoản đã hết chỗ. Dữ liệu vẫn ở trên máy này.';
+        expect(syncStatusText(state({ state: 'pending', dirty: 2 }), vn, 2)).toBe(refused);
+        expect(syncStatusText(state({ state: 'pending', dirty: 5 }), vn, 2)).toBe(
+            `Còn 3 thay đổi chờ lưu lên tài khoản. ${refused}`,
+        );
+        expect(syncStatusText(state({ state: 'pending', dirty: 1 }), en, 1)).toMatch(
+            /^1 change could not be saved to your account\./,
+        );
+        // Mất mạng thì chưa biết gì hơn.
+        expect(syncStatusText(state({ state: 'offline', dirty: 2 }), vn, 2)).toBe(
+            'Chưa lưu được lên tài khoản. Sẽ thử lại.',
+        );
     });
 });
 
@@ -58,13 +75,6 @@ it('backupFileName follows the locale and the date here', () => {
     const date = new Date(2026, 0, 5, 23, 30);
     expect(backupFileName('vi', date)).toBe('merix-ban-sao-2026-01-05.json');
     expect(backupFileName('en', date)).toBe('merix-backup-2026-01-05.json');
-});
-
-it('isOwnBackup: without an owner, or of the signed-in person', () => {
-    expect(isOwnBackup({}, 7)).toBe(true);
-    expect(isOwnBackup({ owner: 7 }, 7)).toBe(true);
-    expect(isOwnBackup({ owner: 8 }, 7)).toBe(false);
-    expect(isOwnBackup({ owner: 8 }, null)).toBe(false);
 });
 
 describe('/account', () => {
@@ -94,7 +104,7 @@ describe('/account', () => {
             <section data-local-backup hidden>
                 <ul data-backup-list></ul>
                 <button data-backup-download></button>
-                <button data-backup-delete>Xoá bản sao</button>
+                <button data-backup-delete>Xoá tất cả bản cũ</button>
             </section>`;
         vi.resetModules();
         await import('./page');
@@ -126,6 +136,26 @@ describe('/account', () => {
         expect($('sync-status').textContent).toBe('Chưa lưu được lên tài khoản. Sẽ thử lại.');
     });
 
+    it('counts the refused changes from what sync has noted', async () => {
+        const docs = {
+            'workspace/default': { v: 1, dirty: true, error: 'tooLarge' },
+            'shortcuts/default': { v: 1, dirty: true },
+            // Không phải bị từ chối: chờ lượt kéo sau.
+            'drawings/FPT': { v: 1, dirty: true, error: 'held' },
+            'assetChart/default': { v: 1, dirty: true, error: 'full' },
+        };
+        const lists = { w: { v: 0, digest: 'x', dirty: true, error: 'rejected' } };
+        const meta = { version: 1, userId: 7, docs, lists, lastSyncAt: AT };
+        localStorage.setItem(SYNC_META_KEY, JSON.stringify(meta));
+        fake.status = state({ state: 'pending', dirty: 5 });
+        await open();
+        await vi.waitFor(() =>
+            expect($('sync-status').textContent).toMatch(
+                /^Còn 2 thay đổi chờ lưu lên tài khoản\. 3 thay đổi không lưu được/,
+            ),
+        );
+    });
+
     it('no copy: the block stays hidden', async () => {
         await open();
         expect($('local-backup').hidden).toBe(true);
@@ -154,10 +184,10 @@ describe('/account', () => {
         await open();
         const button = $('backup-delete');
         button.click();
-        expect(button.textContent).toBe('Bấm lần nữa để xoá');
+        expect(button.textContent).toBe('Bấm lần nữa để xoá hẳn');
         expect(stored().entries).toHaveLength(3);
         button.dispatchEvent(new Event('blur'));
-        expect(button.textContent).toBe('Xoá bản sao');
+        expect(button.textContent).toBe('Xoá tất cả bản cũ');
         button.click();
         // Một thẻ khác vừa thêm một bản mà người dùng chưa thấy.
         const unseen = entry('merix.workspace', '{}');
@@ -179,13 +209,43 @@ describe('/account', () => {
         expect(localStorage.getItem(LOCAL_BACKUP_KEY)).toBeNull();
     });
 
-    it.each(['{', '7', '{"version":1}', '{"version":2,"entries":[]}'])(
+    it('a double click does not delete the only copies', async () => {
+        store([LISTS]);
+        await open();
+        const click = (detail: number) =>
+            $('backup-delete').dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+        click(1);
+        click(2);
+        click(3);
+        expect(stored().entries).toHaveLength(1);
+        expect($('backup-delete').textContent).toBe('Bấm lần nữa để xoá hẳn');
+        click(1);
+        expect(stored()).toBeNull();
+    });
+
+    it('copies of a newer MERIX cannot be deleted from here', async () => {
+        const raw = '{"version":2,"entries":[]}';
+        localStorage.setItem(LOCAL_BACKUP_KEY, raw);
+        await open();
+        expect($('local-backup').hidden).toBe(false);
+        expect(rows()).toEqual([
+            'Các bản cũ ở đây được lưu bằng phiên bản MERIX mới hơn. Tải lại trang để xem.',
+        ]);
+        expect($('backup-download').hidden).toBe(true);
+        expect($('backup-delete').hidden).toBe(true);
+        // Bản đọc được quay lại thì các nút cũng vậy.
+        store([LISTS]);
+        say();
+        expect($('backup-delete').hidden).toBe(false);
+    });
+
+    it.each(['{', '7', '{"version":1}', '{"version":0,"entries":[]}'])(
         'a corrupt value (%s) can only be deleted',
         async (raw) => {
             localStorage.setItem(LOCAL_BACKUP_KEY, raw);
             await open();
             expect(rows()).toEqual([
-                'Không đọc được phần này. Bạn có thể xoá nó để giữ được bản mới.',
+                'Các bản cũ ở đây đã hỏng và không mở được. Hãy xoá chúng để MERIX giữ được các bản cũ sau này.',
             ]);
             expect($('backup-download').hidden).toBe(true);
             $('backup-delete').click();
@@ -201,5 +261,8 @@ describe('/account', () => {
         expect(rows()[0]).toBe('Danh mục theo dõi');
         expect(rows()[1]).toMatch(/^Dữ liệu khác: /);
         expect(rows()).toHaveLength(2);
+        store([entry(keptKeyOf(7), '{', { owner: 7 })]);
+        say();
+        expect(rows()[0]).toMatch(/^Thay đổi chưa gửi từ lần trước: /);
     });
 });

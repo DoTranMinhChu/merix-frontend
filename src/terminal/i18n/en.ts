@@ -102,34 +102,7 @@ export const en: Record<TerminalKey, string> = {
     'sync.crosshair': 'Crosshair',
     'sync.timeRange': 'Time range',
 
-    'accountSync.reloadButton': 'Reload',
-    'accountSync.late': 'New in your account: {what}. Reload the page to apply it.',
-    'accountSync.lateEdit':
-        'Your last change is not saved to your account: {what}. The account has a newer copy, which will replace it when the page reloads. Reload before you edit more.',
-    'accountSync.dropped':
-        'Your last change was not kept: {what}. This page still shows the data of another account. Reload the page, then make the change again.',
-    'accountSync.accountChanged':
-        'You signed in, signed out or switched accounts in another tab. Reload the page before you continue.',
-    'accountSync.newerVersion':
-        'Not synced yet: {what}. This data was saved by a newer version of MERIX. Reload the page to update.',
-    'accountSync.conflict':
-        'A newer copy from another device replaced the change made here: {what}.',
-    'accountSync.signedOut':
-        'Your session ended. Changes stay on this device until you sign in again.',
-    'accountSync.storageFull':
-        'Browser storage is full, so the copy in your account could not be loaded: {what}. Delete the old copies on the Account page, or drawings you no longer use.',
-    'accountSync.storageFullAll':
-        'Browser storage is full, so nothing could be synced. Delete the old copies on the Account page, or drawings you no longer use.',
-    'accountSync.backupFailed':
-        'Browser storage is full, so this is not synced yet: {what}. The copy on this device is untouched. Delete the old copies on the Account page, or drawings you no longer use.',
-    'accountSync.tooLarge':
-        'Too large to save to your account (1 MB at most): {what}. It stays on this device.',
-    'accountSync.tooManyLists':
-        'Your account can hold {max} watchlists. The new one is only on this device; delete a watchlist you no longer need.',
-    'accountSync.accountFull':
-        'Your account is full (50 MB at most), so this could not be saved: {what}. It stays on this device. Delete drawings or templates you no longer use.',
-    'accountSync.rejected':
-        'Your account did not accept this: {what}. It stays on this device and is sent again when you change it.',
+    'notice.reload': 'Reload',
 
     'chart.open': 'O',
     'chart.high': 'H',

@@ -82,10 +82,11 @@ describe('asset page imports', () => {
                 files.filter(
                     (f) =>
                         f.startsWith('src/account/') &&
-                        !/^src\/account\/(boot|announce)\.ts$/.test(f),
+                        !/^src\/account\/(boot|announce|keptAge)\.ts$/.test(f),
                 ),
             ).toEqual([]);
-            expect(files).not.toContain('src/terminal/state/accountSync.ts');
+            // Câu báo cũng vậy: `state/accountSync.ts` và catalog của nó.
+            expect(files.filter((f) => f.endsWith('/accountSync.ts'))).toEqual([]);
         },
     );
 });

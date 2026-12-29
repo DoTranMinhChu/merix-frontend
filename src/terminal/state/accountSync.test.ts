@@ -1,30 +1,49 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'solid-js';
+import { keptKeyOf } from '../../account/keptAge';
 import type { SyncEvent } from '../../account/sync';
 import type { Locale } from '@core/i18n';
-import { terminalT } from '../i18n';
 import { showSyncEvent } from './accountSync';
-import { createNotices, NOTICE_ACTION_MS } from './notices';
+import { createNotices, NOTICE_ACTION_MS, type NoticeStore } from './notices';
 
 const LISTS = 'merix.watchlists';
 const FPT = 'merix.drawings.FPT';
 const WS = 'merix.workspace';
 
-function shown(events: SyncEvent[], locale: Locale = 'vi') {
-    return createRoot((dispose) => {
-        const notices = createNotices();
-        for (const event of events) showSyncEvent(event, notices, locale);
-        const list = notices.list().map((n) => ({
-            text: terminalT(locale)(n.key, n.params),
-            action: n.action,
-        }));
-        dispose();
-        return list;
+const withNotices = <T>(fn: (notices: NoticeStore) => T): T =>
+    createRoot((dispose) => {
+        try {
+            return fn(createNotices());
+        } finally {
+            dispose();
+        }
     });
-}
+const shown = (events: SyncEvent[], locale: Locale = 'vi') =>
+    withNotices((notices) => {
+        for (const event of events) showSyncEvent(event, notices, locale);
+        return [...notices.list()];
+    });
 const texts = (event: SyncEvent) =>
     (['vi', 'en'] as const).map((locale) => shown([event], locale)[0]?.text);
+
+/** Mỗi câu một sự kiện. */
+const ALL: SyncEvent[] = [
+    { type: 'late', keys: [WS] },
+    { type: 'lateEdit', keys: [WS] },
+    { type: 'dropped', keys: [WS] },
+    { type: 'accountChanged' },
+    { type: 'newerVersion', keys: [WS] },
+    { type: 'conflict', keys: [WS] },
+    { type: 'signedOut' },
+    { type: 'storageFull', keys: [WS] },
+    { type: 'storageFull', keys: [] },
+    { type: 'backupFailed', keys: [WS] },
+    { type: 'tooLarge', key: WS },
+    { type: 'rejected', key: LISTS, code: 'TOO_MANY_LISTS' },
+    { type: 'rejected', key: WS, code: 'STORAGE_FULL' },
+    { type: 'rejected', key: WS, code: 'BAD_REQUEST' },
+];
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -39,9 +58,14 @@ describe('showSyncEvent', () => {
             'New in your account: Chart layout. Reload the page to apply it.',
         ],
         [
+            { type: 'lateEdit', keys: [WS] },
+            'Thay đổi vừa làm chưa vào tài khoản: Bố cục biểu đồ. Tài khoản đã có bản mới hơn. Khi tải lại trang, bản đó sẽ thay cho thay đổi này. Hãy tải lại rồi sửa lại nếu cần.',
+            'Your last change is not in your account: Chart layout. The account has a newer copy. When you reload, that copy replaces your change. Reload, then make the change again if you still need it.',
+        ],
+        [
             { type: 'conflict', keys: [LISTS, FPT] },
-            'Bản trên máy khác mới hơn và đã thay thay đổi vừa làm ở đây: Danh mục theo dõi, Hình vẽ của FPT.',
-            'A newer copy from another device replaced the change made here: Watchlists, Drawings on FPT.',
+            'Thay đổi trên máy này đã bị thay bằng bản mới hơn từ thiết bị khác: Danh mục theo dõi, Hình vẽ của FPT.',
+            'A newer copy from another device replaced your change on this device: Watchlists, Drawings on FPT.',
         ],
         [
             { type: 'signedOut' },
@@ -54,34 +78,53 @@ describe('showSyncEvent', () => {
             'Too large to save to your account (1 MB at most): Drawings on FPT. It stays on this device.',
         ],
         [
+            { type: 'rejected', key: WS, code: 'BAD_REQUEST' },
+            'Chưa lưu được lên tài khoản: Bố cục biểu đồ. Dữ liệu vẫn ở trên máy này và sẽ được gửi lại khi bạn sửa nó.',
+            'Could not save to your account: Chart layout. It stays on this device and is sent again the next time you change it.',
+        ],
+        [
             { type: 'rejected', key: LISTS, code: 'TOO_MANY_LISTS' },
-            'Tài khoản chỉ lưu được 20 danh mục theo dõi. Danh mục mới chỉ có trên máy này; hãy xoá bớt một danh mục.',
-            'Your account can hold 20 watchlists. The new one is only on this device; delete a watchlist you no longer need.',
+            'Tài khoản chỉ lưu được 20 danh mục theo dõi, nên danh mục mới chưa được lưu lên tài khoản. Hãy xoá một danh mục không dùng nữa.',
+            'Your account can hold 20 watchlists, so the new one is not saved to it. Delete a watchlist you no longer need.',
         ],
     ])('%o', (event, inVietnamese, inEnglish) => {
         expect(texts(event)).toEqual([inVietnamese, inEnglish]);
     });
 
-    it('every event a user can act on has its own text, and never shows a storage key', () => {
-        const events: SyncEvent[] = [
-            { type: 'late', keys: [WS] },
-            { type: 'lateEdit', keys: [WS] },
-            { type: 'dropped', keys: [WS] },
-            { type: 'accountChanged' },
-            { type: 'newerVersion', keys: [WS] },
-            { type: 'conflict', keys: [WS] },
-            { type: 'signedOut' },
-            { type: 'storageFull', keys: [WS] },
-            { type: 'storageFull', keys: [] },
-            { type: 'backupFailed', keys: [WS] },
-            { type: 'tooLarge', key: WS },
-            { type: 'rejected', key: LISTS, code: 'TOO_MANY_LISTS' },
-            { type: 'rejected', key: WS, code: 'STORAGE_FULL' },
-            { type: 'rejected', key: WS, code: 'BAD_REQUEST' },
+    it('dropped: true both for an edit just refused and for work found at sign-in', () => {
+        expect(texts({ type: 'dropped', keys: [WS, LISTS] })).toEqual([
+            'Thay đổi này không còn ở đây: Bố cục biểu đồ, Danh mục theo dõi. Nó nằm trong dữ liệu của tài khoản đăng nhập trước trên máy này. Hãy tải lại trang rồi sửa lại nếu cần.',
+            'This change is no longer here: Chart layout, Watchlists. It was in the data of the account that was signed in on this device before. Reload the page, then make the change again if you still need it.',
+        ]);
+    });
+
+    it('damaged work kept from last time is not called a newer copy from another device', () => {
+        const kept = keptKeyOf(7);
+        const damaged = [
+            'Không mở lại được các thay đổi chưa gửi từ lần đăng nhập trước. Bản lưu của chúng ở trang Tài khoản.',
+            'Your unsent changes from last time could not be opened again. A saved copy of them is on the Account page.',
         ];
+        expect(texts({ type: 'conflict', keys: [kept] })).toEqual(damaged);
+        const both = shown([{ type: 'conflict', keys: [kept, WS] }]).map((n) => n.text);
+        expect(both).toEqual([
+            damaged[0],
+            'Thay đổi trên máy này đã bị thay bằng bản mới hơn từ thiết bị khác: Bố cục biểu đồ.',
+        ]);
+    });
+
+    it('a full account has one text, whichever limit was reached', () => {
+        const [bytes, count] = ['STORAGE_FULL', 'TOO_MANY_DOCUMENTS'].map((code) =>
+            texts({ type: 'rejected', key: FPT, code }),
+        );
+        expect(count).toEqual(bytes);
+        expect(count![0]).toMatch(/^Tài khoản đã hết chỗ/);
+        expect(count!.join()).not.toMatch(/\d/);
+    });
+
+    it('every event has its own text, and never shows a storage key', () => {
         for (const locale of ['vi', 'en'] as const) {
-            const all = shown(events, locale).map((n) => n.text);
-            expect(new Set(all).size).toBe(events.length);
+            const all = ALL.map((event) => shown([event], locale)[0]!.text);
+            expect(new Set(all).size).toBe(ALL.length);
             for (const text of all) expect(text).not.toMatch(/merix\.|[{}]|undefined/);
         }
     });
@@ -90,36 +133,51 @@ describe('showSyncEvent', () => {
         expect(shown([{ type: 'synced' }, { type: 'offline' }])).toEqual([]);
     });
 
-    it('offers a reload exactly where a reload helps', () => {
+    it('offers a reload exactly where a reload helps, always as a GET', () => {
+        const replace = vi.spyOn(location, 'replace').mockImplementation(() => {});
         const reload = vi.spyOn(location, 'reload').mockImplementation(() => {});
-        const list = shown([
-            { type: 'late', keys: [WS] },
-            { type: 'lateEdit', keys: [WS] },
-            { type: 'dropped', keys: [WS] },
-            { type: 'accountChanged' },
-            { type: 'newerVersion', keys: [WS] },
-        ]);
-        expect(list.map((n) => n.action?.labelKey)).toEqual(
-            Array(5).fill('accountSync.reloadButton'),
-        );
-        list[0]!.action!.run();
-        expect(reload).toHaveBeenCalledOnce();
-        const rest = shown([
-            { type: 'conflict', keys: [WS] },
-            { type: 'signedOut' },
-            { type: 'storageFull', keys: [] },
-            { type: 'backupFailed', keys: [WS] },
-            { type: 'tooLarge', key: WS },
-            { type: 'rejected', key: WS, code: 'X' },
-        ]);
-        expect(rest.map((n) => n.action)).toEqual(Array(6).fill(undefined));
+        const RELOAD = ['late', 'lateEdit', 'dropped', 'accountChanged', 'newerVersion'];
+        for (const event of ALL) {
+            const { action } = shown([event])[0]!;
+            expect(action?.labelKey, event.type).toBe(
+                RELOAD.includes(event.type) ? 'notice.reload' : undefined,
+            );
+            action?.run();
+        }
+        expect(replace).toHaveBeenCalledTimes(RELOAD.length);
+        expect(reload).not.toHaveBeenCalled();
     });
 
-    it('a repeated message is not stacked, a different one is shown', () => {
-        const dropped: SyncEvent = { type: 'dropped', keys: [WS] };
-        expect(shown([dropped, dropped, { type: 'dropped', keys: [LISTS] }])).toHaveLength(2);
-        const conflict: SyncEvent = { type: 'conflict', keys: [WS] };
-        expect(shown([conflict, conflict])).toHaveLength(1);
+    it('stays until it is closed; only the one about another account cannot be closed', () => {
+        vi.useFakeTimers();
+        for (const event of ALL)
+            withNotices((notices) => {
+                showSyncEvent(event, notices, 'vi');
+                notices.hold(true);
+                notices.hold(false);
+                vi.advanceTimersByTime(3_600_000);
+                expect(notices.list()[0]?.closable, event.type).toBe(
+                    event.type !== 'accountChanged',
+                );
+            });
+    });
+
+    it('one notice per message: a new name joins the one on screen', () => {
+        const late = (...keys: string[]): SyncEvent => ({ type: 'late', keys });
+        const names = (list: { text?: string }[]) => list.map((n) => /: (.*?)\./.exec(n.text!)![1]);
+        expect(names(shown([late(WS), late(WS), late(LISTS), late(WS)]))).toEqual([
+            'Bố cục biểu đồ, Danh mục theo dõi',
+        ]);
+        expect(shown([late(WS), { type: 'conflict', keys: [WS] }])).toHaveLength(2);
+        const changed: SyncEvent = { type: 'accountChanged' };
+        expect(shown([changed, changed])).toHaveLength(1);
+        // Đã đóng thì lần sau chỉ nói việc mới.
+        withNotices((notices) => {
+            showSyncEvent(late(WS), notices, 'vi');
+            notices.dismiss(notices.list()[0]!.id);
+            showSyncEvent(late(LISTS), notices, 'vi');
+            expect(names([...notices.list()])).toEqual(['Danh mục theo dõi']);
+        });
     });
 
     it('names three things at most, each once', () => {
@@ -136,33 +194,16 @@ describe('showSyncEvent', () => {
         );
     });
 
-    it('waits until the tab is visible, then shows for its full time', () => {
+    it('waits until the tab is visible', () => {
         vi.useFakeTimers();
         const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
-        createRoot((dispose) => {
-            const notices = createNotices();
+        withNotices((notices) => {
             showSyncEvent({ type: 'late', keys: [WS] }, notices, 'vi');
-            vi.advanceTimersByTime(60_000);
+            vi.advanceTimersByTime(NOTICE_ACTION_MS);
             expect(notices.list()).toEqual([]);
             hidden.mockReturnValue(false);
             document.dispatchEvent(new Event('visibilitychange'));
             expect(notices.list()).toHaveLength(1);
-            vi.advanceTimersByTime(NOTICE_ACTION_MS);
-            expect(notices.list()).toEqual([]);
-            dispose();
-        });
-    });
-
-    it('the message about another account stays until the page is reloaded', () => {
-        vi.useFakeTimers();
-        createRoot((dispose) => {
-            const notices = createNotices();
-            showSyncEvent({ type: 'accountChanged' }, notices, 'vi');
-            notices.hold(true);
-            notices.hold(false);
-            vi.advanceTimersByTime(3_600_000);
-            expect(notices.list()).toHaveLength(1);
-            dispose();
         });
     });
 });

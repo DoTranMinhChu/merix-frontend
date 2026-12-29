@@ -141,6 +141,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
             (error: unknown) => console.error(error),
         );
     const listenSync = (e: Event) => onSync((e as CustomEvent<SyncEvent>).detail);
+    // Cũng là mốc "trang đã đọc kho": cùng một lượt chạy với lần đọc bố cục ở đầu hàm.
     takeEarlyEvents().forEach(onSync);
     window.addEventListener(SYNC_EVENT, listenSync);
     onCleanup(() => window.removeEventListener(SYNC_EVENT, listenSync));

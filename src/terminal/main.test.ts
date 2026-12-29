@@ -1,5 +1,9 @@
 // @vitest-environment happy-dom
 import { expect, it, vi } from 'vitest';
+// Biên dịch phần nặng của `main.ts` lúc nạp file, ngoài hạn 5 giây của ca: máy bận thì riêng nó đã hơn thế.
+import 'solid-js/web';
+import '@core/i18n';
+import './workspace/storage';
 
 const order = vi.hoisted(() => [] as string[]);
 const account = vi.hoisted(() => ({ arrived: () => {} }));
@@ -31,5 +35,4 @@ it('waits for the account from the very start, next to the catalog, then mounts'
     expect(order).toEqual(['wait 800', 'catalog']);
     account.arrived();
     await vi.waitFor(() => expect(order).toEqual(['wait 800', 'catalog', 'terminal']));
-    // Lần biên dịch đầu lúc máy bận có thể quá 5 giây mặc định.
-}, 30_000);
+});

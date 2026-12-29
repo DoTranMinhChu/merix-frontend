@@ -1,13 +1,11 @@
 /**
- * Phần tài khoản nạp ngay trên mọi trang: khởi động đồng bộ, cho terminal chờ lượt kéo đầu, đẩy nốt
- * trước khi đăng xuất, và báo khi thẻ khác đổi người đăng nhập. Mọi thứ còn lại nạp bằng `import()`.
+ * Phần tài khoản nạp ngay trên mọi trang: khởi động đồng bộ, cho terminal chờ lượt kéo đầu, và nhận ra
+ * khi thẻ khác đổi người đăng nhập. Mọi thứ còn lại nạp bằng `import()`.
  */
 import { browserStorage } from '../terminal/workspace/watchlists';
 import { SYNC_EVENT, SYNC_META_KEY } from './announce';
+import { dropExpiredKept } from './keptAge';
 import type { SyncEvent } from './sync';
-
-/** Quá hạn này thì đăng xuất luôn: người dùng không phải chờ mạng. */
-const SIGN_OUT_MAX_MS = 5000;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -16,24 +14,59 @@ export function signedInUserId(): number | null {
     return Number.isSafeInteger(id) ? id : null;
 }
 
-function hasMeta(): boolean {
+function readMark(): string | null {
     try {
-        return browserStorage()?.getItem(SYNC_META_KEY) != null;
+        return browserStorage()?.getItem(SYNC_META_KEY) ?? null;
     } catch {
-        return false;
+        return null;
     }
 }
 
+/** Trang có biểu đồ giữ cả bố cục trong bộ nhớ, và có vùng thông báo riêng. */
+const hasTerminal = () => document.getElementById('terminal-root') !== null;
+
+/**
+ * Luôn là một GET: trang có thể là câu trả lời của một form, và `location.reload()` gửi lại form đó,
+ * có khi bằng phiên của người khác. Phần sau `#` bị bỏ, vì giữ nó thì trình duyệt không tải lại.
+ */
+export const reloadPage = (): void => location.replace(location.pathname + location.search);
+
+/** Trang sắp bỏ còn bản cũ trong bộ nhớ: ghi ra thì bản đó thành dữ liệu của người vừa đăng nhập. */
+function blockWrites(): void {
+    // Như khi kho đầy: mọi chỗ ghi đều đã xử lý lỗi đó, kể cả lần ghi lúc trang đóng.
+    Storage.prototype.setItem = () => {
+        throw new DOMException('page left behind', 'QuotaExceededError');
+    };
+}
+
+/** Tải lại mà không để trang cũ ghi thêm gì, kể cả lúc nó đóng. */
+function leave(): void {
+    blockWrites();
+    reloadPage();
+}
+
 let waiting = false;
-/** `false` khi trang còn chờ và chưa đọc kho: bản kéo về lúc đó hiện được ngay. */
+/** `false` khi trang chưa đọc kho: bản kéo về lúc đó hiện được ngay. */
 export const pageConsumed = (): boolean => !waiting;
 
 async function begin(): Promise<void> {
     const id = signedInUserId();
-    if (id === null && !hasMeta()) return;
+    if (id === null && readMark() === null) {
+        try {
+            dropExpiredKept(localStorage, Date.now());
+        } catch {
+            /* Kho bị chặn: không có gì để dọn. */
+        }
+        return;
+    }
+    // Nút Quay lại dùng HTML đã lưu từ trước khi đăng nhập: hỏi lại máy chủ trước khi coi là khách.
+    const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+    if (id === null && visit?.type === 'back_forward') return leave();
     const sync = await import('./sync');
-    if (id === null) sync.cleanupSignedOut();
-    else await sync.start(id, { pageConsumed });
+    if (id !== null) return sync.start(id, { pageConsumed });
+    sync.cleanupSignedOut();
+    // Dọn muộn: terminal đã đọc bố cục của người trước và sẽ ghi nó trở lại ở lần sửa đầu.
+    if (pageConsumed() && hasTerminal() && readMark() === null) leave();
 }
 
 let ready: Promise<void> | undefined;
@@ -41,48 +74,58 @@ let ready: Promise<void> | undefined;
 export const accountReady = (): Promise<void> =>
     (ready ??= begin().catch((error: unknown) => console.warn('account sync not started', error)));
 
-/** Sự kiện phát trong lượt kéo đầu, trước khi terminal gắn xong để nghe. */
+/** Sự kiện phát trước khi terminal gắn xong để nghe. */
 const early: SyncEvent[] = [];
 const keepEarly = (event: Event) => void early.push((event as CustomEvent<SyncEvent>).detail);
 
-/** Gọi trước khi trang đọc kho. Chờ dữ liệu của tài khoản, nhưng không quá `ms`. */
+/** Gọi trước khi terminal đọc kho. Chờ dữ liệu của tài khoản, nhưng không quá `ms`. */
 export async function waitForAccount(ms: number): Promise<void> {
     waiting = true;
     window.addEventListener(SYNC_EVENT, keepEarly);
     await Promise.race([accountReady(), sleep(ms)]);
-    waiting = false;
 }
 
-/** Từ lúc gọi, người gọi tự nghe `SYNC_EVENT`. */
+/** Terminal gọi ngay khi đọc kho; từ đó nó tự nghe `SYNC_EVENT`. */
 export function takeEarlyEvents(): SyncEvent[] {
+    waiting = false;
     window.removeEventListener(SYNC_EVENT, keepEarly);
-    return early.splice(0);
+    const news = readNews();
+    try {
+        sessionStorage.removeItem(NEWS_KEY);
+    } catch {
+        /* Không xoá được thì lần sau hiện lại. */
+    }
+    return [...news, ...early.splice(0)];
 }
 
-/** `true` khi còn thay đổi chưa lên tài khoản, nên phải hỏi trước khi đăng xuất. */
-async function keepsChanges(): Promise<boolean> {
-    const sync = await import('./sync');
-    // `signOut` cũng trả `false` khi đồng bộ chưa từng chạy; lúc đó trạng thái không phải `signedOut`.
-    return !(await sync.signOut()) && sync.status().state === 'signedOut';
+/** Việc chỉ biểu đồ có chỗ để báo, gặp ở trang khác: để dành tới trang biểu đồ kế tiếp của thẻ này. */
+const NEWS_KEY = 'merix.syncNews';
+const NEWS_TYPES = ['conflict', 'tooLarge', 'rejected', 'dropped'];
+const NEWS_MAX = 10;
+
+function readNews(): SyncEvent[] {
+    try {
+        const news = JSON.parse(sessionStorage.getItem(NEWS_KEY) ?? 'null');
+        return news?.owner === signedInUserId() && Array.isArray(news.events) ? news.events : [];
+    } catch {
+        return [];
+    }
 }
 
-const signingOut = new WeakSet<HTMLFormElement>();
-document.addEventListener('submit', (event) => {
-    const form = event.target as HTMLFormElement;
-    if (!form.matches('form[data-sign-out]')) return;
-    event.preventDefault();
-    if (signingOut.has(form)) return;
-    signingOut.add(form);
-    void Promise.race([keepsChanges(), sleep(SIGN_OUT_MAX_MS)])
-        .then(async (kept) => {
-            if (kept) (await import('./prompts')).askSignOut(form);
-            else form.submit();
-        })
-        .catch((error: unknown) => {
-            console.warn('account sync failed at sign-out', error);
-            form.submit();
-        });
-});
+function keepNews(event: SyncEvent): void {
+    const news = readNews();
+    if (news.some((e) => JSON.stringify(e) === JSON.stringify(event))) return;
+    const events = [...news, event].slice(-NEWS_MAX);
+    try {
+        sessionStorage.setItem(NEWS_KEY, JSON.stringify({ owner: signedInUserId(), events }));
+    } catch {
+        /* Không giữ được thì thôi: dữ liệu vẫn như sự kiện đã nói. */
+    }
+}
+
+let behind = false;
+/** Trang này dựng cho một người mà thẻ khác đã thay. */
+export const leftBehind = (): boolean => behind;
 
 function markOf(raw: string | null): { owner: unknown; at: unknown } {
     try {
@@ -95,23 +138,47 @@ function markOf(raw: string | null): { owner: unknown; at: unknown } {
 
 /**
  * Thẻ khác vừa đăng nhập, đăng xuất hay đổi người, mà trang này còn dựng cho người trước: đồng bộ ở đây
- * chưa chạy hay đã dừng. Chỉ mời tải lại, không tự tải: form đang gõ hay công thức đang viết sẽ mất.
- * Phải có thay đổi về chủ hay lần đồng bộ: thẻ chưa đăng nhập cũng ghi dấu, khi giữ việc chưa gửi.
+ * chưa chạy hay đã dừng. Phải có thay đổi về chủ hay lần đồng bộ: thẻ chưa đăng nhập cũng ghi dấu, khi
+ * giữ việc chưa gửi.
  */
-window.addEventListener('storage', ({ key, oldValue, newValue }) => {
-    if (key !== SYNC_META_KEY) return;
-    const [last, next] = [markOf(oldValue), markOf(newValue)];
+function checkOwner(oldMark: string | null, newMark: string | null): void {
+    const [last, next] = [markOf(oldMark), markOf(newMark)];
     if (next.owner === signedInUserId() || (next.owner === last.owner && next.at === last.at))
         return;
+    // Đã đăng xuất thì không có tài khoản nào để ghi nhầm, và đồng bộ còn cất việc của chủ trang.
+    if (next.owner !== null && hasTerminal()) blockWrites();
     const detail: SyncEvent = { type: 'accountChanged' };
     window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail }));
+}
+
+window.addEventListener('storage', ({ key, oldValue, newValue }) => {
+    if (key === SYNC_META_KEY) checkOwner(oldValue, newValue);
 });
+
+// Nút Quay lại đưa nguyên trang cũ về, và không phải trình duyệt nào cũng báo lần ghi kho đã lỡ.
+let markAtLeave: string | null = null;
+window.addEventListener('pagehide', () => (markAtLeave = readMark()));
+window.addEventListener('pageshow', ({ persisted }) => {
+    if (!persisted) return;
+    checkOwner(markAtLeave, readMark());
+    if (behind && hasTerminal()) reloadPage();
+});
+
 window.addEventListener(SYNC_EVENT, (event) => {
-    const { type } = (event as CustomEvent<SyncEvent>).detail;
-    // Terminal có vùng thông báo riêng.
-    if (type !== 'accountChanged' || document.getElementById('terminal-root')) return;
-    import('./prompts').then(
-        (m) => m.offerReload(),
-        (error: unknown) => console.warn('account notice not loaded', error),
-    );
+    const { detail } = event as CustomEvent<SyncEvent>;
+    if (detail.type !== 'accountChanged') {
+        if (!hasTerminal() && NEWS_TYPES.includes(detail.type)) keepNews(detail);
+        return;
+    }
+    const first = !behind;
+    behind = true;
+    if (!hasTerminal()) {
+        // Chỉ mời: tự tải lại thì mất form đang gõ.
+        import('./prompts').then(
+            (m) => m.offerReload(),
+            (error: unknown) => console.warn('account notice not loaded', error),
+        );
+    } else if (document.hidden) reloadPage();
+    else if (first)
+        document.addEventListener('visibilitychange', () => document.hidden && reloadPage());
 });

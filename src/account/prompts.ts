@@ -1,5 +1,6 @@
 /** Hai lời hỏi hiếm gặp của tài khoản, dựng bằng DOM vì mọi trang đều có thể cần. Luôn nạp bằng `import()`. */
 import { clientTranslations } from '@core/i18n';
+import { reloadPage } from './boot';
 
 function alertBox(className: string, text: string, buttons: [string, () => void][]): HTMLElement {
     const box = document.createElement('div');
@@ -21,27 +22,32 @@ function alertBox(className: string, text: string, buttons: [string, () => void]
     return box;
 }
 
+let asked: HTMLElement | undefined;
 /** Đồng bộ đã dừng sau `signOut`, nên "ở lại" phải tải lại trang. */
 export function askSignOut(form: HTMLFormElement): void {
     const t = clientTranslations();
-    const box = alertBox('w-full mt-3', t('account.signOutKept'), [
-        [t('account.signOutStay'), () => location.reload()],
+    asked?.remove();
+    asked = alertBox('w-full mt-3', t('account.signOutKept'), [
+        [t('account.signOutStay'), reloadPage],
         [t('account.signOutAnyway'), () => form.submit()],
     ]);
-    form.after(box);
-    box.querySelector('button')!.focus();
+    form.after(asked);
+    asked.querySelector('button')!.focus();
 }
 
-let offered = false;
-export function offerReload(): void {
-    if (offered) return;
-    offered = true;
-    const t = clientTranslations();
-    document.body.append(
-        alertBox(
+let offered: HTMLElement | undefined;
+/** `focus` khi người dùng vừa bấm một nút; tự hiện thì không giật tiêu điểm. */
+export function offerReload(focus = false): void {
+    if (!offered) {
+        const t = clientTranslations();
+        offered = alertBox(
             'fixed inset-x-4 bottom-4 z-[100] mx-auto max-w-md bg-[var(--color-panel)]',
             t('account.changed'),
-            [[t('account.reload'), () => location.reload()]],
-        ),
-    );
+            [[t('account.reload'), reloadPage]],
+        );
+        document.body.append(offered);
+        // Chừa chỗ để cuộn được cuối trang (nút đăng xuất ở đó) lên trên hộp.
+        document.body.style.paddingBottom = `${offered.offsetHeight + 32}px`;
+    }
+    if (focus) offered.querySelector('button')!.focus();
 }

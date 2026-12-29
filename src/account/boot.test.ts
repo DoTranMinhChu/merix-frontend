@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SYNC_EVENT, SYNC_META_KEY } from './announce';
+import { KEPT_MAX_AGE_MS, keptKeyOf } from './keptAge';
 import type { SyncEvent } from './sync';
 
 /** Mỗi ca nạp lại `boot.ts`, nên phần đồng bộ giả cũng được nạp lại: `loads` đếm số lần đó. */
@@ -9,52 +10,73 @@ const fake = vi.hoisted(() => ({
     fail: false,
     start: vi.fn(async (_id: number, _deps: { pageConsumed: () => boolean }) => {}),
     cleanupSignedOut: vi.fn(),
-    signOut: vi.fn(async () => true),
-    state: 'signedOut',
 }));
 vi.mock('./sync', () => {
     fake.loads += 1;
     if (fake.fail) throw new Error('chunk failed');
-    const { start, cleanupSignedOut, signOut } = fake;
-    return { start, cleanupSignedOut, signOut, status: () => ({ state: fake.state }) };
+    const { start, cleanupSignedOut } = fake;
+    return { start, cleanupSignedOut };
 });
 
 const root = document.documentElement;
 const listeners: [EventTarget, string, EventListenerOrEventListenerObject][] = [];
-const submit = vi.fn();
+/** Tải lại luôn là một GET: `reload()` gửi lại form nếu trang là câu trả lời của một POST. */
+const replace = vi.fn();
 const reload = vi.fn();
 const events: SyncEvent[] = [];
 const collect = (e: Event) => events.push((e as CustomEvent<SyncEvent>).detail);
 
-async function load(account?: string, meta?: object): Promise<typeof import('./boot')> {
+async function load(account?: string, meta?: string): Promise<typeof import('./boot')> {
     if (account) root.dataset.account = account;
-    if (meta) localStorage.setItem(SYNC_META_KEY, JSON.stringify(meta));
+    if (meta) localStorage.setItem(SYNC_META_KEY, meta);
     return import('./boot');
 }
 const never = () => new Promise<never>(() => {});
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const say = (detail: SyncEvent) => window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail }));
 const mark = (userId: number, lastSyncAt: string | null = null) =>
     JSON.stringify({ version: 1, userId, docs: {}, lists: {}, lastSyncAt });
 /** Như trình duyệt báo khi một thẻ khác ghi. */
 const elsewhere = (oldValue: string | null, newValue: string | null) =>
     window.dispatchEvent(new StorageEvent('storage', { key: SYNC_META_KEY, oldValue, newValue }));
+const terminal = () => (document.body.innerHTML = '<div id="terminal-root"></div>');
+const alert = () => document.querySelector<HTMLElement>('[role="alert"]');
+let hidden = false;
+const setHidden = (now: boolean) => {
+    hidden = now;
+    document.dispatchEvent(new Event('visibilitychange'));
+};
+const { setItem } = Storage.prototype;
+/** `localStorage` ở đây là bản giả, còn thứ trang bị chặn là hàm ghi chung của trình duyệt. */
+const write = () => Storage.prototype.setItem('merix.workspace', '{}');
+// happy-dom gắn hàm vào từng kho ở lần đọc đầu: đọc trước để `sessionStorage` giữ hàm thật.
+void sessionStorage.setItem;
 
 beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
     fake.loads = 0;
     fake.fail = false;
-    fake.state = 'signedOut';
     fake.start.mockImplementation(async () => {});
-    fake.signOut.mockImplementation(async () => true);
+    fake.cleanupSignedOut.mockImplementation(() => {});
     delete root.dataset.account;
     root.lang = 'vi';
     document.body.innerHTML = '';
+    document.body.removeAttribute('style');
+    hidden = false;
+    vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
     const data = new Map<string, string>();
     vi.stubGlobal('localStorage', {
         getItem: (k: string) => data.get(k) ?? null,
         setItem: (k: string, v: string) => void data.set(k, v),
         removeItem: (k: string) => void data.delete(k),
+        key: (i: number) => [...data.keys()][i] ?? null,
+        get length() {
+            return data.size;
+        },
     });
+    Storage.prototype.setItem = () => {};
+    sessionStorage.clear();
     // `boot.ts` gắn bộ nghe khi nạp: gỡ sau mỗi ca.
     for (const target of [document, window]) {
         const add = target.addEventListener.bind(target);
@@ -63,8 +85,8 @@ beforeEach(() => {
             add(name, fn!);
         });
     }
-    vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(submit);
     vi.spyOn(location, 'reload').mockImplementation(reload);
+    vi.spyOn(location, 'replace').mockImplementation(replace);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     events.length = 0;
     window.addEventListener(SYNC_EVENT, collect);
@@ -72,6 +94,7 @@ beforeEach(() => {
 afterEach(() => {
     vi.useRealTimers();
     for (const [target, name, fn] of listeners.splice(0)) target.removeEventListener(name, fn);
+    Storage.prototype.setItem = setItem;
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
 });
@@ -85,8 +108,19 @@ describe('accountReady', () => {
         expect(fake.loads).toBe(0);
     });
 
+    it('signed out without meta still drops kept work that is too old, and only that', async () => {
+        const kept = (age: number) =>
+            JSON.stringify({ version: 1, savedAt: new Date(Date.now() - age).toISOString() });
+        localStorage.setItem(keptKeyOf(7), kept(KEPT_MAX_AGE_MS + 1000));
+        localStorage.setItem(keptKeyOf(8), kept(1000));
+        await (await load()).accountReady();
+        expect(localStorage.getItem(keptKeyOf(7))).toBeNull();
+        expect(localStorage.getItem(keptKeyOf(8))).not.toBeNull();
+        expect(fake.loads).toBe(0);
+    });
+
     it('signed out with meta left behind cleans up', async () => {
-        const boot = await load(undefined, { userId: 7 });
+        const boot = await load(undefined, mark(7));
         await boot.accountReady();
         expect(fake.cleanupSignedOut).toHaveBeenCalledOnce();
         expect(fake.start).not.toHaveBeenCalled();
@@ -119,8 +153,63 @@ describe('accountReady', () => {
     });
 });
 
+describe('clean-up on a signed-out chart', () => {
+    const wipe = () =>
+        fake.cleanupSignedOut.mockImplementation(() => localStorage.removeItem(SYNC_META_KEY));
+
+    it('reloads when the terminal had already read the last person’s layout', async () => {
+        terminal();
+        wipe();
+        const boot = await load(undefined, mark(7));
+        const waited = boot.waitForAccount(800);
+        // Terminal gắn khi hết giờ chờ, còn chunk đồng bộ tới sau đó.
+        boot.takeEarlyEvents();
+        await waited;
+        await boot.accountReady();
+        expect(replace).toHaveBeenCalledOnce();
+        // Trang đang rời đi không được ghi bố cục cũ trở lại.
+        expect(write).toThrow(DOMException);
+    });
+
+    it.each(['in time', 'nothing removed', 'no terminal'])('%s: no reload', async (what) => {
+        if (what !== 'no terminal') terminal();
+        if (what !== 'nothing removed') wipe();
+        const boot = await load(undefined, mark(7));
+        if (what === 'in time') await boot.waitForAccount(800);
+        await boot.accountReady();
+        expect(fake.cleanupSignedOut).toHaveBeenCalledOnce();
+        expect(replace).not.toHaveBeenCalled();
+    });
+});
+
+describe('a signed-out copy of the page from the browser cache, reached by Back after sign-in', () => {
+    const arrive = (type: string) =>
+        vi
+            .spyOn(performance, 'getEntriesByType')
+            .mockReturnValue([{ type } as unknown as PerformanceEntry]);
+
+    it('asks the server again instead of cleaning up the account’s data', async () => {
+        arrive('back_forward');
+        const boot = await load(undefined, mark(7));
+        await boot.accountReady();
+        expect(replace).toHaveBeenCalledOnce();
+        expect(fake.loads).toBe(0);
+        expect(write).toThrow(DOMException);
+    });
+
+    it.each<[string, string | undefined, string | undefined]>([
+        ['navigate', undefined, mark(7)],
+        ['back_forward', undefined, undefined],
+        ['back_forward', '7', mark(7)],
+    ])('%s, signed in as %s, mark %s: carries on', async (type, account, meta) => {
+        arrive(type);
+        await (await load(account, meta)).accountReady();
+        expect(replace).not.toHaveBeenCalled();
+    });
+});
+
 describe('waitForAccount', () => {
-    it('resolves at the cap and marks the page consumed', async () => {
+    it('resolves at the cap; the page is read only when the terminal mounts', async () => {
         const boot = await load('7');
         vi.useFakeTimers();
         fake.start.mockImplementation(never);
@@ -128,140 +217,124 @@ describe('waitForAccount', () => {
         void boot.waitForAccount(800).then(done);
         await vi.advanceTimersByTimeAsync(799);
         expect(done).not.toHaveBeenCalled();
-        expect(boot.pageConsumed()).toBe(false);
         await vi.advanceTimersByTimeAsync(1);
         expect(done).toHaveBeenCalledOnce();
+        // Catalog tiếng Anh còn đang tải: bản kéo về lúc này vẫn hiện được ngay.
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(boot.pageConsumed()).toBe(false);
+        boot.takeEarlyEvents();
         expect(boot.pageConsumed()).toBe(true);
     });
 
-    it('pageConsumed is false only while waiting', async () => {
+    it('pageConsumed is false from the call on, and true on a page that never waits', async () => {
         const boot = await load('7');
         expect(boot.pageConsumed()).toBe(true);
         const waiting = boot.waitForAccount(800);
         // Ngay lúc gọi, không đợi lượt kế.
         expect(boot.pageConsumed()).toBe(false);
         await waiting;
-        expect(boot.pageConsumed()).toBe(true);
     });
 
     it('keeps the events of the first pull until the terminal takes them', async () => {
+        terminal();
         const boot = await load('7');
         const conflict: SyncEvent = { type: 'conflict', keys: ['merix.watchlists'] };
-        const say = () => window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: conflict }));
-        fake.start.mockImplementation(async () => void say());
+        fake.start.mockImplementation(async () => void say(conflict));
         await boot.waitForAccount(800);
         expect(boot.takeEarlyEvents()).toEqual([conflict]);
-        say();
+        say(conflict);
         expect(boot.takeEarlyEvents()).toEqual([]);
     });
 });
 
-describe('sign-out form', () => {
-    const press = () => {
-        document.body.innerHTML =
-            '<form data-sign-out action="/account/sign-out"><button>x</button></form>';
-        const event = new Event('submit', { bubbles: true, cancelable: true });
-        document.querySelector('form')!.dispatchEvent(event);
-        return event;
+describe('what a page without a chart cannot show', () => {
+    const conflict: SyncEvent = { type: 'conflict', keys: ['merix.watchlists'] };
+    const tooLarge: SyncEvent = { type: 'tooLarge', key: 'merix.workspace' };
+    const refused: SyncEvent = { type: 'rejected', key: 'merix.shortcuts', code: 'X' };
+    /** Ngay lúc đăng nhập, thường là ở `/account`: việc của khách đã được cất cho người trước. */
+    const dropped: SyncEvent = { type: 'dropped', keys: ['merix.workspace', 'merix.watchlists'] };
+    /** Trang trước đã đi: bộ nghe của nó cũng vậy. */
+    const nextPage = async (account?: string) => {
+        for (const [target, name, fn] of listeners.splice(0)) target.removeEventListener(name, fn);
+        vi.resetModules();
+        delete root.dataset.account;
+        return load(account);
     };
-    const alert = () => document.querySelector<HTMLElement>('[role="alert"]');
 
-    it('flushes then submits, even when sync fails', async () => {
+    it('waits for the next chart page of the same person, once', async () => {
         await load('7');
-        let finish!: (clean: boolean) => void;
-        fake.signOut.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
-        expect(press().defaultPrevented).toBe(true);
-        await vi.waitFor(() => expect(fake.signOut).toHaveBeenCalledOnce());
-        expect(submit).not.toHaveBeenCalled();
-        finish(true);
-        await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
-        expect(alert()).toBeNull();
+        const synced: SyncEvent = { type: 'synced' };
+        for (const event of [dropped, conflict, synced, tooLarge, conflict, refused]) say(event);
+        const chart = await nextPage('7');
+        expect(chart.takeEarlyEvents()).toEqual([dropped, conflict, tooLarge, refused]);
+        expect((await nextPage('7')).takeEarlyEvents()).toEqual([]);
     });
 
-    it.each(['chunk', 'signOut'])('submits when the %s fails', async (what) => {
+    it.each(['8', undefined])('is gone once a chart page is read as %s', async (reader) => {
         await load('7');
-        if (what === 'chunk') fake.fail = true;
-        else fake.signOut.mockRejectedValue(new Error('x'));
-        press();
-        await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
-        expect(alert()).toBeNull();
+        say(conflict);
+        expect((await nextPage(reader)).takeEarlyEvents()).toEqual([]);
+        expect((await nextPage('7')).takeEarlyEvents()).toEqual([]);
     });
 
-    it('submits after 5 seconds when sync hangs', async () => {
+    it('does not pass from one person to the next', async () => {
         await load('7');
-        vi.useFakeTimers();
-        fake.signOut.mockImplementation(never);
-        press();
-        await vi.advanceTimersByTimeAsync(4999);
-        expect(submit).not.toHaveBeenCalled();
-        await vi.advanceTimersByTimeAsync(1);
-        expect(submit).toHaveBeenCalledOnce();
+        say(conflict);
+        await nextPage('8');
+        say(tooLarge);
+        expect((await nextPage('8')).takeEarlyEvents()).toEqual([tooLarge]);
     });
 
-    it('asks first when changes are kept: sign out anyway, or stay', async () => {
+    it('keeps the last ten, and survives a broken value', async () => {
         await load('7');
-        fake.signOut.mockResolvedValue(false);
-        press();
-        await vi.waitFor(() => expect(alert()).not.toBeNull());
-        expect(submit).not.toHaveBeenCalled();
-        expect(document.querySelector('form')!.nextElementSibling).toBe(alert());
-        expect(alert()!.querySelector('p')!.textContent).toBe(
-            'Một số thay đổi chưa được lưu lên tài khoản. Nếu đăng xuất, chúng ở lại máy này và được gửi khi bạn đăng nhập lại ở đây.',
-        );
-        const [stay, leave] = alert()!.querySelectorAll('button');
-        expect([stay!.textContent, leave!.textContent]).toEqual(['Ở lại', 'Vẫn đăng xuất']);
-        expect(document.activeElement).toBe(stay);
-        // Bấm nút đăng xuất lần nữa không hỏi chồng thêm.
-        document
-            .querySelector('form')!
-            .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-        expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1);
-        stay!.click();
-        expect(reload).toHaveBeenCalledOnce();
-        expect(submit).not.toHaveBeenCalled();
-        leave!.click();
-        expect(submit).toHaveBeenCalledOnce();
+        for (let i = 0; i < 15; i += 1) say({ type: 'tooLarge', key: `merix.drawings.A${i}` });
+        const kept = (await nextPage('7')).takeEarlyEvents();
+        expect(kept).toHaveLength(10);
+        expect(kept[9]).toEqual({ type: 'tooLarge', key: 'merix.drawings.A14' });
+
+        for (const raw of ['{', '7', '{"owner":7}', '{"owner":7,"events":5}']) {
+            sessionStorage.setItem('merix.syncNews', raw);
+            expect((await nextPage('7')).takeEarlyEvents()).toEqual([]);
+        }
     });
 
-    it('submits when no engine ever ran: there is nothing to keep', async () => {
+    it('the chart page shows them itself, so nothing is kept', async () => {
+        terminal();
         await load('7');
-        fake.signOut.mockResolvedValue(false);
-        fake.state = 'idle';
-        press();
-        await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
-    });
-
-    it('leaves other forms alone', async () => {
-        await load('7');
-        document.body.innerHTML = '<form></form>';
-        const event = new Event('submit', { bubbles: true, cancelable: true });
-        document.querySelector('form')!.dispatchEvent(event);
-        expect(event.defaultPrevented).toBe(false);
-        expect(fake.loads).toBe(0);
+        say(conflict);
+        expect((await nextPage('7')).takeEarlyEvents()).toEqual([]);
     });
 });
 
 describe('a tab left behind by another tab', () => {
     const CHANGED: SyncEvent = { type: 'accountChanged' };
-
-    it.each([
+    const LEFT: [string, string | undefined, string | null, string | null][] = [
         ['signed out here, signed in there', undefined, null, mark(7)],
         ['signed in there again over kept work', undefined, mark(7, 'a'), mark(7, 'b')],
         ['another person there', '7', mark(7), mark(8)],
         ['signed out there', '7', mark(7), null],
-    ])('%s: offers a reload', async (_name, account, before, after) => {
-        await load(account);
+    ];
+
+    it.each(LEFT)('%s: offers a reload', async (_name, account, before, after) => {
+        const boot = await load(account);
+        expect(boot.leftBehind()).toBe(false);
         elsewhere(before, after);
+        expect(boot.leftBehind()).toBe(true);
         expect(events).toEqual([CHANGED]);
         await vi.waitFor(() =>
-            expect(document.querySelector('[role="alert"] button')?.textContent).toBe('Tải lại'),
+            expect(alert()?.querySelector('button')?.textContent).toBe('Tải lại'),
         );
-        // Báo lại thì không chồng thêm.
+        // Hộp nổi ở đáy: cuối trang phải cuộn lên trên được nó.
+        expect(document.body.style.paddingBottom).not.toBe('');
+        // Báo lại thì không chồng thêm, và trang có form thì không bao giờ tự tải lại.
         elsewhere(before, after);
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        setHidden(true);
+        await settle();
         expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1);
-        document.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
-        expect(reload).toHaveBeenCalledOnce();
+        expect(replace).not.toHaveBeenCalled();
+        alert()!.querySelector('button')!.click();
+        expect(replace.mock.calls).toEqual([[location.pathname + location.search]]);
+        expect(reload).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -271,17 +344,108 @@ describe('a tab left behind by another tab', () => {
         ['signed-out tab cleaning up', undefined, mark(7), null],
         ['unreadable', undefined, null, '{'],
     ])('%s: says nothing', async (_name, account, before, after) => {
-        await load(account);
+        const boot = await load(account);
         elsewhere(before, after);
         expect(events).toEqual([]);
+        expect(boot.leftBehind()).toBe(false);
     });
 
-    it('the terminal shows its own notice, not the page one', async () => {
-        await load('7');
-        document.body.innerHTML = '<div id="terminal-root"></div>';
-        elsewhere(mark(7), mark(8));
+    it.each(LEFT)('%s: a hidden chart reloads at once', async (_name, account, before, after) => {
+        terminal();
+        await load(account);
+        hidden = true;
+        elsewhere(before, after);
+        expect(replace).toHaveBeenCalledOnce();
+    });
+
+    it('a visible chart keeps its own notice and reloads when it is hidden', async () => {
+        terminal();
+        await load();
+        elsewhere(null, mark(7));
         expect(events).toEqual([CHANGED]);
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        expect(document.querySelector('[role="alert"]')).toBeNull();
+        await settle();
+        expect(alert()).toBeNull();
+        setHidden(false);
+        expect(replace).not.toHaveBeenCalled();
+        setHidden(true);
+        expect(replace).toHaveBeenCalledOnce();
+    });
+
+    it('the same for a change the engine finds', async () => {
+        terminal();
+        const boot = await load('7');
+        say(CHANGED);
+        expect(boot.leftBehind()).toBe(true);
+        setHidden(true);
+        expect(replace).toHaveBeenCalledOnce();
+    });
+
+    it('the old chart can no longer write into storage that is now someone’s account', async () => {
+        terminal();
+        await load();
+        expect(write).not.toThrow();
+        elsewhere(null, mark(7));
+        // Ném như khi kho đầy: mọi chỗ ghi đều đã xử lý lỗi đó.
+        expect(write).toThrow(DOMException);
+    });
+
+    it('but it can after a sign-out elsewhere: the engine keeps that work under its owner', async () => {
+        terminal();
+        await load('7');
+        elsewhere(mark(7), null);
+        expect(write).not.toThrow();
+    });
+
+    it('and a page without a chart can: it writes what it has just read', async () => {
+        await load();
+        elsewhere(null, mark(7));
+        expect(write).not.toThrow();
+    });
+});
+
+describe('a page brought back by the Back button', () => {
+    const leave = () => window.dispatchEvent(new Event('pagehide'));
+    const comeBack = (persisted = true) =>
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
+
+    it('the chart reloads at once when the account changed meanwhile', async () => {
+        terminal();
+        await load();
+        leave();
+        localStorage.setItem(SYNC_META_KEY, mark(7));
+        comeBack();
+        expect(replace).toHaveBeenCalled();
+        expect(write).toThrow(DOMException);
+    });
+
+    it('also when the browser delivered the storage event first', async () => {
+        terminal();
+        await load();
+        leave();
+        localStorage.setItem(SYNC_META_KEY, mark(7));
+        elsewhere(null, mark(7));
+        expect(replace).not.toHaveBeenCalled();
+        comeBack();
+        expect(replace).toHaveBeenCalled();
+    });
+
+    it('a page without a chart offers the reload', async () => {
+        await load();
+        leave();
+        localStorage.setItem(SYNC_META_KEY, mark(7));
+        comeBack();
+        await vi.waitFor(() => expect(alert()).not.toBeNull());
+        expect(replace).not.toHaveBeenCalled();
+    });
+
+    it('nothing changed, or a normal first show: nothing happens', async () => {
+        terminal();
+        // Dấu của việc chưa gửi còn lại sau khi đăng xuất: không phải là vừa đổi người.
+        await load(undefined, mark(7));
+        comeBack(false);
+        leave();
+        comeBack();
+        expect(events).toEqual([]);
+        expect(replace).not.toHaveBeenCalled();
     });
 });

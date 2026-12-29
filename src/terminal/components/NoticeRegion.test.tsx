@@ -95,4 +95,25 @@ describe('NoticeRegion', () => {
         vi.advanceTimersByTime(NOTICE_ACTION_MS);
         expect(notices.list()).toEqual([]);
     });
+
+    it('a ready-made text stays until its close button, and closing runs nothing', () => {
+        const notices = mount();
+        const run = vi.fn();
+        const id = notices.show('Có bản mới.', { labelKey: 'notice.reload', run }, true);
+        vi.advanceTimersByTime(NOTICE_ACTION_MS * 10);
+        expect(notices.list().map((n) => n.id)).toEqual([id]);
+        const region = screen.getByRole('status');
+        expect(region.querySelector('p span')!.textContent).toBe('Có bản mới.');
+        const labels = () => screen.getAllByRole('button').map((b) => b.textContent);
+        expect(labels()).toEqual(['Tải lại', 'Đóng']);
+        const close = screen.getByRole('button', { name: 'Đóng' });
+        close.focus();
+        fireEvent.click(close);
+        expect(run).not.toHaveBeenCalled();
+        expect(notices.list()).toEqual([]);
+        expect(document.activeElement).toBe(screen.getByTestId('chart'));
+
+        notices.show('Phải tải lại.', { labelKey: 'notice.reload', run }, false);
+        expect(labels()).toEqual(['Tải lại']);
+    });
 });

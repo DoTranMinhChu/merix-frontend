@@ -77,7 +77,7 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/admin';
                     method="post"
                     action={localePath(locale, '/account/sign-out')}
                     class="ml-auto"
-                    data-sign-out
+                    data-sign-out={t('account.signingOut')}
                 >
                     <CsrfField />
                     <button
@@ -123,5 +123,6 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/admin';
             {t('admin.footerNote')}
         </footer>
         <script src="../modules/workspace/shell.ts"></script>
+        <script src="../account/signOut.ts"></script>
     </body>
 </html>

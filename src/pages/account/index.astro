@@ -254,7 +254,11 @@ const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(co
         </div>
     </section>
 
-    <form method="post" action={localePath(locale, '/account/sign-out')} data-sign-out>
+    <form
+        method="post"
+        action={localePath(locale, '/account/sign-out')}
+        data-sign-out={t('account.signingOut')}
+    >
         <CsrfField />
         <p class="text-xs text-[var(--color-muted)] mb-2">{t('account.signOutNote')}</p>
         <button
@@ -265,4 +269,5 @@ const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(co
         </button>
     </form>
     <script src="../../account/page.ts"></script>
+    <script src="../../account/signOut.ts"></script>
 </AuthCard>

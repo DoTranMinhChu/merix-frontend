@@ -379,7 +379,7 @@ describe('DrawingProperties', () => {
         expect(loadTemplates(s.storage)).toEqual([]);
         // Thông báo kèm nút hoàn tác đem mẫu về.
         const notice = s.notices.list().at(-1)!;
-        expect(t(notice.key, notice.params)).toBe('Đã xoá mẫu “Đỏ 2px”');
+        expect(t(notice.key!, notice.params)).toBe('Đã xoá mẫu “Đỏ 2px”');
         expect(notice.action?.labelKey).toBe('toast.undo');
         notice.action!.run();
         expect(loadTemplates(s.storage).map((x) => x.name)).toEqual(['Đỏ 2px']);

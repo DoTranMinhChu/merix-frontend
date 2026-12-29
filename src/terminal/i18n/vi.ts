@@ -106,34 +106,8 @@ export const vi = {
     'sync.crosshair': 'Chữ thập',
     'sync.timeRange': 'Khoảng thời gian',
 
-    // Đồng bộ với tài khoản (`state/accountSync`): `{what}` là tên dữ liệu ở catalog chính.
-    'accountSync.reloadButton': 'Tải lại',
-    'accountSync.late': 'Có bản mới từ tài khoản: {what}. Tải lại trang để áp dụng.',
-    'accountSync.lateEdit':
-        'Thay đổi vừa làm chưa được lưu lên tài khoản: {what}. Tài khoản có bản mới hơn, bản đó sẽ thay khi tải lại trang. Hãy tải lại trước khi sửa tiếp.',
-    'accountSync.dropped':
-        'Thay đổi vừa làm không được giữ: {what}. Trang này còn hiện dữ liệu của tài khoản khác. Tải lại trang rồi sửa lại.',
-    'accountSync.accountChanged':
-        'Bạn đã đăng nhập, đăng xuất hoặc đổi tài khoản ở một thẻ khác. Tải lại trang trước khi làm tiếp.',
-    'accountSync.newerVersion':
-        'Chưa đồng bộ được: {what}. Dữ liệu này được lưu bằng phiên bản MERIX mới hơn. Tải lại trang để cập nhật.',
-    'accountSync.conflict': 'Bản trên máy khác mới hơn và đã thay thay đổi vừa làm ở đây: {what}.',
-    'accountSync.signedOut':
-        'Phiên đăng nhập đã hết. Thay đổi được giữ trên máy này tới khi bạn đăng nhập lại.',
-    'accountSync.storageFull':
-        'Bộ nhớ trình duyệt đã đầy nên chưa lấy được bản của tài khoản: {what}. Hãy xoá bản cũ ở trang Tài khoản, hoặc hình vẽ không dùng nữa.',
-    'accountSync.storageFullAll':
-        'Bộ nhớ trình duyệt đã đầy nên chưa đồng bộ được. Hãy xoá bản cũ ở trang Tài khoản, hoặc hình vẽ không dùng nữa.',
-    'accountSync.backupFailed':
-        'Bộ nhớ trình duyệt đã đầy nên chưa đồng bộ được: {what}. Bản trên máy này vẫn còn nguyên. Hãy xoá bản cũ ở trang Tài khoản, hoặc hình vẽ không dùng nữa.',
-    'accountSync.tooLarge':
-        'Quá lớn để lưu lên tài khoản (tối đa 1 MB): {what}. Dữ liệu vẫn được giữ trên máy này.',
-    'accountSync.tooManyLists':
-        'Tài khoản chỉ lưu được {max} danh mục theo dõi. Danh mục mới chỉ có trên máy này; hãy xoá bớt một danh mục.',
-    'accountSync.accountFull':
-        'Tài khoản đã hết chỗ (tối đa 50 MB) nên chưa lưu được: {what}. Dữ liệu vẫn được giữ trên máy này. Hãy xoá hình vẽ hoặc mẫu không dùng nữa.',
-    'accountSync.rejected':
-        'Tài khoản chưa nhận được: {what}. Dữ liệu vẫn được giữ trên máy này và sẽ được gửi lại khi bạn sửa.',
+    // Nút của thông báo đồng bộ tài khoản; câu báo ở catalog nạp chậm `accountSync.ts`.
+    'notice.reload': 'Tải lại',
 
     'chart.open': 'M',
     'chart.high': 'C',

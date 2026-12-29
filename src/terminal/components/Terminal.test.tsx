@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-lib
 import { createRoot } from 'solid-js';
 import type { Drawing } from '@merix/chart';
 import { SYNC_EVENT } from '../../account/announce';
-import { waitForAccount } from '../../account/boot';
+import { pageConsumed, waitForAccount } from '../../account/boot';
 import type { SyncEvent } from '../../account/sync';
 import type { CellStatus } from '../chartCell';
 import type { FakeDrawings } from '../drawings/fakeDrawings';
@@ -313,7 +313,7 @@ describe('Terminal', () => {
         window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail }));
 
     it('a late sync event shows a reload notice with an action', async () => {
-        const reload = vi.spyOn(location, 'reload').mockImplementation(() => {});
+        const replace = vi.spyOn(location, 'replace').mockImplementation(() => {});
         const { unmount } = render(() => <Terminal symbol="FPT" locale="vi" />);
         const region = document.querySelector<HTMLElement>('.terminal-notices')!;
         syncEvent({ type: 'synced' });
@@ -323,18 +323,20 @@ describe('Terminal', () => {
             'Có bản mới từ tài khoản: Bố cục biểu đồ. Tải lại trang để áp dụng.',
         );
         fireEvent.click(button);
-        expect(reload).toHaveBeenCalledOnce();
+        expect(replace).toHaveBeenCalledOnce();
         unmount();
     });
 
     it('shows what the first pull said before the terminal was there', async () => {
-        void waitForAccount(0);
+        await waitForAccount(0);
         syncEvent({ type: 'conflict', keys: ['merix.drawings.FPT'] });
+        expect(pageConsumed()).toBe(false);
         render(() => <Terminal symbol="FPT" locale="en" />);
+        expect(pageConsumed()).toBe(true);
         const region = document.querySelector<HTMLElement>('.terminal-notices')!;
         await vi.waitFor(() =>
-            expect(region.textContent).toBe(
-                'A newer copy from another device replaced the change made here: Drawings on FPT.',
+            expect(region.querySelector('p span')?.textContent).toBe(
+                'A newer copy from another device replaced your change on this device: Drawings on FPT.',
             ),
         );
     });

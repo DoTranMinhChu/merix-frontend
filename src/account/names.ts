@@ -5,7 +5,11 @@ import { docRefOf, WATCHLISTS_STORAGE_KEY } from './units';
 
 const MAX_NAMES = 3;
 
+/** Khoá của phần cất dưới tên chủ (`keptKeyOf`): có mặt ở đây là khi chuỗi của nó hỏng. */
+export const isKeptKey = (key: string): boolean => key.startsWith('merix.sync.kept.');
+
 export function dataName(t: Translate, key: string): string {
+    if (isKeptKey(key)) return t('account.data.kept');
     if (key === WATCHLISTS_STORAGE_KEY || key === LEGACY_WATCHLIST_KEY)
         return t('account.data.watchlists');
     const ref = docRefOf(key);

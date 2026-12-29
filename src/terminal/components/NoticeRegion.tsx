@@ -75,7 +75,7 @@ export function NoticeRegion(props: { notices: NoticeStore; t: TerminalT }): JSX
             <For each={props.notices.list()}>
                 {(n) => (
                     <p>
-                        <span>{props.t(n.key, n.params)}</span>
+                        <span>{n.text ?? props.t(n.key!, n.params)}</span>
                         <Show when={n.action}>
                             {(action) => (
                                 <button
@@ -86,6 +86,15 @@ export function NoticeRegion(props: { notices: NoticeStore; t: TerminalT }): JSX
                                     {props.t(action().labelKey)}
                                 </button>
                             )}
+                        </Show>
+                        <Show when={n.closable}>
+                            <button
+                                type="button"
+                                class="name-button"
+                                onClick={() => press(n.id, () => {})}
+                            >
+                                {props.t('settings.close')}
+                            </button>
                         </Show>
                     </p>
                 )}
