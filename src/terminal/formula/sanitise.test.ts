@@ -1,5 +1,5 @@
 import type { FormulaOutput, PlotOutput, ShapeOutput } from '@merix/formula';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { cleanText, MAX_POINTS, safeDiagnostic, sanitise } from './sanitise';
 
 const EMPTY: FormulaOutput = {
@@ -144,6 +144,78 @@ describe('sanitise', () => {
         // Không chẻ đôi một emoji.
         expect(cleanText('😀'.repeat(200), 40)).toBe('😀'.repeat(40));
         expect(cleanText('\ud800x', 60)).toBe('x');
+    });
+
+    it('keeps Vietnamese whole and cuts a pile of accents', () => {
+        const vietnamese = 'Chỉ báo xu hướng: đỡ, đệm, Ngưỡng QUÁ MUA';
+        for (const form of ['NFC', 'NFD'] as const) {
+            const text = vietnamese.normalize(form);
+            expect(cleanText(text, 100)).toBe(text);
+        }
+        const pile = `a${'\u0301'.repeat(59)}`;
+        expect(cleanText(pile, 60)).toBe('a\u0301\u0301');
+        // Ký tự ẩn chen giữa không chia được chồng dấu ra làm nhiều chồng nhỏ.
+        expect(cleanText('a\u0301\u0301\u200b\u0301\u0301b', 60)).toBe('a\u0301\u0301b');
+        const at = { offset: 0, line: 1, column: 1 };
+        const message = safeDiagnostic({
+            code: 'FL2002',
+            severity: 'error',
+            message: `Unexpected ${pile}`,
+            start: at,
+            end: at,
+        }).message;
+        expect(message).toBe('Unexpected a\u0301\u0301');
+    });
+
+    it('replaces choices the chart does not know', () => {
+        const evil = 'url(x)' as never;
+        const style = { ...STYLE, lineStyle: evil, trackPrice: 'yes' as never };
+        const out = sanitise({
+            ...EMPTY,
+            plots: [plot({ kind: evil, style })],
+            levels: [{ ...level(1), style }],
+            shapes: [shape({ shape: evil, location: evil, size: evil })],
+            columns: [column({ format: evil, colorScale: evil, align: evil })],
+        });
+        expect(JSON.stringify(out)).not.toContain('url');
+        expect(out.plots[0]).toMatchObject({
+            kind: 'line',
+            style: { lineStyle: null, trackPrice: false },
+        });
+        expect(out.levels[0]!.style).toMatchObject({ lineStyle: null, trackPrice: false });
+        expect(out.shapes[0]).toMatchObject({
+            shape: 'circle',
+            location: 'aboveBar',
+            size: 'normal',
+        });
+        expect(out.columns[0]).toMatchObject({
+            format: 'number',
+            colorScale: 'none',
+            align: 'right',
+        });
+
+        const known = sanitise({
+            ...EMPTY,
+            plots: [
+                plot({ kind: 'area', style: { ...STYLE, lineStyle: 'dashed', trackPrice: true } }),
+            ],
+            shapes: [shape({ shape: 'arrowUp', location: 'atPrice', size: 'tiny' })],
+            columns: [column({ format: 'percent', colorScale: 'diverging', align: 'left' })],
+        });
+        expect(known).toMatchObject({
+            plots: [{ kind: 'area', style: { lineStyle: 'dashed', trackPrice: true } }],
+            shapes: [{ shape: 'arrowUp', location: 'atPrice', size: 'tiny' }],
+            columns: [{ format: 'percent', colorScale: 'diverging', align: 'left' }],
+        });
+    });
+
+    it('refuses a long colour without reading it', () => {
+        const lower = vi.spyOn(String.prototype, 'toLowerCase');
+        const seen = colorOf(`#${'A'.repeat(30_000)}`);
+        const calls = lower.mock.calls.length;
+        lower.mockRestore();
+        expect(seen).toBeNull();
+        expect(calls).toBe(0);
     });
 
     it('keeps plain colours and refuses anything that could load or refer to something', () => {

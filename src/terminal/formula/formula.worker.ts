@@ -38,6 +38,8 @@ const page = self as unknown as {
     onmessage: (event: MessageEvent<ToWorker>) => void;
 };
 const engine = createEngine();
-page.onmessage = ({ data: { id, request } }) =>
-    page.postMessage({ id, reply: answer(engine, request) });
+page.onmessage = ({ data: { id, request } }) => {
+    const reply = answer(engine, request);
+    page.postMessage({ id, reply, held: engine.held() });
+};
 page.postMessage('ready');

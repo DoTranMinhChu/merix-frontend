@@ -38,7 +38,9 @@ export type FailureReason =
     | 'budget'
     | 'offline'
     | 'unsupported'
-    | 'crashed';
+    | 'crashed'
+    /** Lần chạy mới hơn cùng `slot` đã thay lần này: bỏ qua, không phải lỗi. */
+    | 'superseded';
 
 export interface Failure {
     readonly ok: false;
@@ -111,7 +113,16 @@ export type UserInfo = { readonly rev: number; readonly name: string | null } & 
 export interface UserHost {
     /** Đồng bộ; lần đầu thấy một id thì bắt đầu nạp nó. */
     info(defId: UserDefId): UserInfo;
-    run(defId: UserDefId, params: Params, bars: readonly Bar[]): Promise<Ran | Failure>;
+    /**
+     * `slot`: một chuỗi cho mỗi chỉ báo đang nằm trên biểu đồ. Lần gọi mới thay lần đang chờ cùng
+     * `slot`, và lần bị thay trả `superseded` ngay; lần đang chạy vẫn chạy xong.
+     */
+    run(
+        defId: UserDefId,
+        params: Params,
+        bars: readonly Bar[],
+        slot?: string,
+    ): Promise<Ran | Failure>;
     retry(defId: UserDefId): void;
     /** Trả hàm huỷ đăng ký. */
     onChange(cb: (defId: UserDefId) => void): () => void;

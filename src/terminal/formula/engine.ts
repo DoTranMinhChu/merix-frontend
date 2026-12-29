@@ -19,6 +19,8 @@ import {
     type Diagnostic,
     type ImportDeclaration,
     type ImportedProgram,
+    type InputDeclaration,
+    type LoweredProgram,
     type ParameterValue,
     type RunRequest,
 } from '@merix/formula';
@@ -33,7 +35,6 @@ import {
     type ProgramBundle,
     type Ran,
 } from './protocol';
-import { remember } from './recent';
 import {
     cleanNumber,
     cleanText,
@@ -51,7 +52,8 @@ export type EngineRequest =
     | { kind: 'check'; source: string }
     | { kind: 'describe'; bundle: ProgramBundle }
     | { kind: 'run' | 'debugStart'; bundle: ProgramBundle; params: Params; bars: BarColumns }
-    | { kind: 'debugStep'; to: 'next' | 'end'; barIndex: number };
+    | { kind: 'debugStep'; to: 'next' | 'end'; barIndex: number }
+    | { kind: 'debugStop' };
 
 export type EngineReply = Checked | Described | Ran | DebugStep | Failure;
 
@@ -62,9 +64,20 @@ export const USER_LIMITS: Partial<BudgetLimits> = { outputPoints: MAX_POINTS, mi
  * trên lịch sử phút dài là hơn 1 GB: đủ để trình duyệt giết cả thẻ, không chỉ worker.
  */
 const MAX_CELLS = 32_000_000;
+/** Số gói đã liên kết mà engine nhớ. */
+const KEPT = 24;
+/**
+ * Trần bộ nhớ cho chương trình đã biên dịch, theo đơn vị của `weigh` (đo được 12 tới 27 byte): một
+ * gói tối đa khoảng 11 MB, mọi gói đang nhớ khoảng 43 MB. Một chương trình lớn nhất mà bộ biên dịch
+ * cho qua là khoảng 270.000; cả 29 chỉ báo dựng sẵn cộng lại chỉ hơn 7.000.
+ */
+const MAX_BUNDLE_WEIGHT = 400_000;
+const MAX_KEPT_WEIGHT = 1_600_000;
 /** Hộp cài đặt dựng một ô cho mỗi input; input sau trần này chạy bằng mặc định. */
 const MAX_INPUTS = 100;
 const MAX_DIAGNOSTICS = 200;
+/** Bước nhỏ hơn mức này thì bấm tăng giảm không đổi được gì nhìn thấy. */
+const MIN_STEP = 1e-9;
 
 /** Một nến giả: đủ để công thức khai báo đường và mức. */
 const SAMPLE: BarColumns = {
@@ -81,6 +94,21 @@ interface Linked {
     readonly program: CompiledProgram;
     readonly imports: ReadonlyMap<string, ImportedProgram>;
     readonly checked: Checked;
+    readonly weight: number;
+}
+
+/** Đủ gần bộ nhớ một chương trình chiếm; lệnh trong nhánh cũng tính, vì hàm được chép vào chỗ gọi. */
+function weigh({ instructions, inputs, debugNames }: LoweredProgram): number {
+    const list = (items: LoweredProgram['instructions']): number =>
+        items.reduce(
+            (sum, item) =>
+                sum +
+                8 +
+                ('args' in item ? item.args.length : 0) +
+                (item.op === 'branch' ? list(item.consequent) + list(item.alternate) : 0),
+            0,
+        );
+    return list(instructions) + 8 * inputs.length + debugNames.length;
 }
 
 const failure = (reason: Failure['reason'], diagnostics: readonly Diagnostic[] = []): Failure => ({
@@ -103,6 +131,7 @@ const tooLarge = (source: string) =>
     source.length > MAX_SOURCE_BYTES || new TextEncoder().encode(source).length > MAX_SOURCE_BYTES;
 
 const START = positionAt('', 0);
+const TOO_LARGE_MESSAGE = 'This is too long or nested too deeply.';
 const TOO_LARGE: CompileResult = {
     program: null,
     inputs: [],
@@ -113,7 +142,7 @@ const TOO_LARGE: CompileResult = {
         {
             code: DIAGNOSTIC_CODES.nestingTooDeep,
             severity: 'error',
-            message: 'This is too long or nested too deeply.',
+            message: TOO_LARGE_MESSAGE,
             start: START,
             end: START,
         },
@@ -123,23 +152,44 @@ const TOO_LARGE: CompileResult = {
 /** Cửa duy nhất vào bộ biên dịch: nó không tự kiểm độ dài mã nguồn. */
 const compileSource = (source: string) => (tooLarge(source) ? TOO_LARGE : compile(source));
 
+function safeInput({
+    name,
+    type,
+    defaultValue,
+    title,
+    min,
+    max,
+    step,
+    span,
+}: InputDeclaration): InputDeclaration {
+    const low = cleanNumber(min);
+    const high = cleanNumber(max);
+    const by = cleanNumber(step);
+    return {
+        // Tên là khoá của tham số nên giữ nguyên; bộ tách từ chỉ nhận chữ ASCII.
+        name,
+        type,
+        defaultValue:
+            typeof defaultValue === 'string'
+                ? cleanText(defaultValue, MAX_TITLE)
+                : typeof defaultValue === 'number'
+                  ? cleanNumber(defaultValue)
+                  : defaultValue,
+        ...(title === undefined ? {} : { title: cleanText(title, MAX_TITLE) }),
+        ...(low === null ? {} : { min: low }),
+        ...(high === null ? {} : { max: high }),
+        ...(by === null || by < MIN_STEP ? {} : { step: by }),
+        span,
+    };
+}
+
 function describeCompiled(result: CompileResult): Checked {
     const { program, declaration } = result;
     return {
         ok: true,
         title: (declaration?.name && cleanText(declaration.name, MAX_TITLE)) || null,
         overlay: declaration?.overlay === true,
-        // Tên input là khoá của tham số nên giữ nguyên; bộ tách từ chỉ nhận chữ ASCII.
-        inputs: result.inputs.slice(0, MAX_INPUTS).map((input) => ({
-            ...input,
-            defaultValue:
-                typeof input.defaultValue === 'string'
-                    ? cleanText(input.defaultValue, MAX_TITLE)
-                    : typeof input.defaultValue === 'number'
-                      ? cleanNumber(input.defaultValue)
-                      : input.defaultValue,
-            ...(input.title === undefined ? {} : { title: cleanText(input.title, MAX_TITLE) }),
-        })),
+        inputs: result.inputs.slice(0, MAX_INPUTS).map(safeInput),
         functions: result.functions.map(({ name, parameters }) => ({ name, parameters })),
         imports: result.imports.map(({ name, path, version, span }) => ({
             alias: name,
@@ -156,7 +206,10 @@ function describeCompiled(result: CompileResult): Checked {
 
 export const check = (source: string): Checked => describeCompiled(compileSource(source));
 
-/** Biên dịch gốc và mọi import nó thật sự gọi tới; mỗi phiên bản một lần. */
+/**
+ * Biên dịch gốc và mọi import được khai báo, kể cả import không ai gọi; mỗi phiên bản một lần.
+ * Cả gói nặng quá trần thì dừng ngay ở import vượt trần: từng thư viện hợp lệ, cộng lại thì không.
+ */
 function link(bundle: ProgramBundle): Linked | Failure {
     const result = compileSource(bundle.source);
     const checked = describeCompiled(result);
@@ -166,6 +219,8 @@ function link(bundle: ProgramBundle): Linked | Failure {
     /** `null`: hỏng, hoặc đang liên kết dở, nên gặp lại nó nghĩa là import vòng. */
     const done = new Map<number, ImportedProgram | null>();
     let foreign = checked.usesForeign;
+    let weight = weigh(result.program.lowered);
+    let heavy = false;
 
     const linkVersion = (versionId: number): ImportedProgram | null => {
         const known = done.get(versionId);
@@ -175,6 +230,9 @@ function link(bundle: ProgramBundle): Linked | Failure {
         if (entry === undefined) return null;
         const { program, imports } = compileSource(entry.source);
         if (program === null) return null;
+        weight += weigh(program.lowered);
+        heavy = weight > MAX_BUNDLE_WEIGHT;
+        if (heavy) return null;
         const inner = linkImports(imports, entry.imports);
         if (inner.broken.length > 0) return null;
         foreign ||= usesForeign(program.lowered);
@@ -195,6 +253,7 @@ function link(bundle: ProgramBundle): Linked | Failure {
             const program = versionId === undefined ? null : linkVersion(versionId);
             if (program === null) broken.push(each);
             else programs.set(each.name, program);
+            if (heavy) break;
         }
         return { programs, broken };
     };
@@ -202,13 +261,16 @@ function link(bundle: ProgramBundle): Linked | Failure {
     const { programs, broken } = linkImports(result.imports, bundle.imports);
     if (broken.length > 0) {
         // Lỗi nằm sâu trong thư viện vẫn chỉ vào dòng import ở gốc: đó là mã người đọc đang thấy.
+        const shown = heavy ? broken.slice(-1) : broken.slice(0, MAX_DIAGNOSTICS);
         return failure(
             'compile',
-            broken.slice(0, MAX_DIAGNOSTICS).map(({ name, span }) =>
+            shown.map(({ name, span }) =>
                 safeDiagnostic({
-                    code: DIAGNOSTIC_CODES.unknownIdentifier,
+                    code: heavy
+                        ? DIAGNOSTIC_CODES.nestingTooDeep
+                        : DIAGNOSTIC_CODES.unknownIdentifier,
                     severity: 'error',
-                    message: `${name} is not defined.`,
+                    message: heavy ? TOO_LARGE_MESSAGE : `${name} is not defined.`,
                     name,
                     start: positionAt(bundle.source, span.start),
                     end: positionAt(bundle.source, span.end),
@@ -221,6 +283,7 @@ function link(bundle: ProgramBundle): Linked | Failure {
         program: result.program,
         imports: programs,
         checked: { ...checked, usesForeign: foreign },
+        weight,
     };
 }
 
@@ -269,6 +332,10 @@ export interface Engine {
     run(bundle: ProgramBundle, params: Params, bars: BarColumns): Ran | Failure;
     debugStart(bundle: ProgramBundle, params: Params, bars: BarColumns): DebugStep | Failure;
     debugStep(to: 'next' | 'end', barIndex: number): DebugStep | Failure;
+    /** Bỏ phiên gỡ lỗi cùng mọi dãy của nó. */
+    debugStop(): DebugStep;
+    /** Khoá các gói còn nhớ, cũ nhất trước: gói ngoài danh sách phải được gửi lại đủ. */
+    held(): string[];
 }
 
 export function createEngine(): Engine {
@@ -276,10 +343,21 @@ export function createEngine(): Engine {
     let debugging: { readonly program: CompiledProgram; readonly session: DebugSession } | null =
         null;
 
-    // Nhớ cả gói hỏng: những lần sau host chỉ gửi khoá, không có mã nguồn để liên kết lại.
     const open = (bundle: ProgramBundle) => {
-        const linked = programs.get(bundle.key) ?? guarded(() => link(bundle));
-        remember(programs, bundle.key, linked);
+        const known = programs.get(bundle.key);
+        // Nhớ cả gói hỏng, vì những lần sau host chỉ gửi khoá. Gói hỏng mà được gửi lại đủ là host
+        // muốn thử lại (`forget`).
+        const linked = known && (known.ok || bundle.source === '') ? known : link(bundle);
+        // Đặt lại để thành mục mới nhất, rồi bỏ từ mục cũ nhất cho tới khi vừa trần.
+        programs.delete(bundle.key);
+        programs.set(bundle.key, linked);
+        let weight = 0;
+        for (const each of programs.values()) weight += each.ok ? each.weight : 0;
+        for (const [key, each] of programs) {
+            if (programs.size <= KEPT && weight <= MAX_KEPT_WEIGHT) break;
+            programs.delete(key);
+            weight -= each.ok ? each.weight : 0;
+        }
         return linked;
     };
 
@@ -332,6 +410,11 @@ export function createEngine(): Engine {
                     })),
                 };
             }),
+        debugStop: () => {
+            debugging = null;
+            return { line: null, names: [], done: true, values: [] };
+        },
+        held: () => [...programs.keys()],
     };
 }
 
@@ -349,6 +432,8 @@ export const answer = (engine: Engine, request: EngineRequest): EngineReply =>
                 return engine.debugStart(request.bundle, request.params, request.bars);
             case 'debugStep':
                 return engine.debugStep(request.to, request.barIndex);
+            case 'debugStop':
+                return engine.debugStop();
             default:
                 return failure('crashed');
         }

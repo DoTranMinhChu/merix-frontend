@@ -1,5 +1,6 @@
 import { compile, run } from '@merix/formula';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { BUILTINS } from '../indicators/registry';
 import { answer, check, createEngine, type BarColumns } from './engine';
 import { MAX_SOURCE_BYTES, type ProgramBundle } from './protocol';
 
@@ -103,6 +104,25 @@ describe('check', () => {
         ).toBeLessThanOrEqual(200);
         const inputs = Array.from({ length: 3_000 }, (_, i) => `input i${i} = 1`).join('\n');
         expect(check(`indicator("X")\n${inputs}\nplot(close)`).inputs).toHaveLength(100);
+    });
+
+    it('keeps input bounds a control can use and drops the rest', () => {
+        const zeros = '0'.repeat(300);
+        const inputs = (args: string) =>
+            check(`indicator("X")\ninput n = float(1, ${args})\nplot(n)`).inputs[0];
+        const wild = inputs(`min = -1${zeros}, max = 1${zeros}, step = 0.${zeros}1`);
+        expect(wild).toEqual({
+            name: 'n',
+            type: { kind: 'number' },
+            defaultValue: 1,
+            span: expect.anything(),
+        });
+        expect(inputs(`step = 1${zeros}`)).not.toHaveProperty('step');
+        expect(inputs('min = -5, max = 5, step = 0.01')).toMatchObject({
+            min: -5,
+            max: 5,
+            step: 0.01,
+        });
     });
 
     it('sees foreign() in the formula', () => {
@@ -301,7 +321,11 @@ describe('createEngine', () => {
         const sum = Array.from({ length: 200 }, (_, i) => `a${i}`).join(' + ');
         const source = `indicator("X")\n${lines.join('\n')}\nplot(${sum})`;
         expect(createEngine().run(bundle(source), {}, BARS).ok).toBe(true);
-        expect(createEngine().run(bundle(source), {}, barsOf(200_000))).toMatchObject({
+        // Đồng hồ đứng yên: trên máy đang bận, trần giờ có thể tới trước trần bộ nhớ.
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(0);
+        const out = createEngine().run(bundle(source), {}, barsOf(200_000));
+        clock.mockRestore();
+        expect(out).toMatchObject({
             ok: false,
             reason: 'budget',
             diagnostics: [{ code: 'FL4002' }],
@@ -346,8 +370,114 @@ describe('createEngine', () => {
         // `host.ts` chỉ gửi khoá ở những lần sau.
         const bare = { ...first, source: '', imports: [], library: [] };
         expect(engine.run(bare, {}, BARS).ok).toBe(true);
+        expect(engine.held()).toEqual([first.key]);
         for (let i = 0; i < 24; i += 1) engine.describe(bundle(SMA));
+        expect(engine.held()).toHaveLength(24);
+        expect(engine.held()).not.toContain(first.key);
         expect(engine.run(bare, {}, BARS)).toMatchObject({ reason: 'compile' });
+    });
+
+    it('tries a failed program again only when the whole bundle comes back', () => {
+        const engine = createEngine();
+        const broken = bundle('indicator("R")\nimport f@1.0.0 as f\nplot(f(close))', {
+            imports: [{ alias: 'f', versionId: 1 }],
+        });
+        const bare = { ...broken, source: '', imports: [] };
+        const fixed = { ...broken, library: [{ versionId: 1, source: SMA, imports: [] }] };
+        expect(engine.describe(broken)).toMatchObject({ reason: 'compile' });
+        expect(engine.describe(bare)).toMatchObject({
+            reason: 'compile',
+            diagnostics: [{ name: 'f' }],
+        });
+        expect(engine.describe(fixed).ok).toBe(true);
+        expect(engine.describe(bare).ok).toBe(true);
+    });
+});
+
+describe('memory of linked programs', () => {
+    /** 4 kB mã nguồn, gần 20.000 lệnh: hầu hết là nhánh `if` rỗng được chép vào từng chỗ gọi. */
+    const DENSE = [
+        'indicator("D")',
+        'fn p(a) {',
+        ...Array.from({ length: 40 }, () => 'if a > 0 {}'),
+        'a',
+        '}',
+        ...Array.from({ length: 230 }, (_, i) => `x${i} = p(close + ${i})`),
+        'plot(close)',
+    ].join('\n');
+    const importing = (sources: readonly string[]) =>
+        bundle(
+            `indicator("R")\n${sources.map((_, i) => `import l${i}@1.0.0 as l${i}\n`).join('')}plot(close)`,
+            {
+                imports: sources.map((_, i) => ({ alias: `l${i}`, versionId: i })),
+                library: sources.map((source, i) => ({ versionId: i, source, imports: [] })),
+            },
+        );
+    const dense = (count: number) => importing(Array.from({ length: count }, () => DENSE));
+
+    it('refuses a bundle whose programs are too much together, at the import that crossed', () => {
+        const engine = createEngine();
+        expect(engine.describe(dense(2)).ok).toBe(true);
+        const heavy = dense(35);
+        const refused = {
+            ok: false,
+            reason: 'compile',
+            diagnostics: [{ code: 'FL2004', severity: 'error', start: { line: 4 } }],
+        };
+        expect(engine.describe(heavy)).toMatchObject(refused);
+        expect(engine.run(heavy, {}, BARS)).toMatchObject(refused);
+        // Khoá khác không bị vạ lây.
+        expect(engine.run(bundle(SMA), {}, BARS).ok).toBe(true);
+    });
+
+    it('points at the import in the root when the weight is deeper down', () => {
+        const { library } = dense(3);
+        const outer = 'indicator("O")\nimport a@1.0.0 as a\nimport b@1.0.0 as b\nplot(close)';
+        const nested = bundle(
+            'indicator("R")\nimport s@1.0.0 as s\nimport o@1.0.0 as o\nplot(o(close))',
+            {
+                imports: [
+                    { alias: 's', versionId: 0 },
+                    { alias: 'o', versionId: 9 },
+                ],
+                library: [
+                    ...library,
+                    {
+                        versionId: 9,
+                        source: outer,
+                        imports: [
+                            { alias: 'a', versionId: 1 },
+                            { alias: 'b', versionId: 2 },
+                        ],
+                    },
+                ],
+            },
+        );
+        const out = createEngine().describe(nested);
+        expect(out).toMatchObject({ reason: 'compile' });
+        expect(!out.ok && out.diagnostics.map((d) => [d.code, d.start.line])).toEqual([
+            ['FL2004', 3],
+        ]);
+    });
+
+    it('leaves the whole catalogue far below the limit, all at once', () => {
+        const sources = BUILTINS.flatMap((def) => (def.source ? [def.source] : []));
+        expect(sources.length).toBeGreaterThan(25);
+        // Mười lần cả bộ chỉ báo dựng sẵn trong một gói.
+        const all = Array.from({ length: 10 }, () => sources).flat();
+        expect(createEngine().describe(importing(all)).ok).toBe(true);
+    });
+
+    it('forgets old programs by weight too, never the newest', () => {
+        const engine = createEngine();
+        const light = bundle(SMA);
+        engine.describe(light);
+        const heavy = Array.from({ length: 7 }, () => dense(2));
+        for (const each of heavy) expect(engine.describe(each).ok).toBe(true);
+        const held = engine.held();
+        expect(held.length).toBeLessThanOrEqual(5);
+        expect(held.length).toBeGreaterThanOrEqual(2);
+        expect(held).toEqual(heavy.slice(-held.length).map((each) => each.key));
     });
 });
 
@@ -399,6 +529,16 @@ describe('debugging', () => {
         });
     });
 
+    it('lets go of a session that is stopped', () => {
+        const engine = createEngine();
+        engine.debugStart(bundle(SOURCE), {}, BARS);
+        const stopped = { line: null, names: [], done: true, values: [] };
+        expect(engine.debugStop()).toEqual(stopped);
+        expect(engine.debugStep('next', 0)).toMatchObject({ ok: false, reason: 'missing' });
+        // Dừng khi không có gì để dừng cũng không phải là lỗi.
+        expect(engine.debugStop()).toEqual(stopped);
+    });
+
     it('says so when there is nothing to step through or the formula cannot finish', () => {
         const engine = createEngine();
         expect(engine.debugStep('next', 0)).toMatchObject({ ok: false, reason: 'missing' });
@@ -426,6 +566,10 @@ describe('answer', () => {
             'done',
             true,
         );
+        expect(answer(engine, { kind: 'debugStop' })).toHaveProperty('done', true);
+        expect(answer(engine, { kind: 'debugStep', to: 'end', barIndex: 0 })).toMatchObject({
+            reason: 'missing',
+        });
         for (const bad of [null, {}, { kind: 'check' }, { kind: 'run' }, { kind: 'x' }])
             expect(answer(engine, bad as never)).toMatchObject({ ok: false, reason: 'crashed' });
     });

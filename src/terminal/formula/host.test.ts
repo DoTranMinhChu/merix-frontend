@@ -9,8 +9,12 @@ class FakeWorker {
     onmessageerror: (() => void) | null = null;
     readonly got: ToWorker[] = [];
     alive = true;
+    /** Khoá những gói worker nói là còn giữ. */
+    held: string[] = [];
     postMessage(message: ToWorker) {
         this.got.push(structuredClone(message));
+        const { request } = message;
+        if ('bundle' in request) this.held = [...new Set([...this.held, request.bundle.key])];
     }
     terminate() {
         this.alive = false;
@@ -19,7 +23,13 @@ class FakeWorker {
         this.onmessage?.({ data: 'ready' });
     }
     reply(reply: EngineReply = DONE) {
-        this.onmessage?.({ data: { id: this.got.at(-1)!.id, reply } });
+        this.onmessage?.({ data: { id: this.got.at(-1)!.id, reply, held: this.held } });
+    }
+    /** Khoá của những việc đã nhận, theo thứ tự. */
+    get order(): string[] {
+        return this.got.map(({ request }) =>
+            'bundle' in request ? request.bundle.key : request.kind,
+        );
     }
     get last(): EngineRequest | undefined {
         return this.got.at(-1)?.request;
@@ -200,13 +210,13 @@ describe('createFormulaHost', () => {
         workers[0]!.ready();
         vi.advanceTimersByTime(2_500);
         workers[1]!.ready();
-        workers[0]!.onmessage?.({ data: { id: workers[1]!.got[0]!.id, reply: DONE } });
+        workers[0]!.onmessage?.({ data: { id: workers[1]!.got[0]!.id, reply: DONE, held: [] } });
         workers[0]!.onerror?.();
         expect(await settled(next)).toBe('pending');
         expect(workers[1]!.alive).toBe(true);
     });
 
-    it('sends each bundle once per worker, and again after it was pushed out', async () => {
+    it('sends a bundle whole only when the worker no longer holds it', async () => {
         const h = host();
         const send = async (key: string) => {
             const reply = h.call(job(key));
@@ -217,8 +227,168 @@ describe('createFormulaHost', () => {
         };
         expect(await send('a')).toBe('// a');
         expect(await send('a')).toBe('');
-        for (let i = 0; i < 24; i += 1) await send(`k${i}`);
+        workers[0]!.held = [];
+        await send('b');
         expect(await send('a')).toBe('// a');
+    });
+
+    it('forget sends the whole bundle again, even if a reply was on its way', async () => {
+        const h = host();
+        void h.call(job('a'));
+        workers[0]!.ready();
+        workers[0]!.reply();
+        void h.call(job('b'));
+        h.forget('a');
+        // Câu trả lời này vẫn nói worker còn giữ `a`: đó là bản cũ, có thể là bản hỏng.
+        workers[0]!.reply();
+        void h.call(job('a'));
+        expect(workers[0]!.last).toMatchObject({ bundle: { key: 'a', source: '// a' } });
+        workers[0]!.reply();
+        void h.call(job('a'));
+        expect(workers[0]!.last).toMatchObject({ bundle: { key: 'a', source: '' } });
+    });
+
+    describe('slots', () => {
+        const SUPERSEDED = { ok: false, reason: 'superseded', diagnostics: [] };
+        const withRev = (key: string, rev: number) =>
+            ({ ...job(key), params: { rev } }) as EngineRequest;
+
+        it('a newer run replaces the one waiting in its slot, and only that one', async () => {
+            const h = host();
+            const running = h.call(withRev('a', 1), 's1');
+            workers[0]!.ready();
+            const waiting = h.call(withRev('a', 2), 's1');
+            const other = h.call(withRev('a', 3), 's2');
+            const loose = [h.call(withRev('a', 4)), h.call(withRev('a', 5))];
+            const newest = h.call(withRev('a', 6), 's1');
+            expect(await settled(waiting)).toEqual(SUPERSEDED);
+            for (const each of [running, other, ...loose, newest])
+                expect(await settled(each)).toBe('pending');
+            expect(workers[0]!.alive).toBe(true);
+            for (let i = 0; i < 5; i += 1) workers[0]!.reply();
+            // Việc đang chạy vẫn chạy xong; bản mới giữ chỗ của bản cũ trong hàng.
+            const revs = workers[0]!.got.map(
+                ({ request }) => (request as unknown as { params: { rev: number } }).params.rev,
+            );
+            expect(revs).toEqual([1, 6, 3, 4, 5]);
+            for (const each of [running, other, ...loose, newest]) expect(await each).toBe(DONE);
+        });
+
+        it('replaces while the worker is still loading', async () => {
+            const h = host();
+            const old = h.call(withRev('a', 1), 's');
+            const newest = h.call(withRev('a', 2), 's');
+            expect(await settled(old)).toEqual(SUPERSEDED);
+            workers[0]!.ready();
+            expect(workers[0]!.got).toHaveLength(1);
+            workers[0]!.reply();
+            expect(await newest).toBe(DONE);
+        });
+
+        it('a newer run that fails at once still replaces the waiting one', async () => {
+            const h = host();
+            const hung = h.call(job('bad'));
+            workers[0]!.ready();
+            vi.advanceTimersByTime(2_500);
+            await hung;
+            void h.call(job('busy'));
+            const waiting = h.call(job('a'), 's');
+            expect(await settled(h.call(job('bad'), 's'))).toMatchObject({ reason: 'timeout' });
+            expect(await settled(waiting)).toEqual(SUPERSEDED);
+            workers[1]!.ready();
+            workers[1]!.reply();
+            expect(workers[1]!.order).toEqual(['busy']);
+        });
+    });
+
+    describe('turns', () => {
+        it('a slow program asked for again and again waits for the others', () => {
+            const h = host();
+            const slots = ['s1', 's2', 's3'];
+            const askSlow = () => {
+                for (const slot of slots) void h.call(job('slow'), slot);
+            };
+            askSlow();
+            workers[0]!.ready();
+            void h.call(job('light'), 'l');
+            for (let i = 0; i < 6; i += 1) {
+                askSlow();
+                workers[0]!.reply();
+                if (workers[0]!.order.at(-1) === 'light') {
+                    workers[0]!.reply();
+                    void h.call(job('light'), 'l');
+                }
+            }
+            // Không bao giờ hai lượt `slow` liền nhau khi `light` đang chờ.
+            expect(workers[0]!.order.slice(0, 7).join(' ')).toBe(
+                'slow light slow light slow light slow',
+            );
+        });
+
+        it('a program that changes on every request cannot push in front', () => {
+            const h = host();
+            let edit = 0;
+            const type = () => void h.call(job(`draft${++edit}`), 'preview');
+            void h.call(job('light'), 'l');
+            workers[0]!.ready();
+            type();
+            void h.call(job('light'), 'l');
+            for (let i = 0; i < 4; i += 1) {
+                type();
+                workers[0]!.reply();
+                type();
+                if (workers[0]!.order.at(-1) === 'light') void h.call(job('light'), 'l');
+            }
+            const kinds = workers[0]!.order.map((key) => key.replace(/\d+/, ''));
+            expect(kinds).toEqual(['light', 'draft', 'light', 'draft', 'light']);
+        });
+
+        it('a program that changes on every request is not left waiting either', () => {
+            const h = host();
+            void h.call(job('a'), 'a');
+            workers[0]!.ready();
+            void h.call(job('b'), 'b');
+            let edit = 0;
+            for (let i = 0; i < 6; i += 1) {
+                for (const key of ['a', 'b']) void h.call(job(key), key);
+                void h.call(job(`draft${++edit}`), 'preview');
+                workers[0]!.reply();
+            }
+            const kinds = workers[0]!.order.map((key) => key.replace(/\d+/, ''));
+            expect(kinds).toEqual(['a', 'b', 'draft', 'a', 'b', 'draft', 'a']);
+        });
+
+        it('debug requests keep their order', () => {
+            const h = host();
+            void h.call(job('a'));
+            workers[0]!.ready();
+            void h.call({ ...job('a'), kind: 'debugStart' } as EngineRequest);
+            void h.call({ kind: 'debugStep', to: 'next', barIndex: 0 });
+            void h.call({ kind: 'debugStop' });
+            void h.call({ ...job('b'), kind: 'debugStart' } as EngineRequest);
+            for (let i = 0; i < 4; i += 1) workers[0]!.reply();
+            expect(workers[0]!.got.map(({ request }) => request.kind)).toEqual([
+                'run',
+                'debugStart',
+                'debugStep',
+                'debugStop',
+                'debugStart',
+            ]);
+        });
+    });
+
+    it('a stopped debug session is not blamed for what comes after it', async () => {
+        const h = host();
+        void h.call({ ...job('d'), kind: 'debugStart' } as EngineRequest);
+        workers[0]!.ready();
+        workers[0]!.reply();
+        const stop = h.call({ kind: 'debugStop' });
+        workers[0]!.reply();
+        expect(await stop).toBe(DONE);
+        const step = h.call({ kind: 'debugStep', to: 'end', barIndex: 0 });
+        vi.advanceTimersByTime(2_500);
+        expect(await step).toMatchObject({ reason: 'timeout' });
+        expect(await settled(h.call(job('d')))).toBe('pending');
     });
 
     it('params that cannot be copied fail that call only', async () => {
@@ -251,7 +421,7 @@ describe('createFormulaHost', () => {
     it('dispose rejects nothing and stops the worker', async () => {
         const h = host();
         const running = h.call(job('a'));
-        const queued = h.call(job('b'));
+        const queued = h.call(job('b'), 's');
         workers[0]!.ready();
         h.dispose();
         expect(workers[0]!.alive).toBe(false);
