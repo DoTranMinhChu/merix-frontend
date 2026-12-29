@@ -174,8 +174,9 @@ function runOf(inst: IndicatorInstance, bars: readonly Bar[]): RunOutcome | null
 /**
  * Khoá kiểu đã lưu của từng đường hay vùng tô. Chỉ báo dựng sẵn theo vị trí ("0", "1"): công thức
  * cố định. Chỉ báo của người dùng theo tên và lần thứ mấy của đúng tên ấy ("1:Nhanh", "2:Nhanh"), vì
- * nhánh `if` không chạy thì đường của nó vắng mặt và vị trí dồn lên. Không dùng `plotId` của engine:
- * nó đánh số chung mọi tên cùng phần a-z0-9, nên bỏ đường "Đỏ" là đổi id của đường "Đà".
+ * nhánh `if` không chạy thì đường của nó vắng mặt và vị trí dồn lên (đường không đặt tên thì engine
+ * đánh số theo chỗ đứng trong mã nguồn, nên tên "plot 2" không dồn theo). Không dùng `plotId` của
+ * engine: nó đánh số chung mọi tên cùng phần a-z0-9, nên bỏ đường "Đỏ" là đổi id của đường "Đà".
  */
 function styleKeys(defId: DefId, items: readonly { readonly title: string }[]): string[] {
     if (!isUserDefId(defId)) return items.map((_, i) => String(i));

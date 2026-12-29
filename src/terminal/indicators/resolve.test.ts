@@ -288,8 +288,8 @@ describe('user indicators', () => {
         check('Đã biết tên');
         // Không nạp được mà cũng chưa từng biết tên: không nói "đang tải" cạnh một lỗi.
         fake.change('lib:42', { state: 'failed', rev: 1, name: null, reason: 'missing' });
-        check('Chỉ báo tự viết');
-        expect(indicatorName(own, 'en', terminalT('en'))).toBe('Custom indicator');
+        check('Chỉ báo của người dùng');
+        expect(indicatorName(own, 'en', terminalT('en'))).toBe('User indicator');
     });
 
     it('fills follow their title as well', () => {

@@ -247,7 +247,7 @@ describe('createWorkspaceStore', () => {
 
     it('an input with an awkward name keeps its setting through the store and a reload', () => {
         const storage = memoryStorage();
-        const params = { constructor: 5, prototype: 6, [`n${'x'.repeat(200)}`]: 7 };
+        const params = { toString: 5, valueOf: 6, [`n${'x'.repeat(200)}`]: 7 };
         withStore(
             ({ ws, actions }) => {
                 const added = actions.addIndicator(0, 'lib:42');

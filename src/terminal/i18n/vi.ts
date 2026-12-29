@@ -612,7 +612,7 @@ export const vi = {
     // BI; `volume`, `cmf`, `envelope`, `aroon`, `stochRsi`, ba input cuối là của MERIX, `pivots`
     // đổi chữ vì mốc là tháng trước.
     'indicator.user.loading': 'Đang tải chỉ báo',
-    'indicator.user.unnamed': 'Chỉ báo tự viết',
+    'indicator.user.unnamed': 'Chỉ báo của người dùng',
     'indicator.volume': 'Khối lượng',
     'indicator.volumeMa': 'Trung bình khối lượng',
     'indicator.obv': 'Khối lượng cân bằng (OBV)',

@@ -237,6 +237,30 @@ function barCount(bars: RunOptions['bars']): number {
 }
 
 /**
+ * Mỗi lệnh vẽ là lệnh thứ mấy của loại nó trong mã nguồn, đếm cả hai nhánh của mọi `if`.
+ *
+ * Không đếm lúc chạy: nhánh bị bỏ qua sẽ dồn số của các đường sau, và kiểu người dùng đã lưu
+ * theo tên "plot 2" nhảy sang đường khác.
+ */
+function emitPlaces(
+    instructions: readonly Instruction[],
+    places = new Map<EmitInstruction, number>(),
+    counts = new Map<string, number>(),
+): ReadonlyMap<EmitInstruction, number> {
+    for (const instruction of instructions) {
+        if (instruction.op === OPCODES.Branch) {
+            emitPlaces(instruction.consequent, places, counts);
+            emitPlaces(instruction.alternate, places, counts);
+        } else if (instruction.op === OPCODES.Emit) {
+            const place = (counts.get(instruction.form) ?? 0) + 1;
+            counts.set(instruction.form, place);
+            places.set(instruction, place);
+        }
+    }
+    return places;
+}
+
+/**
  * Walk the instruction list.
  *
  * This is the whole execution model. There is no `eval`, no `new Function` and
@@ -268,8 +292,10 @@ class Interpreter {
     readonly #depth: number;
     /** Inputs declared as series, whose param names a series rather than carrying a value. */
     readonly #seriesInputs: ReadonlySet<string>;
+    readonly #places: ReadonlyMap<EmitInstruction, number>;
 
     constructor(program: LoweredProgram, options: RunOptions, budget: Budget) {
+        this.#places = emitPlaces(program.instructions);
         this.#length = barCount(options.bars);
         this.#budget = budget;
         this.#params = options.params;
@@ -600,7 +626,7 @@ class Interpreter {
                 const values = this.#asSeries(at(0));
                 this.#budget.emit(values.length);
 
-                const title = this.#titleOr(at(1), 'plot');
+                const title = this.#titleOr(at(1), 'plot', instruction);
                 const plotId = this.#plotIds.from(title);
 
                 this.#plots.push({
@@ -681,7 +707,7 @@ class Interpreter {
 
                 this.#levels.push({
                     level,
-                    title: this.#titleOr(at(1), 'level'),
+                    title: this.#titleOr(at(1), 'level', instruction),
                     pane: this.#text(at(4)) ?? MAIN_PANE,
                     style: {
                         color: this.#text(at(2)),
@@ -703,7 +729,7 @@ class Interpreter {
                 const offset = orNull(this.#scalar(at(6)));
 
                 this.#fills.push({
-                    title: this.#titleOr(at(5), 'fill'),
+                    title: this.#titleOr(at(5), 'fill', instruction),
                     pane: this.#text(at(4)) ?? MAIN_PANE,
                     lower: this.#dense(lower),
                     upper: this.#dense(upper),
@@ -734,7 +760,7 @@ class Interpreter {
                 this.#budget.emit(points.length);
 
                 this.#shapes.push({
-                    title: this.#titleOr(at(5), 'shape'),
+                    title: this.#titleOr(at(5), 'shape', instruction),
                     shape: asShapeStyle(this.#text(at(1))),
                     location: asShapeLocation(this.#text(at(2))),
                     size: asShapeSize(this.#text(at(4))),
@@ -894,18 +920,10 @@ class Interpreter {
     }
 
     /** A title the author gave, or a numbered one so nothing is nameless. */
-    #titleOr(register: Register | null, kind: string): string {
+    #titleOr(register: Register | null, kind: string, instruction: EmitInstruction): string {
         const given = this.#text(register);
         if (given !== null && given !== '') return given;
-        const count =
-            kind === 'plot'
-                ? this.#plots.length
-                : kind === 'level'
-                  ? this.#levels.length
-                  : kind === 'fill'
-                    ? this.#fills.length
-                    : this.#shapes.length;
-        return `${kind} ${count + 1}`;
+        return `${kind} ${this.#places.get(instruction) ?? 1}`;
     }
 }
 

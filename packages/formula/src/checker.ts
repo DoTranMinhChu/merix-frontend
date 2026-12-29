@@ -187,6 +187,14 @@ function constantInt(node: Expression): number | null {
     return null;
 }
 
+/**
+ * Tên không dùng được cho một `input`.
+ *
+ * Giá trị người dùng đặt được cất theo tên `input`, mà ở một đối tượng thường ba khoá này là
+ * phần ruột của nó: nơi cất bỏ qua chúng và giá trị mất không một lời báo.
+ */
+const REFUSED_INPUTS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+
 class Checker {
     readonly #source: string;
     readonly #diagnostics: Diagnostic[] = [];
@@ -435,6 +443,14 @@ class Checker {
     }
 
     #input(statement: Extract<Statement, { kind: 'input' }>): void {
+        if (REFUSED_INPUTS.has(statement.name)) {
+            this.#report(
+                DIAGNOSTIC_CODES.unexpectedToken,
+                statement,
+                JSON.stringify(statement.name),
+            );
+        }
+
         const value = statement.value;
         // `input length = int(14, min = 1)`: the right-hand side describes the
         // control as well as the default, and a mismatched default is reported

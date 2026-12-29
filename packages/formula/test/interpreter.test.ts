@@ -100,6 +100,44 @@ describe('running a formula', () => {
         expect(result.plots.map((plot) => plot.plotId)).toEqual(['ema-20', 'ema-20-2']);
     });
 
+    it('numbers untitled lines by their place in the source, whichever of them ran', () => {
+        const titles = (body: string, params: RunOptions['params'] = {}) => {
+            const { plots, levels, fills, shapes } = run(body, { params });
+            return [...plots, ...levels, ...fills, ...shapes].map((each) => each.title);
+        };
+
+        expect(titles('plot(close)\nhline(1)\nplot(open, title = "Mở")\nplot(high)')).toEqual([
+            'plot 1',
+            'Mở',
+            'plot 3',
+            'level 1',
+        ]);
+
+        const every =
+            'input on = bool(true)\n' +
+            'if on {\nplot(close)\nhline(1)\nfill(1, 2)\nplotShape(close > open)\n}\n' +
+            'plot(open)\nhline(2)\nfill(3, 4)\nplotShape(close > 0)';
+        expect(titles(every)).toEqual([
+            'plot 1',
+            'plot 2',
+            'level 1',
+            'level 2',
+            'fill 1',
+            'fill 2',
+            'shape 1',
+            'shape 2',
+        ]);
+        expect(titles(every, { on: false })).toEqual(['plot 2', 'level 2', 'fill 2', 'shape 2']);
+
+        const either =
+            'input on = bool(true)\nif on {\nplot(close)\n} else {\nplot(open)\n}\nplot(high)';
+        expect(titles(either)).toEqual(['plot 1', 'plot 3']);
+        expect(titles(either, { on: false })).toEqual(['plot 2', 'plot 3']);
+
+        // Mức không có giá trị thì không vẽ, nhưng vẫn giữ số của nó.
+        expect(titles('hline(0 / 0)\nhline(5)')).toEqual(['level 2']);
+    });
+
     it('sorts output by what a renderer does with it, not by the call that made it', () => {
         const result = run(
             'plot(close)\nhline(50)\nfill(30, 70)\nplotShape(close > open, "triangleUp")',

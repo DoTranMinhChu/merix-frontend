@@ -62,7 +62,7 @@ describe('source input binding', () => {
 
     it("gives an input named like an object's own machinery its default", () => {
         const plain = exec('indicator("t")\nplot(sma(close, 3))').plots[0]!.values;
-        for (const name of ['constructor', '__proto__', 'toString', 'valueOf']) {
+        for (const name of ['toString', 'valueOf', 'hasOwnProperty']) {
             const source = `indicator("t")\ninput ${name} = int(3)\nplot(sma(close, ${name}))`;
             expect(exec(source).plots[0]!.values, name).toEqual(plain);
         }

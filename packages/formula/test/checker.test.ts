@@ -289,6 +289,18 @@ describe('inputs', () => {
         expect(codes('input length = 14\nplot(ema(close, length))')).toEqual([]);
     });
 
+    it('refuses an input named after what an object already has inside', () => {
+        for (const name of ['__proto__', 'constructor', 'prototype']) {
+            // Còn dùng được ở dưới: một lỗi, không kéo theo "chưa khai báo".
+            expect(codes(`input ${name} = int(14)\nplot(ema(close, ${name}))`), name).toEqual([
+                DIAGNOSTIC_CODES.unexpectedToken,
+            ]);
+            // Chỉ `input` mới thành khoá của các giá trị đã lưu.
+            expect(codes(`${name} = 14\nplot(ema(close, ${name}))`), name).toEqual([]);
+        }
+        expect(codes('input toString = int(14)\nplot(ema(close, toString))')).toEqual([]);
+    });
+
     it('reports a default that does not match the declared type', () => {
         expect(codes('input length = int("x")')).toContain(DIAGNOSTIC_CODES.inputDefaultMismatch);
     });

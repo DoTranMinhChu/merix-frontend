@@ -80,9 +80,8 @@ export const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
 const ID_SUFFIX = /^[A-Za-z0-9-]{1,40}$/;
 /**
  * Tên `input` là định danh của công thức. Ngôn ngữ không giới hạn độ dài, nên ở đây cũng không: tên
- * bị bỏ là người dùng mất giá trị đã đặt sau khi tải lại.
- * shortcut: `input` tên `__proto__` vẫn mất giá trị đã đặt, vì store của Solid gán khoá này là đổi
- * nguyên mẫu thay vì ghi; nâng cấp (đổi khoá lưu) khi có công thức thật đặt tên như vậy.
+ * bị bỏ là người dùng mất giá trị đã đặt sau khi tải lại. `__proto__` thì công thức không khai được,
+ * và gán khoá này là đổi nguyên mẫu thay vì ghi.
  */
 const PARAM_NAME = /^(?!__proto__$)[A-Za-z_][A-Za-z0-9_]*$/;
 /** Tối đa 16 đường mỗi công thức; tên đã qua hộp cát dài tối đa 60 ký tự (`sanitise.ts`). */

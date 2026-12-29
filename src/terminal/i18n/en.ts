@@ -592,7 +592,7 @@ export const en: Record<TerminalKey, string> = {
     'colour.teal': 'Teal',
     'colour.white': 'White',
     'indicator.user.loading': 'Loading indicator',
-    'indicator.user.unnamed': 'Custom indicator',
+    'indicator.user.unnamed': 'User indicator',
     'indicator.volume': 'Volume',
     'indicator.volumeMa': 'Volume moving average',
     'indicator.obv': 'On-balance volume',

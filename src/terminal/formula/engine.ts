@@ -298,7 +298,7 @@ function requestOf(
     // Cột ngắn hơn `time` thì phần thiếu là khoảng trống, dài hơn thì bỏ.
     const column = (name: keyof BarColumns) =>
         Array.from({ length }, (_, i) => bars[name][i] ?? Number.NaN);
-    // Không prototype: input được phép tên là `__proto__`. Chỉ nhận ba kiểu mà một tham số có thể là.
+    // Không prototype: input được phép tên là `toString`. Chỉ nhận ba kiểu mà một tham số có thể là.
     const given = Object.create(null) as Record<string, ParameterValue>;
     for (const { name } of program.inputs) {
         const value: unknown = Object.hasOwn(params, name) ? params[name] : undefined;
