@@ -15,6 +15,10 @@ const stub = http.createServer((req, res) => {
         res.writeHead(status, { 'content-type': 'application/json' });
         res.end(JSON.stringify(body));
     };
+    // Đồng bộ chậm: để một lần đăng nhập hay đăng xuất chen vào giữa.
+    if (url === '/api/v1/me/sync') return void setTimeout(() => send(200, {}), 1000);
+    if (url === '/api/v1/auth/refresh')
+        return send(200, { ...tokens(), refreshToken: 'd'.repeat(64) });
     // data-status chậm 10 s: trang phải bỏ nó sau 1,5 s thay vì chờ.
     if (url.startsWith('/api/v1/data-status')) return void setTimeout(() => send(200, {}), 10000);
     // Lỗi không được cache: lần render thứ hai của `/en/` sẽ hiện ra như một lời gọi thứ hai.
@@ -86,9 +90,6 @@ const stub = http.createServer((req, res) => {
                 },
             ],
         });
-    const claims = { sub: '7', email: 'a@b.test', roles: ['user'], exp: Date.now() };
-    const accessToken = `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`;
-    const tokens = { accessToken, refreshToken: 'a'.repeat(64), expiresIn: 900 };
     if (req.method === 'POST' && url.startsWith('/api/v1/auth/') && !url.endsWith('/logout')) {
         let raw = '';
         req.on('data', (chunk) => (raw += chunk));
@@ -97,12 +98,12 @@ const stub = http.createServer((req, res) => {
             if (url.endsWith('/login'))
                 return body.email === 'new@b.test'
                     ? send(403, { code: 'EMAIL_NOT_VERIFIED' })
-                    : send(200, tokens);
+                    : send(200, tokens());
             if (url.endsWith('/verify-email'))
                 return body.password === 'sai mat khau'
                     ? send(400, { code: 'PASSWORD_WRONG' })
-                    : send(200, tokens);
-            if (url.endsWith('/reset-password')) return send(200, tokens);
+                    : send(200, tokens());
+            if (url.endsWith('/reset-password')) return send(200, tokens());
             if (body.email === 'limit@b.test') return send(429, { code: 'RATE_LIMITED' });
             send(202, {});
         });
@@ -111,6 +112,11 @@ const stub = http.createServer((req, res) => {
     if (url === '/api/v1/auth/logout') return send(204, null);
     send(503, { code: 'STUB_UNAVAILABLE', message: 'stub' });
 });
+function tokens() {
+    const claims = { sub: '7', email: 'a@b.test', roles: ['user'], exp: Date.now() };
+    const accessToken = `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`;
+    return { accessToken, refreshToken: 'a'.repeat(64), expiresIn: 900 };
+}
 await new Promise((ok) => stub.listen(STUB_PORT, '127.0.0.1', ok));
 
 const server = spawn(process.execPath, ['server.mjs'], {
@@ -377,6 +383,25 @@ try {
         assert.equal(done.headers.get('location'), `${prefix}/account?notice=${notice}`);
         assert.ok(jar.get('merix_rt'), `${path} sets no session`);
         await send('/account/sign-out', {});
+    }
+
+    // Request chậm của phiên cũ xong sau khi người khác đăng nhập hay sau khi đăng xuất: không
+    // được gửi cookie phiên nào, cả giá trị cũ lẫn lệnh xoá.
+    for (const [index, path, form] of [
+        ['7', '/account/reset', { token, password: 'mat khau dai', confirm: 'mat khau dai' }],
+        ['8', '/account/sign-out', {}],
+    ]) {
+        jar.clear();
+        await send('/account/sign-in');
+        jar.set('merix_rt', index.repeat(64));
+        const slow = fetch(`${site}/api/account/sync`, {
+            headers: { cookie: `merix_rt=${index.repeat(64)}` },
+        });
+        await new Promise((ok) => setTimeout(ok, 300));
+        assert.equal((await send(path, form)).status, 303, `${path} during a slow request`);
+        const late = await slow;
+        assert.equal(late.status, 200, 'slow sync');
+        assert.deepEqual(late.headers.getSetCookie(), [], `slow request across ${path}`);
     }
 
     // Vào bằng `[::1]`, như e2e: form cùng nguồn vẫn qua.

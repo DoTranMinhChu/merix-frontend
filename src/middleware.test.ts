@@ -30,6 +30,8 @@ interface Ctx {
         get(name: string): { value: string } | undefined;
         set(name: string, value: string, opts: Record<string, unknown>): void;
         delete(name: string): void;
+        /** Như `AstroCookies.headers()`: các `Set-Cookie` mà response sẽ mang. */
+        headers(): Iterable<string>;
     };
     sent: { name: string; value: string; opts: Record<string, unknown> }[];
     deleted: string[];
@@ -75,12 +77,19 @@ function ctx(
                 jar.delete(name);
                 deleted.push(name);
             },
+            *headers() {
+                for (const { name } of sent) yield `${name}=x`;
+                for (const name of deleted) yield `${name}=deleted`;
+            },
         },
         sent,
         deleted,
         clientAddress: '203.0.113.7',
     };
 }
+
+/** Tên các cookie mà response gửi về trình duyệt. */
+const written = (c: Ctx) => [...c.cookies.headers()].map((h) => h.split('=')[0]);
 
 async function run(c: Ctx) {
     let reached = false;
@@ -477,17 +486,38 @@ describe('phiên đăng nhập', () => {
         forgetRefresh(rt1);
         release();
         await pending;
-        expect(c.cookies.get('merix_at')).toBeUndefined();
-        expect(c.cookies.get('merix_rt')).toBeUndefined();
+        expect(written(c)).toEqual([CSRF_COOKIE]);
     });
 
-    it.each([rt1, rt2])('đăng xuất trong lúc trang đang dựng cũng xoá cookie (%s)', async (out) => {
-        const c = ctx('/', { jar: { merix_rt: rt1 } });
+    it.each([rt1, rt2])(
+        'đăng xuất trong lúc trang đang dựng thì response không ghi cookie (%s)',
+        async (out) => {
+            const c = ctx('/', { jar: { merix_rt: rt1 } });
+            await onRequest(c as never, async () => {
+                forgetRefresh(out);
+                return new Response('{}');
+            });
+            expect(written(c)).toEqual([]);
+        },
+    );
+
+    // Trình duyệt đã có cookie của người 8: response cũ của người 7 không được ghi gì, kể cả xoá.
+    it.each([
+        ['người khác đăng nhập', dropRefresh],
+        ['đăng xuất', forgetRefresh],
+        ['đổi mật khẩu', dropRefresh],
+    ])('request chậm đã refresh, rồi %s: không Set-Cookie phiên nào', async (_, interrupt) => {
+        const c = ctx('/api/account/sync', {
+            jar: { merix_rt: rt1, merix_me: 'x', merix_csrf: 'y' },
+        });
         await onRequest(c as never, async () => {
-            forgetRefresh(out);
+            interrupt(rt1);
+            // Route tự ghi cookie phiên (ví dụ tên hiển thị) cũng không được gửi đi.
+            c.cookies.set('merix_me', 'z', {});
+            c.cookies.set(CSRF_COOKIE, 'z', {});
             return new Response('{}');
         });
-        expect(c.cookies.get('merix_rt')).toBeUndefined();
+        expect(written(c)).toEqual([CSRF_COOKIE]);
     });
 
     it('phiên mới mở trong chính request không bị xoá theo phiên cũ', async () => {
@@ -498,6 +528,7 @@ describe('phiên đăng nhập', () => {
             return new Response('{}');
         });
         expect(c.cookies.get('merix_rt')?.value).toBe('3'.repeat(64));
+        expect(written(c)).toContain('merix_rt');
     });
 
     it.each([

@@ -29,7 +29,7 @@ import {
     refreshOnce,
     saveSession,
 } from '@core/api/session';
-import { REFRESH_COOKIE } from '@core/api/account-types';
+import { PROFILE_COOKIE, REFRESH_COOKIE, TOKEN_COOKIE } from '@core/api/account-types';
 import { readTextLimited } from '@core/api/body';
 import { refreshTokens, tokenClaims, type SessionUser } from '@core/api/account';
 import { CSRF_COOKIE, isWellFormedToken, newCsrfToken, requestHasValidCsrf } from '@core/api/csrf';
@@ -91,6 +91,20 @@ async function sessionUser(context: APIContext, path: string): Promise<SessionUs
         claims = tokenClaims(res.data.accessToken);
     }
     return claims && { id: claims.id, email: claims.email, roles: claims.roles };
+}
+
+const SESSION_COOKIES = [TOKEN_COOKIE, REFRESH_COOKIE, PROFILE_COOKIE];
+
+/**
+ * Bỏ mọi `Set-Cookie` phiên khỏi response này, kể cả lệnh xoá. Astro không gỡ được cookie đã đặt,
+ * nhưng nó lấy các header qua `cookies.headers()` sau khi middleware trả về.
+ */
+function muteSession(cookies: APIContext['cookies']): void {
+    const all = cookies.headers.bind(cookies);
+    cookies.headers = function* () {
+        for (const header of all())
+            if (!SESSION_COOKIES.some((name) => header.startsWith(`${name}=`))) yield header;
+    };
 }
 
 /** Cổng đăng nhập của trang; `null` là cho đi tiếp. */
@@ -220,35 +234,29 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 
     context.locals.user = null;
     context.locals.profile = null;
-    // Đăng xuất có thể đến trong lúc request này đang chờ refresh hay đang dựng trang: khi đó xoá
-    // cookie thay vì để cặp vừa lưu làm phiên sống lại. Phiên mới mở trong chính request thì giữ.
-    let dropIfSignedOut = () => {};
+    // Đăng xuất, đăng nhập lại hay đổi mật khẩu có thể đến trong lúc request này đang chờ refresh
+    // hay đang dựng trang. Trình duyệt đã có trạng thái đúng từ chính lượt đó, nên response này
+    // không ghi cookie phiên nào. Request tự mở phiên mới (cookie khác `saved`) thì giữ.
+    let muteIfDropped = () => {};
     if (!NO_SESSION.has(effectivePath)) {
         const used = readSession(context.cookies).refresh;
         if (used) markSaved(used);
         context.locals.user = await sessionUser(context, effectivePath);
         if (context.locals.user) context.locals.profile = readSession(context.cookies).profile;
         const saved = context.cookies.get(REFRESH_COOKIE)?.value;
-        // shortcut: request có refresh mà kéo qua cả đăng xuất lẫn đăng nhập lại vẫn xoá phiên mới;
-        // server không thấy cookie mới của trình duyệt, muốn chặn phải có kho phiên chung.
-        dropIfSignedOut = () => {
-            if (
-                saved !== used &&
-                used &&
-                isSignedOut(used) &&
-                context.cookies.get(REFRESH_COOKIE)?.value === saved
-            )
-                clearSession(context.cookies);
+        muteIfDropped = () => {
+            if (used && isDropped(used) && context.cookies.get(REFRESH_COOKIE)?.value === saved)
+                muteSession(context.cookies);
         };
         const redirect = gate(context, effectivePath);
         if (redirect) {
-            dropIfSignedOut();
+            muteIfDropped();
             return redirect;
         }
     }
 
     const res = await (target === null ? next() : next(target + context.url.search));
-    dropIfSignedOut();
+    muteIfDropped();
 
     // Chi gan cho HTML. Tai nguyen tinh (`/_astro/*.css`, `*.js`) khong can CSP, va gan CSP cho
     // chung lam trinh duyet phai parse mot header dai o moi file.
