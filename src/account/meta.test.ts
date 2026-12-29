@@ -43,6 +43,29 @@ describe('meta', () => {
             expect(readMeta(raw), String(raw)).toBeNull();
     });
 
+    it('keeps the marks of the sync engine', () => {
+        const marked: SyncMeta = {
+            ...meta,
+            docs: {
+                'workspace/default': {
+                    v: 2,
+                    digest: 'd',
+                    sent: ['s'],
+                    error: 'rejected',
+                    dirty: true,
+                },
+                'shortcuts/default': { v: 2, digest: 'd', pulled: true },
+            },
+            lists: { 'w-1': { v: 0, digest: 'd', sent: ['s'], error: 'rejected', dirty: true } },
+        };
+        expect(readMeta(JSON.stringify(marked))).toEqual(marked);
+        const bad = (docs: object, lists: object) =>
+            readMeta(JSON.stringify({ ...meta, docs, lists }));
+        expect(bad({ 'workspace/default': { v: 1, sent: 'x' } }, {})).toBeNull();
+        expect(bad({ 'workspace/default': { v: 1, digest: 5 } }, {})).toBeNull();
+        expect(bad({}, { a: { v: 1, digest: 'd', error: 'other' } })).toBeNull();
+    });
+
     it('dirty count', () => {
         expect(dirtyCount(meta)).toBe(2);
         expect(hasDirty(meta)).toBe(true);

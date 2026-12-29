@@ -5,13 +5,21 @@ export interface DocEntry {
     v: number;
     dirty?: true;
     refetch?: true;
-    error?: 'tooLarge';
+    error?: 'tooLarge' | 'rejected';
+    /** Của giá trị mà đồng bộ thấy sau cùng: khác giá trị đang có là có lần ghi chưa đánh dấu. */
+    digest?: string;
+    /** Của các bản đã gửi mà chưa có câu trả lời: gặp lại trên máy chủ thì đó là bản của máy này. */
+    sent?: string[];
+    /** Nội dung của phiên bản `v` là từ máy chủ về, không phải từ máy này đẩy lên. */
+    pulled?: true;
 }
 export interface ListEntry {
     v: number;
     digest: string;
     dirty?: true;
     deleted?: true;
+    error?: 'rejected';
+    sent?: string[];
 }
 export interface SyncMeta {
     version: 1;
@@ -36,10 +44,22 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 const isCount = (v: unknown): boolean => Number.isSafeInteger(v) && (v as number) >= 0;
 const isFlag = (v: unknown): boolean => v === undefined || v === true;
 
+const isSent = (v: unknown): boolean =>
+    v === undefined || (Array.isArray(v) && v.every((d) => typeof d === 'string'));
+
 const docEntry = (e: Record<string, unknown>): boolean =>
-    isFlag(e.dirty) && isFlag(e.refetch) && (e.error === undefined || e.error === 'tooLarge');
+    isFlag(e.dirty) &&
+    isFlag(e.refetch) &&
+    isFlag(e.pulled) &&
+    isSent(e.sent) &&
+    (e.digest === undefined || typeof e.digest === 'string') &&
+    (e.error === undefined || e.error === 'tooLarge' || e.error === 'rejected');
 const listEntry = (e: Record<string, unknown>): boolean =>
-    typeof e.digest === 'string' && isFlag(e.dirty) && isFlag(e.deleted);
+    typeof e.digest === 'string' &&
+    isFlag(e.dirty) &&
+    isFlag(e.deleted) &&
+    isSent(e.sent) &&
+    (e.error === undefined || e.error === 'rejected');
 
 const entries = (map: unknown, ok: (e: Record<string, unknown>) => boolean): boolean =>
     isRecord(map) &&
