@@ -14,6 +14,7 @@
  */
 import type { AstroCookies } from 'astro';
 import { localePath, resolveLocale, type Locale } from '@core/i18n';
+import { getMe } from './account';
 import type { FetchState } from './client';
 import {
     encodeProfile,
@@ -65,6 +66,19 @@ export function saveSession(
 export function clearSession(cookies: AstroCookies): void {
     for (const name of [TOKEN_COOKIE, REFRESH_COOKIE, PROFILE_COOKIE])
         cookies.delete(name, { path: '/' });
+}
+
+/** Mở phiên sau khi đăng nhập, xác minh hay đặt lại mật khẩu. */
+export async function startSession(
+    cookies: AstroCookies,
+    secure: boolean,
+    tokens: TokenPair,
+    clientIp: string,
+): Promise<void> {
+    const me = await getMe({ token: tokens.accessToken, clientIp });
+    // Xoá trước: không lấy được tên thì không để lại tên của người đăng nhập trước.
+    clearSession(cookies);
+    saveSession(cookies, secure, tokens, me.kind === 'ok' ? me.data : undefined);
 }
 
 /** Token hiện tại, hoặc `null`. */

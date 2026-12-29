@@ -379,6 +379,51 @@ export const vi = {
     'auth.email': 'Email',
     'auth.password': 'Mật khẩu',
     'auth.bothRequired': 'Nhập cả email và mật khẩu.',
+
+    // ── Tài khoản ──────────────────────────────────────────────────────────────────────────
+    'account.signInTitle': 'Đăng nhập MERIX',
+    'account.signInIntro':
+        'Đăng nhập để danh mục theo dõi, bố cục biểu đồ và hình vẽ đi theo bạn sang mọi máy. Không đăng nhập vẫn dùng được mọi biểu đồ.',
+    'account.signUp': 'Tạo tài khoản',
+    'account.noAccount': 'Chưa có tài khoản?',
+    'account.haveAccount': 'Đã có tài khoản?',
+    'account.forgotLink': 'Quên mật khẩu?',
+    'account.handle': 'Tên người dùng',
+    'account.handleHint':
+        '3–24 ký tự: chữ thường không dấu, số hoặc dấu gạch dưới, bắt đầu bằng chữ. Dùng làm đường dẫn trang tác giả.',
+    'account.displayName': 'Tên hiển thị',
+    'account.passwordHint': 'Ít nhất 10 ký tự.',
+    'account.newPassword': 'Mật khẩu mới',
+    'account.confirmPassword': 'Nhập lại mật khẩu mới',
+    'account.passwordMismatch': 'Hai mật khẩu không khớp.',
+    'account.checkInbox': (email: string) =>
+        `Đã gửi thư tới ${email}. Mở thư và bấm liên kết để xác minh email, rồi đăng nhập.`,
+    'account.resend': 'Gửi lại thư xác minh',
+    'account.resent': 'Nếu email này đang chờ xác minh, thư mới đã được gửi.',
+    'account.verifyTitle': 'Xác minh email',
+    'account.verifyIntro': 'Nhập mật khẩu bạn đã đặt khi đăng ký để hoàn tất xác minh.',
+    'account.verifyPasswordWrong': 'Mật khẩu không khớp với lần đăng ký gần nhất bằng email này.',
+    'account.forgotTitle': 'Quên mật khẩu',
+    'account.forgotIntro':
+        'Nhập email của tài khoản. Chúng tôi sẽ gửi liên kết đặt lại mật khẩu, dùng được trong 1 giờ.',
+    'account.sendLink': 'Gửi liên kết',
+    'account.forgotSent': 'Nếu email này có tài khoản, thư đặt lại mật khẩu đã được gửi.',
+    'account.resetTitle': 'Đặt mật khẩu mới',
+    'account.resetButton': 'Đặt mật khẩu',
+    'error.LOGIN_FAILED': 'Email hoặc mật khẩu không đúng.',
+    'error.EMAIL_NOT_VERIFIED': 'Email chưa được xác minh. Mở thư xác minh, hoặc gửi lại thư.',
+    'error.RATE_LIMITED': 'Bạn thử quá nhiều lần. Đợi vài phút rồi thử lại.',
+    'error.HANDLE_TAKEN': 'Tên người dùng này đã có người dùng.',
+    'error.HANDLE_INVALID':
+        'Tên người dùng cần 3–24 ký tự: chữ thường không dấu, số hoặc dấu gạch dưới, bắt đầu bằng chữ.',
+    'error.HANDLE_RESERVED': 'Tên người dùng này được giữ cho hệ thống.',
+    'error.DISPLAY_NAME_INVALID': 'Tên hiển thị cần 1–50 ký tự.',
+    'error.EMAIL_INVALID': 'Email không hợp lệ.',
+    'error.PASSWORD_TOO_SHORT': 'Mật khẩu cần ít nhất 10 ký tự.',
+    'error.PASSWORD_TOO_LONG': 'Mật khẩu dài tối đa 128 ký tự.',
+    'error.PASSWORD_SAME_AS_IDENTITY': 'Mật khẩu không được trùng email hay tên người dùng.',
+    'error.PASSWORD_WRONG': 'Mật khẩu hiện tại không đúng.',
+    'error.TOKEN_INVALID': 'Liên kết đã hết hạn hoặc đã được dùng. Hãy yêu cầu liên kết mới.',
     // ── Kỳ hạn ─────────────────────────────────────────────────────────────────────────────
     //
     // Kỳ hạn tính bằng **phiên**, không phải ngày lịch. Nhãn `1 tháng` luôn đi kèm số phiên ở

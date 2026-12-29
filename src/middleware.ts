@@ -180,7 +180,13 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
     res.headers.set('x-frame-options', 'DENY');
     // `strict-origin-when-cross-origin` chu khong `no-referrer` nhu API: trang nguoi dung co lien
     // ket ra ngoai, va gui origin (khong gui duong dan) la muc vua du de khong ro ma chung tra.
-    res.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
+    // Trang xác minh và đặt lại mang token trong URL: chỉ gửi origin, kể cả cùng nguồn. Không dùng
+    // `no-referrer`: nó làm trình duyệt gửi `Origin: null` và form của chính trang bị từ chối.
+    const tokenPage = effectivePath === '/account/verify' || effectivePath === '/account/reset';
+    res.headers.set(
+        'referrer-policy',
+        tokenPage ? 'strict-origin' : 'strict-origin-when-cross-origin',
+    );
     res.headers.set(
         'permissions-policy',
         'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()',

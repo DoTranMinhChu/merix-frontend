@@ -126,6 +126,18 @@ describe('a11y tĩnh trong source .astro', () => {
         }
     });
 
+    it('ô nhập của form đăng nhập gắn với thông báo lỗi', () => {
+        const source = (path: string) => files.find((f) => f.path === path)?.src ?? '';
+        const field = source('modules/account/Field.astro');
+        expect(field).toMatch(/aria-describedby=\{/);
+        expect(field).toMatch(/aria-invalid=\{/);
+        // Hai ô nhập, ô nào cũng nhận cờ lỗi và trỏ vào id của thông báo.
+        const page = source('pages/account/sign-in.astro');
+        expect((page.match(/<Field\b[^>]*?invalid=/gs) ?? []).length).toBe(2);
+        expect(page).toMatch(/<Notice\b[^>]*id="form-error"/);
+        expect(field).toContain("'form-error'");
+    });
+
     it('viền của ô nhập dùng màu đạt 3:1, không dùng màu viền trang trí', () => {
         const sai: string[] = [];
         for (const f of files) {

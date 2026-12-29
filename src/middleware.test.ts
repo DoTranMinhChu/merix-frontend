@@ -382,6 +382,15 @@ describe('phiên đăng nhập', () => {
         expect(reached).toBe(false);
     });
 
+    // `no-referrer` sẽ làm trình duyệt gửi `Origin: null` cho chính form của trang.
+    it.each(['/account/verify', '/account/reset', '/en/account/reset'])(
+        '%s không để token lọt qua Referer',
+        async (path) => {
+            const { res } = await run(ctx(`${path}?token=abc`, { jar: {} }));
+            expect(res.headers.get('referrer-policy')).toBe('strict-origin');
+        },
+    );
+
     it('signed-in HTML is private and not stored', async () => {
         const c = ctx('/', {
             jar: {

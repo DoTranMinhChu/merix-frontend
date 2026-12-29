@@ -1,0 +1,75 @@
+---
+/**
+ * Xác minh email. GET chỉ hiện form để trình quét liên kết của hộp thư không tiêu mất token; POST
+ * kèm mật khẩu mới xác minh. Token sai dạng thì báo ngay, không gọi backend.
+ */
+import { errorMessage, localePath, useTranslations } from '@core/i18n';
+import { verifyEmail } from '@core/api/account';
+import { isSameOrigin, isSecureRequest, rejectCrossOrigin, startSession } from '@core/api/session';
+import CsrfField from '@modules/admin/CsrfField.astro';
+import AuthCard from '@modules/account/AuthCard.astro';
+import Field from '@modules/account/Field.astro';
+import Notice from '@modules/account/Notice.astro';
+import { errorFields, isToken, LINK_CLASS, SUBMIT_CLASS } from '@modules/account/forms';
+
+const locale = Astro.locals.locale;
+const t = useTranslations(locale);
+
+let token = Astro.url.searchParams.get('token') ?? '';
+let code: string | null = null;
+let error: string | null = null;
+
+if (Astro.request.method === 'POST') {
+    if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
+
+    const form = await Astro.request.formData();
+    token = String(form.get('token') ?? '');
+    if (isToken(token)) {
+        const password = String(form.get('password') ?? '');
+        const res = await verifyEmail(token, password, Astro.clientAddress);
+        if (res.kind === 'ok') {
+            const secure = isSecureRequest(Astro.request, Astro.url);
+            await startSession(Astro.cookies, secure, res.data, Astro.clientAddress);
+            return Astro.redirect(localePath(locale, '/account?notice=verified'), 303);
+        }
+        code = res.code;
+        error = code === 'PASSWORD_WRONG' ? t('account.verifyPasswordWrong') : errorMessage(t, res);
+    }
+}
+
+const usable = isToken(token) && code !== 'TOKEN_INVALID';
+if (!usable) error = t('error.TOKEN_INVALID');
+---
+
+<AuthCard title={t('account.verifyTitle')} intro={usable ? t('account.verifyIntro') : undefined}>
+    {error && (
+        <Notice kind="alert" id="form-error">
+            {error}
+        </Notice>
+    )}
+
+    {usable && (
+        <form method="post" class="space-y-4">
+            <CsrfField />
+            <input type="hidden" name="token" value={token} />
+            <Field
+                name="password"
+                type="password"
+                label={t('auth.password')}
+                autocomplete="current-password"
+                invalid={errorFields(code).includes('password')}
+            />
+            <button type="submit" class={SUBMIT_CLASS}>
+                {t('account.verifyTitle')}
+            </button>
+        </form>
+    )}
+
+    {code === 'PASSWORD_WRONG' && (
+        <p class="mt-4">
+            <a class={LINK_CLASS} href={localePath(locale, '/account/forgot')}>
+                {t('account.forgotLink')}
+            </a>
+        </p>
+    )}
+</AuthCard>

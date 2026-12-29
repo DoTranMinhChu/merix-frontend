@@ -86,6 +86,13 @@ const stub = http.createServer((req, res) => {
                 },
             ],
         });
+    if (url === '/api/v1/auth/login') {
+        const claims = { sub: '7', email: 'a@b.test', roles: ['user'], exp: Date.now() };
+        const accessToken = `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`;
+        return send(200, { accessToken, refreshToken: 'rt', expiresIn: 900 });
+    }
+    if (url === '/api/v1/me') return send(200, { handle: 'anh', displayName: 'Ánh' });
+    if (url === '/api/v1/auth/logout') return send(204, null);
     send(503, { code: 'STUB_UNAVAILABLE', message: 'stub' });
 });
 await new Promise((ok) => stub.listen(STUB_PORT, '127.0.0.1', ok));
@@ -209,6 +216,66 @@ try {
     const bad = await get('/chart/%3Cx%3E');
     assert.equal(bad.status, 404, '/chart/%3Cx%3E status');
     assert.ok(!calls.some((c) => /%3c|</i.test(c.url)), '/chart/%3Cx%3E reached the backend');
+
+    // Trang tài khoản: form POST thật, không script nội tuyến.
+    for (const path of [
+        '/account/sign-in',
+        '/en/account/sign-in',
+        '/account/sign-up',
+        '/account/forgot',
+    ]) {
+        const { status, html } = await get(path);
+        console.log(`${path} -> ${status}`);
+        assert.equal(status, 200, `${path} status`);
+        assert.ok(html.includes('<form method="post"'), `${path} lacks a POST form`);
+        assert.equal(html.match(/<script(?![^>]*\bsrc=)[^>]*>/g), null, `${path} inline script`);
+    }
+    assert.ok((await get('/en/account/sign-in')).html.includes('Sign in to MERIX'));
+    const badToken = await get('/account/verify?token=zz');
+    assert.equal(badToken.status, 200);
+    assert.ok(badToken.html.includes('Liên kết đã hết hạn hoặc đã được dùng'), 'no TOKEN_INVALID');
+
+    // Một lượt đăng nhập thật qua form: CSRF, cookie phiên, rồi đăng xuất.
+    // Qua `localhost`, như trình duyệt: `Origin` có cổng phải khớp URL mà Astro dựng.
+    const site = `http://localhost:${APP_PORT}`;
+    const jar = new Map();
+    const send = async (path, form) => {
+        const res = await fetch(site + path, {
+            method: form ? 'POST' : 'GET',
+            redirect: 'manual',
+            headers: {
+                origin: site,
+                cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '),
+            },
+            body: form && new URLSearchParams({ _csrf: jar.get('merix_csrf') ?? '', ...form }),
+        });
+        for (const line of res.headers.getSetCookie()) {
+            const [name, value] = line.split(';')[0].split('=');
+            if (value === 'deleted') jar.delete(name);
+            else jar.set(name, value);
+        }
+        await res.text();
+        return res;
+    };
+    await send('/account/sign-in');
+    const signedIn = await send('/account/sign-in', {
+        email: 'a@b.test',
+        password: 'mat khau dai',
+        next: '//evil.test',
+    });
+    assert.equal(signedIn.status, 303, 'sign-in status');
+    assert.equal(signedIn.headers.get('location'), '/account');
+    for (const name of ['merix_at', 'merix_rt', 'merix_me'])
+        assert.ok(jar.get(name), `sign-in lacks ${name}`);
+    const again = await send('/account/sign-in?next=%2Fmethodology');
+    assert.equal(again.headers.get('location'), '/methodology', 'signed-in user keeps the form');
+    const out = await send('/account/sign-out', {});
+    assert.equal(out.status, 303, 'sign-out status');
+    assert.equal(jar.get('merix_rt'), undefined, 'sign-out keeps merix_rt');
+    assert.equal(
+        (await send('/admin/login?next=%2Fadmin')).headers.get('location'),
+        '/account/sign-in?next=%2Fadmin',
+    );
 
     // Client giả mạo X-Forwarded-For: backend phải thấy địa chỉ TCP thật, không bao giờ 6.6.6.6.
     const before = calls.length;

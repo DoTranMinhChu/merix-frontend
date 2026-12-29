@@ -1,0 +1,118 @@
+---
+/**
+ * Đăng ký. Backend trả cùng một câu dù email đã có tài khoản hay chưa, nên trang chỉ nói "mở hộp
+ * thư".
+ */
+import { errorMessage, localePath, useTranslations } from '@core/i18n';
+import { resendVerification, signUp } from '@core/api/account';
+import { isSameOrigin, rejectCrossOrigin } from '@core/api/session';
+import CsrfField from '@modules/admin/CsrfField.astro';
+import AuthCard from '@modules/account/AuthCard.astro';
+import Field from '@modules/account/Field.astro';
+import Notice from '@modules/account/Notice.astro';
+import ResendForm from '@modules/account/ResendForm.astro';
+import { errorFields, LINK_CLASS, readSignUp, SUBMIT_CLASS } from '@modules/account/forms';
+
+const locale = Astro.locals.locale;
+const t = useTranslations(locale);
+
+let values = { email: '', handle: '', displayName: '' };
+let code: string | null = null;
+let error: string | null = null;
+let sentTo: string | null = null;
+let resent = false;
+
+if (Astro.request.method === 'POST') {
+    if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
+
+    const form = await Astro.request.formData();
+    if (form.get('action') === 'resend') {
+        sentTo = String(form.get('email') ?? '').trim();
+        const res = await resendVerification(sentTo, Astro.clientAddress);
+        if (res.kind === 'ok') resent = true;
+        else error = errorMessage(t, res);
+    } else {
+        const read = readSignUp(form);
+        values = read.values;
+        if (read.error) {
+            code = read.error;
+            error = errorMessage(t, { code });
+        } else {
+            const res = await signUp(read.values, Astro.clientAddress);
+            if (res.kind === 'ok') sentTo = read.values.email;
+            else {
+                code = res.code;
+                error = errorMessage(t, res);
+            }
+        }
+    }
+}
+const invalid = errorFields(code);
+---
+
+<AuthCard title={t('account.signUp')}>
+    {error && (
+        <Notice kind="alert" id="form-error">
+            {error}
+        </Notice>
+    )}
+
+    {sentTo !== null ? (
+        <>
+            <Notice>{t('account.checkInbox', sentTo)}</Notice>
+            {resent && <Notice>{t('account.resent')}</Notice>}
+            <ResendForm email={sentTo} />
+        </>
+    ) : (
+        <form method="post" class="space-y-4">
+            <CsrfField />
+            <input type="hidden" name="locale" value={locale} />
+            <Field
+                name="email"
+                type="email"
+                label={t('auth.email')}
+                value={values.email}
+                autocomplete="email"
+                autofocus
+                invalid={invalid.includes('email')}
+            />
+            <Field
+                name="handle"
+                type="text"
+                label={t('account.handle')}
+                hint={t('account.handleHint')}
+                value={values.handle}
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+                invalid={invalid.includes('handle')}
+            />
+            <Field
+                name="displayName"
+                type="text"
+                label={t('account.displayName')}
+                value={values.displayName}
+                autocomplete="name"
+                invalid={invalid.includes('displayName')}
+            />
+            <Field
+                name="password"
+                type="password"
+                label={t('auth.password')}
+                hint={t('account.passwordHint')}
+                autocomplete="new-password"
+                invalid={invalid.includes('password')}
+            />
+            <button type="submit" class={SUBMIT_CLASS}>
+                {t('account.signUp')}
+            </button>
+        </form>
+    )}
+
+    <p class="mt-4">
+        {t('account.haveAccount')}{' '}
+        <a class={LINK_CLASS} href={localePath(locale, '/account/sign-in')}>
+            {t('auth.signIn')}
+        </a>
+    </p>
+</AuthCard>

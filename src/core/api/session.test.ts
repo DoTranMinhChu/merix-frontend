@@ -7,8 +7,11 @@ import {
     resetRefreshCache,
     safeRedirectPath,
     saveSession,
+    startSession,
 } from './session';
 import { decodeProfile } from './account-types';
+
+vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
 
 const tokens = { accessToken: 'a', refreshToken: 'r', expiresIn: 900 };
 const ok = { kind: 'ok' as const, data: tokens };
@@ -54,6 +57,24 @@ describe('saveSession', () => {
         const { cookies, deleted } = jar();
         clearSession(cookies);
         expect(deleted).toEqual(['merix_at', 'merix_rt', 'merix_me']);
+    });
+});
+
+describe('startSession', () => {
+    it.each([
+        [200, ['merix_at', 'merix_rt', 'merix_me']],
+        [503, ['merix_at', 'merix_rt']],
+    ])('getMe trả %i', async (status, names) => {
+        const me = { handle: 'anh', displayName: 'Ánh' };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => new Response(JSON.stringify(me), { status })),
+        );
+        const { cookies, set, deleted } = jar();
+        await startSession(cookies, false, tokens, '203.0.113.7');
+        expect([...set.keys()]).toEqual(names);
+        expect(deleted).toContain('merix_me');
+        vi.unstubAllGlobals();
     });
 });
 

@@ -1,0 +1,108 @@
+---
+/**
+ * Đăng nhập. Form POST thật, không JavaScript: mật khẩu đi qua một request SSR, token vào thẳng
+ * cookie `HttpOnly`.
+ */
+import { errorMessage, localePath, useTranslations } from '@core/i18n';
+import { resendVerification, signIn } from '@core/api/account';
+import {
+    isSameOrigin,
+    isSecureRequest,
+    rejectCrossOrigin,
+    safeRedirectPath,
+    startSession,
+} from '@core/api/session';
+import CsrfField from '@modules/admin/CsrfField.astro';
+import AuthCard from '@modules/account/AuthCard.astro';
+import Field from '@modules/account/Field.astro';
+import Notice from '@modules/account/Notice.astro';
+import ResendForm from '@modules/account/ResendForm.astro';
+import { errorFields, LINK_CLASS, SUBMIT_CLASS } from '@modules/account/forms';
+
+const locale = Astro.locals.locale;
+const t = useTranslations(locale);
+const fallback = localePath(locale, '/account');
+const next = safeRedirectPath(Astro.url.searchParams.get('next'), fallback);
+
+if (Astro.request.method === 'GET' && Astro.locals.user) return Astro.redirect(next, 303);
+
+let email = '';
+let code: string | null = null;
+let error: string | null = null;
+let resent = false;
+
+if (Astro.request.method === 'POST') {
+    // Login CSRF cũng là CSRF: form từ site khác có thể đăng nhập người dùng vào tài khoản của kẻ
+    // tấn công.
+    if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
+
+    const form = await Astro.request.formData();
+    email = String(form.get('email') ?? '').trim();
+    const password = String(form.get('password') ?? '');
+
+    if (form.get('action') === 'resend') {
+        const res = await resendVerification(email, Astro.clientAddress);
+        if (res.kind === 'ok') resent = true;
+        else error = errorMessage(t, res);
+    } else if (!email || !password) {
+        error = t('auth.bothRequired');
+    } else {
+        const res = await signIn(email, password, Astro.clientAddress);
+        if (res.kind === 'ok') {
+            const secure = isSecureRequest(Astro.request, Astro.url);
+            await startSession(Astro.cookies, secure, res.data, Astro.clientAddress);
+            // 303 để F5 sau đó không gửi lại mật khẩu.
+            return Astro.redirect(safeRedirectPath(String(form.get('next') ?? ''), fallback), 303);
+        }
+        code = res.code;
+        error = errorMessage(t, res);
+    }
+}
+const invalid = errorFields(code);
+---
+
+<AuthCard title={t('account.signInTitle')} intro={t('account.signInIntro')}>
+    {error && (
+        <Notice kind="alert" id="form-error">
+            {error}
+        </Notice>
+    )}
+    {resent && <Notice>{t('account.resent')}</Notice>}
+    {code === 'EMAIL_NOT_VERIFIED' && <ResendForm email={email} />}
+
+    <form method="post" class="space-y-4">
+        <CsrfField />
+        <input type="hidden" name="next" value={next} />
+        <Field
+            name="email"
+            type="email"
+            label={t('auth.email')}
+            value={email}
+            autocomplete="username"
+            autofocus
+            invalid={invalid.includes('email')}
+        />
+        <Field
+            name="password"
+            type="password"
+            label={t('auth.password')}
+            autocomplete="current-password"
+            invalid={invalid.includes('password')}
+        />
+        <button type="submit" class={SUBMIT_CLASS}>
+            {t('auth.signIn')}
+        </button>
+    </form>
+
+    <p class="mt-4">
+        <a class={LINK_CLASS} href={localePath(locale, '/account/forgot')}>
+            {t('account.forgotLink')}
+        </a>
+    </p>
+    <p class="mt-2">
+        {t('account.noAccount')}{' '}
+        <a class={LINK_CLASS} href={localePath(locale, '/account/sign-up')}>
+            {t('account.signUp')}
+        </a>
+    </p>
+</AuthCard>

@@ -12,6 +12,19 @@ export default defineConfig({
     adapter: node({ mode: 'standalone' }),
     integrations: [solid()],
 
+    // Không khai tên máy được phép thì bản build coi mọi request là `http://localhost` không cổng,
+    // và mọi form POST từ trình duyệt bị 403 vì `Origin` không khớp. Tên miền thật đến từ
+    // `PUBLIC_SITE_URL` lúc build.
+    security: {
+        allowedDomains: [
+            { hostname: 'localhost' },
+            { hostname: '127.0.0.1' },
+            ...(process.env.PUBLIC_SITE_URL
+                ? [{ hostname: new URL(process.env.PUBLIC_SITE_URL).hostname }]
+                : []),
+        ],
+    },
+
     // ADR-035. `prefixDefaultLocale: false` là điểm quan trọng: đường dẫn tiếng Việt hiện tại
     // (`/`, `/asset/FPT`) KHÔNG đổi, nên không gãy liên kết cũ, không gãy SEO, không cần
     // redirect. Tiếng Anh nằm dưới `/en/…`.

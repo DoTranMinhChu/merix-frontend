@@ -1,0 +1,21 @@
+---
+/** Dòng báo của form: lỗi đọc ngay (`alert`), tin thường đọc khi rảnh (`status`). */
+interface Props {
+    kind?: 'status' | 'alert';
+    id?: string;
+}
+const { kind = 'status', id } = Astro.props;
+---
+
+<p
+    id={id}
+    role={kind}
+    class:list={[
+        'mb-4 text-sm border rounded px-3 py-2',
+        kind === 'alert'
+            ? 'border-[var(--color-notup)] text-[var(--color-notup)]'
+            : 'border-[var(--color-up)] text-[var(--color-up)]',
+    ]}
+>
+    <slot />
+</p>

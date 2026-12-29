@@ -59,3 +59,7 @@ document.addEventListener('keydown', (event) => {
         document.querySelector<HTMLInputElement>('#global-search')?.focus();
     }
 });
+// Trang xác minh và đặt lại mật khẩu: form đã giữ token trong trường ẩn, nên bỏ nó khỏi thanh địa
+// chỉ và lịch sử. Nằm ở đây vì một script riêng nhỏ sẽ bị Astro nhúng nội tuyến, CSP chặn.
+if (location.search.includes('token=') && document.querySelector('input[name="token"]'))
+    history.replaceState(history.state, '', location.pathname);

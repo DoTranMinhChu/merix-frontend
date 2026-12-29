@@ -1,0 +1,33 @@
+---
+/** Ô nhập có nhãn, gợi ý và liên hệ với dòng báo lỗi của form (`id="form-error"`). */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'input'> {
+    name: string;
+    label: string;
+    hint?: string;
+    invalid?: boolean;
+}
+const { name, label, hint, invalid = false, ...input } = Astro.props;
+const describedBy = [invalid && 'form-error', hint && `${name}-hint`].filter(Boolean).join(' ');
+---
+
+<div>
+    <label class="block text-xs text-[var(--color-muted)] mb-1" for={name}>
+        {label}
+    </label>
+    <input
+        {...input}
+        id={name}
+        name={name}
+        required
+        aria-describedby={describedBy || undefined}
+        aria-invalid={invalid ? 'true' : undefined}
+        class="w-full bg-[var(--color-panel)] border border-[var(--color-control)] rounded px-3 py-2 text-sm"
+    />
+    {hint && (
+        <p id={`${name}-hint`} class="text-xs text-[var(--color-muted)] mt-1">
+            {hint}
+        </p>
+    )}
+</div>

@@ -1,0 +1,58 @@
+---
+/** Quên mật khẩu. Câu trả lời không cho biết email có tài khoản hay không. */
+import { errorMessage, localePath, useTranslations } from '@core/i18n';
+import { forgotPassword } from '@core/api/account';
+import { isSameOrigin, rejectCrossOrigin } from '@core/api/session';
+import CsrfField from '@modules/admin/CsrfField.astro';
+import AuthCard from '@modules/account/AuthCard.astro';
+import Field from '@modules/account/Field.astro';
+import Notice from '@modules/account/Notice.astro';
+import { LINK_CLASS, SUBMIT_CLASS } from '@modules/account/forms';
+
+const locale = Astro.locals.locale;
+const t = useTranslations(locale);
+
+let error: string | null = null;
+let sent = false;
+
+if (Astro.request.method === 'POST') {
+    if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
+
+    const form = await Astro.request.formData();
+    const email = String(form.get('email') ?? '').trim();
+    const res = await forgotPassword(email, Astro.clientAddress);
+    // Lỗi ở đây là giới hạn tần suất hay mất kết nối, không phụ thuộc email có tài khoản hay không.
+    if (res.kind === 'ok') sent = true;
+    else error = errorMessage(t, res);
+}
+---
+
+<AuthCard title={t('account.forgotTitle')} intro={t('account.forgotIntro')}>
+    {error && (
+        <Notice kind="alert" id="form-error">
+            {error}
+        </Notice>
+    )}
+    {sent ? (
+        <Notice>{t('account.forgotSent')}</Notice>
+    ) : (
+        <form method="post" class="space-y-4">
+            <CsrfField />
+            <Field
+                name="email"
+                type="email"
+                label={t('auth.email')}
+                autocomplete="email"
+                autofocus
+            />
+            <button type="submit" class={SUBMIT_CLASS}>
+                {t('account.sendLink')}
+            </button>
+        </form>
+    )}
+    <p class="mt-4">
+        <a class={LINK_CLASS} href={localePath(locale, '/account/sign-in')}>
+            {t('auth.signIn')}
+        </a>
+    </p>
+</AuthCard>
