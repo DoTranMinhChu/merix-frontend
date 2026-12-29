@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { highlight } from './highlight';
+
+const joined = (source: string) =>
+    highlight(source)
+        .map((span) => span.text)
+        .join('');
+
+describe('highlight', () => {
+    it('highlight covers every character once', () => {
+        for (const source of [
+            '',
+            'indicator("a // b", overlay = true)\r\n\r\n// note\nx = close[1] + 1_000 /* c */',
+            'x = "unterminated\ny = 1.2.3 ? $\nimport a@1.0.0 as b\n/* never closed',
+        ]) {
+            expect(joined(source)).toBe(source);
+        }
+    });
+
+    it('colours what the lexer says each piece is', () => {
+        expect(highlight('if x > 1 // ok').map((s) => [s.text, s.className])).toEqual([
+            ['if', 'tok-keyword'],
+            [' ', 'tok-plain'],
+            ['x', 'tok-identifier'],
+            [' ', 'tok-plain'],
+            ['>', 'tok-operator'],
+            [' ', 'tok-plain'],
+            ['1', 'tok-number'],
+            [' ', 'tok-plain'],
+            ['// ok', 'tok-comment'],
+        ]);
+    });
+
+    it('finishes 64 KB of brackets in under 100 ms', () => {
+        const source = '('.repeat(65_536);
+        const start = performance.now();
+        const spans = highlight(source);
+        expect(performance.now() - start).toBeLessThan(100);
+        expect(spans.length).toBe(65_536);
+    });
+});
