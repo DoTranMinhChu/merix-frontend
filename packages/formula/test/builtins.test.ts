@@ -327,6 +327,65 @@ describe('budget', () => {
     });
 });
 
+describe('windows of any length', () => {
+    const WINDOWS = {
+        sum: (values: number[]) => values.reduce((total, value) => total + value, 0),
+        highest: (values: number[]) => values.reduce((a, b) => Math.max(a, b)),
+        lowest: (values: number[]) => values.reduce((a, b) => Math.min(a, b)),
+    };
+
+    it.each(Object.entries(WINDOWS))('%s is what the window says, bit for bit', (name, reduce) => {
+        let state = 7;
+        const random = (): number => {
+            state = (state * 48_271) % 2_147_483_647;
+            return state / 2_147_483_647;
+        };
+        for (let round = 0; round < 200; round += 1) {
+            const digits = round % 3;
+            const values = Array.from({ length: 80 }, () =>
+                random() < 0.05 ? NaN : Number(((random() - 0.5) * 9).toFixed(digits * 4)),
+            );
+            const length = 1 + Math.floor(random() * (round % 2 === 0 ? 8 : 90));
+            const expected = values.map((_value, i) => {
+                const window = values.slice(Math.max(0, i - length + 1), i + 1);
+                return window.length < length || window.some(isNA) ? null : reduce(window);
+            });
+            expect(run(name, [series(values), length])).toEqual(expected);
+        }
+        // Một số đứng cho mọi nến.
+        expect(run(name, [3, 2], { close: [0, 0, 0] })).toEqual(
+            name === 'sum' ? [null, 6, 6] : [null, 3, 3],
+        );
+    });
+
+    it.each(['highest', 'lowest'])('%s takes a window longer than the stack is deep', (name) => {
+        const bars = 200_000;
+        const length = 130_000;
+        const rising = Float64Array.from({ length: bars }, (_value, i) => i);
+        const budget = new Budget(DEFAULT_LIMITS, () => 0);
+        const context = makeContext(bars, contextBars(bars), budget);
+        const started = performance.now();
+        for (const values of [rising, rising.slice().reverse()]) {
+            const out = IMPLEMENTATIONS.get(name)!(context, [values, length]) as Float64Array;
+            const [first, last] = [values[bars - length]!, values[bars - 1]!];
+            expect(out[length - 2]).toBeNaN();
+            expect(out[bars - 1]).toBe((name === 'highest' ? Math.max : Math.min)(first, last));
+        }
+        // Đọc lại cả cửa sổ ở mỗi nến là mười tỉ phép so sánh.
+        expect(performance.now() - started).toBeLessThan(2_000);
+    });
+
+    it('sum pays for every bar its window reads, as sma does', () => {
+        const cost = (name: string): number => {
+            const budget = new Budget(DEFAULT_LIMITS, () => 0);
+            const context = makeContext(1_000, contextBars(1_000), budget);
+            IMPLEMENTATIONS.get(name)!(context, [series(Array(1_000).fill(1)), 400]);
+            return budget.stats().instructions;
+        };
+        expect(cost('sum')).toBe(cost('sma'));
+    });
+});
+
 function contextBars(length: number): Record<BarField, Float64Array> {
     return Object.fromEntries(
         (['open', 'high', 'low', 'close', 'volume', 'barIndex'] as const).map((field) => [

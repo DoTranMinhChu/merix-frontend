@@ -64,6 +64,16 @@ describe('dynamic colour', () => {
         expect(result.plots[0]!.style.color).toBe('#123456');
     });
 
+    it('costs an allocation, as any other series does', () => {
+        const colours = 'plot(close, colors = colorWhen(close > 150, "#0f0", "#f00"))\n';
+        const allocations = (source: string) => output(source).stats.allocations;
+        expect(allocations(colours)).toBe(allocations('plot(iif(close > 150, 1, 0))'));
+
+        const { program } = compile(HEADER + colours.repeat(10));
+        const outcome = run(program!, { bars: bars(4), budget: { allocations: 15 } });
+        expect(outcome.diagnostics.map((item) => item.code)).toEqual(['FL4002']);
+    });
+
     it('refuses a colour series that is not one', () => {
         expect(compile(HEADER + 'plot(close, colors = 5)').diagnostics.length).toBeGreaterThan(0);
     });
