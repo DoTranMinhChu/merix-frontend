@@ -3,6 +3,7 @@ import { DIACRITIC } from '../src/core/i18n/hardcoded';
 import {
     accountBox,
     addToWatchlist,
+    at,
     button,
     chartReady,
     drawHorizontal,
@@ -108,7 +109,7 @@ test('the account wins over the data of this browser, which is kept as a copy', 
     const backup = page.locator('[data-local-backup]');
     await expect(backup).toBeVisible();
     await expect(backup.locator('li')).toHaveCount(1);
-    await expect(backup.locator('li')).toContainText(t('account.data.watchlists'));
+    await expect(backup.locator('li')).toContainText(at('data.watchlists'));
     await expect(page.locator('[data-sync-status]')).not.toHaveText('');
     await page.screenshot({ path: test.info().outputPath('account.png'), fullPage: true });
 

@@ -1,4 +1,5 @@
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
+import { accountTranslations } from '../src/account/i18n';
 import type { ServerList, SyncSnapshot } from '../src/account/plan';
 import type { DocKind } from '../src/account/units';
 import { usePageTranslations } from '../src/core/i18n/page';
@@ -9,6 +10,8 @@ import { terminalT } from '../src/terminal/i18n';
 // bằng một phiên riêng, nên biết được cái gì đã tới tài khoản nào bất kể trình duyệt đang là ai.
 
 export const t = usePageTranslations('vi');
+/** Chữ của các phần tài khoản nạp chậm. */
+export const at = accountTranslations('vi');
 export const tt = terminalT('vi');
 const API = `${process.env.BACKEND_URL ?? 'http://127.0.0.1:8080'}/api/v1`;
 /** Đợt đẩy đầu sau một lần sửa mất 1,5 giây; máy bận thì lâu hơn. */

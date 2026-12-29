@@ -2,6 +2,7 @@ import { chromium, expect, type Page } from '@playwright/test';
 import {
     accountBox,
     addToWatchlist,
+    at,
     button,
     chartReady,
     drawHorizontal,
@@ -116,6 +117,9 @@ test('signing out in one tab: an open chart brings nothing back and gives nothin
     // Người ngồi trước máy vẫn bấm vào biểu đồ đang mở.
     await pressHorizontal(page, 0.6);
     await pickRange(page, '3M');
+    // Khách ngồi sau không được thấy lại bố cục hay hình của người vừa đăng xuất.
+    for (const key of ['merix.workspace', 'merix.drawings.FPT', 'merix.sync'])
+        expect(await stored(page, key), key).toBeNull();
     await signIn(other, second);
     await openChart(other);
     await expect(watchRows(other)).toHaveCount(0);
@@ -165,6 +169,24 @@ test('another account signs in while a chart of the first one is open', async ({
     expect(await layoutOf(first)).toBe('1Y');
 });
 
+test('a page of one account cannot write with the session of another', async ({ page, device }) => {
+    const first = await accountWithData(page);
+    const second = await newAccount();
+    // Cookie đã là của người mới mà chưa trang nào của họ chạy: trang cũ chưa được ai báo.
+    const elsewhere = await device();
+    await signIn(elsewhere, second);
+    await expireSession(page.context());
+    await page.context().addCookies(await elsewhere.context().cookies());
+    const refused = page.waitForResponse(
+        (r) => r.url().includes('/api/account/documents/') && r.request().method() === 'PUT',
+    );
+    await drawHorizontal(page, 0.6);
+    expect((await refused).status()).toBe(401);
+    await expect(reloadNotice(page)).toBeVisible();
+    await expectUntouched(second);
+    expect(await serverDrawings(first)).toBe(1);
+});
+
 test('a chart opened before signing in does not replace the layout of the account', async ({
     page,
     device,
@@ -208,7 +230,7 @@ test('the reload offered on a form page does not send the form again', async ({ 
     page.on('request', (r) => r.isNavigationRequest() && methods.push(r.method()));
     await page
         .getByRole('alert')
-        .getByRole('button', { name: t('account.reload') })
+        .getByRole('button', { name: at('reload') })
         .click();
     await expect(accountBox(page)).toHaveAccessibleName(t('account.menu', second.handle));
     expect(methods).toEqual(['GET']);
@@ -269,8 +291,8 @@ test('unsent work at sign-out: stay, sign out anyway, and it comes back', async 
     await page.goto('/account');
     await pressSignOut(page);
     const question = page.getByRole('alert');
-    await expect(question).toContainText(t('account.signOutKept'));
-    await question.getByRole('button', { name: t('account.signOutStay') }).click();
+    await expect(question).toContainText(at('signOutKept'));
+    await question.getByRole('button', { name: at('signOutStay') }).click();
     await expect(question).toHaveCount(0);
     await expect(accountBox(page)).toHaveAccessibleName(t('account.menu', acc.handle));
     await expect.poll(() => localDrawings(page)).toBe(2);
@@ -281,7 +303,7 @@ test('unsent work at sign-out: stay, sign out anyway, and it comes back', async 
     await expect(question).toBeVisible();
     expect(await horizontalOverflow(page, 'main')).toEqual([]);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await question.getByRole('button', { name: t('account.signOutAnyway') }).click();
+    await question.getByRole('button', { name: at('signOutAnyway') }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(accountBox(page)).toHaveText(t('auth.signIn'));
     await page.unroute(API);
@@ -386,7 +408,7 @@ test('browser storage nearly full: nothing is lost and it recovers', async ({ pa
     await openChart(page);
     // Phần vừa chỗ thì vào, phần không vừa thì ở lại máy chủ, và người dùng được biết.
     await expect(watchRows(page)).toHaveText(['FPT', 'HPG']);
-    await expect(notices(page).filter({ hasText: t('account.data.chartTemplates') })).toBeVisible();
+    await expect(notices(page).filter({ hasText: at('data.chartTemplates') })).toBeVisible();
     expect(await stored(page, 'merix.chartTemplates')).toBeNull();
     await drawHorizontal(page);
     await expect.poll(() => serverDrawings(acc), SYNCED).toBe(1);
@@ -395,9 +417,9 @@ test('browser storage nearly full: nothing is lost and it recovers', async ({ pa
     // Không còn cả chỗ cho dấu của một lần sửa: lần sửa không được mất trong im lặng.
     await fillStorage(page, 5);
     await pressHorizontal(page, 0.7);
-    await expect(
-        notices(page).filter({ hasNotText: t('account.data.chartTemplates') }),
-    ).not.toHaveCount(0);
+    await expect(notices(page).filter({ hasNotText: at('data.chartTemplates') })).not.toHaveCount(
+        0,
+    );
     expect(await localDrawings(page)).toBe(1);
 
     // Có chỗ lại thì mọi thứ về đủ.
