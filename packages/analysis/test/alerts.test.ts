@@ -213,20 +213,29 @@ describe('alertGeometry', () => {
     });
 });
 
-/** Các phiên báo khi mức đứng yên ở 100. */
+/** Các phiên báo khi mức đứng yên ở 100, cảnh báo đặt ở phiên `armed`. */
 function fired(
     closes: readonly (number | null)[],
     condition: AlertCondition,
-    after = 0,
-    first = false,
+    armed = 0,
+    after = armed,
 ): readonly number[] {
     return firedAt(
         closes,
         closes.map(() => 100),
         condition,
         after,
-        first,
+        armed,
     );
+}
+
+/** Dãy số giả ngẫu nhiên lặp lại được, trong [0, 1). */
+function randomFrom(seed: number): () => number {
+    let state = seed;
+    return () => {
+        state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+        return state / 2 ** 32;
+    };
 }
 
 describe('firedAt', () => {
@@ -244,32 +253,60 @@ describe('firedAt', () => {
     });
 
     it('follows a level that moves', () => {
-        expect(firedAt([99, 106], [100, 105], 'CROSS_UP', 0, false)).toEqual([1]);
-        expect(firedAt([99, 110], [100, 115], 'CROSS_UP', 0, false)).toEqual([]);
+        expect(firedAt([99, 106], [100, 105], 'CROSS_UP', 0, 0)).toEqual([1]);
+        expect(firedAt([99, 110], [100, 115], 'CROSS_UP', 0, 0)).toEqual([]);
         // Giá đứng yên, đường đi xuống qua nó.
-        expect(firedAt([99, 99], [100, 98], 'CROSS_UP', 0, false)).toEqual([1]);
+        expect(firedAt([99, 99], [100, 98], 'CROSS_UP', 0, 0)).toEqual([1]);
     });
 
     it('touching counts as crossing once', () => {
         expect(fired([90, 100, 110], 'CROSS')).toEqual([1]);
         expect(fired([90, 100, 100, 110], 'CROSS')).toEqual([1]);
-        expect(fired([90, 100, 90, 110], 'CROSS_UP')).toEqual([1, 3]);
         expect(fired([110, 100, 90], 'CROSS_DOWN')).toEqual([1]);
+        // Lần chạm đã xét ở lượt trước cũng không được báo lại.
+        expect(fired([90, 100, 110], 'CROSS', 0, 1)).toEqual([]);
+    });
+
+    it('turning back at the level is not a second crossing, coming again is', () => {
+        expect(fired([90, 100, 90], 'CROSS')).toEqual([1]);
+        expect(fired([90, 100, 90], 'CROSS_DOWN')).toEqual([]);
+        expect(fired([90, 100, 90, 110], 'CROSS_UP')).toEqual([1, 3]);
     });
 
     it('starting exactly on the level still fires when the price leaves it', () => {
-        expect(fired([100, 105], 'CROSS_UP', 0, true)).toEqual([1]);
-        expect(fired([100, 105], 'CROSS_DOWN', 0, true)).toEqual([]);
-        // Hôm trước nữa giá ở phía nào cũng vậy: với người đặt, giá đi từ mức ra.
-        expect(fired([90, 100, 105], 'CROSS_UP', 1, true)).toEqual([2]);
-        expect(fired([110, 100, 105], 'CROSS_UP', 1, true)).toEqual([2]);
-        // Chưa từng khác mức: chưa lần chạm nào được báo, nên lúc rời mức vẫn báo.
-        expect(fired([100, 100, 95], 'CROSS', 0, true)).toEqual([2]);
+        expect(fired([100, 105], 'CROSS_UP')).toEqual([1]);
+        expect(fired([100, 105], 'CROSS_DOWN')).toEqual([]);
+        // Trước đó giá ở phía nào cũng vậy: với người đặt, giá đi từ mức ra.
+        for (const earlier of [90, 110]) {
+            expect(fired([earlier, 100, 105], 'CROSS_UP', 1)).toEqual([2]);
+            expect(fired([earlier, 100, 95], 'CROSS_DOWN', 1)).toEqual([2]);
+        }
     });
 
-    it('set on the level and still there the next session counts as the touch', () => {
-        // Từ phiên sau không còn biết lần chạm đã báo hay chưa, nên báo ngay ở phiên đầu.
-        expect(fired([90, 100, 100, 105], 'CROSS', 1, true)).toEqual([2]);
+    it('staying on the level it was set on fires nothing until the price leaves', () => {
+        for (const earlier of [90, 110]) {
+            const closes = [earlier, 100, 100, 100, 105, 106];
+            expect(fired(closes, 'CROSS', 1)).toEqual([4]);
+            expect(fired(closes, 'CROSS_UP', 1)).toEqual([4]);
+            expect(fired(closes, 'CROSS_DOWN', 1)).toEqual([]);
+            // Các phiên đứng yên đã được xét ở những lượt trước.
+            expect(fired(closes, 'CROSS_UP', 1, 3)).toEqual([4]);
+        }
+    });
+
+    it('nothing up to the session it was set on can fire', () => {
+        expect(fired([90, 110, 90, 95], 'CROSS', 2, 0)).toEqual([]);
+        expect(fired([90, 110, 120], 'ABOVE', 1, 0)).toEqual([2]);
+    });
+
+    it('set before the bars sent, the first bar is its first session', () => {
+        // Cắt: phiên đầu chỉ cho biết giá đang ở phía nào.
+        expect(fired([110, 90], 'CROSS', -1)).toEqual([1]);
+        expect(fired([100, 105], 'CROSS_UP', -1)).toEqual([1]);
+        // Trên, dưới: đang đúng từ phiên đầu, và phiên ấy đã xét thì không báo lại.
+        expect(fired([110, 111], 'ABOVE', -1)).toEqual([0]);
+        expect(fired([110, 111, 112], 'ABOVE', -1, 1)).toEqual([]);
+        expect(fired([110, 90, 112], 'ABOVE', -1, 1)).toEqual([2]);
     });
 
     it('above fires when it starts to hold, not every day', () => {
@@ -279,53 +316,83 @@ describe('firedAt', () => {
     });
 
     it('above already true fires on the first session', () => {
-        expect(fired([110, 111, 112], 'ABOVE', 0, true)).toEqual([1]);
-        expect(fired([110, 111, 112], 'ABOVE', 0, false)).toEqual([]);
-        expect(fired([90, 89], 'BELOW', 0, true)).toEqual([1]);
+        expect(fired([110, 111, 112], 'ABOVE')).toEqual([1]);
+        expect(fired([110, 111, 112], 'ABOVE', 0, 1)).toEqual([]);
+        expect(fired([90, 89], 'BELOW')).toEqual([1]);
+        // Phiên đầu là khoảng trống thì phiên đầu tiên có số thay cho nó.
+        expect(fired([110, null, 112, 113], 'ABOVE')).toEqual([2]);
+        expect(fired([110, null, 112, 113], 'ABOVE', 0, 1)).toEqual([2]);
     });
 
     it('a crossing needs a session before it, even right after it was set', () => {
-        expect(fired([110], 'CROSS', -1, true)).toEqual([]);
-        expect(fired([110], 'ABOVE', -1, true)).toEqual([0]);
-        expect(fired([], 'ABOVE', -1, true)).toEqual([]);
+        expect(fired([110], 'CROSS', -1)).toEqual([]);
+        expect(fired([], 'ABOVE', -1)).toEqual([]);
     });
 
     it('every session after the last checked one is judged', () => {
         const closes = [90, 110, 90, 110, 100, 100, 90, 90, 101];
         expect(fired(closes, 'CROSS')).toEqual([1, 2, 3, 4, 8]);
-        expect(fired(closes, 'CROSS', 2)).toEqual([3, 4, 8]);
+        expect(fired(closes, 'CROSS', 0, 2)).toEqual([3, 4, 8]);
+    });
 
-        // Xét một lần cả đoạn hay từng phiên một thì ra cùng kết quả.
-        for (const condition of ['CROSS', 'CROSS_UP', 'CROSS_DOWN', 'ABOVE', 'BELOW'] as const) {
-            const oneByOne = closes.flatMap((_close, last) =>
-                last === 0 ? [] : fired(closes.slice(0, last + 1), condition, last - 1, last === 1),
-            );
-            expect(oneByOne, condition).toEqual(fired(closes, condition, 0, true));
+    it('sessions judged one by one or all at once fire the same', () => {
+        const random = randomFrom(20_261_230);
+        const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
+        let total = 0;
+        for (let round = 0; round < 2_000; round += 1) {
+            const length = 1 + Math.floor(random() * 14);
+            const value = Array.from({ length }, () => pick([99, 100, 100, 101, null]));
+            const level = Array.from({ length }, () => pick([100, 100, 100, 101, null]));
+            const armed = Math.floor(random() * (length + 1)) - 1;
+            const all = (condition: AlertCondition) =>
+                firedAt(value, level, condition, armed, armed);
+            const about = JSON.stringify({ value, level, armed });
+
+            for (const condition of [
+                'CROSS',
+                'CROSS_UP',
+                'CROSS_DOWN',
+                'ABOVE',
+                'BELOW',
+            ] as const) {
+                const oneByOne: number[] = [];
+                for (let last = armed + 1; last < length; last += 1) {
+                    const known = [value.slice(0, last + 1), level.slice(0, last + 1)] as const;
+                    oneByOne.push(...firedAt(...known, condition, last - 1, armed));
+                }
+                expect(oneByOne, `${condition} ${about}`).toEqual(all(condition));
+                total += oneByOne.length;
+            }
+            const eitherWay = [...all('CROSS_UP'), ...all('CROSS_DOWN')].sort((a, b) => a - b);
+            expect(all('CROSS'), about).toEqual(eitherWay);
         }
+        expect(total).toBeGreaterThan(5_000);
     });
 
     it('a gap in the indicator fires nothing', () => {
         const levels = [100, null, 100, null, 100];
-        expect(firedAt([110, 110, 110, 110, 110], levels, 'ABOVE', 0, false)).toEqual([]);
-        expect(firedAt([110, 90, 110, 90, 110], levels, 'CROSS', 0, false)).toEqual([]);
-        expect(firedAt([110, 110], [null, null], 'ABOVE', 0, true)).toEqual([]);
-        expect(firedAt([110, Number.NaN], [100, 100], 'BELOW', 0, true)).toEqual([]);
+        expect(firedAt([110, 110, 110, 110, 110], levels, 'ABOVE', 2, 0)).toEqual([]);
+        expect(firedAt([110, 90, 110, 90, 110], levels, 'CROSS', 0, 0)).toEqual([]);
+        expect(firedAt([110, 110], [null, null], 'ABOVE', 0, 0)).toEqual([]);
+        expect(firedAt([110, Number.NaN], [100, 100], 'BELOW', 0, 0)).toEqual([]);
         // Giá đi qua mức trong khoảng trống: so với phiên gần nhất có số.
-        expect(firedAt([90, 90, 110], levels.slice(0, 3), 'CROSS_UP', 0, false)).toEqual([2]);
+        expect(firedAt([90, 90, 110], levels.slice(0, 3), 'CROSS_UP', 0, 0)).toEqual([2]);
+        // Phiên đặt không có số: phía của giá lấy từ phiên có số gần nhất trước nó.
+        expect(firedAt([90, 90, 110], levels.slice(0, 3), 'CROSS_UP', 1, 1)).toEqual([2]);
     });
 
     it('rounding noise is not a move', () => {
         // Đường trung bình của một giá đứng yên lệch giá đó ở chữ số thứ 15.
         const level = [47.05, 47.050000000000004, 47.05, 47.04999999999999];
         const still = level.map(() => 47.05);
-        expect(firedAt(still, level, 'CROSS', 0, true)).toEqual([]);
-        expect(firedAt(still, level, 'ABOVE', 0, true)).toEqual([]);
+        expect(firedAt(still, level, 'CROSS', 0, 0)).toEqual([]);
+        expect(firedAt(still, level, 'ABOVE', 0, 0)).toEqual([]);
         // Bước giá nhỏ nhất vẫn là một bước.
-        expect(firedAt([47.05, 47.06], [47.05, 47.05], 'CROSS_UP', 0, true)).toEqual([1]);
+        expect(firedAt([47.05, 47.06], [47.05, 47.05], 'CROSS_UP', 0, 0)).toEqual([1]);
     });
 
     it('values and levels of different lengths are refused', () => {
-        expect(() => firedAt([1, 2], [1], 'CROSS', 0, false)).toThrow(RangeError);
+        expect(() => firedAt([1, 2], [1], 'CROSS', 0, 0)).toThrow(RangeError);
     });
 });
 

@@ -101,61 +101,57 @@ function sideOf(value: number | null, level: number | null): number | null {
 }
 
 /**
- * Chỉ số của mọi phiên sau `after` mà điều kiện xảy ra, theo thứ tự. `after` là phiên cuối đã xét
- * (−1 khi chưa có phiên nào); `first` nói rằng cảnh báo được đặt ở chính phiên ấy, nên phiên
- * `after + 1` là phiên đầu tiên của nó.
+ * Chỉ số của mọi phiên mà điều kiện xảy ra, theo thứ tự; chỉ gồm phiên sau cả `after` (phiên cuối
+ * đã xét) lẫn `armed` (phiên cuối đã đóng lúc đặt cảnh báo). Phiên nào đã báo thì suy ra từ các nến
+ * kể từ `armed`, nên xét từng phiên một hay cả đoạn cùng lúc đều ra cùng kết quả.
  *
  * - Mỗi phiên so với phiên gần nhất trước đó **có số**: khoảng trống không báo gì.
- * - `ABOVE`, `BELOW` báo khi bắt đầu đúng; ở phiên đầu thì đang đúng cũng báo.
- * - `CROSS*` cần một phiên trước đó. Chạm mức là cắt, và chỉ báo một lần: đi tiếp qua mức sau khi
- *   chạm không báo nữa.
+ * - `ABOVE`, `BELOW` báo khi bắt đầu đúng; đang đúng ở phiên đầu tiên sau khi đặt cũng báo.
+ * - `CROSS*` cần một phiên trước đó. Chạm mức là cắt, theo hướng giá đi tới, và chỉ báo một lần: đi
+ *   tiếp sang bên kia hay quay lại bên cũ sau khi chạm đều không báo. Đã quay lại rồi chạm nữa thì
+ *   là một lần cắt mới.
+ * - Đặt đúng ở mức thì đứng yên không báo; phiên đầu tiên rời mức là cắt, theo hướng nó rời, bất kể
+ *   trước khi đặt giá ở phía nào.
+ * - `armed` là −1 khi phiên đặt nằm trước các nến được gửi: nến đầu tiên coi như phiên đầu tiên sau
+ *   khi đặt. Với `CROSS*` nó chỉ cho biết giá ở phía nào; với `ABOVE`, `BELOW` thì đang đúng ở đó là
+ *   đã báo ở đó.
  */
 export function firedAt(
     value: readonly (number | null)[],
     level: readonly (number | null)[],
     condition: AlertCondition,
     after: number,
-    first: boolean,
+    armed: number,
 ): readonly number[] {
     if (value.length !== level.length)
         throw new RangeError('value and level must have one entry per bar');
 
     const fires: number[] = [];
+    /** Phía của phiên có số gần nhất. */
     let before: number | null = null;
-    /** Phía của phiên gần nhất khác mức; 0 khi giá chưa từng khác mức. */
-    let away = 0;
+    /** Giá đang ở mức sau một lần chạm kể từ lúc đặt: lần cắt ấy đã được báo. */
+    let touched = false;
+    /** `ABOVE`, `BELOW` đang đúng kể từ lúc đặt. */
+    let held = false;
     for (let index = 0; index < value.length; index += 1) {
         const now = sideOf(value[index]!, level[index]!);
         if (now === null) continue;
-        const fresh = first && index === after + 1;
-        if (index > after && meets(condition, before, now, away, fresh)) fires.push(index);
+        if (index > armed) {
+            const holds = condition === 'ABOVE' ? now > 0 : condition === 'BELOW' && now < 0;
+            const crosses = before !== null && !touched && crossed(condition, before, now);
+            if (index > after && ((holds && !held) || crosses)) fires.push(index);
+            held = holds;
+            touched = now === 0 && (touched || (before !== null && before !== 0));
+        }
         before = now;
-        if (now !== 0) away = now;
     }
     return fires;
 }
 
-function meets(
-    condition: AlertCondition,
-    before: number | null,
-    now: number,
-    away: number,
-    fresh: boolean,
-): boolean {
-    if (condition === 'ABOVE') return now > 0 && (fresh || !(before !== null && before > 0));
-    if (condition === 'BELOW') return now < 0 && (fresh || !(before !== null && before < 0));
-    if (before === null) return false;
-
-    let start = before;
-    if (before === 0 && away !== 0) {
-        // Lần chạm trước đã được báo. Riêng cảnh báo vừa đặt đúng ở mức thì chưa: rời mức là báo;
-        // còn đứng ở mức thì tính là chạm ngay, vì phiên sau không còn biết đã báo hay chưa.
-        if (!fresh) return false;
-        if (now === 0) start = away;
-    }
-    if (condition === 'CROSS_UP') return now > start;
-    if (condition === 'CROSS_DOWN') return now < start;
-    return now !== start;
+function crossed(condition: AlertCondition, before: number, now: number): boolean {
+    if (condition === 'CROSS') return now !== before;
+    if (condition === 'CROSS_UP') return now > before;
+    return condition === 'CROSS_DOWN' && now < before;
 }
 
 /** Chỉ số của mọi phiên sau `after` mà điều kiện của công thức bắt đầu đúng. */
