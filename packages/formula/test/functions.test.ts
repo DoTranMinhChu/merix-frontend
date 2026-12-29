@@ -125,6 +125,107 @@ plot(helper(close) + scratch)`),
         });
     });
 
+    /**
+     * Tên trong thân hàm có nghĩa ở nơi hàm được viết, không phải ở nơi nó được gọi.
+     *
+     * Đổi tên một tham số vì vậy không được đổi kết quả. Mỗi cặp dưới đây chỉ khác
+     * nhau ở tên một tham số của hàm gọi, và vế sau không trùng tên nào.
+     */
+    describe('where a name is looked up', () => {
+        it('reads the name its author saw, not the parameter of whoever calls it', () => {
+            const long = (body: string): readonly (number | null)[] => values(body, 30);
+            const plotted = long(
+                'len = 20\nfn ma(x) = sma(x, len)\nfn f(len) = ma(close)\nplot(f(3))',
+            );
+            expect(plotted).toEqual(long('plot(sma(close, 20))'));
+            expect(plotted).not.toEqual(long('plot(sma(close, 3))'));
+        });
+
+        it.each([
+            [
+                'through several helpers with one parameter name between them',
+                (p: string) => `k = 10
+fn a(x) = x * k
+fn b(x) = a(x) + k
+fn c(${p}) = b(${p}) + ${p}
+plot(c(1))`,
+                21,
+            ],
+            [
+                'when the caller shadows the name and uses it too',
+                (p: string) => `k = 10
+fn a(x) = x + k
+fn b(${p}) {
+  half = ${p} / 2
+  a(half) + ${p}
+}
+plot(b(4))`,
+                16,
+            ],
+            [
+                'for a bar series',
+                (p: string) => `fn last() = close * 1\nfn f(${p}) = last()\nplot(f(open + 50))`,
+                100,
+            ],
+            [
+                'for another helper',
+                (p: string) => `fn one() = 1\nfn two() = one() + 1\nfn f(${p}) = two()\nplot(f(9))`,
+                2,
+            ],
+            [
+                'for a helper declared inside a block',
+                (p: string) => `k = 10
+input on = bool(true)
+if on {
+  j = 5
+  fn a(x) = x + j + k
+  fn b(${p}, j2) = a(${p})
+  plot(b(1, 2))
+}`,
+                16,
+            ],
+        ])('does so %s', (_name, source, first) => {
+            const plain = values(source('unique'));
+            expect(plain[0]).toBe(first);
+            for (const clash of ['k', 'j', 'x', 'close', 'one', 'half']) {
+                const clashing = compile(HEADER + source(clash));
+                // Tên trùng một hàm hay biến cùng phạm vi thì bước kiểm có quyền từ chối.
+                if (clashing.program === null) continue;
+                expect(values(source(clash)), clash).toEqual(plain);
+            }
+        });
+
+        it('calls the import its author named, not a value the caller passed', () => {
+            const imported = compile('indicator("I")\ninput src = source(close)\nplot(src * 2)');
+            const imports = new Map([
+                ['m', { lowered: imported.program!.lowered, inputs: imported.inputs }],
+            ]);
+            const outcome = run(
+                compile(
+                    `${HEADER}import a@1.0.0 as m
+fn twice(x) = m(x)
+fn whole(x) = abs(x)
+fn f(m) = twice(close)
+fn g(abs) = whole(close)
+plot(f(3))
+plot(g(m))`,
+                ).program!,
+                { bars: bars(3), imports },
+            );
+            expect(outcome.plots.map((plot) => plot.values)).toEqual([
+                [200, 202, 204],
+                [100, 101, 102],
+            ]);
+        });
+
+        it('reports a name that exists only in a caller, as it does any unknown name', () => {
+            const caller = 'fn a(x) = x + only\nfn b(only) = a(1)\nplot(b(2))';
+            expect(codes(caller)).toEqual([DIAGNOSTIC_CODES.unknownIdentifier]);
+            const local = 'fn a(x) = x + only\nfn b(x) {\n  only = 2\n  a(x)\n}\nplot(b(2))';
+            expect(codes(local)).toEqual([DIAGNOSTIC_CODES.unknownIdentifier]);
+        });
+    });
+
     describe('what it refuses', () => {
         it('refuses a call with the wrong number of arguments', () => {
             expect(codes('fn double(x) = x * 2\nplot(double(close, 3))')).toContain(

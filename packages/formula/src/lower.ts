@@ -63,6 +63,8 @@ type Value =
           readonly kind: 'function';
           readonly parameters: readonly string[];
           readonly body: readonly Statement[];
+          /** Các khung nhìn thấy ở nơi khai báo: thân hàm tra tên ở đây. */
+          readonly scope: readonly Frame[];
       };
 
 const SCALAR_BINARY: Record<string, (a: number, b: number) => number> = {
@@ -159,7 +161,8 @@ function frame(): Frame {
 }
 
 class Lowerer {
-    readonly #frames: Frame[] = [frame()];
+    /** Các khung đang nhìn thấy, trong cùng nằm cuối. */
+    #frames: Frame[] = [frame()];
     #inlineDepth = 0;
     /**
      * Where a nest of helpers went past what is worth compiling.
@@ -346,6 +349,7 @@ class Lowerer {
                     kind: 'function',
                     parameters: statement.parameters,
                     body: statement.body,
+                    scope: [...this.#frames],
                 });
                 return;
 
@@ -622,8 +626,9 @@ class Lowerer {
      *
      * The arguments are lowered in the caller's scope first — they mean what
      * they meant where they were written — and then bound as the body's
-     * parameters. Nothing of the body escapes: a helper that published its
-     * working would make two calls to it interfere.
+     * parameters. The body itself sees only its parameters and what was in scope
+     * where it was declared. Nothing of the body escapes: a helper that published
+     * its working would make two calls to it interfere.
      *
      * Depth is capped, and so are the registers and the work it all adds up to.
      * Each call substitutes a body, so nested helpers multiply, and a formula
@@ -646,7 +651,10 @@ class Lowerer {
             bindings.names.set(parameter, args[index] ?? { kind: 'const', value: NA });
         }
 
-        this.#frames.push(bindings);
+        // Thay cả ngăn khung chứ không chồng lên: tham số của hàm gọi trùng tên với thứ
+        // thân hàm này đọc thì không được che nó, đúng như bước kiểm kiểu đã hiểu.
+        const caller = this.#frames;
+        this.#frames = [...declared.scope, bindings];
         this.#inlineDepth += 1;
         try {
             let result: Value = { kind: 'const', value: NA };
@@ -660,7 +668,7 @@ class Lowerer {
             return result;
         } finally {
             this.#inlineDepth -= 1;
-            this.#frames.pop();
+            this.#frames = caller;
         }
     }
 
