@@ -1,0 +1,34 @@
+---
+/** Nút theo dõi một tác giả; khách thì là liên kết đăng nhập. Trang tự ẩn nó trên trang của chính mình. */
+import '@modules/library/library.css';
+import './community.css';
+import { loginUrl } from '@core/api/session';
+import { communityT } from '@core/i18n/community';
+
+interface Props {
+    handle: string;
+    following: boolean;
+    signedIn: boolean;
+}
+const { handle, following, signedIn } = Astro.props;
+const { locale } = Astro.locals;
+const t = communityT(locale);
+---
+
+{signedIn ? (
+    <button
+        type="button"
+        class="lib-btn"
+        disabled
+        data-social
+        data-method={following ? 'DELETE' : 'PUT'}
+        data-path={`follows/${handle}`}
+    >
+        {t(following ? 'follow.unfollow' : 'follow.follow')}
+        <span class="sr-only">@{handle}</span>
+    </button>
+) : (
+    <a class="lib-btn" href={loginUrl(Astro.url, locale)}>
+        {t('follow.signIn')}
+    </a>
+)}

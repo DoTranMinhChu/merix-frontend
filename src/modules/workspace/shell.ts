@@ -10,6 +10,11 @@ import { accountReady } from '../../account/boot';
 
 const t = clientTranslations();
 void accountReady();
+// Phần cộng đồng chỉ nạp khi trang có chuông (người đã đăng nhập) hay có nút của nó.
+const bell = document.querySelector<HTMLAnchorElement>('a[data-bell]');
+if (bell) import('../../community/bell').then((m) => m.startBell(bell), console.warn);
+if (document.querySelector('[data-social]'))
+    import('../../community/social').then((m) => m.bindSocial(document), console.warn);
 // Thẻ "Biểu đồ" mở lại mã xem gần nhất; khoá thiếu hay hỏng thì giữ VNINDEX của máy chủ.
 const chartNav = document.querySelector<HTMLAnchorElement>('a[data-nav="chart"]');
 try {

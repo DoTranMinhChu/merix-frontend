@@ -1,0 +1,53 @@
+---
+/** Báo cáo một chỉ báo, bình luận hay tài khoản; khách thì là liên kết đăng nhập. */
+import '@modules/library/library.css';
+import './community.css';
+import { loginUrl } from '@core/api/session';
+import { communityT } from '@core/i18n/community';
+import { RULES, type TargetKind } from '../../community/types';
+
+interface Props {
+    kind: TargetKind;
+    /** Slug của chỉ báo, mã bình luận, hoặc handle. */
+    target: string;
+    signedIn: boolean;
+}
+const { kind, target, signedIn } = Astro.props;
+const { locale } = Astro.locals;
+const t = communityT(locale);
+---
+
+{signedIn ? (
+    <details class="report">
+        <summary>{t(`report.${kind}`)}</summary>
+        <form
+            data-social
+            data-method="POST"
+            data-path="reports"
+            data-body={JSON.stringify({ kind, target })}
+            data-done={t('report.sent')}
+        >
+            <label>
+                {t('report.rule')}
+                <select name="rule" required>
+                    <option value="">{t('report.chooseRule')}</option>
+                    {RULES.map((rule) => (
+                        <option value={rule}>{t(`rule.${rule}`)}</option>
+                    ))}
+                </select>
+            </label>
+            <label>
+                {t('report.note')}
+                <textarea name="note" rows="2" maxlength="500" />
+            </label>
+            <p class="mute">{t('report.hint')}</p>
+            <button class="lib-btn" disabled>
+                {t('report.send')}
+            </button>
+        </form>
+    </details>
+) : (
+    <a class="report-link" href={loginUrl(Astro.url, locale)}>
+        {t(`report.${kind}`)}
+    </a>
+)}

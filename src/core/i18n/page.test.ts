@@ -71,5 +71,10 @@ describe('catalog của trang', () => {
         expect(files).toContain(join(SRC, 'core', 'i18n', 'vi.ts'));
         expect(files).toContain(join(SRC, 'terminal', 'components', 'Terminal.tsx'));
         expect([...files].filter((f) => /i18n[\\/]page(-vi|-en)?\.ts$/.test(f))).toEqual([]);
+        // Catalog cộng đồng cũng vậy: trình duyệt chỉ có phần lỗi, và chuông thì không cần cả phần đó.
+        expect(files).toContain(join(SRC, 'core', 'i18n', 'community-errors.ts'));
+        expect(files).not.toContain(join(SRC, 'core', 'i18n', 'community.ts'));
+        const bell = [...reachable([join(SRC, 'community', 'bell.ts')])];
+        expect(bell.filter((f) => /[\\/]i18n[\\/]/.test(f))).toEqual([]);
     });
 });

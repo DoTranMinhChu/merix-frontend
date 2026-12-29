@@ -23,6 +23,25 @@ describe('thanh thẻ', () => {
     });
 });
 
+describe('phần cộng đồng', () => {
+    const startBell = vi.fn();
+    const bindSocial = vi.fn();
+    vi.doMock('../../community/bell', () => ({ startBell }));
+    vi.doMock('../../community/social', () => ({ bindSocial }));
+
+    it('chỉ nạp khi trang có chuông hay có nút', async () => {
+        await load('/', '<p></p>');
+        await new Promise((ok) => setTimeout(ok, 20));
+        expect(startBell).not.toHaveBeenCalled();
+        expect(bindSocial).not.toHaveBeenCalled();
+        await load('/', '<a data-bell="x"></a><button data-social></button>');
+        await vi.waitFor(() => expect(bindSocial).toHaveBeenCalledExactlyOnceWith(document));
+        await vi.waitFor(() =>
+            expect(startBell).toHaveBeenCalledExactlyOnceWith(document.querySelector('a')),
+        );
+    });
+});
+
 describe('token trên thanh địa chỉ', () => {
     it('bị bỏ khi form đã giữ nó trong trường ẩn', async () => {
         await load('/account/verify?token=abc', '<input type="hidden" name="token" value="abc">');

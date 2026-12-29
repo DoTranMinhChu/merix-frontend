@@ -1,0 +1,78 @@
+/* Ba thành phần chung của phần cộng đồng và câu lỗi mà `community/social.ts` chèn. */
+
+/* Một chuỗi dài không dấu cách không được đẩy trang rộng ra. */
+.rich-text {
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.rich-text a,
+.social-alert a {
+    color: var(--color-accent);
+    text-decoration: underline;
+}
+
+/* Chiếm trọn một hàng khi nằm trong một hàng nút. */
+.social-alert {
+    flex-basis: 100%;
+    margin-top: 6px;
+    color: var(--color-warn);
+    font-size: 12px;
+}
+
+.report summary,
+.report-link {
+    width: fit-content;
+    color: var(--color-muted);
+    font-size: 12px;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.report form {
+    display: grid;
+    gap: 8px;
+    max-width: 420px;
+    margin-top: 8px;
+    font-size: 12px;
+}
+
+.report label {
+    display: grid;
+    gap: 4px;
+}
+
+.report select,
+.report textarea {
+    width: 100%;
+    min-height: 32px;
+    padding: 6px 8px;
+    border: 1px solid var(--color-control);
+    border-radius: 4px;
+    background: var(--color-panel2);
+    color: var(--color-ink);
+    font-size: 12px;
+}
+
+.report .lib-btn {
+    justify-self: start;
+}
+
+@media (pointer: coarse) {
+    .report summary,
+    .report-link {
+        min-height: 44px;
+        line-height: 44px;
+    }
+
+    .report-link {
+        display: inline-block;
+    }
+
+    .report select,
+    .report textarea {
+        min-height: 44px;
+        /* Dưới 16px thì Safari trên iPhone tự phóng to trang khi bấm vào ô. */
+        font-size: 16px;
+    }
+}

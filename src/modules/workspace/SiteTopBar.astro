@@ -6,6 +6,7 @@
  */
 import { localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
+import { communityT } from '@core/i18n/community';
 import { formatDate } from '@core/i18n/format';
 import { loginUrl } from '@core/api/session';
 import { withNext } from '@modules/account/forms';
@@ -20,6 +21,7 @@ interface Props {
 const { dataThrough, active } = Astro.props;
 const locale = Astro.locals.locale;
 const t = usePageTranslations(locale);
+const c = communityT(locale);
 const through = formatDate(locale, dataThrough);
 const { user, profile } = Astro.locals;
 // Thiếu cookie `merix_me` thì vẫn có ô tài khoản, gọi theo phần đầu email (không phải `handle`).
@@ -85,6 +87,20 @@ const tabs = [
             <span class="words">{t('shell.dataThrough')}</span> <b>{through}</b>
         </span>
     )}
+    {user && (
+        // `community/bell.ts` điền số; `data-bell` là tên của liên kết khi có số.
+        <a
+            class="bell"
+            href={localePath(locale, '/notifications')}
+            aria-label={c('bell.label')}
+            data-bell={c('bell.unread')}
+        >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 16V10a6 6 0 0 1 12 0v6l2 2H4zM10 21h4" />
+            </svg>
+            <span class="unread" data-count hidden />
+        </a>
+    )}
     {user ? (
         <a
             class="account"
@@ -121,6 +137,51 @@ const tabs = [
         padding: 0 10px;
         border: 1px solid var(--color-control);
         border-radius: 6px;
+    }
+
+    .bell {
+        position: relative;
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        color: var(--color-ink);
+    }
+
+    /* Vùng bấm 44px mà không làm thanh trên cao thêm. */
+    .bell::after {
+        position: absolute;
+        inset: -6px;
+        content: '';
+    }
+
+    .bell svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linejoin: round;
+    }
+
+    .unread {
+        position: absolute;
+        top: 0;
+        left: 17px;
+        min-width: 15px;
+        padding: 0 3px;
+        border-radius: 8px;
+        background: var(--color-accent);
+        color: var(--color-surface);
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 15px;
+        text-align: center;
+    }
+
+    .unread[hidden] {
+        display: none;
     }
 
     .avatar {
@@ -167,6 +228,7 @@ const tabs = [
             padding-left: 0;
         }
 
+        .bell,
         .account {
             order: 2;
             margin-left: 0;
@@ -205,6 +267,17 @@ const tabs = [
 
         .sp {
             display: none;
+        }
+    }
+
+    /* Máy tính hẹp: bỏ chữ trước ngày lấy chỗ cho chuông, để thanh trên không xuống hàng vì nó. */
+    @media (min-width: 1181px) and (max-width: 1439px) {
+        .top:has(.bell) .words {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
         }
     }
 

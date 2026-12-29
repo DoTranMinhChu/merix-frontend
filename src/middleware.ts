@@ -79,7 +79,9 @@ async function sessionUser(context: APIContext, path: string): Promise<SessionUs
         const pending = refreshOnce(refresh, () => refreshTokens(refresh, context.clientAddress));
         // Trang cần đăng nhập thì chờ hết; trang công khai dựng như chưa đăng nhập.
         const gated =
-            isUnder('/admin', path) || (isUnder('/account', path) && !PUBLIC_ACCOUNT.test(path));
+            isUnder('/admin', path) ||
+            isUnder('/notifications', path) ||
+            (isUnder('/account', path) && !PUBLIC_ACCOUNT.test(path));
         const res = await (gated ? pending : within(pending, PUBLIC_REFRESH_WAIT_MS));
         if (res === null) return null;
         // Mật khẩu vừa đổi trong lúc chờ: trình duyệt đã có phiên mới, đừng đè hay xoá nó.
@@ -121,12 +123,14 @@ function muteSession(cookies: APIContext['cookies']): void {
 function gate(context: APIContext, path: string): Response | null {
     const bare = path.replace(/(.)\/$/, '$1');
     const admin = isUnder('/admin', bare) && bare !== '/admin/login';
-    if (!admin && bare !== '/account') return null;
+    if (!admin && bare !== '/account' && bare !== '/notifications') return null;
     const { user, locale } = context.locals;
+    // Đúng một trang dưới `/admin` mở cho người kiểm duyệt.
+    const allowed = bare === '/admin/moderation' ? ['moderator', 'admin'] : ['admin'];
     let location: string;
     if (!user) {
         location = loginUrl(new URL(path + context.url.search, context.url), locale);
-    } else if (admin && !user.roles.includes('admin')) {
+    } else if (admin && !user.roles.some((role) => allowed.includes(role))) {
         location = localePath(locale, '/account?notice=adminRequired');
     } else {
         return null;

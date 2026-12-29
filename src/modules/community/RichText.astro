@@ -1,0 +1,26 @@
+---
+/** Chữ thuần của người dùng: giữ chỗ xuống dòng, địa chỉ `https://` thành liên kết. */
+import './community.css';
+import { linkify } from '../../community/linkify';
+
+interface Props {
+    body: string;
+}
+const segments = linkify(Astro.props.body);
+---
+
+<p class="rich-text">
+    {segments.map((part) =>
+        'href' in part ? (
+            // `set:text` (vẫn thoát ký tự): viết chữ giữa hai thẻ thì có thêm khoảng trắng trước dấu câu.
+            <a
+                href={part.href}
+                target="_blank"
+                rel="nofollow ugc noopener noreferrer"
+                set:text={part.text}
+            />
+        ) : (
+            part.text
+        ),
+    )}
+</p>

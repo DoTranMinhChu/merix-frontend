@@ -87,6 +87,8 @@ describe('asset page imports', () => {
             ).toEqual([]);
             // Câu báo cũng vậy: `state/accountSync.ts` và catalog của nó.
             expect(files.filter((f) => f.endsWith('/accountSync.ts'))).toEqual([]);
+            // Chuông và phần cộng đồng cũng nạp chậm.
+            expect(files.filter((f) => /^src\/community\/|i18n\/community/.test(f))).toEqual([]);
         },
     );
 });

@@ -462,12 +462,74 @@ describe('phiên đăng nhập', () => {
         }
     });
 
-    it('một moderator không vào được khu quản trị', async () => {
+    it('a moderator reaches only the moderation page', async () => {
+        const visit = (path: string, roles: string[]) =>
+            run(ctx(path, { jar: { merix_at: jwt(roles) } }));
+        for (const path of ['/admin/moderation', '/admin/moderation/', '/en/admin/moderation']) {
+            for (const role of ['moderator', 'admin']) {
+                const { res, reached } = await visit(path, [role]);
+                expect(reached, `${role} ${path}`).toBe(true);
+                expect(res.headers.get('cache-control')).toContain('no-store');
+            }
+            const { res, reached } = await visit(path, ['user']);
+            expect(reached, path).toBe(false);
+            expect(location(res)).toMatch(/\/account\?notice=adminRequired$/);
+        }
+        for (const path of [
+            '/admin',
+            '/admin/',
+            '/admin/users',
+            '/admin/protected',
+            '/en/admin/users',
+            '/admin/moderation/x',
+            '/admin/moderation%2f..%2fusers',
+            '/admin/moderation-x',
+            '/admin/Moderation',
+        ]) {
+            const { res, reached } = await visit(path, ['moderator']);
+            expect(reached, path).toBe(false);
+            expect(location(res)).toMatch(/\/account\?notice=adminRequired$/);
+        }
+    });
+
+    it('a moderator still needs the CSRF token to decide', async () => {
         const { res, reached } = await run(
-            ctx('/admin/users', { jar: { merix_at: jwt(['moderator']) } }),
+            ctx('/admin/moderation', {
+                method: 'POST',
+                body: 'action=HIDE',
+                jar: { merix_at: jwt(['moderator']) },
+            }),
         );
+        expect(res.status).toBe(403);
         expect(reached).toBe(false);
-        expect(location(res)).toBe('/account?notice=adminRequired');
+    });
+
+    it('a signed-out visitor of notifications goes to sign-in and back', async () => {
+        for (const [path, sign] of [
+            ['/notifications', '/account/sign-in?next=%2Fnotifications'],
+            ['/en/notifications', '/en/account/sign-in?next=%2Fen%2Fnotifications'],
+        ] as const) {
+            const { res, reached } = await run(ctx(path, { jar: {} }));
+            expect(reached).toBe(false);
+            expect(res.status).toBe(303);
+            expect(location(res)).toBe(sign);
+        }
+        const signedIn = await run(ctx('/notifications', { jar: { merix_at: jwt(['user']) } }));
+        expect(signedIn.reached).toBe(true);
+        expect(signedIn.res.headers.get('cache-control')).toBe('private, no-store');
+    });
+
+    it('/notifications waits for a slow refresh instead of asking to sign in', async () => {
+        vi.useFakeTimers();
+        try {
+            const release = holdRefresh();
+            const pending = run(ctx('/notifications', { jar: { merix_rt: rt1 } }));
+            await vi.advanceTimersByTimeAsync(5000);
+            release();
+            expect((await pending).reached).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('/admin as a user redirects to /account?notice=adminRequired', async () => {
