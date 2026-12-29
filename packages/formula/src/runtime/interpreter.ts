@@ -97,7 +97,17 @@ export type ParameterValue = number | boolean | string;
 export interface ImportedProgram {
     readonly lowered: LoweredProgram;
     readonly inputs: readonly InputDeclaration[];
+    /**
+     * Các chương trình nó gọi, theo bí danh nó tự đặt.
+     *
+     * Bí danh chỉ có nghĩa trong công thức đã viết ra nó: `x` của người gọi và
+     * `x` ở đây có thể là hai chương trình khác nhau. Thiếu thì mọi import bên
+     * trong đọc ra khoảng trống, không mượn bảng của người gọi.
+     */
+    readonly imports?: ReadonlyMap<string, ImportedProgram>;
 }
+
+const NO_IMPORTS: ReadonlyMap<string, ImportedProgram> = new Map();
 
 /**
  * How deep a chain of imports may go.
@@ -762,6 +772,7 @@ class Interpreter {
                 // The callee's own parameters are empty: the caller's belong to the
                 // caller, and the callee falls back to what it declared.
                 params: {},
+                imports: program.imports ?? NO_IMPORTS,
                 bound,
                 depth: this.#depth + 1,
             },
@@ -775,7 +786,8 @@ class Interpreter {
                 : output.plots.find((candidate) => candidate.plotId === member);
         if (plot === undefined) return NA;
 
-        const series = createSeries(this.#length);
+        // Qua ngân sách như mọi dãy khác: người gọi giữ dãy này tới hết lần chạy.
+        const series = this.#context.allocate();
         for (let i = 0; i < this.#length; i += 1) {
             series[i] = plot.values[i] ?? NA;
         }

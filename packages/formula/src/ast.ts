@@ -12,6 +12,16 @@ export interface Span {
     readonly end: number;
 }
 
+/**
+ * Chỉ vị trí của một nút, bỏ phần còn lại.
+ *
+ * Một nút cũng vừa kiểu `Span`, nhưng giữ nó làm vị trí là giữ cả cây con: đóng
+ * băng một chương trình khi đó chép cây ấy vào từng lệnh.
+ */
+export function spanOf({ start, end }: Span): Span {
+    return { start, end };
+}
+
 export const BINARY_OPERATORS = [
     'or',
     'and',

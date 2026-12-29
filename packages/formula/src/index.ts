@@ -24,13 +24,15 @@ import type { ImportDeclaration, IndicatorDeclaration, InputDeclaration } from '
 export { DIAGNOSTIC_CODES, compareDiagnostics } from './diagnostics.js';
 export { DEFAULT_LIMITS } from './runtime/budget.js';
 export { typeName } from './types.js';
-export { tokenize, TokenKind } from './lexer.js';
+export { KEYWORDS, tokenize, TokenKind } from './lexer.js';
+export { MAX_REGISTERS } from './lower.js';
+export { COMPILER_VERSION, decodeProgram, encodeProgram } from './wire.js';
 export type { Token } from './lexer.js';
 export type { Diagnostic, DiagnosticCode, Severity } from './diagnostics.js';
 export type { BudgetLimits, BudgetStats } from './runtime/budget.js';
 export type { ImportDeclaration, IndicatorDeclaration, InputDeclaration, Type } from './types.js';
 export { MAX_INPUT_TITLE, controlBounds, type ControlBounds } from './types.js';
-export type { BarField, EmitForm } from './ir.js';
+export type { BarField, EmitForm, LoweredProgram } from './ir.js';
 export type { ImportedProgram, ParameterValue } from './runtime/interpreter.js';
 export type { DebugSession, DebugStepInfo } from './runtime/interpreter.js';
 export type { Span } from './ast.js';
@@ -214,7 +216,6 @@ export function compile(source: string): CompileResult {
             source,
             spanned.start,
             spanned.end,
-            'functions',
         );
         const all = [...diagnostics, tooDeep].sort(compareDiagnostics);
         return {

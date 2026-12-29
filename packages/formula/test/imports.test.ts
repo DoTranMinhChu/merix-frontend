@@ -167,6 +167,37 @@ plot(b(close))`,
     });
 });
 
+describe('an import that imports', () => {
+    const SMA3 = published('indicator("SMA")\nplot(sma(close, 3))');
+    const EMA3 = published('indicator("EMA")\nplot(ema(close * close, 3))');
+    /** `a` gọi `x` của chính nó. */
+    const A = published('indicator("A")\nimport sma3@1.0.0 as x\nplot(x())');
+    const SOURCE = `indicator("Mine")
+import a@1.0.0 as a
+import ema3@1.0.0 as x
+plot(a(), title = "A")
+plot(x(), title = "X")`;
+
+    it('nested imports use their own aliases', () => {
+        const a = { ...A, imports: new Map([['x', SMA3]]) };
+        const outcome = callWith(SOURCE, { a, x: EMA3 });
+
+        expect(outcome.plots[0]!.values).toEqual(
+            callWith('indicator("Mine")\nplot(sma(close, 3))', {}).plots[0]!.values,
+        );
+        expect(outcome.plots[1]!.values).toEqual(
+            callWith('indicator("Mine")\nplot(ema(close * close, 3))', {}).plots[0]!.values,
+        );
+    });
+
+    it('an import without its nested program reads as missing', () => {
+        const outcome = callWith(SOURCE, { a: A, x: EMA3 });
+
+        expect(outcome.plots[0]!.values.every((value) => value === null)).toBe(true);
+        expect(outcome.plots[1]!.values.some((value) => value !== null)).toBe(true);
+    });
+});
+
 describe('the budget across a call', () => {
     it("charges the callee's work to the caller's meter", () => {
         const alone = callWith('indicator("Mine")\nplot(close)', {});
@@ -192,12 +223,34 @@ describe('the budget across a call', () => {
         expect(outcome.plots).toEqual([]);
     });
 
+    it("charges each call's series to the caller's allocations", () => {
+        // Mỗi lần gọi giữ lại một dãy dài bằng số nến: không tính thì hàng nghìn
+        // lời gọi giữ hàng trăm MB mà trần bộ nhớ không hay biết.
+        const outcome = run(
+            caller(
+                `indicator("Mine")\nimport t@1.0.0 as t\nplot(${Array(5).fill('t()').join(' + ')})`,
+            ),
+            {
+                bars: BARS,
+                imports: new Map([['t', published('indicator("C")\nplot(close)')]]),
+                budget: { allocations: 4 },
+            },
+        );
+
+        expect(outcome.diagnostics.map((item) => item.code)).toEqual(['FL4002']);
+    });
+
     it('stops a chain of imports rather than recursing until the worker dies', () => {
         // A program that calls itself through its own alias — only a resolver bug
         // or corrupt data can produce this, and both exist.
-        const recursive = published(
-            'indicator("Loop")\nimport self@1.0.0 as self\nplot(self(close), title = "Loop")',
-        );
+        const own = new Map<string, ImportedProgram>();
+        const recursive: ImportedProgram = {
+            ...published(
+                'indicator("Loop")\nimport self@1.0.0 as self\nplot(self(close), title = "Loop")',
+            ),
+            imports: own,
+        };
+        own.set('self', recursive);
 
         const outcome = run(
             caller('indicator("Mine")\nimport self@1.0.0 as self\nplot(self(close))'),

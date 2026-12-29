@@ -10,6 +10,7 @@ import {
     compareDiagnostics,
     diagnostic,
     DIAGNOSTIC_CODES,
+    MAX_DIAGNOSTICS,
     type Diagnostic,
     type DiagnosticCode,
 } from './diagnostics.js';
@@ -47,6 +48,15 @@ const PRECEDENCE: Record<string, number> = {
  * and the limit is far above anything a person writes by hand.
  */
 const MAX_DEPTH = 128;
+
+/**
+ * Cây biểu thức được cao tới đâu.
+ *
+ * `a + a + a …` không lồng gì trong mã nguồn nên `MAX_DEPTH` không thấy, nhưng
+ * cây của nó lệch hẳn về bên trái: mỗi số hạng thêm một tầng, và mọi bước sau
+ * đều đệ quy theo cây. 64 kB dấu cộng đủ làm tràn ngăn xếp của bước kiểm kiểu.
+ */
+const MAX_HEIGHT = 256;
 
 /** A statement ends here, and recovery stops here. */
 function isStatementEnd(token: Token): boolean {
@@ -96,8 +106,11 @@ class Parser {
     readonly #source: string;
     readonly #tokens: readonly Token[];
     readonly #diagnostics: Diagnostic[];
+    readonly #diagnosticLimit: number;
     #index = 0;
     #depth = 0;
+    /** Chiều cao của các nút đã ghép; nút lá không có mặt ở đây. */
+    readonly #heights = new Map<Expression, number>();
     /**
      * Set when a statement has gone wrong beyond useful reporting.
      *
@@ -112,6 +125,7 @@ class Parser {
         const lexed = tokenize(source);
         this.#tokens = lexed.tokens;
         this.#diagnostics = [...lexed.diagnostics];
+        this.#diagnosticLimit = this.#diagnostics.length + MAX_DIAGNOSTICS;
     }
 
     parse(): Program {
@@ -167,7 +181,7 @@ class Parser {
     }
 
     #report(code: DiagnosticCode, token: Token, name: string): void {
-        if (this.#panic) return;
+        if (this.#panic || this.#diagnostics.length >= this.#diagnosticLimit) return;
         this.#diagnostics.push(diagnostic(code, this.#source, token.start, token.end, name));
     }
 
@@ -410,8 +424,10 @@ class Parser {
 
     #block(): Statement[] {
         const statements: Statement[] = [];
+        if (this.#tooDeep()) return statements;
         if (!this.#expect(TokenKind.Punctuation, '{', '"{"')) return statements;
 
+        this.#depth += 1;
         this.#skipNewlines();
         while (!this.#at(TokenKind.Punctuation, '}') && !this.#at(TokenKind.EndOfFile)) {
             const before = this.#index;
@@ -425,6 +441,7 @@ class Parser {
             this.#skipNewlines();
         }
 
+        this.#depth -= 1;
         this.#panic = false;
         this.#expect(TokenKind.Punctuation, '}', '"}"');
         return statements;
@@ -455,14 +472,17 @@ class Parser {
             // Left-associative: the right operand binds only tighter operators, so a
             // chain loops here instead of recursing once per term.
             const right = this.#binary(precedence + 1);
-            left = {
-                kind: 'binary',
-                operator: operator as BinaryOperator,
-                left,
-                right,
-                start: left.start,
-                end: right.end,
-            };
+            left = this.#node(
+                {
+                    kind: 'binary',
+                    operator: operator as BinaryOperator,
+                    left,
+                    right,
+                    start: left.start,
+                    end: right.end,
+                },
+                [left, right],
+            );
         }
 
         return left;
@@ -475,14 +495,17 @@ class Parser {
 
         if (isMinus || isNot) {
             this.#advance();
-            const operand = this.#unary();
-            return {
-                kind: 'unary',
-                operator: String(token.value) as UnaryOperator,
-                operand,
-                start: token.start,
-                end: operand.end,
-            };
+            const operand = this.#nested(() => this.#unary());
+            return this.#node(
+                {
+                    kind: 'unary',
+                    operator: String(token.value) as UnaryOperator,
+                    operand,
+                    start: token.start,
+                    end: operand.end,
+                },
+                [operand],
+            );
         }
 
         return this.#postfix();
@@ -499,25 +522,31 @@ class Parser {
                     return { kind: 'error', start: node.start, end: this.#peek().end };
                 }
                 const property = this.#advance();
-                node = {
-                    kind: 'member',
-                    object: node,
-                    property: String(property.value),
-                    start: node.start,
-                    end: property.end,
-                };
+                node = this.#node(
+                    {
+                        kind: 'member',
+                        object: node,
+                        property: String(property.value),
+                        start: node.start,
+                        end: property.end,
+                    },
+                    [node],
+                );
                 continue;
             }
 
             if (this.#at(TokenKind.Punctuation, '(')) {
                 const args = this.#argumentList();
-                node = {
-                    kind: 'call',
-                    callee: node,
-                    args,
-                    start: node.start,
-                    end: this.#peek(-1).end,
-                };
+                node = this.#node(
+                    {
+                        kind: 'call',
+                        callee: node,
+                        args,
+                        start: node.start,
+                        end: this.#peek(-1).end,
+                    },
+                    [node, ...args.map((argument) => argument.value)],
+                );
                 continue;
             }
 
@@ -525,13 +554,16 @@ class Parser {
                 this.#advance();
                 const offset = this.#nested(() => this.#expression());
                 this.#expect(TokenKind.Punctuation, ']', '"]"');
-                node = {
-                    kind: 'index',
-                    target: node,
-                    offset,
-                    start: node.start,
-                    end: this.#peek(-1).end,
-                };
+                node = this.#node(
+                    {
+                        kind: 'index',
+                        target: node,
+                        offset,
+                        start: node.start,
+                        end: this.#peek(-1).end,
+                    },
+                    [node, offset],
+                );
                 continue;
             }
 
@@ -597,12 +629,36 @@ class Parser {
         return { kind: 'error', start: token.start, end: token.end };
     }
 
+    #refuseDepth(): void {
+        this.#report(DIAGNOSTIC_CODES.nestingTooDeep, this.#peek(), '');
+        this.#panic = true;
+    }
+
+    /** Đã ở tầng sâu nhất cho phép; nếu vậy thì báo lỗi luôn. */
+    #tooDeep(): boolean {
+        if (this.#depth < MAX_DEPTH) return false;
+        this.#refuseDepth();
+        return true;
+    }
+
+    /** Đặt một nút lên các con của nó, hay một nút lỗi nếu cây đã cao quá. */
+    #node(node: Expression, children: readonly Expression[]): Expression {
+        let height = 1;
+        for (const child of children) {
+            height = Math.max(height, (this.#heights.get(child) ?? 0) + 1);
+        }
+        if (height > MAX_HEIGHT) {
+            this.#refuseDepth();
+            return { kind: 'error', start: node.start, end: node.end };
+        }
+        this.#heights.set(node, height);
+        return node;
+    }
+
     /** Descend one level of nesting, refusing to go deeper than the stack allows. */
     #nested(parse: () => Expression): Expression {
-        if (this.#depth >= MAX_DEPTH) {
+        if (this.#tooDeep()) {
             const token = this.#peek();
-            this.#report(DIAGNOSTIC_CODES.nestingTooDeep, token, '');
-            this.#panic = true;
             return { kind: 'error', start: token.start, end: token.end };
         }
 

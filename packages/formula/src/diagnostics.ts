@@ -18,9 +18,19 @@ export interface Diagnostic {
     readonly code: string;
     readonly severity: Severity;
     readonly message: string;
+    /** Định danh đã ghép vào `message`, để nơi hiển thị viết lại câu bằng ngôn ngữ khác. */
+    readonly name?: string;
     readonly start: Position;
     readonly end: Position;
 }
+
+/**
+ * Số lỗi tối đa mỗi bước (tách từ, phân tích, kiểm kiểu) ghi lại.
+ *
+ * Tìm dòng và cột của một lỗi phải đọc mã nguồn từ đầu, nên 64 kB toàn ký tự lạ
+ * tốn hơn mười giây nếu báo từng cái. Không ai đọc tới lỗi thứ hai trăm.
+ */
+export const MAX_DIAGNOSTICS = 200;
 
 /**
  * Stable diagnostic codes.
@@ -146,6 +156,7 @@ export function diagnostic(
         code,
         severity: SEVERITY[code] ?? 'error',
         message,
+        ...(name === '' ? {} : { name }),
         start: positionAt(source, start),
         end: positionAt(source, end),
     };

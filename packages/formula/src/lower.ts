@@ -1,4 +1,11 @@
-import type { Argument, Expression, Program, Span, Statement } from './ast.js';
+import {
+    spanOf,
+    type Argument,
+    type Expression,
+    type Program,
+    type Span,
+    type Statement,
+} from './ast.js';
 import type { CheckResult } from './checker.js';
 import { FUNCTIONS, inputDefaultExpression, type FunctionSignature } from './builtins/registry.js';
 import {
@@ -84,6 +91,51 @@ const SCALAR_BINARY: Record<string, (a: number, b: number) => number> = {
  */
 const MAX_INLINE_DEPTH = 8;
 
+/**
+ * Số thanh ghi tối đa sau khi khai triển hàm.
+ *
+ * Độ sâu 8 không chặn được bề rộng: tám hàm, mỗi hàm gọi hàm trước tám lần, là
+ * hơn mười triệu lệnh từ chưa tới 1 kB mã nguồn.
+ */
+export const MAX_REGISTERS = 10_000;
+
+/**
+ * Tổng công khai triển: mỗi nút đi qua tính 1, mỗi ký tự chép vào lệnh tính 1.
+ *
+ * Trần thanh ghi không đủ một mình. Hàm chỉ gồm hằng số gộp hết, không tốn thanh
+ * ghi nào mà vẫn nhân cấp số; một tên dài 30 kB chép vào vài nghìn lệnh thì ra
+ * hàng trăm MB. Mã nguồn 64 kB không gọi hàm nào chỉ tốn chừng một nửa số này.
+ */
+const MAX_WORK = 200_000;
+
+/**
+ * Số tầng biểu thức và khối lồng nhau, tính xuyên qua các hàm đã khai triển.
+ *
+ * Bộ phân tích giới hạn từng cây, nhưng tám hàm lồng nhau xếp chồng tám cây lên
+ * cùng một ngăn xếp. Phải lớn hơn tổng hai trần của parser để công thức không
+ * gọi hàm không bao giờ chạm tới.
+ */
+const MAX_NEST = 400;
+
+/** Số ký tự một lệnh mang theo, thứ duy nhất trong lệnh dài tuỳ ý. */
+function textLength(instruction: Instruction): number {
+    switch (instruction.op) {
+        case OPCODES.Text:
+            return instruction.value.length;
+        case OPCODES.Field:
+            return instruction.field.length;
+        case OPCODES.Input:
+            return instruction.name.length;
+        case OPCODES.Call:
+            return (instruction.argNames ?? []).reduce(
+                (total, name) => total + (name?.length ?? 0),
+                instruction.name.length,
+            );
+        default:
+            return 0;
+    }
+}
+
 const BAR_FIELD_SET = new Set<string>(BAR_FIELDS);
 const EMIT_FORM_SET = new Set<string>(EMIT_FORMS);
 
@@ -102,8 +154,15 @@ function frame(): Frame {
 class Lowerer {
     readonly #frames: Frame[] = [frame()];
     #inlineDepth = 0;
-    /** Set when a nest of helpers went past what is worth compiling. */
+    /**
+     * Set when a nest of helpers went past what is worth compiling.
+     *
+     * Đặt rồi thì mọi biểu thức và câu lệnh sau đó bị bỏ qua: chương trình đằng
+     * nào cũng bị vứt, khai triển tiếp chỉ tốn thời gian và bộ nhớ.
+     */
     #tooDeep = false;
+    #work = 0;
+    #nest = 0;
     /** The list being appended to — a branch body while one is being lowered. */
     #target: Instruction[] = [];
     #next: Register = 0;
@@ -127,12 +186,28 @@ class Lowerer {
     // --------------------------------------------------------------- frames
 
     #allocate(): Register {
+        if (this.#next >= MAX_REGISTERS) {
+            this.#tooDeep = true;
+            return 0;
+        }
         const register = this.#next;
         this.#next += 1;
         return register;
     }
 
+    #charge(cost: number): void {
+        this.#work += cost;
+        if (this.#work > MAX_WORK) this.#tooDeep = true;
+    }
+
+    /** Ghi tên cho trình gỡ lỗi. */
+    #nameRegister(register: Register, name: string): void {
+        this.#charge(name.length);
+        this.#debugNames.push({ register, name });
+    }
+
     #emit(instruction: Instruction): void {
+        this.#charge(textLength(instruction));
         this.#target.push(
             this.#currentSpan === undefined
                 ? instruction
@@ -214,10 +289,13 @@ class Lowerer {
     // ----------------------------------------------------------- statements
 
     #statement(statement: Statement): void {
+        this.#charge(1);
+        if (this.#tooDeep) return;
+
         // Every instruction this statement goes on to emit — directly, or later
         // when a deferred constant first materialises — is tagged with where it
         // came from, so a debugger can pause here and an editor can point at it.
-        this.#currentSpan = statement;
+        this.#currentSpan = spanOf(statement);
 
         switch (statement.kind) {
             case 'declaration':
@@ -239,7 +317,7 @@ class Lowerer {
                 const dest = this.#allocate();
                 this.#emit({ op: OPCODES.Input, dest, name: statement.name, fallback });
                 this.#frames.at(-1)!.names.set(statement.name, { kind: 'reg', register: dest });
-                this.#debugNames.push({ register: dest, name: statement.name });
+                this.#nameRegister(dest, statement.name);
                 return;
             }
 
@@ -248,8 +326,7 @@ class Lowerer {
                 this.#frames.at(-1)!.names.set(statement.name, value);
                 // Only a value that already required a register is named here — one
                 // that never gets materialised has no step where it would show up.
-                if (value.kind === 'reg')
-                    this.#debugNames.push({ register: value.register, name: statement.name });
+                if (value.kind === 'reg') this.#nameRegister(value.register, statement.name);
                 return;
             }
 
@@ -315,11 +392,17 @@ class Lowerer {
     }
 
     #scoped(run: () => void): void {
+        if (this.#nest >= MAX_NEST) {
+            this.#tooDeep = true;
+            return;
+        }
+        this.#nest += 1;
         this.#frames.push(frame());
         try {
             run();
         } finally {
             this.#frames.pop();
+            this.#nest -= 1;
         }
     }
 
@@ -340,6 +423,17 @@ class Lowerer {
     // ---------------------------------------------------------- expressions
 
     #expression(node: Expression): Value {
+        this.#charge(1);
+        if (this.#nest >= MAX_NEST) this.#tooDeep = true;
+        if (this.#tooDeep) return { kind: 'const', value: NA };
+
+        this.#nest += 1;
+        const value = this.#evaluate(node);
+        this.#nest -= 1;
+        return value;
+    }
+
+    #evaluate(node: Expression): Value {
         switch (node.kind) {
             case 'number':
                 return { kind: 'const', value: node.value };
@@ -520,9 +614,10 @@ class Lowerer {
      * parameters. Nothing of the body escapes: a helper that published its
      * working would make two calls to it interfere.
      *
-     * Depth is capped. Each call substitutes a body, so nested helpers multiply,
-     * and a formula that compiled for a minute would be a denial of service
-     * written in four lines.
+     * Depth is capped, and so are the registers and the work it all adds up to.
+     * Each call substitutes a body, so nested helpers multiply, and a formula
+     * that compiled for a minute would be a denial of service written in four
+     * lines.
      */
     #inline(
         declared: Extract<Value, { kind: 'function' }>,

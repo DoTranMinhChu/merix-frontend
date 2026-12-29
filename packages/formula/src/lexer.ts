@@ -1,4 +1,4 @@
-import { DIAGNOSTIC_CODES, diagnostic, type Diagnostic } from './diagnostics.js';
+import { DIAGNOSTIC_CODES, MAX_DIAGNOSTICS, diagnostic, type Diagnostic } from './diagnostics.js';
 
 /**
  * Token kinds.
@@ -41,7 +41,7 @@ export interface LexResult {
  * calls into the built-in registry, so a future library can add its own
  * plotting helpers without the lexer needing to know about them.
  */
-const KEYWORDS = new Set([
+export const KEYWORDS: ReadonlySet<string> = new Set([
     'indicator',
     'strategy',
     'input',
@@ -93,6 +93,7 @@ export function tokenize(source: string): LexResult {
         start: number,
         name = '',
     ): void => {
+        if (diagnostics.length >= MAX_DIAGNOSTICS) return;
         diagnostics.push(diagnostic(code, source, start, index, name));
     };
 

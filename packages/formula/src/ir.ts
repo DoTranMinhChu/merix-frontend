@@ -194,6 +194,7 @@ export type Instruction =
 export interface LoweredProgram {
     /**
      * True when a nest of declared functions went past what is worth compiling.
+     * Các lệnh khi đó là một chương trình dở dang, không được chạy.
      *
      * Reported rather than thrown: the rest of the formula is still worth
      * checking, and the author needs to be told which of their helpers to

@@ -72,6 +72,13 @@ describe('diagnostic', () => {
         expect(result.message).toContain('nope');
     });
 
+    it('carries the name on its own, for a message in another language', () => {
+        const named = diagnostic(DIAGNOSTIC_CODES.unknownIdentifier, source, 15, 19, 'nope');
+        expect(named.name).toBe('nope');
+        const bare = diagnostic(DIAGNOSTIC_CODES.timeBudget, source, 0, 0);
+        expect(bare).not.toHaveProperty('name');
+    });
+
     it('never quotes a span of the source itself', () => {
         const secret = 'secretAlpha = 42\nplot(secretAlpha)';
         const result = diagnostic(DIAGNOSTIC_CODES.unexpectedCharacter, secret, 0, 11, '@');

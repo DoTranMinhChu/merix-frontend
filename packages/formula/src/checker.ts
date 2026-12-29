@@ -1,16 +1,18 @@
-import type {
-    Argument,
-    DeclarationStatement,
-    Expression,
-    IndexExpression,
-    Program,
-    Span,
-    Statement,
+import {
+    spanOf,
+    type Argument,
+    type DeclarationStatement,
+    type Expression,
+    type IndexExpression,
+    type Program,
+    type Span,
+    type Statement,
 } from './ast.js';
 import {
     compareDiagnostics,
     diagnostic,
     DIAGNOSTIC_CODES,
+    MAX_DIAGNOSTICS,
     type Diagnostic,
     type DiagnosticCode,
 } from './diagnostics.js';
@@ -234,6 +236,7 @@ class Checker {
     // ------------------------------------------------------------- reporting
 
     #report(code: DiagnosticCode, span: Span, name = ''): void {
+        if (this.#diagnostics.length >= MAX_DIAGNOSTICS) return;
         this.#diagnostics.push(diagnostic(code, this.#source, span.start, span.end, name));
     }
 
@@ -441,7 +444,7 @@ class Checker {
             ...(constructor?.inputConstructor === true && value.kind === 'call'
                 ? controlMetadata(value.args)
                 : {}),
-            span: statement,
+            span: spanOf(statement),
         });
     }
 
