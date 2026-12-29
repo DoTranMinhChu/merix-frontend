@@ -96,17 +96,17 @@ describe('/api/library', () => {
         );
     });
 
-    it('forwards one of the four signals and refuses anything else', async () => {
-        for (const signal of ['FILTER', 'COLUMN', 'BUY', 'SELL'])
+    it('forwards one of the three signals of the contract and refuses anything else', async () => {
+        const signals = ['FILTER', 'COLUMN', 'BUY'];
+        for (const signal of signals)
             expect((await call(`indicators?signal=${signal}`)).status).toBe(200);
-        expect(sent()[3]).toBe('GET /api/v1/indicators?signal=SELL');
-        expect(calls).toHaveLength(4);
-        for (const signal of ['', 'buy', 'BUY,SELL', 'BUY%26sort%3Dnew', 'constructor']) {
+        expect(sent()).toEqual(signals.map((s) => `GET /api/v1/indicators?signal=${s}`));
+        for (const signal of ['', 'SELL', 'buy', 'BUY,COLUMN', 'BUY%26sort%3Dnew', 'constructor']) {
             const res = await call(`indicators?signal=${signal}`);
             expect(res.status).toBe(400);
             expect(await res.json()).toEqual({ code: 'BAD_REQUEST' });
         }
-        expect(calls).toHaveLength(4);
+        expect(calls).toHaveLength(3);
     });
 
     it('forwards each account route with the session token', async () => {

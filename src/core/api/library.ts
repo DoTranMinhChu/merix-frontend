@@ -1,7 +1,7 @@
 /**
  * Đọc thư viện khi SSR. Không cache: gỡ khỏi thư viện hay kiểm duyệt gỡ phải thấy ngay.
  */
-import { apiGet, SSR_BUDGET_MS } from './client';
+import { apiGet, SSR_BUDGET_MS, type FetchState } from './client';
 import type {
     ColumnOutput,
     FillOutput,
@@ -33,13 +33,22 @@ export function listIndicators(params: URLSearchParams, clientIp: string) {
 }
 
 /** `slug` và `version` đã được trang kiểm mẫu. */
-export async function getIndicator(slug: string, version: string | null, clientIp: string) {
+export async function getIndicator(
+    slug: string,
+    version: string | null,
+    clientIp: string,
+): Promise<FetchState<IndicatorDetail>> {
     const query = version ? `?version=${version}` : '';
-    const res = await get<IndicatorDetail>(`indicators/${slug}${query}`, clientIp);
+    const res = await get<Partial<IndicatorDetail> | null>(`indicators/${slug}${query}`, clientIp);
+    if (res.kind === 'error') return res;
+    const { selected, versions } = res.data ?? {};
+    const all = [selected, ...(Array.isArray(versions) ? versions : [null])];
+    // 200 mà không phải một chỉ báo: trang báo lỗi máy chủ, không vỡ khi dựng.
+    if (!all.every((v) => typeof v === 'object' && v !== null))
+        return { kind: 'error', status: 503, code: 'BAD_GATEWAY', message: 'malformed indicator' };
     // Backend chưa gửi `signals` thì coi như không có.
-    if (res.kind === 'ok')
-        for (const v of [res.data.selected, ...res.data.versions]) v.signals ??= [];
-    return res;
+    for (const v of all) v.signals ??= [];
+    return { kind: 'ok', data: res.data as IndicatorDetail };
 }
 
 /** Xoá mã nguồn ở mọi tầng, trừ của đối tượng tự ghi là `OPEN`: thiếu mức cũng là ẩn. */

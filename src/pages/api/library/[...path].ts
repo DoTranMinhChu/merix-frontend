@@ -19,7 +19,8 @@ const MAX_BODY_BYTES = 200_000;
 /** Đăng, chạy và đọc mã ẩn: phải dài hơn hạn 5 giây của `main-service`. */
 const SLOW_TIMEOUT_MS = 6000;
 const ID = '[1-9]\\d{0,14}';
-const SIGNALS: readonly string[] = ['FILTER', 'COLUMN', 'BUY', 'SELL'] satisfies Signal[];
+/** Ba giá trị của hợp đồng; `SELL` không nằm trong đó. */
+const SIGNALS: readonly string[] = ['FILTER', 'COLUMN', 'BUY'] satisfies Signal[];
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT';
 

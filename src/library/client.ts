@@ -96,8 +96,12 @@ async function send<T>(
 
 async function bundle(query: string) {
     const res = await call<IndicatorBundle>(`bundle?${query}`);
+    if (!res.ok) return res;
+    const { versions } = res.data;
+    if (!Array.isArray(versions) || !versions.every((v) => typeof v === 'object' && v !== null))
+        return NETWORK;
     // Backend chưa gửi `signals` thì coi như không có.
-    if (res.ok) for (const v of res.data.versions ?? []) v.signals ??= [];
+    for (const v of versions) v.signals ??= [];
     return res;
 }
 
@@ -112,7 +116,7 @@ export function bundleByRefs(refs: readonly string[]) {
 export function searchLibrary(q: {
     q?: string;
     category?: string;
-    signal?: Signal;
+    signal?: Exclude<Signal, 'SELL'>;
     sort?: 'popular' | 'new';
     after?: string;
 }) {

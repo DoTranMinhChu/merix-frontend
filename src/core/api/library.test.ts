@@ -5,6 +5,25 @@ import { getIndicator } from './library';
 
 afterEach(() => vi.unstubAllGlobals());
 
+it.each([
+    '<html>',
+    'null',
+    '"x"',
+    '[]',
+    '{}',
+    '{"selected":{}}',
+    '{"selected":null,"versions":[]}',
+    '{"selected":{},"versions":{}}',
+    '{"selected":{},"versions":[null]}',
+])('a 200 that is not an indicator is an error: %s', async (body) => {
+    vi.stubGlobal('fetch', async () => new Response(body));
+    expect(await getIndicator('rsi', null, '203.0.113.7')).toMatchObject({
+        kind: 'error',
+        status: 503,
+        code: 'BAD_GATEWAY',
+    });
+});
+
 it('a version without signals reads as having none', async () => {
     const versions = [{ versionId: 2, signals: ['FILTER'] }, { versionId: 1 }];
     vi.stubGlobal('fetch', async () => Response.json({ selected: { versionId: 1 }, versions }));

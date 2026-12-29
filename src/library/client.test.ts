@@ -136,6 +136,15 @@ describe('library client', () => {
             });
     });
 
+    it.each([undefined, null, {}, 'x', [null], ['x']])(
+        'a bundle with malformed versions is a failed result: %j',
+        async (versions) => {
+            stub(() => Response.json({ roots: [], versions, problems: [] }));
+            for (const res of [await bundleById(1), await bundleByRefs(['a'])])
+                expect(res).toEqual({ ok: false, status: 0, code: 'NETWORK' });
+        },
+    );
+
     it('sends writes as JSON', async () => {
         const fetch = stub(() => Response.json({}));
         await publishVersion(3, {

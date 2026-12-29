@@ -413,6 +413,13 @@ describe('/indicator/[slug]', () => {
         expect(status).toBe(503);
         expect(shown).toContain('500');
     });
+
+    it('an unreadable answer is a 503 with a message', async () => {
+        vi.stubGlobal('fetch', async () => new Response('<html>'));
+        const { status, shown } = await page(Indicator, '/indicator/rsi_plus');
+        expect(status).toBe(503);
+        expect(shown).toContain('Máy chủ trả về lỗi 503.');
+    });
 });
 
 describe('lineage', () => {
