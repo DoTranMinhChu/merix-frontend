@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { dirtyCount, emptyMeta, hasDirty, readMeta, type SyncMeta } from './meta';
+
+const meta: SyncMeta = {
+    version: 1,
+    userId: 7,
+    docs: {
+        'workspace/default': { v: 2 },
+        'drawings/FPT': { v: 0, dirty: true },
+        'shortcuts/default': { v: 1, refetch: true, error: 'tooLarge' },
+    },
+    lists: {
+        default: { v: 1, digest: 'd' },
+        constructor: { v: 1, digest: 'x', dirty: true as const, deleted: true as const },
+    },
+    lastSyncAt: '2026-12-29T00:00:00Z',
+};
+
+describe('meta', () => {
+    it('round trip', () => {
+        expect(readMeta(JSON.stringify(meta))).toEqual(meta);
+        expect(readMeta(JSON.stringify(emptyMeta(3)))).toEqual(emptyMeta(3));
+    });
+
+    it('hostile meta reads as null', () => {
+        const bad = (extra: object) => JSON.stringify({ ...meta, ...extra });
+        for (const raw of [
+            null,
+            '{',
+            '[]',
+            'null',
+            bad({ version: 2 }),
+            bad({ userId: '7' }),
+            bad({ docs: [] }),
+            bad({ lists: null }),
+            bad({ lastSyncAt: 5 }),
+            bad({ docs: { 'workspace/default': { v: -1 } } }),
+            bad({ docs: { 'workspace/default': { v: 1, dirty: 'yes' } } }),
+            bad({ lists: { a: { v: 1 } } }),
+            bad({}).replace('"workspace/default"', '"__proto__"'),
+            bad({}).replace('"default":', '"__proto__":'),
+        ])
+            expect(readMeta(raw), String(raw)).toBeNull();
+    });
+
+    it('dirty count', () => {
+        expect(dirtyCount(meta)).toBe(2);
+        expect(hasDirty(meta)).toBe(true);
+        expect(hasDirty(emptyMeta(1))).toBe(false);
+    });
+});

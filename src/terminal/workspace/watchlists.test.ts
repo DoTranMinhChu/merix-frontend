@@ -227,6 +227,22 @@ describe('operations', () => {
     });
 });
 
+describe('list ids', () => {
+    it('new lists get unique w- ids', () => {
+        const base = readWatchlists(null, null).state;
+        const ids = [addList(base, 'A'), addList(base, 'A')].map((s) => s.lists[1]!.id);
+        for (const id of ids) expect(id).toMatch(/^w-[0-9a-f-]{36}$/);
+        expect(ids[0]).not.toBe(ids[1]);
+    });
+
+    it('repairs empty and duplicate ids the same way on every read', () => {
+        const raw = stored([def(), { id: '', name: 'A' }, { id: 'x' }, { id: 'x' }]);
+        const read = () => readWatchlists(raw, null).state.lists.map((l) => l.id);
+        expect(new Set(read()).size).toBe(4);
+        expect(read()).toEqual(read());
+    });
+});
+
 describe('SYMBOL_PATTERN', () => {
     it('starts with a letter or digit, so dots alone are never a symbol', () => {
         for (const ok of ['FPT', 'E1VFVN30', 'BRK.B', 'A', 'X'.repeat(20)])

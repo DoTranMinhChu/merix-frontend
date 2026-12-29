@@ -1,0 +1,316 @@
+/**
+ * Kế hoạch kéo về, thuần: so bản chụp của máy chủ với `meta` và dữ liệu trên máy. Không ghi gì;
+ * bộ điều phối áp kế hoạch.
+ */
+import type { WatchlistSort } from '../terminal/watchlist/sort';
+import {
+    DEFAULT_LIST_ID,
+    LEGACY_WATCHLIST_KEY,
+    readWatchlists,
+    type NamedWatchlist,
+    type WatchlistState,
+} from '../terminal/workspace/watchlists';
+import { emptyMeta, type DocEntry, type SyncMeta } from './meta';
+import {
+    WATCHLISTS_STORAGE_KEY,
+    docRefOf,
+    storageKeyOf,
+    unitId,
+    type DocKind,
+    type DocRef,
+} from './units';
+
+export interface ServerList {
+    id: string;
+    name: string;
+    position: number;
+    sort: WatchlistSort | null;
+    symbols: string[];
+    version: number;
+    updatedAt: string;
+}
+export interface ServerDocMeta {
+    kind: DocKind;
+    key: string;
+    version: number;
+    updatedAt: string;
+}
+export interface SyncSnapshot {
+    watchlists: ServerList[];
+    documents: ServerDocMeta[];
+}
+export interface LocalView {
+    get(key: string): string | null;
+    keys(): string[];
+}
+export interface PullPlan {
+    wipeFirst: boolean; // meta.userId khác người đang đăng nhập
+    fetchDocs: DocRef[]; // tải body rồi ghi vào máy
+    /** Máy dirty, máy chủ đã đổi hay đã xoá (đã xoá thì khoá cũng nằm ở `removeKeys`). */
+    conflictDocs: DocRef[];
+    removeKeys: string[]; // khoá xoá khỏi máy
+    pushDocs: DocRef[]; // đánh dấu dirty để đẩy
+    watchlists: WatchlistState | null; // null = không đổi trên máy
+    pushLists: string[];
+    deleteLists: string[];
+    conflictLists: string[];
+    backup: Record<string, string> | null; // chỉ ở lần đầu; null khi không có gì để sao
+    meta: SyncMeta; // meta sau khi áp kế hoạch (chưa tính body vừa tải)
+}
+
+const own = <T>(map: Record<string, T>, key: string): T | undefined =>
+    Object.hasOwn(map, key) ? map[key] : undefined;
+
+export const listDigest = (list: NamedWatchlist, position: number): string =>
+    JSON.stringify([list.name, position, list.sort, list.symbols]);
+
+export const accountHasLists = (server: readonly ServerList[]): boolean =>
+    server.some((l) => l.id !== DEFAULT_LIST_ID || l.symbols.length > 0);
+
+export function diffLists(state: WatchlistState, meta: SyncMeta): { put: string[]; del: string[] } {
+    const put = state.lists
+        .filter((list, i) => {
+            const entry = own(meta.lists, list.id);
+            return !entry || entry.deleted || entry.digest !== listDigest(list, i);
+        })
+        .map((l) => l.id);
+    const ids = new Set(state.lists.map((l) => l.id));
+    const del = Object.entries(meta.lists)
+        .filter(([id, entry]) => !entry.deleted && !ids.has(id))
+        .map(([id]) => id);
+    return { put, del };
+}
+
+export function composeWatchlists(
+    local: WatchlistState,
+    server: readonly ServerList[],
+): WatchlistState {
+    const rank = (l: ServerList) => (l.id === DEFAULT_LIST_ID ? 0 : 1);
+    const lists = [...server]
+        .sort((a, b) => rank(a) - rank(b) || a.position - b.position || (a.id < b.id ? -1 : 1))
+        .map(({ id, name, symbols, sort }) => ({ id, name, symbols, sort }));
+    // Qua bộ đọc chung để dữ liệu máy chủ được chuẩn hoá như dữ liệu trên máy.
+    const raw = JSON.stringify({ version: 1, lists, active: 0, columns: local.columns });
+    const { state } = readWatchlists(raw, null);
+    const activeId = local.lists[local.active]?.id;
+    return {
+        ...state,
+        active: Math.max(
+            0,
+            state.lists.findIndex((l) => l.id === activeId),
+        ),
+    };
+}
+
+interface DrawingsBody {
+    version: 1;
+    priceBasis?: unknown;
+    drawings: unknown[];
+}
+
+function parseDrawings(raw: string | null): DrawingsBody | null {
+    try {
+        const d = JSON.parse(raw ?? 'null') as DrawingsBody | null;
+        return d?.version === 1 && Array.isArray(d.drawings) ? d : null;
+    } catch {
+        return null;
+    }
+}
+
+const drawingId = (d: unknown): string | null => {
+    const id = (d as { id?: unknown } | null)?.id;
+    return typeof id === 'string' ? id : null;
+};
+
+export function mergeDrawings(remoteRaw: string, localRaw: string | null): string {
+    const remote = parseDrawings(remoteRaw);
+    const local = parseDrawings(localRaw);
+    // Khác `priceBasis`: hình neo ở hai mốc giá, gộp lại sẽ lệch.
+    if (!remote || !local || (remote.priceBasis ?? null) !== (local.priceBasis ?? null))
+        return remoteRaw;
+    const ids = new Set(remote.drawings.map(drawingId));
+    const extra = local.drawings.filter((d) => {
+        const id = drawingId(d);
+        return id !== null && !ids.has(id);
+    });
+    return extra.length
+        ? JSON.stringify({ ...remote, drawings: [...remote.drawings, ...extra] })
+        : remoteRaw;
+}
+
+function planDocs(local: LocalView, plan: PullPlan, snap: SyncSnapshot, first: boolean) {
+    const before = plan.meta.docs;
+    const after: Record<string, DocEntry> = {};
+    const refs = new Map<string, DocRef>();
+    const server = new Map<string, number>();
+    const add = (ref: DocRef) => refs.set(unitId(ref), ref);
+
+    for (const key of local.keys()) {
+        const ref = docRefOf(key);
+        if (ref) add(ref);
+    }
+    for (const { kind, key, version } of snap.documents) {
+        const ref = docRefOf(storageKeyOf({ kind, key }));
+        // Tài liệu không ứng với khoá nào trên máy (kind hay key lạ) thì bỏ qua.
+        if (!ref || ref.kind !== kind || ref.key !== key) continue;
+        add(ref);
+        server.set(unitId(ref), version);
+    }
+    for (const id of Object.keys(before)) {
+        const slash = id.indexOf('/');
+        const ref = docRefOf(
+            storageKeyOf({ kind: id.slice(0, slash) as DocKind, key: id.slice(slash + 1) }),
+        );
+        if (ref && unitId(ref) === id) add(ref);
+    }
+
+    for (const [id, ref] of refs) {
+        const storageKey = storageKeyOf(ref);
+        const value = local.get(storageKey);
+        const entry = own(before, id);
+        const version = server.get(id);
+        const drawings = ref.kind === 'drawings';
+        const pushNew = () => {
+            after[id] = { v: 0, dirty: true };
+            plan.pushDocs.push(ref);
+        };
+
+        if (version === undefined) {
+            if (entry && entry.v > 0) {
+                if (entry.dirty && drawings) {
+                    if (value !== null) pushNew();
+                    continue;
+                }
+                if (entry.dirty) plan.conflictDocs.push(ref);
+                plan.removeKeys.push(storageKey);
+            } else if (value !== null) pushNew();
+        } else if (first) {
+            if (value !== null) (plan.backup ??= {})[storageKey] = value;
+            // `refetch`: nếu lần tải này hỏng, lượt kéo sau vẫn lấy bản máy chủ.
+            after[id] = { v: 0, refetch: true };
+            plan.fetchDocs.push(ref);
+        } else if (!entry) {
+            // Hình có trên máy mà `meta` chưa biết thì gộp, không ghi đè.
+            if (drawings && value !== null) {
+                after[id] = { v: 0, dirty: true };
+                plan.conflictDocs.push(ref);
+            } else plan.fetchDocs.push(ref);
+        } else {
+            after[id] = entry;
+            if (entry.v === version && !entry.refetch) {
+                if (entry.dirty && !entry.error) plan.pushDocs.push(ref);
+            } else (entry.dirty ? plan.conflictDocs : plan.fetchDocs).push(ref);
+        }
+    }
+    plan.meta.docs = after;
+}
+
+function planLists(local: LocalView, plan: PullPlan, snap: SyncSnapshot, first: boolean) {
+    const raw = local.get(WATCHLISTS_STORAGE_KEY);
+    const legacy = local.get(LEGACY_WATCHLIST_KEY);
+    const { state, source } = readWatchlists(raw, legacy);
+    // Chưa lưu gì (hay hỏng) thì máy không có danh mục nào, không phải có một danh mục rỗng.
+    const mine = new Map(
+        source === 'default' ? [] : state.lists.map((l, i) => [l.id, { ...l, position: i }]),
+    );
+    const theirs = new Map(snap.watchlists.map((l) => [l.id, l]));
+    const before = plan.meta.lists;
+    const takeAll = first && accountHasLists(snap.watchlists);
+    if (takeAll) {
+        const [key, value] =
+            raw !== null ? [WATCHLISTS_STORAGE_KEY, raw] : [LEGACY_WATCHLIST_KEY, legacy];
+        if (value !== null) (plan.backup ??= {})[key] = value;
+    }
+
+    const kept: ServerList[] = [];
+    const push = new Set<string>();
+    const taken = new Set<string>();
+    const keep = (l: NamedWatchlist & { position: number }) =>
+        kept.push({ ...l, symbols: [...l.symbols], version: 0, updatedAt: '' });
+    const take = (s: ServerList) => {
+        kept.push(s);
+        taken.add(s.id);
+    };
+    const after: SyncMeta['lists'] = {};
+
+    for (const id of new Set([...theirs.keys(), ...mine.keys(), ...Object.keys(before)])) {
+        const s = theirs.get(id);
+        const l = mine.get(id);
+        const entry = own(before, id);
+        if (takeAll) {
+            if (s) take(s);
+        } else if (first) {
+            // Tài khoản trống: đẩy mọi danh mục của máy, đè lên `default` rỗng nếu đã có.
+            if (l) {
+                keep(l);
+                push.add(id);
+                after[id] = { v: s?.version ?? 0, digest: '', dirty: true };
+            } else if (s) take(s);
+        } else if (s) {
+            if (entry && entry.v === s.version) {
+                after[id] = entry;
+                if (entry.dirty && entry.deleted && !l) plan.deleteLists.push(id);
+                else if (!l) take(s);
+                else {
+                    keep(entry.dirty ? l : { ...l, position: s.position });
+                    if (entry.dirty) push.add(id);
+                }
+            } else {
+                if (entry?.dirty) plan.conflictLists.push(id);
+                take(s);
+            }
+        } else if (entry && entry.v > 0) {
+            if (entry.dirty && !entry.deleted) plan.conflictLists.push(id);
+        } else if (l && !entry?.deleted) {
+            keep(l);
+            push.add(id);
+            after[id] = { v: 0, digest: '', dirty: true };
+        }
+    }
+
+    // shortcut: quá MAX_LISTS thì `composeWatchlists` cắt phần cuối; khi người dùng thật chạm trần
+    // từ hai máy cùng lúc thì cần báo cho họ.
+    const next = composeWatchlists(state, kept);
+    next.lists.forEach((list, i) => {
+        const digest = listDigest(list, i);
+        if (push.has(list.id)) {
+            after[list.id] = { ...after[list.id]!, digest };
+            delete after[list.id]!.deleted;
+            plan.pushLists.push(list.id);
+        } else if (taken.has(list.id)) {
+            after[list.id] = { v: theirs.get(list.id)!.version, digest };
+        }
+    });
+    plan.meta.lists = after;
+    // Khoá cũ thì luôn ghi sang khoá mới, để lượt đẩy đọc được.
+    if (source === 'legacy' || JSON.stringify(next) !== JSON.stringify(state))
+        plan.watchlists = next;
+}
+
+export function planPull(
+    local: LocalView,
+    meta: SyncMeta | null,
+    snap: SyncSnapshot,
+    userId: number,
+): PullPlan {
+    const wipeFirst = meta !== null && meta.userId !== userId;
+    const first = meta === null || wipeFirst;
+    const plan: PullPlan = {
+        wipeFirst,
+        fetchDocs: [],
+        conflictDocs: [],
+        removeKeys: [],
+        pushDocs: [],
+        watchlists: null,
+        pushLists: [],
+        deleteLists: [],
+        conflictLists: [],
+        backup: null,
+        meta: first ? emptyMeta(userId) : { ...meta },
+    };
+    // Dữ liệu của tài khoản khác sẽ bị xoá: coi như máy trống.
+    const view: LocalView = wipeFirst ? { get: () => null, keys: () => [] } : local;
+    planDocs(view, plan, snap, first);
+    planLists(view, plan, snap, first);
+    return plan;
+}

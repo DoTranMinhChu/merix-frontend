@@ -2,6 +2,7 @@
 // broker_intelligence `workspace/storage.ts` (`750b1eb`) nhưng tách thành khoá riêng.
 // Đọc chịu mọi dữ liệu hỏng; chỉ ghi khi người dùng đổi, hoặc khi chuyển khoá cũ mà khoá mới
 // hoàn toàn vắng mặt. Khoá mới hỏng thì không bao giờ bị ghi đè hay làm mất khoá cũ.
+import { uuid } from '../ids';
 import type { WatchlistSort } from '../watchlist/sort';
 
 export const WATCHLISTS_KEY = 'merix.watchlists';
@@ -64,8 +65,9 @@ function cleanSymbols(value: unknown): string[] {
     return [...new Set(ok)].slice(0, MAX_LIST_SYMBOLS);
 }
 
-function uniqueId(taken: ReadonlySet<string>): string {
-    for (let n = taken.size + 1; ; n += 1) if (!taken.has(`l${n}`)) return `l${n}`;
+/** Id thay cho id rỗng hay trùng: theo vị trí, để hai lần đọc cùng dữ liệu ra cùng id. */
+function repairId(taken: ReadonlySet<string>, index: number): string {
+    for (let n = index; ; n += 1) if (!taken.has(`w-repair-${n}`)) return `w-repair-${n}`;
 }
 
 function parseState(raw: string): WatchlistState | null {
@@ -85,7 +87,7 @@ function parseState(raw: string): WatchlistState | null {
         if (typeof item !== 'object' || item === null) return;
         const r = item as Record<string, unknown>;
         let id = typeof r.id === 'string' && r.id !== '' ? r.id : '';
-        if (id === '' || ids.has(id)) id = uniqueId(ids);
+        if (id === '' || ids.has(id)) id = repairId(ids, index);
         ids.add(id);
         const s = r.sort as Record<string, unknown> | null | undefined;
         const sort: WatchlistSort | null =
@@ -236,7 +238,8 @@ function append(
     sort: WatchlistSort | null,
 ): WatchlistState {
     if (state.lists.length >= MAX_LISTS) return state;
-    const id = uniqueId(new Set(state.lists.map((l) => l.id)));
+    // Ngẫu nhiên để hai máy cùng tạo danh mục không trùng id khi đồng bộ.
+    const id = `w-${uuid()}`;
     const list = { id, name: name.trim().slice(0, MAX_NAME), symbols: cleanSymbols(symbols), sort };
     return { ...state, lists: [...state.lists, list], active: state.lists.length };
 }
