@@ -7,11 +7,16 @@ export type Jobs = Readonly<Record<string, (payload: never) => unknown>>;
 /**
  * Công thức chiếm luồng chính suốt lúc chạy, nên một luồng khác xem bộ nhớ của cả tiến trình và báo
  * qua stdout. Tiến trình cha không tự xem được: Node không có cách đọc bộ nhớ của tiến trình khác.
+ *
+ * Trên Linux, cha chết thì `ppid` đổi: tiến trình đang treo không nghe được `disconnect`, nên luồng
+ * này tự giết nó. Windows không đổi `ppid`, nhưng ở đó Node cho con chết theo cha.
  */
 const WATCH = `
 const { workerData } = require('node:worker_threads');
 const { writeSync } = require('node:fs');
+const parent = process.ppid;
 setInterval(() => {
+    if (process.ppid !== parent) process.kill(process.pid, 'SIGKILL');
     if (process.memoryUsage.rss() > workerData) writeSync(1, '!');
 }, 25);
 `;

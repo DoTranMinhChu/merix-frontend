@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import http from 'node:http';
 import type { CompileReply } from './compile';
 import { LostError } from './pool';
+import type { RunReply } from './run';
 
 /** Mã nguồn tối đa 64 kB; viết thành JSON có thể dài gấp đôi. */
 const MAX_COMPILE_BYTES = 200_000;
@@ -9,6 +10,8 @@ const MAX_COMPILE_BYTES = 200_000;
 export const MAX_RUN_BYTES = 12_000_000;
 
 const BAD_REQUEST = { code: 'BAD_REQUEST' };
+/** Tiến trình bị giết giữa chừng: các lượt gọi chỉ báo ẩn của nó mất theo, không đếm được. */
+const KILLED: RunReply = { ok: false, reason: 'HEAVY', sealedCalls: [] };
 
 const digest = (key: string) => createHash('sha256').update(key).digest();
 
@@ -59,9 +62,7 @@ export function createServer(opts: {
                 (reply) =>
                     reply instanceof Uint8Array ? send(200, reply) : send(400, BAD_REQUEST),
                 (cause: unknown) =>
-                    cause instanceof LostError
-                        ? send(200, { ok: false, reason: 'HEAVY' }, cause)
-                        : busy(cause),
+                    cause instanceof LostError ? send(200, KILLED, cause) : busy(cause),
             );
         res.on('close', () => {
             gone.abort();

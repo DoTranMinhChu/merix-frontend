@@ -19,6 +19,13 @@ function accepted(reply: ReturnType<typeof runJob>) {
     return reply;
 }
 
+const refused = (reason: string, more: object = {}) => ({
+    ok: false,
+    reason,
+    sealedCalls: [],
+    ...more,
+});
+
 const HIDDEN = `indicator("Hidden")
 input src = source(close)
 input n = int(5, min = 1, max = 50)
@@ -66,17 +73,38 @@ describe('a stored program', () => {
             endless,
         ];
         for (const programs of cases) {
-            expect(run({ programs: programs as RunBody['programs'] })).toEqual({
-                ok: false,
-                reason: 'FAILED',
-            });
+            expect(run({ programs: programs as RunBody['programs'] })).toEqual(refused('FAILED'));
+        }
+    });
+
+    it('calling an import nobody supplied is FAILED, not a silent gap', () => {
+        const calls = (body: string) => `indicator("A")\nimport x@1.0.0 as x\n${body}`;
+        const sources = [
+            calls('plot(x(close))'),
+            calls('plot(x.signal(close))'),
+            calls('input on = bool(false)\nif on {\n  plot(x(close))\n}'),
+        ];
+        const inner = stored(2, 'indicator("B")\ninput s = source(close)\nplot(s)');
+        for (const source of sources) {
+            const bound = { imports: [{ alias: 'x', id: 2 }] };
+            const programs = (over: object) => [stored(1, source, over), inner];
+            expect(run({ programs: programs({}) }), source).toEqual(refused('FAILED'));
+            expect(run({ programs: programs({ imports: [{ alias: 'xx', id: 2 }] }) })).toEqual(
+                refused('FAILED'),
+            );
+            expect(run({ programs: programs(bound) }).ok, source).toBe(true);
+            // Cả khi nó nằm dưới một bản nháp hợp lệ.
+            const top = draft('indicator("M")\nimport a@1.0.0 as a\nplot(a())', [
+                { alias: 'a', id: 1 },
+            ]);
+            expect(run({ ...top, programs: programs({}) })).toEqual(refused('FAILED'));
         }
     });
 
     it('bars that make no sense are FAILED, no bars at all are not', () => {
         const source = 'indicator("A")\nplot(close)';
         const bars = { unit: 'VND', bars: [{ date: 5 }] } as unknown as RunBody['bars'];
-        expect(runStored(source, { bars })).toEqual({ ok: false, reason: 'FAILED' });
+        expect(runStored(source, { bars })).toEqual(refused('FAILED'));
         const none = accepted(runStored(source, { bars: { unit: 'VND', bars: [] } }));
         expect(none.result).toMatchObject({ times: [], output: { plots: [{ values: [] }] } });
     });
@@ -162,10 +190,14 @@ plot(src * n * k)`;
         ])
             expect(reasons(bad), JSON.stringify(bad)).toBe('PARAMS');
         const proto = JSON.parse('{"__proto__":1}');
-        expect(runJob({ ...bodyOf({ programs: [stored(1, SOURCE)] }), params: proto })).toEqual({
-            ok: false,
-            reason: 'PARAMS',
-        });
+        expect(runJob({ ...bodyOf({ programs: [stored(1, SOURCE)] }), params: proto })).toEqual(
+            refused('PARAMS'),
+        );
+    });
+
+    it('text is bounded: it comes back in the calls of a hidden root', () => {
+        expect(reasons({ label: 'x'.repeat(200) })).toBe('ok');
+        expect(reasons({ label: 'x'.repeat(201) })).toBe('PARAMS');
     });
 
     it('barIndex is not a price source', () => {
@@ -187,17 +219,18 @@ if on {
 }`;
         const reason = (n: number) => runStored(twice, { params: { n } });
         expect(reason(10).ok).toBe(true);
-        expect(reason(15)).toEqual({ ok: false, reason: 'PARAMS' });
+        expect(reason(15)).toEqual(refused('PARAMS'));
     });
 });
 
 describe('errors', () => {
     it("point at the caller's own line, library errors at nothing", () => {
-        const at = (reason: string, code: string, line: number, column: number) => ({
-            ok: false,
-            reason,
-            at: { code, line, column },
-        });
+        const at = (code: string, line: number, column: number) => ({ at: { code, line, column } });
+        const called = (count: number) =>
+            Array.from({ length: count }, (_, i) => ({
+                id: 7,
+                args: `[["n",${i + 1}],["src","close"]]`,
+            }));
         const programs = [
             hidden(7),
             stored(
@@ -207,29 +240,31 @@ describe('errors', () => {
             ),
         ];
         const own = (body: string) => run({ ...draft(CALLER + body, BIND), programs });
-        expect(own('plot(h(close + 1))')).toEqual(at('ARGUMENT', 'FL5001', 3, 1));
+        expect(own('plot(h(close + 1))')).toEqual(refused('ARGUMENT', at('FL5001', 3, 1)));
+        // Lần thử nào đã chạy tới chỉ báo ẩn cũng phải được báo, để nơi gọi đếm.
+        expect(own('plot(h(close, 1))\nplot(h(close + 1))')).toEqual(
+            refused('ARGUMENT', { ...at('FL5001', 4, 1), sealedCalls: called(1) }),
+        );
         const nine = Array.from({ length: 9 }, (_, i) => `plot(h(close, ${i + 1}))`).join('\n');
-        expect(own(nine)).toEqual(at('CALLS', 'FL5002', 11, 1));
+        expect(own(nine)).toEqual(
+            refused('CALLS', { ...at('FL5002', 11, 1), sealedCalls: called(8) }),
+        );
 
         const wrapped = 'indicator("M")\nimport open@1.0.0 as w\nplot(w(close + 1))';
-        expect(run({ ...draft(wrapped, [{ alias: 'w', id: 8 }]), programs })).toEqual({
-            ok: false,
-            reason: 'ARGUMENT',
-        });
+        expect(run({ ...draft(wrapped, [{ alias: 'w', id: 8 }]), programs })).toEqual(
+            refused('ARGUMENT'),
+        );
         // Gốc là một phiên bản đã đăng: người gọi không có dòng nào để chỉ vào.
         const published = stored(9, `${CALLER}plot(h(close + 1))`, { imports: BIND });
-        expect(run({ root: { programId: 9 }, programs: [...programs, published] })).toEqual({
-            ok: false,
-            reason: 'ARGUMENT',
-        });
+        expect(run({ root: { programId: 9 }, programs: [...programs, published] })).toEqual(
+            refused('ARGUMENT'),
+        );
     });
 
     it('in a draft that does not compile or link say where', () => {
-        expect(run(draft('indicator("X")\nplot(nope)'))).toEqual({
-            ok: false,
-            reason: 'SOURCE',
-            at: { code: 'FL2001', line: 2, column: 6 },
-        });
+        expect(run(draft('indicator("X")\nplot(nope)'))).toEqual(
+            refused('SOURCE', { at: { code: 'FL2001', line: 2, column: 6 } }),
+        );
         expect(run(draft(`${CALLER}plot(h(close))`))).toMatchObject({
             reason: 'SOURCE',
             at: { code: 'FL2001', line: 2 },
@@ -238,19 +273,25 @@ describe('errors', () => {
 
     it('a draft over the limit is refused before it is compiled', () => {
         const big = `indicator("X")\nplot(close)\n//${'ế'.repeat(MAX_SOURCE_BYTES / 2)}`;
-        expect(run(draft(big))).toEqual({
-            ok: false,
-            reason: 'SOURCE',
-            at: { code: 'FL2004', line: 1, column: 1 },
-        });
+        expect(run(draft(big))).toEqual(
+            refused('SOURCE', { at: { code: 'FL2004', line: 1, column: 1 } }),
+        );
     });
 
     it('a formula over its budget is HEAVY, with no position', () => {
         const lines = Array.from({ length: 600 }, (_, i) => `plot(close + ${i})`);
         const source = `indicator("X")\n${lines.join('\n')}`;
-        const heavy = { ok: false, reason: 'HEAVY' };
-        expect(run(draft(source))).toEqual(heavy);
-        expect(runStored(source)).toEqual(heavy);
+        expect(run(draft(source))).toEqual(refused('HEAVY'));
+        expect(runStored(source)).toEqual(refused('HEAVY'));
+
+        const after = `${CALLER}plot(h(close, 3))\n${lines.join('\n')}`;
+        const own = { id: 1, args: '[]' };
+        const called = { id: 7, args: '[["n",3],["src","close"]]' };
+        const programs = [hidden(7), stored(1, after, { sealed: true, imports: BIND })];
+        expect(run({ ...draft(after, BIND), programs })).toEqual(
+            refused('HEAVY', { sealedCalls: [called] }),
+        );
+        expect(run({ programs })).toEqual(refused('HEAVY', { sealedCalls: [own, called] }));
     });
 });
 
@@ -287,7 +328,7 @@ plot(h(x))`;
                 ...draft(impulse, [{ alias: 'w', id: 8 }]),
                 programs: programs(inner) as RunBody['programs'],
             };
-            expect(run(body)).toEqual({ ok: false, reason: 'ARGUMENT' });
+            expect(run(body)).toEqual(refused('ARGUMENT'));
         }
         const open = run({
             ...draft(impulse, [{ alias: 'w', id: 8 }]),
@@ -390,8 +431,17 @@ describe('runBytes', () => {
         );
         const source = `indicator("X")\n${each.join('\n')}`;
         const at = (count: number) =>
-            runBytes(bytes(bodyOf({ programs: [stored(1, source)], bars: longHistory(count) })))!;
-        expect(at(6_500).toString()).toBe('{"ok":false,"reason":"HEAVY"}');
+            runBytes(
+                bytes(
+                    bodyOf({
+                        programs: [stored(1, source, { sealed: true })],
+                        bars: longHistory(count),
+                    }),
+                ),
+            )!;
+        expect(JSON.parse(at(6_500).toString())).toEqual(
+            refused('HEAVY', { sealedCalls: [{ id: 1, args: '[]' }] }),
+        );
         const fits = at(2_000);
         expect(fits.length).toBeGreaterThan(1_000_000);
         expect(JSON.parse(fits.toString()).ok).toBe(true);

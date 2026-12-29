@@ -155,7 +155,7 @@ describe('/run', { timeout: 40_000 }, () => {
         cleanups.push(() => made.close());
         return (body, signal) => made.run(body.toString(), null, signal);
     };
-    const HEAVY = '{"ok":false,"reason":"HEAVY"}';
+    const HEAVY = '{"ok":false,"reason":"HEAVY","sealedCalls":[]}';
     const unused = () => Promise.reject(new Error('must not compile'));
 
     it('401 and 413 before anything runs', async () => {
@@ -444,7 +444,7 @@ describe('the built service', () => {
 
         // Chương trình trước không còn: `id` của nó là một `id` lạ với việc sau.
         const again = await run(base, JSON.stringify(bodyOf({ root: { programId: 5 } })));
-        expect(await again.json()).toEqual({ ok: false, reason: 'FAILED' });
+        expect(await again.json()).toEqual({ ok: false, reason: 'FAILED', sealedCalls: [] });
         const draft = { source: `${source}\nplot(bimat_none)`, imports: [] };
         const wrong = await run(base, JSON.stringify(bodyOf({ root: draft })));
         expect(await wrong.json()).toMatchObject({ reason: 'SOURCE', at: { line: 4 } });

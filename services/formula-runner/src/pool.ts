@@ -59,6 +59,8 @@ export interface PoolOptions<Job, Reply> {
 
 interface Task<Job, Reply> {
     readonly job: Job;
+    /** Đồng hồ chờ; phải tắt khi rời hàng, vì nó giữ cả `job` trong bộ nhớ. */
+    waiting?: ReturnType<typeof setTimeout>;
     /** Có khi đang chạy. */
     cancel?: (() => void) | undefined;
     resolve(reply: Reply): void;
@@ -78,21 +80,28 @@ export function createPool<Job, Reply>(opts: PoolOptions<Job, Reply>): Pool<Job,
     const log = (kind: string | number) => console.log(JSON.stringify({ [opts.label]: kind }));
 
     const refuseQueue = () => {
-        for (const task of queue.splice(0)) task.reject(new BusyError());
+        for (const task of queue.splice(0)) {
+            clearTimeout(task.waiting);
+            task.reject(new BusyError());
+        }
     };
 
     const assign = () => {
         for (const take of idle) {
             const task = queue.shift();
             if (task === undefined) return;
+            clearTimeout(task.waiting);
             idle.delete(take);
             take(task);
         }
     };
 
-    /** Chưa nạp xong đã hỏng: lỗi của dịch vụ. Trả lời người đang chờ, đừng quay vòng nóng. */
+    /**
+     * Chưa nạp xong đã hỏng: lỗi của dịch vụ, đừng quay vòng nóng. Hàng đợi chỉ bị từ chối khi không
+     * còn thành viên nào đang chạy hay đang nạp.
+     */
     const retry = () => {
-        refuseQueue();
+        if (members.size === 0) refuseQueue();
         setTimeout(spawn, RETRY_BOOT_MS);
     };
 
@@ -182,10 +191,11 @@ export function createPool<Job, Reply>(opts: PoolOptions<Job, Reply>): Pool<Job,
                     const at = queue.indexOf(task);
                     if (at < 0) return;
                     queue.splice(at, 1);
+                    clearTimeout(task.waiting);
                     reject(new BusyError());
                 };
                 queue.push(task);
-                setTimeout(leave, opts.waitMs).unref();
+                task.waiting = setTimeout(leave, opts.waitMs).unref();
                 const abandon = () => {
                     leave();
                     task.cancel?.();

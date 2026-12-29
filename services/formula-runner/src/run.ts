@@ -9,6 +9,7 @@ import {
     type Diagnostic,
     type ImportedProgram,
     type InputDeclaration,
+    type LoweredProgram,
 } from '@merix/formula';
 import {
     aggregateBars,
@@ -58,25 +59,31 @@ export interface RunResult {
     readonly output: SafeOutput;
 }
 
-export interface Refusal {
+interface Refusal {
     readonly ok: false;
     readonly reason: 'PARAMS' | 'ARGUMENT' | 'CALLS' | 'HEAVY' | 'FAILED' | 'SOURCE';
     /** Chỉ có khi lỗi nằm trong mã nguồn người gọi vừa gửi. */
     readonly at?: Problem;
 }
 
-export type RunReply =
-    | {
-          readonly ok: true;
-          /** Chỉ để `main-service` đếm số bộ tham số; không được đi tiếp ra ngoài. */
-          readonly sealedCalls: readonly { readonly id: number; readonly args: string }[];
-          readonly result: RunResult;
-      }
-    | Refusal;
+export interface SealedCall {
+    readonly id: number;
+    readonly args: string;
+}
+
+export type RunReply = ({ readonly ok: true; readonly result: RunResult } | Refusal) & {
+    /**
+     * Mọi lượt đã chạy vào chỉ báo ẩn, kể cả khi sau đó lần chạy hỏng. Chỉ để `main-service` đếm số
+     * bộ tham số; không được đi tiếp ra ngoài.
+     */
+    readonly sealedCalls: readonly SealedCall[];
+};
 
 export const MAX_REPLY_BYTES = 4_000_000;
 /** Dài khoảng 200 kB khi mọi phần tử là số: bước nhảy của phép đếm trong `encodeWithin`. */
 const CHUNK = 10_000;
+/** Chữ của một chỉ báo ẩn đi lại trong `sealedCalls`: không trần thì nó đẩy cả lời từ chối quá 4 MB. */
+const MAX_TEXT = 200;
 const PRICE_SOURCES: readonly unknown[] = ['open', 'high', 'low', 'close', 'volume'];
 
 const refuse = (reason: Refusal['reason'], at?: Problem): Refusal => ({
@@ -84,13 +91,20 @@ const refuse = (reason: Refusal['reason'], at?: Problem): Refusal => ({
     reason,
     ...(at && { at }),
 });
-export const HEAVY = refuse('HEAVY');
 
 const problem = ({ code, start }: Pick<Diagnostic, 'code' | 'start'>): Problem => ({
     code,
     line: start.line,
     column: start.column,
 });
+
+/** Tên mọi lời gọi vào import (`h`, `h.signal`), kể cả trong nhánh không chạy. */
+const importedCalls = (instructions: LoweredProgram['instructions']): string[] =>
+    instructions.flatMap((item) => {
+        if (item.op === 'branch')
+            return [...importedCalls(item.consequent), ...importedCalls(item.alternate)];
+        return item.op === 'call' && !item.pure ? [item.name] : [];
+    });
 
 /** Nối các chương trình đã lưu theo `id`; thiếu, hỏng hay gọi vòng thì ném lỗi. */
 function linker(programs: readonly RunProgram[]) {
@@ -106,10 +120,16 @@ function linker(programs: readonly RunProgram[]) {
         // Gặp lại nó trước khi nối xong là gọi vòng.
         waiting.delete(id);
         const lowered = decodeProgram(entry.ir);
+        const imports = bind(entry.imports);
+        // Bộ thông dịch để một import thiếu thành khoảng trống: đường sai mà không ai biết.
+        const aliases = [...imports.keys()];
+        const bound = (name: string) =>
+            aliases.some((alias) => name === alias || name.startsWith(`${alias}.`));
+        if (!importedCalls(lowered.instructions).every(bound)) throw new TypeError('import');
         const program = {
             lowered,
             inputs: lowered.inputs,
-            imports: bind(entry.imports),
+            imports,
             sealed: entry.sealed !== false,
         };
         linked.set(id, program);
@@ -134,7 +154,7 @@ function accepts(input: InputDeclaration, value: unknown): boolean {
         case 'bool':
             return typeof value === 'boolean';
         case 'string':
-            return typeof value === 'string';
+            return typeof value === 'string' && value.length <= MAX_TEXT;
         case 'int':
         case 'number': {
             if (typeof value !== 'number' || !Number.isFinite(value)) return false;
@@ -186,14 +206,19 @@ function outline(output: SafeOutput): SafeOutput {
 
 /** Chỉ tính, không ném lỗi: thứ gì hỏng ngoài dự tính cũng là `FAILED`, không kèm lý do. */
 export function runJob(body: RunBody): RunReply {
+    const sealedCalls: SealedCall[] = [];
     try {
-        return runLinked(body);
+        return { ...runLinked(body, sealedCalls), sealedCalls };
     } catch {
-        return refuse('FAILED');
+        return { ...refuse('FAILED'), sealedCalls };
     }
 }
 
-function runLinked({ root, programs, params, timeframe, bars }: RunBody): RunReply {
+/** Ghi vào `sealedCalls` ngay khi từng lượt bắt đầu, để lần chạy hỏng cũng còn. */
+function runLinked(
+    { root, programs, params, timeframe, bars }: RunBody,
+    sealedCalls: SealedCall[],
+): { ok: true; result: RunResult } | Refusal {
     const { get, bind, idOf } = linker(programs);
     let program: CompiledProgram;
     let imports: ReadonlyMap<string, ImportedProgram>;
@@ -224,7 +249,6 @@ function runLinked({ root, programs, params, timeframe, bars }: RunBody): RunRep
     const given = argumentsOf(program.inputs, params);
     if (given === null) return refuse('PARAMS');
 
-    const sealedCalls: { id: number; args: string }[] = [];
     if (sealed && 'programId' in root)
         sealedCalls.push({ id: root.programId, args: JSON.stringify(given) });
     // `ohlcFilled` và `first` còn ở đây; chỉ các cột giá đi tiếp vào công thức.
@@ -240,7 +264,7 @@ function runLinked({ root, programs, params, timeframe, bars }: RunBody): RunRep
     const error = diagnostics.find(({ severity }) => severity === 'error');
     if (error !== undefined) {
         // Vượt trần của chỉ báo ẩn cũng là `HEAVY`: nói khác đi mới là để lộ.
-        if (error.code.startsWith('FL4')) return HEAVY;
+        if (error.code.startsWith('FL4')) return refuse('HEAVY');
         // Lỗi trong một chương trình đã lưu mang vị trí rỗng: đó không phải mã của người gọi.
         const at = 'source' in root && error.end.offset > 0 ? problem(error) : undefined;
         if (error.code === DIAGNOSTIC_CODES.protectedArgument) return refuse('ARGUMENT', at);
@@ -251,7 +275,6 @@ function runLinked({ root, programs, params, timeframe, bars }: RunBody): RunRep
     const shown = bars === null ? outline(output) : output;
     return {
         ok: true,
-        sealedCalls,
         result: {
             times: grouped.map((bar) => bar.time),
             causal: isCausal({ lowered: program.lowered, imports }),
@@ -338,5 +361,7 @@ function readBody(bytes: Uint8Array): RunBody | null {
 export function runBytes(bytes: Uint8Array): Buffer | null {
     const body = readBody(bytes);
     if (body === null) return null;
-    return encodeWithin(runJob(body), MAX_REPLY_BYTES) ?? Buffer.from(JSON.stringify(HEAVY));
+    const reply = runJob(body);
+    const tooLong: RunReply = { ...refuse('HEAVY'), sealedCalls: reply.sealedCalls };
+    return encodeWithin(reply, MAX_REPLY_BYTES) ?? Buffer.from(JSON.stringify(tooLong));
 }
