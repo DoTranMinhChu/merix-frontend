@@ -35,7 +35,6 @@ const vi = {
     'error.CANNOT_MODERATE_SELF': 'Bạn không quyết định được về nội dung của chính mình.',
     'error.CASE_CHANGED':
         'Người khác vừa quyết định vụ này. Xem trạng thái mới rồi quyết định lại nếu cần.',
-    'error.DOMAIN_INVALID': 'Tên miền không đúng. Hãy gõ dạng bit.ly.',
     'error.AUTHOR_NOT_FOUND': 'Không tìm thấy tác giả này.',
     'error.AUTHOR_LOCKED': 'Trang của tác giả này không còn hiển thị.',
 };
@@ -74,7 +73,6 @@ const en: Record<CommunityErrorKey, string> = {
     'error.CANNOT_MODERATE_SELF': 'You cannot decide about your own content.',
     'error.CASE_CHANGED':
         'Someone else has just decided this case. Check its new state, then decide again if needed.',
-    'error.DOMAIN_INVALID': 'This is not a domain. Type it like bit.ly.',
     'error.AUTHOR_NOT_FOUND': 'Author not found.',
     'error.AUTHOR_LOCKED': 'This author page is no longer shown.',
 };
