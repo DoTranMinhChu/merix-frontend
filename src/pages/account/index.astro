@@ -1,0 +1,234 @@
+---
+/**
+ * `/account` — hồ sơ, đổi mật khẩu, đăng xuất. Middleware đã chặn người chưa đăng nhập.
+ */
+import { errorMessage, localePath, useTranslations } from '@core/i18n';
+import { changePassword, getMe, updateMe } from '@core/api/account';
+import { encodeProfile, PROFILE_COOKIE } from '@core/api/account-types';
+import {
+    clearSession,
+    isSameOrigin,
+    isSecureRequest,
+    loginUrl,
+    readToken,
+    rejectCrossOrigin,
+    saveSession,
+} from '@core/api/session';
+import CsrfField from '@modules/admin/CsrfField.astro';
+import AuthCard from '@modules/account/AuthCard.astro';
+import Field from '@modules/account/Field.astro';
+import Notice from '@modules/account/Notice.astro';
+import { LINK_CLASS, SUBMIT_CLASS } from '@modules/account/classes';
+import { errorFields, readReset } from '@modules/account/forms';
+
+const locale = Astro.locals.locale;
+const t = useTranslations(locale);
+const signIn = () => {
+    clearSession(Astro.cookies);
+    return Astro.redirect(loginUrl(Astro.url, locale), 303);
+};
+
+let token = readToken(Astro.cookies);
+if (!token) return signIn();
+const clientIp = Astro.clientAddress;
+
+let action: string | null = null;
+let code: string | null = null;
+let error: string | null = null;
+let done: string | null = null;
+let typed: { handle: string; displayName: string } | null = null;
+
+if (Astro.request.method === 'POST') {
+    if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
+
+    const form = await Astro.request.formData();
+    const secure = isSecureRequest(Astro.request, Astro.url);
+    action = String(form.get('action'));
+    if (action === 'profile') {
+        typed = {
+            handle: String(form.get('handle') ?? '')
+                .trim()
+                .toLowerCase(),
+            displayName: String(form.get('displayName') ?? '').trim(),
+        };
+        const res = await updateMe({ token, clientIp }, typed);
+        if (res.kind === 'ok') {
+            typed = null;
+            done = t('account.saved');
+            // Cùng thuộc tính với `merix_me` của `saveSession`, hàm cần cả cặp token.
+            Astro.cookies.set(PROFILE_COOKIE, encodeProfile(res.data), {
+                httpOnly: true,
+                secure,
+                sameSite: 'lax',
+                path: '/',
+                maxAge: 30 * 24 * 3600,
+            });
+        } else if (res.status === 401) return signIn();
+        else {
+            code = res.code;
+            error = errorMessage(t, res);
+        }
+    } else if (action === 'password') {
+        const read = readReset(form);
+        if (read.error) {
+            code = read.error;
+            error =
+                read.error === 'account.passwordMismatch'
+                    ? t(read.error)
+                    : errorMessage(t, { code: read.error });
+        } else {
+            const current = String(form.get('currentPassword') ?? '');
+            const res = await changePassword({ token, clientIp }, current, read.password);
+            if (res.kind === 'ok') {
+                saveSession(Astro.cookies, secure, res.data, Astro.locals.profile ?? undefined);
+                token = res.data.accessToken;
+                done = t('account.passwordChanged');
+            } else if (res.status === 401) return signIn();
+            else {
+                code = res.code;
+                // 409: một request khác vừa đổi mật khẩu; câu chung của `CONFLICT` không nói được.
+                error = res.status === 409 ? t('account.passwordConflict') : errorMessage(t, res);
+            }
+        }
+    }
+}
+
+const me = await getMe({ token, clientIp });
+if (me.kind === 'error' && me.status === 401) return signIn();
+const account = me.kind === 'ok' ? me.data : null;
+// Thanh trên hiện tên mới nhất, kể cả ngay sau khi vừa lưu.
+if (account) Astro.locals.profile = account;
+const role = account?.role === 'admin' || account?.role === 'moderator' ? account.role : null;
+
+const NOTICES = {
+    verified: 'account.verified',
+    reset: 'account.resetDone',
+    adminRequired: 'account.adminRequired',
+} as const;
+const asked = Astro.url.searchParams.get('notice') ?? '';
+const noticeKey =
+    action === null && Object.hasOwn(NOTICES, asked)
+        ? NOTICES[asked as keyof typeof NOTICES]
+        : null;
+
+const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(code);
+---
+
+<AuthCard title={t('account.title')}>
+    {noticeKey && (
+        <Notice kind={noticeKey === 'account.adminRequired' ? 'alert' : 'status'}>
+            {t(noticeKey)}
+        </Notice>
+    )}
+    {done && <Notice>{done}</Notice>}
+    {me.kind === 'error' && <Notice kind="alert">{errorMessage(t, me)}</Notice>}
+
+    {account && (
+        <>
+            {(role || account.role === 'admin') && (
+                <p class="mb-4 flex gap-3 items-center text-sm">
+                    {role && (
+                        <span class="border border-[var(--color-control)] rounded px-2 py-0.5">
+                            {t(`admin.users.role.${role}`)}
+                        </span>
+                    )}
+                    {role === 'admin' && (
+                        <a class={LINK_CLASS} href="/admin">
+                            {t('account.adminLink')}
+                        </a>
+                    )}
+                </p>
+            )}
+
+            <h2 class="font-semibold mb-3">{t('account.profile')}</h2>
+            {action === 'profile' && error && (
+                <Notice kind="alert" id="form-error">
+                    {error}
+                </Notice>
+            )}
+            <form method="post" class="space-y-4 mb-8">
+                <CsrfField />
+                <input type="hidden" name="action" value="profile" />
+                <Field
+                    name="email"
+                    type="email"
+                    label={t('account.emailReadOnly')}
+                    value={account.email}
+                    readonly
+                />
+                <Field
+                    name="handle"
+                    type="text"
+                    label={t('account.handle')}
+                    hint={t('account.handleHint')}
+                    value={typed?.handle ?? account.handle}
+                    autocomplete="username"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    invalid={invalid.includes('handle')}
+                />
+                <Field
+                    name="displayName"
+                    type="text"
+                    label={t('account.displayName')}
+                    value={typed?.displayName ?? account.displayName}
+                    autocomplete="name"
+                    invalid={invalid.includes('displayName')}
+                />
+                <button type="submit" class={SUBMIT_CLASS}>
+                    {t('account.save')}
+                </button>
+            </form>
+
+            <h2 class="font-semibold mb-3">{t('account.changePassword')}</h2>
+            {action === 'password' && error && (
+                <Notice kind="alert" id="form-error">
+                    {error}
+                </Notice>
+            )}
+            <form method="post" class="space-y-4 mb-8">
+                <CsrfField />
+                <input type="hidden" name="action" value="password" />
+                <Field
+                    name="currentPassword"
+                    type="password"
+                    label={t('account.currentPassword')}
+                    autocomplete="current-password"
+                    invalid={invalid.includes('currentPassword')}
+                />
+                <Field
+                    name="password"
+                    type="password"
+                    label={t('account.newPassword')}
+                    hint={t('account.passwordHint')}
+                    autocomplete="new-password"
+                    invalid={invalid.includes('password')}
+                />
+                <Field
+                    name="confirm"
+                    type="password"
+                    label={t('account.confirmPassword')}
+                    autocomplete="new-password"
+                    invalid={invalid.includes('confirm')}
+                />
+                <button type="submit" class={SUBMIT_CLASS}>
+                    {t('account.changePassword')}
+                </button>
+            </form>
+        </>
+    )}
+
+    <section data-sync-status></section>
+    <section data-local-backup hidden></section>
+
+    <form method="post" action={localePath(locale, '/account/sign-out')} data-sign-out>
+        <CsrfField />
+        <p class="text-xs text-[var(--color-muted)] mb-2">{t('account.signOutNote')}</p>
+        <button
+            type="submit"
+            class="border border-[var(--color-control)] rounded px-3 py-2 text-sm"
+        >
+            {t('account.signOut')}
+        </button>
+    </form>
+</AuthCard>

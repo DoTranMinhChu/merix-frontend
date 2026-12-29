@@ -6,6 +6,7 @@
  */
 import { localePath, useTranslations } from '@core/i18n';
 import { formatDate } from '@core/i18n/format';
+import { loginUrl } from '@core/api/session';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
 
 interface Props {
@@ -18,6 +19,14 @@ const { dataThrough, active } = Astro.props;
 const locale = Astro.locals.locale;
 const t = useTranslations(locale);
 const through = formatDate(locale, dataThrough);
+const { user, profile } = Astro.locals;
+// Thiếu cookie `merix_me` thì vẫn có ô tài khoản, gọi tên theo phần đầu email.
+const handle = profile?.handle ?? user?.email.split('@')[0] ?? '';
+const initial = [...(profile?.displayName ?? handle)][0]?.toUpperCase();
+// Không quay lại trang tài khoản: địa chỉ của trang xác minh và đặt lại mang token.
+const signInHref = /^(\/en)?\/account(\/|$)/.test(Astro.url.pathname)
+    ? localePath(locale, '/account/sign-in')
+    : loginUrl(Astro.url, locale);
 
 const tabs = [
     { key: 'market', href: '/', label: t('shell.market') },
@@ -73,4 +82,62 @@ const tabs = [
             {t('shell.dataThrough')} <b>{through}</b>
         </span>
     )}
+    {user ? (
+        <a
+            class="account"
+            href={localePath(locale, '/account')}
+            aria-label={t('account.menu', handle)}
+        >
+            <span class="avatar" aria-hidden="true">
+                {initial}
+            </span>
+            <span class="handle">@{handle}</span>
+        </a>
+    ) : (
+        <a class="account signin" href={signInHref}>
+            {t('auth.signIn')}
+        </a>
+    )}
 </header>
+
+<style>
+    .account {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        margin-left: 6px;
+        white-space: nowrap;
+        color: var(--color-ink);
+    }
+
+    .signin {
+        padding: 0 10px;
+        border: 1px solid var(--color-control);
+        border-radius: 6px;
+    }
+
+    .avatar {
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        border: 1px solid var(--color-control);
+        border-radius: 50%;
+        background: var(--color-panel2);
+        font-weight: 600;
+    }
+
+    @media (max-width: 639px) {
+        .handle {
+            display: none;
+        }
+    }
+
+    /* Cùng mốc với `terminal.css`: ô tìm kiếm xuống hàng riêng, ô tài khoản ở lại hàng đầu. */
+    @media (max-width: 1180px) {
+        .search {
+            order: 1;
+        }
+    }
+</style>

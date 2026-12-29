@@ -110,6 +110,28 @@ const stub = http.createServer((req, res) => {
     }
     if (url === '/api/v1/me') return send(200, { handle: 'anh', displayName: 'Ánh' });
     if (url === '/api/v1/auth/logout') return send(204, null);
+    // `/admin/users`: một người khác, và lệnh khoá bị từ chối vì là admin cuối.
+    if (url.startsWith('/api/v1/admin/users?'))
+        return send(200, {
+            edges: [
+                {
+                    node: {
+                        appUserId: 9,
+                        email: 'b@b.test',
+                        handle: 'binh',
+                        displayName: 'Bình',
+                        isActive: true,
+                        role: 'admin',
+                        emailVerifiedAt: null,
+                        createdAt: '2026-12-01T00:00:00Z',
+                    },
+                    cursor: 'c9',
+                },
+            ],
+            pageInfo: { hasNextPage: true },
+        });
+    if (url === '/api/v1/admin/user-locks/9')
+        return send(400, { code: 'LAST_ACTIVE_ADMIN', message: 'stub' });
     send(503, { code: 'STUB_UNAVAILABLE', message: 'stub' });
 });
 function tokens() {
@@ -412,6 +434,65 @@ try {
         body: new URLSearchParams({ _csrf: csrf, email: 'c@b.test' }),
     });
     assert.equal(loopback.status, 200, '[::1] form POST');
+    // Ô tài khoản trên thanh trên, `/account` và `/admin/users`.
+    for (const [path, href] of [
+        ['/asset/VCB', '/account/sign-in?next=%2Fasset%2FVCB'],
+        ['/en/asset/VCB', '/en/account/sign-in?next=%2Fen%2Fasset%2FVCB'],
+    ]) {
+        assert.ok(en[path].html.includes(`href="${href}"`), `${path} lacks ${href}`);
+        assert.ok(!en[path].html.includes('data-account'), `${path} has data-account`);
+    }
+    // Token trong địa chỉ trang đặt lại không được chép sang liên kết đăng nhập.
+    const reset = (await get(`/account/reset?token=${'a'.repeat(64)}`)).html;
+    assert.ok(reset.includes('href="/account/sign-in"'), 'reset page leaks its token into next');
+    const anon = await fetch(`${site}/account`, { redirect: 'manual' });
+    assert.equal(anon.status, 303, 'signed-out /account status');
+    assert.equal(anon.headers.get('location'), '/account/sign-in?next=%2Faccount');
+    const text = async (path, form) => {
+        const res = await fetch(site + path, {
+            method: form ? 'POST' : 'GET',
+            headers: {
+                origin: site,
+                cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '),
+            },
+            body: form && new URLSearchParams({ _csrf: jar.get('merix_csrf') ?? '', ...form }),
+        });
+        assert.equal(res.status, 200, `${path} status`);
+        return res.text();
+    };
+    const claims = { sub: '7', email: 'a@b.test', roles: ['admin'], exp: Date.now() };
+    jar.set('merix_at', `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`);
+    const profilePage = await text('/account');
+    for (const mark of [
+        'data-account="7"',
+        'href="/account"',
+        'data-sync-status',
+        'data-local-backup',
+        'data-sign-out',
+    ])
+        assert.ok(profilePage.includes(mark), `/account lacks ${mark}`);
+    assert.equal(
+        profilePage.match(/<script(?![^>]*\bsrc=)[^>]*>/g),
+        null,
+        '/account inline script',
+    );
+    const users = await text('/admin/users?q=binh');
+    assert.ok(users.includes('@binh'), '/admin/users lacks the row');
+    assert.ok(users.includes('after=c9'), '/admin/users lacks the next page link');
+    assert.ok(
+        calls.some(
+            (c) => c.url.startsWith('/api/v1/admin/users?') && c.url.includes('search=binh'),
+        ),
+        'search term not sent',
+    );
+    const locked = await text('/admin/users', {
+        action: 'lock',
+        userId: '9',
+        locked: 'true',
+        email: 'b@b.test',
+    });
+    assert.ok(locked.includes('quản trị viên đang hoạt động cuối cùng'), 'no LAST_ACTIVE_ADMIN');
+    jar.clear();
 
     // Cách viết đường dẫn lạ: hoặc không phục vụ, hoặc đi đủ các cổng. `http.request` gửi nguyên
     // văn, còn `fetch` tự chuẩn hoá `\` và `.`.

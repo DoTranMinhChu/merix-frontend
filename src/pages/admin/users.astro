@@ -1,14 +1,16 @@
 ---
 /**
- * `/admin/users` — tài khoản và vai trò.
+ * `/admin/users` — mọi tài khoản: tìm, đổi vai trò, khoá và mở khoá.
  *
- * Chỉ một thứ ghi được: `role`. Tạo tài khoản, đổi mật khẩu, khoá tài khoản đi qua đường khác có
- * chủ đích (băm mật khẩu ở backend), không qua trang này. Vai trò là lựa chọn trong danh sách đóng
- * `ACCOUNT_ROLES`, kiểm lại ở SSR và ở CHECK của DB.
+ * Tạo tài khoản và đổi mật khẩu đi qua đường khác (băm mật khẩu ở backend). Vai trò là lựa chọn
+ * trong danh sách đóng `ACCOUNT_ROLES`, kiểm lại ở SSR và ở backend. Form không đặt `action`, nên
+ * POST giữ nguyên `?q=` và `?after=` đang xem.
  */
 import { errorMessage, useTranslations } from '@core/i18n';
+import { formatDateTime } from '@core/i18n/format';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import CsrfField from '@modules/admin/CsrfField.astro';
+import { userActions } from '@modules/admin/userActions';
 import {
     ACCOUNT_ROLES,
     adminGet,
@@ -25,57 +27,93 @@ import {
     rejectCrossOrigin,
 } from '@core/api/session';
 
-const t = useTranslations(Astro.locals.locale);
+const locale = Astro.locals.locale;
+const t = useTranslations(locale);
+const signIn = () => {
+    clearSession(Astro.cookies);
+    return Astro.redirect(loginUrl(Astro.url, locale), 303);
+};
 
 const token = readToken(Astro.cookies);
-if (!token) return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);
+if (!token) return signIn();
 const caller = { token, clientIp: Astro.clientAddress };
 
-const selfId = Astro.locals.user?.id;
+const selfId = Astro.locals.user?.id ?? null;
 let notice: { ok: boolean; text: string } | null = null;
 
 if (Astro.request.method === 'POST') {
     if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
 
     const form = await Astro.request.formData();
+    const action = String(form.get('action'));
     const userId = String(form.get('userId') ?? '');
+    const email = String(form.get('email') ?? userId);
     const role = String(form.get('role') ?? '');
-    if (!/^\d{1,18}$/.test(userId) || !(ACCOUNT_ROLES as readonly string[]).includes(role)) {
+    const locked = String(form.get('locked'));
+    const valid =
+        /^\d{1,18}$/.test(userId) &&
+        (action === 'role'
+            ? (ACCOUNT_ROLES as readonly string[]).includes(role)
+            : action === 'lock' && (locked === 'true' || locked === 'false'));
+    if (!valid) {
         notice = { ok: false, text: t('admin.users.invalid') };
     } else {
-        const patched = await adminPatch<null>(`/api/v1/admin/user-roles/${userId}`, caller, {
-            role,
-        });
-        if (patched.kind === 'error' && patched.status === 401) {
-            clearSession(Astro.cookies);
-            return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);
+        const patched = await adminPatch<null>(
+            `/api/v1/admin/user-${action === 'role' ? 'roles' : 'locks'}/${userId}`,
+            caller,
+            action === 'role' ? { role } : { locked: locked === 'true' },
+        );
+        if (patched.kind === 'error' && patched.status === 401) return signIn();
+        if (patched.kind === 'error') notice = { ok: false, text: errorMessage(t, patched) };
+        else if (action === 'role') {
+            const label = t(`admin.users.role.${role as AccountRole}`);
+            notice = { ok: true, text: t('admin.users.saved', email, label) };
+        } else {
+            const key = locked === 'true' ? 'lockedNotice' : 'unlockedNotice';
+            notice = { ok: true, text: t(`admin.users.${key}`, email) };
         }
-        notice =
-            patched.kind === 'ok'
-                ? {
-                      ok: true,
-                      text: t(
-                          'admin.users.saved',
-                          String(form.get('email') ?? userId),
-                          t(`admin.users.role.${role as AccountRole}`),
-                      ),
-                  }
-                : { ok: false, text: errorMessage(t, patched) };
     }
 }
 
-const res = await adminGet<Page<AppUser>>('/api/v1/admin/users?limit=100&sort=email:asc', caller);
-if (res.kind === 'error' && res.status === 401) {
-    clearSession(Astro.cookies);
-    return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);
-}
+const q = (Astro.url.searchParams.get('q') ?? '').trim();
+const after = Astro.url.searchParams.get('after');
+const query = new URLSearchParams({ limit: '50', sort: 'email:asc' });
+if (q) query.set('search', q);
+if (after) query.set('after', after);
+const res = await adminGet<Page<AppUser>>(`/api/v1/admin/users?${query}`, caller);
+if (res.kind === 'error' && res.status === 401) return signIn();
 const users = res.kind === 'ok' ? res.data.edges.map((e) => e.node) : [];
+const cursor = res.kind === 'ok' && res.data.pageInfo.hasNextPage && res.data.edges.at(-1)?.cursor;
+const nextHref = cursor
+    ? `?${new URLSearchParams(q ? { q, after: cursor } : { after: cursor })}`
+    : null;
+const date = (iso: string | null) => formatDateTime(locale, iso) ?? t('common.emptyValue');
+
+const COLUMNS = ['email', 'handle', 'name', 'role', 'status', 'verifiedAt', 'createdAt'] as const;
+const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1 disabled:opacity-50';
+const CELL = 'py-2 pr-3';
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
 <AdminLayout title={t('admin.users.title')}>
-    <p class="text-sm text-[var(--color-muted)] mb-8 max-w-3xl" set:html={t('admin.users.intro')} />
+    <p class="text-sm text-[var(--color-muted)] mb-6 max-w-3xl" set:html={t('admin.users.intro')} />
+
+    <form method="get" role="search" class="flex flex-wrap items-end gap-2 mb-6 text-sm">
+        <label class="flex flex-col gap-1 grow max-w-sm">
+            <span class="text-[var(--color-muted)]">{t('admin.users.search')}</span>
+            <input
+                type="search"
+                name="q"
+                value={q}
+                maxlength="120"
+                class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1"
+            />
+        </label>
+        <button type="submit" class={CONTROL}>
+            {t('admin.users.searchButton')}
+        </button>
+    </form>
 
     {notice && (
         <p
@@ -92,70 +130,103 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     {res.kind === 'error' ? (
         <p class="text-sm text-[var(--color-notup)]">{errorMessage(t, res)}</p>
     ) : users.length === 0 ? (
-        <p class="text-sm text-[var(--color-muted)]">{t('admin.users.empty')}</p>
+        <p class="text-sm text-[var(--color-muted)]">
+            {t(q ? 'admin.users.noMatch' : 'admin.users.empty')}
+        </p>
     ) : (
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm border-collapse min-w-[40rem]">
+        <div class="overflow-x-auto" tabindex="0" role="region" aria-label={t('admin.users.title')}>
+            <table class="w-full text-sm border-collapse min-w-[60rem]">
                 <caption class="sr-only">{t('admin.users.caption')}</caption>
                 <thead>
                     <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
-                        <th scope="col" class="py-2 pr-3 font-medium">
-                            {t('admin.users.email')}
-                        </th>
-                        <th scope="col" class="py-2 pr-3 font-medium">
-                            {t('admin.users.name')}
-                        </th>
-                        <th scope="col" class="py-2 pr-3 font-medium">
-                            {t('admin.users.status')}
-                        </th>
-                        <th scope="col" class="py-2 font-medium">
-                            {t('admin.users.role')}
-                        </th>
+                        {COLUMNS.map((column) => (
+                            <th scope="col" class="py-2 pr-3 font-medium">
+                                {t(`admin.users.${column}`)}
+                            </th>
+                        ))}
                     </tr>
                 </thead>
                 <tbody>
-                    {users.map((u) => (
-                        <tr class="border-b border-[var(--color-line)] last:border-0 align-middle">
-                            <td class="py-2 pr-3 font-mono text-xs">{u.email}</td>
-                            <td class="py-2 pr-3">{u.displayName}</td>
-                            <td class="py-2 pr-3 whitespace-nowrap">
-                                {u.isActive ? t('admin.users.active') : t('admin.users.inactive')}
-                            </td>
-                            <td class="py-2">
-                                <form method="post" class="flex items-center gap-2">
-                                    <CsrfField />
-                                    <input type="hidden" name="userId" value={u.appUserId} />
-                                    <input type="hidden" name="email" value={u.email} />
-                                    <select
-                                        name="role"
-                                        disabled={u.appUserId === selfId}
-                                        title={
-                                            u.appUserId === selfId
-                                                ? t('admin.users.selfLocked')
-                                                : undefined
-                                        }
-                                        aria-label={t('admin.users.roleFor', u.email)}
-                                        class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1"
-                                    >
-                                        {ACCOUNT_ROLES.map((r) => (
-                                            <option value={r} selected={r === u.role}>
-                                                {t(`admin.users.role.${r}`)}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <button
-                                        type="submit"
-                                        disabled={u.appUserId === selfId}
-                                        class="border border-[var(--color-control)] rounded px-3 py-1 disabled:opacity-50"
-                                    >
-                                        {t('admin.users.save')}
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
-                    ))}
+                    {users.map((u) => {
+                        const can = userActions(u, selfId);
+                        const why = can.canLock ? undefined : t('admin.users.selfLocked');
+                        const lockText = t(`admin.users.${can.lockLabel}`);
+                        return (
+                            <tr class="border-b border-[var(--color-line)] last:border-0 align-middle">
+                                <td class={`${CELL} font-mono text-xs`}>{u.email}</td>
+                                <td class={CELL}>@{u.handle}</td>
+                                <td class={CELL}>{u.displayName}</td>
+                                <td class={CELL}>
+                                    <form method="post" class="flex items-center gap-2">
+                                        <CsrfField />
+                                        <input type="hidden" name="action" value="role" />
+                                        <input type="hidden" name="userId" value={u.appUserId} />
+                                        <input type="hidden" name="email" value={u.email} />
+                                        <select
+                                            name="role"
+                                            disabled={!can.canChangeRole}
+                                            title={why}
+                                            aria-label={t('admin.users.roleFor', u.email)}
+                                            class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1"
+                                        >
+                                            {ACCOUNT_ROLES.map((r) => (
+                                                <option value={r} selected={r === u.role}>
+                                                    {t(`admin.users.role.${r}`)}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <button
+                                            type="submit"
+                                            disabled={!can.canChangeRole}
+                                            aria-label={`${t('admin.users.save')}: ${u.email}`}
+                                            class={CONTROL}
+                                        >
+                                            {t('admin.users.save')}
+                                        </button>
+                                    </form>
+                                </td>
+                                <td class={`${CELL} whitespace-nowrap`}>
+                                    <form method="post" class="flex items-center gap-2">
+                                        <CsrfField />
+                                        <input type="hidden" name="action" value="lock" />
+                                        <input type="hidden" name="userId" value={u.appUserId} />
+                                        <input type="hidden" name="email" value={u.email} />
+                                        <input
+                                            type="hidden"
+                                            name="locked"
+                                            value={String(u.isActive)}
+                                        />
+                                        <span>
+                                            {u.isActive
+                                                ? t('admin.users.active')
+                                                : t('admin.users.inactive')}
+                                        </span>
+                                        <button
+                                            type="submit"
+                                            disabled={!can.canLock}
+                                            title={why}
+                                            aria-label={`${lockText}: ${u.email}`}
+                                            class={CONTROL}
+                                        >
+                                            {lockText}
+                                        </button>
+                                    </form>
+                                </td>
+                                <td class={CELL}>{date(u.emailVerifiedAt)}</td>
+                                <td class={CELL}>{date(u.createdAt)}</td>
+                            </tr>
+                        );
+                    })}
                 </tbody>
             </table>
         </div>
+    )}
+
+    {nextHref && (
+        <p class="mt-4 text-sm">
+            <a class="text-[var(--color-accent)] underline" href={nextHref}>
+                {t('admin.users.nextPage')}
+            </a>
+        </p>
     )}
 </AdminLayout>

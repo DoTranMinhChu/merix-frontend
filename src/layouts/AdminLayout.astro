@@ -32,7 +32,7 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/admin';
 ---
 
 <!doctype html>
-<html lang={locale}>
+<html lang={locale} data-account={Astro.locals.user?.id}>
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -76,6 +76,7 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/admin';
                     method="post"
                     action={localePath(locale, '/account/sign-out')}
                     class="ml-auto"
+                    data-sign-out
                 >
                     <CsrfField />
                     <button

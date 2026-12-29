@@ -22,7 +22,7 @@ const t = useTranslations(locale);
 ---
 
 <!doctype html>
-<html lang={locale}>
+<html lang={locale} data-account={Astro.locals.user?.id}>
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
