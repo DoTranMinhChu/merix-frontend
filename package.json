@@ -8,8 +8,10 @@
     "build": "astro check && astro build",
     "preview": "astro preview",
     "start": "node server.mjs",
+    "build:runner": "vite build -c services/formula-runner/vite.config.ts",
+    "start:runner": "node dist-runner/main.js",
     "check": "astro check",
-    "lint": "oxlint src packages",
+    "lint": "oxlint src packages services",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
@@ -18,7 +20,7 @@
     "check:contract": "node scripts/gen-contract.mjs --check",
     "test:e2e": "playwright test",
     "budget": "node scripts/bundle-budget.mjs",
-    "check:packages": "tsc -p packages/chart/tsconfig.test.json --noEmit && tsc -p packages/formula/tsconfig.test.json --noEmit && tsc -p packages/market/tsconfig.test.json --noEmit"
+    "check:packages": "tsc -p packages/chart/tsconfig.test.json --noEmit && tsc -p packages/formula/tsconfig.test.json --noEmit && tsc -p packages/market/tsconfig.test.json --noEmit && tsc -p services/formula-runner/tsconfig.json --noEmit"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.4",
@@ -38,6 +40,7 @@
     "oxlint": "^1.21.0",
     "prettier": "^3.9.10",
     "prettier-plugin-astro": "^1.1.2",
+    "vite": "^7.3.7",
     "vitest": "^3.2.4"
   }
 }

@@ -1,6 +1,7 @@
 # Node / Astro
 node_modules/
 dist/
+dist-runner/
 .astro/
 
 # Cấu hình máy local — KHÔNG commit (mẫu nằm ở .env.example)

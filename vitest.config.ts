@@ -18,7 +18,12 @@ export default getViteConfig({
     resolve: { conditions: ['browser', 'development'] },
     test: {
         server: { deps: { inline: [/solid-js/, /@solidjs/] } },
-        include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'packages/*/test/**/*.test.ts'],
+        include: [
+            'src/**/*.test.ts',
+            'src/**/*.test.tsx',
+            'packages/*/test/**/*.test.ts',
+            'services/*/test/**/*.test.ts',
+        ],
         setupFiles: ['src/test-setup.ts'],
     },
 });
