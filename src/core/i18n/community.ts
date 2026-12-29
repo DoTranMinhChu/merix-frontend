@@ -111,7 +111,7 @@ const vi = {
     'notice.REPLY.many': '{name} và {n} lượt khác đã trả lời bình luận của bạn ở {indicator}.',
     'notice.FOLLOW.one': '{name} đã theo dõi bạn.',
     'notice.FOLLOW.many': '{name} và {n} lượt khác đã theo dõi bạn.',
-    'notice.NEW_VERSION': '{indicator} có phiên bản mới: {version}.',
+    'notice.NEW_VERSION': 'Có phiên bản mới của {indicator}: {version}.',
     'notice.SOURCE_READ':
         'Quản trị MERIX đã đọc công thức ẩn của {indicator}, phiên bản {version}.',
     'notice.HIDE.INDICATOR': 'Quản trị MERIX đã ẩn chỉ báo {indicator} của bạn.',
@@ -291,7 +291,7 @@ const en: Record<keyof typeof vi, string> = {
     'notice.REPLY.many': '{name} and {n} more replied to your comment on {indicator}.',
     'notice.FOLLOW.one': '{name} started following you.',
     'notice.FOLLOW.many': '{name} and {n} more started following you.',
-    'notice.NEW_VERSION': '{indicator} has a new version: {version}.',
+    'notice.NEW_VERSION': 'There is a new version of {indicator}: {version}.',
     'notice.SOURCE_READ':
         'MERIX administration read the hidden formula of {indicator}, version {version}.',
     'notice.HIDE.INDICATOR': 'MERIX administration hid your indicator {indicator}.',

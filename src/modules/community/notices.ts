@@ -21,22 +21,30 @@ const plain = (text: string) => text.replace(/\p{Bidi_Control}/gu, '');
 const known = (key: string): CommunityKey | null =>
     Object.hasOwn(communityCatalog.vi, key) ? (key as CommunityKey) : null;
 
-/** `null`: loại mà bản này chưa biết. Người trong ban quản trị không bao giờ có tên ở đây. */
+const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+/**
+ * `null`: loại mà bản này chưa biết, hay mục thiếu tên. Người trong ban quản trị không bao giờ có tên
+ * ở đây.
+ */
 export function noticeView(item: NotificationItem, locale: Locale): NoticeView | null {
     const t = communityT(locale);
+    if (!item) return null;
     const { kind, actor, indicator, count } = item;
+    if (actor && !(isText(actor.displayName) && isText(actor.handle))) return null;
+    if (indicator && !isText(indicator.name)) return null;
     const detail = item.detail ?? {};
 
     const vars = {
-        name: actor ? plain(actor.displayName) : t('notice.someone'),
+        // Luôn kèm handle: tên hiển thị là chữ tự do, ai cũng đặt được là "Quản trị MERIX".
+        name: actor ? `${plain(actor.displayName)} (@${actor.handle})` : t('notice.someone'),
         n: formatCount(locale, count - 1),
         indicator: indicator ? plain(indicator.name) : t('notice.anIndicator'),
         version: detail.version ?? '—',
     };
-    // Chỉ báo đã gỡ có thể còn tên mà không còn slug.
     const slug = indicator?.slug;
     const page =
-        typeof slug === 'string' && slugError(slug) !== 'SLUG_INVALID'
+        slug && slugError(slug) !== 'SLUG_INVALID'
             ? localePath(locale, `/indicator/${slug}`)
             : null;
     const id = /^[1-9]\d*$/.test(item.commentId ?? '') ? item.commentId : null;
@@ -58,20 +66,15 @@ export function noticeView(item: NotificationItem, locale: Locale): NoticeView |
                 note: null,
             };
         }
-        case 'NEW_VERSION': {
-            const text = t('notice.NEW_VERSION', vars);
-            return {
-                // Câu bắt đầu bằng "một chỉ báo" khi không còn tên.
-                text: indicator ? text : text[0]!.toUpperCase() + text.slice(1),
-                href: page,
-                note: null,
-            };
-        }
+        case 'NEW_VERSION':
+            return { text: t('notice.NEW_VERSION', vars), href: page, note: null };
         case 'SOURCE_READ':
             return {
                 text: t('notice.SOURCE_READ', vars),
                 href: page,
-                note: detail.reason ? t('notice.reason', { reason: plain(detail.reason) }) : null,
+                note: isText(detail.reason)
+                    ? t('notice.reason', { reason: plain(detail.reason) })
+                    : null,
             };
         case 'MODERATION': {
             const sentence = known(`notice.${detail.action}.${detail.targetKind}`);
@@ -79,7 +82,7 @@ export function noticeView(item: NotificationItem, locale: Locale): NoticeView |
             const rule = known(`rule.${detail.rule}`);
             const note = [
                 rule && t('notice.reason', { reason: t(rule) }),
-                detail.note && t('notice.note', { note: plain(detail.note) }),
+                isText(detail.note) && t('notice.note', { note: plain(detail.note) }),
             ].filter(Boolean);
             const back = detail.action === 'RESTORE';
             return {

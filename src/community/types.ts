@@ -54,7 +54,8 @@ export interface NotificationItem {
     /** Đủ micro giây: gửi lại nguyên chuỗi làm `upTo`, không qua `Date`. */
     at: string;
     read: boolean;
-    indicator: { slug: string; name: string } | null;
+    /** `slug` là `null` khi chỉ báo đã gỡ: còn tên, không còn trang. */
+    indicator: { slug: string | null; name: string } | null;
     commentId: string | null;
     detail: {
         version?: string;

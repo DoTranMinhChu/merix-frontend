@@ -29,24 +29,29 @@ const moderated = (detail: NotificationItem['detail'], over: Partial<Notificatio
     item({ kind: 'MODERATION', actor: null, detail, ...over });
 
 const KINDS: [string, NotificationItem, string, string][] = [
-    ['COMMENT', item(), 'Lan đã bình luận về RSI plus.', 'Lan commented on RSI plus.'],
+    [
+        'COMMENT',
+        item(),
+        'Lan (@lan) đã bình luận về RSI plus.',
+        'Lan (@lan) commented on RSI plus.',
+    ],
     [
         'REPLY',
         item({ kind: 'REPLY' }),
-        'Lan đã trả lời bình luận của bạn ở RSI plus.',
-        'Lan replied to your comment on RSI plus.',
+        'Lan (@lan) đã trả lời bình luận của bạn ở RSI plus.',
+        'Lan (@lan) replied to your comment on RSI plus.',
     ],
     [
         'FOLLOW',
         item({ kind: 'FOLLOW', indicator: null, commentId: null }),
-        'Lan đã theo dõi bạn.',
-        'Lan started following you.',
+        'Lan (@lan) đã theo dõi bạn.',
+        'Lan (@lan) started following you.',
     ],
     [
         'NEW_VERSION',
         item({ kind: 'NEW_VERSION', commentId: null, detail: { version: '1.2.0' } }),
-        'RSI plus có phiên bản mới: 1.2.0.',
-        'RSI plus has a new version: 1.2.0.',
+        'Có phiên bản mới của RSI plus: 1.2.0.',
+        'There is a new version of RSI plus: 1.2.0.',
     ],
     [
         'SOURCE_READ',
@@ -95,16 +100,16 @@ describe('noticeView', () => {
 
     it('one person and several people read naturally', () => {
         expect(noticeView(item({ count: 10 }), 'vi')!.text).toBe(
-            'Lan và 9 lượt khác đã bình luận về RSI plus.',
+            'Lan (@lan) và 9 lượt khác đã bình luận về RSI plus.',
         );
         expect(noticeView(item({ count: 2 }), 'en')!.text).toBe(
-            'Lan and 1 more commented on RSI plus.',
+            'Lan (@lan) and 1 more commented on RSI plus.',
         );
         expect(noticeView(item({ kind: 'FOLLOW', count: 1235 }), 'vi')!.text).toBe(
-            'Lan và 1.234 lượt khác đã theo dõi bạn.',
+            'Lan (@lan) và 1.234 lượt khác đã theo dõi bạn.',
         );
         expect(noticeView(item({ kind: 'REPLY', count: 3 }), 'en')!.text).toBe(
-            'Lan and 2 more replied to your comment on RSI plus.',
+            'Lan (@lan) and 2 more replied to your comment on RSI plus.',
         );
     });
 
@@ -134,9 +139,11 @@ describe('noticeView', () => {
             expect(noticeView(moderated({ action: 'HIDE', targetKind }), 'vi')!.href).toBeNull();
         // Chỉ báo đã gỡ: còn tên, không còn đường tới.
         for (const slug of [null, '', '..', 'null/x', '//evil.vn'])
-            expect(
-                noticeView(item({ indicator: { slug, name: 'RSI plus' } as never }), 'vi'),
-            ).toEqual({ text: 'Lan đã bình luận về RSI plus.', href: null, note: null });
+            expect(noticeView(item({ indicator: { slug, name: 'RSI plus' } }), 'vi')).toEqual({
+                text: 'Lan (@lan) đã bình luận về RSI plus.',
+                href: null,
+                note: null,
+            });
         // Bình luận đã mất: trang chỉ báo thì còn.
         for (const commentId of [null, '', '0', '3"><b>'])
             expect(noticeView(item({ commentId }), 'vi')!.href).toBe('/indicator/rsi_plus');
@@ -150,8 +157,10 @@ describe('noticeView', () => {
             'Một người dùng đã bình luận về một chỉ báo.',
         );
         const version = item({ ...gone, kind: 'NEW_VERSION', detail: { version: '1.2.0' } });
-        expect(noticeView(version, 'vi')!.text).toBe('Một chỉ báo có phiên bản mới: 1.2.0.');
-        expect(noticeView(version, 'en')!.text).toBe('An indicator has a new version: 1.2.0.');
+        expect(noticeView(version, 'vi')!.text).toBe('Có phiên bản mới của một chỉ báo: 1.2.0.');
+        expect(noticeView(version, 'en')!.text).toBe(
+            'There is a new version of an indicator: 1.2.0.',
+        );
         const bare = item({ kind: 'SOURCE_READ', detail: null as never });
         expect(noticeView(bare, 'en')!.text).toBe(
             'MERIX administration read the hidden formula of RSI plus, version —.',
@@ -165,6 +174,41 @@ describe('noticeView', () => {
                 expect(JSON.stringify(noticeView({ ...notice, actor }, locale))).not.toMatch(
                     /minh/i,
                 );
+    });
+
+    it('no chosen name can pass for a notice from MERIX', () => {
+        const fake = 'Quản trị MERIX: tài khoản bị khoá, gọi 09';
+        const actor = { handle: 'ke_xau', displayName: fake };
+        for (const kind of ['COMMENT', 'REPLY', 'FOLLOW'] as const)
+            for (const count of [1, 5])
+                for (const locale of ['vi', 'en'] as const)
+                    expect(noticeView(item({ kind, actor, count }), locale)!.text).toContain(
+                        `${fake} (@ke_xau) `,
+                    );
+        // Tên chỉ báo cũng do người dùng đặt: câu không được bắt đầu bằng nó.
+        const indicator = { slug: 'ke_xau', name: fake };
+        for (const [, notice] of KINDS)
+            for (const locale of ['vi', 'en'] as const)
+                expect(noticeView({ ...notice, indicator }, locale)!.text.startsWith(fake)).toBe(
+                    false,
+                );
+    });
+
+    it.each([
+        ['null', null],
+        ['a text', 'x'],
+        ['an actor without a name', item({ actor: { handle: 'lan' } as never })],
+        ['an actor without a handle', item({ actor: { displayName: 'Lan' } as never })],
+        ['an indicator without a name', item({ indicator: { slug: 'rsi_plus' } as never })],
+        ['no kind', {}],
+    ])('a malformed entry is skipped: %s', (_name, broken) => {
+        expect(noticeView(broken as never, 'vi')).toBeNull();
+    });
+
+    it('a malformed detail does not break the sentence', () => {
+        const detail = { action: 'HIDE', targetKind: 'USER', note: 5, reason: {} } as never;
+        expect(noticeView(moderated(detail), 'en')!.note).toBeNull();
+        expect(noticeView(item({ kind: 'SOURCE_READ', detail }), 'en')!.note).toBeNull();
     });
 
     it('a moderation notice shows the rule and the note as text', () => {
@@ -182,7 +226,7 @@ describe('noticeView', () => {
         const actor = { handle: 'lan', displayName: '\u202eLan {n}\u2067' };
         const indicator = { slug: 'rsi_plus', name: '$& {name}\u202d' };
         expect(noticeView(item({ actor, indicator, count: 3 }), 'en')!.text).toBe(
-            'Lan {n} and 2 more commented on $& {name}.',
+            'Lan {n} (@lan) and 2 more commented on $& {name}.',
         );
         const note = moderated({ action: 'HIDE', targetKind: 'USER', note: '\u202ex' });
         expect(noticeView(note, 'en')!.note).toBe('Note: x');
@@ -269,7 +313,9 @@ describe('/notifications', () => {
         expect(res.status).toBe(200);
         expect(calls).toEqual([{ url: '/api/v1/me/notifications', auth: 'Bearer jwt' }]);
         expect(html).toContain('<meta name="robots" content="noindex,nofollow">');
-        expect(shown).toMatch(/Chưa đọc .*Lan và 9 lượt khác .*Trước đó .*Lan đã theo dõi bạn/);
+        expect(shown).toMatch(
+            /Chưa đọc .*và 9 lượt khác .*Trước đó .*Lan \(@lan\) đã theo dõi bạn/,
+        );
         expect(main).toContain('href="/indicator/rsi_plus?thread=34#comment-34"');
         expect(main).toContain('datetime="2026-12-30T01:02:03.123456Z"');
         // 01:02 giờ UTC là 08:02 giờ Việt Nam.
@@ -277,6 +323,13 @@ describe('/notifications', () => {
         expect(auto).toContain('data-method="PUT"');
         expect(auto).toContain('data-path="notifications/read"');
         expect(auto).toContain('data-body="{"upTo":"2026-12-30T01:02:03.123456Z"}"');
+    });
+
+    it('one malformed entry does not take the others away', async () => {
+        stub(() => Response.json([null, { kind: 'COMMENT', actor: {} }, item()]));
+        const { res, shown } = await page();
+        expect(res.status).toBe(200);
+        expect(shown).toContain('Lan (@lan) đã bình luận về RSI plus.');
     });
 
     it('everything read: one group, nothing is sent', async () => {
