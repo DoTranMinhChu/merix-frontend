@@ -13,7 +13,8 @@ const UNARY_AFTER = /(?:^|[=([{,+\-*/%<>]|\b(?:and|or|not|if|else))$/u;
 const MARK = '\uE000';
 const MARKED = /\uE000(\d+)\uE000/g;
 
-function spaceCode(code: string): string {
+/** `before` là cuối dòng trước khi dòng này nối tiếp nó, để biết dấu `-` đầu dòng là một hay hai ngôi. */
+function spaceCode(code: string, before: string): string {
     let out = '';
     let index = 0;
 
@@ -27,9 +28,9 @@ function spaceCode(code: string): string {
             continue;
         }
 
-        if (char === '-' && UNARY_AFTER.test(out.trimEnd())) {
-            const before = out.trimEnd();
-            out = before === '' || /[([]$/u.test(before) ? `${before}-` : `${before} -`;
+        if (char === '-' && UNARY_AFTER.test(out.trimEnd() || before)) {
+            const left = out.trimEnd();
+            out = left === '' || /[([]$/u.test(left) ? `${left}-` : `${left} -`;
             index += 1;
             while (code[index] === ' ') index += 1;
             continue;
@@ -50,30 +51,50 @@ function spaceCode(code: string): string {
 
 /**
  * Sắp gọn công thức mà không đổi nghĩa: khoảng cách quanh toán tử và dấu phẩy, lùi lề theo khối,
- * bỏ khoảng trắng cuối dòng. Định dạng hai lần bằng một lần.
+ * bỏ khoảng trắng cuối dòng. Dòng nối tiếp trong `(` hay `[` giữ độ lùi so với dòng mở đầu.
+ * Định dạng hai lần bằng một lần.
  */
 export function formatSource(source: string): string {
     if (source.includes(MARK)) return source;
 
     const kept: string[] = [];
-    const masked = source.replace(LITERAL, (text) => {
+    const masked = source.replace(LITERAL, (text, at: number) => {
         const lineComment = text.startsWith('//');
         kept.push(lineComment ? text.trimEnd() : text);
         const mark = `${MARK}${kept.length - 1}${MARK}`;
-        return lineComment ? ` ${mark}` : mark;
+        // Chú thích cuối dòng viết sát mã thì tách ra; đầu dòng thì không thêm gì vào lề.
+        return lineComment && /\S/u.test(source[at - 1] ?? '') ? ` ${mark}` : mark;
     });
 
     const formatted: string[] = [];
     let depth = 0;
+    /** Số `(` và `[` còn mở; lớn hơn 0 thì dòng này nối tiếp dòng trước. */
+    let open = 0;
+    let previous = '';
+    /** Lề cũ và lề mới của dòng mở đầu câu lệnh. */
+    let base = '';
+    let indent = '';
 
     for (const line of masked.split(/\r\n?|\n/u)) {
         const code = line.replace(/\s+/gu, ' ').trim();
+        const lead = /^[ \t]*/u.exec(line)![0];
         const closesFirst = code.startsWith('}');
         // Ngoặc đóng nằm ở mức của khối nó kết thúc.
         if (closesFirst) depth = Math.max(0, depth - 1);
 
-        const spaced = spaceCode(code).trim();
-        formatted.push(spaced === '' ? '' : INDENT.repeat(depth) + spaced);
+        const continues = open > 0;
+        if (!continues) {
+            base = lead;
+            indent = INDENT.repeat(depth);
+        }
+        const extra = continues && lead.startsWith(base) ? lead.slice(base.length) : '';
+        const spaced = spaceCode(code, continues ? previous : '').trim();
+        formatted.push(spaced === '' ? '' : indent + extra + spaced);
+
+        // Chú thích cuối dòng không đổi việc dòng sau nối vào đâu.
+        const tail = spaced.replace(/(?:\s*\uE000\d+\uE000)+$/u, '');
+        if (tail !== '') previous = tail;
+        open = Math.max(0, open + code.split(/[([]/u).length - code.split(/[)\]]/u).length);
 
         const opens = code.split('{').length - 1;
         const closes = code.split('}').length - 1;

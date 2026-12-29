@@ -51,7 +51,8 @@ export const editorVi = {
     'publish.disclosure':
         'Ai cũng đọc, dùng và sửa lại được mã nguồn này. Phiên bản đã đăng không sửa hay xoá được.',
     'publish.done': 'Đã đăng {slug} {version}.',
-    'publish.error.SLUG_INVALID': 'Mã định danh chưa đúng mẫu.',
+    'publish.error.SLUG_INVALID':
+        'Mã định danh dài 3 đến 40 ký tự: chữ thường không dấu, số và dấu _, bắt đầu bằng chữ.',
     'publish.error.SLUG_RESERVED': 'Mã định danh này được giữ riêng. Hãy chọn mã khác.',
     'publish.error.VERSION_INVALID': 'Số phiên bản phải có dạng 1.0.0, mỗi số từ 0 đến 9999.',
     'publish.error.TEXT_INVALID':
@@ -152,7 +153,8 @@ export const editorEn: Record<EditorKey, string> = {
     'publish.disclosure':
         'Anyone can read, use and fork this source. A published version cannot be edited or deleted.',
     'publish.done': 'Published {slug} {version}.',
-    'publish.error.SLUG_INVALID': 'The ID does not match the required pattern.',
+    'publish.error.SLUG_INVALID':
+        'An ID is 3 to 40 characters: a-z, digits and _, starting with a letter.',
     'publish.error.SLUG_RESERVED': 'This ID is reserved. Choose another one.',
     'publish.error.VERSION_INVALID': 'A version looks like 1.0.0, each number from 0 to 9999.',
     'publish.error.TEXT_INVALID':

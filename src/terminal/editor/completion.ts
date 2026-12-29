@@ -34,6 +34,8 @@ const EMPTY: CompletionResult = { items: [], from: 0, to: 0 };
 /** Các chuỗi giá có sẵn. */
 const SERIES_NAMES = ['open', 'high', 'low', 'close', 'volume', 'barIndex'] as const;
 
+const ASSIGNMENT = /^[ \t]*([A-Za-z_]\w*)\s*=(?!=)/u;
+
 /** Định danh kết thúc tại con trỏ; đọc ký tự vì tên gõ dở chưa phải token. */
 function wordAt(source: string, caret: number): { text: string; from: number } | null {
     let from = caret;
@@ -47,7 +49,7 @@ function inLiteral(source: string, from: number): boolean {
     const before = source.slice(0, from);
     const last = [...before.matchAll(LITERAL)].at(-1);
     if (last === undefined || last.index + last[0].length !== before.length) return false;
-    return !/^(?:\/\*[\s\S]*\*\/|"(?:\\.|[^"\\\n])*")$/u.test(last[0]);
+    return !/^(?:\/\*[\s\S]*\*\/|"(?:\\[\s\S]|[^"\\\n])*")$/u.test(last[0]);
 }
 
 function declaredNames(source: string, caret: number, known: KnownNames | null): CompletionItem[] {
@@ -70,8 +72,10 @@ function declaredNames(source: string, caret: number, known: KnownNames | null):
     // Biến gán đọc thẳng từ chữ. Bỏ dòng đang gõ: `total = tot` chưa phải tham chiếu tới `total`.
     const lineStart = source.lastIndexOf('\n', caret - 1) + 1;
     const earlier = blankLiterals(source).slice(0, lineStart);
-    for (const match of earlier.matchAll(/^\s*([A-Za-z_]\w*)\s*=[^=]/gmu)) {
-        items.push({ name: match[1]!, detail: '', kind: 'local' });
+    // Từng dòng một: biểu thức `^\s*` nhiều dòng chạy bậc hai theo số dòng trống.
+    for (const line of earlier.split('\n')) {
+        const match = ASSIGNMENT.exec(line);
+        if (match !== null) items.push({ name: match[1]!, detail: '', kind: 'local' });
     }
 
     return items;
@@ -126,5 +130,6 @@ export function completionsAt(
     const unique = new Map<string, CompletionItem>();
     for (const item of candidates) if (!unique.has(item.name)) unique.set(item.name, item);
 
-    return { items: rank([...unique.values()], word.text), from: word.from, to: caret };
+    const to = caret + /^\w*/u.exec(source.slice(caret))![0].length;
+    return { items: rank([...unique.values()], word.text), from: word.from, to };
 }

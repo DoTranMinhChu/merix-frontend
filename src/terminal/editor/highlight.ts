@@ -22,7 +22,7 @@ const CLASS_FOR: Record<string, string> = {
 const COMMENT = /\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*/g;
 
 /** Chú thích và chuỗi, kể cả cái chưa đóng: phần mã nguồn không phải cú pháp. */
-export const LITERAL = /\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*|"(?:\\.|[^"\\\n])*\\?"?/g;
+export const LITERAL = /\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*|"(?:\\[\s\S]|[^"\\\n])*\\?"?/g;
 
 /** Thay chú thích và chuỗi bằng khoảng trắng; độ dài và chỗ xuống dòng giữ nguyên. */
 export function blankLiterals(source: string): string {

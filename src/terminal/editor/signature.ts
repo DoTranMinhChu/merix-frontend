@@ -11,7 +11,9 @@ export interface SignatureHelp {
     readonly activeParameter: number;
 }
 
-function identifierBefore(source: string, end: number): string {
+function identifierBefore(source: string, bracket: number): string {
+    let end = bracket;
+    while (source[end - 1] === ' ' || source[end - 1] === '\t') end -= 1;
     let start = end;
     while (start > 0 && /[A-Za-z0-9_]/u.test(source[start - 1] ?? '')) start -= 1;
     return source.slice(start, end);

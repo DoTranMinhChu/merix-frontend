@@ -60,6 +60,31 @@ describe('formatting', () => {
     it('separates a trailing comment from the code', () => {
         expect(formatSource('x=1//a+b  ')).toBe('x = 1 //a+b');
     });
+
+    it('keeps the relative indent of continuation lines', () => {
+        const source =
+            'if close > 1 {\n      plot(close,\n           title="x",\n           color = "red"\n      )\n}';
+        const formatted = formatSource(source);
+        expect(formatted).toBe(
+            'if close > 1 {\n  plot(close,\n       title = "x",\n       color = "red"\n  )\n}',
+        );
+        expect(formatSource(formatted)).toBe(formatted);
+    });
+
+    it('keeps a minus that continues a subtraction binary', () => {
+        expect(formatSource('x = sma(close\n    -open, 3)')).toBe('x = sma(close\n    - open, 3)');
+    });
+
+    it('does not indent a comment that starts a continuation line', () => {
+        const source = 'x = sma(close,\n// note\n    3)';
+        expect(formatSource(source)).toBe(source);
+    });
+
+    it('never touches the inside of a string', () => {
+        for (const source of ['x = "a\\\nb+c  {"\ny = 1', 'x = "  a,b  -1"', 'x = "a\rb+c"']) {
+            expect(formatSource(source)).toBe(source);
+        }
+    });
 });
 
 const shape = (source: string) => tokenize(source).tokens.map((token) => [token.kind, token.value]);

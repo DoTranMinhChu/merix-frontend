@@ -82,4 +82,43 @@ describe('completion', () => {
     it('keeps the list short enough to read', () => {
         expect(names('x = e').length).toBeLessThanOrEqual(12);
     });
+
+    it('scans for assignments one line at a time', () => {
+        const source = `${'\n'.repeat(2000)}total = 1\n${'\n'.repeat(2000)}x = tot`;
+        const exec = RegExp.prototype.exec;
+        let scanned = 0;
+        let lines = 0;
+        // Đếm công việc: số ký tự mà biểu thức tìm phép gán được phép quét qua.
+        RegExp.prototype.exec = function (text: string) {
+            if (this.source.includes('([A-Za-z_]')) {
+                scanned += text.length;
+                lines = Math.max(lines, text.split('\n').length);
+            }
+            return exec.call(this, text);
+        };
+        try {
+            expect(names(source)).toContain('total');
+        } finally {
+            RegExp.prototype.exec = exec;
+        }
+        expect(lines).toBe(1);
+        expect(scanned).toBeGreaterThan(0);
+        expect(scanned).toBeLessThanOrEqual(source.length);
+    });
+
+    it('replaces the whole identifier under the caret', () => {
+        const result = completionsAt('x = close + 1', 6, null);
+        expect([result.from, result.to]).toEqual([4, 9]);
+    });
+
+    it('counts offsets in the original text after decomposed marks and emoji', () => {
+        const source = `// ${'Giá trị'.normalize('NFD')} 😀\nx = clo`;
+        const result = completionsAt(source, source.length, null);
+        expect(source.slice(result.from, result.to)).toBe('clo');
+        expect(result.items[0]?.name).toBe('close');
+    });
+
+    it('stays quiet in a string that continues on the next line', () => {
+        expect(names('x = "a\\\nclo')).toEqual([]);
+    });
 });

@@ -49,4 +49,8 @@ describe('signature help', () => {
         expect(help?.name).toBe('plot');
         expect(help?.activeParameter).toBe(2);
     });
+
+    it('allows a space before the bracket', () => {
+        expect(signatureAt('x = sma (close, ', 16)?.name).toBe('sma');
+    });
 });

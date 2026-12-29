@@ -49,4 +49,43 @@ describe('find and replace', () => {
     it('keeps offsets when lower-casing would lengthen a character', () => {
         expect(replaceAll('// İ\nclose', 'CLOSE', 'open', {})).toBe('// İ\nopen');
     });
+
+    it('matches without overlapping, left to right', () => {
+        expect(findAll('aaaa', 'aa', {})).toEqual([
+            { start: 0, end: 2 },
+            { start: 2, end: 4 },
+        ]);
+        expect(replaceAll('aaab', 'aa', '', {})).toBe('ab');
+        expect(replaceAll('// ----\nx = 1', '--', '=', {})).toBe('// ==\nx = 1');
+    });
+
+    it('takes the replacement literally', () => {
+        expect(replaceAll('a a', 'a', '$& $1 $$', {})).toBe('$& $1 $$ $& $1 $$');
+    });
+
+    it('treats Vietnamese letters, digits and marks as part of a word', () => {
+        for (const source of ['trị', 'trị'.normalize('NFD'), 'đtr', 'tr²']) {
+            expect(findAll(source, 'tr', { wholeWord: true }), source).toEqual([]);
+        }
+        expect(findAll('😀tr 𝐀', 'tr', { wholeWord: true })).toEqual([{ start: 2, end: 4 }]);
+    });
+
+    it('matches composed against decomposed marks, with offsets in the original text', () => {
+        for (const [form, other] of [
+            ['NFD', 'NFC'],
+            ['NFC', 'NFD'],
+        ] as const) {
+            const word = 'Giá trị'.normalize(form);
+            const source = `// 😀 ${word} nhé\nx = 1`;
+            const [match] = findAll(source, 'giá trị'.normalize(other), {});
+            expect(source.slice(match!.start, match!.end), form).toBe(word);
+        }
+        // Bàn phím Windows gõ chữ có mũ liền, dấu thanh rời.
+        const mixed = 'Viê\u0323t';
+        expect(findAll(mixed, 'Việt', {})).toEqual([{ start: 0, end: mixed.length }]);
+    });
+
+    it('never matches the base letter of a marked one', () => {
+        expect(findAll('á'.normalize('NFD'), 'a', {})).toEqual([]);
+    });
 });
