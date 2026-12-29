@@ -139,7 +139,17 @@ export function periodStart(time: number, tf: ChartTimeframe): number {
     return day - VN_OFFSET_MS;
 }
 
-function merge(group: readonly Bar[]): Bar {
+/**
+ * Nến của `aggregateBars`. Nến gộp mang phiên đầu và số phiên của nó cho phần kiểm thử: khớp ở giá
+ * mở cửa tuần là khớp trong phiên đầu, nên phải biết phiên ấy có trần, sàn cứng hay ngừng giao dịch.
+ * Biểu đồ và công thức không đọc hai trường này; `1D` không có chúng.
+ */
+export interface GroupedBar extends Bar {
+    readonly first?: Bar & { readonly ohlcFilled?: boolean };
+    readonly sessions?: number;
+}
+
+function merge(group: readonly Bar[]): GroupedBar {
     const withVolume = group.filter((b) => b.volume !== undefined);
     return {
         time: group[0]!.time,
@@ -149,6 +159,8 @@ function merge(group: readonly Bar[]): Bar {
         close: group[group.length - 1]!.close,
         ...(withVolume.length > 0 ? { volume: withVolume.reduce((s, b) => s + b.volume!, 0) } : {}),
         isClosed: true,
+        first: group[0]!,
+        sessions: group.length,
     };
 }
 
@@ -157,8 +169,8 @@ function merge(group: readonly Bar[]): Bar {
  * đếm lùi từ phiên cuối của mảng. `time` là phiên đầu có trong nhóm; mốc tuần/tháng cố định chỉ
  * quyết định phiên nào thuộc nhóm nào.
  */
-export function aggregateBars(bars: readonly Bar[], tf: ChartTimeframe): Bar[] {
-    if (tf === '1D') return bars as Bar[];
+export function aggregateBars(bars: readonly Bar[], tf: ChartTimeframe): GroupedBar[] {
+    if (tf === '1D') return bars as GroupedBar[];
     const n = timeframeCount(tf);
     const byDay = timeframeUnit(tf) === 'D';
     const groups: Bar[][] = [];

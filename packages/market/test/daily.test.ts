@@ -62,6 +62,8 @@ describe('daily', () => {
             close: 12,
             volume: 1000,
             isClosed: true,
+            first: bars[0],
+            sessions: 4,
         });
         expect(weekly[1]!.time).toBe(sessionTime('2026-01-05'));
     });
@@ -71,7 +73,15 @@ describe('daily', () => {
         const bars = [bar('2026-02-27', 1, 2, 1, 2, 1), one];
         const monthly = aggregateBars(bars, '1M');
         expect(monthly).toHaveLength(2);
-        expect(monthly[1]).toEqual(one);
+        expect(monthly[1]).toEqual({ ...one, first: one, sessions: 1 });
+    });
+
+    it('a grouped bar carries its first session unchanged, with fields of its own', () => {
+        const halted = { ...bar('2026-12-14', 5, 5, 5, 5, 0), ohlcFilled: true };
+        const [week] = aggregateBars([halted, bar('2026-12-15', 6, 7, 5, 6, 90)], '1W');
+        expect(week!.first).toBe(halted);
+        expect(week!.sessions).toBe(2);
+        expect(week!.volume).toBe(90);
     });
 
     it('volume: chỉ cộng phiên có volume; không phiên nào có thì undefined', () => {
