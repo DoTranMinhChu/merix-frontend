@@ -1102,10 +1102,55 @@
         }
       }
     },
+    "/api/v1/admin/user-locks/{id}": {
+      "patch": {
+        "tags": [
+          "app_user"
+        ],
+        "summary": "`PATCH /api/v1/admin/user-locks/{id}`",
+        "operationId": "set_lock",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Account to lock or unlock.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLockInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Saved. Locking revokes every refresh token; an access token already issued stays valid until it expires (at most 15 minutes)."
+          },
+          "400": {
+            "description": "`CANNOT_CHANGE_SELF` (locking or unlocking one's own account) or `LAST_ACTIVE_ADMIN`"
+          },
+          "403": {
+            "description": "Requires one of these roles: admin."
+          },
+          "404": {
+            "description": "No such account"
+          }
+        }
+      }
+    },
     "/api/v1/admin/user-roles/{id}": {
       "patch": {
         "tags": [
-          "admin_user"
+          "app_user"
         ],
         "summary": "`PATCH /api/v1/admin/user-roles/{id}`",
         "operationId": "set_role",
@@ -1136,7 +1181,7 @@
             "description": "Role changed"
           },
           "400": {
-            "description": "Unknown role, or an admin tried to change their own role"
+            "description": "Unknown role, `CANNOT_CHANGE_SELF` or `LAST_ACTIVE_ADMIN`"
           },
           "403": {
             "description": "Requires one of these roles: admin."
@@ -1150,11 +1195,11 @@
     "/api/v1/admin/users": {
       "get": {
         "tags": [
-          "admin_user"
+          "app_user"
         ],
-        "summary": "List admin_user",
+        "summary": "List app_user",
         "description": "Cursor or offset pagination. Use `after`/`before` for cursor mode, `page` for offset mode. A cursor carries the sort field that produced it, so changing `sort` between two pages is rejected rather than silently returning skewed results.",
-        "operationId": "listAdminUser",
+        "operationId": "listAppUser",
         "parameters": [
           {
             "name": "page",
@@ -1206,7 +1251,7 @@
           {
             "name": "filter",
             "in": "query",
-            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `email`, `displayName`, `isActive`, `role`.",
+            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `email`, `handle`, `displayName`, `isActive`, `role`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1224,7 +1269,7 @@
           {
             "name": "searchFields",
             "in": "query",
-            "description": "Narrow the search to these columns. Allowed: `email`, `displayName`.",
+            "description": "Narrow the search to these columns. Allowed: `email`, `handle`, `displayName`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1237,7 +1282,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminUserPage"
+                  "$ref": "#/components/schemas/AppUserPage"
                 }
               }
             }
@@ -1283,10 +1328,10 @@
     "/api/v1/admin/users/{id}": {
       "get": {
         "tags": [
-          "admin_user"
+          "app_user"
         ],
-        "summary": "Get one AdminUser",
-        "operationId": "getAdminUser",
+        "summary": "Get one AppUser",
+        "operationId": "getAppUser",
         "parameters": [
           {
             "name": "id",
@@ -1304,7 +1349,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminUser"
+                  "$ref": "#/components/schemas/AppUser"
                 }
               }
             }
@@ -1331,71 +1376,13 @@
           }
         }
       },
-      "delete": {
-        "tags": [
-          "admin_user"
-        ],
-        "summary": "Soft-delete admin_user",
-        "operationId": "deleteAdminUser",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Primary key of the record.",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Deleted"
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Requires one of these roles: admin.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      },
       "patch": {
         "tags": [
-          "admin_user"
+          "app_user"
         ],
-        "summary": "Update AdminUser",
+        "summary": "Update AppUser",
         "description": "Partial update: only fields present in the payload change. An unknown field is rejected rather than silently ignored.",
-        "operationId": "updateAdminUser",
+        "operationId": "updateAppUser",
         "parameters": [
           {
             "name": "id",
@@ -1411,7 +1398,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateAdminUserInput"
+                "$ref": "#/components/schemas/UpdateAppUserInput"
               }
             }
           },
@@ -1423,7 +1410,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminUser"
+                  "$ref": "#/components/schemas/AppUser"
                 }
               }
             }
@@ -1889,6 +1876,33 @@
         ]
       }
     },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`POST /api/v1/auth/forgot-password`",
+        "operationId": "forgot_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted. Mail is sent only to an active account."
+          },
+          "429": {
+            "description": "`RATE_LIMITED`"
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -1919,6 +1933,12 @@
           },
           "401": {
             "description": "Wrong email or wrong password. ONE code for every failing branch: naming the branch would confirm that the email exists."
+          },
+          "403": {
+            "description": "`EMAIL_NOT_VERIFIED`: the password is right but the email address has not been verified yet."
+          },
+          "429": {
+            "description": "`RATE_LIMITED`"
           }
         }
       }
@@ -1980,6 +2000,140 @@
           },
           "401": {
             "description": "The refresh token is invalid or already spent"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/resend-verification": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`POST /api/v1/auth/resend-verification`",
+        "operationId": "resend_verification",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted. Mail is sent only to an unverified account."
+          },
+          "429": {
+            "description": "`RATE_LIMITED`"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`POST /api/v1/auth/reset-password`",
+        "operationId": "reset_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Password set, every other session revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`TOKEN_INVALID`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG` or `PASSWORD_SAME_AS_IDENTITY`"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/signup": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`POST /api/v1/auth/signup`",
+        "operationId": "signup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted. The same answer whether or not the email already has an account; what differs is the mail its owner receives."
+          },
+          "400": {
+            "description": "`EMAIL_INVALID`, `HANDLE_INVALID`, `HANDLE_RESERVED`, `DISPLAY_NAME_INVALID`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG` or `PASSWORD_SAME_AS_IDENTITY`"
+          },
+          "409": {
+            "description": "`HANDLE_TAKEN`"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify-email": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "`POST /api/v1/auth/verify-email`",
+        "operationId": "verify_email",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Verified and signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`TOKEN_INVALID`: wrong, used or expired link. `PASSWORD_WRONG`: the link is good and stays usable"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`"
           }
         }
       }
@@ -2385,6 +2539,387 @@
         }
       }
     },
+    "/api/v1/me": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`GET /api/v1/me`",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "The caller's account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required, or the account is gone"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PATCH /api/v1/me`",
+        "operationId": "update_me",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The account after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`HANDLE_INVALID`, `HANDLE_RESERVED` or `DISPLAY_NAME_INVALID`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is gone"
+          },
+          "409": {
+            "description": "`HANDLE_TAKEN`"
+          }
+        }
+      }
+    },
+    "/api/v1/me/documents/{kind}/{key}": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`GET /api/v1/me/documents/{kind}/{key}`",
+        "operationId": "get_document",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDocumentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`UNKNOWN_KIND` or `BAD_KEY`"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "No such document"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PUT /api/v1/me/documents/{kind}/{key}`",
+        "operationId": "put_document",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutDocumentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Saved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`UNKNOWN_KIND`, `BAD_KEY`, `DOCUMENT_INVALID`, `DOCUMENT_TOO_LARGE`, `TOO_MANY_DOCUMENTS` or `BAD_REQUEST`"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "409": {
+            "description": "`VERSION_CONFLICT`"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`DELETE /api/v1/me/documents/{kind}/{key}`",
+        "operationId": "delete_document",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "The version the sender holds.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "`UNKNOWN_KIND`, `BAD_KEY` or `BAD_REQUEST`"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "No such document"
+          },
+          "409": {
+            "description": "`VERSION_CONFLICT`"
+          }
+        }
+      }
+    },
+    "/api/v1/me/password": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`POST /api/v1/me/password`",
+        "operationId": "change_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Password set, every other session revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`PASSWORD_WRONG`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG` or `PASSWORD_SAME_AS_IDENTITY`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "409": {
+            "description": "`CONFLICT`: another request changed the password first"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`"
+          }
+        }
+      }
+    },
+    "/api/v1/me/sync": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`GET /api/v1/me/sync`",
+        "operationId": "sync",
+        "responses": {
+          "200": {
+            "description": "Watchlists and document versions of the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncSnapshot"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/v1/me/watchlists/{clientId}": {
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PUT /api/v1/me/watchlists/{clientId}`",
+        "operationId": "put_watchlist",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "path",
+            "description": "Identifier chosen by the browser.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutWatchlistInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Saved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`BAD_KEY`, `BAD_SYMBOL`, `LIST_NAME_INVALID`, `TOO_MANY_LISTS`, `TOO_MANY_SYMBOLS` or `BAD_REQUEST`"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "409": {
+            "description": "`VERSION_CONFLICT`"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`DELETE /api/v1/me/watchlists/{clientId}`",
+        "operationId": "delete_watchlist",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "path",
+            "description": "Identifier chosen by the browser.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "The version the sender holds.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "`BAD_KEY`, `DEFAULT_LIST_LOCKED` or `BAD_REQUEST`"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "No such watchlist"
+          },
+          "409": {
+            "description": "`VERSION_CONFLICT`"
+          }
+        }
+      }
+    },
     "/api/v1/model-versions": {
       "get": {
         "tags": [
@@ -2700,6 +3235,41 @@
           "TARGET_AXIS_MISMATCH"
         ]
       },
+      "Account": {
+        "type": "object",
+        "description": "The signed-in account.",
+        "required": [
+          "id",
+          "email",
+          "handle",
+          "displayName",
+          "role",
+          "createdAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "description": "RFC 3339."
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "role": {
+            "type": "string",
+            "description": "`user`, `moderator` or `admin`."
+          }
+        }
+      },
       "AcknowledgeInput": {
         "type": "object",
         "description": "Selects which alerts to acknowledge.\n\n# Why this does not take a single `alertId`\n\nMeasured against real data: 137 unhandled `WARNING` alerts, most of them `PRICE_EMPTY` and\n`PRICE_WARNING` raised by **one** ingest run. Making an operator click 137 times means they\nclick zero times - and a list nobody can clear is a list nobody reads.\n\nSo there are two ways to select: an explicit list of ids, or a `code` (optionally narrowed\nby `jobRunId`).",
@@ -2747,107 +3317,6 @@
             "format": "int64",
             "description": "How many rows this call actually changed. Calling again for the same set returns `0`.\n**Not an error.**",
             "minimum": 0
-          }
-        }
-      },
-      "AdminUser": {
-        "type": "object",
-        "required": [
-          "adminUserId",
-          "email",
-          "displayName",
-          "isActive",
-          "role",
-          "createdAt",
-          "updatedAt"
-        ],
-        "properties": {
-          "adminUserId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "deletedAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "displayName": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string"
-          },
-          "isActive": {
-            "type": "boolean"
-          },
-          "role": {
-            "type": "string",
-            "description": "`admin` or `viewer` (enforced by a CHECK in the database). Changed only through\n`PATCH /api/v1/admin/user-roles/{id}`, which forbids changing one's own role; the token re-reads this column at the account's next refresh."
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "AdminUserPage": {
-        "type": "object",
-        "description": "One page of AdminUser records.",
-        "required": [
-          "edges",
-          "pageInfo"
-        ],
-        "properties": {
-          "edges": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "node",
-                "cursor"
-              ],
-              "properties": {
-                "cursor": {
-                  "type": "string"
-                },
-                "node": {
-                  "$ref": "#/components/schemas/AdminUser"
-                }
-              }
-            }
-          },
-          "pageInfo": {
-            "type": "object",
-            "required": [
-              "hasNextPage",
-              "hasPreviousPage",
-              "totalCount"
-            ],
-            "properties": {
-              "endCursor": {},
-              "hasNextPage": {
-                "type": "boolean"
-              },
-              "hasPreviousPage": {
-                "type": "boolean"
-              },
-              "limit": {
-                "type": "integer"
-              },
-              "startCursor": {},
-              "totalCount": {
-                "type": "integer"
-              },
-              "totalPage": {
-                "type": "integer"
-              }
-            }
           }
         }
       },
@@ -2938,6 +3407,125 @@
                 },
                 "node": {
                   "$ref": "#/components/schemas/Alert"
+                }
+              }
+            }
+          },
+          "pageInfo": {
+            "type": "object",
+            "required": [
+              "hasNextPage",
+              "hasPreviousPage",
+              "totalCount"
+            ],
+            "properties": {
+              "endCursor": {},
+              "hasNextPage": {
+                "type": "boolean"
+              },
+              "hasPreviousPage": {
+                "type": "boolean"
+              },
+              "limit": {
+                "type": "integer"
+              },
+              "startCursor": {},
+              "totalCount": {
+                "type": "integer"
+              },
+              "totalPage": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      "AppUser": {
+        "type": "object",
+        "required": [
+          "appUserId",
+          "email",
+          "handle",
+          "displayName",
+          "isActive",
+          "role",
+          "locale",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "appUserId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deletedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "emailVerifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Null until the account proves it owns the email address; it cannot sign in before that."
+          },
+          "handle": {
+            "type": "string",
+            "description": "Public name, unique among accounts that are not deleted."
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "locale": {
+            "type": "string",
+            "description": "Language of the emails sent to this account: `vi` or `en`."
+          },
+          "role": {
+            "type": "string",
+            "description": "`user`, `moderator` or `admin` (enforced by a CHECK in the database). Changed only through\n`PATCH /api/v1/admin/user-roles/{id}`, which forbids changing one's own role; the token re-reads this column at the account's next refresh."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AppUserPage": {
+        "type": "object",
+        "description": "One page of AppUser records.",
+        "required": [
+          "edges",
+          "pageInfo"
+        ],
+        "properties": {
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "node",
+                "cursor"
+              ],
+              "properties": {
+                "cursor": {
+                  "type": "string"
+                },
+                "node": {
+                  "$ref": "#/components/schemas/AppUser"
                 }
               }
             }
@@ -3149,6 +3737,23 @@
             "type": "string"
           }
         }
+      },
+      "ChangePasswordInput": {
+        "type": "object",
+        "description": "Input for changing one's own password.",
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "properties": {
+          "currentPassword": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "ChartAdjustmentDto": {
         "type": "object",
@@ -3702,6 +4307,43 @@
           }
         }
       },
+      "DocumentMeta": {
+        "type": "object",
+        "required": [
+          "kind",
+          "key",
+          "version",
+          "updatedAt"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "EmailInput": {
+        "type": "object",
+        "description": "Input carrying an email address.",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "EnqueueJobInput": {
         "type": "object",
         "required": [
@@ -3761,7 +4403,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "A stable error code. The kernel emits `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `ADMIN_REQUIRED`, `NOT_FOUND`, `CONFLICT`, `INTERNAL_ERROR` and `OFFSET_TOO_DEEP` (a 400 for an offset page past 10,000 rows). A module may add its own code under the same HTTP status - for example `FORECAST_NOT_READY` is a 404 meaning \"the symbol exists, no forecast yet\", as opposed to `NOT_FOUND`, which means \"no such symbol\"."
+            "description": "A stable error code. The kernel emits `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `ADMIN_REQUIRED`, `NOT_FOUND`, `CONFLICT`, `RATE_LIMITED` (a 429 carrying `Retry-After` in seconds), `INTERNAL_ERROR` and `OFFSET_TOO_DEEP` (a 400 for an offset page past 10,000 rows). A module may add its own code under the same HTTP status - for example `FORECAST_NOT_READY` is a 404 meaning \"the symbol exists, no forecast yet\", as opposed to `NOT_FOUND`, which means \"no such symbol\"."
           },
           "message": {
             "type": "string"
@@ -4866,6 +5508,67 @@
           }
         }
       },
+      "PutDocumentInput": {
+        "type": "object",
+        "required": [
+          "body",
+          "version"
+        ],
+        "properties": {
+          "body": {
+            "type": "object",
+            "description": "A JSON object of at most 1,048,576 bytes."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The version the sender holds; 0 creates the document."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PutWatchlistInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "position",
+          "symbols",
+          "version"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "At most 40 characters. Ignored for the `default` list."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sort": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WatchlistSort"
+              }
+            ]
+          },
+          "symbols": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "At most 100 distinct symbols, kept in this order."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The version the sender holds; 0 creates the list."
+          }
+        },
+        "additionalProperties": false
+      },
       "ReadinessBody": {
         "type": "object",
         "required": [
@@ -5039,6 +5742,52 @@
           }
         }
       },
+      "ResetInput": {
+        "type": "object",
+        "description": "Input for setting a new password from a reset link.",
+        "required": [
+          "token",
+          "newPassword"
+        ],
+        "properties": {
+          "newPassword": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Saved": {
+        "type": "object",
+        "required": [
+          "version",
+          "updatedAt"
+        ],
+        "properties": {
+          "updatedAt": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SetLockInput": {
+        "type": "object",
+        "description": "Input for locking or unlocking an account.",
+        "required": [
+          "locked"
+        ],
+        "properties": {
+          "locked": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "SetRoleInput": {
         "type": "object",
         "description": "Input for changing an account's role.",
@@ -5048,7 +5797,39 @@
         "properties": {
           "role": {
             "type": "string",
-            "description": "`admin` or `viewer`."
+            "description": "`user`, `moderator` or `admin`."
+          }
+        },
+        "additionalProperties": false
+      },
+      "SignupInput": {
+        "type": "object",
+        "description": "Input for creating an account.",
+        "required": [
+          "email",
+          "password",
+          "handle",
+          "displayName",
+          "locale"
+        ],
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string",
+            "description": "3 to 24 letters, digits or underscores, starting with a letter."
+          },
+          "locale": {
+            "type": "string",
+            "description": "`vi` or `en`; any other value means `vi`."
+          },
+          "password": {
+            "type": "string",
+            "description": "10 to 128 characters."
           }
         },
         "additionalProperties": false
@@ -5216,6 +5997,28 @@
           }
         }
       },
+      "SyncSnapshot": {
+        "type": "object",
+        "description": "Every watchlist, and the versions of every document without its body.",
+        "required": [
+          "watchlists",
+          "documents"
+        ],
+        "properties": {
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentMeta"
+            }
+          },
+          "watchlists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WatchlistDto"
+            }
+          }
+        }
+      },
       "TargetDefinition": {
         "type": "string",
         "description": "Which question `probabilityUp` answers - the values `targetDefinition` can take.\n\nSame shape as `AbstainReason` above, and for the same reason. The response field stays a\n`String` on the Rust side (the value comes straight from the `forecast.target_definition`\ncolumn); this enum exists so `/openapi.json` **declares the list of valid values** instead\nof `{\"type\":\"string\"}`.\n\n# Why a free-form string is not enough\n\n`targetDefinition` is the headline field of the whole system: it says which question the\nnumber is answering. When the contract declares it a free-form string, **no CI run can catch\na rename** - the `contracts/openapi.json` snapshot compares shape, and the shape of a\nfree-form string does not change when its values do. The frontend copies three literals by\nhand and would quietly fall back to an \"unknown target\" label.\n\nThe enum is written by hand (the variant names produce the strings via\n`SCREAMING_SNAKE_CASE`), so two checks keep it aligned with\n`merix_registry::TargetDefinition`: the length of `ALL` is tied to the registry's `COUNT` (a\ncount mismatch fails to compile) and the test `target_definition_schema_matches_registry`\n(a name mismatch turns the test red).",
@@ -5247,19 +6050,13 @@
           }
         }
       },
-      "UpdateAdminUserInput": {
+      "UpdateAppUserInput": {
         "type": "object",
-        "description": "Payload for updating a `admin_user`. Every field is `Option`, which gives PATCH its partial-update meaning.",
+        "description": "Payload for updating a `app_user`. Every field is `Option`, which gives PATCH its partial-update meaning.",
         "properties": {
           "displayName": {
             "type": [
               "string",
-              "null"
-            ]
-          },
-          "isActive": {
-            "type": [
-              "boolean",
               "null"
             ]
           }
@@ -5388,6 +6185,25 @@
         },
         "additionalProperties": false
       },
+      "UpdateMeInput": {
+        "type": "object",
+        "description": "Fields to change; an absent field keeps its value.",
+        "properties": {
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "handle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "UpdateModelVersionInput": {
         "type": "object",
         "description": "Payload for updating a `model_version`. Every field is `Option`, which gives PATCH its partial-update meaning.",
@@ -5421,6 +6237,34 @@
           }
         },
         "additionalProperties": false
+      },
+      "UserDocumentDto": {
+        "type": "object",
+        "required": [
+          "kind",
+          "key",
+          "body",
+          "version",
+          "updatedAt"
+        ],
+        "properties": {
+          "body": {
+            "type": "object"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "ValidationRun": {
         "type": "object",
@@ -5620,7 +6464,92 @@
           "DEGRADED"
         ]
       },
-      "Value": {}
+      "Value": {},
+      "VerifyInput": {
+        "type": "object",
+        "description": "Input for verifying an email address.",
+        "required": [
+          "token",
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "The password chosen at sign-up."
+          },
+          "token": {
+            "type": "string",
+            "description": "From the link in the mail."
+          }
+        },
+        "additionalProperties": false
+      },
+      "WatchlistDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "position",
+          "symbols",
+          "version",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The `clientId` the browser chose."
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sort": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WatchlistSort"
+              }
+            ]
+          },
+          "symbols": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "WatchlistSort": {
+        "type": "object",
+        "description": "Saved table sort of a watchlist.",
+        "required": [
+          "column",
+          "dir"
+        ],
+        "properties": {
+          "column": {
+            "type": "string",
+            "description": "At most 32 characters."
+          },
+          "dir": {
+            "type": "string",
+            "description": "`asc` or `desc`."
+          }
+        },
+        "additionalProperties": false
+      }
     },
     "securitySchemes": {
       "bearerAuth": {
