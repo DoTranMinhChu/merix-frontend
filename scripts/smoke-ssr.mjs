@@ -468,7 +468,7 @@ try {
         await send('/account/sign-in');
         jar.set('merix_rt', index.repeat(64));
         const slow = fetch(`${site}/api/account/sync`, {
-            headers: { cookie: `merix_rt=${index.repeat(64)}` },
+            headers: { cookie: `merix_rt=${index.repeat(64)}`, 'x-merix-account': '7' },
         });
         await new Promise((ok) => setTimeout(ok, 300));
         assert.equal((await send(path, form)).status, 303, `${path} during a slow request`);
