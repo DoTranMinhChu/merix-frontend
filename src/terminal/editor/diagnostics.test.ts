@@ -119,6 +119,16 @@ describe('diagnostics', () => {
         expect(version).toBe(expected('FL2003', null));
     });
 
+    it('blames the imports, not the author, when linking them goes over the limit', () => {
+        const d = { code: 'FL2004', name: 'a2' };
+        expect(diagnosticText(d, vi)).toBe(
+            'Các chỉ báo được import cộng lại quá lớn, vượt mức cho phép ở: “a2”.',
+        );
+        expect(diagnosticText(d, editorT('en'))).toBe(
+            'The imported indicators are too large together, over the limit at: “a2”.',
+        );
+    });
+
     it('still says something for a code it does not know', () => {
         expect(diagnosticText({ code: 'FL9999' }, vi)).toContain('FL9999');
     });

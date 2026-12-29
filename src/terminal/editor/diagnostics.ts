@@ -2,7 +2,8 @@ import { editorVi, type EditorKey, type EditorT } from '../i18n/editor';
 
 /**
  * Các mã mà `name` có thể là chữ của tác giả hay ký hiệu đang thiếu. Ở FL3001, FL3002, FL3004 và
- * FL3006 nó là câu tiếng Anh; các mã còn lại không có `name`.
+ * FL3006 nó là câu tiếng Anh; các mã còn lại không có `name`. FL2004 chỉ có `name` khi
+ * `formula/engine.ts` báo các import cộng lại quá lớn: bộ biên dịch không bao giờ đặt.
  */
 const NAMED = new Set([
     'FL1001',
@@ -10,6 +11,7 @@ const NAMED = new Set([
     'FL2001',
     'FL2002',
     'FL2003',
+    'FL2004',
     'FL2005',
     'FL3003',
     'FL3005',
@@ -82,7 +84,8 @@ export function diagnosticText(
     t: EditorT,
     source?: string,
 ): string {
-    const key = `diag.${d.code}`;
+    const key =
+        d.code === 'FL2004' && d.name !== undefined ? 'diag.importsTooLarge' : `diag.${d.code}`;
     if (!(key in editorVi)) return t('diag.unknown', { code: d.code });
 
     const usable =

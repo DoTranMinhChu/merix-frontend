@@ -104,6 +104,7 @@ export const editorVi = {
     'diag.FL5001':
         'Chỉ báo ẩn chỉ nhận open, high, low, close, volume và số trong giới hạn đã khai',
     'diag.FL5002': 'Mỗi công thức chỉ được gọi chỉ báo ẩn tối đa 8 lần',
+    'diag.importsTooLarge': 'Các chỉ báo được import cộng lại quá lớn, vượt mức cho phép ở',
     'diag.unknown': 'Công thức có lỗi (mã {code}).',
 };
 
@@ -210,6 +211,7 @@ export const editorEn: Record<EditorKey, string> = {
     'diag.FL5001':
         'A hidden indicator only accepts open, high, low, close, volume and numbers within its limits',
     'diag.FL5002': 'A formula may call hidden indicators at most 8 times',
+    'diag.importsTooLarge': 'The imported indicators are too large together, over the limit at',
     'diag.unknown': 'The formula has an error (code {code}).',
 };
 

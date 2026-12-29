@@ -67,9 +67,10 @@ const MAX_CELLS = 32_000_000;
 /** Số gói đã liên kết mà engine nhớ. */
 const KEPT = 24;
 /**
- * Trần bộ nhớ cho chương trình đã biên dịch, theo đơn vị của `weigh` (đo được 12 tới 27 byte): một
- * gói tối đa khoảng 11 MB, mọi gói đang nhớ khoảng 43 MB. Một chương trình lớn nhất mà bộ biên dịch
- * cho qua là khoảng 270.000; cả 29 chỉ báo dựng sẵn cộng lại chỉ hơn 7.000.
+ * Trần bộ nhớ cho chương trình đã biên dịch, theo đơn vị của `weigh`. Đo trong Node: 12 tới 27 byte
+ * mỗi đơn vị, riêng thư viện toàn biến có tên là khoảng 50. Vậy một gói tối đa khoảng 20 MB, mọi gói
+ * đang nhớ khoảng 80 MB. Một chương trình lớn nhất mà bộ biên dịch cho qua là khoảng 270.000 đơn vị;
+ * cả 29 chỉ báo dựng sẵn cộng lại chỉ hơn 7.000.
  */
 const MAX_BUNDLE_WEIGHT = 400_000;
 const MAX_KEPT_WEIGHT = 1_600_000;

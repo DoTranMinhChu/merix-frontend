@@ -116,6 +116,9 @@ export interface UserHost {
     /**
      * `slot`: một chuỗi cho mỗi chỉ báo đang nằm trên biểu đồ. Lần gọi mới thay lần đang chờ cùng
      * `slot`, và lần bị thay trả `superseded` ngay; lần đang chạy vẫn chạy xong.
+     *
+     * Chuỗi phải khác nhau giữa mọi ô biểu đồ dùng chung host này, không chỉ trong một ô: hai ô trùng
+     * chuỗi sẽ thay việc của nhau, và ô thua chỉ thấy `superseded` nên không vẽ gì mà cũng không báo.
      */
     run(
         defId: UserDefId,

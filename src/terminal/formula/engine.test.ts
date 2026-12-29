@@ -422,7 +422,8 @@ describe('memory of linked programs', () => {
         const refused = {
             ok: false,
             reason: 'compile',
-            diagnostics: [{ code: 'FL2004', severity: 'error', start: { line: 4 } }],
+            // Trình soạn dựa vào `name` để nói đây là lỗi của các import (`editor/diagnostics.ts`).
+            diagnostics: [{ code: 'FL2004', name: 'l2', severity: 'error', start: { line: 4 } }],
         };
         expect(engine.describe(heavy)).toMatchObject(refused);
         expect(engine.run(heavy, {}, BARS)).toMatchObject(refused);
