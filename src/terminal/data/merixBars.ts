@@ -5,11 +5,12 @@
 import type { Bar, ChartDataSource, HistoryRequest } from '@merix/chart';
 import {
     aggregateBars,
-    sessionTime,
+    sessionDate as dayOf,
     timeframeCount,
     timeframeUnit,
-    toDisplayUnit,
+    toDailyBars as toEngineBars,
     type ChartTimeframe,
+    type DailyBar as MerixBar,
 } from '@merix/market';
 import type { ChartAdjustments, ChartBars, ChartEventDto, ChartEvents } from '@core/api/types';
 
@@ -23,48 +24,15 @@ export const TRANSFORMED_BARS = 2000;
 const MIN_LIMIT = 500;
 /** Backend trả 400 khi `limit` vượt mức này. */
 const MAX_LIMIT = 5000;
-const VN_OFFSET_MS = 7 * 3600 * 1000;
 
-export interface MerixBar extends Bar {
-    readonly ohlcFilled: boolean;
-    readonly raw: {
-        open: number | null;
-        high: number | null;
-        low: number | null;
-        close: number | null;
-    };
-}
+/** Việc đổi nến nằm ở `@merix/market`; giữ tên cũ cho các nơi gọi của trang biểu đồ. */
+export { dayOf, toEngineBars, type MerixBar };
 
 /** Nến tuần/tháng gộp từ nến ngày không mang giá gốc. */
 const NO_RAW: MerixBar['raw'] = { open: null, high: null, low: null, close: null };
 /** Nến của engine như `MerixBar`: nến gộp (không có `raw`) thì giá gốc rỗng. */
 export const asMerix = (bar: Bar & Partial<MerixBar>): MerixBar =>
     bar.raw ? (bar as MerixBar) : { ...bar, ohlcFilled: false, raw: NO_RAW };
-
-export function toEngineBars(dto: ChartBars): MerixBar[] {
-    const unit = (v: number) => toDisplayUnit(v, dto.unit);
-    // null là phiên không có giá gốc: giữ null, không đổi thành 0.
-    const raw = (v: number | null | undefined) => (v == null ? null : unit(v));
-    return dto.bars.map((b) => ({
-        time: sessionTime(b.date),
-        open: unit(b.open),
-        // Dữ liệu nguồn có phiên cao nhất dưới giá mở cửa (VNINDEX 23/08/2021); engine từ chối
-        // cả trang vì một nến như vậy, nên nới cao/thấp cho bao thân nến thay vì bỏ phiên.
-        high: unit(Math.max(b.high, b.open, b.close)),
-        low: unit(Math.min(b.low, b.open, b.close)),
-        close: unit(b.close),
-        // Khối lượng là số cổ phiếu, không đổi đơn vị.
-        ...(b.volume != null ? { volume: b.volume } : {}),
-        isClosed: true,
-        ohlcFilled: b.ohlcFilled,
-        raw: {
-            open: raw(b.openRaw),
-            high: raw(b.highRaw),
-            low: raw(b.lowRaw),
-            close: raw(b.closeRaw),
-        },
-    }));
-}
 
 /** Gọi proxy `/api/market`; lỗi luôn là `Error` mang `code` để tra catalog lỗi. */
 export async function getMarket<T>(query: URLSearchParams, signal?: AbortSignal): Promise<T> {
@@ -124,11 +92,6 @@ export async function fetchAdjustments(
     const query = new URLSearchParams({ kind: 'adjustments', symbol });
     if (since !== null) query.set('since', since);
     return getMarket<ChartAdjustments>(query, signal);
-}
-
-/** Ngày giờ Việt Nam `YYYY-MM-DD` của một mốc epoch ms (`Bar.time`, `Date.now()`). */
-export function dayOf(time: number): string {
-    return new Date(time + VN_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 /**

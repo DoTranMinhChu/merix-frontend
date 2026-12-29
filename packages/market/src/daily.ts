@@ -53,6 +53,65 @@ export function toDisplayUnit(value: number, unit: 'VND' | 'POINT'): number {
     return unit === 'VND' ? value / 1000 : value;
 }
 
+/** Trang nến ngày mà API MERIX trả, chỉ những trường việc đổi nến cần. */
+export interface DailyBarsPayload {
+    readonly unit: 'VND' | 'POINT';
+    readonly bars: readonly {
+        date: string;
+        open: number;
+        high: number;
+        low: number;
+        close: number;
+        volume: number | null;
+        ohlcFilled: boolean;
+        openRaw?: number | null;
+        highRaw?: number | null;
+        lowRaw?: number | null;
+        closeRaw?: number | null;
+    }[];
+}
+
+export interface DailyBar extends Bar {
+    readonly ohlcFilled: boolean;
+    readonly raw: {
+        open: number | null;
+        high: number | null;
+        low: number | null;
+        close: number | null;
+    };
+}
+
+/** Đổi nến API sang nến của engine; trình duyệt và runner ở máy chủ dùng chung để ra cùng số. */
+export function toDailyBars(payload: DailyBarsPayload): DailyBar[] {
+    const unit = (v: number) => toDisplayUnit(v, payload.unit);
+    // null là phiên không có giá gốc: giữ null, không đổi thành 0.
+    const raw = (v: number | null | undefined) => (v == null ? null : unit(v));
+    return payload.bars.map((b) => ({
+        time: sessionTime(b.date),
+        open: unit(b.open),
+        // Dữ liệu nguồn có phiên cao nhất dưới giá mở cửa (VNINDEX 23/08/2021); engine từ chối
+        // cả trang vì một nến như vậy, nên nới cao/thấp cho bao thân nến thay vì bỏ phiên.
+        high: unit(Math.max(b.high, b.open, b.close)),
+        low: unit(Math.min(b.low, b.open, b.close)),
+        close: unit(b.close),
+        // Khối lượng là số cổ phiếu, không đổi đơn vị.
+        ...(b.volume != null ? { volume: b.volume } : {}),
+        isClosed: true,
+        ohlcFilled: b.ohlcFilled,
+        raw: {
+            open: raw(b.openRaw),
+            high: raw(b.highRaw),
+            low: raw(b.lowRaw),
+            close: raw(b.closeRaw),
+        },
+    }));
+}
+
+/** Ngày giờ Việt Nam `YYYY-MM-DD` của một mốc epoch ms (`Bar.time`, `Date.now()`). */
+export function sessionDate(time: number): string {
+    return new Date(time + VN_OFFSET_MS).toISOString().slice(0, 10);
+}
+
 /** Thứ Hai 03/01/2000 (số ngày từ 1970): mốc cố định của nhóm tuần, để `2W` không xê dịch. */
 const MONDAY_2000 = Date.UTC(2000, 0, 3) / DAY_MS;
 
