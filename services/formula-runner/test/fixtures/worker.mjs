@@ -3,6 +3,7 @@ import { parentPort } from 'node:worker_threads';
 
 parentPort.on('message', (source) => {
     if (source === 'crash') throw new Error('bí mật trong thông báo lỗi');
+    if (source === 'null') throw null;
     if (source === 'hang') for (;;);
     if (source === 'hold') return;
     if (source === 'memory') for (const kept = []; ;) kept.push([kept.length]);

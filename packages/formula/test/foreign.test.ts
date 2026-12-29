@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compile, run } from '../src/index.js';
+import { compile, run, usesForeign } from '../src/index.js';
 
 const HEADER = 'indicator("T")\n';
 
@@ -94,20 +94,29 @@ describe('foreign symbols', () => {
         );
     });
 
-    it('names the instruments it reads, for the host to authorize', () => {
-        expect(compile(HEADER + 'plot(foreign("VNINDEX", close))').foreignSymbols).toEqual([
-            'VNINDEX',
-        ]);
-    });
-
-    it('names each one once', () => {
-        const compiled = compile(
-            HEADER + 'plot(foreign("VNINDEX", close) + foreign("VNINDEX", open))',
-        );
-        expect(compiled.foreignSymbols).toEqual(['VNINDEX']);
-    });
-
-    it('names none when a formula reads none', () => {
-        expect(compile(HEADER + 'plot(close)').foreignSymbols).toEqual([]);
+    it.each([
+        ['a plain call', 'plot(foreign("VNINDEX", close))', true],
+        ['brackets around the name', 'plot((foreign)("VNINDEX", close))', true],
+        ['a comment before the bracket', 'plot(foreign /* x */ ("VNINDEX", close))', true],
+        ['a helper', 'fn f(x) = foreign("VNINDEX", close)\nplot(f(1))', true],
+        [
+            'a helper called by a helper',
+            'fn f(x) = foreign("VNINDEX", close)\nfn g(x) = f(x) + 1\nplot(g(1))',
+            true,
+        ],
+        [
+            'nested blocks',
+            'input on = bool(true)\nif on {\nplot(close)\n} else {\nif on {\nplot(foreign("VNINDEX", close))\n}\n}',
+            true,
+        ],
+        ['no call', 'plot(close)', false],
+        ['a commented-out call', '// foreign("VNINDEX", close)\nplot(close)', false],
+        ['a string', 'plot(close, title = "foreign(1)")', false],
+        ['a member of an import', 'import m@1.0.0 as m\nplot(m.foreign(close))', false],
+        // Không ai đọc kết quả thì bộ biên dịch bỏ lời gọi: chương trình không chạy nó.
+        ['a result nobody reads', 'x = foreign("VNINDEX", close)\nplot(close)', false],
+    ])('usesForeign: %s', (_, source, expected) => {
+        const { program } = compile(HEADER + source);
+        expect(usesForeign(program!.lowered)).toBe(expected);
     });
 });

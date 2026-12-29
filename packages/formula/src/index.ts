@@ -17,7 +17,7 @@ import {
     type ParameterValue,
     type RunOptions,
 } from './runtime/interpreter.js';
-import type { BarField, LoweredProgram } from './ir.js';
+import { OPCODES, type BarField, type Instruction, type LoweredProgram } from './ir.js';
 import type { FormulaOutput } from './output.js';
 import type { ImportDeclaration, IndicatorDeclaration, InputDeclaration } from './types.js';
 
@@ -111,13 +111,6 @@ export interface CompileResult {
      * built-ins — a helper nobody can find is a helper written twice.
      */
     readonly functions: readonly FunctionDeclaration[];
-    /**
-     * The instruments this formula reads through `foreign`.
-     *
-     * Reported so the host can check them before running: authorization after
-     * the fact is authorization that already leaked.
-     */
-    readonly foreignSymbols: readonly string[];
 }
 
 /** Marks a name as a host-supplied series, so it can never collide with a bar field. */
@@ -171,6 +164,24 @@ export interface RunOutcome extends FormulaOutput {
 }
 
 /**
+ * Chương trình này có đọc mã khác qua `foreign` không.
+ *
+ * Máy chủ và trình duyệt cùng hỏi ở đây để không trả lời khác nhau. Đọc lệnh đã biên dịch chứ
+ * không đọc chữ: ngoặc hay chú thích quanh tên không giấu được lời gọi, thân hàm đã được thay vào
+ * chỗ gọi, còn lời gọi không ai dùng kết quả thì không còn ở đây. Lời gọi vào import mang tên
+ * `bí_danh.foreign`, và không hàm hay bí danh nào được đặt tên `foreign`, nên không thể lẫn.
+ */
+export function usesForeign(program: LoweredProgram): boolean {
+    const calls = (instructions: readonly Instruction[]): boolean =>
+        instructions.some((item) =>
+            item.op === OPCODES.Branch
+                ? calls(item.consequent) || calls(item.alternate)
+                : item.op === OPCODES.Call && item.name === 'foreign',
+        );
+    return calls(program.instructions);
+}
+
+/**
  * Source to a runnable program.
  *
  * Reports everything it found in one pass — lexing, parsing and checking
@@ -178,24 +189,6 @@ export interface RunOutcome extends FormulaOutput {
  * per mistake. Never throws: a formula that cannot compile is an answer, not
  * an exception.
  */
-/**
- * The symbols a formula names in `foreign`, each once.
- *
- * Read off the source rather than the tree, because the host asks this of a
- * formula that may not have compiled — and a formula with one error in an
- * unrelated line still names the instruments it wants.
- */
-function foreignSymbolsIn(source: string): readonly string[] {
-    const found = new Set<string>();
-    const pattern = /\bforeign\s*\(\s*"([^"]+)"/gu;
-
-    for (let match = pattern.exec(source); match !== null; match = pattern.exec(source)) {
-        found.add(match[1]!);
-    }
-
-    return [...found];
-}
-
 export function compile(source: string): CompileResult {
     const parsed = parse(source);
     const checked = check(parsed, source);
@@ -220,7 +213,6 @@ export function compile(source: string): CompileResult {
             imports: checked.imports,
             declaration: checked.declaration,
             functions: checked.functions,
-            foreignSymbols: foreignSymbolsIn(source),
         };
     }
 
@@ -239,7 +231,6 @@ export function compile(source: string): CompileResult {
         imports: checked.imports,
         declaration: checked.declaration,
         functions: checked.functions,
-        foreignSymbols: foreignSymbolsIn(source),
     };
 }
 

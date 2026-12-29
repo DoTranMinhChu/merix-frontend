@@ -87,10 +87,8 @@ describe('compileSource', () => {
     it('foreign is flagged', () => {
         const flagged = (body: string) => accepted(`indicator("A")\n${body}`).usesForeign;
         expect(flagged('plot(foreign("VNINDEX", close))')).toBe(true);
-        expect(flagged('plot(foreign /* x */ ("VNINDEX", close))')).toBe(true);
-        expect(flagged('fn f(x) = foreign("VNINDEX", close)\nplot(f(1))')).toBe(true);
+        expect(flagged('plot((foreign)("VNINDEX", close))')).toBe(true);
         expect(flagged('// foreign("VNINDEX", close)\nplot(close)')).toBe(false);
-        expect(flagged('import m@1.0.0 as m\nplot(m.foreign(close))')).toBe(false);
     });
 
     it('team.rsi@1.0.0 and a two-part version are invalid', () => {

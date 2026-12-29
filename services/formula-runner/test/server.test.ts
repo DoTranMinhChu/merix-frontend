@@ -5,6 +5,8 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { pathToFileURL } from 'node:url';
+import type { Worker } from 'node:worker_threads';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { build } from 'vite';
 import type { CompileReply } from '../src/compile';
@@ -27,13 +29,14 @@ afterEach(async () => {
     vi.restoreAllMocks();
 });
 
-function pool(size: number, timeoutMs: number, entry = FIXTURE): Pool {
-    const made = createPool(size, timeoutMs, entry);
+/** `waitMs` rộng: máy bận nạp worker chậm thì test không được đỏ vì thế. */
+function pool(size: number, timeoutMs: number, entry = FIXTURE, waitMs = 30_000): Pool {
+    const made = createPool(size, timeoutMs, waitMs, entry);
     cleanups.push(() => made.close());
     return made;
 }
 
-async function listen(run: (source: string) => Promise<CompileReply>): Promise<string> {
+async function listen(run: Pool['run']): Promise<string> {
     const server = createServer({ key: KEY, run });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -137,7 +140,7 @@ describe('pool', () => {
 
     it('a hung worker is killed and everything queued behind it is answered', async () => {
         const { run } = pool(1, 500);
-        const replies = await Promise.all(['hang', 'a', 'hang', 'b'].map(run));
+        const replies = await Promise.all(['hang', 'a', 'hang', 'b'].map((source) => run(source)));
         expect(replies).toMatchObject([
             TOO_COMPLEX,
             { ir: { source: 'a' } },
@@ -184,6 +187,77 @@ describe('pool', () => {
         const made = pool(1, 5_000, new URL('./fixtures/missing.mjs', import.meta.url));
         await expect(made.run('x')).rejects.toThrow('BUSY');
     });
+
+    it('a worker that throws null costs its own request only', async () => {
+        const { run } = pool(1, 5_000);
+        expect(await run('null')).toEqual(TOO_COMPLEX);
+        expect(lines).toEqual(['{"worker":"unknown"}']);
+        expect(await run('after')).toMatchObject({ ok: true });
+    });
+
+    it('a request that waited too long is BUSY, one that is running is not', async () => {
+        const made = pool(1, 60_000, FIXTURE, 300);
+        // Worker đầu có thể nạp lâu hơn 300 ms trên máy bận.
+        await vi.waitFor(() => made.run('ready'), { timeout: 10_000 });
+        const running = made.run('hold');
+        await expect(made.run('waiting')).rejects.toThrow('BUSY');
+        await made.close();
+        expect(await running).toEqual(TOO_COMPLEX);
+    });
+
+    it('a client that leaves gives its place in the queue back', async () => {
+        const made = pool(1, 60_000);
+        await made.run('ready');
+        const waiting = ['hold', ...Array<string>(MAX_QUEUE - 1).fill('queued')].map((source) =>
+            made.run(source).catch(() => 'refused'),
+        );
+        const replies: Promise<CompileReply>[] = [];
+        const base = await listen((source, signal) => {
+            const reply = made.run(source, signal);
+            replies.push(reply);
+            return reply;
+        });
+        const client = new AbortController();
+        const request = fetch(`${base}/compile`, {
+            method: 'POST',
+            body: '{"source":"queued"}',
+            headers: { 'x-merix-runner-key': KEY },
+            signal: client.signal,
+        });
+        await vi.waitFor(() => expect(replies).toHaveLength(1));
+        client.abort();
+        await expect(request).rejects.toThrow();
+        await expect(replies[0]).rejects.toThrow('BUSY');
+
+        const next = made.run('next').catch(() => 'refused');
+        expect(
+            await Promise.race([next, new Promise((done) => setImmediate(done, 'queued'))]),
+        ).toBe('queued');
+        await made.close();
+        await Promise.all(waiting);
+    });
+
+    it('starts no worker after close, however many had failed to load', async () => {
+        const started: Worker[] = [];
+        const count = (worker: Worker) => void started.push(worker);
+        process.on('worker', count);
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        cleanups.push(() => {
+            process.off('worker', count);
+            vi.useRealTimers();
+        });
+        const made = pool(2, 5_000, new URL('./fixtures/missing.mjs', import.meta.url));
+        await new Promise(setImmediate);
+        expect(started).toHaveLength(2);
+        await Promise.all(
+            started.map((worker) => new Promise((done) => worker.once('exit', done))),
+        );
+
+        await made.close();
+        vi.advanceTimersByTime(60_000);
+        await new Promise(setImmediate);
+        expect(started).toHaveLength(2);
+    });
 });
 
 // Bản đóng gói thật, trong tiến trình riêng: chỉ ở đây `main.ts` và `worker.ts` mới chạy cùng nhau.
@@ -227,5 +301,22 @@ describe('the built service', () => {
         expect(listening).toMatch(/^127\.0\.0\.1:\d+$/);
         const reply = await compile(`http://${listening}`, 'indicator("A")\nplot(close)');
         expect(await reply.json()).toMatchObject({ ok: true, tokenCount: 9, overlay: false });
+    }, 30_000);
+
+    it('its worker is stopped mid-compile and replaced, twice', async () => {
+        // 64 kB lệnh vẽ mất hàng chục mili giây để biên dịch, nên 1 ms luôn hết giờ trước.
+        const slow = `indicator("A")\n${'plot(close)\n'.repeat(5_000)}`;
+        const { run } = pool(1, 1, pathToFileURL(join(dir, 'worker.js')));
+        expect(await run(slow)).toEqual(TOO_COMPLEX);
+        expect(await run(slow)).toEqual(TOO_COMPLEX);
+        expect(lines).toEqual(Array(2).fill('{"worker":"TIMEOUT"}'));
+    }, 30_000);
+
+    it('its worker crashes on its own and is replaced', async () => {
+        const { run } = pool(1, 30_000, pathToFileURL(join(dir, 'worker.js')));
+        // Không công thức nào làm bộ biên dịch ném lỗi; HTTP cũng không cho `null` đi qua.
+        expect(await run(null as never)).toEqual(TOO_COMPLEX);
+        expect(lines).toEqual(['{"worker":"ERR_INVALID_ARG_TYPE"}']);
+        expect(await run('indicator("A")\nplot(close)')).toMatchObject({ ok: true });
     }, 30_000);
 });

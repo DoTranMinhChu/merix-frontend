@@ -17,12 +17,15 @@ function readSource(body: Buffer): string {
 
 export function createServer(opts: {
     key: string;
-    run(source: string): Promise<CompileReply>;
+    run(source: string, signal: AbortSignal): Promise<CompileReply>;
 }): http.Server {
     const expected = digest(opts.key);
+    // Node mặc định 30 giây mới soi các kết nối một lần, nên hạn 10 giây thành 10 tới 40.
+    const timing = { requestTimeout: 10_000, connectionsCheckingInterval: 1_000 };
 
-    return http.createServer({ requestTimeout: 10_000 }, (req, res) => {
+    return http.createServer(timing, (req, res) => {
         const started = performance.now();
+        const gone = new AbortController();
         const chunks: Buffer[] = [];
         let bytes = 0;
         let error: string | undefined;
@@ -34,6 +37,7 @@ export function createServer(opts: {
             res.end(JSON.stringify(body));
         };
         res.on('close', () => {
+            gone.abort();
             // 0: người gọi bỏ đi trước khi có trả lời.
             const status = res.writableEnded ? res.statusCode : 0;
             const ms = Math.round(performance.now() - started);
@@ -60,7 +64,7 @@ export function createServer(opts: {
             } catch (cause) {
                 return send(400, { code: 'BAD_REQUEST' }, cause);
             }
-            opts.run(source).then(
+            opts.run(source, gone.signal).then(
                 (reply) => send(200, reply),
                 (cause: unknown) => send(503, { code: 'BUSY' }, cause),
             );

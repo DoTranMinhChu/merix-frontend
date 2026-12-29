@@ -7,8 +7,8 @@ import {
     positionAt,
     tokenize,
     TokenKind,
+    usesForeign,
     type InputDeclaration,
-    type Token,
 } from '@merix/formula';
 import { MAX_SOURCE_BYTES } from '../../../src/terminal/formula/protocol';
 
@@ -49,17 +49,6 @@ const MAX_IR_BYTES = 4_000_000;
 const MAX_IMPORT_PROBLEMS = 200;
 /** Đúng dạng một phiên bản đăng được: ba số 0–9999, không có số 0 thừa ở đầu. */
 const VERSION = /^(?:0|[1-9]\d{0,3})(?:\.(?:0|[1-9]\d{0,3})){2}$/;
-
-/** Đọc theo token, không theo chữ: chú thích chen giữa không giấu được lời gọi. */
-function callsForeign(tokens: readonly Token[]): boolean {
-    return tokens.some(
-        (token, index) =>
-            token.kind === TokenKind.Identifier &&
-            token.value === 'foreign' &&
-            tokens[index + 1]?.value === '(' &&
-            tokens[index - 1]?.value !== '.',
-    );
-}
 
 export function compileSource(source: string): CompileReply {
     if (Buffer.byteLength(source) > MAX_SOURCE_BYTES) return TOO_COMPLEX;
@@ -104,6 +93,6 @@ export function compileSource(source: string): CompileReply {
             version: version!,
             relation: form === 'extend' ? 'EXTEND' : 'IMPORT',
         })),
-        usesForeign: callsForeign(tokens),
+        usesForeign: usesForeign(program.lowered),
     };
 }
