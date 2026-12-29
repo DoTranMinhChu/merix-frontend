@@ -20,6 +20,7 @@ import type { APIContext } from 'astro';
 import { localePath, resolveLocale } from '@core/i18n';
 import {
     clearSession,
+    isDropped,
     isSecureRequest,
     isSignedOut,
     loginUrl,
@@ -67,21 +68,26 @@ async function sessionUser(context: APIContext, path: string): Promise<SessionUs
     const { token, refresh, profile } = readSession(context.cookies);
     let claims = token ? tokenClaims(token) : null;
     if (!claims || claims.exp * 1000 - Date.now() <= 60_000) {
-        if (!refresh) return null;
+        // Đã bỏ: gửi token cũ lên nữa thì backend coi là bị đánh cắp và đăng xuất mọi máy.
+        if (!refresh || isDropped(refresh)) return null;
         const pending = refreshOnce(refresh, () => refreshTokens(refresh, context.clientAddress));
         // Trang cần đăng nhập thì chờ hết; trang công khai dựng như chưa đăng nhập.
         const gated =
             isUnder('/admin', path) || (isUnder('/account', path) && !PUBLIC_ACCOUNT.test(path));
         const res = await (gated ? pending : within(pending, PUBLIC_REFRESH_WAIT_MS));
         if (res === null) return null;
+        // Mật khẩu vừa đổi trong lúc chờ: trình duyệt đã có phiên mới, đừng đè hay xoá nó.
+        // (Đăng xuất thì vẫn lưu rồi `dropIfSignedOut` xoá.)
+        const replaced = isDropped(refresh) && !isSignedOut(refresh);
         if (res.kind === 'error') {
-            if (res.status === 401) clearSession(context.cookies);
+            if (res.status === 401 && !replaced) clearSession(context.cookies);
             return null;
         }
         const secure = isSecureRequest(context.request, context.url);
         // Truyền lại profile để `merix_me` sống cùng refresh token.
-        saveSession(context.cookies, secure, res.data, profile ?? undefined);
-        markSaved(refresh);
+        // shortcut: đổi mật khẩu đến SAU chỗ này (đang dựng trang) thì response vẫn mang cặp cũ;
+        // Astro không gỡ được cookie đã đặt.
+        if (!replaced) saveSession(context.cookies, secure, res.data, profile ?? undefined);
         claims = tokenClaims(res.data.accessToken);
     }
     return claims && { id: claims.id, email: claims.email, roles: claims.roles };
@@ -147,15 +153,17 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
     // nội dung thay vì token). Token được cấp ở lần GET đầu tiên và đưa vào `locals` để form chèn
     // vào trường ẩn; request ghi không mang đúng token bị chặn TRƯỚC khi handler của trang chạy,
     // nên không trang nào quên được việc kiểm.
-    // Mọi kiểm tra theo đường dẫn chạy trên đích rewrite, để `/en/admin/…` được bảo vệ như `/admin/…`.
-    const target = localeRewriteTarget(context.url.pathname);
-    // `/en//evil.test/admin` rewrite thành `//evil.test/admin`, một URL khác host: chặn trước mọi thứ.
-    if (target && /^\/[/\\]/.test(target)) {
+    // Astro bỏ một dấu `/` đầu khi chọn route, nên `//account` vẫn ra trang mà mọi phép so đường
+    // dẫn dưới đây đều trượt; và `/en//host` rewrite thành URL khác host. Không đường dẫn thật nào
+    // có `//` (`\` đã được URL đổi thành `/`): từ chối trước mọi thứ.
+    if (context.url.pathname.includes('//')) {
         return new Response('Not found.', {
             status: 404,
             headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
         });
     }
+    // Mọi kiểm tra theo đường dẫn chạy trên đích rewrite, để `/en/admin/…` được bảo vệ như `/admin/…`.
+    const target = localeRewriteTarget(context.url.pathname);
     const effectivePath = target ?? context.url.pathname;
     const isAccount = isUnder('/account', effectivePath);
     const isAdmin = isUnder('/admin', effectivePath);
@@ -173,6 +181,8 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
                     headers: {
                         'Content-Type': 'text/plain; charset=utf-8',
                         'Cache-Control': 'no-store',
+                        // Phần thân còn lại không được đọc: kết nối này không dùng lại được.
+                        Connection: 'close',
                     },
                 });
             }
@@ -210,11 +220,19 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
     let dropIfSignedOut = () => {};
     if (!NO_SESSION.has(effectivePath)) {
         const used = readSession(context.cookies).refresh;
+        if (used) markSaved(used);
         context.locals.user = await sessionUser(context, effectivePath);
         if (context.locals.user) context.locals.profile = readSession(context.cookies).profile;
         const saved = context.cookies.get(REFRESH_COOKIE)?.value;
+        // shortcut: request có refresh mà kéo qua cả đăng xuất lẫn đăng nhập lại vẫn xoá phiên mới;
+        // server không thấy cookie mới của trình duyệt, muốn chặn phải có kho phiên chung.
         dropIfSignedOut = () => {
-            if (used && isSignedOut(used) && context.cookies.get(REFRESH_COOKIE)?.value === saved)
+            if (
+                saved !== used &&
+                used &&
+                isSignedOut(used) &&
+                context.cookies.get(REFRESH_COOKIE)?.value === saved
+            )
                 clearSession(context.cookies);
         };
         const redirect = gate(context, effectivePath);

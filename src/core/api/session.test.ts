@@ -92,7 +92,8 @@ describe('refreshOnce', () => {
         let time = 1000;
         const now = () => time;
         await refreshOnce('rt', call, now);
-        markSaved('rt', now);
+        // Trình duyệt đã trình token mới (`tokens.refreshToken`): bằng chứng là nó đã lưu.
+        markSaved('r', now);
         time += 5000;
         expect(await refreshOnce('rt', call, now)).toBe(ok);
         expect(call).toHaveBeenCalledTimes(1);

@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localeRewriteTarget, onRequest } from './middleware';
 import { CSRF_COOKIE, CSRF_FIELD, csrfMatches, newCsrfToken } from '@core/api/csrf';
-import { forgetRefresh, resetRefreshCache } from '@core/api/session';
+import { dropRefresh, forgetRefresh, resetRefreshCache } from '@core/api/session';
 
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
 
@@ -54,8 +54,9 @@ function ctx(
     const headers = new Headers({ origin: ORIGIN, ...init.headers });
     if (init.body !== undefined) headers.set('content-type', 'application/x-www-form-urlencoded');
     return {
-        url: new URL(path, ORIGIN),
-        request: new Request(new URL(path, ORIGIN), {
+        // Nối chuỗi: `new URL('//a', ORIGIN)` sẽ coi `a` là host.
+        url: new URL(ORIGIN + path),
+        request: new Request(new URL(ORIGIN + path), {
             method: init.method ?? 'GET',
             headers,
             body: init.body,
@@ -533,9 +534,96 @@ describe('phiên đăng nhập', () => {
                 }),
             );
             expect(res.status).toBe(413);
+            expect(res.headers.get('connection')).toBe('close');
             expect(reached).toBe(false);
         },
     );
+
+    it.each([
+        '//account',
+        '/account//sign-in',
+        '/en//account',
+        '//en/admin/users',
+        '//admin/users',
+        '/\\account/sign-in',
+        '//api/account/sync',
+    ])('%s không được phục vụ', async (path) => {
+        for (const method of ['GET', 'POST']) {
+            const { res, reached } = await run(ctx(path, { method, jar: { merix_rt: rt1 } }));
+            expect(res.status, method).toBe(404);
+            expect(reached, method).toBe(false);
+        }
+        expect(calls).toEqual([]);
+    });
+
+    it('request chậm không refresh thì không xoá cookie của lần đăng nhập mới', async () => {
+        const c = ctx('/api/account/sync', { jar: { merix_at: jwt(['user']), merix_rt: rt1 } });
+        await onRequest(c as never, async () => {
+            forgetRefresh(rt1);
+            return new Response('{}');
+        });
+        expect(c.deleted).toEqual([]);
+    });
+
+    it('cặp mới chỉ tính là đã lưu khi trình duyệt trình token mới', async () => {
+        vi.useFakeTimers();
+        try {
+            const after = async (rt: string) => {
+                await run(ctx('/', { jar: { merix_rt: rt1 } }));
+                await vi.advanceTimersByTimeAsync(5 * 60_000);
+                await run(ctx('/', { jar: { merix_rt: rt1 } }));
+                expect(calls).toHaveLength(1);
+                await run(ctx('/', { jar: { merix_at: jwt(['user']), merix_rt: rt } }));
+                await vi.advanceTimersByTimeAsync(31_000);
+                await run(ctx('/', { jar: { merix_rt: rt1 } }));
+            };
+            await after(rt2);
+            expect(calls).toHaveLength(2);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it.each([200, 401])(
+        'đổi mật khẩu khi request khác đang chờ refresh (%i) không đụng cookie mới',
+        async (status) => {
+            let release = () => {};
+            vi.stubGlobal(
+                'fetch',
+                vi.fn(
+                    () =>
+                        new Promise<Response>((ok) => {
+                            release = () => ok(new Response(JSON.stringify(fresh()), { status }));
+                        }),
+                ),
+            );
+            const c = ctx('/account', { jar: { merix_rt: rt1 } });
+            const pending = run(c);
+            dropRefresh(rt1);
+            release();
+            await pending;
+            // Không `Set-Cookie` nào cho phiên: cookie mới của trình duyệt còn nguyên.
+            expect(c.sent.map((s) => s.name)).not.toContain('merix_rt');
+            expect(c.deleted).toEqual([]);
+        },
+    );
+
+    it('token đã bị thay không được đem đi refresh, cũng không xoá cookie', async () => {
+        dropRefresh(rt1);
+        const c = ctx('/', { jar: { merix_rt: rt1 } });
+        await run(c);
+        expect(calls).toEqual([]);
+        expect(c.deleted).toEqual([]);
+    });
+
+    it('token vừa đăng xuất không được đem đi refresh', async () => {
+        forgetRefresh(rt1);
+        const c = ctx('/', { jar: { merix_rt: rt1 } });
+        await run(c);
+        expect(calls).toEqual([]);
+        expect(c.sent).toEqual([]);
+        expect(c.locals.user).toBeNull();
+    });
 
     // `no-referrer` sẽ làm trình duyệt gửi `Origin: null` cho chính form của trang.
     it.each(['/account/verify', '/account/reset', '/en/account/reset', '/en/account/verify/'])(

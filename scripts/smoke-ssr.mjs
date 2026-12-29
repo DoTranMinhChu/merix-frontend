@@ -388,6 +388,66 @@ try {
     });
     assert.equal(loopback.status, 200, '[::1] form POST');
 
+    // Cách viết đường dẫn lạ: hoặc không phục vụ, hoặc đi đủ các cổng. `http.request` gửi nguyên
+    // văn, còn `fetch` tự chuẩn hoá `\` và `.`.
+    const raw = (method, path, { headers, body = [], agent } = {}) =>
+        new Promise((ok, fail) => {
+            const req = http.request(
+                { host: '::1', port: APP_PORT, method, path, headers, agent },
+                (res) => {
+                    res.resume();
+                    res.on('end', () => ok({ status: res.statusCode, headers: res.headers }));
+                },
+            );
+            req.on('error', fail);
+            for (const chunk of body) req.write(chunk);
+            req.end();
+        });
+    const post = { origin: base, 'content-type': 'application/x-www-form-urlencoded' };
+    const beforePaths = calls.length;
+    for (const [path, getStatus, postStatus] of [
+        ['//account', 404, 404],
+        ['//account/sign-in', 404, 404],
+        ['/account//sign-in', 404, 404],
+        ['/\\account/sign-in', 404, 404],
+        ['/en//account', 404, 404],
+        ['//en/admin/users', 404, 404],
+        ['//admin/users', 404, 404],
+        ['//api/account/sync', 404, 404],
+        ['/api//account/sync', 404, 404],
+        ['/ACCOUNT', 404, 404],
+        ['/%2561ccount', 404, 404],
+        ['/%61ccount', 303, 403],
+        ['/./account', 303, 403],
+        ['/account/', 303, 403],
+        ['/en/%61dmin/users', 303, 403],
+    ]) {
+        const got = [
+            (await raw('GET', path)).status,
+            (await raw('POST', path, { headers: post, body: ['x=1'] })).status,
+        ];
+        assert.deepEqual(got, [getStatus, postStatus], `GET, POST ${path}`);
+    }
+    assert.equal(calls.length, beforePaths, 'a path spelling reached the backend');
+    for (const method of ['GET', 'POST'])
+        assert.equal(
+            (await raw(method, '/%61pi/account/sync', { headers: post })).status,
+            (await raw(method, '/api/account/sync', { headers: post })).status,
+            `${method} /%61pi/account/sync`,
+        );
+
+    // Thân chunked quá trần: 413 đóng kết nối, request sau của cùng agent vẫn chạy.
+    const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+    const big = await raw('POST', '/account/sign-in', {
+        agent,
+        headers: { ...post, cookie: `merix_csrf=${csrf}` },
+        body: Array(64).fill('a'.repeat(4096)),
+    });
+    assert.equal(big.status, 413, 'chunked oversized form');
+    assert.equal(big.headers.connection, 'close', '413 keeps the connection');
+    assert.equal((await raw('GET', '/healthz', { agent })).status, 200, 'request after 413');
+    agent.destroy();
+
     // Client giả mạo X-Forwarded-For: backend phải thấy địa chỉ TCP thật, không bao giờ 6.6.6.6.
     const before = calls.length;
     const spoofed = await get('/?search=a3', { 'x-forwarded-for': '6.6.6.6' });

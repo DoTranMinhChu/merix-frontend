@@ -113,6 +113,8 @@ const UNSAVED_MS = 10 * 60_000;
 const SIGNED_OUT_MS = 60_000;
 /** Refresh token vừa đăng xuất → lúc quên. */
 const signedOut = new Map<string, number>();
+/** Refresh token vừa bị bỏ (đăng xuất hay đổi mật khẩu) → lúc quên. */
+const dropped = new Map<string, number>();
 
 interface Refresh {
     result: Promise<FetchState<TokenPair>>;
@@ -153,22 +155,43 @@ export function refreshOnce(
     return entry.result;
 }
 
-/** Một response đã lưu cặp mới của `refresh`: từ đây chỉ còn phục vụ request đến muộn. */
-export function markSaved(refresh: string, now: () => number = Date.now): void {
-    const entry = refreshes.get(refresh);
-    if (entry) entry.until = Math.min(entry.until, now() + KEEP_MS);
+/**
+ * Trình duyệt vừa trình `issued`, tức là đã lưu cặp mới: từ đây chỉ còn phục vụ request đến muộn.
+ * Gửi `Set-Cookie` chưa phải bằng chứng (điều hướng bị huỷ, trang lỗi).
+ */
+export function markSaved(issued: string, now: () => number = Date.now): void {
+    for (const entry of refreshes.values())
+        if (entry.issued === issued) entry.until = Math.min(entry.until, now() + KEEP_MS);
 }
 
-/** Đăng xuất: bỏ cặp token đang nhớ, kể cả lượt đã sinh ra `refresh`, và ghi lại là đã đăng xuất. */
-export function forgetRefresh(refresh: string): void {
+function mark(marks: Map<string, number>, tokens: string[]): void {
     const now = Date.now();
-    for (const [token, until] of signedOut) if (until <= now) signedOut.delete(token);
-    signedOut.set(refresh, now + SIGNED_OUT_MS);
+    for (const [token, until] of marks) if (until <= now) marks.delete(token);
+    for (const token of tokens) marks.set(token, now + SIGNED_OUT_MS);
+}
+
+/**
+ * Phiên được thay bằng phiên mới (đổi mật khẩu): bỏ cặp token đang nhớ, kể cả lượt đã sinh ra
+ * `refresh`. Request đang dở với token cũ không được lưu hay xoá cookie nào. Trả các token đã bỏ.
+ */
+export function dropRefresh(refresh: string): string[] {
+    const tokens = [refresh];
     for (const [key, entry] of refreshes)
         if (key === refresh || entry.issued === refresh) {
-            signedOut.set(key, now + SIGNED_OUT_MS);
+            tokens.push(key);
             refreshes.delete(key);
         }
+    mark(dropped, tokens);
+    return tokens;
+}
+
+/** Đăng xuất: như `dropRefresh`, và request đang dở còn phải xoá cookie nó vừa lưu. */
+export function forgetRefresh(refresh: string): void {
+    mark(signedOut, dropRefresh(refresh));
+}
+
+export function isDropped(refresh: string): boolean {
+    return (dropped.get(refresh) ?? 0) > Date.now();
 }
 
 export function isSignedOut(refresh: string): boolean {
@@ -179,6 +202,7 @@ export function isSignedOut(refresh: string): boolean {
 export function resetRefreshCache(): void {
     refreshes.clear();
     signedOut.clear();
+    dropped.clear();
 }
 
 /**
