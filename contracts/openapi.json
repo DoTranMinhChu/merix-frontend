@@ -1139,7 +1139,7 @@
             "description": "`CANNOT_CHANGE_SELF` (locking or unlocking one's own account) or `LAST_ACTIVE_ADMIN`"
           },
           "403": {
-            "description": "Requires one of these roles: admin."
+            "description": "Requires one of these roles: admin. `ADMIN_REQUIRED` also when the caller was locked or demoted after the token was issued."
           },
           "404": {
             "description": "No such account"
@@ -1184,7 +1184,7 @@
             "description": "Unknown role, `CANNOT_CHANGE_SELF` or `LAST_ACTIVE_ADMIN`"
           },
           "403": {
-            "description": "Requires one of these roles: admin."
+            "description": "Requires one of these roles: admin. `ADMIN_REQUIRED` also when the caller was locked or demoted after the token was issued."
           },
           "404": {
             "description": "No such account"
@@ -2697,10 +2697,13 @@
             "description": "`UNKNOWN_KIND`, `BAD_KEY`, `DOCUMENT_INVALID`, `DOCUMENT_TOO_LARGE`, `TOO_MANY_DOCUMENTS` or `BAD_REQUEST`"
           },
           "401": {
-            "description": "Authentication required"
+            "description": "Authentication required, or the account is gone"
           },
           "409": {
             "description": "`VERSION_CONFLICT`"
+          },
+          "413": {
+            "description": "`STORAGE_FULL`: the documents of the account would exceed 50 MiB; nothing was saved"
           }
         }
       },
@@ -2867,7 +2870,7 @@
             "description": "`BAD_KEY`, `BAD_SYMBOL`, `LIST_NAME_INVALID`, `TOO_MANY_LISTS`, `TOO_MANY_SYMBOLS` or `BAD_REQUEST`"
           },
           "401": {
-            "description": "Authentication required"
+            "description": "Authentication required, or the account is gone"
           },
           "409": {
             "description": "`VERSION_CONFLICT`"
@@ -2909,7 +2912,7 @@
             "description": "`BAD_KEY`, `DEFAULT_LIST_LOCKED` or `BAD_REQUEST`"
           },
           "401": {
-            "description": "Authentication required"
+            "description": "Authentication required, or the account is gone"
           },
           "404": {
             "description": "No such watchlist"
@@ -5016,7 +5019,8 @@
           "COMPUTE_FORECAST",
           "EVALUATE_FORECAST",
           "RUN_VALIDATION",
-          "ARCHIVE_RAW_PAYLOADS"
+          "ARCHIVE_RAW_PAYLOADS",
+          "CLEAN_ACCOUNT_DATA"
         ]
       },
       "LivenessBody": {
@@ -5517,7 +5521,7 @@
         "properties": {
           "body": {
             "type": "object",
-            "description": "A JSON object of at most 1,048,576 bytes."
+            "description": "A JSON object of at most 1,048,576 bytes as PostgreSQL prints it: one space after every\n`:` and `,`, and numbers written out in full (`1e3` is `1000`)."
           },
           "version": {
             "type": "integer",
