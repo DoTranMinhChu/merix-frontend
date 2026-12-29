@@ -9,9 +9,9 @@ Lỗi của bản gốc đã sửa:
 - Giá trị của một tham số tính bằng `from + i × step`, không cộng dồn số thực; bước quá nhỏ bị từ chối.
 - Đếm số tổ hợp trước khi dựng; mỗi lý do từ chối có mã riêng, tổ hợp chạy lỗi không thành "0 lệnh".
 - Tổ hợp xếp theo lãi sau phí của phần dò, dưới 10 lệnh xếp cuối; không xếp theo tỉ lệ thắng.
-- Dưới một năm thì không có lãi mỗi năm.
-- Tỉ lệ thắng, tỉ số lãi trên lỗ và số lệnh chỉ tính lệnh đã đóng.
+- Dưới một năm thì không có lãi mỗi năm và Sharpe.
+- Tỉ lệ thắng, tỉ số lãi trên lỗ và số lệnh chỉ tính lệnh đã đóng; lệnh còn mở nằm riêng ở `openProfit`.
 
-Luật của thị trường Việt Nam thêm vào: khớp ở giá mở cửa nến sau (bản gốc dùng giá đóng cửa nến sau), thuế bán, T+2, lô 100, trần sàn cứng, phiên không có khối lượng, lệnh bán hụt thì thử lại.
+Luật của thị trường Việt Nam thêm vào: khớp ở giá mở cửa nến sau (bản gốc dùng giá đóng cửa nến sau), thuế bán, T+2, lô 100, trần sàn cứng, phiên không có khối lượng, lệnh bán hụt thì thử lại. Nến tuần, tháng xét các luật này trên phiên đầu của nó.
 
 Cũng khác bản gốc: chỉ mua bán trong khoảng được chọn; có số "mua và giữ" để so; lệnh ghi theo giờ của nến, không theo chỉ số. Phần chạy công thức trong `optimize.ts` không chép: nơi gọi tự chạy từng tổ hợp.

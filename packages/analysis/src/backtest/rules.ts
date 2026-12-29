@@ -1,8 +1,10 @@
-import type { Bar } from '@merix/chart';
-import type { DailyTimeframe } from '@merix/market';
+import { isDailyTimeframe, type DailyTimeframe, type GroupedBar } from '@merix/market';
 
-/** `ohlcFilled`: phiên thiếu giá mở, cao hoặc thấp, API lấp bằng giá đóng cửa. */
-export type TestBar = Bar & { readonly ohlcFilled?: boolean };
+/**
+ * Nến ngày, hoặc nến gộp của `aggregateBars` kèm phiên đầu của nó. `ohlcFilled`: phiên thiếu giá
+ * mở, cao hoặc thấp, API lấp bằng giá đóng cửa.
+ */
+export type TestBar = GroupedBar & { readonly ohlcFilled?: boolean };
 
 /** Tiền tính bằng nghìn đồng, cùng đơn vị với giá trên biểu đồ; các mức phí là tỉ lệ (0,0015 = 0,15%). */
 export interface Rules {
@@ -13,9 +15,12 @@ export interface Rules {
     readonly tax: number;
     readonly slippage: number;
     readonly lot: number;
-    /** Số nến ít nhất từ lúc mua tới lúc bán được. */
+    /** Số nến ít nhất từ lúc mua tới lúc bán được; nến gộp còn phải đủ `SETTLE_SESSIONS` phiên. */
     readonly settle: number;
 }
+
+/** Cổ phiếu mua phiên T về trong ngày T+2, sau giờ mở cửa: sớm nhất bán ở giá mở cửa T+3. */
+export const SETTLE_SESSIONS = 3;
 
 export const LIMITS = {
     /** Mức trần của phí, thuế và trượt giá, mỗi khoản. */
@@ -33,24 +38,33 @@ export const LIMITS = {
  */
 export function rulesFor(timeframe: DailyTimeframe, input: Omit<Rules, 'lot' | 'settle'>): Rules {
     const { capital, size, fee, tax, slippage } = input;
+    if (!isDailyTimeframe(timeframe)) throw new RangeError('timeframe must be 1D, 1W or 1M');
+    // `Number.isFinite` chặn cả `null` và chuỗi: ô nhập bị xoá thành `null` trong JSON, và
+    // `null >= 0` là đúng, nên thiếu nó thì mọi lệnh được miễn phí.
     if (!isPrice(capital)) throw new RangeError('capital must be a positive number');
-    if (!(size > 0 && size <= 1)) throw new RangeError('size must be above 0 and at most 1');
+    if (!isPrice(size) || size > 1) throw new RangeError('size must be above 0 and at most 1');
     for (const [name, cost] of Object.entries({ fee, tax, slippage }))
-        if (!(cost >= 0 && cost <= LIMITS.cost))
+        if (!Number.isFinite(cost) || cost < 0 || cost > LIMITS.cost)
             throw new RangeError(`${name} must be between 0 and ${LIMITS.cost}`);
-    // Cổ phiếu mua phiên T về trong ngày T+2, sau giờ mở cửa: sớm nhất bán ở giá mở cửa T+3.
-    const settle = timeframe === '1D' ? 3 : 1;
+    const settle = timeframe === '1D' ? SETTLE_SESSIONS : 1;
     return { capital, size, fee, tax, slippage, lot: 100, settle };
 }
 
-/** Giá dùng được; dữ liệu nguồn có thể là 0 hay NaN. */
+/** Khoảng `from`…`to` phải nằm trong các nến; `to = from − 1` là khoảng rỗng. */
+export function checkRange(bars: readonly TestBar[], from: number, to: number): void {
+    const whole = Number.isInteger(from) && Number.isInteger(to);
+    if (!whole || from < 0 || to < from - 1 || to >= bars.length)
+        throw new RangeError('from and to must be whole numbers inside the bars');
+}
+
+/** Số dương hữu hạn; giá trong dữ liệu nguồn có thể là 0 hay NaN. */
 function isPrice(value: number): boolean {
     return Number.isFinite(value) && value > 0;
 }
 
-/** Giá đóng cửa dùng được gần nhất, tính từ `index` lùi về trước. */
-export function lastClose(bars: readonly TestBar[], index: number): number | null {
-    for (let i = index; i >= 0; i -= 1) if (isPrice(bars[i]!.close)) return bars[i]!.close;
+/** Giá đóng cửa dùng được gần nhất, tính từ `index` lùi về trước, không quá nến `oldest`. */
+export function lastClose(bars: readonly TestBar[], index: number, oldest = 0): number | null {
+    for (let i = index; i >= oldest; i -= 1) if (isPrice(bars[i]!.close)) return bars[i]!.close;
     return null;
 }
 
@@ -58,9 +72,13 @@ export type Opening =
     | { readonly price: number; readonly filled: boolean }
     | { readonly blocked: 'locked' | 'noTrading' };
 
-/** Giá khớp lúc mở cửa (chưa trượt giá), hoặc lý do phiên này không khớp được. */
+/**
+ * Giá khớp lúc mở cửa (chưa trượt giá), hoặc lý do nến này không khớp được. Mở cửa của một tuần
+ * hay tháng là mở cửa của phiên đầu, nên xét trần, sàn và khối lượng của riêng phiên ấy: cả tuần
+ * có biên độ và khối lượng thì vẫn có thể không ai mua được lúc nó mở.
+ */
 export function openingOf(bars: readonly TestBar[], index: number, side: 'buy' | 'sell'): Opening {
-    const bar = bars[index]!;
+    const bar: TestBar = bars[index]!.first ?? bars[index]!;
     const filled = bar.ohlcFilled === true || !isPrice(bar.open);
     const price = filled ? bar.close : bar.open;
     // Không biết khối lượng cũng coi là không khớp: đoán là khớp được thì kết quả đẹp hơn sự thật.

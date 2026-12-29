@@ -1,10 +1,12 @@
 import {
     buyPrice,
+    checkRange,
     lastClose,
     openingOf,
     paid,
     received,
     sellPrice,
+    SETTLE_SESSIONS,
     type Rules,
     type TestBar,
 } from './rules.js';
@@ -42,6 +44,8 @@ export interface Simulation {
  * Tín hiệu chỉ biết khi nến đã đóng nên khớp ở giá mở cửa nến sau. Tín hiệu của nến trước `from`
  * không được dùng, để phần kiểm lại không nhận lệnh của phần dò. Mỗi nến khớp nhiều nhất một
  * lệnh; đang giữ thì bỏ qua tín hiệu mua, đang không giữ thì bỏ qua tín hiệu bán.
+ *
+ * `buy` và `sell` phải dài bằng `bars`: mảng lệch độ dài thường là tín hiệu lệch nến.
  */
 export function simulate(
     bars: readonly TestBar[],
@@ -51,7 +55,9 @@ export function simulate(
     from: number,
     to: number,
 ): Simulation {
-    if (from < 0 || to >= bars.length) throw new RangeError('from and to must be inside the bars');
+    checkRange(bars, from, to);
+    if (buy.length !== bars.length || sell.length !== bars.length)
+        throw new RangeError('buy and sell must have one signal per bar');
 
     const trades: Trade[] = [];
     const equity: number[] = [];
@@ -63,6 +69,10 @@ export function simulate(
     let cost = 0;
     let entryIndex = -1;
     let entryPrice = 0;
+    /** Giá thị trường lúc mua, chưa trượt giá: dùng khi từ đó chưa có giá đóng cửa nào. */
+    let entryMark = 0;
+    /** Số phiên từ phiên mua tới trước nến đang xét. */
+    let held = 0;
     /** Đã có tín hiệu bán nhưng chưa bán được: hàng chưa về, sàn cứng hoặc ngừng giao dịch. */
     let leaving = false;
 
@@ -85,7 +95,11 @@ export function simulate(
     for (let index = from; index <= to; index += 1) {
         if (quantity > 0) {
             leaving ||= sell[index - 1] === true;
-            if (leaving && index >= entryIndex + rules.settle) {
+            // Tuần nghỉ lễ có thể chỉ có một, hai phiên: sang tuần sau hàng vẫn chưa về. Nến không
+            // ghi số phiên (nến ngày) thì chỉ theo `settle`.
+            held += bars[index - 1]!.sessions ?? SETTLE_SESSIONS;
+            const settled = index >= entryIndex + rules.settle && held >= SETTLE_SESSIONS;
+            if (leaving && settled) {
                 const opening = openingOf(bars, index, 'sell');
                 if ('blocked' in opening) missed[opening.blocked] += 1;
                 else {
@@ -98,25 +112,30 @@ export function simulate(
             if ('blocked' in opening) missed[opening.blocked] += 1;
             else {
                 const price = buyPrice(opening.price, rules);
-                const lotCost = rules.lot * paid(price, rules);
+                const each = paid(price, rules);
                 const budget = cash * rules.size;
-                let lots = Math.floor(budget / lotCost);
+                let shares = Math.floor(budget / (rules.lot * each)) * rules.lot;
                 // Phép chia có thể làm tròn lên đúng một lô; tiền mặt không bao giờ được âm.
-                if (lots * lotCost > budget) lots -= 1;
-                if (lots <= 0) missed.tooSmall += 1;
+                if (shares * each > budget) shares -= rules.lot;
+                if (shares <= 0) missed.tooSmall += 1;
                 else {
                     if (opening.filled) filledOpens += 1;
-                    quantity = lots * rules.lot;
-                    cost = lots * lotCost;
+                    quantity = shares;
+                    // Cùng dạng `số cổ × giá` với tiền bán, để lệnh hoà vốn ra đúng 0.
+                    cost = shares * each;
                     cash -= cost;
                     entryIndex = index;
                     entryPrice = price;
+                    entryMark = opening.price;
+                    held = 0;
                 }
             }
         }
 
         if (quantity > 0) {
-            const mark = lastClose(bars, index) ?? entryPrice;
+            const mark = lastClose(bars, index, entryIndex) ?? entryMark;
+            // Phiên cuối trần, sàn cứng hay ngừng giao dịch vẫn tính theo giá cuối, dù thật ra chưa
+            // bán được: lệnh được ghi là còn mở và `Report.openProfit` cho thấy khoản này.
             if (index === to) close(index, sellPrice(mark, rules), true);
             else {
                 equity.push(cash + quantity * mark);

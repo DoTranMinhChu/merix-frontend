@@ -9,7 +9,8 @@ export interface Axis {
     readonly step: number;
 }
 
-export type GridProblem = 'STEP_INVALID' | 'TOO_MANY_COMBINATIONS' | 'NO_AXES';
+/** `AXIS_REPEATED`: hai trục cùng tên, trục sau sẽ đè giá trị của trục trước. */
+export type GridProblem = 'STEP_INVALID' | 'TOO_MANY_COMBINATIONS' | 'NO_AXES' | 'AXIS_REPEATED';
 
 export interface Cell {
     readonly params: Readonly<Record<string, number>>;
@@ -32,12 +33,17 @@ function countOf({ from, to, step }: Axis): number | null {
     return Math.floor(Math.abs(to - from) / step + 1e-6) + 1;
 }
 
-/** Giá trị thứ `i`: nhân chứ không cộng dồn, và bỏ sai số nhị phân (`0.30000000000000004`). */
+/**
+ * Giá trị thứ `i`: nhân chứ không cộng dồn, và bỏ sai số nhị phân (`0.30000000000000004`). Sai số
+ * lớn theo đầu mút chứ không theo giá trị, nên làm tròn ở 15 chữ số của đầu mút: làm tròn theo
+ * giá trị thì `-2 → 2` bước `0.01` còn sót `-0.0999999999999999`.
+ */
 function valueAt({ from, to, step }: Axis, i: number): number {
     const up = to >= from;
-    const value = up ? from + i * step : from - i * step;
-    if (Math.abs(value) < step * 1e-6) return 0;
-    const clean = Number(value.toPrecision(15));
+    const largest = Math.max(Math.abs(from), Math.abs(to), Number.MIN_VALUE);
+    const decimals = Math.min(100, Math.max(0, 14 - Math.floor(Math.log10(largest))));
+    // `+ 0` đổi `-0` thành `0`.
+    const clean = Number((up ? from + i * step : from - i * step).toFixed(decimals)) + 0;
     return up ? Math.min(clean, to) : Math.max(clean, to);
 }
 
@@ -47,6 +53,8 @@ export function gridOf(
     max: number,
 ): { cells: readonly Readonly<Record<string, number>>[] } | { problem: GridProblem } {
     if (axes.length === 0) return { problem: 'NO_AXES' };
+    if (new Set(axes.map((axis) => axis.name)).size < axes.length)
+        return { problem: 'AXIS_REPEATED' };
     let total = 1;
     for (const axis of axes) {
         const count = countOf(axis);
@@ -71,15 +79,16 @@ export function splitIndex(from: number, to: number): number {
     return from + Math.floor(((to - from + 1) * 7) / 10);
 }
 
-/** Đủ lệnh, rồi ít lệnh, rồi hỏng. */
-function tier({ train }: Cell): number {
-    if (train === null) return 2;
-    return train.trades < LIMITS.fewTrades ? 1 : 0;
-}
-
 /** Xếp theo lãi sau phí của phần dò. Phần kiểm lại không được góp gì vào thứ hạng. */
 export function rankCells(cells: readonly Cell[]): readonly Cell[] {
-    return [...cells].sort(
-        (a, b) => tier(a) - tier(b) || (b.train?.totalReturn ?? 0) - (a.train?.totalReturn ?? 0),
-    );
+    const enough: Cell[] = [];
+    const few: Cell[] = [];
+    const failed: Cell[] = [];
+    for (const cell of cells) {
+        // Một `NaN` lọt vào phép so sánh thì cả bảng đứng yên, không riêng dòng ấy.
+        if (!Number.isFinite(cell.train?.totalReturn)) failed.push(cell);
+        else (cell.train!.trades < LIMITS.fewTrades ? few : enough).push(cell);
+    }
+    const best = (a: Cell, b: Cell) => b.train!.totalReturn - a.train!.totalReturn;
+    return [...enough.sort(best), ...few.sort(best), ...failed];
 }

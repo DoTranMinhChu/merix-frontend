@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { aggregateBars, sessionTime } from '@merix/market';
 import {
     report,
     rulesFor,
@@ -171,11 +172,20 @@ describe('a worked example', () => {
     it('has the report computed by hand', () => {
         const stats = report(result, bars, REAL, '1D', 1, 8);
         expect(stats.totalReturn).toBeCloseTo(-0.10478272, 10);
-        // Mua 20 × 1,001 × 1,0015 = 20,05003; bán 18,6 × 0,999 × 0,9975 = 18,5349465.
-        expect(stats.holdReturn).toBeCloseTo(18.5349465 / 20.05003 - 1, 10);
+        // Mua ở nến 2, nến sớm nhất chiến lược mua được: 20,5 × 1,001 × 1,0015 = 20,55128075;
+        // bán 18,6 × 0,999 × 0,9975 = 18,5349465.
+        expect(stats.holdReturn).toBeCloseTo(18.5349465 / 20.55128075 - 1, 10);
         // Đỉnh 10.000, đáy 8.555,7047.
         expect(stats.maxDrawdown).toBeCloseTo(0.14442953, 10);
-        expect(stats).toMatchObject({ trades: 1, winRate: 0, profitFactor: 0, cagr: null });
+        expect(stats.openProfit).toBeCloseTo(396.4681, 7);
+        // Tám phiên không đủ để quy ra năm.
+        expect(stats).toMatchObject({
+            trades: 1,
+            winRate: 0,
+            profitFactor: 0,
+            cagr: null,
+            sharpe: null,
+        });
     });
 });
 
@@ -219,7 +229,15 @@ describe('when an order fills', () => {
                 );
                 const past = (s: Simulation) =>
                     s.trades.filter((t) => !t.open && t.exitTime <= end * DAY);
-                const part = simulate(bars.slice(0, end + 1), buy, sell, REAL, 0, end);
+                const known = (list: readonly unknown[]) => list.slice(0, end + 1);
+                const part = simulate(
+                    known(bars) as TestBar[],
+                    known(buy) as boolean[],
+                    known(sell) as boolean[],
+                    REAL,
+                    0,
+                    end,
+                );
                 const other = simulate(changed, buy, sell, REAL, 0, 199);
                 expect(past(part)).toEqual(past(whole));
                 expect(past(other)).toEqual(past(whole));
@@ -257,17 +275,49 @@ describe('when an order fills', () => {
         expect(trades[0]).toMatchObject({ entryTime: DAY, exitTime: 3 * DAY, open: false });
     });
 
+    it('a sell signal is used up by its sale', () => {
+        const { trades } = run(flat([10, 10, 10, 10, 10, 10, 10]), 'B.SB...');
+        expect(trades.map((t) => [t.entryTime, t.open])).toEqual([
+            [DAY, false],
+            [4 * DAY, true],
+        ]);
+    });
+
     it('a sell signal older than the purchase is not kept', () => {
         const { trades } = run(flat([10, 11, 12, 13]), 'X...');
         expect(trades).toHaveLength(1);
         expect(trades[0]).toMatchObject({ entryTime: DAY, open: true });
     });
 
-    it('does nothing without bars or signals, and refuses a range outside the bars', () => {
+    it('does nothing without bars or signals', () => {
         expect(simulate([], [], [], FREE, 0, -1)).toMatchObject({ trades: [], equity: [] });
-        expect(simulate(flat([10, 11]), [], [], FREE, 0, 1).trades).toEqual([]);
-        expect(() => simulate(flat([10, 11]), [], [], FREE, 0, 2)).toThrow(RangeError);
-        expect(() => simulate(flat([10, 11]), [], [], FREE, -1, 1)).toThrow(RangeError);
+        expect(run(flat([10, 11]), '..').trades).toEqual([]);
+    });
+
+    it('refuses a range that is not inside the bars', () => {
+        const bars = flat([10, 11]);
+        for (const [from, to] of [
+            [0, 2],
+            [-1, 1],
+            [NaN, 1],
+            [0, NaN],
+            [0.5, 1],
+            [0, 0.5],
+            [2, 0],
+        ] as const) {
+            expect(() => run(bars, 'B.', FREE, from, to)).toThrow(RangeError);
+            const sim = run(bars, 'B.');
+            expect(() => report(sim, bars, FREE, '1D', from, to)).toThrow(RangeError);
+        }
+    });
+
+    it('refuses signals that do not line up with the bars', () => {
+        const bars = flat([10, 11, 12]);
+        const three = [true, false, false];
+        for (const wrong of [[], [true], [...three, true]]) {
+            expect(() => simulate(bars, wrong, three, FREE, 0, 2)).toThrow(RangeError);
+            expect(() => simulate(bars, three, wrong, FREE, 0, 2)).toThrow(RangeError);
+        }
     });
 });
 
@@ -280,6 +330,15 @@ describe('money', () => {
             expect(result.trades.length).toBeGreaterThan(0);
             if (result.trades.at(-1)!.open) open += 1;
             expect(result.equity.at(-1)).toBeCloseTo(REAL.capital + profitOf(result), 6);
+
+            // Báo cáo tách lệnh còn mở ra mà không làm mất đồng nào.
+            const stats = report(result, bars, REAL, '1D', 0, 149);
+            const closed = profitOf({ ...result, trades: result.trades.filter((t) => !t.open) });
+            expect(stats.openProfit === null).toBe(!result.trades.at(-1)!.open);
+            expect(closed + (stats.openProfit ?? 0)).toBeCloseTo(
+                stats.totalReturn * REAL.capital,
+                6,
+            );
         }
         // Phải có cả hai trường hợp thì test mới có nghĩa.
         expect(open).toBeGreaterThan(10);
@@ -328,6 +387,23 @@ describe('money', () => {
         expect(run(flat([11, 11]), 'B.', { ...FREE, size: 0.5 }).trades[0]!.quantity).toBe(400);
     });
 
+    it('buying and selling at one price without costs is exactly even', () => {
+        const next = random(7);
+        for (let i = 0; i < 2_000; i += 1) {
+            const price = 1 + next() * 90;
+            const { trades } = run(flat([price, price, price, price]), 'B.S.');
+            expect(trades[0]!.profit).toBe(0);
+        }
+    });
+
+    it('rounding never spends a hair more than the cash', () => {
+        // 37.500 × 1,36 trong số thực là 51.000,00000000001: hơn tiền đang có, nên bớt một lô.
+        const bars = flat([1.36, 1.36, 1.36]);
+        const { trades } = run(bars, 'B..', { ...FREE, capital: 51_000 });
+        expect(37_500 * 1.36).toBeGreaterThan(51_000);
+        expect(trades[0]!.quantity).toBe(37_400);
+    });
+
     it('sizes the next trade from the cash left after a loss', () => {
         const bars = barsOf([
             [10, 10.5, 9.5, 10],
@@ -373,6 +449,117 @@ describe('Vietnamese settlement', () => {
             });
             expect(trades[0]).toMatchObject({ entryTime: DAY, exitTime: 2 * DAY });
         }
+    });
+});
+
+describe('grouped bars follow their first session', () => {
+    const weekly: Rules = { ...FREE, settle: 1 };
+    type Session = readonly [date: string, open: number, more?: Partial<TestBar>];
+    /** Nến tuần gộp thật từ các phiên; giá đóng cửa bằng giá mở cửa, có biên độ. */
+    const weeksOf = (sessions: readonly Session[]): TestBar[] =>
+        aggregateBars(
+            sessions.map(([date, open, more]) => ({
+                time: sessionTime(date),
+                open,
+                high: open + 0.5,
+                low: open - 0.5,
+                close: open,
+                volume: 1_000,
+                isClosed: true,
+                ...more,
+            })),
+            '1W',
+        );
+    const one = (price: number): Partial<TestBar> => ({ high: price, low: price });
+    /** Hai tuần đủ phiên, tuần sau mở đầu bằng `monday`. */
+    const after = (monday: Session): TestBar[] =>
+        weeksOf([
+            ['2026-06-01', 10],
+            ['2026-06-02', 10],
+            ['2026-06-03', 10],
+            monday,
+            ['2026-06-09', 11],
+            ['2026-06-10', 11],
+        ]);
+
+    it('a week opening with a locked, halted or filled session is judged by that session', () => {
+        const locked = run(after(['2026-06-08', 10.7, one(10.7)]), 'B.', weekly);
+        expect(locked.trades).toEqual([]);
+        expect(locked.missed).toEqual({ locked: 1, noTrading: 0, tooSmall: 0 });
+
+        const halted = run(after(['2026-06-08', 10, { volume: 0 }]), 'B.', weekly);
+        expect(halted.trades).toEqual([]);
+        expect(halted.missed).toEqual({ locked: 0, noTrading: 1, tooSmall: 0 });
+
+        const filled = run(
+            after(['2026-06-08', 10.7, { ...one(10.7), ohlcFilled: true }]),
+            'B.',
+            weekly,
+        );
+        expect(filled.trades[0]).toMatchObject({ entryPrice: 10.7 });
+        expect(filled.filledOpens).toBe(1);
+
+        // Phiên bị lấp khớp ở giá đóng cửa của chính phiên ấy, không phải của cả tuần.
+        const close = run(
+            after(['2026-06-08', 10, { open: 10.4, ohlcFilled: true }]),
+            'B.',
+            weekly,
+        );
+        expect(close.trades[0]).toMatchObject({ entryPrice: 10 });
+    });
+
+    it('a locked first session down keeps the position until the next week', () => {
+        const bars = weeksOf([
+            ['2026-06-01', 10],
+            ...['2026-06-08', '2026-06-09', '2026-06-10'].map((date): Session => [date, 10]),
+            ['2026-06-15', 9.3, one(9.3)],
+            ['2026-06-16', 9],
+            ['2026-06-22', 8.8],
+        ]);
+        const result = run(bars, 'BS..', weekly);
+        expect(result.missed.locked).toBe(1);
+        expect(result.trades[0]).toMatchObject({
+            exitTime: sessionTime('2026-06-22'),
+            exitPrice: 8.8,
+        });
+    });
+
+    it('shares bought in a short week wait for three sessions', () => {
+        const short = (sessions: number) =>
+            weeksOf([
+                ['2026-02-02', 10],
+                ...['2026-02-09', '2026-02-10', '2026-02-11']
+                    .slice(0, sessions)
+                    .map((date): Session => [date, 10]),
+                ['2026-02-23', 11],
+                ['2026-02-24', 11],
+                ['2026-03-02', 12],
+            ]);
+        const exit = (sessions: number) => run(short(sessions), 'BS..', weekly).trades[0]!.exitTime;
+        expect(exit(3)).toBe(sessionTime('2026-02-23'));
+        expect(exit(2)).toBe(sessionTime('2026-03-02'));
+        expect(exit(1)).toBe(sessionTime('2026-03-02'));
+    });
+
+    it('a second purchase counts its own sessions', () => {
+        const bars = weeksOf([
+            ...['2026-01-05', '2026-01-12', '2026-01-13', '2026-01-14'].map((date): Session => [
+                date,
+                10,
+            ]),
+            ['2026-01-19', 10],
+            ['2026-01-20', 10],
+            ['2026-01-26', 10],
+            ['2026-02-02', 10],
+            ['2026-02-09', 10],
+            ['2026-02-23', 10],
+        ]);
+        // Tuần: 1 | 3 | 2 | 1 | 1 | 1 | 1 phiên. Mua tuần 2, bán tuần 3; mua tuần 4, đủ 3 phiên ở tuần 7.
+        const { trades } = run(bars, 'BSBS...', weekly);
+        expect(trades.map((t) => [t.entryTime, t.exitTime])).toEqual([
+            [sessionTime('2026-01-12'), sessionTime('2026-01-19')],
+            [sessionTime('2026-01-26'), sessionTime('2026-02-23')],
+        ]);
     });
 });
 
@@ -458,6 +645,41 @@ describe('sessions nobody could trade', () => {
         }
     });
 
+    it('a sale at a filled open is counted too, an order that does not fill is not', () => {
+        const day = (index: number, more: Partial<TestBar>): TestBar => ({
+            ...flat([10, 10, 10, 10, 10])[index]!,
+            ...more,
+        });
+        const filled = { open: 9, high: 9, low: 9, close: 9, ohlcFilled: true };
+        const bars = [day(0, {}), day(1, {}), day(2, {}), day(3, filled), day(4, {})];
+        const sold = run(bars, 'B.S..');
+        expect(sold.trades[0]).toMatchObject({ exitTime: 3 * DAY, exitPrice: 9, open: false });
+        expect(sold.filledOpens).toBe(1);
+
+        const halted = run(
+            [...bars.slice(0, 3), day(3, { ...filled, volume: 0 }), bars[4]!],
+            'B.S..',
+        );
+        expect(halted.filledOpens).toBe(0);
+        const small = run([day(0, {}), day(1, { ...filled, open: 200, close: 200 })], 'B.');
+        expect(small).toMatchObject({ filledOpens: 0, missed: { tooSmall: 1 } });
+    });
+
+    it('a position is never valued at a price from before it was bought', () => {
+        const bars = barsOf([
+            [20, 20.5, 19.5, 20],
+            [10, 10.5, 9.5, NaN],
+            [10, 10.5, 9.5, NaN],
+        ]);
+        const result = run(bars, 'B..');
+        expect(result.equity).toEqual([10_000, 10_000, 10_000]);
+        expect(result.trades[0]).toMatchObject({ exitPrice: 10, profit: 0, open: true });
+        expect(report(result, bars, FREE, '1D', 0, 2).holdReturn).toBe(0);
+        // Giá để định giá là giá thị trường lúc mua, chưa cộng trượt giá.
+        const slipped = run(bars, 'B..', { ...FREE, slippage: 0.01 });
+        expect(slipped.equity[1]).toBeCloseTo(10_000 - 900 * 0.1, 8);
+    });
+
     it('no volume means no fill', () => {
         const { volume: _, ...unknown } = barsOf([[10, 10.5, 9.5, 10]])[0]!;
         const zero = barsOf([[10, 10.5, 9.5, 10, 0]])[0]!;
@@ -513,5 +735,15 @@ describe('rulesFor', () => {
             fee: 0,
             tax: 0.05,
         });
+    });
+
+    it('refuses what JSON and form fields can bring: null, text, a custom timeframe', () => {
+        for (const name of ['capital', 'size', 'fee', 'tax', 'slippage'] as const)
+            for (const bad of [null, undefined, '0.001', true])
+                expect(() =>
+                    rulesFor('1D', { ...input, [name]: bad } as unknown as typeof input),
+                ).toThrow(RangeError);
+        for (const timeframe of ['3D', '2W', '', null])
+            expect(() => rulesFor(timeframe as '1D', input)).toThrow(RangeError);
     });
 });

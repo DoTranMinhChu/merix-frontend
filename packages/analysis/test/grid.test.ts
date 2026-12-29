@@ -22,9 +22,27 @@ describe('the values an axis visits', () => {
         );
     });
 
+    it('no binary noise is left around zero, in either direction', () => {
+        // -2, -1,99 … 2: 401 giá trị, đọc lại từ chữ để so với đúng số người dùng gõ.
+        const typed = Array.from(
+            { length: 401 },
+            (_, i) => Number(((i - 200) / 100).toFixed(2)) + 0,
+        );
+        expect(values(-2, 2, 0.01)).toEqual(typed);
+        expect(values(2, -2, 0.01)).toEqual([...typed].reverse());
+        // 0,3 − 3 × 0,1 ra số âm rất nhỏ: phải là `0`, không phải `-0`.
+        expect(values(0.3, -0.1, 0.1)).toEqual([0.3, 0.2, 0.1, 0, -0.1]);
+        expect(values(-0.003, 0.003, 0.001)).toEqual([
+            -0.003, -0.002, -0.001, 0, 0.001, 0.002, 0.003,
+        ]);
+    });
+
     it('never goes past the end', () => {
         expect(values(10, 20, 7)).toEqual([10, 17]);
         expect(values(1, 2, 5)).toEqual([1]);
+        // Đầu mút hụt một chút so với bội của bước: dừng ở đầu mút, không vượt qua.
+        expect((values(0, 0.9999999999, 0.1) as number[]).at(-1)).toBe(0.9999999999);
+        expect((values(0, -0.9999999999, 0.1) as number[]).at(-1)).toBe(-0.9999999999);
     });
 
     it('counts down when asked to', () => {
@@ -75,18 +93,31 @@ describe('the grid', () => {
     });
 
     it('a huge range is refused without being built', () => {
-        const axis = { from: 0, to: 1e9, step: 1 };
-        const start = performance.now();
-        const grid = gridOf(
-            [
-                { name: 'a', ...axis },
-                { name: 'b', ...axis },
-                { name: 'c', ...axis },
-            ],
-            500,
-        );
-        expect(performance.now() - start).toBeLessThan(5);
-        expect(grid).toEqual({ problem: 'TOO_MANY_COMBINATIONS' });
+        // Dựng một giá trị phải đọc `step`: đếm số lần đọc thay cho đo giờ. Bản dựng trước rồi mới
+        // đếm dừng ở lần đọc thứ 100 thay vì làm treo máy.
+        let reads = 0;
+        const huge = (name: string) => ({
+            name,
+            from: 0,
+            to: 1e8,
+            get step() {
+                reads += 1;
+                if (reads > 100) throw new Error('the values were built');
+                return 1;
+            },
+        });
+        expect(gridOf([huge('a')], 500)).toEqual({ problem: 'TOO_MANY_COMBINATIONS' });
+        expect(gridOf([huge('a'), huge('b'), huge('c')], 500)).toEqual({
+            problem: 'TOO_MANY_COMBINATIONS',
+        });
+        expect(reads).toBeLessThan(10);
+    });
+
+    it('one parameter cannot be swept by two axes', () => {
+        const axis = { name: 'a', from: 1, to: 3, step: 1 };
+        expect(gridOf([axis, { ...axis, from: 5, to: 7 }], 500)).toEqual({
+            problem: 'AXIS_REPEATED',
+        });
     });
 });
 
@@ -111,6 +142,7 @@ function reported(totalReturn: number, trades = 20): Report {
         sharpe: null,
         missed: { locked: 0, noTrading: 0, tooSmall: 0 },
         filledOpens: 0,
+        openProfit: null,
     };
 }
 
@@ -151,6 +183,16 @@ describe('rankCells', () => {
         const cells = [cell(1, null), cell(2, reported(0, 0)), cell(3, reported(-0.2, 3))];
         expect(order(cells)).toEqual([2, 3, 1]);
         expect(rankCells(cells).at(-1)).toMatchObject({ train: null, failure: 'TIMEOUT' });
+    });
+
+    it('a return that is not a number ranks last and disturbs nobody', () => {
+        const returns = [0.1, NaN, 0.5, Infinity, 0.2];
+        const cells = [
+            ...returns.map((value, i) => cell(i, reported(value))),
+            cell(5, null),
+            cell(6, reported(-0.9, 1)),
+        ];
+        expect(order(cells)).toEqual([2, 4, 0, 6, 1, 3, 5]);
     });
 
     it('leaves the given list alone', () => {
