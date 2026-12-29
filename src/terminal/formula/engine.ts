@@ -34,6 +34,7 @@ import {
     type Params,
     type ProgramBundle,
     type Ran,
+    type SafeOutput,
 } from './protocol';
 import {
     cleanNumber,
@@ -81,7 +82,7 @@ const MAX_DIAGNOSTICS = 200;
 const MIN_STEP = 1e-9;
 
 /** Một nến giả: đủ để công thức khai báo đường và mức. */
-const SAMPLE: BarColumns = {
+export const SAMPLE: BarColumns = {
     time: Float64Array.of(0),
     open: Float64Array.of(1),
     high: Float64Array.of(1),
@@ -288,14 +289,18 @@ function link(bundle: ProgramBundle): Linked | Failure {
     };
 }
 
-function requestOf(linked: Linked, params: Params, bars: BarColumns): RunRequest {
+function requestOf(
+    { program, imports }: Pick<Linked, 'program' | 'imports'>,
+    params: Params,
+    bars: BarColumns,
+): RunRequest {
     const length = bars.time.length;
     // Cột ngắn hơn `time` thì phần thiếu là khoảng trống, dài hơn thì bỏ.
     const column = (name: keyof BarColumns) =>
         Array.from({ length }, (_, i) => bars[name][i] ?? Number.NaN);
     // Không prototype: input được phép tên là `__proto__`. Chỉ nhận ba kiểu mà một tham số có thể là.
     const given = Object.create(null) as Record<string, ParameterValue>;
-    for (const { name } of linked.program.inputs) {
+    for (const { name } of program.inputs) {
         const value: unknown = Object.hasOwn(params, name) ? params[name] : undefined;
         if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string')
             given[name] = value;
@@ -308,9 +313,10 @@ function requestOf(linked: Linked, params: Params, bars: BarColumns): RunRequest
             close: column('close'),
             volume: column('volume'),
             time: column('time'),
+            barIndex: Array.from({ length }, (_, i) => i),
         },
         params: given,
-        imports: linked.imports,
+        imports,
         budget: {
             ...USER_LIMITS,
             allocations: Math.min(
@@ -321,11 +327,29 @@ function requestOf(linked: Linked, params: Params, bars: BarColumns): RunRequest
     };
 }
 
-function runLinked(linked: Linked, request: RunRequest): Ran | Failure {
-    const out = run(linked.program, request);
-    const errors = out.diagnostics.filter((d) => d.severity === 'error');
+/**
+ * Chạy một chương trình trên nến. Trình duyệt và runner ở máy chủ cùng gọi hàm này để ra cùng số.
+ *
+ * Không trả thời gian hay số lệnh: ở máy chủ, chúng tính cả việc của chỉ báo ẩn.
+ */
+export function runProgram(
+    program: CompiledProgram,
+    imports: ReadonlyMap<string, ImportedProgram>,
+    params: Params,
+    bars: BarColumns,
+    onSealedCall?: RunRequest['onSealedCall'],
+): { output: SafeOutput; diagnostics: readonly Diagnostic[] } {
+    const request = requestOf({ program, imports }, params, bars);
+    const out = run(program, onSealedCall === undefined ? request : { ...request, onSealedCall });
+    return { output: sanitise(out), diagnostics: out.diagnostics };
+}
+
+function runLinked({ program, imports }: Linked, params: Params, bars: BarColumns): Ran | Failure {
+    const started = Date.now();
+    const { output, diagnostics } = runProgram(program, imports, params, bars);
+    const errors = diagnostics.filter((d) => d.severity === 'error');
     if (errors.length > 0) return failure('budget', errors.map(safeDiagnostic));
-    return { ok: true, output: sanitise(out), elapsedMs: out.elapsedMs };
+    return { ok: true, output, elapsedMs: Math.max(0, Date.now() - started) };
 }
 
 export interface Engine {
@@ -367,26 +391,26 @@ export function createEngine(): Engine {
             guarded(() => {
                 const linked = open(bundle);
                 if (!linked.ok) return linked;
-                const sample = runLinked(linked, requestOf(linked, {}, SAMPLE));
+                const sample = runLinked(linked, {}, SAMPLE);
                 return sample.ok ? { ...linked.checked, sample: sample.output } : sample;
             }),
         run: (bundle, params, bars) =>
             guarded(() => {
                 const linked = open(bundle);
-                return linked.ok ? runLinked(linked, requestOf(linked, params, bars)) : linked;
+                return linked.ok ? runLinked(linked, params, bars) : linked;
             }),
         debugStart: (bundle, params, bars) =>
             guarded(() => {
                 debugging = null;
                 const linked = open(bundle);
                 if (!linked.ok) return linked;
-                const request = requestOf(linked, params, bars);
                 // Phiên gỡ lỗi bị ngân sách chặn thì chỉ báo là đã xong, nên chạy thử cả công thức
                 // trước. Đã qua lần này thì đồng hồ của phiên thừa: nó tính cả lúc người đọc dừng
                 // lại xem, còn mỗi bước vẫn nằm dưới đồng hồ của `host.ts`.
-                const whole = runLinked(linked, request);
+                const whole = runLinked(linked, params, bars);
                 if (!whole.ok) return whole;
                 const { program } = linked;
+                const request = requestOf(linked, params, bars);
                 const budget = { ...request.budget, milliseconds: Number.POSITIVE_INFINITY };
                 debugging = { program, session: debug(program, { ...request, budget }) };
                 return {

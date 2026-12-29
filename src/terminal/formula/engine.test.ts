@@ -1,6 +1,7 @@
 import { compile, run } from '@merix/formula';
 import { describe, expect, it, vi } from 'vitest';
 import { BUILTINS } from '../indicators/registry';
+import { toColumns } from './columns';
 import { answer, check, createEngine, type BarColumns } from './engine';
 import { MAX_SOURCE_BYTES, type ProgramBundle } from './protocol';
 
@@ -303,6 +304,21 @@ describe('createEngine', () => {
         expect(out.output.plots[0]!.values.slice(29, 31)).toEqual([BARS.close[29], null]);
         expect(out.output.plots[2]!.values.slice(0, 3)).toEqual([null, null, null]);
         expect(createEngine().run(bundle(SMA), {}, barsOf(0)).ok).toBe(true);
+    });
+
+    it('numbers the bars from zero', () => {
+        const out = createEngine().run(bundle('indicator("X")\nplot(barIndex)'), {}, BARS);
+        expect(out.ok && out.output.plots[0]!.values).toEqual(Array.from(BARS.time, (_, i) => i));
+    });
+
+    it('a bar without a volume is a gap, not a zero', () => {
+        const flat = { open: 1, high: 1, low: 1, close: 1, isClosed: true };
+        const columns = toColumns([
+            { ...flat, time: 0, volume: 5 },
+            { ...flat, time: DAY },
+        ]);
+        const out = createEngine().run(bundle('indicator("X")\nplot(volume)'), {}, columns);
+        expect(out.ok && out.output.plots[0]!.values).toEqual([5, null]);
     });
 
     it('an endless-looking formula stops by budget', () => {

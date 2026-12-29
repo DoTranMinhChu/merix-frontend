@@ -10,12 +10,17 @@ import type { Worker } from 'node:worker_threads';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { build } from 'vite';
 import type { CompileReply } from '../src/compile';
-import { createPool, MAX_QUEUE, type Pool } from '../src/pool';
-import { createServer } from '../src/server';
+import { createChildren, type ChildOptions } from '../src/children';
+import { createCompilers, MAX_QUEUE } from '../src/compilers';
+import type { Pool } from '../src/pool';
+import { MAX_RUN_BYTES, createServer } from '../src/server';
+import { bodyOf, stored } from './fixtures/programs';
 
 const KEY = 'k'.repeat(32);
 const TOO_COMPLEX = { ok: false, reason: 'TOO_COMPLEX', diagnostics: [] };
 const FIXTURE = new URL('./fixtures/worker.mjs', import.meta.url);
+
+type Compilers = Pool<string, CompileReply>;
 
 const cleanups: (() => unknown)[] = [];
 let lines: string[] = [];
@@ -30,14 +35,18 @@ afterEach(async () => {
 });
 
 /** `waitMs` rộng: máy bận nạp worker chậm thì test không được đỏ vì thế. */
-function pool(size: number, timeoutMs: number, entry = FIXTURE, waitMs = 30_000): Pool {
-    const made = createPool(size, timeoutMs, waitMs, entry);
+function pool(size: number, timeoutMs: number, entry = FIXTURE, waitMs = 30_000): Compilers {
+    const made = createCompilers(size, timeoutMs, waitMs, entry);
     cleanups.push(() => made.close());
     return made;
 }
 
-async function listen(run: Pool['run']): Promise<string> {
-    const server = createServer({ key: KEY, run });
+type Service = Parameters<typeof createServer>[0];
+async function listen(
+    compile: Service['compile'],
+    run: Service['run'] = () => Promise.reject(new Error('must not run')),
+): Promise<string> {
+    const server = createServer({ key: KEY, compile, run });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     cleanups.push(() => {
@@ -54,6 +63,8 @@ const post = (base: string, body: BodyInit, key: string | null = KEY, path = '/c
         headers: key === null ? {} : { 'x-merix-runner-key': key },
     });
 const compile = (base: string, source: string) => post(base, JSON.stringify({ source }));
+const run = (base: string, body: BodyInit, key: string | null = KEY) =>
+    post(base, body, key, '/run');
 
 describe('http', () => {
     const never = vi.fn(() => Promise.reject(new Error('must not run')));
@@ -69,7 +80,7 @@ describe('http', () => {
 
     it('404 for any other path or method', async () => {
         const base = await listen(never);
-        expect((await post(base, '{"source":"x"}', KEY, '/run')).status).toBe(404);
+        expect((await post(base, '{"source":"x"}', KEY, '/scan')).status).toBe(404);
         const get = await fetch(`${base}/compile`, { headers: { 'x-merix-runner-key': KEY } });
         expect(get.status).toBe(404);
     });
@@ -125,6 +136,103 @@ describe('http', () => {
         ]);
         expect(lines.join()).not.toContain('bi_mat');
         expect(lines.join()).not.toContain(KEY);
+    });
+});
+
+// Tiến trình con giả làm việc mang tên đúng bằng thân nhận được.
+describe('/run', { timeout: 40_000 }, () => {
+    const children = (over: Partial<ChildOptions> = {}): Service['run'] => {
+        const made = createChildren({
+            entry: new URL('./fixtures/child.mjs', import.meta.url),
+            size: 1,
+            timeoutMs: 20_000,
+            queue: 1,
+            waitMs: 30_000,
+            heapMb: 64,
+            rssMb: 260,
+            ...over,
+        });
+        cleanups.push(() => made.close());
+        return (body, signal) => made.run(body.toString(), null, signal);
+    };
+    const HEAVY = '{"ok":false,"reason":"HEAVY"}';
+    const unused = () => Promise.reject(new Error('must not compile'));
+
+    it('401 and 413 before anything runs', async () => {
+        const never = vi.fn(() => Promise.reject(new Error('must not run')));
+        const base = await listen(unused, never);
+        for (const key of [null, '', 'x'.repeat(32)])
+            expect((await run(base, 'reply', key)).status).toBe(401);
+        expect((await run(base, Buffer.alloc(MAX_RUN_BYTES + 1))).status).toBe(413);
+        expect(never).not.toHaveBeenCalled();
+        const whole = vi.fn((body: Buffer) => Promise.resolve(Buffer.from(String(body.length))));
+        const wide = await listen(unused, whole);
+        expect(await (await run(wide, Buffer.alloc(MAX_RUN_BYTES))).text()).toBe('12000000');
+    });
+
+    it('passes the bytes of the answer on, and 400 for a body the child refuses', async () => {
+        const base = await listen(unused, children());
+        const good = await run(base, 'reply');
+        expect([good.status, good.headers.get('content-type')]).toEqual([200, 'application/json']);
+        expect(await good.text()).toBe('{"ok":true}');
+        const bad = await run(base, 'refuse');
+        expect([bad.status, await bad.text()]).toEqual([400, '{"code":"BAD_REQUEST"}']);
+    });
+
+    it('a run that hangs or exhausts memory is HEAVY and the next one works', async () => {
+        const base = await listen(unused, children({ timeoutMs: 1_000 }));
+        for (const bad of ['hang', 'outside', 'crash']) {
+            const reply = await run(base, bad);
+            expect([bad, reply.status, await reply.text()]).toEqual([bad, 200, HEAVY]);
+            expect(await (await run(base, 'reply')).text()).toBe('{"ok":true}');
+        }
+        expect(lines.join()).not.toContain('bí mật');
+    });
+
+    it('a full run queue still compiles', async () => {
+        const base = await listen(pool(1, 5_000).run, children());
+        await run(base, 'reply');
+        const client = new AbortController();
+        const hold = (body: string) =>
+            fetch(`${base}/run`, {
+                method: 'POST',
+                body,
+                headers: { 'x-merix-runner-key': KEY },
+                signal: client.signal,
+            }).catch(() => 'left');
+        const held = [hold('hang'), hold('hang')];
+        await vi.waitFor(async () => {
+            const full = await run(base, 'refuse');
+            expect([full.status, await full.text()]).toEqual([503, '{"code":"BUSY"}']);
+        });
+        expect((await compile(base, 'x')).status).toBe(200);
+
+        // Người gọi bỏ đi: việc đang chạy dừng, việc đang chờ rời hàng.
+        client.abort();
+        expect(await Promise.all(held)).toEqual(['left', 'left']);
+        await vi.waitFor(async () => expect((await run(base, 'reply')).status).toBe(200), {
+            timeout: 10_000,
+        });
+        expect(lines).toContain('{"child":"CANCELLED"}');
+        expect(lines.join()).not.toContain('TIMEOUT');
+    });
+
+    it('a job that waited too long is 503', async () => {
+        const base = await listen(unused, children({ waitMs: 300 }));
+        await vi.waitFor(async () => expect((await run(base, 'reply')).status).toBe(200), {
+            timeout: 20_000,
+        });
+        const client = new AbortController();
+        const running = fetch(`${base}/run`, {
+            method: 'POST',
+            body: 'hang',
+            headers: { 'x-merix-runner-key': KEY },
+            signal: client.signal,
+        }).catch(() => 'left');
+        await new Promise((done) => setTimeout(done, 100));
+        expect((await run(base, 'reply')).status).toBe(503);
+        client.abort();
+        expect(await running).toBe('left');
     });
 });
 
@@ -273,10 +381,15 @@ describe('the built service', () => {
     }, 60_000);
     afterAll(() => rm(dir, { recursive: true, force: true }));
 
-    const start = (key?: string) => {
+    const start = (key?: string, over: Record<string, string> = {}) => {
         const { FORMULA_RUNNER_KEY: _, ...env } = process.env;
         const child = spawn(process.execPath, [join(dir, 'main.js')], {
-            env: { ...env, FORMULA_RUNNER_PORT: '0', ...(key && { FORMULA_RUNNER_KEY: key }) },
+            env: {
+                ...env,
+                FORMULA_RUNNER_PORT: '0',
+                ...(key && { FORMULA_RUNNER_KEY: key }),
+                ...over,
+            },
         });
         cleanups.push(() => child.kill());
         return child;
@@ -302,6 +415,45 @@ describe('the built service', () => {
         const reply = await compile(`http://${listening}`, 'indicator("A")\nplot(close)');
         expect(await reply.json()).toMatchObject({ ok: true, tokenCount: 9, overlay: false });
     }, 30_000);
+
+    it('runs a hidden program in its own child, and never logs source, ir or JSON error text', async () => {
+        const child = start(KEY, { FORMULA_RUNNER_WORKERS: '1' });
+        let printed = '';
+        child.stdout.on('data', (chunk) => (printed += chunk));
+        child.stderr.on('data', (chunk) => (printed += chunk));
+        const [line] = await once(createInterface({ input: child.stdout }), 'line');
+        const base = `http://${JSON.parse(line).listening}`;
+
+        const source = 'indicator("H")\nbimat_4c1d = close * 0.7391\nplot(ema(bimat_4c1d, 5))';
+        const programs = [stored(5, source, { sealed: true })];
+        const body = JSON.stringify(bodyOf({ root: { programId: 5 }, programs }));
+        // Dịch vụ nghe trước khi tiến trình con nạp xong; máy bận thì vài lần đầu là 503.
+        const text = await vi.waitFor(
+            async () => {
+                const reply = await run(base, body);
+                expect(reply.status).toBe(200);
+                return reply.text();
+            },
+            { timeout: 20_000 },
+        );
+        const { ok, sealedCalls, result } = JSON.parse(text);
+        expect({ ok, sealedCalls }).toEqual({ ok: true, sealedCalls: [{ id: 5, args: '[]' }] });
+        expect(Object.keys(result).sort()).toEqual(['causal', 'output', 'times']);
+        expect(result.output.plots[0].values).toHaveLength(700);
+        expect(text).not.toMatch(/bimat|0\.7391|stats|elapsedMs/);
+
+        // Chương trình trước không còn: `id` của nó là một `id` lạ với việc sau.
+        const again = await run(base, JSON.stringify(bodyOf({ root: { programId: 5 } })));
+        expect(await again.json()).toEqual({ ok: false, reason: 'FAILED' });
+        const draft = { source: `${source}\nplot(bimat_none)`, imports: [] };
+        const wrong = await run(base, JSON.stringify(bodyOf({ root: draft })));
+        expect(await wrong.json()).toMatchObject({ reason: 'SOURCE', at: { line: 4 } });
+        const broken = await run(base, '{"root": {"source": bimat_4c1d 0.7391');
+        expect([broken.status, await broken.text()]).toEqual([400, '{"code":"BAD_REQUEST"}']);
+
+        await vi.waitFor(() => expect(printed).toContain('"status":400'));
+        expect(printed).not.toMatch(/bimat|0\.7391|instructions|JSON|kkk/);
+    }, 40_000);
 
     it('its worker is stopped mid-compile and replaced, twice', async () => {
         // 64 kB lệnh vẽ mất hàng chục mili giây để biên dịch, nên 1 ms luôn hết giờ trước.

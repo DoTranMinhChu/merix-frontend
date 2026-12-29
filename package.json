@@ -9,7 +9,7 @@
     "preview": "astro preview",
     "start": "node server.mjs",
     "build:runner": "vite build -c services/formula-runner/vite.config.ts",
-    "start:runner": "node dist-runner/main.js",
+    "start:runner": "node --disallow-code-generation-from-strings dist-runner/main.js",
     "check": "astro check",
     "lint": "oxlint src packages services",
     "format": "prettier --write .",
