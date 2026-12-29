@@ -32,6 +32,8 @@ interface Call {
     token?: string | null;
     /** Tài khoản trang nói nó thuộc về; null là không gửi. */
     account?: string | null;
+    /** Middleware không hỏi được backend về phiên này. */
+    unknown?: boolean;
 }
 
 const jwt = (sub: string, exp = Math.floor(Date.now() / 1000) + 900) => {
@@ -57,6 +59,7 @@ function call(path: string, options: Call = {}): Promise<Response> {
     return ALL({
         url,
         request: lastRequest,
+        locals: { sessionUnknown: options.unknown ?? false },
         cookies: {
             get: (name: string) =>
                 name === 'merix_at' && token !== null ? { value: token } : undefined,
@@ -198,6 +201,15 @@ describe('/api/account', () => {
         const res = await call('sync', { token });
         expect(res.status).toBe(401);
         expect(await res.json()).toEqual({ code: 'UNAUTHORIZED' });
+        expect(calls).toEqual([]);
+    });
+
+    // 401 làm đồng bộ dừng và nói phiên đã hết; 503 thì nó tự thử lại.
+    it('answers 503, not 401, when the backend could not be asked about the session', async () => {
+        const res = await call('sync', { token: null, unknown: true });
+        expect(res.status).toBe(503);
+        expect(res.headers.get('Cache-Control')).toBe('no-store');
+        expect(await res.json()).toEqual({ code: 'BACKEND_UNREACHABLE' });
         expect(calls).toEqual([]);
     });
 

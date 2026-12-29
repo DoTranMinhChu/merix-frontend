@@ -398,6 +398,30 @@ describe('pull', () => {
         expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
     });
 
+    it('a large first pull asks for 100 documents a minute, the layout first', async () => {
+        for (let i = 0; i < 230; i += 1) server.set('drawings', { i }, 1, `S${i}`);
+        server.set('workspace', { a: 1 });
+        const gets = () => server.calls.filter((c) => c.startsWith('get')).length;
+        await start();
+        expect(gets()).toBe(100);
+        expect(local(WS)).toEqual({ a: 1 });
+        expect(stored()).toHaveLength(100);
+        // Chưa nhận hết, nhưng không phải mất mạng.
+        expect(sync.status().state).toBe('pending');
+        // Lần sửa trong lúc chờ không làm lượt sau tới sớm.
+        edit(WS, { a: 2 });
+        await tick(59_999);
+        expect(gets()).toBe(100);
+        await tick(1);
+        expect(gets()).toBe(200);
+        expect(server.docs.get('workspace/default')).toMatchObject({ body: { a: 2 } });
+        await tick(60_000);
+        expect(gets()).toBe(231);
+        expect(stored()).toHaveLength(231);
+        expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
+        expect(types()).toEqual(['synced']);
+    });
+
     it('an empty 2xx answer counts as a server error, not as data', async () => {
         await visitedBefore({ a: 2 });
         const empty = async () => ({ ok: true, data: null }) as never;
@@ -465,6 +489,27 @@ describe('pull', () => {
         expect(local(WS)).toEqual({ a: 1 });
         expect(local(LISTS).lists[1].symbols).toEqual(['FPT']);
         expect(sync.status().dirty).toBe(0);
+    });
+
+    // `boot.ts` làm vậy khi chính người này đăng nhập lại ở thẻ khác.
+    it('stopped by a clean-up elsewhere, then started again in place: the waiting edit goes', async () => {
+        server.set('workspace', { a: 1 });
+        await start();
+        await tick();
+        const old = storage.getItem(SYNC_META_KEY);
+        sync.cleanupSignedOut({ storage });
+        window.dispatchEvent(
+            new StorageEvent('storage', { key: SYNC_META_KEY, oldValue: old, newValue: null }),
+        );
+        expect(sync.status().state).toBe('signedOut');
+        edit('merix.shortcuts', { b: 2 });
+        await tick(60_000);
+        expect(server.writes()).toEqual([]);
+        await start();
+        await tick();
+        expect(server.docs.get('shortcuts/default')).toMatchObject({ body: { b: 2 } });
+        expect(local(WS)).toEqual({ a: 1 });
+        expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
     });
 
     it('another tab of the same user joining first does not stop this one', async () => {

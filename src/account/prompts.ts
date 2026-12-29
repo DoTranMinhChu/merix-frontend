@@ -52,3 +52,11 @@ export function offerReload(focus = false): void {
     }
     if (focus) offered.querySelector('button')!.focus();
 }
+
+/** Không còn lý do phải tải lại. */
+export function withdrawReload(): void {
+    if (!offered) return;
+    offered.remove();
+    offered = undefined;
+    document.body.style.paddingBottom = '';
+}

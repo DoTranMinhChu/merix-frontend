@@ -127,6 +127,17 @@ describe('accountReady', () => {
         expect(fake.start).not.toHaveBeenCalled();
     });
 
+    // Người mở trang này sắp đăng nhập: dọn trước thì thẻ kia của chính họ dừng đồng bộ.
+    it.each(['/account/sign-in', '/en/account/sign-up', '/account'])(
+        '%s signed out leaves the clean-up to the next page',
+        async (path) => {
+            history.replaceState(null, '', path);
+            await (await load(undefined, mark(7))).accountReady();
+            expect(fake.loads).toBe(0);
+            expect(localStorage.getItem(SYNC_META_KEY)).toBe(mark(7));
+        },
+    );
+
     it('signed in starts sync once per page', async () => {
         const boot = await load('7');
         expect(boot.signedInUserId()).toBe(7);
@@ -206,6 +217,45 @@ describe('a signed-out copy of the page from the browser cache, reached by Back 
         arrive(type);
         await (await load(account, meta)).accountReady();
         expect(replace).not.toHaveBeenCalled();
+    });
+});
+
+describe('a page whose server could not ask who is signed in', () => {
+    beforeEach(() => void (root.dataset.session = 'unknown'));
+    afterEach(() => void delete root.dataset.session);
+
+    it.each(['navigate', 'back_forward'])('%s: leaves the device alone', async (type) => {
+        vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
+            { type } as unknown as PerformanceEntry,
+        ]);
+        terminal();
+        localStorage.setItem(keptKeyOf(8), JSON.stringify({ version: 1, savedAt: '2020-01-01' }));
+        const boot = await load(undefined, mark(7));
+        await boot.waitForAccount(800);
+        boot.takeEarlyEvents();
+        await boot.accountReady();
+        expect(fake.loads).toBe(0);
+        expect(localStorage.getItem(SYNC_META_KEY)).toBe(mark(7));
+        expect(localStorage.getItem(keptKeyOf(8))).not.toBeNull();
+        expect(replace).not.toHaveBeenCalled();
+        expect(write).not.toThrow();
+    });
+
+    it('another tab of the same person syncing says nothing and the chart still saves', async () => {
+        terminal();
+        const boot = await load(undefined, mark(7, 'a'));
+        elsewhere(mark(7, 'a'), mark(7, 'b'));
+        expect(events).toEqual([]);
+        expect(boot.leftBehind()).toBe(false);
+        expect(write).not.toThrow();
+    });
+
+    it.each([mark(8), null])('but %s there is a real change', async (now) => {
+        terminal();
+        const boot = await load(undefined, mark(7));
+        elsewhere(mark(7), now);
+        expect(boot.leftBehind()).toBe(true);
+        expect(write).toThrow(DOMException);
     });
 });
 
@@ -485,6 +535,68 @@ describe('a tab left behind by another tab', () => {
         await load();
         elsewhere(null, mark(7));
         expect(write).not.toThrow();
+    });
+});
+
+describe('the same person signs in again in another tab', () => {
+    /** A đăng xuất (hay hết phiên và bị dọn) ở thẻ khác, rồi `next` đăng nhập ở đó. */
+    const back = async (next: number) => {
+        const boot = await load('7', mark(7));
+        await boot.accountReady();
+        elsewhere(mark(7), null);
+        expect(boot.leftBehind()).toBe(true);
+        await vi.waitFor(() => expect(alert()).not.toBeNull());
+        elsewhere(null, mark(next));
+        await settle();
+        return boot;
+    };
+
+    it('A, nobody, A: the notice goes and sync starts again', async () => {
+        const boot = await back(7);
+        expect(alert()).toBeNull();
+        expect(document.body.style.paddingBottom).toBe('');
+        expect(boot.leftBehind()).toBe(false);
+        expect(fake.start).toHaveBeenCalledTimes(2);
+        expect(fake.start).toHaveBeenLastCalledWith(7, { pageConsumed: boot.pageConsumed });
+        setHidden(true);
+        expect(replace).not.toHaveBeenCalled();
+        // Đồng bộ tiếp thì không khởi động thêm lần nào; đổi người lần nữa thì lại báo.
+        elsewhere(mark(7, 'a'), mark(7, 'b'));
+        expect(fake.start).toHaveBeenCalledTimes(2);
+        setHidden(false);
+        elsewhere(mark(7), mark(8));
+        await vi.waitFor(() => expect(alert()).not.toBeNull());
+    });
+
+    it('A is back before the notice has loaded: it never appears', async () => {
+        const boot = await load('7', mark(7));
+        await boot.accountReady();
+        elsewhere(mark(7), null);
+        elsewhere(null, mark(7));
+        await settle();
+        expect(alert()).toBeNull();
+        expect(fake.start).toHaveBeenCalledTimes(2);
+    });
+
+    it('A, nobody, B: the notice stays and nothing starts', async () => {
+        const boot = await back(8);
+        expect(alert()).not.toBeNull();
+        expect(boot.leftBehind()).toBe(true);
+        expect(fake.start).toHaveBeenCalledOnce();
+    });
+
+    it('a chart keeps its notice and its reload', async () => {
+        terminal();
+        const boot = await load('7', mark(7));
+        await boot.accountReady();
+        elsewhere(mark(7), null);
+        elsewhere(null, mark(7));
+        await settle();
+        expect(boot.leftBehind()).toBe(true);
+        expect(fake.start).toHaveBeenCalledOnce();
+        expect(write).toThrow(DOMException);
+        setHidden(true);
+        expect(replace).toHaveBeenCalledOnce();
     });
 });
 

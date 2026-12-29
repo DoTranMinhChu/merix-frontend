@@ -53,6 +53,13 @@ export type FetchState<T> =
           position?: ErrorPosition;
       };
 
+/** 2xx mà thân sai dạng (trang bảo trì của proxy, thân đứt giữa chừng) là lỗi máy chủ. */
+export function checked<T>(res: FetchState<T>, valid: (data: T | null) => boolean): FetchState<T> {
+    return res.kind === 'error' || valid(res.data)
+        ? res
+        : { kind: 'error', status: 502, code: 'BAD_GATEWAY', message: 'malformed answer' };
+}
+
 interface RequestOptions {
     method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
     /** Bearer token của endpoint cần đăng nhập. */

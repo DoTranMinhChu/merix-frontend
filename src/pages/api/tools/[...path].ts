@@ -91,7 +91,7 @@ const fail = (
     position?: ErrorPosition,
 ) => Response.json({ code, position }, { status, headers: { ...NO_STORE, ...headers } });
 
-export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) => {
+export const ALL: APIRoute = async ({ url, request, cookies, locals, clientAddress }) => {
     // Astro đã giải mã đường dẫn một lần trước khi tới đây (`%61lerts` là `alerts`). Không mẫu nào
     // nhận `%`, nên phần còn mã hoá (`%2F`, mã hoá hai lần) bị từ chối, không được giải mã tiếp.
     const path = url.pathname.replace(/^\/api\/tools\//, '');
@@ -116,7 +116,7 @@ export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) =>
     } else if (!target.guest || (method === 'POST' && account)) {
         // Trang ghi tên một người mà phiên đã hết: không lặng lẽ quét theo hạn mức của khách. Lượt
         // đang chạy thì vẫn hỏi và huỷ được, vì mã của nó là quyền.
-        return fail(401, 'UNAUTHORIZED');
+        return locals.sessionUnknown ? fail(503, 'BACKEND_UNREACHABLE') : fail(401, 'UNAUTHORIZED');
     }
 
     let rawBody: string | undefined;

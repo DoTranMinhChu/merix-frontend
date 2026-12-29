@@ -125,6 +125,8 @@ interface Call {
     token?: string | null;
     /** Tài khoản trang nói nó thuộc về; null là không gửi. */
     account?: string | null;
+    /** Middleware không hỏi được backend về phiên này. */
+    unknown?: boolean;
     signal?: AbortSignal;
 }
 
@@ -146,6 +148,7 @@ function call(method: string, path: string, options: Call = {}): Promise<Respons
     return ALL({
         url,
         request: lastRequest,
+        locals: { sessionUnknown: options.unknown ?? false },
         cookies: {
             get: (name: string) =>
                 name === 'merix_at' && token !== null ? { value: token } : undefined,
@@ -224,6 +227,17 @@ describe('/api/tools', () => {
         }
         expect(calls).toEqual([]);
     });
+
+    it.each([...PRIVATE, SCANS[0]])(
+        'answers 503, not 401, when the backend could not be asked about the session: %s %s',
+        async (method, path) => {
+            const res = await call(method, path, { token: null, unknown: true });
+            expect(res.status).toBe(503);
+            expect(res.headers.get('Cache-Control')).toBe('no-store');
+            expect(await res.json()).toEqual({ code: 'BACKEND_UNREACHABLE' });
+            expect(calls).toEqual([]);
+        },
+    );
 
     it.each(ALL_ROUTES)(
         'a page built for another account is refused: %s %s',

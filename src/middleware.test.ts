@@ -368,14 +368,62 @@ describe('phiên đăng nhập', () => {
         expect(reached).toBe(true);
         expect(c.deleted).toEqual([]);
         expect(c.locals.user).toBeNull();
+        expect(c.locals.sessionUnknown).toBe(true);
     });
 
-    it.each([429, 503])('refresh bị %i thì giữ cookie', async (status) => {
+    it.each([429, 503])('refresh bị %i: giữ cookie, phiên là chưa rõ', async (status) => {
         reply = () => new Response('{}', { status });
         const c = ctx('/', { jar: { merix_rt: rt1 } });
-        await run(c);
+        const { res } = await run(c);
         expect(c.deleted).toEqual([]);
+        expect(c.locals.sessionUnknown).toBe(true);
+        // Trang dựng cho một người chưa rõ là ai: không cache nào được giữ.
+        expect(res.headers.get('cache-control')).toBe('private, no-store');
     });
+
+    it('chỉ khi không có câu trả lời: khách, phiên bị từ chối và phiên còn tốt đều rõ', async () => {
+        const known = async (jar: Record<string, string>) => {
+            const c = ctx('/', { jar });
+            await run(c);
+            return c.locals.sessionUnknown;
+        };
+        expect(await known({})).toBe(false);
+        expect(await known({ merix_rt: 'x' })).toBe(false);
+        expect(await known({ merix_at: jwt(['user']), merix_rt: rt1 })).toBe(false);
+        expect(await known({ merix_rt: rt1 })).toBe(false);
+        reply = () => new Response('{"code":"UNAUTHORIZED"}', { status: 401 });
+        expect(await known({ merix_rt: rt2 })).toBe(false);
+    });
+
+    it('phiên vừa được thay ở lượt khác là chưa rõ, còn vừa đăng xuất là đã rõ', async () => {
+        const replaced = ctx('/api/account/sync', { jar: { merix_rt: rt1 } });
+        dropRefresh(rt1);
+        await run(replaced);
+        expect(replaced.locals.sessionUnknown).toBe(true);
+        const out = ctx('/api/account/sync', { jar: { merix_rt: rt2 } });
+        forgetRefresh(rt2);
+        await run(out);
+        expect(out.locals.sessionUnknown).toBe(false);
+    });
+
+    it.each(['<html>bảo trì</html>', 'null', '{"accessToken":"a"}', '{"accessToken":'])(
+        'refresh trả 200 mà thân là %s: không lỗi 500, và lượt sau hỏi lại',
+        async (body) => {
+            const good = reply;
+            reply = () => new Response(body, { status: 200 });
+            for (const path of ['/', '/account/sign-in']) {
+                const c = ctx(path, { jar: { merix_rt: rt1 } });
+                expect((await run(c)).reached).toBe(true);
+                expect(c.locals.sessionUnknown).toBe(true);
+                expect(c.deleted).toEqual([]);
+            }
+            reply = good;
+            const c = ctx('/', { jar: { merix_rt: rt1 } });
+            await run(c);
+            expect(calls).toHaveLength(3);
+            expect(c.locals.user).not.toBeNull();
+        },
+    );
 
     it('merix_rt sai dạng bị xoá, không gọi backend', async () => {
         const c = ctx('/', { jar: { merix_rt: 'x'.repeat(64) } });
@@ -402,6 +450,7 @@ describe('phiên đăng nhập', () => {
             await vi.advanceTimersByTimeAsync(3000);
             expect((await first).reached).toBe(true);
             expect(slow.locals.user).toBeNull();
+            expect(slow.locals.sessionUnknown).toBe(true);
             expect(slow.deleted).toEqual([]);
             release();
             await vi.advanceTimersByTimeAsync(0);
@@ -550,25 +599,17 @@ describe('phiên đăng nhập', () => {
         }
     });
 
-    it('/account/sign-out chờ hết refresh', async () => {
-        vi.useFakeTimers();
-        try {
-            const release = holdRefresh();
-            const token = newCsrfToken();
-            const c = ctx('/account/sign-out', {
-                method: 'POST',
-                body: `${CSRF_FIELD}=${token}`,
-                cookie: token,
-                jar: { merix_rt: rt1 },
-            });
-            const pending = run(c);
-            await vi.advanceTimersByTimeAsync(5000);
-            release();
-            await pending;
-            expect(c.locals.user).not.toBeNull();
-        } finally {
-            vi.useRealTimers();
-        }
+    // Token cũ cũng thu hồi được cả phiên, nên đăng xuất không cần làm mới trước.
+    it.each(['/account/sign-out', '/en/account/sign-out/'])('%s không refresh', async (path) => {
+        const token = newCsrfToken();
+        const c = ctx(path, {
+            method: 'POST',
+            body: `${CSRF_FIELD}=${token}`,
+            cookie: token,
+            jar: { merix_rt: rt1 },
+        });
+        expect((await run(c)).reached).toBe(true);
+        expect(calls).toEqual([]);
     });
 
     it.each(['/account/sign-in', '/en/admin/sources'])(

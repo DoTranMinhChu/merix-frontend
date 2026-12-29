@@ -39,8 +39,11 @@ function isUnder(base: string, pathname: string): boolean {
     return pathname === base || pathname.startsWith(`${base}/`);
 }
 
-/** Đường dẫn không đọc phiên: dữ liệu công khai và kiểm tra sống. */
-const NO_SESSION = new Set(['/api/market', '/healthz']);
+/**
+ * Đường dẫn không cần biết ai đang đăng nhập: dữ liệu công khai, kiểm tra sống, và đăng xuất (backend
+ * thu hồi cả phiên từ refresh token cũ, nên không bắt người dùng chờ làm mới trước).
+ */
+const NO_SESSION = new Set(['/api/market', '/healthz', '/account/sign-out']);
 
 const PUBLIC_REFRESH_WAIT_MS = 3000;
 
@@ -62,14 +65,17 @@ function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
 
 /**
  * Người đang đăng nhập của request; làm mới cặp token khi access token sắp hết hạn.
- * Chỉ 401 xoá phiên; lỗi khác hay quá hạn chờ thì giữ cookie cho lần sau.
+ * Chỉ 401 xoá phiên; lỗi khác hay quá hạn chờ thì giữ cookie cho lần sau và đặt `sessionUnknown`.
  */
 async function sessionUser(context: APIContext, path: string): Promise<SessionUser | null> {
     const { token, refresh, profile } = readSession(context.cookies);
     let claims = token ? tokenClaims(token) : null;
     if (!claims || claims.exp * 1000 - Date.now() <= 60_000) {
         // Đã bỏ: gửi token cũ lên nữa thì backend coi là bị đánh cắp và đăng xuất mọi máy.
-        if (!refresh || isDropped(refresh)) return null;
+        if (!refresh) return null;
+        // Bị thay (không phải đăng xuất) thì trình duyệt đã có phiên mới mà request này không mang.
+        context.locals.sessionUnknown = !isSignedOut(refresh);
+        if (isDropped(refresh)) return null;
         const pending = refreshOnce(refresh, () => refreshTokens(refresh, context.clientAddress));
         // Trang cần đăng nhập thì chờ hết; trang công khai dựng như chưa đăng nhập.
         const gated =
@@ -77,10 +83,13 @@ async function sessionUser(context: APIContext, path: string): Promise<SessionUs
         const res = await (gated ? pending : within(pending, PUBLIC_REFRESH_WAIT_MS));
         if (res === null) return null;
         // Mật khẩu vừa đổi trong lúc chờ: trình duyệt đã có phiên mới, đừng đè hay xoá nó.
-        // (Đăng xuất thì vẫn lưu rồi `dropIfSignedOut` xoá.)
+        // (Đăng xuất thì vẫn lưu, rồi `muteIfDropped` giấu các cookie đó khỏi response.)
         const replaced = isDropped(refresh) && !isSignedOut(refresh);
         if (res.kind === 'error') {
-            if (res.status === 401 && !replaced) clearSession(context.cookies);
+            if (res.status === 401 && !replaced) {
+                context.locals.sessionUnknown = false;
+                clearSession(context.cookies);
+            }
             return null;
         }
         const secure = isSecureRequest(context.request, context.url);
@@ -89,6 +98,7 @@ async function sessionUser(context: APIContext, path: string): Promise<SessionUs
         // Astro không gỡ được cookie đã đặt.
         if (!replaced) saveSession(context.cookies, secure, res.data, profile ?? undefined);
         claims = tokenClaims(res.data.accessToken);
+        context.locals.sessionUnknown = claims === null;
     }
     return claims && { id: claims.id, email: claims.email, roles: claims.roles };
 }
@@ -234,11 +244,12 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 
     context.locals.user = null;
     context.locals.profile = null;
+    context.locals.sessionUnknown = false;
     // Đăng xuất, đăng nhập lại hay đổi mật khẩu có thể đến trong lúc request này đang chờ refresh
     // hay đang dựng trang. Trình duyệt đã có trạng thái đúng từ chính lượt đó, nên response này
     // không ghi cookie phiên nào. Request tự mở phiên mới (cookie khác `saved`) thì giữ.
     let muteIfDropped = () => {};
-    if (!NO_SESSION.has(effectivePath)) {
+    if (!NO_SESSION.has(effectivePath.replace(/\/$/, ''))) {
         const used = readSession(context.cookies).refresh;
         if (used) markSaved(used);
         context.locals.user = await sessionUser(context, effectivePath);
@@ -283,10 +294,10 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 
     // Khu vuc admin khong duoc nam trong bat ky cache nao: mot proxy giu lai trang /admin la mot
     // nguoi dung khac doc duoc danh sach job va canh bao.
-    // `/account*` cũng vậy, và mọi trang dựng cho một người đã đăng nhập.
+    // `/account*` cũng vậy, và mọi trang dựng cho một người đã đăng nhập hay chưa hỏi được là ai.
     if (isAdmin) {
         res.headers.set('cache-control', 'no-store, no-cache, must-revalidate, private');
-    } else if (isAccount || context.locals.user) {
+    } else if (isAccount || context.locals.user || context.locals.sessionUnknown) {
         res.headers.set('cache-control', 'private, no-store');
     }
 

@@ -90,7 +90,7 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 const fail = (status: number, code: string) =>
     Response.json({ code }, { status, headers: NO_STORE });
 
-export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) => {
+export const ALL: APIRoute = async ({ url, request, cookies, locals, clientAddress }) => {
     // So trên đường dẫn thô: mọi đoạn hợp lệ chỉ gồm chữ thường và số, không cần giải mã.
     const path = url.pathname.replace(/^\/api\/library\//, '');
     const matches = ROUTES.filter((r) => r.pattern.test(path));
@@ -116,7 +116,10 @@ export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) =>
             if (account !== String(claims.id)) return fail(401, 'ACCOUNT_MISMATCH');
             token = session;
             // Trang ghi tên một người mà phiên đã hết: không lặng lẽ chạy theo hạn mức của khách.
-        } else if (!target.guest || account) return fail(401, 'UNAUTHORIZED');
+        } else if (!target.guest || account)
+            return locals.sessionUnknown
+                ? fail(503, 'BACKEND_UNREACHABLE')
+                : fail(401, 'UNAUTHORIZED');
     }
 
     let rawBody: string | undefined;

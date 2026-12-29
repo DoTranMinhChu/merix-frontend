@@ -9,7 +9,7 @@ interface Props {
 const { title, intro } = Astro.props;
 ---
 
-<PublicLayout title={title}>
+<PublicLayout title={title} noindex>
     <div class="max-w-sm mx-auto px-4 py-10">
         <h1 class="text-xl font-semibold mb-3">{title}</h1>
         {intro && <p class="text-[var(--color-muted)] mb-6">{intro}</p>}

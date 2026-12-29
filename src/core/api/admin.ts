@@ -22,9 +22,9 @@
  * Ba hàm dưới đây từng chứa ba bản sao của cùng một vòng `fetch`/`catch`. Nay chúng chỉ đặt
  * tham số cho `request` của `client.ts` (ADR-035).
  */
-import { request, type FetchState } from './client';
+import { checked, request, type FetchState } from './client';
 import type { Caller } from './account';
-import type { OpenAlertCounts } from './admin-types';
+import type { AppUser, OpenAlertCounts, Page } from './admin-types';
 
 export * from './admin-types';
 
@@ -42,6 +42,19 @@ export const OPEN_ALERT_COUNTS_PATH = '/api/v1/admin/alerts/open-counts';
 /** Số cảnh báo chưa xác nhận theo mức (xem {@link OpenAlertCounts}). */
 export function getOpenAlertCounts(caller: Caller): Promise<FetchState<OpenAlertCounts>> {
     return adminGet<OpenAlertCounts>(OPEN_ALERT_COUNTS_PATH, caller);
+}
+
+/** Một trang danh sách tài khoản, chỉ nhận khi đủ phần mà trang đọc. */
+export async function listUsers(
+    query: URLSearchParams,
+    caller: Caller,
+): Promise<FetchState<Page<AppUser>>> {
+    const res = await adminGet<Page<AppUser>>(`/api/v1/admin/users?${query}`, caller);
+    return checked(
+        res,
+        (page) =>
+            !!page?.pageInfo && Array.isArray(page.edges) && page.edges.every((e) => !!e?.node),
+    );
 }
 
 /** POST có token. */

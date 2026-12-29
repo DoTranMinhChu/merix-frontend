@@ -17,6 +17,11 @@ declare namespace App {
         csrfToken?: string;
         /** Người đang đăng nhập; `null` khi chưa, và trên `/api/market`, `/healthz`. */
         user: import('@core/api/account-types').SessionUser | null;
+        /**
+         * Có phiên nhưng không hỏi được backend (quá hạn chờ, 429, 5xx): `user` là `null` mà không
+         * có nghĩa là đã đăng xuất. Trang ghi `data-session="unknown"`, proxy trả 503 thay cho 401.
+         */
+        sessionUnknown?: boolean;
         /** Tên để hiện, từ cookie `merix_me`; chỉ có khi đã đăng nhập. */
         profile: import('@core/api/account-types').Profile | null;
     }

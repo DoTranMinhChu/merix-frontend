@@ -34,6 +34,8 @@ interface Call {
     token?: string | null;
     /** Tài khoản trang nói nó thuộc về; null là không gửi. */
     account?: string | null;
+    /** Middleware không hỏi được backend về phiên này. */
+    unknown?: boolean;
     signal?: AbortSignal;
 }
 
@@ -60,6 +62,7 @@ function call(path: string, options: Call = {}): Promise<Response> {
     return ALL({
         url,
         request: new Request(url, { method, headers, body, signal }),
+        locals: { sessionUnknown: options.unknown ?? false },
         cookies: {
             get: (name: string) =>
                 name === 'merix_at' && token !== null ? { value: token } : undefined,
@@ -80,6 +83,22 @@ describe('/api/library', () => {
         }
         expect(auth(0)).toBeUndefined();
         expect(auth(1)).toBeUndefined();
+    });
+
+    it('answers 503, not 401, when the backend could not be asked about the session', async () => {
+        for (const [method, path] of [
+            ['GET', 'mine'],
+            ['PUT', 'uses/34'],
+            ['POST', 'run/34'],
+        ]) {
+            const res = await call(path!, { method, token: null, unknown: true });
+            expect(res.status, path).toBe(503);
+            expect(await res.json()).toEqual({ code: 'BACKEND_UNREACHABLE' });
+        }
+        expect(calls).toEqual([]);
+        // Phần công khai không cần phiên.
+        const open = await call('indicators', { token: null, account: null, unknown: true });
+        expect(open.status).toBe(200);
     });
 
     it('forwards only the listed query parameters', async () => {

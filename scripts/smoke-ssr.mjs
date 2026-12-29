@@ -9,6 +9,8 @@ const STUB_PORT = 18080;
 const APP_PORT = 4329;
 const calls = []; // { url, xff }
 let me = { handle: 'anh', displayName: 'Ánh' };
+/** Câu trả lời hỏng của `/auth/refresh`: `[mã, thân]`. */
+let refreshFails = null;
 
 const stub = http.createServer((req, res) => {
     const url = req.url ?? '';
@@ -19,6 +21,7 @@ const stub = http.createServer((req, res) => {
     };
     // Đồng bộ chậm: để một lần đăng nhập hay đăng xuất chen vào giữa.
     if (url === '/api/v1/me/sync') return void setTimeout(() => send(200, {}), 1000);
+    if (url === '/api/v1/auth/refresh' && refreshFails) return send(...refreshFails);
     if (url === '/api/v1/auth/refresh')
         return send(200, { ...tokens(), refreshToken: 'd'.repeat(64) });
     // data-status chậm 10 s: trang phải bỏ nó sau 1,5 s thay vì chờ.
@@ -481,6 +484,32 @@ try {
         assert.equal(late.status, 200, 'slow sync');
         assert.deepEqual(late.headers.getSetCookie(), [], `slow request across ${path}`);
     }
+
+    // Không hỏi được backend về phiên: trang nói là chưa rõ (không phải đã đăng xuất), proxy trả 503,
+    // cookie còn nguyên, và khi backend sống lại thì đăng nhập lại như cũ.
+    for (const [digit, ...fails] of [
+        ['5', 503, { code: 'STUB_UNAVAILABLE' }],
+        ['6', 200, null],
+    ]) {
+        refreshFails = fails;
+        jar.clear();
+        jar.set('merix_rt', digit.repeat(64));
+        for (const path of ['/methodology', '/chart/FPT', '/account/sign-in']) {
+            const page = await send(path);
+            assert.equal(page.status, 200, `${path} without an answer`);
+            assert.ok(page.html.includes('data-session="unknown"'), `${path} lacks the mark`);
+            assert.ok(!page.html.includes('data-account'), `${path} has data-account`);
+            assert.equal(page.headers.get('cache-control'), 'private, no-store', path);
+        }
+        assert.equal((await send('/api/account/sync')).status, 503, 'sync without an answer');
+        assert.ok(jar.get('merix_rt'), 'no answer deletes merix_rt');
+        refreshFails = null;
+        const back = await send('/methodology');
+        assert.ok(back.html.includes('data-account="7"'), 'session does not come back');
+        assert.ok(!back.html.includes('data-session'), 'the mark stays');
+    }
+    jar.clear();
+    await send('/account/sign-in');
 
     // Vào bằng `[::1]`, như e2e: form cùng nguồn vẫn qua.
     const csrf = 'c'.repeat(64);

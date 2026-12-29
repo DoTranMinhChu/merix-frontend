@@ -52,7 +52,12 @@ let waiting = false;
 /** `false` khi trang chưa đọc kho: bản kéo về lúc đó hiện được ngay. */
 export const pageConsumed = (): boolean => !waiting;
 
+/** Máy chủ không hỏi được phiên của lượt mở trang này: chưa biết là ai, không phải là đã đăng xuất. */
+const unknownSession = document.documentElement.dataset.session === 'unknown';
+
 async function begin(): Promise<void> {
+    // Không dọn, không tải lại. Lần sửa trên trang này được nhận ra và gửi ở trang kế.
+    if (unknownSession) return;
     const id = signedInUserId();
     if (id === null && readMark() === null) {
         try {
@@ -65,6 +70,9 @@ async function begin(): Promise<void> {
     // Nút Quay lại dùng HTML đã lưu từ trước khi đăng nhập: hỏi lại máy chủ trước khi coi là khách.
     const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
     if (id === null && visit?.type === 'back_forward') return leave();
+    // Người ở đây sắp đăng nhập. Nếu là chính chủ cũ thì dọn làm thẻ kia của họ dừng đồng bộ; nếu là
+    // người khác thì lúc họ vào dữ liệu cũ mới được dời; không ai đăng nhập thì trang sau dọn.
+    if (id === null && /^(\/en)?\/account(\/|$)/.test(location.pathname)) return;
     const sync = await import('./sync');
     if (id !== null) return sync.start(id, { pageConsumed });
     sync.cleanupSignedOut();
@@ -141,6 +149,20 @@ function markOf(raw: string | null): { owner: unknown; at: unknown } {
     }
 }
 
+/** Người mà trang này dựng cho. Chưa rõ phiên là của ai thì là chủ của dữ liệu đang có trên máy. */
+const ownerAtLoad = unknownSession ? markOf(readMark()).owner : null;
+const pageOwner = () => (unknownSession ? ownerAtLoad : signedInUserId());
+
+/** Chính người của trang này đăng nhập lại ở thẻ khác: đồng bộ tiếp tại chỗ, lời báo tự mất. */
+function resume(id: number): void {
+    behind = false;
+    document.removeEventListener('visibilitychange', reloadUnseen);
+    Promise.all([
+        import('./sync').then((sync) => sync.start(id, { pageConsumed })),
+        import('./prompts').then((m) => behind || m.withdrawReload()),
+    ]).catch((error: unknown) => console.warn('account sync not resumed', error));
+}
+
 /**
  * Thẻ khác vừa đăng nhập, đăng xuất hay đổi người, mà trang này còn dựng cho người trước: đồng bộ ở đây
  * chưa chạy hay đã dừng. Phải có thay đổi về chủ hay lần đồng bộ: thẻ chưa đăng nhập cũng ghi dấu, khi
@@ -148,8 +170,13 @@ function markOf(raw: string | null): { owner: unknown; at: unknown } {
  */
 function checkOwner(oldMark: string | null, newMark: string | null): void {
     const [last, next] = [markOf(oldMark), markOf(newMark)];
-    if (next.owner === signedInUserId() || (next.owner === last.owner && next.at === last.at))
+    if (next.owner === pageOwner()) {
+        const id = signedInUserId();
+        // Biểu đồ thì vẫn phải tải lại: bố cục trong bộ nhớ của nó có thể cũ hơn bản của tài khoản.
+        if (behind && id !== null && !hasTerminal()) resume(id);
         return;
+    }
+    if (next.owner === last.owner && next.at === last.at) return;
     // Kể cả khi thẻ kia chỉ đăng xuất: ghi tiếp thì bố cục của người đó trở lại máy cho khách sau thấy.
     if (hasTerminal()) blockWrites();
     const detail: SyncEvent = { type: 'accountChanged' };
@@ -199,7 +226,8 @@ window.addEventListener(SYNC_EVENT, (event) => {
     if (first) document.addEventListener('visibilitychange', reloadUnseen);
     if (!hasTerminal())
         import('./prompts').then(
-            (m) => m.offerReload(),
+            // Trong lúc tải, chính người của trang này có thể đã quay lại.
+            (m) => behind && m.offerReload(),
             (error: unknown) => console.warn('account notice not loaded', error),
         );
 });

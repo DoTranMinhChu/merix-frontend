@@ -12,14 +12,7 @@ import { formatDateTime } from '@core/i18n/format';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import CsrfField from '@modules/admin/CsrfField.astro';
 import { userActions } from '@modules/admin/userActions';
-import {
-    ACCOUNT_ROLES,
-    adminGet,
-    adminPatch,
-    type AccountRole,
-    type AppUser,
-    type Page,
-} from '@core/api/admin';
+import { ACCOUNT_ROLES, adminPatch, listUsers, type AccountRole } from '@core/api/admin';
 import {
     loginUrl,
     readToken,
@@ -82,7 +75,7 @@ const after = Astro.url.searchParams.get('after');
 const query = new URLSearchParams({ limit: '50', sort: 'email:asc' });
 if (q) query.set('search', q);
 if (after) query.set('after', after);
-const res = await adminGet<Page<AppUser>>(`/api/v1/admin/users?${query}`, caller);
+const res = await listUsers(query, caller);
 if (res.kind === 'error' && res.status === 401) return signIn();
 const users = res.kind === 'ok' ? res.data.edges.map((e) => e.node) : [];
 const cursor = res.kind === 'ok' && res.data.pageInfo.hasNextPage && res.data.edges.at(-1)?.cursor;

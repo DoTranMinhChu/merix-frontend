@@ -47,7 +47,7 @@ function route(pathname: string): { path: string; methods: Method[] } | null {
     return null;
 }
 
-export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) => {
+export const ALL: APIRoute = async ({ url, request, cookies, locals, clientAddress }) => {
     const target = route(url.pathname);
     if (!target) return fail(400, 'BAD_REQUEST');
     const method = request.method as Method;
@@ -61,7 +61,9 @@ export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) =>
     // Middleware đã thử làm mới phiên trước khi tới đây.
     const { token } = readSession(cookies);
     const claims = token && tokenClaims(token);
-    if (!token || !claims) return fail(401, 'UNAUTHORIZED');
+    if (!token || !claims)
+        // Không hỏi được backend thì chưa biết phiên còn hay hết: 503 để đồng bộ tự thử lại.
+        return locals.sessionUnknown ? fail(503, 'BACKEND_UNREACHABLE') : fail(401, 'UNAUTHORIZED');
     // Trang dựng cho một tài khoản, cookie có thể đã sang tài khoản khác ở tab khác.
     if (request.headers.get('x-merix-account') !== String(claims.id))
         return fail(401, 'ACCOUNT_MISMATCH');

@@ -58,6 +58,26 @@ describe('POST /account/sign-out', () => {
         expect(c.deleted).toContain('merix_rt');
     });
 
+    it('backend không bao giờ trả lời thì sau 3 giây vẫn đăng xuất', async () => {
+        vi.useFakeTimers();
+        try {
+            vi.stubGlobal(
+                'fetch',
+                (_url: string, { signal }: RequestInit) =>
+                    new Promise((_ok, fail) =>
+                        signal!.addEventListener('abort', () => fail(signal!.reason)),
+                    ),
+            );
+            const c = ctx();
+            const done = post(c);
+            await vi.advanceTimersByTimeAsync(3000);
+            expect((await done).status).toBe(303);
+            expect(c.deleted).toEqual(['merix_at', 'merix_rt', 'merix_me']);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('bỏ cặp token đang nhớ, để request song song không đặt lại cookie', async () => {
         const call = vi.fn(async () => ({
             kind: 'ok' as const,

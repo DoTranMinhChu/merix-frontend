@@ -68,7 +68,7 @@ export const en: Catalog = {
     'error.HANDLE_INVALID':
         'A username needs 3–24 characters: lowercase letters, digits or underscores, starting with a letter.',
     'error.HANDLE_RESERVED': 'This username is reserved.',
-    'error.DISPLAY_NAME_INVALID': 'A display name needs 1–50 characters.',
+    'error.DISPLAY_NAME_INVALID': 'A display name needs 1–50 characters and no hidden ones.',
     'error.EMAIL_INVALID': 'That email address is not valid.',
     'error.PASSWORD_TOO_SHORT': 'A password needs at least 10 characters.',
     'error.PASSWORD_TOO_LONG': 'A password can be at most 128 characters.',

@@ -70,6 +70,15 @@ export const KEEPALIVE_MAX_BYTES = 60_000;
 export const SIGN_OUT_FLUSH_MS = 3000;
 const AUTH_RETRY_MS = 500;
 const PARALLEL_FETCHES = 4;
+/**
+ * Backend cho 300 request mỗi phút cho mỗi địa chỉ, kể cả request của biểu đồ: một lượt kéo tải tối đa
+ * chừng này tài liệu, phần còn lại để lượt sau một phút.
+ *
+ * shortcut: đếm theo từng trang, nên mở liền vài trang lúc mới đăng nhập vẫn chạm trần và gặp 429 (khi
+ * đó chờ `Retry-After`); cần mốc chung trong kho nếu tài khoản cỡ này thành thường gặp.
+ */
+const PULL_BATCH = 100;
+const PULL_PAUSE_MS = 60_000;
 const LOCK_NAME = 'merix-sync';
 /** Số bản đã gửi mà chưa rõ kết quả được nhớ cho mỗi đơn vị. */
 const MAX_SENT = 5;
@@ -310,6 +319,9 @@ function createEngine(userId: number, deps: SyncDeps) {
     let needPull = false;
     /** `Retry-After` (giây) của lượt tải dở, nếu máy chủ có nói. */
     let pullAfter: number | undefined;
+    /** Số tài liệu lượt kéo này đã hỏi, và nó đã dừng ở `PULL_BATCH` (không phải vì lỗi). */
+    let asked = 0;
+    let paused = false;
     let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let burstAt: number | null = null;
@@ -370,9 +382,9 @@ function createEngine(userId: number, deps: SyncDeps) {
         if (!halted) timer = setTimer(() => void flush(), ms);
     }
 
-    /** Hẹn đẩy: chờ yên, nhưng không quá mức trần. Đang chờ thử lại thì giữ hẹn đó. */
+    /** Hẹn đẩy: chờ yên, nhưng không quá mức trần. Đang chờ thử lại hay kéo tiếp thì giữ hẹn đó. */
     function schedule(): void {
-        if (failures > 0) return;
+        if (failures > 0 || paused) return;
         burstAt ??= now();
         arm(Math.min(PUSH_QUIET_MS, Math.max(0, burstAt + PUSH_MAX_WAIT_MS - now())));
     }
@@ -383,6 +395,13 @@ function createEngine(userId: number, deps: SyncDeps) {
         failures += 1;
         arm(after ? Math.min(after, MAX_RETRY_AFTER_S) * 1000 : wait);
         if (failures === 1) emit({ type: 'offline' });
+    }
+
+    /** Lượt kéo còn dở: hẹn lượt tiếp. Dừng để nhường chỗ thì không phải là lỗi, không báo gì. */
+    function pullOn(): void {
+        if (!paused) return retryLater(pullAfter);
+        failures = 0;
+        arm(PULL_PAUSE_MS);
     }
 
     /** Sau một 401 không cứu được. Dữ liệu và dấu trong kho giữ nguyên. */
@@ -435,10 +454,18 @@ function createEngine(userId: number, deps: SyncDeps) {
         snap: SyncSnapshot,
         bodies: Map<string, Body | null>,
     ): Promise<void> {
-        const queue = [...refs];
+        // Bố cục và cài đặt trước: chỉ hình vẽ mới nhiều tới mức phải chia lượt.
+        const isDrawing = (ref: DocRef) => Number(ref.kind === 'drawings');
+        const queue = [...refs].sort((a, b) => isDrawing(a) - isDrawing(b));
         for (const ref of refs) bodies.set(unitId(ref), null);
         const worker = async () => {
             for (let ref = queue.shift(); ref && ours(); ref = queue.shift()) {
+                if (asked >= PULL_BATCH) {
+                    needPull = paused = true;
+                    queue.length = 0;
+                    return;
+                }
+                asked += 1;
                 const { kind, key } = ref;
                 const r = await fetchData(() => api.getDoc(ref!));
                 if (r.ok) {
@@ -453,6 +480,7 @@ function createEngine(userId: number, deps: SyncDeps) {
                 } else if (isTransient(r)) {
                     // Áp phần đã tải được, phần còn lại để lượt sau: gọi tiếp chỉ thêm lỗi.
                     needPull = true;
+                    paused = false;
                     pullAfter = (r as Failure).retryAfter;
                     queue.length = 0;
                 }
@@ -587,7 +615,8 @@ function createEngine(userId: number, deps: SyncDeps) {
         // rõ của ai, thì chờ máy chủ xác nhận người đăng nhập đã.
         const known = storage.getItem(SYNC_META_KEY) === null || owner === userId || joined;
         if (known && storage.getItem(keptKeyOf(userId)) !== null) enter();
-        needPull = false;
+        needPull = paused = false;
+        asked = 0;
         pullAfter = undefined;
         const r = await fetchData(() => api.fetchSnapshot());
         if (!ours()) return (halt(), false);
@@ -1028,8 +1057,7 @@ function createEngine(userId: number, deps: SyncDeps) {
             if (needPull && !(await doPull())) return;
             const outcome = await pushAll();
             if (outcome === 'stop') return;
-            if (outcome === 'done')
-                return needPull || isStuck(mine()) ? retryLater(pullAfter) : finish();
+            if (outcome === 'done') return needPull || isStuck(mine()) ? pullOn() : finish();
             needPull = true;
         }
         retryLater();
@@ -1232,7 +1260,7 @@ function createEngine(userId: number, deps: SyncDeps) {
             await locked(async () => void (await doPull()));
             if (!joined) return;
             // Tải dở thì chờ rồi kéo tiếp, thay vì gọi lại ngay.
-            if (needPull) retryLater(pullAfter);
+            if (needPull) pullOn();
             else void flush();
         },
         pull,
@@ -1247,7 +1275,7 @@ function createEngine(userId: number, deps: SyncDeps) {
                     ? 'signedOut'
                     : failures > 0
                       ? 'offline'
-                      : dirty > 0 || behind
+                      : dirty > 0 || behind || paused
                         ? 'pending'
                         : 'idle';
             return { state, dirty, lastSyncAt: meta?.lastSyncAt ?? null };
