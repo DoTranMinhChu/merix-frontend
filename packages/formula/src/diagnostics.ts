@@ -24,7 +24,8 @@ export interface Diagnostic {
      * Chỉ chép nguyên được vào câu tiếng Việt khi nó là chữ của tác giả:
      *
      * - Định danh: FL2001, FL2005, FL3003, FL3007, FL3008, FL3009. FL3005 cũng vậy
-     *   khi gọi qua tên; gọi một biểu thức thì là tên kiểu (`series`).
+     *   khi gọi qua tên; gọi một biểu thức thì là tên kiểu (`series`), hoặc không có khi
+     *   không biết kiểu.
      * - Chữ trong mã nguồn: FL1001 là ký tự trong ngoặc kép (`"$"`), FL1003 là số
      *   viết sai (`1.2.3`).
      * - Lẫn lộn, FL2002: token trong ngoặc kép (`"close"`), số, từ khoá hay tên hàm
@@ -125,7 +126,7 @@ const MESSAGES: Record<string, (name: string) => string> = {
         `${name} cannot call itself. There are no loops here, and a formula has to finish.`,
     [DIAGNOSTIC_CODES.lookAhead]: (name) =>
         `${name} would read a future bar, which is not allowed.`,
-    [DIAGNOSTIC_CODES.notCallable]: (name) => `${name} is not a function.`,
+    [DIAGNOSTIC_CODES.notCallable]: (name) => `${name || 'This value'} is not a function.`,
     [DIAGNOSTIC_CODES.inputDefaultMismatch]: (name) =>
         `The default for ${name} does not match its declared type.`,
     [DIAGNOSTIC_CODES.unknownArgument]: (name) => `${name} is not an argument this function takes.`,

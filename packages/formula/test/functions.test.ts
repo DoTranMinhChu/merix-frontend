@@ -249,6 +249,43 @@ plot(g(m))`,
             ]);
         });
 
+        const CALLS = 'import a@1.0.0 as m\nfn f(x) = x * 2\n';
+
+        it.each([
+            ['what a helper returned', 'x = f(close)\ny = x(1)', 'x'],
+            ['what an import returned', 'x = m(close)\ny = x(1)', 'x'],
+            ['arithmetic on a helper', 'x = f(close) + 1\ny = x(1)', 'x'],
+            ['arithmetic on an import', 'x = 1 - m(close)\ny = x(1)', 'x'],
+            ['a negated plot of an import', 'x = -m.line\ny = x(1)', 'x'],
+            ['a call to an import, directly', 'y = m(close)(1)', undefined],
+            ['a call to a helper, directly', 'y = f(close)(1)', undefined],
+            ['arithmetic, directly', 'y = (f(close) + 1)(1)', undefined],
+        ])('refuses to call %s', (_name, body, name) => {
+            // Một giá trị thì không gọi được. Bỏ qua thì `y` lặng lẽ thành khoảng trống.
+            const found = compile(HEADER + CALLS + body).diagnostics;
+            expect(found.map((item) => [item.code, item.name])).toEqual([
+                [DIAGNOSTIC_CODES.notCallable, name],
+            ]);
+            expect(found[0]!.message).toBe(`${name ?? 'This value'} is not a function.`);
+        });
+
+        it.each([
+            ['a plot of an import under another name', 'g = m.line\nplot(g(close))'],
+            ['an import under another name', 'g = m\nplot(g(close))'],
+            [
+                'a plot of an import given to a helper',
+                'fn g(ind) = ind.line(close)\nplot(g(m) + 1)',
+            ],
+        ])('still calls %s', (_name, body) => {
+            const theirs = compile(`${HEADER}plot(close * 2, title = "line")`).program!;
+            const outcome = run(compile(HEADER + CALLS + body).program!, {
+                bars: bars(3),
+                imports: new Map([['m', { lowered: theirs.lowered, inputs: theirs.inputs }]]),
+            });
+            const added = body.includes('+ 1') ? 1 : 0;
+            expect(outcome.plots[0]!.values).toEqual([200, 202, 204].map((value) => value + added));
+        });
+
         it('lowers such a call to nothing, never to the built-in it is named like', () => {
             const source = `${HEADER}fn g(abs) = abs(close)\nplot(g(2))`;
             const program = parse(source);

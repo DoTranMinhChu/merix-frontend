@@ -31,6 +31,7 @@ import {
     SERIES,
     STRING,
     UNKNOWN,
+    VALUE,
     broadcast,
     controlBounds,
     isAssignable,
@@ -85,14 +86,6 @@ export interface CheckResult {
     /** Null when the formula opens without a header at all. */
     readonly declaration: IndicatorDeclaration | null;
 }
-
-/**
- * Kiểu của một tham số: không biết, nhưng chắc chắn là giá trị nên không gọi được.
- *
- * So bằng định danh đối tượng, để `q = p` cũng mang theo; mọi nơi khác nó là
- * `unknown` như thường. `UNKNOWN` thì vẫn gọi được, vì `f = m.line` có kiểu đó.
- */
-const PARAMETER: Type = { kind: 'unknown' };
 
 /** Types arithmetic will accept. */
 function isNumeric(type: Type): boolean {
@@ -375,7 +368,7 @@ class Checker {
             // A parameter's type is whatever is passed. `unknown` broadcasts with
             // everything, which is what lets one helper take a series from one
             // caller and a number from the next.
-            this.#scopes.at(-1)!.set(parameter, PARAMETER);
+            this.#scopes.at(-1)!.set(parameter, VALUE);
         }
 
         const last = statement.body.at(-1);
@@ -528,7 +521,7 @@ class Checker {
                         );
                         return this.#record(node, UNKNOWN);
                     }
-                    return this.#record(node, operand);
+                    return this.#record(node, operand.kind === 'unknown' ? VALUE : operand);
                 }
 
                 if (!isBoolish(operand)) {
@@ -645,12 +638,12 @@ class Checker {
                             this.#report(DIAGNOSTIC_CODES.unknownArgument, argument, argument.name);
                         }
                     }
-                    return UNKNOWN;
+                    return VALUE;
                 }
 
-                if (local !== PARAMETER && (local.kind === 'unknown' || local.kind === 'module')) {
+                if (local !== VALUE && (local.kind === 'unknown' || local.kind === 'module')) {
                     for (const argument of node.args) this.#expression(argument.value);
-                    return UNKNOWN;
+                    return VALUE;
                 }
                 this.#report(DIAGNOSTIC_CODES.notCallable, callee, callee.name);
                 for (const argument of node.args) this.#expression(argument.value);
@@ -703,12 +696,20 @@ class Checker {
         }
 
         const calleeType = this.#expression(callee);
-        if (calleeType.kind === 'unknown' || calleeType.kind === 'module') {
+        if (
+            calleeType !== VALUE &&
+            (calleeType.kind === 'unknown' || calleeType.kind === 'module')
+        ) {
             for (const argument of node.args) this.#expression(argument.value);
-            return UNKNOWN;
+            return VALUE;
         }
 
-        this.#report(DIAGNOSTIC_CODES.notCallable, callee, typeName(calleeType));
+        // `unknown` không phải chữ để nói với tác giả: không nêu tên thì câu là "This value…".
+        this.#report(
+            DIAGNOSTIC_CODES.notCallable,
+            callee,
+            calleeType === VALUE ? '' : typeName(calleeType),
+        );
         for (const argument of node.args) this.#expression(argument.value);
         return UNKNOWN;
     }

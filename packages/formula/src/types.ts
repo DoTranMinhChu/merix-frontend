@@ -69,6 +69,15 @@ export const VOID: VoidType = { kind: 'void' };
 export const UNKNOWN: UnknownType = { kind: 'unknown' };
 export const MODULE: ModuleType = { kind: 'module' };
 
+/**
+ * Không biết kiểu gì, nhưng chắc chắn là một giá trị nên không gọi được: tham số, kết quả
+ * của một lời gọi, hay phép tính trên chúng.
+ *
+ * So bằng định danh đối tượng, để `q = p` cũng mang theo; mọi nơi khác nó là
+ * `unknown` như thường. `UNKNOWN` thì vẫn gọi được, vì `f = m.line` có kiểu đó.
+ */
+export const VALUE: UnknownType = { kind: 'unknown' };
+
 /** A colour per bar. Produced only by `colorWhen`. */
 export interface ColorSeriesType {
     readonly kind: 'colorSeries';
@@ -129,7 +138,7 @@ export function isAssignable(from: Type, to: Type): boolean {
 
 /** The type an operation over these two operands produces. */
 export function broadcast(left: Type, right: Type, scalar: Type): Type {
-    if (left.kind === 'unknown' || right.kind === 'unknown') return UNKNOWN;
+    if (left.kind === 'unknown' || right.kind === 'unknown') return VALUE;
     return left.kind === 'series' || right.kind === 'series' ? SERIES : scalar;
 }
 
