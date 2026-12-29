@@ -39,18 +39,61 @@ describe('community on the server', () => {
     });
 
     it('what comes from an address or a form cannot change the path', async () => {
-        await api.getAuthor(guest, 'a/../../admin/users?x=1');
         await api.getSocial(guest, 12, { before: '5&thread=1#', thread: null });
         await api.putBlockedDomain(caller, 'HTTPS://Bit.ly/x');
         await api.deleteBlockedDomain(caller, 'bit.ly');
         await api.getQueue(caller, { state: 'open', before: '7&state=closed' });
         expect(calls.map((c) => c.sent)).toEqual([
-            'GET authors/a%2F..%2F..%2Fadmin%2Fusers%3Fx%3D1',
             'GET indicator-social/12?before=5%26thread%3D1%23',
-            'PUT moderation/blocked-domains/HTTPS%3A%2F%2FBit.ly%2Fx',
+            'PUT moderation/blocked-domains/bit.ly',
             'DELETE moderation/blocked-domains/bit.ly',
             'GET moderation/queue?state=open&before=7%26state%3Dclosed',
         ]);
+    });
+
+    it.each(['', '.', '..', 'a/../../admin/users?x=1', 'lan%2f..', 'tên'])(
+        'a handle that cannot exist is not found, without asking: "%s"',
+        async (handle) => {
+            expect(await api.getAuthor(guest, handle)).toMatchObject({
+                kind: 'error',
+                status: 404,
+                code: 'AUTHOR_NOT_FOUND',
+            });
+            expect(calls).toEqual([]);
+        },
+    );
+
+    it.each([
+        '',
+        ' ',
+        '.',
+        '..',
+        'bit',
+        'a..b',
+        'https://',
+        'https:///..',
+        '../queue',
+        'a b.vn',
+        '@x.vn',
+    ])('what is not a domain is refused without asking: "%s"', async (domain) => {
+        for (const send of [api.putBlockedDomain, api.deleteBlockedDomain])
+            expect(await send(caller, domain)).toMatchObject({
+                kind: 'error',
+                status: 400,
+                code: 'DOMAIN_INVALID',
+            });
+        expect(calls).toEqual([]);
+    });
+
+    it.each([
+        [' T.me ', 't.me'],
+        ['http://chat.whatsapp.com/abc?x=1', 'chat.whatsapp.com'],
+        ['ｔ.ｍｅ', 't.me'],
+        ['tên-miền.vn', encodeURIComponent('tên-miền.vn')],
+        ['xn--tn-mia.vn#a', 'xn--tn-mia.vn'],
+    ])('a pasted address gives its domain: %s', async (typed, domain) => {
+        await api.putBlockedDomain(caller, typed);
+        expect(calls[0]!.sent).toBe(`PUT moderation/blocked-domains/${domain}`);
     });
 
     it('a decision carries what the moderator saw', async () => {

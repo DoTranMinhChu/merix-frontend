@@ -3,19 +3,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { callCommunity } from './client';
 
 let init: RequestInit | undefined;
+let signals: unknown[];
 const answer = (reply: () => Response | Promise<Response>) =>
     vi.stubGlobal(
         'fetch',
         vi.fn(async (_url: string, options: RequestInit) => {
             init = options;
+            signals.push(options.signal);
             return reply();
         }),
     );
 
 beforeEach(() => {
+    signals = [];
     document.documentElement.dataset.account = '7';
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+});
 
 describe('callCommunity', () => {
     it('returns the data, and null for a 204', async () => {
@@ -24,6 +30,26 @@ describe('callCommunity', () => {
         expect(init!.headers).toEqual({ 'X-Merix-Account': '7' });
         answer(() => new Response(null, { status: 204 }));
         expect(await callCommunity('DELETE', 'comments/1')).toEqual({ ok: true, data: null });
+    });
+
+    it('an expired session is sent once more, with its own time limit', async () => {
+        vi.useFakeTimers();
+        const replies = [
+            Response.json({ code: 'UNAUTHORIZED' }, { status: 401 }),
+            Response.json({ likeCount: 3 }),
+        ];
+        answer(() => replies.shift()!);
+        const res = callCommunity('PUT', 'likes/1');
+        await vi.advanceTimersByTimeAsync(500);
+        expect(await res).toEqual({ ok: true, data: { likeCount: 3 } });
+        expect(new Set(signals).size).toBe(2);
+    });
+
+    it('a page built signed out does not send again', async () => {
+        delete document.documentElement.dataset.account;
+        answer(() => Response.json({ code: 'UNAUTHORIZED' }, { status: 401 }));
+        expect(await callCommunity('PUT', 'likes/1')).toMatchObject({ code: 'UNAUTHORIZED' });
+        expect(signals).toHaveLength(1);
     });
 
     it('a page built signed out sends no account, so the proxy can tell', async () => {

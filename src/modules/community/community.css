@@ -6,6 +6,12 @@
     white-space: pre-line;
 }
 
+/* Ký tự đảo chiều trong chữ của người dùng không được đổi thứ tự chữ quanh nó. */
+.rich-text,
+.rich-text a {
+    unicode-bidi: isolate;
+}
+
 .rich-text a,
 .social-alert a {
     color: var(--color-accent);

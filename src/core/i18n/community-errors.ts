@@ -5,7 +5,7 @@
 import { errorMessage, useTranslations, type Locale } from './index';
 
 const vi = {
-    'signIn.link': 'Đăng nhập',
+    'signIn.link': 'Đăng nhập ở thẻ mới, rồi gửi lại',
     'error.UNAUTHORIZED': 'Bạn cần đăng nhập để làm việc này.',
     'error.ACCOUNT_MISMATCH':
         'Bạn đã đăng nhập hoặc đổi tài khoản ở một thẻ khác. Tải lại trang rồi làm lại.',
@@ -35,6 +35,7 @@ const vi = {
     'error.CANNOT_MODERATE_SELF': 'Bạn không quyết định được về nội dung của chính mình.',
     'error.CASE_CHANGED':
         'Người khác vừa quyết định vụ này. Xem trạng thái mới rồi quyết định lại nếu cần.',
+    'error.DOMAIN_INVALID': 'Tên miền không đúng. Hãy gõ dạng bit.ly.',
     'error.AUTHOR_NOT_FOUND': 'Không tìm thấy tác giả này.',
     'error.AUTHOR_LOCKED': 'Trang của tác giả này không còn hiển thị.',
 };
@@ -42,7 +43,7 @@ const vi = {
 export type CommunityErrorKey = keyof typeof vi;
 
 const en: Record<CommunityErrorKey, string> = {
-    'signIn.link': 'Sign in',
+    'signIn.link': 'Sign in in a new tab, then send again',
     'error.UNAUTHORIZED': 'You need to sign in to do this.',
     'error.ACCOUNT_MISMATCH':
         'You signed in or switched accounts in another tab. Reload the page and try again.',
@@ -73,6 +74,7 @@ const en: Record<CommunityErrorKey, string> = {
     'error.CANNOT_MODERATE_SELF': 'You cannot decide about your own content.',
     'error.CASE_CHANGED':
         'Someone else has just decided this case. Check its new state, then decide again if needed.',
+    'error.DOMAIN_INVALID': 'This is not a domain. Type it like bit.ly.',
     'error.AUTHOR_NOT_FOUND': 'Author not found.',
     'error.AUTHOR_LOCKED': 'This author page is no longer shown.',
 };

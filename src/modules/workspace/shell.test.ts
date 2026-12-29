@@ -40,6 +40,19 @@ describe('phần cộng đồng', () => {
             expect(startBell).toHaveBeenCalledExactlyOnceWith(document.querySelector('a')),
         );
     });
+
+    it('không nạp được phần nút thì trang nói ra', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        bindSocial.mockImplementationOnce(() => {
+            throw new TypeError('chunk');
+        });
+        await load('/', '<button data-social disabled></button><p data-social-failed hidden></p>');
+        await vi.waitFor(() =>
+            expect(document.querySelector<HTMLElement>('[data-social-failed]')!.hidden).toBe(false),
+        );
+        expect(warn).toHaveBeenCalled();
+        warn.mockRestore();
+    });
 });
 
 describe('token trên thanh địa chỉ', () => {

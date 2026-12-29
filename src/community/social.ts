@@ -47,6 +47,11 @@ function arrive(): void {
     if (!(history.state as { toHash?: boolean } | null)?.toHash) return;
     history.replaceState(null, '');
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    // Trả lại sau khi trang nạp xong, để nút Quay lại về đúng chỗ đang đọc; trả sớm hơn thì trình duyệt
+    // còn cuộn về chỗ trước khi gửi.
+    const restore = () => setTimeout(() => (history.scrollRestoration = 'auto'));
+    if (document.readyState === 'complete') restore();
+    else window.addEventListener('load', restore, { once: true });
 }
 
 function finish(el: HTMLElement, commentId: string | undefined): void {
@@ -73,6 +78,9 @@ function alertFor(code: string, retryAfter?: number): HTMLElement {
         const link = document.createElement('a');
         const here = location.pathname + location.search + location.hash;
         link.href = localePath(locale, `/account/sign-in?next=${encodeURIComponent(here)}`);
+        // Thẻ mới: chữ đang gõ ở lại trang này, đăng nhập xong gửi lại được.
+        link.target = '_blank';
+        link.rel = 'noopener';
         link.textContent = communityErrors[locale]['signIn.link'];
         alert.append(' ', link);
     }

@@ -83,8 +83,8 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 const fail = (status: number, code: string, more?: Record<string, string>) =>
     Response.json({ code }, { status, headers: { ...NO_STORE, ...more } });
 
-/** Giá trị đúng kiểu của `field`, hay `null`. */
-function pick(data: unknown, field: NonNullable<Route['field']>): string | number | null {
+/** Giá trị đúng kiểu của `field`, hay `null`. Chặt hơn `pick` chung: `pick` không xem kiểu của giá trị. */
+function fieldValue(data: unknown, field: NonNullable<Route['field']>): string | number | null {
     const value = (data as Record<string, unknown> | null)?.[field];
     if (field === 'commentId')
         return typeof value === 'string' && new RegExp(`^${ID}$`).test(value) ? value : null;
@@ -139,8 +139,10 @@ export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) =>
                 : { 'Retry-After': String(result.retryAfter) },
         );
     }
+    // Một trang HTML mang mã 200 không phải là việc đã làm xong.
+    if (result.unreadable) return fail(502, 'BAD_GATEWAY');
     if (!route.field) return new Response(null, { status: 204, headers: NO_STORE });
-    const value = pick(result.data, route.field);
+    const value = fieldValue(result.data, route.field);
     return value === null
         ? fail(502, 'BAD_GATEWAY')
         : Response.json({ [route.field]: value }, { headers: NO_STORE });

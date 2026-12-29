@@ -38,6 +38,10 @@ const PLAIN = [
     'https://x.vn/\u202egpj.exe',
     'https://x.vn/a\u200bb',
     'https://x.vn/a\u3164b',
+    // Đảo chiều từ trước địa chỉ: đọc thành vietcombank.vn mà mở evil.vn.
+    '\u202ehttps://evil.vn/nv.knabmocteiv//:sptth',
+    '\u2067 https://x.vn',
+    'https://x.vn \u202c',
 ];
 
 describe('linkify', () => {
@@ -54,6 +58,10 @@ describe('linkify', () => {
     it.each(PLAIN)('stays text: %s', (body) => {
         expect(linkify(body)).toEqual([{ text: body }]);
         expect(links(`a ${body} b`)).toEqual([]);
+    });
+
+    it('a joined emoji beside an address does not stop the link', () => {
+        expect(links('👩\u200d💻 https://x.vn')).toEqual(['https://x.vn']);
     });
 
     it('the visible text is the whole address', () => {
@@ -84,6 +92,7 @@ describe('linkify', () => {
             ...PLAIN,
             PLAIN.join(' '),
             PLAIN.join(' https://x.vn '),
+            '👩\u200d💻 https://x.vn',
         ];
         for (const body of bodies)
             expect(

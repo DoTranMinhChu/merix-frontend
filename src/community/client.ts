@@ -1,18 +1,17 @@
 /** Client trình duyệt của `/api/community/*`. Không ném: mọi lỗi là một `Result`. */
 import type { Result } from '../account/client';
+import { retryExpired } from '../account/retry';
 
 const NETWORK = { ok: false, status: 0, code: 'NETWORK' } as const;
 /** Dài hơn hạn 6 giây của proxy cộng 3 giây chờ làm mới phiên. */
 const TIMEOUT_MS = 15_000;
 
-/** `data` là `null` khi máy chủ trả 204. */
-export async function callCommunity<T>(
+async function send<T>(
     method: string,
     path: string,
-    body?: unknown,
+    body: unknown,
+    account: string | undefined,
 ): Promise<Result<T | null>> {
-    // Trang dựng lúc chưa đăng nhập thì không gửi: proxy phân biệt được với phiên đã hết.
-    const account = document.documentElement.dataset.account;
     try {
         const res = await fetch(`/api/community/${path}`, {
             method,
@@ -39,4 +38,16 @@ export async function callCommunity<T>(
     } catch {
         return NETWORK;
     }
+}
+
+/** `data` là `null` khi máy chủ trả 204. */
+export function callCommunity<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+): Promise<Result<T | null>> {
+    // Trang dựng lúc chưa đăng nhập thì không gửi: proxy phân biệt được với phiên đã hết.
+    const account = document.documentElement.dataset.account;
+    const once = () => send<T>(method, path, body, account);
+    return account ? retryExpired(once) : once();
 }

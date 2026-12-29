@@ -108,9 +108,12 @@ describe('bindSocial', () => {
             .mockImplementation(() => {});
         page(FORM);
         await submit();
+        expect(history.scrollRestoration).toBe('manual');
         document.body.innerHTML = `${FORM}<p id="comment-34"></p>`;
         bindSocial(document);
         expect(scrolled.mock.contexts).toEqual([$('#comment-34')]);
+        // Từ đây nút Quay lại phải về đúng chỗ đang đọc.
+        await vi.waitFor(() => expect(history.scrollRestoration).toBe('auto'));
         // Người dùng tự nạp lại thì trình duyệt giữ chỗ đang đọc.
         bindSocial(document);
         expect(scrolled).toHaveBeenCalledOnce();
@@ -181,12 +184,15 @@ describe('bindSocial', () => {
         expect($<HTMLButtonElement>('button').disabled).toBe(true);
     });
 
-    it('a signed-out answer offers the sign-in link back to this page', async () => {
+    it('a signed-out answer offers the sign-in link in a new tab, so the text stays', async () => {
         page(FORM, '/en/indicator/rsi?thread=9#comment-9', 'en');
         reply = () => Response.json({ code: 'UNAUTHORIZED' }, { status: 401 });
         await submit();
+        await vi.waitFor(() => expect(alerts()).toHaveLength(1), 2000);
         const link = alerts()[0]!.querySelector('a')!;
-        expect(link.textContent).toBe('Sign in');
+        expect(link.textContent).toBe('Sign in in a new tab, then send again');
+        expect(link.target).toBe('_blank');
+        expect(link.rel).toBe('noopener');
         expect(link.getAttribute('href')).toBe(
             '/en/account/sign-in?next=%2Fen%2Findicator%2Frsi%3Fthread%3D9%23comment-9',
         );

@@ -14,7 +14,13 @@ void accountReady();
 const bell = document.querySelector<HTMLAnchorElement>('a[data-bell]');
 if (bell) import('../../community/bell').then((m) => m.startBell(bell), console.warn);
 if (document.querySelector('[data-social]'))
-    import('../../community/social').then((m) => m.bindSocial(document), console.warn);
+    import('../../community/social')
+        .then((m) => m.bindSocial(document))
+        .catch((error: unknown) => {
+            console.warn(error);
+            // Các nút vẫn đang khoá: `PublicLayout` có sẵn câu nói vì sao.
+            document.querySelector('[data-social-failed]')?.removeAttribute('hidden');
+        });
 // Thẻ "Biểu đồ" mở lại mã xem gần nhất; khoá thiếu hay hỏng thì giữ VNINDEX của máy chủ.
 const chartNav = document.querySelector<HTMLAnchorElement>('a[data-nav="chart"]');
 try {

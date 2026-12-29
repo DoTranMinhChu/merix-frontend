@@ -17,6 +17,8 @@ const vi = {
 
     // ── Dùng chung ─────────────────────────────────────────────────────────────────────────
     needsScript: 'Bật JavaScript để thích, theo dõi, bình luận và báo cáo.',
+    loadFailed: 'Trang tải chưa đủ nên một số nút chưa dùng được.',
+    reload: 'Tải lại trang',
     'rule.SPAM': 'Rác hoặc quảng cáo',
     'rule.SCAM': 'Lừa đảo',
     'rule.ABUSE': 'Xúc phạm hoặc quấy rối',
@@ -200,6 +202,8 @@ const en: Record<keyof typeof vi, string> = {
     'bell.unread': 'Notifications: {n} unread',
 
     needsScript: 'Turn on JavaScript to like, follow, comment and report.',
+    loadFailed: 'Part of this page did not load, so some buttons do not work.',
+    reload: 'Reload the page',
     'rule.SPAM': 'Spam or advertising',
     'rule.SCAM': 'Scam',
     'rule.ABUSE': 'Insults or harassment',

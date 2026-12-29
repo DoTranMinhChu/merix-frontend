@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
 
+import PublicLayout from '@layouts/PublicLayout.astro';
 import SiteTopBar from '@modules/workspace/SiteTopBar.astro';
 import type { Locale } from '@core/i18n';
 import { DIACRITIC } from '@core/i18n/hardcoded';
@@ -154,6 +155,27 @@ describe('the three parts together', () => {
                 /set:html|innerHTML|outerHTML|insertAdjacentHTML/,
             );
     });
+});
+
+describe('when the script for the buttons does not load', () => {
+    const user = { id: 7, email: 'lan@x.vn', roles: ['user'] };
+
+    it('a signed-in page has a hidden sentence with a link that reloads it', async () => {
+        const path = '/en/indicator/rsi?thread=9';
+        const html = await render(PublicLayout, { title: 'x' }, { user, locale: 'en', path });
+        const note = /<p[^>]*data-social-failed[\s\S]*?<\/p>/.exec(html)![0];
+        expect(note).toMatch(/^<p[^>]* hidden/);
+        expect(note).toContain('role="alert"');
+        expect(attribute(note, 'href')).toBe(path);
+        expect(shown(note)).toMatch(/Reload/);
+        expect(DIACRITIC.test(note)).toBe(false);
+        expect(await render(PublicLayout, { title: 'x' })).not.toContain('data-social-failed');
+    });
+});
+
+it('user text cannot turn the text around it', () => {
+    const css = readFileSync(new URL('./community.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.rich-text,\s*\.rich-text a \{\s*unicode-bidi: isolate;/);
 });
 
 describe('the bell in the top bar', () => {

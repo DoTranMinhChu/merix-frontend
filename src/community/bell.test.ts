@@ -160,19 +160,21 @@ describe('bell', () => {
         expect(badge()).toBe('99');
     });
 
-    it.each(['UNAUTHORIZED', 'ACCOUNT_MISMATCH'])(
-        '%s ends it: no count, no asking',
-        async (code) => {
-            await open();
-            reply = () => Response.json({ code }, { status: 401 });
-            await setHidden(false);
-            expect(badge()).toBeNull();
-            expect(stored()).toBeNull();
-            await vi.advanceTimersByTimeAsync(60 * MIN);
-            await setHidden(false);
-            expect(calls).toHaveLength(2);
-        },
-    );
+    // Phiên đã hết được hỏi lại một lần: có thể một thẻ khác vừa làm mới xong.
+    it.each([
+        ['UNAUTHORIZED', 3],
+        ['ACCOUNT_MISMATCH', 2],
+    ])('%s ends it: no count, no asking', async (code, asked) => {
+        await open();
+        reply = () => Response.json({ code }, { status: 401 });
+        await setHidden(false);
+        await vi.advanceTimersByTimeAsync(500);
+        expect(badge()).toBeNull();
+        expect(stored()).toBeNull();
+        await vi.advanceTimersByTimeAsync(60 * MIN);
+        await setHidden(false);
+        expect(calls).toHaveLength(asked);
+    });
 
     it.each([
         ['a network error', () => Promise.reject(new TypeError('down'))],

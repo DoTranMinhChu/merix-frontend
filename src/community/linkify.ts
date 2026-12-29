@@ -31,6 +31,8 @@ function trimmed(url: string): number {
 
 /** Nối `text` của mọi đoạn lại thì ra đúng `body`. */
 export function linkify(body: string): Segment[] {
+    // Ký tự đảo chiều đứng ngoài địa chỉ vẫn làm địa chỉ đọc thành một trang khác.
+    if (/\p{Bidi_Control}/u.test(body)) return [{ text: body }];
     const segments: Segment[] = [];
     let done = 0;
     for (const match of body.matchAll(CANDIDATE)) {

@@ -6,6 +6,7 @@
  */
 import '@core/styles/global.css';
 import '@core/styles/terminal.css';
+import { communityT } from '@core/i18n/community';
 import { usePageTranslations } from '@core/i18n/page';
 import Meta from '@modules/workspace/Meta.astro';
 import SiteTopBar from '@modules/workspace/SiteTopBar.astro';
@@ -22,6 +23,7 @@ interface Props {
 const { title, description, dataThrough, active, noindex } = Astro.props;
 const locale = Astro.locals.locale;
 const t = usePageTranslations(locale);
+const ct = communityT(locale);
 ---
 
 <!doctype html>
@@ -50,7 +52,31 @@ const t = usePageTranslations(locale);
         <footer class="foot">
             <slot name="disclaimer">{t('common.notAdvice')}</slot>
         </footer>
+        {Astro.locals.user && (
+            <p class="social-failed" data-social-failed role="alert" hidden>
+                {ct('loadFailed')}
+                <a href={Astro.url.pathname + Astro.url.search}>{ct('reload')}</a>
+            </p>
+        )}
         <div id="app-toast" role="status" aria-live="polite"></div>
         <script src="../modules/workspace/shell.ts"></script>
     </body>
 </html>
+
+<style>
+    /* Dính ở mép dưới màn hình; tới cuối trang thì về chỗ của nó, không che gì. */
+    .social-failed:not([hidden]) {
+        position: sticky;
+        bottom: 0;
+        z-index: 50;
+        padding: 10px 16px;
+        border-top: 1px solid var(--color-warn);
+        background: var(--color-panel);
+        font-size: 13px;
+    }
+
+    .social-failed a {
+        color: var(--color-accent);
+        text-decoration: underline;
+    }
+</style>

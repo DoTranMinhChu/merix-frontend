@@ -1,8 +1,11 @@
 /**
  * Phần cộng đồng khi SSR: trang tác giả, bình luận, thông báo, kiểm duyệt. Không cache: ẩn, khoá và
  * xoá phải thấy ngay. Trình duyệt ghi qua `/api/community/*`, không qua đây.
+ *
+ * `data` của các hàm đọc là `null` khi backend trả 2xx mà không đọc được: trang coi đó là lỗi.
  */
-import { request, SSR_BUDGET_MS } from './client';
+import { handleError } from './account-types';
+import { request, SSR_BUDGET_MS, type FetchState } from './client';
 import type { Caller } from './account';
 import type {
     AuthorProfile,
@@ -21,8 +24,21 @@ const query = (values: Record<string, string | null | undefined>): string => {
     return params.size ? `?${params}` : '';
 };
 
-export function getAuthor(caller: Reader, handle: string) {
-    return request<AuthorProfile>(`/api/v1/authors/${encodeURIComponent(handle)}`, {
+/** Từ chối tại chỗ: `encodeURIComponent('..')` vẫn là `..`, gửi đi thì thành một đường khác. */
+const refused = (status: number, code: string): FetchState<never> => ({
+    kind: 'error',
+    status,
+    code,
+    message: code,
+});
+
+export async function getAuthor(
+    caller: Reader,
+    handle: string,
+): Promise<FetchState<AuthorProfile | null>> {
+    // Tên được giữ chỗ vẫn hỏi: tài khoản có thể có từ trước khi tên bị giữ.
+    if (handleError(handle) === 'HANDLE_INVALID') return refused(404, 'AUTHOR_NOT_FOUND');
+    return request(`/api/v1/authors/${encodeURIComponent(handle)}`, {
         ...caller,
         timeoutMs: SSR_BUDGET_MS.core,
     });
@@ -34,14 +50,14 @@ export function getSocial(
     indicatorId: string | number,
     { before, thread }: { before?: string | null; thread?: string | null } = {},
 ) {
-    return request<SocialPage>(
+    return request<SocialPage | null>(
         `/api/v1/indicator-social/${indicatorId}${query({ before, thread })}`,
         { ...caller, timeoutMs: SSR_BUDGET_MS.optional },
     );
 }
 
 export function getNotifications(caller: Caller) {
-    return request<NotificationItem[]>('/api/v1/me/notifications', {
+    return request<NotificationItem[] | null>('/api/v1/me/notifications', {
         ...caller,
         timeoutMs: SSR_BUDGET_MS.core,
     });
@@ -51,7 +67,7 @@ export function getQueue(
     caller: Caller,
     { state, before }: { state: 'open' | 'closed'; before?: string | null },
 ) {
-    return request<CasePage>(`/api/v1/moderation/queue${query({ state, before })}`, caller);
+    return request<CasePage | null>(`/api/v1/moderation/queue${query({ state, before })}`, caller);
 }
 
 export function decide(caller: Caller, input: DecisionInput) {
@@ -61,20 +77,30 @@ export function decide(caller: Caller, input: DecisionInput) {
 const DOMAINS = '/api/v1/moderation/blocked-domains';
 
 export function getBlockedDomains(caller: Caller) {
-    return request<string[]>(DOMAINS, caller);
+    return request<string[] | null>(DOMAINS, caller);
 }
 
-/** `domain` như người kiểm duyệt gõ; backend tự rút về tên miền. */
-export function putBlockedDomain(caller: Caller, domain: string) {
-    return request<unknown>(`${DOMAINS}/${encodeURIComponent(domain)}`, {
-        ...caller,
-        method: 'PUT',
-    });
+/** Ít nhất hai phần ngăn bởi dấu chấm; chữ có dấu vẫn được vì có tên miền như thế. */
+const DOMAIN = /^[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)+$/u;
+
+async function changeDomain(
+    caller: Caller,
+    method: 'PUT' | 'DELETE',
+    typed: string,
+): Promise<FetchState<unknown>> {
+    const domain = typed
+        .normalize('NFKC')
+        .trim()
+        .toLowerCase()
+        .replace(/^https?:\/\//, '')
+        .replace(/[/?#].*$/s, '');
+    if (!DOMAIN.test(domain)) return refused(400, 'DOMAIN_INVALID');
+    return request(`${DOMAINS}/${encodeURIComponent(domain)}`, { ...caller, method });
 }
 
-export function deleteBlockedDomain(caller: Caller, domain: string) {
-    return request<unknown>(`${DOMAINS}/${encodeURIComponent(domain)}`, {
-        ...caller,
-        method: 'DELETE',
-    });
-}
+/** `domain` như người kiểm duyệt gõ, cả khi dán nguyên một địa chỉ. */
+export const putBlockedDomain = (caller: Caller, domain: string) =>
+    changeDomain(caller, 'PUT', domain);
+
+export const deleteBlockedDomain = (caller: Caller, domain: string) =>
+    changeDomain(caller, 'DELETE', domain);

@@ -146,9 +146,11 @@ describe('/api/community', () => {
         expect(await res.json()).toEqual({ code: 'BAD_GATEWAY' });
     });
 
-    it('an answer that is not JSON is a 502', async () => {
+    it.each(ROUTES)('an answer that is not JSON is a 502: %s %s', async (method, path) => {
         reply = () => new Response('<html>');
-        expect((await call('GET', 'unread')).status).toBe(502);
+        const res = await call(method, path);
+        expect(res.status).toBe(502);
+        expect(await res.json()).toEqual({ code: 'BAD_GATEWAY' });
     });
 
     it.each(WRITES)('refuses another origin: %s %s', async (method, path) => {
