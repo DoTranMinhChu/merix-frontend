@@ -1,7 +1,7 @@
 import type { DailyTimeframe } from '@merix/market';
 import {
     buyPrice,
-    checkRange,
+    checkInput,
     lastClose,
     openingOf,
     paid,
@@ -105,7 +105,7 @@ export function report(
     to: number,
 ): Report {
     const { equity } = sim;
-    checkRange(bars, from, to);
+    checkInput(bars, rules, from, to);
     if (equity.length !== to - from + 1)
         throw new RangeError('from and to must be the range that was simulated');
     const growth = (equity.at(-1) ?? rules.capital) / rules.capital;

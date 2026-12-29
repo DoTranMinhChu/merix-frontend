@@ -49,6 +49,7 @@ const FREE: Rules = {
     slippage: 0,
     lot: 100,
     settle: 1,
+    grouped: false,
 };
 const REAL = rulesFor('1D', {
     capital: 10_000,
@@ -453,7 +454,7 @@ describe('Vietnamese settlement', () => {
 });
 
 describe('grouped bars follow their first session', () => {
-    const weekly: Rules = { ...FREE, settle: 1 };
+    const weekly: Rules = { ...FREE, settle: 1, grouped: true };
     type Session = readonly [date: string, open: number, more?: Partial<TestBar>];
     /** Nến tuần gộp thật từ các phiên; giá đóng cửa bằng giá mở cửa, có biên độ. */
     const weeksOf = (sessions: readonly Session[]): TestBar[] =>
@@ -539,6 +540,44 @@ describe('grouped bars follow their first session', () => {
         expect(exit(3)).toBe(sessionTime('2026-02-23'));
         expect(exit(2)).toBe(sessionTime('2026-03-02'));
         expect(exit(1)).toBe(sessionTime('2026-03-02'));
+    });
+
+    /** Chạy cả mô phỏng lẫn báo cáo: hai nơi luật gặp nến. */
+    const both = (bars: readonly TestBar[], rules: Rules, message: RegExp) => {
+        const equity = bars.map(() => rules.capital);
+        const missed = { locked: 0, noTrading: 0, tooSmall: 0 };
+        const last = bars.length - 1;
+        expect(() => run(bars, 'B.', rules)).toThrow(RangeError);
+        expect(() => run(bars, 'B.', rules)).toThrow(message);
+        const sim: Simulation = { trades: [], equity, missed, filledOpens: 0 };
+        expect(() => report(sim, bars, rules, '1W', 0, last)).toThrow(RangeError);
+        expect(() => report(sim, bars, rules, '1W', 0, last)).toThrow(message);
+    };
+
+    it('grouped rules refuse a bar that lost its first session or session count', () => {
+        const bars = after(['2026-06-08', 10.7, one(10.7)]);
+        // Chỉ một nến thiếu, và là nến cuối, cũng đủ để từ chối.
+        const without = (...fields: ('first' | 'sessions')[]) =>
+            bars.map((bar, index) =>
+                index === 1
+                    ? (Object.fromEntries(
+                          Object.entries(bar).filter(([key]) => !fields.includes(key as 'first')),
+                      ) as unknown as TestBar)
+                    : bar,
+            );
+        both(without('first', 'sessions'), weekly, /bar 1 .*lacks first, sessions/);
+        both(without('first'), weekly, /bar 1 .*lacks first$/);
+        both(without('sessions'), weekly, /bar 1 .*lacks sessions$/);
+        // JSON đổi trường hỏng thành `null`: vẫn là thiếu.
+        const nulls = bars.map((bar) => ({ ...bar, sessions: null }) as unknown as TestBar);
+        both(nulls, weekly, /bar 0 .*lacks sessions$/);
+    });
+
+    it('daily rules refuse a grouped bar', () => {
+        const bars = after(['2026-06-08', 10]);
+        both(bars, { ...FREE, settle: 3 }, /bar 0 .*has first, sessions/);
+        const { first: _, ...counted } = bars[1]!;
+        both([flat([10])[0]!, counted], FREE, /bar 1 .*has sessions$/);
     });
 
     it('a second purchase counts its own sessions', () => {
@@ -715,9 +754,9 @@ describe('rulesFor', () => {
     const input = { capital: 100_000, size: 1, fee: 0.0015, tax: 0.001, slippage: 0.001 };
 
     it('adds the lot and the settlement of the timeframe', () => {
-        expect(rulesFor('1D', input)).toEqual({ ...input, lot: 100, settle: 3 });
-        expect(rulesFor('1W', input).settle).toBe(1);
-        expect(rulesFor('1M', input).settle).toBe(1);
+        expect(rulesFor('1D', input)).toEqual({ ...input, lot: 100, settle: 3, grouped: false });
+        for (const timeframe of ['1W', '1M'] as const)
+            expect(rulesFor(timeframe, input)).toMatchObject({ settle: 1, grouped: true });
     });
 
     it('refuses costs and sizes that make no sense instead of changing them', () => {

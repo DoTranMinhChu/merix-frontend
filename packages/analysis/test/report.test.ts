@@ -17,6 +17,7 @@ const RULES: Rules = {
     slippage: 0,
     lot: 100,
     settle: 3,
+    grouped: false,
 };
 
 function barsOf(prices: readonly number[], spacing = DAY): TestBar[] {

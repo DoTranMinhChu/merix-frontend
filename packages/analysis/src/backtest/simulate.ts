@@ -1,6 +1,6 @@
 import {
     buyPrice,
-    checkRange,
+    checkInput,
     lastClose,
     openingOf,
     paid,
@@ -55,7 +55,7 @@ export function simulate(
     from: number,
     to: number,
 ): Simulation {
-    checkRange(bars, from, to);
+    checkInput(bars, rules, from, to);
     if (buy.length !== bars.length || sell.length !== bars.length)
         throw new RangeError('buy and sell must have one signal per bar');
 
