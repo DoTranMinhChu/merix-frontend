@@ -40,8 +40,11 @@ import {
     levelTitle,
     resolveSample,
     shortLabel,
+    type RealOutput,
 } from '../../indicators/resolve';
-import { partName } from '../../indicators/lines';
+import { failureText, partName } from '../../indicators/lines';
+import { isUserDefId, userInfo } from '../../indicators/user';
+import { editorT } from '../../i18n/editor';
 import { ColourField } from '../ColourField';
 import { holdDialogFocus } from '../dialogFocus';
 import { Icon } from '../icons';
@@ -113,6 +116,11 @@ export interface IndicatorSettingsProps {
      * khoảng giá đang xem, thay vì 0 ép trục của chỉ báo vẽ trên khung giá.
      */
     latest?: number;
+    /**
+     * `IndicatorReading.output` của chỉ báo trên ô: thẻ kiểu liệt kê các đường nó vừa vẽ. Thiếu thì
+     * theo lần chạy mẫu, không có những đường chỉ hiện với tham số hay dữ liệu khác.
+     */
+    output?: RealOutput;
     /** `sheet`: tấm ở đáy màn hình cho điện thoại; cùng nội dung, cùng hộp thoại. */
     variant: 'panel' | 'sheet';
     /** Chỗ đặt hộp trong ô (dạng `panel`). */
@@ -151,6 +159,29 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
         return key === undefined ? indicatorName(inst(), props.locale, t) : t(key);
     };
     const short = () => def() && shortLabel(inst(), props.locale);
+    /** `null` với chỉ báo dựng sẵn. */
+    const user = () => {
+        const id = inst().defId;
+        return isUserDefId(id) ? userInfo(id) : null;
+    };
+    /** Chưa có công thức để mà sửa: chỉ nói vì sao. */
+    const status = () => {
+        const info = user();
+        if (info?.state === 'loading') return t('indicator.user.loading');
+        return info?.state === 'failed' ? failureText(info.reason, t) : null;
+    };
+    const et = editorT(props.locale);
+    const sources = () => {
+        const info = user();
+        if (info?.state !== 'ready') return [];
+        const { origin, basedOn } = info;
+        return [
+            ...(origin
+                ? [`${et('library.by', { author: origin.author })} · ${origin.version}`]
+                : []),
+            ...(basedOn ? [et('editor.basedOn', { ...basedOn })] : []),
+        ];
+    };
     const changed = () => FIELDS.some((key) => inst()[key] !== undefined);
 
     let el: HTMLDivElement | undefined;
@@ -223,124 +254,149 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
                 </button>
             </div>
 
-            <div class="indicator-tabs" role="tablist">
-                {tabButton('inputs')}
-                {tabButton('style')}
-            </div>
-
-            <div
-                class="settings-panel"
-                role="tabpanel"
-                id={`${ids}-panel`}
-                aria-labelledby={`${ids}-${tab()}-tab`}
+            <For each={sources()}>{(line) => <p class="settings-origin">{line}</p>}</For>
+            <Show
+                when={status() === null}
+                fallback={
+                    <p class="settings-origin" role="status">
+                        {status()}
+                    </p>
+                }
             >
-                <Show when={generation()} keyed>
-                    {(_generation) => (
-                        <Show
-                            when={tab() === 'inputs'}
-                            fallback={
-                                // Khối lượng và VPVR do engine vẽ thẳng từ nến: chỉ có màu.
-                                <Show
-                                    when={colours()}
-                                    fallback={
-                                        <StyleTab
-                                            instance={inst()}
-                                            onPatch={props.onPatch}
-                                            latest={props.latest}
+                {form()}
+            </Show>
+        </div>
+    );
+
+    function form(): JSX.Element {
+        return (
+            <>
+                <div class="indicator-tabs" role="tablist">
+                    {tabButton('inputs')}
+                    {tabButton('style')}
+                </div>
+
+                <div
+                    class="settings-panel"
+                    role="tabpanel"
+                    id={`${ids}-panel`}
+                    aria-labelledby={`${ids}-${tab()}-tab`}
+                >
+                    <Show when={generation()} keyed>
+                        {(_generation) => (
+                            <Show
+                                when={tab() === 'inputs'}
+                                fallback={
+                                    // Khối lượng và VPVR do engine vẽ thẳng từ nến: chỉ có màu.
+                                    <Show
+                                        when={colours()}
+                                        fallback={
+                                            <StyleTab
+                                                instance={inst()}
+                                                onPatch={props.onPatch}
+                                                latest={props.latest}
+                                                output={props.output}
+                                                t={t}
+                                                locale={props.locale}
+                                            />
+                                        }
+                                    >
+                                        {(entries) => (
+                                            <For each={entries()}>
+                                                {([key, [label, fallback]]) => {
+                                                    return (
+                                                        <div class="settings-part">
+                                                            <p class="settings-section">
+                                                                {t(label)}
+                                                            </p>
+                                                            <ColourField
+                                                                value={
+                                                                    inst().colors?.[key] ?? fallback
+                                                                }
+                                                                label={t(label)}
+                                                                onColour={(color) =>
+                                                                    props.onPatch({
+                                                                        colors: {
+                                                                            ...inst().colors,
+                                                                            [key]: color,
+                                                                        },
+                                                                    })
+                                                                }
+                                                                t={t}
+                                                            />
+                                                        </div>
+                                                    );
+                                                }}
+                                            </For>
+                                        )}
+                                    </Show>
+                                }
+                            >
+                                <For each={inputs()}>
+                                    {(input) => (
+                                        <InputControl
+                                            input={input}
+                                            // Chữ của tác giả, không tra từ điển của chỉ báo dựng sẵn.
+                                            label={user() ? (input.title ?? input.name) : undefined}
+                                            value={effectiveParams(inst())[input.name] ?? ''}
+                                            onValue={(value) => setParam(input, value)}
                                             t={t}
                                             locale={props.locale}
                                         />
-                                    }
-                                >
-                                    {(entries) => (
-                                        <For each={entries()}>
-                                            {([key, [label, fallback]]) => {
-                                                return (
-                                                    <div class="settings-part">
-                                                        <p class="settings-section">{t(label)}</p>
-                                                        <ColourField
-                                                            value={inst().colors?.[key] ?? fallback}
-                                                            label={t(label)}
-                                                            onColour={(color) =>
-                                                                props.onPatch({
-                                                                    colors: {
-                                                                        ...inst().colors,
-                                                                        [key]: color,
-                                                                    },
-                                                                })
-                                                            }
-                                                            t={t}
-                                                        />
-                                                    </div>
-                                                );
-                                            }}
-                                        </For>
                                     )}
+                                </For>
+                                <Show when={inputs().length === 0}>
+                                    <p class="props-label">{t('settings.noInputs')}</p>
                                 </Show>
-                            }
-                        >
-                            <For each={inputs()}>
-                                {(input) => (
-                                    <InputControl
-                                        input={input}
-                                        value={effectiveParams(inst())[input.name] ?? ''}
-                                        onValue={(value) => setParam(input, value)}
-                                        t={t}
-                                        locale={props.locale}
-                                    />
-                                )}
-                            </For>
-                            <Show when={inputs().length === 0}>
-                                <p class="props-label">{t('settings.noInputs')}</p>
+                                <Show when={def()?.volumeProfile === true}>
+                                    <p class="props-label">{t('indicators.vpvrNote')}</p>
+                                </Show>
                             </Show>
-                            <Show when={def()?.volumeProfile === true}>
-                                <p class="props-label">{t('indicators.vpvrNote')}</p>
-                            </Show>
-                        </Show>
-                    )}
-                </Show>
-            </div>
+                        )}
+                    </Show>
+                </div>
 
-            <div class="settings-foot">
-                <button
-                    type="button"
-                    class="props-text-button"
-                    disabled={!changed()}
-                    onClick={() => {
-                        props.onPatch({
-                            params: undefined,
-                            plots: undefined,
-                            levels: undefined,
-                            fills: undefined,
-                            colors: undefined,
-                        });
-                        setGeneration((n) => n + 1);
-                    }}
-                >
-                    {t('settings.reset')}
-                </button>
-                <button
-                    type="button"
-                    class="props-text-button"
-                    onClick={() => {
-                        // Không sửa gì thì không ghi gì: kho chỉ được ghi khi người dùng đổi.
-                        if (JSON.stringify(fieldsOf(inst())) !== JSON.stringify(opened))
-                            props.onPatch(opened);
-                        props.onClose();
-                    }}
-                >
-                    {t('settings.cancel')}
-                </button>
-                <button
-                    type="button"
-                    class="props-text-button primary"
-                    onClick={() => props.onClose()}
-                >
-                    {t('settings.done')}
-                </button>
-            </div>
-        </div>
-    );
+                <div class="settings-foot">
+                    <button
+                        type="button"
+                        class="props-text-button"
+                        disabled={!changed()}
+                        onClick={() => {
+                            props.onPatch({
+                                params: undefined,
+                                plots: undefined,
+                                levels: undefined,
+                                fills: undefined,
+                                colors: undefined,
+                            });
+                            setGeneration((n) => n + 1);
+                        }}
+                    >
+                        {t('settings.reset')}
+                    </button>
+                    <button
+                        type="button"
+                        class="props-text-button"
+                        onClick={() => {
+                            // Không sửa gì thì không ghi gì: kho chỉ được ghi khi người dùng đổi.
+                            if (JSON.stringify(fieldsOf(inst())) !== JSON.stringify(opened))
+                                props.onPatch(opened);
+                            props.onClose();
+                        }}
+                    >
+                        {t('settings.cancel')}
+                    </button>
+                    <button
+                        type="button"
+                        class="props-text-button primary"
+                        onClick={() => props.onClose()}
+                    >
+                        {t('settings.done')}
+                    </button>
+                </div>
+            </>
+        );
+    }
 }
 
 /** Đường, mức và vùng tô. Mỗi lần sửa ghi đúng phần nó chạm, theo khoá; mức thì cả danh sách. */
@@ -348,6 +404,7 @@ function StyleTab(props: {
     instance: IndicatorInstance;
     onPatch(patch: IndicatorPatch): void;
     latest: number | undefined;
+    output: RealOutput;
     t: TerminalT;
     locale: Locale;
 }): JSX.Element {
@@ -358,16 +415,16 @@ function StyleTab(props: {
     const newLevel = () =>
         levels().at(-1)?.value ??
         (props.latest === undefined
-            ? (defaultLevels(inst())[0]?.value ?? 0)
+            ? (defaultLevels(inst(), props.output)[0]?.value ?? 0)
             : Number(props.latest.toPrecision(4)));
-    // Kiểu đang áp trên nến giả: màu của công thức khi người dùng chưa đổi.
-    const sample = createMemo(() => resolveSample(inst()));
+    // Kiểu đang áp trên nến giả (hay lần chạy thật): màu của công thức khi người dùng chưa đổi.
+    const sample = createMemo(() => resolveSample(inst(), props.output));
     const patchPlot = (key: string, patch: PlotStyle) =>
         props.onPatch({ plots: { ...inst().plots, [key]: { ...inst().plots?.[key], ...patch } } });
     const patchFill = (key: string, patch: FillStyle) =>
         props.onPatch({ fills: { ...inst().fills, [key]: { ...inst().fills?.[key], ...patch } } });
     // Danh sách người dùng khi đã có, không thì của công thức; sửa là ghi cả danh sách.
-    const levels = () => inst().levels ?? defaultLevels(inst());
+    const levels = () => inst().levels ?? defaultLevels(inst(), props.output);
     // Màu của các mức không sửa cũng phải ở dạng kho giữ được, kẻo chúng mất màu theo.
     const setLevels = (next: readonly LevelStyle[]) =>
         props.onPatch({
@@ -380,7 +437,8 @@ function StyleTab(props: {
     const nameOf = (title: string, kind: 'level' | 'plot' | 'fill') =>
         partName(title, t, kind, inst().defId);
     const levelName = (level: LevelStyle, i: number) =>
-        nameOf(levelTitle(inst(), i), 'level') || formatNumber(level.value, props.locale);
+        nameOf(levelTitle(inst(), i, props.output), 'level') ||
+        formatNumber(level.value, props.locale);
 
     return (
         <>

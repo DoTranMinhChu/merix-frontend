@@ -1027,6 +1027,15 @@ describe('user indicators', () => {
         expect(drawn()).toEqual([5]);
     });
 
+    it('a reading carries the last real output, for the style tab', async () => {
+        const { layer, runs, bars } = setup();
+        layer.set([MINE]);
+        expect(layer.valuesAt(0)[0]!.output).toBeUndefined();
+        const reply = closes(bars);
+        await runs[0]!.answer(reply);
+        expect(layer.valuesAt(0)[0]!.output).toBe(reply.output);
+    });
+
     it('no sync call into the formula runtime for user indicators', () => {
         const { layer, show, bars } = setup({ 'custom:a': ready(), 'lib:42': ready() });
         const before = failing.runs;

@@ -1,8 +1,8 @@
 /**
  * Một ô cho một `input` của công thức. Dựa trên broker_intelligence `indicators/input-control.tsx`
- * (`750b1eb`); đã sửa: Solid, chỉ chỉ báo dựng sẵn (nhãn là `indicator.input.<tên>`, không thì
- * tên), nguồn chỉ là năm trường nến, ô số là `type="number"` có `min`/`max`/`step` theo
- * `controlBounds` thay ô chữ tự đọc dấu thập phân.
+ * (`750b1eb`); đã sửa: Solid, nhãn là `indicator.input.<tên>`, không thì tên (chỉ báo của người
+ * dùng thì người gọi đưa `label`), nguồn chỉ là năm trường nến, ô số là `type="number"` có
+ * `min`/`max`/`step` theo `controlBounds` thay ô chữ tự đọc dấu thập phân.
  *
  * A number is committed on change (blur or Enter), not per keystroke: "5" on
  * the way to "50" would recompute the chart at length 5 first. A refused value
@@ -12,6 +12,7 @@ import { createEffect, createSignal, createUniqueId, For, on, Show, type JSX } f
 import { controlBounds, type InputDeclaration, type ParameterValue } from '@merix/formula';
 import type { Locale } from '@core/i18n';
 import { vi, type TerminalKey, type TerminalT } from '../../i18n';
+import { MAX_PARAM_TEXT } from '../../indicators/instance';
 import { checkNumber } from '../checkNumber';
 
 /** What a `source` input may be set to. Volume is a series like any other. */
@@ -29,8 +30,8 @@ export interface InputControlProps {
     onValue(v: ParameterValue): void;
     t: TerminalT;
     locale: Locale;
-    /** Nhãn thay cho tên của input (giá trị một mức). */
-    label?: string;
+    /** Nhãn thay cho tên của input (giá trị một mức, chữ của tác giả). */
+    label?: string | undefined;
 }
 
 export function InputControl(props: InputControlProps): JSX.Element {
@@ -48,8 +49,26 @@ export function InputControl(props: InputControlProps): JSX.Element {
                 <Show
                     when={kind() === 'series'}
                     fallback={
-                        <Show when={kind() === 'int' || kind() === 'number'}>
-                            <NumberField {...props} id={id} label={label()} />
+                        <Show
+                            when={kind() === 'string'}
+                            fallback={
+                                <Show when={kind() === 'int' || kind() === 'number'}>
+                                    <NumberField {...props} id={id} label={label()} />
+                                </Show>
+                            }
+                        >
+                            <div class="props-field">
+                                <label class="props-label" for={id}>
+                                    {label()}
+                                </label>
+                                <input
+                                    id={id}
+                                    type="text"
+                                    maxLength={MAX_PARAM_TEXT}
+                                    value={String(props.value)}
+                                    onChange={(e) => props.onValue(e.currentTarget.value)}
+                                />
+                            </div>
                         </Show>
                     }
                 >

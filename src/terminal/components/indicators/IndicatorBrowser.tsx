@@ -1,8 +1,9 @@
 /**
  * Trình duyệt chỉ báo. Dựa trên broker_intelligence `components/IndicatorSearch.tsx` và
  * `components/IndicatorBrowser.tsx` (`750b1eb`); đã sửa: gộp thành một component Solid hai dạng
- * (`dialog` mở từ thanh trên hay Alt+I, `panel` ở thanh bên), chỉ 30 chỉ báo dựng sẵn; bỏ "của
- * tôi", thư viện, kéo thả, menu nhân bản. Luôn nạp chậm (`lazy()`), ngoài ngân sách tải của `/chart`.
+ * (`dialog` mở từ thanh trên hay Alt+I, `panel` ở thanh bên); chỉ báo dựng sẵn, bộ đã lưu, bản nháp
+ * ("Của tôi", `MineTab`) và thư viện (`LibraryTab`) chung một ô tìm; bỏ kéo thả, menu nhân bản. Luôn
+ * nạp chậm (`lazy()`), ngoài ngân sách tải của `/chart`.
  *
  * A pick adds and the dialog stays: the row says "✓ Added" and the header
  * counts, so RSI, MACD and Stochastic are three picks, not three trips (K-98).
@@ -10,6 +11,7 @@
 import { createMemo, createSignal, createUniqueId, For, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import type { TerminalT } from '../../i18n';
+import { editorT } from '../../i18n/editor';
 import { foldVi } from '../../i18n/fold';
 import {
     MAX_INDICATORS,
@@ -23,7 +25,12 @@ import {
     pushRecentIndicator,
     toggleFavouriteIndicator,
 } from '../../indicators/prefs';
-import { BUILTINS, type BuiltinId, type IndicatorCategory } from '../../indicators/registry';
+import {
+    BUILTINS,
+    isBuiltinId,
+    type BuiltinId,
+    type IndicatorCategory,
+} from '../../indicators/registry';
 import {
     deleteIndicatorSet,
     instancesOf,
@@ -40,8 +47,10 @@ import { trapTab } from '../dialogFocus';
 import type { EditorTarget } from '../editor/EditorPanel';
 import { Icon } from '../icons';
 import { SearchPicker } from '../SearchPicker';
+import { createLibraryTab } from './LibraryTab';
+import { createMineTab, type UserRow, type UserTabDeps } from './MineTab';
 
-/** Các thẻ trên đầu (K-97); `templates` là các bộ chỉ báo đã lưu. */
+/** Các thẻ trên đầu (K-97); `templates` là các bộ chỉ báo đã lưu, `mine` là các bản nháp. */
 const TABS = [
     'all',
     'favourites',
@@ -51,6 +60,8 @@ const TABS = [
     'volatility',
     'volume',
     'templates',
+    'mine',
+    'library',
 ] as const;
 type Tab = (typeof TABS)[number];
 
@@ -70,8 +81,9 @@ interface SetRow {
     set: IndicatorSet;
 }
 
-type Item = Row | SetRow;
+type Item = Row | SetRow | UserRow;
 const isSet = (item: Item): item is SetRow => 'set' in item;
+const isUser = (item: Item): item is UserRow => 'user' in item;
 
 // Ưa thích, gần đây vừa đổi: mọi trình duyệt đang mở (hộp thoại và bảng thanh bên) đọc lại kho.
 const [prefsVersion, setPrefsVersion] = createSignal(0);
@@ -155,6 +167,62 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         })),
     );
     const byId = createMemo(() => new Map(rows().map((row) => [row.id, row])));
+
+    const mark = (defId: DefId): string | null => {
+        if (addedHere().some((each) => each.defId === defId)) return t('indicators.addedMark');
+        // Khối lượng, VPVR chỉ một mỗi biểu đồ: đã có thì nói luôn trên dòng. Chỉ báo của người dùng
+        // cũng vậy: tên do họ đặt, trùng nhau được.
+        const told = !isBuiltinId(defId) || ONE_PER_CHART.includes(defId);
+        return told && props.indicators.some((i) => i.defId === defId)
+            ? t('indicators.added')
+            : null;
+    };
+    const add = (defId: DefId, name: string): boolean => {
+        const outcome = props.onAdd(defId);
+        if (outcome.ok) {
+            if (isBuiltinId(defId)) {
+                pushRecentIndicator(defId, props.storage);
+                prefsChanged();
+            }
+            setAdded((current) => [...current, outcome.added]);
+            if (props.closeOnAdd) props.onClose();
+        } else if (outcome.reason === 'limit') {
+            props.notices.push('indicators.limit', { max: MAX_INDICATORS });
+        } else {
+            props.notices.push('indicators.once', { name });
+        }
+        return outcome.ok;
+    };
+
+    let panel: HTMLDivElement | undefined;
+    const holdFocus = (change: () => void) => {
+        const had = panel?.contains(document.activeElement) === true;
+        change();
+        if (had && !panel!.contains(document.activeElement)) panel!.focus();
+    };
+    const depsOf = (which: Tab): UserTabDeps => ({
+        active: () => tab() === which,
+        query,
+        storage: props.storage,
+        notices: props.notices,
+        t,
+        locale: props.locale,
+        add,
+        mark,
+        edit:
+            props.onEdit &&
+            ((target) => {
+                props.onEdit?.(target);
+                props.onClose();
+            }),
+        holdFocus,
+    });
+    const et = editorT(props.locale);
+    const mine = createMineTab(depsOf('mine'));
+    const library = createLibraryTab(depsOf('library'));
+    /** Thẻ tự lọc, tự nói khi trống và có phần riêng trên, dưới danh sách. */
+    const userTab = () => (tab() === 'mine' ? mine : tab() === 'library' ? library : null);
+
     const shelf = (): readonly Item[] => {
         const current = tab();
         if (current === 'templates')
@@ -164,13 +232,15 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         if (current === 'all') return rows();
         return rows().filter((row) => row.category === current);
     };
-    const items = createMemo(() => {
+    const items = createMemo((): readonly Item[] => {
+        const user = userTab();
+        if (user) return user.rows();
         const needle = foldVi(query().trim());
         if (needle === '') return shelf();
         return shelf().filter(
             (item) =>
                 foldVi(item.label).includes(needle) ||
-                (!isSet(item) && foldVi(item.name).includes(needle)),
+                ('name' in item && foldVi(item.name).includes(needle)),
         );
     });
     const EMPTY: Partial<Record<Tab, Parameters<TerminalT>[0]>> = {
@@ -180,45 +250,36 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
     };
     const onSets = () => tab() === 'templates';
     const emptyText = () =>
+        userTab()?.empty() ??
         t(
             (query().trim() === '' && EMPTY[tab()]) ||
                 (onSets() ? 'indicators.noTemplateMatch' : 'indicators.none'),
         );
-    const searchLabel = () => t(onSets() ? 'indicators.templateSearch' : 'indicators.search');
-
-    const mark = (row: Row): string | null => {
-        if (addedHere().some((each) => each.defId === row.id)) return t('indicators.addedMark');
-        // Khối lượng, VPVR chỉ một mỗi biểu đồ: đã có thì nói luôn trên dòng.
-        if (ONE_PER_CHART.includes(row.id) && props.indicators.some((i) => i.defId === row.id))
-            return t('indicators.added');
-        return null;
-    };
+    const searchLabel = () =>
+        userTab()?.search ?? t(onSets() ? 'indicators.templateSearch' : 'indicators.search');
 
     const choose = (item: Item) => {
+        if (isUser(item)) {
+            item.user.add();
+            return;
+        }
         if (isSet(item)) {
             props.onApplySet(instancesOf(item.set), item.set.name);
             if (props.closeOnAdd) props.onClose();
             return;
         }
-        const row = item;
-        const outcome = props.onAdd(row.id);
-        if (outcome.ok) {
-            pushRecentIndicator(row.id, props.storage);
-            prefsChanged();
-            setAdded((current) => [...current, outcome.added]);
-            if (props.closeOnAdd) props.onClose();
-        } else if (outcome.reason === 'limit') {
-            props.notices.push('indicators.limit', { max: MAX_INDICATORS });
-        } else {
-            props.notices.push('indicators.once', { name: row.label });
-        }
+        add(item.id, item.label);
     };
     const toggleStar = (row: Row) => {
         toggleFavouriteIndicator(row.id, props.storage);
         prefsChanged();
     };
-    // Shift+Enter đổi sao; ở thẻ bộ chỉ báo thì nó (và Delete) xoá bộ đang sáng, có hoàn tác.
-    const rowAction = (item: Item) => (isSet(item) ? removeSet(item.set) : toggleStar(item));
+    // Shift+Enter đổi sao; ở thẻ bộ chỉ báo thì nó (và Delete) xoá bộ đang sáng, có hoàn tác. Bản nháp
+    // và thư viện không có phím tắt: các nút của dòng nhận Tab.
+    const rowAction = (item: Item) => {
+        if (isSet(item)) removeSet(item.set);
+        else if (!isUser(item)) toggleStar(item);
+    };
     /** Hoàn tác xoá: trả đúng bộ cũ; không bao giờ đè một bộ cùng tên vừa lưu trong lúc chờ. */
     const restoreSet = (set: IndicatorSet) => {
         const { result } = restoreIndicatorSet(set, props.storage);
@@ -304,7 +365,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                 event.preventDefault();
                 props.onClose();
             } else if (event.key === 'Tab' && box) {
-                trapTab(event, box, '[role="tab"][tabindex="0"], input');
+                trapTab(event, box, 'input, a[href], button:not([tabindex="-1"], [disabled])');
             }
         };
         return (
@@ -374,17 +435,23 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                                 onMouseDown={(event) => event.preventDefault()}
                                 onClick={() => setTab(each)}
                             >
-                                {t(`indicators.tab.${each}`)}
+                                {each === 'mine' || each === 'library'
+                                    ? et(`${each}.tab`)
+                                    : t(`indicators.tab.${each}`)}
                             </button>
                         )}
                     </For>
                 </div>
+                {/* `tabIndex={-1}`: nhận tiêu điểm khi nút đang giữ nó biến mất (xem `holdFocus`). */}
                 <div
+                    ref={(el) => (panel = el)}
                     id={panelId}
                     class="indicator-tabpanel"
                     role="tabpanel"
+                    tabIndex={-1}
                     aria-labelledby={tabId(tab())}
                 >
+                    {userTab()?.head?.()}
                     <Show when={tab() === 'templates'}>
                         {/* `tabIndex={-1}`: nhận tiêu điểm sau khi lưu trong bảng (xem `saveSet`). */}
                         <form
@@ -419,10 +486,14 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                         onQuery={setQuery}
                         onChoose={choose}
                         onClose={onSearchEscape}
-                        onAction={rowAction}
+                        onAction={userTab() ? undefined : rowAction}
                         deleteKey={onSets()}
+                        // "Tải thêm" không đưa vạch sáng về dòng đầu.
+                        keepHighlight={tab() === 'library'}
                         renderItem={(item) =>
-                            isSet(item) ? (
+                            isUser(item) ? (
+                                item.user.body()
+                            ) : isSet(item) ? (
                                 <span class="search-label">{item.label}</span>
                             ) : (
                                 <>
@@ -431,11 +502,12 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                                     <span class="search-meta">
                                         {t(`indicators.tab.${item.category}`)}
                                     </span>
-                                    <span class="search-mark">{mark(item)}</span>
+                                    <span class="search-mark">{mark(item.id)}</span>
                                 </>
                             )
                         }
                         renderAction={(item) => {
+                            if (isUser(item)) return item.user.actions();
                             if (isSet(item)) {
                                 const label = t('indicators.templateDelete');
                                 return (
@@ -474,6 +546,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                             );
                         }}
                     />
+                    {userTab()?.foot?.()}
                 </div>
             </>
         );

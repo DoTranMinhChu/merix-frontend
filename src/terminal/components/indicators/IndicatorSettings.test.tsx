@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { createSignal, Show } from 'solid-js';
+import type { UserInfo } from '../../formula/protocol';
 import { terminalT } from '../../i18n';
 import {
     patchInstance,
@@ -500,11 +501,106 @@ describe('IndicatorSettings', () => {
         }
     });
 
-    it('opens on a user indicator that has not loaded', () => {
-        const { dialog, styleTab } = open('lib:42', { params: { length: 9 } });
-        expect(within(dialog).getByRole('heading').textContent!.trim()).toBe(
-            t('indicator.user.loading'),
-        );
-        expect(styleTab().getByRole('button', { name: t('settings.addLevel') })).toBeTruthy();
+    /** Mở hộp của `defId` khi host biết về nó như `info`. */
+    const withUser = (info: UserInfo, run: () => void) => {
+        setUserHost(fakeUserHost({ 'custom:a': info, 'lib:42': info }).host);
+        try {
+            run();
+        } finally {
+            setUserHost(null);
+        }
+    };
+
+    it('a loading indicator shows no fields', () => {
+        withUser({ state: 'loading', rev: 0, name: null }, () => {
+            const { dialog, onPatch, onClose } = open('lib:42', { params: { length: 9 } });
+            expect(within(dialog).getByRole('heading').textContent!.trim()).toBe(
+                t('indicator.user.loading'),
+            );
+            expect(within(dialog).queryByRole('tab')).toBeNull();
+            // Về mặc định lúc này là xoá thứ người dùng không nhìn thấy.
+            expect(within(dialog).queryByRole('button', { name: t('settings.reset') })).toBeNull();
+            expect(within(dialog).getByRole('status').textContent).toBe(
+                t('indicator.user.loading'),
+            );
+            fireEvent.click(within(dialog).getByRole('button', { name: t('settings.close') }));
+            expect(onClose).toHaveBeenCalledTimes(1);
+            expect(onPatch).not.toHaveBeenCalled();
+        });
+        cleanup();
+        withUser({ state: 'failed', rev: 1, name: 'Của An', reason: 'removed' }, () => {
+            const { dialog } = open('lib:42');
+            expect(within(dialog).getByRole('heading').textContent!.trim()).toBe('Của An');
+            expect(within(dialog).getByRole('status').textContent).toBe(t('legend.user.removed'));
+        });
+    });
+
+    it('user inputs patch parameters', () => {
+        const span = { start: 0, end: 0 };
+        const inputs = [
+            // Tên trùng từ điển của chỉ báo dựng sẵn: vẫn là chữ của tác giả.
+            { name: 'length', type: { kind: 'int' }, defaultValue: 9, title: 'Số phiên', span },
+            { name: 'source', type: { kind: 'series' }, defaultValue: 'close', span },
+            { name: 'mode', type: { kind: 'string' }, defaultValue: 'nhanh', span },
+        ] as ReturnType<typeof ready>['inputs'];
+        withUser(ready({ inputs }), () => {
+            const { dialog, inst } = open('custom:a');
+            enter(within(dialog).getByRole('spinbutton', { name: 'Số phiên' }), '12');
+            enter(within(dialog).getByRole('combobox', { name: 'source' }), 'high');
+            const text = within(dialog).getByRole('textbox', { name: 'mode' }) as HTMLInputElement;
+            expect(text.value).toBe('nhanh');
+            enter(text, 'chậm');
+            expect(inst().params).toEqual({ length: 12, source: 'high', mode: 'chậm' });
+            enter(text, 'nhanh');
+            expect(inst().params).toEqual({ length: 12, source: 'high' });
+        });
+    });
+
+    it('says whose indicator it is and what it is based on', () => {
+        const origin = { slug: 'rsi_plus', version: '1.2.0', author: 'an' };
+        const basedOn = { name: '<b>RSI</b>', version: '1.0.0', author: 'binh' };
+        withUser(ready({ origin, basedOn }), () => {
+            const { dialog } = open('lib:42');
+            const lines = [...dialog.querySelectorAll('.settings-origin')].map(
+                (each) => each.textContent,
+            );
+            expect(lines).toEqual(['của @an · 1.2.0', 'Dựa trên <b>RSI</b> 1.0.0 của @binh']);
+        });
+        cleanup();
+        withUser(ready(), () => {
+            open('custom:a');
+            expect(document.querySelector('.settings-origin')).toBeNull();
+        });
+    });
+
+    it('the style tab lists what the last run drew, not only what the sample has', () => {
+        const drawn = output({
+            plots: [plot('Line', [1]), plot('Only on real bars', [1])],
+            levels: [level(70)],
+        });
+        withUser(ready(), () => {
+            const [real, setReal] = createSignal<typeof drawn | null>(null);
+            const patch = vi.fn();
+            render(() => (
+                <IndicatorSettings
+                    instance={{ id: 'custom:a:t', defId: 'custom:a' }}
+                    output={real()}
+                    onPatch={patch}
+                    onClose={() => {}}
+                    variant="panel"
+                    t={t}
+                    locale="vi"
+                />
+            ));
+            fireEvent.click(screen.getByRole('tab', { name: t('settings.styleTab') }));
+            const legends = () =>
+                [...document.querySelectorAll('legend')].map((each) => each.textContent);
+            expect(legends()).toEqual(['Line']);
+            setReal(drawn);
+            expect(legends()).toEqual(['Line', 'Only on real bars', 'Overbought']);
+            const group = screen.getByRole('group', { name: 'Màu Only on real bars' });
+            fireEvent.click(within(group).getByRole('button', { name: t('colour.red') }));
+            expect(Object.keys(patch.mock.calls[0]![0].plots)).toEqual(['1:Only on real bars']);
+        });
     });
 });

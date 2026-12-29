@@ -17,6 +17,12 @@ import { createWorkspaceStore } from '../../state/workspace';
 import { DEFAULT_WORKSPACE } from '../../workspace/storage';
 import { IndicatorBrowser } from './IndicatorBrowser';
 
+// Mũi tên đi qua thẻ "Thư viện": không gọi mạng thật.
+vi.mock('../../../library/client', () => ({
+    searchLibrary: async () => ({ ok: true, data: { items: [], nextCursor: null } }),
+    recordUse: () => {},
+}));
+
 afterEach(cleanup);
 
 function memoryStorage() {
@@ -402,13 +408,7 @@ describe('IndicatorBrowser', () => {
         const tabs = screen.getAllByRole('tab');
         expect(tabs.map((each) => each.getAttribute('tabindex'))).toEqual([
             '0',
-            '-1',
-            '-1',
-            '-1',
-            '-1',
-            '-1',
-            '-1',
-            '-1',
+            ...Array<string>(9).fill('-1'),
         ]);
         const panelId = tabs[0]!.getAttribute('aria-controls')!;
         expect(document.getElementById(panelId)?.getAttribute('role')).toBe('tabpanel');
@@ -430,7 +430,7 @@ describe('IndicatorBrowser', () => {
         fireEvent.keyDown(tabs[1]!, { key: 'ArrowLeft' });
         fireEvent.keyDown(tabs[0]!, { key: 'ArrowLeft' });
         // Vòng về thẻ cuối.
-        expect(document.activeElement).toBe(tabs[7]);
+        expect(document.activeElement).toBe(tabs[9]);
     });
 
     it('Tab stays inside the dialog', () => {
@@ -657,7 +657,7 @@ describe('IndicatorBrowser sets', () => {
         const names = (root: HTMLElement) =>
             [...root.querySelectorAll('.search-label')].map((each) => each.textContent);
         for (const root of [panel, dialog])
-            fireEvent.click(root.querySelector<HTMLElement>('[role=tab]:last-child')!);
+            fireEvent.click(root.querySelector<HTMLElement>('[id$=tab-templates]')!);
         const name = dialog.querySelector<HTMLInputElement>('input[name=name]')!;
         fireEvent.input(name, { target: { value: 'Dao động' } });
         fireEvent.click(dialog.querySelector<HTMLElement>('button[type=submit]')!);

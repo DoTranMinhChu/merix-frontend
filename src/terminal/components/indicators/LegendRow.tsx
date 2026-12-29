@@ -2,19 +2,26 @@
  * Một dòng chú giải của chỉ báo: ô màu, tên, giá trị, rồi các nút ẩn hiện, cài đặt, gỡ và menu "⋯"
  * (đưa khung lên, xuống, vào khung giá hay ra khung riêng, gỡ). Dựa trên broker_intelligence
  * `components/ChartLegend.tsx` và `components/IndicatorMenu.tsx` (`750b1eb`); đã sửa: viết lại bằng
- * Solid, menu dòng là `MenuButton` thay menu chuột phải, bỏ kéo thả, chạm giữ, thử lại, cảnh báo,
- * "áp mọi ô" và "thêm vào khung này".
+ * Solid, menu dòng là `MenuButton` thay menu chuột phải, bỏ kéo thả, chạm giữ, cảnh báo, "áp mọi ô" và
+ * "thêm vào khung này". Chỉ báo của người dùng thêm lý do hỏng, "Thử lại", dấu có bản mới, và trong
+ * menu "Cập nhật lên…", "Sửa công thức".
  */
 import { createMemo, Index, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT, type TerminalKey } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import type { IndicatorInstance } from '../../indicators/instance';
+import type { FailureReason } from '../../formula/protocol';
 import type { IndicatorReading } from '../../indicators/layer';
+import { failureText } from '../../indicators/lines';
 import { builtinById } from '../../indicators/registry';
 import { FALLBACK_COLOR, placementOf, resolveSample } from '../../indicators/resolve';
+import { isUserDefId, userInfo } from '../../indicators/user';
 import { Icon } from '../icons';
 import { MenuButton } from '../MenuButton';
+
+/** Những lần hỏng mà chạy lại có thể được; còn lại phải sửa công thức hay đổi chỉ báo. */
+const RECOVERABLE: readonly (FailureReason | null)[] = ['timeout', 'offline', 'crashed'];
 
 export interface LegendRowCallbacks {
     onToggle(id: string): void;
@@ -45,6 +52,12 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
     const value = (v: number | null) =>
         v === null ? '—' : formatNumber(v, props.locale, { precision: 2, compact: true });
     const def = () => builtinById(props.instance.defId);
+    const newer = () => {
+        const { defId } = props.instance;
+        const info = isUserDefId(defId) ? userInfo(defId) : null;
+        return info?.state === 'ready' ? info.newer : null;
+    };
+    const why = () => failureText(props.reading.failure, t);
     // Khối lượng, VPVR và Vol MA đang nằm trong khung khối lượng không đổi khung được.
     const placeable = () =>
         def()?.source !== null &&
@@ -85,6 +98,8 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
     const options = () => `.legend-row[data-id="${id()}"] .legend-button[aria-haspopup]`;
     const move = (delta: -1 | 1) => keepFocus(() => props.onMove(id(), delta), options());
     const place = (pane: 'main' | 'own') => keepFocus(() => props.onPlace(id(), pane), options());
+    // Đang chạy lại thì nút "Thử lại" không còn.
+    const retry = () => keepFocus(() => props.onRetry!(id()), options());
     const item = (label: string, run: () => void, close: () => void, disabled = false) => (
         <button
             type="button"
@@ -104,15 +119,44 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
         <div
             ref={(el) => (row = el)}
             class="legend-row"
-            classList={{ 'is-hidden': props.reading.hidden }}
+            classList={{
+                'is-hidden': props.reading.hidden,
+                'is-failed': props.reading.error && !props.reading.hidden,
+            }}
             data-id={props.instance.id}
         >
             <span class="legend-swatch" style={{ background: swatch() }} />
-            <span class="legend-name">{props.label}</span>
+            <span class="legend-name" title={props.label}>
+                {props.label}
+            </span>
+            <Show when={newer()}>
+                <span
+                    class="legend-newer"
+                    role="img"
+                    aria-label={t('legend.newVersion')}
+                    title={t('legend.newVersion')}
+                />
+            </Show>
             <Show when={!props.reading.hidden}>
                 <Show
                     when={!props.reading.error}
-                    fallback={<span class="legend-error">{t('legend.failed')}</span>}
+                    fallback={
+                        <>
+                            <span class="legend-error">{why()}</span>
+                            <Show
+                                when={props.onRetry && RECOVERABLE.includes(props.reading.failure)}
+                            >
+                                <button
+                                    type="button"
+                                    class="legend-retry"
+                                    aria-label={named('legend.retry')}
+                                    onClick={retry}
+                                >
+                                    {t('legend.retry')}
+                                </button>
+                            </Show>
+                        </>
+                    }
                 >
                     <Index each={props.reading.values}>
                         {(each) => (
@@ -166,6 +210,18 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
                             {placementOf(props.instance) === 'main'
                                 ? item(t('legend.toOwn'), () => place('own'), close)
                                 : item(t('legend.toMain'), () => place('main'), close)}
+                        </Show>
+                        <Show when={props.onUpgrade && newer()}>
+                            {(next) =>
+                                item(
+                                    t('legend.upgrade', { version: next().version }),
+                                    () => keepFocus(() => props.onUpgrade!(id()), options()),
+                                    close,
+                                )
+                            }
+                        </Show>
+                        <Show when={props.onEdit && props.instance.defId.startsWith('custom:')}>
+                            {item(t('legend.edit'), () => props.onEdit!(id()), close)}
                         </Show>
                         {item(t('legend.remove'), remove, close)}
                     </>

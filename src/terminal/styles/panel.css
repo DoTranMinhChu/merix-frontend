@@ -101,10 +101,18 @@
     align-items: center;
     gap: 6px;
     min-width: 0;
+    /* Tên do người dùng đặt có thể dài cả cột. */
+    overflow-wrap: anywhere;
 }
 
 .data-value {
     white-space: nowrap;
+}
+
+/* Câu nêu lý do, không phải con số: được xuống dòng. */
+.data-value.data-reason {
+    text-align: right;
+    white-space: normal;
 }
 
 .data-value.up {

@@ -128,11 +128,67 @@
     display: none;
 }
 
+/* Thẻ "Của tôi" và "Thư viện". Thân thẻ chỉ nhận tiêu điểm khi nút đang giữ nó biến mất. */
+.indicator-tabpanel:focus {
+    outline: none;
+}
+
+.indicator-tabpanel > .props-text-button {
+    flex: none;
+    margin-bottom: 8px;
+}
+
+.indicator-tabpanel > .search-picker ~ .props-text-button {
+    margin: 8px 0 0;
+}
+
+.indicator-tabpanel > .props-text-button[aria-disabled='true'] {
+    cursor: progress;
+    opacity: 0.6;
+}
+
+/* Tên và dấu "Đã thêm" một hàng, tác giả hàng dưới. Tên do người dùng đặt: dài thì xuống hàng. */
+.user-row {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 2px 10px;
+    align-items: baseline;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.user-row-note {
+    flex-basis: 100%;
+    color: var(--color-muted);
+    font-size: 12px;
+}
+
+/* Nút xoá đã bấm một lần: hiện chữ, rộng theo chữ. */
+.search-star.armed {
+    grid-auto-flow: column;
+    gap: 4px;
+    width: auto;
+    padding: 0 8px;
+    color: var(--color-notup);
+    font: inherit;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
 /* Hộp cài đặt chỉ báo: khung chung với bảng thuộc tính hình vẽ (`drawing.css`), chỉ thêm phần riêng.
    Tấm điện thoại nằm như bảng thuộc tính: trên ngăn kéo, dưới thông báo. */
 .settings-short {
     color: var(--color-muted);
     font-weight: 400;
+}
+
+/* Tác giả, bản gốc, hay vì sao chưa có gì để cài đặt. */
+.settings-origin {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
 }
 
 .settings-panel {

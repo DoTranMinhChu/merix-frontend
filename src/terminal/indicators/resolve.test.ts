@@ -260,6 +260,24 @@ describe('user indicators', () => {
         expect(resolveInstance(user, BARS)).toMatchObject({ plots: [], error: false });
     });
 
+    it('a stored text is kept for a text input only', () => {
+        const text = { name: 'mode', type: { kind: 'string' }, defaultValue: 'nhanh', span: SPAN };
+        setUserHost(fakeUserHost({ 'lib:42': ready({ inputs: [text as never] }) }).host);
+        const params = (mode: string | number) => effectiveParams({ ...user, params: { mode } });
+        expect(params('chậm')).toEqual({ mode: 'chậm' });
+        expect(params('')).toEqual({ mode: '' });
+        expect(params(3)).toEqual({ mode: 'nhanh' });
+    });
+
+    it('lines and levels of a real run replace those of the sample', () => {
+        setUserHost(fakeUserHost({ 'lib:42': ready() }).host);
+        const real = output({ plots: [plot('Real', [1])], levels: [level(70)] });
+        expect(resolveSample(user, real).plots.map((p) => p.key)).toEqual(['1:Real']);
+        expect(defaultLevels(user, real)).toEqual([{ value: 70, color: '#445566' }]);
+        expect(levelTitle(user, 0, real)).toBe('Overbought');
+        expect(resolveSample(user, undefined).plots.map((p) => p.title)).toEqual(['Line']);
+    });
+
     it('a new sample is seen at once, not the one kept from before', () => {
         const fake = fakeUserHost({ 'lib:42': ready() });
         setUserHost(fake.host);

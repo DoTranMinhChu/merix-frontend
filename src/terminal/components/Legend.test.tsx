@@ -802,9 +802,6 @@ describe('Legend', () => {
         expect(row({ pending: true })).toContain(terminalT('vi')('indicator.user.loading'));
         expect(swatch()).toBe(FALLBACK_COLOR);
         expect(document.querySelector('.legend-button.danger')).not.toBeNull();
-        expect(row({ error: true, failure: 'missing' })).toContain(
-            terminalT('vi')('legend.failed'),
-        );
 
         setUserHost(fakeUserHost({ 'lib:42': ready() }).host);
         try {
@@ -813,5 +810,82 @@ describe('Legend', () => {
         } finally {
             setUserHost(null);
         }
+    });
+
+    it('each failure has its own words and only recoverable ones offer retry', () => {
+        const inst: IndicatorInstance = { id: 'lib:42:a', defId: 'lib:42' };
+        setUserHost(fakeUserHost({ 'lib:42': ready() }).host);
+        try {
+            const reasons = [
+                'missing',
+                'removed',
+                'compile',
+                'timeout',
+                'budget',
+                'offline',
+                'unsupported',
+                'crashed',
+            ] as const;
+            const onRetry = vi.fn();
+            const offered = reasons.filter((failure) => {
+                cleanup();
+                show(
+                    { indicators: [reading(inst.id, 1, '', { values: [], error: true, failure })] },
+                    { indicators: [inst], onRetry },
+                );
+                expect(document.querySelector('.legend-error')!.textContent).toBe(
+                    terminalT('vi')(`legend.user.${failure}`),
+                );
+                const retry = screen.queryByRole('button', { name: 'Thử lại My line' });
+                if (retry) fireEvent.click(retry);
+                return retry !== null;
+            });
+            expect(offered).toEqual(['timeout', 'offline', 'crashed']);
+            expect(onRetry.mock.calls).toEqual([[inst.id], [inst.id], [inst.id]]);
+        } finally {
+            setUserHost(null);
+        }
+    });
+
+    it('a new version is offered, not applied', () => {
+        const inst: IndicatorInstance = { id: 'lib:42:a', defId: 'lib:42' };
+        const newer = { versionId: 43, version: '1.1.0' };
+        const fake = fakeUserHost({ 'lib:42': ready({ newer }) });
+        setUserHost(fake.host);
+        try {
+            const onUpgrade = vi.fn();
+            const open = () => {
+                cleanup();
+                show({ indicators: [reading(inst.id, 1)] }, { indicators: [inst], onUpgrade });
+                fireEvent.click(screen.getByRole('button', { name: 'Tùy chọn My line' }));
+                return menuItems().map((item) => item.text);
+            };
+            expect(open()).toContain('Cập nhật lên 1.1.0');
+            expect(screen.getByRole('img', { name: 'Có bản mới' })).toBeTruthy();
+            expect(onUpgrade).not.toHaveBeenCalled();
+            fireEvent.click(screen.getByRole('menuitem', { name: 'Cập nhật lên 1.1.0' }));
+            expect(onUpgrade).toHaveBeenCalledExactlyOnceWith(inst.id);
+
+            fake.change('lib:42', ready({ rev: 2 }));
+            expect(open().join()).not.toContain('Cập nhật');
+            expect(screen.queryByRole('img', { name: 'Có bản mới' })).toBeNull();
+        } finally {
+            setUserHost(null);
+        }
+    });
+
+    it('only a draft offers its formula for editing', () => {
+        const onEdit = vi.fn();
+        const open = (inst: IndicatorInstance) => {
+            cleanup();
+            show({ indicators: [reading(inst.id, 1)] }, { indicators: [inst], onEdit });
+            fireEvent.click(screen.getByRole('button', { name: /^Tùy chọn/ }));
+            return menuItems().map((item) => item.text);
+        };
+        expect(open({ id: 'lib:42:a', defId: 'lib:42' })).not.toContain('Sửa công thức');
+        expect(open(SMA_50)).not.toContain('Sửa công thức');
+        expect(open({ id: 'custom:a:b', defId: 'custom:a' })).toContain('Sửa công thức');
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Sửa công thức' }));
+        expect(onEdit).toHaveBeenCalledExactlyOnceWith('custom:a:b');
     });
 });

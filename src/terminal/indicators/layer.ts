@@ -47,6 +47,8 @@ export interface IndicatorReading {
     readonly pending: boolean;
     /** Vì sao chỉ báo của người dùng không vẽ được; `null` khi không lỗi và với mọi dựng sẵn. */
     readonly failure: FailureReason | null;
+    /** Kết quả gần nhất của chỉ báo người dùng, cho thẻ kiểu; chưa có thì vắng. */
+    readonly output?: SafeOutput;
 }
 
 export interface IndicatorLayer {
@@ -637,6 +639,7 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
                 error: entry?.resolved?.error === true,
                 pending: pendingOf(inst),
                 failure: failureOf(inst),
+                output: runs.get(inst.id)?.output ?? undefined,
             };
             if (entry?.ownPane === VOLUME && inst.defId === 'volume') {
                 const bar = bars[index];

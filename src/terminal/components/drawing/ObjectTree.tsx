@@ -39,7 +39,9 @@ import type { Locale } from '@core/i18n';
 import { drawingLabel } from '../../drawings/label';
 import type { TerminalKey, TerminalT } from '../../i18n';
 import type { IndicatorInstance } from '../../indicators/instance';
+import { failureText } from '../../indicators/lines';
 import { indicatorName } from '../../indicators/resolve';
+import { isUserDefId, userInfo } from '../../indicators/user';
 import type { DrawingStore } from '../../state/drawing';
 import type { CompareEntry } from '../../workspace/storage';
 import { Icon } from '../icons';
@@ -475,13 +477,31 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                     {(i) => {
                                         const name = () =>
                                             indicatorName(i(), props.indicators!.locale, t);
+                                        // Không tải được thì ô không vẽ nó: như mã so sánh trùng.
+                                        const reason = () => {
+                                            const { defId } = i();
+                                            const info = isUserDefId(defId) && userInfo(defId);
+                                            return info && info.state === 'failed'
+                                                ? failureText(info.reason, t)
+                                                : undefined;
+                                        };
                                         return (
                                             <li
                                                 ref={(el) => indicatorRows.set(id, el)}
                                                 class="object-row indicator-row"
-                                                classList={{ 'is-hidden': i().hidden === true }}
+                                                classList={{
+                                                    'is-hidden':
+                                                        i().hidden === true ||
+                                                        reason() !== undefined,
+                                                }}
+                                                title={reason()}
                                             >
-                                                <span class="object-name" title={name()}>
+                                                <span
+                                                    class="object-name"
+                                                    title={[name(), reason()]
+                                                        .filter(Boolean)
+                                                        .join(': ')}
+                                                >
                                                     {name()}
                                                 </span>
                                                 <span class="object-controls">
@@ -492,6 +512,7 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                                                 : 'legend.hide'
                                                         }
                                                         name={name()}
+                                                        description={reason()}
                                                         icon={i().hidden ? 'eyeOff' : 'eye'}
                                                         onClick={() =>
                                                             props.indicators!.onToggle(id)
@@ -501,6 +522,7 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                                         <IndicatorButton
                                                             key="legend.settings"
                                                             name={name()}
+                                                            description={reason()}
                                                             icon="settings"
                                                             onClick={(button) =>
                                                                 props.indicators!.onSettings(
@@ -513,6 +535,7 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                                     <IndicatorButton
                                                         key="legend.remove"
                                                         name={name()}
+                                                        description={reason()}
                                                         icon="trash"
                                                         danger
                                                         onClick={() => removeIndicator(id)}

@@ -14,7 +14,8 @@ import { writeDate } from '../../i18n/dates';
 import { terminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import type { IndicatorInstance } from '../../indicators/instance';
-import { lineNames } from '../../indicators/lines';
+import { failureText, lineNames } from '../../indicators/lines';
+import { indicatorName } from '../../indicators/resolve';
 import type { ChartDataType } from '../../workspace/storage';
 import { formatTimeframe } from '../IntervalEntry';
 
@@ -92,6 +93,13 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
                     const inst = props.indicators.find((each) => each.id === reading.id);
                     // Khối lượng đã có dòng riêng ở trên.
                     if (reading.hidden || inst === undefined || inst.defId === 'volume') return [];
+                    // Hỏng hay đang tải thì không có đường nào: vẫn một dòng, kèm lý do.
+                    if (reading.error || (reading.pending && reading.values.length === 0))
+                        return row(
+                            indicatorName(inst, props.locale, tt),
+                            reading.error ? failureText(reading.failure, tt) : DASH,
+                            'data-reason',
+                        );
                     const names = lineNames(inst, reading.values, props.locale, tt);
                     return reading.values.map((line, i) =>
                         row(

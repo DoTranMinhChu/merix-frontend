@@ -117,6 +117,7 @@ export function definitionInputs(defId: DefId): readonly InputDeclaration[] {
 function fits(input: InputDeclaration, value: ParameterValue): boolean {
     if (input.type.kind === 'series') return BAR_FIELDS.has(value);
     if (input.type.kind === 'bool') return typeof value === 'boolean';
+    if (input.type.kind === 'string') return typeof value === 'string';
     const { min, max } = controlBounds(input);
     return (
         typeof value === 'number' &&
@@ -335,7 +336,14 @@ interface Sample {
  */
 const samples = new Map<BuiltinId, Sample>();
 
-function sampleOf(inst: IndicatorInstance): Sample {
+/**
+ * Kết quả chạy thật gần nhất của chỉ báo người dùng (`IndicatorReading.output`), thay cho mẫu: mẫu
+ * chạy trên một nến với tham số mặc định nên thiếu các đường, các mức của nhánh `if` khác.
+ */
+export type RealOutput = FormulaOutput | null | undefined;
+
+function sampleOf(inst: IndicatorInstance, real?: RealOutput): Sample {
+    if (real) return sampleFrom('', real);
     // Host đã chạy sẵn (theo tham số mặc định) và thay cả mẫu khi công thức đổi: không giữ ở đây.
     if (isUserDefId(inst.defId)) return sampleFrom('', readyInfo(inst.defId)?.sample ?? null);
     const key = JSON.stringify(effectiveParams(inst));
@@ -361,18 +369,18 @@ function sampleFrom(key: string, out: FormulaOutput | null): Sample {
 }
 
 /** Kiểu đang áp (đường, màu, độ dày, vùng tô) trên nến giả: hộp cài đặt hiện mà không cần nến thật. */
-export function resolveSample(inst: IndicatorInstance): Resolved {
-    const { out } = sampleOf(inst);
+export function resolveSample(inst: IndicatorInstance, real?: RealOutput): Resolved {
+    const { out } = sampleOf(inst, real);
     return out === null ? EMPTY : styled(inst, out);
 }
 
 /** Mức của công thức ở dạng lưu, để hộp cài đặt mở danh sách mức khi người dùng chưa đổi. */
-export function defaultLevels(inst: IndicatorInstance): readonly LevelStyle[] {
-    return sampleOf(inst).levels;
+export function defaultLevels(inst: IndicatorInstance, real?: RealOutput): readonly LevelStyle[] {
+    return sampleOf(inst, real).levels;
 }
 
 /** Tiêu đề của mức thứ `index` trong hộp cài đặt, theo cùng luật với `resolveInstance`. */
-export function levelTitle(inst: IndicatorInstance, index: number): string {
-    const sample = sampleOf(inst);
+export function levelTitle(inst: IndicatorInstance, index: number, real?: RealOutput): string {
+    const sample = sampleOf(inst, real);
     return titlesOf(sample.out?.levels ?? [], inst.levels ?? sample.levels)[index] ?? '';
 }

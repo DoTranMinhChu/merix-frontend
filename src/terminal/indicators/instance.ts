@@ -87,7 +87,8 @@ const PARAM_NAME = /^(?!__proto__$)[A-Za-z_][A-Za-z0-9_]*$/;
 /** Tối đa 16 đường mỗi công thức; tên đã qua hộp cát dài tối đa 60 ký tự (`sanitise.ts`). */
 const STYLE_INDEX = /^(?:\d|1[0-5])$/;
 const STYLE_TITLE = /^(?:[1-9]|1[0-6]):.{0,60}$/su;
-const MAX_PARAM_TEXT = 20;
+/** Trần của một tham số chữ, tính như `maxLength` của ô nhập. */
+export const MAX_PARAM_TEXT = 200;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);

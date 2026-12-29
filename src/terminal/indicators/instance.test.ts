@@ -60,7 +60,7 @@ describe('readIndicators', () => {
             { "id": "sma:a", "defId": "sma", "hidden": "yes", "pane": "left",
               "params": { "__proto__": 5, "constructor": 1, "prototype": 2, "_len": 7,
                           "${'k'.repeat(41)}": 1, "obj": { "a": 1 }, "1st": 3,
-                          "long": "${'s'.repeat(21)}", "length": 50, "src": "volume", "on": true },
+                          "long": "${'s'.repeat(201)}", "text": "${'s'.repeat(200)}", "length": 50, "src": "volume", "on": true },
               "plots": { "0": { "color": "red", "width": 9 }, "1": { "color": "#ff0000", "width": 2.5 },
                          "2": { "width": 3, "hidden": true }, "16": { "width": 2 }, "x": { "width": 2 } },
               "fills": { "0": { "opacity": 2, "color": "#00ff00" }, "1": { "opacity": 0.3 } },
@@ -80,6 +80,7 @@ describe('readIndicators', () => {
                     _len: 7,
                     // Tên dài hơn 40 ký tự vẫn là tên hợp lệ của một `input`.
                     ['k'.repeat(41)]: 1,
+                    text: 's'.repeat(200),
                     length: 50,
                     src: 'volume',
                     on: true,

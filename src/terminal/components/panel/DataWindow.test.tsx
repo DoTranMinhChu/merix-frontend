@@ -138,6 +138,25 @@ describe('the data window', () => {
         }
     });
 
+    it('a user indicator with nothing to read keeps a row that says why', () => {
+        setUserHost(fakeUserHost({ 'lib:42': ready({ name: 'X' }) }).host);
+        try {
+            const state = (patch: object) => {
+                cleanup();
+                show({
+                    locale: 'vi',
+                    indicators: [{ id: 'u', defId: 'lib:42' }] as unknown as IndicatorInstance[],
+                    readout: { ...READOUT, indicators: [{ ...reading('u'), ...patch }] },
+                });
+                return value('X');
+            };
+            expect(state({ error: true, failure: 'timeout' })).toBe('chạy quá lâu, đã dừng');
+            expect(state({ pending: true })).toBe('—');
+        } finally {
+            setUserHost(null);
+        }
+    });
+
     it('does not repeat the volume as an indicator row', () => {
         show({
             indicators: [{ id: 'v', defId: 'volume' }] as unknown as IndicatorInstance[],

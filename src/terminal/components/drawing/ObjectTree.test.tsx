@@ -10,7 +10,9 @@ import type { CellDrawings, CellDrawingState } from '../../drawings/bind';
 import { fakeDrawings } from '../../drawings/fakeDrawings';
 import { drawingLabel } from '../../drawings/label';
 import { terminalT } from '../../i18n';
+import { fakeUserHost, ready } from '../../indicators/fakeUserHost';
 import type { IndicatorInstance } from '../../indicators/instance';
+import { setUserHost } from '../../indicators/user';
 import { createDrawingStore } from '../../state/drawing';
 import { createNotices } from '../../state/notices';
 import { createWorkspaceStore } from '../../state/workspace';
@@ -202,6 +204,33 @@ describe('ObjectTree indicators', () => {
         await settle();
         expect(screen.queryByRole('treegrid')).toBeNull();
         expect(within(indicatorList()).getAllByRole('listitem')).toHaveLength(2);
+    });
+
+    it('a user indicator that cannot be loaded says why on its row', async () => {
+        setUserHost(
+            fakeUserHost({
+                'lib:42': { state: 'failed', rev: 1, name: 'Của An', reason: 'removed' },
+                'lib:43': ready({ name: 'Của Bình' }),
+            }).host,
+        );
+        try {
+            const { calls } = withIndicators();
+            const list: IndicatorInstance[] = [
+                { id: 'lib:42:a', defId: 'lib:42' },
+                { id: 'lib:43:a', defId: 'lib:43' },
+            ];
+            setup([], 'ready', { list, locale: 'vi', ...calls });
+            await settle();
+            const [broken, fine] = within(indicatorList()).getAllByRole('listitem');
+            expect(broken!.title).toBe('đã bị gỡ khỏi MERIX');
+            expect(broken!.classList.contains('is-hidden')).toBe(true);
+            const remove = within(broken!).getByRole('button', { name: 'Gỡ bỏ Của An' });
+            expect(remove.getAttribute('aria-description')).toBe('đã bị gỡ khỏi MERIX');
+            expect(fine!.title).toBe('');
+            expect(fine!.classList.contains('is-hidden')).toBe(false);
+        } finally {
+            setUserHost(null);
+        }
     });
 
     it('no indicators, no section', async () => {

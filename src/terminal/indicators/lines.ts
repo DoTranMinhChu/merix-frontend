@@ -1,5 +1,6 @@
 /** Tên các đường đang hiện của chỉ báo, cho cửa sổ dữ liệu và CSV. */
 import type { Locale } from '@core/i18n';
+import type { FailureReason } from '../formula/protocol';
 import { vi, type TerminalKey, type TerminalT } from '../i18n';
 import type { IndicatorInstance } from './instance';
 import { indicatorName } from './resolve';
@@ -22,6 +23,10 @@ export function partName(
     );
     return key === undefined ? title : t(key as TerminalKey);
 }
+
+/** Vì sao một chỉ báo không vẽ được; `null` là chỉ báo dựng sẵn, không có lý do riêng. */
+export const failureText = (reason: FailureReason | null, t: TerminalT): string =>
+    t(reason === null || reason === 'superseded' ? 'legend.failed' : `legend.user.${reason}`);
 
 /**
  * Tên từng đường trong `lines` (`IndicatorReading.values` của `inst`). Một đường thì chỉ tên chỉ

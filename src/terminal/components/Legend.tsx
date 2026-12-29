@@ -113,6 +113,9 @@ export function Legend(props: LegendProps): JSX.Element {
                             onMove={props.onMove}
                             onPlace={props.onPlace}
                             onSettings={props.onSettings}
+                            onEdit={props.onEdit}
+                            onUpgrade={props.onUpgrade}
+                            onRetry={props.onRetry}
                         />
                     )}
                 </Show>
