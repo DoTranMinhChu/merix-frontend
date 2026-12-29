@@ -28,8 +28,23 @@ import { pick, type ShapeOf } from './pick';
 const get = <T>(path: string, clientIp: string) =>
     apiGet<T>(`/api/v1/${path}`, SSR_BUDGET_MS.core, clientIp);
 
-export function listIndicators(params: URLSearchParams, clientIp: string) {
-    return get<IndicatorPage>(`indicators?${params}`, clientIp);
+/** 200 mà thân sai dạng: trang báo lỗi máy chủ, không hiện rỗng hay vỡ khi dựng. */
+const MALFORMED = {
+    kind: 'error',
+    status: 503,
+    code: 'BAD_GATEWAY',
+    message: 'malformed answer',
+} as const;
+const isObjectList = (value: unknown) =>
+    Array.isArray(value) && value.every((v) => typeof v === 'object' && v !== null);
+
+export async function listIndicators(
+    params: URLSearchParams,
+    clientIp: string,
+): Promise<FetchState<IndicatorPage>> {
+    const res = await get<IndicatorPage | null>(`indicators?${params}`, clientIp);
+    if (res.kind === 'error') return res;
+    return isObjectList(res.data?.items) ? { kind: 'ok', data: res.data! } : MALFORMED;
 }
 
 /** `slug` và `version` đã được trang kiểm mẫu. */
@@ -39,16 +54,13 @@ export async function getIndicator(
     clientIp: string,
 ): Promise<FetchState<IndicatorDetail>> {
     const query = version ? `?version=${version}` : '';
-    const res = await get<Partial<IndicatorDetail> | null>(`indicators/${slug}${query}`, clientIp);
+    const res = await get<IndicatorDetail | null>(`indicators/${slug}${query}`, clientIp);
     if (res.kind === 'error') return res;
-    const { selected, versions } = res.data ?? {};
-    const all = [selected, ...(Array.isArray(versions) ? versions : [null])];
-    // 200 mà không phải một chỉ báo: trang báo lỗi máy chủ, không vỡ khi dựng.
-    if (!all.every((v) => typeof v === 'object' && v !== null))
-        return { kind: 'error', status: 503, code: 'BAD_GATEWAY', message: 'malformed indicator' };
+    const data = res.data;
+    if (!data || !isObjectList([data.selected]) || !isObjectList(data.versions)) return MALFORMED;
     // Backend chưa gửi `signals` thì coi như không có.
-    for (const v of all) v.signals ??= [];
-    return { kind: 'ok', data: res.data as IndicatorDetail };
+    for (const v of [data.selected, ...data.versions]) v.signals ??= [];
+    return { kind: 'ok', data };
 }
 
 /** Xoá mã nguồn ở mọi tầng, trừ của đối tượng tự ghi là `OPEN`: thiếu mức cũng là ẩn. */

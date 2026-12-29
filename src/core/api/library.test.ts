@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
-import { getIndicator } from './library';
+import { getIndicator, listIndicators } from './library';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -18,6 +18,24 @@ it.each([
 ])('a 200 that is not an indicator is an error: %s', async (body) => {
     vi.stubGlobal('fetch', async () => new Response(body));
     expect(await getIndicator('rsi', null, '203.0.113.7')).toMatchObject({
+        kind: 'error',
+        status: 503,
+        code: 'BAD_GATEWAY',
+    });
+});
+
+it.each([
+    '<html>',
+    'null',
+    '"x"',
+    '[]',
+    '{}',
+    '{"items":null}',
+    '{"items":{}}',
+    '{"items":[null]}',
+])('a 200 that is not a list of indicators is an error: %s', async (body) => {
+    vi.stubGlobal('fetch', async () => new Response(body));
+    expect(await listIndicators(new URLSearchParams(), '203.0.113.7')).toMatchObject({
         kind: 'error',
         status: 503,
         code: 'BAD_GATEWAY',

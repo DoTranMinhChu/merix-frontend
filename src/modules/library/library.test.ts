@@ -197,6 +197,14 @@ describe('/library', () => {
         expect(shown).not.toContain('Không tìm thấy');
     });
 
+    it.each(['<html>', '{}'])('an unreadable list is a 503 with a message: %s', async (body) => {
+        vi.stubGlobal('fetch', async () => new Response(body));
+        const { status, shown } = await page(Library, '/library');
+        expect(status).toBe(503);
+        expect(shown).toContain('Máy chủ trả về lỗi 503.');
+        expect(shown).not.toContain('Không tìm thấy');
+    });
+
     it('page escapes names and descriptions', async () => {
         stub({
             items: [card({ name: EVIL, summary: EVIL, author: { ...author, displayName: EVIL } })],
