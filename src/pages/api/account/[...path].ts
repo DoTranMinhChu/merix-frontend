@@ -5,6 +5,7 @@
  * (kể cả `/api/v1/dev/*`).
  */
 import type { APIRoute } from 'astro';
+import { tokenClaims } from '@core/api/account-types';
 import { request as callBackend } from '@core/api/client';
 import { readTextLimited } from '@core/api/body';
 import { isSameOrigin, readSession } from '@core/api/session';
@@ -59,7 +60,11 @@ export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) =>
     }
     // Middleware đã thử làm mới phiên trước khi tới đây.
     const { token } = readSession(cookies);
-    if (!token) return fail(401, 'UNAUTHORIZED');
+    const claims = token && tokenClaims(token);
+    if (!token || !claims) return fail(401, 'UNAUTHORIZED');
+    // Trang dựng cho một tài khoản, cookie có thể đã sang tài khoản khác ở tab khác.
+    if (request.headers.get('x-merix-account') !== String(claims.id))
+        return fail(401, 'ACCOUNT_MISMATCH');
 
     let path = target.path;
     let rawBody: string | undefined;

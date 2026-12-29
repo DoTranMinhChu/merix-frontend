@@ -1,16 +1,46 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { deleteDoc, fetchSnapshot, getDoc, putDoc, putList } from './client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deleteDoc, deleteList, fetchSnapshot, getDoc, putDoc, putList } from './client';
 
 const respond = (make: () => Response) => {
     const fetch = vi.fn(async (_url: string, _init: RequestInit) => make());
     vi.stubGlobal('fetch', fetch);
     return fetch;
 };
+/** Trang dựng cho tài khoản này (`data-account` của `<html>`). */
+const page = (account?: string) =>
+    vi.stubGlobal('document', { documentElement: { dataset: { account } } });
+beforeEach(() => page('7'));
 afterEach(() => vi.unstubAllGlobals());
 
 const DOC = { kind: 'drawings', key: 'FPT' } as const;
 
 describe('account client', () => {
+    const LIST = { name: 'A', position: 0, sort: null, symbols: [] };
+    const everyCall = () => [
+        fetchSnapshot(),
+        getDoc(DOC),
+        putDoc(DOC, '{}', 1),
+        deleteDoc(DOC, 1),
+        putList('w-1', LIST, 1),
+        deleteList('w-1', 1),
+    ];
+
+    it('every call names the account the page was built for', async () => {
+        const fetch = respond(() => Response.json({}));
+        await Promise.all(everyCall());
+        expect(fetch).toHaveBeenCalledTimes(6);
+        for (const [, init] of fetch.mock.calls)
+            expect(init.headers).toMatchObject({ 'X-Merix-Account': '7' });
+    });
+
+    it('a page without an account sends nothing', async () => {
+        const fetch = respond(() => Response.json({}));
+        page(undefined);
+        for (const result of await Promise.all(everyCall()))
+            expect(result).toEqual({ ok: false, status: 401, code: 'ACCOUNT_MISMATCH' });
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
     it('putDoc sends the raw JSON string untouched', async () => {
         const fetch = respond(() => Response.json({ version: 4 }));
         const body = '{"s":"\\u2028","n":1e21}';
@@ -19,7 +49,7 @@ describe('account client', () => {
         expect(url).toBe('/api/account/documents/drawings/FPT');
         expect(init).toMatchObject({ method: 'PUT', keepalive: true });
         expect(init.body).toBe(`{"body":${body},"version":3}`);
-        expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+        expect(init.headers).toMatchObject({ 'Content-Type': 'application/json' });
     });
 
     it('reads the snapshot and a document', async () => {
@@ -52,7 +82,7 @@ describe('account client', () => {
         const [url, init] = fetch.mock.calls[0]!;
         expect(url).toBe('/api/account/documents/drawings/FPT?version=2');
         expect(init.method).toBe('DELETE');
-        expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+        expect(init.headers).toMatchObject({ 'Content-Type': 'application/json' });
     });
 
     it('an error keeps the status and code', async () => {

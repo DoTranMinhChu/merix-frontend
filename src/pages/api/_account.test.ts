@@ -4,10 +4,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
+import { onRequest } from '../../middleware';
 import { ALL } from './account/[...path]';
 
 let calls: { url: string; init: RequestInit }[];
 let reply: () => Response;
+let lastRequest: Request;
 
 beforeEach(() => {
     calls = [];
@@ -28,7 +30,15 @@ interface Call {
     origin?: string;
     type?: string;
     token?: string | null;
+    /** Tài khoản trang nói nó thuộc về; null là không gửi. */
+    account?: string | null;
 }
+
+const jwt = (sub: string, exp = Math.floor(Date.now() / 1000) + 900) => {
+    const claims = JSON.stringify({ sub, email: 'a@b.test', roles: ['user'], exp });
+    return `x.${Buffer.from(claims).toString('base64url')}.y`;
+};
+const TOKEN = jwt('7');
 
 function call(path: string, options: Call = {}): Promise<Response> {
     const {
@@ -36,14 +46,17 @@ function call(path: string, options: Call = {}): Promise<Response> {
         body,
         origin = 'http://localhost',
         type = 'application/json',
-        token = 'jwt',
+        token = TOKEN,
+        account = '7',
     } = options;
     const url = new URL(`http://localhost/api/account/${path}`);
     const headers: Record<string, string> = { origin };
     if (method !== 'GET') headers['content-type'] = type;
+    if (account !== null) headers['x-merix-account'] = account;
+    lastRequest = new Request(url, { method, headers, body });
     return ALL({
         url,
-        request: new Request(url, { method, headers, body }),
+        request: lastRequest,
         cookies: {
             get: (name: string) =>
                 name === 'merix_at' && token !== null ? { value: token } : undefined,
@@ -66,7 +79,7 @@ describe('/api/account', () => {
         expect(calls[0]!.init.method).toBe('PUT');
         expect(calls[0]!.init.body).toBe(BODY);
         expect(calls[0]!.init.headers).toMatchObject({
-            Authorization: 'Bearer jwt',
+            Authorization: `Bearer ${TOKEN}`,
             'X-Forwarded-For': '203.0.113.7',
         });
     });
@@ -180,11 +193,62 @@ describe('/api/account', () => {
         },
     );
 
-    it('answers 401 without a session', async () => {
-        const res = await call('sync', { token: null });
+    // Token không đọc được không nói gì về tài khoản: vẫn là 401 thường, trang còn hồi phục được.
+    it.each([null, 'garbage'])('answers a plain 401 without a session: %s', async (token) => {
+        const res = await call('sync', { token });
         expect(res.status).toBe(401);
         expect(await res.json()).toEqual({ code: 'UNAUTHORIZED' });
         expect(calls).toEqual([]);
+    });
+
+    describe('the page must name the account of the session', () => {
+        // Trang của A (7) còn mở sau khi B (8) đăng nhập ở tab khác; thiếu; sai dạng.
+        it.each([null, '', '8', '07', '7.0', '7, 8', 'x', '-7', '7e0'])(
+            'refuses %j before the body and the backend',
+            async (account) => {
+                for (const res of [
+                    await call('sync', { account }),
+                    await call('documents/workspace/default?version=1', {
+                        method: 'DELETE',
+                        account,
+                    }),
+                    await put('documents/workspace/default', { account }),
+                ]) {
+                    expect(res.status).toBe(401);
+                    expect(res.headers.get('Cache-Control')).toBe('no-store');
+                    expect(await res.json()).toEqual({ code: 'ACCOUNT_MISMATCH' });
+                }
+                expect(lastRequest.bodyUsed).toBe(false);
+                expect(calls).toEqual([]);
+            },
+        );
+
+        it('a refresh that changes the token but not the user keeps working', async () => {
+            const jar = new Map([
+                ['merix_at', jwt('7', Math.floor(Date.now() / 1000) + 5)],
+                ['merix_rt', '1'.repeat(64)],
+            ]);
+            const fresh = jwt('7', Math.floor(Date.now() / 1000) + 901);
+            const tokens = { accessToken: fresh, refreshToken: '2'.repeat(64), expiresIn: 900 };
+            reply = () =>
+                Response.json(calls.at(-1)!.url.endsWith('/me/sync') ? { documents: [] } : tokens);
+            const url = new URL('http://localhost/api/account/sync');
+            const context = {
+                url,
+                request: new Request(url, { headers: { 'x-merix-account': '7' } }),
+                locals: {},
+                cookies: {
+                    get: (name: string) => (jar.has(name) ? { value: jar.get(name) } : undefined),
+                    set: (name: string, value: string) => void jar.set(name, value),
+                    delete: (name: string) => void jar.delete(name),
+                },
+                clientAddress: '203.0.113.7',
+            } as unknown as Parameters<typeof ALL>[0];
+            const res = (await onRequest(context, async () => ALL(context))) as Response;
+            expect(res.status).toBe(200);
+            expect(calls).toHaveLength(2);
+            expect(calls[1]!.init.headers).toMatchObject({ Authorization: `Bearer ${fresh}` });
+        });
     });
 
     it.each([

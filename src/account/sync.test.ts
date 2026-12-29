@@ -590,6 +590,87 @@ describe('push', () => {
         // Sửa tiếp sau khi hết phiên vẫn được đánh dấu.
         edit('merix.shortcuts', { version: 1 });
         expect(sync.status().dirty).toBe(2);
+        window.dispatchEvent(new Event('pagehide'));
+        await tick(20_000);
+        expect(server.writes()).toHaveLength(2);
+    });
+
+    it('a 401 clears nothing, and sync resumes when the user returns signed in again', async () => {
+        server.set('workspace', { a: 1 });
+        await start();
+        await tick();
+        const back = async () => {
+            setVisibility('hidden');
+            await tick(1000);
+            setVisibility('visible');
+            await tick(1000);
+        };
+        const before = new Map(storage.data);
+        server.before = () => fail(401, 'UNAUTHORIZED');
+        const pulling = sync.pull();
+        await tick(500);
+        await pulling;
+        expect(storage.data).toEqual(before);
+
+        edit(WS, { a: 2 });
+        await back();
+        expect(local(WS)).toEqual({ a: 2 });
+        expect(meta().docs['workspace/default']).toMatchObject({ v: 1, dirty: true });
+        expect(types().filter((t) => t === 'signedOut')).toHaveLength(1);
+
+        server.before = () => null;
+        await back();
+        expect(server.docs.get('workspace/default')).toMatchObject({ version: 2, body: { a: 2 } });
+        expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
+        // Hẹn đẩy chạy lại bình thường.
+        edit(WS, { a: 3 });
+        await tick(1500);
+        expect(server.docs.get('workspace/default')?.version).toBe(3);
+    });
+
+    it('a 401 in the middle of a download applies nothing', async () => {
+        await visitedBefore({ a: 2 });
+        const before = new Map(storage.data);
+        server.set('drawings', drawings([line('d1')]), 1, 'FPT');
+        server.before = (c) => (c.startsWith('get workspace') ? fail(401, 'UNAUTHORIZED') : null);
+        const starting = start();
+        await tick(500);
+        await starting;
+        expect(storage.data).toEqual(before);
+    });
+
+    it('a lock request that fails is retried', async () => {
+        let broken = false;
+        const working = locks;
+        const flaky = {
+            request: (name: string, fn: () => Promise<unknown>) =>
+                broken
+                    ? Promise.reject(new DOMException('gone', 'InvalidStateError'))
+                    : working.request(name, fn),
+        } as unknown as LockManager;
+        await start(ME, { locks: flaky });
+        await tick();
+        broken = true;
+        edit(WS, { a: 1 });
+        await tick(1500);
+        expect(server.writes()).toEqual([]);
+        expect(sync.status()).toMatchObject({ state: 'offline', dirty: 1 });
+        broken = false;
+        await tick(5000);
+        expect(server.docs.has('workspace/default')).toBe(true);
+        expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
+    });
+
+    it('a local change of a drawing that the server copy replaces is reported', async () => {
+        server.set('drawings', drawings([line('d1', 1), line('d2', 1)]), 1, 'FPT');
+        await start();
+        await tick();
+        server.set('drawings', drawings([line('d1', 5), line('d2', 1)]), 2, 'FPT');
+        edit(FPT, drawings([line('d1', 9), line('d2', 1), line('d3', 1)]));
+        await tick(1500);
+        expect(local(FPT).drawings[0].anchors[0].price).toBe(5);
+        expect(ids(FPT)).toEqual(['d1', 'd2', 'd3']);
+        expect(events).toContainEqual({ type: 'conflict', keys: [FPT] });
     });
 
     it('a single 401 is recovered by the retry', async () => {
@@ -1117,6 +1198,65 @@ describe('two accounts on one browser', () => {
         await tick(300_000);
         expect(server.writes()).toHaveLength(1);
         expect(server.docs.size).toBe(0);
+    });
+
+    /** B vừa đăng nhập ở tab khác, chưa kéo xong: cookie là của B, dữ liệu trên máy còn của A. */
+    const signInElsewhere = () => (server.before = () => fail(401, 'ACCOUNT_MISMATCH'));
+    /** Trang không còn gọi mạng nữa, dù người dùng làm gì. */
+    const expectSilent = async () => {
+        const sent = server.calls.length;
+        edit('merix.shortcuts', { version: 1 });
+        setVisibility('hidden');
+        await tick(300_000);
+        setVisibility('visible');
+        await sync.pull();
+        await sync.flush();
+        window.dispatchEvent(new Event('pagehide'));
+        await tick(300_000);
+        expect(server.calls).toHaveLength(sent);
+        expect(types().filter((t) => t === 'accountChanged')).toHaveLength(1);
+        expect(types()).not.toContain('signedOut');
+    };
+
+    it('a push refused because another user signed in stops the page and keeps the data', async () => {
+        await start();
+        await tick();
+        signInElsewhere();
+        edit(WS, { a: 1 });
+        await tick(20_000);
+        // Không thử lại như 401 thường.
+        expect(server.writes()).toHaveLength(1);
+        expect(local(WS)).toEqual({ a: 1 });
+        expect(meta().docs['workspace/default']).toMatchObject({ v: 0, dirty: true });
+        await expectSilent();
+        expect(server.docs.size).toBe(0);
+    });
+
+    it.each(['sync', 'get'])(
+        'a pull refused because another user signed in (at %s) changes nothing',
+        async (at) => {
+            server.set('workspace', { a: 1 });
+            server.set('drawings', drawings([line('d1')]), 1, 'FPT');
+            await start();
+            await tick();
+            server.set('workspace', { b: 1 }, 2);
+            const before = new Map(storage.data);
+            server.before = (c) => (c.startsWith(at) ? fail(401, 'ACCOUNT_MISMATCH') : null);
+            await sync.pull();
+            await tick(20_000);
+            expect(storage.data).toEqual(before);
+            await expectSilent();
+        },
+    );
+
+    it('a slow page of the old account neither wipes nor pollutes the new one', async () => {
+        const theirs = switchAccount();
+        signInElsewhere();
+        await start();
+        expect(storage.data).toEqual(theirs);
+        edit(WS, { a: 'old account' });
+        expect(storage.getItem(WS)).toBeNull();
+        expect(meta().docs['workspace/default']).toEqual({ v: 5, refetch: true });
     });
 
     it('page hide sends nothing once the browser belongs to another account', async () => {

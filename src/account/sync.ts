@@ -76,7 +76,10 @@ export type SyncEvent =
     | { type: 'conflict'; keys: string[] }
     | { type: 'tooLarge'; key: string }
     | { type: 'rejected'; key: string; code: string }
+    /** Phiên đã hết; đồng bộ chạy lại khi người dùng đăng nhập lại rồi quay về trang này. */
     | { type: 'signedOut' }
+    /** Người khác đã đăng nhập trên trình duyệt này: trang phải được tải lại. */
+    | { type: 'accountChanged' }
     | { type: 'offline' }
     | { type: 'backupFailed' };
 
@@ -140,6 +143,22 @@ function digest(value: string | null): string {
     for (let i = 0; i < text.length; i += 1)
         hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
     return `${text.length}-${(hash >>> 0).toString(36)}`;
+}
+
+/**
+ * Có hình cùng id mà hai bản khác nhau: bản máy chủ sẽ thay bản trên máy.
+ *
+ * shortcut: không giữ bản gốc của từng hình nên không biết bên nào đã sửa, và hình chỉ sửa ở máy kia
+ * (hay chỉ khác mốc giá) cũng tính; cần dấu riêng từng hình trong `merix.sync` nếu báo thừa gây phiền.
+ */
+function replacesDrawing(serverRaw: string, deviceRaw: string | null): boolean {
+    const byId = (raw: string | null) => {
+        const doc = parseJson(raw);
+        const items = isRecord(doc) && Array.isArray(doc.drawings) ? doc.drawings : [];
+        return new Map(items.filter(isRecord).map((d) => [d.id, digest(JSON.stringify(d))]));
+    };
+    const theirs = byId(serverRaw);
+    return [...byId(deviceRaw)].some(([id, seen]) => theirs.has(id) && theirs.get(id) !== seen);
 }
 
 function refOf(id: string): DocRef | null {
@@ -256,7 +275,12 @@ function keepLocal(storage: Storage, values: Record<string, string>, now: number
 function createEngine(userId: number, deps: SyncDeps) {
     // Tách khỏi `deps`: gọi `setTimeout` như phương thức của một đối tượng khác thì trình duyệt ném.
     const { storage, api, locks, target, setTimer, clearTimer, now } = deps;
+    /** Ngừng hẳn tới khi tải lại trang. */
     let halted = false;
+    /** Phiên đã hết: không gọi mạng cho tới lượt kéo khi trang hiện lại. */
+    let expired = false;
+    /** Máy chủ nói phiên là của tài khoản khác với trang này. */
+    let mismatched = false;
     /** Lượt kéo đầu đã áp xong: từ đây `merix.sync` phải là của người này. */
     let joined = false;
     /** Chủ của `merix.sync` lúc lượt kéo đầu bắt đầu. */
@@ -302,17 +326,25 @@ function createEngine(userId: number, deps: SyncDeps) {
     }
 
     function retryLater(after?: number): void {
-        if (halted) return;
+        if (halted || expired) return;
         const wait = RETRY_MS[Math.min(failures, RETRY_MS.length - 1)]!;
         failures += 1;
         arm(after ? after * 1000 : wait);
         if (failures === 1) emit({ type: 'offline' });
     }
 
-    function signedOut(): void {
+    /** Sau một 401 không cứu được. Dữ liệu và dấu trong kho giữ nguyên. */
+    function refused(r: Failure): void {
         if (halted) return;
-        halt();
-        emit({ type: 'signedOut' });
+        if (r.code === client.ACCOUNT_MISMATCH) {
+            mismatched = true;
+            halt();
+            emit({ type: 'accountChanged' });
+        } else if (!expired) {
+            expired = true;
+            clearTimer(timer);
+            emit({ type: 'signedOut' });
+        }
     }
 
     const isTransient = (r: Failure) => r.status === 0 || r.status === 429 || r.status >= 500;
@@ -320,7 +352,8 @@ function createEngine(userId: number, deps: SyncDeps) {
     /** Gọi API; 401 thì thử lại một lần, trừ khi trình duyệt đã sang tài khoản khác. */
     async function call<T>(send: () => Promise<Result<T>>): Promise<Result<T>> {
         const first = await send();
-        if (first.ok || first.status !== 401 || !ours()) return first;
+        if (first.ok || first.status !== 401 || first.code === client.ACCOUNT_MISMATCH || !ours())
+            return first;
         await sleep(AUTH_RETRY_MS);
         return ours() ? send() : first;
     }
@@ -362,8 +395,10 @@ function createEngine(userId: number, deps: SyncDeps) {
                     // Máy chủ có thể đã đổi thêm từ lúc chụp: kế hoạch phải theo bản vừa tải.
                     for (const d of snap.documents)
                         if (d.kind === kind && d.key === key) d.version = version;
-                } else if (r.status === 401) signedOut();
-                else if (isTransient(r)) {
+                } else if (r.status === 401) {
+                    refused(r);
+                    queue.length = 0;
+                } else if (isTransient(r)) {
                     // Áp phần đã tải được, phần còn lại để lượt sau: gọi tiếp chỉ thêm lỗi.
                     needPull = true;
                     pullAfter = (r as Failure).retryAfter;
@@ -411,10 +446,11 @@ function createEngine(userId: number, deps: SyncDeps) {
         if (!ours()) return (halt(), false);
         if (!r.ok) {
             needPull = true;
-            if (r.status === 401) signedOut();
+            if (r.status === 401) refused(r);
             else retryLater((r as Failure).retryAfter);
             return false;
         }
+        expired = false;
         const snap = r.data;
         const bodies = new Map<string, Body | null>();
         const merges = new Map<string, { local: string | null; value: string | null }>();
@@ -438,6 +474,7 @@ function createEngine(userId: number, deps: SyncDeps) {
             if (missing.length) {
                 await loadBodies(missing, snap, bodies);
                 if (!ours()) return (halt(), false);
+                if (expired) return false;
                 continue;
             }
             let waited = false;
@@ -512,7 +549,8 @@ function createEngine(userId: number, deps: SyncDeps) {
             const last = own(before?.docs, id);
             const overwritten =
                 last?.refetch && last.digest && old !== null && digest(old) !== last.digest;
-            if (!same && !merging && (conflict || overwritten)) conflicts.push(key);
+            const lost = merging ? replacesDrawing(body.raw, old) : conflict || overwritten;
+            if (!same && lost) conflicts.push(key);
             const seen = digest(value);
             meta.docs[id] = { v: body.version, digest: seen };
             if (seen !== digest(body.raw)) meta.docs[id].dirty = true;
@@ -671,7 +709,7 @@ function createEngine(userId: number, deps: SyncDeps) {
             return 'done';
         }
         if (r.status === 409) return 'stale';
-        if (r.status === 401) return (signedOut(), 'stop');
+        if (r.status === 401) return (refused(r), 'stop');
         if (isTransient(r)) return (retryLater((r as Failure).retryAfter), 'stop');
 
         const tooLarge = !job.list && (r.status === 413 || r.code === 'DOCUMENT_TOO_LARGE');
@@ -710,7 +748,7 @@ function createEngine(userId: number, deps: SyncDeps) {
 
     /** Một lượt trong khoá: kéo nếu cần, đẩy, và khi gặp 409 thì kéo rồi đẩy lại đúng một lần. */
     async function round(wantPull: boolean): Promise<void> {
-        if (halted) return;
+        if (halted || (expired && !wantPull)) return;
         if (joined && !ours()) return halt();
         needPull ||= wantPull || !joined || isStuck(mine());
         for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -745,7 +783,7 @@ function createEngine(userId: number, deps: SyncDeps) {
      * tự chặn phiên bản cũ. Đơn vị không vừa và lệnh xoá ở lại `dirty` cho lần mở sau.
      */
     async function sendNow(): Promise<void> {
-        const start = joined && !halted ? mine() : null;
+        const start = joined && !halted && !expired ? mine() : null;
         let budget = KEEPALIVE_MAX_BYTES;
         const jobs: Promise<Outcome>[] = [];
         for (const { id, list } of start ? pending(start) : []) {
@@ -800,7 +838,7 @@ function createEngine(userId: number, deps: SyncDeps) {
             note(storage, meta, key, late, true);
             saveMeta(storage, meta);
             if (pending(meta).length || isStuck(meta)) schedule();
-        } else if (joined) {
+        } else if (joined || mismatched) {
             // Trang cũ vừa ghi dữ liệu của người này lên máy đang thuộc tài khoản khác: bỏ bản đó,
             // lượt kéo sau của tài khoản kia tải lại bản của họ.
             storage.removeItem(key);
@@ -826,7 +864,8 @@ function createEngine(userId: number, deps: SyncDeps) {
 
     function onVisibility(): void {
         if (document.visibilityState === 'hidden') hiddenAt = now();
-        else if (hiddenAt !== null && now() - hiddenAt > PULL_AFTER_HIDDEN_MS) {
+        else if (hiddenAt !== null && (expired || now() - hiddenAt > PULL_AFTER_HIDDEN_MS)) {
+            // Phiên đã hết thì thử ngay: có thể người dùng vừa đăng nhập lại ở tab khác.
             hiddenAt = null;
             void pull();
         }
@@ -856,13 +895,14 @@ function createEngine(userId: number, deps: SyncDeps) {
         status(): SyncStatus {
             const meta = mine();
             const dirty = meta ? dirtyCount(meta) : 0;
-            const state = halted
-                ? 'signedOut'
-                : failures > 0
-                  ? 'offline'
-                  : dirty > 0
-                    ? 'pending'
-                    : 'idle';
+            const state =
+                halted || expired
+                    ? 'signedOut'
+                    : failures > 0
+                      ? 'offline'
+                      : dirty > 0
+                        ? 'pending'
+                        : 'idle';
             return { state, dirty, lastSyncAt: meta?.lastSyncAt ?? null };
         },
         stop(): void {

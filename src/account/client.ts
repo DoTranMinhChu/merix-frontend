@@ -7,6 +7,9 @@ export type Result<T> =
     /** `retryAfter`: giây phải chờ, chỉ có ở 429. */
     | { ok: false; status: number; code: string; retryAfter?: number };
 
+/** 401 vì phiên là của tài khoản khác với trang: thử lại không bao giờ được. */
+export const ACCOUNT_MISMATCH = 'ACCOUNT_MISMATCH';
+
 const NETWORK = { ok: false, status: 0, code: 'NETWORK' } as const;
 
 async function call<T>(
@@ -15,11 +18,18 @@ async function call<T>(
     body?: string,
     keepalive?: boolean,
 ): Promise<Result<T>> {
+    // Cookie là chung của mọi tab, còn trang thuộc về một tài khoản: nói rõ để proxy từ chối khi
+    // người khác đã đăng nhập ở tab khác.
+    const account = document.documentElement.dataset.account;
+    if (!account) return { ok: false, status: 401, code: ACCOUNT_MISMATCH };
     try {
         const res = await fetch(`/api/account/${path}`, {
             method,
-            // Proxy đòi kiểu JSON ở mọi request ghi, kể cả DELETE không có thân.
-            headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' },
+            headers: {
+                'X-Merix-Account': account,
+                // Proxy đòi kiểu JSON ở mọi request ghi, kể cả DELETE không có thân.
+                ...(method !== 'GET' && { 'Content-Type': 'application/json' }),
+            },
             ...(body !== undefined && { body }),
             keepalive,
         });
