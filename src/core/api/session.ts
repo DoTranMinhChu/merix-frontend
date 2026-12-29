@@ -107,6 +107,13 @@ export function readSession(cookies: AstroCookies) {
 }
 
 const KEEP_MS = 30_000;
+/** Cặp token chưa response nào lưu: trình duyệt chỉ có token cũ, nên giữ lâu hơn. */
+const UNSAVED_MS = 10 * 60_000;
+/** Đủ dài hơn một request đang dở (chờ refresh rồi dựng trang). */
+const SIGNED_OUT_MS = 60_000;
+/** Refresh token vừa đăng xuất → lúc quên. */
+const signedOut = new Map<string, number>();
+
 interface Refresh {
     result: Promise<FetchState<TokenPair>>;
     until: number;
@@ -134,26 +141,44 @@ export function refreshOnce(
     const entry: Refresh = { result: call(), until: Infinity };
     refreshes.set(refresh, entry);
     void entry.result.then((res) => {
-        if (res.kind === 'ok') entry.issued = res.data.refreshToken;
+        if (res.kind === 'ok') {
+            entry.issued = res.data.refreshToken;
+            entry.until = now() + UNSAVED_MS;
+        }
         // Lỗi mạng, 429 hay 5xx không được giữ lại: request sau phải thử lại ngay.
         else if (res.status < 400 || res.status >= 500 || res.status === 429) {
             refreshes.delete(refresh);
-            return;
-        }
-        entry.until = now() + KEEP_MS;
+        } else entry.until = now() + KEEP_MS;
     });
     return entry.result;
 }
 
-/** Đăng xuất: bỏ cặp token đang nhớ, kể cả lượt đã sinh ra `refresh`. */
+/** Một response đã lưu cặp mới của `refresh`: từ đây chỉ còn phục vụ request đến muộn. */
+export function markSaved(refresh: string, now: () => number = Date.now): void {
+    const entry = refreshes.get(refresh);
+    if (entry) entry.until = Math.min(entry.until, now() + KEEP_MS);
+}
+
+/** Đăng xuất: bỏ cặp token đang nhớ, kể cả lượt đã sinh ra `refresh`, và ghi lại là đã đăng xuất. */
 export function forgetRefresh(refresh: string): void {
+    const now = Date.now();
+    for (const [token, until] of signedOut) if (until <= now) signedOut.delete(token);
+    signedOut.set(refresh, now + SIGNED_OUT_MS);
     for (const [key, entry] of refreshes)
-        if (key === refresh || entry.issued === refresh) refreshes.delete(key);
+        if (key === refresh || entry.issued === refresh) {
+            signedOut.set(key, now + SIGNED_OUT_MS);
+            refreshes.delete(key);
+        }
+}
+
+export function isSignedOut(refresh: string): boolean {
+    return (signedOut.get(refresh) ?? 0) > Date.now();
 }
 
 /** Chỉ cho test. */
 export function resetRefreshCache(): void {
     refreshes.clear();
+    signedOut.clear();
 }
 
 /**

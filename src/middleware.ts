@@ -21,11 +21,15 @@ import { localePath, resolveLocale } from '@core/i18n';
 import {
     clearSession,
     isSecureRequest,
+    isSignedOut,
     loginUrl,
+    markSaved,
     readSession,
     refreshOnce,
     saveSession,
 } from '@core/api/session';
+import { REFRESH_COOKIE } from '@core/api/account-types';
+import { readTextLimited } from '@core/api/body';
 import { refreshTokens, tokenClaims, type SessionUser } from '@core/api/account';
 import { CSRF_COOKIE, isWellFormedToken, newCsrfToken, requestHasValidCsrf } from '@core/api/csrf';
 
@@ -38,6 +42,12 @@ function isUnder(base: string, pathname: string): boolean {
 const NO_SESSION = new Set(['/api/market', '/healthz']);
 
 const PUBLIC_REFRESH_WAIT_MS = 3000;
+
+/** Trang dưới `/account` mà người chưa đăng nhập cũng dùng. */
+const PUBLIC_ACCOUNT = /^\/account\/(sign-in|sign-up|forgot|verify|reset)\/?$/;
+
+/** Trần thân form dưới `/admin` và `/account`. */
+const MAX_FORM_BYTES = 64 * 1024;
 
 /**
  * Chờ tối đa `ms`, hết hạn thì `null`. Chỉ thôi chờ, không huỷ lời gọi: backend có thể đã xoay
@@ -60,7 +70,8 @@ async function sessionUser(context: APIContext, path: string): Promise<SessionUs
         if (!refresh) return null;
         const pending = refreshOnce(refresh, () => refreshTokens(refresh, context.clientAddress));
         // Trang cần đăng nhập thì chờ hết; trang công khai dựng như chưa đăng nhập.
-        const gated = isUnder('/admin', path) || isUnder('/account', path);
+        const gated =
+            isUnder('/admin', path) || (isUnder('/account', path) && !PUBLIC_ACCOUNT.test(path));
         const res = await (gated ? pending : within(pending, PUBLIC_REFRESH_WAIT_MS));
         if (res === null) return null;
         if (res.kind === 'error') {
@@ -70,6 +81,7 @@ async function sessionUser(context: APIContext, path: string): Promise<SessionUs
         const secure = isSecureRequest(context.request, context.url);
         // Truyền lại profile để `merix_me` sống cùng refresh token.
         saveSession(context.cookies, secure, res.data, profile ?? undefined);
+        markSaved(refresh);
         claims = tokenClaims(res.data.accessToken);
     }
     return claims && { id: claims.id, email: claims.email, roles: claims.roles };
@@ -150,6 +162,20 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
     if (isAdmin || isAccount) {
         const existing = context.cookies.get(CSRF_COOKIE)?.value;
         if (!SAFE_METHODS.has(context.request.method)) {
+            // Chặn ở đây thì cả bước kiểm CSRF lẫn trang không phải đọc một thân quá lớn.
+            // Cookie hỏng thì đằng nào cũng 403, không đọc thân.
+            const tooLarge =
+                isWellFormedToken(existing) &&
+                (await readTextLimited(context.request.clone(), MAX_FORM_BYTES)) === null;
+            if (tooLarge) {
+                return new Response('Request body too large.', {
+                    status: 413,
+                    headers: {
+                        'Content-Type': 'text/plain; charset=utf-8',
+                        'Cache-Control': 'no-store',
+                    },
+                });
+            }
             if (!(await requestHasValidCsrf(context.request, existing))) {
                 return new Response('Request rejected: invalid CSRF token.', {
                     status: 403,
@@ -179,14 +205,27 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 
     context.locals.user = null;
     context.locals.profile = null;
+    // Đăng xuất có thể đến trong lúc request này đang chờ refresh hay đang dựng trang: khi đó xoá
+    // cookie thay vì để cặp vừa lưu làm phiên sống lại. Phiên mới mở trong chính request thì giữ.
+    let dropIfSignedOut = () => {};
     if (!NO_SESSION.has(effectivePath)) {
+        const used = readSession(context.cookies).refresh;
         context.locals.user = await sessionUser(context, effectivePath);
         if (context.locals.user) context.locals.profile = readSession(context.cookies).profile;
+        const saved = context.cookies.get(REFRESH_COOKIE)?.value;
+        dropIfSignedOut = () => {
+            if (used && isSignedOut(used) && context.cookies.get(REFRESH_COOKIE)?.value === saved)
+                clearSession(context.cookies);
+        };
         const redirect = gate(context, effectivePath);
-        if (redirect) return redirect;
+        if (redirect) {
+            dropIfSignedOut();
+            return redirect;
+        }
     }
 
     const res = await (target === null ? next() : next(target + context.url.search));
+    dropIfSignedOut();
 
     // Chi gan cho HTML. Tai nguyen tinh (`/_astro/*.css`, `*.js`) khong can CSP, va gan CSP cho
     // chung lam trinh duyet phai parse mot header dai o moi file.

@@ -3,6 +3,7 @@ import type { AstroCookies } from 'astro';
 import {
     clearSession,
     loginUrl,
+    markSaved,
     refreshOnce,
     resetRefreshCache,
     safeRedirectPath,
@@ -91,10 +92,24 @@ describe('refreshOnce', () => {
         let time = 1000;
         const now = () => time;
         await refreshOnce('rt', call, now);
+        markSaved('rt', now);
         time += 5000;
         expect(await refreshOnce('rt', call, now)).toBe(ok);
         expect(call).toHaveBeenCalledTimes(1);
         time += 26000;
+        await refreshOnce('rt', call, now);
+        expect(call).toHaveBeenCalledTimes(2);
+    });
+
+    it('cặp chưa response nào lưu được giữ 10 phút', async () => {
+        const call = vi.fn(async () => ok);
+        let time = 1000;
+        const now = () => time;
+        await refreshOnce('rt', call, now);
+        time += 9 * 60_000;
+        await refreshOnce('rt', call, now);
+        expect(call).toHaveBeenCalledTimes(1);
+        time += 61_000;
         await refreshOnce('rt', call, now);
         expect(call).toHaveBeenCalledTimes(2);
     });

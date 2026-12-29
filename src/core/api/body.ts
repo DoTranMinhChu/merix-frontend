@@ -14,7 +14,8 @@ export async function readTextLimited(request: Request, maxBytes: number): Promi
         if (done) return text + decoder.decode();
         size += value.byteLength;
         if (size > maxBytes) {
-            await reader.cancel();
+            // Không `await`: với bản `clone()`, promise này chỉ xong khi nhánh kia cũng bị huỷ.
+            void reader.cancel();
             return null;
         }
         text += decoder.decode(value, { stream: true });

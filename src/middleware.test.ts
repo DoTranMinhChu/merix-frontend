@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localeRewriteTarget, onRequest } from './middleware';
 import { CSRF_COOKIE, CSRF_FIELD, csrfMatches, newCsrfToken } from '@core/api/csrf';
-import { resetRefreshCache } from '@core/api/session';
+import { forgetRefresh, resetRefreshCache } from '@core/api/session';
 
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
 
@@ -434,6 +434,108 @@ describe('phiên đăng nhập', () => {
         expect(res.status).toBe(403);
         expect(reached).toBe(false);
     });
+
+    /** `fetch` chỉ trả lời khi gọi hàm trả về. */
+    function holdRefresh() {
+        let release = () => {};
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(
+                () =>
+                    new Promise<Response>((ok) => {
+                        release = () => ok(new Response(JSON.stringify(fresh())));
+                    }),
+            ),
+        );
+        return () => release();
+    }
+
+    it('đăng xuất khi đang chờ refresh thì request đó không lưu lại phiên', async () => {
+        const release = holdRefresh();
+        const c = ctx('/account', { jar: { merix_rt: rt1 } });
+        const pending = run(c);
+        forgetRefresh(rt1);
+        release();
+        await pending;
+        expect(c.cookies.get('merix_at')).toBeUndefined();
+        expect(c.cookies.get('merix_rt')).toBeUndefined();
+    });
+
+    it.each([rt1, rt2])('đăng xuất trong lúc trang đang dựng cũng xoá cookie (%s)', async (out) => {
+        const c = ctx('/', { jar: { merix_rt: rt1 } });
+        await onRequest(c as never, async () => {
+            forgetRefresh(out);
+            return new Response('{}');
+        });
+        expect(c.cookies.get('merix_rt')).toBeUndefined();
+    });
+
+    it('phiên mới mở trong chính request không bị xoá theo phiên cũ', async () => {
+        const c = ctx('/account/sign-in', { jar: { merix_rt: rt1 } });
+        await onRequest(c as never, async () => {
+            forgetRefresh(rt1);
+            c.cookies.set('merix_rt', '3'.repeat(64), {});
+            return new Response('{}');
+        });
+        expect(c.cookies.get('merix_rt')?.value).toBe('3'.repeat(64));
+    });
+
+    it.each([
+        '/account/sign-in',
+        '/en/account/sign-up',
+        '/account/forgot',
+        '/account/verify',
+        '/account/reset/',
+    ])('%s chỉ chờ refresh 3 giây', async (path) => {
+        vi.useFakeTimers();
+        try {
+            holdRefresh();
+            let done = false;
+            void run(ctx(path, { jar: { merix_rt: rt1 } })).then(() => (done = true));
+            await vi.advanceTimersByTimeAsync(3000);
+            expect(done).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('/account/sign-out chờ hết refresh', async () => {
+        vi.useFakeTimers();
+        try {
+            const release = holdRefresh();
+            const token = newCsrfToken();
+            const c = ctx('/account/sign-out', {
+                method: 'POST',
+                body: `${CSRF_FIELD}=${token}`,
+                cookie: token,
+                jar: { merix_rt: rt1 },
+            });
+            const pending = run(c);
+            await vi.advanceTimersByTimeAsync(5000);
+            release();
+            await pending;
+            expect(c.locals.user).not.toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it.each(['/account/sign-in', '/en/admin/sources'])(
+        'form quá 64 KB tới %s bị 413',
+        async (path) => {
+            const token = newCsrfToken();
+            const { res, reached } = await run(
+                ctx(path, {
+                    method: 'POST',
+                    body: `${CSRF_FIELD}=${token}&x=${'a'.repeat(64 * 1024)}`,
+                    cookie: token,
+                    jar: {},
+                }),
+            );
+            expect(res.status).toBe(413);
+            expect(reached).toBe(false);
+        },
+    );
 
     // `no-referrer` sẽ làm trình duyệt gửi `Origin: null` cho chính form của trang.
     it.each(['/account/verify', '/account/reset', '/en/account/reset', '/en/account/verify/'])(
