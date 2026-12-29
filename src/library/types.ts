@@ -4,6 +4,12 @@ import type { SafeOutput } from '../terminal/formula/protocol';
 /** Mức của từng phiên bản: một chỉ báo có thể có cả bản mở lẫn bản ẩn. */
 export type Visibility = 'OPEN' | 'PROTECTED';
 
+/**
+ * Công thức làm được gì: `filter()`, `column()`, `buy()`, `sell()`.
+ * shortcut: `@merix/formula` có cùng kiểu này trên nhánh fe-p6-t2; nhánh đó merge xong thì import.
+ */
+export type Signal = 'FILTER' | 'COLUMN' | 'BUY' | 'SELL';
+
 export interface AuthorRef {
     handle: string;
     displayName: string;
@@ -54,6 +60,7 @@ export interface VersionSummary {
     visibility: Visibility;
     /** Bản ẩn, hoặc bản gọi một bản ẩn (trực tiếp hay qua nhiều lớp). */
     runsOnServer: boolean;
+    signals: Signal[];
 }
 
 export interface VersionDetail extends VersionSummary {
@@ -104,6 +111,7 @@ export interface BundleVersion {
     /** `null` khi `PROTECTED`. */
     source: string | null;
     runsOnServer: boolean;
+    signals: Signal[];
     overlay: boolean;
     inputs: PublicInput[];
     imports: BundleImport[];

@@ -41,8 +41,9 @@ function positionOf(value: unknown): ErrorPosition | null {
 
 /** Trạng thái đường truyền, tách biệt với trạng thái dự báo. */
 export type FetchState<T> =
-    | { kind: 'ok'; data: T }
-    /** `retryAfter`: số giây của header `Retry-After` trên 429. */
+    /** `unreadable`: 2xx khác 204 mà thân không phải JSON; `data` khi đó là `null`. */
+    | { kind: 'ok'; data: T; unreadable?: true }
+    /** `retryAfter`: số giây của header `Retry-After` trên 429 và 503. */
     | {
           kind: 'error';
           status: number;
@@ -104,7 +105,8 @@ export async function request<T>(
             ({ code?: string; message?: string } & Record<string, unknown>) | null;
 
         if (!res.ok) {
-            const retryAfter = res.status === 429 ? Number(res.headers.get('Retry-After')) : 0;
+            const waits = res.status === 429 || res.status === 503;
+            const retryAfter = waits ? Number(res.headers.get('Retry-After')) : 0;
             const position = positionOf(parsed?.position);
             return {
                 ...(retryAfter > 0 && { retryAfter }),
@@ -118,7 +120,8 @@ export async function request<T>(
             };
         }
         // 204 không có body: `parsed` là `null`.
-        return { kind: 'ok', data: parsed as T };
+        const unreadable = parsed === null && res.status !== 204;
+        return { kind: 'ok', data: parsed as T, ...(unreadable && { unreadable }) };
     } catch (e) {
         // Backend không với tới được, hoặc quá hạn. KHÔNG được im lặng trả dữ liệu rỗng — trang
         // phải nói rõ. Phân biệt hai nhánh vì người dùng xử lý khác nhau: hết hạn thì thử lại

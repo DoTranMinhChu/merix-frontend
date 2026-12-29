@@ -6,7 +6,10 @@ import type { AlertInput, ScanRequest, TestRequest } from './types';
 const page = (account?: string) =>
     vi.stubGlobal('document', { documentElement: { dataset: { account } } });
 beforeEach(() => page('7'));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+});
 
 function setup(reply: () => Response | Promise<Response> = () => Response.json({})) {
     const fetch = vi.fn(async (_url: string, _init: RequestInit) => reply());
@@ -93,6 +96,62 @@ describe('tools client', () => {
         const { fetch, tools } = setup(() => new Response(null, { status: 204 }));
         expect(await tools.deleteAlert('5')).toEqual({ ok: true, data: null });
         expect(fetch.mock.calls[0]).toMatchObject(['/api/tools/alerts/5', { method: 'DELETE' }]);
+        // Chỉ 204 mới là đã xoá.
+        for (const wrong of ['<html>', '{}']) {
+            const { tools: other } = setup(() => new Response(wrong));
+            expect(await other.deleteAlert('5')).toEqual({ ok: false, status: 0, code: 'NETWORK' });
+        }
+    });
+
+    describe('when the session has ended', () => {
+        const refuse = (code: string) => Response.json({ code }, { status: 401 });
+
+        it('tries once more, because the next request may have refreshed the session', async () => {
+            vi.useFakeTimers();
+            const { fetch, tools } = setup();
+            fetch.mockImplementationOnce(async () => refuse('UNAUTHORIZED'));
+            const scan = tools.startScan(SCAN);
+            await vi.advanceTimersByTimeAsync(400);
+            expect(fetch).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(200);
+            expect(await scan).toEqual({ ok: true, data: {} });
+            expect(fetch.mock.calls[1]![1].body).toBe(JSON.stringify(SCAN));
+        });
+
+        it('then asks to sign in', async () => {
+            vi.useFakeTimers();
+            const { fetch, tools } = setup(() => refuse('UNAUTHORIZED'));
+            for (const send of [() => tools.startScan(SCAN), () => tools.alerts()]) {
+                fetch.mockClear();
+                const result = send();
+                await vi.advanceTimersByTimeAsync(5_000);
+                expect(await result).toStrictEqual({ ok: false, status: 401, code: 'signIn' });
+                expect(fetch).toHaveBeenCalledTimes(2);
+            }
+        });
+
+        it('a guest page is asked at once, and another account is never retried', async () => {
+            const mismatch = setup(() => refuse('ACCOUNT_MISMATCH'));
+            expect(await mismatch.tools.alerts()).toMatchObject({ code: 'ACCOUNT_MISMATCH' });
+            expect(mismatch.fetch).toHaveBeenCalledTimes(1);
+            page(undefined);
+            const guest = setup(() => refuse('UNAUTHORIZED'));
+            expect(await guest.tools.alerts()).toMatchObject({ code: 'signIn' });
+            expect(guest.fetch).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    it('a refused draft keeps the position of its error', async () => {
+        const position = { line: 3, column: 14 };
+        const { tools } = setup(() =>
+            Response.json({ code: 'PROTECTED_CALLS', position }, { status: 400 }),
+        );
+        expect(await tools.runTest({ source: 'x' }, TEST)).toStrictEqual({
+            ok: false,
+            status: 400,
+            code: 'PROTECTED_CALLS',
+            position,
+        });
     });
 
     it.each([

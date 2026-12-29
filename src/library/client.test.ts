@@ -93,6 +93,16 @@ describe('library client', () => {
         ]);
     });
 
+    it('a version without signals reads as having none', async () => {
+        const versions = [{ versionId: 1, signals: ['BUY'] }, { versionId: 2 }];
+        stub(() => Response.json({ roots: [], versions, problems: [] }));
+        for (const res of [await bundleById(1), await bundleByRefs(['a'])])
+            expect(res).toMatchObject({
+                ok: true,
+                data: { versions: [{ signals: ['BUY'] }, { signals: [] }] },
+            });
+    });
+
     it('sends writes as JSON', async () => {
         const fetch = stub(() => Response.json({}));
         await publishVersion(3, {

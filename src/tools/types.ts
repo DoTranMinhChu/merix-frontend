@@ -1,10 +1,9 @@
 /** Kiểu của "Hợp đồng API" lọc mã, kiểm thử và cảnh báo (kế hoạch 6a). JSON camelCase. */
 import type { Axis, Cell, Report, Trade } from '@merix/analysis';
+import type { BarWindow } from '../library/types';
 import type { Params } from '../terminal/formula/protocol';
 
 export type FormulaTarget = { versionId: number } | { source: string };
-/** Công thức làm được gì: `filter()`, `column()`, `buy()`, `sell()`. */
-export type Signal = 'FILTER' | 'COLUMN' | 'BUY' | 'SELL';
 
 export interface ScanRequest {
     target: FormulaTarget;
@@ -28,7 +27,7 @@ export interface ScanStatus {
     /** Số mã đã có phiên đó. */
     current: number;
     columns: { name: string; format: string; decimals: number | null; align: 'left' | 'right' }[];
-    /** Chỉ có khi `DONE`. `date`: nến thoả. */
+    /** Rỗng khi chưa `DONE`. `date`: nến thoả. */
     rows: {
         symbol: string;
         date: string;
@@ -50,15 +49,6 @@ export interface TestRules {
     slippage: number;
 }
 
-/** Khoảng nến biểu đồ đang có. Máy chủ tự đọc nến; không bao giờ gửi nến lên. */
-export interface BarWindow {
-    symbol: string;
-    timeframe: string;
-    from: string;
-    to: string;
-    priceBasis: string | null;
-}
-
 export interface TestRequest {
     window: BarWindow;
     params: Params;
@@ -74,6 +64,8 @@ export type TestReply =
     | { kind: 'sweep'; split: string; cells: Cell[] };
 
 export type AlertKind = 'PRICE' | 'DRAWING' | 'INDICATOR' | 'FORMULA';
+// shortcut: `AlertCondition` và kiểu của `geometry` (`LineGeometry`) có sẵn trong `@merix/analysis` trên
+// nhánh fe-p6-t2; nhánh đó merge xong thì import.
 export type AlertCondition = 'CROSS' | 'CROSS_UP' | 'CROSS_DOWN' | 'ABOVE' | 'BELOW';
 export type StopReason = 'REMOVED' | 'FAILED' | 'DELISTED' | 'EXPIRED';
 

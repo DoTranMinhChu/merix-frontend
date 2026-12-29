@@ -4,7 +4,7 @@ import type { DocRef } from './units';
 
 export type Result<T> =
     | { ok: true; data: T }
-    /** `retryAfter`: giây phải chờ, chỉ có ở 429. */
+    /** `retryAfter`: giây phải chờ; client này chỉ đọc nó ở 429. */
     | { ok: false; status: number; code: string; retryAfter?: number };
 
 /** 401 vì phiên là của tài khoản khác với trang: thử lại không bao giờ được. */

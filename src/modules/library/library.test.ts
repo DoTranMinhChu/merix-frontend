@@ -48,6 +48,7 @@ const detail = (over: Partial<IndicatorDetail> = {}): IndicatorDetail => ({
         publishedAt: '2026-12-20T00:00:00Z',
         visibility: 'OPEN',
         runsOnServer: false,
+        signals: [],
         source: 'indicator("x")\nplot(close)',
         inputs: [{ name: 'len', type: { kind: 'int' }, defaultValue: 14, title: 'Length', min: 1 }],
         imports: [],
@@ -60,6 +61,7 @@ const detail = (over: Partial<IndicatorDetail> = {}): IndicatorDetail => ({
             publishedAt: '2026-12-20T00:00:00Z',
             visibility: 'OPEN',
             runsOnServer: false,
+            signals: [],
         },
         {
             versionId: 10,
@@ -68,6 +70,7 @@ const detail = (over: Partial<IndicatorDetail> = {}): IndicatorDetail => ({
             publishedAt: '2026-12-10T00:00:00Z',
             visibility: 'OPEN',
             runsOnServer: false,
+            signals: [],
         },
     ],
     lineage: [],

@@ -173,14 +173,15 @@ describe('/api/library', () => {
         const SECRET = 'bimat_4821 = 0.7391';
 
         it('bundles keep the source of open versions only', async () => {
-            const open = { versionId: 1, visibility: 'OPEN', source: 'plot(close)' };
+            const signals = ['FILTER', 'BUY'];
+            const open = { versionId: 1, visibility: 'OPEN', source: 'plot(close)', signals };
             const linked = { versionId: 9, slug: 'goc', source: SECRET };
             reply = () =>
                 Response.json({
                     roots: [{ ref: '1', versionId: 1, source: SECRET }],
                     versions: [
                         { ...open, derivedFrom: linked, latest: { version: '1.0.0' } },
-                        { versionId: 2, visibility: 'PROTECTED', source: SECRET, imports: [] },
+                        { versionId: 2, visibility: 'PROTECTED', source: SECRET, signals },
                         { versionId: 3, source: SECRET, imports: [linked] },
                     ],
                     problems: [],
@@ -192,7 +193,7 @@ describe('/api/library', () => {
                 roots: [{ ref: '1', versionId: 1, source: null }],
                 versions: [
                     { ...open, derivedFrom: hidden, latest: { version: '1.0.0' } },
-                    { versionId: 2, visibility: 'PROTECTED', source: null, imports: [] },
+                    { versionId: 2, visibility: 'PROTECTED', source: null, signals },
                     { versionId: 3, source: null, imports: [hidden] },
                 ],
                 problems: [],

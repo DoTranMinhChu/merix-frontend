@@ -12,6 +12,7 @@ import type {
     ShapePoint,
 } from '@merix/formula';
 import type { IndicatorDetail, IndicatorPage, RunResult } from '../../library/types';
+import { pick, type ShapeOf } from './pick';
 
 const get = <T>(path: string, clientIp: string) =>
     apiGet<T>(`/api/v1/${path}`, SSR_BUDGET_MS.core, clientIp);
@@ -21,9 +22,13 @@ export function listIndicators(params: URLSearchParams, clientIp: string) {
 }
 
 /** `slug` và `version` đã được trang kiểm mẫu. */
-export function getIndicator(slug: string, version: string | null, clientIp: string) {
+export async function getIndicator(slug: string, version: string | null, clientIp: string) {
     const query = version ? `?version=${version}` : '';
-    return get<IndicatorDetail>(`indicators/${slug}${query}`, clientIp);
+    const res = await get<IndicatorDetail>(`indicators/${slug}${query}`, clientIp);
+    // Backend chưa gửi `signals` thì coi như không có.
+    if (res.kind === 'ok')
+        for (const v of [res.data.selected, ...res.data.versions]) v.signals ??= [];
+    return res;
 }
 
 /** Xoá mã nguồn ở mọi tầng, trừ của đối tượng tự ghi là `OPEN`: thiếu mức cũng là ẩn. */
@@ -38,11 +43,6 @@ export function hideSources(value: unknown): unknown {
         ]),
     );
 }
-
-/** Các trường được giữ lại; `null` là một giá trị đơn, hay một dãy giá trị đơn. */
-type Shape = { readonly [key: string]: Shape } | null;
-/** Bắt buộc nêu đủ trường của `T`, nên hợp đồng thêm trường thì đây là lỗi biên dịch. */
-type ShapeOf<T> = Record<keyof T, Shape>;
 
 const STYLE = {
     color: null,
@@ -106,19 +106,6 @@ const RUN = {
         truncated: null,
     } satisfies ShapeOf<RunResult['output']>,
 } satisfies ShapeOf<RunResult>;
-
-function pick(value: unknown, shape: Shape): unknown {
-    if (Array.isArray(value)) return value.map((item) => pick(item, shape));
-    const isObject = typeof value === 'object' && value !== null;
-    // Không đúng loại thì bỏ: chữ ở chỗ của đối tượng, hay đối tượng ở chỗ của giá trị đơn.
-    if (!shape) return isObject ? null : value;
-    if (!isObject) return null;
-    return Object.fromEntries(
-        Object.entries(shape)
-            .filter(([key]) => Object.hasOwn(value, key))
-            .map(([key, inner]) => [key, pick((value as Record<string, unknown>)[key], inner)]),
-    );
-}
 
 /** Chỉ giữ các trường của `RunResult`, ở mọi tầng. */
 export const pickRun = (data: unknown): unknown => pick(data, RUN);

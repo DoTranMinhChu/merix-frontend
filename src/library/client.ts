@@ -80,12 +80,19 @@ async function call<T>(
     }
 }
 
+async function bundle(query: string) {
+    const res = await call<IndicatorBundle>(`bundle?${query}`);
+    // Backend chưa gửi `signals` thì coi như không có.
+    if (res.ok) for (const v of res.data.versions ?? []) v.signals ??= [];
+    return res;
+}
+
 export function bundleById(versionId: number) {
-    return call<IndicatorBundle>(`bundle?id=${versionId}`);
+    return bundle(`id=${versionId}`);
 }
 
 export function bundleByRefs(refs: readonly string[]) {
-    return call<IndicatorBundle>(`bundle?refs=${encodeURIComponent(refs.join(','))}`);
+    return bundle(`refs=${encodeURIComponent(refs.join(','))}`);
 }
 
 export function searchLibrary(q: {
