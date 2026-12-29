@@ -63,6 +63,7 @@ beforeEach(() => {
     root.lang = 'vi';
     document.body.innerHTML = '';
     document.body.removeAttribute('style');
+    history.replaceState(null, '', '/');
     hidden = false;
     vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
     const data = new Map<string, string>();
@@ -315,7 +316,42 @@ describe('a tab left behind by another tab', () => {
         ['signed out there', '7', mark(7), null],
     ];
 
+    it.each(['/', '/asset/FPT', '/en'])('%s reloads by itself, but only unseen', async (path) => {
+        history.replaceState(null, '', path);
+        await load();
+        elsewhere(null, mark(7));
+        await vi.waitFor(() => expect(alert()).not.toBeNull());
+        expect(replace).not.toHaveBeenCalled();
+        setHidden(true);
+        expect(replace).toHaveBeenCalledOnce();
+
+        // Đang ẩn sẵn thì tải lại ngay, khỏi mời.
+        vi.resetModules();
+        document.body.innerHTML = '';
+        replace.mockClear();
+        for (const [target, name, fn] of listeners.splice(0)) target.removeEventListener(name, fn);
+        await load();
+        elsewhere(null, mark(7));
+        expect(replace).toHaveBeenCalledOnce();
+        await settle();
+        expect(alert()).toBeNull();
+    });
+
+    it.each(['/account', '/admin/users', '/en/account/sign-in'])(
+        '%s may hold a half-filled form: hidden or not, it only offers',
+        async (path) => {
+            history.replaceState(null, '', path);
+            await load();
+            hidden = true;
+            elsewhere(null, mark(7));
+            await vi.waitFor(() => expect(alert()).not.toBeNull());
+            setHidden(true);
+            expect(replace).not.toHaveBeenCalled();
+        },
+    );
+
     it.each(LEFT)('%s: offers a reload', async (_name, account, before, after) => {
+        history.replaceState(null, '', '/account');
         const boot = await load(account);
         expect(boot.leftBehind()).toBe(false);
         elsewhere(before, after);
@@ -389,11 +425,11 @@ describe('a tab left behind by another tab', () => {
         expect(write).toThrow(DOMException);
     });
 
-    it('but it can after a sign-out elsewhere: the engine keeps that work under its owner', async () => {
+    it('nor after a sign-out elsewhere: the layout would be back for the next visitor', async () => {
         terminal();
         await load('7');
         elsewhere(mark(7), null);
-        expect(write).not.toThrow();
+        expect(write).toThrow(DOMException);
     });
 
     it('and a page without a chart can: it writes what it has just read', async () => {

@@ -144,6 +144,12 @@
     }
 }
 
+/* Một thông báo mỗi lúc, mới nhất trước; đóng nó thì hiện cái kế. Xếp chồng thì che nửa biểu đồ. Cái
+   đang giữ focus thì ở lại, kẻo focus rơi xuống `<body>`. */
+.terminal[data-layout='phone'] .terminal-notices p:not(:last-child, :focus-within) {
+    display: none;
+}
+
 /* --------------------------------------------------------- the pages
    "Theo dõi" (thanh bên ở dạng ngăn kéo) và "Thêm": cả vùng terminal phía trên thanh thẻ, che
    luôn thanh trên. */

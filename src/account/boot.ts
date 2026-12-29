@@ -112,7 +112,9 @@ function readNews(): SyncEvent[] {
     }
 }
 
-function keepNews(event: SyncEvent): void {
+/** Biểu đồ cũng gọi, khi không tải được phần hiện câu báo. */
+export function keepNews(event: SyncEvent): void {
+    if (!NEWS_TYPES.includes(event.type)) return;
     const news = readNews();
     if (news.some((e) => JSON.stringify(e) === JSON.stringify(event))) return;
     const events = [...news, event].slice(-NEWS_MAX);
@@ -145,8 +147,8 @@ function checkOwner(oldMark: string | null, newMark: string | null): void {
     const [last, next] = [markOf(oldMark), markOf(newMark)];
     if (next.owner === signedInUserId() || (next.owner === last.owner && next.at === last.at))
         return;
-    // Đã đăng xuất thì không có tài khoản nào để ghi nhầm, và đồng bộ còn cất việc của chủ trang.
-    if (next.owner !== null && hasTerminal()) blockWrites();
+    // Kể cả khi thẻ kia chỉ đăng xuất: ghi tiếp thì bố cục của người đó trở lại máy cho khách sau thấy.
+    if (hasTerminal()) blockWrites();
     const detail: SyncEvent = { type: 'accountChanged' };
     window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail }));
 }
@@ -167,18 +169,20 @@ window.addEventListener('pageshow', ({ persisted }) => {
 window.addEventListener(SYNC_EVENT, (event) => {
     const { detail } = event as CustomEvent<SyncEvent>;
     if (detail.type !== 'accountChanged') {
-        if (!hasTerminal() && NEWS_TYPES.includes(detail.type)) keepNews(detail);
+        if (!hasTerminal()) keepNews(detail);
         return;
     }
     const first = !behind;
     behind = true;
-    if (!hasTerminal()) {
-        // Chỉ mời: tự tải lại thì mất form đang gõ.
+    // Tự tải lại khi không ai nhìn, trừ trang có thể đang giữ một form gõ dở.
+    if (!/^(\/en)?\/(account|admin)(\/|$)/.test(location.pathname)) {
+        if (document.hidden) return reloadPage();
+        if (first)
+            document.addEventListener('visibilitychange', () => document.hidden && reloadPage());
+    }
+    if (!hasTerminal())
         import('./prompts').then(
             (m) => m.offerReload(),
             (error: unknown) => console.warn('account notice not loaded', error),
         );
-    } else if (document.hidden) reloadPage();
-    else if (first)
-        document.addEventListener('visibilitychange', () => document.hidden && reloadPage());
 });

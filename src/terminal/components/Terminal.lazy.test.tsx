@@ -10,6 +10,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import type { ContextMenuEvent, Drawing } from '@merix/chart';
+import { SYNC_EVENT } from '../../account/announce';
+import { takeEarlyEvents } from '../../account/boot';
+import type { SyncEvent } from '../../account/sync';
 import type { CellStatus } from '../chartCell';
 import type { FakeDrawings } from '../drawings/fakeDrawings';
 import { WORKSPACE_KEY } from '../workspace/storage';
@@ -83,6 +86,11 @@ vi.mock('./drawing/DrawingProperties', async (importOriginal) => {
     panelLoads.count++;
     if (panelLoads.fail) throw new Error('chunk failed');
     return importOriginal();
+});
+
+// Câu báo của đồng bộ tài khoản: hỏng ở mọi ca.
+vi.mock('../state/accountSync', () => {
+    throw new Error('chunk failed');
 });
 
 // Trình duyệt chỉ báo cũng phải nằm ngoài lần tải đầu.
@@ -614,5 +622,38 @@ describe('Terminal lazy panels', () => {
         fireEvent.keyDown(box, { key: 'Escape' });
         expect(screen.queryByRole('textbox')).toBeNull();
         noteLoads.wait = null;
+    });
+
+    it('sync messages that cannot load still say so, once, and come back after the reload', async () => {
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const replace = vi.spyOn(location, 'replace').mockImplementation(() => {});
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        const notices = document.querySelector<HTMLElement>('.terminal-notices')!;
+        const labels = () =>
+            within(notices)
+                .queryAllByRole('button')
+                .map((b) => b.textContent);
+        const say = async (detail: SyncEvent) => {
+            const before = logged.mock.calls.length;
+            window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail }));
+            await vi.waitFor(() => expect(logged.mock.calls.length).toBe(before + 1));
+        };
+        await say({ type: 'synced' });
+        await say({ type: 'offline' });
+        expect(notices.textContent).toBe('');
+
+        const conflict: SyncEvent = { type: 'conflict', keys: [WORKSPACE_KEY] };
+        await say(conflict);
+        expect(notices.querySelector('p span')!.textContent).toBe(
+            'Không tải được thông báo về tài khoản. Thay đổi ở trang này có thể không được lưu. Hãy tải lại trang.',
+        );
+        expect(labels()).toEqual(['Tải lại', 'Đóng']);
+        // Đổi tài khoản thì trang này không ghi được nữa: chỉ còn tải lại.
+        await say({ type: 'accountChanged' });
+        await say({ type: 'late', keys: [WORKSPACE_KEY] });
+        expect(labels()).toEqual(['Tải lại']);
+        fireEvent.click(within(notices).getByRole('button'));
+        expect(replace).toHaveBeenCalledOnce();
+        expect(takeEarlyEvents()).toEqual([conflict]);
     });
 });

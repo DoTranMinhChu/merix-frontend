@@ -22,7 +22,7 @@ import { createEffect, createSignal, lazy, on, onCleanup, Show, type JSX } from 
 import { unwrap } from 'solid-js/store';
 import { localePath, type Locale } from '@core/i18n';
 import { SYNC_EVENT } from '../../account/announce';
-import { takeEarlyEvents } from '../../account/boot';
+import { keepNews, leftBehind, reloadPage, takeEarlyEvents } from '../../account/boot';
 import type { SyncEvent } from '../../account/sync';
 import { createFreshnessWatch } from '../data/freshness';
 import { clearDailyHistory, fetchAdjustments, getMarket } from '../data/merixBars';
@@ -135,11 +135,26 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     const link = new ChartLink();
     const notices = createNotices();
     // Đồng bộ tài khoản: phần chọn câu báo ở chunk riêng, chỉ tải khi có sự kiện (đã đăng nhập).
-    const onSync = (detail: SyncEvent) =>
-        void import('../state/accountSync').then(
-            (m) => m.showSyncEvent(detail, notices, props.locale),
-            (error: unknown) => console.error(error),
-        );
+    // Xếp hàng: trong lúc chunk đang tải, Vite trả các `import()` sau trước lần đầu, mà `synced` phải tới
+    // sau câu báo nó đóng.
+    let notLoaded = 0;
+    let shown = Promise.resolve();
+    const onSync = (detail: SyncEvent) => {
+        shown = shown
+            .then(() => import('../state/accountSync'))
+            .then(
+                (m) => m.showSyncEvent(detail, notices, props.locale),
+                (error: unknown) => {
+                    console.error(error);
+                    if (detail.type === 'synced' || detail.type === 'offline') return;
+                    // Tải lại xong thì câu báo thật hiện lại.
+                    keepNews(detail);
+                    notices.dismiss(notLoaded);
+                    const reload = { labelKey: 'notice.reload', run: reloadPage } as const;
+                    notLoaded = notices.show(tt('notice.syncNotLoaded'), reload, !leftBehind());
+                },
+            );
+    };
     const listenSync = (e: Event) => onSync((e as CustomEvent<SyncEvent>).detail);
     // Cũng là mốc "trang đã đọc kho": cùng một lượt chạy với lần đọc bố cục ở đầu hàm.
     takeEarlyEvents().forEach(onSync);

@@ -79,27 +79,6 @@ export const en: Catalog = {
         'This is the last active administrator, so it cannot be locked or demoted.',
     'error.CANNOT_CHANGE_SELF': 'You cannot change your own role or lock yourself.',
 
-    'account.signOutKept':
-        'Some changes are not saved to your account yet. If you sign out, they stay on this device and are sent when you sign in here again.',
-    'account.signOutAnyway': 'Sign out anyway',
-    'account.signOutStay': 'Stay signed in',
-    'account.changed':
-        'You signed in, signed out or switched accounts in another tab. Reload the page before you continue.',
-    'account.reload': 'Reload',
-    'account.data.watchlists': 'Watchlists',
-    'account.data.workspace': 'Chart layout',
-    'account.data.chartTemplates': 'Chart templates',
-    'account.data.drawingTemplates': 'Drawing templates',
-    'account.data.drawingFavourites': 'Favourite drawing tools',
-    'account.data.indicatorFavourites': 'Favourite indicators',
-    'account.data.indicatorSets': 'Indicator sets',
-    'account.data.shortcuts': 'Keyboard shortcuts',
-    'account.data.assetChart': 'Chart settings on symbol pages',
-    'account.data.drawings': (symbol: string) => `Drawings on ${symbol}`,
-    'account.data.kept': 'Unsent changes from last time',
-    'account.data.other': 'Other data',
-    'account.data.more': (names: string, n: number) => `${names} and ${n} more`,
-
     'horizon.1': 'Next session',
     'horizon.5': '1 week',
     'horizon.21': '1 month',

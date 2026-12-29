@@ -108,6 +108,9 @@ export const vi = {
 
     // Nút của thông báo đồng bộ tài khoản; câu báo ở catalog nạp chậm `accountSync.ts`.
     'notice.reload': 'Tải lại',
+    // Thay cho câu báo đó khi chunk của nó không tải được.
+    'notice.syncNotLoaded':
+        'Không tải được thông báo về tài khoản. Thay đổi ở trang này có thể không được lưu. Hãy tải lại trang.',
 
     'chart.open': 'M',
     'chart.high': 'C',

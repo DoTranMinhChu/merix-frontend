@@ -7,6 +7,7 @@ import { browserStorage } from '../terminal/workspace/watchlists';
 import { LOCAL_BACKUP_KEY, SYNC_EVENT, SYNC_META_KEY } from './announce';
 import { backupEntries, type BackupEntry } from './backup';
 import { accountReady, signedInUserId } from './boot';
+import { accountTranslations } from './i18n';
 import { isRecord, parseJson, readMeta } from './meta';
 import { dataName } from './names';
 import type { SyncStatus } from './sync';
@@ -111,7 +112,7 @@ function mountBackup(block: HTMLElement): void {
         const when = Number.isNaN(at.getTime())
             ? ''
             : `: ${at.toLocaleString(intlTag(t.locale), { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' })}`;
-        return row(dataName(t, key) + when);
+        return row(dataName(accountTranslations(t.locale), key) + when);
     };
     const show = () => {
         const now = read(LOCAL_BACKUP_KEY);

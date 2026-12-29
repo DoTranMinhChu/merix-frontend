@@ -354,7 +354,7 @@ export const pageVi = {
     'account.signOut': 'Đăng xuất',
     'account.signOutNote': 'Đăng xuất sẽ xoá dữ liệu tài khoản khỏi trình duyệt này.',
     'account.signingOut': 'Đang đăng xuất…',
-    // Chỉ `/account`; chữ của đồng bộ mà biểu đồ cũng nạp thì ở `vi.ts`.
+    // Chỉ `/account`; chữ của đồng bộ mà biểu đồ cũng nạp thì ở `src/account/i18n.ts`.
     'account.sync': 'Đồng bộ',
     'account.syncIntro':
         'Danh mục theo dõi, bố cục biểu đồ, hình vẽ, mẫu, bộ chỉ báo, phím tắt và cài đặt được lưu vào tài khoản. Mã và lệnh dùng gần đây chỉ ở máy này.',

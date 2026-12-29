@@ -103,6 +103,8 @@ export const en: Record<TerminalKey, string> = {
     'sync.timeRange': 'Time range',
 
     'notice.reload': 'Reload',
+    'notice.syncNotLoaded':
+        'A message about your account could not be loaded. Changes on this page may not be saved. Reload the page.',
 
     'chart.open': 'O',
     'chart.high': 'H',

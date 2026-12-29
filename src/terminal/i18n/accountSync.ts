@@ -1,6 +1,6 @@
 /**
  * Câu báo của đồng bộ tài khoản (`state/accountSync.ts`). Cả hai thứ tiếng ở chunk nạp chậm của file
- * đó, nên không tính vào ngân sách của `/chart`. `{what}` là tên dữ liệu (`account.data.*`).
+ * đó, nên không tính vào ngân sách của `/chart`. `{what}` là tên dữ liệu (`data.*` của `src/account/i18n.ts`).
  */
 import type { Locale } from '../../core/i18n';
 
@@ -9,7 +9,7 @@ export const accountSyncVi = {
     lateEdit:
         'Thay đổi vừa làm chưa vào tài khoản: {what}. Tài khoản đã có bản mới hơn. Khi tải lại trang, bản đó sẽ thay cho thay đổi này. Hãy tải lại rồi sửa lại nếu cần.',
     dropped:
-        'Thay đổi này không còn ở đây: {what}. Nó nằm trong dữ liệu của tài khoản đăng nhập trước trên máy này. Hãy tải lại trang rồi sửa lại nếu cần.',
+        'Một số thay đổi không còn ở đây: {what}. Chúng thuộc về tài khoản đăng nhập trước trên máy này. Nếu bạn vừa sửa các phần đó, hãy tải lại trang rồi sửa lại.',
     accountChanged:
         'Bạn đã đăng nhập, đăng xuất hoặc đổi tài khoản ở một thẻ khác. Thay đổi ở trang này có thể không được lưu. Hãy tải lại trang.',
     newerVersion:
@@ -41,7 +41,7 @@ export const accountSyncEn: Record<AccountSyncKey, string> = {
     lateEdit:
         'Your last change is not in your account: {what}. The account has a newer copy. When you reload, that copy replaces your change. Reload, then make the change again if you still need it.',
     dropped:
-        'This change is no longer here: {what}. It was in the data of the account that was signed in on this device before. Reload the page, then make the change again if you still need it.',
+        'Some changes are no longer here: {what}. They belong to the account that was signed in on this device before. If you just made them, reload the page and make them again.',
     accountChanged:
         'You signed in, signed out or switched accounts in another tab. Changes on this page may not be saved. Reload the page.',
     newerVersion:

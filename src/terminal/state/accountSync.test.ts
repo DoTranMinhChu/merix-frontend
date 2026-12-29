@@ -93,8 +93,8 @@ describe('showSyncEvent', () => {
 
     it('dropped: true both for an edit just refused and for work found at sign-in', () => {
         expect(texts({ type: 'dropped', keys: [WS, LISTS] })).toEqual([
-            'Thay đổi này không còn ở đây: Bố cục biểu đồ, Danh mục theo dõi. Nó nằm trong dữ liệu của tài khoản đăng nhập trước trên máy này. Hãy tải lại trang rồi sửa lại nếu cần.',
-            'This change is no longer here: Chart layout, Watchlists. It was in the data of the account that was signed in on this device before. Reload the page, then make the change again if you still need it.',
+            'Một số thay đổi không còn ở đây: Bố cục biểu đồ, Danh mục theo dõi. Chúng thuộc về tài khoản đăng nhập trước trên máy này. Nếu bạn vừa sửa các phần đó, hãy tải lại trang rồi sửa lại.',
+            'Some changes are no longer here: Chart layout, Watchlists. They belong to the account that was signed in on this device before. If you just made them, reload the page and make them again.',
         ]);
     });
 
@@ -148,18 +148,51 @@ describe('showSyncEvent', () => {
         expect(reload).not.toHaveBeenCalled();
     });
 
-    it('stays until it is closed; only the one about another account cannot be closed', () => {
+    it('stays until it is closed, except the one that loses nothing', () => {
         vi.useFakeTimers();
         for (const event of ALL)
             withNotices((notices) => {
                 showSyncEvent(event, notices, 'vi');
                 notices.hold(true);
                 notices.hold(false);
-                vi.advanceTimersByTime(3_600_000);
-                expect(notices.list()[0]?.closable, event.type).toBe(
+                expect(notices.list()[0]!.closable, event.type).toBe(
                     event.type !== 'accountChanged',
                 );
+                vi.advanceTimersByTime(NOTICE_ACTION_MS - 1);
+                expect(notices.list(), event.type).toHaveLength(1);
+                vi.advanceTimersByTime(3_600_000);
+                expect(notices.list(), event.type).toHaveLength(event.type === 'late' ? 0 : 1);
             });
+    });
+
+    it('everything saved: closes what is no longer true, keeps what was lost', () => {
+        const types = (events: SyncEvent[]) => {
+            const before = shown(events).map((n) => n.text);
+            const after = shown([...events, { type: 'synced' }]).map((n) => n.text);
+            return events.filter((_, i) => after.includes(before[i])).map((e) => e.type);
+        };
+        expect(types(ALL.filter((e) => e.type !== 'accountChanged'))).toEqual([
+            'late',
+            'lateEdit',
+            'dropped',
+            'newerVersion',
+            'conflict',
+        ]);
+        expect(types([{ type: 'conflict', keys: [keptKeyOf(7)] }])).toEqual(['conflict']);
+        // Lỗi quay lại sau đó thì báo lại.
+        const again: SyncEvent[] = [{ type: 'signedOut' }, { type: 'synced' }];
+        expect(shown([...again, { type: 'signedOut' }])).toHaveLength(1);
+    });
+
+    it('another account replaces every other notice, and nothing new joins it', () => {
+        withNotices((notices) => {
+            notices.push('drawing.cleared', { count: 2 }, { labelKey: 'toast.undo', run() {} });
+            for (const event of ALL) showSyncEvent(event, notices, 'vi');
+            showSyncEvent({ type: 'synced' }, notices, 'vi');
+            expect(notices.list().map((n) => n.text)).toEqual([
+                texts({ type: 'accountChanged' })[0],
+            ]);
+        });
     });
 
     it('one notice per message: a new name joins the one on screen', () => {
@@ -204,6 +237,17 @@ describe('showSyncEvent', () => {
             hidden.mockReturnValue(false);
             document.dispatchEvent(new Event('visibilitychange'));
             expect(notices.list()).toHaveLength(1);
+        });
+    });
+
+    it('a problem solved while the tab was hidden is not shown afterwards', () => {
+        const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+        withNotices((notices) => {
+            showSyncEvent({ type: 'signedOut' }, notices, 'vi');
+            showSyncEvent({ type: 'synced' }, notices, 'vi');
+            hidden.mockReturnValue(false);
+            document.dispatchEvent(new Event('visibilitychange'));
+            expect(notices.list()).toEqual([]);
         });
     });
 });

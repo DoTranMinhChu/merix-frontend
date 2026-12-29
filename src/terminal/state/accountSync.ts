@@ -1,9 +1,11 @@
 /**
  * Câu báo trong terminal cho từng sự kiện đồng bộ tài khoản (`SyncEvent`). Luôn nạp bằng `import()`:
- * chỉ người đã đăng nhập mới cần. Mọi câu đều nói về dữ liệu của người dùng, nên ở lại tới khi đóng.
+ * chỉ người đã đăng nhập mới cần. Mọi câu đều nói về dữ liệu của người dùng, nên ở lại tới khi đóng
+ * hay tới khi hết đúng (`SOLVED`); riêng `late` tự tắt vì không mất gì.
  */
-import { useTranslations, type Locale } from '@core/i18n';
+import type { Locale } from '@core/i18n';
 import { reloadPage } from '../../account/boot';
+import { accountTranslations } from '../../account/i18n';
 import { dataNames, isKeptKey } from '../../account/names';
 import type { SyncEvent } from '../../account/sync';
 import { accountSyncText, type AccountSyncKey } from '../i18n/accountSync';
@@ -26,6 +28,17 @@ const REFUSED = new Map<string, AccountSyncKey>([
     ['TOO_MANY_DOCUMENTS', 'accountFull'],
     ['STORAGE_FULL', 'accountFull'],
 ]);
+/** Hết đúng khi có `synced`: lúc đó không còn gì chờ gửi hay chờ lấy về. */
+const SOLVED: readonly AccountSyncKey[] = [
+    'signedOut',
+    'storageFull',
+    'storageFullAll',
+    'backupFailed',
+    'tooLarge',
+    'tooManyLists',
+    'accountFull',
+    'rejected',
+];
 
 function textKeyOf(event: Shown, keys: readonly string[]): AccountSyncKey {
     if (event.type === 'storageFull' && !keys.length) return 'storageFullAll';
@@ -36,13 +49,22 @@ function textKeyOf(event: Shown, keys: readonly string[]): AccountSyncKey {
 const shown = new WeakMap<NoticeStore, Map<AccountSyncKey, { id: number; keys: Set<string> }>>();
 
 export function showSyncEvent(event: SyncEvent, notices: NoticeStore, locale: Locale): void {
-    if (event.type === 'synced' || event.type === 'offline') return;
-    // Thẻ đang ẩn (thường là khi thẻ khác đăng nhập): đợi tới lúc có người đọc.
+    if (event.type === 'offline') return;
+    // Thẻ đang ẩn (thường là khi thẻ khác đăng nhập): đợi tới lúc có người đọc. `synced` cũng đợi, để
+    // đóng được câu báo tới trước nó.
     if (document.hidden) {
         const later = () => showSyncEvent(event, notices, locale);
         document.addEventListener('visibilitychange', later, { once: true });
         return;
     }
+    const open = shown.get(notices);
+    // Trang phải tải lại: không câu nào khác còn đáng đọc.
+    if (open?.has('accountChanged')) return;
+    if (event.type === 'synced') {
+        for (const key of SOLVED) if (open?.has(key)) notices.dismiss(open.get(key)!.id);
+        return;
+    }
+    if (event.type === 'accountChanged') for (const { id } of notices.list()) notices.dismiss(id);
     const keys = 'keys' in event ? event.keys : 'key' in event ? [event.key] : [];
     if (event.type === 'conflict') {
         const replaced = keys.filter((key) => !isKeptKey(key));
@@ -67,11 +89,12 @@ function say(
     const all = new Set([...(onScreen ? last.keys : []), ...keys]);
     if (onScreen && all.size === last.keys.size) return;
     if (onScreen) notices.dismiss(last.id);
-    const what = dataNames(useTranslations(locale), [...all]);
+    const what = dataNames(accountTranslations(locale), [...all]);
     const id = notices.show(
         accountSyncText(locale, textKey, { what, max: MAX_LISTS }),
         RELOAD.has(event.type) ? { labelKey: 'notice.reload', run: reloadPage } : undefined,
         event.type !== 'accountChanged',
+        event.type !== 'late',
     );
     open.set(textKey, { id, keys: all });
 }

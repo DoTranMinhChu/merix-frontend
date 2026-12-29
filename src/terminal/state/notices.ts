@@ -16,8 +16,10 @@ export interface Notice {
     /** Không có khi thông báo mang sẵn `text`. */
     readonly key?: TerminalKey;
     readonly params?: Readonly<Record<string, string | number>>;
-    /** Câu đã dịch, của phần có catalog riêng nạp chậm. Thông báo này không tự tắt. */
+    /** Câu đã dịch, của phần có catalog riêng nạp chậm. */
     readonly text?: string;
+    /** Không tự tắt. */
+    readonly sticky?: boolean;
     /** Có nút đóng. */
     readonly closable?: boolean;
     /** Nút kèm thông báo (hoàn tác sau khi xoá hết hình); bấm xong thông báo tắt. */
@@ -35,8 +37,16 @@ export interface NoticeStore {
     list: Accessor<readonly Notice[]>;
     /** Trả id của thông báo (để tắt sớm). */
     push(key: TerminalKey, params?: Notice['params'], action?: NoticeAction): number;
-    /** Câu đã dịch sẵn, ở lại tới khi bấm một nút. Không `closable` thì chỉ còn nút của `action`. */
-    show(text: string, action: NoticeAction | undefined, closable: boolean): number;
+    /**
+     * Câu đã dịch sẵn. Không `closable` thì chỉ có nút của `action`. Ở lại tới khi bấm một nút, trừ khi
+     * không `sticky`: lúc đó tự tắt như mọi thông báo.
+     */
+    show(
+        text: string,
+        action: NoticeAction | undefined,
+        closable: boolean,
+        sticky?: boolean,
+    ): number;
     dismiss(id: number): void;
     /** Giữ mọi đồng hồ (chuột hay focus trong vùng); thả ra thì đếm lại từ đầu. */
     hold(on: boolean): void;
@@ -59,7 +69,7 @@ export function createNotices(): NoticeStore {
     const expire = (n: Notice) => {
         clearTimeout(timers.get(n.id));
         timers.delete(n.id);
-        if (held || n.text !== undefined) return;
+        if (held || n.sticky) return;
         const ms = n.action ? NOTICE_ACTION_MS : NOTICE_MS;
         timers.set(
             n.id,
@@ -96,10 +106,11 @@ export function createNotices(): NoticeStore {
             expire(notice);
             return notice.id;
         },
-        show(text, action, closable) {
-            const id = ++next;
-            setList((all) => [...all, { id, text, closable, ...(action && { action }) }]);
-            return id;
+        show(text, action, closable, sticky = true) {
+            const notice = { id: ++next, text, closable, sticky, ...(action && { action }) };
+            setList((all) => [...all, notice]);
+            expire(notice);
+            return notice.id;
         },
         dismiss,
         hold(on) {

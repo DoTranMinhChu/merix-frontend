@@ -96,28 +96,6 @@ export const vi = {
         'Đây là quản trị viên đang hoạt động cuối cùng nên không khoá hay hạ vai trò được.',
     'error.CANNOT_CHANGE_SELF': 'Bạn không đổi vai trò hay khoá chính mình được.',
 
-    // ── Tài khoản, phần mã trình duyệt nạp chậm ở mọi trang (`src/account/{prompts,names}`) ────
-    'account.signOutKept':
-        'Một số thay đổi chưa được lưu lên tài khoản. Nếu đăng xuất, chúng ở lại máy này và được gửi khi bạn đăng nhập lại ở đây.',
-    'account.signOutAnyway': 'Vẫn đăng xuất',
-    'account.signOutStay': 'Ở lại',
-    'account.changed':
-        'Bạn đã đăng nhập, đăng xuất hoặc đổi tài khoản ở một thẻ khác. Tải lại trang trước khi làm tiếp.',
-    'account.reload': 'Tải lại',
-    'account.data.watchlists': 'Danh mục theo dõi',
-    'account.data.workspace': 'Bố cục biểu đồ',
-    'account.data.chartTemplates': 'Mẫu biểu đồ',
-    'account.data.drawingTemplates': 'Mẫu hình vẽ',
-    'account.data.drawingFavourites': 'Công cụ vẽ ưa thích',
-    'account.data.indicatorFavourites': 'Chỉ báo ưa thích',
-    'account.data.indicatorSets': 'Bộ chỉ báo',
-    'account.data.shortcuts': 'Phím tắt',
-    'account.data.assetChart': 'Cài đặt biểu đồ ở trang mã',
-    'account.data.drawings': (symbol: string) => `Hình vẽ của ${symbol}`,
-    'account.data.kept': 'Thay đổi chưa gửi từ lần trước',
-    'account.data.other': 'Dữ liệu khác',
-    'account.data.more': (names: string, n: number) => `${names} và ${n} mục khác`,
-
     // ── Kỳ hạn ─────────────────────────────────────────────────────────────────────────────
     //
     // Kỳ hạn tính bằng **phiên**, không phải ngày lịch. Nhãn `1 tháng` luôn đi kèm số phiên ở
