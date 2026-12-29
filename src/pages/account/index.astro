@@ -3,6 +3,7 @@
  * `/account` — hồ sơ, đổi mật khẩu, đăng xuất. Middleware đã chặn người chưa đăng nhập.
  */
 import { errorMessage, localePath } from '@core/i18n';
+import { communityT } from '@core/i18n/community';
 import { usePageTranslations } from '@core/i18n/page';
 import { changePassword, getMe, updateMe } from '@core/api/account';
 import {
@@ -26,6 +27,7 @@ import { errorFields, readReset } from '@modules/account/forms';
 
 const locale = Astro.locals.locale;
 const t = usePageTranslations(locale);
+const ct = communityT(locale);
 const signIn = () => {
     clearSession(Astro.cookies);
     return Astro.redirect(loginUrl(Astro.url, locale), 303);
@@ -41,7 +43,7 @@ let action: string | null = null;
 let code: string | null = null;
 let error: string | null = null;
 let done: string | null = null;
-let typed: { handle: string; displayName: string } | null = null;
+let typed: { handle: string; displayName: string; bio: string } | null = null;
 
 if (Astro.request.method === 'POST') {
     if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
@@ -54,6 +56,10 @@ if (Astro.request.method === 'POST') {
                 .trim()
                 .toLowerCase(),
             displayName: String(form.get('displayName') ?? '').trim(),
+            // Form gửi mỗi chỗ xuống dòng thành hai ký tự, còn giới hạn 300 đếm một.
+            bio: String(form.get('bio') ?? '')
+                .replaceAll('\r\n', '\n')
+                .trim(),
         };
         const res = await updateMe({ token, clientIp }, typed);
         if (res.kind === 'ok') {
@@ -64,7 +70,7 @@ if (Astro.request.method === 'POST') {
         } else if (res.status === 401) return signIn();
         else {
             code = res.code;
-            error = errorMessage(t, res);
+            error = code === 'BIO_INVALID' ? ct('error.BIO_INVALID') : errorMessage(t, res);
         }
     } else if (action === 'password') {
         const read = readReset(form);
@@ -180,6 +186,30 @@ const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(co
                     autofocus={invalid.includes('displayName')}
                     invalid={invalid.includes('displayName')}
                 />
+                <div>
+                    <label class="block text-xs text-[var(--color-muted)] mb-1" for="bio">
+                        {ct('bio.label')}
+                    </label>
+                    <textarea
+                        id="bio"
+                        name="bio"
+                        rows="4"
+                        maxlength="300"
+                        aria-describedby={
+                            invalid.includes('bio') ? 'form-error bio-hint' : 'bio-hint'
+                        }
+                        aria-invalid={invalid.includes('bio') ? 'true' : undefined}
+                        autofocus={invalid.includes('bio')}
+                        class="w-full bg-[var(--color-panel)] border border-[var(--color-control)] rounded px-3 py-2 text-sm"
+                        set:text={typed?.bio ?? account.bio ?? ''}
+                    />
+                    <p id="bio-hint" class="text-xs text-[var(--color-muted)] mt-1">
+                        {ct('bio.hint')}{' '}
+                        <a class={LINK_CLASS} href={localePath(locale, `/u/${account.handle}`)}>
+                            {ct('bio.view')}
+                        </a>
+                    </p>
+                </div>
                 <button type="submit" class={SUBMIT_CLASS}>
                     {t('account.save')}
                 </button>

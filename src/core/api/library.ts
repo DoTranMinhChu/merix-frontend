@@ -44,7 +44,11 @@ export async function listIndicators(
 ): Promise<FetchState<IndicatorPage>> {
     const res = await get<IndicatorPage | null>(`indicators?${params}`, clientIp);
     if (res.kind === 'error') return res;
-    return isObjectList(res.data?.items) ? { kind: 'ok', data: res.data! } : MALFORMED;
+    const data = res.data;
+    if (!data || !isObjectList(data.items)) return MALFORMED;
+    // Backend chưa gửi `likeCount` thì coi như chưa ai thích.
+    for (const card of data.items) card.likeCount ??= 0;
+    return { kind: 'ok', data };
 }
 
 /** `slug` và `version` đã được trang kiểm mẫu. */
@@ -100,6 +104,7 @@ const PAGE = {
         latestVersion: null,
         publishedAt: null,
         useCount: null,
+        likeCount: null,
         derivedFrom: VERSION_REF,
     } satisfies ShapeOf<IndicatorCard>,
     nextCursor: null,

@@ -39,6 +39,7 @@ export interface IndicatorCard {
     latestVersion: string;
     publishedAt: string;
     useCount: number;
+    likeCount: number;
     derivedFrom: VersionRef | null;
 }
 

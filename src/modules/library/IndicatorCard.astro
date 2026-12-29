@@ -1,6 +1,7 @@
 ---
 /** Một dòng của danh sách thư viện. Mọi chữ của người dùng đi qua `{…}`, không `set:html`. */
 import { localePath } from '@core/i18n';
+import { communityT } from '@core/i18n/community';
 import { usePageTranslations } from '@core/i18n/page';
 import { formatCount } from '@core/i18n/format';
 import Level from './Level.astro';
@@ -24,12 +25,13 @@ const base = card.derivedFrom;
     </h2>
     {card.summary && <p class="lib-text">{card.summary}</p>}
     <p class="lib-meta">
-        <span>
+        <a class="lib-author" href={localePath(locale, `/u/${card.author.handle}`)}>
             <bdi>{card.author.displayName}</bdi> (@{card.author.handle})
-        </span>
+        </a>
         <span>{categoryName(t, card.category)}</span>
         <Level visibility={card.visibility} />
         <span>{t('library.users', card.useCount, formatCount(locale, card.useCount))}</span>
+        <span>{communityT(locale)('like.count', { n: formatCount(locale, card.likeCount) })}</span>
     </p>
     {base && (
         <p class="lib-meta">
@@ -39,7 +41,9 @@ const base = card.derivedFrom;
                 // Một phần tử duy nhất: hàng flex không được tách câu thành từng mảnh.
                 <span>
                     {t('library.basedOn')} <bdi>{base.name}</bdi> {t('library.by')}{' '}
-                    <bdi>{base.author.displayName}</bdi>
+                    <a class="lib-author" href={localePath(locale, `/u/${base.author.handle}`)}>
+                        <bdi>{base.author.displayName}</bdi> (@{base.author.handle})
+                    </a>
                 </span>
             )}
         </p>

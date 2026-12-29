@@ -53,7 +53,7 @@ const route = (pattern: string, method: Method, path: Route['path'], more?: Part
 const ROUTES: Route[] = [
     route('indicators', 'GET', () => 'indicators', {
         open: true,
-        query: ['q', 'category', 'signal', 'sort', 'after', 'limit'],
+        query: ['q', 'category', 'signal', 'sort', 'author', 'after', 'limit'],
         clean: pickPage,
     }),
     route('bundle', 'GET', () => 'indicator-bundles', {

@@ -34,6 +34,7 @@ const card = (over: Partial<IndicatorCard> = {}): IndicatorCard => ({
     latestVersion: '1.1.0',
     publishedAt: '2026-12-20T00:00:00Z',
     useCount: 1,
+    likeCount: 0,
     derivedFrom: null,
     ...over,
 });
@@ -173,6 +174,56 @@ describe('/library', () => {
         expect(html).toContain('value="du"');
         expect(shown).toContain('No indicators found');
         expect(DIACRITIC.test(shown)).toBe(false);
+    });
+
+    it('sorting by likes is a link that keeps the search and category', async () => {
+        stub({ items: [card()], nextCursor: '5:2' });
+        const { main, shown } = await page(
+            Library,
+            '/library?q=du&category=TREND&sort=liked&after=1%3A2',
+        );
+        expect(calls).toEqual(['/api/v1/indicators?q=du&category=TREND&sort=liked&after=1%3A2']);
+        const sorts = /<nav[\s\S]*?<\/nav>/.exec(main)![0];
+        expect(sorts).toContain('aria-label="Sắp xếp"');
+        // Đổi cách xếp thì về trang đầu: `after` của cách xếp cũ không còn nghĩa.
+        expect(sorts).toContain('href="/library?q=du&#38;category=TREND&#38;sort=popular"');
+        expect(sorts).toContain('href="/library?q=du&#38;category=TREND&#38;sort=new"');
+        expect(sorts).toMatch(/sort=liked"[^>]*aria-current="true"[^>]*>\s*Được thích nhiều/);
+        expect(sorts.match(/aria-current/g)).toHaveLength(1);
+        // Tìm lại thì vẫn xếp như đang xếp.
+        expect(main).toMatch(/<input[^>]*type="hidden"[^>]*name="sort"[^>]*value="liked"/);
+        expect(main).toContain('sort=liked&#38;after=5%3A2"');
+        expect(shown).toContain('Dùng nhiều');
+        stub({ items: [], nextCursor: null });
+        const english = await page(Library, '/en/library', 'en');
+        expect(english.main).toContain('href="/en/library?sort=liked"');
+        expect(english.shown).toContain('Most liked');
+        expect(DIACRITIC.test(english.main)).toBe(false);
+    });
+
+    it('a card links to its author', async () => {
+        stub({ items: [card({ derivedFrom: ref('rsi') })], nextCursor: null });
+        const { main, shown } = await page(Library, '/en/library', 'en');
+        const item = /<li class="lib-item">[\s\S]*?<\/li>/.exec(main)![0];
+        // Chỉ báo, tác giả, tác giả của bản gốc; không cái nào nằm trong cái nào.
+        expect(
+            item.match(/<a [^>]*href="[^"]*"/g)?.map((a) => /href="([^"]*)"/.exec(a)![1]),
+        ).toEqual(['/en/indicator/rsi_plus', '/en/u/anh', '/en/u/anh']);
+        expect(item).not.toMatch(/<a [^>]*>(?:(?!<\/a>)[\s\S])*<a /);
+        // Handle luôn đứng cạnh tên: tên thì ai cũng đặt được.
+        expect(shown.split(/Anh \(@anh\)/)).toHaveLength(3);
+        stub(detail({ lineage: [ref('base')] }));
+        const lineage = await page(Indicator, '/indicator/rsi_plus');
+        expect(lineage.main).toMatch(/href="\/u\/anh"[^>]*>\s*@anh/);
+    });
+
+    it('likes and users are both labelled in words', async () => {
+        stub({ items: [card({ useCount: 1200, likeCount: 3456 })], nextCursor: null });
+        const { shown } = await page(Library, '/library');
+        expect(shown).toContain('1.200 người dùng');
+        expect(shown).toContain('3.456 lượt thích');
+        const english = await page(Library, '/en/library', 'en');
+        expect(english.shown).toContain('Likes: 3,456');
     });
 
     it('drops unknown category and sort values', async () => {

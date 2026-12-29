@@ -79,7 +79,7 @@ export function getMe(caller: Caller) {
     return account(request('/api/v1/me', caller));
 }
 
-export function updateMe(caller: Caller, patch: Partial<Profile>) {
+export function updateMe(caller: Caller, patch: Partial<Profile & Pick<Account, 'bio'>>) {
     return account(request('/api/v1/me', { ...caller, method: 'PATCH', body: patch }));
 }
 

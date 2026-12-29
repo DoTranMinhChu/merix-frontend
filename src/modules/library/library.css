@@ -48,9 +48,15 @@
 
 .lib-name a,
 .lib-link,
+.lib-author,
 .lib-refs a,
 .ind-versions a {
     color: var(--color-accent);
+}
+
+.lib-sorts .chip[aria-current] {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 25%, var(--color-panel));
 }
 
 .lib-text {
@@ -228,6 +234,17 @@
     }
 
     .ind-call {
+        min-height: 44px;
+        align-content: center;
+    }
+
+    .lib-meta:has(.lib-author) {
+        align-items: center;
+    }
+
+    /* Tên và handle là một khối: dài thì xuống dòng trong khối, không tách thành hai cột. */
+    .lib-author {
+        display: inline-block;
         min-height: 44px;
         align-content: center;
     }

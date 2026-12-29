@@ -1,0 +1,150 @@
+---
+/**
+ * `/u/[handle]` — trang tác giả: tên, tiểu sử, số người theo dõi, chỉ báo trong thư viện. Không bao giờ
+ * có địa chỉ thư. Đọc không cần JS; theo dõi và báo cáo thì cần.
+ */
+import PublicLayout from '@layouts/PublicLayout.astro';
+import { localePath } from '@core/i18n';
+import { communityError, communityT } from '@core/i18n/community';
+import { formatCount } from '@core/i18n/format';
+import { usePageTranslations } from '@core/i18n/page';
+import { handleError } from '@core/api/account-types';
+import { getAuthor } from '@core/api/community';
+import { listIndicators } from '@core/api/library';
+import { readToken } from '@core/api/session';
+import FollowButton from '@modules/community/FollowButton.astro';
+import ReportForm from '@modules/community/ReportForm.astro';
+import IndicatorCard from '@modules/library/IndicatorCard.astro';
+import '@modules/library/library.css';
+import '@modules/community/author.css';
+
+const locale = Astro.locals.locale;
+const t = communityT(locale);
+const asked = Astro.params.handle ?? '';
+const handle = asked.toLowerCase();
+const exists = handleError(handle) !== 'HANDLE_INVALID';
+const here = localePath(locale, `/u/${handle}`);
+if (exists && asked !== handle) return Astro.redirect(here + Astro.url.search, 301);
+
+const clientIp = Astro.clientAddress;
+const token = Astro.locals.user ? (readToken(Astro.cookies) ?? undefined) : undefined;
+const readAuthor = async () => {
+    const res = await getAuthor({ token, clientIp }, handle);
+    // Phiên hỏng không được làm mất một trang ai cũng đọc được.
+    return token && res.kind === 'error' && res.status === 401
+        ? getAuthor({ clientIp }, handle)
+        : res;
+};
+const after = (Astro.url.searchParams.get('after') ?? '').trim();
+const params = new URLSearchParams({ author: handle, sort: 'liked', ...(after && { after }) });
+const [profile, list] = await Promise.all([
+    readAuthor(),
+    exists ? listIndicators(params, clientIp) : null,
+]);
+
+const author = profile.kind === 'ok' ? profile.data : null;
+const page = list?.kind === 'ok' ? list.data : null;
+const failed = [profile, list].find((res) => res?.kind === 'error');
+if (!author || failed) {
+    const status = failed?.kind === 'error' ? failed.status : 503;
+    const locked = failed?.kind === 'error' && failed.code === 'AUTHOR_LOCKED';
+    Astro.response.status = locked ? 410 : status >= 400 && status < 500 ? status : 503;
+}
+const problem =
+    failed?.kind === 'error'
+        ? communityError(locale, failed.code, failed.retryAfter)
+        : communityError(locale, 'BAD_GATEWAY');
+// Handle luôn đứng cạnh tên: tên hiển thị thì ai cũng đặt được.
+const name = author ? { name: author.displayName, handle: author.handle } : null;
+---
+
+<PublicLayout
+    title={name ? t('author.title', name) : t('author.pageTitle')}
+    description={name ? t('author.description', { name: t('author.title', name) }) : undefined}
+    active="library"
+    noindex={!page?.items.length}
+>
+    <div class="board lib">
+        <section class="pn">
+            <div class="pb">
+                <h1 class="lib-title">
+                    {author ? (
+                        <>
+                            <bdi>{author.displayName}</bdi> (@{author.handle})
+                        </>
+                    ) : (
+                        t('author.pageTitle')
+                    )}
+                </h1>
+                {author ? (
+                    <>
+                        <p class="lib-meta">
+                            {t('follow.count', { n: formatCount(locale, author.followerCount) })}
+                        </p>
+                        {author.bio && <p class="author-bio" set:text={author.bio} />}
+                        <div class="author-actions">
+                            {author.viewer?.self ? (
+                                <a class="lib-btn" href={localePath(locale, '/account')}>
+                                    {t('author.edit')}
+                                </a>
+                            ) : (
+                                <>
+                                    <FollowButton
+                                        handle={author.handle}
+                                        following={author.viewer?.following ?? false}
+                                        signedIn={author.viewer !== null}
+                                    />
+                                    <ReportForm
+                                        kind="USER"
+                                        target={author.handle}
+                                        signedIn={author.viewer !== null}
+                                    />
+                                </>
+                            )}
+                        </div>
+                    </>
+                ) : (
+                    <>
+                        <p role="alert">{problem}</p>
+                        <p>
+                            <a class="lib-link lib-back" href={localePath(locale, '/library')}>
+                                {t('author.library')}
+                            </a>
+                        </p>
+                    </>
+                )}
+            </div>
+        </section>
+        {author && (
+            <section class="pn">
+                <div class="ph">
+                    <h2>{t('author.indicators')}</h2>
+                </div>
+                {!page && (
+                    <p class="pb" role="alert">
+                        {problem}
+                    </p>
+                )}
+                {page && page.items.length === 0 && <p class="pb">{t('author.empty')}</p>}
+                {page && page.items.length > 0 && (
+                    <ul>
+                        {page.items.map((card) => (
+                            <IndicatorCard card={card} />
+                        ))}
+                    </ul>
+                )}
+                {page?.nextCursor && (
+                    <p class="pb">
+                        <a
+                            class="chip"
+                            href={`${here}?after=${encodeURIComponent(page.nextCursor)}`}
+                            rel="next"
+                        >
+                            {usePageTranslations(locale)('library.next')}
+                        </a>
+                    </p>
+                )}
+            </section>
+        )}
+    </div>
+</PublicLayout>

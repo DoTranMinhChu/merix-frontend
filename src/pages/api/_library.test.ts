@@ -102,11 +102,11 @@ describe('/api/library', () => {
     });
 
     it('forwards only the listed query parameters', async () => {
-        await call('indicators?q=du&category=TREND&sort=new&after=1%3A2&limit=5&evil=1');
+        await call('indicators?q=du&category=TREND&sort=new&author=lan&after=1%3A2&limit=5&evil=1');
         await call('bundle?refs=rsi%401.0.0%2Cema%402.0.0&x=1');
         await call('bundle?id=4');
         expect(sent()).toEqual([
-            'GET /api/v1/indicators?q=du&category=TREND&sort=new&after=1%3A2&limit=5',
+            'GET /api/v1/indicators?q=du&category=TREND&sort=new&author=lan&after=1%3A2&limit=5',
             'GET /api/v1/indicator-bundles?refs=rsi%401.0.0%2Cema%402.0.0',
             'GET /api/v1/indicator-bundles?id=4',
         ]);
@@ -345,6 +345,7 @@ describe('/api/library', () => {
                     latestVersion: '1.0.0',
                     publishedAt: '2026-12-20T00:00:00Z',
                     useCount: 3,
+                    likeCount: 4,
                     derivedFrom: origin,
                 },
             ],

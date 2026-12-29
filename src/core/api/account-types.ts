@@ -33,6 +33,7 @@ export interface Profile {
 export interface Account extends Profile {
     id: number;
     email: string;
+    bio: string;
     role: AccountRole;
     createdAt: string;
 }

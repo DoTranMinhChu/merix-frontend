@@ -1,0 +1,18 @@
+/* `/u/[handle]`. Phần còn lại dùng của `library.css` và `community.css`. */
+
+/* Chữ thuần của người dùng: giữ chỗ xuống dòng, không đẩy trang rộng ra, không lật chữ quanh nó. */
+.author-bio {
+    max-width: 640px;
+    margin-top: 8px;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+    unicode-bidi: isolate;
+}
+
+.author-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-top: 10px;
+}

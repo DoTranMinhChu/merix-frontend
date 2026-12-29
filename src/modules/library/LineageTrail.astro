@@ -57,9 +57,10 @@ const parts: { title: string; refs: (VersionRef | ImportRef)[] }[] = [
                                         >
                                             <bdi>{ref.name}</bdi>
                                         </a>
-                                        <span class="mute">
-                                            {ref.version} · @{ref.author.handle}
-                                        </span>
+                                        <span class="mute">{ref.version}</span>
+                                        <a href={localePath(locale, `/u/${ref.author.handle}`)}>
+                                            @{ref.author.handle}
+                                        </a>
                                     </>
                                 )}
                             </li>

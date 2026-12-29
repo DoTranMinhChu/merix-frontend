@@ -124,7 +124,7 @@ export function searchLibrary(q: {
     q?: string;
     category?: string;
     signal?: Exclude<Signal, 'SELL'>;
-    sort?: 'popular' | 'new';
+    sort?: 'popular' | 'new' | 'liked';
     after?: string;
 }) {
     const params = new URLSearchParams();

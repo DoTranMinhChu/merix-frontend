@@ -4,6 +4,7 @@
  */
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, localePath } from '@core/i18n';
+import { communityT } from '@core/i18n/community';
 import { usePageTranslations } from '@core/i18n/page';
 import { listIndicators } from '@core/api/library';
 import IndicatorCard from '@modules/library/IndicatorCard.astro';
@@ -17,7 +18,7 @@ const read = (name: string) => (Astro.url.searchParams.get(name) ?? '').trim();
 
 const q = read('q').slice(0, 80);
 const category = isCategory(read('category')) ? read('category') : '';
-const sort = read('sort') === 'new' ? 'new' : 'popular';
+const sort = ['new', 'liked'].includes(read('sort')) ? read('sort') : 'popular';
 const after = read('after');
 const tooShort = [...q].length === 1;
 
@@ -31,8 +32,19 @@ if (res?.kind === 'error')
 const page = res?.kind === 'ok' ? res.data : null;
 // Backend đếm sau khi bỏ dấu và ký hiệu: `%%` đủ 2 ký tự ở đây mà vẫn quá ngắn ở đó.
 const refused = res?.kind === 'error' && res.status === 400 && q !== '' && !after;
-if (page?.nextCursor) params.set('after', page.nextCursor);
 const action = localePath(locale, '/library');
+// Đổi cách xếp thì về trang đầu: `after` chỉ có nghĩa trong cách xếp đã sinh ra nó.
+const sorts = [
+    { value: 'popular', label: t('library.sort.popular') },
+    { value: 'new', label: t('library.sort.new') },
+    { value: 'liked', label: communityT(locale)('library.sort.liked') },
+].map(({ value, label }) => {
+    const query = new URLSearchParams(params);
+    query.delete('after');
+    query.set('sort', value);
+    return { value, label, href: `${action}?${query}` };
+});
+if (page?.nextCursor) params.set('after', page.nextCursor);
 ---
 
 <PublicLayout title={t('library.title')} description={t('library.description')} active="library">
@@ -58,17 +70,18 @@ const action = localePath(locale, '/library');
                         </option>
                     ))}
                 </select>
-                <select name="sort" aria-label={t('library.sortLabel')}>
-                    {(['popular', 'new'] as const).map((value) => (
-                        <option value={value} selected={value === sort}>
-                            {t(`library.sort.${value}`)}
-                        </option>
-                    ))}
-                </select>
+                <input type="hidden" name="sort" value={sort} />
                 <button type="submit" class="chip">
                     {t('library.apply')}
                 </button>
             </form>
+            <nav class="tools lib-sorts" aria-label={t('library.sortLabel')}>
+                {sorts.map(({ value, label, href }) => (
+                    <a class="chip" href={href} aria-current={value === sort ? 'true' : undefined}>
+                        {label}
+                    </a>
+                ))}
+            </nav>
             {(tooShort || refused) && (
                 <p class="pb" role="alert">
                     {t('library.tooShort')}
