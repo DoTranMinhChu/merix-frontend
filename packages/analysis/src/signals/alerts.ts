@@ -59,7 +59,6 @@ export function lineLevels(geometry: LineGeometry, bars: readonly Bar[]): (numbe
     });
 }
 
-const FLAT_KINDS: ReadonlySet<string> = new Set(['horizontal', 'horizontalRay']);
 const SLOPED_KINDS: ReadonlySet<string> = new Set([
     'trendline',
     'ray',
@@ -67,6 +66,12 @@ const SLOPED_KINDS: ReadonlySet<string> = new Set([
     'infoLine',
     'trendAngle',
 ]);
+
+type Anchor = LineGeometry['anchors'][number];
+
+function isPlaced(anchor: Anchor | undefined): anchor is Anchor {
+    return anchor !== undefined && Number.isFinite(anchor.time) && Number.isFinite(anchor.price);
+}
 
 /**
  * Đường mà cảnh báo trên một hình vẽ theo dõi, hoặc `null` khi hình không có đúng một mức giá ở
@@ -79,9 +84,15 @@ export function alertGeometry(
     log: boolean,
 ): LineGeometry | null {
     const [from, to] = drawing.anchors;
-    if (from === undefined) return null;
-    if (FLAT_KINDS.has(drawing.kind)) return { anchors: [from], flat: true, log };
-    if (!SLOPED_KINDS.has(drawing.kind) || to === undefined || from.time === to.time) return null;
+    if (!isPlaced(from)) return null;
+    if (drawing.kind === 'horizontal' || drawing.kind === 'horizontalRay') {
+        if (!(from.price > 0)) return null;
+        if (drawing.kind === 'horizontal') return { anchors: [from], flat: true, log };
+        // Đường xiên có độ dốc 0, để không có mức trước chỗ tia bắt đầu. Điểm thứ hai chỉ cách một
+        // mili giây: cùng phiên thì hai điểm luôn được điều chỉnh giá cùng hệ số.
+        return { anchors: [from, { ...from, time: from.time + 1 }], flat: false, log: false };
+    }
+    if (!SLOPED_KINDS.has(drawing.kind) || !isPlaced(to) || from.time === to.time) return null;
     if (log && !(from.price > 0 && to.price > 0)) return null;
 
     if (from.time < to.time) return { anchors: [from, to], flat: false, log };
@@ -154,9 +165,23 @@ function crossed(condition: AlertCondition, before: number, now: number): boolea
     return condition === 'CROSS_DOWN' && now < before;
 }
 
-/** Chỉ số của mọi phiên sau `after` mà điều kiện của công thức bắt đầu đúng. */
-export function conditionFiredAt(filter: readonly boolean[], after: number): readonly number[] {
-    return filter.flatMap((holds, index) =>
-        index > after && holds && filter[index - 1] === false ? [index] : [],
+/**
+ * Chỉ số của mọi phiên mà điều kiện của công thức xảy ra, cùng luật với `ABOVE`: báo khi bắt đầu
+ * đúng, và đang đúng ở phiên đầu tiên sau khi đặt cũng báo.
+ *
+ * Công thức trả `false` khi không có giá trị, nên khác với `ABOVE` trên một đường: đúng, một phiên
+ * không có giá trị, rồi lại đúng thì báo lần nữa.
+ */
+export function conditionFiredAt(
+    filter: readonly boolean[],
+    after: number,
+    armed: number,
+): readonly number[] {
+    return firedAt(
+        filter.map(Number),
+        filter.map(() => 0.5),
+        'ABOVE',
+        after,
+        armed,
     );
 }

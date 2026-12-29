@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Bar } from '@merix/chart';
-import { aggregateBars, sessionTime } from '@merix/market';
+import { aggregateBars, sessionDate, sessionTime } from '@merix/market';
 import { BarSeriesStore } from '../../chart/src/data/series-store.js';
 import { createProjection } from '../../chart/src/drawings/projection.js';
 import { PriceScale } from '../../chart/src/scales/price-scale.js';
@@ -177,11 +177,51 @@ describe('alertGeometry', () => {
     });
 
     it('a horizontal line, as a flat one', () => {
-        for (const kind of ['horizontal', 'horizontalRay']) {
-            const geometry = alertGeometry({ kind, anchors: [{ time: 5, price: 42 }] }, false)!;
-            expect(geometry.flat).toBe(true);
-            expect(lineLevels(geometry, daysOf(3))[2]).toBe(42);
+        const anchors = [{ time: 5, price: 42 }];
+        const geometry = alertGeometry({ kind: 'horizontal', anchors }, false)!;
+        expect(geometry).toEqual({ anchors, flat: true, log: false });
+        expect(lineLevels(geometry, daysOf(3))).toEqual([42, 42, 42]);
+    });
+
+    it('a horizontal ray has no level before it begins', () => {
+        const ray = (time: number, log = false) =>
+            alertGeometry({ kind: 'horizontalRay', anchors: [{ time, price: 42.05 }] }, log)!;
+        for (const log of [false, true]) {
+            expect(lineLevels(ray(DAY, log), daysOf(4))).toEqual([null, 42.05, 42.05, 42.05]);
+            // Đặt ở khoảng trống bên phải: chưa có mức cho tới phiên nó bắt đầu.
+            expect(lineLevels(ray(3.5 * DAY, log), daysOf(3))).toEqual([null, null, null]);
+            expect(lineLevels(ray(3.5 * DAY, log), daysOf(5))).toEqual([
+                null,
+                null,
+                null,
+                null,
+                42.05,
+            ]);
         }
+        // Giá được điều chỉnh theo phiên của từng điểm neo: cùng phiên thì tia vẫn nằm ngang.
+        const { anchors } = ray(sessionTime('2026-02-13'));
+        expect(new Set(anchors.map(({ time }) => sessionDate(time)))).toEqual(
+            new Set(['2026-02-13']),
+        );
+    });
+
+    it('numbers that can never fire are refused', () => {
+        const bad = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+        for (const kind of ['horizontal', 'horizontalRay', 'trendline', 'ray', 'extended'])
+            for (const value of bad)
+                for (const broken of [
+                    { time: value, price: 100 },
+                    { time: 0, price: value },
+                ]) {
+                    const first = { kind, anchors: [broken, forward[1]!] };
+                    expect(alertGeometry(first, false), `${kind} ${value}`).toBeNull();
+                    if (kind.startsWith('horizontal')) continue;
+                    const second = { kind, anchors: [forward[0]!, broken] };
+                    expect(alertGeometry(second, false), `${kind} ${value}`).toBeNull();
+                }
+        for (const kind of ['horizontal', 'horizontalRay'])
+            for (const price of [0, -5])
+                expect(alertGeometry({ kind, anchors: [{ time: 0, price }] }, false)).toBeNull();
     });
 
     it('not a shape, a vertical line or a drawing that lost its anchors', () => {
@@ -398,17 +438,29 @@ describe('firedAt', () => {
 
 describe('conditionFiredAt', () => {
     it('fires when the condition starts to hold, not while it goes on', () => {
-        expect(conditionFiredAt([false, true, true, false, true], 0)).toEqual([1, 4]);
-        expect(conditionFiredAt([true, true, true], 0)).toEqual([]);
+        expect(conditionFiredAt([false, true, true, false, true], 0, 0)).toEqual([1, 4]);
+        expect(conditionFiredAt([false, false], 0, 0)).toEqual([]);
+    });
+
+    it('already true fires on the first session after it was set, then only when it starts again', () => {
+        expect(conditionFiredAt([true, true, true, false, true], 0, 0)).toEqual([1, 4]);
+        expect(conditionFiredAt([true, true, true, false, true], 1, 0)).toEqual([4]);
+        // Đúng ở phiên đặt nhưng hết đúng ngay phiên sau, như một lần cắt: không báo.
+        expect(conditionFiredAt([true, false, false], 0, 0)).toEqual([]);
+        expect(conditionFiredAt([true, true], -1, -1)).toEqual([0]);
+        expect(conditionFiredAt([], -1, -1)).toEqual([]);
+    });
+
+    it('answers like the price alert that asks the same question', () => {
+        const closes = [110, 111, 112, 113, 99, 105];
+        const filter = closes.map((close) => close > 100);
+        expect(conditionFiredAt(filter, 0, 0)).toEqual([1, 5]);
+        expect(fired(closes, 'ABOVE')).toEqual([1, 5]);
     });
 
     it('judges only the sessions after the last checked one', () => {
-        expect(conditionFiredAt([false, true, false, true], 1)).toEqual([3]);
-        expect(conditionFiredAt([false, true], 1)).toEqual([]);
-    });
-
-    it('needs a session before it', () => {
-        expect(conditionFiredAt([true], -1)).toEqual([]);
-        expect(conditionFiredAt([], -1)).toEqual([]);
+        expect(conditionFiredAt([false, true, false, true], 1, 0)).toEqual([3]);
+        expect(conditionFiredAt([false, true], 1, 0)).toEqual([]);
+        expect(conditionFiredAt([false, true, true], 0, 1)).toEqual([2]);
     });
 });
