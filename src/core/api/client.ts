@@ -32,11 +32,13 @@ export type FetchState<T> =
     { kind: 'ok'; data: T } | { kind: 'error'; status: number; code: string; message: string };
 
 interface RequestOptions {
-    method?: 'GET' | 'POST' | 'PATCH';
-    /** Bearer token. Chỉ các endpoint admin dùng. */
+    method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+    /** Bearer token của endpoint cần đăng nhập. */
     token?: string;
     /** Body JSON. Có body thì `method` mặc định là POST. */
     body?: unknown;
+    /** Chuỗi JSON gửi nguyên, cho proxy không được phép đọc rồi ghi lại. Thay cho `body`. */
+    rawBody?: string;
     timeoutMs?: number;
     /** IP trình duyệt, gửi làm `X-Forwarded-For` để rate limit đếm theo người dùng, không theo SSR. */
     clientIp?: string;
@@ -52,8 +54,10 @@ export async function request<T>(
     path: string,
     options: RequestOptions = {},
 ): Promise<FetchState<T>> {
-    const { token, body, timeoutMs = body ? 15000 : 8000 } = options;
-    const method = options.method ?? (body === undefined ? 'GET' : 'POST');
+    const { token, body } = options;
+    const sent = options.rawBody ?? (body === undefined ? undefined : JSON.stringify(body));
+    const { timeoutMs = sent ? 15000 : 8000 } = options;
+    const method = options.method ?? (sent === undefined ? 'GET' : 'POST');
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -62,12 +66,12 @@ export async function request<T>(
         if (token) headers.Authorization = `Bearer ${token}`;
         // Đúng một IP, lấy từ socket qua `clientAddress`; không bao giờ chuyển tiếp header của client.
         if (options.clientIp) headers['X-Forwarded-For'] = options.clientIp;
-        if (body !== undefined) headers['Content-Type'] = 'application/json';
+        if (sent !== undefined) headers['Content-Type'] = 'application/json';
 
         const res = await fetch(`${BACKEND_URL}${path}`, {
             method,
             headers,
-            body: body === undefined ? undefined : JSON.stringify(body),
+            body: sent,
             signal: controller.signal,
         });
 
@@ -84,6 +88,7 @@ export async function request<T>(
                 message: parsed?.message ?? `HTTP ${res.status}`,
             };
         }
+        // 204 không có body: `parsed` là `null`.
         return { kind: 'ok', data: parsed as T };
     } catch (e) {
         // Backend không với tới được, hoặc quá hạn. KHÔNG được im lặng trả dữ liệu rỗng — trang

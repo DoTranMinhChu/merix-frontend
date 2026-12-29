@@ -5,7 +5,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
-import { adminGet, adminPatch, adminPost, login } from './admin';
+import { adminGet, adminPatch, adminPost } from './admin';
+import { signIn } from './account';
+import { request } from './client';
 
 let headers: Headers[];
 
@@ -28,7 +30,7 @@ describe('admin calls forward the browser IP', () => {
         ['adminGet', () => adminGet('/p', caller)],
         ['adminPost', () => adminPost('/p', caller, {})],
         ['adminPatch', () => adminPatch('/p', caller, {})],
-        ['login', () => login('a@b.test', 'pw', '203.0.113.7')],
+        ['signIn', () => signIn('a@b.test', 'pw', '203.0.113.7')],
     ])('%s sends X-Forwarded-For', async (_name, call) => {
         await call();
         expect(headers).toHaveLength(1);
@@ -39,4 +41,17 @@ describe('admin calls forward the browser IP', () => {
         await adminGet('/p', caller);
         expect(headers[0].get('Authorization')).toBe('Bearer t');
     });
+});
+
+it('204 thành ok với data null, và rawBody được gửi nguyên chuỗi', async () => {
+    const fetchSpy = vi.fn(
+        async (_url: string, _init?: RequestInit) => new Response(null, { status: 204 }),
+    );
+    vi.stubGlobal('fetch', fetchSpy);
+    const res = await request('/p', { method: 'PUT', rawBody: '{ "a":1 }' });
+    expect(res).toEqual({ kind: 'ok', data: null });
+    expect(fetchSpy.mock.calls[0][1]?.body).toBe('{ "a":1 }');
+    expect(new Headers(fetchSpy.mock.calls[0][1]?.headers).get('Content-Type')).toBe(
+        'application/json',
+    );
 });

@@ -12,17 +12,9 @@
  */
 
 import type { Translate } from '@core/i18n';
+import type { AccountRole } from './account-types';
 
-/** Ten cookie giu access token. */
-export const TOKEN_COOKIE = 'merix_at';
-/** Ten cookie giu refresh token. */
-export const REFRESH_COOKIE = 'merix_rt';
-
-export interface TokenPair {
-    accessToken: string;
-    refreshToken: string;
-    expiresIn: number;
-}
+export { ACCOUNT_ROLES, type AccountRole } from './account-types';
 
 /** Trang phan trang cua CRUD generic. */
 export interface Page<T> {
@@ -220,17 +212,17 @@ export interface DataSource {
     updatedAt: string;
 }
 
-/** Vai trò của tài khoản quản trị. Khớp CHECK `admin_user_role_check` ở backend. */
-export const USER_ROLES = ['admin', 'viewer'] as const;
-export type UserRole = (typeof USER_ROLES)[number];
-
-/** Một tài khoản quản trị — `GET /api/v1/admin/users`. Không bao giờ có băm mật khẩu. */
-export interface AdminUser {
-    adminUserId: number;
+/** Một tài khoản — `GET /api/v1/admin/users`. Không bao giờ có băm mật khẩu. */
+export interface AppUser {
+    appUserId: number;
     email: string;
+    handle: string;
     displayName: string;
     isActive: boolean;
-    role: UserRole;
+    role: AccountRole;
+    emailVerifiedAt: string | null;
+    locale: string;
+    createdAt: string;
     updatedAt: string;
 }
 

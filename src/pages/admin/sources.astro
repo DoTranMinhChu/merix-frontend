@@ -36,7 +36,7 @@ import {
 const t = useTranslations(Astro.locals.locale);
 
 const token = readToken(Astro.cookies);
-if (!token) return Astro.redirect(loginUrl(Astro.url), 303);
+if (!token) return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);
 const caller = { token, clientIp: Astro.clientAddress };
 
 let notice: { ok: boolean; text: string } | null = null;
@@ -63,7 +63,7 @@ if (Astro.request.method === 'POST') {
         );
         if (patched.kind === 'error' && patched.status === 401) {
             clearSession(Astro.cookies);
-            return Astro.redirect(loginUrl(Astro.url), 303);
+            return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);
         }
         notice =
             patched.kind === 'ok'
@@ -89,7 +89,7 @@ if (
     (healthRes.kind === 'error' && healthRes.status === 401)
 ) {
     clearSession(Astro.cookies);
-    return Astro.redirect(loginUrl(Astro.url), 303);
+    return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);
 }
 
 const sources = res.kind === 'ok' ? res.data.edges.map((e) => e.node) : [];

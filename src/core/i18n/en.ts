@@ -94,7 +94,7 @@ export const en: Catalog = {
     'admin.users': 'Accounts',
     'admin.users.title': 'Admin accounts',
     'admin.users.intro':
-        'The <strong>admin</strong> role reads and writes every admin route; <strong>viewer</strong> can sign in but is blocked on every admin route. A new role takes effect at the account’s next token refresh.',
+        'Only the <strong>Admin</strong> role can open the admin area. A new role takes effect at the account’s next session refresh.',
     'admin.users.empty': 'No account yet.',
     'admin.users.caption': 'Admin accounts: email, name, status and role',
     'admin.users.email': 'Email',
@@ -104,8 +104,9 @@ export const en: Catalog = {
     'admin.users.inactive': 'Locked',
     'admin.users.role': 'Role',
     'admin.users.roleFor': (email: string) => `Role of ${email}`,
+    'admin.users.role.user': 'User',
+    'admin.users.role.moderator': 'Moderator',
     'admin.users.role.admin': 'Admin',
-    'admin.users.role.viewer': 'Viewer',
     'admin.users.save': 'Save',
     'admin.users.selfLocked': 'You cannot change your own role.',
     'admin.users.saved': (email: string, role: string) => `${email}: role changed to ${role}.`,
@@ -348,8 +349,6 @@ export const en: Catalog = {
     'auth.email': 'Email',
     'auth.password': 'Password',
     'auth.bothRequired': 'Enter both an email and a password.',
-    'auth.adminAreaNote': 'Operations area: job status, alerts, validation results.',
-
     'horizon.1': 'Next session',
     'horizon.5': '1 week',
     'horizon.21': '1 month',

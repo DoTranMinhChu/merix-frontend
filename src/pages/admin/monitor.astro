@@ -26,7 +26,7 @@ import { loginUrl, readToken, clearSession } from '@core/api/session';
 const t = useTranslations(Astro.locals.locale);
 
 const token = readToken(Astro.cookies);
-if (!token) return Astro.redirect(loginUrl(Astro.url), 303);
+if (!token) return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);
 const caller = { token, clientIp: Astro.clientAddress };
 
 const params = Astro.url.searchParams;
@@ -59,7 +59,7 @@ const [coverageRes, reconRes, newsRes] = await Promise.all([
 
 if ([coverageRes, reconRes, newsRes].some((r) => r.kind === 'error' && r.status === 401)) {
     clearSession(Astro.cookies);
-    return Astro.redirect(loginUrl(Astro.url), 303);
+    return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);
 }
 
 const TONE_CLASS: Record<BadgeTone, string> = {

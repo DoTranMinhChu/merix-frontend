@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AstroCookies } from 'astro';
+import {
+    clearSession,
+    loginUrl,
+    refreshOnce,
+    resetRefreshCache,
+    safeRedirectPath,
+    saveSession,
+} from './session';
+import { decodeProfile } from './account-types';
+
+const tokens = { accessToken: 'a', refreshToken: 'r', expiresIn: 900 };
+const ok = { kind: 'ok' as const, data: tokens };
+
+function jar() {
+    const set = new Map<string, { value: string; opts: Record<string, unknown> }>();
+    const deleted: string[] = [];
+    const cookies = {
+        set: (name: string, value: string, opts: Record<string, unknown>) =>
+            void set.set(name, { value, opts }),
+        delete: (name: string) => void deleted.push(name),
+    } as unknown as AstroCookies;
+    return { cookies, set, deleted };
+}
+
+beforeEach(resetRefreshCache);
+
+describe('saveSession', () => {
+    it('saveSession sets Lax HttpOnly cookies with a 30-day refresh', () => {
+        const { cookies, set } = jar();
+        saveSession(cookies, true, tokens, { handle: 'anh', displayName: 'Ánh' });
+        for (const name of ['merix_at', 'merix_rt', 'merix_me']) {
+            expect(set.get(name)?.opts, name).toMatchObject({
+                httpOnly: true,
+                secure: true,
+                sameSite: 'lax',
+                path: '/',
+            });
+        }
+        expect(set.get('merix_at')?.opts.maxAge).toBe(870);
+        expect(set.get('merix_rt')?.opts.maxAge).toBe(30 * 24 * 3600);
+        expect(set.get('merix_me')?.opts.maxAge).toBe(30 * 24 * 3600);
+        expect(decodeProfile(set.get('merix_me')?.value)?.displayName).toBe('Ánh');
+    });
+
+    it('không có profile thì không đụng merix_me', () => {
+        const { cookies, set } = jar();
+        saveSession(cookies, false, tokens);
+        expect([...set.keys()]).toEqual(['merix_at', 'merix_rt']);
+    });
+
+    it('clearSession xoá cả ba', () => {
+        const { cookies, deleted } = jar();
+        clearSession(cookies);
+        expect(deleted).toEqual(['merix_at', 'merix_rt', 'merix_me']);
+    });
+});
+
+describe('refreshOnce', () => {
+    it('parallel refreshes share one backend call', async () => {
+        const call = vi.fn(async () => ok);
+        const all = await Promise.all([1, 2, 3].map(() => refreshOnce('rt', call)));
+        expect(call).toHaveBeenCalledTimes(1);
+        expect(all).toEqual([ok, ok, ok]);
+    });
+
+    it('a late request with the old refresh token gets the same new cookies', async () => {
+        const call = vi.fn(async () => ok);
+        let time = 1000;
+        const now = () => time;
+        await refreshOnce('rt', call, now);
+        time += 5000;
+        expect(await refreshOnce('rt', call, now)).toBe(ok);
+        expect(call).toHaveBeenCalledTimes(1);
+        time += 26000;
+        await refreshOnce('rt', call, now);
+        expect(call).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([0, 503])('lỗi %i không được giữ lại', async (status) => {
+        const error = { kind: 'error' as const, status, code: 'X', message: '' };
+        const call = vi.fn(async () => error);
+        await refreshOnce('rt', call);
+        await refreshOnce('rt', call);
+        expect(call).toHaveBeenCalledTimes(2);
+    });
+
+    it('lỗi 401 được giữ lại', async () => {
+        const call = vi.fn(async () => ({
+            kind: 'error' as const,
+            status: 401,
+            code: 'UNAUTHORIZED',
+            message: '',
+        }));
+        await refreshOnce('rt', call);
+        await refreshOnce('rt', call);
+        expect(call).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('đường dẫn', () => {
+    it('loginUrl points to the account sign-in page', () => {
+        expect(loginUrl(new URL('http://x/admin?tab=1'))).toBe(
+            '/account/sign-in?next=%2Fadmin%3Ftab%3D1',
+        );
+        expect(loginUrl(new URL('http://x/en/account'), 'en')).toBe(
+            '/en/account/sign-in?next=%2Fen%2Faccount',
+        );
+        // Trang sau rewrite không còn tiền tố, locale vẫn giữ.
+        expect(loginUrl(new URL('http://x/admin'), 'en')).toBe(
+            '/en/account/sign-in?next=%2Fen%2Fadmin',
+        );
+    });
+
+    it('safeRedirectPath mặc định về /account và chặn tab', () => {
+        expect(safeRedirectPath(null)).toBe('/account');
+        expect(safeRedirectPath('/\t/site-gia/')).toBe('/account');
+    });
+});

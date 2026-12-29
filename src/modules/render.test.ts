@@ -53,7 +53,10 @@ async function render(
     locale: 'vi' | 'en',
 ): Promise<string> {
     const container = await AstroContainer.create();
-    return container.renderToString(Component, { props, locals: { locale } });
+    return container.renderToString(Component, {
+        props,
+        locals: { locale, user: null, profile: null },
+    });
 }
 
 function horizon(over: Partial<HorizonForecast> = {}): HorizonForecast {

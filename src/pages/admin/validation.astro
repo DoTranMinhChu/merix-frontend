@@ -23,7 +23,7 @@ import { loginUrl, readToken, clearSession } from '@core/api/session';
 const t = useTranslations(Astro.locals.locale);
 
 const token = readToken(Astro.cookies);
-if (!token) return Astro.redirect(loginUrl(Astro.url), 303);
+if (!token) return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);
 const caller = { token, clientIp: Astro.clientAddress };
 
 const [runRes, mvRes] = await Promise.all([
@@ -36,7 +36,7 @@ const [runRes, mvRes] = await Promise.all([
 
 if (runRes.kind === 'error' && runRes.status === 401) {
     clearSession(Astro.cookies);
-    return Astro.redirect(loginUrl(Astro.url), 303);
+    return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);
 }
 
 const runs = runRes.kind === 'ok' ? runRes.data.edges.map((e) => e.node) : [];

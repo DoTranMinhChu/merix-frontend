@@ -3,11 +3,24 @@
  *
  * Gọi thẳng `onRequest` với một context giả, nên test này đi qua đúng đường mà request thật đi.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localeRewriteTarget, onRequest } from './middleware';
 import { CSRF_COOKIE, CSRF_FIELD, csrfMatches, newCsrfToken } from '@core/api/csrf';
+import { resetRefreshCache } from '@core/api/session';
+
+vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
 
 const ORIGIN = 'http://localhost:4321';
+
+const jwt = (roles: string[], ttl = 900) =>
+    `x.${Buffer.from(
+        JSON.stringify({
+            sub: '7',
+            email: 'a@b.test',
+            roles,
+            exp: Math.floor(Date.now() / 1000) + ttl,
+        }),
+    ).toString('base64url')}.y`;
 
 interface Ctx {
     url: URL;
@@ -16,8 +29,11 @@ interface Ctx {
     cookies: {
         get(name: string): { value: string } | undefined;
         set(name: string, value: string, opts: Record<string, unknown>): void;
+        delete(name: string): void;
     };
     sent: { name: string; value: string; opts: Record<string, unknown> }[];
+    deleted: string[];
+    clientAddress: string;
 }
 
 function ctx(
@@ -27,9 +43,14 @@ function ctx(
         body?: string;
         cookie?: string;
         headers?: Record<string, string>;
+        /** Cookie phiên; mặc định là một admin đang đăng nhập. */
+        jar?: Record<string, string>;
     } = {},
 ): Ctx {
     const sent: Ctx['sent'] = [];
+    const deleted: string[] = [];
+    const jar = new Map(Object.entries(init.jar ?? { merix_at: jwt(['admin']) }));
+    if (init.cookie !== undefined) jar.set(CSRF_COOKIE, init.cookie);
     const headers = new Headers({ origin: ORIGIN, ...init.headers });
     if (init.body !== undefined) headers.set('content-type', 'application/x-www-form-urlencoded');
     return {
@@ -41,13 +62,22 @@ function ctx(
         }),
         locals: {},
         cookies: {
-            get: (name) =>
-                name === CSRF_COOKIE && init.cookie !== undefined
-                    ? { value: init.cookie }
-                    : undefined,
-            set: (name, value, opts) => void sent.push({ name, value, opts }),
+            get: (name) => {
+                const value = jar.get(name);
+                return value === undefined ? undefined : { value };
+            },
+            set: (name, value, opts) => {
+                jar.set(name, value);
+                sent.push({ name, value, opts });
+            },
+            delete: (name) => {
+                jar.delete(name);
+                deleted.push(name);
+            },
         },
         sent,
+        deleted,
+        clientAddress: '203.0.113.7',
     };
 }
 
@@ -241,5 +271,133 @@ describe('csrfMatches', () => {
     it('rỗng không khớp rỗng', () => {
         expect(csrfMatches('', '')).toBe(false);
         expect(csrfMatches(undefined, null)).toBe(false);
+    });
+});
+
+describe('phiên đăng nhập', () => {
+    let calls: { url: string; xff: string | null; body: unknown }[];
+    let reply: () => Response;
+    const fresh = () => ({
+        accessToken: jwt(['user']),
+        refreshToken: 'rt2',
+        expiresIn: 900,
+    });
+
+    beforeEach(() => {
+        calls = [];
+        resetRefreshCache();
+        reply = () => new Response(JSON.stringify(fresh()), { status: 200 });
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string, req?: RequestInit) => {
+                calls.push({
+                    url,
+                    xff: new Headers(req?.headers).get('x-forwarded-for'),
+                    body: JSON.parse(String(req?.body ?? 'null')),
+                });
+                return reply();
+            }),
+        );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const location = (res: Response) => res.headers.get('location');
+
+    it('an expired access cookie with a refresh cookie refreshes once and sets locals.user', async () => {
+        const jar = { merix_at: jwt(['user'], 30), merix_rt: 'rt1' };
+        const both = [ctx('/', { jar }), ctx('/', { jar })];
+        await Promise.all(both.map(run));
+        expect(calls).toEqual([
+            {
+                url: 'http://backend.test/api/v1/auth/refresh',
+                xff: '203.0.113.7',
+                body: { refreshToken: 'rt1' },
+            },
+        ]);
+        for (const c of both) {
+            expect(c.locals.user).toEqual({ id: 7, email: 'a@b.test', roles: ['user'] });
+            expect(c.cookies.get('merix_rt')?.value).toBe('rt2');
+        }
+    });
+
+    it('a refused refresh clears every session cookie', async () => {
+        reply = () => new Response('{"code":"UNAUTHORIZED"}', { status: 401 });
+        const c = ctx('/', { jar: { merix_rt: 'rt1', merix_me: 'x' } });
+        await run(c);
+        expect(c.deleted).toEqual(['merix_at', 'merix_rt', 'merix_me']);
+        expect(c.locals.user).toBeNull();
+    });
+
+    it('a backend outage keeps the cookies and treats the request as signed out', async () => {
+        reply = () => {
+            throw new TypeError('down');
+        };
+        const c = ctx('/', { jar: { merix_rt: 'rt1' } });
+        const { reached } = await run(c);
+        expect(reached).toBe(true);
+        expect(c.deleted).toEqual([]);
+        expect(c.locals.user).toBeNull();
+    });
+
+    it('/admin as a user redirects to /account?notice=adminRequired', async () => {
+        const { res, reached } = await run(ctx('/admin', { jar: { merix_at: jwt(['user']) } }));
+        expect(reached).toBe(false);
+        expect(res.status).toBe(303);
+        expect(location(res)).toBe('/account?notice=adminRequired');
+    });
+
+    it('/admin signed out redirects to sign-in with next', async () => {
+        const { res, reached } = await run(ctx('/admin/sources?a=1', { jar: {} }));
+        expect(reached).toBe(false);
+        expect(res.status).toBe(303);
+        expect(location(res)).toBe('/account/sign-in?next=%2Fadmin%2Fsources%3Fa%3D1');
+        const en = await run(ctx('/en/admin', { jar: {} }));
+        expect(location(en.res)).toBe('/en/account/sign-in?next=%2Fen%2Fadmin');
+    });
+
+    it('/admin/login không bị cổng admin chặn', async () => {
+        expect((await run(ctx('/admin/login', { jar: {} }))).reached).toBe(true);
+    });
+
+    it('/account signed out redirects to sign-in', async () => {
+        const { res } = await run(ctx('/account', { jar: {} }));
+        expect(location(res)).toBe('/account/sign-in?next=%2Faccount');
+        const en = await run(ctx('/en/account', { jar: {} }));
+        expect(location(en.res)).toBe('/en/account/sign-in?next=%2Fen%2Faccount');
+    });
+
+    it('/account/sign-in signed out is served', async () => {
+        const c = ctx('/account/sign-in', { jar: {} });
+        const { res, reached } = await run(c);
+        expect(reached).toBe(true);
+        expect(res.headers.get('cache-control')).toContain('no-store');
+        expect(c.locals.csrfToken).toMatch(/^[0-9a-f]{64}$/);
+    });
+
+    it('POST /account/sign-in without a CSRF token is 403', async () => {
+        const { res, reached } = await run(
+            ctx('/account/sign-in', { method: 'POST', body: 'x=1', jar: {} }),
+        );
+        expect(res.status).toBe(403);
+        expect(reached).toBe(false);
+    });
+
+    it('signed-in HTML is private and not stored', async () => {
+        const c = ctx('/', {
+            jar: {
+                merix_at: jwt(['user']),
+                merix_me: Buffer.from('{"handle":"anh","displayName":"A"}').toString('base64url'),
+            },
+        });
+        const { res } = await run(c);
+        expect(res.headers.get('cache-control')).toBe('private, no-store');
+        expect(c.locals.profile).toEqual({ handle: 'anh', displayName: 'A' });
+        const anonymous = await run(ctx('/', { jar: {} }));
+        expect(anonymous.res.headers.get('cache-control')).toBeNull();
+    });
+
+    it.each(['/api/market', '/healthz'])('%s never refreshes', async (path) => {
+        await run(ctx(path, { jar: { merix_rt: 'rt1' } }));
+        expect(calls).toEqual([]);
     });
 });

@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     JOB_TYPES,
-    USER_ROLES,
+    ACCOUNT_ROLES,
     coverageTone,
     formatNumber,
     formatPublished,
@@ -27,7 +27,7 @@ import {
     type SourceRouteHealth,
 } from './admin-types';
 import { useTranslations } from '@core/i18n';
-import { safeRedirectPath, isSameOrigin, tokenSubject } from './session';
+import { safeRedirectPath, isSameOrigin } from './session';
 import { OPEN_ALERT_COUNTS_PATH } from './admin';
 
 const OPENAPI = join(import.meta.dirname, '../../../contracts/openapi.json');
@@ -64,14 +64,26 @@ describe('trường mà trang admin ghi', () => {
     it('servesAdjustedReads và role có trong hợp đồng, ở cả bản đọc lẫn bản cập nhật', () => {
         expect(schemaProperties('DataSource')).toContain('servesAdjustedReads');
         expect(schemaProperties('UpdateDataSourceInput')).toContain('servesAdjustedReads');
-        expect(schemaProperties('AdminUser')).toContain('role');
+        for (const field of [
+            'appUserId',
+            'email',
+            'handle',
+            'displayName',
+            'isActive',
+            'role',
+            'emailVerifiedAt',
+            'locale',
+            'createdAt',
+            'updatedAt',
+        ])
+            expect(schemaProperties('AppUser')).toContain(field);
         // Role goes through `user-roles` (self-change guard), not the generic update.
-        expect(schemaProperties('UpdateAdminUserInput')).not.toContain('role');
+        expect(schemaProperties('UpdateAppUserInput')).not.toContain('role');
         expect(schemaProperties('SetRoleInput')).toContain('role');
     });
 
     it('danh sách vai trò khớp CHECK của backend', () => {
-        expect([...USER_ROLES]).toEqual(['admin', 'viewer']);
+        expect([...ACCOUNT_ROLES]).toEqual(['user', 'moderator', 'admin']);
     });
 });
 
@@ -217,23 +229,23 @@ describe('safeRedirectPath', () => {
     });
 
     it('chặn URL tuyệt đối — đây là open redirect', () => {
-        expect(safeRedirectPath('https://site-gia/')).toBe('/admin');
-        expect(safeRedirectPath('http://site-gia/')).toBe('/admin');
+        expect(safeRedirectPath('https://site-gia/')).toBe('/account');
+        expect(safeRedirectPath('http://site-gia/')).toBe('/account');
     });
 
     it('chặn `//host` — dấu chéo đôi cũng là URL tuyệt đối', () => {
         // `//evil.com` trong Location header được trình duyệt hiểu là `https://evil.com`.
-        expect(safeRedirectPath('//site-gia/')).toBe('/admin');
+        expect(safeRedirectPath('//site-gia/')).toBe('/account');
     });
 
     it('chặn ký tự điều khiển dùng để chèn header', () => {
-        expect(safeRedirectPath('/admin\r\nSet-Cookie: a=b')).toBe('/admin');
-        expect(safeRedirectPath('/admin\\..\\x')).toBe('/admin');
+        expect(safeRedirectPath('/admin\r\nSet-Cookie: a=b')).toBe('/account');
+        expect(safeRedirectPath('/admin\\..\\x')).toBe('/account');
     });
 
     it('rỗng hoặc null thì về mặc định', () => {
-        expect(safeRedirectPath(null)).toBe('/admin');
-        expect(safeRedirectPath('')).toBe('/admin');
+        expect(safeRedirectPath(null)).toBe('/account');
+        expect(safeRedirectPath('')).toBe('/account');
     });
 });
 
@@ -389,14 +401,5 @@ describe('monitor helpers', () => {
         expect(formatNumber(null)).toBe('—');
         expect(formatNumber(12345.6)).toBe('12,346');
         expect(formatNumber(0.123456789)).toBe('0.123457');
-    });
-});
-
-describe('tokenSubject', () => {
-    it('đọc sub của token và trả null khi token hỏng', () => {
-        const body = Buffer.from(JSON.stringify({ sub: '42' })).toString('base64url');
-        expect(tokenSubject(`h.${body}.s`)).toBe(42);
-        expect(tokenSubject('rac')).toBeNull();
-        expect(tokenSubject('h.!!.s')).toBeNull();
     });
 });

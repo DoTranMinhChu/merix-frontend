@@ -16,13 +16,67 @@
  * khong chay duoc ma, nen rui ro cua no thap hon han script inline.
  */
 import type { MiddlewareHandler } from 'astro';
-import { resolveLocale } from '@core/i18n';
-import { isSecureRequest } from '@core/api/session';
+import type { APIContext } from 'astro';
+import { localePath, resolveLocale } from '@core/i18n';
+import {
+    clearSession,
+    isSecureRequest,
+    loginUrl,
+    readSession,
+    refreshOnce,
+    saveSession,
+} from '@core/api/session';
+import { refreshTokens, tokenClaims, type SessionUser } from '@core/api/account';
 import { CSRF_COOKIE, isWellFormedToken, newCsrfToken, requestHasValidCsrf } from '@core/api/csrf';
 
-/** `/admin` và mọi đường dẫn con, nhưng không phải `/administrator`. */
-function isAdminPath(pathname: string): boolean {
-    return pathname === '/admin' || pathname.startsWith('/admin/');
+/** `base` và mọi đường dẫn con, nhưng `/administrator` không thuộc `/admin`. */
+function isUnder(base: string, pathname: string): boolean {
+    return pathname === base || pathname.startsWith(`${base}/`);
+}
+
+/** Đường dẫn không đọc phiên: dữ liệu công khai và kiểm tra sống. */
+const NO_SESSION = new Set(['/api/market', '/healthz']);
+
+/**
+ * Người đang đăng nhập của request; làm mới cặp token khi access token sắp hết hạn.
+ * Backend từ chối thì xoá phiên; không với tới được thì giữ cookie cho lần sau.
+ */
+async function sessionUser(context: APIContext): Promise<SessionUser | null> {
+    const { token, refresh, profile } = readSession(context.cookies);
+    let claims = token ? tokenClaims(token) : null;
+    if (!claims || claims.exp * 1000 - Date.now() <= 60_000) {
+        if (!refresh) return null;
+        const res = await refreshOnce(refresh, () => refreshTokens(refresh, context.clientAddress));
+        if (res.kind === 'error') {
+            if ([400, 401, 403].includes(res.status)) clearSession(context.cookies);
+            return null;
+        }
+        const secure = isSecureRequest(context.request, context.url);
+        // Truyền lại profile để `merix_me` sống cùng refresh token.
+        saveSession(context.cookies, secure, res.data, profile ?? undefined);
+        claims = tokenClaims(res.data.accessToken);
+    }
+    return claims && { id: claims.id, email: claims.email, roles: claims.roles };
+}
+
+/** Cổng đăng nhập của trang; `null` là cho đi tiếp. */
+function gate(context: APIContext, path: string): Response | null {
+    const bare = path.replace(/(.)\/$/, '$1');
+    const admin = isUnder('/admin', bare) && bare !== '/admin/login';
+    if (!admin && bare !== '/account') return null;
+    const { user, locale } = context.locals;
+    let location: string;
+    if (!user) {
+        location = loginUrl(new URL(path + context.url.search, context.url), locale);
+    } else if (admin && !user.roles.includes('admin')) {
+        location = localePath(locale, '/account?notice=adminRequired');
+    } else {
+        return null;
+    }
+    return new Response(null, {
+        status: 303,
+        headers: { Location: location, 'Cache-Control': 'no-store' },
+    });
 }
 
 /** Phương thức không đổi trạng thái; mọi phương thức khác đều phải mang token CSRF. */
@@ -61,9 +115,10 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
         context.request.headers.get('accept-language'),
     );
 
-    // CSRF double-submit cho khu vực admin. Token được cấp ở lần GET đầu tiên và đưa vào
-    // `locals` để form chèn vào trường ẩn; request ghi không mang đúng token bị chặn TRƯỚC khi handler
-    // của trang chạy, nên không trang admin nào quên được việc kiểm.
+    // CSRF double-submit cho form dưới `/admin` và `/account` (`/api/account/*` kiểm nguồn và kiểu
+    // nội dung thay vì token). Token được cấp ở lần GET đầu tiên và đưa vào `locals` để form chèn
+    // vào trường ẩn; request ghi không mang đúng token bị chặn TRƯỚC khi handler của trang chạy,
+    // nên không trang nào quên được việc kiểm.
     // Mọi kiểm tra theo đường dẫn chạy trên đích rewrite, để `/en/admin/…` được bảo vệ như `/admin/…`.
     const target = localeRewriteTarget(context.url.pathname);
     // `/en//evil.test/admin` rewrite thành `//evil.test/admin`, một URL khác host: chặn trước mọi thứ.
@@ -74,7 +129,9 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
         });
     }
     const effectivePath = target ?? context.url.pathname;
-    if (isAdminPath(effectivePath)) {
+    const isAccount = isUnder('/account', effectivePath);
+    const isAdmin = isUnder('/admin', effectivePath);
+    if (isAdmin || isAccount) {
         const existing = context.cookies.get(CSRF_COOKIE)?.value;
         if (!SAFE_METHODS.has(context.request.method)) {
             if (!(await requestHasValidCsrf(context.request, existing))) {
@@ -102,6 +159,15 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
         }
     }
 
+    context.locals.user = null;
+    context.locals.profile = null;
+    if (!NO_SESSION.has(effectivePath)) {
+        context.locals.user = await sessionUser(context);
+        if (context.locals.user) context.locals.profile = readSession(context.cookies).profile;
+        const redirect = gate(context, effectivePath);
+        if (redirect) return redirect;
+    }
+
     const res = await (target === null ? next() : next(target + context.url.search));
 
     // Chi gan cho HTML. Tai nguyen tinh (`/_astro/*.css`, `*.js`) khong can CSP, va gan CSP cho
@@ -123,8 +189,11 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 
     // Khu vuc admin khong duoc nam trong bat ky cache nao: mot proxy giu lai trang /admin la mot
     // nguoi dung khac doc duoc danh sach job va canh bao.
-    if (isAdminPath(effectivePath)) {
+    // `/account*` cũng vậy, và mọi trang dựng cho một người đã đăng nhập.
+    if (isAdmin) {
         res.headers.set('cache-control', 'no-store, no-cache, must-revalidate, private');
+    } else if (isAccount || context.locals.user) {
+        res.headers.set('cache-control', 'private, no-store');
     }
 
     return res;

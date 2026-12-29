@@ -11,9 +11,13 @@ declare namespace App {
          */
         locale: import('@core/i18n').Locale;
         /**
-         * Token CSRF của request, chỉ có dưới `/admin` (xem `middleware.ts`). Form POST chèn nó
-         * vào trường ẩn `_csrf` qua `CsrfField.astro`.
+         * Token CSRF của request, chỉ có dưới `/admin` và `/account` (xem `middleware.ts`). Form
+         * POST chèn nó vào trường ẩn `_csrf` qua `CsrfField.astro`.
          */
         csrfToken?: string;
+        /** Người đang đăng nhập; `null` khi chưa, và trên `/api/market`, `/healthz`. */
+        user: import('@core/api/account-types').SessionUser | null;
+        /** Tên để hiện, từ cookie `merix_me`; chỉ có khi đã đăng nhập. */
+        profile: import('@core/api/account-types').Profile | null;
     }
 }

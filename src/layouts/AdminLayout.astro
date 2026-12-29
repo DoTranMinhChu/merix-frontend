@@ -11,14 +11,12 @@ import '@core/styles/workspace.css';
 import Meta from '@modules/workspace/Meta.astro';
 import CsrfField from '@modules/admin/CsrfField.astro';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
-import { useTranslations } from '@core/i18n';
+import { localePath, useTranslations } from '@core/i18n';
 
 interface Props {
     title: string;
-    /** `false` o trang dang nhap: chua co phien thi khong ve thanh dieu huong. */
-    nav?: boolean;
 }
-const { title, nav = true } = Astro.props;
+const { title } = Astro.props;
 const locale = Astro.locals.locale;
 const t = useTranslations(locale);
 
@@ -74,37 +72,37 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/admin';
                 >
                     {t('admin.internal')}
                 </span>
-                {nav && (
-                    <form method="post" action="/admin/logout" class="ml-auto">
-                        <CsrfField />
-                        <button
-                            type="submit"
-                            class="text-xs text-[var(--color-muted)] underline hover:text-[var(--color-ink)]"
-                        >
-                            {t('admin.signOut')}
-                        </button>
-                    </form>
-                )}
+                <form
+                    method="post"
+                    action={localePath(locale, '/account/sign-out')}
+                    class="ml-auto"
+                >
+                    <CsrfField />
+                    <button
+                        type="submit"
+                        class="text-xs text-[var(--color-muted)] underline hover:text-[var(--color-ink)]"
+                    >
+                        {t('admin.signOut')}
+                    </button>
+                </form>
             </div>
 
-            {nav && (
-                <nav aria-label={t('admin.areaNav')} class="px-6 pb-2 flex gap-5 text-sm">
-                    {MENU.map((m) => (
-                        <a
-                            href={m.href}
-                            aria-current={here === m.href ? 'page' : undefined}
-                            class:list={[
-                                'pb-1 border-b-2',
-                                here === m.href
-                                    ? 'border-[var(--color-up)] text-[var(--color-ink)]'
-                                    : 'border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]',
-                            ]}
-                        >
-                            {m.label}
-                        </a>
-                    ))}
-                </nav>
-            )}
+            <nav aria-label={t('admin.areaNav')} class="px-6 pb-2 flex gap-5 text-sm">
+                {MENU.map((m) => (
+                    <a
+                        href={m.href}
+                        aria-current={here === m.href ? 'page' : undefined}
+                        class:list={[
+                            'pb-1 border-b-2',
+                            here === m.href
+                                ? 'border-[var(--color-up)] text-[var(--color-ink)]'
+                                : 'border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]',
+                        ]}
+                    >
+                        {m.label}
+                    </a>
+                ))}
+            </nav>
         </header>
 
         <main id="main-content" tabindex="-1" class="flex-1 px-6 py-8 max-w-6xl mx-auto w-full">

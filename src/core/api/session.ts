@@ -1,22 +1,29 @@
 /**
- * Phiên đăng nhập admin, giữ trong cookie `HttpOnly`.
+ * Phiên đăng nhập, giữ trong cookie `HttpOnly`: một phiên cho mọi vai trò.
  *
  * # Vì sao không dùng localStorage
  *
- * Token trong `localStorage` đọc được bằng JavaScript, nên một lỗ hổng XSS ở bất kỳ đâu trong
- * trang admin đều đổi được thành một access token bị đánh cắp. Cookie `HttpOnly` thì trình duyệt
- * không cho JS đọc — SSR đọc được, trang thì không.
+ * Token trong `localStorage` đọc được bằng JavaScript, nên một lỗ hổng XSS ở bất kỳ đâu đều đổi
+ * được thành một access token bị đánh cắp. Cookie `HttpOnly` thì trình duyệt không cho JS đọc —
+ * SSR đọc được, trang thì không.
  *
- * # `SameSite=Strict` là lớp đầu; token CSRF (`csrf.ts`) là lớp sau
+ * # `SameSite=Lax`, token CSRF (`csrf.ts`) và kiểm `Origin`
  *
- * Trang admin dùng form POST thật (không fetch), nên nếu không làm gì thì nó bị CSRF: một trang
- * khác có thể submit form sang `/admin` và trình duyệt sẽ kèm cookie theo. `SameSite=Strict` chặn
- * đúng điều đó — cookie không được gửi kèm cho request khởi phát từ site khác, kể cả điều hướng
- * top-level. Đổi lại: vào `/admin` từ một link ngoài sẽ thấy trang đăng nhập ở lần đầu. Với khu
- * vực admin, đó là đánh đổi đúng chiều.
+ * `Lax` để một liên kết từ thư hay trang khác vẫn thấy mình đang đăng nhập; cookie vẫn không đi
+ * kèm POST từ site khác. Form ghi còn phải mang token CSRF và cùng nguồn.
  */
 import type { AstroCookies } from 'astro';
-import { REFRESH_COOKIE, TOKEN_COOKIE } from './admin-types';
+import { localePath, resolveLocale, type Locale } from '@core/i18n';
+import type { FetchState } from './client';
+import {
+    encodeProfile,
+    decodeProfile,
+    PROFILE_COOKIE,
+    REFRESH_COOKIE,
+    TOKEN_COOKIE,
+    type Profile,
+    type TokenPair,
+} from './account-types';
 
 /**
  * Request này đến qua HTTPS không. Sau proxy TLS, `url.protocol` là `http:` còn
@@ -28,12 +35,14 @@ export function isSecureRequest(request: Request, url: URL): boolean {
     return url.protocol === 'https:';
 }
 
+const LONG_LIVED = 30 * 24 * 3600;
+
 /** Cookie chỉ gửi qua HTTPS khi đang chạy thật. Local HTTP thì không thể bật `secure`. */
 function cookieOpts(secure: boolean, maxAge: number) {
     return {
         httpOnly: true,
         secure,
-        sameSite: 'strict' as const,
+        sameSite: 'lax' as const,
         path: '/',
         maxAge,
     };
@@ -42,23 +51,67 @@ function cookieOpts(secure: boolean, maxAge: number) {
 export function saveSession(
     cookies: AstroCookies,
     secure: boolean,
-    tokens: { accessToken: string; refreshToken: string; expiresIn: number },
+    tokens: TokenPair,
+    profile?: Profile,
 ): void {
     // Trừ 30 giây: cookie nên hết hạn trước token, để không bao giờ gửi một token đã chết.
     const maxAge = Math.max(60, tokens.expiresIn - 30);
     cookies.set(TOKEN_COOKIE, tokens.accessToken, cookieOpts(secure, maxAge));
-    // Refresh token sống lâu hơn; ở đây chỉ cần đủ cho một phiên làm việc.
-    cookies.set(REFRESH_COOKIE, tokens.refreshToken, cookieOpts(secure, 7 * 24 * 3600));
+    cookies.set(REFRESH_COOKIE, tokens.refreshToken, cookieOpts(secure, LONG_LIVED));
+    if (profile)
+        cookies.set(PROFILE_COOKIE, encodeProfile(profile), cookieOpts(secure, LONG_LIVED));
 }
 
 export function clearSession(cookies: AstroCookies): void {
-    cookies.delete(TOKEN_COOKIE, { path: '/' });
-    cookies.delete(REFRESH_COOKIE, { path: '/' });
+    for (const name of [TOKEN_COOKIE, REFRESH_COOKIE, PROFILE_COOKIE])
+        cookies.delete(name, { path: '/' });
 }
 
 /** Token hiện tại, hoặc `null`. */
 export function readToken(cookies: AstroCookies): string | null {
     return cookies.get(TOKEN_COOKIE)?.value ?? null;
+}
+
+export function readSession(cookies: AstroCookies) {
+    return {
+        token: readToken(cookies),
+        refresh: cookies.get(REFRESH_COOKIE)?.value ?? null,
+        profile: decodeProfile(cookies.get(PROFILE_COOKIE)?.value),
+    };
+}
+
+const KEEP_MS = 30_000;
+const refreshes = new Map<string, { result: Promise<FetchState<TokenPair>>; until: number }>();
+
+/**
+ * Một lượt làm mới cho mọi request cùng refresh token. Token xoay vòng mỗi lần, nên request song
+ * song hay đến muộn phải nhận đúng cặp mới đó thay vì tự gọi backend.
+ *
+ * shortcut: Map trong bộ nhớ của một tiến trình SSR; nhiều tiến trình thì cần kho chung (backend
+ * đã có khoảng ân hạn 30 giây khi xoay vòng).
+ */
+export function refreshOnce(
+    refresh: string,
+    call: () => Promise<FetchState<TokenPair>>,
+    now: () => number = Date.now,
+): Promise<FetchState<TokenPair>> {
+    for (const [key, entry] of refreshes) if (entry.until <= now()) refreshes.delete(key);
+    const hit = refreshes.get(refresh);
+    if (hit) return hit.result;
+    const entry = { result: call(), until: Infinity };
+    refreshes.set(refresh, entry);
+    void entry.result.then((res) => {
+        // Lỗi mạng hay 5xx không được giữ lại: request sau phải thử lại ngay.
+        if (res.kind === 'ok' || (res.status >= 400 && res.status < 500))
+            entry.until = now() + KEEP_MS;
+        else refreshes.delete(refresh);
+    });
+    return entry.result;
+}
+
+/** Chỉ cho test. */
+export function resetRefreshCache(): void {
+    refreshes.clear();
 }
 
 /**
@@ -67,20 +120,21 @@ export function readToken(cookies: AstroCookies): string | null {
  * Chỉ nhận đường dẫn **nội bộ**: nhận URL tuyệt đối ở đây là một open redirect — kẻ tấn công gửi
  * `?next=https://site-gia/` rồi đợi người dùng đăng nhập xong bị đẩy sang trang giả.
  */
-export function safeRedirectPath(raw: string | null, fallback = '/admin'): string {
+export function safeRedirectPath(raw: string | null, fallback = '/account'): string {
     if (!raw) return fallback;
     // Phải bắt đầu bằng một dấu `/` và không được bắt đầu bằng `//` (`//host` là URL tuyệt đối).
     if (!raw.startsWith('/') || raw.startsWith('//')) return fallback;
-    // Dấu `\` bị một số trình duyệt chuẩn hoá thành `/`, nên `/\evil.com` có thể thành `//evil.com`.
-    // `\r`/`\n` là vật liệu để chèn header vào `Location`.
-    if (/[\\\r\n]/.test(raw)) return fallback;
+    // Dấu `\` bị một số trình duyệt chuẩn hoá thành `/`; ký tự điều khiển bị bỏ khi phân tích URL
+    // (`/\t/host` thành `//host`) hoặc dùng để chèn header vào `Location`.
+    if (/[\\\p{Cc}]/u.test(raw)) return fallback;
     return raw;
 }
 
 /** URL đăng nhập mang theo đường dẫn hiện tại, để quay lại đúng chỗ sau khi đăng nhập. */
-export function loginUrl(url: URL): string {
-    const next = `${url.pathname}${url.search}`;
-    return `/admin/login?next=${encodeURIComponent(safeRedirectPath(next))}`;
+export function loginUrl(url: URL, locale: Locale = resolveLocale(url)): string {
+    const bare = url.pathname.replace(/^\/en(?=\/|$)/, '') || '/';
+    const next = safeRedirectPath(`${localePath(locale, bare)}${url.search}`);
+    return localePath(locale, `/account/sign-in?next=${encodeURIComponent(next)}`);
 }
 
 /**
@@ -92,9 +146,8 @@ export function loginUrl(url: URL): string {
  * handler. Hai request CSRF trong lần thử đầu không tạo job thật — nhưng đó là nhờ khoá chặn
  * trùng gồm cả phút hiện tại, không phải nhờ một lớp phòng thủ nào.
  *
- * Cookie `SameSite=Strict` mới là lớp chính: trình duyệt thật không gửi cookie kèm một form POST
- * khởi phát từ site khác, nên request sẽ không có phiên và bị đẩy về trang đăng nhập. Hàm này là
- * lớp thứ hai, và nó ở đây vì nó **test được** — khác với một mặc định của framework.
+ * Cookie `SameSite=Lax` đã không đi kèm POST từ site khác. Hàm này là lớp nữa, và nó ở đây vì nó
+ * **test được** — khác với một mặc định của framework.
  *
  * Thiếu cả `Origin` lẫn `Referer` thì từ chối: mọi trình duyệt đều gửi `Origin` cho form POST
  * khác nguồn, và cho cùng nguồn thì nó cũng gửi. Một request ghi không có cả hai là một công cụ
@@ -120,20 +173,4 @@ export function rejectCrossOrigin(): Response {
         status: 403,
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });
-}
-
-/**
- * `sub` của access token (id tài khoản), hoặc `null` nếu token không đọc được.
- *
- * Không kiểm chữ ký: chỉ dùng để tắt một ô trên giao diện. Backend vẫn là nơi cưỡng chế.
- */
-export function tokenSubject(token: string): number | null {
-    try {
-        const part = token.split('.')[1] ?? '';
-        const json = Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString();
-        const sub = Number((JSON.parse(json) as { sub?: unknown }).sub);
-        return Number.isInteger(sub) ? sub : null;
-    } catch {
-        return null;
-    }
 }

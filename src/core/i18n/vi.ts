@@ -114,7 +114,7 @@ export const vi = {
     'admin.users': 'Tài khoản',
     'admin.users.title': 'Tài khoản quản trị',
     'admin.users.intro':
-        'Vai trò <strong>admin</strong> được ghi và đọc mọi route quản trị; <strong>viewer</strong> đăng nhập được nhưng bị chặn ở mọi route quản trị. Vai trò mới có hiệu lực ở lần làm mới token kế tiếp của tài khoản đó.',
+        'Chỉ vai trò <strong>Quản trị</strong> vào được khu quản trị. Vai trò mới có hiệu lực ở lần làm mới phiên kế tiếp của tài khoản đó.',
     'admin.users.empty': 'Chưa có tài khoản nào.',
     'admin.users.caption': 'Tài khoản quản trị: email, tên, trạng thái và vai trò',
     'admin.users.email': 'Email',
@@ -124,8 +124,9 @@ export const vi = {
     'admin.users.inactive': 'Đã khoá',
     'admin.users.role': 'Vai trò',
     'admin.users.roleFor': (email: string) => `Vai trò của ${email}`,
+    'admin.users.role.user': 'Người dùng',
+    'admin.users.role.moderator': 'Kiểm duyệt',
     'admin.users.role.admin': 'Quản trị',
-    'admin.users.role.viewer': 'Chỉ xem',
     'admin.users.save': 'Lưu',
     'admin.users.selfLocked': 'Không tự đổi vai trò của chính mình.',
     'admin.users.saved': (email: string, role: string) => `${email}: vai trò đã đổi thành ${role}.`,
@@ -378,8 +379,6 @@ export const vi = {
     'auth.email': 'Email',
     'auth.password': 'Mật khẩu',
     'auth.bothRequired': 'Nhập cả email và mật khẩu.',
-    'auth.adminAreaNote': 'Khu vực vận hành: trạng thái job, cảnh báo, kết quả thẩm định.',
-
     // ── Kỳ hạn ─────────────────────────────────────────────────────────────────────────────
     //
     // Kỳ hạn tính bằng **phiên**, không phải ngày lịch. Nhãn `1 tháng` luôn đi kèm số phiên ở

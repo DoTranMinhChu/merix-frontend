@@ -126,23 +126,6 @@ describe('a11y tĩnh trong source .astro', () => {
         }
     });
 
-    it('ô nhập của form đăng nhập gắn với thông báo lỗi', () => {
-        const login = files.find((f) => f.path === 'pages/admin/login.astro');
-        expect(login).toBeDefined();
-        const s = login?.src ?? '';
-        // Hai ô nhập, mỗi ô một `aria-describedby` trỏ vào id của thông báo.
-        //
-        // Khớp theo *ý nghĩa*, không theo nguyên văn: kiểu nháy và chỗ xuống dòng là việc của
-        // Prettier, còn ràng buộc a11y thì không đổi khi định dạng đổi. Bản trước khớp
-        // `aria-describedby={error ? "login-error"` nguyên văn nên đỏ ngay lần chạy Prettier đầu
-        // tiên, trong khi markup vẫn đúng y nguyên.
-        const messageId = 'login-error';
-        const moTaBoi = new RegExp(String.raw`aria-describedby=\{[^}]*['"]${messageId}['"]`, 'g');
-        expect((s.match(moTaBoi) ?? []).length).toBe(2);
-        expect((s.match(/aria-invalid=/g) ?? []).length).toBe(2);
-        expect(s).toMatch(new RegExp(String.raw`id=['"]${messageId}['"]`));
-    });
-
     it('viền của ô nhập dùng màu đạt 3:1, không dùng màu viền trang trí', () => {
         const sai: string[] = [];
         for (const f of files) {
