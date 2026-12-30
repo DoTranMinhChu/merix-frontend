@@ -483,6 +483,10 @@ export const pageEn: PageCatalog = {
     'library.apply': 'Search',
     'library.tooShort': 'Enter at least 2 characters to search.',
     'library.empty': 'No indicators found.',
+    'library.communityNoMatch': 'No community indicator matches this search yet.',
+    'library.basedOn': 'Based on',
+    'library.by': 'by',
+    'library.basedOnRemoved': 'Based on a removed indicator',
     'library.note': (symbol: string) =>
         `Drawn on ${symbol}, the last 4 months. Pick an indicator to open it on the ${symbol} chart.`,
     'library.builtins': 'Built into MERIX',
@@ -492,7 +496,8 @@ export const pageEn: PageCatalog = {
     'library.tile.ma.name': '20 and 50 session averages',
     'library.tile.ma.text': 'Whether the price is above or below its 20 and 50 session averages.',
     'library.tile.ema.name': 'EMA 12 and 26 crossings',
-    'library.tile.ema.text': 'The fast line crosses up (solid dot) or down (hollow dot).',
+    'library.tile.ema.text':
+        'EMA 12 is the fast line, EMA 26 (dashed) the slow one. Fast crossing above slow means the price is gaining strength, below means losing it.',
     'library.tile.donchian.name': '20 session high and low',
     'library.tile.donchian.text':
         'Touching an edge means the highest or lowest price in 20 sessions.',
@@ -503,11 +508,12 @@ export const pageEn: PageCatalog = {
     'library.tile.rsi.name': 'RSI, 14 sessions',
     'library.tile.rsi.text': 'Below 30 it has just fallen fast, above 70 it has just risen fast.',
     'library.tile.macd.name': 'MACD',
-    'library.tile.macd.text': 'Momentum is building above the zero line and fading below it.',
+    'library.tile.macd.text':
+        'Momentum is building when the columns are above the zero line, fading when they are below.',
     'library.tile.stochastic.name': 'Stochastic',
     'library.tile.stochastic.text': 'The close near the low (0) or the high (100) of 14 sessions.',
-    'library.tile.volume.name': 'Volume against 20 sessions',
-    'library.tile.volume.text': '1 is a usual session, 2 is twice the usual volume.',
+    'library.tile.volume.name': 'Volume and its 20 session average',
+    'library.tile.volume.text': 'A column above the line is a busier session than usual.',
     'library.all': 'See all indicators',
     'library.next': 'Next page',
     'library.open': 'Open source',

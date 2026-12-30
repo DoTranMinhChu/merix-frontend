@@ -19,52 +19,58 @@ const HOUR = 3_600_000;
 interface Tile {
     readonly id:
         'ma' | 'ema' | 'donchian' | 'bbands' | 'atr' | 'rsi' | 'macd' | 'stochastic' | 'volume';
-    readonly category: Category;
     /** Phần sau `#indicator=`: id chỉ báo dựng sẵn, `:<độ dài>` khi khác mặc định, cách nhau dấu phẩy. */
     readonly link: string;
+    /** Tên khác mà người dùng gõ khi tìm, đã bỏ dấu; tên và nhóm trên ô thì không cần nhắc lại. */
+    readonly also: string;
     /** Thiếu là công thức của chính chỉ báo trong `link`. */
     readonly source?: string;
     /** Khoảng cố định của khung dưới; thiếu thì vừa với dữ liệu. */
     readonly range?: readonly [number, number];
 }
 
-const cross = (when: string, shape: string) =>
-    `plotShape(${when}(fast, slow), shape = "${shape}", location = "atPrice", price = fast)`;
-
 export const TILES: readonly Tile[] = [
     {
         id: 'ma',
-        category: 'TREND',
         link: 'sma:20,sma:50',
+        also: 'sma sma20 sma50 ma20 ma50 duong trung binh dong simple moving average',
         source: 'indicator("MA", overlay = true)\nplot(sma(close, 20))\nplot(sma(close, 50))\n',
     },
     {
         id: 'ema',
-        category: 'TREND',
         link: 'ema:12,ema:26',
-        source:
-            'indicator("EMA", overlay = true)\nfast = ema(close, 12)\nslow = ema(close, 26)\n' +
-            `plot(fast)\nplot(slow)\n${cross('crossover', 'circle')}\n${cross('crossunder', 'diamond')}\n`,
+        also: 'ema12 ema26 duong trung binh ham mu exponential moving average',
+        source: 'indicator("EMA", overlay = true)\nplot(ema(close, 12))\nplot(ema(close, 26))\n',
     },
-    { id: 'donchian', category: 'TREND', link: 'donchian' },
-    { id: 'bbands', category: 'VOLATILITY', link: 'bbands' },
-    { id: 'atr', category: 'VOLATILITY', link: 'atr' },
-    { id: 'rsi', category: 'MOMENTUM', link: 'rsi', range: [0, 100] },
-    { id: 'macd', category: 'MOMENTUM', link: 'macd' },
-    { id: 'stochastic', category: 'MOMENTUM', link: 'stochastic', range: [0, 100] },
+    { id: 'donchian', link: 'donchian', also: 'donchian channels' },
+    { id: 'bbands', link: 'bbands', also: 'bb bollinger bands' },
+    { id: 'atr', link: 'atr', also: 'bien do thuc trung binh average true range' },
+    {
+        id: 'rsi',
+        link: 'rsi',
+        also: 'chi so suc manh tuong doi relative strength index',
+        range: [0, 100],
+    },
+    { id: 'macd', link: 'macd', also: 'moving average convergence divergence' },
+    { id: 'stochastic', link: 'stochastic', also: 'dao dong oscillator', range: [0, 100] },
     {
         id: 'volume',
-        category: 'VOLUME',
         link: 'volumeMa',
+        also: 'volume ma khoi luong giao dich',
+        // Cột khối lượng có sẵn ở khung khối lượng của biểu đồ; `volumeMa` chỉ là đường.
         source:
             'indicator("Volume", overlay = false)\n' +
-            'plot(volume / ref(sma(volume, 20), 1), style = "columns")\nhline(1)\nhline(2)\n',
+            'plot(volume, style = "columns")\nplot(sma(volume, 20))\n',
     },
 ];
 
+/** Nhóm lấy từ trình duyệt chỉ báo của biểu đồ, để một chỉ báo có một tên nhóm ở cả hai nơi. */
+export const tileCategory = (tile: Tile): Category =>
+    builtinById(tile.link.split(/[:,]/)[0]!)!.category.toUpperCase() as Category;
+
 /** Một nét của hình; kiểu nét ở `library.css`, lớp `pv-<kind>`. */
 export interface Stroke {
-    readonly kind: 'price' | 'one' | 'two' | 'band' | 'bars' | 'level' | 'up' | 'down' | 'hole';
+    readonly kind: 'price' | 'one' | 'two' | 'band' | 'bars' | 'level';
     readonly d: string;
 }
 
@@ -136,14 +142,6 @@ export function draw(
         const dashed = i === 1;
         strokes.push({ kind: dashed ? 'two' : 'one', d: line(values, under) });
     });
-    for (const { shape, points } of out.shapes)
-        for (const { index, price: at } of points)
-            if (index >= from && at !== null) {
-                // Nét dài 0 với đầu tròn: chấm luôn tròn dù hình bị kéo giãn. Chấm rỗng là hai nét.
-                const d = `M${x(index - from)} ${y(at)}h0`;
-                if (shape === 'circle') strokes.push({ kind: 'up', d });
-                else strokes.push({ kind: 'down', d }, { kind: 'hole', d });
-            }
     return strokes;
 }
 
@@ -183,14 +181,14 @@ export function drawAll(bars: readonly ChartBarDto[]): Map<string, Stroke[]> {
 
 let last: { bars: readonly ChartBarDto[]; pictures: Map<string, Stroke[]> } | undefined;
 
-/** Hình của từng chỉ báo; rỗng khi chưa lấy được giá, ô vẫn có tên và liên kết. */
+/** Hình của từng chỉ báo. Lần này không lấy được giá thì giữ hình trước; chưa có lần nào thì rỗng. */
 export async function previews(clientIp: string): Promise<Map<string, Stroke[]>> {
     const res = await cachedApiGet<ChartBars | null>(
         `/api/v1/chart/${PREVIEW_SYMBOL}/bars?limit=${LOADED}`,
         { timeoutMs: SSR_BUDGET_MS.optional, clientIp, ttlMs: HOUR },
     );
     const bars = res.kind === 'ok' ? res.data?.bars : null;
-    if (!Array.isArray(bars) || bars.length < 2) return new Map();
+    if (!Array.isArray(bars) || bars.length < 2) return last?.pictures ?? new Map();
     if (last?.bars !== bars) last = { bars, pictures: drawAll(bars) };
     return last.pictures;
 }

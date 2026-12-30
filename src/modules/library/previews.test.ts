@@ -8,7 +8,6 @@ import type { ChartBarDto } from '@core/api/types';
 import { builtinById, isBuiltinId } from '../../terminal/indicators/registry';
 import { drawAll, previews, TILES, tileSource, VIEW } from './previews';
 
-/** Giá lên rồi xuống, để hai đường EMA cắt nhau cả hai chiều. */
 const bars = (n: number): ChartBarDto[] =>
     Array.from({ length: n }, (_, i) => {
         const close = 50_000 + Math.round(8000 * Math.sin(i / 9));
@@ -64,8 +63,9 @@ describe('indicator pictures', () => {
         expect(of('ma')).toEqual(['price', 'one', 'two']);
         expect(of('bbands')).toEqual(['band', 'price', 'one', 'two', 'one']);
         expect(of('rsi')).toEqual(['level', 'level', 'price', 'one']);
-        expect(of('ema')).toEqual(expect.arrayContaining(['up', 'down', 'hole']));
-        expect(of('volume')).toEqual(['level', 'level', 'bars', 'price']);
+        expect(of('ema')).toEqual(['price', 'one', 'two']);
+        // Cột khối lượng và đường trung bình 20 phiên, đúng thứ biểu đồ mở ra.
+        expect(of('volume')).toEqual(['bars', 'price', 'one']);
     });
 
     it('a short history still draws', () => {
@@ -82,5 +82,9 @@ describe('indicator pictures', () => {
         expect(first.size).toBe(9);
         expect(await previews('203.0.113.8')).toBe(first);
         expect(asked).toHaveBeenCalledOnce();
+        // Backend hỏng sau khi hết hạn nhớ: giữ hình cũ.
+        clearApiCache();
+        vi.stubGlobal('fetch', async () => Response.json({}, { status: 503 }));
+        expect(await previews('203.0.113.7')).toBe(first);
     });
 });
