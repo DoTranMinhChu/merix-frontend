@@ -585,6 +585,12 @@
     .ind-params :is(th, td) {
         padding-right: var(--sp-2);
     }
+
+    /* Màn hẹp: dòng dài thì xuống hàng, đọc được mà không phải kéo ngang. */
+    .ind-source {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
 }
 
 /* Màn cảm ứng: mọi đích bấm cao ít nhất 40 px. */
