@@ -217,6 +217,16 @@ describe('tương phản màu WCAG, hai nền', () => {
         return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
     }
 
+    const blend = (a: string, share: number, b: string) =>
+        `#${[1, 3, 5]
+            .map((i) => {
+                const [x, y] = [a, b].map((c) => Number.parseInt(c.slice(i, i + 2), 16));
+                return Math.round(x! * share + y! * (1 - share))
+                    .toString(16)
+                    .padStart(2, '0');
+            })
+            .join('')}`;
+
     const TEXT = 'ink ink2 muted up notup ref ceil floor accent warn'.split(' ');
     const GROUND = ['surface', 'panel', 'panel2'];
 
@@ -246,13 +256,25 @@ describe('tương phản màu WCAG, hai nền', () => {
             const poor: string[] = [];
             let pairs = 0;
             const value = (raw: string | undefined) => {
+                const mix =
+                    /^color-mix\(in srgb, var\(--color-(\w+)\) (\d+)%, var\(--color-(\w+)\)\)$/.exec(
+                        raw?.trim() ?? '',
+                    );
+                if (mix) return blend(color[mix[1]!]!, Number(mix[2]) / 100, color[mix[3]!]!);
                 const name = /^var\(--color-([a-z0-9-]+)\)$/.exec(raw?.trim() ?? '')?.[1];
                 const hex = name ? color[name] : raw?.trim();
                 return hex && /^#[0-9a-f]{6}$/i.test(hex) ? hex : null;
             };
-            for (const path of ['core/styles/global.css', 'core/styles/shell.css'])
-                for (const [, selector, body] of read(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-                    const text = value(/(?:^|[\s;])color:\s*([^;]+);/.exec(body!)?.[1]);
+            // Mọi tệp CSS trừ terminal và quản trị (chúng có bộ màu riêng).
+            for (const f of cssFiles.filter((c) => !/terminal\/styles|workspace\.css/.test(c.path)))
+                for (const [, selector, body] of khongCoChuThich(f.src).matchAll(
+                    /([^{}]+)\{([^{}]*)\}/g,
+                )) {
+                    const own = /(?:^|[\s;])color:\s*([^;]+);/.exec(body!)?.[1];
+                    // Nền pha màu mà không đặt chữ thì chữ là `ink` của trang.
+                    const text = value(
+                        own ?? (body!.includes('color-mix') ? color.ink : undefined),
+                    );
                     const ground = value(
                         /(?:^|[\s;])background(?:-color)?:\s*([^;]+);/.exec(body!)?.[1],
                     );
@@ -265,6 +287,11 @@ describe('tương phản màu WCAG, hai nền', () => {
             expect(poor).toEqual([]);
         });
     }
+
+    it('bình luận đang được trỏ tới nằm trên một màu nền mà mọi màu chữ đã được đo', () => {
+        const rule = /\.comment:target \{([^}]*)\}/.exec(read('modules/community/comments.css'));
+        expect(rule?.[1]!.trim()).toMatch(/^background: var\(--color-(surface|panel|panel2)\);$/);
+    });
 
     it('vành focus dùng màu nhấn, không dùng màu giá', () => {
         const rule = /:focus-visible \{([^}]*)\}/.exec(css)?.[1];
