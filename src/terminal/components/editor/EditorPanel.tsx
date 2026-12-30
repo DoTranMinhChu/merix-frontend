@@ -359,6 +359,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         });
         // Cùng mã với bản trước thì hiệu ứng theo `source` không chạy.
         checkSoon();
+        code.home();
         queueMicrotask(focusCode);
     };
     const leave = (go: () => void) => {

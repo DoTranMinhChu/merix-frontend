@@ -7,7 +7,7 @@ import * as library from '../../library/client';
 import type { BundleVersion } from '../../library/types';
 import { getDraft, onDraftsChange } from '../indicators/drafts';
 import { toColumns } from './columns';
-import type { EngineReply, EngineRequest } from './engine';
+import type { BarColumns, EngineReply, EngineRequest } from './engine';
 import { createFormulaHost, spawnFormulaWorker, type FormulaHost } from './host';
 import {
     PREVIEW_ID,
@@ -122,6 +122,13 @@ function sourcesOf(versions: readonly BundleVersion[]): ProgramBundle['library']
     return sources.length === versions.length ? sources : null;
 }
 
+const sameBars = (a: BarColumns, b: BarColumns): boolean =>
+    (Object.keys(a) as (keyof BarColumns)[]).every(
+        (name) =>
+            a[name].length === b[name].length &&
+            a[name].every((value, i) => Object.is(value, b[name][i])),
+    );
+
 export function createUserHost(deps: {
     storage: Storage | null;
     api?: Pick<typeof library, 'bundleById' | 'bundleByRefs' | 'runVersion' | 'runDraft'>;
@@ -141,6 +148,16 @@ export function createUserHost(deps: {
     let keys = 0;
     let checks = 0;
     let debugTurn = 0;
+    /**
+     * Lần chạy xem trước gần nhất. Khung xem trước và trình soạn cùng hỏi một phép tính: chạy cả hai
+     * lần thì lỗi "chạy quá lâu" tới chậm gấp đôi.
+     */
+    let previewed: {
+        readonly bundle: ProgramBundle;
+        readonly asked: string;
+        readonly columns: BarColumns;
+        readonly reply: Promise<Ran | Failure>;
+    } | null = null;
     /** Worker đang giữ một phiên gỡ lỗi, hay sắp giữ. */
     let debugging = false;
 
@@ -473,11 +490,27 @@ export function createUserHost(deps: {
             const place = slot === undefined ? undefined : `run ${slot}`;
             if ('key' in program) {
                 const columns = toColumns(bars);
-                return ask<Ran>(
-                    defId === PREVIEW_ID ? editor : chart,
-                    { kind: 'run', bundle: program, params: { ...params }, bars: columns },
-                    place,
-                );
+                const start = () =>
+                    ask<Ran>(
+                        defId === PREVIEW_ID ? editor : chart,
+                        { kind: 'run', bundle: program, params: { ...params }, bars: columns },
+                        place,
+                    );
+                if (defId !== PREVIEW_ID) return start();
+                const asked = JSON.stringify(params);
+                const last = previewed;
+                if (
+                    last?.bundle === program &&
+                    last.asked === asked &&
+                    sameBars(last.columns, columns)
+                ) {
+                    const shared = await last.reply;
+                    // Nơi hỏi trước đã đổi ý, nơi này thì chưa chắc.
+                    return !shared.ok && shared.reason === 'superseded' ? start() : shared;
+                }
+                const reply = start();
+                previewed = { bundle: program, asked, columns, reply };
+                return reply;
             }
             const out = await remote.run(program, { ...params }, bars, ref, place);
             // Trong lúc chờ có thể đã nạp lại: lỗi này không phải của lần sau.

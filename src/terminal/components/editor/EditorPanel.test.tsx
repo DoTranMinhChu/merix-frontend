@@ -485,6 +485,8 @@ describe('drafts', () => {
         fireEvent.click(button(t('editor.open')));
         fireEvent.click(await screen.findByRole('menuitem', { name: 'A' }));
         expect(code().value).toBe('plot(close)');
+        // Con trỏ ở đầu: ở cuối thì lấy tiêu điểm là cuộn tới dòng cuối của công thức vừa mở.
+        expect(code().selectionStart).toBe(0);
         fireEvent.click(button(t('editor.open')));
         fireEvent.click(await screen.findByRole('menuitem', { name: t('editor.new') }));
         expect(code().value).toBe(STARTER);

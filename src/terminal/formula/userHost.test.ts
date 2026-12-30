@@ -780,6 +780,30 @@ describe('the editor', () => {
         expect(host.info(PREVIEW_ID)).toBe(good);
     });
 
+    it('the preview chart and the results share one run of the same formula', async () => {
+        await host.setPreview(SMA);
+        const ask = (n: number, slot: string, bars: readonly Bar[] = BARS) =>
+            host.run(PREVIEW_ID, { n }, [...bars], slot);
+        const kinds = () => workers[0]!.kinds().filter((kind) => kind === 'run').length;
+        expect(await Promise.all([lastOf(ask(2, 'chart')), lastOf(ask(2, 'results'))])).toEqual([
+            3.5, 3.5,
+        ]);
+        expect(kinds()).toBe(1);
+        expect(await lastOf(ask(3, 'results'))).toBe(3);
+        expect(await lastOf(ask(3, 'results', BARS.slice(0, -1)))).toBe(2);
+        expect(kinds()).toBe(3);
+
+        // Lần chạy chung bị chính khung kia thay: nơi còn chờ vẫn có kết quả của mình.
+        const [, first, second] = [
+            ask(1, 'busy'),
+            ask(2, 'chart'),
+            ask(2, 'results'),
+            ask(3, 'chart'),
+        ];
+        expect(await first).toMatchObject({ reason: 'superseded' });
+        expect(await lastOf(second!)).toBe(3.5);
+    });
+
     it('a preview with nothing good before it is a failure', async () => {
         await host.setPreview('indicator("X")\nplot(nope)');
         expect(host.info(PREVIEW_ID)).toMatchObject({ state: 'failed', reason: 'compile' });

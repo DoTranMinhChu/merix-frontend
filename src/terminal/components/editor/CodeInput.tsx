@@ -33,6 +33,8 @@ export interface Range {
 export interface CodeApi {
     focus(): void;
     caret(): number;
+    /** Về đầu công thức mà không lấy tiêu điểm. */
+    home(): void;
     /** Chọn đoạn này, lấy tiêu điểm và cuộn tới nó. */
     select(start: number, end: number): void;
     /** Cuộn tới chỗ này mà không lấy tiêu điểm. */
@@ -166,6 +168,11 @@ export function CodeInput(props: CodeInputProps): JSX.Element {
     props.api({
         focus: () => el.focus(),
         caret: () => el.selectionStart,
+        home() {
+            el.setSelectionRange(0, 0);
+            setCaret(0);
+            scroller.scrollTop = 0;
+        },
         select(start, end) {
             el.focus();
             el.setSelectionRange(start, end);
