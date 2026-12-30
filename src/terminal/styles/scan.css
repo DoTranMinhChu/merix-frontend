@@ -197,10 +197,18 @@
 
 .scan-tools {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--sp-2);
     padding-bottom: var(--sp-2);
+}
+
+/* Tên danh mục do người dùng đặt, dài bao nhiêu cũng được. */
+.scan-tools .btn {
+    height: auto;
+    min-height: var(--ctl);
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 
 .scan-check {
