@@ -79,6 +79,13 @@
     color: var(--color-muted);
 }
 
+.lib-signal {
+    padding: 0 6px;
+    border: 1px solid var(--color-control);
+    border-radius: 4px;
+    color: var(--color-ink);
+}
+
 .lib-level svg {
     flex: none;
     width: 12px;

@@ -2,9 +2,11 @@
 import { handleError } from '@core/api/account-types';
 import { localePath, type Locale } from '@core/i18n';
 import { communityCatalog, communityT, type CommunityKey } from '@core/i18n/community';
-import { formatCount } from '@core/i18n/format';
+import { formatCount, formatFixed } from '@core/i18n/format';
 import type { NotificationItem } from '../../community/types';
 import { slugError } from '../../library/text';
+import { writeDate } from '../../terminal/i18n/dates';
+import { SYMBOL_PATTERN } from '../../terminal/workspace/watchlists';
 
 export interface NoticeView {
     text: string;
@@ -22,6 +24,55 @@ const known = (key: string): CommunityKey | null =>
     Object.hasOwn(communityCatalog.vi, key) ? (key as CommunityKey) : null;
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+/** Hai chữ số lẻ như trên biểu đồ, tới bốn khi có: mức đã điều chỉnh, chỉ báo dao động nhỏ. */
+function price(locale: Locale, value: unknown): string | null {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+    const decimals = String(Number(value.toFixed(4))).split('.')[1]?.length ?? 0;
+    return formatFixed(locale, value, Math.max(2, decimals));
+}
+
+/** Cảnh báo đã xảy ra, hay đã dừng. `null` khi thiếu thứ mà câu phải nói. */
+function alertView(
+    { detail, count }: NotificationItem,
+    page: string | null,
+    locale: Locale,
+): NoticeView | null {
+    const t = communityT(locale);
+    const { symbol, kind, condition, session, message, stopReason } = detail;
+    const label = isText(detail.label) && plain(detail.label);
+    if (!isText(symbol) || !SYMBOL_PATTERN.test(symbol) || !label) return null;
+    const chart = localePath(locale, `/chart/${symbol}`);
+
+    if (stopReason) {
+        const reason = known(`notice.stop.${stopReason}`);
+        return {
+            text: t('notice.ALERT.stopped', { label, symbol }),
+            href: page ?? chart,
+            note: reason && t('notice.reason', { reason: t(reason, { symbol }) }),
+        };
+    }
+    const sentence = known(`notice.ALERT.${kind}`);
+    const is = known(`notice.is.${condition}`);
+    const close = price(locale, detail.close);
+    const level = price(locale, detail.level);
+    if (!sentence || !close || !isText(session)) return null;
+    if (kind !== 'FORMULA' && !(is && level)) return null;
+    const text = t(sentence, {
+        symbol,
+        label,
+        close,
+        level: level ?? '',
+        is: is ? t(is) : '',
+        session: writeDate(session, locale),
+    });
+    const times = formatCount(locale, count);
+    return {
+        text: count > 1 ? `${text} ${t('notice.ALERT.times', { times })}` : text,
+        href: chart,
+        note: isText(message) ? t('notice.message', { message: plain(message) }) : null,
+    };
+}
 
 /**
  * `null`: loại mà bản này chưa biết, hay mục thiếu tên. Người trong ban quản trị không bao giờ có tên
@@ -91,6 +142,8 @@ export function noticeView(item: NotificationItem, locale: Locale): NoticeView |
                 note: note.length ? note.join('\n') : null,
             };
         }
+        case 'ALERT':
+            return alertView({ ...item, detail }, page, locale);
         default:
             return null;
     }

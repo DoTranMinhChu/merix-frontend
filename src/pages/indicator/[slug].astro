@@ -17,7 +17,7 @@ import SocialBar from '@modules/community/SocialBar.astro';
 import AuthorLink from '@modules/library/AuthorLink.astro';
 import Level from '@modules/library/Level.astro';
 import LineageTrail from '@modules/library/LineageTrail.astro';
-import { categoryName } from '@modules/library/names';
+import { categoryName, labelNames } from '@modules/library/names';
 import '@modules/library/library.css';
 import { controlBounds } from '@merix/formula';
 
@@ -84,6 +84,7 @@ const kindName = (kind: string | undefined) => {
     const known = KINDS.find((k) => k === kind);
     return known ? t(`indicatorPage.kind.${known}`) : '—';
 };
+const signals = data?.selected.signals ?? [];
 const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
 ---
 
@@ -118,6 +119,9 @@ const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
                             </code>
                             <span>{categoryName(t, data.card.category)}</span>
                             <Level visibility={data.selected.visibility} />
+                            {labelNames(locale, signals).map((name) => (
+                                <span class="lib-signal">{name}</span>
+                            ))}
                             <span>
                                 {t(
                                     'library.users',
@@ -134,6 +138,14 @@ const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
                             >
                                 {t('indicatorPage.add')}
                             </a>
+                            {(signals.includes('FILTER') || signals.includes('COLUMN')) && (
+                                <a
+                                    class="lib-btn"
+                                    href={`${chart}#scan=${data.selected.versionId}`}
+                                >
+                                    {communityT(locale)('signal.scan')}
+                                </a>
+                            )}
                             {open && (
                                 <a
                                     class="lib-btn"

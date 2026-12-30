@@ -1127,7 +1127,7 @@ describe('publishing', () => {
                 ] as Checked['inputs'],
                 imports: [{ alias: 'r', slug: 'rsi_plus', version: '1.0.0', start: 0, end: 1 }],
             },
-            { sample },
+            { sample, signals: ['BUY'] },
         );
         fireEvent.click(toggle());
         await tick();
@@ -1136,6 +1136,7 @@ describe('publishing', () => {
             expect(
                 screen.getByText(new RegExp(`: ${text.replace(/[()]/g, '\\$&')}$`)),
             ).toBeTruthy();
+        expect(screen.getByText(t('publish.disclosureSignals'))).toBeTruthy();
     });
 
     it('my hidden source opens like another draft, asking about unsaved text first', async () => {

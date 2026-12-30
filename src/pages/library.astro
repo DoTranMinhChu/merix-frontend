@@ -8,22 +8,24 @@ import { communityT } from '@core/i18n/community';
 import { usePageTranslations } from '@core/i18n/page';
 import { listIndicators } from '@core/api/library';
 import IndicatorCard from '@modules/library/IndicatorCard.astro';
-import { categoryName, isCategory } from '@modules/library/names';
+import { categoryName, isCategory, LABELS } from '@modules/library/names';
 import '@modules/library/library.css';
 import { CATEGORIES } from '../library/types';
 
 const locale = Astro.locals.locale;
 const t = usePageTranslations(locale);
+const ct = communityT(locale);
 const read = (name: string) => (Astro.url.searchParams.get(name) ?? '').trim();
 
 const q = read('q').slice(0, 80);
 const category = isCategory(read('category')) ? read('category') : '';
+const signal = LABELS.find((label) => label === read('signal')) ?? '';
 const sort = ['new', 'liked'].includes(read('sort')) ? read('sort') : 'popular';
 const after = read('after');
 const tooShort = [...q].length === 1;
 
 const params = new URLSearchParams();
-for (const [name, value] of Object.entries({ q, category, sort, after }))
+for (const [name, value] of Object.entries({ q, category, signal, sort, after }))
     if (value) params.set(name, value);
 
 const res = tooShort ? null : await listIndicators(params, Astro.clientAddress);
@@ -37,7 +39,7 @@ const action = localePath(locale, '/library');
 const sorts = [
     { value: 'popular', label: t('library.sort.popular') },
     { value: 'new', label: t('library.sort.new') },
-    { value: 'liked', label: communityT(locale)('library.sort.liked') },
+    { value: 'liked', label: ct('library.sort.liked') },
 ].map(({ value, label }) => {
     const query = new URLSearchParams(params);
     query.delete('after');
@@ -67,6 +69,14 @@ if (page?.nextCursor) params.set('after', page.nextCursor);
                     {CATEGORIES.map((value) => (
                         <option value={value} selected={value === category}>
                             {categoryName(t, value)}
+                        </option>
+                    ))}
+                </select>
+                <select name="signal" aria-label={ct('signal.label')}>
+                    <option value="">{ct('signal.all')}</option>
+                    {LABELS.map((value) => (
+                        <option value={value} selected={value === signal}>
+                            {ct(`signal.${value}`)}
                         </option>
                     ))}
                 </select>

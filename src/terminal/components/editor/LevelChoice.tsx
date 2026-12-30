@@ -1,21 +1,25 @@
 /** Ai đọc được công thức sắp đăng: hai nút chọn, và điều cần biết trước khi ẩn. */
 import { createMemo, createUniqueId, For, Show, type JSX } from 'solid-js';
-import { tokenize, TokenKind } from '@merix/formula';
+import { tokenize, TokenKind, type Signal } from '@merix/formula';
 import type { Visibility } from '../../../library/types';
-import type { Checked, SafeOutput } from '../../formula/protocol';
+import type { Checked, Described } from '../../formula/protocol';
 import type { TerminalT } from '../../i18n';
 import type { EditorT } from '../../i18n/editor';
 
-/** Những tên mà người dùng một bản ẩn vẫn thấy. */
+/** Những tên mà người dùng một bản ẩn vẫn thấy, và những gì họ làm được với nó. */
 export interface Exposed {
     readonly inputs: readonly string[];
     readonly plots: readonly string[];
     readonly imports: readonly string[];
+    readonly signals: readonly Signal[];
 }
 
 /** `null`: chưa kiểm hay chưa chạy được mã đang có. */
-export function exposedBy(found: Checked | null, sample: SafeOutput | null): Exposed {
-    const { plots = [], levels = [], fills = [], shapes = [], columns = [] } = sample ?? {};
+export function exposedBy(
+    found: Checked | null,
+    shown: Pick<Described, 'sample' | 'signals'> | null,
+): Exposed {
+    const { plots = [], levels = [], fills = [], shapes = [], columns = [] } = shown?.sample ?? {};
     const drawn = [...plots, ...levels, ...fills, ...shapes].map(({ title }) => title);
     return {
         inputs: (found?.inputs ?? []).map(({ name, title }) =>
@@ -23,6 +27,7 @@ export function exposedBy(found: Checked | null, sample: SafeOutput | null): Exp
         ),
         plots: [...new Set([...drawn, ...columns.map(({ name }) => name)])].filter(Boolean),
         imports: (found?.imports ?? []).map(({ slug, version }) => `${slug}@${version}`),
+        signals: shown?.signals ?? [],
     };
 }
 
@@ -58,6 +63,9 @@ export function LevelChoice(props: {
             { label: t('publish.exposedPlots'), names: props.exposed.plots },
             { label: t('publish.exposedImports'), names: props.exposed.imports },
         ].filter(({ names }) => names.length > 0);
+
+    /** Lộ ra phiên nào; `column()` thì không, và đã có trong danh sách trên. */
+    const tellsSessions = () => props.exposed.signals.some((signal) => signal !== 'COLUMN');
 
     const choice = (level: Visibility, inputId: string, name: string, why: () => string) => (
         <label class="editor-level">
@@ -110,6 +118,9 @@ export function LevelChoice(props: {
                                 )}
                             </For>
                         </ul>
+                    </Show>
+                    <Show when={tellsSessions()}>
+                        <p class="editor-note warn">{t('publish.disclosureSignals')}</p>
                     </Show>
                     <Show when={props.openVersion}>
                         {(version) => (

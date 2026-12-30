@@ -112,6 +112,8 @@ export const editorVi = {
     'publish.levelFork': 'Bản sửa của công thức mở phải để mở.',
     'publish.disclosureProtected':
         'Người khác vẫn thấy kết quả, tên tham số, tên các đường và chỉ báo được gọi. Công thức đơn giản có thể bị đoán ra từ kết quả. Quản trị MERIX chỉ mở mã khi có lý do được ghi lại, và bạn nhận thư mỗi lần.',
+    'publish.disclosureSignals':
+        'Người khác lọc mã, thử chiến lược và đặt cảnh báo được bằng chỉ báo này, nên họ biết nó mua, bán hay thoả điều kiện ở phiên nào.',
     'publish.exposedPlots': 'Đường và cột',
     'publish.exposedImports': 'Chỉ báo được gọi',
     'publish.staysOpen': 'Phiên bản {version} đã mở và sẽ luôn mở.',
@@ -327,6 +329,8 @@ export const editorEn: Record<EditorKey, string> = {
     'publish.levelFork': 'A fork of an open formula must stay open.',
     'publish.disclosureProtected':
         'Others still see the result, input names, plot names and the indicators it calls. A simple formula can be guessed from its result. MERIX administrators open the source only with a recorded reason, and you get an email each time.',
+    'publish.disclosureSignals':
+        'Others can scan, test and set alerts with this indicator, so they learn on which sessions it buys, sells or matches.',
     'publish.exposedPlots': 'Plots and columns',
     'publish.exposedImports': 'Indicators it calls',
     'publish.staysOpen': 'Version {version} is open and will stay open.',

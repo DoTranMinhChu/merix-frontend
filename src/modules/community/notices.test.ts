@@ -8,6 +8,8 @@ import Notifications from '../../pages/notifications.astro';
 import type { Locale } from '@core/i18n';
 import { DIACRITIC } from '@core/i18n/hardcoded';
 import type { NotificationItem } from '../../community/types';
+import { communityCatalog } from '@core/i18n/community';
+import type { StopReason } from '../../tools/types';
 import { groupNotices, noticeView } from './notices';
 
 const EVIL = '<img src=x onerror=alert(1)>';
@@ -27,6 +29,35 @@ const item = (over: Partial<NotificationItem> = {}): NotificationItem => ({
 });
 const moderated = (detail: NotificationItem['detail'], over: Partial<NotificationItem> = {}) =>
     item({ kind: 'MODERATION', actor: null, detail, ...over });
+
+const FIRED = {
+    symbol: 'FPT',
+    kind: 'PRICE',
+    condition: 'CROSS_UP',
+    level: 47,
+    close: 47.05,
+    session: '2026-12-29',
+    label: 'Close',
+} as const satisfies NotificationItem['detail'];
+/** Backend gửi thông báo của cảnh báo không kèm ai và chỉ báo nào. */
+const alerted = (
+    detail: Partial<Record<keyof NotificationItem['detail'], unknown>> = {},
+    over: Partial<NotificationItem> = {},
+) =>
+    item({
+        kind: 'ALERT',
+        actor: null,
+        indicator: null,
+        commentId: null,
+        detail: { ...FIRED, ...detail } as NotificationItem['detail'],
+        ...over,
+    });
+const stopped = (stopReason: string, over: Partial<NotificationItem> = {}) =>
+    item({
+        ...alerted(),
+        detail: { symbol: 'FPT', label: 'RSI 14', stopReason } as NotificationItem['detail'],
+        ...over,
+    });
 
 const KINDS: [string, NotificationItem, string, string][] = [
     [
@@ -88,6 +119,36 @@ const KINDS: [string, NotificationItem, string, string][] = [
         moderated({ action: 'RESTORE', targetKind: 'COMMENT' }),
         'Quản trị MERIX đã khôi phục bình luận của bạn ở RSI plus.',
         'MERIX administration restored your comment on RSI plus.',
+    ],
+    [
+        'ALERT.PRICE',
+        alerted(),
+        'FPT: giá đóng cửa 47,05 đã cắt lên mức 47,00 ở phiên 29/12/2026.',
+        'FPT: the close, 47.05, crossed above 47.00 in the session of 2026-12-29.',
+    ],
+    [
+        'ALERT.DRAWING',
+        alerted({ kind: 'DRAWING', condition: 'BELOW', label: 'H1', level: 47.1234 }),
+        'FPT: giá đóng cửa 47,05 đã thấp hơn “H1” (mức 47,1234) ở phiên 29/12/2026.',
+        'FPT: the close, 47.05, was below “H1” (at 47.1234) in the session of 2026-12-29.',
+    ],
+    [
+        'ALERT.INDICATOR',
+        alerted({ kind: 'INDICATOR', condition: 'CROSS', label: 'RSI 14', level: 70 }),
+        'FPT, “RSI 14”: đã cắt mức 70,00 ở phiên 29/12/2026. Giá đóng cửa 47,05.',
+        'FPT, “RSI 14”: crossed 70.00 in the session of 2026-12-29. The close was 47.05.',
+    ],
+    [
+        'ALERT.FORMULA',
+        alerted({ kind: 'FORMULA', condition: undefined, level: undefined, label: 'Breakout' }),
+        'FPT: “Breakout” đã thoả điều kiện ở phiên 29/12/2026. Giá đóng cửa 47,05.',
+        'FPT: “Breakout” met its condition in the session of 2026-12-29. The close was 47.05.',
+    ],
+    [
+        'ALERT.stopped',
+        stopped('REMOVED'),
+        'Cảnh báo “RSI 14” trên FPT đã dừng.',
+        'Your alert “RSI 14” on FPT has stopped.',
     ],
 ];
 
@@ -194,6 +255,107 @@ describe('noticeView', () => {
                 );
     });
 
+    it('an alert notice names the symbol, what happened and the session', () => {
+        const text = (detail: Parameters<typeof alerted>[0], locale: Locale = 'vi') =>
+            noticeView(alerted(detail), locale)!.text;
+        for (const [condition, vn, en] of [
+            ['CROSS', 'đã cắt mức', 'crossed 47'],
+            ['CROSS_UP', 'đã cắt lên mức', 'crossed above 47'],
+            ['CROSS_DOWN', 'đã cắt xuống mức', 'crossed below 47'],
+            ['ABOVE', 'đã cao hơn mức', 'was above 47'],
+            ['BELOW', 'đã thấp hơn mức', 'was below 47'],
+        ] as const) {
+            expect(text({ condition })).toContain(vn);
+            expect(text({ condition }, 'en')).toContain(en);
+        }
+        // Chỉ số: đơn vị là điểm, và có phân cách nghìn.
+        const index = { symbol: 'VNINDEX', close: 1643.33, level: 1600 };
+        expect(text(index)).toBe(
+            'VNINDEX: giá đóng cửa 1.643,33 đã cắt lên mức 1.600,00 ở phiên 29/12/2026.',
+        );
+        expect(noticeView(alerted(), 'vi')!.href).toBe('/chart/FPT');
+        expect(noticeView(alerted(), 'en')!.href).toBe('/en/chart/FPT');
+        expect(noticeView(alerted(), 'vi')!.note).toBeNull();
+        // Gộp nhiều lần: câu nói về lần gần nhất.
+        expect(noticeView(alerted({}, { count: 3 }), 'vi')!.text).toMatch(
+            /2026\. Đã xảy ra 3 lần, đây là lần gần nhất\.$/,
+        );
+        expect(noticeView(alerted({}, { count: 3 }), 'en')!.text).toMatch(
+            /29\. It happened 3 times; this is the latest\.$/,
+        );
+    });
+
+    it('a stopped alert gives its reason', () => {
+        const reasons = {
+            REMOVED: 'gỡ khỏi MERIX',
+            FAILED: 'báo lỗi hoặc chạy quá lâu',
+            DELISTED: 'FPT đã huỷ niêm yết',
+            EXPIRED: 'hết hạn',
+        } satisfies Record<StopReason, string>;
+        for (const [reason, words] of Object.entries(reasons)) {
+            expect(noticeView(stopped(reason), 'vi')!.note).toMatch(/^Lý do: /);
+            expect(noticeView(stopped(reason), 'vi')!.note).toContain(words);
+            expect(noticeView(stopped(reason), 'en')!.note).toMatch(/^Reason: /);
+        }
+        // Lý do của backend mới hơn: vẫn báo là đã dừng.
+        expect(noticeView(stopped('NEW'), 'vi')).toEqual({
+            text: 'Cảnh báo “RSI 14” trên FPT đã dừng.',
+            href: '/chart/FPT',
+            note: null,
+        });
+    });
+
+    it('a stopped alert opens the indicator while it has a page, else the chart', () => {
+        expect(noticeView(stopped('FAILED', { indicator: rsi }), 'en')!.href).toBe(
+            '/en/indicator/rsi_plus',
+        );
+        expect(noticeView(stopped('FAILED'), 'vi')!.href).toBe('/chart/FPT');
+        const gone = { indicator: { slug: null, name: 'RSI plus' } };
+        expect(noticeView(stopped('REMOVED', gone), 'vi')!.href).toBe('/chart/FPT');
+    });
+
+    it("the reader's own message is shown as text", () => {
+        const message = `${EVIL}\nsell half \u202e{symbol}`;
+        expect(noticeView(alerted({ message }), 'vi')!.note).toBe(
+            `Lời nhắn: ${EVIL}\nsell half {symbol}`,
+        );
+        expect(noticeView(alerted({ message }), 'en')!.note).toContain('Your note: <img');
+        expect(noticeView(alerted({ kind: 'FORMULA', label: '\u202e{close}' }), 'vi')!.text).toBe(
+            'FPT: “{close}” đã thoả điều kiện ở phiên 29/12/2026. Giá đóng cửa 47,05.',
+        );
+    });
+
+    it('an alert says what happened, never what will', () => {
+        const alertKeys = (['vi', 'en'] as const).flatMap((locale) =>
+            Object.entries(communityCatalog[locale]).filter(([key]) =>
+                /^(notice\.(ALERT|is|stop)|signal)/.test(key),
+            ),
+        );
+        expect(alertKeys.length).toBeGreaterThan(20);
+        for (const [key, text] of alertKeys)
+            expect(text, key).not.toMatch(
+                /dự báo|xác suất|khuyến nghị|nên mua|nên bán|tín hiệu|forecast|probab|recommend|should/i,
+            );
+    });
+
+    it.each([
+        ['nothing', { detail: {} }],
+        ['a symbol that is a path', alerted({ symbol: '../admin' })],
+        ['no session', alerted({ session: undefined })],
+        ['no close', alerted({ close: undefined })],
+        ['no level', alerted({ level: undefined })],
+        ['a level that is a text', alerted({ level: '<b>' })],
+        ['a condition this version does not know', alerted({ condition: 'TOUCH' })],
+        ['a kind this version does not know', alerted({ kind: 'VOLUME' })],
+        ['no name for a formula', alerted({ kind: 'FORMULA', label: '' })],
+        [
+            'a stop without a name',
+            stopped('FAILED', { detail: { symbol: 'FPT', stopReason: 'FAILED' } }),
+        ],
+    ])('an alert that cannot be said in full is skipped: %s', (_name, broken) => {
+        expect(noticeView(item({ kind: 'ALERT', ...broken } as never), 'vi')).toBeNull();
+    });
+
     it.each([
         ['null', null],
         ['a text', 'x'],
@@ -233,7 +395,7 @@ describe('noticeView', () => {
     });
 
     it.each([
-        item({ kind: 'ALERT' as never }),
+        item({ kind: 'FUTURE' as never }),
         item({ kind: 'constructor' as never }),
         moderated({ action: 'LOCK', targetKind: 'USER' }),
         moderated({ action: 'RESTORE', targetKind: 'USER' }),
@@ -249,7 +411,7 @@ describe('groupNotices', () => {
 
     it('the page marks only what it showed', () => {
         const list = [
-            unread('9', { kind: 'ALERT' as never }),
+            unread('9', { kind: 'FUTURE' as never }),
             unread('8', { read: true }),
             unread('7'),
             unread('6'),
@@ -345,11 +507,12 @@ describe('/notifications', () => {
             Response.json([
                 item({ actor: { handle: 'lan', displayName: EVIL } }),
                 moderated({ action: 'HIDE', targetKind: 'USER', note: `${EVIL}\nhttps://x.vn` }),
+                alerted({ message: EVIL }),
             ]),
         );
         const { main } = await page();
         expect(main).not.toContain('<img');
-        expect(main.match(/&lt;img/g)).toHaveLength(2);
+        expect(main.match(/&lt;img/g)).toHaveLength(3);
         expect(main).not.toContain('href="https://x.vn');
     });
 

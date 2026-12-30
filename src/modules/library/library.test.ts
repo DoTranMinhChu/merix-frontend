@@ -205,6 +205,49 @@ describe('/library', () => {
         expect(DIACRITIC.test(english.main)).toBe(false);
     });
 
+    it('signal labels are words and the filter keeps the search', async () => {
+        const all = card({ signals: ['FILTER', 'COLUMN', 'BUY', 'SELL'] });
+        stub({ items: [all, card()], nextCursor: '5:2' });
+        const { main, shown } = await page(
+            Library,
+            '/library?q=du&category=TREND&signal=BUY&sort=new&after=1%3A2',
+        );
+        expect(calls).toEqual([
+            '/api/v1/indicators?q=du&category=TREND&signal=BUY&sort=new&after=1%3A2',
+        ]);
+        const [labelled, plain] = main.split('<li class="lib-item">').slice(1);
+        for (const label of ['Lọc mã', 'Khám phá', 'Chiến lược']) {
+            expect(labelled).toMatch(new RegExp(`class="lib-signal"[^>]*>\\s*${label}`));
+            expect(plain).not.toContain(label);
+        }
+        // Mua và bán là một nhãn; mã của backend không hiện ra.
+        expect(labelled!.match(/lib-signal/g)).toHaveLength(3);
+        expect(shown).not.toMatch(/FILTER|COLUMN|BUY|SELL/);
+        // Cùng form với ô tìm, nên lọc theo nhãn vẫn giữ chữ đang tìm, loại và cách xếp.
+        const form = /<form[\s\S]*?<\/form>/.exec(main)![0];
+        expect(form).toMatch(/<select name="signal" aria-label="Dùng để"/);
+        expect(form).toMatch(/<option value="BUY" selected[^>]*>\s*Chiến lược/);
+        expect(form).toContain('value="du"');
+        // Đổi cách xếp và sang trang sau thì giữ nhãn.
+        expect(main).toContain(
+            'href="/library?q=du&#38;category=TREND&#38;signal=BUY&#38;sort=popular"',
+        );
+        expect(main).toContain('signal=BUY&#38;sort=new&#38;after=5%3A2"');
+        const english = await page(Library, '/en/library?signal=FILTER', 'en');
+        for (const label of ['Screening', 'Explore', 'Strategy'])
+            expect(english.shown).toContain(label);
+        expect(DIACRITIC.test(english.shown)).toBe(false);
+    });
+
+    it('a label that cannot be filtered by is dropped, and a new one is not shown broken', async () => {
+        for (const signal of ['SELL', 'x', 'constructor']) {
+            stub({ items: [card({ signals: [signal] as never })], nextCursor: null });
+            const { main } = await page(Library, `/library?signal=${signal}`);
+            expect(calls).toEqual(['/api/v1/indicators?sort=popular']);
+            expect(main).not.toContain('lib-signal"');
+        }
+    });
+
     it('a card links to its author', async () => {
         stub({ items: [card({ derivedFrom: ref('rsi') })], nextCursor: null });
         const { main, shown } = await page(Library, '/en/library', 'en');
@@ -358,6 +401,38 @@ describe('/indicator/[slug]', () => {
         expect(html).toContain('href="/indicator/rsi_plus?version=1.0.0"');
         expect(html).toMatch(/<pre[^>]*>indicator\(&quot;x&quot;\)\nplot\(close\)<\/pre>/);
         for (const text of ['Length', 'Số nguyên', '14', 'newer']) expect(shown).toContain(text);
+    });
+
+    it('an indicator that screens has its labels and a scan link, of the version shown', async () => {
+        const data = detail({ card: card({ signals: [] }) });
+        for (const [signals, linked] of [
+            [['FILTER'], true],
+            [['COLUMN'], true],
+            [['BUY', 'SELL'], false],
+        ] as const) {
+            data.selected.signals = [...signals];
+            stub(data);
+            const { html } = await page(Indicator, '/indicator/rsi_plus');
+            expect(html).toMatch(/class="lib-signal"/);
+            expect(html.includes('href="/chart/VNINDEX#scan=11"')).toBe(linked);
+        }
+        data.selected.signals = ['FILTER'];
+        stub(data);
+        expect((await page(Indicator, '/indicator/rsi_plus')).shown).toContain(
+            'Lọc mã bằng chỉ báo này',
+        );
+        const english = await page(Indicator, '/en/indicator/rsi_plus', 'en');
+        expect(english.html).toContain('href="/en/chart/VNINDEX#scan=11"');
+        expect(DIACRITIC.test(english.shown)).toBe(false);
+    });
+
+    it('an indicator that only draws has no scan link', async () => {
+        // Nhãn trên thẻ là của bản mới nhất; bản đang xem thì không có gì.
+        stub(detail({ card: card({ signals: ['FILTER'] }) }));
+        const { html, main } = await page(Indicator, '/indicator/rsi_plus?version=1.1.0');
+        expect(html).not.toContain('#scan=');
+        expect(main).not.toContain('lib-signal');
+        expect(html).toContain('#add=11');
     });
 
     it('is English on /en and keeps the prefix on its links', async () => {

@@ -313,7 +313,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
     const exposed = () =>
         exposedBy(
             current() ? checked()!.found : null,
-            accepted()?.source === source() ? (shownInfo()?.sample ?? null) : null,
+            accepted()?.source === source() ? shownInfo() : null,
         );
     const marks = createMemo(() =>
         current() ? problems().flatMap(({ at }) => (at ? [at] : [])) : [],

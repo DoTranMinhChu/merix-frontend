@@ -59,7 +59,7 @@ function open(patch: Partial<PublishDialogProps> = {}, buffer: Partial<EditorBuf
         locale: 'vi',
         buffer: { ...newBuffer(), name: 'Đường của tôi', source: 'plot(close)', ...buffer },
         blocked: null,
-        exposed: { inputs: [], plots: [], imports: [] },
+        exposed: { inputs: [], plots: [], imports: [], signals: [] },
         onPublished,
         onOpen,
         onLost: (lost) => setProps({ buffer: { ...props.buffer, lost } }),
@@ -512,8 +512,9 @@ describe('when the answer is lost', () => {
 describe('who can read the formula', () => {
     const published = { indicatorId: 5, slug: 'my_line' };
     const hidden = { visibility: 'PROTECTED' as const };
-    const note = (key: 'publish.disclosureProtected' | 'publish.shortFormula') =>
-        screen.queryByText(t(key));
+    const note = (
+        key: 'publish.disclosureProtected' | 'publish.disclosureSignals' | 'publish.shortFormula',
+    ) => screen.queryByText(t(key));
 
     it('a new indicator must pick a level', async () => {
         api.publishNew.mockResolvedValue(refuse('RATE_LIMITED', 429));
@@ -589,6 +590,7 @@ describe('who can read the formula', () => {
                 inputs: ['Độ dài (length)', 'k'],
                 plots: ['Đường trên'],
                 imports: ['rsi_plus@1.0.0'],
+                signals: [],
             },
         });
         await settle();
@@ -603,8 +605,29 @@ describe('who can read the formula', () => {
             `${t('publish.exposedImports')}: rsi_plus@1.0.0`,
         ])
             expect(screen.getByText(text)).toBeTruthy();
-        setProps('exposed', { inputs: [], plots: [], imports: [] });
+        setProps('exposed', { inputs: [], plots: [], imports: [], signals: [] });
         expect(screen.queryByText(new RegExp(`^${t('editor.params')}:`))).toBeNull();
+    });
+
+    it('hiding a strategy says that others learn its sessions', async () => {
+        const told = t('publish.disclosureSignals');
+        expect(told).toBe(
+            'Người khác lọc mã, thử chiến lược và đặt cảnh báo được bằng chỉ báo này, nên họ biết nó mua, bán hay thoả điều kiện ở phiên nào.',
+        );
+        const none = { inputs: [], plots: [], imports: [] };
+        const setProps = open({ exposed: { ...none, signals: ['BUY', 'SELL'] } });
+        await settle();
+        fireEvent.click(level('open'));
+        expect(note('publish.disclosureSignals')).toBeNull();
+        fireEvent.click(level('hidden'));
+        expect(note('publish.disclosureSignals')).toBeTruthy();
+        setProps('exposed', { ...none, signals: ['FILTER'] });
+        expect(note('publish.disclosureSignals')).toBeTruthy();
+        // Chỉ có cột: cột đã nằm trong danh sách "vẫn thấy", và không có phiên nào để lộ.
+        for (const signals of [['COLUMN'], []] as const) {
+            setProps('exposed', { ...none, signals });
+            expect(note('publish.disclosureSignals')).toBeNull();
+        }
     });
 
     it('an open earlier version is named', async () => {

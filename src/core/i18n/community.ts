@@ -1,6 +1,6 @@
 /**
  * Chữ của phần cộng đồng (kế hoạch 5a, quyết định 22): bình luận, theo dõi, báo cáo, thông báo, trang
- * tác giả, kiểm duyệt.
+ * tác giả, kiểm duyệt; và nhãn của chỉ báo trong thư viện (kế hoạch 6a).
  *
  * **Mã chạy trong trình duyệt không được import file này** (`page.test.ts` kiểm): câu lỗi mà trình
  * duyệt cần nằm ở `community-errors.ts`. Số và ngày do nơi gọi định dạng (`format.ts`) rồi truyền vào.
@@ -89,6 +89,12 @@ const vi = {
     'author.edit': 'Sửa hồ sơ',
     'author.library': 'Về thư viện',
     'library.sort.liked': 'Được thích nhiều',
+    'signal.label': 'Dùng để',
+    'signal.all': 'Mọi mục đích',
+    'signal.FILTER': 'Lọc mã',
+    'signal.COLUMN': 'Khám phá',
+    'signal.BUY': 'Chiến lược',
+    'signal.scan': 'Lọc mã bằng chỉ báo này',
     'bio.label': 'Tiểu sử',
     'bio.hint': 'Tối đa 300 ký tự, không có liên kết. Ai cũng đọc được trên trang tác giả của bạn.',
     'bio.view': 'Xem trang tác giả của bạn',
@@ -99,7 +105,7 @@ const vi = {
     'notice.earlier': 'Trước đó',
     'notice.empty':
         'Chưa có thông báo nào. Bạn sẽ thấy ở đây khi có người bình luận, trả lời hay theo dõi bạn, ' +
-        'và khi một chỉ báo bạn quan tâm có phiên bản mới.',
+        'khi một chỉ báo bạn quan tâm có phiên bản mới, và khi một cảnh báo bạn đặt đã xảy ra hay bị dừng.',
     'notice.unavailable': 'Chưa tải được thông báo. Tải lại trang để thử lại.',
     'notice.retention': 'Thông báo được giữ trong 90 ngày.',
     'notice.staff': 'Quản trị MERIX',
@@ -119,6 +125,25 @@ const vi = {
     'notice.HIDE.USER': 'Quản trị MERIX đã xoá tiểu sử và tên hiển thị của bạn.',
     'notice.RESTORE.INDICATOR': 'Quản trị MERIX đã khôi phục chỉ báo {indicator} của bạn.',
     'notice.RESTORE.COMMENT': 'Quản trị MERIX đã khôi phục bình luận của bạn ở {indicator}.',
+    'notice.ALERT.PRICE': '{symbol}: giá đóng cửa {close} {is} mức {level} ở phiên {session}.',
+    'notice.ALERT.DRAWING':
+        '{symbol}: giá đóng cửa {close} {is} “{label}” (mức {level}) ở phiên {session}.',
+    'notice.ALERT.INDICATOR':
+        '{symbol}, “{label}”: {is} mức {level} ở phiên {session}. Giá đóng cửa {close}.',
+    'notice.ALERT.FORMULA':
+        '{symbol}: “{label}” đã thoả điều kiện ở phiên {session}. Giá đóng cửa {close}.',
+    'notice.is.CROSS': 'đã cắt',
+    'notice.is.CROSS_UP': 'đã cắt lên',
+    'notice.is.CROSS_DOWN': 'đã cắt xuống',
+    'notice.is.ABOVE': 'đã cao hơn',
+    'notice.is.BELOW': 'đã thấp hơn',
+    'notice.ALERT.times': 'Đã xảy ra {times} lần, đây là lần gần nhất.',
+    'notice.ALERT.stopped': 'Cảnh báo “{label}” trên {symbol} đã dừng.',
+    'notice.stop.REMOVED': 'chỉ báo này, hoặc một chỉ báo nó gọi, đã bị gỡ khỏi MERIX.',
+    'notice.stop.FAILED': 'công thức báo lỗi hoặc chạy quá lâu nhiều lần liền.',
+    'notice.stop.DELISTED': '{symbol} đã huỷ niêm yết nên không còn phiên mới để xét.',
+    'notice.stop.EXPIRED': 'đã hết hạn bạn đặt.',
+    'notice.message': 'Lời nhắn: {message}',
     'notice.reason': 'Lý do: {reason}',
     'notice.note': 'Ghi chú: {note}',
 
@@ -270,6 +295,12 @@ const en: Record<keyof typeof vi, string> = {
     'author.edit': 'Edit profile',
     'author.library': 'Back to the library',
     'library.sort.liked': 'Most liked',
+    'signal.label': 'Used for',
+    'signal.all': 'All uses',
+    'signal.FILTER': 'Screening',
+    'signal.COLUMN': 'Explore',
+    'signal.BUY': 'Strategy',
+    'signal.scan': 'Screen stocks with this indicator',
     'bio.label': 'Bio',
     'bio.hint': 'Up to 300 characters, no links. Anyone can read it on your author page.',
     'bio.view': 'See your author page',
@@ -279,7 +310,7 @@ const en: Record<keyof typeof vi, string> = {
     'notice.earlier': 'Earlier',
     'notice.empty':
         'No notifications yet. You will see them here when someone comments, replies or follows you, ' +
-        'and when an indicator you care about has a new version.',
+        'when an indicator you care about has a new version, and when an alert you set happens or stops.',
     'notice.unavailable': 'Notifications could not be loaded. Reload the page to try again.',
     'notice.retention': 'Notifications are kept for 90 days.',
     'notice.staff': 'MERIX administration',
@@ -299,6 +330,25 @@ const en: Record<keyof typeof vi, string> = {
     'notice.HIDE.USER': 'MERIX administration cleared your bio and display name.',
     'notice.RESTORE.INDICATOR': 'MERIX administration restored your indicator {indicator}.',
     'notice.RESTORE.COMMENT': 'MERIX administration restored your comment on {indicator}.',
+    'notice.ALERT.PRICE': '{symbol}: the close, {close}, {is} {level} in the session of {session}.',
+    'notice.ALERT.DRAWING':
+        '{symbol}: the close, {close}, {is} “{label}” (at {level}) in the session of {session}.',
+    'notice.ALERT.INDICATOR':
+        '{symbol}, “{label}”: {is} {level} in the session of {session}. The close was {close}.',
+    'notice.ALERT.FORMULA':
+        '{symbol}: “{label}” met its condition in the session of {session}. The close was {close}.',
+    'notice.is.CROSS': 'crossed',
+    'notice.is.CROSS_UP': 'crossed above',
+    'notice.is.CROSS_DOWN': 'crossed below',
+    'notice.is.ABOVE': 'was above',
+    'notice.is.BELOW': 'was below',
+    'notice.ALERT.times': 'It happened {times} times; this is the latest.',
+    'notice.ALERT.stopped': 'Your alert “{label}” on {symbol} has stopped.',
+    'notice.stop.REMOVED': 'this indicator, or one it calls, was removed from MERIX.',
+    'notice.stop.FAILED': 'the formula failed or ran too long several times in a row.',
+    'notice.stop.DELISTED': '{symbol} was delisted, so there are no new sessions to check.',
+    'notice.stop.EXPIRED': 'the end date you set has passed.',
+    'notice.message': 'Your note: {message}',
     'notice.reason': 'Reason: {reason}',
     'notice.note': 'Note: {note}',
 
