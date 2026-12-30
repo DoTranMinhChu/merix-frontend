@@ -158,6 +158,30 @@ const stub = http.createServer((req, res) => {
         });
     if (url === '/api/v1/admin/user-locks/9')
         return send(400, { code: 'LAST_ACTIVE_ADMIN', message: 'stub' });
+    // `/admin/protected`: mã nguồn có thẻ HTML, và một sổ ghi đã bị sửa.
+    if (url === '/api/v1/admin/source-reads')
+        return send(200, {
+            slug: 'song_lon',
+            version: '1.0.0',
+            author: 'binh',
+            source: 'bimat_smoke = close * 0.7391\n<script>bimat_smoke</script>',
+        });
+    if (url.startsWith('/api/v1/admin/indicator-audit?'))
+        return send(200, {
+            items: [
+                {
+                    sequence: 8,
+                    at: '2026-12-29T02:00:00Z',
+                    actor: 'anh',
+                    action: 'SOURCE_READ',
+                    slug: 'song_lon',
+                    version: '1.0.0',
+                    detail: { reason: 'Kiểm tra báo cáo sao chép số 12' },
+                },
+            ],
+            intact: false,
+            nextBefore: 8,
+        });
     if (library(url, send)) return;
     send(503, { code: 'STUB_UNAVAILABLE', message: 'stub' });
 });
@@ -615,6 +639,20 @@ try {
         email: 'b@b.test',
     });
     assert.ok(locked.includes('quản trị viên đang hoạt động cuối cùng'), 'no LAST_ACTIVE_ADMIN');
+
+    // Mã nguồn ẩn chỉ có trong câu trả lời của lần POST, dạng chữ, không vào bộ đệm nào.
+    const read = await send('/admin/protected', {
+        versionId: '12',
+        reason: 'Kiểm tra báo cáo sao chép số 12',
+    });
+    assert.equal(read.status, 200, '/admin/protected POST status');
+    assert.match(read.headers.get('cache-control') ?? '', /no-store/, 'hidden source is cacheable');
+    assert.ok(read.html.includes('bimat_smoke = close * 0.7391'), 'hidden source not shown');
+    assert.ok(!read.html.includes('<script>bimat_smoke'), 'hidden source not escaped');
+    const reopened = await text('/admin/protected');
+    assert.ok(!reopened.includes('bimat_smoke'), 'a GET shows hidden source');
+    assert.ok(reopened.includes('Sổ ghi đã bị sửa'), 'a broken ledger is not announced');
+    assert.ok(reopened.includes('before=8'), '/admin/protected lacks the older entries link');
     jar.clear();
 
     // Cách viết đường dẫn lạ: hoặc không phục vụ, hoặc đi đủ các cổng. `http.request` gửi nguyên

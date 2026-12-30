@@ -1,0 +1,253 @@
+---
+/**
+ * `/admin/protected`: đọc mã nguồn ẩn với lý do, và xem sổ ghi.
+ *
+ * Mã nguồn chỉ có trong câu trả lời của chính lần POST: không chuyển hướng, không vào URL, không
+ * lưu ở đâu. Mở lại trang bằng GET thì không còn. Form gửi về đường dẫn không tham số để sổ bên
+ * dưới hiện trang đầu, nơi có dòng vừa ghi.
+ */
+import { errorMessage, localePath } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
+import { formatDateTime } from '@core/i18n/format';
+import AdminLayout from '@layouts/AdminLayout.astro';
+import CsrfField from '@modules/admin/CsrfField.astro';
+import { actionLabel, actorLabel, detailLines } from '@modules/admin/ledger';
+import {
+    checkReason,
+    listAudit,
+    readHiddenSource,
+    REASON_MAX,
+    REASON_MIN,
+    type HiddenSource,
+} from '@core/api/protected';
+import {
+    loginUrl,
+    readToken,
+    clearSession,
+    isSameOrigin,
+    rejectCrossOrigin,
+} from '@core/api/session';
+
+const locale = Astro.locals.locale;
+const t = usePageTranslations(locale);
+const signIn = () => {
+    clearSession(Astro.cookies);
+    return Astro.redirect(loginUrl(Astro.url, locale), 303);
+};
+/** Backend trả `ADMIN_REQUIRED` khi vai trò vừa bị hạ; `error.*` không có mã này. */
+const say = (error: { code: string; status: number }) =>
+    errorMessage(t, error.status === 403 ? { ...error, code: 'FORBIDDEN' } : error);
+
+const token = readToken(Astro.cookies);
+if (!token) return Astro.redirect(loginUrl(Astro.url, locale), 303);
+const caller = { token, clientIp: Astro.clientAddress };
+
+const typed = { versionId: '', reason: '' };
+let wrong: string | null = null;
+let hidden: HiddenSource | null = null;
+
+if (Astro.request.method === 'POST') {
+    if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
+
+    const form = await Astro.request.formData();
+    typed.versionId = String(form.get('versionId') ?? '').trim();
+    typed.reason = String(form.get('reason') ?? '');
+    const checkedReason = checkReason(typed.reason);
+    if (!/^[1-9]\d{0,14}$/.test(typed.versionId)) {
+        wrong = t('admin.protected.versionInvalid');
+    } else if ('wrong' in checkedReason) {
+        wrong = t(
+            checkedReason.wrong === 'short'
+                ? 'admin.protected.reasonShort'
+                : 'admin.protected.reasonInvalid',
+        );
+    } else {
+        const read = await readHiddenSource(
+            { versionId: Number(typed.versionId), reason: checkedReason.reason },
+            caller,
+        );
+        if (read.kind === 'ok') {
+            hidden = read.data;
+            typed.versionId = typed.reason = '';
+        } else if (read.status === 401) {
+            return signIn();
+        } else if (read.code === 'REASON_TOO_SHORT') {
+            wrong = t('admin.protected.reasonShort');
+        } else if (read.code === 'TEXT_INVALID') {
+            wrong = t('admin.protected.reasonInvalid');
+        } else if (read.status === 404) {
+            wrong = t('admin.protected.notFound');
+        } else if (read.status === 429 && (read.retryAfter ?? 0) > 60) {
+            // Giới hạn chung chờ dưới một phút; chờ lâu hơn là hết 5 lượt đọc trong 24 giờ.
+            const at = new Date(Date.now() + read.retryAfter! * 1000).toISOString();
+            wrong = t('admin.protected.limit', formatDateTime(locale, at) ?? '');
+        } else {
+            wrong = say(read);
+            // Backend ghi sổ trước khi trả mã nguồn, nên câu trả lời mất không có nghĩa là chưa đọc.
+            if (read.status === 0 || read.status >= 500) {
+                wrong += ` ${t('admin.protected.maybeRead')}`;
+            }
+        }
+    }
+}
+
+const asked = Astro.url.searchParams.get('before') ?? '';
+const before = /^\d{1,15}$/.test(asked) ? asked : null;
+const audit = await listAudit(before, caller);
+if (audit.kind === 'error' && audit.status === 401 && !hidden) return signIn();
+const page = audit.kind === 'ok' ? audit.data : null;
+
+const COLUMNS = ['sequence', 'at', 'actor', 'action', 'indicator', 'detail'] as const;
+const CELL = 'py-2 pr-3';
+const FIELD =
+    'border border-[var(--color-control)] bg-[var(--color-panel)] text-[var(--color-ink)] rounded px-2 py-1';
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+
+<AdminLayout title={t('admin.protected.title')}>
+    <section class="mb-8">
+        <h2 class="font-semibold mb-2">{t('admin.protected.readHeading')}</h2>
+        <p class="text-sm text-[var(--color-muted)] mb-4 max-w-3xl">{t('admin.protected.intro')}</p>
+
+        {wrong && (
+            <p role="alert" class="text-sm mb-4 text-[var(--color-notup)]">
+                {wrong}
+            </p>
+        )}
+
+        <form
+            method="post"
+            action={localePath(locale, '/admin/protected')}
+            class="flex flex-col items-start gap-4 text-sm max-w-3xl"
+        >
+            <CsrfField />
+            <label class="flex flex-col gap-1 w-full">
+                <span>{t('admin.protected.version')}</span>
+                <input
+                    type="text"
+                    name="versionId"
+                    value={typed.versionId}
+                    inputmode="numeric"
+                    pattern="[1-9][0-9]*"
+                    maxlength="15"
+                    required
+                    autocomplete="off"
+                    aria-describedby="version-hint"
+                    class={`${FIELD} max-w-40`}
+                />
+                <span id="version-hint" class="text-xs text-[var(--color-muted)]">
+                    {t('admin.protected.versionHint')}
+                </span>
+            </label>
+            <label class="flex flex-col gap-1 w-full">
+                <span>{t('admin.protected.reason')}</span>
+                <textarea
+                    name="reason"
+                    rows="3"
+                    minlength={REASON_MIN}
+                    maxlength={REASON_MAX}
+                    required
+                    aria-describedby="reason-hint"
+                    class={FIELD}
+                    set:text={typed.reason}
+                />
+                <span id="reason-hint" class="text-xs text-[var(--color-muted)]">
+                    {t('admin.protected.reasonHint')}
+                </span>
+            </label>
+            <button
+                type="submit"
+                class="border border-[var(--color-control)] rounded px-3 py-1 whitespace-nowrap"
+            >
+                {t('admin.protected.read')}
+            </button>
+        </form>
+    </section>
+
+    {hidden && (
+        <section class="mb-8">
+            <h2 class="font-semibold mb-2 break-words">
+                {t('admin.protected.sourceOf', hidden.slug, hidden.version, hidden.author)}
+            </h2>
+            <p role="status" class="text-sm text-[var(--color-muted)] mb-3">
+                {t('admin.protected.readDone')}
+            </p>
+            <pre
+                tabindex="0"
+                role="region"
+                aria-label={t('admin.protected.source')}
+                class="overflow-auto max-h-[70vh] text-xs font-mono p-3 rounded border border-[var(--color-line)]"
+            >{hidden.source}</pre>
+        </section>
+    )}
+
+    <section>
+        <h2 class="font-semibold mb-2">{t('admin.protected.ledgerHeading')}</h2>
+        {audit.kind === 'error' && (
+            <p role="alert" class="text-sm text-[var(--color-notup)]">
+                {say(audit)}
+            </p>
+        )}
+        {page && !page.intact && (
+            <p
+                role="alert"
+                class="text-sm mb-4 p-3 rounded border border-[var(--color-notup)] text-[var(--color-notup)]"
+            >
+                {t('admin.protected.broken')}
+            </p>
+        )}
+        {page?.intact && (
+            <p class="text-sm text-[var(--color-muted)] mb-4">{t('admin.protected.intact')}</p>
+        )}
+        {page && page.items.length === 0 && (
+            <p class="text-sm text-[var(--color-muted)]">{t('admin.protected.empty')}</p>
+        )}
+        {page && page.items.length > 0 && (
+            <div
+                class="overflow-x-auto"
+                tabindex="0"
+                role="region"
+                aria-label={t('admin.protected.ledgerHeading')}
+            >
+                <table class="w-full text-sm border-collapse min-w-[52rem]">
+                    <caption class="sr-only">{t('admin.protected.caption')}</caption>
+                    <thead>
+                        <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
+                            {COLUMNS.map((column) => (
+                                <th scope="col" class="py-2 pr-3 font-medium">
+                                    {t(`admin.protected.${column}`)}
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {page.items.map((entry) => (
+                            <tr class="border-b border-[var(--color-line)] last:border-0 align-top">
+                                <td class={CELL}>{entry.sequence}</td>
+                                <td class={`${CELL} whitespace-nowrap`}>
+                                    {formatDateTime(locale, entry.at)}
+                                </td>
+                                <td class={CELL}>{actorLabel(t, entry)}</td>
+                                <td class={CELL}>{actionLabel(t, entry.action)}</td>
+                                <td class={`${CELL} font-mono text-xs`}>
+                                    {[entry.slug, entry.version].filter(Boolean).join(' ')}
+                                </td>
+                                <td class={`${CELL} whitespace-pre-line break-words max-w-md`}>
+                                    {detailLines(t, entry).join('\n')}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        )}
+        {page?.nextBefore && (
+            <p class="mt-4 text-sm">
+                <a class="text-[var(--color-accent)] underline" href={`?before=${page.nextBefore}`}>
+                    {t('admin.protected.older')}
+                </a>
+            </p>
+        )}
+    </section>
+</AdminLayout>
