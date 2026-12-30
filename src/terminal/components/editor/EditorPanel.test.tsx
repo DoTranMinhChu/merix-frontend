@@ -653,10 +653,14 @@ describe('drafts', () => {
         const [scan, test, alert] = [t('editor.scan'), t('editor.test'), t('editor.alert')];
         const offered = () =>
             [scan, test, alert].filter((name) => screen.queryByRole('button', { name }));
-        const accept = async (source: string, signals: ('FILTER' | 'COLUMN' | 'BUY')[]) => {
+        const accept = async (
+            source: string,
+            signals: ('FILTER' | 'COLUMN' | 'BUY')[],
+            title: string | null = null,
+        ) => {
             type(source);
             await wait();
-            await bench.accept({}, { signals });
+            await bench.accept({ title }, { signals });
         };
         await accept('plot(close)', []);
         expect(offered()).toEqual([]);
@@ -696,6 +700,10 @@ describe('drafts', () => {
         setProps('chart', null);
         expect(button(scan)).toHaveProperty('disabled', false);
         expect(button(alert)).toHaveProperty('disabled', true);
+
+        // Chưa lưu thì gọi bằng tên khai báo trong mã; đã lưu thì bằng tên đã lưu.
+        await accept('indicator("Sóng")', ['FILTER'], 'Sóng');
+        expect(first.name).toBe('Sóng');
 
         // Yêu cầu cảnh báo là bản chụp: đổi tên công thức, sửa mã, đóng trình soạn đều không đụng tới.
         saveAs('Tên mới');

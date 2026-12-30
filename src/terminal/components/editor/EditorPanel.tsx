@@ -305,7 +305,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
             return runParams();
         },
         get name() {
-            return buffer().name || t('editor.new');
+            return buffer().name || checked()?.found.title || t('editor.new');
         },
     });
     /** Có gọi chỉ báo ẩn: chỉ máy chủ tính được. */
