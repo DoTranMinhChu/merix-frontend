@@ -381,6 +381,32 @@
         height: 40px;
     }
 
+    /* Điện thoại: mười nút chia đều bề ngang (390 px: 39 px mỗi nút) để không nút nào phải cuộn. */
+    @media (max-width: 430px) {
+        .range-bar {
+            padding: 0;
+            gap: 0;
+        }
+
+        .range-presets {
+            flex: 7 1 0;
+            gap: 0;
+        }
+
+        .range-scale {
+            flex: 3 1 0;
+            gap: 0;
+            padding: 0;
+        }
+
+        .range-preset,
+        .range-switch {
+            flex: 1 1 0;
+            min-width: auto;
+            padding: 0;
+        }
+    }
+
     .drawing-done-pill > button,
     .search-choice,
     .props-check,
