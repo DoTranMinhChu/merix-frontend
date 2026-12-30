@@ -89,12 +89,16 @@ export const isHandle = (value: string): boolean => /^[a-z][a-z0-9_]{2,23}$/.tes
 export function handleError(raw: string): 'HANDLE_INVALID' | 'HANDLE_RESERVED' | null {
     const handle = raw.trim().toLowerCase();
     if (!isHandle(handle)) return 'HANDLE_INVALID';
-    // Đơn giản hơn backend nhưng không từ chối tên nào mà backend nhận. `quantrinh`, `quantrie…` (3 đọc
-    // là e) là tên người: Quân Trịnh, Quân Triệu.
+    // Như `kernel/src/text.rs` nhưng không đọc chữ giống nhau (m3rix): được phép nhận thừa, không được từ
+    // chối tên mà backend nhận. Tên người và tên hàng trừ theo chữ đã gõ: Quân Trịnh, Ad Minh, Numerix.
     const joined = handle.replaceAll('_', '');
-    return RESERVED.has(handle) || /merix|^(admin|moderator|quantri(?!nh|[e3]))/.test(joined)
-        ? 'HANDLE_RESERVED'
-        : null;
+    const staff =
+        /(^|_)merix/.test(handle) ||
+        /^(merix|moderator)/.test(joined) ||
+        (joined.endsWith('merix') && !handle.endsWith('numerix')) ||
+        (joined.startsWith('admin') && !/^ad_?minh/.test(handle)) ||
+        (joined.startsWith('quantri') && !/^quan_?tri(nh|e)/.test(handle));
+    return staff || RESERVED.has(handle) ? 'HANDLE_RESERVED' : null;
 }
 
 export function passwordError(
@@ -118,17 +122,18 @@ export function displayNameError(
     const length = [...name].length;
     if (length < 1 || length > 50 || /[\p{Cc}@\uFE6B\uFF20]/u.test(name))
         return 'DISPLAY_NAME_INVALID';
-    // Bỏ dấu, dấu câu thành khoảng trắng. Chữ của bảng chữ cái khác thì giữ: backend có thể đọc nó là một
-    // chữ Latin giống nó, nên nó không ngắt từ.
+    // Bỏ dấu, dấu câu thành khoảng trắng. Chữ của bảng chữ cái khác và × thì giữ: backend có thể đọc nó là
+    // một chữ Latin giống nó, nên nó không ngắt từ.
     const words = name
         .normalize('NFKD')
         .toLowerCase()
         .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .replace(/[^\p{L}\p{N}\u00D7]+/gu, ' ')
         .trim();
     // "Quân Trí" là tên người, bỏ dấu thì giống hệt "quản trị".
-    const person = /^quân trí( |$)/.test(name.normalize('NFC').toLowerCase());
-    return /merix|^(admin|moderator)/.test(words.replaceAll(' ', '')) ||
+    const person = /^quân trí(?!\p{L})/u.test(name.normalize('NFC').toLowerCase());
+    return /(^| )merix|^admin( |$)/.test(words) ||
+        words.replaceAll(' ', '').startsWith('moderator') ||
         (/^quan tri( |$)/.test(words) && !person)
         ? 'DISPLAY_NAME_RESERVED'
         : null;

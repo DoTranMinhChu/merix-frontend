@@ -66,20 +66,32 @@ describe('validators', () => {
         'quantrivien',
         'quantri_vn',
         'quan_tri',
+        'quantri_nhom',
+        'quantri_exchange',
+        'quantri3',
         'me_rix',
+        'merix_hotro',
+        'hotromerix',
+        'hotro_me_rix',
+        'hotro_merixvn',
+        'admin_h',
+        'moderator_an',
     ])('handle %s được giữ chỗ', (h) => {
         expect(handleError(h)).toBe('HANDLE_RESERVED');
     });
     it.each([
         ' Ab_c ',
         'badminton',
-        'modern',
+        'mod_an',
         'nguoi_quantri',
-        'quantrinh_99',
+        'quantrinh99',
+        'quan_trinh',
         'quantrieu',
-        // Backend bỏ `_` và đọc 3 là e trước khi so.
-        'quantri_nh',
-        'quantri_3t',
+        'quan_trieu',
+        'adminh',
+        'ad_minh99',
+        'numerix',
+        'numerix_vn',
     ])('handle %s được nhận', (h) => {
         expect(handleError(h)).toBeNull();
     });
@@ -109,7 +121,10 @@ describe('validators', () => {
         'quan tri vien',
         'Quân Trí MERIX',
         '«Quản-Trị» sàn',
-        'M.E.R.I.X',
+        'MERIX-Support',
+        'hotro merix',
+        'Quan Tri',
+        'Quân Trị',
         '\uFF2D\uFF25\uFF32\uFF29\uFF38',
         'Admin Lan',
         ' moderator ',
@@ -125,6 +140,15 @@ describe('validators', () => {
         // е Kirin: backend đọc là "quan trie", không phải "quan tri".
         'Quan Tri\u0435',
         'Quân Trí',
+        'Quân Trí, CFA',
+        'QUÂN TRÍ 99',
+        'Ad Minh',
+        'A.Đ. Minh',
+        'Homer IX',
+        'Numerix',
+        'Hà Quản Trị',
+        // Backend đọc × là x.
+        '\u00D7merix',
         'Qua\u0302n Tri\u0301 Lê',
     ])('tên %j hợp lệ', (name) => {
         expect(displayNameError(name)).toBeNull();

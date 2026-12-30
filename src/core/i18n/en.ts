@@ -73,7 +73,7 @@ export const en: Catalog = {
     'error.DISPLAY_NAME_INVALID':
         'A display name needs 1–50 characters, with no @, hidden characters or blocked sites.',
     'error.DISPLAY_NAME_RESERVED':
-        'This display name could be mistaken for the MERIX team. Choose another one that does not contain “MERIX” or start with “Quan tri”, “Admin” or “Moderator”.',
+        'This display name could be mistaken for the MERIX team. Choose another one that does not contain “MERIX” or start with “Quan tri” (with or without accents), “Admin” or “Moderator”.',
     'error.EMAIL_INVALID': 'That email address is not valid.',
     'error.PASSWORD_TOO_SHORT': 'A password needs at least 10 characters.',
     'error.PASSWORD_TOO_LONG': 'A password can be at most 128 characters.',

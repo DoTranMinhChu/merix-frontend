@@ -90,7 +90,7 @@ export const vi = {
     'error.DISPLAY_NAME_INVALID':
         'Tên hiển thị cần 1–50 ký tự, không có @, ký tự ẩn hay địa chỉ trang bị chặn.',
     'error.DISPLAY_NAME_RESERVED':
-        'Tên hiển thị này dễ bị nhầm với ban quản trị MERIX. Hãy chọn tên khác, không có “MERIX” và không bắt đầu bằng “Quản trị”, “Admin” hay “Moderator”.',
+        'Tên hiển thị này dễ bị nhầm với ban quản trị MERIX. Hãy chọn tên khác, không có “MERIX” và không bắt đầu bằng “Quản trị” (kể cả viết không dấu), “Admin” hay “Moderator”.',
     'error.EMAIL_INVALID': 'Email không hợp lệ.',
     'error.PASSWORD_TOO_SHORT': 'Mật khẩu cần ít nhất 10 ký tự.',
     'error.PASSWORD_TOO_LONG': 'Mật khẩu dài tối đa 128 ký tự.',

@@ -56,7 +56,10 @@ export interface NotificationItem {
     /** Đủ micro giây: gửi lại nguyên chuỗi làm `upTo`, không qua `Date`. */
     at: string;
     read: boolean;
-    /** `slug` là `null` khi chỉ báo đã gỡ hay tác giả bị khoá: còn tên, không còn trang. */
+    /**
+     * `slug` là `null` khi trang không còn mở được. Chỉ báo đã gỡ thì chỉ tác giả của nó còn thấy tên;
+     * với người khác cả đối tượng là `null`.
+     */
     indicator: { slug: string | null; name: string } | null;
     commentId: string | null;
     detail: {
