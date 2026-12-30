@@ -286,6 +286,20 @@ describe('checking what is typed', () => {
         expect(screen.getByText(t('editor.noErrors'))).toBeTruthy();
     });
 
+    it('tells the host which bars the formula runs on', async () => {
+        const ref = {
+            symbol: 'FPT',
+            timeframe: '1D',
+            lastSession: '2026-01-05',
+            priceBasis: null,
+            plain: true,
+        };
+        open({ chart: { symbol: 'FPT', timeframe: '1D', bars: bars(3), ref } });
+        await wait();
+        await bench.accept();
+        expect(bench.runs.map((run) => run.ref)).toEqual([ref]);
+    });
+
     it('an import that is missing or removed is named at its line', async () => {
         open();
         const source = 'indicator("A")\nimport rsi_plus@1.0.0 as r';

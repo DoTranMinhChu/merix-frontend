@@ -39,6 +39,21 @@ export type FailureReason =
     | 'offline'
     | 'unsupported'
     | 'crashed'
+    // Từ đây là của công thức phải nhờ máy chủ tính (`remote.ts`).
+    | 'busy'
+    | 'limited'
+    | 'paramsLimit'
+    | 'signIn'
+    /** Trình duyệt đã sang tài khoản khác ở thẻ khác: phải tải lại trang. */
+    | 'accountChanged'
+    /** Kiểu nến biến đổi: máy chủ chỉ có nến thật. */
+    | 'chartType'
+    /** Công thức nhìn nến cuối, nên lúc phát lại sẽ lộ tương lai. */
+    | 'replay'
+    /** Nến của máy chủ khác nến đang vẽ: phải tải lại nến. */
+    | 'barsChanged'
+    /** Gọi chỉ báo ẩn sai cách. */
+    | 'argument'
     /** Lần chạy mới hơn cùng `slot` đã thay lần này: bỏ qua, không phải lỗi. */
     | 'superseded';
 
@@ -93,6 +108,17 @@ export interface Ran {
 
 export type Params = Readonly<Record<string, ParameterValue>>;
 
+/** Nến đang vẽ là khoảng nào của mã nào, để máy chủ tự đọc đúng các nến đó. */
+export interface BarsRef {
+    readonly symbol: string;
+    readonly timeframe: string;
+    /** Phiên ngày cuối đã tải (YYYY-MM-DD), kể cả khi đang phát lại. */
+    readonly lastSession: string;
+    readonly priceBasis: string | null;
+    /** Nến thường, không phải kiểu biến đổi. */
+    readonly plain: boolean;
+}
+
 export type UserInfo = { readonly rev: number; readonly name: string | null } & (
     | { readonly state: 'loading' }
     | { readonly state: 'failed'; readonly reason: FailureReason }
@@ -113,6 +139,10 @@ export type UserInfo = { readonly rev: number; readonly name: string | null } & 
               readonly author: string;
           } | null;
           readonly newer: { readonly versionId: number; readonly version: string } | null;
+          /** Máy chủ tính, vì là bản ẩn hay có gọi một bản ẩn. */
+          readonly server: boolean;
+          /** Chính nó là bản ẩn công thức. */
+          readonly hidden: boolean;
       }
 );
 
@@ -125,12 +155,15 @@ export interface UserHost {
      *
      * Chuỗi phải khác nhau giữa mọi ô biểu đồ dùng chung host này, không chỉ trong một ô: hai ô trùng
      * chuỗi sẽ thay việc của nhau, và ô thua chỉ thấy `superseded` nên không vẽ gì mà cũng không báo.
+     *
+     * `ref`: `bars` là nến nào; chỉ công thức do máy chủ tính cần tới, thiếu thì nó trả `unsupported`.
      */
     run(
         defId: UserDefId,
         params: Params,
         bars: readonly Bar[],
         slot?: string,
+        ref?: BarsRef | null,
     ): Promise<Ran | Failure>;
     retry(defId: UserDefId): void;
     /** Trả hàm huỷ đăng ký. */

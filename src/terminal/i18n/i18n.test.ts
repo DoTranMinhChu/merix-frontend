@@ -51,6 +51,15 @@ describe('catalog terminal', () => {
             offline: 1,
             unsupported: 1,
             crashed: 1,
+            busy: 1,
+            limited: 1,
+            paramsLimit: 1,
+            signIn: 1,
+            accountChanged: 1,
+            chartType: 1,
+            replay: 1,
+            barsChanged: 1,
+            argument: 1,
         } satisfies Record<Exclude<FailureReason, 'superseded'>, 1>;
         for (const reason of Object.keys(reasons))
             expect(vi).toHaveProperty([`legend.user.${reason}`]);

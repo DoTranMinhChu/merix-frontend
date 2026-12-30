@@ -16,7 +16,14 @@ import {
     type SeriesMarker,
     type VolumeProfileOptions,
 } from '@merix/chart';
-import type { Failure, FailureReason, Ran, SafeOutput, UserDefId } from '../formula/protocol';
+import type {
+    BarsRef,
+    Failure,
+    FailureReason,
+    Ran,
+    SafeOutput,
+    UserDefId,
+} from '../formula/protocol';
 import { MAX_OFFSET } from './catalogue';
 import type { IndicatorInstance } from './instance';
 import { builtinById } from './registry';
@@ -265,7 +272,11 @@ function draw(entry: Built, count: number, bars: readonly Bar[]): void {
     );
 }
 
-export function createIndicatorLayer(chart: IChart): IndicatorLayer {
+/** `ref`: nến đang vẽ là khoảng nào, cho công thức do máy chủ tính; đọc lại ở mỗi lần chạy. */
+export function createIndicatorLayer(
+    chart: IChart,
+    ref: () => BarsRef | null = () => null,
+): IndicatorLayer {
     const layerId = ++layers;
     const built = new Map<string, Built>();
     /** Theo id phiên bản; chỉ những chỉ báo người dùng đang hiện và đã tải xong. */
@@ -378,7 +389,8 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
             refreshUser(entry);
             tellAsync();
         };
-        host.run(defId, effectiveParams(inst), ranOn, `${layerId}:${inst.id}`).then(receive, () =>
+        const slot = `${layerId}:${inst.id}`;
+        host.run(defId, effectiveParams(inst), ranOn, slot, ref()).then(receive, () =>
             receive({ ok: false, reason: 'crashed', diagnostics: [] }),
         );
     }

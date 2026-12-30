@@ -2,7 +2,7 @@
  * Host thật của chỉ báo do người dùng viết: nạp bản nháp hay phiên bản thư viện, chạy trong hộp cát.
  * Nạp chậm: chỉ `import()` file này, vì nó kéo theo client thư viện và phần quản lý worker.
  */
-import { positionAt } from '@merix/formula';
+import { positionAt, type Type } from '@merix/formula';
 import * as library from '../../library/client';
 import type { BundleVersion } from '../../library/types';
 import { getDraft, onDraftsChange } from '../indicators/drafts';
@@ -17,31 +17,35 @@ import {
     type Failure,
     type ProgramBundle,
     type Ran,
+    type SafeOutput,
     type UserDefId,
     type UserInfo,
     type Workbench,
 } from './protocol';
+import { createRemote, type RemoteTarget } from './remote';
 import { cleanText, MAX_TITLE } from './sanitise';
 
 type Ready = Extract<UserInfo, { state: 'ready' }>;
 type BasedOn = NonNullable<Ready['basedOn']>;
-type About = Pick<Ready, 'name' | 'origin' | 'basedOn' | 'newer'>;
-interface Linked {
-    readonly ok: true;
-    readonly bundle: ProgramBundle;
-}
-type Built = (Linked & { readonly described: Described }) | Failure;
+type About = Pick<Ready, 'name' | 'origin' | 'basedOn' | 'newer' | 'hidden'>;
+/** Gói chạy trong hộp cát, hay thứ phải nhờ máy chủ tính. */
+type Program = ProgramBundle | RemoteTarget;
+type Linked =
+    | { readonly ok: true; readonly program: ProgramBundle }
+    | { readonly ok: true; readonly program: RemoteTarget; readonly checked: Checked };
+type Built =
+    { readonly ok: true; readonly program: Program; readonly described: Described } | Failure;
 
 interface Entry {
     info: UserInfo;
     /** Chương trình của `info` khi `ready`. */
-    bundle: ProgramBundle | null;
-    /** Mã nguồn của lần nạp gần nhất, có thể mới hơn `bundle`; `null` với phiên bản thư viện. */
+    program: Program | null;
+    /** Mã nguồn của lần nạp gần nhất, có thể mới hơn `program`; `null` với phiên bản thư viện. */
     source: string | null;
     /** Bản gốc của nháp; `null` với phiên bản thư viện, vì bundle mới nói. */
     basedOn: BasedOn | null;
-    /** Lần nạp gần nhất dừng vì mạng: tự thử lại khi có mạng. */
-    offline: boolean;
+    /** Lần nạp hay lần chạy gần nhất dừng vì mạng hay vì máy chủ bận: tự thử lại. */
+    stopped: boolean;
     /** Tăng mỗi lần nạp: kết quả của lần cũ về trễ thì bỏ. */
     turn: number;
 }
@@ -72,23 +76,61 @@ const refusedFor = (status: number): Failure =>
         status >= 400 && status < 500 && ![401, 408, 429].includes(status) ? 'crashed' : 'offline',
     );
 
-/** `null`: có phiên bản không kèm mã (công thức ẩn), nên không chạy được ở trình duyệt. */
+/** Những lý do có thể tự hết: thử lại khi có mạng hay khi người đọc quay lại thẻ. */
+const passing = (reason: Failure['reason']) => ['offline', 'busy', 'limited'].includes(reason);
+
+const NO_OUTPUT: SafeOutput = {
+    plots: [],
+    levels: [],
+    fills: [],
+    shapes: [],
+    filter: null,
+    buy: null,
+    sell: null,
+    columns: [],
+    truncated: false,
+};
+
+/** Điều ai cũng biết về một phiên bản, thay cho kết quả kiểm: mã của nó không ở đây. */
+const checkedOf = ({ overlay, inputs }: BundleVersion): Checked => ({
+    ok: true,
+    title: null,
+    overlay,
+    inputs: inputs.map(({ name, type, defaultValue, title, min, max, step }) => ({
+        name,
+        type: type as Type,
+        defaultValue,
+        ...(title != null && { title: clean(title) }),
+        ...(min != null && { min }),
+        ...(max != null && { max }),
+        ...(step != null && { step }),
+        span: { start: 0, end: 0 },
+    })),
+    functions: [],
+    imports: [],
+    usesForeign: false,
+    diagnostics: [],
+    valid: true,
+});
+
+/** `null`: có phiên bản phải nhờ máy chủ tính, vì là bản ẩn hay có gọi một bản ẩn. */
 function sourcesOf(versions: readonly BundleVersion[]): ProgramBundle['library'] | null {
-    const sources = versions.flatMap(({ versionId, source, imports }) =>
-        typeof source === 'string' ? [{ versionId, source, imports }] : [],
+    const sources = versions.flatMap(({ versionId, source, imports, runsOnServer }) =>
+        typeof source === 'string' && !runsOnServer ? [{ versionId, source, imports }] : [],
     );
     return sources.length === versions.length ? sources : null;
 }
 
 export function createUserHost(deps: {
     storage: Storage | null;
-    api?: Pick<typeof library, 'bundleById' | 'bundleByRefs'>;
+    api?: Pick<typeof library, 'bundleById' | 'bundleByRefs' | 'runVersion' | 'runDraft'>;
     spawn?: () => Worker;
 }): Workbench {
     const { storage, api = library, spawn = spawnFormulaWorker } = deps;
     const chart = createFormulaHost(spawn);
     /** Worker riêng của trình soạn: mã đang gõ dở có treo cũng không chặn biểu đồ. */
     const editor = createFormulaHost(spawn);
+    const remote = createRemote(api);
     const entries = new Map<UserDefId, Entry>();
     const listeners = new Set<(defId: UserDefId) => void>();
     /** Vừa báo mà chưa ai đọc lại, xem `stillUsed`. */
@@ -132,7 +174,7 @@ export function createUserHost(deps: {
         if (!checked.valid) return failure('compile', { diagnostics: checked.diagnostics });
         const last = checked.imports.at(-1);
         const bundle = { key: newKey(), source, imports: [], library: [] };
-        if (last === undefined) return { ok: true, bundle };
+        if (last === undefined) return { ok: true, program: bundle };
 
         const wanted = checked.imports.map(({ alias, slug, version }) => ({
             alias,
@@ -158,14 +200,14 @@ export function createUserHost(deps: {
             return failure(removed ? 'removed' : 'compile', { problems });
         }
         const sources = sourcesOf(versions);
-        if (sources === null) return failure('unsupported');
+        if (sources === null) return { ok: true, program: { source }, checked };
         const ids = new Map(roots.map(({ ref, versionId }) => [ref, versionId]));
         // Import mà câu trả lời bỏ sót thì engine báo ở đúng dòng import.
         const imports = wanted.flatMap(({ alias, ref }) => {
             const versionId = ids.get(ref);
             return versionId === undefined ? [] : [{ alias, versionId }];
         });
-        return { ok: true, bundle: { ...bundle, imports, library: sources } };
+        return { ok: true, program: { ...bundle, imports, library: sources } };
     }
 
     async function describe(
@@ -174,9 +216,18 @@ export function createUserHost(deps: {
         slot?: string,
     ): Promise<Built> {
         if (!linked.ok) return linked;
-        const { bundle } = linked;
-        const described = await ask<Described>(host, { kind: 'describe', bundle }, slot);
-        return described.ok ? { ok: true, bundle, described } : described;
+        const { program } = linked;
+        if ('checked' in linked) {
+            const outline = await remote.outline(linked.program, slot);
+            // Hết bộ tham số mới trong ngày thì các bộ đã dùng vẫn chạy: để lần chạy nói.
+            const spent = !outline.ok && outline.reason === 'paramsLimit';
+            if (!outline.ok && !spent) return outline;
+            const sample = outline.ok ? outline.sample : NO_OUTPUT;
+            return { ok: true, program, described: { ...linked.checked, sample } };
+        }
+        const request = { kind: 'describe', bundle: linked.program } as const;
+        const described = await ask<Described>(host, request, slot);
+        return described.ok ? { ok: true, program, described } : described;
     }
 
     async function fromLibrary(versionId: number): Promise<{ built: Built; about?: About }> {
@@ -204,27 +255,31 @@ export function createUserHost(deps: {
                 latest.versionId === versionId
                     ? null
                     : { versionId: latest.versionId, version: clean(latest.version) },
+            // Thiếu mức thì coi là ẩn, như các trang thư viện.
+            hidden: root.visibility !== 'OPEN',
         };
         const sources = sourcesOf(versions);
-        if (sources === null || root.source === null)
-            return { built: failure('unsupported'), about };
         const { source, imports } = root;
-        const bundle = { key: newKey(), source, imports, library: sources };
-        return { built: await describe(chart, { ok: true, bundle }), about };
+        const linked: Linked =
+            sources === null || source === null
+                ? { ok: true, program: { versionId }, checked: checkedOf(root) }
+                : { ok: true, program: { key: newKey(), source, imports, library: sources } };
+        return { built: await describe(chart, linked), about };
     }
 
     /** Ghi kết quả của một lần nạp rồi báo. */
     function settle(defId: UserDefId, entry: Entry, built: Built, about?: About): void {
         const { name } = about ?? entry.info;
-        const { origin, basedOn, newer } = about ?? {
+        const { origin, basedOn, newer, hidden } = about ?? {
             origin: null,
             basedOn: entry.basedOn,
             newer: null,
+            hidden: false,
         };
         const rev = ++revs;
         if (built.ok) {
             const { overlay, inputs, sample } = built.described;
-            entry.bundle = built.bundle;
+            entry.program = built.program;
             entry.info = {
                 state: 'ready',
                 rev,
@@ -235,20 +290,22 @@ export function createUserHost(deps: {
                 origin,
                 basedOn,
                 newer,
+                server: !('key' in built.program),
+                hidden,
             };
         } else {
-            entry.bundle = null;
+            entry.program = null;
             entry.info = { state: 'failed', rev, name, reason: built.reason };
         }
         tell(defId);
     }
 
-    /** Lỗi của một lần nạp, và nó có phải do mạng không. */
+    /** Lỗi của một lần nạp, và nó có thể tự hết không. */
     function checkedFailure(entry: Entry, built: Built): Built {
         // File worker cũng tải qua mạng: không tải được khi mất mạng thì công thức không có lỗi gì.
         const cut = !built.ok && built.reason === 'crashed' && navigator.onLine === false;
         const out = cut ? failure('offline') : built;
-        entry.offline = !out.ok && out.reason === 'offline';
+        entry.stopped = !out.ok && passing(out.reason);
         return out;
     }
 
@@ -272,8 +329,8 @@ export function createUserHost(deps: {
     /** Nạp từ đầu. Không báo: `info` cũng gọi hàm này. */
     function begin(defId: UserDefId, entry: Entry): void {
         const rev = ++revs;
-        entry.bundle = null;
-        entry.offline = false;
+        entry.program = null;
+        entry.stopped = false;
         let { name } = entry.info;
         if (defId.startsWith(DRAFT)) {
             const draft = getDraft(defId.slice(DRAFT.length), storage);
@@ -296,10 +353,10 @@ export function createUserHost(deps: {
         if (known !== undefined) return known;
         const entry: Entry = {
             info: { state: 'loading', rev: 0, name: null },
-            bundle: null,
+            program: null,
             source: null,
             basedOn: null,
-            offline: false,
+            stopped: false,
             turn: 0,
         };
         entries.set(defId, entry);
@@ -338,7 +395,7 @@ export function createUserHost(deps: {
         const entry = open(PREVIEW_ID);
         entry.source = source;
         // Lần này đã là lần thử lại: có mạng lúc nó đang chạy thì không chạy đè lên nó.
-        entry.offline = false;
+        entry.stopped = false;
         const turn = ++entry.turn;
         const slot = 'preview';
         const built = await linkSource(editor, source, slot)
@@ -352,19 +409,22 @@ export function createUserHost(deps: {
         // Mã đang gõ dở thì giữ bản chạy được gần nhất.
         if (out.ok || entry.info.state !== 'ready') {
             const name = out.ok ? out.described.title : null;
-            settle(PREVIEW_ID, entry, out, { name, origin: null, basedOn: null, newer: null });
+            const about = { name, origin: null, basedOn: null, newer: null, hidden: false };
+            settle(PREVIEW_ID, entry, out, about);
         }
         return out.ok ? out.described : out;
     }
 
     function retry(defId: UserDefId): void {
         const entry = open(defId);
-        const { info, bundle, source } = entry;
+        const { info, program, source } = entry;
+        const running = program !== null && 'source' in program ? program.source : null;
         /** Nháp vừa lưu còn đang nạp: nạp lại chính nó, không chạy lại bản cũ. */
-        const reloading = defId !== PREVIEW_ID && source !== null && source !== bundle?.source;
-        if (info.state === 'ready' && bundle !== null && !reloading) {
+        const reloading = defId !== PREVIEW_ID && source !== null && source !== running;
+        if (info.state === 'ready' && program !== null && !reloading) {
             // Chỉ lần chạy hỏng: khoá mới để hộp cát không từ chối nó như chương trình đã hỏng.
-            entry.bundle = { ...bundle, key: newKey() };
+            entry.program = 'key' in program ? { ...program, key: newKey() } : { ...program };
+            entry.stopped = false;
             entry.info = { ...info, rev: ++revs };
         } else if (defId === PREVIEW_ID) {
             if (entry.source !== null) void setPreview(entry.source);
@@ -377,7 +437,7 @@ export function createUserHost(deps: {
     function recover(): void {
         for (const [defId, entry] of entries) {
             if (defId !== PREVIEW_ID && !stillUsed(defId, entry)) continue;
-            if (!entry.offline) continue;
+            if (!entry.stopped) continue;
             if (defId === PREVIEW_ID) void setPreview(entry.source!);
             else retry(defId);
         }
@@ -402,18 +462,26 @@ export function createUserHost(deps: {
 
     return {
         info: (defId) => open(defId).info,
-        async run(defId, params, bars, slot) {
-            const { info, bundle } = open(defId);
+        async run(defId, params, bars, slot, ref = null) {
+            const entry = open(defId);
+            const { info, program } = entry;
             if (info.state === 'failed') return failure(info.reason);
             // Đang nạp: nạp xong thì `onChange` báo, và người gọi chạy lại.
-            if (bundle === null) return failure('superseded');
-            const columns = toColumns(bars);
-            return ask<Ran>(
-                defId === PREVIEW_ID ? editor : chart,
-                { kind: 'run', bundle, params: { ...params }, bars: columns },
-                // Tiền tố: không đụng `check` và `preview` của chính file này.
-                slot === undefined ? undefined : `run ${slot}`,
-            );
+            if (program === null) return failure('superseded');
+            // Tiền tố: không đụng `check` và `preview` của chính file này.
+            const place = slot === undefined ? undefined : `run ${slot}`;
+            if ('key' in program) {
+                const columns = toColumns(bars);
+                return ask<Ran>(
+                    defId === PREVIEW_ID ? editor : chart,
+                    { kind: 'run', bundle: program, params: { ...params }, bars: columns },
+                    place,
+                );
+            }
+            const out = await remote.run(program, { ...params }, bars, ref, place);
+            // Trong lúc chờ có thể đã nạp lại: lỗi này không phải của lần sau.
+            if (!out.ok && passing(out.reason) && entry.program === program) entry.stopped = true;
+            return out;
         },
         retry,
         onChange(cb) {
@@ -429,17 +497,19 @@ export function createUserHost(deps: {
         async debugStart(source, params, bars) {
             debugStop();
             const turn = debugTurn;
-            const preview = entries.get(PREVIEW_ID)?.bundle;
+            const preview = entries.get(PREVIEW_ID)?.program;
             const linked =
-                preview?.source === source
-                    ? ({ ok: true, bundle: preview } as const)
+                preview && 'source' in preview && preview.source === source
+                    ? ({ ok: true, program: preview } as const)
                     : await linkSource(editor, source).catch(crashed);
             if (turn !== debugTurn) return failure('superseded');
             if (!linked.ok) return linked;
+            // Phần ẩn của công thức không ở đây để mà đi từng bước.
+            if (!('key' in linked.program)) return failure('unsupported');
             debugging = true;
             const out = await ask<DebugStep>(editor, {
                 kind: 'debugStart',
-                bundle: linked.bundle,
+                bundle: linked.program,
                 params: { ...params },
                 bars: toColumns(bars),
             });
@@ -464,6 +534,7 @@ export function createUserHost(deps: {
             listeners.clear();
             chart.dispose();
             editor.dispose();
+            remote.dispose();
         },
     };
 }

@@ -39,6 +39,7 @@ import {
 } from '../../editor/session';
 import {
     PREVIEW_ID,
+    type BarsRef,
     type Checked,
     type Failure,
     type UserDefId,
@@ -80,6 +81,8 @@ export interface EditorChart {
     symbol: string;
     timeframe: string;
     bars: readonly Bar[];
+    /** `bars` là khoảng nào, cho công thức do máy chủ tính. */
+    readonly ref?: BarsRef | null;
 }
 
 export interface EditorPanelProps {
@@ -235,7 +238,8 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         on([accepted, runParams, () => props.chart], async ([now, params, chart]) => {
             const mine = ++runs;
             if (now === null || chart === null || chart.bars.length === 0) return;
-            const ran = await now.host.run(PREVIEW_ID, params, chart.bars, RUN_SLOT);
+            const { bars, ref } = chart;
+            const ran = await now.host.run(PREVIEW_ID, params, bars, RUN_SLOT, ref);
             if (mine !== runs) return;
             if (!ran.ok) {
                 if (ran.reason !== 'superseded') setFailure({ source: now.source, why: ran });
@@ -889,6 +893,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
                                     locale={props.locale}
                                     instance={accepted() && instance()}
                                     bars={props.chart?.bars}
+                                    barsRef={props.chart?.ref}
                                     label={t('editor.preview')}
                                 />
                             </div>

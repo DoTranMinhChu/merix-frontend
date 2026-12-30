@@ -2,11 +2,12 @@
 import type { Bar } from '@merix/chart';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LibResult } from '../../library/client';
-import type { BundleVersion, IndicatorBundle } from '../../library/types';
+import type { BundleVersion, IndicatorBundle, RunInput, RunResult } from '../../library/types';
 import { deleteDraft, DRAFT_PREFIX, newDraft, saveDraft, type Draft } from '../indicators/drafts';
+import { output, plot } from '../indicators/fakeUserHost';
 import { answer, createEngine, type EngineReply } from './engine';
 import type { FromWorker, ToWorker } from './host';
-import { PREVIEW_ID, type Ran, type UserDefId, type Workbench } from './protocol';
+import { PREVIEW_ID, type BarsRef, type Ran, type UserDefId, type Workbench } from './protocol';
 import { createUserHost } from './userHost';
 
 /** Worker thật thu gọn: engine chạy thẳng trong test, trả lời ở lượt sau. */
@@ -75,6 +76,30 @@ const byId = (root: BundleVersion, ...rest: BundleVersion[]) =>
 const refused = (code: string, status = 404): LibResult<never> => ({ ok: false, status, code });
 const OFFLINE = refused('NETWORK', 0);
 
+/** Bản ẩn mã, đúng như bundle trả về. */
+const HIDDEN = {
+    visibility: 'PROTECTED',
+    source: null,
+    runsOnServer: true,
+    inputs: [{ name: 'n', type: { kind: 'int' }, defaultValue: 5, title: 'Length', min: 1 }],
+} as const satisfies Partial<BundleVersion>;
+const REF: BarsRef = {
+    symbol: 'FPT',
+    timeframe: '1D',
+    lastSession: '1970-01-04',
+    priceBasis: null,
+    plain: true,
+};
+/** Máy chủ giả: một đường toàn số 9 trên `BARS`, hay chỉ cấu trúc của nó. */
+const served = ({ window }: RunInput): LibResult<RunResult> => ({
+    ok: true,
+    data: {
+        times: window ? BARS.map((bar) => bar.time) : [],
+        causal: true,
+        output: output({ plots: [plot('Secret', window ? [9, 9, 9, 9] : [null])] }),
+    },
+});
+
 /** Môi trường test không có `localStorage`. */
 function memoryStorage(): Storage {
     const data = new Map<string, string>();
@@ -99,6 +124,8 @@ let host: Workbench;
 const api = {
     bundleById: vi.fn<(id: number) => Promise<LibResult<IndicatorBundle>>>(),
     bundleByRefs: vi.fn<(refs: readonly string[]) => Promise<LibResult<IndicatorBundle>>>(),
+    runVersion: vi.fn<(id: number, input: RunInput) => Promise<LibResult<RunResult>>>(),
+    runDraft: vi.fn<(input: RunInput & { source: string }) => Promise<LibResult<RunResult>>>(),
 };
 const changed = vi.fn<(id: UserDefId) => void>();
 /** Biểu đồ còn vẽ các chỉ báo: như `layer.ts`, nó đọc lại `info` ngay khi được báo. */
@@ -132,6 +159,8 @@ beforeEach(() => {
     changed.mockReset();
     api.bundleById.mockReset().mockResolvedValue(OFFLINE);
     api.bundleByRefs.mockReset().mockResolvedValue(OFFLINE);
+    api.runVersion.mockReset().mockImplementation(async (_id, input) => served(input));
+    api.runDraft.mockReset().mockImplementation(async (input) => served(input));
     onChart = true;
     openHost(api);
 });
@@ -384,37 +413,6 @@ describe('library versions', () => {
         expect(await host.run('lib:7', {}, BARS)).toMatchObject({ ok: false, reason });
     });
 
-    it('a hidden formula cannot run here, on its own or through an import', async () => {
-        const hidden = { visibility: 'PROTECTED', source: null, runsOnServer: true } as const;
-        api.bundleById.mockResolvedValue(byId(version(7, hidden)));
-        await reach('lib:7', 'failed');
-        expect(host.info('lib:7')).toMatchObject({ reason: 'unsupported', name: 'Library 7' });
-
-        api.bundleById.mockResolvedValue(
-            byId(
-                version(8, {
-                    source: importing('lib_7@1.0.0'),
-                    imports: [{ alias: 'l0', versionId: 7 }],
-                }),
-                version(7, hidden),
-            ),
-        );
-        await reach('lib:8', 'failed');
-        expect(host.info('lib:8')).toMatchObject({ reason: 'unsupported' });
-
-        api.bundleByRefs.mockResolvedValue(
-            bundle({
-                roots: [{ ref: 'lib_7@1.0.0', versionId: 7 }],
-                versions: [version(7, hidden)],
-            }),
-        );
-        const id = idOf(saved(importing('lib_7@1.0.0')));
-        await reach(id, 'failed');
-        expect(host.info(id)).toMatchObject({ reason: 'unsupported' });
-        // Không một mã nào được gửi đi kiểm khi biết trước là không chạy được.
-        expect(workers[0]!.kinds()).toEqual(['check']);
-    });
-
     it('cuts and cleans where a version comes from', async () => {
         const dirty = `\u202ea${'b'.repeat(100)}`;
         const author = { handle: dirty, displayName: 'An' };
@@ -448,6 +446,123 @@ describe('library versions', () => {
         await reach('lib:7', 'failed');
         api.bundleById.mockResolvedValue({ ok: true, data: { versions: [version(8)] } } as never);
         await readyOf('lib:8');
+    });
+});
+
+describe('formulas the browser may not hold', () => {
+    const CALLS_HIDDEN = importing('lib_7@1.0.0');
+    const answersHidden = () =>
+        api.bundleByRefs.mockResolvedValue(
+            bundle({
+                roots: [{ ref: 'lib_7@1.0.0', versionId: 7 }],
+                versions: [version(7, HIDDEN)],
+            }),
+        );
+
+    it('a hidden version is never compiled here', async () => {
+        api.bundleById.mockResolvedValue(byId(version(7, HIDDEN)));
+        expect(await readyOf('lib:7')).toMatchObject({
+            name: 'Library 7',
+            server: true,
+            hidden: true,
+            overlay: false,
+            inputs: [{ name: 'n', defaultValue: 5, title: 'Length', min: 1 }],
+            sample: { plots: [{ title: 'Secret' }] },
+            origin: { slug: 'lib_7' },
+        });
+        expect(await lastOf(host.run('lib:7', { n: 3 }, BARS, '1:a', REF))).toBe(9);
+        expect(api.runVersion.mock.calls.map(([id, { params }]) => [id, params])).toEqual([
+            [7, {}],
+            [7, { n: 3 }],
+        ]);
+        expect(workers).toHaveLength(0);
+    });
+
+    it('an open version that calls a hidden one goes to the server', async () => {
+        const imports = [{ alias: 'l0', versionId: 7 }];
+        const caller = version(8, { source: CALLS_HIDDEN, runsOnServer: true, imports });
+        api.bundleById.mockResolvedValue(byId(caller, version(7, HIDDEN)));
+        expect(await readyOf('lib:8')).toMatchObject({ server: true, hidden: false });
+        expect(await lastOf(host.run('lib:8', {}, BARS, '1:a', REF))).toBe(9);
+        // Máy chủ nói phải tính ở đó thì theo, kể cả khi mọi mã trong gói đều đọc được.
+        api.bundleById.mockResolvedValue(byId(version(9, { runsOnServer: true })));
+        expect(await readyOf('lib:9')).toMatchObject({ server: true, hidden: false });
+        expect(workers).toHaveLength(0);
+    });
+
+    it('a draft that calls a hidden one needs a session', async () => {
+        answersHidden();
+        api.runDraft.mockResolvedValue(refused('UNAUTHORIZED', 401));
+        const id = idOf(saved(CALLS_HIDDEN));
+        await reach(id, 'failed');
+        expect(host.info(id)).toMatchObject({ reason: 'signIn', name: 'My line' });
+
+        api.runDraft.mockImplementation(async (input) => served(input));
+        host.retry(id);
+        expect(await readyOf(id)).toMatchObject({ server: true, hidden: false });
+        expect(await lastOf(host.run(id, {}, BARS, '1:a', REF))).toBe(9);
+        expect(api.runDraft.mock.lastCall![0]).toMatchObject({
+            source: CALLS_HIDDEN,
+            window: { symbol: 'FPT', from: '1970-01-01', to: '1970-01-04' },
+        });
+        expect(workers[0]!.kinds()).toEqual(['check', 'check']);
+    });
+
+    it('syntax errors are found without sending the draft', async () => {
+        answersHidden();
+        const out = await host.setPreview(`${CALLS_HIDDEN}\nplot(nope)`);
+        expect(out).toMatchObject({ reason: 'compile', diagnostics: [{ code: 'FL2001' }] });
+        expect(api.runDraft).not.toHaveBeenCalled();
+    });
+
+    it('previews on the server, and cannot be debugged step by step', async () => {
+        answersHidden();
+        expect(await host.setPreview(CALLS_HIDDEN)).toMatchObject({
+            ok: true,
+            title: 'I',
+            sample: { plots: [{ title: 'Secret' }] },
+        });
+        expect(await lastOf(host.run(PREVIEW_ID, {}, BARS, 'editor', REF))).toBe(9);
+        const debug = () => host.debugStart(CALLS_HIDDEN, {}, BARS);
+        expect(await debug()).toMatchObject({ reason: 'unsupported' });
+        await host.setPreview(PLAIN);
+        expect(await debug()).toMatchObject({ reason: 'unsupported' });
+        expect(workers[0]!.kinds()).not.toContain('debugStart');
+    });
+
+    it('everything else still runs in the worker', async () => {
+        api.bundleById.mockResolvedValue(byId(version(7)));
+        expect(await readyOf('lib:7')).toMatchObject({ server: false, hidden: false });
+        expect(await lastOf(host.run('lib:7', {}, BARS, '1:a', REF))).toBe(3.5);
+        const id = idOf(saved(PLAIN));
+        expect(await readyOf(id)).toMatchObject({ server: false, hidden: false });
+        await host.setPreview(PLAIN);
+        await host.run(PREVIEW_ID, {}, BARS, 'editor', REF);
+        expect(api.runVersion).not.toHaveBeenCalled();
+        expect(api.runDraft).not.toHaveBeenCalled();
+    });
+
+    it('used-up settings do not keep the indicator from loading: known ones still run', async () => {
+        api.bundleById.mockResolvedValue(byId(version(7, HIDDEN)));
+        api.runVersion.mockImplementation(async (_id, input) =>
+            input.window ? served(input) : refused('PARAMS_LIMIT', 403),
+        );
+        expect((await readyOf('lib:7')).sample.plots).toEqual([]);
+        expect(await lastOf(host.run('lib:7', { n: 3 }, BARS, '1:a', REF))).toBe(9);
+    });
+
+    it('a run stopped by the network is asked again when it is back', async () => {
+        api.bundleById.mockResolvedValue(byId(version(7, HIDDEN)));
+        const { rev } = await readyOf('lib:7');
+        api.runVersion.mockResolvedValueOnce(OFFLINE);
+        expect(await host.run('lib:7', {}, BARS, '1:a', REF)).toMatchObject({ reason: 'offline' });
+        window.dispatchEvent(new Event('online'));
+        const now = host.info('lib:7').rev;
+        expect(now).toBeGreaterThan(rev);
+        expect(await lastOf(host.run('lib:7', {}, BARS, '1:a', REF))).toBe(9);
+        window.dispatchEvent(new Event('online'));
+        expect(host.info('lib:7').rev).toBe(now);
+        expect(api.bundleById).toHaveBeenCalledTimes(1);
     });
 });
 

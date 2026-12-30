@@ -4,6 +4,7 @@
  */
 import type { Bar } from '@merix/chart';
 import type {
+    BarsRef,
     Failure,
     FailureReason,
     Params,
@@ -19,6 +20,7 @@ export interface FakeRun {
     readonly params: Params;
     readonly bars: readonly Bar[];
     readonly slot: string | undefined;
+    readonly ref: BarsRef | null | undefined;
     /** Trả lời, rồi chờ người gọi `run` nhận xong. */
     answer(reply: Ran | Failure): Promise<void>;
     reject(): Promise<void>;
@@ -86,6 +88,8 @@ export const ready = (patch: Partial<Ready> = {}): Ready => ({
     sample: output({ plots: [plot('Line', [1])] }),
     origin: null,
     newer: null,
+    server: false,
+    hidden: false,
     ...patch,
 });
 
@@ -95,13 +99,14 @@ export function fakeUserHost(infos: Record<string, UserInfo> = {}) {
     const settled = () => new Promise<void>((done) => setTimeout(done, 0));
     const host: UserHost = {
         info: (defId) => infos[defId] ?? { state: 'loading', rev: 0, name: null },
-        run: (defId, params, bars, slot) =>
+        run: (defId, params, bars, slot, ref) =>
             new Promise((resolve, reject) => {
                 runs.push({
                     defId,
                     params,
                     bars,
                     slot,
+                    ref,
                     answer: (reply) => (resolve(reply), settled()),
                     reject: () => (reject(new Error('worker')), settled()),
                 });

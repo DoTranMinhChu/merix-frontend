@@ -1003,6 +1003,31 @@ describe('user indicators', () => {
         expect(drawn()).toEqual([50]);
     });
 
+    it('the bar reference reaches the host with every run', () => {
+        const { runs, bars } = setup();
+        const { chart, candles } = makeChart(bars);
+        let lastSession = '2026-01-05';
+        const ref = () => ({
+            symbol: 'FPT',
+            timeframe: '1D',
+            lastSession,
+            priceBasis: null,
+            plain: true,
+        });
+        const layer = createIndicatorLayer(chart, ref);
+        open.push(layer);
+        layer.set([MINE]);
+        lastSession = '2026-01-06';
+        candles.setData(barsOf(51));
+        layer.recompute();
+        expect(runs.map((each) => each.ref?.lastSession)).toEqual(['2026-01-05', '2026-01-06']);
+        // Trang không cho biết nến là của mã nào thì nói rõ là không có.
+        const plain = createIndicatorLayer(makeChart(bars).chart);
+        open.push(plain);
+        plain.set([MINE]);
+        expect(runs.at(-1)!.ref).toBeNull();
+    });
+
     it('two charts never share a slot, one indicator always uses the same one', () => {
         const { layer, runs, show, bars } = setup();
         layer.set([MINE]);
