@@ -31,6 +31,12 @@
         scrollbar-width: thin;
         scrollbar-color: var(--color-control) transparent;
     }
+
+    /* Trang ngắn: chân trang xuống đáy. Không đổi `main` thành flex, kẻo các khung bên trong co lại. */
+    body[data-frame='page'] > main > .foot {
+        position: sticky;
+        top: 100%;
+    }
 }
 
 /* Khung cuộn duy nhất của mỗi ô; thêm `tabindex="0"`, `role="region"` và `aria-label`. */
@@ -143,7 +149,9 @@
 }
 
 .tab {
+    display: inline-flex;
     flex: none;
+    align-items: center;
     height: var(--ctl);
     padding: 0 10px;
     border: 0;
@@ -152,6 +160,7 @@
     color: var(--color-ink2);
     font: inherit;
     font-weight: 500;
+    text-decoration: none;
     white-space: nowrap;
     cursor: pointer;
 }
