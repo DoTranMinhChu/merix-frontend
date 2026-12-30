@@ -181,8 +181,9 @@ describe('biến CSS', () => {
     /** Test trên phải thực sự tìm thấy biến, nếu không nó xanh vì rỗng. */
     it('quét được biến màu trong source', () => {
         let n = 0;
-        for (const f of files) n += [...f.src.matchAll(/var\(--color-([a-z0-9-]+)\)/g)].length;
-        expect(n, 'không tìm thấy var(--color-*) nào ⇒ regex đã hỏng').toBeGreaterThan(10);
+        for (const f of [...files, ...cssFiles])
+            n += [...f.src.matchAll(/var\(--color-([a-z0-9-]+)\)/g)].length;
+        expect(n, 'không tìm thấy var(--color-*) nào ⇒ regex đã hỏng').toBeGreaterThan(30);
     });
 });
 
