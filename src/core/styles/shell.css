@@ -257,6 +257,8 @@
 
 /* Nút xếp trong tiêu đề; mũi tên theo `aria-sort` của ô. */
 .grid-table th button {
+    width: 100%;
+    min-height: var(--row);
     padding: 0;
     border: 0;
     background: none;
@@ -388,6 +390,7 @@
 
 .search input::placeholder {
     color: var(--color-muted);
+    font-size: var(--fs-2);
     opacity: 1;
 }
 
@@ -419,6 +422,9 @@
     right: 0;
     z-index: 70;
     width: max(100%, 400px);
+    /* `searchBox.ts` đặt chiều cao tối đa theo phần màn hình mà bàn phím ảo để lại. */
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: var(--sp-2);
     border-radius: var(--r-3);
     background: var(--color-panel);
@@ -626,6 +632,7 @@
         position: static;
         display: grid;
         flex: 1;
+        min-width: 0;
     }
 
     .search > * {
@@ -656,7 +663,9 @@
     }
 
     .unread {
-        left: 21px;
+        /* Neo mép phải: "99+" dài ra phía trong, không tràn khỏi màn hình. */
+        right: 3px;
+        left: auto;
     }
 
     .tabbar {
@@ -672,6 +681,16 @@
     }
 }
 
+/* Ngoại lệ của năm cỡ chữ: dưới 16px thì iPhone phóng to cả trang mỗi lần chạm vào ô. Trừ hai ô
+   phải khớp từng chữ với lớp vẽ bên dưới (ô công thức, ghi chú trên biểu đồ). */
+@media (max-width: 767px) {
+    input,
+    select,
+    textarea:not(.code-field, .note-editor) {
+        font-size: 16px !important;
+    }
+}
+
 /* Điện thoại nằm ngang: chiều cao là thứ thiếu, nên hai thanh thấp lại, nhãn đứng cạnh hình. */
 @media (max-width: 1023px) and (max-height: 499px) {
     .top {
@@ -680,8 +699,6 @@
 
     .suggest {
         top: 44px;
-        max-height: calc(100dvh - 52px);
-        overflow-y: auto;
     }
 
     .tabbar {
