@@ -32,6 +32,7 @@ import {
     editor,
     et,
     hasNumber,
+    hideByModerator,
     lastOffset,
     legendRow,
     levelChoice,
@@ -514,7 +515,7 @@ const admin = () => {
 test('removing a hidden indicator stops the formulas that call it', async ({ device }) => {
     const author = await newAccount();
     const slug = uniqueSlug();
-    const hidden = await publishHidden(author, secretFormula('Đường ẩn').source, {
+    await publishHidden(author, secretFormula('Đường ẩn').source, {
         slug,
         name: `Gỡ ${slug}`,
     });
@@ -530,9 +531,7 @@ test('removing a hidden indicator stops the formulas that call it', async ({ dev
     await openChart(visitor, `/chart/FPT#add=${made.versionId}`);
     await hasNumber(visitor, name);
 
-    const { accessToken } = await call<{ accessToken: string }>('POST', 'auth/login', admin());
-    const removal = `admin/indicator-removals/${hidden.indicatorId}`;
-    await call('PATCH', removal, { removed: true, reason: 'e2e' }, accessToken);
+    await hideByModerator(slug, `Gỡ ${slug}`);
     // Đường đã vẽ ở lại tới khi tải lại trang.
     expect(await lastOffset(visitor)).toBe(6);
     await visitor.reload();

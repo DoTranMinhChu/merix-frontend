@@ -1,7 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import type { CasePage, CaseView, DecisionInput } from '../src/community/types';
 import {
-    call,
     forgetAccounts,
     me,
     newAccount,
@@ -20,6 +18,7 @@ import {
     editor,
     et,
     hasNumber,
+    hideByModerator,
     lastOffset,
     legendRow,
     offsetFormula,
@@ -223,9 +222,6 @@ test('taking an indicator out of the library leaves the charts that use it alone
 test('an indicator removed by an administrator stops everywhere and says so', async ({
     device,
 }) => {
-    const { E2E_ADMIN_EMAIL: email, E2E_ADMIN_PASSWORD: password } = process.env;
-    // Không bỏ qua: thiếu tài khoản quản trị thì việc gỡ chưa hề được thử.
-    if (!email || !password) throw new Error('set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD');
     const acc = await newAccount();
     const slug = uniqueSlug();
     const name = `Gỡ ${slug}`;
@@ -233,29 +229,7 @@ test('an indicator removed by an administrator stops everywhere and says so', as
     const visitor = await device();
     await addFromPage(visitor, slug, name);
 
-    // Có báo cáo mới có vụ để quyết định.
-    const report = { kind: 'INDICATOR', target: slug, rule: 'OTHER', note: 'e2e' };
-    await me(await newAccount(), 'POST', '/community/reports', report);
-    const { accessToken } = await call<{ accessToken: string }>('POST', 'auth/login', {
-        email,
-        password,
-    });
-    let found: CaseView | undefined;
-    let before = '';
-    do {
-        const path = `moderation/queue?state=open${before && `&before=${before}`}`;
-        const page = await call<CasePage>('GET', path, undefined, accessToken);
-        found = page.cases.find(({ target }) => target.label === name);
-        before = page.nextBefore ?? '';
-    } while (!found && before);
-    const decision: DecisionInput = {
-        caseId: found!.caseId,
-        action: 'HIDE',
-        rule: 'OTHER',
-        note: 'e2e',
-        lastDecisionId: null,
-    };
-    await call('POST', 'moderation/decisions', decision, accessToken);
+    await hideByModerator(slug, name);
     await visitor.reload();
     await expect(cell(visitor).locator('.legend-error')).toHaveText(tt('legend.user.removed'), {
         timeout: 15_000,

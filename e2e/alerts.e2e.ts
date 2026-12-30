@@ -2,21 +2,13 @@ import { expect, type Page } from '@playwright/test';
 import { levelText } from '../src/terminal/tools/alerts';
 import { writeDate } from '../src/terminal/i18n/dates';
 import type { AlertFire, AlertView } from '../src/tools/types';
-import {
-    call,
-    forgetAccounts,
-    me,
-    newAccount,
-    signIn,
-    test,
-    tt,
-    type TestAccount,
-} from './account';
+import { forgetAccounts, me, newAccount, signIn, test, tt, type TestAccount } from './account';
 import { cell, focusChart, open, plot, seed, workspace } from './chart';
 import {
     editor,
     et,
     hasNumber,
+    hideByModerator,
     legendRow,
     openEditor,
     publishHidden,
@@ -27,9 +19,10 @@ import { contains, listen, secretFormula } from './leaks';
 import {
     addSession,
     checkTestDb,
-    dropSessions,
+    cleanTestDb,
     firesOf,
     pendingAlerts,
+    recheckAlerts,
     testDbMissing,
 } from './testDb';
 import { al, alertsPanel, fieldPaths, viNumber } from './tools';
@@ -38,7 +31,7 @@ import { al, alertsPanel, fieldPaths, viNumber } from './tools';
 // thêm phiên giao dịch (`e2e/testDb.ts` nói cách khai). Vòng xét của máy chủ chạy mỗi 60 giây.
 
 test.skip(testDbMissing !== null, testDbMissing ?? '');
-test.afterAll(() => testDbMissing ?? dropSessions());
+test.afterAll(() => testDbMissing ?? cleanTestDb());
 test.afterAll(forgetAccounts);
 test.beforeEach(() => test.setTimeout(420_000));
 
@@ -165,7 +158,7 @@ test('alerts set in four places ring once, with the exact sentence', async ({ pa
     ]);
     // Phiên hiện có không báo gì: cảnh báo chỉ xét phiên tới sau nó.
     expect(set.every(({ state, lastFire }) => state === 'ACTIVE' && lastFire === null)).toBe(true);
-    expect(await bellCount(page)).toBe('');
+    expect(await me(acc, 'GET', '/notifications/unread')).toEqual({ count: 0 });
 
     const session = addSession([SYMBOL], 1.05);
     await expect.poll(async () => firesOf(acc.email).length, ROUND).toBe(4);
@@ -195,38 +188,25 @@ test('alerts set in four places ring once, with the exact sentence', async ({ pa
     for (const sentence of [
         `${SYMBOL}: giá đóng cửa ${close} đã cắt lên mức ${number(atPrice.level!)} ở phiên ${on}.`,
         `${SYMBOL}: giá đóng cửa ${close} ${above ? 'đã cao hơn' : 'đã thấp hơn'} “${atLine.label}” (mức ${number(atLine.lastFire!.level!)}) ở phiên ${on}.`,
+        `${SYMBOL}: “RSI 14” ở ${rsi}, đã cao hơn mức 5,00 ở phiên ${on}. Giá đóng cửa ${close}.`,
         `${SYMBOL}: “${atFormula.label}” đã thoả điều kiện ở phiên ${on}. Giá đóng cửa ${close}.`,
     ])
         expect(texts).toContain(sentence);
-    // Backend chưa gửi `alertLevel` thì câu chưa nêu được mức đã đặt; gửi rồi thì là câu sau.
-    expect([
-        `${SYMBOL}: “RSI 14” đã thoả điều kiện ở phiên ${on}, chỉ báo ở ${rsi}. Giá đóng cửa ${close}.`,
-        `${SYMBOL}: “RSI 14” ở ${rsi}, đã cao hơn mức 5,00 ở phiên ${on}. Giá đóng cửa ${close}.`,
-    ]).toContain(texts.find((text) => text.includes('RSI 14')));
     await expect(notices(page).locator('.notice-note')).toHaveText([
         'Lời nhắn: Xem lại <b>khối lượng</b>',
     ]);
 
-    // Thêm ít nhất một vòng nữa trên cùng phiên ấy: không có gì mới.
-    expect(pendingAlerts(session).left).toBe(0);
-    await page.waitForTimeout(75_000);
+    // Cảnh báo RSI, cái duy nhất còn theo dõi, được xét lại trên cùng phiên ấy: không báo lần nữa.
+    const waiting = () => pendingAlerts(session, [acc.email]).left;
+    expect(waiting()).toBe(0);
+    expect(recheckAlerts([acc.email])).toBe(1);
+    await expect.poll(waiting, ROUND).toBe(0);
     expect(firesOf(acc.email)).toHaveLength(4);
+    // Mở trang thông báo là đã đọc cả bốn: có cái thứ năm thì nó còn chưa đọc.
+    expect(await me(acc, 'GET', '/notifications/unread')).toEqual({ count: 0 });
     await page.reload();
     await expect(page.locator('.notice')).toHaveCount(4);
 });
-
-/** Quản trị gỡ hẳn chỉ báo. */
-async function removeByAdmin(indicatorId: number): Promise<void> {
-    const { E2E_ADMIN_EMAIL: email, E2E_ADMIN_PASSWORD: password } = process.env;
-    if (!email || !password) throw new Error('set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD');
-    const admin = await call<{ accessToken: string }>('POST', 'auth/login', { email, password });
-    await call(
-        'PATCH',
-        `admin/indicator-removals/${indicatorId}`,
-        { removed: true, reason: 'e2e' },
-        admin.accessToken,
-    );
-}
 
 /** Những trường mà bảng "Chỉ báo ẩn lộ gì" cho cảnh báo, cộng những gì người đặt đã tự điền. */
 const ALERT_FIELDS = [
@@ -253,7 +233,7 @@ const ALERT_FIELDS = [
     'waitingForPrices',
 ];
 
-test('an alert on a hidden indicator tells its line, and stops with a notice when that is removed', async ({
+test('an alert on a hidden indicator tells its line, and stops with a notice when a moderator takes it down', async ({
     page,
 }) => {
     const [author, caller] = [await newAccount(), await newAccount()];
@@ -261,7 +241,7 @@ test('an alert on a hidden indicator tells its line, and stops with a notice whe
     const slug = uniqueSlug();
     const name = `Ẩn ${slug}`;
     const secret = secretFormula('Đường ẩn');
-    const { indicatorId, versionId } = await publishHidden(author, secret.source, { slug, name });
+    const { versionId } = await publishHidden(author, secret.source, { slug, name });
     await signIn(page, caller);
     const ear = listen(page);
     await ear.settle();
@@ -291,7 +271,7 @@ test('an alert on a hidden indicator tells its line, and stops with a notice whe
         .click();
     await expect(alertsPanel(page).locator('.alert-row')).toContainText(day(session));
 
-    await removeByAdmin(indicatorId);
+    await hideByModerator(slug, name);
     // Vòng xét chỉ đọc lại một cảnh báo khi có phiên mới.
     addSession([SYMBOL], 1.01);
     await expect.poll(async () => (await alertsOf(caller))[0]!.state, ROUND).toBe('STOPPED');
@@ -317,7 +297,3 @@ test('an alert on a hidden indicator tells its line, and stops with a notice whe
     expect(ear.found(secret)).toEqual([]);
     expect(contains(JSON.stringify([fired, fires, stopped]), secret)).toBe(false);
 });
-
-// Chờ API kiểm duyệt (`POST moderation/decisions`, kế hoạch 5a). Khi có: ẩn chỉ báo bằng quyết định `HIDE`
-// của một người kiểm duyệt thay cho `removeByAdmin`, còn lại y như ca trên, cùng câu và cùng lý do.
-test.fixme('an alert stops with a notice when a moderator hides its indicator', () => {});

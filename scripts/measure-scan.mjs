@@ -143,7 +143,7 @@ async function measureAlerts() {
     for (let i = 0; i < 4; i++) people.push(await account());
     const probe = await account();
     db.checkTestDb(probe.email);
-    db.dropSessions();
+    db.cleanTestDb();
     try {
         const symbols = db.liquidSymbols(100);
         const charts = await Promise.all(
@@ -203,26 +203,31 @@ async function measureAlerts() {
         while (db.firesOf(probe.email).length === 0) await sleep(500);
         const beat = db.firesOf(probe.email)[0].at;
         const busy = cpu();
+        const added = Date.now();
         const session = db.addSession(symbols, 1.03);
-        let now = db.pendingAlerts(session);
-        while (now.left > 0) {
-            await sleep(1000);
-            now = db.pendingAlerts(session);
-        }
-        const start = beat + Math.floor((now.last - beat) / 60_000) * 60_000;
+        const emails = people.map(({ email }) => email);
+        const checked = async () => {
+            for (;;) {
+                const { left, last } = db.pendingAlerts(session, emails);
+                if (left === 0) return last;
+                await sleep(1000);
+            }
+        };
+        const last = await checked();
+        const start = beat + Math.ceil((added - beat) / 60_000) * 60_000;
         const fires = people.flatMap(({ email }) => db.firesOf(email));
         console.log(
-            `200 cảnh báo trên 100 mã: vòng xét mất ${ms(now.last - start)}; ` +
+            `200 cảnh báo trên 100 mã: vòng xét mất ${ms(last - start)}; ` +
                 `${fires.length} lần báo; CPU cả lúc chờ ${busy()}`,
         );
-        await sleep(65_000);
+        const twice = db.recheckAlerts(emails);
+        await checked();
         const again = people.flatMap(({ email }) => db.firesOf(email));
-        console.log(`thêm một vòng nữa: ${again.length - fires.length} lần báo mới`);
+        console.log(
+            `xét lại ${twice} cảnh báo trên cùng phiên: ${again.length - fires.length} lần báo mới`,
+        );
     } finally {
-        db.dropSessions();
-        for (const { token } of [...people, probe])
-            for (const { alertId } of await call('GET', 'me/alerts', { token }))
-                await call('DELETE', `me/alerts/${alertId}`, { token });
+        db.cleanTestDb();
     }
 }
 

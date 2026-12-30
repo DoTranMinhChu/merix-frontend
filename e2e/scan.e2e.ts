@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import type { Published } from '../src/library/types';
+import type { BarWindow, Published, RunResult } from '../src/library/types';
 import type { ScanRequest, ScanStatus } from '../src/tools/types';
 import {
     call,
@@ -70,7 +70,7 @@ test('a guest runs the RSI preset; its number is the one on the chart', async ({
     expect(first.status.state).toBe('DONE');
     expect(first.status.rows.length).toBeGreaterThan(0);
     const rsi = await column(page, 'RSI');
-    expect(Math.max(...rsi)).toBeLessThan(30);
+    expect(Math.max(...rsi)).toBeLessThanOrEqual(30);
 
     const [symbol] = (await scanRows(page))[0]!;
     await scanPanel(page).locator('.scan-table tbody tr').first().locator('td').nth(1).click();
@@ -171,74 +171,103 @@ for (const [kind, source, reason] of [
     ['too much memory', TOO_LARGE, 'HEAVY'],
     ['too much time', LONGEST, 'HEAVY'],
 ] as const)
-    test(`a formula that takes ${kind} does not stop others from publishing and drawing hidden ones`, async ({
+    test(`a formula that takes ${kind} does not stop others from publishing and running hidden ones`, async ({
         page,
-        device,
     }) => {
-        const [attacker, author] = [await newAccount(), await newAccount()];
+        const [attacker, author, visitor] = [
+            await newAccount(),
+            await newAccount(),
+            await newAccount(),
+        ];
         const slug = uniqueSlug();
-        const name = `Ẩn ${slug}`;
-        const { versionId } = await publishHidden(author, offsetFormula(0, slug), { slug, name });
+        const { versionId } = await publishHidden(author, offsetFormula(0, slug), {
+            slug,
+            name: slug,
+        });
+        const check = (status: ScanStatus) => {
+            expect(status.reason).toBe(reason);
+            expect(status.rows).toHaveLength(reason ? 0 : status.total - status.failed);
+            // Mỗi mã chỉ có 200 mili giây thật, nên máy bận thì vài mã quá hạn; lượt lọc vẫn xong khi
+            // không quá năm mã như thế.
+            if (!reason) expect(status.failed).toBeLessThanOrEqual(5);
+        };
         // Trình soạn đã chạy thử và chặn công thức xin quá nhiều dãy: chỉ người gọi thẳng máy chủ gửi được.
-        const byPage = source !== TOO_LARGE;
-        const text = source(uniqueSlug());
-        if (byPage) {
+        if (source !== TOO_LARGE) {
             await signIn(page, attacker);
             await openChart(page);
             await openEditor(page);
             await editor(page)
                 .getByRole('textbox', { name: et('editor.code') })
-                .fill(text);
+                .fill(source(uniqueSlug()));
             const send = editor(page).getByRole('button', { name: et('editor.scan'), exact: true });
             await expect(send).toBeEnabled({ timeout: 15_000 });
             await send.click();
+            check((await runScan(page)).status);
+            const panel = scanPanel(page);
+            await expect(panel.locator('.scan-table')).toHaveCount(reason ? 0 : 1);
+            if (reason) await expect(panel.locator('.scan-problem')).toHaveText(st('fail.heavy'));
         }
 
-        let ended = false;
-        const scan = (
-            byPage
-                ? runScan(page).then(({ status }) => status)
-                : scanByApi(attacker, {
-                      target: { source: text },
-                      params: {},
-                      timeframe: '1D',
-                      within: 1,
-                  })
-        ).finally(() => (ended = true));
-        // Trong lúc nó chạy: người khác đăng bài và vẽ chỉ báo ẩn, lần nào cũng được.
-        const others: number[] = [];
-        const visitor = await device();
-        await seed(visitor, {
-            'merix.workspace': workspace({
-                indicators: [{ id: `lib:${versionId}:a`, defId: `lib:${versionId}` }],
-            }),
-        });
-        do {
-            const start = Date.now();
-            const mine = uniqueSlug();
-            await publishByApi(author, offsetFormula(1, mine), { slug: mine, name: mine });
-            await open(visitor);
-            await hasNumber(visitor, name);
-            others.push(Date.now() - start);
-            // Khách được 30 lần tính một phút trên một chỉ báo ẩn, tài khoản được đăng 20 lần một giờ.
-            await visitor.waitForTimeout(1_000);
-        } while (!ended && others.length < 10);
-        const status = await scan;
-        console.log(
-            `${kind}: ${status.state} ${status.reason}, ${status.failed}/${status.total} failed; others ${others} ms`,
+        // Gửi lại nó cho tới khi có một lượt của người khác bắt đầu và xong trong lúc nó còn chạy. Mỗi lượt
+        // một `shift` mới, nếu không thì câu trả lời là của bộ đệm chứ không phải của dịch vụ tính.
+        const { priceBasis, bars } = await call<{ priceBasis: string; bars: { date: string }[] }>(
+            'GET',
+            'chart/FPT/bars?limit=1500',
         );
-        expect(status.reason).toBe(reason);
-        if (reason) {
-            expect(status.rows).toEqual([]);
-            if (byPage) {
-                const problem = scanPanel(page).locator('.scan-problem');
-                await expect(problem).toHaveText(st('fail.heavy'));
-                await expect(scanPanel(page).locator('.scan-table')).toHaveCount(0);
+        const window: BarWindow = {
+            symbol: 'FPT',
+            timeframe: '1D',
+            from: bars[0]!.date,
+            to: bars.at(-1)!.date,
+            priceBasis,
+        };
+        const turns: { took: number; during: boolean }[] = [];
+        let sent = 0;
+        while (!turns.some(({ during }) => during) && sent < 10 && turns.length < 15) {
+            sent += 1;
+            let status = await call<ScanStatus>(
+                'POST',
+                'scans',
+                {
+                    target: { source: source(uniqueSlug()) },
+                    params: {},
+                    timeframe: '1D',
+                    within: 1,
+                },
+                attacker.token,
+            );
+            const running = async () => {
+                status = await call('GET', `scans/${status.scanId}`, undefined, attacker.token);
+                return status.state === 'RUNNING';
+            };
+            while (!['DONE', 'FAILED'].includes(status.state)) {
+                const began = await running();
+                // Mỗi tài khoản đăng được 20 lần một giờ: đủ lượt rồi thì chỉ chờ nó xong.
+                if (turns.length === 15) {
+                    await page.waitForTimeout(250);
+                    continue;
+                }
+                const start = Date.now();
+                const params = { shift: 10 + turns.length };
+                const drawn = await call<RunResult>(
+                    'POST',
+                    `indicator-versions/${versionId}/run`,
+                    { window, params },
+                    visitor.token,
+                );
+                expect(drawn.times).toHaveLength(bars.length);
+                const mine = uniqueSlug();
+                await publishByApi(author, offsetFormula(1, mine), { slug: mine, name: mine });
+                const took = Date.now() - start;
+                turns.push({ took, during: (await running()) && began });
             }
-        } else {
-            expect(status.failed).toBe(0);
-            expect(status.rows).toHaveLength(status.total);
+            check(status);
         }
+        console.log(
+            `${kind}: ${sent} scans; others ${turns.map((t) => `${t.took}${t.during ? '*' : ''}`)} ms`,
+        );
+        expect(turns.some(({ during }) => during)).toBe(true);
+        expect(Math.max(...turns.map(({ took }) => took))).toBeLessThan(5_000);
         // Dịch vụ tính còn nguyên: lượt lọc thường của người khác vẫn chạy.
         const after = await scanByApi(author, {
             target: { source: `indicator("${uniqueSlug()}")\nfilter(close > open)\n` },

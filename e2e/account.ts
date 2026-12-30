@@ -196,6 +196,9 @@ export async function forgetAccounts(): Promise<void> {
         try {
             // Token của lúc đăng ký có thể đã quá hạn 15 phút.
             acc.token = undefined;
+            // Trước hết là cảnh báo: để lại thì vòng xét của máy chủ còn chạy công thức của nó mỗi phiên.
+            for (const { alertId } of await me<AlertView[]>(acc, 'GET', '/alerts'))
+                await me(acc, 'DELETE', `/alerts/${alertId}`);
             const own = await me<OwnIndicator[]>(acc, 'GET', '/indicators');
             for (const { card, state } of own)
                 if (state === 'LISTED')
@@ -207,9 +210,6 @@ export async function forgetAccounts(): Promise<void> {
                 if (id !== 'default')
                     await me(acc, 'DELETE', `/watchlists/${id}?version=${version}`);
             await putServerSymbols(acc, []);
-            // Cảnh báo để lại thì vòng xét của máy chủ còn chạy công thức của nó sau mỗi phiên.
-            for (const { alertId } of await me<AlertView[]>(acc, 'GET', '/alerts'))
-                await me(acc, 'DELETE', `/alerts/${alertId}`);
         } catch (error) {
             // Tài khoản chưa xác minh không đăng nhập được, và cũng không có dữ liệu.
             const { message } = error as Error;

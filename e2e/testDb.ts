@@ -40,7 +40,7 @@ export function checkTestDb(email: string): void {
 
 /**
  * Thêm cho mỗi mã một phiên sau phiên cuối của nó, giá đóng cửa bằng giá cuối nhân `factor`. Trả ngày của
- * phiên đó (`yyyy-MM-dd`). `dropSessions` bỏ đi.
+ * phiên đó (`yyyy-MM-dd`). `cleanTestDb` bỏ đi.
  */
 export function addSession(symbols: readonly string[], factor: number): string {
     return sql(`
@@ -61,9 +61,11 @@ export function addSession(symbols: readonly string[], factor: number): string {
         .at(-1)!;
 }
 
-/** Bỏ mọi phiên mà `addSession` đã thêm. */
-export function dropSessions(): void {
+/** Bỏ mọi phiên mà `addSession` đã thêm và mọi cảnh báo của tài khoản test, kể cả của lần chạy bị ngắt. */
+export function cleanTestDb(): void {
     sql(`
+        DELETE FROM chart_alert c USING app_user u
+         WHERE u.app_user_id = c.app_user_id AND u.email LIKE 'e2e-%@merix.local';
         DELETE FROM silver_price_daily WHERE quality_flags = '{e2e}';
         UPDATE price_source_span x SET last_date = s.last
           FROM (SELECT asset_id, source_id, max(trading_date) AS last FROM silver_price_daily
@@ -83,14 +85,34 @@ export const firesOf = (email: string): { session: string; at: number }[] =>
             return { session: session!, at: Number(at) };
         });
 
-/** Số cảnh báo còn phải xét, và lúc cảnh báo cuối được ghi (mili giây). */
-export function pendingAlerts(session: string): { left: number; last: number } {
+/**
+ * Số cảnh báo của các tài khoản này còn phải xét, và lúc cảnh báo cuối của họ được ghi (mili giây). Cảnh
+ * báo đã nổ một lần rồi thôi thì không còn được xét, nhưng lúc ghi của nó vẫn tính.
+ */
+export function pendingAlerts(
+    session: string,
+    emails: readonly string[],
+): { left: number; last: number } {
     const [left, last] = sql(`
-        SELECT count(*) FILTER (WHERE checked_session < ${quoted(session)}),
-               round(extract(epoch FROM max(updated_at)) * 1000)
-          FROM chart_alert c WHERE state IN ('ACTIVE', 'FIRED')`).split('|');
+        SELECT count(*) FILTER (WHERE c.state = 'ACTIVE' AND c.checked_session < ${quoted(session)}),
+               round(extract(epoch FROM max(c.updated_at)) * 1000)
+          FROM chart_alert c JOIN app_user u USING (app_user_id)
+         WHERE c.state IN ('ACTIVE', 'FIRED') AND u.email IN (${emails.map(quoted).join(', ')})`).split(
+        '|',
+    );
     return { left: Number(left), last: Number(last) };
 }
+
+/** Để vòng xét sau xét lại phiên vừa xét của mọi cảnh báo còn theo dõi; trả số cảnh báo đó. */
+export const recheckAlerts = (emails: readonly string[]): number =>
+    sql(`
+        UPDATE chart_alert c SET checked_session = c.checked_session - 1
+          FROM app_user u
+         WHERE u.app_user_id = c.app_user_id AND c.state = 'ACTIVE'
+           AND u.email IN (${emails.map(quoted).join(', ')})
+        RETURNING c.chart_alert_id`)
+        .split('\n')
+        .filter(Boolean).length;
 
 /** Mã cổ phiếu có đủ lịch sử và cùng phiên cuối, khối lượng lớn trước. */
 export const liquidSymbols = (count: number): string[] =>

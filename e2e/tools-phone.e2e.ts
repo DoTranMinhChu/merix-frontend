@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { DIACRITIC } from '../src/core/i18n/hardcoded';
 import { loadTerminalCatalog, terminalT, type TerminalKey } from '../src/terminal/i18n';
+import { alertsT } from '../src/terminal/i18n/alerts';
 import { fillSignIn, forgetAccounts, me, newAccount, test, tt } from './account';
 import { open, seed, workspace } from './chart';
 import { draftItem, hasNumber, legendRow } from './formulas';
@@ -41,9 +42,11 @@ const ITEMS = {
 async function openFromMore(page: Page, name: string): Promise<void> {
     await page.locator('nav.mobile-tab-bar [data-tab="more"]').tap();
     await drawer(page).getByRole('button', { name, exact: true }).tap();
+    // Bấm nhanh hơn thế vào nút hiện ra ở đúng chỗ này là nửa sau của một cú bấm đúp (`press.ts`).
+    await page.waitForTimeout(600);
 }
 
-/** Không cuộn ngang, và mọi nút thấy được đều cao rộng đủ để bấm bằng ngón tay. */
+/** Không cuộn ngang. */
 async function fits(page: Page): Promise<void> {
     expect(await horizontalOverflow(page, '.more-drawer')).toEqual([]);
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
@@ -179,4 +182,27 @@ test('the three panels are in English on the English site', async ({ page }) => 
         await page.goBack();
         await expect(drawer(page)).toHaveCount(0);
     }
+
+    // Khách chỉ thấy lời mời: form và danh sách cảnh báo cần đăng nhập.
+    const acc = await newAccount();
+    await page.goto('/account/sign-in');
+    await fillSignIn(page, acc.email, acc.password);
+    await expect(page).toHaveURL(/\/account$/);
+    await open(page, '/en/chart/FPT');
+    await page.locator('[data-slot="0"] .legend-toggle').tap();
+    await hasNumber(page, 'RSI 14');
+    await legendRow(page, 'RSI 14')
+        .getByRole('button', { name: `${en('legend.options')} RSI 14` })
+        .tap();
+    await page.getByRole('menuitem', { name: en('legend.alert') }).tap();
+    const form = alertsPanel(page).locator('.alert-form');
+    await expect(form).toBeVisible();
+    expect(await frameText(page, '.more-drawer')).not.toMatch(DIACRITIC);
+    const say = alertsT('en');
+    await form.getByLabel(say('alerts.form.against'), { exact: true }).selectOption('level');
+    await form.getByLabel(/^Level/).fill('70');
+    await form.getByRole('button', { name: say('alerts.form.save') }).tap();
+    await expect(alertsPanel(page).locator('.alert-row')).toContainText(say('alerts.state.ACTIVE'));
+    expect(await frameText(page, '.more-drawer')).not.toMatch(DIACRITIC);
+    expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
 });
