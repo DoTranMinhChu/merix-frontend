@@ -41,7 +41,7 @@ import { createDrawingDocs } from '../drawings/docs';
 import { terminalT, type TerminalKey } from '../i18n';
 import { MAX_INDICATORS, type IndicatorInstance } from '../indicators/instance';
 import { indicatorName } from '../indicators/resolve';
-import { isUserDefId, type DefId } from '../indicators/user';
+import { isUserDefId, userInfo, type DefId } from '../indicators/user';
 import { bindKeyboard, type ChartActions } from '../shortcuts/keyboard';
 import {
     keysFor,
@@ -672,7 +672,10 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
             'indicators.addedOne',
             {
                 get name() {
-                    return indicatorName(added, props.locale, tt);
+                    const { defId } = added;
+                    return isUserDefId(defId) && !userInfo(defId).name
+                        ? tt('indicators.addedNameless')
+                        : indicatorName(added, props.locale, tt);
                 },
             },
             action,

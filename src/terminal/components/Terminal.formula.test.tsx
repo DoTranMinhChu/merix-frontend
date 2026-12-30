@@ -361,6 +361,9 @@ describe('links that name an indicator', () => {
         open([], { hash: '#add=41' });
         expect(location.hash).toBe('');
         expect(inSlot()).toEqual(['lib:41']);
+        // Chưa biết tên thì không đưa chữ "đang tải" vào chỗ của tên.
+        expect(notices().textContent).toContain('Đã thêm chỉ báo');
+        expect(notices().textContent).not.toContain(tt('indicator.user.loading'));
         cells[0]!.status('ready');
         // Tên tới sau: thông báo đang hiện đổi theo.
         await vi.waitFor(() =>

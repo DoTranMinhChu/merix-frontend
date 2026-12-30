@@ -179,6 +179,7 @@ export const vi = {
     'indicators.addedMark': '✓ Đã thêm',
     'indicators.addedCount': 'Đã thêm {count}',
     'indicators.addedOne': 'Đã thêm {name}',
+    'indicators.addedNameless': 'chỉ báo',
     'indicators.tab.all': 'Tất cả',
     'indicators.tab.favourites': 'Ưa thích',
     'indicators.tab.recent': 'Gần đây',

@@ -168,6 +168,7 @@ export const en: Record<TerminalKey, string> = {
     'indicators.addedMark': '✓ Added',
     'indicators.addedCount': '{count} added',
     'indicators.addedOne': 'Added {name}',
+    'indicators.addedNameless': 'indicator',
     'indicators.tab.all': 'All',
     'indicators.tab.favourites': 'Favourites',
     'indicators.tab.recent': 'Recent',

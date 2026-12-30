@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { createEffect, createRoot } from 'solid-js';
+import { createEffect, createRoot, createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Workbench } from '../formula/protocol';
 import { fakeUserHost, ready } from '../indicators/fakeUserHost';
-import { setUserHost, userHost, userInfo } from '../indicators/user';
+import { onUserInfo, setUserHost, userHost, userInfo } from '../indicators/user';
 import { createUserIndicators } from './userIndicators';
 
 const made = vi.hoisted(() => ({ fail: false, hosts: [] as { dispose: () => void }[] }));
@@ -36,6 +36,33 @@ describe('createUserIndicators', () => {
         const [a, b] = await Promise.all([users.load(), users.load()]);
         expect(a).toBe(b);
         expect(made.hosts).toHaveLength(1);
+        users.dispose();
+    });
+
+    it('a failure does not make the effect that asked for the host ask again', async () => {
+        const users = createUserIndicators(null);
+        // Như lớp biểu đồ: host vừa đổi là đọc lại ngay.
+        const offInfo = onUserInfo(() => void userInfo('lib:7'));
+        const [needed, setNeeded] = createSignal(1);
+        let asked = 0;
+        const stop = createRoot((dispose) => {
+            createEffect(() => {
+                // Có trần để test hỏng chứ không chạy mãi.
+                if (needed() && ++asked <= 20) void users.load().catch(() => {});
+            });
+            return dispose;
+        });
+        const settle = async () => {
+            for (let i = 0; i < 10; i++) await new Promise((done) => setTimeout(done, 0));
+        };
+        made.fail = true;
+        await settle();
+        expect(asked).toBe(1);
+        setNeeded(2);
+        await settle();
+        expect(asked).toBe(2);
+        stop();
+        offInfo();
         users.dispose();
     });
 
