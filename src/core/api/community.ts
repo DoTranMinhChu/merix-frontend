@@ -5,7 +5,7 @@
  * `data` của các hàm đọc là `null` khi backend trả 2xx mà không đọc được: trang coi đó là lỗi.
  */
 import { isHandle } from './account-types';
-import { request, SSR_BUDGET_MS, type FetchState } from './client';
+import { checked, request, SSR_BUDGET_MS, type FetchState } from './client';
 import type { Caller } from './account';
 import type {
     AuthorProfile,
@@ -40,17 +40,18 @@ export async function getAuthor(
 ): Promise<FetchState<AuthorProfile | null>> {
     // Tên được giữ chỗ vẫn hỏi: tài khoản có thể có từ trước khi tên bị giữ.
     if (!isHandle(handle)) return refused(404, 'AUTHOR_NOT_FOUND');
-    const res = await request<AuthorProfile | null>(`/api/v1/authors/${handle}`, {
-        ...caller,
-        timeoutMs: SSR_BUDGET_MS.core,
-    });
-    if (res.kind === 'error') return res;
-    const author = res.data;
-    const complete =
-        [author?.handle, author?.displayName, author?.bio].every((v) => typeof v === 'string') &&
-        typeof author?.followerCount === 'number';
+    const res = checked(
+        await request<AuthorProfile | null>(`/api/v1/authors/${handle}`, {
+            ...caller,
+            timeoutMs: SSR_BUDGET_MS.core,
+        }),
+        (a) =>
+            [a?.handle, a?.displayName, a?.bio].every((v) => typeof v === 'string') &&
+            typeof a?.followerCount === 'number',
+    );
     // Thiếu `viewer` thì coi là khách.
-    return { kind: 'ok', data: complete ? { ...author, viewer: author.viewer ?? null } : null };
+    if (res.kind === 'ok' && res.data) res.data.viewer ??= null;
+    return res;
 }
 
 const isId = (value: unknown) => typeof value === 'string' && /^[1-9]\d{0,17}$/.test(value);

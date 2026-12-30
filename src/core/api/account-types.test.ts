@@ -74,9 +74,12 @@ describe('validators', () => {
         expect(check('😀'.repeat(9))).toBe('PASSWORD_TOO_SHORT');
     });
 
-    it.each(['', '   ', 'n'.repeat(51), 'a\u0007'])('tên %j không hợp lệ', (name) => {
-        expect(displayNameError(name)).toBe('DISPLAY_NAME_INVALID');
-    });
+    it.each(['', '   ', 'n'.repeat(51), 'a\u0007', 'Lan (@admin)', '\uFF20a', '\uFE6Ba'])(
+        'tên %j không hợp lệ',
+        (name) => {
+            expect(displayNameError(name)).toBe('DISPLAY_NAME_INVALID');
+        },
+    );
     it('tên hợp lệ', () => {
         expect(displayNameError(' Ánh ')).toBeNull();
     });

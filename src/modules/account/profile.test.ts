@@ -28,8 +28,8 @@ function stub(
     patches = [];
     vi.stubGlobal(
         'fetch',
-        vi.fn(async (_url: string, init: RequestInit) => {
-            if (init.method !== 'PATCH') return read();
+        vi.fn(async (url: string, init: RequestInit) => {
+            if (init.method !== 'PATCH' && !url.endsWith('/password')) return read();
             const patch = JSON.parse(String(init.body)) as object;
             patches.push(patch);
             return reply(patch);
@@ -178,6 +178,45 @@ describe('the bio on /account', () => {
         expect(html).toContain('Tiểu sử dài tối đa 300 ký tự');
         expect(html).not.toContain('Không kết nối được');
         expect(box).toContain('aria-invalid="true"');
+    });
+
+    it.each([
+        [
+            'PASSWORD_WRONG',
+            400,
+            'mat khau moi 1',
+            'Mật khẩu hiện tại không đúng.',
+            'currentPassword',
+        ],
+        ['CONFLICT', 409, 'mat khau moi 1', 'Mật khẩu vừa được đổi ở nơi khác.', ''],
+        ['mismatch', 0, 'khac', 'Hai mật khẩu không khớp.', 'confirm'],
+    ])(
+        'a refused password change says why when the account cannot be read: %s',
+        async (code, status, confirm, text, field) => {
+            stub(
+                () => Response.json({ code }, { status }),
+                () => Promise.reject(new TypeError('down')),
+            );
+            const { html, box } = await open({
+                action: 'password',
+                currentPassword: 'cu',
+                password: 'mat khau moi 1',
+                confirm,
+            });
+            expect(html).toContain(text);
+            expect(html).not.toContain('Không kết nối được');
+            expect(html).toContain('name="currentPassword"');
+            if (field)
+                expect(html).toMatch(new RegExp(`<input[^>]*id="${field}"[^>]*aria-invalid`));
+            expect(box).toBe('');
+        },
+    );
+
+    it('a display name the backend refuses is marked at its field, with the rule', async () => {
+        stub(() => Response.json({ code: 'DISPLAY_NAME_INVALID' }, { status: 400 }));
+        const { html } = await open({ ...was, handle: 'lan', displayName: 'Lan t.me/x', bio: '' });
+        expect(html).toMatch(/<input[^>]*id="displayName"[^>]*aria-invalid="true"/);
+        expect(html).toContain('trang bị chặn');
     });
 
     it('without a save, an account that cannot be read shows no form', async () => {

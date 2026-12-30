@@ -125,7 +125,7 @@ const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(co
         </Notice>
     )}
     {done && <Notice>{done}</Notice>}
-    {me.kind === 'error' && !refused && <Notice kind="alert">{errorMessage(t, me)}</Notice>}
+    {me.kind === 'error' && !error && <Notice kind="alert">{errorMessage(t, me)}</Notice>}
 
     {role && (
         <p class="mb-4 flex gap-3 items-center text-sm">
@@ -218,7 +218,7 @@ const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(co
         </>
     )}
 
-    {account && (
+    {(account || (action === 'password' && error)) && (
         <>
             <h2 class="font-semibold mb-3">{t('account.changePassword')}</h2>
             {action === 'password' && error && (

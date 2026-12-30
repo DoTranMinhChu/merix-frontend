@@ -109,5 +109,7 @@ export function passwordError(
 export function displayNameError(raw: string): 'DISPLAY_NAME_INVALID' | null {
     const name = raw.trim();
     const length = [...name].length;
-    return length < 1 || length > 50 || /\p{Cc}/u.test(name) ? 'DISPLAY_NAME_INVALID' : null;
+    return length < 1 || length > 50 || /[\p{Cc}@\uFE6B\uFF20]/u.test(name)
+        ? 'DISPLAY_NAME_INVALID'
+        : null;
 }

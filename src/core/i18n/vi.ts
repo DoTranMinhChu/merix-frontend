@@ -85,7 +85,8 @@ export const vi = {
     'error.HANDLE_INVALID':
         'Tên người dùng cần 3–24 ký tự: chữ thường không dấu, số hoặc dấu gạch dưới, bắt đầu bằng chữ.',
     'error.HANDLE_RESERVED': 'Tên người dùng này được giữ cho hệ thống.',
-    'error.DISPLAY_NAME_INVALID': 'Tên hiển thị cần 1–50 ký tự và không có ký tự ẩn.',
+    'error.DISPLAY_NAME_INVALID':
+        'Tên hiển thị cần 1–50 ký tự, không có @, ký tự ẩn hay địa chỉ trang bị chặn.',
     'error.EMAIL_INVALID': 'Email không hợp lệ.',
     'error.PASSWORD_TOO_SHORT': 'Mật khẩu cần ít nhất 10 ký tự.',
     'error.PASSWORD_TOO_LONG': 'Mật khẩu dài tối đa 128 ký tự.',
