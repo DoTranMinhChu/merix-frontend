@@ -1,6 +1,6 @@
 /**
- * Lưới chặn ngân sách tải của trang mã (`/asset/[symbol]`): duyệt import tĩnh từ `asset.ts` và
- * khẳng định không kéo Solid hay giao diện terminal (`state`, `components`, `drawings`, `shortcuts`, `replay`) vào gói.
+ * Lưới chặn ngân sách tải của trang mã (`/asset/[symbol]`): duyệt import tĩnh từ điểm vào của nó và
+ * khẳng định các phần nạp chậm không lọt vào gói đầu.
  * Import kiểu (`import type`, `export type`) bị xoá khi build nên không tính; `import()` động cũng không.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -43,6 +43,23 @@ function resolveImport(spec: string, from: string): string | null {
     return hit;
 }
 
+/** Nhiều đồ thị đi qua cùng các file: mỗi file chỉ đọc một lần. */
+const known = new Map<string, [string, string | null][]>();
+function importsOf(file: string): [string, string | null][] {
+    let found = known.get(file);
+    if (!found) {
+        const text = readFileSync(file, 'utf8');
+        found = [FROM, BARE].flatMap((re) =>
+            [...text.matchAll(re)].map(([, spec]): [string, string | null] => [
+                spec!,
+                resolveImport(spec!, file),
+            ]),
+        );
+        known.set(file, found);
+    }
+    return found;
+}
+
 function staticGraph(entry: string): { files: string[]; packages: string[] } {
     const seen = new Set<string>();
     const packages = new Set<string>();
@@ -51,13 +68,9 @@ function staticGraph(entry: string): { files: string[]; packages: string[] } {
         const file = queue.pop()!;
         if (seen.has(file)) continue;
         seen.add(file);
-        const text = readFileSync(file, 'utf8');
-        for (const re of [FROM, BARE])
-            for (const [, spec] of text.matchAll(re)) {
-                const next = resolveImport(spec!, file);
-                if (next) queue.push(next);
-                else packages.add(spec!);
-            }
+        for (const [spec, next] of importsOf(file))
+            if (next) queue.push(next);
+            else packages.add(spec);
     }
     return {
         files: [...seen].map((f) => relative(ROOT, f).replaceAll('\\', '/')),
@@ -66,24 +79,23 @@ function staticGraph(entry: string): { files: string[]; packages: string[] } {
 }
 
 describe('asset page imports', () => {
-    it('asset page stays free of Solid and the terminal UI', () => {
-        const { files, packages } = staticGraph(resolve(ROOT, 'src/modules/workspace/asset.ts'));
-        // Lưới còn chạy: trang mã có kéo ô biểu đồ của terminal.
-        expect(files).toContain('src/terminal/chartCell.ts');
-        expect(packages.filter((p) => p === 'solid-js' || p.startsWith('solid-js/'))).toEqual([]);
-        expect(
-            files.filter((f) =>
-                /src\/terminal\/(state|components|drawings|shortcuts|replay)\//.test(f),
-            ),
-        ).toEqual([]);
+    /**
+     * Dãy số và phần ngoài terminal nằm trong lượt tải đầu; bảng, tin và cách đọc dự báo thì không.
+     */
+    it('the symbol panels are only loaded with import()', () => {
+        const { files } = staticGraph(resolve(ROOT, 'src/terminal/main.ts'));
+        expect(files).toContain('src/terminal/components/symbol/facts.ts');
+        expect(files.filter((f) => /SymbolPanels|symbol\/panels|probabilityView/.test(f))).toEqual(
+            [],
+        );
     });
 
-    it.each(['modules/workspace/asset.ts', 'modules/workspace/shell.ts', 'terminal/main.ts'])(
+    it.each(['modules/workspace/shell.ts', 'terminal/main.ts'])(
         '%s loads account sync only with import()',
         (entry) => {
             const { files } = staticGraph(resolve(ROOT, 'src', entry));
-            // `/asset` và `/chart` cùng có `shell.ts`: phần nạp ngay của tài khoản nằm ở `boot.ts`.
-            if (!entry.endsWith('asset.ts')) expect(files).toContain('src/account/boot.ts');
+            // Trang mã có cả hai: phần nạp ngay của tài khoản nằm ở `boot.ts`.
+            expect(files).toContain('src/account/boot.ts');
             expect(
                 files.filter(
                     (f) =>
@@ -101,8 +113,7 @@ describe('asset page imports', () => {
 
 describe('page texts', () => {
     it.each([
-        'modules/workspace/asset.ts',
-        'modules/workspace/dashboard.ts',
+        'modules/workspace/board/boardPage.ts',
         'modules/workspace/shell.ts',
         'terminal/main.ts',
         'account/page.ts',

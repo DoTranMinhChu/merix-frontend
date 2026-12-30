@@ -7,15 +7,12 @@
 import { describe, expect, it } from 'vitest';
 import {
     compactProbabilityHtml,
-    forecastBoardHtml,
-    forecastSummaryHtml,
+    forecastPanelHtml,
     meterHtml,
-    reliabilityPanelHtml,
     summaryVerdict,
 } from './probabilityView';
 import {
     describeHorizon,
-    DEFAULT_HORIZON,
     TARGET_ABSOLUTE,
     TARGET_RELATIVE_MARKET,
     TARGET_RELATIVE_SECTOR,
@@ -222,43 +219,6 @@ describe('meterHtml', () => {
     });
 });
 
-describe('câu tần suất không nói "10/10" khi con số chưa chắc chắn', () => {
-    it('p = 0,97 đọc "9/10", p = 0,03 đọc "1/10"', () => {
-        const at = (p: number) =>
-            text(forecastSummaryHtml(t, [h({ probabilityUp: p, probabilityNotUp: 1 - p })], 21));
-        expect(at(0.97)).toContain('Khoảng 9/10 lần');
-        expect(at(0.03)).toContain('Khoảng 1/10 lần');
-    });
-});
-
-describe('kiểm chứng sơ bộ không được đọc thành đã kiểm chứng', () => {
-    const CAVEAT = /Mới kiểm tra trên số liệu quá khứ/;
-    it('tín hiệu chỉ kiểm chứng sơ bộ: nhãn "Kiểm chứng sơ bộ", có câu lưu ý ở cả hai khung', () => {
-        const rows = [h({ validationStatus: 'VALIDATED_EXPLORATORY' })];
-        const panel = text(reliabilityPanelHtml(t, rows[0]));
-        const summary = text(forecastSummaryHtml(t, rows, 21));
-        expect(panel).toContain('Kiểm chứng sơ bộ');
-        for (const shown of [panel, summary]) {
-            expect(shown).not.toContain('Đã kiểm chứng');
-            expect(shown).toMatch(CAVEAT);
-        }
-    });
-    it('không tín hiệu, chỉ kiểm chứng sơ bộ: cũng có câu lưu ý', () => {
-        const row = h({ validationStatus: 'VALIDATED_EXPLORATORY', probabilityUp: 0.51 });
-        const panel = text(reliabilityPanelHtml(t, row));
-        expect(panel).toContain('Kiểm chứng sơ bộ');
-        expect(panel).not.toContain('Đã kiểm chứng');
-        expect(panel).toMatch(CAVEAT);
-    });
-    it('tín hiệu đã kiểm chứng tiến cứu: nhãn "Đã kiểm chứng", không có câu lưu ý', () => {
-        const rows = [h({ validationStatus: 'VALIDATED_PROSPECTIVE' })];
-        const panel = text(reliabilityPanelHtml(t, rows[0]));
-        expect(panel).toContain('Đã kiểm chứng');
-        expect(panel).not.toMatch(CAVEAT);
-        expect(text(forecastSummaryHtml(t, rows, 21))).not.toMatch(CAVEAT);
-    });
-});
-
 describe('summaryVerdict: 4 trạng thái × 2 hướng × tuyệt đối/tương đối', () => {
     const TARGETS = [
         [TARGET_ABSOLUTE, 'Nghiêng về tăng', 'Nghiêng về không tăng'],
@@ -354,107 +314,122 @@ function fpt(): HorizonForecast[] {
     ];
 }
 
-describe('ô tóm tắt', () => {
-    it('FPT: tuyệt đối bị từ chối thì nói về dòng so với ngành, gọi tên nó, không dùng chữ "tăng"', () => {
-        const shown = text(forecastSummaryHtml(t, fpt(), 5));
-        expect(shown).toContain('So với ngành');
-        expect(shown).toContain('Chưa đủ cơ sở');
-        expect(shown).toContain('Thử nghiệm');
-        expect(shown).toContain('52%');
-        expect(shown).toContain('5/10');
-        expect(shown).toContain('lịch phiên tới chưa được xác nhận');
-        expect(shown).not.toMatch(FAKE_PERCENT);
-        expect(shown).not.toMatch(/giảm/);
-        expect(shown).not.toMatch(/tăng/);
+const panel = (forecasts: HorizonForecast[], locale: 'vi' | 'en' = 'vi') =>
+    forecastPanelHtml(useTranslations(locale), forecasts);
+const cells = (html: string) =>
+    [...html.matchAll(/<tr><th scope="row"[^>]*>([^<]*)<\/th>(.*?)<\/tr>/g)].map(
+        ([, name, rest]) => [
+            name,
+            ...[...rest!.matchAll(/<td>([^<]*)<\/td>/g)].map(([, value]) => value),
+        ],
+    );
+
+describe('ngăn dự báo: bảng', () => {
+    it('một dòng mỗi kỳ, giá tăng trước rồi so với ngành; không có dữ liệu thị trường thì không có cột', () => {
+        const html = panel([
+            h({ horizonSessions: 21 }),
+            h({ horizonSessions: 1, probabilityUp: 0.45 }),
+            h({
+                horizonSessions: 1,
+                targetDefinition: TARGET_RELATIVE_SECTOR,
+                probabilityUp: 0.58,
+            }),
+        ]);
+        expect(cells(html)).toEqual([
+            ['1 phiên', '45%', '58%'],
+            ['1 tháng', '62%', '–'],
+        ]);
+        const head = text(html.slice(html.indexOf('<thead'), html.indexOf('</thead>')));
+        expect(head.indexOf('giá tăng')).toBeGreaterThan(-1);
+        expect(head.indexOf('hơn ngành')).toBeGreaterThan(head.indexOf('giá tăng'));
+        expect(head).not.toContain('thị trường');
+        expect(html.match(/<th(?=[\s>])(?![^>]*scope=)/g)).toBeNull();
+        // "1 tháng" là 21 phiên, không phải tháng dương lịch.
+        expect(html).toContain('title="21 phiên"');
     });
-    it('FPT 1 năm: không có dòng nào để thay thì nói chưa có dự báo kèm lý do, không câu tần suất', () => {
-        const shown = text(forecastSummaryHtml(t, fpt(), 252));
-        expect(shown).toContain('Chưa có dự báo');
-        expect(shown).toContain('chưa đủ dữ liệu nhiều năm');
-        expect(shown).not.toContain('/10');
-        expect(shown).not.toContain('%');
+    it('FPT: ô bị từ chối là "–" kèm lý do; 1 năm không có số thì không có dòng; không 50%, không 0%, không "giảm"', () => {
+        const html = panel(fpt());
+        expect(cells(html)).toEqual([
+            ['1 phiên', '–', '54%'],
+            ['1 tuần', '–', '52%'],
+            ['1 tháng', '–', '55%'],
+            ['3 tháng', '–', '62%'],
+        ]);
+        expect(text(html)).toContain('lịch phiên tới chưa được xác nhận');
+        expect(text(html)).not.toContain('chưa đủ dữ liệu nhiều năm');
+        expect(text(html.slice(0, html.indexOf('</table>')))).not.toMatch(FAKE_PERCENT);
+        expect(text(html)).not.toMatch(/giảm/);
     });
-    it('dòng tuyệt đối có số thì tóm tắt nói về nó, kèm câu tần suất', () => {
-        const shown = text(
-            forecastSummaryHtml(
-                t,
-                [h({}), h({ targetDefinition: TARGET_RELATIVE_SECTOR, probabilityUp: 0.3 })],
-                21,
-            ),
-        );
-        expect(shown).toContain('Nghiêng về tăng');
-        expect(shown).toContain('Khoảng 6/10 lần giá tăng');
-        expect(shown).not.toContain('ngành');
+    it('1 năm có số thì có dòng', () => {
+        expect(cells(panel([h({ horizonSessions: 252 })]))).toEqual([['1 năm', '62%']]);
     });
     it('xác suất null không bao giờ thành 50% hay 0%', () => {
         const rows = [h({ probabilityUp: null, probabilityNotUp: null })];
-        for (const html of [
-            forecastSummaryHtml(t, rows, 21),
-            forecastBoardHtml(t, rows, 21),
-            reliabilityPanelHtml(t, rows[0]),
-            compactProbabilityHtml(t, rows[0] as never),
-        ]) {
+        for (const html of [panel(rows), compactProbabilityHtml(t, rows[0] as never)])
             expect(text(html)).not.toMatch(FAKE_PERCENT);
-        }
     });
-});
-
-describe('bảng dự báo', () => {
-    const rows = fpt();
-    const html = forecastBoardHtml(t, rows, DEFAULT_HORIZON);
-
-    it('một dòng cho mỗi kỳ hạn có mặt, dòng mặc định được chọn', () => {
-        expect(html.match(/<tr aria-selected/g)).toHaveLength(5);
-        expect(html.match(/aria-selected="true"/g)).toHaveLength(1);
-        expect(html).toMatch(
-            new RegExp(
-                `aria-selected="true"><th scope="row"><button type="button" data-horizon="${DEFAULT_HORIZON}"`,
-            ),
+    it('mọi kỳ bị từ chối: chỉ lý do, không bảng, không nói "thử nghiệm"', () => {
+        const html = panel(fpt().slice(0, 5));
+        expect(html).not.toContain('<table');
+        expect(text(html)).toContain('Không có dự báo cho mã này');
+        expect(text(html)).toContain('chưa đủ dữ liệu nhiều năm');
+        expect(text(html)).not.toMatch(/Thử nghiệm|%/);
+    });
+    it('không có dòng nào, hay chỉ có mục tiêu lạ, thì nói chưa có dự báo', () => {
+        expect(text(panel([]))).toContain('Chưa có dự báo nào cho mã này');
+        expect(text(panel([h({ targetDefinition: 'SOMETHING_NEW' as never })]))).not.toContain(
+            '62',
         );
     });
-    it('có caption, mọi th có scope', () => {
-        expect(html).toContain('<caption');
-        expect(html.match(/<th(?=[\s>])(?![^>]*scope=)/g)).toBeNull();
-    });
-    it('cột "Giá tăng" trước, rồi cột so với ngành; không có cột thị trường khi không có dữ liệu', () => {
-        const head = text(html.slice(html.indexOf('<thead'), html.indexOf('</thead>')));
-        expect(head.indexOf('Giá tăng')).toBeGreaterThan(-1);
-        expect(head.indexOf('Vượt ngành')).toBeGreaterThan(head.indexOf('Giá tăng'));
-        expect(head).not.toContain('Vượt thị trường');
-    });
-    it('FPT: mọi ô tuyệt đối nói chưa có dự báo kèm lý do; không 50%, không 0%, không "giảm"', () => {
-        const shown = text(html);
-        expect(shown.match(/Chưa có dự báo/g)).toHaveLength(5);
-        expect(shown).toContain('lịch phiên tới chưa được xác nhận');
-        expect(shown).toContain('chưa đủ dữ liệu nhiều năm');
-        expect(shown).toContain('62%');
-        expect(shown).not.toMatch(FAKE_PERCENT);
-        expect(shown).not.toMatch(/giảm/);
-    });
 });
 
-describe('khung độ tin cậy', () => {
-    it('có ô tương ứng: hai thanh, số lần và nhóm mã, kết luận, 7 dòng chi tiết', () => {
-        const shown = reliabilityPanelHtml(t, h({ probabilityUp: 0.55, probabilityNotUp: 0.45 }));
-        expect(text(shown)).toContain('Hệ thống nói 50–60%');
-        expect(text(shown)).toContain('Thực tế xảy ra 57%');
-        expect(text(shown)).toContain('(200 lần, trên nhóm 100 mã)');
-        expect(text(shown)).toContain('Không khác 50/50');
-        expect(text(shown)).toContain('Chi tiết kỹ thuật');
-        const details = shown.slice(shown.indexOf('<details'));
-        expect(details.match(/<tr/g)).toHaveLength(7);
-        expect(text(details)).toContain('4,2');
-        expect(shown).toContain('<caption');
+describe('ngăn dự báo: đoạn văn', () => {
+    const trial = { validationStatus: 'NOT_VALIDATED' } as const;
+    const measured: HorizonEvidence = {
+        ...EVIDENCE,
+        reliabilityBins: [{ pLow: 0.4, pHigh: 0.5, n: 8188, observedRate: 0.478 }],
+    };
+    it('chưa đủ cơ sở: thử nghiệm, và kết quả đo của ô giá tăng trong 1 tuần', () => {
+        const rows = [
+            h({ ...trial, horizonSessions: 1, probabilityUp: 0.45, evidence: measured }),
+            h({ ...trial, horizonSessions: 5, probabilityUp: 0.47, evidence: measured }),
+        ];
+        expect(text(panel(rows))).toContain(
+            'Thử nghiệm. Chưa đủ cơ sở để tin hơn đoán 50/50: những lần trước đưa ra 40–50% cho 1 tuần, giá tăng thật 48% số lần (8,188 lần).',
+        );
+        expect(text(panel(rows, 'en'))).toContain('for 1 week, the price really rose 48%');
     });
-    it('ô có n = 0 nói chưa có lần nào', () => {
-        const shown = text(reliabilityPanelHtml(t, h({ probabilityUp: 0.65 })));
-        expect(shown).toContain('Chưa có lần nào ở mức này');
-        expect(shown).not.toContain('Thực tế xảy ra');
+    it('chỉ dòng so với ngành có số: kết quả đo gọi đúng tên, không nói về giá tăng', () => {
+        const shown = text(panel(fpt()));
+        expect(shown).toContain('mã mạnh hơn ngành thật 50% số lần (6,400 lần)');
+        expect(shown).not.toContain('giá tăng thật');
     });
-    it('chưa có bằng chứng thì nói chưa đo', () => {
-        const shown = text(reliabilityPanelHtml(t, h({ evidence: null })));
-        expect(shown).toContain('Chưa đo');
-        expect(shown).not.toContain('Hệ thống nói');
+    it('chưa có bằng chứng, hay mức này chưa có lần nào, thì nói chưa có kết quả đo', () => {
+        for (const row of [h({ ...trial, evidence: null }), h({ ...trial, probabilityUp: 0.65 })]) {
+            expect(text(panel([row]))).toContain(
+                'Thử nghiệm. Chưa đủ cơ sở để tin hơn đoán 50/50, và chưa có kết quả đo.',
+            );
+        }
+    });
+    it('một ô chưa đủ cơ sở thì cả bảng là thử nghiệm', () => {
+        const shown = text(panel([h({}), h({ ...trial, horizonSessions: 5 })]));
+        expect(shown).toContain('Thử nghiệm');
+        expect(shown).not.toContain('khác đoán 50/50 một cách rõ ràng');
+    });
+    it('đã kiểm chứng tiến cứu: nói rõ khác hay còn gần 50/50, không "thử nghiệm", không câu lưu ý', () => {
+        const clear = text(panel([h({})]));
+        expect(clear).toContain('khác đoán 50/50 một cách rõ ràng');
+        const close = text(panel([h({ probabilityUp: 0.55 })]));
+        expect(close).toContain('còn quá gần 50/50');
+        expect(close).toContain('Kết quả đo: những lần trước đưa ra 50–60% cho 1 tháng');
+        for (const shown of [clear, close])
+            expect(shown).not.toMatch(/Thử nghiệm|Mới kiểm tra trên số liệu quá khứ/);
+    });
+    it('chỉ kiểm chứng sơ bộ: luôn có câu lưu ý', () => {
+        for (const probabilityUp of [0.62, 0.51])
+            expect(
+                text(panel([h({ validationStatus: 'VALIDATED_EXPLORATORY', probabilityUp })])),
+            ).toMatch(/Mới kiểm tra trên số liệu quá khứ/);
     });
     it('mã ngoài nhóm đo có câu cảnh báo, mã trong nhóm thì không', () => {
         const out = h({
@@ -463,54 +438,20 @@ describe('khung độ tin cậy', () => {
                 population: { ...EVIDENCE.population, includesThisAsset: false },
             },
         });
-        expect(text(reliabilityPanelHtml(t, out))).toMatch(/không nói về mã này/);
-        expect(text(reliabilityPanelHtml(t, h({})))).not.toMatch(/không nói về mã này/);
-    });
-    it('dòng so với ngành: khung gọi tên mục tiêu, để không ai đọc nó là "giá tăng"', () => {
-        const shown = text(reliabilityPanelHtml(t, fpt()[6]));
-        expect(shown).toMatch(/^\s*So với ngành/);
-        expect(text(reliabilityPanelHtml(t, h({})))).not.toContain('So với');
-    });
-    it('a projected target date says about', () => {
-        const shown = (over: Partial<HorizonForecast>) =>
-            text(reliabilityPanelHtml(t, h({ targetDate: '2027-01-04', ...over })));
-        expect(shown({ targetDateProjected: true })).toContain('Phiên mục tiêu khoảng 04/01/2027');
-        const certain = shown({ targetDateProjected: false });
-        expect(certain).toContain('Phiên mục tiêu 04/01/2027');
-        expect(certain).not.toContain('khoảng 04');
-        // Không có ngày thì không có gì để nói "khoảng".
-        expect(shown({ targetDate: null, targetDateProjected: true })).toContain(
-            'Phiên mục tiêu —',
-        );
-        // Dòng không có dự báo thì không có phiên mục tiêu nào để nêu.
-        expect(shown({ predictionStatus: 'ABSTAINED', probabilityUp: null })).toContain(
-            'Phiên mục tiêu —',
-        );
-        expect(
-            text(
-                reliabilityPanelHtml(
-                    useTranslations('en'),
-                    h({ targetDate: '2027-01-04', targetDateProjected: true }),
-                ),
-            ),
-        ).toContain('Target session about 2027-01-04');
+        expect(text(panel([out]))).toMatch(/không nói về mã này/);
+        expect(text(panel([h({})]))).not.toMatch(/không nói về mã này/);
     });
     it('an asset without a price says why', () => {
         const rows = [
             h({
-                horizonSessions: 5,
                 predictionStatus: 'ABSTAINED',
                 probabilityUp: null,
                 probabilityNotUp: null,
                 abstainReason: 'NO_PRICE_AT_ORIGIN',
             }),
         ];
-        const why = 'mã không có giá ở phiên gần nhất';
-        expect(text(forecastSummaryHtml(t, rows, 5))).toContain(why);
-        expect(text(forecastBoardHtml(t, rows, 5))).toContain(why);
-        expect(text(forecastSummaryHtml(useTranslations('en'), rows, 5))).toContain(
-            'no price in the latest session',
-        );
+        expect(text(panel(rows))).toContain('mã không có giá ở phiên gần nhất');
+        expect(text(panel(rows, 'en'))).toContain('no price in the latest session');
     });
     it('a relative row without a price names the stock or its benchmark', () => {
         const own = 'mã không có giá ở phiên gần nhất';
@@ -525,19 +466,11 @@ describe('khung độ tin cậy', () => {
                 abstainReason: 'NO_PRICE_AT_ORIGIN',
             });
             // Mã vẫn có dự báo giá: chỉ số so sánh mới là bên thiếu giá.
-            const board = text(forecastBoardHtml(t, [h({ horizonSessions: 5 }), relative], 5));
-            expect(board).toContain(either);
-            expect(board).not.toContain(own);
-            expect(text(forecastSummaryHtml(t, [relative], 5))).toContain(either);
+            const shown = text(panel([h({ horizonSessions: 5 }), relative]));
+            expect(shown).toContain(either);
+            expect(shown).not.toContain(own);
+            expect(text(panel([relative]))).toContain(either);
             expect(describeHorizon(t, relative).stateNote).toBe(either);
-            expect(text(forecastSummaryHtml(useTranslations('en'), [relative], 5))).toContain(
-                'no price for the stock or its benchmark in the latest session',
-            );
         }
-    });
-    it('nhãn mức theo bốn trạng thái', () => {
-        expect(text(reliabilityPanelHtml(t, h({})))).toContain('Đã kiểm chứng');
-        expect(text(reliabilityPanelHtml(t, fpt()[6]))).toContain('Thử nghiệm');
-        expect(text(reliabilityPanelHtml(t, fpt()[0]))).toContain('Chưa có');
     });
 });

@@ -16,6 +16,7 @@ import type { SyncEvent } from '../../account/sync';
 import type { CellStatus } from '../chartCell';
 import type { FakeDrawings } from '../drawings/fakeDrawings';
 import { WORKSPACE_KEY } from '../workspace/storage';
+import { fakeMarket } from './symbol/fixture';
 import { Terminal } from './Terminal';
 
 interface FakeCell {
@@ -241,10 +242,7 @@ beforeEach(() => {
         removeEventListener() {},
     }));
     // Thanh trên hỏi tên mã: trả rỗng, khỏi gọi mạng thật.
-    vi.stubGlobal(
-        'fetch',
-        vi.fn(async () => new Response(JSON.stringify({ items: [] }))),
-    );
+    vi.stubGlobal('fetch', vi.fn(fakeMarket));
 });
 afterEach(() => {
     cleanup();

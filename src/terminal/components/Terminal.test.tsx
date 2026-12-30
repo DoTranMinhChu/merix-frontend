@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
-import { createRoot } from 'solid-js';
+import { createRoot, createSignal } from 'solid-js';
 import type { Drawing } from '@merix/chart';
 import { SYNC_EVENT } from '../../account/announce';
 import { pageConsumed, waitForAccount } from '../../account/boot';
@@ -15,6 +15,7 @@ import { ChartLink } from '../workspace/link';
 import { encodeView } from '../workspace/share';
 import { createWorkspaceStore } from '../state/workspace';
 import { ChartGrid } from './ChartGrid';
+import { fakeMarket } from './symbol/fixture';
 import { Terminal } from './Terminal';
 
 interface FakeCell {
@@ -209,11 +210,8 @@ beforeEach(() => {
         addEventListener() {},
         removeEventListener() {},
     }));
-    // Thanh trên hỏi tên mã: trả rỗng, khỏi gọi mạng thật.
-    vi.stubGlobal(
-        'fetch',
-        vi.fn(async () => new Response(JSON.stringify({ items: [] }))),
-    );
+    // Khỏi gọi mạng thật.
+    vi.stubGlobal('fetch', vi.fn(fakeMarket));
 });
 afterEach(() => {
     cleanup();
@@ -229,6 +227,29 @@ describe('Terminal', () => {
         render(() => <Terminal symbol="FPT" locale="vi" />);
         expect(slots()).toHaveLength(4);
         expect(document.querySelector('.terminal')?.getAttribute('data-layout')).toBe('desktop');
+    });
+
+    it('inside another page: one chart, and neither the workspace nor the address changes', () => {
+        const saved = JSON.stringify({ ...DEFAULT_WORKSPACE, layout: 'quad' });
+        data.set(WORKSPACE_KEY, saved);
+        const before = location.href;
+        const [symbol, setSymbol] = createSignal('FPT');
+        const heard: string[] = [];
+        render(() => (
+            <Terminal
+                symbol={symbol()}
+                locale="vi"
+                persist={false}
+                onSymbol={(s) => heard.push(s)}
+            />
+        ));
+        expect(slots()).toHaveLength(1);
+        expect(document.querySelector('.sidebar')).toBeNull();
+        setSymbol('HPG');
+        expect(slots()[0]!.dataset.symbol).toBe('HPG');
+        expect(heard).toEqual(['HPG']);
+        expect(data.get(WORKSPACE_KEY)).toBe(saved);
+        expect(location.href).toBe(before);
     });
 
     it('puts the URL symbol in the active slot, upper-cased', () => {
@@ -288,7 +309,7 @@ describe('Terminal', () => {
             vi.fn(async (url: string) =>
                 String(url).includes('adjustments')
                     ? Response.json({ code: 'TIMEOUT' }, { status: 504 })
-                    : Response.json({ items: [] }),
+                    : fakeMarket(url),
             ),
         );
         render(() => <Terminal symbol="FPT" locale="vi" />);
@@ -1627,7 +1648,7 @@ describe('ChartGrid', () => {
 
 describe('Terminal view link', () => {
     const open = (hash: string) => {
-        history.replaceState(null, '', `/chart/HPG${hash}`);
+        history.replaceState(null, '', `/asset/HPG${hash}`);
         render(() => <Terminal symbol="HPG" locale="vi" />);
     };
     const stored = () => JSON.parse(data.get(WORKSPACE_KEY) ?? 'null');
@@ -1696,7 +1717,7 @@ describe('Terminal view link', () => {
         copyLink();
         expect(await screen.findByText('Đã sao chép liên kết')).toBeTruthy();
         const url = writeText.mock.calls[0]![0];
-        expect(url.startsWith(`${location.origin}/chart/HPG#view=1.`)).toBe(true);
+        expect(url.startsWith(`${location.origin}/asset/HPG#view=1.`)).toBe(true);
     });
 
     it('says so when the copied link holds only the selected chart', async () => {
@@ -1737,7 +1758,7 @@ describe('Terminal view link', () => {
             { name: 'Sao chép liên kết này' },
             { timeout: 5000 },
         );
-        expect(input.value).toContain('/chart/HPG#view=1.');
+        expect(input.value).toContain('/asset/HPG#view=1.');
         fireEvent.keyDown(input, { key: 'Escape' });
         expect(screen.queryByRole('textbox', { name: 'Sao chép liên kết này' })).toBeNull();
     });
@@ -1751,7 +1772,7 @@ describe('Terminal view link in an open tab', () => {
         slots: DEFAULT_WORKSPACE.slots.map((s, i) => (i === 0 ? { ...s, symbol: 'HPG' } : s)),
     };
     const paste = (hash: string) => {
-        history.replaceState(null, '', `/chart/HPG${hash}`);
+        history.replaceState(null, '', `/asset/HPG${hash}`);
         // Như trình duyệt khi chỉ đổi hash: `popstate` trước, rồi mới `hashchange`.
         fireEvent(window, new PopStateEvent('popstate'));
         fireEvent(window, new HashChangeEvent('hashchange'));
@@ -1763,7 +1784,7 @@ describe('Terminal view link in an open tab', () => {
             }),
         );
     const mount = () => {
-        history.replaceState(null, '', '/chart/HPG');
+        history.replaceState(null, '', '/asset/HPG');
         data.set(WORKSPACE_KEY, JSON.stringify(DEFAULT_WORKSPACE));
         render(() => <Terminal symbol="HPG" locale="vi" />);
     };
@@ -1789,7 +1810,7 @@ describe('Terminal view link in an open tab', () => {
     });
 
     it('undo puts back a sync flag the link turned off', () => {
-        history.replaceState(null, '', '/chart/HPG');
+        history.replaceState(null, '', '/asset/HPG');
         data.set(
             WORKSPACE_KEY,
             JSON.stringify({

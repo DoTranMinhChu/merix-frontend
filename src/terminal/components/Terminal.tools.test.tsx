@@ -16,6 +16,7 @@ import { LAYOUT_QUERIES } from '../workspace/layout-mode';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
 import { WATCHLISTS_KEY } from '../workspace/watchlists';
 import type { EditorPanelProps } from './editor/EditorPanel';
+import { fakeMarket } from './symbol/fixture';
 import { Terminal } from './Terminal';
 import type { AlertsPanelProps } from './tools/AlertsPanel';
 import type { ScanPanelProps } from './tools/ScanPanel';
@@ -223,10 +224,7 @@ beforeEach(() => {
         },
     });
     layoutIs('desktop');
-    vi.stubGlobal(
-        'fetch',
-        vi.fn(async () => new Response(JSON.stringify({ items: [] }))),
-    );
+    vi.stubGlobal('fetch', vi.fn(fakeMarket));
 });
 afterEach(() => {
     cleanup();
@@ -268,7 +266,7 @@ function open(
     const slots = DEFAULT_WORKSPACE.slots.map((slot, i) => ({ ...slot, ...shown[i] }));
     const layout = second ? 'two' : 'single';
     data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, layout, slots, panel }));
-    history.replaceState(null, '', `/chart/FPT${hash}`);
+    history.replaceState(null, '', `/asset/FPT${hash}`);
     render(() => <Terminal symbol="FPT" locale="vi" />);
 }
 
@@ -360,6 +358,7 @@ describe('the panels', () => {
         scan().addToWatchlist(['HPG', 'FPT', 'VCB']);
         expect(scan().watchlist()).toEqual(['FPT', 'HPG', 'VCB']);
         // Danh mục ở thanh bên là cùng một danh mục.
+        fireEvent.click(screen.getByRole('button', { name: 'Danh mục theo dõi' }));
         expect(document.querySelector('.sidebar')!.textContent).toContain('HPG');
         scan().openSymbol('HPG');
         expect(saved().slots[0]!.symbol).toBe('HPG');
@@ -690,7 +689,7 @@ describe('links and saved layouts', () => {
     it('#scan pasted into an open tab works too', async () => {
         open();
         const paste = (hash: string) => {
-            history.replaceState(null, '', `/chart/FPT${hash}`);
+            history.replaceState(null, '', `/asset/FPT${hash}`);
             // Như trình duyệt khi chỉ đổi hash: `popstate` trước, rồi mới `hashchange`.
             fireEvent(window, new PopStateEvent('popstate'));
             fireEvent(window, new HashChangeEvent('hashchange'));

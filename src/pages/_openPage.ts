@@ -35,5 +35,9 @@ export async function openPage(
         request,
         locals: { theme: 'dark', locale, user: null, profile: null },
     });
-    return { status: res.status, html: await res.text() };
+    return {
+        status: res.status,
+        location: res.headers.get('Location'),
+        html: await res.text(),
+    };
 }

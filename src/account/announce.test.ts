@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { sessionTime } from '@merix/market';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mountAssetChart } from '../terminal/assetChart';
 import { createDrawingDocs } from '../terminal/drawings/docs';
 import { toggleFavourite } from '../terminal/drawings/favourites';
 import { saveTemplate } from '../terminal/drawings/templates';
@@ -12,15 +11,6 @@ import { DEFAULT_WORKSPACE, writeWorkspace } from '../terminal/workspace/storage
 import { saveChartTemplate } from '../terminal/workspace/templates';
 import { loadWatchlists, saveWatchlists } from '../terminal/workspace/watchlists';
 import { announceWrite, LOCAL_WRITE_EVENT, quietly } from './announce';
-
-vi.mock('../terminal/chartCell', () => ({
-    mountChartCell: () => ({
-        chart: { addPriceLine: () => {} },
-        onStatus: () => () => {},
-        setState: async () => {},
-        destroy: () => {},
-    }),
-}));
 
 function memoryStorage(fail = false): Storage {
     const map = new Map<string, string>();
@@ -70,17 +60,6 @@ function saveDrawing(storage: Storage): void {
     docs.dispose();
 }
 
-function saveAssetChart(storage: Storage): void {
-    vi.stubGlobal('localStorage', storage);
-    void mountAssetChart(document.createElement('div'), {
-        symbol: 'FPT',
-        level: 'STOCK',
-        locale: 'vi',
-        limits: null,
-        ref: null,
-    }).setState({ range: '1Y' });
-}
-
 const SAVES: [string, (storage: Storage) => void][] = [
     ['merix.workspace', (s) => writeWorkspace(DEFAULT_WORKSPACE, s)],
     ['merix.chartTemplates', (s) => saveChartTemplate('A', DEFAULT_WORKSPACE.slots[0]!, s)],
@@ -94,7 +73,6 @@ const SAVES: [string, (storage: Storage) => void][] = [
     ],
     ['merix.indicatorFavourites', (s) => toggleFavouriteIndicator('sma', s)],
     ['merix.shortcuts', (s) => saveShortcutOverrides({}, s)],
-    ['merix.assetChart', saveAssetChart],
 ];
 
 let keys: string[];

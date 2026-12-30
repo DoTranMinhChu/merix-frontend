@@ -1013,12 +1013,12 @@ describe('Legend', () => {
     });
 
     it('sign-in links back to this chart', () => {
-        history.replaceState(null, '', '/en/chart/FPT?tf=1W');
+        history.replaceState(null, '', '/en/asset/FPT?tf=1W');
         try {
             const link = failing('signIn', { locale: 'en' });
             expect(link.matches('a')).toBe(true);
             expect(link.getAttribute('href')).toBe(
-                '/en/account/sign-in?next=' + encodeURIComponent('/en/chart/FPT?tf=1W'),
+                '/en/account/sign-in?next=' + encodeURIComponent('/en/asset/FPT?tf=1W'),
             );
             expect(failing('busy').matches('a')).toBe(false);
         } finally {

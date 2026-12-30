@@ -185,7 +185,7 @@ test('the scale switches stay in view in the narrow cells of an eight grid at 12
     await seed(page, {
         'merix.workspace': JSON.stringify({ version: 3, layout: 'eight' }),
     });
-    await open(page, '/chart/FPT', 8);
+    await open(page, '/asset/FPT', 8);
     for (let slot = 0; slot < 8; slot++) {
         const bar = cell(page, slot).locator('.range-bar');
         await expect(bar).toBeVisible();
@@ -223,7 +223,7 @@ test('the full legend date fits the narrow cells of an eight grid', async ({ pag
     await seed(page, {
         'merix.workspace': JSON.stringify({ version: 3, layout: 'eight' }),
     });
-    await open(page, '/chart/FPT', 8);
+    await open(page, '/asset/FPT', 8);
     for (let slot = 0; slot < 8; slot++) {
         const header = cell(page, slot).locator('.chart-header');
         await expect(header.locator('.chart-symbol')).toBeVisible();

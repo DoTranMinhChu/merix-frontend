@@ -22,7 +22,7 @@ async function openPalette(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
     await expect(page.locator('[data-slot][data-ready="true"]')).toHaveCount(1);
 });
 

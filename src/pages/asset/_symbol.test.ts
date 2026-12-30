@@ -1,134 +1,156 @@
-/** Trang mã khi backend không trả dự báo: mã có thật khác mã đã thôi giao dịch và mã không tồn tại. */
+/** Trang mã máy chủ dựng: đọc được khi không có JavaScript, và nói thật khi thiếu giá hay dự báo. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearApiCache } from '@core/api/cache';
+import type { SymbolOverview } from '@core/api/symbolOverview';
+import { INDEX, STOCK } from '../../terminal/components/symbol/fixture';
 import { backend, openPage } from '../_openPage';
 import AssetPage from './[symbol].astro';
+import ChartPage from '../chart/[symbol].astro';
 
-const PRICES = [
-    { date: '2026-12-28', open: 9950, high: 9990, low: 9500, close: 9790, volume: 31300 },
-    { date: '2026-12-29', open: 9760, high: 9790, low: 9400, close: 9790, volume: 58100 },
-];
-const DSH = {
-    symbol: 'DSH',
-    name: 'Công ty Cổ phần Đông Sơn Holdings',
-    level: 'STOCK',
-    exchange: 'HSX',
-    prices: PRICES,
+const NOT_READY: [number, unknown] = [404, { code: 'FORECAST_NOT_READY', message: 'not yet' }];
+const FORECAST = {
+    asset: {},
+    dataThrough: '2026-12-30',
+    horizons: [
+        {
+            horizonSessions: 5,
+            targetDefinition: 'LOG_RETURN_ABSOLUTE_TOTAL_RETURN',
+            predictionStatus: 'LIVE',
+            validationStatus: 'NOT_VALIDATED',
+            probabilityUp: 0.47,
+            probabilityNotUp: 0.53,
+            abstainReason: null,
+            evidence: null,
+        },
+    ],
 };
-const DAR = {
+const DAR: SymbolOverview = {
+    ...STOCK,
     symbol: 'DAR',
     name: 'Công ty Cổ phần Xe lửa Dĩ An',
-    level: 'STOCK',
-    exchange: null,
-    prices: PRICES.map((p, i) => ({ ...p, date: `2022-05-${30 + i}` })),
+    quote: { ...STOCK.quote!, tradingDate: '2022-05-31' },
 };
-const NOT_READY: [number, unknown] = [404, { code: 'FORECAST_NOT_READY', message: 'not yet' }];
-
-/** Mã không có dự báo; thị trường có giá tới 29/12/2026. */
-const withoutForecast = (stock: typeof DSH | typeof DAR) => ({
-    '/api/v1/forecasts': NOT_READY,
-    '/api/v1/market-series': [200, { ...stock, currency: 'VND' }] as [number, unknown],
-    '/api/v1/market-snapshot': [200, { items: [stock], nextCursor: null }] as [number, unknown],
-    '/api/v1/data-status': [200, { latestTradingDate: '2026-12-29' }] as [number, unknown],
+const routes = (o: SymbolOverview, forecast: [number, unknown] | null = NOT_READY) => ({
+    [`/api/v1/symbol-overview/${o.symbol}`]: [200, o] as [number, unknown],
+    '/api/v1/forecasts': forecast,
+    '/api/v1/data-status': [200, { latestTradingDate: '2026-12-30' }] as [number, unknown],
 });
 const open = (symbol: string, locale: 'vi' | 'en' = 'vi') =>
     openPage(AssetPage, `/asset/${symbol}`, { symbol }, locale);
 const NOINDEX = /<meta name="robots" content="noindex/;
+const starHidden = (html: string) => / hidden/.test(/class="btn watch"[^>]*/.exec(html)![0]);
 
 beforeEach(clearApiCache);
 afterEach(() => vi.unstubAllGlobals());
 
-describe('trang mã chưa có dự báo', () => {
-    it('a listed stock without a forecast is a page with its name, exchange, price and chart', async () => {
-        backend(withoutForecast(DSH));
-        const { status, html } = await open('DSH');
+describe('trang mã', () => {
+    it('có tiêu đề, dãy số, dự báo, các phiên và tin trong HTML; công cụ tìm kiếm đọc được', async () => {
+        backend(routes(STOCK, [200, FORECAST]));
+        const { status, html } = await open('FPT');
+        expect(status).toBe(200);
+        expect(html).toContain('<title>FPT — Công ty Cổ phần FPT · MERIX</title>');
+        expect(html).toMatch(/<h1[^>]*>\s*FPT, Công ty Cổ phần FPT, 44\.60, −1\.76%\s*<\/h1>/);
+        expect(html).toContain('<dt>Tham chiếu</dt>');
+        expect(html).toMatch(/1 tuần<\/th><td>47%<\/td>/);
+        expect(html).toContain('<b>Thử nghiệm.</b>');
+        expect(html).toContain('29/12');
+        expect(html).toContain('https://cafef.vn/a.chn');
+        expect(html).toContain('id="terminal-root"');
+        expect(starHidden(html)).toBe(false);
+        expect(html).not.toMatch(NOINDEX);
+        expect(html).not.toMatch(/<script(?![^>]*src=)[^>]*>/);
+    });
+
+    it('chỉ số: không trần, sàn, khối ngoại, theo dõi hay cùng ngành', async () => {
+        backend(routes(INDEX, [200, FORECAST]));
+        const { html } = await open('VNINDEX');
+        expect(html).not.toMatch(/<dt[^>]*>(Trần|Sàn|<span class="wide">)/);
+        expect(starHidden(html)).toBe(true);
+        expect(html).toMatch(/data-view="peers"[^>]* hidden/);
+    });
+
+    it('a listed stock without a forecast keeps its page and says so', async () => {
+        backend(routes(STOCK));
+        const { status, html } = await open('FPT');
         expect(status).toBe(200);
         expect(html).toContain('Chưa có dự báo cho mã này');
-        expect(html).toContain('Công ty Cổ phần Đông Sơn Holdings');
-        expect(html).toContain('HOSE');
-        expect(html).toContain('9.79');
-        expect(html).toContain('id="candle-body"');
-        expect(html).toContain('id="asset-watch"');
-        expect(html).toContain('Dự báo được tính theo lô');
         expect(html).not.toContain('không còn giao dịch');
         expect(html).not.toMatch(NOINDEX);
         // Kết quả tìm kiếm không hứa xác suất mà trang không có.
-        expect(html).toContain('lịch sử giá của DSH; hiện không có dự báo.');
-        expect(html).not.toContain('xác suất tăng / không tăng của DSH');
+        expect(html).toContain('lịch sử giá của FPT; hiện không có dự báo.');
     });
 
     it('a stock that stopped trading says when its last price is, and promises nothing', async () => {
-        backend(withoutForecast(DAR));
+        backend(routes(DAR));
         const { status, html } = await open('DAR');
         expect(status).toBe(200);
         expect(html).toContain(
             'Giá gần nhất: ngày 31/05/2022. Mã này không còn giao dịch gần đây.',
         );
         expect(html).toContain('Không có dự báo cho mã này');
-        expect(html).toContain('id="candle-body"');
-        expect(html).toMatch(/<span class="r mute num"[^>]*>\s*tới 31\/05\/2022/);
         expect(html).toMatch(NOINDEX);
-        expect(html).not.toContain('id="asset-watch"');
-        expect(html).not.toContain('Dự báo được tính theo lô');
-        expect(html).not.toContain('Chưa có dự báo cho mã này');
-        expect(html).not.toMatch(/niêm yết/);
-        expect((await open('DAR', 'en')).html).toContain(
-            'Latest price: 2022-05-31. This symbol has not traded recently.',
-        );
-    });
-
-    it('a late market is not a stock that stopped trading', async () => {
-        backend({
-            ...withoutForecast(DAR),
-            '/api/v1/data-status': [200, { latestTradingDate: '2022-06-01' }],
-        });
-        const { html } = await open('DAR');
-        expect(html).not.toContain('không còn giao dịch');
-        expect(html).toContain('id="asset-watch"');
+        expect(starHidden(html)).toBe(true);
+        expect((await open('DAR', 'en')).html).toContain('This symbol has not traded recently.');
     });
 
     it('without the last session of the market, no stock is said to have stopped trading', async () => {
-        backend({ ...withoutForecast(DAR), '/api/v1/data-status': null });
+        backend({ ...routes(DAR), '/api/v1/data-status': null });
         const { status, html } = await open('DAR');
         expect(status).toBe(200);
         expect(html).not.toContain('không còn giao dịch');
-        expect(html).toContain('id="asset-watch"');
+        expect(html).not.toMatch(NOINDEX);
     });
 
-    it('a stock without a forecast and without a price is still a 404', async () => {
-        backend(withoutForecast({ ...DAR, symbol: 'BLU', name: 'BLU', prices: [] }));
+    it('a stock without a forecast and without a price is a 404 that says why', async () => {
+        backend(routes({ ...STOCK, symbol: 'BLU', quote: null, sessions: [], news: [] }));
         const { status, html } = await open('BLU');
         expect(status).toBe(404);
         expect(html).toMatch(NOINDEX);
         expect(html).toContain('Mã này không có dữ liệu giá.');
-        expect(html).not.toContain('id="candle-body"');
-        expect(html).not.toContain('id="asset-watch"');
     });
 
-    it('prices that could not be loaded are an error, not a stock without prices', async () => {
-        backend({ ...withoutForecast(DSH), '/api/v1/market-series': null });
-        const { status, html } = await open('DSH');
-        expect(status).toBe(200);
-        expect(html).toContain('Không tải được giá. Không kết nối được máy chủ.');
-        expect(html).not.toContain('không có dữ liệu giá');
-        expect(html).not.toContain('id="candle-body"');
-        expect(html).toMatch(NOINDEX);
-    });
-
-    it('an unknown symbol is still a 404', async () => {
+    it('an unknown symbol and a malformed one are 404 with a way out', async () => {
         backend({});
-        const { status, html } = await open('ZZZZ');
-        expect(status).toBe(404);
-        expect(html).toContain('Không tìm thấy mã này');
-        expect(html).not.toContain('id="candle-body"');
+        for (const symbol of ['ZZZZ', '<x>']) {
+            const { status, html } = await open(symbol);
+            expect(status).toBe(404);
+            expect(html).toContain('Không có mã ');
+            expect(html).toContain('href="/asset/VNINDEX"');
+            expect(html).not.toContain('id="terminal-root"');
+        }
+        const asked = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+        expect(asked.some((url) => /%3C|</i.test(url))).toBe(false);
     });
 
-    it('a backend that is down is never "no forecast"', async () => {
-        backend({ '/api/v1/forecasts': null, '/api/v1/market-series': null });
+    it('a backend that is down is never "no forecast": the chart still mounts, each part can retry', async () => {
+        backend({
+            '/api/v1/symbol-overview/FPT': null,
+            '/api/v1/forecasts': null,
+            '/api/v1/data-status': null,
+        });
         const { status, html } = await open('FPT');
         expect(status).toBe(200);
         expect(html).toContain('Không lấy được dự báo');
         expect(html).toContain('Không kết nối được máy chủ.');
-        expect(html).not.toMatch(/(Chưa|Không) có dự báo cho mã này|Không tìm thấy mã này/);
+        expect(html).toContain('data-retry');
+        expect(html).toContain('id="terminal-root"');
+        expect(html).not.toMatch(/(Chưa|Không) có dự báo cho mã này|Không có mã/);
+        expect(html).not.toMatch(NOINDEX);
+    });
+});
+
+describe('một mã một địa chỉ', () => {
+    it.each([
+        [ChartPage, '/chart/fpt?x=1', 'fpt', 'vi', '/asset/FPT?x=1'],
+        [ChartPage, '/en/chart/FPT', 'FPT', 'en', '/en/asset/FPT'],
+        [AssetPage, '/asset/fpt?x=1', 'fpt', 'vi', '/asset/FPT?x=1'],
+    ] as const)('%#: %s', async (page, path, symbol, locale, to) => {
+        backend({});
+        const res = await openPage(page, path, { symbol }, locale);
+        expect([res.status, res.location]).toEqual([301, to]);
+    });
+    it('a malformed symbol is not redirected', async () => {
+        const res = await openPage(ChartPage, '/chart/..', { symbol: '..' });
+        expect(res.status).toBe(404);
     });
 });

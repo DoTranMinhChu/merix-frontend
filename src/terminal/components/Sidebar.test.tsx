@@ -9,6 +9,8 @@ import { currentLayoutMode, LAYOUT_QUERIES, type LayoutMode } from '../workspace
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY, type TerminalWorkspace } from '../workspace/storage';
 import { WATCHLISTS_KEY } from '../workspace/watchlists';
 import { Sidebar } from './Sidebar';
+import { fakeMarket } from './symbol/fixture';
+import { createSymbolAbout } from './symbol/overview';
 
 // Đếm số lần module cây đối tượng được nạp, và giả một lần tải chunk hỏng (mất mạng, bản mới).
 const treeLoads = vi.hoisted(() => ({ count: 0, fail: false }));
@@ -28,7 +30,7 @@ vi.mock('./indicators/IndicatorBrowser', async (importOriginal) => {
 // đầu lúc cả bộ chạy song song có thể quá hạn chờ của `findBy…`.
 beforeAll(async () => {
     await Promise.all([
-        vi.importActual('./SymbolInfo'),
+        vi.importActual('./symbol/SymbolPanels'),
         vi.importActual('./drawing/ObjectTree'),
         vi.importActual('./indicators/IndicatorBrowser'),
     ]);
@@ -54,14 +56,7 @@ beforeEach(() => {
         setItem: vi.fn((k: string, v: string) => void data.set(k, v)),
         removeItem: (k: string) => void data.delete(k),
     } as unknown as typeof storage;
-    vi.stubGlobal(
-        'fetch',
-        vi.fn(async (url: string) =>
-            new URL(url, 'http://x').searchParams.get('kind') === 'forecast'
-                ? new Response(JSON.stringify({ code: 'FORECAST_NOT_READY' }), { status: 404 })
-                : new Response(JSON.stringify({ items: [] })),
-        ),
-    );
+    vi.stubGlobal('fetch', vi.fn(fakeMarket));
     vi.spyOn(history, 'replaceState').mockImplementation(() => {});
 });
 afterEach(() => {
@@ -79,13 +74,22 @@ function setup(mode: () => LayoutMode, initial: Partial<TerminalWorkspace> = {})
     let notices!: NoticeStore;
     render(() => {
         const store = createWorkspaceStore({
-            initial: { ...DEFAULT_WORKSPACE, ...initial },
+            initial: {
+                ...DEFAULT_WORKSPACE,
+                sidebar: { ...DEFAULT_WORKSPACE.sidebar, page: 'watchlist' },
+                ...initial,
+            },
             storage,
             locale: 'vi',
         });
         setSidebar = vi.fn(store.actions.setSidebar);
         setSymbol = vi.fn(store.actions.setSymbol);
         notices = createNotices();
+        // Dựng ngoài JSX: prop là getter, mỗi lần đọc sẽ dựng một bộ tải mới.
+        const about = createSymbolAbout(() => store.ws.slots[store.ws.activeSlot]!.symbol, {
+            overview: () => true,
+            forecast: () => true,
+        });
         const drawing = createDrawingStore({ workspace: store, storage: null, notices });
         return (
             <div class="terminal-body">
@@ -98,6 +102,7 @@ function setup(mode: () => LayoutMode, initial: Partial<TerminalWorkspace> = {})
                     drawing={drawing}
                     notices={notices}
                     lists={createWatchlistStore(storage)}
+                    about={about}
                 />
             </div>
         );
@@ -109,19 +114,19 @@ const savedSidebar = () =>
     data.has(WORKSPACE_KEY) ? JSON.parse(data.get(WORKSPACE_KEY)!).sidebar : null;
 
 describe('Sidebar', () => {
-    it('the open page button folds the panel; another page shows symbol info', async () => {
+    it('the open page button folds the panel; another page shows the forecast', async () => {
         const { setSidebar } = setup(() => 'desktop');
         expect(document.querySelector('.watchlist')).toBeTruthy();
-        fireEvent.click(page('Chi tiết mã'));
-        // Thông tin mã nạp chậm: lần đầu nạp module thật, máy bận có thể quá 1 giây mặc định.
-        await vi.waitFor(() => expect(document.querySelector('.symbol-info')).toBeTruthy(), {
+        fireEvent.click(page('Dự báo'));
+        // Ngăn của mã nạp chậm: lần đầu nạp module thật, máy bận có thể quá 1 giây mặc định.
+        await vi.waitFor(() => expect(document.querySelector('.symbol-panels')).toBeTruthy(), {
             timeout: 3000,
         });
         expect(document.querySelector('.watchlist')).toBeNull();
-        fireEvent.click(page('Chi tiết mã'));
+        fireEvent.click(page('Dự báo'));
         expect(setSidebar).toHaveBeenLastCalledWith({ collapsed: true }, true);
         expect(document.querySelector('.sidebar')).toBeNull();
-        expect(savedSidebar()).toMatchObject({ collapsed: true, page: 'details' });
+        expect(savedSidebar()).toMatchObject({ collapsed: true, page: 'forecast' });
     });
 
     // Chạy trước ca nạp được: module đã nạp xong thì import sau không hỏng nữa.
@@ -196,7 +201,7 @@ describe('Sidebar', () => {
         const { setSymbol } = setup(() => currentLayoutMode());
         expect(document.querySelector('.sidebar')).toBeNull();
         expect(storage.setItem).not.toHaveBeenCalledWith(WORKSPACE_KEY, expect.anything());
-        expect(screen.queryByRole('separator')).toBeNull();
+        expect(document.querySelector('.sidebar-resizer')).toBeNull();
 
         fireEvent.click(page('Danh mục theo dõi'));
         expect(document.querySelector('.sidebar.drawer')).toBeTruthy();

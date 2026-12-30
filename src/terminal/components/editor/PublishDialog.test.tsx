@@ -93,7 +93,7 @@ beforeEach(() => {
     for (const each of [...Object.values(api), onPublished, onOpen, onClose]) each.mockReset();
     api.myIndicators.mockResolvedValue(done([]));
     document.documentElement.dataset.account = '3';
-    history.replaceState(null, '', '/chart/FPT?tf=1W');
+    history.replaceState(null, '', '/asset/FPT?tf=1W');
 });
 afterEach(() => {
     cleanup();
@@ -121,7 +121,7 @@ describe('who may publish', () => {
         await settle();
         const link = screen.getByRole<HTMLAnchorElement>('link', { name: t('publish.signIn') });
         expect(link.getAttribute('href')).toBe(
-            '/account/sign-in?next=' + encodeURIComponent('/chart/FPT?tf=1W'),
+            '/account/sign-in?next=' + encodeURIComponent('/asset/FPT?tf=1W'),
         );
         expect(screen.queryByRole('button', { name: t('publish.send') })).toBeNull();
         expect(screen.getByText(t('publish.disclosure'))).toBeTruthy();

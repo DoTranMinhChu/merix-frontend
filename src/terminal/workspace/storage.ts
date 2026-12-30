@@ -40,8 +40,23 @@ export const SLOT_COUNT = 8;
 
 export const UI_SCALES = [0.9, 1, 1.15, 1.3] as const;
 export type UiScale = (typeof UI_SCALES)[number];
-export const SIDEBAR_PAGES = ['watchlist', 'details', 'objects', 'indicators', 'alerts'] as const;
-export type SidebarPage = (typeof SIDEBAR_PAGES)[number];
+/** Trang của biểu đồ trước, rồi tới trang nói về mã đang xem. */
+export const SIDEBAR_PAGES = [
+    'watchlist',
+    'objects',
+    'indicators',
+    'alerts',
+    'forecast',
+    'news',
+    'peers',
+] as const;
+/** `sessions` chỉ là thẻ riêng trên điện thoại (nơi khác nằm dưới dự báo), nên không được lưu. */
+export type SidebarPage = (typeof SIDEBAR_PAGES)[number] | 'sessions';
+/** Bốn trang nói về mã, theo thứ tự thẻ trên điện thoại. */
+export const SYMBOL_PAGES = ['forecast', 'sessions', 'news', 'peers'] as const;
+export type SymbolPage = (typeof SYMBOL_PAGES)[number];
+export const isSymbolPage = (page: string | undefined): page is SymbolPage =>
+    (SYMBOL_PAGES as readonly (string | undefined)[]).includes(page);
 // Hình vẽ luôn dùng chung theo mã, nên không có trục "hình vẽ": `priceBasis` là của từng mã, tài
 // liệu theo tài khoản (dự án 2) cũng có khoá là mã, và nút "drawings" của BI chưa từng nối vào đâu.
 export const SYNC_AXES = ['symbol', 'timeframe', 'crosshair', 'timeRange'] as const;
@@ -51,7 +66,7 @@ export const CURSOR_MODES = ['cross', 'dot', 'arrow', 'eraser'] as const;
 export type CursorMode = (typeof CURSOR_MODES)[number];
 export const MIN_SIDEBAR_WIDTH = 260;
 export const MAX_SIDEBAR_WIDTH = 560;
-const DEFAULT_SIDEBAR_WIDTH = 300;
+const DEFAULT_SIDEBAR_WIDTH = 354;
 const RECENT_LIMIT = 8;
 export const FAVOURITE_LIMIT = 50;
 
@@ -214,7 +229,7 @@ export const DEFAULT_WORKSPACE: TerminalWorkspace = {
         scaleBeforeCompare: null,
     })),
     sync: { symbol: false, timeframe: false, crosshair: false, timeRange: false },
-    sidebar: { collapsed: false, width: DEFAULT_SIDEBAR_WIDTH, page: 'watchlist' },
+    sidebar: { collapsed: false, width: DEFAULT_SIDEBAR_WIDTH, page: 'forecast' },
     uiScale: 1,
     recentSymbols: [],
     favouriteSymbols: [],
@@ -417,7 +432,11 @@ export function readWorkspace(raw: string | null): TerminalWorkspace {
                 typeof width === 'number' && Number.isFinite(width)
                     ? Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, Math.round(width)))
                     : DEFAULT_SIDEBAR_WIDTH,
-            page: oneOf(SIDEBAR_PAGES, sidebar.page, d.sidebar.page),
+            // Trang "Chi tiết mã" cũ: ngăn dự báo và dãy số thay nó.
+            page:
+                sidebar.page === 'details'
+                    ? 'forecast'
+                    : oneOf(SIDEBAR_PAGES, sidebar.page, d.sidebar.page),
         },
         uiScale: oneOf(UI_SCALES, saved.uiScale, d.uiScale),
         recentSymbols: cleanSymbolList(saved.recentSymbols, RECENT_LIMIT),

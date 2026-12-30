@@ -71,8 +71,8 @@ describe('focusField', () => {
 describe('withNext', () => {
     it('mang next sang trang khác khi có', () => {
         expect(withNext('/account/sign-up', null)).toBe('/account/sign-up');
-        expect(withNext('/account/sign-up', '/chart/FPT?a=1')).toBe(
-            '/account/sign-up?next=%2Fchart%2FFPT%3Fa%3D1',
+        expect(withNext('/account/sign-up', '/asset/FPT?a=1')).toBe(
+            '/account/sign-up?next=%2Fasset%2FFPT%3Fa%3D1',
         );
     });
 });

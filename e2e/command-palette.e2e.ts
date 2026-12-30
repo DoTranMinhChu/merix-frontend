@@ -49,7 +49,7 @@ test('hpg then Enter switches the chart to HPG', async ({ page }) => {
     await input.press('Enter');
     await expect(palette(page)).toHaveCount(0);
     await expect(cell(page)).toHaveAttribute('data-symbol', 'HPG');
-    await expect(page).toHaveURL(/\/chart\/HPG$/);
+    await expect(page).toHaveURL(/\/asset\/HPG$/);
 });
 
 test('Esc closes it and gives the focus back', async ({ page }) => {

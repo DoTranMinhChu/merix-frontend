@@ -286,22 +286,18 @@ export const en: Record<TerminalKey, string> = {
     'names.save': 'Save',
     'names.cancel': 'Cancel',
 
-    'details.title': 'Symbol details',
-    'details.exchange': 'Exchange',
-    'details.type': 'Type',
-    'details.sector': 'Sector',
-    'details.openAssetPage': 'Open the asset page',
-
     'sidebar.title': 'Sidebar pages',
     'sidebar.collapse': 'Hide the side panels',
     'sidebar.expand': 'Show the side panels',
     'sidebar.resize': 'Resize the side panels',
 
     'widget.watchlist': 'Watchlist',
-    'widget.details': 'Symbol details',
     'widget.objects': 'Object tree',
     'widget.indicators': 'Indicators',
     'widget.alerts': 'Alerts',
+    'widget.forecast': 'Forecast',
+    'widget.news': 'News',
+    'widget.peers': 'Same sector',
     'panel.loadFailed': 'Could not load this panel, try again later',
 
     'phone.tabs': 'Pages',

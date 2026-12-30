@@ -7,6 +7,7 @@ import {
     button,
     chartReady,
     drawHorizontal,
+    expectWatched,
     field,
     fillSignIn,
     forgetAccounts,
@@ -33,7 +34,6 @@ import {
     test,
     tt,
     uniqueAccount,
-    watchRows,
     wholeStorage,
 } from './account';
 import { horizontalOverflow } from './overflow';
@@ -56,7 +56,7 @@ const watching = (page: Page, count: number) =>
 test('sign up, verify, and the watchlist of this browser reaches the account', async ({ page }) => {
     const acc = uniqueAccount();
     await page.goto('/asset/FPT');
-    await page.locator('#asset-watch').click();
+    await page.locator('.facts .watch').click();
     await watching(page, 1);
     expect(await stored(page, 'merix.watchlists')).toContain('FPT');
 
@@ -91,7 +91,7 @@ test('a second device gets the account, and its change reaches the first one', a
     const second = await device();
     await signIn(second, acc);
     await openChart(second);
-    await expect(watchRows(second)).toHaveText(['FPT']);
+    await expectWatched(second, ['FPT']);
     await addToWatchlist(second, 'HPG');
     await expect.poll(() => serverSymbols(acc), SYNCED).toEqual(['FPT', 'HPG']);
 
@@ -106,7 +106,7 @@ test('the account wins over the data of this browser, which is kept as a copy', 
     const acc = await newAccount();
     await putServerSymbols(acc, ['FPT', 'HPG']);
     await page.goto('/asset/VNM');
-    await page.locator('#asset-watch').click();
+    await page.locator('.facts .watch').click();
     await watching(page, 1);
 
     await signIn(page, acc);
@@ -160,7 +160,7 @@ test('signing out clears this browser and leaves the account alone', async ({ pa
     await putServerSymbols(acc, ['FPT', 'HPG']);
     await signIn(page, acc);
     await openChart(page);
-    await expect(watchRows(page)).toHaveText(['FPT', 'HPG']);
+    await expectWatched(page, ['FPT', 'HPG']);
     await drawHorizontal(page);
     await expect.poll(() => serverDrawings(acc), SYNCED).toBe(1);
 
@@ -176,7 +176,8 @@ test('the next account on the same browser starts without the data of the last o
     page,
 }) => {
     const [first, second] = [await newAccount(), await newAccount()];
-    await putServerSymbols(first, ['FPT', 'HPG']);
+    // Không phải HPG: bố cục mặc định có sẵn mã ấy.
+    await putServerSymbols(first, ['FPT', 'SSI']);
     await signIn(page, first);
     await openChart(page);
     await drawHorizontal(page);
@@ -185,8 +186,8 @@ test('the next account on the same browser starts without the data of the last o
 
     await signIn(page, second);
     await openChart(page);
-    await expect(watchRows(page)).toHaveCount(0);
-    expect(await wholeStorage(page)).not.toContain('HPG');
+    await expectWatched(page, []);
+    expect(await wholeStorage(page)).not.toContain('SSI');
     expect((await stored(page, 'merix.localBackup')) ?? '').not.toContain('FPT');
     // Một việc của chính người này lên tới máy chủ: mọi thứ gửi trước nó cũng đã tới.
     await addToWatchlist(page, 'VNM');
@@ -296,7 +297,7 @@ test('the layout of the account is there before the chart is drawn', async ({ pa
     await page.clock.install();
     await page.clock.pauseAt(Date.now() + 60_000);
     await page.evaluate(() => localStorage.clear());
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
     const synced = async () => JSON.parse((await stored(page, 'merix.sync')) ?? '{}').lastSyncAt;
     await expect.poll(synced, SYNCED).toBeTruthy();
     await page.clock.resume();
@@ -368,7 +369,7 @@ test('first chart frame under 1.5 s while signed in', async ({ page, request }) 
     await request.get('/api/market?kind=bars&symbol=FPT&limit=500');
     // Máy mới của người này: phải kéo cả bố cục và hình vẽ trước khung đầu.
     await page.evaluate(() => localStorage.clear());
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
     const first = () =>
         page.evaluate(
             () => performance.getEntriesByName('merix:first-chart-frame')[0]?.startTime ?? null,

@@ -9,18 +9,6 @@ export const pageEn: PageCatalog = {
     'search.placeholder': 'Search ticker or company',
     'search.results': 'Ticker results',
 
-    'asset.forecastNotReady': 'No forecast for this symbol yet',
-    'asset.symbolNotFound': 'Symbol not found',
-    'asset.forecastUnavailable': 'Could not load the forecast',
-    'asset.notReadyExplanation':
-        'This symbol exists in the system. Forecasts are computed in batches; insufficient data ' +
-        'is never replaced with an assumed probability.',
-    'asset.noForecast': 'No forecast for this symbol',
-    'asset.needsRecentPrice': 'A forecast needs a price from the latest session.',
-    'asset.noPrice': 'This symbol has no price data.',
-    'asset.stoppedTrading': (date: string) =>
-        `Latest price: ${date}. This symbol has not traded recently.`,
-    'history.until': (date: string) => `to ${date}`,
     'asset.metaNoForecast': (symbol: string) =>
         `Adjusted prices and price history of ${symbol}; no forecast at the moment.`,
 
@@ -477,11 +465,8 @@ export const pageEn: PageCatalog = {
 
     'admin.footerNote': 'Administration page. These numbers are operational state, not forecasts.',
 
-    'asset.lookup': 'Lookup',
     'asset.metaDescription': (symbol: string) =>
-        `Adjusted prices and probability of up / not up for ${symbol} over 5 holding periods.`,
-    'asset.staleForecast': (session: string) =>
-        `This forecast is stale: data runs through ${session}. It is not based on today's price.`,
+        `Adjusted prices and probability of up / not up for ${symbol} for 1 session up to 3 months, with a chart and news.`,
 
     'auth.signIn': 'Sign in',
     'auth.email': 'Email',
@@ -641,17 +626,6 @@ export const pageEn: PageCatalog = {
     'admin.protected.value.UNLISTED': 'Not in the library',
     'admin.protected.value.REMOVED': 'Removed',
     'admin.protected.value.RESTORED': 'Restored',
-
-    'candles.heading': 'Price chart',
-    'history.heading': 'Price history',
-    'history.caption': 'Last 12 sessions, newest first',
-    'history.date': 'Date',
-    'history.close': 'Close',
-    'stats.heading': '3-month statistics',
-    'stats.change': 'Change',
-    'stats.avgVolume': '20-session average volume',
-    'stats.up': 'Sessions up',
-    'stats.down': 'Sessions down',
 
     'meta.defaultDescription':
         'Research into the probability that the Vietnamese market, its sectors and its stocks go up - or do not.',

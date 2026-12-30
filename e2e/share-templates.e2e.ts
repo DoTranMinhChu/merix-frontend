@@ -26,14 +26,14 @@ async function copyQuadLink(page: Page): Promise<string> {
     await seed(page, {
         'merix.workspace': JSON.stringify({ version: 3, layout: 'quad', slots: SLOTS }),
     });
-    await open(page, '/chart/FPT', 4);
+    await open(page, '/asset/FPT', 4);
     await expect(cell(page).locator('.compare-row[data-symbol="VNINDEX"]')).toHaveCount(1);
     // "Sao chép liên kết" chỉ có trong menu "Thêm" (task 12).
     await page.locator('.top-bar').getByRole('button', { name: 'Thao tác khác' }).click();
     await page.getByRole('menuitem', { name: 'Sao chép liên kết' }).click();
     await expect(page.locator('.terminal-notices')).toContainText('Đã sao chép liên kết');
     const url = await page.evaluate(() => navigator.clipboard.readText());
-    expect(url).toMatch(/\/chart\/FPT#view=1\.[A-Za-z0-9_-]+$/);
+    expect(url).toMatch(/\/asset\/FPT#view=1\.[A-Za-z0-9_-]+$/);
     return url;
 }
 
@@ -79,7 +79,7 @@ test('a copied link opens the same quad in an empty browser, and undo gives the 
     expect(undone.slots[0]!['compare']).toEqual([]);
     const symbol = undone.slots[0]!['symbol'] as string;
     await expect(cell(fresh, 0)).toHaveAttribute('data-symbol', symbol);
-    await expect(fresh).toHaveURL(new RegExp(`/chart/${symbol}$`));
+    await expect(fresh).toHaveURL(new RegExp(`/asset/${symbol}$`));
     await context.close();
 });
 
@@ -108,7 +108,7 @@ test('undo after a link gives back the store that was there, not the defaults', 
     await expect(fresh.locator('[data-slot]')).toHaveCount(1);
     await expect(ready(fresh)).toHaveCount(1);
     await expect(cell(fresh, 0)).toHaveAttribute('data-symbol', 'MWG');
-    await expect(fresh).toHaveURL(/\/chart\/MWG$/);
+    await expect(fresh).toHaveURL(/\/asset\/MWG$/);
     await expect(legendNames(fresh, 0)).toHaveText([/^MACD/]);
     const undone = await stored(fresh);
     expect(undone.layout).toBe('single');

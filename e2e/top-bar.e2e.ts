@@ -71,7 +71,7 @@ test('the account box never widens the site bar', async ({ page }) => {
         if (user) await signIn(page, user);
         for (const width of [360, 390, 768]) {
             await page.setViewportSize({ width, height: 900 });
-            for (const path of ['/', '/chart/FPT']) {
+            for (const path of ['/', '/asset/FPT']) {
                 await page.goto(path);
                 // Trang biểu đồ trên điện thoại chỉ có nút quay lại: tài khoản nằm ở thanh dưới của trang khác.
                 if (path === '/') await expect(accountBox(page)).toBeInViewport({ ratio: 1 });

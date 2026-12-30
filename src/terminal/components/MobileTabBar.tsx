@@ -20,7 +20,8 @@ const TABS: Record<PhoneTab, { icon: IconName; label: TerminalKey }> = {
 };
 
 export function MobileTabBar(props: {
-    active: PhoneTab;
+    /** `null`: đang mở một trang của mã, chọn ở hàng thẻ của trang. */
+    active: PhoneTab | null;
     onTab(tab: PhoneTab): void;
     t: TerminalT;
 }): JSX.Element {
@@ -33,7 +34,7 @@ export function MobileTabBar(props: {
                         class="mobile-tab"
                         classList={{ active: tab === props.active }}
                         data-tab={tab}
-                        // Một trang chứ không phải nút bật tắt: luôn đúng một thẻ hiện hành.
+                        // Một trang chứ không phải nút bật tắt.
                         aria-current={tab === props.active ? 'page' : undefined}
                         aria-label={props.t(TABS[tab].label)}
                         title={props.t(TABS[tab].label)}

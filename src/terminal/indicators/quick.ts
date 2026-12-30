@@ -1,7 +1,6 @@
 /**
- * Chỉ báo nhanh của trang mã: bảy lựa chọn cố định của thanh công cụ (`CandleChart.astro`), mỗi
- * lựa chọn là một phiên bản chỉ báo của danh mục, vẽ qua `layer.ts` như terminal. `merix.assetChart`
- * vẫn lưu `QuickId`; workspace v1 của terminal cũng lưu `QuickId` và được chuyển bằng `quickInstance`.
+ * Bảy chỉ báo có id cố định: bộ mặc định của một ô mới, và những gì workspace v1 đã lưu dưới dạng
+ * `QuickId` (chuyển bằng `quickInstance`).
  */
 import type { IndicatorInstance } from './instance';
 
@@ -14,7 +13,6 @@ export const QUICK_INDICATORS: readonly { id: QuickId; short: string }[] = [
     { id: 'ema20', short: 'EMA20' },
     { id: 'bbands', short: 'BB' },
     { id: 'rsi14', short: 'RSI14' },
-    // Không có tên ngắn: chữ hiện ra là `chart.volume` của catalog, vì "khối lượng" phải dịch.
     { id: 'volume', short: '' },
 ];
 

@@ -289,8 +289,8 @@ export function abstainLabel(
     return r ? t(`abstain.${r}`) : t('abstain.unknown');
 }
 
-/** Nhãn kỳ hạn, có ghi rõ số phiên để "1 tháng" không bị hiểu là tháng dương lịch. */
+/** Kỳ hạn bằng lời thường. Chỗ hiện kèm số phiên (`horizon.sessions`): "1 tháng" không phải tháng dương lịch. */
 export function horizonLabel(t: Translate, h: number): string {
     const key = (NAMED_HORIZONS as Record<number, MessageKey | undefined>)[h];
-    return key ? t('horizon.labelled', t(key), h) : t('horizon.sessions', h);
+    return key ? t(key) : t('horizon.sessions', h);
 }

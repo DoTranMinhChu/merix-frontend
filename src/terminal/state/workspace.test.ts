@@ -55,6 +55,36 @@ describe('createWorkspaceStore', () => {
         );
     });
 
+    it('a temporary indicator is shown, replaced and never saved until the user edits it', () => {
+        const storage = memoryStorage();
+        withStore(
+            ({ ws, actions }) => {
+                const shown = () => ws.slots[0]!.indicators.map((each) => each.defId);
+                const saved = () =>
+                    readWorkspace(storage.data.get(WORKSPACE_KEY)!).slots[0]!.indicators.map(
+                        (each) => each.defId,
+                    );
+                const own = shown();
+                actions.setTransient(['rsi']);
+                actions.setTransient(['macd']);
+                expect(shown()).toEqual([...own, 'macd']);
+                actions.setLayout('quad');
+                expect(saved()).toEqual(own);
+                actions.updateIndicator(0, ws.slots[0]!.indicators.at(-1)!.id, { hidden: true });
+                expect(saved()).toEqual([...own, 'macd']);
+                actions.setTransient([]);
+                expect(shown()).toEqual([...own, 'macd']);
+            },
+            { storage },
+        );
+    });
+
+    it('inside another page the address stays as it is', () => {
+        const replace = vi.spyOn(history, 'replaceState');
+        withStore(({ actions }) => actions.setSymbol(0, 'VCB'), { address: false });
+        expect(replace).not.toHaveBeenCalled();
+    });
+
     it('a new symbol in the active slot moves the URL and merix.lastSymbol', () => {
         const storage = memoryStorage();
         const replace = vi.spyOn(history, 'replaceState');
@@ -62,9 +92,9 @@ describe('createWorkspaceStore', () => {
             ({ ws, actions }) => {
                 actions.setSymbol(0, 'HPG');
                 expect(ws.slots[0]!.symbol).toBe('HPG');
-                expect(replace).toHaveBeenCalledWith(null, '', '/en/chart/HPG');
+                expect(replace).toHaveBeenCalledWith(null, '', '/en/asset/HPG');
                 expect(storage.data.get(LAST_SYMBOL_KEY)).toBe('HPG');
-                expect(document.title).toContain('HPG chart');
+                expect(document.title).toMatch(/^HPG · /);
                 expect(ws.recentSymbols[0]).toBe('HPG');
             },
             { storage, locale: 'en' },
@@ -523,7 +553,7 @@ describe('createWorkspaceStore', () => {
                 actions.setSync('symbol', true);
                 actions.toggleMaximize(3);
                 actions.setUiScale(1.3);
-                actions.setSidebar({ page: 'details' });
+                actions.setSidebar({ page: 'news' });
                 actions.toggleFavourite('FPT');
             }).not.toThrow();
             expect(ws.activeSlot).toBe(3);

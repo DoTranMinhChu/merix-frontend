@@ -232,20 +232,6 @@ describe('khớp hợp đồng sinh từ backend', () => {
 });
 
 /**
- * Trang mã chỉ có một nơi chọn dòng mặc định: `ForecastBoard.astro`, và nó phải dùng
- * `DEFAULT_HORIZON` chứ không gõ cứng một kỳ hạn. `asset.ts` vẽ lại từ chính nút được bấm.
- */
-describe('không gõ cứng kỳ hạn', () => {
-    const read = (path: string) =>
-        readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
-    it('bảng dự báo chọn sẵn DEFAULT_HORIZON', () => {
-        expect(read('../../modules/workspace/ForecastBoard.astro')).toMatch(
-            /\? DEFAULT_HORIZON\s*:/,
-        );
-    });
-});
-
-/**
  * Dải "không có tín hiệu" suy từ khoảng tin cậy của CHÍNH bộ ba đó, không phải một hằng số.
  *
  * Giai đoạn 1 để lại `NO_SIGNAL_BAND = 0.03` với ghi chú "chưa có cơ sở thống kê". Giai đoạn 2

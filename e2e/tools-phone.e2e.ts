@@ -160,7 +160,7 @@ test('the three panels are in English on the English site', async ({ page }) => 
         ),
         'merix.workspace': ITEMS['merix.workspace'],
     });
-    await open(page, '/en/chart/FPT');
+    await open(page, '/en/asset/FPT');
     const tools: [TerminalKey, (page: Page) => ReturnType<Page['locator']>][] = [
         ['panel.tab.scan', scanPanel],
         ['panel.tab.tester', testerPanel],
@@ -188,7 +188,7 @@ test('the three panels are in English on the English site', async ({ page }) => 
     await page.goto('/account/sign-in');
     await fillSignIn(page, acc.email, acc.password);
     await expect(page).toHaveURL(/\/account$/);
-    await open(page, '/en/chart/FPT');
+    await open(page, '/en/asset/FPT');
     await page.locator('[data-slot="0"] .legend-toggle').tap();
     await hasNumber(page, 'RSI 14');
     await legendRow(page, 'RSI 14')

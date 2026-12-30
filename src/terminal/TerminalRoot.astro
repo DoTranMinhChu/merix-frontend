@@ -4,12 +4,15 @@
  * có terminal: Astro không xử lý `<script>` đặt trong biểu thức, nên trang 404 vẫn tải gói nếu
  * script nằm ở trang.
  */
+import type { SymbolSeed } from './components/symbol/overview';
+
 interface Props {
     symbol: string;
     locale: string;
     label: string;
+    seed: SymbolSeed;
 }
-const { symbol, locale, label } = Astro.props;
+const { symbol, locale, label, seed } = Astro.props;
 ---
 
 <div
@@ -17,6 +20,7 @@ const { symbol, locale, label } = Astro.props;
     role="region"
     data-symbol={symbol}
     data-locale={locale}
+    data-seed={JSON.stringify(seed)}
     aria-label={label}
 ></div>
 <script src="./main.ts"></script>
