@@ -45,7 +45,6 @@ import {
     setColumns,
     setListSymbols,
     setSort,
-    toggleDefault,
     WATCHLISTS_KEY,
     type WatchColumn,
     type WatchlistState,
@@ -55,8 +54,6 @@ export interface WatchlistActions {
     select(index: number): void;
     add(symbol: string): 'added' | 'present' | 'full';
     remove(symbol: string): void;
-    /** Nút sao: đổi ở danh mục mặc định. `false` khi danh mục ấy đã đầy. */
-    toggleDefault(symbol: string): boolean;
     move(symbol: string, delta: number): void;
     newList(name: string): NameError | null;
     rename(index: number, name: string): NameError | null;
@@ -157,12 +154,6 @@ export function createWatchlistStore(
             return 'added';
         },
         remove: (symbol) => commit(removeSymbol(cur(), symbol)),
-        toggleDefault: (symbol) => {
-            const next = toggleDefault(cur(), symbol);
-            if (next === cur()) return false;
-            commit(next);
-            return true;
-        },
         move: (symbol, delta) => commit(moveSymbol(cur(), symbol, delta)),
         newList: (name) => {
             const error = nameError(name, shownNames());

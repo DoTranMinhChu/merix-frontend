@@ -66,11 +66,7 @@ export function sessionsHtml(t: Translate, o: SymbolOverview, limit?: number): s
         return `<td${tone && ` class="${tone}"`}>${text}</td>`;
     };
     const head = stock
-        ? [
-              t('symbol.valueHtml'),
-              t('symbol.foreignHtml'),
-              ...(prop ? [t('symbol.propHtml')] : []),
-          ]
+        ? [t('symbol.valueHtml'), t('symbol.foreignHtml'), ...(prop ? [t('symbol.propHtml')] : [])]
         : [e(t('symbol.volume'))];
     return (
         `<table class="grid-table" data-table="sessions"><thead><tr><th scope="col" class="l">${e(t('symbol.date'))}</th>` +

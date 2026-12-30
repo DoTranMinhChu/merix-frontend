@@ -24,13 +24,13 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { describe, expect, it } from 'vitest';
 
-import BoardRows from './workspace/BoardRows.astro';
-import Breadth from './workspace/Breadth.astro';
-import IndexStrip from './workspace/IndexStrip.astro';
+import BoardTable from './workspace/board/BoardTable.astro';
+import MarketStrip from './workspace/board/MarketStrip.astro';
+import { stateFromUrl } from './workspace/board/boardState';
+import { marketBoard } from './workspace/board/fixture';
 import JobTable from './admin/JobTable.astro';
 import PublicLayout from '../layouts/PublicLayout.astro';
 import AdminLayout from '../layouts/AdminLayout.astro';
-import type { MarketAsset, MarketBreadth } from '@core/api/market';
 import type { JobRun } from '@core/api/admin';
 
 const DIACRITIC =
@@ -55,21 +55,6 @@ async function render(
     });
 }
 
-function asset(over: Partial<MarketAsset> = {}): MarketAsset {
-    return {
-        assetId: 1,
-        symbol: 'FPT',
-        name: 'FPT Corporation',
-        exchange: 'HOSE',
-        level: 'STOCK',
-        prices: [
-            { date: '2026-01-15', open: null, high: null, low: null, close: 100, volume: 1000 },
-        ],
-        forecast: null,
-        ...over,
-    } as MarketAsset;
-}
-
 function jobRun(over: Partial<JobRun> = {}): JobRun {
     return {
         jobRunId: 7,
@@ -85,54 +70,25 @@ function jobRun(over: Partial<JobRun> = {}): JobRun {
     } as JobRun;
 }
 
-const INDEX_PRICES = [
-    { date: '2026-12-17', open: null, high: null, low: null, close: 1648.63, volume: null },
-    { date: '2026-12-18', open: null, high: null, low: null, close: 1643.33, volume: null },
-];
-
-/** Độ rộng thị trường của `merix_dev` ngày 18/12, chỉ sàn HOSE. */
-const BREADTH: MarketBreadth = {
-    refreshedAt: '2026-12-18T09:00:00Z',
-    items: [
-        {
-            exchange: 'HSX',
-            tradingDate: '2026-12-18',
-            prevTradingDate: '2026-12-17',
-            advancers: 127,
-            decliners: 199,
-            unchanged: 46,
-            gainers: [],
-            losers: [],
-        },
-    ],
-};
-
-/** Chỉ số có dòng dự báo bị từ chối: xác suất `null`, không bao giờ được thành 50%. */
-const INDEX_REFUSED = asset({
+const MARKET_BAR = {
     symbol: 'VNINDEX',
     name: 'VN-Index',
     level: 'MARKET',
     exchange: null,
-    prices: INDEX_PRICES,
-    forecast: {
-        targetDefinition: 'LOG_RETURN_ABSOLUTE_TOTAL_RETURN',
-        probabilityUp: null,
-        probabilityNotUp: null,
-        predictionStatus: 'ABSTAINED',
-        validationStatus: 'NOT_VALIDATED',
-        abstainReason: 'TARGET_SESSION_UNKNOWN',
-        dataThrough: '2026-12-18',
-        asOf: '2026-12-18T02:00:00Z',
-        modelVersion: 'stub',
-        evidence: null,
-    },
-});
+    prices: [
+        { date: '2026-12-17', open: null, high: null, low: null, close: 1648.63, volume: null },
+        { date: '2026-12-18', open: null, high: null, low: null, close: 1643.33, volume: null },
+    ],
+};
 
 /** Mỗi mục: tên, component, props. */
 const CASES = [
-    ['BoardRows', BoardRows, { items: [asset()] }],
-    ['Breadth', Breadth, { breadth: BREADTH }],
-    ['IndexStrip', IndexStrip, { items: [INDEX_REFUSED] }],
+    ['MarketStrip', MarketStrip, { board: marketBoard(), indices: [MARKET_BAR] }],
+    [
+        'BoardTable',
+        BoardTable,
+        { board: marketBoard({ items: [] }), state: stateFromUrl(new URLSearchParams()) },
+    ],
     ['JobTable', JobTable, { jobs: [jobRun()] }],
     [
         'PublicLayout',
@@ -223,38 +179,5 @@ describe('bảng job, trong HTML thật', () => {
         // ADR-026: job đi hết 1.754 mã với 1.433 mã lỗi vẫn kết thúc `SUCCEEDED`.
         const html = await render(JobTable, { jobs: [jobRun()] }, 'en');
         expect(text(html)).toContain('1433');
-    });
-});
-
-describe('trang chủ: độ rộng thị trường và dải chỉ số', () => {
-    it('độ rộng rỗng là một dòng chữ, ở cả hai locale', async () => {
-        const empty = { breadth: { items: [], refreshedAt: null } };
-        const vi = text(await render(Breadth, empty, 'vi'));
-        expect(vi).toContain('Chưa có số liệu phiên');
-        expect(vi).not.toContain('NaN');
-        expect(text(await render(Breadth, empty, 'en'))).toContain('No session data yet');
-    });
-    it('tải độ rộng lỗi thì một dòng báo lỗi, không nói "chưa có số liệu phiên"', async () => {
-        const failed = { breadth: { items: [], refreshedAt: null }, error: 'Hết thời gian chờ.' };
-        const vi = text(await render(Breadth, failed, 'vi'));
-        expect(vi).toContain('Hết thời gian chờ.');
-        expect(vi).not.toContain('Chưa có số liệu phiên');
-    });
-    it('độ rộng một sàn: ba con số và ngày phiên', async () => {
-        for (const locale of ['vi', 'en'] as const) {
-            const html = await render(Breadth, { breadth: BREADTH }, locale);
-            for (const n of ['127', '199', '46']) expect(text(html)).toContain(n);
-            expect(html).toContain('role="img"');
-        }
-        expect(text(await render(Breadth, { breadth: BREADTH }, 'vi'))).toContain('18/12');
-    });
-    it('khung chỉ số là liên kết tới trang mã; xác suất null là "—", không bao giờ 50%', async () => {
-        for (const locale of ['vi', 'en'] as const) {
-            const html = await render(IndexStrip, { items: [INDEX_REFUSED] }, locale);
-            expect(html).toMatch(/<a[^>]*href="\/asset\/VNINDEX"/);
-            expect(text(html)).toContain('—');
-            expect(text(html)).not.toMatch(/50\s*%/);
-            expect(text(html)).toContain('1,643.33');
-        }
     });
 });

@@ -174,9 +174,14 @@
         white-space: normal;
     }
 
-    .facts .wide,
-    .watch {
+    .facts .wide {
         display: none;
+    }
+
+    .watch {
+        width: 40px;
+        height: 40px;
+        flex: none;
     }
 
     .facts .narrow {
@@ -225,10 +230,6 @@
 
     .facts dl {
         display: flex;
-    }
-
-    .watch {
-        display: none;
     }
 }
 

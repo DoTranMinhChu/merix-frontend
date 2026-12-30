@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SymbolOverview } from '@core/api/symbolOverview';
 import { recentSymbols } from '@modules/workspace/searchBox';
 import { createWatchlistStore } from '../../state/watchlists';
+import { WATCHLISTS_KEY } from '../../workspace/watchlists';
 import type { PageContext, PageView } from '../Terminal';
 import { INDEX, STOCK } from './fixture';
 import { createSymbolAbout } from './overview';
@@ -30,17 +31,18 @@ function setup() {
         const [view, setView] = createSignal<PageView>('chart');
         const [ready, setReady] = createSignal(false);
         const push = vi.fn();
+        const lists = createWatchlistStore(localStorage, 'vi');
         bindSymbolPage({
             about: createSymbolAbout(symbol, { overview: () => true, forecast: () => false }),
             mode: () => 'phone',
             view,
             open: setView,
             panelReady: ready,
-            lists: createWatchlistStore(localStorage, 'vi'),
+            lists,
             notices: { push },
             locale: 'vi',
         } satisfies PageContext);
-        return { setSymbol, setView, setReady, view };
+        return { setSymbol, setView, setReady, view, lists };
     });
 }
 const $ = (selector: string) => document.querySelector<HTMLElement>(selector)!;
@@ -93,12 +95,36 @@ describe('trang mã theo ô đang chọn', () => {
         expect($('h1').textContent).toBe('HPG');
     });
 
-    it('nút sao đổi danh mục mặc định; ngăn dựng sẵn chờ ngăn thật', async () => {
+    it('nút sao đổi danh mục đang mở, và nêu tên nó khi có nhiều danh mục', async () => {
+        const list = (id: string, name: string, symbols: string[]) => ({ id, name, symbols });
+        localStorage.setItem(
+            WATCHLISTS_KEY,
+            JSON.stringify({
+                version: 1,
+                lists: [list('default', '', ['FPT']), list('w2', 'Hai', ['VCB'])],
+                active: 1,
+                columns: null,
+            }),
+        );
+        const { lists } = setup();
+        await settled();
+        const symbols = () => lists.state.lists.map((each) => [...each.symbols]);
+        // FPT chỉ nằm ở danh mục kia.
+        expect($('.watch').getAttribute('aria-pressed')).toBe('false');
+        expect($('.watch').title).toBe('Theo dõi FPT trong “Hai”');
+        $('.watch').click();
+        expect($('.watch').getAttribute('aria-pressed')).toBe('true');
+        expect(symbols()).toEqual([['FPT'], ['VCB', 'FPT']]);
+        $('.watch').click();
+        expect(symbols()).toEqual([['FPT'], ['VCB']]);
+        lists.actions.select(0);
+        expect($('.watch').getAttribute('aria-pressed')).toBe('true');
+        expect($('.watch').title).toBe('Theo dõi FPT trong “Danh mục của tôi”');
+    });
+
+    it('ngăn dựng sẵn chờ ngăn thật', async () => {
         const { setReady } = setup();
         await settled();
-        const before = $('.watch').getAttribute('aria-pressed');
-        $('.watch').click();
-        expect($('.watch').getAttribute('aria-pressed')).not.toBe(before);
         expect($('.symbol-aside')).toBeTruthy();
         setReady(true);
         expect($('.symbol-aside')).toBeNull();

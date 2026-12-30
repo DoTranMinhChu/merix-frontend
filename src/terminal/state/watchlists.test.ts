@@ -56,17 +56,6 @@ describe('createWatchlistStore', () => {
         window.removeEventListener('merix-watchlist', heard);
     });
 
-    it('the star works on the default list whichever list is open, and says when it is full', () => {
-        const { state, actions } = make(memoryStorage());
-        actions.newList('Hai');
-        expect(actions.toggleDefault('FPT')).toBe(true);
-        expect(state.lists.map((list) => list.symbols)).toEqual([['FPT'], []]);
-        expect(actions.toggleDefault('FPT')).toBe(true);
-        expect(state.lists[0]!.symbols).toEqual([]);
-        for (let i = 0; i < 100; i++) actions.toggleDefault('S' + i);
-        expect(actions.toggleDefault('FPT')).toBe(false);
-    });
-
     it('add says full at 100 symbols', () => {
         const storage = memoryStorage();
         const symbols = Array.from({ length: 100 }, (_v, i) => `S${i}`);

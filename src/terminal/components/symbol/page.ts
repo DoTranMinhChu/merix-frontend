@@ -6,6 +6,7 @@ import { createEffect, createSignal, onCleanup } from 'solid-js';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
 import { useTranslations } from '@core/i18n';
 import { rememberSymbol } from '@modules/workspace/searchBox';
+import { terminalT } from '../../i18n';
 import { isSymbolPage } from '../../workspace/storage';
 import { MAX_LIST_SYMBOLS } from '../../workspace/watchlists';
 import type { PageContext } from '../Terminal';
@@ -51,20 +52,32 @@ export function bindSymbolPage(ctx: PageContext): void {
         if ((event.target as HTMLElement).closest('[data-retry]')) about.reload();
     });
 
-    // Nút theo dõi: danh mục mặc định, dù danh mục nào đang mở trong thanh bên.
+    // Nút theo dõi: danh mục đang mở, cũng là danh mục thẻ "Đang theo dõi" của trang chủ hiện.
     const star = $<HTMLButtonElement>('.watch');
+    const { state: lists, actions } = ctx.lists;
+    const open = () => lists.lists[lists.active]!;
+    const watched = (symbol: string) => open().symbols.includes(symbol);
     createEffect(() => {
         const symbol = about.symbol();
-        const on = ctx.lists.state.lists[0]!.symbols.includes(symbol);
+        const on = watched(symbol);
         const o = about.overview.current();
         star.hidden = !on && (o?.level !== 'STOCK' || o.quote === null || !!about.stoppedOn());
         star.setAttribute('aria-pressed', String(on));
-        star.title = t(on ? 'table.unwatchAsset' : 'table.watchAsset', symbol);
+        star.title =
+            lists.lists.length > 1
+                ? t(
+                      'symbol.watchIn',
+                      symbol,
+                      open().name || terminalT(ctx.locale)('watchlist.defaultName'),
+                  )
+                : t('table.watchAsset', symbol);
     });
     listen(star, 'click', () => {
-        if (!ctx.lists.actions.toggleDefault(about.symbol()))
+        const symbol = about.symbol();
+        if (watched(symbol)) actions.remove(symbol);
+        else if (actions.add(symbol) === 'full')
             ctx.notices.push('watchlist.full', { count: MAX_LIST_SYMBOLS });
-        else if (ctx.lists.notSaved()) ctx.notices.push('watchlist.notSaved');
+        if (ctx.lists.notSaved()) ctx.notices.push('watchlist.notSaved');
     });
 
     // Hàng thẻ của điện thoại.

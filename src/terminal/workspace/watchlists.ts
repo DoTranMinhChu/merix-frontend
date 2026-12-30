@@ -215,19 +215,6 @@ export function withDefaultSymbols(
     return mapList(state, 0, (l) => ({ ...l, symbols: cleanSymbols(symbols) }));
 }
 
-/** Thêm hay bỏ mã ở danh mục mặc định (nút sao của trang), dù danh mục nào đang mở. */
-export function toggleDefault(state: WatchlistState, symbol: string): WatchlistState {
-    const symbols = defaultSymbols(state);
-    if (symbols.includes(symbol))
-        return withDefaultSymbols(
-            state,
-            symbols.filter((s) => s !== symbol),
-        );
-    return symbols.length >= MAX_LIST_SYMBOLS
-        ? state
-        : withDefaultSymbols(state, [...symbols, symbol]);
-}
-
 export const isFull = (state: WatchlistState): boolean =>
     (state.lists[state.active]?.symbols.length ?? 0) >= MAX_LIST_SYMBOLS;
 

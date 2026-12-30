@@ -30,46 +30,31 @@ const stub = http.createServer((req, res) => {
     if (url.includes('search=a2')) return send(503, { code: 'STUB_UNAVAILABLE', message: 'stub' });
     if (url.startsWith('/api/v1/market-snapshot')) return send(200, { items: [] });
     // Chưa có phiên nào: trang chủ phải hiện dòng trống, không vỡ.
-    if (url.startsWith('/api/v1/market-breadth'))
-        return send(200, { items: [], refreshedAt: null });
-    // Trang biểu đồ: FPT có giá, NOPE123 không có trên API.
-    if (url === '/api/v1/market-series?symbol=FPT&limit=2')
+    if (url.startsWith('/api/v1/market-board'))
         return send(200, {
-            symbol: 'FPT',
-            level: 'STOCK',
-            currency: 'VND',
-            prices: [
-                { date: '2026-12-17', open: 1, high: 1, low: 1, close: 1, volume: 1 },
-                { date: '2026-12-18', open: 1, high: 1, low: 1, close: 1, volume: 1 },
-            ],
+            tradingDate: null,
+            foreignDate: null,
+            refreshedAt: null,
+            totalAssets: 0,
+            market: {
+                valueVnd: null,
+                foreignNetVnd: null,
+                advancers: 0,
+                decliners: 0,
+                unchanged: 0,
+            },
+            sectors: [],
+            items: [],
+            disclaimer: 'stub',
         });
-    if (url === '/api/v1/market-series?symbol=NOPE123&limit=2')
+    // Trang mã: FPT và VCB có giá, NOPE123 không có trên API.
+    if (url === '/api/v1/symbol-overview/FPT?' || url === '/api/v1/symbol-overview/FPT')
+        return send(200, overview('FPT', 'Công ty Cổ phần FPT'));
+    if (url.startsWith('/api/v1/symbol-overview/VCB'))
+        return send(200, overview('VCB', 'Vietcombank'));
+    if (url.startsWith('/api/v1/symbol-overview/NOPE123'))
         return send(404, { code: 'NOT_FOUND', message: 'stub' });
-    // Trang mã VCB: hai phiên giá (một phiên thiếu mở/cao/thấp) và một dòng dự báo bị từ chối.
-    if (url.startsWith('/api/v1/market-series?symbol=VCB'))
-        return send(200, {
-            symbol: 'VCB',
-            level: 'STOCK',
-            currency: 'VND',
-            prices: [
-                {
-                    date: '2026-12-17',
-                    open: null,
-                    high: null,
-                    low: null,
-                    close: 47250,
-                    volume: null,
-                },
-                {
-                    date: '2026-12-18',
-                    open: 47300,
-                    high: 47500,
-                    low: 46700,
-                    close: 46700,
-                    volume: 1200000,
-                },
-            ],
-        });
+    // Một dòng dự báo bị từ chối.
     if (url.startsWith('/api/v1/forecasts?symbol=VCB'))
         return send(200, {
             asset: { level: 'STOCK', symbol: 'VCB', name: 'Vietcombank', exchange: 'HSX' },
@@ -186,6 +171,55 @@ const stub = http.createServer((req, res) => {
     if (library(url, send)) return;
     send(503, { code: 'STUB_UNAVAILABLE', message: 'stub' });
 });
+/** Tổng quan của một cổ phiếu HOSE: tham chiếu 47.250đ nên giá trần 50.500đ. */
+function overview(symbol, name) {
+    const session = (date, close, changePct, tone) => ({
+        date,
+        close,
+        changePct,
+        tone,
+        volume: 1200000,
+        valueVnd: 56000000000,
+        foreignNetVnd: null,
+        propNetVnd: null,
+    });
+    return {
+        symbol,
+        name,
+        level: 'STOCK',
+        exchange: 'HSX',
+        sector: '8300',
+        quote: {
+            tradingDate: '2026-12-18',
+            close: 46700,
+            changePct: -1.164,
+            tone: 'DOWN',
+            reference: 47250,
+            ceiling: 50500,
+            floor: 43950,
+            valueVnd: 56000000000,
+            volume: 1200000,
+            foreignNetVnd: null,
+            foreignDate: null,
+            yearLow: 40000,
+            yearHigh: 60000,
+        },
+        sessions: [
+            session('2026-12-18', 46700, -1.164, 'DOWN'),
+            session('2026-12-17', 47250, 0, 'FLAT'),
+        ],
+        news: [
+            {
+                publishedAt: '2026-12-18T07:20:00Z',
+                timeKnown: true,
+                title: 'Tin smoke',
+                source: 'stub.test',
+                url: 'https://stub.test/tin',
+            },
+        ],
+        disclaimer: 'stub',
+    };
+}
 function tokens() {
     const claims = { sub: '7', email: 'a@b.test', roles: ['user'], exp: Date.now() };
     const accessToken = `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`;
@@ -232,35 +266,39 @@ try {
         assert.ok(r.ms < 2500, `${path} took ${r.ms} ms`);
         en[path] = r;
     }
-    // Mốc của trang mã: thanh giá (trần 50.50 = 47.250 × 1,07 làm tròn xuống bước 100đ), biểu
-    // đồ (khung trống có chú thích, máy chủ không vẽ), bảng dự báo, lịch sử, thống kê và bảng
-    // theo dõi; không NaN ở đâu.
+    // Trang mã đọc được khi không có script: tiêu đề, dãy số, dự báo, các phiên, tin; không NaN.
     for (const path of ['/asset/VCB', '/en/asset/VCB']) {
         const html = en[path].html;
         for (const mark of [
-            'class="pn pbar"',
-            '>46.70<',
-            '>50.50<',
-            'id="candle-body"',
-            'id="candle-caption"',
-            'data-chart="timeframe"',
-            'id="forecast-board"',
-            'id="reliability-body"',
-            'class="pn hist-panel"',
-            'class="pn stat-panel"',
-            'id="watch-rows"',
+            '<h1 class="sr-only">VCB, Vietcombank, 46.70, −1.16%</h1>',
+            '50.50',
+            'data-table="forecast"',
+            'data-table="sessions"',
+            'https://stub.test/tin',
+            'id="terminal-root"',
         ])
             assert.ok(html.includes(mark), `${path} lacks ${mark}`);
         assert.ok(!html.includes('NaN'), `${path} prints NaN`);
     }
-    // Trang chủ với độ rộng rỗng: khung độ rộng và top tăng/giảm có dòng trống, nút chọn sàn còn.
-    for (const path of ['/?search=a1', '/en/?search=a2']) {
+    // Địa chỉ cũ của trang biểu đồ.
+    for (const [path, to] of [
+        ['/chart/fpt?x=1', '/asset/FPT?x=1'],
+        ['/en/chart/FPT', '/en/asset/FPT'],
+        ['/asset/fpt', '/asset/FPT'],
+    ]) {
+        const res = await fetch(base + path, { redirect: 'manual' });
+        assert.equal(res.status, 301, `${path} status`);
+        assert.equal(res.headers.get('location'), to, `${path} location`);
+    }
+    // Trang chủ chưa có phiên nào thì có đủ khung và một dòng nói vậy; tìm lỗi thì nói là lỗi.
+    for (const [path, marks] of [
+        ['/?search=a1', ['id="board"', 'role="tablist"', 'Chưa có số liệu phiên nào.']],
+        ['/en/?search=a2', ['class="strip"', 'role="alert"', 'Reload']],
+    ]) {
         const html = en[path].html;
-        for (const mark of ['class="pn breadth-panel"', 'id="movers-body"', 'role="tablist"'])
-            assert.ok(html.includes(mark), `${path} lacks ${mark}`);
+        for (const mark of marks) assert.ok(html.includes(mark), `${path} lacks ${mark}`);
         assert.ok(!html.includes('NaN'), `${path} prints NaN`);
     }
-    assert.ok(en['/?search=a1'].html.includes('Chưa có số liệu phiên'), 'no empty breadth line');
     const renders = calls.filter(
         (c) => c.url.startsWith('/api/v1/market-snapshot') && c.url.includes('search=a2'),
     );
@@ -271,18 +309,15 @@ try {
         /<link rel="alternate" hreflang="vi" href="([^"]+)"/,
     );
     if (vi) assert.equal(new URL(vi[1]).pathname, '/', 'vi language link');
-    // Trang biểu đồ: khung terminal gắn bằng `<script src>` (CSP không cho script nội tuyến),
-    // luôn noindex, có thanh đầu trang chung; mã lạ trả 404, mã sai dạng không tới backend.
+    // Terminal gắn bằng `<script src>` (CSP không cho script nội tuyến). Trang được lập chỉ mục, có
+    // thanh đầu trang chung; mã lạ trả 404, mã sai dạng không tới backend.
     for (const path of ['/asset/FPT', '/en/asset/FPT']) {
         const { status, html } = await get(path);
         console.log(`${path} -> ${status}`);
         assert.equal(status, 200, `${path} status`);
-        for (const mark of [
-            'id="terminal-root"',
-            '<meta name="robots" content="noindex,nofollow">',
-            'data-nav="market"',
-        ])
+        for (const mark of ['id="terminal-root"', 'data-nav="market"'])
             assert.ok(html.includes(mark), `${path} lacks ${mark}`);
+        assert.ok(!html.includes('name="robots"'), `${path} is noindex`);
         assert.equal(html.match(/<script(?![^>]*\bsrc=)[^>]*>/g), null, `${path} inline script`);
     }
     const chartEn = (await get('/en/asset/FPT')).html;
@@ -354,7 +389,7 @@ try {
     ]) {
         const nope = await get(path);
         assert.equal(nope.status, 404, `${path} status`);
-        const missing = nope.html.match(/<section class="chart-missing"[\s\S]*?<\/section>/);
+        const missing = nope.html.match(/<div class="chart-missing"[\s\S]*?<\/div>/);
         assert.ok(missing?.[0].includes(`href="${href}"`), `${path} lacks a ${href} link`);
         const loaded = scripts(nope.html).filter((src) => terminalChunks[page].includes(src));
         assert.deepEqual(loaded, [], `${path} loads the terminal bundle`);

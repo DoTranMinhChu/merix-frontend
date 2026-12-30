@@ -19,6 +19,7 @@ export const en: Catalog = {
 
     'search.short': 'Ticker, name',
     'search.recent': 'Recently viewed',
+    'search.mostTraded': 'Most traded',
     'search.none': 'No ticker or company matches.',
     'search.atCeiling': 'ceiling price',
     'search.atFloor': 'floor price',
@@ -41,16 +42,11 @@ export const en: Catalog = {
 
     // ── Bổ sung cho trang chủ và bảng cổ phiếu ─────────────────────────────────────────────
     'home.noscriptNote':
-        'Enable JavaScript to switch the exchange of the gainers and losers, load more stocks and save a watchlist. Search still works without it.',
-    'home.allStocks': 'All stocks',
-    'home.watching': 'Watching',
+        'Enable JavaScript to switch tabs, sort the board and watch stocks. Search still works without it.',
     'home.filterBySector': 'Filter by sector',
     'home.allSectors': 'All sectors',
-    'home.showMore': 'Show more',
-    'home.watchlistNote': 'The watchlist is stored in this browser, up to 100 symbols.',
     'table.watch': 'Watch',
     'home.searchResultsFor': (q: string) => `Results for “${q}”`,
-    'home.showingAssets': (n: number) => `Showing ${n} assets`,
     'load.coverage': 'Could not read coverage',
     'load.reconciliation': 'Could not read reconciliation',
     'load.news': 'Could not read the news archive',
@@ -184,19 +180,10 @@ export const en: Catalog = {
     'probability.unknownTarget': 'Unknown target',
 
     'table.watchAsset': (symbol: string) => `Watch ${symbol}`,
-    'table.unwatchAsset': (symbol: string) => `Stop watching ${symbol}`,
 
     'load.stocks': 'Loading data…',
     'load.failedData': 'Could not load the data.',
-    'load.failedListHtml':
-        'Could not load the list. <button type="button" class="chip" id="retry-stocks">Try again</button>',
-    'workspace.savedOnDevice': 'This list is stored on this device.',
-    'workspace.watchlistEmpty':
-        'Nothing on the watchlist yet. Tap the star beside a stock to save it.',
-    'workspace.noMatch': 'No asset matches the filter.',
     'workspace.watchlistFull': 'The watchlist holds at most 100 assets.',
-    'workspace.watchlistAdded': (symbol: string) => `Added ${symbol} to the watchlist.`,
-    'workspace.watchlistRemoved': (symbol: string) => `Removed ${symbol} from the watchlist.`,
     'workspace.watchlistNotSaved':
         'The browser would not store it; this choice lasts only for this session.',
 
@@ -221,6 +208,7 @@ export const en: Catalog = {
     'symbol.peers': 'Same sector',
     'symbol.date': 'Date',
     'symbol.close': 'Close',
+    'symbol.watchIn': (symbol: string, list: string) => `Watch ${symbol} in “${list}”`,
     'symbol.today': 'Today',
     'symbol.month': '1 month',
     'symbol.valueHtml': 'Value<br>(VND bn)',
@@ -291,28 +279,20 @@ export const en: Catalog = {
         'You are not watching anything yet. Press “Watch” on a stock’s page to add it here.',
     'watchBoard.noData': 'No price data for the assets you are watching.',
 
-    'home.nextWeek': 'Next week',
-    'home.chanceUp': 'chance of a rise',
     'home.staleWarning': (date: string, days: number) =>
         `Prices only run to ${date}, more than ${days} days old. The board below is not today's prices.`,
-    'home.boardHeading': 'Price board',
-    'home.boardCaption':
-        'Stocks: latest session price in thousand VND, change against the reference, volume and the chance of a rise within 1 week',
     'board.name': 'Company',
     'board.burst': 'Volume at least twice the average of the previous 20 sessions',
-    'breadth.heading': 'Market breadth',
-    'breadth.scope': (exchanges: number, date: string) =>
-        `${exchanges} ${exchanges === 1 ? 'exchange' : 'exchanges'} · ${date}`,
-    'breadth.up': 'Up',
-    'breadth.unchanged': 'Unchanged',
-    'breadth.down': 'Down',
-    'breadth.bar': (up: number, same: number, down: number) =>
-        `${up} up, ${same} unchanged, ${down} down`,
-    'breadth.empty': 'No session data yet',
-    'movers.heading': 'Biggest moves',
-    'movers.exchange': 'Choose an exchange',
-    'movers.gainers': (exchange: string) => `Top gainers · ${exchange}`,
-    'movers.losers': (exchange: string) => `Top losers · ${exchange}`,
+    'board.count': (total: number) => `${total} most traded stocks`,
+    'board.countPart': (shown: number, total: number) =>
+        `${shown} of the ${total} most traded stocks`,
+    'board.countWatched': (shown: number) => `Watching: ${shown}`,
+    'board.countList': (shown: number, list: string) => `In the list “${list}”: ${shown}`,
+    'board.missing': (symbols: string) => `No stock price in this session: ${symbols}.`,
+    'board.noWatched':
+        'You are not watching any stock yet. Press the star next to a stock, or Watch on its page, to add it here.',
+    'board.noSector': 'No stock of this sector in the list you are viewing.',
+    'board.none': 'No stock in this list.',
 
     // ── Indicator library (`/library`, `/indicator/[slug]`) ────────────────────────────────
     'shell.library': 'Library',

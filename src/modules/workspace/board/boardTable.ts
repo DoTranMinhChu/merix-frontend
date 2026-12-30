@@ -3,7 +3,7 @@
  * nằm ngoài 250, cùng một hàm nên hai bên không lệch. Cột và màu ở `home.css` (`.board-table`).
  */
 import { escapeHtml as e } from '@core/api/market';
-import type { BoardItem, SessionTone } from '@core/api/marketBoard';
+import type { BoardItem, MarketBoard, SessionTone } from '@core/api/marketBoard';
 import { localePath, type Translate } from '@core/i18n';
 import {
     formatBoardPct,
@@ -54,6 +54,10 @@ export function netFlow(vnd: number | null): { text: string; tone: string } {
         tone: signClass(tenths),
     };
 }
+
+/** Ngày của các số khối ngoại khi chúng còn là của phiên trước (khoảng 15:46–22:00), không thì null. */
+export const lateForeignDate = ({ foreignDate, tradingDate }: MarketBoard): string | null =>
+    foreignDate !== tradingDate ? foreignDate : null;
 
 /** Phần trăm nguyên; không có dự báo thì `–`, không bao giờ 50%. */
 export const chance = (probability: number | null): string =>
@@ -131,12 +135,12 @@ export function rowHtml(item: BoardItem, t: Translate): string {
     };
     return (
         `<tr data-s="${symbol}" data-k="${keys.join()},${e(item.sector)}">` +
-        `<td><button class="star" aria-pressed="false" title="${e(t('table.watchAsset', item.symbol))}"></button></td>` +
-        `<th scope="row" class="l"><a class="${tone}" href="${localePath(t.locale, `/asset/${encodeURIComponent(item.symbol)}`)}">${symbol}</a></th>` +
-        `<td class="l" title="${e(item.name)}">${e(shortCompanyName(item.name))}</td>` +
+        `<td><button class="star" data-star="${symbol}" aria-pressed="false" title="${e(t('table.watchAsset', item.symbol))}"></button></td>` +
+        `<th scope="row"><a class="${tone}" href="${localePath(t.locale, `/asset/${encodeURIComponent(item.symbol)}`)}">${symbol}</a></th>` +
+        `<td title="${e(item.name)}">${e(shortCompanyName(item.name))}</td>` +
         `<td class="${tone}">${formatBoardPrice(item.close, 'STOCK')}${limit && `<span class="sr-only"> ${e(limit)}</span>`}</td>` +
         `<td class="${tone}">${points(item.changePct)}</td>` +
-        `<td>${chance(item.probabilityUp)}</td>` +
+        `<td${item.probabilityUp === null ? ' class="none"' : ''}>${chance(item.probabilityUp)}</td>` +
         toned(item.weekPct) +
         toned(item.monthPct) +
         `<td>${billions(item.valueVnd)}</td>` +
