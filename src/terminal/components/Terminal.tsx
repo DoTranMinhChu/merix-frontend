@@ -492,9 +492,10 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     /** Điện thoại: đóng ngăn thì về chỗ đã mở nó, trình soạn hay thẻ "Thêm". */
     let toolFromEditor = false;
     const closeTool = () => {
-        if (toolFromEditor) return openDrawer('formula');
+        // Đóng trước khi mở trình soạn: Back đã bỏ mục lịch sử, và mục mới chỉ thêm khi không còn ngăn mở.
         setToolDrawer(undefined);
-        moreTab()?.focus();
+        if (toolFromEditor) openDrawer('formula');
+        else moreTab()?.focus();
     };
     const ToolView = (view: {
         show: PanelTab | ToolKind | undefined;

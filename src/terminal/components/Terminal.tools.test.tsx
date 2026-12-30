@@ -717,9 +717,21 @@ describe('on a phone', () => {
 
     const drawers = () =>
         screen.queryAllByRole('dialog').map((each) => each.getAttribute('aria-label'));
+    /** Lịch sử của trang như trình duyệt: Back bỏ mục trên đỉnh rồi mới phát `popstate`. */
+    let entries: unknown[];
+    const goBack = () => {
+        // Chỉ còn mục của trang: Back rời trang.
+        expect(entries.length).toBeGreaterThan(1);
+        entries.pop();
+        fireEvent(window, new PopStateEvent('popstate'));
+    };
     const fromEditor = async () => {
         layoutIs('phone');
         open();
+        entries = [null];
+        vi.spyOn(history, 'state', 'get').mockImplementation(() => entries.at(-1));
+        vi.spyOn(history, 'pushState').mockImplementation((state) => void entries.push(state));
+        vi.spyOn(history, 'back').mockImplementation(goBack);
         fireEvent.click(more());
         fireEvent.click(screen.getByRole('button', { name: tt('toolbar.formulaEditor') }));
         await screen.findByText('fake editor');
@@ -734,17 +746,33 @@ describe('on a phone', () => {
 
     it('Back from a panel opened in the editor returns to the editor', async () => {
         await fromEditor();
-        fireEvent(window, new PopStateEvent('popstate'));
+        goBack();
         expect(drawers()).toEqual([tt('toolbar.formulaEditor')]);
         expect(await screen.findByText('fake editor')).toBeTruthy();
-        fireEvent(window, new PopStateEvent('popstate'));
+        await settle();
+        goBack();
         expect(drawers()).toEqual([]);
+        await settle();
+        expect(entries).toEqual([null]);
         // Mở lại từ "Thêm" thì Back về biểu đồ, không về trình soạn.
         fireEvent.click(more());
         fireEvent.click(screen.getByRole('button', { name: 'Lọc mã' }));
         await mounted('scan', 2);
-        fireEvent(window, new PopStateEvent('popstate'));
+        goBack();
         expect(drawers()).toEqual([]);
+        await settle();
+        expect(entries).toEqual([null]);
+    });
+
+    it('closing that panel with its button leaves one Back to the chart', async () => {
+        await fromEditor();
+        fireEvent.click(screen.getByRole('button', { name: tt('phone.back') }));
+        await settle();
+        expect(drawers()).toEqual([tt('toolbar.formulaEditor')]);
+        goBack();
+        await settle();
+        expect(drawers()).toEqual([]);
+        expect(entries).toEqual([null]);
     });
 
     it('picking a result of a formula from the editor shows the chart', async () => {
