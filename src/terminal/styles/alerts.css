@@ -140,27 +140,11 @@
     white-space: pre-wrap;
 }
 
+/* Chữ của nút đầu thẳng hàng với chữ ở trên. */
 .alert-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 var(--sp-4);
-}
-
-/* Việc của một dòng: chữ nhỏ, để danh sách dày như bảng. */
-.alert-act {
-    min-height: 24px;
-    padding: 0;
-    background: none;
-    border: 0;
-    color: var(--color-muted);
-    font: inherit;
-    font-size: var(--fs-1);
-    cursor: pointer;
-}
-
-.alert-act:hover {
-    color: var(--color-ink);
-    text-decoration: underline;
+    margin-left: calc(-1 * var(--sp-2));
 }
 
 .alerts-panel [aria-disabled='true'] {
@@ -261,22 +245,12 @@
 }
 
 @media (pointer: coarse) {
-    .alerts-panel :is(.btn, .tab, .sel, .props-icon, .alert-act, .alert-symbol, input) {
+    .alerts-panel :is(.btn, .tab, .sel, .props-icon, .alert-symbol, input) {
         min-height: 40px;
     }
 
-    .alerts-panel :is(.props-icon, .alert-act) {
+    .alerts-panel :is(.props-icon, .alert-actions .btn) {
         min-width: 40px;
-    }
-
-    /* Khoảng cách nằm trong nút, để các việc cách đều nhau mà vẫn đủ rộng cho ngón tay. */
-    .alert-actions {
-        gap: 0;
-        margin-left: calc(-1 * var(--sp-2));
-    }
-
-    .alerts-panel .alert-act {
-        padding-inline: var(--sp-2);
     }
 
     /* Ô mã cao cho ngón tay mà chữ vẫn ngang hàng với điều kiện. */

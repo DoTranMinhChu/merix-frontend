@@ -181,6 +181,8 @@ export const alertsVi = {
     'alerts.error.SIGN_IN_REQUIRED': 'Phiên đăng nhập đã hết. Hãy đăng nhập lại rồi thử lại.',
     'alerts.error.unsure':
         'Mất kết nối giữa chừng nên chưa rõ máy chủ đã nhận hay chưa. Hãy xem danh sách bên dưới rồi thử lại.',
+    'alerts.error.unsureEdit':
+        'Mất kết nối giữa chừng nên chưa rõ máy chủ đã nhận hay chưa. Hãy lưu lại; lưu hai lần cũng không sao.',
     'alerts.error.formula': 'Chưa dùng được công thức này: {reason}.',
     'alerts.error.changed':
         'Công thức đã được sửa hoặc nạp lại từ lúc bạn bấm nút cảnh báo, nên biểu mẫu này không lưu được nữa. Hãy bấm lại nút ấy trong menu của chỉ báo trên biểu đồ.',
@@ -376,6 +378,8 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.error.SIGN_IN_REQUIRED': 'Your session has ended. Sign in again, then try again.',
     'alerts.error.unsure':
         'The connection was lost, so it is not certain whether the server got this. Look at the list below, then try again.',
+    'alerts.error.unsureEdit':
+        'The connection was lost, so it is not certain whether the server got this. Save again; saving twice does no harm.',
     'alerts.error.formula': 'This formula cannot be used yet: {reason}.',
     'alerts.error.changed':
         'The formula has been edited or reloaded since you pressed the alert button, so this form can no longer be saved. Press the button again in the indicator menu on the chart.',
@@ -399,7 +403,8 @@ export function alertsT(locale: Locale): AlertsT {
 }
 
 /** Không biết máy chủ đã làm hay chưa. */
-const UNSURE = ['NETWORK', 'TIMEOUT', 'BACKEND_UNREACHABLE', 'BAD_GATEWAY'];
+export const isUnsure = (code: string): boolean =>
+    ['NETWORK', 'TIMEOUT', 'BACKEND_UNREACHABLE', 'BAD_GATEWAY'].includes(code);
 const SIGNED_OUT = ['signIn', 'UNAUTHORIZED'];
 
 /** Lỗi về công thức mà hộp đăng đã có câu đúng cho cả chỗ này. */
@@ -421,7 +426,7 @@ export function alertErrorText(
 ): string {
     const t = alertsT(locale);
     const { code, retryAfter } = refusal;
-    if (UNSURE.includes(code)) return t('alerts.error.unsure');
+    if (isUnsure(code)) return t('alerts.error.unsure');
     if (SIGNED_OUT.includes(code)) return t('alerts.error.SIGN_IN_REQUIRED');
     if (code === 'ACCOUNT_MISMATCH') return t('alerts.accountChanged');
     if (code === 'RATE_LIMITED' && retryAfter)

@@ -22,7 +22,9 @@
     color: var(--color-accent);
 }
 
-.acct a:not(.btn):hover {
+/* Trong câu thì liên kết có gạch chân: không chỉ khác bằng màu. */
+.acct a:not(.btn):hover,
+:is(.acct-intro, .acct-hint, .acct-links :is(p, span)) a {
     text-decoration: underline;
 }
 

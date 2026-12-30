@@ -673,7 +673,7 @@ describe('the list', () => {
         expect(row(0).textContent).toContain('Đang theo dõi');
         fireEvent.click(button(t('alerts.form.close')));
         expect(form()).toBeNull();
-        expect(row(1).contains(document.activeElement)).toBe(true);
+        expect(document.activeElement).toBe(onRow('Sửa', 'HPG'));
 
         fireEvent.click(onRow('Sửa', 'HPG'));
         await settle();
@@ -683,6 +683,10 @@ describe('the list', () => {
         await settle();
         expect(screen.queryAllByRole('listitem')).toHaveLength(0);
         expect(level().value).toBe('51');
+        expect(document.activeElement).toBe(form());
+        expect(screen.getByRole('link', { name: t('alerts.signIn') }).className).toBe(
+            'btn btn-secondary',
+        );
         document.dispatchEvent(new Event('visibilitychange'));
         await settle();
         expect(screen.getAllByRole('listitem')).toHaveLength(2);
@@ -696,11 +700,41 @@ describe('the list', () => {
         fireEvent.click(onRow('Sửa', 'HPG'));
         await settle();
         fireEvent.input(level(), { target: { value: '52' } });
-        fireEvent.click(screen.getByRole('tab', { name: t('alerts.tab.fires') }));
+        const fired = screen.getByRole('tab', { name: t('alerts.tab.fires') });
+        fired.focus();
+        fireEvent.click(fired);
         await settle();
+        // Biểu mẫu lên đầu trang nhưng không giành tiêu điểm của nút vừa bấm.
+        expect(document.activeElement).toBe(fired);
         fireEvent.click(screen.getByRole('tab', { name: t('alerts.tab.list') }));
         await settle();
         expect(level().value).toBe('52');
+    });
+
+    it('the form of a row deleted elsewhere moves up and keeps the focus', async () => {
+        const other = { ...VIEW, alertId: '6', symbol: 'HPG' };
+        api.alerts.mockResolvedValueOnce(ok([{ ...VIEW }, other]));
+        open();
+        await settle();
+        fireEvent.click(onRow('Sửa', 'HPG'));
+        await settle();
+        level().focus();
+        document.dispatchEvent(new Event('visibilitychange'));
+        await settle();
+        expect(screen.getAllByRole('listitem')).toHaveLength(1);
+        expect(document.activeElement).toBe(document.querySelector('form'));
+    });
+
+    it('a lost connection while editing does not point at the row the form covers', async () => {
+        open();
+        await settle();
+        fireEvent.click(onRow('Sửa'));
+        await settle();
+        fireEvent.input(level(), { target: { value: '51' } });
+        api.updateAlert.mockResolvedValueOnce(refuse('NETWORK', 0));
+        save();
+        await settle();
+        expect(screen.getByRole('alert').textContent).toBe(t('alerts.error.unsureEdit'));
     });
 
     it('the head of the list says how many and up to which session, once', async () => {

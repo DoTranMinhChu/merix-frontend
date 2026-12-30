@@ -93,11 +93,12 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
         const edited = form()?.alert?.alertId;
         show(waiting());
         if (form()) return;
-        // Sửa ngay tại dòng thì tiêu điểm về dòng ấy.
+        // Sửa ngay tại dòng thì tiêu điểm về nút sửa của dòng ấy, không về nút tạm dừng đứng trước nó.
         const row = [...root.querySelectorAll<HTMLElement>('[data-alert]')].find(
             (each) => each.dataset.alert === edited,
         );
-        (row?.querySelector<HTMLElement>('.alert-act') ?? root).focus();
+        const find = (what: string) => row?.querySelector<HTMLElement>(what);
+        (find('[data-edit]') ?? find('.alert-actions .btn') ?? root).focus();
     };
 
     // ── Ai đang xem ────────────────────────────────────────────────────────────────────────────
@@ -294,6 +295,14 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
         { subject: null, row: null },
     );
     const inRow = () => seat().row;
+    createEffect(
+        on(seat, (now, was) => {
+            // Chuyển chỗ trong trang làm mất tiêu điểm; người dùng đang ở nút khác thì để yên.
+            const moved = was?.row && now.row === null && now.subject === was.subject;
+            if (moved && document.activeElement === document.body)
+                root.querySelector<HTMLElement>('.alert-form')?.focus();
+        }),
+    );
     const happened = () =>
         fires()?.flatMap((fire) => {
             const alert = alerts()?.find(({ alertId }) => alertId === fire.alertId);
@@ -301,7 +310,8 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
         }) ?? null;
     const signInLink = (text: string) => (
         <a
-            class="btn btn-primary"
+            // Biểu mẫu còn mở sau khi hết phiên thì nút chính là nút lưu của nó.
+            class={`btn ${left() === 'session' && form() ? 'btn-secondary' : 'btn-primary'}`}
             href={`${localePath(props.locale, '/account/sign-in')}?next=${encodeURIComponent(location.pathname + location.search)}`}
         >
             {text}

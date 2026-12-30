@@ -119,6 +119,8 @@ const noticeKey =
 const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(code);
 // Lỗi của đúng một ô thì nằm ngay dưới ô đó, lỗi chung thì cạnh nút vừa bấm.
 const beside = invalid.length === 1 ? error : null;
+// Có `action`: thiếu nó thì trình duyệt gửi kèm `#profile` của mục lục, và trang trả lời bỏ qua `autofocus`.
+const here = localePath(locale, '/account');
 const showPassword = account !== null || (action === 'password' && error !== null);
 ---
 
@@ -145,6 +147,8 @@ const showPassword = account !== null || (action === 'password' && error !== nul
                     {t(noticeKey)}
                 </Notice>
             )}
+            {/* Việc đã xong mà phần của nó không hiện được: vẫn phải nói là đã xong. */}
+            {done && !account && <Notice focus>{done}</Notice>}
             {me.kind === 'error' && !error && <Notice kind="alert">{errorMessage(t, me)}</Notice>}
         </header>
 
@@ -153,7 +157,7 @@ const showPassword = account !== null || (action === 'password' && error !== nul
                 <section id="profile" aria-labelledby="profile-title">
                     <h2 id="profile-title">{t('account.profile')}</h2>
                     <p>{t('account.profileIntro')}</p>
-                    <form method="post" class="acct-form">
+                    <form method="post" action={here} class="acct-form">
                         <CsrfField />
                         <input type="hidden" name="action" value="profile" />
                         <input type="hidden" name="was.handle" value={was.handle} />
@@ -239,7 +243,7 @@ const showPassword = account !== null || (action === 'password' && error !== nul
                 <section id="password-section" aria-labelledby="password-title">
                     <h2 id="password-title">{t('auth.password')}</h2>
                     <p>{t('account.passwordIntro')}</p>
-                    <form method="post" class="acct-form">
+                    <form method="post" action={here} class="acct-form">
                         <CsrfField />
                         <input type="hidden" name="action" value="password" />
                         {/* Để trình quản lý mật khẩu biết mật khẩu mới là của tài khoản nào. */}
@@ -281,7 +285,7 @@ const showPassword = account !== null || (action === 'password' && error !== nul
                             error={beside}
                         />
                         <div class="acct-save">
-                            <button type="submit" class="btn btn-primary">
+                            <button type="submit" class="btn btn-secondary">
                                 {t('account.changePassword')}
                             </button>
                             {action === 'password' && done && <Notice focus>{done}</Notice>}
