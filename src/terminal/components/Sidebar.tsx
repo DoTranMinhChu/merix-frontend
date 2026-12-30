@@ -68,6 +68,7 @@ const TITLES: Record<SidebarPage, TerminalKey> = {
     details: 'widget.details',
     objects: 'widget.objects',
     indicators: 'widget.indicators',
+    alerts: 'widget.alerts',
 };
 
 export function Sidebar(props: SidebarProps): JSX.Element {

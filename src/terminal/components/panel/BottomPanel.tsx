@@ -1,7 +1,7 @@
 /**
  * Bảng dưới lưới biểu đồ. Dựa trên broker_intelligence `components/BottomPanel.tsx` và `panelFit`
- * của `workspace/storage.ts` (`750b1eb`); đã sửa: viết lại bằng Solid, ba thẻ soạn công thức, dữ
- * liệu, kết quả, không có nút mở rộng, tự đo chỗ của phần tử cha.
+ * của `workspace/storage.ts` (`750b1eb`); đã sửa: viết lại bằng Solid, năm thẻ soạn công thức, dữ
+ * liệu, kết quả, lọc mã, kiểm thử, không có nút mở rộng, tự đo chỗ của phần tử cha.
  */
 import '../../styles/panel.css';
 import { createSignal, createUniqueId, For, onCleanup, onMount, type JSX } from 'solid-js';

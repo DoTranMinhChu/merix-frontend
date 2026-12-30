@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
@@ -51,27 +52,35 @@ describe('BottomPanel', () => {
         expect(handle.getAttribute('aria-valuenow')).toBe('240');
     });
 
-    it('arrow keys move between tabs', () => {
+    it('five tabs are reachable with arrow keys and scroll at 360 px', () => {
         show();
         const chosen = () => screen.getByRole('tab', { selected: true });
-        expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+        expect(chosen().textContent).toBe('Dữ liệu');
+        const press = (key: string) => {
+            fireEvent.keyDown(document.activeElement!, { key });
+            // Tiêu điểm theo thẻ: trình duyệt cuộn thẻ đang khuất vào hàng.
+            expect(document.activeElement).toBe(chosen());
+            return chosen().textContent;
+        };
+        chosen().focus();
+        // Hết hàng thì vòng lại; Tab chỉ dừng ở thẻ đang chọn.
+        expect(Array.from({ length: 5 }, () => press('ArrowRight'))).toEqual([
+            'Kết quả',
+            'Lọc mã',
+            'Kiểm thử',
             'Soạn công thức',
             'Dữ liệu',
-            'Kết quả',
         ]);
-        expect(chosen().textContent).toBe('Dữ liệu');
-        const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
-        chosen().focus();
+        expect(press('ArrowLeft')).toBe('Soạn công thức');
+        expect(press('ArrowLeft')).toBe('Kiểm thử');
         press('ArrowRight');
-        expect(chosen().textContent).toBe('Kết quả');
-        expect(document.activeElement).toBe(chosen());
-        // Hết hàng thì vòng lại; Tab chỉ dừng ở thẻ đang chọn.
         press('ArrowRight');
-        expect(chosen().textContent).toBe('Soạn công thức');
-        press('ArrowLeft');
-        press('ArrowLeft');
-        expect(chosen().textContent).toBe('Dữ liệu');
-        expect(screen.getAllByRole('tab').map((tab) => tab.tabIndex)).toEqual([-1, 0, -1]);
+        expect(screen.getAllByRole('tab').map((tab) => tab.tabIndex)).toEqual([-1, 0, -1, -1, -1]);
+        // happy-dom không dựng khung: hàng thẻ cuộn được là do CSS này.
+        const css = readFileSync('src/terminal/styles/panel.css', 'utf8');
+        const row = /\.panel-tabs \{([^}]*)\}/.exec(css)![1];
+        expect(row).toContain('overflow-x: auto');
+        expect(row).toContain('min-width: 0');
         const panel = screen.getByRole('tabpanel', { name: 'Dữ liệu' });
         expect(chosen().getAttribute('aria-controls')).toBe(panel.id);
         expect(panel.textContent).toBe('nội dung');

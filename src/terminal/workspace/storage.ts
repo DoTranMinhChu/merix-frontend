@@ -40,7 +40,7 @@ export const SLOT_COUNT = 8;
 
 export const UI_SCALES = [0.9, 1, 1.15, 1.3] as const;
 export type UiScale = (typeof UI_SCALES)[number];
-export const SIDEBAR_PAGES = ['watchlist', 'details', 'objects', 'indicators'] as const;
+export const SIDEBAR_PAGES = ['watchlist', 'details', 'objects', 'indicators', 'alerts'] as const;
 export type SidebarPage = (typeof SIDEBAR_PAGES)[number];
 // Hình vẽ luôn dùng chung theo mã, nên không có trục "hình vẽ": `priceBasis` là của từng mã, tài
 // liệu theo tài khoản (dự án 2) cũng có khoá là mã, và nút "drawings" của BI chưa từng nối vào đâu.
@@ -63,7 +63,7 @@ export const MIN_PANEL_HEIGHT = 140;
 export const MAX_PANEL_HEIGHT = 720;
 export const DEFAULT_PANEL_HEIGHT = 240;
 /** Thẻ của bảng dưới, theo thứ tự hiện. */
-export const PANEL_TABS = ['editor', 'data', 'results'] as const;
+export const PANEL_TABS = ['editor', 'data', 'results', 'scan', 'tester'] as const;
 export type PanelTab = (typeof PANEL_TABS)[number];
 
 export const CHART_DATA_TYPES = [

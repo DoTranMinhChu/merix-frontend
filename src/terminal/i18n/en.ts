@@ -316,6 +316,7 @@ export const en: Record<TerminalKey, string> = {
     'widget.details': 'Symbol details',
     'widget.objects': 'Object tree',
     'widget.indicators': 'Indicators',
+    'widget.alerts': 'Alerts',
     'panel.loadFailed': 'Could not load this panel, try again later',
 
     'phone.tabs': 'Pages',
@@ -708,6 +709,8 @@ export const en: Record<TerminalKey, string> = {
     'panel.tab.editor': 'Formula',
     'panel.tab.data': 'Data',
     'panel.tab.results': 'Results',
+    'panel.tab.scan': 'Stock screener',
+    'panel.tab.tester': 'Strategy tester',
     'toolbar.formulaEditor': 'Formula editor',
     'shortcuts.title': 'Keyboard shortcuts',
     'shortcuts.rebind': 'Change',

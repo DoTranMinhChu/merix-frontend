@@ -136,6 +136,8 @@ const DrawingPalette = lazy(() =>
 const SYNC_NOTICE_MS = 5000;
 /** Hai thẻ của ngăn soạn công thức trên điện thoại. */
 const FORMULA_TABS = ['editor', 'results'] as const satisfies readonly PanelTab[];
+const isFormulaTab = (tab: PanelTab): tab is (typeof FORMULA_TABS)[number] =>
+    tab === 'editor' || tab === 'results';
 
 export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element {
     let storage = browserStorage();
@@ -465,17 +467,17 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     };
     /**
      * Trình soạn, dùng chung cho thẻ soạn và thẻ kết quả: gắn khi mở một trong hai lần đầu, rồi chỉ
-     * ẩn đi ở thẻ dữ liệu để không mất chữ đang gõ.
+     * ẩn đi ở thẻ khác để không mất chữ đang gõ.
      */
     const FormulaView = (view: { tab: PanelTab; onFail(): void }): JSX.Element => {
         const [opened, setOpened] = createSignal(false);
         createEffect(() => {
-            if (view.tab !== 'data') setOpened(true);
+            if (isFormulaTab(view.tab)) setOpened(true);
         });
         // Bảng mở lại thì không làm lại yêu cầu cũ (chép lại một bản đã sửa dở).
         onCleanup(() => setEditorRequest(null));
         const shown = createMemo<'editor' | 'results'>(
-            (before) => (view.tab === 'data' ? before : view.tab),
+            (before) => (isFormulaTab(view.tab) ? view.tab : before),
             'editor',
         );
         // Chỉ theo số đọc của ô: mã đổi trước, nến của nó tới sau, không được ghép lẫn hai thứ.
@@ -499,7 +501,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         );
         return (
             <Show when={opened()}>
-                <div class="panel-formula" hidden={view.tab === 'data'}>
+                <div class="panel-formula" hidden={!isFormulaTab(view.tab)}>
                     <LazyPanel
                         onFail={() => {
                             setOpened(false);

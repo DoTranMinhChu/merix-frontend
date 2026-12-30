@@ -45,12 +45,17 @@
     border-bottom: 1px solid var(--color-line);
 }
 
+/* Khung hẹp không đủ chỗ cho năm thẻ: hàng thẻ cuộn, nút đóng đứng yên. */
 .panel-tabs {
     display: flex;
     gap: 4px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
 }
 
 .panel-tab {
+    flex: none;
     padding: 4px 8px;
     color: var(--color-muted);
     font: inherit;

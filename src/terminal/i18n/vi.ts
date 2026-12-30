@@ -330,6 +330,7 @@ export const vi = {
     'widget.details': 'Chi tiết mã',
     'widget.objects': 'Cây đối tượng',
     'widget.indicators': 'Chỉ báo',
+    'widget.alerts': 'Cảnh báo',
     // Chunk nạp chậm (bảng thuộc tính, cây đối tượng) không tải được: mất mạng hay trang vừa có bản mới.
     'panel.loadFailed': 'Không tải được bảng này, thử lại sau',
 
@@ -731,6 +732,8 @@ export const vi = {
     'panel.tab.editor': 'Soạn công thức',
     'panel.tab.data': 'Dữ liệu',
     'panel.tab.results': 'Kết quả',
+    'panel.tab.scan': 'Lọc mã',
+    'panel.tab.tester': 'Kiểm thử',
     'toolbar.formulaEditor': 'Soạn công thức',
     'shortcuts.title': 'Phím tắt',
     'shortcuts.rebind': 'Đổi',

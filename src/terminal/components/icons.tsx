@@ -85,6 +85,10 @@ const PATHS = {
             <path d="M8 7.2V11M8 5v.3" />
         </>
     ),
+    // Cảnh báo, lọc mã và kiểm thử.
+    bell: () => <path d="M3 11.5c1-1 1.5-2 1.5-5a3.5 3.5 0 017 0c0 3 .5 4 1.5 5zM6.8 13.8h2.4" />,
+    filter: () => <path d="M2 3h12L9.5 8.5v4l-3 1.5V8.5z" />,
+    tester: () => <path d="M2 2v12h12M5 11V8M8.5 11V5M12 11V7" />,
     plus: () => <path d="M8 3v10M3 8h10" />,
     template: () => (
         <>
