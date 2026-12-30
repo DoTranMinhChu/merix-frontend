@@ -4,6 +4,7 @@ import type { Signal } from '@merix/formula';
 import { retryExpired } from '../account/retry';
 import type {
     IndicatorBundle,
+    IndicatorDetail,
     IndicatorPage,
     IndicatorPatchInput,
     OwnIndicator,
@@ -12,6 +13,7 @@ import type {
     PublishVersion,
     RunInput,
     RunResult,
+    VersionSummary,
 } from './types';
 
 /**
@@ -158,6 +160,16 @@ export function runVersion(versionId: number, input: RunInput, signal?: AbortSig
 /** Nhờ máy chủ tính một bản nháp có gọi chỉ báo ẩn; cần đăng nhập. */
 export function runDraft(input: RunInput & { source: string }, signal?: AbortSignal) {
     return accountCall<RunResult>('draft-run', 'POST', input, signal);
+}
+
+/** Các phiên bản của một chỉ báo, mới trước. shortcut: máy chủ chỉ kể 100 bản mới nhất, cần thêm thì phân trang. */
+export async function versionsOf(
+    slug: string,
+): Promise<LibResult<Pick<VersionSummary, 'versionId' | 'version' | 'visibility'>[]>> {
+    const res = await call<Pick<IndicatorDetail, 'versions'>>(`indicators/${slug}`);
+    if (!res.ok) return res;
+    const { versions } = res.data;
+    return Array.isArray(versions) ? { ok: true, data: versions } : NETWORK;
 }
 
 /** Mã nguồn bản ẩn của chính mình. */

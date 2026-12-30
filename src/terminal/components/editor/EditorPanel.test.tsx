@@ -19,11 +19,12 @@ import { editorT } from '../../i18n/editor';
 import { DRAFT_PREFIX, getDraft, loadDrafts, newDraft, saveDraft } from '../../indicators/drafts';
 import { fakeUserHost, failed, output, plot, ran, ready } from '../../indicators/fakeUserHost';
 import { setUserHost } from '../../indicators/user';
-import { STARTER } from '../../editor/starter';
+import { STARTERS } from '../../editor/starter';
 import { EditorPanel, type EditorPanelProps } from './EditorPanel';
 
 const t = editorT('vi');
 const tt = terminalT('vi');
+const STARTER = STARTERS.vi;
 
 const preview = vi.hoisted(() => ({ props: undefined as unknown }));
 vi.mock('./PreviewChart', () => ({
@@ -1211,14 +1212,17 @@ describe('a formula that calls a hidden indicator', () => {
         expect(screen.getByText(t('editor.debugHidden'))).toBeTruthy();
     });
 
-    it('extending a hidden indicator is named', async () => {
-        open();
-        await wait();
-        await bench.checks.at(-1)!.answer(checkedOk());
-        await bench.previews.at(-1)!.answer(failed('argument'));
-        expect(screen.getByText(t('publish.error.EXTEND_PROTECTED'))).toBeTruthy();
-        expect(screen.queryByRole('button', { name: tt('legend.retry') })).toBeNull();
-    });
+    it.each(['EXTEND_PROTECTED', 'PROTECTED_ARGUMENT', 'PROTECTED_CALLS'] as const)(
+        'a wrong use with no line of its own says which: %s',
+        async (code) => {
+            open();
+            await wait();
+            await bench.checks.at(-1)!.answer(checkedOk());
+            await bench.previews.at(-1)!.answer({ ...failed('argument'), code });
+            expect(screen.getByText(t(`publish.error.${code}`))).toBeTruthy();
+            expect(screen.queryByRole('button', { name: tt('legend.retry') })).toBeNull();
+        },
+    );
 
     it('stepping explains why it is off', async () => {
         open();

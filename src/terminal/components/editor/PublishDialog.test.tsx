@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
     publishVersion: vi.fn(),
     updateIndicator: vi.fn(),
     ownSource: vi.fn(),
+    versionsOf: vi.fn(),
 }));
 vi.mock('../../../library/client', async (importOriginal) => ({
     ...(await importOriginal<object>()),
@@ -609,6 +610,20 @@ describe('who can read the formula', () => {
         expect(screen.queryByText(new RegExp(`^${t('editor.params')}:`))).toBeNull();
     });
 
+    it('hiding says that lines behind an `if` may be missing from the list', async () => {
+        const text = t('publish.exposedHidden');
+        expect(text).toBe(
+            'Đường nào chỉ hiện khi đổi tham số thì không được kể ở đây, nhưng người khác vẫn thấy tên của nó.',
+        );
+        const setProps = open({}, { source: 'if show {\nplot(close, title = "Riêng")\n}' });
+        await settle();
+        expect(screen.queryByText(text)).toBeNull();
+        fireEvent.click(level('hidden'));
+        expect(screen.getByText(text)).toBeTruthy();
+        setProps('buffer', { source: '// if\nplot(close)' });
+        expect(screen.queryByText(text)).toBeNull();
+    });
+
     it('hiding a strategy says that others learn its sessions', async () => {
         const told = t('publish.disclosureSignals');
         expect(told).toBe(
@@ -726,6 +741,55 @@ describe('my published indicators', () => {
         answer(done({ source: LONG }));
         await settle();
         expect(onOpen).toHaveBeenCalledOnce();
+    });
+
+    it('an older hidden version can be opened again, one button for each', async () => {
+        api.myIndicators.mockResolvedValue(
+            done([own(), hidden, own({ indicatorId: 7, name: 'Bị gỡ' }, 'REMOVED')]),
+        );
+        open();
+        await settle();
+        const older = (name: string) =>
+            screen.queryByRole('button', { name: `${t('publish.older')} ${name}` });
+        // Bản mới nhất đã mở thì bản cũ hơn vẫn có thể ẩn; bài đã bị gỡ thì máy chủ không kể nữa.
+        expect(older('Đường cũ')).toBeTruthy();
+        expect(older('Bị gỡ')).toBeNull();
+
+        api.versionsOf.mockResolvedValueOnce(refuse('NETWORK', 0));
+        fireEvent.click(older('Đường ẩn')!);
+        await settle();
+        expect(screen.getByRole('alert').textContent).toBe(t('publish.error.NETWORK'));
+
+        const version = (versionId: number, version: string, visibility = 'PROTECTED') => ({
+            versionId,
+            version,
+            visibility,
+        });
+        api.versionsOf.mockResolvedValueOnce(
+            done([version(11, '1.4.2'), version(9, '1.3.0'), version(8, '1.2.0', 'OPEN')]),
+        );
+        fireEvent.click(older('Đường ẩn')!);
+        await settle();
+        expect(api.versionsOf).toHaveBeenLastCalledWith('my_line');
+        const load = (name: string) =>
+            screen.queryByRole('button', { name: `${t('publish.ownSource')} ${name}` });
+        expect(load('Đường ẩn 1.4.2')).toBeNull();
+        expect(load('Đường ẩn 1.2.0')).toBeNull();
+        api.ownSource.mockResolvedValueOnce(done({ source: LONG }));
+        fireEvent.click(load('Đường ẩn 1.3.0')!);
+        await settle();
+        expect(api.ownSource).toHaveBeenLastCalledWith(9);
+        expect(onOpen.mock.calls[0]![0]).toMatchObject({
+            name: 'Đường ẩn',
+            source: LONG,
+            published: { indicatorId: 6, slug: 'my_line' },
+        });
+
+        api.versionsOf.mockResolvedValueOnce(done([version(11, '1.4.2', 'OPEN')]));
+        fireEvent.click(older('Đường cũ')!);
+        await settle();
+        expect(screen.getByText(t('publish.noOlder'))).toBeTruthy();
+        expect(load('Đường ẩn 1.3.0')).toBeNull();
     });
 
     it('administrator reads are shown to the author', async () => {

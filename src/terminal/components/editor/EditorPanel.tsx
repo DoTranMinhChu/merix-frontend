@@ -37,6 +37,7 @@ import {
     takeSetAsideBuffer,
     type EditorBuffer,
 } from '../../editor/session';
+import { STARTERS } from '../../editor/starter';
 import {
     PREVIEW_ID,
     type BarsRef,
@@ -122,14 +123,14 @@ const asOpened = (draft: Draft, b: EditorBuffer) =>
     draft.source === b.savedSource &&
     JSON.stringify(draft.params) === JSON.stringify(b.savedParams);
 
-function initialBuffer(): EditorBuffer {
+function initialBuffer(locale: Locale): EditorBuffer {
     let session: Storage | null = null;
     try {
         session = sessionStorage;
     } catch {
         // Bị chặn: chữ chỉ còn trong trang.
     }
-    const kept = loadBuffer(session) ?? newBuffer();
+    const kept = loadBuffer(session) ?? newBuffer(STARTERS[locale]);
     return isDirty(kept) ? kept : (takeSetAsideBuffer() ?? kept);
 }
 
@@ -146,7 +147,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
     const { storage } = props;
     let code!: CodeApi;
 
-    const [buffer, setBuffer] = createSignal(initialBuffer());
+    const [buffer, setBuffer] = createSignal(initialBuffer(props.locale));
     const [notice, setNotice] = createSignal<{ text: string; bad?: boolean } | null>(null);
     const [ask, setAsk] = createSignal<Ask | null>(null);
     const [tab, setTab] = createSignal<Tab>('preview');
@@ -377,7 +378,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
     const openTarget = (target: EditorTarget) => {
         forks += 1;
         if (target.kind === 'fork') return void fork(target.versionId);
-        if (target.kind === 'new') return leave(() => open(newBuffer()));
+        if (target.kind === 'new') return leave(() => open(newBuffer(STARTERS[props.locale])));
         if (target.id === buffer().draftId) return;
         const draft = getDraft(target.id, storage);
         if (draft === null) return complain(t('editor.draftMissing'));

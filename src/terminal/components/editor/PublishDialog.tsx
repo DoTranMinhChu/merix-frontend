@@ -23,6 +23,7 @@ import {
     publishNew,
     publishVersion,
     updateIndicator,
+    versionsOf,
     type LibResult,
 } from '../../../library/client';
 import { hasHidden, nextVersion, slugError } from '../../../library/text';
@@ -303,15 +304,35 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
 
     let closed = false;
     onCleanup(() => (closed = true));
-    const openOwn = async (own: OwnIndicator) => {
+    const openOwn = async (own: OwnIndicator, versionId: number) => {
         if (busy()) return;
         setListing(true);
         setRefusal(null);
-        const res = await ownSource(own.card.latestVersionId);
+        const res = await ownSource(versionId);
         setListing(false);
         if (closed) return;
         if (res.ok) props.onOpen(ownBuffer(own, res.data.source));
         else setRefusal({ code: res.code, at: 'mine' });
+    };
+    /** Các bản ẩn trước bản mới nhất, của bài vừa hỏi. */
+    const [older, setOlder] = createSignal<{
+        readonly indicatorId: number;
+        readonly versions: readonly { readonly versionId: number; readonly version: string }[];
+    } | null>(null);
+    const showOlder = async ({ card }: OwnIndicator) => {
+        if (busy()) return;
+        setListing(true);
+        setRefusal(null);
+        const res = await versionsOf(card.slug);
+        setListing(false);
+        if (!res.ok) return void setRefusal({ code: res.code, at: 'mine' });
+        setOlder({
+            indicatorId: card.indicatorId,
+            versions: res.data.filter(
+                ({ versionId, visibility }) =>
+                    visibility === 'PROTECTED' && versionId !== card.latestVersionId,
+            ),
+        });
     };
 
     const signIn = () => {
@@ -566,12 +587,23 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
                                                 class="props-text-button"
                                                 aria-label={`${t('publish.ownSource')} ${own().card.name}`}
                                                 aria-disabled={busy()}
-                                                onClick={() => void openOwn(own())}
+                                                onClick={() =>
+                                                    void openOwn(own(), own().card.latestVersionId)
+                                                }
                                             >
                                                 {t('publish.ownSource')}
                                             </button>
                                         </Show>
                                         <Show when={own().state !== 'REMOVED'}>
+                                            <button
+                                                type="button"
+                                                class="props-text-button"
+                                                aria-label={`${t('publish.older')} ${own().card.name}`}
+                                                aria-disabled={busy()}
+                                                onClick={() => void showOlder(own())}
+                                            >
+                                                {t('publish.older')}
+                                            </button>
                                             <button
                                                 type="button"
                                                 class="props-text-button"
@@ -581,6 +613,35 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
                                             >
                                                 {action()}
                                             </button>
+                                        </Show>
+                                        <Show
+                                            when={
+                                                older()?.indicatorId === own().card.indicatorId &&
+                                                older()
+                                            }
+                                        >
+                                            {(now) => (
+                                                <p class="editor-note" role="status">
+                                                    <For
+                                                        each={now().versions}
+                                                        fallback={t('publish.noOlder')}
+                                                    >
+                                                        {({ versionId, version }) => (
+                                                            <button
+                                                                type="button"
+                                                                class="props-text-button"
+                                                                aria-label={`${t('publish.ownSource')} ${own().card.name} ${version}`}
+                                                                aria-disabled={busy()}
+                                                                onClick={() =>
+                                                                    void openOwn(own(), versionId)
+                                                                }
+                                                            >
+                                                                {t('publish.ownSource')} {version}
+                                                            </button>
+                                                        )}
+                                                    </For>
+                                                </p>
+                                            )}
                                         </Show>
                                         <For each={own().sourceReads}>
                                             {({ version, at, reason }) => (

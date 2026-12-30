@@ -11,7 +11,7 @@ import type { APIRoute } from 'astro';
 import { tokenClaims } from '@core/api/account-types';
 import { request as callBackend, SSR_BUDGET_MS } from '@core/api/client';
 import type { Signal } from '@merix/formula';
-import { pickBundle, pickPage, pickRun } from '@core/api/library';
+import { pickBundle, pickPage, pickRun, pickVersions } from '@core/api/library';
 import { readTextLimited } from '@core/api/body';
 import { isSameOrigin, readSession } from '@core/api/session';
 
@@ -19,6 +19,8 @@ const MAX_BODY_BYTES = 200_000;
 /** Đăng, chạy và đọc mã ẩn: phải dài hơn hạn 5 giây của `main-service`. */
 const SLOW_TIMEOUT_MS = 6000;
 const ID = '[1-9]\\d{0,14}';
+/** Mã định danh của một chỉ báo, như `slugError`. */
+const SLUG = '[a-z][a-z0-9_]{2,39}';
 /** Ba giá trị của hợp đồng; `SELL` không nằm trong đó. */
 const SIGNALS: readonly string[] = ['FILTER', 'COLUMN', 'BUY'] satisfies Signal[];
 
@@ -55,6 +57,10 @@ const ROUTES: Route[] = [
         open: true,
         query: ['q', 'category', 'signal', 'sort', 'author', 'after', 'limit'],
         clean: pickPage,
+    }),
+    route(`indicators/(${SLUG})`, 'GET', (slug) => `indicators/${slug}`, {
+        open: true,
+        clean: pickVersions,
     }),
     route('bundle', 'GET', () => 'indicator-bundles', {
         open: true,

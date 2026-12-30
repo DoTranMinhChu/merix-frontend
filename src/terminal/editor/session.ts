@@ -4,7 +4,7 @@ import { EDITOR_BUFFER_KEY, storeEditorBuffer, takeSetAsideText } from '../../ac
 import type { BundleVersion, OwnIndicator, Visibility } from '../../library/types';
 import type { Params } from '../formula/protocol';
 import { newDraft, readDraft, type Draft, type DraftOrigin } from '../indicators/drafts';
-import { STARTER } from './starter';
+import { STARTERS } from './starter';
 
 /** Một lần đăng đã gửi mà chưa có câu trả lời: máy chủ có thể đã đăng xong. */
 export interface LostTry {
@@ -34,10 +34,10 @@ export interface EditorBuffer {
     readonly level: Visibility | null;
 }
 
-export const newBuffer = (): EditorBuffer => ({
+export const newBuffer = (source = ''): EditorBuffer => ({
     draftId: null,
     name: '',
-    source: STARTER,
+    source,
     params: {},
     derivedFrom: null,
     published: null,
@@ -86,10 +86,8 @@ export const ownBuffer = ({ card }: OwnIndicator, source: string): EditorBuffer 
 
 /** Công thức mở đầu còn nguyên thì không có gì để lưu. */
 export function isDirty(b: EditorBuffer): boolean {
-    return (
-        b.source !== (b.savedSource ?? STARTER) ||
-        JSON.stringify(b.params) !== JSON.stringify(b.savedParams)
-    );
+    const clean = b.savedSource === null ? Object.values(STARTERS) : [b.savedSource];
+    return !clean.includes(b.source) || JSON.stringify(b.params) !== JSON.stringify(b.savedParams);
 }
 
 function parse(text: string | null): EditorBuffer | null {

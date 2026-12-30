@@ -32,17 +32,17 @@ export function listProblems(
                 warning: each.severity !== 'error',
             });
     };
-    const whole = (why: Failure['reason']) => {
+    const whole = (why: Failure['reason'], code: Failure['code'] = 'EXTEND_PROTECTED') => {
         let text = `${t('editor.preview')}: ${failureText(why, tt, PREVIEW_ID)}.`;
         // Bộ kiểm ở đây luôn chỉ ra dòng: không có dòng là lỗi máy chủ thấy.
         if (why === 'compile') text = t('publish.error.SOURCE_INVALID');
-        // Gọi sai thì có chỗ sai; chỉ `extend` một bản ẩn là không.
-        if (why === 'argument') text = t('publish.error.EXTEND_PROTECTED');
+        // Không có dòng: `extend` một bản ẩn, hay một bản mở được gọi tới mới là chỗ gọi sai.
+        if (why === 'argument') text = t(`publish.error.${code}`);
         out.push({ text, at: null });
     };
     if (last) add(last.found.diagnostics, last.source);
     if (failed) {
-        const { diagnostics, problems = [], reason } = failed.why;
+        const { diagnostics, problems = [], reason, code } = failed.why;
         add(diagnostics, failed.source);
         for (const { ref, code: why } of problems) {
             const line = last?.found.imports.find(
@@ -60,7 +60,7 @@ export function listProblems(
                     : null,
             });
         }
-        if (diagnostics.length + problems.length === 0) whole(reason);
+        if (diagnostics.length + problems.length === 0) whole(reason, code);
     }
     if (hostFailed) whole('offline');
     // Vài lỗi chỉ khác nhau ở câu tiếng Anh của bộ biên dịch: dịch xong thì đọc y hệt.

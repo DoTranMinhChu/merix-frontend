@@ -7,6 +7,9 @@ import type { Locale } from '../../core/i18n';
 export const editorVi = {
     'editor.title': 'Soạn công thức',
     'editor.new': 'Công thức mới',
+    // Hai tên trong công thức mở đầu: nằm giữa hai dấu nháy kép của mã.
+    'starter.name': 'Chỉ báo của tôi',
+    'starter.length': 'Độ dài',
     'editor.open': 'Mở bản nháp',
     'editor.save': 'Lưu',
     'editor.saveAs': 'Lưu thành bản khác',
@@ -116,6 +119,8 @@ export const editorVi = {
         'Người khác lọc mã, thử chiến lược và đặt cảnh báo được bằng chỉ báo này, nên họ biết nó mua, bán hay thoả điều kiện ở phiên nào.',
     'publish.exposedPlots': 'Đường và cột',
     'publish.exposedImports': 'Chỉ báo được gọi',
+    'publish.exposedHidden':
+        'Đường nào chỉ hiện khi đổi tham số thì không được kể ở đây, nhưng người khác vẫn thấy tên của nó.',
     'publish.staysOpen': 'Phiên bản {version} đã mở và sẽ luôn mở.',
     'publish.shortFormula': 'Công thức này ngắn nên dễ bị đoán ra.',
     'publish.done': 'Đã đăng {slug} {version}.',
@@ -144,6 +149,8 @@ export const editorVi = {
     'publish.unlisted': 'không hiện trong thư viện',
     'publish.removed': 'đã bị gỡ khỏi MERIX',
     'publish.ownSource': 'Xem lại mã của tôi',
+    'publish.older': 'Các bản ẩn cũ hơn',
+    'publish.noOlder': 'Không có bản ẩn nào cũ hơn.',
     'publish.sourceRead': 'Quản trị đã đọc mã {version} lúc {at}: {reason}',
     'publish.error.UNKNOWN': 'Chưa làm được việc này (mã {code}). Hãy thử lại sau.',
     'publish.error.BAD_REQUEST': 'Máy chủ không nhận nội dung này. Tải lại trang rồi thử lại.',
@@ -224,6 +231,8 @@ export type EditorKey = keyof typeof editorVi;
 export const editorEn: Record<EditorKey, string> = {
     'editor.title': 'Formula editor',
     'editor.new': 'New formula',
+    'starter.name': 'My indicator',
+    'starter.length': 'Length',
     'editor.open': 'Open draft',
     'editor.save': 'Save',
     'editor.saveAs': 'Save as',
@@ -333,6 +342,8 @@ export const editorEn: Record<EditorKey, string> = {
         'Others can scan, test and set alerts with this indicator, so they learn on which sessions it buys, sells or matches.',
     'publish.exposedPlots': 'Plots and columns',
     'publish.exposedImports': 'Indicators it calls',
+    'publish.exposedHidden':
+        'Plots that only appear with other settings are not listed here, but others can still see their names.',
     'publish.staysOpen': 'Version {version} is open and will stay open.',
     'publish.shortFormula': 'This formula is short, so it is easy to guess.',
     'publish.done': 'Published {slug} {version}.',
@@ -361,6 +372,8 @@ export const editorEn: Record<EditorKey, string> = {
     'publish.unlisted': 'not shown in the library',
     'publish.removed': 'removed from MERIX',
     'publish.ownSource': 'Load my code',
+    'publish.older': 'Older hidden versions',
+    'publish.noOlder': 'There are no older hidden versions.',
     'publish.sourceRead': 'An administrator read {version} at {at}: {reason}',
     'publish.error.UNKNOWN': 'This could not be done (code {code}). Try again later.',
     'publish.error.BAD_REQUEST': 'The server did not accept this. Reload the page and try again.',

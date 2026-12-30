@@ -13,7 +13,7 @@ import {
 } from '@merix/chart';
 import { sessionTime } from '@merix/market';
 import type { RunOutcome } from '@merix/formula';
-import { STARTER } from '../editor/starter';
+import { STARTERS } from '../editor/starter';
 import { toColumns } from '../formula/columns';
 import { createEngine } from '../formula/engine';
 import type { SafeOutput, UserInfo } from '../formula/protocol';
@@ -843,7 +843,7 @@ describe('user indicators', () => {
 
     it('markers of the starter formula land on the bars', async () => {
         const engine = createEngine();
-        const bundle = { key: 'k', source: STARTER, imports: [], library: [] };
+        const bundle = { key: 'k', source: STARTERS.vi, imports: [], library: [] };
         const info = engine.describe(bundle);
         if (!info.ok) throw new Error(info.reason);
         const { layer, runs, lines, bars } = setup({

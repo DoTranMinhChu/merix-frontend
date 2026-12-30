@@ -146,6 +146,9 @@ const BUNDLE = {
 
 /** Danh sách thẻ, không có mã nguồn nào. */
 export const pickPage = (data: unknown): unknown => pick(data, PAGE);
+/** Các phiên bản trong trang của một chỉ báo, không có gì khác của trang ấy. */
+export const pickVersions = (data: unknown): unknown =>
+    pick(data, { versions: { versionId: null, version: null, visibility: null } });
 /** Bundle với mã nguồn của riêng các bản `OPEN`. */
 export const pickBundle = (data: unknown): unknown => hideSources(pick(data, BUNDLE));
 

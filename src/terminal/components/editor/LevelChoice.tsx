@@ -51,12 +51,12 @@ export function LevelChoice(props: {
 }): JSX.Element {
     const id = createUniqueId();
     const { t, tt } = props;
+    const tokens = createMemo(() => tokenize(props.source).tokens);
     // Đếm như máy chủ: không tính xuống dòng, có tính dấu hết công thức.
-    const isShort = createMemo(
-        () =>
-            tokenize(props.source).tokens.filter(({ kind }) => kind !== TokenKind.Newline).length <
-            SHORT,
-    );
+    const isShort = () => tokens().filter(({ kind }) => kind !== TokenKind.Newline).length < SHORT;
+    /** Danh sách lấy từ một lần chạy với tham số mặc định, nên thiếu đường ở nhánh không chạy. */
+    const mayMiss = () =>
+        tokens().some(({ kind, value }) => kind === TokenKind.Keyword && value === 'if');
     const exposed = () =>
         [
             { label: t('editor.params'), names: props.exposed.inputs },
@@ -118,6 +118,9 @@ export function LevelChoice(props: {
                                 )}
                             </For>
                         </ul>
+                    </Show>
+                    <Show when={mayMiss()}>
+                        <p class="editor-note">{t('publish.exposedHidden')}</p>
                     </Show>
                     <Show when={tellsSessions()}>
                         <p class="editor-note warn">{t('publish.disclosureSignals')}</p>

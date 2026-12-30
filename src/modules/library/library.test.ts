@@ -7,7 +7,11 @@ vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
 import Library from '../../pages/library.astro';
 import Indicator from '../../pages/indicator/[slug].astro';
 import LineageTrail from './LineageTrail.astro';
+import { usePageTranslations } from '@core/i18n/page';
+import { CATEGORIES } from '../../library/types';
 import type { IndicatorCard, IndicatorDetail, VersionRef } from '../../library/types';
+import { editorT } from '../../terminal/i18n/editor';
+import { categoryName } from './names';
 
 const DIACRITIC = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
 const EVIL = '<img src=x onerror=alert(1)>';
@@ -375,6 +379,51 @@ describe('/indicator/[slug]', () => {
         expect(shown).toContain('nguon Chuỗi giá');
         expect(html).toMatch(/<pre[^>]*role="region"/);
         expect(html).toContain('<caption class="sr-only">Tham số</caption>');
+    });
+
+    it('default values and bounds are words and local numbers, as on the chart', async () => {
+        const data = detail();
+        data.selected.inputs = [
+            { name: 'nguon', type: { kind: 'series' }, defaultValue: 'close' },
+            { name: 'bat', type: { kind: 'bool' }, defaultValue: true },
+            { name: 'tat', type: { kind: 'bool' }, defaultValue: false },
+            {
+                name: 'he_so',
+                type: { kind: 'number' },
+                defaultValue: 0.5,
+                min: -1.25,
+                max: 1000,
+            },
+            { name: 'nho', type: { kind: 'number' }, defaultValue: 0.0001 },
+            // Chữ của tác giả thì giữ nguyên, dù trùng tên một dãy giá.
+            { name: 'nhan', type: { kind: 'string' }, defaultValue: 'close' },
+            { name: 'la', type: { kind: 'int' }, defaultValue: null },
+        ];
+        stub(data);
+        const { shown } = await page(Indicator, '/indicator/rsi_plus');
+        for (const text of [
+            'nguon Chuỗi giá Giá đóng cửa — —',
+            'bat Đúng/sai Đúng — —',
+            'tat Đúng/sai Sai — —',
+            'he_so Số thực 0,5 -1,25 1.000',
+            'nho Số thực 0,0001 — —',
+            'nhan Chữ close — —',
+            'la Số nguyên — — —',
+        ])
+            expect(shown).toContain(text);
+        const english = await page(Indicator, '/en/indicator/rsi_plus', 'en');
+        for (const text of ['Closing price', 'Yes/no Yes', 'Yes/no No', '0.5 -1.25 1,000'])
+            expect(english.shown).toContain(text);
+    });
+
+    it('the category has the name it has on the publish form', async () => {
+        stub(detail());
+        const { shown } = await page(Indicator, '/indicator/rsi_plus');
+        expect(shown).toContain(editorT('vi')('publish.category.MOMENTUM'));
+        for (const category of CATEGORIES)
+            expect(categoryName(usePageTranslations('vi'), category)).toBe(
+                editorT('vi')(`publish.category.${category}`),
+            );
     });
 
     it('keeps a backend 4xx status', async () => {

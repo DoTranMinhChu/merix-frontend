@@ -85,6 +85,23 @@ describe('/api/library', () => {
         expect(auth(1)).toBeUndefined();
     });
 
+    it('the versions of one indicator need no session, and nothing else of it is passed on', async () => {
+        const version = { versionId: 3, version: '1.1.0', visibility: 'PROTECTED' };
+        reply = () =>
+            Response.json({
+                card: { slug: 'my_line' },
+                selected: { versionId: 3, source: 'bimat' },
+                versions: [{ ...version, notes: 'bimat', source: 'bimat' }],
+            });
+        const res = await call('indicators/my_line', { token: null, account: null });
+        expect(await res.json()).toEqual({ versions: [version] });
+        expect(sent()).toEqual(['GET /api/v1/indicators/my_line']);
+        for (const slug of ['My_line', 'ab', '1abc', 'a-b', 'a%2Fb', 'abc/def', '../admin', 'abc.'])
+            expect((await call(`indicators/${slug}`)).status, slug).toBe(404);
+        expect((await call('indicators/my_line', { method: 'PATCH' })).status).toBe(405);
+        expect(calls).toHaveLength(1);
+    });
+
     it('answers 503, not 401, when the backend could not be asked about the session', async () => {
         for (const [method, path] of [
             ['GET', 'mine'],
@@ -608,7 +625,7 @@ describe('/api/library', () => {
     it.each([
         'admin/source-reads',
         'source-reads',
-        'indicators/rsi',
+        'indicators/rsi/versions',
         'mine/0',
         'mine/01/versions',
         'mine/1234567890123456',

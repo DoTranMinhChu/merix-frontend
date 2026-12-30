@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { compile, tokenize } from '@merix/formula';
 import { BUILTINS } from '../indicators/registry';
 import { formatSource } from './format';
-import { STARTER } from './starter';
+import { STARTERS } from './starter';
 
 describe('formatting', () => {
     it('puts one space around a binary operator', () => {
@@ -89,8 +89,60 @@ describe('formatting', () => {
 
 const shape = (source: string) => tokenize(source).tokens.map((token) => [token.kind, token.value]);
 
+describe('formatting random conditions', () => {
+    // Ngẫu nhiên nhưng lần nào cũng như nhau.
+    let state = 20_261_230;
+    const random = (below: number) => {
+        state = (state * 1_103_515_245 + 12_345) % 2 ** 31;
+        return Math.floor((state / 2 ** 31) * below);
+    };
+    const pick = <T>(list: readonly T[]) => list[random(list.length)]!;
+    const value = (depth: number): string[] =>
+        depth === 0
+            ? [pick(['close', 'open', 'n', '2', '0.5', 'close[1]', 'sma(close,3)'])]
+            : pick([
+                  () => ['-', ...value(depth - 1)],
+                  () => ['(', ...value(depth - 1), ')'],
+                  () => [...value(depth - 1), pick(['+', '-', '*', '/', '%']), ...value(depth - 1)],
+              ])();
+    const condition = (depth: number): string[] =>
+        depth === 0
+            ? pick([
+                  () => [...value(1), pick(['>', '<', '>=', '<=', '==', '!=']), ...value(1)],
+                  () => ['m', pick(['==', '!=']), '"a -b"'],
+              ])()
+            : pick([
+                  () => ['not', ...condition(depth - 1)],
+                  () => ['(', ...condition(depth - 1), ')'],
+                  () => [...condition(depth - 1), pick(['and', 'or']), ...condition(depth - 1)],
+              ])();
+    /** Khoảng trắng bất kỳ, và chỉ bắt buộc giữa hai chữ. */
+    const spaced = (tokens: readonly string[]) =>
+        tokens.reduce((text, token) => {
+            const glued = /\w$/u.test(text) && /^\w/u.test(token);
+            return text + ' '.repeat(random(3) + (glued ? 1 : 0)) + token;
+        });
+    const meaning = (source: string) => {
+        const { program, diagnostics } = compile(source);
+        expect(diagnostics, source).toEqual([]);
+        return JSON.stringify(program!.lowered, (key, part) => (key === 'span' ? null : part));
+    };
+
+    it('keeps what they mean, `not` included', () => {
+        for (let round = 0; round < 2_000; round += 1) {
+            const source = `indicator("X")\ninput n=float(3)\ninput m=text("a")\nplotShape(${spaced(condition(random(4)))})`;
+            const formatted = formatSource(source);
+            expect(meaning(formatted), source).toBe(meaning(source));
+            expect(formatSource(formatted), source).toBe(formatted);
+        }
+    });
+});
+
 describe('formatting the built-in formulas', () => {
-    const sources = [...BUILTINS.map((def) => def.source).filter((s) => s !== null), STARTER];
+    const sources = [
+        ...BUILTINS.map((def) => def.source).filter((s) => s !== null),
+        ...Object.values(STARTERS),
+    ];
 
     it('formatting keeps the token stream', () => {
         expect(sources.length).toBeGreaterThan(29);
@@ -101,8 +153,15 @@ describe('formatting the built-in formulas', () => {
         }
     });
 
-    it('starts a new draft with a formula that compiles', () => {
-        expect(compile(STARTER).diagnostics).toEqual([]);
-        expect(STARTER).toContain('indicator("My indicator"');
+    it('starts a new draft with a formula that compiles, in the language of the page', () => {
+        const names = Object.entries(STARTERS).map(([locale, source]) => {
+            const { diagnostics, declaration, inputs } = compile(source);
+            expect(diagnostics, locale).toEqual([]);
+            return [locale, declaration?.name, inputs[0]?.title];
+        });
+        expect(names).toEqual([
+            ['vi', 'Chỉ báo của tôi', 'Độ dài'],
+            ['en', 'My indicator', 'Length'],
+        ]);
     });
 });

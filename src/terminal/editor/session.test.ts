@@ -15,6 +15,7 @@ import {
     takeSetAsideBuffer,
     type EditorBuffer,
 } from './session';
+import { STARTERS } from './starter';
 
 const LINE = 'indicator("A")\nplot(close)\n';
 
@@ -144,7 +145,9 @@ describe('chữ đang gõ', () => {
 
 describe('isDirty', () => {
     it('the untouched starter is nothing to save, everything typed is', () => {
-        expect(isDirty(newBuffer())).toBe(false);
+        // Chuyển ngôn ngữ giữa chừng: công thức mở đầu của thứ tiếng kia cũng là chưa gõ gì.
+        for (const starter of Object.values(STARTERS))
+            expect(isDirty(newBuffer(starter))).toBe(false);
         expect(isDirty(typed())).toBe(true);
         expect(isDirty(typed({ savedSource: LINE }))).toBe(false);
         expect(isDirty(typed({ savedSource: LINE + ' ' }))).toBe(true);

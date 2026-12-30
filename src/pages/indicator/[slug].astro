@@ -7,7 +7,7 @@
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
-import { formatCount, formatDate } from '@core/i18n/format';
+import { formatCount, formatDate, formatDecimal } from '@core/i18n/format';
 import { getSocial } from '@core/api/community';
 import { getIndicator } from '@core/api/library';
 import { readSession } from '@core/api/session';
@@ -83,6 +83,16 @@ const KINDS = ['series', 'number', 'int', 'bool', 'string'] as const;
 const kindName = (kind: string | undefined) => {
     const known = KINDS.find((k) => k === kind);
     return known ? t(`indicatorPage.kind.${known}`) : '—';
+};
+const SOURCES = ['open', 'high', 'low', 'close', 'volume'] as const;
+/** Giá trị của một tham số bằng chữ thường ngày; chữ của tác giả thì giữ nguyên. */
+const valueText = (value: unknown, kind?: string) => {
+    if (value === null || value === undefined) return '—';
+    if (typeof value === 'boolean') return t(`indicatorPage.value.${value}`);
+    // 20: số nhiều nhất mà mọi máy nhận, để không làm tròn số của tác giả.
+    if (typeof value === 'number') return formatDecimal(locale, value, 20);
+    const source = kind === 'series' && SOURCES.find((each) => each === value);
+    return source ? t(`indicatorPage.value.${source}`) : String(value);
 };
 const signals = data?.selected.signals ?? [];
 const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
@@ -200,9 +210,11 @@ const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
                                         <tr>
                                             <td>{input.bounds.title ?? input.name}</td>
                                             <td>{kindName(input.type?.kind)}</td>
-                                            <td>{String(input.defaultValue ?? '—')}</td>
-                                            <td>{input.bounds.min ?? '—'}</td>
-                                            <td>{input.bounds.max ?? '—'}</td>
+                                            <td>
+                                                {valueText(input.defaultValue, input.type?.kind)}
+                                            </td>
+                                            <td>{valueText(input.bounds.min)}</td>
+                                            <td>{valueText(input.bounds.max)}</td>
                                         </tr>
                                     ))}
                                 </tbody>
