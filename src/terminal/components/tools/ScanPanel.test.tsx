@@ -269,7 +269,7 @@ describe('scan panel', () => {
         fireEvent.input(bars, { target: { value: '71' } });
         await run();
         expect(client.startScan).not.toHaveBeenCalled();
-        screen.getByText(/đường trung bình dài nhất là 70 nến, .* 1\.500 phiên/);
+        screen.getByText(/đường trung bình dài nhất là 70 nến, .* 1,500 phiên/);
         fireEvent.input(bars, { target: { value: '70' } });
         await run();
         expect(requests()).toHaveLength(1);

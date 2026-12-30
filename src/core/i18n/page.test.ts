@@ -15,7 +15,10 @@ const ALIASES: Record<string, string> = {
     '@/': '',
 };
 /** Script chỉ chạy ở `/account`: được dùng catalog của trang. */
-const ACCOUNT_ONLY = [join(SRC, 'account', 'page.ts')];
+const ACCOUNT_ONLY = [
+    join(SRC, 'account', 'page.ts'),
+    join(SRC, 'core', 'i18n', 'load-page-en.ts'),
+];
 
 const walk = (dir: string): string[] =>
     readdirSync(dir).flatMap((name) => {
