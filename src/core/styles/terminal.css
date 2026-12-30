@@ -260,69 +260,6 @@
     color: var(--color-warn);
 }
 
-/* ── Trang Phương pháp: bài viết trong một khung, dòng chữ vừa mắt đọc ──────────────────── */
-.method {
-    max-width: 820px;
-}
-
-.method .pb {
-    padding: 24px 28px 28px;
-    font-size: 14.5px;
-    line-height: 1.75;
-}
-
-.method-eyebrow {
-    color: var(--color-accent);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 1.5px;
-}
-
-.method-intro h1 {
-    margin: 6px 0 8px;
-    font-size: 26px;
-    font-weight: 650;
-    line-height: 1.25;
-}
-
-.method-intro p:last-child,
-.method-copy p,
-.method-copy ul {
-    color: var(--color-muted);
-}
-
-.method-copy h2 {
-    margin: 28px 0 8px;
-    padding-top: 16px;
-    border-top: 1px solid var(--color-line);
-    font-size: 17px;
-    font-weight: 600;
-}
-
-.method-copy p,
-.method-copy ul {
-    margin: 10px 0;
-}
-
-.method-copy ul {
-    padding-left: 22px;
-    list-style: disc;
-}
-
-.method-copy strong {
-    color: var(--color-ink);
-}
-
-.method-copy a,
-.method-back {
-    color: var(--color-accent);
-}
-
-.method-back {
-    display: inline-block;
-    margin-top: 20px;
-}
-
 @media (max-width: 1180px) {
     .board {
         grid-template-columns: 1fr !important;
