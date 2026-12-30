@@ -30,7 +30,7 @@
     opacity: 0.45;
 }
 
-.tester :is(input[type='text'], input[type='number'], select) {
+.tester :is(input[type='text'], select) {
     width: 100%;
     min-width: 0;
     padding: 4px 6px;
@@ -41,7 +41,7 @@
     font: inherit;
 }
 
-.tester input[type='number'] {
+.tester input[role='spinbutton'] {
     text-align: right;
     font-variant-numeric: tabular-nums;
 }
@@ -466,6 +466,78 @@
     .tester-trades td::before {
         color: var(--color-muted);
         content: attr(data-label);
+    }
+
+    /* Mỗi bộ một thẻ: phần dò bên trái, phần kiểm lại ngay cạnh. */
+    .tester-sweep,
+    .tester-sweep tbody {
+        display: block;
+    }
+
+    .tester-sweep thead {
+        display: none;
+    }
+
+    .tester-sweep tr {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: repeat(4, auto);
+        grid-auto-flow: column;
+        gap: 2px 16px;
+        margin-bottom: 8px;
+        padding: 6px 8px;
+        border: 1px solid var(--color-line);
+        border-radius: 4px;
+    }
+
+    .tester-sweep tbody th {
+        position: static;
+        grid-column: 1 / -1;
+        grid-row: 1;
+        padding: 0;
+        background: none;
+        border: 0;
+        white-space: normal;
+    }
+
+    /* Cả thẻ bấm được nên nút không cần cao bằng ngón tay. */
+    .tester .tester-sweep tbody th button {
+        min-height: 0;
+    }
+
+    .tester-sweep td {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 0 8px;
+        padding: 0;
+        border: 0;
+    }
+
+    .tester-sweep td::before {
+        margin-right: auto;
+        color: var(--color-muted);
+        font-size: 12px;
+        content: attr(data-label);
+    }
+
+    /* Lãi của hai phần: tên phần một dòng, số một dòng, để đặt cạnh nhau mà so. */
+    .tester-sweep td.part {
+        flex-direction: column;
+        justify-content: space-between;
+        border: 0;
+        font-weight: 600;
+    }
+
+    .tester-sweep td.part::before {
+        font-weight: 400;
+        white-space: normal;
+        text-align: left;
+    }
+
+    .tester-sweep td.left {
+        grid-column: 1 / -1;
+        white-space: normal;
     }
 
     /* Số tiền dài: cả dòng. */

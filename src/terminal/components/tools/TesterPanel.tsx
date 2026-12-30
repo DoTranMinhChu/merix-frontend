@@ -25,7 +25,7 @@ import { formatNumber } from '../../i18n/numbers';
 import { failureKey, testerT, type TesterT } from '../../i18n/tester';
 import { isUserDefId } from '../../indicators/user';
 import { InputControl } from '../indicators/InputControl';
-import { loadRules, RulesForm, saveRules } from './RulesForm';
+import { loadRules, RulesForm, rulesText, saveRules } from './RulesForm';
 import {
     axisOf,
     paramsText,
@@ -66,6 +66,8 @@ interface Settings {
 interface Done<Result> {
     readonly key: string;
     readonly settings: Settings;
+    /** Các tham số giữ một giá trị trong lần chạy. */
+    readonly fixed: Params;
     readonly result: Result | TesterFailure;
 }
 interface Problem {
@@ -119,8 +121,8 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
     const [years, setYears] = createSignal<Years>('5');
     const [rules, setRules] = createSignal(loadRules());
     const [overrides, setOverrides] = createSignal<Params>({});
-    /** Lời báo vừa lấy tham số từ một dòng của lượt dò. */
-    const [used, setUsed] = createSignal<string | null>(null);
+    /** Lời báo gần nhất ở dòng trạng thái: chạy xong, hay vừa lấy tham số từ một dòng của lượt dò. */
+    const [news, setNews] = createSignal<string | null>(null);
     const [axes, setAxes] = createSignal<readonly AxisDraft[]>([]);
 
     const options = createMemo(() => {
@@ -142,7 +144,9 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
     const selectedKey = createMemo(() => selected()?.key);
     createEffect(
         on(
-            () => props.target && keyOf(props.target),
+            // Theo đối tượng: mỗi lần mở bảng cho một công thức là một đối tượng mới, còn tham số của
+            // nó đổi trên biểu đồ thì không được giật lựa chọn của người dùng.
+            () => props.target,
             () => setPicked(null),
             { defer: true },
         ),
@@ -152,7 +156,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
             selectedKey,
             () => {
                 setOverrides({});
-                setUsed(null);
+                setNews(null);
             },
             { defer: true },
         ),
@@ -223,12 +227,13 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                 setAxes(
                     numeric()
                         .slice(0, 1)
-                        .map((input) => suggest(input, params()[input.name])),
+                        .map((input) => suggest(input, params()[input.name], props.locale)),
                 ),
         ),
     );
     const limit = () => (formula()?.server ? LIMITS.serverCells : LIMITS.browserCells);
-    const plan = createMemo(() => loaded()?.planSweep(inputs(), axes().map(axisOf), limit()));
+    const ranges = () => axes().map((axis) => axisOf(axis, props.locale));
+    const plan = createMemo(() => loaded()?.planSweep(inputs(), ranges(), limit()));
     const planText = () => {
         const now = plan();
         const count = (value: number) => formatNumber(value, props.locale);
@@ -277,14 +282,20 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
     let turn = 0;
     let stopper = new AbortController();
 
-    /** Giống nhau thì chắc chắn cùng kết quả. Lượt dò không phụ thuộc giá trị gốc của tham số đang dò. */
-    function runKey(of: Mode, { input, rev }: Settings): string {
-        const ranges = of === 'sweep' ? axes() : [];
-        const fixed = Object.entries(input.params).filter(
-            ([name]) => !ranges.some((axis) => axis.name === name),
+    /** Lượt dò không phụ thuộc giá trị gốc của tham số đang dò. */
+    const fixedOf = (of: Mode, { params }: TesterInput): Params =>
+        Object.fromEntries(
+            Object.entries(params).filter(
+                ([name]) => of === 'test' || !axes().some((axis) => axis.name === name),
+            ),
         );
-        return JSON.stringify([rev, { ...input, params: fixed }, ranges]);
-    }
+    /** Giống nhau thì chắc chắn cùng kết quả. */
+    const runKey = (of: Mode, { input, rev }: Settings) =>
+        JSON.stringify([
+            rev,
+            { ...input, params: fixedOf(of, input) },
+            of === 'sweep' ? ranges() : [],
+        ]);
     const last = () => (mode() === 'test' ? tested() : swept());
     const stale = () => {
         const now = settings();
@@ -302,8 +313,9 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
 
         const mine = ++turn;
         const key = runKey(doing, now);
+        const fixed = fixedOf(doing, now.input);
         stopper = new AbortController();
-        setUsed(null);
+        setNews(null);
         setRunning({ mode: doing, done: 0, total: 0 });
         const finish = <Result extends { ok: true }>(
             result: Result | TesterFailure,
@@ -312,7 +324,12 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
             if (mine !== turn) return;
             setRunning(null);
             // Dừng trước khi có kết quả nào: không phải lỗi, kết quả cũ còn nguyên.
-            if (result.ok || result.reason !== 'superseded') keep({ key, settings: now, result });
+            if (!result.ok && result.reason === 'superseded') return;
+            keep({ key, settings: now, fixed, result });
+            const early = 'ended' in result && result.ended !== null;
+            setNews(
+                t(!result.ok ? 'tester.noResult' : early ? 'tester.endedEarly' : 'tester.finished'),
+            );
         };
         const crashed = (): TesterFailure => ({ ok: false, reason: 'crashed', diagnostics: [] });
         if (doing === 'test') finish(await parts.tester.test(now.input).catch(crashed), setTested);
@@ -321,7 +338,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                 await parts.tester
                     .sweep(
                         now.input,
-                        axes().map(axisOf),
+                        ranges(),
                         (done, total) => {
                             if (mine === turn) setRunning({ mode: doing, done, total });
                         },
@@ -346,10 +363,17 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
         unsubscribe();
     });
 
+    /** Bảng cũ có thể là của công thức khác, hay của bản trước khi sửa. */
+    const pickable = ({ settings, result }: Done<SweepResult>) =>
+        settings.input.defId === selected()?.target.defId &&
+        result.ok &&
+        Object.keys(result.cells[0]?.params ?? {}).every((name) =>
+            numeric().some((input) => input.name === name),
+        );
     function pick(params: Readonly<Record<string, number>>) {
         setOverrides({ ...overrides(), ...params });
         setMode('test');
-        setUsed(t('sweep.used', { params: paramsText(params, labels(), props.locale) }));
+        setNews(t('sweep.used', { params: paramsText(params, labels(), props.locale) }));
         // Dòng vừa bấm đã mất cùng bảng.
         runButton.focus();
     }
@@ -409,6 +433,14 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                     <Show when={own.done.result.ok && own.done.result}>
                         {(result) => <p class="tester-note">{own.dates(result() as Result)}</p>}
                     </Show>
+                    <p class="tester-note">
+                        {[
+                            paramsText(own.done.fixed, own.done.settings.labels, props.locale),
+                            rulesText(own.done.settings.input.rules, t, props.locale, true),
+                        ]
+                            .filter(Boolean)
+                            .join('. ')}
+                    </p>
                 </div>
                 {own.done.result.ok ? (
                     <>
@@ -431,7 +463,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
             aria-label={t('tester.title')}
             onInput={() => {
                 setFixFirst(false);
-                setUsed(null);
+                setNews(null);
             }}
         >
             <div class="tester-side">
@@ -513,6 +545,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                     />
                     <Show when={mode() === 'sweep' && formula()}>
                         <SweepAxes
+                            locale={props.locale}
                             t={t}
                             inputs={numeric()}
                             labels={labels()}
@@ -552,7 +585,11 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                 </div>
                 <div class="tester-run">
                     <Show when={mode() === 'sweep' && formula() && running() === null}>
-                        <p class="tester-note" classList={{ warn: plan()?.ok === false }}>
+                        <p
+                            class="tester-note"
+                            classList={{ warn: plan()?.ok === false }}
+                            role="status"
+                        >
                             {planText()}
                         </p>
                         <Show when={formula()?.server}>
@@ -564,7 +601,11 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                     <Show when={running()?.total ? running() : null}>
                         {(now) => (
                             <>
-                                <progress max={now().total} value={now().done} />
+                                <progress
+                                    max={now().total}
+                                    value={now().done}
+                                    aria-label={t('tester.running')}
+                                />
                                 <p class="tester-note">
                                     {t('sweep.progress', {
                                         done: now().done,
@@ -579,7 +620,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                             ? t('tester.running')
                             : fixFirst()
                               ? t('tester.fixFirst')
-                              : used()}
+                              : news()}
                     </p>
                     {/* Một nút cho cả hai việc, để tiêu điểm không mất khi đổi chữ. */}
                     <button
@@ -661,7 +702,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                                             t={t}
                                             result={result}
                                             labels={done().settings.labels}
-                                            onPick={pick}
+                                            onPick={pickable(done()) ? pick : undefined}
                                         />
                                     )}
                                 </Outcome>

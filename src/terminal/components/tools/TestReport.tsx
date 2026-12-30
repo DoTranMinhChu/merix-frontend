@@ -20,9 +20,10 @@ export function percent(fraction: number | null, locale: Locale, precision = 2):
     return fraction === null ? '—' : `${signedNumber(fraction * 100, locale, precision)}%`;
 }
 
+/** Số hiện ra là 0,00% thì không có màu. */
 export const tone = (value: number | null) => ({
-    gain: value !== null && value > 0,
-    loss: value !== null && value < 0,
+    gain: value !== null && value >= 0.00005,
+    loss: value !== null && value <= -0.00005,
 });
 
 const MISSED = ['locked', 'noTrading', 'tooSmall'] as const;
@@ -77,7 +78,8 @@ export function TestReport(props: { locale: Locale; t: TesterT; result: TestResu
                 />
                 <Figure name="tester.sharpe" value={plain(report().sharpe, 2)} />
             </dl>
-            <Show when={report().trades > 0 && report().trades < LIMITS.fewTrades}>
+            {/* `trades` chỉ đếm lệnh đã đóng: một lệnh mở duy nhất cũng là quá ít. */}
+            <Show when={props.result.trades.length > 0 && report().trades < LIMITS.fewTrades}>
                 <p class="tester-note warn">
                     {props.t('tester.fewTradesNote', { count: LIMITS.fewTrades })}
                 </p>
@@ -85,11 +87,13 @@ export function TestReport(props: { locale: Locale; t: TesterT; result: TestResu
             <Show when={props.result.trades.length === 0}>
                 <p class="tester-note">{props.t('tester.noTrades')}</p>
             </Show>
-            <Show when={money() && report().openProfit !== null}>
+            <Show when={report().openProfit !== null}>
                 <p class="tester-note">
-                    {props.t('tester.openTrade', {
-                        profit: signedNumber(report().openProfit! * 1_000, props.locale, 0),
-                    })}
+                    {money()
+                        ? props.t('tester.openTrade', {
+                              profit: signedNumber(report().openProfit! * 1_000, props.locale, 0),
+                          })
+                        : props.t('tester.openTradeOnly')}
                 </p>
             </Show>
             <Show when={missed()}>

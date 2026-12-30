@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // Bảng kiểm thử với `createTester` giả: mỗi lần chạy chờ tới khi test trả lời. `planSweep` là thật.
+import { createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@solidjs/testing-library';
@@ -197,6 +198,11 @@ async function runSweep(result: SweepResult | TesterFailure = swept(FOUR)) {
     await waitFor(() => expect(screen.queryByText(t('tester.running'))).toBeNull());
 }
 const words = () => document.body.textContent!;
+/** Gõ từng phím vào thứ đang có trong ô. */
+function typeKeys(input: HTMLInputElement, text: string) {
+    fireEvent.input(input, { target: { value: '' } });
+    for (const key of text) fireEvent.input(input, { target: { value: input.value + key } });
+}
 
 beforeEach(() => {
     const data = new Map<string, string>();
@@ -312,16 +318,46 @@ describe('settings', () => {
 
     it('another chosen formula brings its own parameters', async () => {
         const other = { defId: ID, params: { fast: 9, slow: 40 }, name: 'Cắt nhau' };
-        const { setProps } = mount(CROSS, { choices: () => [other] });
+        mount(CROSS, { choices: () => [other] });
         await screen.findByText(t('tester.none'));
         change('fast', '7');
         const select = field(t('tester.formula')) as unknown as HTMLSelectElement;
         expect(select.options).toHaveLength(2);
         fireEvent.change(select, { target: { value: select.options[1]!.value } });
         expect(field('fast').value).toBe('9');
-        // Mục tiêu mới từ biểu đồ thì thay lựa chọn cũ.
-        setProps('target', { defId: ID, params: { fast: 3, slow: 4 }, name: 'Cắt nhau' });
-        expect(field('fast').value).toBe('3');
+    });
+
+    it('the choice stays while the first formula changes, and gives way to a new request', async () => {
+        const [fast, setFast] = createSignal(5);
+        // Như Terminal: một lần bấm là một đối tượng mới, tham số đọc sống.
+        const live = (): ToolTarget => ({
+            defId: ID,
+            name: 'Cắt nhau',
+            get params() {
+                return { fast: fast(), slow: 20 };
+            },
+        });
+        const [target, setTarget] = createSignal(live());
+        const host = fakeUserHost({ [ID]: CROSS }).host as Workbench;
+        const other = { defId: ID, params: { fast: 9, slow: 40 }, name: 'Cắt nhau' };
+        render(() => (
+            <TesterPanel
+                locale="vi"
+                target={target()}
+                signedIn={false}
+                loadHost={async () => host}
+                chart={{ symbol: 'FPT', timeframe: '1D' }}
+                choices={() => [other]}
+            />
+        ));
+        await screen.findByText(t('tester.none'));
+        const select = field(t('tester.formula')) as unknown as HTMLSelectElement;
+        fireEvent.change(select, { target: { value: select.options[1]!.value } });
+        change('fast', '12');
+        setFast(6);
+        expect(field('fast').value).toBe('12');
+        setTarget(live());
+        expect(field('fast').value).toBe('6');
     });
 });
 
@@ -361,6 +397,39 @@ describe('the report', () => {
         expect(words()).toContain(t('tester.fewTradesNote', { count: 10 }));
         await runSweep();
         expect(screen.getAllByText(t('tester.fewTrades'))).toHaveLength(1);
+    });
+
+    it('one open trade and nothing closed is still too few', async () => {
+        const { setProps } = mount();
+        const held = {
+            report: report({ trades: 0, openProfit: 90_000, totalReturn: 0.9, winRate: null }),
+            trades: [trade({ open: true })],
+        };
+        await runTest(tested(held));
+        expect(words()).toContain(t('tester.fewTradesNote', { count: 10 }));
+        setProps('chart', { symbol: 'VNINDEX', timeframe: '1D' });
+        await runTest(tested({ ...held, unit: 'POINT' }));
+        expect(words()).toContain(t('tester.fewTradesNote', { count: 10 }));
+        expect(words()).toContain(t('tester.openTradeOnly'));
+        expect(words()).not.toContain('90.000.000');
+    });
+
+    it('an old result says which inputs and costs it had', async () => {
+        mount();
+        await runTest();
+        fireEvent.click(button('Phí 0,15%, thuế bán 0,1%, trượt giá 0,1%'));
+        typeKeys(field(t('tester.fee')), '0,3');
+        fireEvent.change(field(t('tester.fee')));
+        change('fast', '9');
+        const old = document.querySelector('.tester-outcome')!.textContent;
+        expect(old).toContain('fast 5, slow 20');
+        expect(old).toContain('Phí 0,15%, thuế bán 0,1%, trượt giá 0,1%');
+        expect(old).toContain(t('tester.capitalUsed', { capital: 100, size: 100 }));
+        await runTest();
+        expect(tests[1]!.input.rules.fee).toBe(0.003);
+        await runSweep();
+        // Lượt dò không nói giá trị gốc của tham số đang dò.
+        expect(document.querySelector('.tester-outcome')!.textContent).not.toContain('fast 9');
     });
 
     it('unfilled orders and missing opening prices are counted', async () => {
@@ -443,6 +512,92 @@ describe('the sweep', () => {
         expect(sweepButton().disabled).toBe(true);
         fireEvent.input(fastTo!, { target: { value: '' } });
         expect(words()).toContain(t('tester.fail.stepInvalid'));
+    });
+
+    it('decimals and negatives can be typed key by key', async () => {
+        const real = { ...whole('fast', 2, 0, 0), type: { kind: 'number' }, min: undefined };
+        mount(ready({ inputs: [{ ...real, max: undefined } as never], signals: ['BUY'] }));
+        fireEvent.click(await screen.findByRole('button', { name: t('tester.mode.sweep') }));
+        await waitFor(() => expect(sweepButton().disabled).toBe(false));
+        for (const [from, to, step, read] of [
+            ['0,5', '1.5', '0,25', [0.5, 1.5, 0.25]],
+            ['-5', '-1,5', '0.5', [-5, -1.5, 0.5]],
+        ] as const) {
+            typeKeys(field(t('sweep.from')), from);
+            typeKeys(field(t('sweep.to')), to);
+            typeKeys(field(t('sweep.step')), step);
+            expect(field(t('sweep.from')).value).toBe(from);
+            fireEvent.click(sweepButton());
+            const { axes, answer } = sweeps.at(-1)!;
+            expect([axes[0]!.from, axes[0]!.to, axes[0]!.step]).toEqual(read);
+            answer(swept([cell({ fast: 1 }, 0.1)]));
+            await waitFor(() => expect(sweepButton().textContent).toBe(t('sweep.run')));
+        }
+        // Viết cách khác mà cùng số thì kết quả không cũ; rời ô thì thấy số đã hiểu.
+        typeKeys(field(t('sweep.step')), '0,50');
+        expect(screen.queryByText(t('tester.stale'))).toBeNull();
+        fireEvent.change(field(t('sweep.step')));
+        expect(field(t('sweep.step')).value).toBe('0,5');
+        fireEvent.keyDown(field(t('sweep.from')), { key: 'ArrowUp' });
+        expect(field(t('sweep.from')).value).toBe('-4');
+        typeKeys(field(t('sweep.from')), '-');
+        expect(words()).toContain(t('tester.fail.stepInvalid'));
+    });
+
+    it('on a narrow screen each number says which part it belongs to', async () => {
+        mount();
+        await runSweep();
+        const row = button('fast 6, slow 20').closest('tr')!;
+        expect(
+            [...row.querySelectorAll('td')].map((c) => [c.dataset.label, c.textContent]),
+        ).toEqual([
+            ['Dò (70% đầu): Lãi sau phí', '+30,00%'],
+            ['Giảm sâu nhất', '−20,00%'],
+            ['Số lệnh', '24'],
+            ['Kiểm lại (30% cuối): Lãi sau phí', '−5,00%'],
+            ['Giảm sâu nhất', '−20,00%'],
+            ['Số lệnh', '12'],
+        ]);
+    });
+
+    it('a row of another formula cannot be used', async () => {
+        const other = 'custom:other' as UserDefId;
+        const { fake } = mount(CROSS, {
+            choices: () => [{ defId: other, params: {}, name: 'RSI' }],
+        });
+        fake.change(
+            other,
+            ready({ name: 'RSI', inputs: [whole('fast', 14, 2, 60)], signals: ['BUY'] }),
+        );
+        await runSweep();
+        expect(button('fast 6, slow 20').disabled).toBe(false);
+        const select = field(t('tester.formula')) as unknown as HTMLSelectElement;
+        fireEvent.change(select, { target: { value: select.options[1]!.value } });
+        const row = button('fast 6, slow 20');
+        expect(row.disabled).toBe(true);
+        fireEvent.click(row.closest('tr')!);
+        fireEvent.click(button(t('tester.mode.test')));
+        expect(field('fast').value).toBe('14');
+        expect(words()).not.toContain(t('sweep.used', { params: 'fast 6, slow 20' }));
+    });
+
+    it('progress has a name and the end is announced', async () => {
+        mount();
+        await openSweep();
+        await waitFor(() => expect(sweepButton().disabled).toBe(false));
+        const said = () => screen.getAllByRole('status').map((each) => each.textContent);
+        expect(said()).toContain(t('sweep.count', { total: 4 }));
+        fireEvent.click(sweepButton());
+        sweeps[0]!.progress(1, 4);
+        expect(screen.getByRole('progressbar', { name: t('tester.running') })).toBeTruthy();
+        sweeps[0]!.answer(swept(FOUR));
+        await waitFor(() => expect(said()).toContain(t('tester.finished')));
+        fireEvent.click(sweepButton());
+        sweeps[1]!.answer(swept(FOUR, { ended: 'broken' }));
+        await waitFor(() => expect(said()).toContain(t('tester.endedEarly')));
+        fireEvent.click(sweepButton());
+        sweeps[2]!.answer(refused('offline'));
+        await waitFor(() => expect(said()).toContain(t('tester.noResult')));
     });
 
     it('sends the axes and shows the two parts with their dates', async () => {

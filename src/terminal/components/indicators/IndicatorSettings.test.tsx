@@ -111,7 +111,7 @@ describe('IndicatorSettings', () => {
         const labels = ['Độ dài nhanh', 'Độ dài chậm', 'Làm mượt', 'Nguồn'];
         for (const label of labels) expect(panel.getByLabelText(label)).toBeTruthy();
         const fast = panel.getByLabelText<HTMLInputElement>('Độ dài nhanh');
-        expect(fast.getAttribute('min')).toBe('1');
+        expect(fast.getAttribute('aria-valuemin')).toBe('1');
         expect(fast.value).toBe('12');
 
         // Mũi tên chuyển thẻ như mẫu tablist.

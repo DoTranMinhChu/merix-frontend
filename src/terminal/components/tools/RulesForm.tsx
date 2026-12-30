@@ -62,6 +62,21 @@ const declared = (name: Field): InputDeclaration => ({
 /** Bỏ sai số nhị phân: `0.07 * 100` ra `7.000000000000001`. */
 const clean = (value: number) => Number(value.toPrecision(12));
 
+const shown = (rules: TestRules, name: Field) => clean(rules[name] / FIELDS[name].unit);
+
+/** Dòng chi phí, và cả vốn khi `capital`: cùng một câu ở ô sửa và ở kết quả cũ. */
+export function rulesText(rules: TestRules, t: TesterT, locale: Locale, capital = false): string {
+    const text = (name: Field) => formatNumber(shown(rules, name), locale);
+    const costs = t('tester.rules', {
+        fee: text('fee'),
+        tax: text('tax'),
+        slippage: text('slippage'),
+    });
+    return capital
+        ? `${t('tester.capitalUsed', { capital: text('capital'), size: text('size') })}. ${costs}`
+        : costs;
+}
+
 export function RulesForm(props: {
     locale: Locale;
     t: TesterT;
@@ -70,8 +85,6 @@ export function RulesForm(props: {
     onRules(rules: TestRules): void;
 }): JSX.Element {
     const [open, setOpen] = createSignal(false);
-    const shown = (name: Field) => clean(props.rules[name] / FIELDS[name].unit);
-    const text = (name: Field) => formatNumber(shown(name), props.locale);
     return (
         <div class="tester-rules">
             <button
@@ -81,11 +94,7 @@ export function RulesForm(props: {
                 title={props.t('tester.rulesEdit')}
                 onClick={() => setOpen(!open())}
             >
-                {props.t('tester.rules', {
-                    fee: text('fee'),
-                    tax: text('tax'),
-                    slippage: text('slippage'),
-                })}
+                {rulesText(props.rules, props.t, props.locale)}
             </button>
             <Show when={open()}>
                 <div class="tester-fields">
@@ -93,7 +102,7 @@ export function RulesForm(props: {
                         {(name) => (
                             <InputControl
                                 input={declared(name)}
-                                value={shown(name)}
+                                value={shown(props.rules, name)}
                                 label={props.t(`tester.${name}`)}
                                 locale={props.locale}
                                 t={props.tt}

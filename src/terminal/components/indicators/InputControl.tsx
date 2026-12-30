@@ -1,8 +1,8 @@
 /**
  * Một ô cho một `input` của công thức. Dựa trên broker_intelligence `indicators/input-control.tsx`
  * (`750b1eb`); đã sửa: Solid, nhãn là `indicator.input.<tên>`, không thì tên (chỉ báo của người
- * dùng thì người gọi đưa `label`), nguồn chỉ là năm trường nến, ô số là `type="number"` có
- * `min`/`max`/`step` theo `controlBounds` thay ô chữ tự đọc dấu thập phân.
+ * dùng thì người gọi đưa `label`), nguồn chỉ là năm trường nến, ô số có thêm phím mũi tên
+ * (`numberText.ts`).
  *
  * A number is committed on change (blur or Enter), not per keystroke: "5" on
  * the way to "50" would recompute the chart at length 5 first. A refused value
@@ -21,8 +21,10 @@ import {
 import { controlBounds, type InputDeclaration, type ParameterValue } from '@merix/formula';
 import type { Locale } from '@core/i18n';
 import { vi, type TerminalKey, type TerminalT } from '../../i18n';
+import { parseNumber } from '../../i18n/numbers';
 import { MAX_PARAM_TEXT } from '../../indicators/instance';
 import { checkNumber } from '../checkNumber';
+import { keypad, stepKey, writeNumber } from '../numberText';
 
 /** What a `source` input may be set to. Volume is a series like any other. */
 const FIELDS = {
@@ -131,8 +133,25 @@ function NumberField(props: InputControlProps & { id: string; label: string }): 
         ),
     );
 
-    const check = (text: string) =>
-        checkNumber(text, { ...bounds(), whole: whole() }, props.t, props.locale);
+    const number = () => (typeof props.value === 'number' ? props.value : undefined);
+    const shown = () => {
+        const value = number();
+        return value === undefined ? String(props.value) : writeNumber(value, props.locale);
+    };
+
+    function commit(field: HTMLInputElement, value: number | null) {
+        const checked = checkNumber(
+            String(value ?? ''),
+            { ...bounds(), whole: whole() },
+            props.t,
+            props.locale,
+        );
+        setError(typeof checked === 'string' ? checked : null);
+        if (typeof checked === 'string') return;
+        // Hiện số đã hiểu: "1.125" ở tiếng Việt là một nghìn một trăm hai mươi lăm.
+        field.value = writeNumber(checked, props.locale);
+        if (checked !== props.value) props.onValue(checked);
+    }
 
     return (
         <div class="props-field">
@@ -141,19 +160,27 @@ function NumberField(props: InputControlProps & { id: string; label: string }): 
             </label>
             <input
                 id={props.id}
-                type="number"
-                inputMode={whole() ? 'numeric' : 'decimal'}
-                min={bounds().min}
-                max={bounds().max}
-                step={bounds().step ?? (whole() ? 1 : 'any')}
-                value={String(props.value)}
+                type="text"
+                role="spinbutton"
+                autocomplete="off"
+                inputMode={keypad(bounds(), whole())}
+                aria-valuemin={bounds().min}
+                aria-valuemax={bounds().max}
+                aria-valuenow={number()}
+                value={shown()}
                 aria-invalid={error() !== null}
                 aria-describedby={error() === null ? undefined : `${props.id}-error`}
-                onChange={(e) => {
-                    const checked = check(e.currentTarget.value.trim());
-                    setError(typeof checked === 'string' ? checked : null);
-                    if (typeof checked === 'number' && checked !== props.value)
-                        props.onValue(checked);
+                onChange={(e) =>
+                    commit(e.currentTarget, parseNumber(e.currentTarget.value, props.locale))
+                }
+                onKeyDown={(e) => {
+                    const next = stepKey(
+                        e,
+                        number() ?? 0,
+                        { ...bounds(), step: bounds().step ?? (whole() ? 1 : undefined) },
+                        props.locale,
+                    );
+                    if (next !== null) commit(e.currentTarget, next);
                 }}
             />
             <Show when={error()}>

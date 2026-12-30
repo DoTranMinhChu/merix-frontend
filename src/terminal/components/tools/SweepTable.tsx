@@ -3,8 +3,11 @@ import { createSignal, createUniqueId, For, Index, Show, type JSX } from 'solid-
 import { LIMITS, type Axis, type Cell, type Report } from '@merix/analysis';
 import { controlBounds, type InputDeclaration, type ParameterValue } from '@merix/formula';
 import type { Locale } from '@core/i18n';
+import type { Params } from '../../formula/protocol';
 import type { SweepResult } from '../../formula/tester';
+import { parseNumber } from '../../i18n/numbers';
 import { failureKey, type TesterKey, type TesterT } from '../../i18n/tester';
+import { keypad, stepKey, writeNumber } from '../numberText';
 import { percent, tone } from './TestReport';
 
 /** Chữ đang gõ: ô trống phải khác số 0. */
@@ -13,18 +16,17 @@ export type AxisDraft = Readonly<Record<'name' | 'from' | 'to' | 'step', string>
 /** Tên hiện ra của từng tham số. */
 export type Labels = Readonly<Record<string, string>>;
 
-const read = (text: string) => (text.trim() === '' ? NaN : Number(text));
-export const axisOf = ({ name, from, to, step }: AxisDraft): Axis => ({
-    name,
-    from: read(from),
-    to: read(to),
-    step: read(step),
-});
-
-const clean = (value: number) => Number(value.toPrecision(10));
+export const axisOf = ({ name, from, to, step }: AxisDraft, locale: Locale): Axis => {
+    const read = (text: string) => parseNumber(text, locale) ?? NaN;
+    return { name, from: read(from), to: read(to), step: read(step) };
+};
 
 /** Khoảng gợi ý: sáu giá trị quanh giá trị đang dùng, trong giới hạn đã khai. */
-export function suggest(input: InputDeclaration, value: ParameterValue | undefined): AxisDraft {
+export function suggest(
+    input: InputDeclaration,
+    value: ParameterValue | undefined,
+    locale: Locale,
+): AxisDraft {
     const { min, max = Infinity, step: unit } = controlBounds(input);
     const now = typeof value === 'number' ? value : (min ?? 1);
     const smallest = unit ?? (input.type.kind === 'int' ? 1 : 0);
@@ -34,17 +36,19 @@ export function suggest(input: InputDeclaration, value: ParameterValue | undefin
         : Number(wanted.toPrecision(1));
     // Không khai giới hạn mà đang dương (độ dài, hệ số) thì đừng gợi ý số không hay số âm.
     const low = min ?? (now > 0 ? step : -Infinity);
+    const write = (number: number) => writeNumber(Number(number.toPrecision(10)), locale);
     return {
         name: input.name,
-        from: String(clean(Math.max(low, now - 2 * step))),
-        to: String(clean(Math.min(max, now + 3 * step))),
-        step: String(clean(step)),
+        from: write(Math.max(low, now - 2 * step)),
+        to: write(Math.min(max, now + 3 * step)),
+        step: write(step),
     };
 }
 
 const PARTS = ['from', 'to', 'step'] as const;
 
 export function SweepAxes(props: {
+    locale: Locale;
     t: TesterT;
     inputs: readonly InputDeclaration[];
     labels: Labels;
@@ -55,7 +59,19 @@ export function SweepAxes(props: {
     const remove = (name: string) => props.t('sweep.remove', { name: props.labels[name] ?? name });
     const unused = () => props.inputs.filter((i) => !props.axes.some((a) => a.name === i.name));
     const put = (index: number, axis: AxisDraft) => props.onAxes(props.axes.with(index, axis));
-    const byName = (name: string) => props.inputs.find((input) => input.name === name)!;
+    const boundsOf = (name: string, part: (typeof PARTS)[number]) => {
+        // Vừa đổi công thức thì dòng này còn mang tên tham số của công thức trước.
+        const input = props.inputs.find((each) => each.name === name);
+        const whole = input?.type.kind === 'int' ? 1 : undefined;
+        const { min, max, step = whole } = controlBounds(input ?? {});
+        return part === 'step' ? { min: step ?? 0, step } : { min, max, step };
+    };
+    const type = (index: number, part: (typeof PARTS)[number], text: string) =>
+        put(index, { ...props.axes[index]!, [part]: text });
+    /** Ghi lại số đã hiểu; chữ không đọc được thì để nguyên cho người dùng sửa. */
+    const write = (index: number, part: (typeof PARTS)[number], value: number | null) => {
+        if (value !== null) type(index, part, writeNumber(value, props.locale));
+    };
     return (
         <Show
             when={props.inputs.length > 0}
@@ -75,8 +91,9 @@ export function SweepAxes(props: {
                             <select
                                 value={axis().name}
                                 onChange={(e) => {
-                                    const { value } = e.currentTarget;
-                                    put(index, suggest(byName(value), props.params[value]));
+                                    const input = props.inputs[e.currentTarget.selectedIndex]!;
+                                    const value = props.params[input.name];
+                                    put(index, suggest(input, value, props.locale));
                                 }}
                             >
                                 <For each={props.inputs}>
@@ -100,15 +117,33 @@ export function SweepAxes(props: {
                                 <label class="props-field">
                                     <span class="props-label">{props.t(`sweep.${part}`)}</span>
                                     <input
-                                        type="number"
-                                        step="any"
-                                        inputMode="decimal"
+                                        type="text"
+                                        role="spinbutton"
+                                        autocomplete="off"
+                                        inputMode={keypad(boundsOf(axis().name, part), false)}
+                                        aria-valuenow={
+                                            parseNumber(axis()[part], props.locale) ?? undefined
+                                        }
                                         value={axis()[part]}
-                                        onInput={(e) =>
-                                            put(index, {
-                                                ...axis(),
-                                                [part]: e.currentTarget.value,
-                                            })
+                                        onInput={(e) => type(index, part, e.currentTarget.value)}
+                                        onChange={(e) =>
+                                            write(
+                                                index,
+                                                part,
+                                                parseNumber(e.currentTarget.value, props.locale),
+                                            )
+                                        }
+                                        onKeyDown={(e) =>
+                                            write(
+                                                index,
+                                                part,
+                                                stepKey(
+                                                    e,
+                                                    0,
+                                                    boundsOf(axis().name, part),
+                                                    props.locale,
+                                                ),
+                                            )
                                         }
                                     />
                                 </label>
@@ -136,7 +171,7 @@ export function SweepAxes(props: {
                         onClick={() =>
                             props.onAxes([
                                 ...props.axes,
-                                suggest(input(), props.params[input().name]),
+                                suggest(input(), props.params[input().name], props.locale),
                             ])
                         }
                     >
@@ -152,9 +187,12 @@ const few = (report: Report | null) => report !== null && report.trades < LIMITS
 /** Đủ mọi chữ số: hai bộ khác nhau không được trông giống nhau. */
 const exact = (value: number, locale: Locale) =>
     value.toLocaleString(locale, { maximumFractionDigits: 12 });
-export const paramsText = (params: Cell['params'], labels: Labels, locale: Locale) =>
+export const paramsText = (params: Params, labels: Labels, locale: Locale) =>
     Object.entries(params)
-        .map(([name, value]) => `${labels[name] ?? name} ${exact(value, locale)}`)
+        .map(
+            ([name, value]) =>
+                `${labels[name] ?? name} ${typeof value === 'number' ? exact(value, locale) : value}`,
+        )
         .join(', ');
 
 const HEADS = [
@@ -168,22 +206,38 @@ export function SweepTable(props: {
     t: TesterT;
     result: SweepResult;
     labels: Labels;
-    onPick(params: Cell['params']): void;
+    /** Vắng khi các bộ này không phải của công thức đang chọn. */
+    onPick?: ((params: Cell['params']) => void) | undefined;
 }): JSX.Element {
     const [map, setMap] = createSignal(false);
     const id = createUniqueId();
     const text = (cell: Cell) => paramsText(cell.params, props.labels, props.locale);
     const names = () => Object.keys(props.result.cells[0]?.params ?? {});
     const hold = () => props.result.cells.find((cell) => cell.failure === null);
-    const Numbers = (own: { report: Report | null }) => (
-        <Show when={own.report} fallback={<td colSpan={HEADS.length}>—</td>}>
+    // Khung hẹp thì CSS bày mỗi dòng thành một thẻ hai cột, như danh sách lệnh của `TestReport`.
+    const Numbers = (own: { part: TesterKey; report: Report | null }) => (
+        <Show
+            when={own.report}
+            fallback={
+                <td role="cell" colSpan={HEADS.length}>
+                    —
+                </td>
+            }
+        >
             {(report) => (
                 <>
-                    <td class="part" classList={tone(report().totalReturn)}>
+                    <td
+                        role="cell"
+                        class="part"
+                        classList={tone(report().totalReturn)}
+                        data-label={`${props.t(own.part)}: ${props.t('tester.profit')}`}
+                    >
                         {percent(report().totalReturn, props.locale)}
                     </td>
-                    <td>{percent(-report().maxDrawdown, props.locale)}</td>
-                    <td>
+                    <td role="cell" data-label={props.t('tester.drawdown')}>
+                        {percent(-report().maxDrawdown, props.locale)}
+                    </td>
+                    <td role="cell" data-label={props.t('tester.trades')}>
                         {exact(report().trades, props.locale)}
                         <Show when={few(report())}>
                             {' '}
@@ -238,7 +292,11 @@ export function SweepTable(props: {
                             {props.t('sweep.table')}
                         </p>
                         <div class="tester-frame">
-                            <table class="tester-table tester-sweep" aria-labelledby={id}>
+                            <table
+                                class="tester-table tester-sweep"
+                                role="table"
+                                aria-labelledby={id}
+                            >
                                 <thead>
                                     <tr>
                                         <th scope="col" rowSpan={2}>
@@ -272,7 +330,7 @@ export function SweepTable(props: {
                                         </For>
                                     </tr>
                                 </thead>
-                                <tbody>
+                                <tbody role="rowgroup">
                                     <For each={props.result.cells}>
                                         {(cell) => (
                                             <Show
@@ -280,26 +338,40 @@ export function SweepTable(props: {
                                                 fallback={
                                                     // Bấm chỗ nào của dòng cũng được; nút cho bàn phím.
                                                     <tr
-                                                        class="pickable"
-                                                        onClick={() => props.onPick(cell.params)}
+                                                        role="row"
+                                                        classList={{ pickable: !!props.onPick }}
+                                                        onClick={() => props.onPick?.(cell.params)}
                                                     >
-                                                        <th scope="row">
+                                                        <th scope="row" role="rowheader">
                                                             <button
                                                                 type="button"
+                                                                disabled={!props.onPick}
                                                                 title={props.t('sweep.use')}
                                                             >
                                                                 {text(cell)}
                                                             </button>
                                                         </th>
-                                                        <Numbers report={cell.train} />
-                                                        <Numbers report={cell.check} />
+                                                        <Numbers
+                                                            part="sweep.train"
+                                                            report={cell.train}
+                                                        />
+                                                        <Numbers
+                                                            part="sweep.check"
+                                                            report={cell.check}
+                                                        />
                                                     </tr>
                                                 }
                                             >
                                                 {(reason) => (
-                                                    <tr>
-                                                        <th scope="row">{text(cell)}</th>
-                                                        <td class="left" colSpan={2 * HEADS.length}>
+                                                    <tr role="row">
+                                                        <th scope="row" role="rowheader">
+                                                            {text(cell)}
+                                                        </th>
+                                                        <td
+                                                            role="cell"
+                                                            class="left"
+                                                            colSpan={2 * HEADS.length}
+                                                        >
                                                             {props.t(failureKey(reason()))}
                                                         </td>
                                                     </tr>
