@@ -180,6 +180,6 @@ describe('bảng job, trong HTML thật', () => {
     it('cảnh báo của job SUCCEEDED có mã lỗi vẫn hiện ra', async () => {
         // ADR-026: job đi hết 1.754 mã với 1.433 mã lỗi vẫn kết thúc `SUCCEEDED`.
         const html = await render(JobTable, { jobs: [jobRun()] }, 'en');
-        expect(text(html)).toContain('1433');
+        expect(text(html)).toContain('1,433');
     });
 });

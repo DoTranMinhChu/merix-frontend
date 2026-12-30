@@ -1,16 +1,19 @@
 ---
 /**
- * Khung trang admin.
+ * Khung trang admin: thanh đầu trang chung, các mục ở cột trái (điện thoại: hàng tab), `main` là
+ * khung cuộn duy nhất của trang. Bảng lớn đặt trong `.admin-fill` để cuộn trong khung riêng.
  *
- * Khac PublicLayout o mot diem co y: **khong** co disclaimer du bao, nhung co mot dai bang do
- * noi ro day la khu vuc noi bo. Disclaimer la rang buoc cho trang hien xac suat cho nguoi dung;
- * trang admin khong hien xac suat cho ai ca.
+ * Khac PublicLayout o mot diem co y: **khong** co disclaimer du bao, nhung co nhan noi ro day la
+ * khu vuc noi bo. Disclaimer la rang buoc cho trang hien xac suat cho nguoi dung; trang admin
+ * khong hien xac suat cho ai ca.
  */
 import '@core/styles/global.css';
+import '@core/styles/shell.css';
 import '@core/styles/workspace.css';
 import Meta from '@modules/workspace/Meta.astro';
+import SiteTopBar from '@modules/workspace/SiteTopBar.astro';
+import TabBar from '@modules/workspace/TabBar.astro';
 import CsrfField from '@modules/admin/CsrfField.astro';
-import { PUBLIC_APP_NAME } from 'astro:env/client';
 import { localePath } from '@core/i18n';
 import { communityT } from '@core/i18n/community';
 import { usePageTranslations } from '@core/i18n/page';
@@ -53,73 +56,43 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/admin';
         <!-- Khu vuc noi bo: khong de search engine danh chi muc. -->
         <meta name="robots" content="noindex, nofollow" />
     </head>
-    <body class="admin-shell min-h-screen flex flex-col">
+    <body class="admin-shell" data-frame="page">
         <a href="#main-content" class="skip-link">
             {t('nav.skipToContent')}
         </a>
 
-        <header class="border-b border-[var(--color-line)]">
-            <div class="px-6 py-3 flex items-baseline gap-4 flex-wrap">
-                <a href="/" class="admin-brand" aria-label={t('nav.brandHome', PUBLIC_APP_NAME)}>
-                    <img
-                        class="logo-dark"
-                        src="/brand/merix-logo-on-dark.svg"
-                        alt={PUBLIC_APP_NAME}
-                        width="140"
-                        height="40"
-                    />
-                    <img
-                        class="logo-light"
-                        src="/brand/merix-logo-on-light.svg"
-                        alt={PUBLIC_APP_NAME}
-                        width="140"
-                        height="40"
-                    />
-                </a>
-                <button type="button" data-theme-toggle>
-                    {t(Astro.locals.theme === 'light' ? 'theme.dark' : 'theme.light')}
-                </button>
-                <span
-                    class="text-[10px] uppercase tracking-widest px-2 py-0.5 rounded
-                 border border-[var(--color-warn)] text-[var(--color-warn)]"
-                >
-                    {t('admin.internal')}
-                </span>
-                <form
-                    method="post"
-                    action={localePath(locale, '/account/sign-out')}
-                    class="ml-auto"
-                    data-sign-out={t('account.signingOut')}
-                >
-                    <CsrfField />
-                    <button
-                        type="submit"
-                        class="text-xs text-[var(--color-muted)] underline hover:text-[var(--color-ink)]"
-                    >
-                        {t('admin.signOut')}
-                    </button>
-                </form>
-            </div>
+        {/* `null`: trang quản trị không nói về phiên giá, khỏi hỏi ngày phiên. */}
+        <SiteTopBar dataThrough={null} />
 
-            <nav aria-label={t('admin.areaNav')} class="px-6 pb-2 flex gap-5 text-sm">
+        <div class="admin-side">
+            <nav aria-label={t('admin.areaNav')}>
                 {MENU.map((m) => (
                     <a
+                        class="tab"
                         href={m.href}
                         aria-current={here === m.href ? 'page' : undefined}
-                        class:list={[
-                            'pb-1 border-b-2',
-                            here === m.href
-                                ? 'border-[var(--color-up)] text-[var(--color-ink)]'
-                                : 'border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]',
-                        ]}
                     >
                         {m.label}
                     </a>
                 ))}
             </nav>
-        </header>
+            <div class="admin-side-foot">
+                <span class="admin-badge is-warn">{t('admin.internal')}</span>
+                <p>{t('admin.footerNote')}</p>
+                <form
+                    method="post"
+                    action={localePath(locale, '/account/sign-out')}
+                    data-sign-out={t('account.signingOut')}
+                >
+                    <CsrfField />
+                    <button type="submit" class="btn btn-text">
+                        {t('admin.signOut')}
+                    </button>
+                </form>
+            </div>
+        </div>
 
-        <main id="main-content" tabindex="-1" class="flex-1 px-6 py-8 max-w-6xl mx-auto w-full">
+        <main id="main-content" tabindex="-1">
             {/*
         h1 dung o layout chu khong o tung trang.
 
@@ -127,13 +100,11 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/admin';
         va nguoi dung screen reader khong biet dang o trang nao (ten trang chi nam trong <title>).
         Dat o day thi khong trang nao quen duoc.
       */}
-            <h1 class="text-xl font-semibold mb-6">{title}</h1>
+            <h1>{title}</h1>
             <slot />
         </main>
 
-        <footer class="border-t border-[var(--color-line)] px-6 py-4 text-xs text-[var(--color-muted)]">
-            {t('admin.footerNote')}
-        </footer>
+        <TabBar />
         <script src="../modules/workspace/shell.ts"></script>
         <script src="../account/signOut.ts"></script>
     </body>

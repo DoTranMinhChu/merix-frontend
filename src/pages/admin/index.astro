@@ -8,6 +8,7 @@
  * Không có biểu đồ; số đếm và màu sắc đọc nhanh hơn.
  */
 import { errorMessage } from '@core/i18n';
+import { formatCount, formatDateTime } from '@core/i18n/format';
 import { usePageTranslations } from '@core/i18n/page';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import JobTable from '@modules/admin/JobTable.astro';
@@ -16,6 +17,7 @@ import {
     adminGet,
     adminPost,
     getOpenAlertCounts,
+    jobNeedsAttention,
     jobTypeDescription,
     JOB_TYPES,
     type Alert,
@@ -29,14 +31,20 @@ import {
     rejectCrossOrigin,
     clearSession,
 } from '@core/api/session';
+import { codeName } from '@modules/admin/labels';
+import AlertList from '@modules/admin/AlertList.astro';
 
-const t = usePageTranslations(Astro.locals.locale);
+const locale = Astro.locals.locale;
+const t = usePageTranslations(locale);
 
 const token = readToken(Astro.cookies);
 if (!token) return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);
 const caller = { token, clientIp: Astro.clientAddress };
 
 let notice: { ok: boolean; text: string } | null = null;
+/** Bước xác nhận cho việc gỡ phân vùng khỏi cơ sở dữ liệu, cùng kiểu hai bước như ở trang Nguồn. */
+let pending: string | null = null;
+const POSITIVE = /^[1-9]\d{0,14}$/;
 
 if (Astro.request.method === 'POST') {
     // Lớp thứ hai sau `SameSite=Lax`: một form POST khởi phát từ site khác không được xếp job.
@@ -50,18 +58,19 @@ if (Astro.request.method === 'POST') {
     if (action === 'ack') {
         const ids = String(form.get('alertId') ?? '').trim();
         const code = String(form.get('code') ?? '').trim();
-        const jobRunId = String(form.get('jobRunId') ?? '').trim();
+        const upTo = String(form.get('upToAlertId') ?? '');
 
         // Backend từ chối body không có tiêu chí, nhưng từ chối luôn ở đây thì tiết kiệm một
         // vòng gọi API và thông báo nói đúng ngữ cảnh của trang.
-        if (!ids && !code) {
+        // Nút của nhóm chỉ đóng tới cảnh báo mới nhất đã hiện: thiếu mốc đó thì không gửi.
+        if (ids ? !POSITIVE.test(ids) : !(code && POSITIVE.test(upTo))) {
             notice = { ok: false, text: t('admin.alerts.noneSelected') };
         } else {
             const body: Record<string, unknown> = {};
             if (ids) body.alertIds = [Number(ids)];
-            if (code) {
+            else {
                 body.code = code;
-                if (jobRunId) body.jobRunId = Number(jobRunId);
+                body.upToAlertId = Number(upTo);
             }
 
             const res = await adminPost<{ acknowledged: number }>(
@@ -88,6 +97,8 @@ if (Astro.request.method === 'POST') {
         // form bi sua tay, va tu choi ngay o SSR thi khong ton mot vong goi API.
         if (!(JOB_TYPES as readonly string[]).includes(jobType)) {
             notice = { ok: false, text: t('admin.jobs.invalidType', jobType) };
+        } else if (jobType === 'ARCHIVE_RAW_PAYLOADS' && form.get('confirm') !== 'yes') {
+            pending = jobType;
         } else {
             const res = await adminPost<{
                 jobRunId: number | null;
@@ -100,12 +111,19 @@ if (Astro.request.method === 'POST') {
                 notice = res.data.created
                     ? {
                           ok: true,
-                          text: t('admin.jobs.enqueued', res.data.jobRunId ?? 0, res.data.jobType),
+                          text: t(
+                              'admin.jobs.enqueued',
+                              res.data.jobRunId ?? 0,
+                              codeName(locale, 'jobType', res.data.jobType),
+                          ),
                       }
                     : {
                           ok: true,
                           // `created: false` KHÔNG phải lỗi — đó là chống trùng đang làm việc.
-                          text: t('admin.jobs.alreadyEnqueued', res.data.jobType),
+                          text: t(
+                              'admin.jobs.alreadyEnqueued',
+                              codeName(locale, 'jobType', res.data.jobType),
+                          ),
                       };
             } else {
                 notice = { ok: false, text: errorMessage(t, res) };
@@ -132,54 +150,73 @@ const SEVERE = 'filter=needsAttention:eq:true';
 // `isNull` camelCase theo ADR-019, giống mọi tên khác trong query string.
 const UNHANDLED = 'filter=acknowledgedAt:isNull';
 
-const [jobRes, alertRes, countsRes] = await Promise.all([
-    adminGet<Page<JobRun>>(
-        '/api/v1/admin/job-runs?limit=25&sort=requestedAt:desc&withTotal=true',
-        caller,
-    ),
-    adminGet<Page<Alert>>(
-        `/api/v1/admin/alerts?${UNHANDLED}&${SEVERE}&limit=25&sort=createdAt:desc`,
-        caller,
-    ),
-    getOpenAlertCounts(caller),
+/** Một nhóm của `open-groups`: mỗi mã một phần tử, kèm tối đa 20 cảnh báo mới nhất. */
+interface OpenGroup {
+    code: string;
+    severity: string;
+    count: number;
+    newestAt: string;
+    newestAlertId: number;
+    alerts: Pick<Alert, 'alertId' | 'severity' | 'message' | 'jobRunId' | 'createdAt'>[];
+}
+
+/** `?code=` liệt kê mọi cảnh báo đang mở của một mã. Chỉ nhận đúng dạng mã: nó đi vào bộ lọc. */
+const asked = Astro.url.searchParams.get('code') ?? '';
+const only = /^[A-Z0-9_]{1,64}$/.test(asked) ? asked : null;
+const after = Astro.url.searchParams.get('after');
+/** Nhóm vừa bấm "Đã xem" một dòng thì vẫn mở sau khi tải lại. */
+const openCode = Astro.url.searchParams.get('open');
+
+const [jobRes, groupRes, listRes, countsRes] = await Promise.all([
+    only
+        ? null
+        : adminGet<Page<JobRun>>(
+              '/api/v1/admin/job-runs?limit=25&sort=requestedAt:desc&withTotal=true',
+              caller,
+          ),
+    only ? null : adminGet<OpenGroup[]>('/api/v1/admin/alerts/open-groups', caller),
+    only
+        ? adminGet<Page<Alert>>(
+              `/api/v1/admin/alerts?${UNHANDLED}&${SEVERE}&filter=code:eq:${only}&limit=100&sort=createdAt:desc${after ? `&after=${encodeURIComponent(after)}` : ''}`,
+              caller,
+          )
+        : null,
+    only ? null : getOpenAlertCounts(caller),
 ]);
+
+const alertRes = (groupRes ?? listRes)!;
 
 // Token het han giua phien: xoa cookie roi bat dang nhap lai, thay vi hien mot trang trong.
 if (
-    (jobRes.kind === 'error' && jobRes.status === 401) ||
+    (jobRes?.kind === 'error' && jobRes.status === 401) ||
     (alertRes.kind === 'error' && alertRes.status === 401)
 ) {
     clearSession(Astro.cookies);
     return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);
 }
 
-const jobs = jobRes.kind === 'ok' ? jobRes.data.edges.map((e) => e.node) : [];
+const jobs = jobRes?.kind === 'ok' ? jobRes.data.edges.map((e) => e.node) : [];
 
-/** Cảnh báo nghiêm trọng chưa xử lý — đã lọc ở server, không lọc lại ở đây. */
-const severeAlerts = alertRes.kind === 'ok' ? alertRes.data.edges.map((e) => e.node) : [];
-/** Tổng số, kể cả phần không nằm trong 25 dòng đầu. `null` khi backend không đếm được. */
-const counts = countsRes.kind === 'ok' ? countsRes.data : null;
+/** Việc hỏng, hay chạy xong mà có vấn đề, đứng trên cùng; phần còn lại giữ thứ tự thời gian. */
+const troubled = (j: JobRun) => j.status === 'FAILED' || jobNeedsAttention(t, j) !== null;
+const ordered = [...jobs.filter(troubled), ...jobs.filter((j) => !troubled(j))];
+const troubledCount = jobs.filter(troubled).length;
+
+const groups = groupRes?.kind === 'ok' ? groupRes.data : [];
+const listed = listRes?.kind === 'ok' ? listRes.data.edges : [];
+const older = listRes?.kind === 'ok' && listRes.data.pageInfo.hasNextPage && listed.at(-1)?.cursor;
+/** Tổng số, kể cả phần không đọc về. `null` khi backend không đếm được. */
+const counts = countsRes?.kind === 'ok' ? countsRes.data : null;
 const severeTotal = counts ? counts.CRITICAL + counts.ERROR + counts.WARNING : null;
 const infoTotal = counts ? counts.INFO : null;
 
-const jobTotal = jobRes.kind === 'ok' ? jobRes.data.pageInfo.totalCount : null;
-const jobTotalIsEstimate = jobRes.kind === 'ok' && jobRes.data.pageInfo.totalIsEstimate;
+const jobTotal = jobRes?.kind === 'ok' ? jobRes.data.pageInfo.totalCount : null;
+const jobTotalIsEstimate = jobRes?.kind === 'ok' && jobRes.data.pageInfo.totalIsEstimate;
 
-/**
- * Dem theo ma, trong so dong DANG HIEN.
- *
- * Chi de quyet dinh co ve nut "da xem ca nhom" hay khong: mot ma chi xuat hien mot lan thi nut
- * nhom khong them gi. Day **khong** phai tong so dong mang ma do — tong do nam o server, va nut
- * nhom xac nhan dung tong do, khong chi 25 dong dang hien.
- */
-const byCode = new Map<string, number>();
-for (const a of severeAlerts) byCode.set(a.code, (byCode.get(a.code) ?? 0) + 1);
-
-const SEVERITY_COLOUR: Record<string, string> = {
-    CRITICAL: 'text-[var(--color-notup)]',
-    ERROR: 'text-[var(--color-notup)]',
-    WARNING: 'text-[var(--color-warn)]',
-    INFO: 'text-[var(--color-muted)]',
+const SEVERITY_CLASS: Record<string, string> = {
+    CRITICAL: 'is-bad',
+    ERROR: 'is-bad',
+    WARNING: 'is-warn',
 };
 
 Astro.response.headers.set('Cache-Control', 'no-store');
@@ -187,163 +224,241 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 
 <AdminLayout title={t('admin.jobsAndAlerts')}>
     {notice && (
-        <p
-            role="status"
-            class:list={[
-                'mb-6 text-sm rounded px-3 py-2 border',
-                notice.ok
-                    ? 'border-[var(--color-up)] text-[var(--color-up)]'
-                    : 'border-[var(--color-notup)] text-[var(--color-notup)]',
-            ]}
-        >
+        <p role="status" class:list={['admin-box', !notice.ok && 'is-warn']}>
             {notice.text}
         </p>
     )}
 
-    <section class="mb-10">
-        <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)] mb-3">
-            {t('admin.jobs.enqueueHeading')}
-        </h2>
-
-        <form method="post" class="flex flex-wrap items-end gap-3">
+    {pending && (
+        <form
+            method="post"
+            role="alertdialog"
+            aria-labelledby="job-confirm"
+            class="admin-box border-[var(--color-warn)]!"
+        >
             <CsrfField />
-            <label class="block max-w-full min-w-0">
-                <span class="block text-xs text-[var(--color-muted)] mb-1">
-                    {t('admin.jobs.jobType')}
-                </span>
-                <select
-                    name="jobType"
-                    required
-                    class="max-w-full bg-[var(--color-panel)] border border-[var(--color-control)] rounded px-3 py-2 text-sm"
-                >
-                    {JOB_TYPES.map((jobType) => (
-                        <option value={jobType}>
-                            {jobType} — {jobTypeDescription(t, jobType)}
-                        </option>
-                    ))}
-                </select>
-            </label>
-
-            <button
-                type="submit"
-                class="bg-[var(--color-up)] text-[var(--color-surface)] font-semibold rounded
-               px-4 py-2 text-sm"
-            >
-                {t('admin.jobs.enqueue')}
-            </button>
-
-            <p class="text-xs text-[var(--color-muted)] basis-full">
-                {t('admin.jobs.enqueueNote')}
+            <input type="hidden" name="jobType" value={pending} />
+            <input type="hidden" name="confirm" value="yes" />
+            <p id="job-confirm" class="mb-3">
+                {t('admin.jobs.confirmArchive')}
             </p>
+            <div class="admin-bar">
+                <button type="submit" class="btn btn-primary">
+                    {t('admin.sources.adjustedConfirmYes')}
+                </button>
+                <a href="/admin" class="btn btn-secondary">
+                    {t('admin.sources.adjustedConfirmNo')}
+                </a>
+            </div>
         </form>
-    </section>
+    )}
 
-    <section class="mb-10">
-        <div class="flex items-baseline justify-between mb-3 gap-4 flex-wrap">
-            <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)]">
-                {t('admin.alerts.heading')}
-            </h2>
-            <span class="text-xs text-[var(--color-muted)] tabular-nums">
-                {/* Con số là TỔNG, không phải số dòng đang hiện — nói "25" khi có 137 là nói sai. */}
-                {severeTotal !== null
-                    ? t('admin.alerts.totalSevere', severeTotal)
-                    : t('admin.alerts.rowCount', severeAlerts.length)}
-                {infoTotal !== null && infoTotal > 0 && t('admin.alerts.infoHidden', infoTotal)}
-            </span>
-        </div>
-
-        {alertRes.kind === 'error' ? (
-            <p class="text-sm text-[var(--color-notup)]">
-                {t('load.alerts')}: {errorMessage(t, alertRes)}
-            </p>
-        ) : severeAlerts.length === 0 ? (
-            <p class="text-sm text-[var(--color-muted)]">
-                {t('admin.alerts.noneWaiting')}
-                {infoTotal !== null && infoTotal > 0 && t('admin.alerts.infoRemaining', infoTotal)}
-            </p>
-        ) : (
-            <ul class="space-y-2">
-                {severeAlerts.map((a) => (
-                    <li class="border border-[var(--color-line)] rounded px-3 py-2 text-sm">
-                        <div class="flex flex-wrap items-baseline gap-2">
-                            <span
-                                class:list={[
-                                    'text-[10px] uppercase tracking-widest font-semibold',
-                                    SEVERITY_COLOUR[a.severity] ?? 'text-[var(--color-muted)]',
-                                ]}
-                            >
-                                {a.severity}
-                            </span>
-                            <span class="font-mono text-xs">{a.code}</span>
-                            {a.jobRunId !== null && (
-                                <span class="text-xs text-[var(--color-muted)]">
-                                    {t('admin.jobRun', a.jobRunId)}
-                                </span>
-                            )}
-                            <span class="text-xs text-[var(--color-muted)] ml-auto tabular-nums">
-                                {a.createdAt.slice(0, 16).replace('T', ' ')}
-                            </span>
-                        </div>
-                        <p class="mt-1">{a.message}</p>
-
-                        <div class="mt-2 flex flex-wrap gap-3 items-baseline">
-                            <form method="post">
-                                <CsrfField />
-                                <input type="hidden" name="action" value="ack" />
-                                <input type="hidden" name="alertId" value={a.alertId} />
-                                <button
-                                    type="submit"
-                                    class="text-xs underline text-[var(--color-muted)] hover:text-[var(--color-ink)]"
-                                >
-                                    {t('admin.alerts.acknowledge')}
-                                </button>
-                            </form>
-
-                            {/* Xác nhận cả nhóm: 137 cảnh báo phần lớn cùng một mã từ cùng một job, nên
-                  bấm từng dòng nghĩa là không ai bấm. */}
-                            {(byCode.get(a.code) ?? 0) > 1 && (
-                                <form method="post">
-                                    <CsrfField />
-                                    <input type="hidden" name="action" value="ack" />
-                                    <input type="hidden" name="code" value={a.code} />
-                                    {a.jobRunId !== null && (
-                                        <input type="hidden" name="jobRunId" value={a.jobRunId} />
-                                    )}
-                                    <button
-                                        type="submit"
-                                        class="text-xs underline text-[var(--color-muted)] hover:text-[var(--color-ink)]"
-                                    >
-                                        {t('admin.alerts.acknowledgeGroup', a.code)}
-                                        {a.jobRunId !== null && t('admin.alerts.ofJob', a.jobRunId)}
-                                    </button>
-                                </form>
-                            )}
-                        </div>
-                    </li>
-                ))}
-            </ul>
-        )}
-    </section>
-
-    <section>
-        <div class="flex items-baseline justify-between mb-3">
-            <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)]">
-                {t('admin.jobs.recentHeading')}
-            </h2>
-            {jobTotal !== null && (
-                <span class="text-xs text-[var(--color-muted)] tabular-nums">
-                    {jobTotalIsEstimate ? '≈' : ''}
-                    {t('admin.jobs.runCount', jobTotal)}
+    <section class:list={['admin-pane', only ? 'admin-fill' : groups.length > 0 && 'admin-top']}>
+        <div class="admin-bar">
+            <h2>{t('admin.alerts.heading')}</h2>
+            {!only && (
+                <span class="end is-dim">
+                    {/* Con số là TỔNG, không phải số dòng đang hiện — nói "25" khi có 137 là nói sai. */}
+                    {severeTotal !== null
+                        ? t('admin.alerts.totalSevere', severeTotal)
+                        : t(
+                              'admin.alerts.rowCount',
+                              groups.reduce((n, g) => n + g.count, 0),
+                          )}
+                    {infoTotal !== null && infoTotal > 0 && t('admin.alerts.infoHidden', infoTotal)}
                 </span>
             )}
         </div>
 
-        {jobRes.kind === 'error' ? (
-            <p class="text-sm text-[var(--color-notup)]">
-                {t('load.jobs')}: {errorMessage(t, jobRes)}
+        {alertRes.kind === 'error' ? (
+            <p class="is-warn">
+                {t('load.alerts')}: {errorMessage(t, alertRes)}
+            </p>
+        ) : only ? (
+            <>
+                <p class="admin-bar">
+                    <a href="/admin">{t('admin.alerts.allKinds')}</a>
+                    <strong title={only}>{codeName(locale, 'alertCode', only)}</strong>
+                </p>
+                <div
+                    class="scroll-pane admin-group"
+                    tabindex="0"
+                    role="region"
+                    aria-label={codeName(locale, 'alertCode', only)}
+                >
+                    {listed.length > 0 ? (
+                        <AlertList alerts={listed.map((e) => e.node)} />
+                    ) : (
+                        <p class="is-dim">{t('admin.alerts.noneOfKind')}</p>
+                    )}
+                    {older && (
+                        <a href={`?code=${only}&after=${encodeURIComponent(older)}`}>
+                            {t('admin.alerts.olderPage')}
+                        </a>
+                    )}
+                </div>
+            </>
+        ) : groups.length === 0 ? (
+            <p class="is-dim">
+                {t('admin.alerts.noneWaiting')}
+                {infoTotal !== null && infoTotal > 0 && t('admin.alerts.infoRemaining', infoTotal)}
             </p>
         ) : (
-            <JobTable jobs={jobs} />
+            <div
+                class="scroll-pane admin-stack"
+                tabindex="0"
+                role="region"
+                aria-label={t('admin.alerts.heading')}
+            >
+                <table class="grid-table">
+                    <caption class="sr-only">{t('admin.alerts.heading')}</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" class="l">
+                                {t('admin.alerts.severity')}
+                            </th>
+                            <th scope="col" class="l">
+                                {t('admin.alerts.kind')}
+                            </th>
+                            <th scope="col" class="l">
+                                {t('admin.alerts.meaning')}
+                            </th>
+                            <th scope="col">{t('admin.alerts.count')}</th>
+                            <th scope="col">{t('admin.alerts.newest')}</th>
+                            <th scope="col" class="l">
+                                {t('admin.alerts.actions')}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {groups.map((g) => {
+                            const kind = codeName(locale, 'alertCode', g.code);
+                            const help = codeName(locale, 'alertHelp', g.code);
+                            return (
+                                <tr>
+                                    <td
+                                        class:list={['l', SEVERITY_CLASS[g.severity]]}
+                                        title={g.severity}
+                                    >
+                                        {codeName(locale, 'severity', g.severity)}
+                                    </td>
+                                    <td class="l" title={g.code}>
+                                        {kind}
+                                    </td>
+                                    <td class="wrap">
+                                        <details
+                                            class="admin-group"
+                                            id={`g-${g.code}`}
+                                            open={g.code === openCode}
+                                        >
+                                            {/* Một dòng: câu giải thích bị cắt, mở ra thì đủ câu và danh sách. */}
+                                            <summary>
+                                                {help === g.code ? t('admin.alerts.noHelp') : help}
+                                                <span class="sr-only">
+                                                    {' '}
+                                                    {t(
+                                                        g.count > g.alerts.length
+                                                            ? 'admin.alerts.showNewest'
+                                                            : 'admin.alerts.showList',
+                                                        g.alerts.length,
+                                                    )}
+                                                </span>
+                                            </summary>
+                                            <AlertList
+                                                alerts={g.alerts}
+                                                severity={g.severity}
+                                                action={`?open=${g.code}#g-${g.code}`}
+                                            />
+                                            {g.count > g.alerts.length && (
+                                                <a href={`?code=${g.code}`}>
+                                                    {t('admin.alerts.viewAll', g.count)}
+                                                </a>
+                                            )}
+                                        </details>
+                                    </td>
+                                    <td data-label={t('admin.alerts.count')}>
+                                        {formatCount(locale, g.count)}
+                                    </td>
+                                    <td data-label={t('admin.alerts.newest')}>
+                                        {formatDateTime(locale, g.newestAt)}
+                                    </td>
+                                    <td class="l">
+                                        <form method="post">
+                                            <CsrfField />
+                                            <input type="hidden" name="action" value="ack" />
+                                            <input type="hidden" name="code" value={g.code} />
+                                            <input
+                                                type="hidden"
+                                                name="upToAlertId"
+                                                value={g.newestAlertId}
+                                            />
+                                            <button
+                                                type="submit"
+                                                class="btn btn-text"
+                                                aria-label={t(
+                                                    'admin.alerts.acknowledgeGroup',
+                                                    kind,
+                                                    g.count,
+                                                )}
+                                            >
+                                                {t('admin.alerts.acknowledgeAll')}
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+            </div>
         )}
     </section>
+
+    {!only && (
+        <section class="admin-pane admin-fill">
+            <div class="admin-bar">
+                <h2>{t('admin.jobs.recentHeading')}</h2>
+                <span class="is-dim">
+                    {troubledCount > 0 && (
+                        <span class="is-warn">
+                            {t('admin.jobs.needAttention', troubledCount)} ·{' '}
+                        </span>
+                    )}
+                    {jobTotal !== null && (
+                        <>
+                            {jobTotalIsEstimate ? '≈' : ''}
+                            {t('admin.jobs.runCount', jobTotal)}
+                        </>
+                    )}
+                </span>
+                <form method="post" class="admin-bar end">
+                    <CsrfField />
+                    <label class="admin-field">
+                        <span class="sr-only">{t('admin.jobs.jobType')}</span>
+                        <select name="jobType" required class="sel">
+                            {JOB_TYPES.map((jobType) => (
+                                <option value={jobType} title={jobType}>
+                                    {jobTypeDescription(t, jobType)}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <button type="submit" class="btn btn-primary" aria-describedby="enqueue-note">
+                        {t('admin.jobs.enqueue')}
+                    </button>
+                </form>
+            </div>
+            <p id="enqueue-note" class="admin-hint">
+                {t('admin.jobs.enqueueNote')}
+            </p>
+
+            {jobRes?.kind === 'error' ? (
+                <p class="is-warn">
+                    {t('load.jobs')}: {errorMessage(t, jobRes)}
+                </p>
+            ) : (
+                <JobTable jobs={ordered} />
+            )}
+        </section>
+    )}
 </AdminLayout>

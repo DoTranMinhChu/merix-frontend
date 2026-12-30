@@ -6,9 +6,9 @@
  * trong danh sách đóng `ACCOUNT_ROLES`, kiểm lại ở SSR và ở backend. Form không đặt `action`, nên
  * POST giữ nguyên `?q=` và `?after=` đang xem.
  */
+import { formatDateTime } from '@core/i18n/format';
 import { errorMessage } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
-import { formatDateTime } from '@core/i18n/format';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import CsrfField from '@modules/admin/CsrfField.astro';
 import { userActions } from '@modules/admin/userActions';
@@ -85,29 +85,21 @@ const cursor = res.kind === 'ok' && res.data.pageInfo.hasNextPage && res.data.ed
 const nextHref = cursor
     ? `?${new URLSearchParams(q ? { q, after: cursor } : { after: cursor })}`
     : null;
-const date = (iso: string | null) => formatDateTime(locale, iso) ?? t('common.emptyValue');
+const date = (iso: string | null) => (iso && formatDateTime(locale, iso)) || t('common.emptyValue');
 
 const COLUMNS = ['email', 'handle', 'name', 'role', 'status', 'verifiedAt', 'createdAt'] as const;
-const CONTROL =
-    'border border-[var(--color-control)] rounded px-3 py-1 disabled:opacity-50 whitespace-nowrap';
-const CELL = 'py-2 pr-3';
+const CONTROL = 'btn btn-secondary';
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
 <AdminLayout title={t('admin.users.title')}>
-    <p class="text-sm text-[var(--color-muted)] mb-6 max-w-3xl" set:html={t('admin.users.intro')} />
+    <p class="admin-hint" set:html={t('admin.users.intro')} />
 
-    <form method="get" role="search" class="flex flex-wrap items-end gap-2 mb-6 text-sm">
-        <label class="flex flex-col gap-1 grow max-w-sm">
-            <span class="text-[var(--color-muted)]">{t('admin.users.search')}</span>
-            <input
-                type="search"
-                name="q"
-                value={q}
-                maxlength="120"
-                class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1"
-            />
+    <form method="get" role="search" class="admin-bar">
+        <label class="admin-field grow max-w-sm">
+            <span>{t('admin.users.search')}</span>
+            <input type="search" name="q" value={q} maxlength="120" class="admin-input" />
         </label>
         <button type="submit" class={CONTROL}>
             {t('admin.users.searchButton')}
@@ -117,132 +109,147 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     {notice && (
         <p
             role={notice.ok ? 'status' : 'alert'}
-            class:list={[
-                'text-sm mb-6',
-                notice.ok ? 'text-[var(--color-up)]' : 'text-[var(--color-notup)]',
-            ]}
+            class:list={['admin-box', !notice.ok && 'is-warn']}
         >
             {notice.text}
         </p>
     )}
 
-    {res.kind === 'error' ? (
-        <p class="text-sm text-[var(--color-notup)]">{errorMessage(t, res)}</p>
-    ) : users.length === 0 ? (
-        <p class="text-sm text-[var(--color-muted)]">
-            {t(q ? 'admin.users.noMatch' : 'admin.users.empty')}
-        </p>
-    ) : (
-        <div class="overflow-x-auto" tabindex="0" role="region" aria-label={t('admin.users.title')}>
-            <table class="w-full text-sm border-collapse min-w-[60rem]">
-                <caption class="sr-only">{t('admin.users.caption')}</caption>
-                <thead>
-                    <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
-                        {COLUMNS.map((column) => (
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t(`admin.users.${column}`)}
-                            </th>
-                        ))}
-                    </tr>
-                </thead>
-                <tbody>
-                    {users.map((u) => {
-                        const can = userActions(u, selfId);
-                        const why = can.canLock ? undefined : t('admin.users.selfLocked');
-                        const lockText = t(`admin.users.${can.lockLabel}`);
-                        return (
-                            <tr class="border-b border-[var(--color-line)] last:border-0 align-middle">
-                                <td class={`${CELL} font-mono text-xs`}>{u.email}</td>
-                                <td class={CELL}>@{u.handle}</td>
-                                <td class={CELL}>{u.displayName}</td>
-                                <td class={CELL}>
-                                    <form method="post" class="flex items-center gap-2">
-                                        <CsrfField />
-                                        <input type="hidden" name="action" value="role" />
-                                        <input type="hidden" name="userId" value={u.appUserId} />
-                                        <input type="hidden" name="email" value={u.email} />
-                                        <select
-                                            name="role"
-                                            disabled={!can.canChangeRole}
-                                            title={why}
-                                            aria-label={t('admin.users.roleFor', u.email)}
-                                            class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1"
-                                        >
-                                            {ACCOUNT_ROLES.map((r) => (
-                                                <option value={r} selected={r === u.role}>
-                                                    {t(`admin.users.role.${r}`)}
-                                                </option>
-                                            ))}
-                                        </select>
-                                        <button
-                                            type="submit"
-                                            disabled={!can.canChangeRole}
-                                            aria-label={`${t('admin.users.save')}: ${u.email}`}
-                                            class={CONTROL}
-                                        >
-                                            {t('admin.users.save')}
-                                        </button>
-                                    </form>
-                                </td>
-                                <td class={`${CELL} whitespace-nowrap`}>
-                                    <form method="post" class="flex items-center gap-2">
-                                        <CsrfField />
-                                        <input type="hidden" name="action" value="lock" />
-                                        <input type="hidden" name="userId" value={u.appUserId} />
-                                        <input type="hidden" name="email" value={u.email} />
-                                        <input
-                                            type="hidden"
-                                            name="locked"
-                                            value={String(u.isActive)}
-                                        />
-                                        <span>
-                                            {u.isActive
-                                                ? t('admin.users.active')
-                                                : t('admin.users.inactive')}
-                                        </span>
-                                        <button
-                                            type="submit"
-                                            disabled={!can.canLock}
-                                            title={why}
-                                            aria-label={`${lockText}: ${u.email}`}
-                                            class={CONTROL}
-                                        >
-                                            {lockText}
-                                        </button>
-                                    </form>
-                                    {can.canTakeOver && (
-                                        <form method="post" class="mt-2">
+    <section class="admin-pane admin-fill">
+        {res.kind === 'error' ? (
+            <p class="is-warn">{errorMessage(t, res)}</p>
+        ) : users.length === 0 ? (
+            <p class="is-dim">{t(q ? 'admin.users.noMatch' : 'admin.users.empty')}</p>
+        ) : (
+            <div class="scroll-pane" tabindex="0" role="region" aria-label={t('admin.users.title')}>
+                <table class="grid-table">
+                    <caption class="sr-only">{t('admin.users.caption')}</caption>
+                    <thead>
+                        <tr>
+                            {COLUMNS.map((column) => (
+                                <th scope="col" class={column.endsWith('At') ? undefined : 'l'}>
+                                    {t(`admin.users.${column}`)}
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {users.map((u) => {
+                            const can = userActions(u, selfId);
+                            const why = can.canLock ? undefined : t('admin.users.selfLocked');
+                            const lockText = t(`admin.users.${can.lockLabel}`);
+                            return (
+                                <tr>
+                                    <td class="l">{u.email}</td>
+                                    <td class="l">@{u.handle}</td>
+                                    <td class="l">{u.displayName}</td>
+                                    <td class="l">
+                                        <form method="post">
                                             <CsrfField />
-                                            <input type="hidden" name="action" value="takeover" />
+                                            <input type="hidden" name="action" value="role" />
                                             <input
                                                 type="hidden"
                                                 name="userId"
                                                 value={u.appUserId}
                                             />
                                             <input type="hidden" name="email" value={u.email} />
+                                            <select
+                                                name="role"
+                                                disabled={!can.canChangeRole}
+                                                title={why}
+                                                aria-label={t('admin.users.roleFor', u.email)}
+                                                class="sel"
+                                            >
+                                                {ACCOUNT_ROLES.map((r) => (
+                                                    <option value={r} selected={r === u.role}>
+                                                        {t(`admin.users.role.${r}`)}
+                                                    </option>
+                                                ))}
+                                            </select>
                                             <button
                                                 type="submit"
-                                                aria-label={`${t('admin.users.takeOver')}: ${u.email}`}
+                                                disabled={!can.canChangeRole}
+                                                aria-label={`${t('admin.users.save')}: ${u.email}`}
                                                 class={CONTROL}
                                             >
-                                                {t('admin.users.takeOver')}
+                                                {t('admin.users.save')}
                                             </button>
                                         </form>
-                                    )}
-                                </td>
-                                <td class={CELL}>{date(u.emailVerifiedAt)}</td>
-                                <td class={CELL}>{date(u.createdAt)}</td>
-                            </tr>
-                        );
-                    })}
-                </tbody>
-            </table>
-        </div>
-    )}
+                                    </td>
+                                    <td class="l">
+                                        <div class="flex items-center gap-2">
+                                            <form method="post">
+                                                <CsrfField />
+                                                <input type="hidden" name="action" value="lock" />
+                                                <input
+                                                    type="hidden"
+                                                    name="userId"
+                                                    value={u.appUserId}
+                                                />
+                                                <input type="hidden" name="email" value={u.email} />
+                                                <input
+                                                    type="hidden"
+                                                    name="locked"
+                                                    value={String(u.isActive)}
+                                                />
+                                                <span class:list={[!u.isActive && 'is-warn']}>
+                                                    {u.isActive
+                                                        ? t('admin.users.active')
+                                                        : t('admin.users.inactive')}
+                                                </span>
+                                                <button
+                                                    type="submit"
+                                                    disabled={!can.canLock}
+                                                    title={why}
+                                                    aria-label={`${lockText}: ${u.email}`}
+                                                    class={CONTROL}
+                                                >
+                                                    {lockText}
+                                                </button>
+                                            </form>
+                                            {can.canTakeOver && (
+                                                <form method="post">
+                                                    <CsrfField />
+                                                    <input
+                                                        type="hidden"
+                                                        name="action"
+                                                        value="takeover"
+                                                    />
+                                                    <input
+                                                        type="hidden"
+                                                        name="userId"
+                                                        value={u.appUserId}
+                                                    />
+                                                    <input
+                                                        type="hidden"
+                                                        name="email"
+                                                        value={u.email}
+                                                    />
+                                                    <button
+                                                        type="submit"
+                                                        aria-label={`${t('admin.users.takeOver')}: ${u.email}`}
+                                                        class={CONTROL}
+                                                    >
+                                                        {t('admin.users.takeOver')}
+                                                    </button>
+                                                </form>
+                                            )}
+                                        </div>
+                                    </td>
+                                    <td>{date(u.emailVerifiedAt)}</td>
+                                    <td>{date(u.createdAt)}</td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+            </div>
+        )}
+    </section>
 
     {nextHref && (
-        <p class="mt-4 text-sm">
-            <a class="text-[var(--color-accent)] underline" href={nextHref}>
+        <p>
+            <a class="admin-link" href={nextHref}>
                 {t('admin.users.nextPage')}
             </a>
         </p>

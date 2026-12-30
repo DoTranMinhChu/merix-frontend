@@ -113,7 +113,10 @@ async function render(
     });
     const html = (await res.text())
         .replace(/\s+data-astro-[\w-]+(="[^"]*")?/g, '')
-        .replace(/<!--[\s\S]*?-->/g, '');
+        .replace(/<!--[\s\S]*?-->/g, '')
+        // Thanh đầu trang và thanh dưới dùng chung: các ca ở đây nói về khu quản trị.
+        .replace(/<header class="top">[\s\S]*?<\/header>/, '')
+        .replace(/<nav class="tabbar"[\s\S]*?<\/nav>/, '');
     return { res, html, text: words(html) };
 }
 

@@ -8,6 +8,8 @@
  */
 import { errorMessage } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
+import { formatCount, formatSessionDate, formatDateTime } from '@core/i18n/format';
+import { codeName } from '@modules/admin/labels';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import {
     RECONCILIATION_CHECKS,
@@ -15,16 +17,18 @@ import {
     coverageTone,
     formatNumber,
     formatPublished,
-    formatUtcMinute,
     reconciliationTone,
     type BadgeTone,
+    type DataSource,
+    type Page,
     type CoverageResponse,
     type NewsResponse,
     type ReconciliationResponse,
 } from '@core/api/admin';
 import { loginUrl, readToken, clearSession } from '@core/api/session';
 
-const t = usePageTranslations(Astro.locals.locale);
+const locale = Astro.locals.locale;
+const t = usePageTranslations(locale);
 
 const token = readToken(Astro.cookies);
 if (!token) return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);
@@ -42,6 +46,11 @@ const check = (RECONCILIATION_CHECKS as readonly string[]).includes(pick('check'
     : '';
 const ticker = TICKER_RE.test(pick('ticker')) ? pick('ticker').toUpperCase() : '';
 
+const view =
+    pick('view') === 'recon' || pick('view') === 'news'
+        ? (pick('view') as 'recon' | 'news')
+        : 'coverage';
+
 const query = (entries: Record<string, string>) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(entries)) if (v) q.set(k, v);
@@ -49,25 +58,51 @@ const query = (entries: Record<string, string>) => {
     return s ? `?${s}` : '';
 };
 
-const [coverageRes, reconRes, newsRes] = await Promise.all([
-    adminGet<CoverageResponse>(`/api/v1/admin/coverage${query({ date: coverageDate })}`, caller),
-    adminGet<ReconciliationResponse>(
-        `/api/v1/admin/reconciliation${query({ checkCode: check, date: reconDate })}`,
-        caller,
-    ),
-    adminGet<NewsResponse>(`/api/v1/admin/news${query({ limit: '50', ticker })}`, caller),
-]);
+// Chỉ hỏi phần đang mở.
+const coverageRes =
+    view === 'coverage'
+        ? await adminGet<CoverageResponse>(
+              `/api/v1/admin/coverage${query({ date: coverageDate })}`,
+              caller,
+          )
+        : null;
+const reconRes =
+    view === 'recon'
+        ? await adminGet<ReconciliationResponse>(
+              `/api/v1/admin/reconciliation${query({ checkCode: check, date: reconDate })}`,
+              caller,
+          )
+        : null;
+const newsRes =
+    view === 'news'
+        ? await adminGet<NewsResponse>(
+              `/api/v1/admin/news${query({ limit: '50', ticker })}`,
+              caller,
+          )
+        : null;
 
-if ([coverageRes, reconRes, newsRes].some((r) => r.kind === 'error' && r.status === 401)) {
+// Tên nguồn để đọc; mã nguồn nằm ở `title`. Không tải được thì hiện mã.
+const sourcesRes =
+    view === 'coverage'
+        ? null
+        : await adminGet<Page<DataSource>>('/api/v1/admin/data-sources?limit=50', caller);
+const names = new Map(
+    sourcesRes?.kind === 'ok'
+        ? sourcesRes.data.edges.map((e) => [e.node.code, e.node.displayName])
+        : [],
+);
+const sourceName = (code: string) => names.get(code) ?? code;
+
+if ([coverageRes, reconRes, newsRes].some((r) => r?.kind === 'error' && r.status === 401)) {
     clearSession(Astro.cookies);
     return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);
 }
 
 const TONE_CLASS: Record<BadgeTone, string> = {
-    good: 'text-[var(--color-up)]',
-    warn: 'text-[var(--color-warn)]',
-    bad: 'text-[var(--color-notup)]',
-    muted: 'text-[var(--color-muted)]',
+    good: '',
+    warn: 'is-warn',
+    bad: 'is-warn',
+    muted: 'is-dim',
 };
 
 /** Các tham số của phần khác, giữ lại qua form này. */
@@ -77,349 +112,371 @@ const keep = {
     check,
     ticker,
 };
-const hidden = (except: string[]) =>
-    Object.entries(keep).filter(([k, v]) => v && !except.includes(k));
+const hidden = (except: string[]) => [
+    ['view', view],
+    ...Object.entries(keep).filter(([k, v]) => v && !except.includes(k)),
+];
+
+const VIEWS = [
+    { key: 'coverage', label: t('admin.monitor.coverage.heading') },
+    { key: 'recon', label: t('admin.monitor.recon.heading') },
+    { key: 'news', label: t('admin.monitor.news.heading') },
+] as const;
+const day = (iso: string) => formatSessionDate(locale, iso);
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
 <AdminLayout title={t('admin.monitor.title')}>
-    <p class="text-sm text-[var(--color-muted)] mb-8 max-w-3xl">{t('admin.monitor.intro')}</p>
+    <p class="admin-hint">{t('admin.monitor.intro')}</p>
 
-    <section>
-        <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)] mb-3">
-            {t('admin.monitor.coverage.heading')}
-        </h2>
-        <p class="text-sm text-[var(--color-muted)] mb-4 max-w-3xl">
-            {t('admin.monitor.coverage.intro')}
-        </p>
-        <form method="get" class="flex flex-wrap items-end gap-3 mb-4 text-sm">
-            {hidden(['coverageDate']).map(([k, v]) => (
-                <input type="hidden" name={k} value={v} />
-            ))}
-            <label class="flex flex-col gap-1">
-                {t('admin.monitor.date')}
-                <input
-                    type="date"
-                    name="coverageDate"
-                    value={coverageRes.kind === 'ok' ? (coverageRes.data.date ?? '') : coverageDate}
-                    class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1"
-                />
-            </label>
-            <button type="submit" class="border border-[var(--color-control)] rounded px-3 py-1">
-                {t('admin.monitor.apply')}
-            </button>
-        </form>
+    <nav class="tabs" aria-label={t('admin.monitor.title')}>
+        {VIEWS.map((v) => (
+            <a
+                class="tab flex items-center"
+                href={query({ view: v.key, ...keep })}
+                aria-current={view === v.key ? 'page' : undefined}
+            >
+                {v.label}
+            </a>
+        ))}
+    </nav>
 
-        {coverageRes.kind === 'error' ? (
-            <p class="text-sm text-[var(--color-notup)]">
-                {t('load.coverage')}: {errorMessage(t, coverageRes)}
-            </p>
-        ) : coverageRes.data.items.length === 0 ? (
-            <p class="text-sm text-[var(--color-muted)]">{t('admin.monitor.coverage.empty')}</p>
-        ) : (
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm border-collapse min-w-[44rem]">
-                    <caption class="sr-only">{t('admin.monitor.coverage.caption')}</caption>
-                    <thead>
-                        <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.monitor.coverage.source')}
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.monitor.coverage.capability')}
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.monitor.coverage.rows')}
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.monitor.coverage.attempted')}
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.monitor.coverage.failed')}
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.monitor.coverage.expected')}
-                            </th>
-                            <th scope="col" class="py-2 font-medium">
-                                {t('admin.monitor.coverage.status')}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {coverageRes.data.items.map((r) => (
-                            <tr class="border-b border-[var(--color-line)] last:border-0">
-                                <td class="py-2 pr-3 font-mono text-xs whitespace-nowrap">
-                                    {r.sourceCode}
-                                </td>
-                                <td class="py-2 pr-3 font-mono text-xs whitespace-nowrap">
-                                    {r.capability}
-                                </td>
-                                <td class="py-2 pr-3 tabular-nums">{r.rowsWritten}</td>
-                                <td class="py-2 pr-3 tabular-nums">{r.targetsAttempted}</td>
-                                <td class="py-2 pr-3 tabular-nums">{r.targetsFailed}</td>
-                                <td class="py-2 pr-3 tabular-nums">{r.expectedRowsLow ?? '—'}</td>
-                                <td
-                                    class:list={[
-                                        'py-2 whitespace-nowrap font-medium',
-                                        TONE_CLASS[coverageTone(r.status)],
-                                    ]}
-                                >
-                                    {t(`admin.monitor.coverage.status.${r.status}`)}
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-        )}
-    </section>
+    {coverageRes && (
+        <section class="admin-pane admin-fill">
+            <h2 class="sr-only">{t('admin.monitor.coverage.heading')}</h2>
+            <p class="admin-hint">{t('admin.monitor.coverage.intro')}</p>
+            <form method="get" class="admin-bar">
+                {hidden(['coverageDate']).map(([k, v]) => (
+                    <input type="hidden" name={k} value={v} />
+                ))}
+                <label class="admin-field">
+                    {t('admin.monitor.date')}
+                    <input
+                        type="date"
+                        name="coverageDate"
+                        value={
+                            coverageRes.kind === 'ok' ? (coverageRes.data.date ?? '') : coverageDate
+                        }
+                        class="admin-input"
+                    />
+                </label>
+                <button type="submit" class="btn btn-secondary">
+                    {t('admin.monitor.apply')}
+                </button>
+            </form>
 
-    <section class="mt-12">
-        <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)] mb-3">
-            {t('admin.monitor.recon.heading')}
-        </h2>
-        <p class="text-sm text-[var(--color-muted)] mb-4 max-w-3xl">
-            {t('admin.monitor.recon.intro')}
-        </p>
-        <form method="get" class="flex flex-wrap items-end gap-3 mb-4 text-sm">
-            {hidden(['reconDate', 'check']).map(([k, v]) => (
-                <input type="hidden" name={k} value={v} />
-            ))}
-            <label class="flex flex-col gap-1">
-                {t('admin.monitor.date')}
-                <input
-                    type="date"
-                    name="reconDate"
-                    value={reconRes.kind === 'ok' ? (reconRes.data.date ?? '') : reconDate}
-                    class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1"
-                />
-            </label>
-            <label class="flex flex-col gap-1">
-                {t('admin.monitor.check')}
-                <select
-                    name="check"
-                    class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1"
+            {coverageRes.kind === 'error' ? (
+                <p class="is-warn">
+                    {t('load.coverage')}: {errorMessage(t, coverageRes)}
+                </p>
+            ) : coverageRes.data.items.length === 0 ? (
+                <p class="is-dim">{t('admin.monitor.coverage.empty')}</p>
+            ) : (
+                <div
+                    class="scroll-pane"
+                    tabindex="0"
+                    role="region"
+                    aria-label={t('admin.monitor.coverage.heading')}
                 >
-                    <option value="" selected={check === ''}>
-                        {t('admin.monitor.allChecks')}
-                    </option>
-                    {RECONCILIATION_CHECKS.map((c) => (
-                        <option value={c} selected={check === c}>
-                            {t(`admin.monitor.recon.check.${c}`)}
-                        </option>
-                    ))}
-                </select>
-            </label>
-            <button type="submit" class="border border-[var(--color-control)] rounded px-3 py-1">
-                {t('admin.monitor.apply')}
-            </button>
-        </form>
-
-        {reconRes.kind === 'error' ? (
-            <p class="text-sm text-[var(--color-notup)]">
-                {t('load.reconciliation')}: {errorMessage(t, reconRes)}
-            </p>
-        ) : reconRes.data.items.length === 0 ? (
-            <p class="text-sm text-[var(--color-muted)]">{t('admin.monitor.recon.empty')}</p>
-        ) : (
-            <>
-                <div class="mb-4 text-sm">
-                    <div class="text-[var(--color-muted)] mb-1">
-                        {t('admin.monitor.recon.counts')}
-                        {reconRes.data.date ? ` · ${reconRes.data.date}` : ''}
-                    </div>
-                    <ul class="flex flex-wrap gap-x-6 gap-y-1">
-                        {reconRes.data.counts.map((c) => (
-                            <li class="tabular-nums">
-                                <span class="font-mono text-xs">{c.checkCode}</span>{' '}
-                                <span class={TONE_CLASS[reconciliationTone(c.status)]}>
-                                    {t(`admin.monitor.recon.status.${c.status}`)}
-                                </span>{' '}
-                                {c.count}
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm border-collapse min-w-[48rem]">
-                        <caption class="sr-only">{t('admin.monitor.recon.caption')}</caption>
+                    <table class="grid-table">
+                        <caption class="sr-only">{t('admin.monitor.coverage.caption')}</caption>
                         <thead>
-                            <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
-                                <th scope="col" class="py-2 pr-3 font-medium">
-                                    {t('admin.monitor.recon.symbol')}
+                            <tr>
+                                <th scope="col" class="l">
+                                    {t('admin.monitor.coverage.source')}
                                 </th>
-                                <th scope="col" class="py-2 pr-3 font-medium">
-                                    {t('admin.monitor.check')}
+                                <th scope="col" class="l">
+                                    {t('admin.monitor.coverage.capability')}
                                 </th>
-                                <th scope="col" class="py-2 pr-3 font-medium">
-                                    {t('admin.monitor.recon.left')}
-                                </th>
-                                <th scope="col" class="py-2 pr-3 font-medium">
-                                    {t('admin.monitor.recon.right')}
-                                </th>
-                                <th scope="col" class="py-2 pr-3 font-medium">
-                                    {t('admin.monitor.recon.diff')}
-                                </th>
-                                <th scope="col" class="py-2 font-medium">
-                                    {t('admin.monitor.recon.status')}
+                                <th scope="col">{t('admin.monitor.coverage.rows')}</th>
+                                <th scope="col">{t('admin.monitor.coverage.attempted')}</th>
+                                <th scope="col">{t('admin.monitor.coverage.failed')}</th>
+                                <th scope="col">{t('admin.monitor.coverage.expected')}</th>
+                                <th scope="col" class="l">
+                                    {t('admin.monitor.coverage.status')}
                                 </th>
                             </tr>
                         </thead>
                         <tbody>
-                            {reconRes.data.items.map((r) => (
-                                <tr class="border-b border-[var(--color-line)] last:border-0">
-                                    <td class="py-2 pr-3 font-mono text-xs whitespace-nowrap">
-                                        {r.symbol}
+                            {coverageRes.data.items.map((r) => (
+                                <tr>
+                                    <td class="l" title={r.sourceCode}>
+                                        {r.sourceName ?? r.sourceCode}
                                     </td>
-                                    <td class="py-2 pr-3 text-xs whitespace-nowrap">
-                                        {t(`admin.monitor.recon.check.${r.checkCode}`)}
+                                    <td class="l" title={r.capability}>
+                                        {codeName(locale, 'capability', r.capability)}
                                     </td>
-                                    <td class="py-2 pr-3 tabular-nums whitespace-nowrap">
-                                        <span class="font-mono text-xs text-[var(--color-muted)]">
-                                            {r.leftSourceCode}
-                                        </span>{' '}
-                                        {formatNumber(r.leftValue)}
-                                    </td>
-                                    <td class="py-2 pr-3 tabular-nums whitespace-nowrap">
-                                        <span class="font-mono text-xs text-[var(--color-muted)]">
-                                            {r.rightSourceCode}
-                                        </span>{' '}
-                                        {formatNumber(r.rightValue)}
-                                    </td>
-                                    <td class="py-2 pr-3 tabular-nums">
-                                        {formatNumber(r.relativeDiff)}
+                                    <td>{formatCount(locale, r.rowsWritten)}</td>
+                                    <td>{formatCount(locale, r.targetsAttempted)}</td>
+                                    <td>{formatCount(locale, r.targetsFailed)}</td>
+                                    <td>
+                                        {r.expectedRowsLow === null
+                                            ? '—'
+                                            : formatCount(locale, r.expectedRowsLow)}
                                     </td>
                                     <td
-                                        class:list={[
-                                            'py-2 whitespace-nowrap font-medium',
-                                            TONE_CLASS[reconciliationTone(r.status)],
-                                        ]}
+                                        class:list={['l', TONE_CLASS[coverageTone(r.status)]]}
+                                        title={r.status}
                                     >
-                                        {t(`admin.monitor.recon.status.${r.status}`)}
+                                        {codeName(
+                                            locale,
+                                            'admin.monitor.coverage.status',
+                                            r.status,
+                                        )}
                                     </td>
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                 </div>
-            </>
-        )}
-    </section>
+            )}
+        </section>
+    )}
 
-    <section class="mt-12">
-        <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)] mb-3">
-            {t('admin.monitor.news.heading')}
-        </h2>
-        <p class="text-sm text-[var(--color-muted)] mb-4 max-w-3xl">
-            {t('admin.monitor.news.intro')}
-        </p>
-        <form method="get" class="flex flex-wrap items-end gap-3 mb-4 text-sm">
-            {hidden(['ticker']).map(([k, v]) => (
-                <input type="hidden" name={k} value={v} />
-            ))}
-            <label class="flex flex-col gap-1">
-                {t('admin.monitor.ticker')}
-                <input
-                    type="text"
-                    name="ticker"
-                    value={ticker}
-                    maxlength="20"
-                    class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1 font-mono uppercase"
-                />
-            </label>
-            <button type="submit" class="border border-[var(--color-control)] rounded px-3 py-1">
-                {t('admin.monitor.apply')}
-            </button>
-        </form>
+    {reconRes && (
+        <section class="admin-pane admin-fill">
+            <h2 class="sr-only">{t('admin.monitor.recon.heading')}</h2>
+            <p class="admin-hint">{t('admin.monitor.recon.intro')}</p>
+            <form method="get" class="admin-bar">
+                {hidden(['reconDate', 'check']).map(([k, v]) => (
+                    <input type="hidden" name={k} value={v} />
+                ))}
+                <label class="admin-field">
+                    {t('admin.monitor.date')}
+                    <input
+                        type="date"
+                        name="reconDate"
+                        value={reconRes.kind === 'ok' ? (reconRes.data.date ?? '') : reconDate}
+                        class="admin-input"
+                    />
+                </label>
+                <label class="admin-field">
+                    {t('admin.monitor.check')}
+                    <select name="check" class="sel">
+                        <option value="" selected={check === ''}>
+                            {t('admin.monitor.allChecks')}
+                        </option>
+                        {RECONCILIATION_CHECKS.map((c) => (
+                            <option value={c} selected={check === c}>
+                                {t(`admin.monitor.recon.check.${c}`)}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                <button type="submit" class="btn btn-secondary">
+                    {t('admin.monitor.apply')}
+                </button>
+            </form>
 
-        {newsRes.kind === 'error' ? (
-            <p class="text-sm text-[var(--color-notup)]">
-                {t('load.news')}: {errorMessage(t, newsRes)}
-            </p>
-        ) : newsRes.data.items.length === 0 ? (
-            <p class="text-sm text-[var(--color-muted)]">{t('admin.monitor.news.empty')}</p>
-        ) : (
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm border-collapse min-w-[52rem]">
-                    <caption class="sr-only">{t('admin.monitor.news.caption')}</caption>
-                    <thead>
-                        <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.monitor.news.firstSeen')}
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.monitor.news.title')}
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.monitor.news.published')}
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.monitor.news.firstSource')}
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.monitor.news.sightings')}
-                            </th>
-                            <th scope="col" class="py-2 font-medium">
-                                {t('admin.monitor.news.tickers')}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {newsRes.data.items.map((n) => {
-                            const published = formatPublished(n.publishedAt, n.timeKnown);
-                            return (
-                                <tr class="border-b border-[var(--color-line)] last:border-0 align-top">
-                                    <td class="py-2 pr-3 tabular-nums whitespace-nowrap">
-                                        {formatUtcMinute(n.firstSeenAt)}
-                                    </td>
-                                    <td class="py-2 pr-3 max-w-md break-words">
-                                        <a
-                                            href={n.url}
-                                            rel="noopener noreferrer nofollow"
-                                            target="_blank"
-                                            class="underline"
-                                        >
-                                            {n.title}
-                                        </a>
-                                    </td>
-                                    <td class="py-2 pr-3 tabular-nums whitespace-nowrap">
-                                        {published ? (
-                                            <>
-                                                {published.text}
-                                                {published.dateOnly && (
-                                                    <span class="text-xs text-[var(--color-muted)]">
-                                                        {' '}
-                                                        ({t('admin.monitor.news.dateOnly')})
-                                                    </span>
-                                                )}
-                                            </>
-                                        ) : (
-                                            '—'
-                                        )}
-                                    </td>
-                                    <td class="py-2 pr-3 font-mono text-xs whitespace-nowrap">
-                                        {n.firstSourceCode}
-                                    </td>
-                                    <td class="py-2 pr-3 text-xs">
-                                        {n.sightings.map((s) => (
-                                            <div class="whitespace-nowrap">
-                                                <span class="font-mono">{s.sourceCode}</span>{' '}
-                                                <span class="tabular-nums text-[var(--color-muted)]">
-                                                    {formatUtcMinute(s.seenAt)}
-                                                </span>
-                                            </div>
-                                        ))}
-                                    </td>
-                                    <td class="py-2 font-mono text-xs">
-                                        {n.tickers.join(', ') || '—'}
-                                    </td>
+            {reconRes.kind === 'error' ? (
+                <p class="is-warn">
+                    {t('load.reconciliation')}: {errorMessage(t, reconRes)}
+                </p>
+            ) : reconRes.data.items.length === 0 ? (
+                <p class="is-dim">{t('admin.monitor.recon.empty')}</p>
+            ) : (
+                <>
+                    <div>
+                        <span class="is-dim">
+                            {t('admin.monitor.recon.counts')}
+                            {reconRes.data.date ? ` · ${day(reconRes.data.date)}` : ''}
+                        </span>
+                        <ul class="flex flex-wrap gap-x-6 gap-y-1">
+                            {reconRes.data.counts.map((c) => (
+                                <li title={c.checkCode}>
+                                    {codeName(locale, 'admin.monitor.recon.check', c.checkCode)}{' '}
+                                    <span class={TONE_CLASS[reconciliationTone(c.status)]}>
+                                        {codeName(locale, 'admin.monitor.recon.status', c.status)}
+                                    </span>{' '}
+                                    <b>{formatCount(locale, c.count)}</b>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                    <div
+                        class="scroll-pane"
+                        tabindex="0"
+                        role="region"
+                        aria-label={t('admin.monitor.recon.heading')}
+                    >
+                        <table class="grid-table">
+                            <caption class="sr-only">{t('admin.monitor.recon.caption')}</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="l">
+                                        {t('admin.monitor.recon.symbol')}
+                                    </th>
+                                    <th scope="col" class="l">
+                                        {t('admin.monitor.check')}
+                                    </th>
+                                    <th scope="col">{t('admin.monitor.recon.left')}</th>
+                                    <th scope="col">{t('admin.monitor.recon.right')}</th>
+                                    <th scope="col">{t('admin.monitor.recon.diff')}</th>
+                                    <th scope="col" class="l">
+                                        {t('admin.monitor.recon.status')}
+                                    </th>
                                 </tr>
-                            );
-                        })}
-                    </tbody>
-                </table>
-            </div>
-        )}
-    </section>
+                            </thead>
+                            <tbody>
+                                {reconRes.data.items.map((r) => (
+                                    <tr>
+                                        <td class="l">{r.symbol}</td>
+                                        <td class="l" title={r.checkCode}>
+                                            {codeName(
+                                                locale,
+                                                'admin.monitor.recon.check',
+                                                r.checkCode,
+                                            )}
+                                        </td>
+                                        <td>
+                                            <span class="is-dim" title={r.leftSourceCode}>
+                                                {sourceName(r.leftSourceCode)}
+                                            </span>{' '}
+                                            {formatNumber(r.leftValue)}
+                                        </td>
+                                        <td>
+                                            <span class="is-dim" title={r.rightSourceCode}>
+                                                {sourceName(r.rightSourceCode)}
+                                            </span>{' '}
+                                            {formatNumber(r.rightValue)}
+                                        </td>
+                                        <td>{formatNumber(r.relativeDiff)}</td>
+                                        <td
+                                            class:list={[
+                                                'l',
+                                                TONE_CLASS[reconciliationTone(r.status)],
+                                            ]}
+                                            title={r.status}
+                                        >
+                                            {codeName(
+                                                locale,
+                                                'admin.monitor.recon.status',
+                                                r.status,
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </>
+            )}
+        </section>
+    )}
+
+    {newsRes && (
+        <section class="admin-pane admin-fill">
+            <h2 class="sr-only">{t('admin.monitor.news.heading')}</h2>
+            <p class="admin-hint">{t('admin.monitor.news.intro')}</p>
+            <form method="get" class="admin-bar">
+                {hidden(['ticker']).map(([k, v]) => (
+                    <input type="hidden" name={k} value={v} />
+                ))}
+                <label class="admin-field">
+                    {t('admin.monitor.ticker')}
+                    <input
+                        type="text"
+                        name="ticker"
+                        value={ticker}
+                        maxlength="20"
+                        class="admin-input uppercase"
+                    />
+                </label>
+                <button type="submit" class="btn btn-secondary">
+                    {t('admin.monitor.apply')}
+                </button>
+            </form>
+
+            {newsRes.kind === 'error' ? (
+                <p class="is-warn">
+                    {t('load.news')}: {errorMessage(t, newsRes)}
+                </p>
+            ) : newsRes.data.items.length === 0 ? (
+                <p class="is-dim">{t('admin.monitor.news.empty')}</p>
+            ) : (
+                <div
+                    class="scroll-pane"
+                    tabindex="0"
+                    role="region"
+                    aria-label={t('admin.monitor.news.heading')}
+                >
+                    <table class="grid-table">
+                        <caption class="sr-only">{t('admin.monitor.news.caption')}</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col" class="l">
+                                    {t('admin.monitor.news.firstSeen')}
+                                </th>
+                                <th scope="col" class="l">
+                                    {t('admin.monitor.news.title')}
+                                </th>
+                                <th scope="col" class="l">
+                                    {t('admin.monitor.news.published')}
+                                </th>
+                                <th scope="col" class="l">
+                                    {t('admin.monitor.news.firstSource')}
+                                </th>
+                                <th scope="col" class="l">
+                                    {t('admin.monitor.news.sightings')}
+                                </th>
+                                <th scope="col" class="l">
+                                    {t('admin.monitor.news.tickers')}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {newsRes.data.items.map((n) => {
+                                const published = formatPublished(n.publishedAt, n.timeKnown);
+                                return (
+                                    <tr>
+                                        <td class="l">{formatDateTime(locale, n.firstSeenAt)}</td>
+                                        <td class="wrap">
+                                            <a
+                                                href={n.url}
+                                                rel="noopener noreferrer nofollow"
+                                                target="_blank"
+                                            >
+                                                {n.title}
+                                            </a>
+                                        </td>
+                                        <td class="l">
+                                            {published ? (
+                                                published.dateOnly ? (
+                                                    <>
+                                                        {day(published.text)}{' '}
+                                                        <span class="is-dim">
+                                                            ({t('admin.monitor.news.dateOnly')})
+                                                        </span>
+                                                    </>
+                                                ) : (
+                                                    formatDateTime(locale, n.publishedAt!)
+                                                )
+                                            ) : (
+                                                '—'
+                                            )}
+                                        </td>
+                                        <td class="l" title={n.firstSourceCode}>
+                                            {sourceName(n.firstSourceCode)}
+                                        </td>
+                                        <td class="l">
+                                            {n.sightings.map((s) => (
+                                                <div title={s.sourceCode}>
+                                                    {sourceName(s.sourceCode)}{' '}
+                                                    <span class="is-dim">
+                                                        {formatDateTime(locale, s.seenAt)}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </td>
+                                        <td class="wrap">{n.tickers.join(', ') || '—'}</td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </section>
+    )}
 </AdminLayout>

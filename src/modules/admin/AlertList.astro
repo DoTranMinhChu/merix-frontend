@@ -1,0 +1,50 @@
+---
+/** Từng cảnh báo với nút "Đã xem" riêng: dùng cho nhóm đang mở và trang liệt kê một mã. */
+import { formatDateTime } from '@core/i18n/format';
+import { usePageTranslations } from '@core/i18n/page';
+import { codeName } from './labels';
+import type { Alert } from '@core/api/admin';
+import CsrfField from './CsrfField.astro';
+
+interface Props {
+    alerts: Pick<Alert, 'alertId' | 'severity' | 'message' | 'jobRunId' | 'createdAt'>[];
+    /** Mức của nhóm; không có (trang một loại) thì so với dòng đầu. */
+    severity?: string;
+    action?: string;
+}
+
+const locale = Astro.locals.locale;
+const t = usePageTranslations(locale);
+const { alerts, severity = alerts[0]?.severity, action } = Astro.props;
+/** Nhóm lẫn mức thì mỗi dòng ghi mức của nó. */
+const mixed = alerts.some((a) => a.severity !== severity);
+---
+
+<ul>
+    {alerts.map((a) => (
+        <li>
+            <span class="is-dim">
+                {mixed && (
+                    <span class={a.severity === 'WARNING' ? 'is-warn' : 'is-bad'}>
+                        {codeName(locale, 'severity', a.severity)} ·{' '}
+                    </span>
+                )}
+                {formatDateTime(locale, a.createdAt)}
+                {a.jobRunId !== null && ` · ${t('admin.jobRun', a.jobRunId)}`}
+            </span>
+            <span class="grow">{a.message}</span>
+            <form method="post" action={action}>
+                <CsrfField />
+                <input type="hidden" name="action" value="ack" />
+                <input type="hidden" name="alertId" value={a.alertId} />
+                <button
+                    type="submit"
+                    class="btn btn-text"
+                    aria-label={t('admin.alerts.acknowledgeOne', a.message.slice(0, 60))}
+                >
+                    {t('admin.alerts.acknowledge')}
+                </button>
+            </form>
+        </li>
+    ))}
+</ul>

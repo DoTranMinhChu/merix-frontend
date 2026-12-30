@@ -101,6 +101,6 @@ test('a moderation case fits and its buttons can be pressed', async ({ page, dev
     const view = await openCase(page, indicator.slug);
     await fits(page);
     await view.locator('button[value="DISMISS"]').tap();
-    await expect(page.getByRole('status')).toContainText(ct('moderation.saved'));
+    await expect(page.getByRole('main').getByRole('status')).toContainText(ct('moderation.saved'));
     await fits(page);
 });

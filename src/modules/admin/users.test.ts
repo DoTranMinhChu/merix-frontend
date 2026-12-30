@@ -43,7 +43,7 @@ it('a locked account offers to leave the unlock to administrators', async () => 
     });
     const html = await res.text();
     expect(sent).toEqual([['/api/v1/admin/user-locks/2', { locked: true }]]);
-    expect(/<p[^>]*role="status"[^>]*>([^<]*)/.exec(html)?.[1]?.trim()).toBe(
+    expect(/<p[^>]*role="status"[^>]*>([^<]+)/.exec(html)?.[1]?.trim()).toBe(
         'Từ giờ chỉ quản trị viên mở khoá được binh@b.test.',
     );
     // Chỉ tài khoản đang bị khoá của người khác.
