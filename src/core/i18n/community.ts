@@ -207,6 +207,7 @@ const vi = {
         'Người này đã bị đăng xuất. Trang họ đang mở còn dùng được thêm tối đa 15 phút.',
     'moderation.maybeSaved':
         'Quyết định có thể đã được ghi: xem lại vụ này trước khi quyết định lần nữa.',
+    'moderation.ownChange': 'Bạn đã quyết định vụ này ở một thẻ khác.',
     'moderation.yourNote': 'Ghi chú bạn đã gõ',
     'moderation.lastCase': 'Vụ vừa xử lý',
     'moderation.currentCase': 'Vụ bạn đang xử lý',
@@ -230,7 +231,8 @@ const vi = {
     'domains.added': 'Đã chặn {domain}.',
     'domains.removed': 'Đã bỏ chặn {domain}.',
     'domains.invalid':
-        'Tên miền không hợp lệ. Hãy nhập đủ tên, như bit.ly, không chỉ phần đuôi chung như com.vn.',
+        'Tên miền không hợp lệ. Hãy nhập đủ tên bằng chữ Latinh không dấu, như bit.ly, ' +
+        'không chỉ phần đuôi chung như com.vn.',
 
     // ── Sổ ghi của `/admin/protected` ──────────────────────────────────────────────────────
     'ledger.MODERATION': 'Quyết định kiểm duyệt',
@@ -448,6 +450,7 @@ const en: Record<keyof typeof vi, string> = {
         'This person has been signed out. Pages they have open keep working for up to 15 more minutes.',
     'moderation.maybeSaved':
         'The decision may already be recorded: check this case before you decide again.',
+    'moderation.ownChange': 'You already decided this case in another tab.',
     'moderation.yourNote': 'The note you typed',
     'moderation.lastCase': 'The case you just handled',
     'moderation.currentCase': 'The case you are working on',
@@ -471,7 +474,8 @@ const en: Record<keyof typeof vi, string> = {
     'domains.added': '{domain} is now blocked.',
     'domains.removed': '{domain} is no longer blocked.',
     'domains.invalid':
-        'This is not a valid domain. Type the full name, like bit.ly, not only a shared ending like com.vn.',
+        'This is not a valid domain. Type the full name in Latin letters without accents, like bit.ly, ' +
+        'not only a shared ending like com.vn.',
 
     'ledger.MODERATION': 'Moderation decision',
     'ledger.ACCOUNT_LOCK_CHANGED': 'Account locked or unlocked',

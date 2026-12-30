@@ -294,7 +294,13 @@ describe('/admin/moderation', () => {
         const hidden = view({
             closedAt: '2026-12-29T03:00:00Z',
             target: { hidden: true },
-            decisions: [decision({ action: 'HIDE', rule: 'SPAM' })],
+            decisions: [
+                decision({
+                    action: 'HIDE',
+                    rule: 'SPAM',
+                    moderator: { handle: 'an', displayName: 'An' },
+                }),
+            ],
         });
         // Vụ đã sang thẻ kia: vẫn tìm ra.
         const { html, text } = await page(
@@ -308,7 +314,7 @@ describe('/admin/moderation', () => {
         expect(calls.map((c) => c.sent)).toContain('GET queue?state=closed');
         expect(alertOf(html)).toContain('Người khác vừa quyết định vụ này');
         expect(text).toContain('Đang ẩn');
-        expect(text).toContain('Mai Lê (@mai)');
+        expect(text).toContain('An (@an)');
         expect(noteIn(html)).toBe('Chưa gửi');
         expect(html).toMatch(/name="lastDecisionId" value="77"/);
         expect(buttons(html)).toEqual(['RESTORE', 'HIDE', 'LOCK', 'DISMISS']);
@@ -347,16 +353,17 @@ describe('/admin/moderation', () => {
             expect(noteIn(html)).toBe('');
         }
         const other = { handle: 'an', displayName: 'An' };
-        for (const over of [
-            { moderator: other },
-            { action: 'LOCK' as const },
-            { rule: 'SPAM' as const },
-            { note: 'Khác' },
-            { decisionId: '70' },
-        ]) {
+        const elsewhere = 'Bạn đã quyết định vụ này ở một thẻ khác.';
+        for (const [over, says] of [
+            [{ moderator: other }, 'Người khác vừa quyết định'],
+            [{ decisionId: '70' }, 'Người khác vừa quyết định'],
+            [{ action: 'LOCK' }, elsewhere],
+            [{ rule: 'SPAM' }, elsewhere],
+            [{ note: 'Khác' }, elsewhere],
+        ] as const) {
             const { html } = await page(sent, { closed: closed(over as never), decide: changed });
             expect(html, JSON.stringify(over)).not.toContain('role="status"');
-            expect(alertOf(html)).toContain('Người khác vừa quyết định');
+            expect(alertOf(html), JSON.stringify(over)).toContain(says);
             expect(noteIn(html)).toBe('Một\r\nhai ');
         }
         // Không đọc lại được vụ: không nói ghi chú đã hay chưa được ghi.
@@ -637,7 +644,8 @@ describe('/admin/moderation', () => {
         expect(statusOf(removed.html)).toBe('Đã bỏ chặn t.me.');
 
         const invalid =
-            'Tên miền không hợp lệ. Hãy nhập đủ tên, như bit.ly, không chỉ phần đuôi chung như com.vn.';
+            'Tên miền không hợp lệ. Hãy nhập đủ tên bằng chữ Latinh không dấu, như bit.ly, ' +
+            'không chỉ phần đuôi chung như com.vn.';
         const local = await page({ action: 'block', domain: '"sai' });
         expect(calls.some((c) => c.sent.startsWith('PUT'))).toBe(false);
         expect(alertOf(local.html)).toBe(invalid);

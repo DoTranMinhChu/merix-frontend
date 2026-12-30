@@ -47,18 +47,19 @@ export function decisionInput(form: FormData): { input: DecisionInput } | { erro
 }
 
 /**
- * Quyết định mới nhất của vụ chính là lần gửi này: tải lại trang, bấm đúp, hay câu trả lời trước bị mất.
+ * Quyết định mới nhất của vụ, khi nó là của chính người này và mới hơn lúc mở biểu mẫu. `sent`: chính
+ * lần gửi này (tải lại trang, bấm đúp, câu trả lời trước bị mất). `other`: ghi ở một thẻ khác.
  */
-export function alreadyRecorded(view: CaseView, sent: DecisionInput, viewer: Viewer): boolean {
+export function ownDecision(
+    view: CaseView,
+    sent: DecisionInput,
+    viewer: Viewer,
+): 'sent' | 'other' | null {
     const last = view.decisions[0];
-    return (
-        !!last &&
-        last.decisionId !== sent.lastDecisionId &&
-        last.moderator.handle === viewer.handle &&
-        last.action === sent.action &&
-        last.rule === sent.rule &&
-        last.note === sent.note
-    );
+    if (!last || last.decisionId === sent.lastDecisionId) return null;
+    if (last.moderator.handle !== viewer.handle) return null;
+    const { action, rule, note } = sent;
+    return last.action === action && last.rule === rule && last.note === note ? 'sent' : 'other';
 }
 
 export interface Viewer {

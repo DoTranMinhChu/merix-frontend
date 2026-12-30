@@ -11,8 +11,8 @@ import AdminLayout from '@layouts/AdminLayout.astro';
 import CsrfField from '@modules/admin/CsrfField.astro';
 import ModerationCase from '@modules/admin/ModerationCase.astro';
 import {
-    alreadyRecorded,
     decisionInput,
+    ownDecision,
     possibleActions,
     type FieldErrors,
 } from '@modules/admin/moderation';
@@ -49,6 +49,8 @@ let errors: FieldErrors = {};
 /** Quyết định đã gửi tới backend, và vụ sau khi nó được ghi. */
 let sent: DecisionInput | null = null;
 let decided: CaseView | null = null;
+/** Backend từ chối vì vụ đã khác lúc mở biểu mẫu. */
+let changed = false;
 /** Lần gửi bị từ chối, để trang giữ thứ đã gõ. */
 let typed: { caseId: string; rule: string; note: string; confirm: boolean } | null = null;
 let domainNotice: { ok: boolean; text: string } | null = null;
@@ -96,6 +98,7 @@ if (Astro.request.method === 'POST') {
                 errors = { form: 'moderation.invalid' };
             } else {
                 problems = [communityError(locale, res.code, res.retryAfter)];
+                changed = res.code === 'CASE_CHANGED';
                 // Câu trả lời mất không có nghĩa là chưa ghi.
                 if (res.status === 0 || res.status >= 500)
                     problems.push(t('moderation.maybeSaved'));
@@ -135,10 +138,13 @@ if (typed) {
         const closed = await getQueue(caller, { state: 'closed' });
         if (closed.kind === 'ok') current = find(closed.data.cases);
     }
-    if (current && sent && alreadyRecorded(current, sent, viewer)) {
+    const own = current && sent && ownDecision(current, sent, viewer);
+    if (own === 'sent') {
         decided = current;
         typed = null;
         problems = [];
+    } else if (own === 'other' && changed) {
+        problems = [t('moderation.ownChange')];
     }
 }
 if (decided && sent) {
