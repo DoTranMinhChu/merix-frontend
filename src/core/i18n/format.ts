@@ -2,8 +2,9 @@
  * Định dạng số và ngày (ADR-035).
  *
  * Số viết **một kiểu** ở mọi trang và mọi ngôn ngữ, như bảng giá: phẩy chia nghìn, chấm thập phân
- * (`8,188`, `47.05`). Ngày thì theo locale. Trang không tự gọi `toLocaleString`: mỗi chỗ gõ cứng một
- * tag là một chỗ lệch khỏi phần còn lại mà không ai phát hiện, vì nó vẫn *chạy được*.
+ * (`8,188`, `47.05`). Ngày viết `30/12/2026` ở `vi`, `12/30/2026` ở `en`. Trang không tự gọi
+ * `toLocaleString`: mỗi chỗ gõ cứng một tag là một chỗ lệch khỏi phần còn lại mà không ai phát
+ * hiện, vì nó vẫn *chạy được*.
  */
 import type { AssetLevel } from '../api/types';
 import { DEFAULT_LOCALE, type Locale } from './index';
@@ -61,41 +62,29 @@ export function formatPercent(_locale: Locale, ratio: number, digits = 1): strin
     })}%`;
 }
 
-/** `toLocaleString` dựng lại bộ định dạng ở mỗi lần gọi: 400 bình luận trên một trang mất thêm 60 ms. */
-const dateTimes: Partial<Record<Locale, Intl.DateTimeFormat>> = {};
-
 /**
- * Mốc thời gian ISO → ngày giờ đọc được của locale, theo giờ Việt Nam.
+ * Mốc ISO → chuỗi ISO theo giờ Việt Nam (UTC+7, không đổi giờ mùa); `null` khi không đọc được.
  *
  * Giờ Việt Nam chứ không giờ của máy chủ: trang được dựng ở máy chủ, và giờ thị trường là thứ
  * người đọc dùng để so ("đếm lúc 21:00, sau phiên chiều").
  */
-export function formatDateTime(locale: Locale, iso: string | null | undefined): string | null {
-    if (!iso) return null;
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return iso;
-    dateTimes[locale] ??= new Intl.DateTimeFormat(intlTag(locale), {
-        timeZone: 'Asia/Ho_Chi_Minh',
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-    });
-    return dateTimes[locale].format(d);
+function vietnamIso(iso: string): string | null {
+    const at = Date.parse(iso);
+    return Number.isNaN(at) ? null : new Date(at + 7 * 3_600_000).toISOString();
 }
 
-/** Ngày dạng ISO (`2026-10-28`) → dạng đọc được của locale. */
+/** Mốc thời gian ISO → `02:01 31/12/2026` ở `vi`, `02:01 12/31/2026` ở `en`, giờ Việt Nam. */
+export function formatDateTime(locale: Locale, iso: string | null | undefined): string | null {
+    if (!iso) return null;
+    const vn = vietnamIso(iso);
+    return vn === null ? iso : `${vn.slice(11, 16)} ${formatSessionDate(locale, vn)}`;
+}
+
+/** Ngày hay mốc thời gian ISO → ngày đủ năm ở Việt Nam, viết như [`formatSessionDate`]. */
 export function formatDate(locale: Locale, iso: string | null | undefined): string | null {
     if (!iso) return null;
-    const d = new Date(iso);
-    return Number.isNaN(d.getTime())
-        ? iso
-        : d.toLocaleDateString(intlTag(locale), {
-              year: 'numeric',
-              month: 'short',
-              day: 'numeric',
-          });
+    const vn = vietnamIso(iso);
+    return vn === null ? iso : formatSessionDate(locale, vn);
 }
 
 // ── Định dạng bảng giá: chỉ hậu tố khối lượng đổi theo locale.
@@ -153,7 +142,7 @@ export function formatBoardDate(locale: Locale, iso: string): string {
     return locale === 'en' ? `${m[1]}/${m[2]}` : `${m[2]}/${m[1]}`;
 }
 
-/** Ngày phiên đủ năm: `30/12/2026` ở `vi`, `12/30/2026` ở `en`. */
+/** Ngày đủ năm từ chuỗi ISO, không đổi múi giờ: `30/12/2026` ở `vi`, `12/30/2026` ở `en`. */
 export function formatSessionDate(locale: Locale, iso: string): string {
     return `${formatBoardDate(locale, iso)}/${iso.slice(0, 4)}`;
 }

@@ -1,6 +1,6 @@
 /** Script của `/account`: trạng thái đồng bộ và các bản cũ giữ trong `merix.localBackup`. */
 import { clientTranslations, type Locale } from '@core/i18n';
-import { intlTag } from '@core/i18n/format';
+import { formatDateTime, intlTag } from '@core/i18n/format';
 import { usePageTranslations, type PageTranslate } from '@core/i18n/page';
 import { download } from '../terminal/watchlist/io';
 import { browserStorage } from '../terminal/workspace/watchlists';
@@ -108,10 +108,9 @@ function mountBackup(block: HTMLElement): void {
         return item;
     };
     const describe = ({ key, savedAt }: BackupEntry) => {
-        const at = new Date(savedAt);
-        const when = Number.isNaN(at.getTime())
+        const when = Number.isNaN(Date.parse(savedAt))
             ? ''
-            : `: ${at.toLocaleString(intlTag(t.locale), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`;
+            : `: ${formatDateTime(t.locale, savedAt)}`;
         return row(dataName(accountTranslations(t.locale), key) + when);
     };
     const show = () => {
