@@ -23,7 +23,6 @@ export type {
     VolumeLayerOptions,
     IVolumeLayer,
     NavigationResult,
-    ChartDisplay,
     AxisLabelBox,
     LineAxisLabel,
     VolumeProfileOptions,
@@ -56,7 +55,7 @@ export {
     type MarkerSize,
 } from './renderer/markers.js';
 
-export type { SeriesMarker, DropTarget } from './core/chart.js';
+export type { SeriesMarker } from './core/chart.js';
 
 export { themeStyles, type ChartTheme, type ChartStyleSet } from './theme.js';
 

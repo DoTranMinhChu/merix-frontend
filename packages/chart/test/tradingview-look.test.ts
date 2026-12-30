@@ -303,26 +303,13 @@ describe('the TradingView look', () => {
             expect(texts().some((text) => text.includes('VN30WM'))).toBe(false);
         });
 
-        it('always shades the sessions, and draws day-start lines only when breaks are on', () => {
+        it('shades the sessions', () => {
             const chart = make();
             // Hourly bars across several days.
             chart.addCandlestickSeries().setData(makeBars(60, { stepMs: 3_600_000 }));
             chart.setSessionShading(() => 'rgba(1, 2, 3, 0.1)');
             redraw(chart);
-            const tinted = (): boolean =>
-                recorder.assignmentsTo('fillStyle').includes('rgba(1, 2, 3, 0.1)');
-            const dashes = (): number =>
-                recorder.callsTo('setLineDash').filter((call) => String(call.args[0]) === '4,4')
-                    .length;
-            // The lunch and auction shading is on whatever the switch says.
-            expect(tinted()).toBe(true);
-            const without = dashes();
-
-            chart.setSessionBreaks(true);
-            redraw(chart);
-            expect(tinted()).toBe(true);
-            // One more dashed stroke: the breaks where each new day starts.
-            expect(dashes()).toBe(without + 1);
+            expect(recorder.assignmentsTo('fillStyle')).toContain('rgba(1, 2, 3, 0.1)');
         });
     });
 

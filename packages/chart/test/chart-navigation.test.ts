@@ -276,7 +276,7 @@ describe('chart navigation', () => {
             chart.setRightMargin(12);
             chart.scrollToRealtime();
             expect(chart.timeScale().visibleLogicalRange().to).toBeCloseTo(INITIAL - 1 + 12, 6);
-            expect(chart.display().rightMargin).toBe(12);
+            expect(chart.rightMargin()).toBe(12);
         });
     });
 

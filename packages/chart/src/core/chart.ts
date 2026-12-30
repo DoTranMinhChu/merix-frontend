@@ -272,19 +272,6 @@ export interface ProfileMarket {
     readonly isAuction: ((time: EpochMs) => boolean) | null;
 }
 
-/** The chart's own display switches, saved with its state. */
-export interface ChartDisplay {
-    /** Bars of space after the newest one. */
-    readonly rightMargin: number;
-    readonly previousCloseLine: boolean;
-    readonly countdown: boolean;
-    readonly rangeLabels: boolean;
-    readonly sessionBreaks: boolean;
-    readonly watermark: boolean;
-    readonly crosshairMagnet: boolean;
-    readonly indicatorValues: boolean;
-}
-
 /** One label on a price axis, as drawn: for a host or a test to check placement. */
 export interface AxisLabelBox {
     readonly kind: 'lastPrice' | 'previousClose' | 'priceLine' | 'level' | 'value';
@@ -520,13 +507,6 @@ export interface IPriceLayer {
     remove(): void;
 }
 
-export type DropTarget =
-    | { readonly kind: 'join'; readonly paneId: string }
-    | { readonly kind: 'insert'; readonly index: number };
-
-/** Height of the strip at a pane's top and bottom edge that means "insert here". */
-const DROP_EDGE_BAND = 24;
-
 export interface IChart {
     addCandlestickSeries(style?: Partial<CandleStyle>): ICandlestickSeries;
     addVolumePane(style?: Partial<VolumeStyle>, options?: VolumePaneOptions): IVolumeSeries;
@@ -544,11 +524,6 @@ export interface IChart {
     paneHeights(): Record<string, number>;
     /** Fires after the pane rects change: resize, add/remove/move, divider drag, setPaneHeights. */
     subscribeLayoutChange(listener: () => void): Unsubscribe;
-    /**
-     * What dropping at a container-relative point would mean: join the pane
-     * under it, or insert a new pane at an index. Null outside the plot areas.
-     */
-    dropTargetAt(x: number, y: number): DropTarget | null;
     removePane(id: string): void;
     /** Every pane, top to bottom, with its current height. The main pane is always first. */
     panes(): readonly { readonly id: string; readonly heightRatio: number }[];
@@ -628,9 +603,6 @@ export interface IChart {
     /** The bar countdown under the last-price label. */
     setCountdownVisible(visible: boolean): void;
     countdownVisible(): boolean;
-    /** A dashed line where each trading day starts on an intraday chart. The session shading is separate and always on. */
-    setSessionBreaks(visible: boolean): void;
-    sessionBreaks(): boolean;
     setWatermarkVisible(visible: boolean): void;
     watermarkVisible(): boolean;
     /** Snap the crosshair's price to the nearest of the bar's open, high, low and close. */
@@ -639,8 +611,6 @@ export interface IChart {
     /** Each indicator's latest value as a label on its axis. */
     setIndicatorValueLabels(visible: boolean): void;
     indicatorValueLabels(): boolean;
-    /** Every display switch at once, as saved with the chart. */
-    display(): ChartDisplay;
     /** The price-axis tick labels as last drawn on a pane, top to bottom. */
     axisTicks(paneId: string): readonly PriceTick[];
     /** The boxed labels on the price axes as last drawn: last price, previous close, levels, values. */
@@ -1105,8 +1075,6 @@ class Chart implements IChart {
     #drawnCrosshairLabel: string | null = null;
     #previousCloseLine = true;
     #countdownVisible = true;
-    /** Off by default: day-start lines are extra marks a reader asks for. */
-    #sessionBreaks = false;
     #watermarkVisible = true;
     #crosshairMagnet = false;
     #indicatorValues = false;
@@ -1658,30 +1626,6 @@ class Chart implements IChart {
         return () => this.#layoutListeners.delete(listener);
     }
 
-    dropTargetAt(x: number, y: number): DropTarget | null {
-        for (let i = 0; i < this.#panes.length; i += 1) {
-            const pane = this.#panes[i]!;
-            const rect = this.#layout.paneRect(pane.id);
-            if (x < rect.x || x > rect.x + rect.width || y < rect.y || y > rect.y + rect.height) {
-                continue;
-            }
-            const band = Math.min(DROP_EDGE_BAND, 0.25 * rect.height);
-            // Nothing can be inserted above the main pane, so its top edge joins it.
-            if (i > 0 && y < rect.y + band) return { kind: 'insert', index: i };
-            if (y > rect.y + rect.height - band) return { kind: 'insert', index: i + 1 };
-            return { kind: 'join', paneId: pane.id };
-        }
-        // The separator gap belongs to the insertion line between its neighbours,
-        // so the indicator does not blink off while the pointer crosses it.
-        for (let i = 0; i + 1 < this.#panes.length; i += 1) {
-            const above = this.#layout.paneRect(this.#panes[i]!.id);
-            const below = this.#layout.paneRect(this.#panes[i + 1]!.id);
-            if (x < above.x || x > above.x + above.width) continue;
-            if (y > above.y + above.height && y < below.y) return { kind: 'insert', index: i + 1 };
-        }
-        return null;
-    }
-
     /**
      * Notify only when a rect actually moved: a listener that answers by
      * re-applying the same heights must not be able to start a loop.
@@ -1948,16 +1892,6 @@ class Chart implements IChart {
         return this.#countdownVisible;
     }
 
-    setSessionBreaks(visible: boolean): void {
-        if (this.#sessionBreaks === visible) return;
-        this.#sessionBreaks = visible;
-        this.#invalidateContent();
-    }
-
-    sessionBreaks(): boolean {
-        return this.#sessionBreaks;
-    }
-
     setWatermarkVisible(visible: boolean): void {
         if (this.#watermarkVisible === visible) return;
         this.#watermarkVisible = visible;
@@ -1984,19 +1918,6 @@ class Chart implements IChart {
 
     indicatorValueLabels(): boolean {
         return this.#indicatorValues;
-    }
-
-    display(): ChartDisplay {
-        return {
-            rightMargin: this.rightMargin(),
-            previousCloseLine: this.#previousCloseLine,
-            countdown: this.#countdownVisible,
-            rangeLabels: this.#rangeLabels,
-            sessionBreaks: this.#sessionBreaks,
-            watermark: this.#watermarkVisible,
-            crosshairMagnet: this.#crosshairMagnet,
-            indicatorValues: this.#indicatorValues,
-        };
     }
 
     axisTicks(paneId: string): readonly PriceTick[] {
@@ -4041,13 +3962,11 @@ class Chart implements IChart {
             }
         };
 
-        // The lunch break and the auctions are always tinted; the day-start
-        // lines are the reader's switch (K-49).
+        // The lunch break and the auctions are always tinted.
         if (this.#sessionShade !== null && main.height > 0) {
             const shade = this.#sessionShade;
             isolated(() => drawSessionBands(ctx, main, this.#sessionBands(shade)));
         }
-        if (this.#sessionBreaks && main.height > 0) isolated(() => this.#drawSessionBreaks(ctx));
 
         // Under the bars, not over them: a watermark that dimmed the candles
         // would be a watermark a desk turns off on the first day.
@@ -4219,44 +4138,6 @@ class Chart implements IChart {
                 ...(label.subtext === undefined ? {} : { subtext: label.subtext }),
             });
         }
-    }
-
-    /**
-     * A dashed vertical where each trading day begins, on an intraday chart:
-     * TradingView's session breaks. A daily bar is a whole day, so there is
-     * nothing between two of them to mark.
-     */
-    #drawSessionBreaks(ctx: CanvasRenderingContext2D): void {
-        if (!this.#intraday()) return;
-        const plot = this.#plotRect();
-        const range = this.#timeScale.visibleLogicalRange();
-        const first = Math.max(1, Math.floor(range.from));
-        const last = Math.min(this.#store.length - 1, Math.ceil(range.to));
-        const day = new Intl.DateTimeFormat('en-CA', {
-            timeZone: this.#timeZone,
-            dateStyle: 'short',
-        });
-
-        ctx.save();
-        ctx.strokeStyle = this.#axisStyle.textColor;
-        ctx.globalAlpha = 0.35;
-        ctx.lineWidth = 1;
-        ctx.setLineDash([4, 4]);
-        ctx.beginPath();
-        let before = this.#store.at(first - 1);
-        for (let index = first; index <= last; index += 1) {
-            const bar = this.#store.at(index);
-            if (bar === undefined || before === undefined) continue;
-            if (day.format(bar.time) !== day.format(before.time)) {
-                // Between the two bars, where the night falls.
-                const x = Math.round(plot.x + this.#timeScale.indexToX(index - 0.5)) + 0.5;
-                ctx.moveTo(x, plot.y);
-                ctx.lineTo(x, plot.y + plot.height);
-            }
-            before = bar;
-        }
-        ctx.stroke();
-        ctx.restore();
     }
 
     /** A note's words measured the way the drawings layer will draw them (review M-3). */
