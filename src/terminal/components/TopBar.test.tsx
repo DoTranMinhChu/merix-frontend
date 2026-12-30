@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
+import { rememberName } from '../data/symbols';
 import { terminalT } from '../i18n';
 import type { DrawingStore } from '../state/drawing';
 import type { WorkspaceActions } from '../state/workspace';
@@ -82,6 +83,15 @@ describe('TopBar', () => {
         );
         fireEvent.click(week);
         expect(actions.setTimeframe).toHaveBeenCalledWith(2, '1W');
+    });
+
+    it('the symbol button names the company and its exchange', async () => {
+        rememberName({ symbol: 'TCB', name: 'Ngân hàng Á Châu', exchange: 'HSX' });
+        setup({ slots: [{ ...DEFAULT_WORKSPACE.slots[0]!, symbol: 'TCB' }] });
+        await vi.waitFor(() =>
+            expect(document.querySelector('.symbol-name')?.textContent).toBe('Ngân hàng Á Châu'),
+        );
+        expect(document.querySelector('.symbol-exchange')?.textContent).toBe('HOSE');
     });
 
     it('a custom timeframe shows as a fourth pressed button', () => {

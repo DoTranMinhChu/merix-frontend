@@ -88,7 +88,7 @@ describe('SymbolSearch', () => {
         expect(onPick).toHaveBeenCalledWith('FPT');
         // Tên trong kết quả được nhớ: nút mã không phải hỏi lại.
         const before = fetchMock.mock.calls.length;
-        expect(await symbolName('FPT')).toBe('FPT Corp');
+        expect((await symbolName('FPT')).name).toBe('FPT Corp');
         expect(fetchMock).toHaveBeenCalledTimes(before);
     });
 

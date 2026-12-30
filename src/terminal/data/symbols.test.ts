@@ -151,11 +151,13 @@ describe('rankRecent', () => {
 describe('symbolName', () => {
     it('asks once per symbol, and not at all for one seen in a search', async () => {
         serve({ STOCK: ['FPT'] });
-        expect(await symbolName('FPT')).toBe('FPT name');
-        expect(await symbolName('FPT')).toBe('FPT name');
+        const fpt = { symbol: 'FPT', name: 'FPT name', exchange: 'HOSE' };
+        expect(await symbolName('FPT')).toMatchObject(fpt);
+        expect(await symbolName('FPT')).toMatchObject(fpt);
         expect(fetchMock).toHaveBeenCalledTimes(3);
-        rememberName('HPG', 'HPG Corp');
-        expect(await symbolName('HPG')).toBe('HPG Corp');
+        const hpg = { symbol: 'HPG', name: 'HPG Corp', exchange: 'HSX' };
+        rememberName(hpg);
+        expect(await symbolName('HPG')).toEqual(hpg);
         expect(fetchMock).toHaveBeenCalledTimes(3);
     });
 
@@ -164,8 +166,8 @@ describe('symbolName', () => {
             'fetch',
             vi.fn(async () => new Response('{}', { status: 503 })),
         );
-        expect(await symbolName('VCB')).toBe('');
+        expect((await symbolName('VCB')).name).toBe('');
         serve({ STOCK: ['VCB'] });
-        expect(await symbolName('VCB')).toBe('VCB name');
+        expect((await symbolName('VCB')).name).toBe('VCB name');
     });
 });

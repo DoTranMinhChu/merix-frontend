@@ -24,15 +24,12 @@ import type {
     TargetDefinition,
     ValidationStatus,
 } from './types';
-import { abstainLabel, validationLabel } from './types';
-import type { Translate } from '@core/i18n';
-import { formatDecimal } from '@core/i18n/format';
 
 /**
  * Ba gia tri cua `targetDefinition`.
  *
  * Hop dong (`contracts/openapi.json`, sinh tu backend) nay khai chung thanh mot `enum`, nen
- * `types.test.ts` doi chieu DUNG ba hang nay VA cac khoa cua `TARGET_KEYS` voi enum do. TypeScript
+ * `types.test.ts` doi chieu DUNG ba hang nay voi enum do. TypeScript
  * khong suy duoc kieu literal tu mot file JSON nhap vao, nen day van la ba literal viet tay — nhung
  * chung khong con co the troi ma khong ai thay.
  */
@@ -159,49 +156,6 @@ export function noSignalBand(e: SkillInterval | null | undefined): number | null
  */
 const BRIER_BASELINE_CAN_TREN = 0.25;
 
-export interface TargetInfo {
-    /** Ten ngan, hien trong huy hieu. */
-    name: string;
-    /** Cau hoi ma con so tra loi. */
-    question: string;
-    /** Ten cua con so — thay cho "Xac suat tang" o muc tieu tuong doi. */
-    headline: string;
-    /** Phan bu cua con so. */
-    complement: string;
-    /** Lop CSS cho huy hieu: ba muc tieu phai khac nhau bang mat. */
-    css: 'target-absolute' | 'target-market' | 'target-sector' | 'target-unknown';
-}
-
-/**
- * Mỗi mục tiêu: tiền tố khoá dịch, cộng lớp CSS.
- *
- * Ở đây **không có chữ hiển thị nào** (ADR-035). Bốn nhãn của một mục tiêu nằm trong catalog
- * dưới `target.<tên>.{name,question,headline,complement}`, và `targetInfo` dựng chúng bằng một
- * literal type — nên thiếu một khoá là lỗi `astro check`, không phải chuỗi rỗng lúc chạy.
- */
-export const TARGET_KEYS = {
-    LOG_RETURN_ABSOLUTE_TOTAL_RETURN: { prefix: 'target.absolute', css: 'target-absolute' },
-    LOG_RETURN_RELATIVE_TO_MARKET: { prefix: 'target.market', css: 'target-market' },
-    LOG_RETURN_RELATIVE_TO_SECTOR: { prefix: 'target.sector', css: 'target-sector' },
-} as const satisfies Record<TargetDefinition, { prefix: string; css: TargetInfo['css'] }>;
-
-/** Định nghĩa lạ (backend thêm engine mới mà giao diện chưa biết): nói thật, không đoán. */
-const TARGET_UNKNOWN = { prefix: 'target.unknown', css: 'target-unknown' } as const;
-
-export function targetInfo(t: Translate, definition: string): TargetInfo {
-    const k =
-        (TARGET_KEYS as Record<string, (typeof TARGET_KEYS)[TargetDefinition] | undefined>)[
-            definition
-        ] ?? TARGET_UNKNOWN;
-    return {
-        name: t(`${k.prefix}.name`),
-        question: t(`${k.prefix}.question`),
-        headline: t(`${k.prefix}.headline`),
-        complement: t(`${k.prefix}.complement`),
-        css: k.css,
-    };
-}
-
 /**
  * Chon dong dung muc tieu cho mot ky han. `target` mac dinh la TUYET DOI.
  *
@@ -215,17 +169,6 @@ export function pickHorizon<T extends { horizonSessions: number; targetDefinitio
     target: TargetDefinition = TARGET_ABSOLUTE,
 ): T | undefined {
     return horizons.find((h) => h.horizonSessions === horizon && h.targetDefinition === target);
-}
-
-/** Cac dong KHAC muc tieu tuyet doi cua mot ky han, theo thu tu on dinh (thi truong roi nganh). */
-export function relativeHorizons<T extends { horizonSessions: number; targetDefinition: string }>(
-    horizons: readonly T[],
-    horizon: number,
-): T[] {
-    const order: string[] = [TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR];
-    return horizons
-        .filter((h) => h.horizonSessions === horizon && h.targetDefinition !== TARGET_ABSOLUTE)
-        .sort((a, b) => order.indexOf(a.targetDefinition) - order.indexOf(b.targetDefinition));
 }
 
 /** Phan chung cua mot du bao ky han va mot du bao trong snapshot. */
@@ -287,55 +230,4 @@ export function classify(f: ForecastLike, fallbackValidation?: ValidationStatus)
     if (band === null) return { kind: 'no-basis', why: 'khong-suy-duoc-dai' };
     if (Math.abs(p - 0.5) <= band) return { kind: 'no-signal', band };
     return { kind: 'signal', band };
-}
-
-export interface HorizonView {
-    target: TargetInfo;
-    state: DisplayState;
-    /** Ten cua con so, vd "Xac suat tang" hoac "Xac suat vuot nganh". */
-    headline: string;
-    complementLabel: string;
-    /** Nhan cua trang thai; rong khi `signal`. */
-    stateLabel: string;
-    /** Giai thich ngan cua trang thai. */
-    stateNote: string;
-}
-
-export function describeHorizon(
-    t: Translate,
-    f: ForecastLike,
-    fallbackValidation?: ValidationStatus,
-): HorizonView {
-    const target = targetInfo(t, f.targetDefinition);
-    const state = classify(f, fallbackValidation);
-    const validation = f.validationStatus ?? fallbackValidation ?? 'NOT_VALIDATED';
-    let stateLabel = '';
-    let stateNote = '';
-    switch (state.kind) {
-        case 'refused':
-            stateLabel = t('state.refused');
-            stateNote = abstainLabel(t, state.reason, f.targetDefinition !== TARGET_ABSOLUTE);
-            break;
-        case 'no-basis':
-            stateLabel = t('state.noBasis');
-            stateNote =
-                state.why === 'khong-suy-duoc-dai'
-                    ? t('state.noBandNote')
-                    : t('state.weakValidationNote', validationLabel(t, validation));
-            break;
-        case 'no-signal':
-            stateLabel = t('state.noSignal');
-            stateNote = t('state.noSignalNote', formatDecimal(t.locale, state.band * 100, 1));
-            break;
-        case 'signal':
-            break;
-    }
-    return {
-        target,
-        state,
-        headline: target.headline,
-        complementLabel: target.complement,
-        stateLabel,
-        stateNote,
-    };
 }

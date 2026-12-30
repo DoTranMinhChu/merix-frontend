@@ -304,6 +304,16 @@ try {
         assert.equal(res.status, 301, `${path} status`);
         assert.equal(res.headers.get('location'), to, `${path} location`);
     }
+    // Mã sai dạng ở địa chỉ cũ: trang 404 có lối ra, không chuyển hướng.
+    for (const [path, marks] of [
+        ['/chart/FPT%20VCB', ['<html lang="vi"', 'href="/asset/VNINDEX"']],
+        ['/en/chart/FPT%20VCB', ['<html lang="en"', 'href="/en/asset/VNINDEX"']],
+    ]) {
+        const res = await fetch(base + path, { redirect: 'manual' });
+        assert.equal(res.status, 404, `${path} status`);
+        const html = await res.text();
+        for (const mark of marks) assert.ok(html.includes(mark), `${path} lacks ${mark}`);
+    }
     // Trang chủ chưa có phiên nào thì có đủ khung và một dòng nói vậy; tìm lỗi thì nói là lỗi.
     for (const [path, marks] of [
         ['/?search=a1', ['id="board"', 'role="tablist"', 'Chưa có số liệu phiên nào.']],

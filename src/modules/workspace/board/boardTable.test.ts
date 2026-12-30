@@ -2,7 +2,16 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardItem } from '@core/api/marketBoard';
 import { useTranslations } from '@core/i18n';
-import { billions, chance, netFlow, points, rowHtml, sparkPath, toneClass } from './boardTable';
+import {
+    billions,
+    chance,
+    netFlow,
+    points,
+    rowHtml,
+    signClass,
+    sparkPath,
+    toneClass,
+} from './boardTable';
 import { boardItem } from './fixture';
 
 const row = (over: Partial<BoardItem> = {}, locale: 'vi' | 'en' = 'vi') => {
@@ -19,6 +28,19 @@ describe('cách viết số của bảng giá', () => {
         expect(points(-0.97)).toBe('\u22120.97%');
         expect(billions(null)).toBe('–');
         expect(billions(7_325_498_203_600)).toBe('7,325.5');
+        // Có tiền thì không viết ra số 0; không có đồng nào thì đúng là 0.
+        expect([0, 40_000_000, 60_000_000].map((v) => billions(v))).toEqual(['0.0', '<0.1', '0.1']);
+        expect([0, 400_000_000, 600_000_000].map((v) => billions(v, 0))).toEqual(['0', '<1', '1']);
+        expect(cells(row({ valueVnd: 1_000_000 }))).toContain('<0.1');
+        // Màu theo số viết ra: 0.00% không xanh cũng không đỏ.
+        expect([null, 0, 0.004, -0.004, 0.01, -0.01].map(signClass)).toEqual([
+            '',
+            '',
+            '',
+            '',
+            'tone-up',
+            'tone-down',
+        ]);
         expect(netFlow(-56_827_970_000)).toEqual({ text: '\u221256.8', tone: 'tone-down' });
         expect(netFlow(-40_000_000)).toEqual({ text: '0.0', tone: '' });
         expect(netFlow(null)).toEqual({ text: '–', tone: '' });

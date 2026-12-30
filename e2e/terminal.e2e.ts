@@ -158,7 +158,7 @@ test('Alt+ArrowUp keeps moving the focused watchlist row', async ({ page }) => {
 test('the narrowest watchlist has no overlapping numbers', async ({ page }) => {
     await seed(page, {
         'merix.workspace': JSON.stringify({
-            version: 1,
+            version: 4,
             sidebar: { collapsed: false, width: 260, page: 'watchlist' },
         }),
         'merix-watchlist': '["VNINDEX","FPT","VCB"]',

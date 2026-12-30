@@ -85,6 +85,11 @@
     display: none;
 }
 
+/* Ngăn dự báo đang mở đã nói chính con số ấy. */
+.symbol-page[data-tab='forecast'] .f-up {
+    display: none;
+}
+
 .facts .f-now dt {
     color: inherit;
     font-weight: 600;
@@ -158,6 +163,22 @@
     }
 }
 
+/* Dãy số một dòng: thiếu chỗ thì khoảng 52 tuần xuống dòng và khuất, khả năng tăng ở lại. */
+@media (min-width: 1024px) and (max-width: 1099px) {
+    .facts dl:last-of-type {
+        flex: 1 1 0;
+        flex-wrap: wrap;
+        min-width: min-content;
+        height: 20px;
+        overflow: hidden;
+        line-height: 20px;
+    }
+
+    .facts .f-up {
+        order: -1;
+    }
+}
+
 @media (max-width: 1023px) {
     .facts {
         height: auto;
@@ -191,8 +212,26 @@
         line-height: 20px;
     }
 
-    .facts dl:last-of-type > .f-year {
-        grid-column: span 2;
+    /*
+     * Dòng cuối: khả năng tăng rồi khoảng 52 tuần. Cổ phiếu thì chỉ có một dòng cho cả hai, không đủ chỗ
+     * thì khoảng 52 tuần xuống dòng và khuất; chỉ số có ít ô nên được hai dòng.
+     */
+    .facts dl:last-of-type {
+        display: flex;
+        flex-wrap: wrap;
+        grid-column: 1 / -1;
+        gap: 0 var(--sp-3);
+        padding: 0;
+        border: 0;
+    }
+
+    .facts dl:nth-of-type(3) {
+        height: 20px;
+        overflow: hidden;
+    }
+
+    .facts .f-up {
+        order: -1;
     }
 
     .facts p {
@@ -200,23 +239,26 @@
         white-space: normal;
     }
 
-    /* Chỉ số có ít ô: khoảng 52 tuần của nó dài, đứng cột đầu của dòng hai. */
-    .facts dl:nth-of-type(2):last-of-type > .f-year {
-        grid-column: 1;
+    /* Câu ấy đã chiếm hai dòng: các ô còn lại chung một dòng. */
+    .facts .facts-row:has(p) dl {
+        display: contents;
+    }
+
+    .facts-row:has(p) .f-now {
+        grid-column: auto;
     }
 
     .facts .f-now,
-    .facts dl:nth-of-type(2):last-of-type > .f-up,
-    .symbol-page:not([data-tab='chart']) .f-up {
+    .symbol-page[data-tab='chart'] .f-session {
         grid-column: span 2;
     }
 
     /*
-     * Nhiều nhất ba dòng ở mọi thẻ. Thẻ không có biểu đồ thêm mã, giá và % nên bớt khoảng 52 tuần của
-     * cổ phiếu; mã nghỉ phiên này có thêm ô "Phiên"; mã đã thôi giao dịch có thêm một câu dài.
+     * Nhiều nhất ba dòng ở mọi thẻ. Thẻ không có biểu đồ thêm mã, giá và %: giá trị nhường chỗ. Mã nghỉ
+     * phiên này thêm ô "Phiên": giá trị và khối ngoại của phiên cũ nhường. Mã đã thôi giao dịch thêm một câu.
      */
-    .symbol-page[data-tab]:not([data-tab='chart']) .facts dl:nth-of-type(3) > .f-year,
-    .facts dl:has(.f-session) ~ dl > .f-up,
+    .symbol-page[data-tab]:not([data-tab='chart']) .f-value,
+    .facts dl:has(.f-session) ~ dl > :is(.f-value, .f-foreign),
     .facts-row:has(p) :is(.f-ref, .f-ceil, .f-floor, .f-value, .f-foreign) {
         display: none;
     }
@@ -254,6 +296,14 @@
     .facts-row {
         gap: 0 var(--sp-1);
     }
+
+    .facts dl > div {
+        gap: var(--sp-1);
+    }
+
+    .facts .f-value {
+        display: none;
+    }
 }
 
 /* Điện thoại nằm ngang: chiều cao là thứ thiếu, thẻ và dãy số chung một hàng, dãy số cuộn ngang. */
@@ -287,8 +337,18 @@
         flex-wrap: nowrap;
     }
 
-    .facts dl {
-        display: flex;
+    /* Khả năng tăng đứng đầu, 52 tuần khuất trước. */
+    .facts dl,
+    .facts dl:last-of-type {
+        display: contents;
+    }
+
+    .facts .f-now {
+        order: -2;
+    }
+
+    .facts .f-up {
+        order: -1;
     }
 }
 
@@ -298,8 +358,7 @@
         display: flex;
     }
 
-    .symbol-page[data-tab]:not([data-tab='chart']) .f-change,
-    .symbol-page[data-tab='forecast'] .f-up {
+    .symbol-page[data-tab]:not([data-tab='chart']) .f-change {
         display: none;
     }
 }

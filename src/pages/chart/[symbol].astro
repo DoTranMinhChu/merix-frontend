@@ -1,9 +1,14 @@
 ---
-/** Địa chỉ cũ của trang biểu đồ: nay là trang mã. Phần `#` (liên kết chia sẻ) trình duyệt tự mang theo. */
+/**
+ * Địa chỉ cũ của trang biểu đồ: nay là trang mã. Phần `#` (liên kết chia sẻ) trình duyệt tự mang theo.
+ * Mã sai dạng thì trang mã trả lời ngay tại đây (404 kèm lối sang VN-Index).
+ */
 import { localePath } from '@core/i18n';
 import { SYMBOL_PATTERN } from '../../terminal/workspace/storage';
 
-const symbol = (Astro.params.symbol ?? '').trim().toUpperCase();
-if (!SYMBOL_PATTERN.test(symbol)) return new Response(null, { status: 404 });
+const raw = Astro.params.symbol ?? '';
+const symbol = raw.trim().toUpperCase();
+if (!SYMBOL_PATTERN.test(symbol))
+    return Astro.rewrite(localePath(Astro.locals.locale, `/asset/${encodeURIComponent(raw)}`));
 return Astro.redirect(localePath(Astro.locals.locale, `/asset/${symbol}`) + Astro.url.search, 301);
 ---

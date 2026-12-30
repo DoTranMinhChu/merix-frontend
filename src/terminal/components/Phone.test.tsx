@@ -28,6 +28,7 @@ beforeAll(async () => {
         import('./symbol/SymbolPanels'),
         import('./panel/DataWindow'),
         import('./settings/ChartSettings'),
+        import('./Watchlist'),
     ]);
 }, 30_000);
 
@@ -289,15 +290,21 @@ describe('phone layout', () => {
         expect(tab(tt('phone.tab.more')).hasAttribute('aria-current')).toBe(false);
     });
 
+    /** Danh mục theo dõi nạp chậm: chờ dòng của VCB. */
+    const vcbRow = () =>
+        vi.waitFor(() => {
+            const found = [...document.querySelectorAll<HTMLElement>('.watchlist-row')].find(
+                (r) => r.querySelector('.ticker')?.textContent === 'VCB',
+            );
+            expect(found).toBeTruthy();
+            return found!;
+        });
+
     it('picking VCB on the watchlist page goes back to the chart with VCB', async () => {
         open();
         fireEvent.click(tab(tt('phone.tab.watchlist')));
         expect(tab(tt('phone.tab.watchlist')).getAttribute('aria-current')).toBe('page');
-        await vi.waitFor(() => expect(document.querySelector('.watchlist-row')).toBeTruthy());
-        const row = [...document.querySelectorAll<HTMLElement>('.watchlist-row')].find(
-            (r) => r.querySelector('.ticker')?.textContent === 'VCB',
-        )!;
-        fireEvent.click(row);
+        fireEvent.click(await vcbRow());
         expect(tab(tt('phone.tab.chart')).getAttribute('aria-current')).toBe('page');
         expect(document.querySelector('.watchlist')).toBeNull();
         expect(slots()[0]!.dataset.symbol).toBe('VCB');
@@ -316,12 +323,7 @@ describe('phone layout', () => {
                 fireEvent.click(within(page).getByRole('button', { name: tt('phone.back') }));
             else if (how === 'escape') fireEvent.keyDown(page, { key: 'Escape' });
             else {
-                await vi.waitFor(() =>
-                    expect(document.querySelector('.watchlist-row')).toBeTruthy(),
-                );
-                const vcb = [...page.querySelectorAll<HTMLElement>('.watchlist-row')].find(
-                    (r) => r.querySelector('.ticker')?.textContent === 'VCB',
-                )!;
+                const vcb = await vcbRow();
                 vcb.focus();
                 fireEvent.click(vcb);
             }

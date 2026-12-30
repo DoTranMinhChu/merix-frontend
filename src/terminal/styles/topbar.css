@@ -93,6 +93,11 @@
     letter-spacing: 0.01em;
 }
 
+.symbol-select .symbol-exchange {
+    color: var(--color-muted);
+    font-size: 0.9em;
+}
+
 /* Tên ngắn sau mã: cắt bằng dấu ba chấm; màn hẹp thì chỉ còn mã. */
 .symbol-select .symbol-name {
     max-width: 18ch;
@@ -107,7 +112,7 @@
 }
 
 @media (max-width: 700px) {
-    .symbol-select .symbol-name {
+    .symbol-select :is(.symbol-name, .symbol-exchange) {
         display: none;
     }
 }

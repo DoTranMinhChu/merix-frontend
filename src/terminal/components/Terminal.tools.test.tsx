@@ -29,6 +29,7 @@ beforeAll(async () => {
         import('./panel/DataWindow'),
         import('./CommandPalette'),
         import('./drawing/ContextMenu'),
+        import('./Watchlist'),
     ]);
 }, 30_000);
 

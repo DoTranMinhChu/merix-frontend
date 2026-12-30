@@ -91,28 +91,31 @@ export async function fetchQuotes(
     return quotes;
 }
 
-// Tên công ty ít đổi: nhớ cho cả phiên, một mã đã gặp không tốn lượt gọi nào.
-const names = new Map<string, Promise<string>>();
+type Named = Pick<SymbolHit, 'symbol' | 'name' | 'exchange'>;
 
-/** Tên đầy đủ của một mã (rỗng nếu không có); lỗi thì không nhớ, lần sau hỏi lại. */
-export function symbolName(symbol: string): Promise<string> {
-    let name = names.get(symbol);
-    if (name === undefined) {
-        name = fetchQuotes([symbol]).then(
-            (quotes) => quotes.get(symbol)?.name ?? '',
+// Tên công ty và sàn ít đổi: nhớ cho cả phiên, một mã đã gặp không tốn lượt gọi nào.
+const names = new Map<string, Promise<Named>>();
+
+/** Tên đầy đủ và sàn của một mã (rỗng nếu không có); lỗi thì không nhớ, lần sau hỏi lại. */
+export function symbolName(symbol: string): Promise<Named> {
+    let known = names.get(symbol);
+    if (known === undefined) {
+        const none = { symbol, name: '', exchange: null };
+        known = fetchQuotes([symbol]).then(
+            (quotes) => quotes.get(symbol) ?? none,
             () => {
                 names.delete(symbol);
-                return '';
+                return none;
             },
         );
-        names.set(symbol, name);
+        names.set(symbol, known);
     }
-    return name;
+    return known;
 }
 
 /** Ghi tên đã biết (từ kết quả tìm) để nút mã khỏi hỏi lại. */
-export function rememberName(symbol: string, name: string): void {
-    names.set(symbol, Promise.resolve(name));
+export function rememberName(hit: Named): void {
+    names.set(hit.symbol, Promise.resolve(hit));
 }
 
 export async function listSectors(
@@ -124,21 +127,6 @@ export async function listSectors(
         code: s.sector ?? s.symbol.replace(/^ICB/, ''),
         name: s.name,
     }));
-}
-
-// Bảng mã ngành → tên ngành, nạp một lần cho cả phiên; lỗi thì không nhớ, lần sau hỏi lại.
-let sectors: Promise<ReadonlyMap<string, string>> | null = null;
-
-/** Tên ngành của mã ICB (`9500`); rỗng khi không biết. */
-export function sectorName(code: string): Promise<string> {
-    sectors ??= listSectors().then(
-        (list) => new Map(list.map((s) => [s.code, s.name])),
-        () => {
-            sectors = null;
-            return new Map();
-        },
-    );
-    return sectors.then((map) => map.get(code) ?? '');
 }
 
 /**

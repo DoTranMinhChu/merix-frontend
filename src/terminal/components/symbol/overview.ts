@@ -88,6 +88,8 @@ export interface SymbolAbout {
     /** Mã không còn giao dịch: phiên cuối có giá. */
     stoppedOn: Accessor<string | null>;
     reload(): void;
+    /** Tăng ở mỗi `reload`: phần tự tải số riêng (cùng ngành) nạp lại theo. */
+    reloads: Accessor<number>;
 }
 
 /** Mã đã thôi giao dịch thì trả ngày có giá cuối. Không biết phiên của thị trường thì không kết luận. */
@@ -95,6 +97,16 @@ export const stoppedOn = (o: SymbolOverview | undefined, market: string | null):
     o?.quote && market && stale(o.quote.tradingDate, Date.parse(market))
         ? o.quote.tradingDate
         : null;
+
+/** Máy chủ giữ câu trả lời chừng này (`core/api/cache.ts`). */
+export const CACHED_MS = 60_000;
+
+/** Thay nội dung mà không đánh rơi tiêu điểm: thứ đang giữ nó mất thì nó về `home`, không về đầu trang. */
+export function replaceHtml(el: HTMLElement, html: string, home: HTMLElement): void {
+    const held = el.contains(document.activeElement);
+    el.innerHTML = html;
+    if (held) home.focus({ preventScroll: true });
+}
 
 export function createSymbolAbout(
     symbol: Accessor<string>,
@@ -116,6 +128,26 @@ export function createSymbolAbout(
         from(seed?.forecast),
     );
     const [marketDate, setMarketDate] = createSignal(seed?.marketDate ?? null);
+    const [reloads, setReloads] = createSignal(0);
+    const reload = () => {
+        overview.reload();
+        forecast.reload();
+        setReloads((n) => n + 1);
+    };
+    // Giá còn của phiên trước ngay sau lần nạp ngày mới có thể là câu trả lời máy chủ đang giữ: hỏi lại
+    // khi nó đã hết hạn. Vẫn cũ thì mã không giao dịch phiên này, mỗi phiên chỉ hỏi lại một lần.
+    let asked = '';
+    createEffect(() => {
+        const quote = overview.current()?.quote;
+        const market = marketDate();
+        const late = `${symbol()} ${market}`;
+        if (!quote || !market || quote.tradingDate >= market || late === asked) return;
+        const timer = setTimeout(() => {
+            asked = late;
+            reload();
+        }, CACHED_MS);
+        onCleanup(() => clearTimeout(timer));
+    });
     return {
         symbol,
         overview,
@@ -124,9 +156,7 @@ export function createSymbolAbout(
         setMarketDate,
         lacks: (page) => lacks(overview.data()?.level, page),
         stoppedOn: () => stoppedOn(overview.current(), marketDate()),
-        reload: () => {
-            overview.reload();
-            forecast.reload();
-        },
+        reload,
+        reloads,
     };
 }

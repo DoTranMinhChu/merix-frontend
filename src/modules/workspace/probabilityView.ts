@@ -1,5 +1,5 @@
 /**
- * Dựng HTML cho ngăn dự báo và ô xác suất gọn. Thuần chuỗi: không chạm DOM, nên chạy được ở cả
+ * Dựng HTML cho ngăn dự báo. Thuần chuỗi: không chạm DOM, nên chạy được ở cả
  * máy chủ lẫn trình duyệt và test được bằng giá trị cụ thể.
  *
  * Mục tiêu TUYỆT ĐỐI là cột chính. Mục tiêu tương đối là cột riêng có tên riêng — không bao giờ
@@ -12,16 +12,14 @@
  * bằng một catalog cụ thể, và làm `astro check` chỉ ra ngay chỗ nào quên.
  */
 import { outOfPopulationNoteHtml, reliabilityBinFor } from '../forecast/evidenceView';
-import { escapeHtml as e, type SnapshotForecast } from '../../core/api/market';
+import { escapeHtml as e } from '../../core/api/market';
 import {
     classify,
     DEFAULT_HORIZON,
-    describeHorizon,
     pickHorizon,
     TARGET_ABSOLUTE,
     TARGET_RELATIVE_MARKET,
     TARGET_RELATIVE_SECTOR,
-    type ForecastLike,
 } from '../../core/api/target';
 import {
     abstainLabel,
@@ -33,40 +31,6 @@ import {
 import type { Translate } from '../../core/i18n';
 import { formatProbabilityInt } from '../../core/i18n/format';
 
-/**
- * Ô xác suất gọn (hàng cổ phiếu, thẻ thị trường, ô ngành). `snapshot` chỉ mang mục tiêu tuyệt
- * đối; nếu backend trả mục tiêu khác thì KHÔNG hiện con số — thà trống còn hơn sai nhãn.
- * `upWord` (dải chỉ số: "khả năng tăng") đứng sau con số, chỉ khi có con số.
- */
-export function compactProbabilityHtml(
-    t: Translate,
-    f: SnapshotForecast | null,
-    upWord = '',
-): string {
-    // Hai trạng thái mà backend giữ riêng: không có dòng tuyệt đối (null) khác với dòng bị từ
-    // chối. Khác nhau bằng CHỮ: dòng bị từ chối luôn kèm lý do, dòng vắng thì không có gì để nói.
-    if (!f) {
-        return `<span class="fc-state fc-none" title="${e(t('probability.noForecastTitle'))}">${e(t('probability.noForecast'))}</span>`;
-    }
-    if (f.targetDefinition !== TARGET_ABSOLUTE) {
-        return `<span class="fc-state fc-refused">${e(t('probability.unknownTarget'))}</span>`;
-    }
-    // Bản thiết kế §10: bằng chứng nằm CẠNH con số — kể cả ở đây, nơi con số chỉ rộng một ô bảng.
-    //
-    // Người chủ quét danh sách TRƯỚC, và hành động theo một luật duy nhất ("bỏ qua dưới 70%, cân
-    // nhắc trên 70%"). Một mã nhỏ đọc 72% ở đây mà không có dấu hiệu gì là một quyết định đã
-    // xong trước khi trang chi tiết kịp nói "bằng chứng đo trên nhóm mã khác".
-    //
-    // Snapshot không chở nổi cả nhóm (một lượt gọi tới 100 dòng), nhưng nó chở một cờ — và cái
-    // cờ đó ở đây thành một CÂU, không phải một màu. Dòng bị từ chối không có con số nên không
-    // cần câu đó.
-    const warning =
-        classify(f).kind === 'refused'
-            ? ''
-            : outOfPopulationNoteHtml(t, f.evidence?.includesThisAsset);
-    return cellHtml(t, f, upWord) + warning;
-}
-
 /** Từ khoá của mỗi mục tiêu trong catalog `forecast.*`. Thiếu một mục tiêu là lỗi biên dịch. */
 type TargetWord = 'absolute' | 'market' | 'sector' | 'unknown';
 const TARGET_WORD = {
@@ -76,49 +40,6 @@ const TARGET_WORD = {
 } as const satisfies Record<TargetDefinition, TargetWord>;
 const wordOf = (definition: string): TargetWord =>
     (TARGET_WORD as Record<string, TargetWord | undefined>)[definition] ?? 'unknown';
-
-/**
- * Số phần mười để nói ("Khoảng k/10 lần") và để tô vạch đo. Với 0 < p < 1 kẹp vào 1–9: con số %
- * đã kẹp 1–99% (`formatProbabilityInt`), câu và vạch không được nói "10/10" hay "0/10" cạnh nó.
- */
-function tenths(p: number): number {
-    const k = Math.round(p * 10);
-    return p > 0 && p < 1 ? Math.min(9, Math.max(1, k)) : k;
-}
-
-/**
- * Vạch đo 10 nấc, tô `tenths(p)` nấc. Chỉ để nhìn (`aria-hidden`): con số % đứng ngay cạnh.
- * `strong` (chỉ khi `signal`) tô màu nhấn; các trạng thái khác tô mờ. `null` là vạch rỗng.
- */
-export function meterHtml(p: number | null, strong: boolean): string {
-    const on = p === null || !Number.isFinite(p) ? 0 : tenths(p);
-    const cells = Array.from({ length: 10 }, (_, i) => (i < on ? '<i class="on"></i>' : '<i></i>'));
-    return `<span class="seg${strong ? '' : ' weak'}" aria-hidden="true">${cells.join('')}</span>`;
-}
-
-/**
- * Lời nhận định của một dòng, theo trạng thái — không có ngưỡng chọn tay nào: `classify` (tức
- * `noSignalBand`) quyết định, ở đây chỉ chọn chữ. Ba trạng thái yếu dùng chính nhãn trạng thái.
- */
-export function summaryVerdict(t: Translate, f: ForecastLike): string {
-    if (classify(f).kind !== 'signal') return describeHorizon(t, f).stateLabel;
-    const w = wordOf(f.targetDefinition);
-    // `signal` nghĩa là p cách 0,5 hơn một dải dương, nên p không thể bằng đúng 0,5.
-    return f.probabilityUp! > 0.5 ? t(`forecast.leanUp.${w}`) : t(`forecast.leanNotUp.${w}`);
-}
-
-/** Một ô của bảng: vạch đo, % nguyên, nhãn; dòng bị từ chối kèm lý do. Vắng dòng thì "—". */
-function cellHtml(t: Translate, f: ForecastLike | undefined, upWord = ''): string {
-    if (!f) return `<span class="mute">${e(t('common.emptyValue'))}</span>`;
-    const s = classify(f);
-    const p = s.kind === 'refused' ? null : f.probabilityUp;
-    const reason =
-        s.kind === 'refused'
-            ? ` <small class="mute">${e(describeHorizon(t, f).stateNote)}</small>`
-            : '';
-    const word = p !== null && upWord ? `<span class="mute">${e(upWord)}</span> ` : '';
-    return `${meterHtml(p, s.kind === 'signal')} <b class="fc-num${s.kind === 'signal' ? '' : ' mute'}">${formatProbabilityInt(p)}</b> ${word}<span class="fc-state fc-${s.kind}">${e(summaryVerdict(t, f))}</span>${reason}`;
-}
 
 /** Cột của bảng: khả năng giá tăng luôn có và đứng đầu; cột tương đối chỉ khi dữ liệu có. */
 const COLUMNS = [

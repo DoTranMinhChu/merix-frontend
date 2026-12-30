@@ -126,6 +126,56 @@ test.describe('desktop', () => {
         await expect(button(page, 'Cây đối tượng')).toHaveAttribute('aria-pressed', 'true');
     });
 
+    test('a saved watch list opens the forecast once; a later choice stays', async ({ page }) => {
+        await seed(page, {
+            'merix.workspace': workspace(
+                {},
+                { sidebar: { collapsed: false, width: 320, page: 'watchlist' } },
+            ),
+        });
+        await open(page);
+        await expect(button(page, 'Dự báo')).toHaveAttribute('aria-pressed', 'true');
+        await button(page, 'Danh mục theo dõi').click();
+        await expect(page.locator('.sidebar .watchlist')).toBeVisible();
+        await page.reload();
+        await expect(button(page, 'Danh mục theo dõi')).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('.sidebar .watchlist')).toBeVisible();
+    });
+
+    test('two tabs: each follows what the other saves, keeps its symbol, and they never answer each other', async ({
+        page,
+        context,
+    }) => {
+        await context.addInitScript(() => {
+            const set = Storage.prototype.setItem;
+            Storage.prototype.setItem = function (key: string, value: string) {
+                if (key === 'merix.workspace')
+                    document.documentElement.dataset.writes = String(
+                        Number(document.documentElement.dataset.writes ?? 0) + 1,
+                    );
+                set.call(this, key, value);
+            };
+        });
+        const other = await context.newPage();
+        await open(page);
+        await open(other, '/asset/VCB');
+        const writes = (each: Page) =>
+            each.evaluate(() => Number(document.documentElement.dataset.writes ?? 0));
+        const week = (each: Page) => each.getByRole('button', { name: 'Nến tuần', exact: true });
+        const before = await writes(other);
+        await week(page).click();
+        await expect(week(other)).toHaveAttribute('aria-pressed', 'true');
+        await expect(other.locator('[data-slot][data-symbol="VCB"]')).toHaveCount(1);
+        const mine = await writes(page);
+        await page.waitForTimeout(500);
+        expect([await writes(page), await writes(other)]).toEqual([mine, before]);
+        // Trang kia lưu tiếp thì không đánh mất thứ trang này vừa đổi.
+        await button(other, 'Tin mới').click();
+        expect((await stored(other)).slots[0]).toMatchObject({ symbol: 'VCB', timeframe: '1W' });
+        await expect(button(page, 'Tin mới')).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('[data-slot][data-symbol="FPT"]')).toHaveCount(1);
+    });
+
     // Các ô của thư viện chỉ báo.
     for (const [list, names] of [
         ['sma:20,sma:50', ['SMA 20', 'SMA 50']],

@@ -33,6 +33,7 @@ beforeAll(async () => {
         vi.importActual('./symbol/SymbolPanels'),
         vi.importActual('./drawing/ObjectTree'),
         vi.importActual('./indicators/IndicatorBrowser'),
+        import('./Watchlist'),
     ]);
 }, 30_000);
 
@@ -110,13 +111,22 @@ function setup(mode: () => LayoutMode, initial: Partial<TerminalWorkspace> = {})
     return { setSidebar, setSymbol, notices };
 }
 const page = (name: string) => screen.getByRole('button', { name });
+/** Danh mục theo dõi nạp chậm: chờ dòng của mã. */
+const row = (symbol: string) =>
+    vi.waitFor(() => {
+        const found = [...document.querySelectorAll<HTMLElement>('.watchlist-row')].find(
+            (r) => r.querySelector('.ticker')?.textContent === symbol,
+        );
+        expect(found).toBeTruthy();
+        return found!;
+    });
 const savedSidebar = () =>
     data.has(WORKSPACE_KEY) ? JSON.parse(data.get(WORKSPACE_KEY)!).sidebar : null;
 
 describe('Sidebar', () => {
     it('the open page button folds the panel; another page shows the forecast', async () => {
         const { setSidebar } = setup(() => 'desktop');
-        await vi.waitFor(() => expect(document.querySelector('.watchlist')).toBeTruthy());
+        await row('FPT');
         fireEvent.click(page('Dự báo'));
         // Ngăn của mã nạp chậm: lần đầu nạp module thật, máy bận có thể quá 1 giây mặc định.
         await vi.waitFor(() => expect(document.querySelector('.symbol-panels')).toBeTruthy(), {
@@ -130,16 +140,28 @@ describe('Sidebar', () => {
     });
 
     // Chạy trước ca nạp được: module đã nạp xong thì import sau không hỏng nữa.
-    it('objects page that fails to load goes back to the watchlist with a notice', async () => {
+    it('objects page that fails to load shows the watchlist with a notice, and stays the saved page', async () => {
         treeLoads.fail = true;
         const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
         const { notices } = setup(() => 'desktop');
         fireEvent.click(page('Cây đối tượng'));
-        await vi.waitFor(() => expect(document.querySelector('.watchlist')).toBeTruthy());
-        expect(savedSidebar()).toMatchObject({ page: 'watchlist', collapsed: false });
+        await row('FPT');
+        // Mạng hỏng không phải lựa chọn của người dùng: lần sau vẫn mở trang họ đã chọn.
+        expect(savedSidebar()).toMatchObject({ page: 'objects', collapsed: false });
         expect(notices.list().map((n) => n.key)).toEqual(['panel.loadFailed']);
         // Lỗi thật được in ra để còn lần nguyên do.
         expect(logged).toHaveBeenCalled();
+    });
+
+    it('phone: a page that fails to load goes back to the chart, not to the full-screen watchlist', async () => {
+        treeLoads.fail = true;
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { notices, setSidebar } = setup(() => 'phone');
+        setSidebar({ page: 'objects', collapsed: false }, false);
+        await vi.waitFor(() =>
+            expect(notices.list().map((n) => n.key)).toEqual(['panel.loadFailed']),
+        );
+        expect(document.querySelector('.sidebar')).toBeNull();
     });
 
     it('objects page is lazy', async () => {
@@ -210,11 +232,7 @@ describe('Sidebar', () => {
         expect(document.querySelector('.sidebar')).toBeNull();
 
         fireEvent.click(page('Danh mục theo dõi'));
-        await vi.waitFor(() => expect(document.querySelector('.watchlist-row')).toBeTruthy());
-        const vcb = [...document.querySelectorAll<HTMLElement>('.watchlist-row')].find(
-            (r) => r.querySelector('.ticker')?.textContent === 'VCB',
-        )!;
-        fireEvent.click(vcb);
+        fireEvent.click(await row('VCB'));
         expect(setSymbol).toHaveBeenCalledWith(0, 'VCB');
         expect(document.querySelector('.sidebar')).toBeNull();
         // Đổi mã thì không gian làm việc được ghi, nhưng thanh bên ghi theo bản đã lưu (mở).
@@ -242,10 +260,7 @@ describe('Sidebar', () => {
         expect(document.activeElement).toBe(opener);
 
         openDrawer();
-        await vi.waitFor(() => expect(document.querySelector('.watchlist-row')).toBeTruthy());
-        const vcb = [...document.querySelectorAll<HTMLElement>('.watchlist-row')].find(
-            (r) => r.querySelector('.ticker')?.textContent === 'VCB',
-        )!;
+        const vcb = await row('VCB');
         vcb.focus();
         fireEvent.click(vcb);
         expect(document.querySelector('.sidebar')).toBeNull();

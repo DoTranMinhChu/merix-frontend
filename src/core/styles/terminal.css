@@ -62,28 +62,6 @@
     background: color-mix(in srgb, var(--color-accent) 25%, var(--color-panel));
 }
 
-.seg {
-    display: inline-flex;
-    gap: 2px;
-    vertical-align: middle;
-}
-
-.seg i {
-    width: 5px;
-    height: 12px;
-    border-radius: 1px;
-    background: var(--color-line-strong);
-}
-
-.seg i.on {
-    background: var(--color-accent);
-}
-
-/* Vạch đo chỉ tô màu nhấn khi có tín hiệu; các trạng thái khác tô mờ. */
-.seg.weak i.on {
-    background: var(--color-muted);
-}
-
 .tag {
     display: inline-block;
     padding: 1px 6px;
@@ -246,12 +224,6 @@
 
 .tools p {
     font-size: 12px;
-}
-
-/* Con số xác suất, ở bảng giá và ở trang mã. */
-.fc-num {
-    margin: 0 4px;
-    font-weight: 600;
 }
 
 /* Câu "bằng chứng không nói về mã này": một dòng riêng dưới con số, màu cảnh báo. */

@@ -61,6 +61,8 @@ export function sessionsHtml(t: Translate, o: SymbolOverview, limit?: number): s
     if (!rows.length) return empty(t('symbol.noSessions'));
     const stock = o.level === 'STOCK';
     const prop = stock && o.sessions.slice(0, 10).some((s) => s.propNetVnd !== null);
+    // Mã ít giao dịch: danh sách kéo qua hơn một năm, `04/09` không nói là năm nào.
+    const thisYear = o.sessions[0]!.date.slice(0, 4);
     const flow = (v: number | null) => {
         const { text, tone } = netFlow(v);
         return `<td${tone && ` class="${tone}"`}>${text}</td>`;
@@ -76,11 +78,15 @@ export function sessionsHtml(t: Translate, o: SymbolOverview, limit?: number): s
         rows
             .map((s) => {
                 const tone = toneClass(s.tone);
+                const full = e(formatSessionDate(t.locale, s.date));
+                const date = s.date.startsWith(thisYear)
+                    ? e(formatBoardDate(t.locale, s.date))
+                    : full;
                 return (
-                    `<tr><th scope="row" class="l" title="${e(formatSessionDate(t.locale, s.date))}">${e(formatBoardDate(t.locale, s.date))}</th>` +
+                    `<tr><th scope="row" class="l" title="${full}">${date}</th>` +
                     `<td class="${tone}">${formatBoardPrice(s.close, o.level)}</td><td class="${tone}">${points(s.changePct)}</td>` +
                     (stock
-                        ? `<td>${billions(s.valueVnd)}</td>${flow(s.foreignNetVnd)}${prop ? flow(s.propNetVnd) : ''}`
+                        ? `<td>${e(billions(s.valueVnd))}</td>${flow(s.foreignNetVnd)}${prop ? flow(s.propNetVnd) : ''}`
                         : `<td>${s.volume === null ? '–' : formatBoardVolume(t.locale, s.volume)}</td>`) +
                     '</tr>'
                 );
@@ -141,7 +147,7 @@ export function peersHtml(
                 const month = signClass(i.monthPct);
                 return (
                     `<tr data-s="${e(i.symbol)}"><th scope="row" class="l"><a class="${tone}" title="${e(i.name)}" href="${localePath(t.locale, `/asset/${encodeURIComponent(i.symbol)}`)}">${e(i.symbol)}</a></th>` +
-                    `<td class="${tone}">${points(i.changePct)}</td><td${month && ` class="${month}"`}>${points(i.monthPct)}</td><td>${billions(i.valueVnd)}</td></tr>`
+                    `<td class="${tone}">${points(i.changePct)}</td><td${month && ` class="${month}"`}>${points(i.monthPct)}</td><td>${e(billions(i.valueVnd))}</td></tr>`
                 );
             })
             .join('') +

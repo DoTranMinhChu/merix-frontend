@@ -82,7 +82,12 @@ const tabs = [
             <a href={localePath(locale, '/asset/VNINDEX')}>{t('chart.openDefault')}</a>
         ) : (
             <>
-                <div class="facts" role="group" aria-label={t('symbol.facts', symbol)}>
+                <div
+                    class="facts"
+                    role="group"
+                    tabindex="-1"
+                    aria-label={t('symbol.facts', symbol)}
+                >
                     <div
                         class="facts-row"
                         set:html={

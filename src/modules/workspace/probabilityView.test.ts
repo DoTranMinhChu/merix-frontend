@@ -5,14 +5,8 @@
  * vào chính chuỗi HTML người dùng sẽ đọc, không chỉ vào hàm phân loại.
  */
 import { describe, expect, it } from 'vitest';
+import { forecastPanelHtml } from './probabilityView';
 import {
-    compactProbabilityHtml,
-    forecastPanelHtml,
-    meterHtml,
-    summaryVerdict,
-} from './probabilityView';
-import {
-    describeHorizon,
     TARGET_ABSOLUTE,
     TARGET_RELATIVE_MARKET,
     TARGET_RELATIVE_SECTOR,
@@ -70,201 +64,8 @@ function h(over: Partial<HorizonForecast>): HorizonForecast {
     };
 }
 
-describe('compactProbabilityHtml (hàng, thẻ, ô ngành)', () => {
-    const snap = (o: object) =>
-        ({
-            targetDefinition: TARGET_ABSOLUTE,
-            predictionStatus: 'LIVE',
-            validationStatus: 'VALIDATED_PROSPECTIVE',
-            probabilityUp: 0.62,
-            probabilityNotUp: 0.38,
-            abstainReason: null,
-            evidence: { ciLow: 1.5, ciHigh: 6.9 },
-            ...o,
-        }) as never;
-    it('không có dòng tuyệt đối và bị từ chối là HAI trạng thái đọc phân biệt được bằng chữ', () => {
-        const none = compactProbabilityHtml(t, null);
-        const refused = compactProbabilityHtml(
-            t,
-            snap({
-                predictionStatus: 'ABSTAINED',
-                probabilityUp: null,
-                abstainReason: 'LOW_COVERAGE',
-            }),
-        );
-        expect(text(none)).toMatch(/Chưa có dự báo/);
-        expect(text(refused)).toMatch(/Chưa có dự báo/);
-        expect(text(refused)).toMatch(/dữ liệu giá còn thiếu nhiều phiên/);
-        expect(text(none)).not.toBe(text(refused));
-        for (const shown of [text(none), text(refused)]) expect(shown).not.toMatch(/0%|50/);
-    });
-    it('từ chối không rõ lý do vẫn nói là không rõ lý do', () => {
-        const shown = text(
-            compactProbabilityHtml(t, snap({ predictionStatus: 'ABSTAINED', probabilityUp: null })),
-        );
-        expect(shown).toMatch(/chưa rõ lý do/);
-    });
-    it('chưa đủ cơ sở và không khác 50/50 mang nhãn riêng, số làm mờ', () => {
-        const noBasis = compactProbabilityHtml(
-            t,
-            snap({ validationStatus: 'NOT_VALIDATED', probabilityUp: 0.58 }),
-        );
-        expect(text(noBasis)).toMatch(/Chưa đủ cơ sở/);
-        expect(text(noBasis)).toContain('58%');
-        expect(noBasis).toContain('seg weak');
-        expect(text(compactProbabilityHtml(t, snap({ probabilityUp: 0.51 })))).toMatch(
-            /Không khác đoán 50\/50/,
-        );
-    });
-    it('có tín hiệu hiện vạch đo đậm, số nguyên và hướng nghiêng', () => {
-        const html = compactProbabilityHtml(t, snap({}));
-        expect(text(html)).toContain('62%');
-        expect(text(html)).toContain('Nghiêng về tăng');
-        expect(html).toContain('class="seg"');
-        expect(text(compactProbabilityHtml(t, snap({ probabilityUp: 0.38 })))).toContain(
-            'Nghiêng về không tăng',
-        );
-    });
-    it('snapshot không phải mục tiêu tuyệt đối thì không bao giờ được hiện như xác suất tăng', () => {
-        const shown = text(
-            compactProbabilityHtml(t, snap({ targetDefinition: TARGET_RELATIVE_SECTOR })),
-        );
-        expect(shown).not.toContain('62');
-    });
-});
-
-/**
- * Ô gọn của trang danh sách phải tự nói "bằng chứng không nói về mã này" — bằng CHỮ.
- *
- * Đây là chỗ nguy hiểm nhất của cả task. Người chủ quét danh sách trước và hành động theo một
- * luật duy nhất ("bỏ qua dưới 70%, cân nhắc trên 70%"). Một mã nhỏ đọc 72% ở đây với một huy
- * hiệu sạch sẽ là một quyết định đã xong **trước khi** trang chi tiết kịp nói bằng chứng đo trên
- * nhóm mã khác.
- *
- * Đo được: bỏ câu cảnh báo khỏi `compactProbabilityHtml` mà không có khối test này thì 132/132
- * test vẫn xanh — vì test cũ chỉ gọi thẳng `outOfPopulationNoteHtml`, không kiểm rằng ô gọn
- * thật sự vẽ nó ra.
- */
-describe('ô gọn mang cảnh báo ngoài nhóm đo', () => {
-    const snapE = (ev: unknown, p = 0.72) =>
-        ({
-            targetDefinition: TARGET_ABSOLUTE,
-            predictionStatus: 'LIVE',
-            validationStatus: 'VALIDATED_PROSPECTIVE',
-            probabilityUp: p,
-            probabilityNotUp: 1 - p,
-            abstainReason: null,
-            evidence: ev,
-        }) as never;
-
-    it('nhánh CÓ TÍN HIỆU — chỗ nguy hiểm nhất — vẫn mang câu cảnh báo', () => {
-        const html = compactProbabilityHtml(
-            t,
-            snapE({ ciLow: 1.5, ciHigh: 6.9, includesThisAsset: false }),
-        );
-        // Đúng là nhánh "có tín hiệu": vạch đo tô màu nhấn, nhãn là hướng nghiêng.
-        expect(html).toContain('class="seg"');
-        expect(text(html)).toContain('72%');
-        expect(text(html), 'ô gọn không nói gì về việc bằng chứng đo trên nhóm khác').toMatch(
-            /không nói về mã này/,
-        );
-    });
-
-    it('mã TRONG nhóm đo không mang câu đó — khác biệt phải có cả hai chiều', () => {
-        const html = compactProbabilityHtml(
-            t,
-            snapE({ ciLow: 1.5, ciHigh: 6.9, includesThisAsset: true }),
-        );
-        expect(text(html)).toContain('72%');
-        expect(text(html)).not.toMatch(/không nói về mã này/);
-    });
-
-    it('nhánh KHÔNG CÓ TÍN HIỆU cũng mang câu đó', () => {
-        const html = compactProbabilityHtml(
-            t,
-            snapE({ ciLow: 1.5, ciHigh: 6.9, includesThisAsset: false }, 0.51),
-        );
-        expect(text(html)).toMatch(/Không khác đoán 50\/50/);
-        expect(text(html)).toMatch(/không nói về mã này/);
-    });
-
-    it('chưa biết thì không nói chắc theo chiều nào', () => {
-        for (const ev of [{ ciLow: 1.5, ciHigh: 6.9 }, null]) {
-            expect(text(compactProbabilityHtml(t, snapE(ev)))).not.toMatch(/không nói về mã này/);
-        }
-    });
-});
-
 /** `null` không bao giờ thành 50% hay 0%: "50%" đứng riêng, hoặc "0%" không có chữ số đứng trước. */
 const FAKE_PERCENT = /(?<!\d)(50|0)%/;
-
-describe('meterHtml', () => {
-    it('10 nấc, tô round(p·10) nấc, ẩn với trình đọc màn hình', () => {
-        const html = meterHtml(0.62, true);
-        expect(html.match(/<i/g)).toHaveLength(10);
-        expect(html.match(/class="on"/g)).toHaveLength(6);
-        expect(html).toContain('aria-hidden="true"');
-        expect(html).not.toContain('weak');
-    });
-    it('không mạnh thì vạch mờ; null là vạch rỗng', () => {
-        expect(meterHtml(0.62, false)).toContain('seg weak');
-        expect(meterHtml(null, false)).not.toContain('class="on"');
-    });
-    it('0 < p < 1 không bao giờ tô đủ 10 hay 0 nấc; đúng 0 và 1 thì giữ nguyên', () => {
-        const on = (p: number) => (meterHtml(p, true).match(/class="on"/g) ?? []).length;
-        expect(on(0.97)).toBe(9);
-        expect(on(0.03)).toBe(1);
-        expect(on(1)).toBe(10);
-        expect(on(0)).toBe(0);
-    });
-});
-
-describe('summaryVerdict: 4 trạng thái × 2 hướng × tuyệt đối/tương đối', () => {
-    const TARGETS = [
-        [TARGET_ABSOLUTE, 'Nghiêng về tăng', 'Nghiêng về không tăng'],
-        [TARGET_RELATIVE_SECTOR, 'Nghiêng về vượt ngành', 'Nghiêng về kém ngành'],
-        [TARGET_RELATIVE_MARKET, 'Nghiêng về vượt thị trường', 'Nghiêng về kém thị trường'],
-    ] as const;
-    for (const [target, up, notUp] of TARGETS) {
-        for (const p of [0.7, 0.3]) {
-            it(`${target}, p = ${p}`, () => {
-                const row = (o: Partial<HorizonForecast>) =>
-                    h({
-                        targetDefinition: target,
-                        probabilityUp: p,
-                        probabilityNotUp: 1 - p,
-                        ...o,
-                    });
-                // Dải của EVIDENCE ≈ 0,082: 0,7 và 0,3 nằm ngoài, 0,52 và 0,48 nằm trong.
-                expect(summaryVerdict(t, row({}))).toBe(p > 0.5 ? up : notUp);
-                expect(summaryVerdict(t, row({ probabilityUp: p > 0.5 ? 0.52 : 0.48 }))).toBe(
-                    'Không khác đoán 50/50',
-                );
-                expect(summaryVerdict(t, row({ validationStatus: 'NOT_VALIDATED' }))).toBe(
-                    'Chưa đủ cơ sở',
-                );
-                expect(
-                    summaryVerdict(
-                        t,
-                        row({
-                            predictionStatus: 'ABSTAINED',
-                            probabilityUp: null,
-                            probabilityNotUp: null,
-                            abstainReason: 'LOW_COVERAGE',
-                        }),
-                    ),
-                ).toBe('Chưa có dự báo');
-            });
-        }
-    }
-    it('không có câu nào nói "giảm"', () => {
-        for (const [target] of TARGETS) {
-            expect(
-                summaryVerdict(t, h({ targetDefinition: target, probabilityUp: 0.3 })),
-            ).not.toMatch(/giảm/);
-        }
-    });
-});
 
 /**
  * Trường hợp FPT thật trên `merix_dev` (20/12): mọi kỳ hạn tuyệt đối bị từ chối, dòng so với
@@ -365,8 +166,7 @@ describe('ngăn dự báo: bảng', () => {
     });
     it('xác suất null không bao giờ thành 50% hay 0%', () => {
         const rows = [h({ probabilityUp: null, probabilityNotUp: null })];
-        for (const html of [panel(rows), compactProbabilityHtml(t, rows[0] as never)])
-            expect(text(html)).not.toMatch(FAKE_PERCENT);
+        expect(text(panel(rows))).not.toMatch(FAKE_PERCENT);
     });
     it('mọi kỳ bị từ chối: chỉ lý do, không bảng, không nói "thử nghiệm"', () => {
         const html = panel(fpt().slice(0, 5));
@@ -470,7 +270,6 @@ describe('ngăn dự báo: đoạn văn', () => {
             expect(shown).toContain(either);
             expect(shown).not.toContain(own);
             expect(text(panel([relative]))).toContain(either);
-            expect(describeHorizon(t, relative).stateNote).toBe(either);
         }
     });
 });
