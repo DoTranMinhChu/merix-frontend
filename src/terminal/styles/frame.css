@@ -3,6 +3,27 @@
  * một mặt riêng; màu nền trang lộ ra qua khe vài điểm ảnh giữa chúng thay cho đường kẻ.
  */
 
+/* Bóng đổ, lớp phủ sau hộp thoại, viền ô nhập trong bảng nổi và màu cú pháp của ô soạn công thức. */
+:root {
+    --shade: 0 0 0;
+    --shade-strength: 1;
+    --field-line: var(--color-line);
+    --tok-keyword: #c084fc;
+    --tok-string: #4ade80;
+    --tok-operator: #93c5fd;
+    --tok-version: #2dd4bf;
+}
+
+html[data-theme='light'] {
+    --shade: 24 46 55;
+    --shade-strength: 0.45;
+    --field-line: var(--color-control);
+    --tok-keyword: #7e22ce;
+    --tok-string: #116e37;
+    --tok-operator: #1d4ed8;
+    --tok-version: #0f6b64;
+}
+
 /* Thanh trên MERIX cao 48px trên máy tính nhưng xuống dòng trên điện thoại: thân trang là một cột
    cao đúng màn hình, terminal lấy phần còn lại, không cuộn trang. */
 body:has(> .chart-main) {

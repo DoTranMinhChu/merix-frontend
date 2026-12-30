@@ -10,7 +10,7 @@
 import { createEffect, For, Index, on, Show, type JSX } from 'solid-js';
 import { levelsFor, type Drawing, type FibLevel } from '@merix/chart';
 import type { Locale } from '@core/i18n';
-import { colourName, PALETTE } from '../../drawings/palette';
+import { colourName, palette } from '../../drawings/palette';
 import type { TerminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import { Icon } from '../icons';
@@ -170,7 +170,7 @@ export function FibLevels(props: FibLevelsProps): JSX.Element {
                                 role="group"
                                 aria-label={`${t('style.colour')} ${num(level().ratio)}`}
                             >
-                                <For each={PALETTE}>
+                                <For each={palette()}>
                                     {(color) => (
                                         <button
                                             type="button"

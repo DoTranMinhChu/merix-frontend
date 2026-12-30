@@ -116,7 +116,14 @@ import {
     serializeChartState,
     type SavedViewport,
 } from '../serialization/schema.js';
-import { DARK_THEME, themeStyles, type ChartStyleSet, type ChartTheme } from '../theme.js';
+import { follow, inkOn, inkStyle } from '../ink.js';
+import {
+    DARK_THEME,
+    LIGHT_THEME,
+    themeStyles,
+    type ChartStyleSet,
+    type ChartTheme,
+} from '../theme.js';
 import { DEFAULT_MARGIN_RATIO, PriceScale, type PriceScaleMode } from '../scales/price-scale.js';
 import { DEFAULT_BAR_SPACING, TimeScale } from '../scales/time-scale.js';
 import { priceDecimals } from '../scales/price-format.js';
@@ -814,7 +821,7 @@ export interface IChart {
     lastPriceLabel(): string | null;
     /** The crosshair's price label as the axis last drew it, or null when none is drawn. */
     crosshairLabel(): string | null;
-    /** MERIX chỉ có theme "dark"; giữ hàm để API giống BI. */
+    /** Dark or light. A repaint rather than a rebuild: viewport and drawings are kept. */
     setTheme(theme: ChartTheme): void;
     theme(): ChartTheme;
     setTimeZone(timeZone: string): void;
@@ -826,7 +833,10 @@ export interface IChart {
 
 const MAIN_PANE = 'main';
 /** The colours a note is made with in each theme: followed when the theme changes. */
-const THEME_FOREGROUNDS: ReadonlySet<string> = new Set([DARK_THEME.axis.textColor]);
+const THEME_FOREGROUNDS: ReadonlySet<string> = new Set([
+    DARK_THEME.axis.textColor,
+    LIGHT_THEME.axis.textColor,
+]);
 /** A new note's size (K-90): read at a glance, unlike a line's 12px label. */
 const TEXT_FONT_SIZE = 14;
 const VOLUME_PANE = 'volume';
@@ -2300,7 +2310,7 @@ class Chart implements IChart {
             length: main.width * (Number.isFinite(options.width) ? clamp01(options.width) : 0.3),
             lineFrom: main.x,
             lineTo: main.x + main.width,
-            colors: { ...profileColors(this.#theme), ...options.colors },
+            colors: inkStyle({ ...profileColors(this.#theme), ...options.colors }, this.#ink),
             barX: (offset) => main.x + this.#timeScale.indexToX(from + offset - 0.5),
         });
         ctx.restore();
@@ -2662,13 +2672,20 @@ class Chart implements IChart {
 
     setTheme(theme: ChartTheme): void {
         if (this.#theme === theme) return;
+        const old = this.#styles;
         this.#theme = theme;
         this.#styles = themeStyles(theme);
 
         // The styles a caller has since overridden are theirs; everything the
         // theme owns follows it.
-        this.#crosshairStyle = this.#styles.crosshair;
-        this.#axisStyle = this.#styles.axis;
+        const { crosshair, axis, candle, volume, line } = this.#styles;
+        this.#crosshairStyle = follow(this.#crosshairStyle, old.crosshair, crosshair);
+        this.#axisStyle = follow(this.#axisStyle, old.axis, axis);
+        this.#candleStyle = follow(this.#candleStyle, old.candle, candle);
+        this.#volumeStyle = follow(this.#volumeStyle, old.volume, volume);
+        for (const layer of this.#volumeLayers)
+            layer.style = follow(layer.style, old.volume, volume);
+        for (const entry of this.#lines) entry.style = follow(entry.style, old.line, line);
         if (!this.#gridColorChosen) {
             this.#gridStyle = { ...this.#gridStyle, color: this.#styles.grid.color };
         }
@@ -3698,7 +3715,7 @@ class Chart implements IChart {
                 paneId: MAIN_PANE,
                 text: this.#axisText(mainScale, options.price, true),
                 y,
-                background: options.color,
+                background: this.#ink(options.color),
                 priority: LABEL_PRIORITY.priceLine,
             });
         }
@@ -3725,7 +3742,7 @@ class Chart implements IChart {
                       }).format(value)
                     : this.#axisText(pane.priceScale, value, false),
                 y,
-                background: line.style.color,
+                background: this.#ink(line.style.color),
                 priority: LABEL_PRIORITY[line.axisLabel],
             });
         }
@@ -4062,6 +4079,10 @@ class Chart implements IChart {
         return this.#drawnCrosshairLabel;
     }
 
+    /** A caller's colour as it is drawn on the background now showing. */
+    readonly #ink = (color: string, least?: number): string =>
+        inkOn(color, this.#styles.background, least);
+
     /** One formatter for every price from the data the chart prints itself. */
     #formatPrice(price: number): string {
         if (!this.#exactPrices) return this.#formatLevel(price);
@@ -4123,7 +4144,7 @@ class Chart implements IChart {
                 timeScale: this.#timeScale,
                 priceScale: layer.scale ?? pane.priceScale,
                 rect,
-                style: layer.style,
+                style: inkStyle(layer.style, this.#ink),
             });
         }
     }
@@ -4184,7 +4205,7 @@ class Chart implements IChart {
                 isolated(() =>
                     drawPriceLine(ctx, main, {
                         y: main.y + mainScale.priceToY(options.price),
-                        color: options.color,
+                        color: this.#ink(options.color),
                         ...(options.label === undefined ? {} : { label: options.label }),
                     }),
                 );
@@ -4207,7 +4228,7 @@ class Chart implements IChart {
                 main,
                 mainScale,
                 this.#seriesType,
-                this.#candleStyle,
+                inkStyle(this.#candleStyle, this.#ink),
                 this.#styles.line,
             );
         }
@@ -4219,7 +4240,7 @@ class Chart implements IChart {
             if (rect.height <= 0) continue;
             // One colour overrides every part of the style, so a recoloured layer
             // cannot show a theme colour through its wicks or fill.
-            const color = layer.color;
+            const color = layer.color === null ? null : this.#ink(layer.color);
             const candle: CandleStyle =
                 color === null
                     ? this.#styles.candle
@@ -4258,8 +4279,9 @@ class Chart implements IChart {
             timeScale: this.#timeScale,
             priceScale: this.#scaleOf(line, pane),
             rect,
-            style: line.style,
+            style: inkStyle(line.style, this.#ink),
             dpr: this.#layout.devicePixelRatio(),
+            ink: this.#ink,
         };
 
         if (line.bound !== null) {
@@ -4307,7 +4329,7 @@ class Chart implements IChart {
                         marker.price === null
                             ? rect.y
                             : rect.y + this.#scaleOf(line, pane).priceToY(marker.price);
-                    return [{ ...marker, x, y }];
+                    return [{ ...marker, color: this.#ink(marker.color), x, y }];
                 }),
             );
         }
@@ -4389,13 +4411,18 @@ class Chart implements IChart {
         const foreground = this.#axisStyle.textColor;
         // The in-progress shape is drawn from the same code as a committed one,
         // so what the user sees while dragging is what they will get.
-        const drawings: Drawing[] = committed.map((drawing) =>
-            TEXT_KINDS.has(drawing.kind) &&
-            THEME_FOREGROUNDS.has(drawing.style.color) &&
-            drawing.style.color !== foreground
-                ? { ...drawing, style: { ...drawing.style, color: foreground } }
-                : drawing,
-        );
+        const drawings: Drawing[] = committed.map((drawing) => {
+            const { style, kind } = drawing;
+            const box = (style.backgroundOpacity ?? 1) >= 0.5 && style.background;
+            const color = inkOn(
+                TEXT_KINDS.has(kind) && THEME_FOREGROUNDS.has(style.color)
+                    ? foreground
+                    : style.color,
+                // A note is read against its own box, when it has one.
+                box || this.#styles.background,
+            );
+            return color === style.color ? drawing : { ...drawing, style: { ...style, color } };
+        });
         // A path's preview has as many points as were placed, plus the live one:
         // matching its floor exactly showed nothing after the first two (K-80).
         if (
@@ -4428,6 +4455,8 @@ class Chart implements IChart {
             projection: this.#projection(),
             rect: this.#layout.paneRect(MAIN_PANE),
             locale: this.#locale,
+            theme: this.#theme,
+            ink: this.#ink,
             ...(this.#touching() ? { handleRadius: TOUCH_HANDLE_RADIUS } : {}),
             // Only copied out when something on the chart actually needs prices
             // it was not given directly: every other drawing is self-contained in
@@ -4465,7 +4494,7 @@ class Chart implements IChart {
 
         ctx.save();
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = this.#crosshairStyle.color;
+        ctx.strokeStyle = this.#ink(this.#crosshairStyle.color);
         ctx.lineWidth = 1;
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
@@ -4563,7 +4592,7 @@ class Chart implements IChart {
             if (x < plot.x || x > plot.x + plot.width) return;
 
             ctx.save();
-            ctx.strokeStyle = this.#crosshairStyle.color;
+            ctx.strokeStyle = this.#ink(this.#crosshairStyle.color);
             ctx.lineWidth = this.#crosshairStyle.lineWidth;
             ctx.setLineDash([...this.#crosshairStyle.dash]);
             ctx.globalAlpha = LINKED_CROSSHAIR_ALPHA;
@@ -4579,7 +4608,12 @@ class Chart implements IChart {
         const paneRect = this.#layout.paneRect(pane.id);
         const plot = this.#plotRect();
 
-        drawCrosshair(ctx, position, { plot, pane: paneRect }, this.#crosshairStyle);
+        drawCrosshair(
+            ctx,
+            position,
+            { plot, pane: paneRect },
+            inkStyle(this.#crosshairStyle, this.#ink),
+        );
 
         // A pinned crosshair whose bar has scrolled off the plot draws no line,
         // and its labels go with it: a price box stuck at the axis's foot and a

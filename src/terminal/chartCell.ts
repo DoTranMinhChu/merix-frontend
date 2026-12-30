@@ -7,6 +7,7 @@
  */
 import {
     createChart,
+    themeStyles,
     type Bar,
     type CrosshairPosition,
     type IChart,
@@ -45,6 +46,7 @@ import type {
     SlotScale,
 } from './workspace/storage';
 import type { CompareLayer, CompareStatus } from './data/compare';
+import { currentTheme, onTheme } from './theme';
 
 type ViewKey = 'chartType' | 'chartTypeParams' | 'realPrices' | 'scale' | 'compare';
 export type CellState = Pick<
@@ -251,7 +253,7 @@ export function mountChartCell(
     let state: CellInit = opts.state;
 
     const chart = createChart(el, {
-        theme: 'dark',
+        theme: currentTheme(),
         locale: opts.locale === 'vi' ? 'vi-VN' : 'en-US',
         timeZone: 'Asia/Ho_Chi_Minh',
         autoSize: true,
@@ -291,15 +293,26 @@ export function mountChartCell(
 
     // Mặc định của ô: giá trị engine ngay sau `createChart`, để trường cài đặt bị bỏ quay về đó.
     const defaults = {
-        candle: chart.candleStyle(),
+        borderVisible: chart.candleStyle().borderVisible,
         lastPriceLine: chart.lastPriceLineVisible(),
         previousCloseLine: chart.previousCloseLineVisible(),
         rangeLabels: chart.rangeLabelsVisible(),
         indicatorValues: chart.indicatorValueLabels(),
         rightMargin: chart.rightMargin(),
         grid: chart.gridVisible(),
-        gridColor: chart.gridStyle().color,
-        crosshairColor: chart.crosshairStyle().color,
+    };
+    /** Màu mặc định của ô, theo nền đang mở. */
+    const colours = () => {
+        const { candle, grid, crosshair } = themeStyles(chart.theme());
+        const { upColor, downColor, wickUpColor, wickDownColor } = candle;
+        return {
+            upColor,
+            downColor,
+            wickUpColor,
+            wickDownColor,
+            gridColor: grid.color,
+            crosshairColor: crosshair.color,
+        };
     };
     // null tới lần `applySettings` đầu: trang mã không gọi, nên không có tên mã mờ như trước.
     let settings: ChartSettings | null = null;
@@ -427,6 +440,7 @@ export function mountChartCell(
     const listening = new AbortController();
     el.addEventListener('pointerdown', retry, { signal: listening.signal });
     el.addEventListener('wheel', retry, { signal: listening.signal, passive: true });
+    onTheme((theme) => chart.setTheme(theme), listening.signal);
     layer.set(state.indicators);
     loadEvents();
 
@@ -941,13 +955,13 @@ export function mountChartCell(
         },
         applySettings(next) {
             settings = next;
-            const d = defaults;
+            const d = { ...defaults, ...colours() };
             chart.setCandleStyle({
-                upColor: next.upColor ?? d.candle.upColor,
-                downColor: next.downColor ?? d.candle.downColor,
-                wickUpColor: next.wickUpColor ?? d.candle.wickUpColor,
-                wickDownColor: next.wickDownColor ?? d.candle.wickDownColor,
-                borderVisible: next.borderVisible ?? d.candle.borderVisible,
+                upColor: next.upColor ?? d.upColor,
+                downColor: next.downColor ?? d.downColor,
+                wickUpColor: next.wickUpColor ?? d.wickUpColor,
+                wickDownColor: next.wickDownColor ?? d.wickDownColor,
+                borderVisible: next.borderVisible ?? d.borderVisible,
             });
             chart.setPricePrecision(next.precision ?? DISPLAY_PRECISION);
             chart.setExactPrices(false);
@@ -970,11 +984,8 @@ export function mountChartCell(
             showEvents();
         },
         settingDefaults: () => ({
-            upColor: defaults.candle.upColor,
-            downColor: defaults.candle.downColor,
-            wickUpColor: defaults.candle.wickUpColor,
-            wickDownColor: defaults.candle.wickDownColor,
-            borderVisible: defaults.candle.borderVisible,
+            ...colours(),
+            borderVisible: defaults.borderVisible,
             lastPriceLine: defaults.lastPriceLine,
             previousCloseLine: defaults.previousCloseLine,
             highLowLabels: defaults.rangeLabels,
@@ -982,8 +993,6 @@ export function mountChartCell(
             rightMargin: defaults.rightMargin,
             gridHorizontal: defaults.grid.horizontal,
             gridVertical: defaults.grid.vertical,
-            gridColor: defaults.gridColor,
-            crosshairColor: defaults.crosshairColor,
             watermark: false,
             events: true,
         }),

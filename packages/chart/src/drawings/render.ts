@@ -23,7 +23,7 @@ import { numberFormat } from '../renderer/intl.js';
 import type { Bar } from '../types.js';
 import {
     drawVolumeProfile,
-    PROFILE_COLORS,
+    profileColors,
     type BarSource,
     type VolumeProfile,
 } from '../renderer/volume-profile.js';
@@ -41,6 +41,7 @@ import {
     type DrawingAnchor,
     type DrawingKind,
 } from './types.js';
+import type { ChartTheme } from '../theme.js';
 import type { Rect } from '../types.js';
 
 /** How much thicker a hovered drawing is stroked. */
@@ -93,6 +94,9 @@ export interface DrawingRenderArgs {
     /** Radius of the selected drawing's handles. Bigger for a finger. */
     readonly handleRadius?: number;
     readonly labelColor?: string;
+    readonly theme?: ChartTheme;
+    /** Màu lưu trong hình hay của công cụ, lúc vẽ trên nền đang mở; `least`: tương phản tối thiểu. */
+    readonly ink?: (color: string, least?: number) => string;
     readonly fontFamily?: string;
     /** The bars this pane is showing, needed only by the regression tool. Omitted when unused. */
     readonly bars?: readonly Bar[];
@@ -109,6 +113,9 @@ const FIXED_PROFILE_WIDTH = 0.4;
 
 const DEFAULT_HANDLE_COLOR = '#F9FAFB';
 const DEFAULT_LABEL_COLOR = '#9CA3AF';
+
+/** Chữ mà công cụ tự chọn màu: đọc được ở nền nào cũng vậy. */
+const TEXT_CONTRAST = 4.5;
 
 /** Tint applied to a filled shape, relative to its stroke opacity. */
 const FILL_ALPHA = 0.12;
@@ -159,7 +166,7 @@ function levelLabel(level: number, price: number, locale: string): string {
 }
 
 function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingRenderArgs): void {
-    const { projection, rect, locale } = args;
+    const { projection, rect, locale, ink = (color: string) => color } = args;
     const hovered = drawing.id === args.hoveredId && drawing.id !== args.selectedId;
     const points = drawing.anchors.map((anchor) => toPixels(anchor, projection));
     const first = points[0]!;
@@ -450,9 +457,9 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             const mark = outcome === 'success' ? '✓ ' : outcome === 'failure' ? '✗ ' : '';
             ctx.fillStyle =
                 outcome === 'success'
-                    ? REWARD_COLOR
+                    ? ink(REWARD_COLOR, TEXT_CONTRAST)
                     : outcome === 'failure'
-                      ? RISK_COLOR
+                      ? ink(RISK_COLOR, TEXT_CONTRAST)
                       : style.color;
             ctx.font = font;
             ctx.textAlign = 'center';
@@ -755,11 +762,14 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
 
                 const y = first.y + span * level.ratio;
                 // Use the level's own colour if set, falling back to the drawing's.
-                if (level.color !== undefined) ctx.strokeStyle = level.color;
+                if (level.color !== undefined) ctx.strokeStyle = ink(level.color);
                 strokeSegment(ctx, { x: left, y }, { x: right, y });
                 ctx.strokeStyle = style.color;
 
-                ctx.fillStyle = level.color ?? args.labelColor ?? DEFAULT_LABEL_COLOR;
+                ctx.fillStyle =
+                    level.color === undefined
+                        ? (args.labelColor ?? ink(DEFAULT_LABEL_COLOR, TEXT_CONTRAST))
+                        : ink(level.color);
                 ctx.fillText(
                     level.label ??
                         levelLabel(
@@ -792,11 +802,14 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
 
                 const price = c.price + legPrice * level.ratio;
                 const y = projection.priceToY(price);
-                if (level.color !== undefined) ctx.strokeStyle = level.color;
+                if (level.color !== undefined) ctx.strokeStyle = ink(level.color);
                 strokeSegment(ctx, { x: left, y }, { x: right, y });
                 ctx.strokeStyle = style.color;
 
-                ctx.fillStyle = level.color ?? args.labelColor ?? DEFAULT_LABEL_COLOR;
+                ctx.fillStyle =
+                    level.color === undefined
+                        ? (args.labelColor ?? ink(DEFAULT_LABEL_COLOR, TEXT_CONTRAST))
+                        : ink(level.color);
                 ctx.fillText(
                     level.label ?? levelLabel(level.ratio, price, locale),
                     left + 4,
@@ -833,11 +846,14 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
                 const from = { x: a.x + offsetX * level.ratio, y: a.y + offsetY * level.ratio };
                 const to = { x: b.x + offsetX * level.ratio, y: b.y + offsetY * level.ratio };
 
-                if (level.color !== undefined) ctx.strokeStyle = level.color;
+                if (level.color !== undefined) ctx.strokeStyle = ink(level.color);
                 strokeSegment(ctx, from, to);
                 ctx.strokeStyle = style.color;
 
-                ctx.fillStyle = level.color ?? args.labelColor ?? DEFAULT_LABEL_COLOR;
+                ctx.fillStyle =
+                    level.color === undefined
+                        ? (args.labelColor ?? ink(DEFAULT_LABEL_COLOR, TEXT_CONTRAST))
+                        : ink(level.color);
                 ctx.fillText(
                     level.label ??
                         levelLabel(
@@ -1144,7 +1160,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
                 length: (right - left) * FIXED_PROFILE_WIDTH,
                 lineFrom: left,
                 lineTo: right,
-                colors: { ...PROFILE_COLORS, valueArea: style.color },
+                colors: { ...profileColors(args.theme ?? 'dark'), valueArea: style.color },
                 lineWidth: style.lineWidth,
             });
             ctx.restore();

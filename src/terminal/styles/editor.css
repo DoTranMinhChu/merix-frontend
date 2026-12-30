@@ -406,7 +406,7 @@
 }
 
 .tok-keyword {
-    color: #c084fc;
+    color: var(--tok-keyword);
 }
 
 .tok-number,
@@ -415,11 +415,11 @@
 }
 
 .tok-string {
-    color: #4ade80;
+    color: var(--tok-string);
 }
 
 .tok-operator {
-    color: #93c5fd;
+    color: var(--tok-operator);
 }
 
 .tok-punct,
@@ -428,7 +428,7 @@
 }
 
 .tok-version {
-    color: #2dd4bf;
+    color: var(--tok-version);
 }
 
 /* Luôn giữ chỗ: hiện rồi mất theo con trỏ thì ô mã nhảy lên xuống. */
@@ -462,7 +462,7 @@
     background: var(--color-panel);
     border: 1px solid var(--color-line);
     border-radius: 6px;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+    box-shadow: 0 8px 24px rgb(var(--shade) / calc(45% * var(--shade-strength)));
     color: var(--color-ink);
     font-size: 13px;
     list-style: none;

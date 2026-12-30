@@ -161,6 +161,21 @@
     white-space: nowrap;
 }
 
+/* Số mang màu của đường nó đọc (`--ink`); nhạt hay đậm quá so với nền thì chỉ đổi độ sáng. */
+.legend-value[style] {
+    color: var(--ink);
+}
+
+@supports (color: oklch(from red l c h)) {
+    .legend-value[style] {
+        color: oklch(from var(--ink) max(l, 0.4) c h / alpha);
+    }
+
+    html[data-theme='light'] .legend-value[style] {
+        color: oklch(from var(--ink) min(l, 0.5) c h);
+    }
+}
+
 /* Chỉ báo đang ẩn: mờ, không giá trị; nút vẫn rõ để hiện lại. */
 .legend-row.is-hidden .legend-swatch,
 .legend-row.is-hidden .legend-name {
@@ -404,7 +419,7 @@ a.legend-error {
     position: fixed;
     inset: 0;
     z-index: 33;
-    background: rgb(0 0 0 / 45%);
+    background: rgb(var(--shade) / calc(45% * var(--shade-strength)));
 }
 
 .go-to-date {
@@ -422,7 +437,7 @@ a.legend-error {
     background: var(--color-panel);
     border: 1px solid var(--color-line);
     border-radius: 8px;
-    box-shadow: 0 12px 32px rgb(0 0 0 / 50%);
+    box-shadow: 0 12px 32px rgb(var(--shade) / calc(50% * var(--shade-strength)));
     transform: translateX(-50%);
 }
 
@@ -459,7 +474,7 @@ a.legend-error {
     color: var(--color-ink);
     font: inherit;
     background: var(--color-surface);
-    border: 1px solid var(--color-line);
+    border: 1px solid var(--field-line);
     border-radius: 4px;
 }
 
@@ -519,8 +534,8 @@ a.legend-error {
 
 .go-to-date-actions button[type='submit'] {
     color: #fff;
-    background: var(--color-accent);
-    border-color: var(--color-accent);
+    background: var(--color-button);
+    border-color: var(--color-button);
 }
 
 .go-to-date-actions button:disabled {

@@ -10,7 +10,7 @@
     position: fixed;
     inset: 0;
     z-index: 33;
-    background: rgb(0 0 0 / 45%);
+    background: rgb(var(--shade) / calc(45% * var(--shade-strength)));
 }
 
 .indicator-browser {
@@ -33,7 +33,7 @@
     background: var(--color-panel);
     border: 1px solid var(--color-line);
     border-radius: 8px;
-    box-shadow: 0 12px 32px rgb(0 0 0 / 50%);
+    box-shadow: 0 12px 32px rgb(var(--shade) / calc(50% * var(--shade-strength)));
     transform: translateX(-50%);
 }
 

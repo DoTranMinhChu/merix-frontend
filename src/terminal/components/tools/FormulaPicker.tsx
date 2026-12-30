@@ -16,6 +16,7 @@ import {
     Switch,
     type JSX,
 } from 'solid-js';
+import { numberFormat } from '@merix/chart';
 import { presetMax, PRESETS, presetSource, type PresetFrame, type PresetId } from '@merix/analysis';
 import type { Locale } from '@core/i18n';
 import { LOCAL_WRITE_EVENT } from '../../../account/announce';
@@ -72,11 +73,11 @@ export interface ScanSource {
     formula(): Promise<Formula>;
 }
 
-/** "Breakout (50; 0,5)": dấu chấm phẩy vì dấu phẩy là của số thập phân. */
+/** "Breakout (50; 0.5)": dấu chấm phẩy vì dấu phẩy là của hàng nghìn. */
 export function withInputs(name: string, params: Params, locale: Locale): string {
     const values = Object.values(params).map((value) =>
         typeof value === 'number'
-            ? value.toLocaleString(locale, { maximumFractionDigits: 12 })
+            ? numberFormat(locale, { maximumFractionDigits: 12 }).format(value)
             : value,
     );
     return values.length > 0 ? `${name} (${values.join('; ')})` : name;
@@ -232,7 +233,7 @@ export function createFormulaPicker(props: {
     const value = createMemo(() => {
         const { min, max } = preset();
         const whole = presetId() === 'aboveSma' || presetId() === 'belowSma';
-        const typed = parseNumber(text(), locale);
+        const typed = parseNumber(text());
         const checked = checkNumber(String(typed ?? ''), { min, max, whole }, tt, locale);
         const frame = props.frame();
         const longest = presetMax(presetId(), frame);
