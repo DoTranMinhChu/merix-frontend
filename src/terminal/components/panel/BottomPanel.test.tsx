@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
+import type { PanelTab } from '../../workspace/storage';
 import { BottomPanel, panelFit } from './BottomPanel';
 
 afterEach(cleanup);
@@ -10,8 +11,16 @@ function show(initial = 240) {
     const [height, setHeight] = createSignal(initial);
     const onHeight = vi.fn((h: number, _persist: boolean) => void setHeight(h));
     const onClose = vi.fn();
+    const [tab, setTab] = createSignal<PanelTab>('data');
     render(() => (
-        <BottomPanel locale="vi" height={height()} onHeight={onHeight} onClose={onClose}>
+        <BottomPanel
+            locale="vi"
+            height={height()}
+            onHeight={onHeight}
+            tab={tab()}
+            onTab={setTab}
+            onClose={onClose}
+        >
             <p>nội dung</p>
         </BottomPanel>
     ));
@@ -40,6 +49,32 @@ describe('BottomPanel', () => {
         fireEvent.keyDown(handle, { key: 'ArrowDown' });
         expect(onHeight).toHaveBeenLastCalledWith(240, true);
         expect(handle.getAttribute('aria-valuenow')).toBe('240');
+    });
+
+    it('arrow keys move between tabs', () => {
+        show();
+        const chosen = () => screen.getByRole('tab', { selected: true });
+        expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+            'Soạn công thức',
+            'Dữ liệu',
+            'Kết quả',
+        ]);
+        expect(chosen().textContent).toBe('Dữ liệu');
+        const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+        chosen().focus();
+        press('ArrowRight');
+        expect(chosen().textContent).toBe('Kết quả');
+        expect(document.activeElement).toBe(chosen());
+        // Hết hàng thì vòng lại; Tab chỉ dừng ở thẻ đang chọn.
+        press('ArrowRight');
+        expect(chosen().textContent).toBe('Soạn công thức');
+        press('ArrowLeft');
+        press('ArrowLeft');
+        expect(chosen().textContent).toBe('Dữ liệu');
+        expect(screen.getAllByRole('tab').map((tab) => tab.tabIndex)).toEqual([-1, 0, -1]);
+        const panel = screen.getByRole('tabpanel', { name: 'Dữ liệu' });
+        expect(chosen().getAttribute('aria-controls')).toBe(panel.id);
+        expect(panel.textContent).toBe('nội dung');
     });
 
     it('has a labelled close button', () => {

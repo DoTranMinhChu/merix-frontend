@@ -1044,4 +1044,16 @@ describe('user indicators', () => {
         layer.valuesAt(0);
         expect(failing.runs).toBe(before);
     });
+
+    it('reads a hidden indicator again when told, so the host keeps it', () => {
+        const { layer, host, change } = setup({ 'custom:a': ready(), 'lib:42': ready() });
+        layer.set([{ ...MINE, hidden: true }]);
+        const read = vi.spyOn(host, 'info');
+        // Host thả chỉ báo mà không ai đọc lại trong lúc được báo.
+        change('custom:a', ready({ rev: 2 }));
+        expect(read).toHaveBeenCalledWith('custom:a');
+        read.mockClear();
+        change('lib:42', ready({ rev: 2 }));
+        expect(read).not.toHaveBeenCalled();
+    });
 });

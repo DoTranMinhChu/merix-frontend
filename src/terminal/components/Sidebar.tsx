@@ -22,6 +22,7 @@ import {
 } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT, type TerminalKey } from '../i18n';
+import type { IndicatorReading } from '../indicators/layer';
 import { indicatorName } from '../indicators/resolve';
 import type { DrawingStore } from '../state/drawing';
 import { applySetWithUndo, removeWithUndo, type SettingsChannel } from '../state/indicators';
@@ -30,6 +31,7 @@ import { createQuoteStore, createWatchlistStore } from '../state/watchlists';
 import { removeComparisonWithUndo, type WorkspaceActions } from '../state/workspace';
 import { isDrawerMode, type LayoutMode } from '../workspace/layout-mode';
 import type { SidebarPage, SidebarState, TerminalWorkspace } from '../workspace/storage';
+import type { EditorTarget } from './editor/EditorPanel';
 import { Icon } from './icons';
 import {
     LazyIndicatorBrowser as IndicatorBrowser,
@@ -50,6 +52,10 @@ export interface SidebarProps {
     notices: Pick<NoticeStore, 'push'>;
     /** Hộp cài đặt chỉ báo của trang: bánh răng của cây đối tượng (task 9) mở qua đây (PF6). */
     settings?: SettingsChannel;
+    /** Số đọc chỉ báo của ô đang chọn: cây đối tượng nêu lỗi lúc chạy. */
+    readings?: readonly IndicatorReading[];
+    /** Mở trình soạn công thức; không có thì trình duyệt chỉ báo không có nút soạn. */
+    onEdit?(target: EditorTarget): void;
 }
 
 // Cây đối tượng luôn nạp chậm: chunk riêng, tải lần đầu mở trang (ngân sách tải của `/chart`).
@@ -160,6 +166,9 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     const indicators = {
         get list() {
             return list();
+        },
+        get readings() {
+            return props.readings;
         },
         locale: props.locale,
         onToggle: (id: string) =>
@@ -308,6 +317,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                                                 name,
                                             )
                                         }
+                                        onEdit={props.onEdit}
                                         // Esc: ngăn kéo thì đóng; thanh bên cố định thì ở yên.
                                         onClose={() => drawer() && close()}
                                         storage={props.storage}

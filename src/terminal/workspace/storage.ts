@@ -62,6 +62,9 @@ export const MAX_COMPARE = 5;
 export const MIN_PANEL_HEIGHT = 140;
 export const MAX_PANEL_HEIGHT = 720;
 const DEFAULT_PANEL_HEIGHT = 240;
+/** Thẻ của bảng dưới, theo thứ tự hiện. */
+export const PANEL_TABS = ['editor', 'data', 'results'] as const;
+export type PanelTab = (typeof PANEL_TABS)[number];
 
 export const CHART_DATA_TYPES = [
     'regular',
@@ -183,7 +186,7 @@ export interface TerminalWorkspace {
     /** Dùng chung cho mọi ô. */
     readonly chartSettings: ChartSettings;
     /** Bảng dưới; chiều cao `MIN_PANEL_HEIGHT`–`MAX_PANEL_HEIGHT`. */
-    readonly panel: { readonly open: boolean; readonly height: number };
+    readonly panel: { readonly open: boolean; readonly height: number; readonly tab: PanelTab };
 }
 
 /** Dùng cho Task 7–8 (PF4). */
@@ -217,7 +220,7 @@ export const DEFAULT_WORKSPACE: TerminalWorkspace = {
     favouriteSymbols: [],
     tools: { cursor: 'cross', magnet: false, stay: false },
     chartSettings: {},
-    panel: { open: false, height: DEFAULT_PANEL_HEIGHT },
+    panel: { open: false, height: DEFAULT_PANEL_HEIGHT, tab: 'data' },
 };
 
 const oneOf = <T>(allowed: readonly T[], value: unknown, fallback: T): T =>
@@ -427,6 +430,7 @@ export function readWorkspace(raw: string | null): TerminalWorkspace {
         chartSettings: readChartSettings(saved.chartSettings),
         panel: {
             open: panel.open === true,
+            tab: oneOf(PANEL_TABS, panel.tab, d.panel.tab),
             // Ngoài miền là hỏng, về mặc định (khác `setPanel`, nơi kẹp giá trị người dùng kéo).
             height:
                 typeof height === 'number' &&
@@ -649,9 +653,10 @@ export function setPanel(
         h !== undefined && Number.isFinite(h)
             ? Math.min(MAX_PANEL_HEIGHT, Math.max(MIN_PANEL_HEIGHT, Math.round(h)))
             : ws.panel.height;
-    return open === ws.panel.open && height === ws.panel.height
+    const tab = patch.tab ?? ws.panel.tab;
+    return open === ws.panel.open && height === ws.panel.height && tab === ws.panel.tab
         ? ws
-        : { ...ws, panel: { open, height } };
+        : { ...ws, panel: { open, height, tab } };
 }
 
 /** Các ô đang hiện: điện thoại một ô, phóng to một ô, còn lại theo bố cục. */

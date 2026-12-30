@@ -15,10 +15,21 @@
  * Bàn phím: một trình nghe ở `document`, bảng phím ở `shortcuts/registry`, phím người dùng đổi ở
  * `merix.shortcuts`. Gõ chữ trên biểu đồ mở ô tìm mã, gõ số mở ô nhập khung.
  *
- * Cửa sổ dữ liệu (Alt+D) ở bảng dưới lưới, trên điện thoại là một ngăn mở từ "Thêm". Chụp, chép ảnh
- * và xuất CSV làm trên ô đang chọn; mã của chúng nạp khi dùng.
+ * Cửa sổ dữ liệu (Alt+D) và trình soạn công thức ở bảng dưới lưới, trên điện thoại là hai ngăn mở từ
+ * "Thêm". Chụp, chép ảnh và xuất CSV làm trên ô đang chọn; mã của chúng nạp khi dùng.
+ *
+ * Chỉ báo do người dùng viết: host chạy chúng chỉ nạp khi có ô dùng, sau khi nến đã hiện.
  */
-import { createEffect, createSignal, lazy, on, onCleanup, Show, type JSX } from 'solid-js';
+import {
+    createEffect,
+    createMemo,
+    createSignal,
+    lazy,
+    on,
+    onCleanup,
+    Show,
+    type JSX,
+} from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import { localePath, type Locale } from '@core/i18n';
 import { SYNC_EVENT } from '../../account/announce';
@@ -28,9 +39,9 @@ import { createFreshnessWatch } from '../data/freshness';
 import { clearDailyHistory, fetchAdjustments, getMarket } from '../data/merixBars';
 import { createDrawingDocs } from '../drawings/docs';
 import { terminalT, type TerminalKey } from '../i18n';
-import type { IndicatorInstance } from '../indicators/instance';
+import { MAX_INDICATORS, type IndicatorInstance } from '../indicators/instance';
 import { indicatorName } from '../indicators/resolve';
-import type { DefId } from '../indicators/user';
+import { isUserDefId, type DefId } from '../indicators/user';
 import { bindKeyboard, type ChartActions } from '../shortcuts/keyboard';
 import {
     keysFor,
@@ -41,7 +52,8 @@ import {
 import type { ShortcutId } from '../shortcuts/registry';
 import { createDrawingStore } from '../state/drawing';
 import { applySetWithUndo, createSettingsChannel } from '../state/indicators';
-import { createNotices } from '../state/notices';
+import { createNotices, type NoticeAction } from '../state/notices';
+import { createUserIndicators } from '../state/userIndicators';
 import { createQuoteStore } from '../state/watchlists';
 import { createWorkspaceStore } from '../state/workspace';
 import { currentLayoutMode, watchLayoutMode } from '../workspace/layout-mode';
@@ -55,6 +67,7 @@ import {
     type ChartSettingsDefaults,
     type ChartSlot,
     WORKSPACE_KEY,
+    type PanelTab,
     type TerminalWorkspace,
 } from '../workspace/storage';
 import { browserStorage } from '../workspace/watchlists';
@@ -62,6 +75,7 @@ import type { ActiveReading, CellView, CellViews } from './ChartCell';
 import type { ChartCell } from '../chartCell';
 import { ChartGrid } from './ChartGrid';
 import { DrawingRail } from './drawing/DrawingRail';
+import type { EditorChart, EditorRequest, EditorTarget } from './editor/EditorPanel';
 import {
     LazyIndicatorBrowser as IndicatorBrowser,
     LazyPanel,
@@ -99,9 +113,15 @@ const CommandPalette = lazy(() =>
 const ChartSettings = lazy(() =>
     import('./settings/ChartSettings').then((m) => ({ default: m.ChartSettingsHost })),
 );
-// Bảng dưới và cửa sổ dữ liệu cũng nạp chậm.
+// Bảng dưới, cửa sổ dữ liệu và trình soạn công thức cũng nạp chậm.
 const BottomPanel = lazy(() =>
     import('./panel/BottomPanel').then((m) => ({ default: m.BottomPanel })),
+);
+const TabbedPanel = lazy(() =>
+    import('./panel/BottomPanel').then((m) => ({ default: m.TabbedPanel })),
+);
+const EditorPanel = lazy(() =>
+    import('./editor/EditorPanel').then((m) => ({ default: m.EditorPanel })),
 );
 const DataWindow = lazy(() =>
     import('./panel/DataWindow').then((m) => ({ default: m.DataWindow })),
@@ -113,6 +133,8 @@ const DrawingPalette = lazy(() =>
 
 /** Chờ chunk câu báo đồng bộ nhiều nhất chừng này trước khi hiện câu chung. */
 const SYNC_NOTICE_MS = 5000;
+/** Hai thẻ của ngăn soạn công thức trên điện thoại. */
+const FORMULA_TABS = ['editor', 'results'] as const satisfies readonly PanelTab[];
 
 export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element {
     let storage = browserStorage();
@@ -208,14 +230,6 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         };
         notices.push('share.opened', undefined, { labelKey: 'toast.undo', run: undo });
     };
-    // Lúc mở trang, trước khi ô nào được gắn: hoàn tác về bố cục đã lưu, không phải bản đã mang mã
-    // trên URL của liên kết.
-    openShared(() => readWorkspace(raw));
-    // Dán liên kết vào tab đang mở chỉ đổi hash, không tải lại trang.
-    const onHash = () =>
-        openShared(() => JSON.parse(JSON.stringify(unwrap(ws))) as TerminalWorkspace);
-    window.addEventListener('hashchange', onHash);
-    onCleanup(() => window.removeEventListener('hashchange', onHash));
     // Liên kết phải chép tay (clipboard bị từ chối), và nút đã mở để trả tiêu điểm.
     const [linkPrompt, setLinkPrompt] = createSignal<{ url: string; opener: HTMLElement }>();
     const closePrompt = () => {
@@ -224,17 +238,20 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     };
     const share = async (opener: HTMLElement) => {
         const range = cellViews.get(ws.activeSlot)?.read() ?? null;
-        const { link, trimmed } = encodeView(unwrap(ws), range);
+        const { link, trimmed, dropped } = encodeView(unwrap(ws), range);
         const url = location.origin + localePath(props.locale, '/chart/' + active()) + link;
         try {
             await navigator.clipboard.writeText(url);
-            notices.push(
-                trimmed === 'charts'
-                    ? 'toolbar.linkTrimmedCharts'
-                    : trimmed === 'styles'
-                      ? 'toolbar.linkTrimmed'
-                      : 'toolbar.linkCopied',
-            );
+            // Câu về nháp cũng nói "đã chép": chỉ thêm câu kia khi nó còn nói điều khác.
+            if (dropped > 0) notices.push('share.draftsLeftOut', { count: dropped });
+            if (trimmed || dropped === 0)
+                notices.push(
+                    trimmed === 'charts'
+                        ? 'toolbar.linkTrimmedCharts'
+                        : trimmed === 'styles'
+                          ? 'toolbar.linkTrimmed'
+                          : 'toolbar.linkCopied',
+                );
         } catch {
             setLinkPrompt({ url, opener });
         }
@@ -290,6 +307,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                 setIndicatorsOpen(false);
                 setErasing(false);
                 setDataDrawer(false);
+                setFormulaDrawer(undefined);
             }
         }),
     );
@@ -297,7 +315,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     const active = () => ws.slots[ws.activeSlot]!.symbol;
 
     const tab = (): PhoneTab =>
-        more() || dataDrawer()
+        more() || dataDrawer() || formulaDrawer()
             ? 'more'
             : indicatorsOpen()
               ? 'indicators'
@@ -310,12 +328,18 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         settings.set(null);
         drawing.actions.openProperties(null);
     };
-    const onTab = (next: PhoneTab) => {
+    const closeDrawers = () => {
         closeSheets();
-        setMore(next === 'more');
-        setDataDrawer(false);
-        setIndicatorsOpen(next === 'indicators');
+        setMore(false);
         setPalette(false);
+        setIndicatorsOpen(false);
+        setDataDrawer(false);
+        setFormulaDrawer(undefined);
+    };
+    const onTab = (next: PhoneTab) => {
+        closeDrawers();
+        setMore(next === 'more');
+        setIndicatorsOpen(next === 'indicators');
         // Như ngăn kéo máy tính bảng: mở đóng trang "Theo dõi" không được lưu.
         actions.setSidebar(
             next === 'watchlist' ? { page: 'watchlist', collapsed: false } : { collapsed: true },
@@ -403,17 +427,98 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
             ),
         dataWindow: () => {
             if (mode() === 'phone') {
-                closeSheets();
-                setMore(false);
-                setPalette(false);
-                setIndicatorsOpen(false);
-                setDataDrawer(!dataDrawer());
-            } else if (ws.panel.open) closePanel();
-            else {
-                panelOpener = document.activeElement as HTMLElement | null;
-                actions.setPanel({ open: true });
-            }
+                const open = !dataDrawer();
+                closeDrawers();
+                setDataDrawer(open);
+            } else if (ws.panel.open && ws.panel.tab === 'data') closePanel();
+            else openPanel('data');
         },
+    };
+    const openPanel = (tab: PanelTab) => {
+        if (!ws.panel.open) panelOpener = document.activeElement as HTMLElement | null;
+        actions.setPanel({ open: true, tab });
+    };
+
+    // --- Chỉ báo do người dùng viết: host nạp chậm và trình soạn.
+    const userIndicators = createUserIndicators(storage);
+    onCleanup(() => userIndicators.dispose());
+    const needsHost = createMemo(
+        () =>
+            reading()?.settled === true &&
+            ws.slots.some((slot) => slot.indicators.some((each) => isUserDefId(each.defId))),
+    );
+    // Tải hỏng thì chú giải đã nói và có nút thử lại.
+    createEffect(() => needsHost() && void userIndicators.load().catch(() => {}));
+    /** Ngăn soạn công thức của điện thoại: thẻ đang mở, không có là đóng. */
+    const [formulaDrawer, setFormulaDrawer] = createSignal<PanelTab>();
+    const [editorRequest, setEditorRequest] = createSignal<EditorRequest | null>(null);
+    let editorAsks = 0;
+    /** Không có `target` thì mở đúng thứ đang soạn dở. */
+    const openEditor = (target?: EditorTarget) => {
+        if (target) setEditorRequest({ ...target, n: ++editorAsks });
+        if (mode() !== 'phone') return openPanel('editor');
+        closeDrawers();
+        setFormulaDrawer('editor');
+    };
+    const addFromEditor = (defId: DefId) => {
+        if (ws.slots[ws.activeSlot]!.indicators.some((each) => each.defId === defId))
+            return 'present';
+        return actions.addIndicator(ws.activeSlot, defId).ok ? 'added' : 'limit';
+    };
+    /**
+     * Trình soạn, dùng chung cho thẻ soạn và thẻ kết quả: gắn khi mở một trong hai lần đầu, rồi chỉ
+     * ẩn đi ở thẻ dữ liệu để không mất chữ đang gõ.
+     */
+    const FormulaView = (view: { tab: PanelTab; onFail(): void }): JSX.Element => {
+        const [opened, setOpened] = createSignal(false);
+        createEffect(() => {
+            if (view.tab !== 'data') setOpened(true);
+        });
+        // Bảng mở lại thì không làm lại yêu cầu cũ (chép lại một bản đã sửa dở).
+        onCleanup(() => setEditorRequest(null));
+        const shown = createMemo<'editor' | 'results'>(
+            (before) => (view.tab === 'data' ? before : view.tab),
+            'editor',
+        );
+        // Chỉ theo số đọc của ô: mã đổi trước, nến của nó tới sau, không được ghép lẫn hai thứ.
+        const chart = createMemo(
+            on(reading, (now, _, before: EditorChart | null = null): EditorChart | null => {
+                const drawn = cells.get(ws.activeSlot)?.chart;
+                if (now?.unit == null || !drawn) return null;
+                const { symbol, timeframe } = ws.slots[ws.activeSlot]!;
+                const count = drawn.barCount();
+                // Rê chuột cũng tới đây: không chép cả mảng nến khi không có gì đổi.
+                return before?.symbol === symbol &&
+                    before.timeframe === timeframe &&
+                    before.bars.length === count &&
+                    before.bars.at(-1)?.close === drawn.barAt(count - 1)?.close
+                    ? before
+                    : { symbol, timeframe, bars: drawn.bars() };
+            }),
+        );
+        return (
+            <Show when={opened()}>
+                <div class="panel-formula" hidden={view.tab === 'data'}>
+                    <LazyPanel
+                        onFail={() => {
+                            setOpened(false);
+                            view.onFail();
+                        }}
+                        notices={notices}
+                    >
+                        <EditorPanel
+                            locale={props.locale}
+                            storage={storage}
+                            view={shown()}
+                            loadHost={userIndicators.load}
+                            chart={chart()}
+                            request={editorRequest()}
+                            addToChart={addFromEditor}
+                        />
+                    </LazyPanel>
+                </div>
+            </Show>
+        );
     };
     /** `pointer`: bảng máy tính chỉ đọc nến đang trỏ; ngăn điện thoại đọc cả nến cuối. */
     const dataWindow = (pointer: boolean) => {
@@ -525,6 +630,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         copyImage: chartActions.copyImage,
         exportCsv: chartActions.exportCsv,
         dataWindow: chartActions.dataWindow,
+        formulaEditor: () => openEditor(),
         chartSettings: openChartSettings,
         shortcuts: () => setHelp(true),
     };
@@ -565,17 +671,60 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         setIndicatorsOpen(false);
         root()?.querySelector<HTMLElement>('.mobile-tab-bar [data-tab="indicators"]')?.focus();
     };
+    /** Tên của chỉ báo người dùng tới sau khi tải: đọc qua getter nên thông báo đang hiện đổi theo. */
+    const announceAdded = (added: IndicatorInstance, action?: NoticeAction) =>
+        notices.push(
+            'indicators.addedOne',
+            {
+                get name() {
+                    return indicatorName(added, props.locale, tt);
+                },
+            },
+            action,
+        );
     // Ngăn đóng ngay khi chọn: dấu "✓ Đã thêm" không kịp thấy, nên báo bằng thông báo.
     const addFromDrawer = (defId: DefId) => {
         const outcome = actions.addIndicator(ws.activeSlot, defId);
-        if (outcome.ok)
-            notices.push('indicators.addedOne', {
-                name: indicatorName(outcome.added, props.locale, tt),
-            });
+        if (outcome.ok) announceAdded(outcome.added);
         return outcome;
     };
     const applySet = (list: readonly IndicatorInstance[], name: string) =>
         applySetWithUndo({ ws, actions }, notices, ws.activeSlot, list, name);
+    /** `#add=<versionId>` của trang chỉ báo và thư viện: ghim đúng phiên bản ấy vào ô đang chọn. */
+    const addVersion = (versionId: number) => {
+        const slot = ws.activeSlot;
+        const outcome = actions.addIndicator(slot, `lib:${versionId}`);
+        if (!outcome.ok) return void notices.push('indicators.limit', { max: MAX_INDICATORS });
+        const { added } = outcome;
+        const undo = () => void actions.removeIndicator(slot, added.id);
+        announceAdded(added, { labelKey: 'toast.undo', run: undo });
+        // Không đếm được thì thôi.
+        import('../../library/client').then(
+            (library) => library.recordUse(versionId),
+            () => {},
+        );
+    };
+    /** Liên kết ở phần `#`: áp rồi xoá hash. `saved` là thứ nút hoàn tác của `#view=` trả về. */
+    const openLink = (saved: () => TerminalWorkspace) => {
+        const [, kind, id] = /^#(add|fork)=(.*)$/.exec(location.hash) ?? [];
+        if (!kind) return openShared(saved);
+        history.replaceState(history.state, '', location.pathname + location.search);
+        // Cùng luật với kho: số lạ thì lần đọc sau sẽ bỏ chỉ báo.
+        const known = isUserDefId(`lib:${id}`);
+        if (kind === 'add')
+            if (known) addVersion(Number(id));
+            else notices.push('indicators.linkInvalid');
+        else if (known) openEditor({ kind: 'fork', versionId: Number(id) });
+        else notices.push('share.invalid');
+    };
+    // Lúc mở trang, trước khi ô nào được gắn: hoàn tác về bố cục đã lưu, không phải bản đã mang mã
+    // trên URL của liên kết.
+    openLink(() => readWorkspace(raw));
+    // Dán liên kết vào tab đang mở chỉ đổi hash, không tải lại trang.
+    const onHash = () =>
+        openLink(() => JSON.parse(JSON.stringify(unwrap(ws))) as TerminalWorkspace);
+    window.addEventListener('hashchange', onHash);
+    onCleanup(() => window.removeEventListener('hashchange', onHash));
 
     return (
         <div
@@ -617,6 +766,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         variant="dialog"
                         indicators={ws.slots[ws.activeSlot]!.indicators}
                         onAdd={(defId) => actions.addIndicator(ws.activeSlot, defId)}
+                        onEdit={openEditor}
                         onApplySet={applySet}
                         onClose={closeBrowser}
                         storage={storage}
@@ -645,6 +795,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                             share,
                             compare: () => popovers?.openCompare(),
                             chartSettings: openChartSettings,
+                            formulaEditor: tools.formulaEditor,
                         }}
                         held={heldCommands}
                         onClose={closeCommands}
@@ -710,6 +861,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                         replayAsks={replayAsks}
                         onCompare={(from) => popovers?.openCompare(from)}
                         onChartSettings={openChartSettings}
+                        onEdit={openEditor}
                     />
                     <Show when={mode() !== 'phone' && ws.panel.open}>
                         <LazyPanel onFail={closePanel} notices={notices}>
@@ -719,9 +871,15 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                                 onHeight={(height, persist) =>
                                     actions.setPanel({ height }, persist)
                                 }
+                                tab={ws.panel.tab}
+                                onTab={(next) => actions.setPanel({ tab: next })}
                                 onClose={closePanel}
                             >
-                                {dataWindow(true)}
+                                <Show when={ws.panel.tab === 'data'}>{dataWindow(true)}</Show>
+                                <FormulaView
+                                    tab={ws.panel.tab}
+                                    onFail={() => actions.setPanel({ tab: 'data' })}
+                                />
                             </BottomPanel>
                         </LazyPanel>
                     </Show>
@@ -735,6 +893,8 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     drawing={drawing}
                     notices={notices}
                     settings={settings}
+                    readings={reading()?.readout.indicators}
+                    onEdit={openEditor}
                 />
             </div>
             <Show when={mode() === 'phone'}>
@@ -790,9 +950,11 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                             labelled
                             {...barAction(id, tt)}
                             onRun={
-                                // Cửa sổ dữ liệu và cài đặt tự đóng ngăn này. Nút của ngăn sắp bị
-                                // gỡ: hộp chép liên kết tay trả tiêu điểm về thẻ "Thêm".
-                                id === 'dataWindow' || id === 'chartSettings'
+                                // Ba mục này tự đóng ngăn. Nút của ngăn sắp bị gỡ: hộp chép liên kết
+                                // tay trả tiêu điểm về thẻ "Thêm".
+                                id === 'dataWindow' ||
+                                id === 'formulaEditor' ||
+                                id === 'chartSettings'
                                     ? tools[id]
                                     : fromDrawer(
                                           id === 'shareLink'
@@ -814,6 +976,29 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                 >
                     <LazyPanel onFail={() => setDataDrawer(false)} notices={notices}>
                         {dataWindow(false)}
+                    </LazyPanel>
+                </MoreDrawer>
+                <MoreDrawer
+                    open={formulaDrawer() !== undefined}
+                    t={tt}
+                    label={tt('toolbar.formulaEditor')}
+                    onClose={() => {
+                        setFormulaDrawer(undefined);
+                        moreTab()?.focus();
+                    }}
+                >
+                    <LazyPanel onFail={() => setFormulaDrawer(undefined)} notices={notices}>
+                        <TabbedPanel
+                            locale={props.locale}
+                            tabs={FORMULA_TABS}
+                            tab={formulaDrawer()!}
+                            onTab={setFormulaDrawer}
+                        >
+                            <FormulaView
+                                tab={formulaDrawer()!}
+                                onFail={() => setFormulaDrawer(undefined)}
+                            />
+                        </TabbedPanel>
                     </LazyPanel>
                 </MoreDrawer>
                 <MoreDrawer
@@ -844,6 +1029,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                             closeOnAdd
                             indicators={ws.slots[ws.activeSlot]!.indicators}
                             onAdd={addFromDrawer}
+                            onEdit={openEditor}
                             onApplySet={applySet}
                             onClose={closeIndicators}
                             storage={storage}

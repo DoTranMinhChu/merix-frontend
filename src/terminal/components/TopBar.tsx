@@ -72,6 +72,7 @@ const ACTIONS = {
     shareLink: ['share', 'toolbar.shareLink'],
     exportCsv: ['download', 'toolbar.exportCsv'],
     dataWindow: ['list', 'panel.dataWindow'],
+    formulaEditor: ['fx', 'toolbar.formulaEditor'],
     chartSettings: ['settings', 'settings.chartTitle'],
     shortcuts: ['info', 'shortcuts.title'],
 } as const satisfies Record<string, readonly [IconName, TerminalKey]>;
@@ -91,6 +92,7 @@ export const MORE_ACTIONS = [
     'shareLink',
     'exportCsv',
     'dataWindow',
+    'formulaEditor',
     'chartSettings',
     'shortcuts',
 ] as const satisfies readonly (keyof typeof ACTIONS)[];
@@ -105,6 +107,7 @@ export interface BarTools {
     copyImage(): void;
     exportCsv(): void;
     dataWindow(): void;
+    formulaEditor(): void;
     chartSettings(): void;
     shortcuts(): void;
 }

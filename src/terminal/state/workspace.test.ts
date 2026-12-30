@@ -515,9 +515,9 @@ describe('createWorkspaceStore', () => {
                 actions.setPanel({ open: true, height: 300 });
                 // Đóng mà không lưu: bản ghi vẫn giữ trạng thái đã lưu trước đó.
                 actions.setPanel({ open: false }, false);
-                expect(ws.panel).toEqual({ open: false, height: 300 });
+                expect(ws.panel).toEqual({ open: false, height: 300, tab: 'data' });
                 const saved = JSON.parse(storage.data.get(WORKSPACE_KEY)!);
-                expect(saved.panel).toEqual({ open: true, height: 300 });
+                expect(saved.panel).toEqual({ open: true, height: 300, tab: 'data' });
                 actions.setSlot(0, { chartType: 'renko', realPrices: false });
                 expect(ws.slots[0]).toMatchObject({ chartType: 'renko', realPrices: false });
             },

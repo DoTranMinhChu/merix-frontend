@@ -97,7 +97,7 @@ vi.mock('../chartCell', () => ({
             setVisibleTimeRange: cell.setVisibleTimeRange,
             readout: cell.readout,
             barIndexAt: (time: number) => cell.bars.findLastIndex((b) => b.time <= time),
-            layer: { onHeights: on(heights) },
+            layer: { onHeights: on(heights), onAsync: () => () => {} },
             onStatus: on(statuses),
             onCompareStatus: () => () => {},
             onCrosshair: on(crosshair),

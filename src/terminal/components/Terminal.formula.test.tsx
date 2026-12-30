@@ -1,0 +1,577 @@
+// @vitest-environment happy-dom
+// Nối chỉ báo của người dùng vào terminal: host nạp chậm, thẻ soạn và kết quả, liên kết `#add`,
+// `#fork`. Ô, host và trình soạn đều là bản giả; phần thật của chúng có test riêng.
+import { onCleanup } from 'solid-js';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
+import type { Bar } from '@merix/chart';
+import type { CellStatus } from '../chartCell';
+import type { UserInfo } from '../formula/protocol';
+import { terminalT } from '../i18n';
+import { fakeUserHost, ready } from '../indicators/fakeUserHost';
+import type { IndicatorInstance } from '../indicators/instance';
+import type { IndicatorReading } from '../indicators/layer';
+import { LAYOUT_QUERIES } from '../workspace/layout-mode';
+import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
+import type { EditorPanelProps } from './editor/EditorPanel';
+import { Terminal } from './Terminal';
+
+const tt = terminalT('vi');
+
+// Nạp sẵn: lần biên dịch đầu lúc máy bận có thể quá hạn 1 giây của `findBy…`.
+beforeAll(async () => {
+    await Promise.all([
+        import('./panel/BottomPanel'),
+        import('./panel/DataWindow'),
+        import('./CommandPalette'),
+        import('./indicators/IndicatorBrowser'),
+        import('./drawing/ObjectTree'),
+    ]);
+}, 30_000);
+
+const host = vi.hoisted(() => ({
+    made: 0,
+    fail: false,
+    infos: {} as Record<string, unknown>,
+    fake: undefined as unknown,
+}));
+const fake = () => host.fake as ReturnType<typeof fakeUserHost>;
+vi.mock('../formula/userHost', () => ({
+    createUserHost: () => {
+        if (host.fail) throw new Error('chunk failed');
+        host.made++;
+        const next = fakeUserHost(host.infos as Record<string, UserInfo>);
+        host.fake = next;
+        return next.host;
+    },
+}));
+
+const recordUse = vi.hoisted(() => vi.fn());
+vi.mock('../../library/client', async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    recordUse,
+}));
+
+/** Trình soạn giả: ghi lại prop, và đếm số lần gắn, gỡ. */
+const editor = vi.hoisted(() => ({
+    fail: false,
+    mounts: 0,
+    unmounts: 0,
+    props: undefined as unknown,
+}));
+const editing = () => editor.props as EditorPanelProps;
+vi.mock('./editor/EditorPanel', () => ({
+    EditorPanel: (props: EditorPanelProps) => {
+        if (editor.fail) throw new Error('chunk failed');
+        editor.mounts++;
+        editor.props = props;
+        onCleanup(() => editor.unmounts++);
+        return <p class="fake-editor">{props.view}</p>;
+    },
+}));
+
+interface FakeCell {
+    status(kind: 'loading' | 'ready'): void;
+    async(): void;
+    bars: Bar[];
+    readings: Partial<IndicatorReading>[];
+}
+const cells: FakeCell[] = [];
+vi.mock('../chartCell', async () => {
+    const { fakeDrawings } = await import('../drawings/fakeDrawings');
+    return {
+        shapeKey: () => '',
+        mountChartCell: () => {
+            const statuses = new Set<(s: CellStatus) => void>();
+            const asyncs = new Set<() => void>();
+            const drawings = fakeDrawings();
+            const off = () => () => {};
+            const on =
+                <T,>(set: Set<T>) =>
+                (cb: T) => {
+                    set.add(cb);
+                    return () => set.delete(cb);
+                };
+            const cell: FakeCell = {
+                status: (kind) =>
+                    statuses.forEach((cb) =>
+                        cb(
+                            kind === 'loading'
+                                ? { kind }
+                                : {
+                                      kind,
+                                      first: '2026-01-02',
+                                      last: '2026-12-18',
+                                      unit: 'VND',
+                                      symbol: 'FPT',
+                                      priceBasis: null,
+                                  },
+                        ),
+                    ),
+                async: () => asyncs.forEach((cb) => cb()),
+                bars: [],
+                readings: [],
+            };
+            cells.push(cell);
+            return {
+                chart: {
+                    paneRect: () => ({ x: 0, y: 0, width: 700, height: 400 }),
+                    panes: () => [{ id: 'main', heightRatio: 1 }],
+                    subscribeLayoutChange: off,
+                    drawings: () => drawings,
+                    setCrosshairStyle() {},
+                    subscribeMeasure: off,
+                    subscribeContextMenu: off,
+                    priceScale: () => ({ isAutoScaled: () => true }),
+                    bars: () => [...cell.bars],
+                    barCount: () => cell.bars.length,
+                    barAt: (i: number) => cell.bars[i],
+                },
+                setState: async () => {},
+                destroy() {},
+                readout: () => ({
+                    bar: null,
+                    real: null,
+                    prevClose: null,
+                    compare: [],
+                    indicators: cell.readings.map((each) => ({
+                        paneId: 'main',
+                        values: [],
+                        hidden: false,
+                        error: false,
+                        pending: false,
+                        failure: null,
+                        ...each,
+                    })),
+                }),
+                layer: { onHeights: off, onAsync: on(asyncs) },
+                onCompareStatus: off,
+                onCrosshair: off,
+                onCrosshairPin: off,
+                onVisibleRange: off,
+                onView: off,
+                applySettings() {},
+                settingDefaults: () => ({}),
+                goTo: async () => ({ reached: true, earliest: 0 }),
+                isReplaying: () => false,
+                showLinkedCrosshair() {},
+                setVisibleTimeRange() {},
+                visibleTimeRange: () => ({ from: 100, to: 200 }),
+                barIndexAt: () => -1,
+                onStatus(cb: (s: CellStatus) => void) {
+                    cb({ kind: 'loading' });
+                    return on(statuses)(cb);
+                },
+            };
+        },
+    };
+});
+
+let data: Map<string, string>;
+const writeText = vi.fn(async (_text: string) => {});
+beforeEach(() => {
+    cells.length = 0;
+    Object.assign(host, { made: 0, fail: false, infos: {}, fake: undefined });
+    Object.assign(editor, { fail: false, mounts: 0, unmounts: 0, props: undefined });
+    recordUse.mockClear();
+    writeText.mockClear();
+    data = new Map();
+    vi.stubGlobal('localStorage', {
+        getItem: (k: string) => data.get(k) ?? null,
+        setItem: (k: string, v: string) => void data.set(k, v),
+        removeItem: (k: string) => void data.delete(k),
+        key: (i: number) => [...data.keys()][i] ?? null,
+        get length() {
+            return data.size;
+        },
+    });
+    layoutIs('desktop');
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(JSON.stringify({ items: [] }))),
+    );
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+});
+afterEach(() => {
+    cleanup();
+    history.replaceState(null, '', '/');
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+});
+
+function layoutIs(mode: 'desktop' | 'phone') {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: mode === 'phone' && query === LAYOUT_QUERIES.phone,
+        media: query,
+        addEventListener() {},
+        removeEventListener() {},
+    }));
+}
+
+const saved = () => JSON.parse(data.get(WORKSPACE_KEY)!) as typeof DEFAULT_WORKSPACE;
+const inSlot = () => saved().slots[0]!.indicators.map((each) => each.defId);
+const notices = () => document.querySelector<HTMLElement>('.terminal-notices')!;
+/** Mở trang với `indicators` ở ô đầu, rồi báo nến đã về. */
+function open(
+    indicators: readonly IndicatorInstance[] = [],
+    { hash = '', panel = DEFAULT_WORKSPACE.panel } = {},
+) {
+    const slots = DEFAULT_WORKSPACE.slots.map((slot, i) =>
+        i === 0 ? { ...slot, symbol: 'FPT', indicators } : slot,
+    );
+    data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, slots, panel }));
+    history.replaceState(null, '', `/chart/FPT${hash}`);
+    render(() => <Terminal symbol="FPT" locale="vi" />);
+}
+/** Khung hình kế tiếp: số đọc của ô tới trang ở `requestAnimationFrame`. */
+const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+const settle = async (turns = 5) => {
+    for (let i = 0; i < turns; i++) await new Promise((done) => setTimeout(done, 0));
+};
+const paste = (hash: string) => {
+    history.replaceState(null, '', `/chart/FPT${hash}`);
+    fireEvent(window, new HashChangeEvent('hashchange'));
+};
+const tab = (name: string) => screen.findByRole('tab', { name });
+const command = (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name: tt('toolbar.more') }));
+    fireEvent.click(screen.getByRole('menuitem', { name }));
+};
+
+const LIB: IndicatorInstance = { id: 'lib:7:a', defId: 'lib:7' };
+const DRAFT: IndicatorInstance = { id: 'custom:d1:a', defId: 'custom:d1' };
+const bar = (time: number, close = time): Bar => ({
+    time,
+    open: close,
+    high: close,
+    low: close,
+    close,
+    volume: 1,
+    isClosed: true,
+});
+
+describe('the formula host', () => {
+    it('no user indicator means no host is loaded', async () => {
+        open([{ id: 'sma:a', defId: 'sma' }]);
+        cells[0]!.status('ready');
+        await frame();
+        await settle();
+        expect(host.made).toBe(0);
+    });
+
+    it('a user indicator loads the host once, after the first bars', async () => {
+        open([LIB]);
+        await frame();
+        await settle();
+        expect(host.made).toBe(0);
+        cells[0]!.status('ready');
+        await vi.waitFor(() => expect(host.made).toBe(1));
+        cells[0]!.status('loading');
+        await frame();
+        cells[0]!.status('ready');
+        await frame();
+        await settle();
+        expect(host.made).toBe(1);
+    });
+
+    it('an indicator in a chart that is not shown counts too', async () => {
+        const slots = DEFAULT_WORKSPACE.slots.map((slot, i) =>
+            i === 5 ? { ...slot, indicators: [LIB] } : slot,
+        );
+        data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, slots }));
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        cells[0]!.status('ready');
+        await vi.waitFor(() => expect(host.made).toBe(1));
+    });
+});
+
+describe('the legend of a user indicator', () => {
+    const legendOf = async (inst: IndicatorInstance, info: UserInfo, reading = {}) => {
+        host.infos = { [inst.defId]: info };
+        open([inst, { id: 'sma:b', defId: 'sma' }]);
+        cells[0]!.readings = [{ id: inst.id, ...reading }, { id: 'sma:b' }];
+        cells[0]!.status('ready');
+        await vi.waitFor(() => expect(host.made).toBe(1));
+        await settle();
+        return document.querySelector<HTMLElement>('.chart-overlay')!;
+    };
+
+    /** Nút "⋯" của dòng đầu. */
+    const options = (legend: HTMLElement) =>
+        legend.querySelector<HTMLElement>('.legend-row [aria-haspopup]')!;
+
+    it('is read again when an answer from the worker arrives', async () => {
+        const legend = await legendOf(LIB, ready({ name: 'Sóng' }), { pending: true });
+        expect(legend.textContent).not.toContain('77,00');
+        cells[0]!.readings = [{ id: LIB.id, values: [{ color: '#fff', value: 77 }] }];
+        cells[0]!.async();
+        expect(legend.textContent).toContain('77,00');
+    });
+
+    it('updates to the new version in place, with an undo', async () => {
+        const legend = await legendOf(
+            { ...LIB, params: { length: 9 } },
+            ready({ name: 'Sóng', newer: { versionId: 9, version: '1.1.0' } }),
+        );
+        fireEvent.click(options(legend));
+        fireEvent.click(
+            screen.getByRole('menuitem', { name: tt('legend.upgrade', { version: '1.1.0' }) }),
+        );
+        expect(inSlot()).toEqual(['lib:9', 'sma']);
+        expect(saved().slots[0]!.indicators[0]!.params).toEqual({ length: 9 });
+        expect(notices().textContent).toContain(
+            tt('indicators.upgraded', { name: 'Sóng', version: '1.1.0' }),
+        );
+        fireEvent.click(within(notices()).getByRole('button', { name: tt('toast.undo') }));
+        expect(inSlot()).toEqual(['lib:7', 'sma']);
+        expect(saved().slots[0]!.indicators[0]!.id).toBe(LIB.id);
+    });
+
+    it('a failure offers a retry that goes to the host', async () => {
+        const legend = await legendOf(
+            LIB,
+            { state: 'failed', reason: 'offline', rev: 1, name: 'Sóng' },
+            { error: true, failure: 'offline' },
+        );
+        const retry = vi.spyOn(fake().host, 'retry');
+        fireEvent.click(
+            within(legend).getByRole('button', { name: new RegExp(tt('legend.retry')) }),
+        );
+        expect(retry).toHaveBeenCalledWith('lib:7');
+    });
+
+    it('a draft opens in the editor', async () => {
+        const legend = await legendOf(DRAFT, ready({ name: 'Nháp' }));
+        fireEvent.click(options(legend));
+        fireEvent.click(screen.getByRole('menuitem', { name: tt('legend.edit') }));
+        await vi.waitFor(() =>
+            expect(editing().request).toMatchObject({ kind: 'draft', id: 'd1' }),
+        );
+        expect((await tab(tt('panel.tab.editor'))).getAttribute('aria-selected')).toBe('true');
+    });
+});
+
+describe('links that name an indicator', () => {
+    it('#add pins the version, clears the hash and can be undone', async () => {
+        host.infos = { 'lib:41': ready({ name: 'Đỉnh đáy' }) };
+        open([], { hash: '#add=41' });
+        expect(location.hash).toBe('');
+        expect(inSlot()).toEqual(['lib:41']);
+        cells[0]!.status('ready');
+        // Tên tới sau: thông báo đang hiện đổi theo.
+        await vi.waitFor(() =>
+            expect(notices().textContent).toContain(
+                tt('indicators.addedOne', { name: 'Đỉnh đáy' }),
+            ),
+        );
+        await vi.waitFor(() => expect(recordUse).toHaveBeenCalledWith(41));
+        fireEvent.click(within(notices()).getByRole('button', { name: tt('toast.undo') }));
+        expect(inSlot()).toEqual([]);
+    });
+
+    it('#add works in an open page too', () => {
+        open();
+        paste('#add=41');
+        expect(location.hash).toBe('');
+        expect(inSlot()).toEqual(['lib:41']);
+    });
+
+    it.each(['#add=', '#add=0', '#add=4x', '#add=-1', '#add=99999999999999999999', '#fork=x'])(
+        '%s with junk only shows a notice',
+        async (hash) => {
+            open([], { hash });
+            expect(location.hash).toBe('');
+            expect(notices().textContent).toContain(
+                tt(hash.startsWith('#add') ? 'indicators.linkInvalid' : 'share.invalid'),
+            );
+            expect(data.get(WORKSPACE_KEY)).not.toContain('lib:');
+            await settle();
+            expect(recordUse).not.toHaveBeenCalled();
+            expect(editor.mounts).toBe(0);
+        },
+    );
+
+    it('#add says so when the chart is full', async () => {
+        const full = Array.from({ length: 12 }, (_, i) => ({
+            id: `sma:${i}`,
+            defId: 'sma' as const,
+        }));
+        open(full, { hash: '#add=41' });
+        expect(notices().textContent).toContain(tt('indicators.limit', { max: 12 }));
+        expect(saved().slots[0]!.indicators).toHaveLength(12);
+        await settle();
+        expect(recordUse).not.toHaveBeenCalled();
+    });
+
+    it('#fork opens the editor', async () => {
+        open([], { hash: '#fork=12' });
+        expect(location.hash).toBe('');
+        await vi.waitFor(() => expect(editor.mounts).toBe(1));
+        expect(editing().request).toMatchObject({ kind: 'fork', versionId: 12 });
+        const first = editing().request!.n;
+        paste('#fork=12');
+        expect(editing().request!.n).toBeGreaterThan(first);
+        expect(saved().panel).toMatchObject({ open: true, tab: 'editor' });
+    });
+
+    it('copying a link with a draft says so', async () => {
+        open([DRAFT, LIB]);
+        fireEvent.click(screen.getByRole('button', { name: tt('toolbar.more') }));
+        fireEvent.click(screen.getByRole('menuitem', { name: tt('toolbar.shareLink') }));
+        await vi.waitFor(() =>
+            expect(notices().textContent).toBe(tt('share.draftsLeftOut', { count: 1 })),
+        );
+        expect(writeText).toHaveBeenCalledOnce();
+    });
+});
+
+describe('the panel below the chart', () => {
+    it('switching tabs keeps the editor mounted', async () => {
+        open([], { panel: { open: true, height: 240, tab: 'data' } });
+        await vi.waitFor(() => expect(document.querySelector('.data-window')).not.toBeNull());
+        await settle();
+        expect(editor.mounts).toBe(0);
+
+        fireEvent.click(await tab(tt('panel.tab.editor')));
+        const view = await screen.findByText('editor');
+        fireEvent.click(await tab(tt('panel.tab.results')));
+        expect(view.textContent).toBe('results');
+        fireEvent.click(await tab(tt('panel.tab.data')));
+        expect(view.closest('[hidden]')).not.toBeNull();
+        expect(document.querySelector('.data-window')).not.toBeNull();
+        fireEvent.click(await tab(tt('panel.tab.editor')));
+        expect(view.closest('[hidden]')).toBeNull();
+        expect(document.querySelector('.data-window')).toBeNull();
+        expect(editor).toMatchObject({ mounts: 1, unmounts: 0 });
+
+        fireEvent.click(screen.getByRole('button', { name: tt('panel.close') }));
+        expect(editor.unmounts).toBe(1);
+        expect(saved().panel).toMatchObject({ open: false, tab: 'editor' });
+    });
+
+    it('closing the panel forgets the request, so reopening does not repeat it', async () => {
+        open([], { hash: '#fork=12' });
+        await vi.waitFor(() => expect(editor.mounts).toBe(1));
+        fireEvent.click(screen.getByRole('button', { name: tt('panel.close') }));
+        command(tt('toolbar.formulaEditor'));
+        await vi.waitFor(() => expect(editor.mounts).toBe(2));
+        expect(editing().request).toBeNull();
+    });
+
+    it('Alt+D goes to the data tab, and closes only from there', async () => {
+        open([], { panel: { open: true, height: 240, tab: 'editor' } });
+        await vi.waitFor(() => expect(editor.mounts).toBe(1));
+        const alt = () =>
+            fireEvent.keyDown(document.body, { key: 'd', code: 'KeyD', altKey: true });
+        alt();
+        expect(saved().panel).toMatchObject({ open: true, tab: 'data' });
+        alt();
+        expect(saved().panel.open).toBe(false);
+    });
+
+    it('the editor gets the bars of the active chart, and not again on every pointer move', async () => {
+        open([], { panel: { open: true, height: 240, tab: 'editor' } });
+        await vi.waitFor(() => expect(editor.mounts).toBe(1));
+        expect(editing().chart).toBeNull();
+        cells[0]!.bars = [bar(1), bar(2)];
+        cells[0]!.status('ready');
+        await frame();
+        const first = editing().chart!;
+        expect(first).toMatchObject({ symbol: 'FPT', timeframe: '1D' });
+        expect(first.bars).toHaveLength(2);
+        cells[0]!.async();
+        await frame();
+        expect(editing().chart).toBe(first);
+        cells[0]!.bars = [bar(0), bar(1), bar(2)];
+        cells[0]!.async();
+        await frame();
+        expect(editing().chart!.bars).toHaveLength(3);
+        // Kiểu nến khác: cùng số nến, giá khác.
+        cells[0]!.bars = [bar(0), bar(1), bar(2, 9)];
+        cells[0]!.async();
+        await frame();
+        expect(editing().chart!.bars[2]!.close).toBe(9);
+    });
+
+    it('adds the draft being edited to the active chart once', async () => {
+        open([], { panel: { open: true, height: 240, tab: 'editor' } });
+        await vi.waitFor(() => expect(editor.mounts).toBe(1));
+        expect(editing().addToChart('custom:d1')).toBe('added');
+        expect(editing().addToChart('custom:d1')).toBe('present');
+        expect(inSlot()).toEqual(['custom:d1']);
+        for (let i = 0; i < 11; i++) editing().addToChart(`custom:x${i}`);
+        expect(editing().addToChart('custom:last')).toBe('limit');
+    });
+
+    it('an editor that cannot load goes back to the data tab and can be tried again', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        editor.fail = true;
+        open([], { panel: { open: true, height: 240, tab: 'data' } });
+        fireEvent.click(await tab(tt('panel.tab.editor')));
+        await vi.waitFor(() => expect(notices().textContent).toContain(tt('panel.loadFailed')));
+        expect(saved().panel).toMatchObject({ open: true, tab: 'data' });
+        editor.fail = false;
+        fireEvent.click(await tab(tt('panel.tab.editor')));
+        await vi.waitFor(() => expect(editor.mounts).toBe(1));
+    });
+
+    it('the command palette opens the editor', async () => {
+        open();
+        fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK', ctrlKey: true });
+        const box = await screen.findByRole('combobox', { name: tt('palette.title') });
+        fireEvent.input(box, { target: { value: 'Soạn công thức' } });
+        fireEvent.keyDown(box, { key: 'Enter' });
+        await vi.waitFor(() => expect(editor.mounts).toBe(1));
+        expect(saved().panel).toMatchObject({ open: true, tab: 'editor' });
+    });
+
+    it('the phone drawer has formula and results', async () => {
+        layoutIs('phone');
+        open();
+        fireEvent.click(document.querySelector('.mobile-tab-bar [data-tab="more"]')!);
+        fireEvent.click(screen.getByRole('button', { name: tt('toolbar.formulaEditor') }));
+        const drawer = await screen.findByRole('dialog', { name: tt('toolbar.formulaEditor') });
+        const tabs = await within(drawer).findAllByRole('tab');
+        expect(tabs.map((each) => each.textContent)).toEqual([
+            tt('panel.tab.editor'),
+            tt('panel.tab.results'),
+        ]);
+        const view = await within(drawer).findByText('editor');
+        fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight' });
+        expect(view.textContent).toBe('results');
+        expect(document.querySelector('.bottom-panel')).toBeNull();
+        fireEvent.click(within(drawer).getByRole('button', { name: tt('phone.back') }));
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(editor.unmounts).toBe(1);
+    });
+});
+
+describe('where an indicator can be opened for editing', () => {
+    it('the browser hands "new formula" to the editor', async () => {
+        open();
+        fireEvent.keyDown(document.body, { key: 'i', code: 'KeyI', altKey: true });
+        const dialog = await screen.findByRole('dialog', { name: tt('indicators.title') });
+        fireEvent.click(within(dialog).getByRole('tab', { name: 'Của tôi' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: /mới/i }));
+        expect(screen.queryByRole('dialog', { name: tt('indicators.title') })).toBeNull();
+        await vi.waitFor(() => expect(editing()?.request).toMatchObject({ kind: 'new' }));
+    });
+
+    it('the object tree shows a failure that only the chart knows', async () => {
+        host.infos = { 'lib:7': ready({ name: 'Sóng' }) };
+        const slots = DEFAULT_WORKSPACE.slots.map((slot, i) =>
+            i === 0 ? { ...slot, indicators: [LIB] } : slot,
+        );
+        const sidebar = { ...DEFAULT_WORKSPACE.sidebar, page: 'objects' as const };
+        data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, slots, sidebar }));
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        cells[0]!.readings = [{ id: LIB.id, error: true, failure: 'timeout' }];
+        cells[0]!.status('ready');
+        const tree = document.querySelector<HTMLElement>('.sidebar')!;
+        await vi.waitFor(() =>
+            expect(tree.querySelector<HTMLElement>('.indicator-row')!.title).toBe(
+                tt('legend.user.timeout'),
+            ),
+        );
+    });
+});

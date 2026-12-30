@@ -205,6 +205,8 @@ export interface PaletteDeps {
     compare?(): void;
     /** Mở hộp "Cài đặt biểu đồ". */
     chartSettings?(): void;
+    /** Mở trình soạn công thức. */
+    formulaEditor?(): void;
 }
 
 /** Dựng danh sách lệnh một lần mỗi lần mở. */
@@ -253,6 +255,7 @@ export function CommandPaletteHost(props: {
             onChartType: (chartType) => actions.setSlot(ws.activeSlot, { chartType }),
             onCompare: props.deps.compare,
             onChartSettings: props.deps.chartSettings,
+            onFormulaEditor: props.deps.formulaEditor,
             onLayout: (layout) => actions.setLayout(layout),
             onTemplate: (template) => applyTemplate(template, { ws, actions, notices }),
             onScreenshot: props.deps.screenshot,

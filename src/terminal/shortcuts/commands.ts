@@ -61,6 +61,8 @@ export interface CommandContext {
     /** Mở ô tìm mã ở chế độ so sánh cho ô đang chọn. */
     onCompare?(): void;
     onChartSettings?(): void;
+    /** Mở trình soạn công thức. */
+    onFormulaEditor?(): void;
 }
 
 const RECENTS_KEY = 'merix.commandRecents';
@@ -146,6 +148,7 @@ export function buildCommands(context: CommandContext): readonly Command[] {
     optional('screenshot', 'toolbar.screenshot', context.onScreenshot);
     optional('share', 'toolbar.shareLink', context.onShare);
     optional('chartSettings', 'settings.chartTitle', context.onChartSettings);
+    optional('formulaEditor', 'toolbar.formulaEditor', context.onFormulaEditor);
     const { onCompare } = context;
     if (onCompare)
         add(

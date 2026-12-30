@@ -199,7 +199,23 @@ describe('readWorkspace', () => {
             scaleBeforeCompare: null,
         });
         expect(r.chartSettings).toEqual({});
-        expect(r.panel).toEqual({ open: false, height: 240 });
+        expect(r.panel).toEqual({ open: false, height: 240, tab: 'data' });
+    });
+
+    it('a panel without a tab opens on data', () => {
+        const panel = (saved: object) =>
+            readWorkspace(JSON.stringify({ version: 3, panel: saved })).panel;
+        expect(panel({ open: true, height: 300 })).toEqual({
+            open: true,
+            height: 300,
+            tab: 'data',
+        });
+        expect(panel({ open: true, height: 300, tab: 'results' }).tab).toBe('results');
+    });
+
+    it('an unknown tab falls back', () => {
+        const raw = JSON.stringify({ version: 3, panel: { open: true, height: 300, tab: 'code' } });
+        expect(readWorkspace(raw).panel).toEqual({ open: true, height: 300, tab: 'data' });
     });
 
     it('every new field falls back on its own', () => {
@@ -237,7 +253,7 @@ describe('readWorkspace', () => {
         });
         const r = readWorkspace(raw);
         const d = DEFAULT_WORKSPACE.slots[0]!;
-        expect(r.panel).toEqual({ open: true, height: 240 });
+        expect(r.panel).toEqual({ open: true, height: 240, tab: 'data' });
         expect(r.chartSettings).toEqual({ downColor: '#112233', rightMargin: 12, events: false });
         expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
         expect(r.slots[0]).toMatchObject({
@@ -386,11 +402,14 @@ describe('chart settings and panel', () => {
         expect(setPanel(DEFAULT_WORKSPACE, { height: 9999 }).panel).toEqual({
             open: false,
             height: 720,
+            tab: 'data',
         });
         expect(setPanel(DEFAULT_WORKSPACE, { open: true, height: 10 }).panel).toEqual({
             open: true,
             height: 140,
+            tab: 'data',
         });
+        expect(setPanel(DEFAULT_WORKSPACE, { tab: 'editor' }).panel.tab).toBe('editor');
         expect(setPanel(DEFAULT_WORKSPACE, { height: Number.NaN }).panel.height).toBe(240);
     });
 

@@ -545,6 +545,7 @@ describe('TopBar folds into "More"', () => {
             copyImage: vi.fn(),
             exportCsv: vi.fn(),
             dataWindow: vi.fn(),
+            formulaEditor: vi.fn(),
             chartSettings: vi.fn(),
             shortcuts: vi.fn(),
         };
@@ -587,6 +588,7 @@ describe('TopBar folds into "More"', () => {
         tt('toolbar.shareLink'),
         tt('toolbar.exportCsv'),
         tt('panel.dataWindow'),
+        tt('toolbar.formulaEditor'),
         tt('settings.chartTitle'),
         tt('shortcuts.title'),
     ];

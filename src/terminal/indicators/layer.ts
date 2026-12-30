@@ -506,6 +506,8 @@ export function createIndicatorLayer(chart: IChart): IndicatorLayer {
             !current.some((inst) => isUserDefId(inst.defId) && inst.defId === (defId ?? inst.defId))
         )
             return;
+        // Đọc lại ngay kể cả khi đang ẩn: host thả chỉ báo mà không ai đọc trong lúc được báo.
+        if (defId !== null) userInfo(defId);
         // Chữ ký có trạng thái của host, nên `set` chỉ dựng lại phiên bản có trạng thái đổi.
         set(current);
         tellAsync();

@@ -1,13 +1,18 @@
 /**
  * Bảng dưới lưới biểu đồ. Dựa trên broker_intelligence `components/BottomPanel.tsx` và `panelFit`
- * của `workspace/storage.ts` (`750b1eb`); đã sửa: viết lại bằng Solid, chỉ một thẻ "Dữ liệu", không
- * có nút mở rộng, tự đo chỗ của phần tử cha.
+ * của `workspace/storage.ts` (`750b1eb`); đã sửa: viết lại bằng Solid, ba thẻ soạn công thức, dữ
+ * liệu, kết quả, không có nút mở rộng, tự đo chỗ của phần tử cha.
  */
 import '../../styles/panel.css';
-import { createSignal, onCleanup, onMount, type JSX } from 'solid-js';
+import { createSignal, createUniqueId, For, onCleanup, onMount, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT } from '../../i18n';
-import { MAX_PANEL_HEIGHT, MIN_PANEL_HEIGHT } from '../../workspace/storage';
+import {
+    MAX_PANEL_HEIGHT,
+    MIN_PANEL_HEIGHT,
+    PANEL_TABS,
+    type PanelTab,
+} from '../../workspace/storage';
 import { Icon } from '../icons';
 import { Resizer } from '../Resizer';
 
@@ -25,11 +30,77 @@ export function panelFit(saved: number, room: number | null): { height: number; 
     return { height: Math.min(saved, spare), overlay: false };
 }
 
+/** Hàng thẻ và thân của thẻ đang chọn; ngăn kéo điện thoại cũng dùng, với hai thẻ công thức. */
+export function TabbedPanel(props: {
+    locale: Locale;
+    tabs: readonly PanelTab[];
+    tab: PanelTab;
+    onTab(tab: PanelTab): void;
+    /** Nút ở cuối hàng thẻ. */
+    end?: JSX.Element;
+    children: JSX.Element;
+}): JSX.Element {
+    const tt = terminalT(props.locale);
+    const id = createUniqueId();
+    const tabId = (tab: PanelTab) => `${id}-${tab}`;
+    const onKeyDown = (event: KeyboardEvent) => {
+        const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+        if (step === 0) return;
+        event.preventDefault();
+        const { tabs } = props;
+        const next = tabs[(tabs.indexOf(props.tab) + step + tabs.length) % tabs.length]!;
+        props.onTab(next);
+        document.getElementById(tabId(next))?.focus();
+    };
+    return (
+        <>
+            <header class="panel-bar">
+                <div
+                    class="panel-tabs"
+                    role="tablist"
+                    aria-label={tt('panel.title')}
+                    onKeyDown={onKeyDown}
+                >
+                    <For each={props.tabs}>
+                        {(tab) => (
+                            <button
+                                type="button"
+                                role="tab"
+                                id={tabId(tab)}
+                                class="panel-tab"
+                                aria-selected={props.tab === tab}
+                                aria-controls={id}
+                                tabIndex={props.tab === tab ? 0 : -1}
+                                onClick={() => props.onTab(tab)}
+                            >
+                                {tt(`panel.tab.${tab}`)}
+                            </button>
+                        )}
+                    </For>
+                </div>
+                {props.end}
+            </header>
+            <div
+                id={id}
+                class="panel-body"
+                role="tabpanel"
+                aria-labelledby={tabId(props.tab)}
+                // Thẻ dữ liệu không có gì nhận tiêu điểm: bàn phím cuộn nó qua chính khung này.
+                tabIndex={props.tab === 'data' ? 0 : undefined}
+            >
+                {props.children}
+            </div>
+        </>
+    );
+}
+
 export function BottomPanel(props: {
     locale: Locale;
     height: number;
     /** `persist=false` trong lúc kéo. */
     onHeight(height: number, persist: boolean): void;
+    tab: PanelTab;
+    onTab(tab: PanelTab): void;
     onClose(): void;
     children: JSX.Element;
 }): JSX.Element {
@@ -52,7 +123,7 @@ export function BottomPanel(props: {
             class="bottom-panel"
             classList={{ overlay: fit().overlay }}
             style={fit().overlay ? undefined : { height: `${fit().height}px` }}
-            aria-label={tt('panel.dataWindow')}
+            aria-label={tt('panel.title')}
         >
             {/* Phủ cả biểu đồ thì mép trên không kéo được: không vẽ thanh kéo. */}
             {!fit().overlay && (
@@ -70,19 +141,25 @@ export function BottomPanel(props: {
                     onResize={props.onHeight}
                 />
             )}
-            <header class="panel-bar">
-                <h2 class="panel-title">{tt('panel.dataWindow')}</h2>
-                <button
-                    type="button"
-                    class="panel-close"
-                    title={tt('panel.close')}
-                    aria-label={tt('panel.close')}
-                    onClick={() => props.onClose()}
-                >
-                    <Icon name="close" />
-                </button>
-            </header>
-            <div class="panel-body">{props.children}</div>
+            <TabbedPanel
+                locale={props.locale}
+                tabs={PANEL_TABS}
+                tab={props.tab}
+                onTab={props.onTab}
+                end={
+                    <button
+                        type="button"
+                        class="panel-close"
+                        title={tt('panel.close')}
+                        aria-label={tt('panel.close')}
+                        onClick={() => props.onClose()}
+                    >
+                        <Icon name="close" />
+                    </button>
+                }
+            >
+                {props.children}
+            </TabbedPanel>
         </section>
     );
 }

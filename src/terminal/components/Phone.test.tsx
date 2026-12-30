@@ -105,7 +105,7 @@ vi.mock('../chartCell', async () => {
                     indicators: readings,
                     compare: [],
                 }),
-                layer: { onHeights: off },
+                layer: { onHeights: off, onAsync: off },
                 onCompareStatus: off,
                 onCrosshair: off,
                 onCrosshairPin(cb: NonNullable<FakeCell['pin']>) {
@@ -1111,6 +1111,7 @@ describe('phone "More" actions and the crosshair chip', () => {
             tt('toolbar.shareLink'),
             tt('toolbar.exportCsv'),
             tt('panel.dataWindow'),
+            tt('toolbar.formulaEditor'),
             tt('settings.chartTitle'),
         ]);
         fireEvent.click(screen.getByRole('button', { name: tt('panel.dataWindow') }));

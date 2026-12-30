@@ -50,6 +50,7 @@ import { drawingId, groupId } from '../drawings/ids';
 import { terminalT } from '../i18n';
 import { MAX_INDICATORS } from '../indicators/instance';
 import { indicatorName, placementOf } from '../indicators/resolve';
+import { isUserDefId, userHost, userInfo } from '../indicators/user';
 import type { DrawingStore } from '../state/drawing';
 import { removeWithUndo, type SettingsChannel } from '../state/indicators';
 import type { NoticeStore } from '../state/notices';
@@ -69,6 +70,7 @@ import { DonePill } from './drawing/DonePill';
 import { DrawingChip } from './drawing/DrawingChip';
 import { MeasureReadout } from './drawing/MeasureReadout';
 import { watchTextEdits } from './drawing/textEdits';
+import type { EditorTarget } from './editor/EditorPanel';
 import { holdKeys } from './holdKeys';
 import { Icon } from './icons';
 import { formatTimeframe } from './IntervalEntry';
@@ -98,6 +100,8 @@ export interface ActiveReading {
     /** Con trỏ (của ô này hay ô liên kết) đang ở một nến. */
     readonly hover: boolean;
     readonly unit: 'VND' | 'POINT' | null;
+    /** Ô thôi tải: có nến, không có dữ liệu, hay lỗi. */
+    readonly settled: boolean;
 }
 
 /** Khoảng thời gian của các ô, cho liên kết chia sẻ (đọc khi sao chép, đặt khi mở). */
@@ -145,6 +149,8 @@ export interface ChartCellProps {
     onCompare?(from: HTMLElement): void;
     /** Mở hộp "Cài đặt biểu đồ" của trang. */
     onChartSettings?(): void;
+    /** Mở trình soạn công thức; không có thì chú giải không có mục "Sửa công thức". */
+    onEdit?(target: EditorTarget): void;
     children?: JSX.Element;
 }
 
@@ -410,6 +416,32 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             () => props.slot.indicators,
         );
     };
+    // Lên bản thư viện mới, giữ chỗ và cài đặt. Hoàn tác đổi lại đúng chỉ báo ấy; đã gỡ thì thôi.
+    const upgradeIndicator = (id: string) => {
+        const inst = indicatorOf(id);
+        if (!inst || !isUserDefId(inst.defId)) return;
+        const info = userInfo(inst.defId);
+        if (info.state !== 'ready' || !info.newer) return;
+        const old = clone(inst);
+        const next = props.actions.upgradeIndicator(props.index, id, info.newer.versionId);
+        if (!next) return;
+        props.notices?.push(
+            'indicators.upgraded',
+            { name: indicatorName(old, props.locale, tt), version: info.newer.version },
+            {
+                labelKey: 'toast.undo',
+                run: () =>
+                    props.actions.setIndicators(
+                        props.index,
+                        props.slot.indicators.map((each) => (each.id === next.id ? old : each)),
+                    ),
+            },
+        );
+    };
+    const retryIndicator = (id: string) => {
+        const defId = indicatorOf(id)?.defId;
+        if (isUserDefId(defId)) userHost()?.retry(defId);
+    };
     // Mục "Khối lượng" của menu chuột phải: bật là đang thấy trên biểu đồ. Đang ẩn thì hiện lại (giữ
     // kiểu đã sửa), đang thấy thì gỡ như chú giải (có hoàn tác), chưa có thì thêm.
     const volumeOf = () => props.slot.indicators.find((each) => each.defId === 'volume');
@@ -626,6 +658,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             c.chart.subscribeLayoutChange(layout),
             // Lớp chỉ báo báo một lần sau khi kéo thanh chia xong (PF1): một lần ghi.
             c.layer.onHeights((heights) => props.actions.setIndicatorHeights(props.index, heights)),
+            // Kết quả của chỉ báo người dùng về từ worker, sau lần vẽ nến.
+            c.layer.onAsync(refresh),
             () => legendSize.disconnect(),
             () => hostSize.disconnect(),
             c.onStatus((s) => {
@@ -718,7 +752,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         if (!props.active || !props.onReadout) return;
         const s = status();
         const unit = s.kind === 'ready' ? s.unit : null;
-        props.onReadout({ readout: readout(), hover: hover(), unit });
+        const settled = s.kind !== 'loading';
+        props.onReadout({ readout: readout(), hover: hover(), unit, settled });
     });
     // Tới ngày: thanh mốc thôi sáng, thiếu lịch sử thì báo (ngày viết theo thứ tự ô ngày đọc).
     const goTo = async (time: number) => {
@@ -955,6 +990,9 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     <LazyPanel onFail={() => props.settings!.set(null)} notices={props.notices}>
                         <IndicatorSettings
                             instance={indicatorOf(target.id)!}
+                            output={
+                                readout().indicators.find((each) => each.id === target.id)?.output
+                            }
                             onPatch={(patch) =>
                                 props.actions.updateIndicator(props.index, target.id, patch)
                             }
@@ -1012,6 +1050,19 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                         )
                     }
                     onSettings={props.settings ? openSettings : undefined}
+                    onUpgrade={upgradeIndicator}
+                    onRetry={retryIndicator}
+                    onEdit={
+                        props.onEdit &&
+                        ((id) => {
+                            const defId = indicatorOf(id)?.defId;
+                            if (defId?.startsWith('custom:'))
+                                props.onEdit!({
+                                    kind: 'draft',
+                                    id: defId.slice('custom:'.length),
+                                });
+                        })
+                    }
                     onMove={(id, delta) => props.actions.moveIndicator(props.index, id, delta)}
                     onPlace={(id, where) => {
                         const inst = indicatorOf(id);
