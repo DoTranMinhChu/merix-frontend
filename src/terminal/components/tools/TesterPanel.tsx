@@ -17,6 +17,7 @@ import { controlBounds, type ParameterValue } from '@merix/formula';
 import { isDailyTimeframe, type DailyTimeframe } from '@merix/market';
 import { localePath, type Locale } from '@core/i18n';
 import { createToolsClient } from '../../../tools/client';
+import { handedProblem } from '../../editor/handover';
 import type { Params, Workbench } from '../../formula/protocol';
 import type { SweepResult, TesterFailure, TesterInput, TestResult } from '../../formula/tester';
 import { terminalT, type TerminalT } from '../../i18n';
@@ -264,6 +265,8 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
         if (!option) return { text: t('tester.empty') };
         if (!props.chart) return { text: t('tester.noChart') };
         if (!isUserDefId(option.target.defId)) return explain('noBuy');
+        const handed = handedProblem(option.target.source);
+        if (handed) return explain(handed);
         if (now === undefined || now.state === 'loading') return { text: t('tester.loading') };
         if (now.state === 'failed') return explain(now.reason);
         if (!now.signals.includes('BUY')) return explain('noBuy');
@@ -331,8 +334,23 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                 t(!result.ok ? 'tester.noResult' : early ? 'tester.endedEarly' : 'tester.finished'),
             );
         };
-        const crashed = (): TesterFailure => ({ ok: false, reason: 'crashed', diagnostics: [] });
-        if (doing === 'test') finish(await parts.tester.test(now.input).catch(crashed), setTested);
+        const failed = (reason: TesterFailure['reason']): TesterFailure => ({
+            ok: false,
+            reason,
+            diagnostics: [],
+        });
+        const crashed = () => failed('crashed');
+        const { source } = selected()!.target;
+        // Chỉ công thức từ trình soạn mới phải hỏi: mã ở đó đổi được dưới chân bảng này.
+        const held =
+            source === undefined
+                ? null
+                : await parts.host.serverTarget(now.input.defId).catch(() => null);
+        if (mine !== turn) return;
+        const refused = handedProblem(source, held) && failed('changed');
+        if (doing === 'test')
+            finish(refused ?? (await parts.tester.test(now.input).catch(crashed)), setTested);
+        else if (refused) finish(refused, setSwept);
         else
             finish(
                 await parts.tester

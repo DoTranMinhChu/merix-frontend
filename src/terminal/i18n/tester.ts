@@ -147,6 +147,10 @@ export const testerVi = {
     'tester.fail.noBars': 'Mã này chưa có phiên giao dịch nào.',
     'tester.fail.params': 'Một tham số có giá trị không hợp lệ. Xem lại các ô tham số.',
     'tester.fail.changed': 'Công thức vừa được sửa trong lúc chạy. Bấm chạy lại để thử bản mới.',
+    'tester.fail.edited':
+        'Công thức trong trình soạn đã khác lúc bạn đưa sang đây. Mở trình soạn rồi bấm "Kiểm thử" ở đó để dùng bản mới.',
+    'tester.fail.broken':
+        'Công thức trong trình soạn đang có lỗi. Mở trình soạn để sửa, rồi bấm "Kiểm thử" ở đó.',
     'tester.fail.nowOpen':
         'Chỉ báo này không còn phần ẩn và chạy được ngay trong trình duyệt. Tải lại trang rồi thử lại.',
     'tester.fail.noAxes': 'Chọn ít nhất một tham số để dò.',
@@ -313,6 +317,10 @@ export const testerEn: Record<TesterKey, string> = {
     'tester.fail.params': 'One of the inputs has a value that is not allowed. Check the inputs.',
     'tester.fail.changed':
         'The formula was edited during the run. Run again to test the new version.',
+    'tester.fail.edited':
+        'The formula in the editor is no longer the one you sent here. Open the editor and press "Test strategy" there to use the new one.',
+    'tester.fail.broken':
+        'The formula in the editor has an error. Open the editor to fix it, then press "Test strategy" there.',
     'tester.fail.nowOpen':
         'This indicator has no hidden part any more and can run in the browser. Reload the page, then try again.',
     'tester.fail.noAxes': 'Choose at least one input to sweep.',

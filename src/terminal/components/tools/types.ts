@@ -4,15 +4,17 @@ import type { Params } from '../../formula/protocol';
 import type { DefId } from '../../indicators/user';
 
 /**
- * Công thức đưa vào bảng. `name` và `params` có thể là getter, đổi theo host hay theo trình soạn: đọc
- * trong JSX hay memo (trừ trong `AlertDraft`). Từ liên kết `#scan=` thì `name` rỗng và `params` là `{}`
- * tới khi host nạp xong. Mã sau `defId` cũng đổi được: `custom:preview` luôn là công thức đang ở trình
- * soạn, kể cả khi người dùng sửa nó hay mở công thức khác; so `rev` của `host.info(defId)` để biết.
+ * Công thức đưa vào bảng. `name` và `params` có thể là getter, đổi theo host: đọc trong JSX hay memo
+ * (trừ trong `AlertDraft`). Từ liên kết `#scan=` thì `name` rỗng và `params` là `{}` tới khi host nạp
+ * xong. Từ trình soạn thì tất cả là bản chụp lúc bấm, kèm `source`: `custom:preview` ở host luôn là
+ * công thức chạy được gần nhất của trình soạn, nên hỏi `editor/handover.ts` trước khi chạy.
  */
 export interface ToolTarget {
     readonly defId: DefId;
     readonly params: Params;
     readonly name: string;
+    /** Chỉ khi đưa từ trình soạn. */
+    readonly source?: string;
 }
 
 /**

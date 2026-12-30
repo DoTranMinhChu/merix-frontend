@@ -676,6 +676,7 @@ describe('drafts', () => {
             defId: PREVIEW_ID,
             params: {},
             name: t('editor.new'),
+            source: 'filter(close > open)',
         });
         fireEvent.click(button(alert));
         const rev = bench.workbench.info(PREVIEW_ID).rev;
@@ -703,11 +704,15 @@ describe('drafts', () => {
 
         // Chưa lưu thì gọi bằng tên khai báo trong mã; đã lưu thì bằng tên đã lưu.
         await accept('indicator("Sóng")', ['FILTER'], 'Sóng');
-        expect(first.name).toBe('Sóng');
-
-        // Yêu cầu cảnh báo là bản chụp: đổi tên công thức, sửa mã, đóng trình soạn đều không đụng tới.
+        fireEvent.click(button(scan));
+        const second = onTool.mock.lastCall![1];
+        expect(second.name).toBe('Sóng');
         saveAs('Tên mới');
-        expect(first.name).toBe('Tên mới');
+        fireEvent.click(button(scan));
+        expect(onTool.mock.lastCall![1].name).toBe('Tên mới');
+
+        // Yêu cầu là bản chụp: đổi tên công thức, sửa mã, đóng trình soạn đều không đụng tới.
+        expect([first.name, second.name]).toEqual([t('editor.new'), 'Sóng']);
         expect(draft).toEqual(asked);
         expect(bench.workbench.info(PREVIEW_ID).rev).toBeGreaterThan(rev);
         cleanup();
