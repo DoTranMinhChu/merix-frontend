@@ -56,11 +56,32 @@ describe('validators', () => {
     it.each(['ab', '1abc', 'tên', 'a'.repeat(25)])('handle %s không hợp lệ', (h) => {
         expect(handleError(h)).toBe('HANDLE_INVALID');
     });
-    it.each(['admin', 'Merix'])('handle %s được giữ chỗ', (h) => {
+    it.each([
+        'admin',
+        'Merix',
+        'hotro_merix',
+        'admin_vn',
+        'moderator1',
+        'quantri',
+        'quantrivien',
+        'quantri_vn',
+        'quan_tri',
+        'me_rix',
+    ])('handle %s được giữ chỗ', (h) => {
         expect(handleError(h)).toBe('HANDLE_RESERVED');
     });
-    it('handle viết hoa được nhận', () => {
-        expect(handleError(' Ab_c ')).toBeNull();
+    it.each([
+        ' Ab_c ',
+        'badminton',
+        'modern',
+        'nguoi_quantri',
+        'quantrinh_99',
+        'quantrieu',
+        // Backend bỏ `_` và đọc 3 là e trước khi so.
+        'quantri_nh',
+        'quantri_3t',
+    ])('handle %s được nhận', (h) => {
+        expect(handleError(h)).toBeNull();
     });
 
     it('mật khẩu', () => {
@@ -80,7 +101,32 @@ describe('validators', () => {
             expect(displayNameError(name)).toBe('DISPLAY_NAME_INVALID');
         },
     );
-    it('tên hợp lệ', () => {
-        expect(displayNameError(' Ánh ')).toBeNull();
+    it.each([
+        'Hỗ trợ MERIX',
+        'Mérix',
+        'Quản trị',
+        'Quản trị viên',
+        'quan tri vien',
+        'Quân Trí MERIX',
+        '«Quản-Trị» sàn',
+        'M.E.R.I.X',
+        '\uFF2D\uFF25\uFF32\uFF29\uFF38',
+        'Admin Lan',
+        ' moderator ',
+    ])('tên %j trông như của ban quản trị', (name) => {
+        expect(displayNameError(name)).toBe('DISPLAY_NAME_RESERVED');
+    });
+    it.each([
+        ' Ánh ',
+        'Lan Admin',
+        'Quản Trọng',
+        'Quân Trịnh',
+        'Quân Triệu',
+        // е Kirin: backend đọc là "quan trie", không phải "quan tri".
+        'Quan Tri\u0435',
+        'Quân Trí',
+        'Qua\u0302n Tri\u0301 Lê',
+    ])('tên %j hợp lệ', (name) => {
+        expect(displayNameError(name)).toBeNull();
     });
 });

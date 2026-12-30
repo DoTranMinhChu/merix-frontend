@@ -89,7 +89,12 @@ export const isHandle = (value: string): boolean => /^[a-z][a-z0-9_]{2,23}$/.tes
 export function handleError(raw: string): 'HANDLE_INVALID' | 'HANDLE_RESERVED' | null {
     const handle = raw.trim().toLowerCase();
     if (!isHandle(handle)) return 'HANDLE_INVALID';
-    return RESERVED.has(handle) ? 'HANDLE_RESERVED' : null;
+    // Đơn giản hơn backend nhưng không từ chối tên nào mà backend nhận. `quantrinh`, `quantrie…` (3 đọc
+    // là e) là tên người: Quân Trịnh, Quân Triệu.
+    const joined = handle.replaceAll('_', '');
+    return RESERVED.has(handle) || /merix|^(admin|moderator|quantri(?!nh|[e3]))/.test(joined)
+        ? 'HANDLE_RESERVED'
+        : null;
 }
 
 export function passwordError(
@@ -106,10 +111,25 @@ export function passwordError(
         : null;
 }
 
-export function displayNameError(raw: string): 'DISPLAY_NAME_INVALID' | null {
+export function displayNameError(
+    raw: string,
+): 'DISPLAY_NAME_INVALID' | 'DISPLAY_NAME_RESERVED' | null {
     const name = raw.trim();
     const length = [...name].length;
-    return length < 1 || length > 50 || /[\p{Cc}@\uFE6B\uFF20]/u.test(name)
-        ? 'DISPLAY_NAME_INVALID'
+    if (length < 1 || length > 50 || /[\p{Cc}@\uFE6B\uFF20]/u.test(name))
+        return 'DISPLAY_NAME_INVALID';
+    // Bỏ dấu, dấu câu thành khoảng trắng. Chữ của bảng chữ cái khác thì giữ: backend có thể đọc nó là một
+    // chữ Latin giống nó, nên nó không ngắt từ.
+    const words = name
+        .normalize('NFKD')
+        .toLowerCase()
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim();
+    // "Quân Trí" là tên người, bỏ dấu thì giống hệt "quản trị".
+    const person = /^quân trí( |$)/.test(name.normalize('NFC').toLowerCase());
+    return /merix|^(admin|moderator)/.test(words.replaceAll(' ', '')) ||
+        (/^quan tri( |$)/.test(words) && !person)
+        ? 'DISPLAY_NAME_RESERVED'
         : null;
 }

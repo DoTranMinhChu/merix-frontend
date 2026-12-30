@@ -85,6 +85,7 @@ const FIELDS: Record<string, string[]> = {
     HANDLE_RESERVED: ['handle'],
     HANDLE_TAKEN: ['handle'],
     DISPLAY_NAME_INVALID: ['displayName'],
+    DISPLAY_NAME_RESERVED: ['displayName'],
     BIO_INVALID: ['bio'],
     PASSWORD_TOO_SHORT: ['password'],
     PASSWORD_TOO_LONG: ['password'],

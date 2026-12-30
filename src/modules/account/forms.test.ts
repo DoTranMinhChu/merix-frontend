@@ -36,6 +36,8 @@ describe('readSignUp', () => {
         expect(error({ email: valid.email })).toBe('HANDLE_INVALID');
         expect(error({ email: valid.email, handle: 'admin' })).toBe('HANDLE_RESERVED');
         expect(error({ email: valid.email, handle: 'anh' })).toBe('DISPLAY_NAME_INVALID');
+        const staff = error({ email: valid.email, handle: 'anh', displayName: 'Quản trị' });
+        expect(errorFields(staff)).toEqual(['displayName']);
         expect(error({ email: valid.email, handle: 'anh', displayName: 'A' })).toBe(
             'PASSWORD_TOO_SHORT',
         );
