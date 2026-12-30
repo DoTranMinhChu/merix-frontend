@@ -367,7 +367,7 @@ test('a hidden indicator scans for others without telling what is in it', async 
     await expect(button(guest, st('scan.run'))).toBeDisabled();
     await expect(scanPanel(guest).getByRole('link', { name: st('scan.signIn') })).toHaveAttribute(
         'href',
-        /\/account\/sign-in\?next=/,
+        new RegExp(`/account/sign-in\\?next=.*%23scan%3D${made.versionId}$`),
     );
     await expect(
         call('POST', 'scans', {

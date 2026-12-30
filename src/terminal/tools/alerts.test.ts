@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LineGeometry } from '@merix/analysis';
 import type { Bar } from '@merix/chart';
+import { compile, run } from '@merix/formula';
 import type { AlertView } from '../../tools/types';
 import type { AlertDraft } from '../components/tools/types';
 import {
@@ -9,6 +10,7 @@ import {
     conditionToward,
     describeAlert,
     describeFire,
+    describePast,
     dropForm,
     explainState,
     formOf,
@@ -17,6 +19,7 @@ import {
     keptForm,
     levelText,
     nextLevel,
+    TOTAL_EXAMPLE,
     type AlertForm,
     type AlertPrices,
 } from './alerts';
@@ -125,6 +128,38 @@ describe('describing an alert', () => {
         expect(describeFire(fire, 'PRICE', 'vi')).toBe('Giá đóng cửa 66,10, mức 70,00');
     });
 
+    it('what happened before a change keeps the condition and the level it had', () => {
+        const edited: AlertView = {
+            ...VIEW,
+            kind: 'INDICATOR',
+            label: 'RSI 14',
+            condition: 'CROSS_DOWN',
+            level: 80,
+        };
+        const fire = { session: '2026-12-10', close: 47.05, level: 71.3 };
+        const known = { ...fire, condition: 'CROSS_UP', alertLevel: 70 } as const;
+        expect(describePast(known, edited, 'vi')).toBe('RSI 14 cắt lên 70,00');
+        const line = { ...fire, condition: 'ABOVE', alertLevel: null } as const;
+        expect(describePast(line, edited, 'vi')).toBe('Giá đóng cửa cao hơn “RSI 14”');
+        // Lần báo cũ không ghi lại điều kiện: không nói gì theo cảnh báo của hôm nay.
+        for (const old of [fire, { ...fire, condition: null, alertLevel: null }]) {
+            expect(describePast(old, edited, 'vi')).toBe('“RSI 14” thoả điều kiện đặt lúc đó');
+            expect(describePast(old, VIEW, 'en')).toBe(
+                'Closing price met the condition set at that time',
+            );
+        }
+        const formula = { kind: 'FORMULA', label: 'X' } as const;
+        expect(describePast({ ...fire, level: null }, formula, 'vi')).toBe('“X” thoả điều kiện');
+
+        const last = (lastFire: AlertView['lastFire']) =>
+            explainState({ ...edited, lastFire }, 'vi');
+        expect(last(known)).toContain(
+            'giá đóng cửa 47,05, theo điều kiện lúc đó: RSI 14 cắt lên 70,00.',
+        );
+        for (const same of [fire, { ...known, condition: 'CROSS_DOWN', alertLevel: 80 } as const])
+            expect(last(same)).toMatch(/phiên 10\/12\/2026, giá đóng cửa 47,05\.$/);
+    });
+
     it('a level keeps its digits, up to four', () => {
         expect(['47,00', '9,411', '0,0012']).toEqual(
             [47, 9.411, 0.00123].map((level) => levelText(level, 'vi')),
@@ -136,6 +171,16 @@ describe('describing an alert', () => {
             explainState({ ...VIEW, state: 'STOPPED', stopReason, expiresOn: '2026-12-24' }, 'vi');
         expect(stopped('REMOVED')).toContain('gỡ khỏi MERIX');
         expect(stopped('FAILED')).toContain('Thử lại');
+        // Chỉ chỉ báo so với một mức mới có thể dừng vì cộng dồn.
+        expect(stopped('FAILED')).not.toContain('OBV');
+        const level = {
+            ...VIEW,
+            kind: 'INDICATOR',
+            state: 'STOPPED',
+            stopReason: 'FAILED',
+        } as const;
+        expect(explainState(level, 'vi')).toContain('OBV');
+        expect(explainState({ ...level, level: null }, 'vi')).not.toContain('OBV');
         expect(stopped('DELISTED')).toContain('FPT đã huỷ niêm yết');
         expect(stopped('EXPIRED')).toContain('24/12/2026');
         expect(stopped('NEW' as 'EXPIRED')).toContain('không còn được xét');
@@ -143,6 +188,20 @@ describe('describing an alert', () => {
         expect(waiting).toContain('vài ngày');
         expect(waiting).toContain('29/12/2026');
     });
+});
+
+it('the formula offered instead of a running total runs, and ignores where the prices start', () => {
+    const { program, diagnostics } = compile(TOTAL_EXAMPLE);
+    expect(diagnostics).toEqual([]);
+    const close = Array.from({ length: 120 }, (_, i) => 50 + Math.sin(i / 5) * 4);
+    const volume = close.map((_, i) => 1_000 + ((i * 37) % 211));
+    const tail = (from: number) => {
+        const cut = close.slice(from);
+        const bars = { open: cut, high: cut, low: cut, close: cut, volume: volume.slice(from) };
+        return run(program!, { bars }).filter!.slice(-40);
+    };
+    expect(new Set(tail(0)).size).toBe(2);
+    expect(tail(30)).toEqual(tail(0));
 });
 
 describe('what is sent for a new alert', () => {

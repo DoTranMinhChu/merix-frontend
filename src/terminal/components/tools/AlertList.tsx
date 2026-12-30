@@ -5,7 +5,7 @@ import type { Locale } from '@core/i18n';
 import type { AlertFire, AlertView } from '../../../tools/types';
 import { alertsT, type AlertsKey } from '../../i18n/alerts';
 import { writeDate } from '../../i18n/dates';
-import { describeAlert, describeFire, explainState } from '../../tools/alerts';
+import { describeAlert, describeFire, describePast, explainState } from '../../tools/alerts';
 
 export interface AlertListProps {
     locale: Locale;
@@ -194,7 +194,7 @@ export function FireList(props: {
                             >
                                 {alert.symbol}
                             </button>
-                            <bdi>{describeAlert(alert, props.locale)}</bdi>
+                            <bdi>{describePast(fire, alert, props.locale)}</bdi>
                         </p>
                         <p class="alert-help">
                             <time dateTime={fire.session}>

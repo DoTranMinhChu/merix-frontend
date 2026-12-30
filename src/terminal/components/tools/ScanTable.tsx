@@ -19,6 +19,7 @@ import { downloadCsv, exportCsv } from '../../watchlist/io';
 import { nextSort, sortSymbols, type WatchlistSort } from '../../watchlist/sort';
 import { MAX_LIST_SYMBOLS } from '../../workspace/watchlists';
 import { createKept } from './kept';
+import type { ScanPanelProps } from './ScanPanel';
 
 const PAGE = 100;
 const EXCHANGES: readonly Exchange[] = ['HSX', 'HNX', 'UPCOM'];
@@ -35,15 +36,15 @@ interface Column {
     csv?(row: Row): string | null;
 }
 
-export interface ScanTableProps {
+export interface ScanTableProps extends Pick<
+    ScanPanelProps,
+    'openSymbol' | 'addToWatchlist' | 'removeFromWatchlist' | 'watchlist' | 'watchlistId'
+> {
     locale: Locale;
     result: ScanStatus;
     timeframe: ScanRequest['timeframe'];
     /** Mẫu sẵn: cột của công thức trùng giá đóng cửa và khối lượng thì chỉ hiện một lần. */
     preset: boolean;
-    openSymbol(symbol: string): void;
-    addToWatchlist(symbols: readonly string[]): void;
-    watchlist(): readonly string[];
 }
 
 export function ScanTable(props: ScanTableProps): JSX.Element {
@@ -104,6 +105,9 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
     const [listOnly, setListOnly] = createKept('listOnly', false);
     const [limit, setLimit] = createKept('limit', PAGE);
     const [message, setMessage] = createSignal('');
+    /** Các mã vừa thêm vào danh mục đang mở, còn bỏ ra được. */
+    const [justAdded, setJustAdded] = createSignal<readonly string[]>([]);
+    let addButton!: HTMLButtonElement;
 
     /** Sàn của các mã trong kết quả, để ô chọn chỉ có sàn lọc ra được gì đó. */
     const [exchangeOf, setExchangeOf] = createSignal<
@@ -171,16 +175,21 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
             { defer: true },
         ),
     );
+    // Danh mục khác được mở thì câu vừa nói và lệnh hoàn tác không còn là của nó.
     createEffect(
         on(
-            () => props.result,
-            () => setMessage(''),
+            [() => props.result, () => props.watchlistId],
+            () => {
+                setMessage('');
+                setJustAdded([]);
+            },
             { defer: true },
         ),
     );
 
     /* ---------------------------------------------------------------- việc */
 
+    const count = (value: number) => formatNumber(value, locale);
     const addAll = () => {
         const before = new Set(props.watchlist());
         const missing = rows()
@@ -189,9 +198,10 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
         if (missing.length === 0) return void setMessage(t('scan.present'));
         props.addToWatchlist(missing);
         const after = new Set(props.watchlist());
-        const added = missing.filter((symbol) => after.has(symbol)).length;
+        const entered = missing.filter((symbol) => after.has(symbol));
+        const added = entered.length;
         const left = missing.length - added;
-        const count = (value: number) => formatNumber(value, locale);
+        if (added > 0) setJustAdded(entered);
         setMessage(
             [
                 ...(added > 0 ? [t('scan.added', { count: count(added) })] : []),
@@ -202,6 +212,15 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
                       : [t('scan.notAdded', { count: count(left) })]),
             ].join(' '),
         );
+    };
+    const undoAdd = () => {
+        const now = new Set(props.watchlist());
+        const symbols = justAdded().filter((symbol) => now.has(symbol));
+        props.removeFromWatchlist(symbols);
+        setJustAdded([]);
+        setMessage(t('scan.undone', { count: count(symbols.length) }));
+        // Nút hoàn tác vừa mất.
+        addButton.focus();
     };
     const toCsv = () => {
         const cells = columns();
@@ -282,6 +301,7 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
                     {t('scan.count', { count: formatNumber(rows().length, locale) })}
                 </span>
                 <button
+                    ref={(el) => (addButton = el)}
                     type="button"
                     class="props-text-button"
                     disabled={rows().length === 0 || waiting()}
@@ -301,6 +321,13 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
             <p class="scan-note" role="status">
                 {[exchangeNote(), message()].filter(Boolean).join(' ')}
             </p>
+            <Show when={justAdded().length > 0}>
+                <p>
+                    <button type="button" class="props-text-button" onClick={undoAdd}>
+                        {t('scan.undo')}
+                    </button>
+                </p>
+            </Show>
             <Show
                 when={rows().length > 0}
                 fallback={

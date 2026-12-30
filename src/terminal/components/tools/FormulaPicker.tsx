@@ -16,7 +16,7 @@ import {
     Switch,
     type JSX,
 } from 'solid-js';
-import { PRESETS, presetSource, type PresetId } from '@merix/analysis';
+import { presetMax, PRESETS, presetSource, type PresetFrame, type PresetId } from '@merix/analysis';
 import type { Locale } from '@core/i18n';
 import { LOCAL_WRITE_EVENT } from '../../../account/announce';
 import { searchLibrary } from '../../../library/client';
@@ -63,6 +63,8 @@ export type Formula =
 export interface ScanSource {
     name(): string;
     readonly preset: boolean;
+    /** Bản trong thư viện, khi là nó. */
+    readonly versionId?: number | undefined;
     /** Đã biết là có phần ẩn; `false` thì có thể chưa biết. */
     hidden(): boolean;
     /** Đã biết là không mở được, và vì sao. */
@@ -149,6 +151,10 @@ export function createFormulaPicker(props: {
     readonly locale: Locale;
     readonly target: ToolTarget | null;
     loadHost(): Promise<Workbench>;
+    /** Các nến sẽ xét. */
+    frame(): PresetFrame;
+    /** Nhấn Enter ở ô số. */
+    onEnter(): void;
 }): {
     /** `null`: chưa chọn, hay ô số đang sai. */
     source(): ScanSource | null;
@@ -180,6 +186,7 @@ export function createFormulaPicker(props: {
         return {
             name,
             preset: false,
+            versionId: target.defId.startsWith('lib:') ? Number(target.defId.slice(4)) : undefined,
             hidden: () => {
                 const now = info();
                 return now?.state === 'ready' && now.server;
@@ -226,7 +233,12 @@ export function createFormulaPicker(props: {
         const { min, max } = preset();
         const whole = presetId() === 'aboveSma' || presetId() === 'belowSma';
         const typed = parseNumber(text(), locale);
-        return checkNumber(String(typed ?? ''), { min, max, whole }, tt, locale);
+        const checked = checkNumber(String(typed ?? ''), { min, max, whole }, tt, locale);
+        const frame = props.frame();
+        const longest = presetMax(presetId(), frame);
+        return typeof checked === 'number' && checked > longest
+            ? t('scan.tooLong', { within: frame.within, max: longest })
+            : checked;
     });
     const wrong = () => {
         const now = value();
@@ -240,6 +252,7 @@ export function createFormulaPicker(props: {
                 </label>
                 <select
                     id={`${id}-preset`}
+                    aria-describedby={`${id}-help`}
                     onChange={(event) => {
                         setPresetId(event.currentTarget.value as PresetId);
                         setText(formatNumber(preset().defaultValue, locale));
@@ -253,6 +266,9 @@ export function createFormulaPicker(props: {
                         )}
                     </For>
                 </select>
+                <p class="scan-note" id={`${id}-help`}>
+                    {t(`scan.help.${presetId()}`)}
+                </p>
             </div>
             <div class="props-field">
                 <label class="props-label" for={`${id}-value`}>
@@ -268,6 +284,7 @@ export function createFormulaPicker(props: {
                     aria-invalid={wrong() !== null}
                     aria-describedby={`${id}-wrong`}
                     onInput={(event) => setText(event.currentTarget.value)}
+                    onKeyDown={(event) => event.key === 'Enter' && props.onEnter()}
                 />
                 <span class="field-error" id={`${id}-wrong`} role="status">
                     {wrong()}
@@ -454,6 +471,7 @@ export function createFormulaPicker(props: {
                     now && {
                         name: () => now.name,
                         preset: false,
+                        versionId: now.latestVersionId,
                         hidden: () => now.visibility === 'PROTECTED',
                         formula: async () => ({
                             ok: true,
@@ -467,13 +485,14 @@ export function createFormulaPicker(props: {
             case 'preset': {
                 const [which, now] = [presetId(), value()];
                 if (typeof now === 'string') return null;
+                const frame = props.frame();
                 return {
                     name: () => t(`scan.name.${which}`, { value: formatNumber(now, locale) }),
                     preset: true,
                     hidden: () => false,
                     formula: async () => ({
                         ok: true,
-                        target: { source: presetSource(which, now) },
+                        target: { source: presetSource(which, now, frame) },
                         params: {},
                         hidden: false,
                     }),

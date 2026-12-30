@@ -69,7 +69,8 @@ export function Tools(props: ToolsProps): JSX.Element {
             })
             .map((each) => toolTarget(each, props.locale)),
     );
-    const listed = () => props.lists.state.lists[props.lists.state.active]?.symbols ?? [];
+    const list = () => props.lists.state.lists[props.lists.state.active];
+    const listed = () => list()?.symbols ?? [];
 
     const cellsOf = (symbol: string) => {
         void props.reading;
@@ -113,7 +114,9 @@ export function Tools(props: ToolsProps): JSX.Element {
                     loadHost={props.loadHost}
                     openSymbol={openSymbol}
                     addToWatchlist={(symbols) => symbols.forEach(props.lists.actions.add)}
+                    removeFromWatchlist={(symbols) => symbols.forEach(props.lists.actions.remove)}
                     watchlist={listed}
+                    watchlistId={list()?.id ?? ''}
                 />
             </View>
             <View kind="tester">
@@ -131,6 +134,7 @@ export function Tools(props: ToolsProps): JSX.Element {
                     locale={props.locale}
                     signedIn={signedIn}
                     draft={draft()}
+                    symbol={slot().symbol}
                     lastClose={lastClose}
                     loadHost={props.loadHost}
                     openSymbol={openSymbol}

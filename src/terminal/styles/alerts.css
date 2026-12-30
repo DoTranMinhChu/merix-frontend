@@ -43,6 +43,12 @@
     display: none;
 }
 
+.alert-code {
+    margin: 0;
+    font-size: 12px;
+    white-space: pre-wrap;
+}
+
 .alert-ask {
     display: flex;
     flex-wrap: wrap;

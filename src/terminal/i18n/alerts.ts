@@ -10,7 +10,8 @@ export const alertsVi = {
     'alerts.tab.list': 'Cảnh báo',
     'alerts.tab.fires': 'Đã báo',
     'alerts.note':
-        'Xét theo giá đóng cửa, sau khi có dữ liệu của phiên. Không báo trong giờ giao dịch.',
+        'Xét theo giá đóng cửa, sau khi có dữ liệu của phiên. Không báo trong giờ giao dịch. Khi xảy ra, bạn thấy ở biểu tượng chuông trên MERIX. Chưa gửi thư hay tin nhắn điện thoại.',
+    'alerts.newPrice': 'Đặt cảnh báo giá cho {symbol}',
     'alerts.loading': 'Đang tải…',
     'alerts.loadFailed': 'Chưa tải được danh sách. Kiểm tra mạng rồi thử lại.',
     'alerts.retry': 'Thử lại',
@@ -36,6 +37,7 @@ export const alertsVi = {
     'alerts.is.ABOVE': '{what} cao hơn {level}',
     'alerts.is.BELOW': '{what} thấp hơn {level}',
     'alerts.is.FORMULA': '“{name}” thoả điều kiện',
+    'alerts.was': '{what} thoả điều kiện đặt lúc đó',
 
     'alerts.state.ACTIVE': 'Đang theo dõi',
     'alerts.state.PAUSED': 'Đang tạm dừng',
@@ -46,12 +48,16 @@ export const alertsVi = {
     'alerts.waiting':
         'Lịch sử giá của {symbol} đang được tính lại, có khi mất vài ngày. Có đủ giá thì cảnh báo tự được xét tiếp, bạn không cần làm gì.',
     'alerts.lastFire': 'Lần báo gần nhất: phiên {session}, giá đóng cửa {close}.',
+    'alerts.lastFireWas':
+        'Lần báo gần nhất: phiên {session}, giá đóng cửa {close}, theo điều kiện lúc đó: {what}.',
     'alerts.paused': 'Các phiên trong lúc tạm dừng không được xét.',
     'alerts.fired': 'Không theo dõi tiếp.',
     'alerts.stop.REMOVED':
         'Chỉ báo này, hoặc một chỉ báo nó gọi, đã bị gỡ khỏi MERIX. Hãy xoá cảnh báo này rồi đặt lại bằng chỉ báo khác.',
     'alerts.stop.FAILED':
         'Công thức báo lỗi hoặc chạy quá lâu nhiều lần liền. Bấm "Thử lại" để xét tiếp. Nếu bạn đã sửa công thức, hãy xoá cảnh báo này rồi đặt lại, vì nó giữ bản công thức cũ.',
+    'alerts.stop.total':
+        'Riêng chỉ báo cộng dồn như OBV thì không so với một mức cố định được, và thử lại cũng vậy. Hãy xoá cảnh báo này, rồi đặt bằng một công thức so nó với trung bình 20 phiên của chính nó.',
     'alerts.stop.DELISTED':
         '{symbol} đã huỷ niêm yết nên không còn phiên mới để xét. Bạn có thể xoá cảnh báo này.',
     'alerts.stop.EXPIRED': 'Đã hết hạn sau phiên {date}. Bấm "Đặt hạn mới" nếu muốn theo dõi tiếp.',
@@ -83,6 +89,10 @@ export const alertsVi = {
     'alerts.form.against': 'So với',
     'alerts.form.against.close': 'Giá đóng cửa',
     'alerts.form.against.level': 'Một mức cố định',
+    'alerts.form.against.total':
+        'Chỉ báo này cộng dồn từ nến đầu được tải, nên số trên biểu đồ khác số MERIX dùng để xét. Vì vậy không so với một mức cố định được.',
+    'alerts.form.totalOnly':
+        'Chưa đặt được cảnh báo cho chỉ báo này. Nó cộng dồn từ nến đầu được tải, nên số trên biểu đồ khác số MERIX dùng để xét, và nó không cùng đơn vị với giá. Hãy viết một công thức so nó với trung bình 20 phiên của chính nó, rồi bấm "Đặt cảnh báo" trong trình soạn. Ví dụ với OBV:',
     'alerts.form.condition': 'Điều kiện',
     'alerts.when.CROSS': 'Cắt, từ hướng nào cũng báo',
     'alerts.when.CROSS_UP': 'Cắt lên',
@@ -96,6 +106,7 @@ export const alertsVi = {
     'alerts.form.levelVND': 'Mức giá (nghìn đồng)',
     'alerts.form.levelPOINT': 'Mức (điểm)',
     'alerts.form.last': 'Giá đóng cửa gần nhất: {close}.',
+    'alerts.form.adjusts': 'Mức tự đổi theo giá điều chỉnh khi có cổ tức hay chia tách.',
     'alerts.form.far':
         'Mức này cách giá gần nhất ({close}) hơn 50%. Hãy kiểm tra lại số vừa nhập; vẫn lưu được.',
     'alerts.form.lineLevel':
@@ -134,6 +145,8 @@ export const alertsVi = {
         'Bạn đã có cảnh báo giống hệt trên mã này. Xem trong danh sách bên dưới.',
     'alerts.error.ALERT_INVALID':
         'Máy chủ không nhận cảnh báo này. Hãy xem lại mức, ngày hết hạn, và mã còn giao dịch hay không.',
+    'alerts.error.ALERT_LEVEL_CUMULATIVE':
+        'Chỉ báo này cộng dồn từ nến đầu được tính, nên không so với một mức cố định được. Hãy viết một công thức so nó với trung bình 20 phiên của chính nó, rồi bấm "Đặt cảnh báo" trong trình soạn.',
     'alerts.error.BASIS_CHANGED':
         'Giá của mã này vừa được điều chỉnh lại. Hãy xem lại mức so với giá gần nhất rồi lưu lại.',
     'alerts.error.basisLine':
@@ -185,7 +198,8 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.tab.list': 'Alerts',
     'alerts.tab.fires': 'Happened',
     'alerts.note':
-        'Checked on closing prices, once the data of a session is in. Nothing is sent during trading hours.',
+        'Checked on closing prices, once the data of a session is in. Nothing is sent during trading hours. When it happens you see it under the bell on MERIX. No e-mail or phone message is sent.',
+    'alerts.newPrice': 'Set a price alert for {symbol}',
     'alerts.loading': 'Loading…',
     'alerts.loadFailed': 'Could not load the list. Check your network and try again.',
     'alerts.retry': 'Try again',
@@ -212,6 +226,7 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.is.ABOVE': '{what} is above {level}',
     'alerts.is.BELOW': '{what} is below {level}',
     'alerts.is.FORMULA': '“{name}” meets its condition',
+    'alerts.was': '{what} met the condition set at that time',
 
     'alerts.state.ACTIVE': 'Watching',
     'alerts.state.PAUSED': 'Paused',
@@ -222,12 +237,16 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.waiting':
         'The price history of {symbol} is being recalculated, which can take a few days. Checking goes on by itself once the prices are complete; there is nothing you need to do.',
     'alerts.lastFire': 'Last time: session of {session}, close {close}.',
+    'alerts.lastFireWas':
+        'Last time: session of {session}, close {close}, on the condition of that time: {what}.',
     'alerts.paused': 'Sessions during the pause are not checked.',
     'alerts.fired': 'No longer watching.',
     'alerts.stop.REMOVED':
         'This indicator, or one it calls, was removed from MERIX. Delete this alert and set a new one with another indicator.',
     'alerts.stop.FAILED':
         'The formula failed or ran too long several times in a row. Press "Try again" to keep checking. If you have fixed the formula, delete this alert and set it again, because it keeps the old formula.',
+    'alerts.stop.total':
+        'A running total such as OBV cannot be compared with a fixed level, and trying again does not change that. Delete this alert and set one with a formula that compares it with its own 20-session average.',
     'alerts.stop.DELISTED':
         '{symbol} was delisted, so there are no new sessions to check. You can delete this alert.',
     'alerts.stop.EXPIRED':
@@ -261,6 +280,10 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.form.against': 'Compare with',
     'alerts.form.against.close': 'Closing price',
     'alerts.form.against.level': 'A fixed level',
+    'alerts.form.against.total':
+        'This indicator adds up from the first bar loaded, so the number on the chart differs from the one MERIX checks. That is why a fixed level is not offered.',
+    'alerts.form.totalOnly':
+        'An alert cannot be set on this indicator yet. It adds up from the first bar loaded, so the number on the chart differs from the one MERIX checks, and its unit is not that of a price. Write a formula that compares it with its own 20-session average, then press "Set alert" in the editor. For OBV:',
     'alerts.form.condition': 'Condition',
     'alerts.when.CROSS': 'Crosses, from either side',
     'alerts.when.CROSS_UP': 'Crosses above',
@@ -274,6 +297,7 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.form.levelVND': 'Price level (thousand VND)',
     'alerts.form.levelPOINT': 'Level (points)',
     'alerts.form.last': 'Latest close: {close}.',
+    'alerts.form.adjusts': 'The level moves with the adjusted prices after a dividend or a split.',
     'alerts.form.far':
         'This level is more than 50% away from the latest close ({close}). Check the number; you can still save it.',
     'alerts.form.lineLevel':
@@ -313,6 +337,8 @@ export const alertsEn: Record<AlertsKey, string> = {
         'You already have exactly this alert on this symbol. See the list below.',
     'alerts.error.ALERT_INVALID':
         'The server did not accept this alert. Check the level, the end date, and whether the symbol still trades.',
+    'alerts.error.ALERT_LEVEL_CUMULATIVE':
+        'This indicator adds up from the first bar it is given, so it cannot be compared with a fixed level. Write a formula that compares it with its own 20-session average, then press "Set alert" in the editor.',
     'alerts.error.BASIS_CHANGED':
         'The prices of this symbol were just adjusted. Check the level against the latest close, then save again.',
     'alerts.error.basisLine':

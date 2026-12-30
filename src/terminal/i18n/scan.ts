@@ -22,6 +22,18 @@ export const scanVi = {
     'scan.value.rsi': 'Mức RSI',
     'scan.value.sma': 'Đường trung bình của mấy nến',
     'scan.value.volume': 'Gấp mấy lần trung bình 20 nến',
+    'scan.tooLong':
+        'Khung tháng, xét trong {within} nến: đường trung bình dài nhất là {max} nến, vì mỗi mã tính trên 1.500 phiên gần nhất.',
+    'scan.help.rsiBelow':
+        'RSI đo giá gần đây tăng hay giảm mạnh, từ 0 đến 100. Dưới 30 là vừa giảm mạnh, và giá vẫn có thể giảm tiếp.',
+    'scan.help.rsiAbove':
+        'RSI đo giá gần đây tăng hay giảm mạnh, từ 0 đến 100. Trên 70 là vừa tăng mạnh, và giá vẫn có thể tăng tiếp hay quay xuống.',
+    'scan.help.aboveSma':
+        'Giá đóng cửa đang cao hơn giá bình quân của số nến bạn chọn. Điều đó không cho biết giá sẽ đi đâu.',
+    'scan.help.belowSma':
+        'Giá đóng cửa đang thấp hơn giá bình quân của số nến bạn chọn. Điều đó không cho biết giá sẽ đi đâu.',
+    'scan.help.volumeSpike':
+        'Nhiều cổ phiếu đổi chủ hơn bình thường, có thể khi giá tăng và cũng có thể khi giá giảm.',
     'scan.name.rsiBelow': 'RSI 14 dưới {value}',
     'scan.name.rsiAbove': 'RSI 14 trên {value}',
     'scan.name.aboveSma': 'Giá đóng cửa trên trung bình {value} nến',
@@ -31,7 +43,8 @@ export const scanVi = {
     'scan.draftHint': 'Công thức phải có filter() hoặc column().',
     'scan.indicator': 'Chỉ báo',
     'scan.chartEmpty':
-        'Biểu đồ đang chọn chưa có chỉ báo nào lọc được. Chỉ báo đó phải có filter() hoặc column(); chỉ báo có sẵn của MERIX thì không có.',
+        'Chỉ báo có sẵn của MERIX chưa lọc mã được. Hãy chọn "Mẫu sẵn", hoặc tìm trong "Thư viện".',
+    'scan.chooseFirst': 'Chọn một chỉ báo trước.',
     'scan.libraryEmpty': 'Không tìm thấy chỉ báo nào lọc mã được.',
     'scan.other': 'Chọn chỉ báo khác',
     'scan.timeframe': 'Khung',
@@ -54,6 +67,8 @@ export const scanVi = {
 
     'scan.result': '{name}, khung {timeframe}, trong {within} nến gần nhất',
     'scan.matched': 'Phiên {session}: {count} trong {total} mã thoả.',
+    'scan.matchedWithin':
+        'Tính đến phiên {session}: {count} trong {total} mã thoả ít nhất một lần. Ngày và giá là của lần gần nhất.',
     'scan.matchedAll':
         'Phiên {session}: bảng có mọi mã tính được ({count}), vì mã nào cũng thoả hoặc công thức không có filter().',
     'scan.quiet': 'Bỏ qua {count} mã lâu không giao dịch.',
@@ -62,7 +77,10 @@ export const scanVi = {
     'scan.behind':
         '{count} mã không có giá ở phiên này, nên được tính theo phiên gần nhất của mã đó.',
     'scan.openBar': 'Nến cuối chưa kết thúc nên kết quả còn đổi được.',
-    'scan.units': 'Giá là nghìn đồng, đã điều chỉnh.',
+    'scan.units':
+        'Giá là nghìn đồng, đã điều chỉnh; khối lượng thì chưa điều chỉnh theo chia tách. Mỗi mã tính trên 1.500 phiên gần nhất.',
+    'scan.notAdvice':
+        'Danh sách này chỉ cho biết mã nào thoả điều kiện, không phải lời khuyên mua bán.',
 
     'scan.date': 'Ngày',
     'scan.barStart': 'Nến từ ngày',
@@ -83,6 +101,8 @@ export const scanVi = {
     'scan.present': 'Các mã này đã có trong danh mục đang xem.',
     'scan.full': '{count} mã không thêm được: mỗi danh mục có tối đa {max} mã.',
     'scan.notAdded': '{count} mã không thêm được.',
+    'scan.undo': 'Hoàn tác',
+    'scan.undone': 'Đã bỏ {count} mã vừa thêm.',
     'scan.csv': 'Tải CSV',
 
     'scan.wait.seconds': 'Thử lại sau {count} giây.',
@@ -143,6 +163,18 @@ export const scanEn: Record<ScanKey, string> = {
     'scan.value.rsi': 'RSI level',
     'scan.value.sma': 'Bars in the average',
     'scan.value.volume': 'Times the 20-bar average',
+    'scan.tooLong':
+        'Monthly bars, latest bars checked: {within}. The longest average is {max} bars, because each stock is computed on its latest 1,500 sessions.',
+    'scan.help.rsiBelow':
+        'RSI measures how strongly the price has risen or fallen lately, from 0 to 100. Below 30 means it has just fallen hard, and it can still fall further.',
+    'scan.help.rsiAbove':
+        'RSI measures how strongly the price has risen or fallen lately, from 0 to 100. Above 70 means it has just risen hard, and it can still rise further or turn down.',
+    'scan.help.aboveSma':
+        'The close is above the average close of the bars you choose. That does not tell where the price goes next.',
+    'scan.help.belowSma':
+        'The close is below the average close of the bars you choose. That does not tell where the price goes next.',
+    'scan.help.volumeSpike':
+        'More shares than usual changed hands. That happens when a price rises and also when it falls.',
     'scan.name.rsiBelow': 'RSI 14 below {value}',
     'scan.name.rsiAbove': 'RSI 14 above {value}',
     'scan.name.aboveSma': 'Close above the {value}-bar average',
@@ -152,7 +184,8 @@ export const scanEn: Record<ScanKey, string> = {
     'scan.draftHint': 'The formula must have filter() or column().',
     'scan.indicator': 'Indicator',
     'scan.chartEmpty':
-        'The selected chart has no indicator that can screen. It needs filter() or column(), which the built-in indicators of MERIX do not have.',
+        'The built-in indicators of MERIX cannot screen stocks yet. Choose "Ready-made", or search the "Library".',
+    'scan.chooseFirst': 'Choose an indicator first.',
     'scan.libraryEmpty': 'No indicator that can screen was found.',
     'scan.other': 'Choose another indicator',
     'scan.timeframe': 'Bars',
@@ -177,6 +210,8 @@ export const scanEn: Record<ScanKey, string> = {
 
     'scan.result': '{name}, {timeframe} bars, latest bars checked: {within}',
     'scan.matched': 'Session {session}: {count} of {total} stocks match.',
+    'scan.matchedWithin':
+        'Up to the session of {session}: {count} of {total} stocks matched at least once. The date and the prices are those of the latest time.',
     'scan.matchedAll':
         'Session {session}: the table has every stock that could be computed ({count}), because all of them match or the formula has no filter().',
     'scan.quiet': 'Left out, no recent trading: {count}.',
@@ -185,7 +220,10 @@ export const scanEn: Record<ScanKey, string> = {
     'scan.behind':
         'Stocks with no price in this session, computed at their own latest session: {count}.',
     'scan.openBar': 'The last bar has not ended, so the result can still change.',
-    'scan.units': 'Prices are adjusted and in thousands of VND.',
+    'scan.units':
+        'Prices are adjusted and in thousands of VND; volumes are not adjusted for splits. Each stock is computed on its latest 1,500 sessions.',
+    'scan.notAdvice':
+        'This list only tells which stocks meet the condition. It is not advice to buy or sell.',
 
     'scan.date': 'Date',
     'scan.barStart': 'Bar starts',
@@ -206,6 +244,8 @@ export const scanEn: Record<ScanKey, string> = {
     'scan.present': 'These symbols are already in the open watchlist.',
     'scan.full': 'Not added: {count}. A watchlist holds at most {max} symbols.',
     'scan.notAdded': 'Not added: {count}.',
+    'scan.undo': 'Undo',
+    'scan.undone': 'Taken out again: {count}.',
     'scan.csv': 'Download CSV',
 
     'scan.wait.seconds': 'Try again in {count} s.',

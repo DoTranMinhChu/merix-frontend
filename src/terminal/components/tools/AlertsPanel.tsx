@@ -37,6 +37,8 @@ export interface AlertsPanelProps {
     signedIn: boolean;
     /** `n` tăng mỗi lần yêu cầu: đặt lại đúng cảnh báo vừa bỏ vẫn là yêu cầu mới. */
     draft: (AlertDraft & { n: number }) | null;
+    /** Mã của biểu đồ đang chọn. */
+    symbol: string;
     /**
      * Giá đóng cửa của phiên mới nhất, đơn vị của biểu đồ; `null` khi không ô nào đang vẽ mã này và khi
      * đang phát lại.
@@ -398,6 +400,17 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
                 )}
             </Show>
             <Show when={props.signedIn && left() === null}>
+                <Show when={!form()}>
+                    <button
+                        type="button"
+                        class="props-text-button"
+                        onClick={() =>
+                            ask({ draft: { kind: 'PRICE', symbol: props.symbol, level: null } })
+                        }
+                    >
+                        {t('alerts.newPrice', { symbol: props.symbol })}
+                    </button>
+                </Show>
                 <div
                     class="alerts-tabs"
                     role="tablist"

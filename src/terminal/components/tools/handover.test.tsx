@@ -154,6 +154,7 @@ function open(kind: keyof typeof PANELS) {
         kind === 'alerts' ? (
             <AlertsPanel
                 locale="vi"
+                symbol="FPT"
                 signedIn
                 draft={state.draft}
                 lastClose={() => 40}
@@ -168,7 +169,9 @@ function open(kind: keyof typeof PANELS) {
                 loadHost={async () => host}
                 openSymbol={() => {}}
                 addToWatchlist={() => {}}
+                removeFromWatchlist={() => {}}
                 watchlist={() => []}
+                watchlistId=""
             />
         ) : (
             <TesterPanel

@@ -2,7 +2,16 @@
  * Bảng lọc mã: chọn điều kiện, máy chủ chạy nó trên mọi cổ phiếu. Không bao giờ tự chạy. Kết quả ghi
  * rõ của điều kiện và phiên nào, nên đổi cài đặt không làm nó thành sai; lượt mới xong thì thay nó.
  */
-import { createEffect, createMemo, createSignal, on, onCleanup, Show, type JSX } from 'solid-js';
+import {
+    createEffect,
+    createMemo,
+    createSignal,
+    mergeProps,
+    on,
+    onCleanup,
+    Show,
+    type JSX,
+} from 'solid-js';
 import { localePath, type Locale } from '@core/i18n';
 import { createToolsClient } from '../../../tools/client';
 import type { ScanRequest, ScanStatus } from '../../../tools/types';
@@ -28,8 +37,12 @@ export interface ScanPanelProps {
     openSymbol(symbol: string): void;
     /** Vào danh mục đang mở; mã đã có hay danh mục đầy thì bỏ qua, so `watchlist()` trước và sau. */
     addToWatchlist(symbols: readonly string[]): void;
+    /** Khỏi danh mục đang mở. */
+    removeFromWatchlist(symbols: readonly string[]): void;
     /** Mã của danh mục đang mở. */
     watchlist(): readonly string[];
+    /** Danh mục đang mở là cái nào. */
+    watchlistId: string;
 }
 
 const TIMEFRAMES = ['1D', '1W', '1M'] as const;
@@ -55,9 +68,14 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
     const count = (value: number) => formatNumber(value, locale);
     let side!: HTMLDivElement;
 
-    const picker = createFormulaPicker(props);
     const [timeframe, setTimeframe] = createKept<ScanRequest['timeframe']>('timeframe', '1D');
     const [within, setWithin] = createKept<number>('within', 1);
+    const picker = createFormulaPicker(
+        mergeProps(props, {
+            frame: () => ({ timeframe: timeframe(), within: within() }),
+            onEnter: () => busy() || known()?.signIn || void start(),
+        }),
+    );
 
     /* ---------------------------------------------------------------- chạy */
 
@@ -103,6 +121,10 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
         if (source === null) {
             // Chưa có gì để chạy: đưa tới ô sai, không thì ô chọn nguồn.
             const wrong = side.querySelector<HTMLElement>('[aria-invalid="true"]');
+            if (!wrong) {
+                setState({ phase: 'idle' });
+                setRefused({ text: t('scan.chooseFirst') });
+            }
             return (wrong ?? side.querySelector('select'))?.focus();
         }
         const mine = ++turn;
@@ -180,7 +202,8 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
             total: count(total),
         };
         const all = rows.length > 0 && rows.length === total - failed;
-        const parts = [t(all ? 'scan.matchedAll' : 'scan.matched', numbers)];
+        const some = request.within > 1 ? 'scan.matchedWithin' : 'scan.matched';
+        const parts = [t(all ? 'scan.matchedAll' : some, numbers)];
         const say = (key: ScanKey, value: number) => {
             if (value > 0) parts.push(t(key, { count: count(value) }));
         };
@@ -201,14 +224,17 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
             : progress(SPOKEN_STEPS);
     });
 
+    /** Đăng nhập xong thì về đúng trang này, với chỉ báo thư viện đang chọn. */
+    const signInHref = () => {
+        const id = picker.source()?.versionId;
+        const next = `${location.pathname}${location.search}${id ? `#scan=${id}` : ''}`;
+        return `${localePath(locale, '/account/sign-in')}?next=${encodeURIComponent(next)}`;
+    };
     const Notice = (notice: { problem: Problem }) => (
         <div class="scan-problem" role="alert">
             <p>{notice.problem.text}</p>
             <Show when={notice.problem.signIn}>
-                <a
-                    class="scan-link"
-                    href={`${localePath(locale, '/account/sign-in')}?next=${encodeURIComponent(location.pathname + location.search)}`}
-                >
+                <a class="scan-link" href={signInHref()}>
                     {t('scan.signIn')}
                 </a>
             </Show>
@@ -313,6 +339,7 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
                                     {summary(now().status, now().asked)}{' '}
                                     <span class="scan-note">{t('scan.units')}</span>
                                 </p>
+                                <p class="scan-note">{t('scan.notAdvice')}</p>
                             </div>
                             <ScanTable
                                 locale={locale}
@@ -321,7 +348,9 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
                                 preset={now().asked.preset}
                                 openSymbol={props.openSymbol}
                                 addToWatchlist={props.addToWatchlist}
+                                removeFromWatchlist={props.removeFromWatchlist}
                                 watchlist={props.watchlist}
+                                watchlistId={props.watchlistId}
                             />
                         </>
                     )}

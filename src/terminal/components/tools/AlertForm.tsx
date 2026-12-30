@@ -29,8 +29,9 @@ import { terminalT } from '../../i18n';
 import { alertErrorText, alertsT } from '../../i18n/alerts';
 import { parseNumber } from '../../i18n/numbers';
 import { failureText } from '../../indicators/lines';
+import { builtinById } from '../../indicators/registry';
 import { placementOf } from '../../indicators/resolve';
-import { isUserDefId } from '../../indicators/user';
+import { isUserDefId, userInfo } from '../../indicators/user';
 import {
     alertInput,
     alertPatch,
@@ -45,6 +46,7 @@ import {
     nextLevel,
     savesActive,
     SESSIONS,
+    TOTAL_EXAMPLE,
     type AlertForm as FormState,
     type AlertPrices,
     type AlertProblems,
@@ -194,12 +196,24 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
         (Object.keys(start) as (keyof typeof start)[]).some(
             (name) => typed()[name] !== start[name],
         );
+    const isOwnPane = () => target && placementOf({ id: '', defId: target.defId }) === 'own';
+    /** Chỉ báo cộng dồn (OBV): máy chủ từ chối mức cố định. Bản ẩn thì ở đây không biết trước. */
+    const cumulative = () => {
+        if (kind !== 'INDICATOR' || !target) return false;
+        const { defId } = target;
+        if (!isUserDefId(defId)) return builtinById(defId)?.source?.includes('cum(') === true;
+        const info = userInfo(defId);
+        return info.state === 'ready' && info.runningTotal === true;
+    };
+    /** Ở khung riêng thì nó cũng không cùng đơn vị với giá: không còn gì để so. */
+    const incomparable = () => cumulative() && isOwnPane();
     const state = (): FormState => ({
         ...typed(),
-        against:
-            against() ??
-            // Vẽ chung khung giá thì so được với giá; khung riêng (RSI) thì so với một con số.
-            (target && placementOf({ id: '', defId: target.defId }) === 'own' ? 'level' : 'close'),
+        against: cumulative()
+            ? 'close'
+            : (against() ??
+              // Vẽ chung khung giá thì so được với giá; khung riêng (RSI) thì so với một con số.
+              (isOwnPane() ? 'level' : 'close')),
     });
     const [problems, setProblems] = createSignal<AlertProblems>({});
     const [refusal, setRefusal] = createSignal<string | null>(null);
@@ -328,7 +342,7 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
 
     const submit = async (event: Event) => {
         event.preventDefault();
-        if (busy() || blocked || outdated() || !props.signedIn) return;
+        if (busy() || blocked || incomparable() || outdated() || !props.signedIn) return;
         const made = draft
             ? alertInput(draft, state(), prices(), locale)
             : alertPatch(alert, state(), prices(), locale);
@@ -441,18 +455,30 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
             <Show when={blocked}>
                 <p class="alert-warn">{t('alerts.problem.weekly')}</p>
             </Show>
-            <Show when={draft?.kind === 'INDICATOR'}>
+            <Show when={incomparable()}>
+                <p class="alert-warn">{t('alerts.form.totalOnly')}</p>
+                <pre class="alert-code">{TOTAL_EXAMPLE}</pre>
+            </Show>
+            <Show when={draft?.kind === 'INDICATOR' && !incomparable()}>
                 <Field name="against" label={t('alerts.form.against')}>
                     <select
                         id={field('against')}
                         value={state().against}
+                        aria-describedby={cumulative() ? field('against-help') : undefined}
                         onChange={(event) =>
                             setAgainst(event.currentTarget.value as FormState['against'])
                         }
                     >
                         <option value="close">{t('alerts.form.against.close')}</option>
-                        <option value="level">{t('alerts.form.against.level')}</option>
+                        <Show when={!cumulative()}>
+                            <option value="level">{t('alerts.form.against.level')}</option>
+                        </Show>
                     </select>
+                    <Show when={cumulative()}>
+                        <p id={field('against-help')} class="alert-help">
+                            {t('alerts.form.against.total')}
+                        </p>
+                    </Show>
                 </Field>
             </Show>
             <Show
@@ -495,6 +521,9 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
                     />
                     {wrong('level')}
                 </Field>
+            </Show>
+            <Show when={kind === 'PRICE'}>
+                <p class="alert-help">{t('alerts.form.adjusts')}</p>
             </Show>
             <Show when={kind === 'PRICE' && prices().last}>
                 {(last) => (
@@ -575,7 +604,7 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
                     <button
                         type="submit"
                         class="props-text-button primary"
-                        disabled={blocked || outdated() !== null}
+                        disabled={blocked || incomparable() || outdated() !== null}
                         aria-disabled={busy()}
                     >
                         {t(

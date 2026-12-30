@@ -6,6 +6,8 @@ import { SYNC_EVENT } from '../../../account/announce';
 import type { AlertFire, AlertView } from '../../../tools/types';
 import type { Workbench } from '../../formula/protocol';
 import { alertsT, alertsVi } from '../../i18n/alerts';
+import { fakeUserHost, ready } from '../../indicators/fakeUserHost';
+import { setUserHost } from '../../indicators/user';
 import { AlertsPanel, type AlertsPanelProps } from './AlertsPanel';
 import type { AlertDraft } from './types';
 
@@ -102,6 +104,7 @@ function open(patch: Partial<AlertsPanelProps> = {}) {
         locale: 'vi',
         signedIn: true,
         draft: null,
+        symbol: 'VNM',
         lastClose: () => 40,
         loadHost: async () => host as unknown as Workbench,
         openSymbol,
@@ -347,6 +350,55 @@ describe('setting an alert', () => {
         await settle();
         expect(text()).toContain(alertsVi['alerts.problem.level']);
         expect(document.activeElement).toBe(screen.getByLabelText(t('alerts.form.level')));
+        expect(text()).not.toContain(alertsVi['alerts.form.against.total']);
+    });
+
+    it('a running total has nothing to be compared with, and says what to do instead', async () => {
+        const { host: loaded } = fakeUserHost({
+            'lib:7': ready({ name: 'Tổng', overlay: false, runningTotal: true }),
+            'lib:8': ready({ name: 'Giá bình quân', overlay: true, runningTotal: true }),
+        });
+        setUserHost(loaded);
+        const { setProps } = open();
+        const show = async (defId: 'obv' | 'lib:7' | 'lib:8') => {
+            const target = { defId, params: {}, name: defId };
+            setProps('draft', asked({ ...SMA, target, name: defId } as AlertDraft));
+            await settle();
+        };
+        const against = () => screen.queryByLabelText<HTMLSelectElement>(t('alerts.form.against'));
+        for (const defId of ['obv', 'lib:7'] as const) {
+            await show(defId);
+            expect(against()).toBeNull();
+            expect(text()).toContain(alertsVi['alerts.form.totalOnly']);
+            expect(text()).toContain('filter(obv > sma(obv, 20))');
+            expect(button(t('alerts.form.save')).disabled).toBe(true);
+            save();
+            await settle();
+            expect(api.createAlert).not.toHaveBeenCalled();
+        }
+        // Nằm trên giá thì cùng đơn vị với giá: còn so được với giá đóng cửa.
+        await show('lib:8');
+        expect([...against()!.options].map((option) => option.value)).toEqual(['close']);
+        expect(text()).toContain(alertsVi['alerts.form.against.total']);
+        api.createAlert.mockResolvedValue(refuse('ALERT_LEVEL_CUMULATIVE'));
+        save();
+        await settle();
+        expect(api.createAlert.mock.lastCall![0]).toMatchObject({ level: null });
+        // Của bản ẩn thì chỉ máy chủ biết.
+        expect(text()).toContain(alertsVi['alerts.error.ALERT_LEVEL_CUMULATIVE']);
+        setUserHost(null);
+    });
+
+    it('the page has its own button for a price alert on the chart in use', async () => {
+        const { setProps } = open();
+        await settle();
+        setProps('symbol', 'HPG');
+        fireEvent.click(button('Đặt cảnh báo giá cho HPG'));
+        await settle();
+        expect(document.querySelector('form h3')!.textContent).toContain('HPG');
+        expect(document.activeElement).toBe(level());
+        expect(text()).toContain(alertsVi['alerts.form.adjusts']);
+        expect(screen.queryByRole('button', { name: /^Đặt cảnh báo giá cho/ })).toBeNull();
     });
 
     it('a draft on the chart that changed since the button was pressed is never saved under the old name', async () => {
@@ -609,7 +661,8 @@ describe('the list', () => {
             close: 47.3,
             level: 47.05,
         };
-        api.fires.mockResolvedValue(ok([fire, { ...fire, alertId: '99' }]));
+        const known = { ...fire, condition: 'CROSS_DOWN', alertLevel: 47.05 };
+        api.fires.mockResolvedValue(ok([known, fire, { ...fire, alertId: '99' }]));
         open();
         await settle();
         expect(api.fires).not.toHaveBeenCalled();
@@ -618,9 +671,13 @@ describe('the list', () => {
         await settle();
         const rows = screen.getAllByRole('listitem');
         // Cảnh báo đã xoá ở thẻ khác thì lần báo của nó cũng không còn.
-        expect(rows).toHaveLength(1);
+        expect(rows).toHaveLength(2);
         for (const part of ['FPT', '24/12/2026', 'Giá đóng cửa 47,30, mức 47,05'])
             expect(rows[0]!.textContent).toContain(part);
+        // Điều kiện của lúc báo, không phải của cảnh báo bây giờ; lần báo cũ thì không đoán.
+        expect(rows[0]!.textContent).toContain('Giá đóng cửa cắt xuống 47,05');
+        expect(rows[1]!.textContent).toContain('Giá đóng cửa thoả điều kiện đặt lúc đó');
+        expect(rows[1]!.textContent).not.toContain('cắt lên');
     });
 
     it('a list that did not load can be tried again', async () => {

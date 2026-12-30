@@ -25,6 +25,11 @@ export const SESSIONS = 1500;
 const MAX_LABEL = 120;
 const MAX_MESSAGE = 200;
 
+/** Đổi nến đầu thì OBV và trung bình của nó đổi như nhau, nên so hai đường ấy ở đâu cũng ra một kết quả. */
+export const TOTAL_EXAMPLE = `indicator("OBV")
+obv = cum(sign(change(close)) * volume)
+filter(obv > sma(obv, 20))`;
+
 export const CONDITIONS = ['CROSS', 'CROSS_UP', 'CROSS_DOWN', 'ABOVE', 'BELOW'] as const;
 
 export interface AlertForm {
@@ -77,6 +82,25 @@ export function describeAlert(
     return t(`alerts.is.${condition}`, { what, level: against });
 }
 
+/**
+ * Điều đã xảy ra ở một lần báo, theo điều kiện và mức của lúc ấy: cảnh báo có thể đã được sửa. Lần báo
+ * cũ không ghi lại hai thứ đó thì không đoán.
+ */
+export function describePast(
+    fire: Omit<AlertFire, 'alertId'>,
+    { kind, label }: Pick<AlertView, 'kind' | 'label'>,
+    locale: Locale,
+): string {
+    const { condition = null } = fire;
+    // Của cảnh báo giá thì mức đã đặt cũng là mức ở phiên ấy.
+    const level = fire.alertLevel ?? (kind === 'PRICE' ? fire.level : null);
+    if (kind === 'FORMULA' || condition !== null)
+        return describeAlert({ kind, condition, level, label }, locale);
+    const t = alertsT(locale);
+    const what = kind === 'PRICE' ? t('alerts.what.close') : t('alerts.what.line', { name: label });
+    return t('alerts.was', { what });
+}
+
 /** Một lần báo, cạnh câu mô tả của cảnh báo. Mức của chỉ báo (RSI 70) không phải giá nên không kèm. */
 export function describeFire(
     fire: Omit<AlertFire, 'alertId'>,
@@ -95,11 +119,15 @@ export function explainState(alert: AlertView, locale: Locale): string {
     const t = alertsT(locale);
     const day = (iso: string) => writeDate(iso, locale);
     const { symbol, lastFire, state } = alert;
+    const past = lastFire?.condition ? describePast(lastFire, alert, locale) : null;
+    // Câu mô tả ngay phía trên đã nói rồi, trừ khi điều kiện hay mức đã đổi sau lần báo ấy.
+    const changed = past !== null && past !== describeAlert(alert, locale);
     const last =
         lastFire &&
-        t('alerts.lastFire', {
+        t(changed ? 'alerts.lastFireWas' : 'alerts.lastFire', {
             session: day(lastFire.session),
             close: levelText(lastFire.close, locale),
+            what: past ?? '',
         });
     const parts = {
         ACTIVE: () => [
@@ -114,6 +142,10 @@ export function explainState(alert: AlertView, locale: Locale): string {
             const date = day(alert.expiresOn ?? alert.checkedSession);
             return [
                 t(key in alertsVi ? (key as AlertsKey) : 'alerts.stop.unknown', { symbol, date }),
+                alert.stopReason === 'FAILED' &&
+                    alert.kind === 'INDICATOR' &&
+                    alert.level !== null &&
+                    t('alerts.stop.total'),
                 last,
             ];
         },

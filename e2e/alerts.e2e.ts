@@ -179,6 +179,7 @@ test('alerts set in four places ring once, with the exact sentence', async ({ pa
     const rsi = number(atRsi.lastFire!.level!);
     const on = day(session);
     const above = line < last * 1.05;
+    const once = 'Cảnh báo này đặt để báo một lần, nên đã thôi theo dõi.';
 
     await expect.poll(() => bellCount(page), { timeout: 20_000 }).toBe('4');
     await page.locator('a.bell').click();
@@ -186,10 +187,10 @@ test('alerts set in four places ring once, with the exact sentence', async ({ pa
     await expect(notices(page)).toHaveCount(4);
     const texts = await notices(page).locator('a').allTextContents();
     for (const sentence of [
-        `${SYMBOL}: giá đóng cửa ${close} đã cắt lên mức ${number(atPrice.level!)} ở phiên ${on}.`,
-        `${SYMBOL}: giá đóng cửa ${close} ${above ? 'đã cao hơn' : 'đã thấp hơn'} “${atLine.label}” (mức ${number(atLine.lastFire!.level!)}) ở phiên ${on}.`,
+        `${SYMBOL}: giá đóng cửa ${close} đã cắt lên mức ${number(atPrice.level!)} ở phiên ${on}. ${once}`,
+        `${SYMBOL}: giá đóng cửa ${close} ${above ? 'đã cao hơn' : 'đã thấp hơn'} “${atLine.label}” (mức ${number(atLine.lastFire!.level!)}) ở phiên ${on}. ${once}`,
         `${SYMBOL}: “RSI 14” ở ${rsi}, đã cao hơn mức 5,00 ở phiên ${on}. Giá đóng cửa ${close}.`,
-        `${SYMBOL}: “${atFormula.label}” đã thoả điều kiện ở phiên ${on}. Giá đóng cửa ${close}.`,
+        `${SYMBOL}: “${atFormula.label}” đã thoả điều kiện ở phiên ${on}. Giá đóng cửa ${close}. ${once}`,
     ])
         expect(texts).toContain(sentence);
     await expect(notices(page).locator('.notice-note')).toHaveText([
@@ -219,7 +220,9 @@ const ALERT_FIELDS = [
     'indicator.version',
     'kind',
     'label',
+    'lastFire.alertLevel',
     'lastFire.close',
+    'lastFire.condition',
     'lastFire.level',
     'lastFire.session',
     'level',
@@ -265,7 +268,14 @@ test('an alert on a hidden indicator tells its line, and stops with a notice whe
     expect(fired!.lastFire!.level! - fired!.lastFire!.close).toBeCloseTo(2, 6);
     expect(fieldPaths(fired)).toEqual(ALERT_FIELDS);
     const fires = await me<AlertFire[]>(caller, 'GET', '/alert-fires');
-    expect(fieldPaths(fires)).toEqual(['[].alertId', '[].close', '[].level', '[].session']);
+    expect(fieldPaths(fires)).toEqual([
+        '[].alertId',
+        '[].alertLevel',
+        '[].close',
+        '[].condition',
+        '[].level',
+        '[].session',
+    ]);
     await alertsPanel(page)
         .getByRole('tab', { name: al('alerts.tab.fires') })
         .click();
@@ -283,7 +293,7 @@ test('an alert on a hidden indicator tells its line, and stops with a notice whe
     await page.goto('/notifications');
     const notice = page.locator('.notice').filter({ hasText: 'đã dừng' });
     await expect(notice.locator('a, span').first()).toHaveText(
-        `Cảnh báo “${fired!.label}” trên ${SYMBOL} đã dừng.`,
+        `Cảnh báo “${fired!.label}” trên ${SYMBOL} đã dừng. Mở biểu đồ, vào trang Cảnh báo để thử lại hoặc xoá.`,
     );
     await expect(notice.locator('.notice-note')).toHaveText(
         'Lý do: chỉ báo này, hoặc một chỉ báo nó gọi, đã bị gỡ khỏi MERIX.',

@@ -75,6 +75,7 @@ function show(patch: Partial<ScanPanelProps> = {}, infos: Record<string, UserInf
         hidden: false,
     }));
     const [list, setList] = createSignal<readonly string[]>([]);
+    const [listId, setListId] = createSignal('a');
     const openSymbol = vi.fn();
     const view = render(() => (
         <ScanPanel
@@ -84,11 +85,15 @@ function show(patch: Partial<ScanPanelProps> = {}, infos: Record<string, UserInf
             loadHost={async () => ({ ...host, serverTarget }) as unknown as Workbench}
             openSymbol={openSymbol}
             addToWatchlist={(symbols) => setList([...list(), ...symbols].slice(0, 100))}
+            removeFromWatchlist={(symbols) =>
+                setList(list().filter((symbol) => !symbols.includes(symbol)))
+            }
             watchlist={list}
+            watchlistId={listId()}
             {...patch}
         />
     ));
-    return { ...view, serverTarget, openSymbol, list, setList };
+    return { ...view, serverTarget, openSymbol, list, setList, setListId };
 }
 const button = (key: ScanKey) => screen.getByRole<HTMLButtonElement>('button', { name: t(key) });
 const run = async () => {
@@ -254,6 +259,63 @@ describe('scan panel', () => {
         fireEvent.click(screen.getByRole('button', { name: words('scan.run') }));
         await answer();
         expect(requests()[0]!.target).toEqual({ source: expect.stringMatching(/\b2\.5\b/) });
+    });
+
+    it('a monthly average longer than the prices of a scan is refused, with the reason', async () => {
+        show();
+        pick('scan.preset', 'aboveSma');
+        pick('scan.timeframe', '1M');
+        const bars = screen.getByLabelText<HTMLInputElement>(t('scan.value.sma'));
+        fireEvent.input(bars, { target: { value: '71' } });
+        await run();
+        expect(client.startScan).not.toHaveBeenCalled();
+        screen.getByText(/đường trung bình dài nhất là 70 nến, .* 1\.500 phiên/);
+        fireEvent.input(bars, { target: { value: '70' } });
+        await run();
+        expect(requests()).toHaveLength(1);
+        // Xét lùi 20 nến thì nến xa nhất còn ít nến trước nó hơn.
+        pick('scan.within', '20');
+        await run();
+        expect(requests()).toHaveLength(1);
+        screen.getByText(/dài nhất là 51 nến/);
+        pick('scan.timeframe', '1D');
+        await run();
+        expect(requests()).toHaveLength(2);
+    });
+
+    it('Enter in the value field runs, and never stops a scan', async () => {
+        client.startScan.mockResolvedValue(ok({ state: 'RUNNING' }));
+        show();
+        const level = screen.getByLabelText<HTMLInputElement>(t('scan.value.rsi'));
+        for (let time = 0; time < 2; time++) {
+            fireEvent.keyDown(level, { key: 'Enter' });
+            await answer();
+        }
+        expect(requests()).toHaveLength(1);
+        expect(client.cancelScan).not.toHaveBeenCalled();
+    });
+
+    it('running without an indicator chosen says so', async () => {
+        show();
+        pick('scan.source', 'library');
+        await run();
+        screen.getByText('Chọn một chỉ báo trước.');
+        expect(client.startScan).not.toHaveBeenCalled();
+        pick('scan.source', 'preset');
+        expect(screen.queryByText('Chọn một chỉ báo trước.')).toBeNull();
+    });
+
+    it('the result says it is no advice, and how far back a match may lie', async () => {
+        show();
+        await run();
+        const about = () => document.querySelector('.scan-about')!.textContent;
+        expect(about()).toContain('không phải lời khuyên mua bán');
+        expect(about()).not.toContain('ít nhất một lần');
+        pick('scan.within', '20');
+        await run();
+        expect(about()).toContain(
+            'Tính đến phiên 29/12/2026: 2 trong 1.650 mã thoả ít nhất một lần.',
+        );
     });
 
     it('an average takes whole bars, and each condition starts at its own value', async () => {
@@ -510,7 +572,11 @@ describe('where the formula comes from', () => {
         fireEvent.click(screen.getByRole('option', { name: /Chỉ báo 1/ }));
         screen.getByText(t('scan.guest'));
         const link = screen.getByRole('link', { name: t('scan.signIn') });
-        expect(link.getAttribute('href')).toMatch(/^\/account\/sign-in\?next=/);
+        // Đăng nhập xong thì bảng lọc mở lại với chính chỉ báo này.
+        const next = new URL(link.getAttribute('href')!, 'https://merix.vn').searchParams;
+        expect(next.get('next')).toBe(
+            `${location.pathname}${location.search}#scan=${card(1).latestVersionId}`,
+        );
         expect(button('scan.run').disabled).toBe(true);
         unmount();
 
@@ -520,6 +586,9 @@ describe('where the formula comes from', () => {
         serverTarget.mockResolvedValue({ target: { versionId: 7 }, hidden: true });
         await run();
         screen.getByText(t('scan.guest'));
+        expect(screen.getByRole('link', { name: t('scan.signIn') }).getAttribute('href')).toMatch(
+            /%23scan%3D7$/,
+        );
         expect(client.startScan).not.toHaveBeenCalled();
         cleanup();
 
@@ -665,7 +734,9 @@ describe('where the formula comes from', () => {
                 loadHost={async () => host as Workbench}
                 openSymbol={() => {}}
                 addToWatchlist={() => {}}
+                removeFromWatchlist={() => {}}
                 watchlist={() => []}
+                watchlistId=""
             />
         ));
         const source = screen.getByLabelText<HTMLSelectElement>(t('scan.source'));
@@ -796,6 +867,24 @@ describe('the table', () => {
         expect(symbols()).toHaveLength(99);
         fireEvent.click(button('scan.addAll'));
         screen.getByText(t('scan.present'));
+    });
+
+    it('adding all can be undone, and takes out only what it added', async () => {
+        const { list, setList, setListId } = show();
+        setList(['FPT', 'VNM']);
+        await run();
+        fireEvent.click(button('scan.addAll'));
+        expect(list()).toEqual(['FPT', 'VNM', 'AAA']);
+        fireEvent.click(button('scan.undo'));
+        expect(list()).toEqual(['FPT', 'VNM']);
+        screen.getByText('Đã bỏ 1 mã vừa thêm.');
+        expect(screen.queryByRole('button', { name: t('scan.undo') })).toBeNull();
+        expect(document.activeElement).toBe(button('scan.addAll'));
+        // Đã sang danh mục khác thì không bỏ gì khỏi nó.
+        fireEvent.click(button('scan.addAll'));
+        setListId('b');
+        expect(screen.queryByRole('button', { name: t('scan.undo') })).toBeNull();
+        expect(screen.queryByText(/^Đã thêm/)).toBeNull();
     });
 
     // Sàn được nhớ cho cả trang, nên mã ở đây không trùng với ca khác.
