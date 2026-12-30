@@ -25,12 +25,12 @@ const { liked = false, followsAuthor = false, isAuthor = false } = social?.viewe
 const likes = social ? formatCount(locale, social.likeCount) : '';
 ---
 
-<section class="pn social-panel">
-    <div class="pb social-bar">
+<section class="social-panel">
+    <div class="social-bar">
         {social && !isAuthor && signedIn && (
             <button
                 type="button"
-                class="lib-btn like"
+                class="btn btn-secondary like"
                 aria-pressed={liked ? 'true' : 'false'}
                 disabled
                 data-social
@@ -44,7 +44,7 @@ const likes = social ? formatCount(locale, social.likeCount) : '';
             </button>
         )}
         {social && !isAuthor && !signedIn && (
-            <a class="lib-btn" href={loginUrl(Astro.url, locale)}>
+            <a class="btn btn-text" href={loginUrl(Astro.url, locale)}>
                 {t('like.signIn')}
             </a>
         )}

@@ -2,17 +2,34 @@
 
 /* Chữ thuần của người dùng: giữ chỗ xuống dòng, không đẩy trang rộng ra, không lật chữ quanh nó. */
 .author-bio {
-    max-width: 640px;
-    margin-top: 8px;
+    max-width: 72ch;
+    margin-top: var(--sp-3);
     overflow-wrap: anywhere;
     white-space: pre-line;
     unicode-bidi: isolate;
+    font-size: var(--fs-3);
+    line-height: 1.6;
 }
 
 .author-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 12px;
-    margin-top: 10px;
+    gap: var(--sp-2) var(--sp-3);
+    margin-top: var(--sp-4);
+}
+
+.author-list {
+    margin-top: var(--sp-6);
+}
+
+.author-list > h2 {
+    margin-bottom: var(--sp-2);
+}
+
+/* Không có tên tác giả ở từng dòng nên cột cuối chỉ còn vài con số. */
+@media (min-width: 1024px) {
+    .author-list .lib-item {
+        grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) minmax(0, 3fr);
+    }
 }

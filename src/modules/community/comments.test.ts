@@ -7,6 +7,7 @@ vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
 
 import Indicator from '../../pages/indicator/[slug].astro';
 import { DIACRITIC } from '@core/i18n/hardcoded';
+import { formatCount } from '@core/i18n/format';
 import type { CommentView, SocialPage, ThreadView } from '../../community/types';
 
 const EVIL = '<img src=x onerror=alert(1)>';
@@ -141,7 +142,7 @@ describe('the bar under the name', () => {
         expect(put).toContain('aria-pressed="false"');
         expect(put).toContain(' disabled');
         expect(shown(/<button[^>]*likes\/12[\s\S]*?<\/button>/.exec(off.bar)![0])).toBe(
-            'Thích 1.200',
+            `Thích ${formatCount('vi', 1200)}`,
         );
         const on = await open(social({ viewer: { ...reader, liked: true } }), { signedIn: true });
         expect(action(on.bar, 'DELETE', 'likes/12')).toContain('aria-pressed="true"');
@@ -154,7 +155,7 @@ describe('the bar under the name', () => {
             signedIn: true,
         });
         expect(bar).not.toContain('likes/');
-        expect(shown(bar)).toContain('1.200 lượt thích');
+        expect(shown(bar)).toContain(`${formatCount('vi', 1200)} lượt thích`);
         // Cũng không theo dõi hay báo cáo được chính mình.
         expect(bar).not.toContain('follows/');
         expect(bar).not.toContain('Báo cáo');
@@ -445,8 +446,8 @@ describe('comments', () => {
             html += decoder.decode(value, { stream: true });
             return !done;
         };
-        // Phần nguồn gốc là phần cuối cùng không thuộc cộng đồng.
-        while (!html.includes('Các bản sửa')) await read();
+        // Danh sách phiên bản nằm trong phần cuối cùng không thuộc cộng đồng.
+        while (!html.includes('class="ind-versions"')) await read();
         expect(html).toContain('About it');
         expect(html).toContain('plot(close)');
         expect(html).not.toMatch(/Bình luận|social-panel/);
@@ -454,7 +455,7 @@ describe('comments', () => {
         while (await read());
         expect(html).toContain('Text 5');
         // Khung thích là con trực tiếp của lưới, đứng cạnh phần bình luận: CSS mới đưa được nó lên dưới tên.
-        expect(html).toMatch(/<\/section>\s*<\/div>\s*<section class="pn social-panel"/);
+        expect(html).toMatch(/<\/section>\s*<\/div>\s*<section class="social-panel"/);
     });
 
     it.each([

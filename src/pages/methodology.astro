@@ -6,6 +6,7 @@
  */
 import { getEntry, render } from 'astro:content';
 import PublicLayout from '@layouts/PublicLayout.astro';
+import '../content/methodology/methodology.css';
 
 const locale = Astro.locals.locale;
 const entry = await getEntry('methodology', locale);
@@ -21,25 +22,13 @@ if (!entry) {
 }
 
 const { Content } = await render(entry);
-const { title, description, eyebrow, heading, lede, backLink } = entry.data;
+const { title, description, heading, lede } = entry.data;
 ---
 
 <PublicLayout title={title} description={description} active="method">
-    <div class="board">
-        <article class="pn method">
-            <div class="pb">
-                <header class="method-intro">
-                    <p class="method-eyebrow">{eyebrow}</p>
-                    <h1>{heading}</h1>
-                    <p>{lede}</p>
-                </header>
-                <div class="method-copy">
-                    <Content />
-                </div>
-                <a class="method-back" href="/">
-                    {backLink}
-                </a>
-            </div>
-        </article>
-    </div>
+    <article class="essay">
+        <h1>{heading}</h1>
+        <p>{lede}</p>
+        <Content />
+    </article>
 </PublicLayout>

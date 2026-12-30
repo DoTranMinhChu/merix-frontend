@@ -1,0 +1,31 @@
+---
+/** Các phiên bản của một chỉ báo; `selected` là bản đang xem. */
+import { localePath } from '@core/i18n';
+import { formatDate } from '@core/i18n/format';
+import Level from './Level.astro';
+import type { VersionSummary } from '../../library/types';
+
+interface Props {
+    slug: string;
+    versions: VersionSummary[];
+    selected: number;
+}
+const { slug, versions, selected } = Astro.props;
+const { locale } = Astro.locals;
+---
+
+<ul class="ind-versions">
+    {versions.map((v) => (
+        <li>
+            <a
+                href={localePath(locale, `/indicator/${slug}?version=${v.version}`)}
+                aria-current={v.versionId === selected ? 'true' : undefined}
+            >
+                {v.version}
+            </a>
+            <span class="mute">{formatDate(locale, v.publishedAt)}</span>
+            <Level visibility={v.visibility} />
+            {v.notes && <p class="lib-long">{v.notes}</p>}
+        </li>
+    ))}
+</ul>

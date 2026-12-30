@@ -18,7 +18,7 @@ const t = communityT(locale);
 {signedIn ? (
     <button
         type="button"
-        class="lib-btn"
+        class="btn btn-secondary"
         disabled
         data-social
         data-method={following ? 'DELETE' : 'PUT'}
@@ -28,7 +28,7 @@ const t = communityT(locale);
         <span class="sr-only">@{handle}</span>
     </button>
 ) : (
-    <a class="lib-btn" href={loginUrl(Astro.url, locale)}>
+    <a class="btn btn-text" href={loginUrl(Astro.url, locale)}>
         {t('follow.signIn')}
     </a>
 )}

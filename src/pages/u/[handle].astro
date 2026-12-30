@@ -64,85 +64,80 @@ const name = author ? { name: author.displayName, handle: author.handle } : null
     active="library"
     noindex={!page?.items.length}
 >
-    <div class="board lib">
-        <section class="pn">
-            <div class="pb">
-                <h1 class="lib-title">
-                    {author ? (
-                        <>
-                            <bdi>{author.displayName}</bdi> (@{author.handle})
-                        </>
-                    ) : (
-                        t('author.pageTitle')
-                    )}
-                </h1>
+    <div class="lib-page">
+        <section>
+            <h1 class="lib-title">
                 {author ? (
                     <>
-                        <p class="lib-meta">
-                            {t('follow.count', { n: formatCount(locale, author.followerCount) })}
-                        </p>
-                        {author.bio && <p class="author-bio" set:text={author.bio} />}
-                        <div class="author-actions">
-                            {author.viewer?.self ? (
-                                <a class="lib-btn" href={localePath(locale, '/account')}>
-                                    {t('author.edit')}
-                                </a>
-                            ) : (
-                                <>
-                                    <FollowButton
-                                        handle={author.handle}
-                                        following={author.viewer?.following ?? false}
-                                        signedIn={author.viewer !== null}
-                                    />
-                                    <ReportForm
-                                        kind="USER"
-                                        target={author.handle}
-                                        signedIn={author.viewer !== null}
-                                    />
-                                </>
-                            )}
-                        </div>
+                        <bdi>{author.displayName}</bdi>
+                        <span class="lib-handle">(@{author.handle})</span>
                     </>
                 ) : (
-                    <>
-                        <p role="alert">{problem}</p>
-                        <p>
-                            <a class="lib-link lib-back" href={localePath(locale, '/library')}>
-                                {t('author.library')}
-                            </a>
-                        </p>
-                    </>
+                    t('author.pageTitle')
                 )}
-            </div>
+            </h1>
+            {author ? (
+                <>
+                    <p class="lib-meta">
+                        {t('follow.count', { n: formatCount(locale, author.followerCount) })}
+                    </p>
+                    {author.bio && <p class="author-bio" set:text={author.bio} />}
+                    <div class="author-actions">
+                        {author.viewer?.self ? (
+                            <a class="btn btn-secondary" href={localePath(locale, '/account')}>
+                                {t('author.edit')}
+                            </a>
+                        ) : (
+                            <>
+                                <FollowButton
+                                    handle={author.handle}
+                                    following={author.viewer?.following ?? false}
+                                    signedIn={author.viewer !== null}
+                                />
+                                <ReportForm
+                                    kind="USER"
+                                    target={author.handle}
+                                    signedIn={author.viewer !== null}
+                                />
+                            </>
+                        )}
+                    </div>
+                </>
+            ) : (
+                <>
+                    <p role="alert">{problem}</p>
+                    <p>
+                        <a class="lib-link lib-back" href={localePath(locale, '/library')}>
+                            {t('author.library')}
+                        </a>
+                    </p>
+                </>
+            )}
         </section>
         {author && (
-            <section class="pn">
-                <div class="ph">
-                    <h2>{t('author.indicators')}</h2>
-                </div>
+            <section class="author-list">
+                <h2>{t('author.indicators')}</h2>
                 {!page && (
-                    <p class="pb" role="alert">
+                    <p class="lib-note" role="alert">
                         {problem}
                     </p>
                 )}
-                {page && page.items.length === 0 && <p class="pb">{t('author.empty')}</p>}
+                {page && page.items.length === 0 && <p class="lib-note">{t('author.empty')}</p>}
                 {page && page.items.length > 0 && (
                     <ul>
                         {page.items.map((card) => (
-                            <IndicatorCard card={card} />
+                            <IndicatorCard card={card} byline={false} />
                         ))}
                     </ul>
                 )}
                 {page?.nextCursor && (
-                    <p class="pb">
-                        <a
-                            class="chip"
-                            href={`${here}?after=${encodeURIComponent(page.nextCursor)}`}
-                            rel="next"
-                        >
-                            {usePageTranslations(locale)('library.next')}
-                        </a>
-                    </p>
+                    <a
+                        class="btn btn-secondary lib-more"
+                        href={`${here}?after=${encodeURIComponent(page.nextCursor)}`}
+                        rel="next"
+                    >
+                        {usePageTranslations(locale)('library.next')}
+                    </a>
                 )}
             </section>
         )}

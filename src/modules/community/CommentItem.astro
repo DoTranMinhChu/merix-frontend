@@ -37,9 +37,9 @@ const signedIn = !!Astro.locals.user;
             <p class="lib-meta">
                 <AuthorLink author={author} />
                 {comment.byIndicatorAuthor && (
-                    <span class="tag tag-none">{t('comment.byAuthor')}</span>
+                    <span class="comment-role">{t('comment.byAuthor')}</span>
                 )}
-                {pinned && <span class="tag tag-none">{t('comment.pinned')}</span>}
+                {pinned && <span class="comment-role">{t('comment.pinned')}</span>}
                 <a class="social-act" href={href}>
                     <time datetime={comment.createdAt}>
                         {formatDateTime(locale, comment.createdAt)}
@@ -82,7 +82,7 @@ const signedIn = !!Astro.locals.user;
                             <p>{t('comment.deleteQuestion')}</p>
                             <button
                                 type="button"
-                                class="lib-btn"
+                                class="btn btn-secondary"
                                 disabled
                                 data-social
                                 data-method="DELETE"

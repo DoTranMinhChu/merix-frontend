@@ -21,9 +21,8 @@
 /* Chiếm trọn một hàng khi nằm trong một hàng nút. */
 .social-alert {
     flex-basis: 100%;
-    margin-top: 6px;
+    margin-top: var(--sp-2);
     color: var(--color-warn);
-    font-size: 12px;
 }
 
 /* Việc nhỏ dưới một nội dung: liên kết, nút, hay phần bấm để mở một form. */
@@ -31,54 +30,68 @@
     width: fit-content;
     min-height: 24px;
     color: var(--color-muted);
-    font-size: 12px;
+    font-size: var(--fs-1);
     line-height: 24px;
-    text-decoration: underline;
+    list-style: none;
     cursor: pointer;
+}
+
+.social-act::-webkit-details-marker {
+    display: none;
+}
+
+.social-act:hover,
+details[open] > .social-act {
+    color: var(--color-ink);
+    text-decoration: underline;
 }
 
 a.social-act {
     display: inline-block;
 }
 
+/* Nút chữ đứng đầu hàng: chữ thẳng lề với phần trên và dưới nó. */
+:is(.social-bar, .author-actions) > .btn-text:first-child {
+    margin-left: calc(-1 * var(--sp-2));
+}
+
 .social-form {
     display: grid;
-    gap: 8px;
-    max-width: 420px;
-    margin: 8px 0;
-    font-size: 12px;
+    gap: var(--sp-3);
+    max-width: 440px;
+    margin: var(--sp-2) 0 var(--sp-3);
 }
 
 .social-form label {
     display: grid;
-    gap: 4px;
+    gap: var(--sp-1);
 }
 
 .social-form select,
 .social-form textarea {
     width: 100%;
     min-height: 32px;
-    padding: 6px 8px;
+    padding: 6px var(--sp-3);
     border: 1px solid var(--color-control);
-    border-radius: 4px;
-    background: var(--color-panel2);
+    border-radius: var(--r-2);
+    background: var(--color-surface);
     color: var(--color-ink);
-    font-size: 12px;
+    font: inherit;
 }
 
-.social-form .lib-btn {
+.social-form .btn {
     justify-self: start;
 }
 
 @media (pointer: coarse) {
     .social-act {
-        min-height: 44px;
-        line-height: 44px;
+        min-height: 40px;
+        line-height: 40px;
     }
 
     .social-form select,
     .social-form textarea {
-        min-height: 44px;
+        min-height: 40px;
         /* Dưới 16px thì Safari trên iPhone tự phóng to trang khi bấm vào ô. */
         font-size: 16px;
     }
