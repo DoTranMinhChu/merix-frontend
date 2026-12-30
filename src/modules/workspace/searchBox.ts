@@ -6,6 +6,7 @@ import { boardQuote, type PriceTone } from '@core/api/board';
 import { escapeHtml as e, type MarketAsset, type MarketSnapshot } from '@core/api/market';
 import { clientTranslations, localePath } from '@core/i18n';
 import { formatBoardPct, formatBoardPrice, shortCompanyName } from '@core/i18n/format';
+import { foldVi } from '../../terminal/i18n/fold';
 import { SYMBOL_PATTERN } from '../../terminal/workspace/watchlists';
 import { getData } from './charts';
 
@@ -56,10 +57,6 @@ async function findRecent(symbols: string[], signal: AbortSignal): Promise<Marke
     return symbols.flatMap((s) => found.get(s) ?? []);
 }
 
-/** Mã trong chữ đã gõ, bỏ dấu: bộ gõ Telex biến GAS thành "gá", HAX thành "hã". */
-const plainCode = (text: string) =>
-    text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toUpperCase();
-
 /**
  * Mã gõ đúng, chỉ số, mã bắt đầu bằng chữ đã gõ, rồi mã khớp theo tên.
  *
@@ -69,7 +66,8 @@ const plainCode = (text: string) =>
  */
 async function find(query: string, signal: AbortSignal): Promise<MarketAsset[]> {
     const search = query.slice(0, 120);
-    const code = plainCode(search);
+    // Bỏ dấu: bộ gõ Telex biến GAS thành "gá", HAX thành "hã".
+    const code = foldVi(search).toUpperCase();
     const limit = String(SHOWN);
     const [byCode, indices, byName] = await Promise.all([
         /^[A-Z0-9]+$/.test(code)
