@@ -767,6 +767,27 @@ describe('push', () => {
         expect(sync.status().dirty).toBe(0);
     });
 
+    it('an older workspace of another device keeps the watch list chosen here, and is pushed upgraded', async () => {
+        const doc = (version: number, layout: string) => ({
+            version,
+            layout,
+            sidebar: { collapsed: false, width: 354, page: 'watchlist' },
+        });
+        server.set('workspace', doc(4, 'single'));
+        await start();
+        await tick();
+        server.set('workspace', doc(3, 'quad'), 2);
+        edit(WS, doc(4, 'two'));
+        await tick(1500);
+        expect(local(WS)).toMatchObject(doc(4, 'quad'));
+        await tick(1500);
+        expect(server.docs.get('workspace/default')).toMatchObject({
+            version: 3,
+            body: doc(4, 'quad'),
+        });
+        expect(sync.status().dirty).toBe(0);
+    });
+
     it('a merge that cannot be computed keeps the device copy and the dirty flag', async () => {
         server.set('drawings', drawings([line('d1')], 'T1'), 1, 'FPT');
         await start();
@@ -988,26 +1009,26 @@ describe('push', () => {
 
     it('a server copy from a newer client leaves both sides untouched until it can be read', async () => {
         server.set('drawings', drawings([line('d1')]), 1, 'FPT');
-        server.set('workspace', { version: 3 });
+        server.set('workspace', { version: 4 });
         await start();
         await tick();
         events.length = 0;
         server.calls.length = 0;
         const newer = { version: 2, symbol: 'FPT', shapes: [] };
         server.set('drawings', newer, 2, 'FPT');
-        server.set('workspace', { version: 4 }, 2);
+        server.set('workspace', { version: 5 }, 2);
         server.set('shortcuts', { version: 2 }, 1);
         edit(FPT, drawings([line('d1'), line('new')]));
         await tick(300_000);
         await sync.pull();
         expect(ids(FPT)).toEqual(['d1', 'new']);
-        expect(local(WS)).toEqual({ version: 3 });
+        expect(local(WS)).toEqual({ version: 4 });
         expect(storage.getItem('merix.shortcuts')).toBeNull();
         expect(events).toEqual([
             { type: 'newerVersion', keys: ['merix.shortcuts', FPT, WS].sort() },
         ]);
         // Sửa tiếp thì ở lại máy, kể cả với bản trên máy vốn chưa đổi.
-        edit(WS, { version: 3, mine: 1 });
+        edit(WS, { version: 4, mine: 1 });
         edit(FPT, drawings([line('d1'), line('new'), line('new2')]));
         const sent = server.writes().length;
         await tick(300_000);

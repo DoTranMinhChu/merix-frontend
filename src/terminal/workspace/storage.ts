@@ -4,25 +4,28 @@
 // danh sách `IndicatorInstance` (bản 2), bản 1 lưu `quick` được chuyển khi đọc. Bản 3 thêm khung
 // tuỳ chỉnh, kiểu biến đổi nến, thang giá và so sánh theo ô, cùng cài đặt biểu đồ và bảng dưới
 // (phần trường lấy từ `ChartSlot`/`ChartTypeParams`/`addComparison` của BI, viết lại theo kho này).
+// Bản 4 cùng hình dạng với bản 3: nó đánh dấu lần chuyển thanh bên từ "Theo dõi" (mặc định cũ) sang
+// dự báo, để trang người dùng chọn sau đó được giữ.
 // Đọc chịu mọi dữ liệu hỏng, từng trường hỏng về mặc định của chính nó. Hàm ở đây không bao giờ
 // ghi; chỉ người gọi ghi, và chỉ khi người dùng đổi gì đó.
-// Hai tab cùng ghi `merix.workspace` thì tab ghi sau thắng (giống BI): bố cục là chuyện của từng
-// cửa sổ, nên không đọc theo tab khác; đồng bộ theo tài khoản là việc của dự án 2.
+// Tab khác ghi `merix.workspace` thì store (`state/workspace.ts`) đọc theo, trừ mã đang xem.
 import { PRICE_SCALE_MODES, type PriceScaleMode } from '@merix/chart';
 import { parseChartTimeframe, type ChartTimeframe } from '@merix/market';
 import { announceWrite } from '../../account/announce';
 import { DEFAULT_ASSET_CHART_STATE, RANGES, SERIES_TYPES } from '../assetChart';
 import { HEX_COLOUR, readIndicators, type IndicatorInstance } from '../indicators/instance';
 import { QUICK_INDICATORS, quickInstance, type QuickId } from '../indicators/quick';
-import { LAST_SYMBOL_KEY, SYMBOL_PATTERN } from './watchlists';
+import { SYMBOL_PATTERN } from './watchlists';
 import type { LayoutMode } from './layout-mode';
 
-export { LAST_SYMBOL_KEY, SYMBOL_PATTERN };
+export { SYMBOL_PATTERN };
 
 export const WORKSPACE_KEY = 'merix.workspace';
-export const WORKSPACE_VERSION = 3;
+/** Trang mã cũ lưu riêng cài đặt biểu đồ của nó ở đây. */
+export const ASSET_CHART_KEY = 'merix.assetChart';
+export const WORKSPACE_VERSION = 4;
 /** Các bản đọc được; bản cũ ra `WORKSPACE_VERSION` trong bộ nhớ. */
-const READABLE_VERSIONS = [1, 2, WORKSPACE_VERSION] as const;
+const READABLE_VERSIONS = [1, 2, 3, WORKSPACE_VERSION] as const;
 type ReadableVersion = (typeof READABLE_VERSIONS)[number];
 export const DEFAULT_SYMBOL = 'VNINDEX';
 
@@ -184,7 +187,7 @@ export interface ToolState {
 }
 
 export interface TerminalWorkspace {
-    readonly version: 3;
+    readonly version: typeof WORKSPACE_VERSION;
     readonly layout: LayoutId;
     readonly activeSlot: number;
     readonly maximizedSlot: number | null;
@@ -210,7 +213,7 @@ export type SyncState = TerminalWorkspace['sync'];
 const DEFAULT_SYMBOLS = ['VNINDEX', 'FPT', 'HPG', 'VCB', 'MWG', 'VIC', 'TCB', 'VNM'];
 
 export const DEFAULT_WORKSPACE: TerminalWorkspace = {
-    version: 3,
+    version: WORKSPACE_VERSION,
     layout: 'single',
     activeSlot: 0,
     maximizedSlot: null,
@@ -394,8 +397,8 @@ export function readChartSettings(raw: unknown): ChartSettings {
 
 /**
  * Đọc từng trường; trường hỏng về mặc định của chính trường đó. JSON hỏng hay phiên bản lạ thì mặc
- * định cả bộ. Bản 1 và 2 đọc được và ra bản 3 (trường mới về mặc định), nhưng không ghi lại: khoá
- * chỉ thành bản 3 ở lần ghi đầu do người dùng đổi gì đó.
+ * định cả bộ. Bản 1 tới 3 đọc được và ra bản 4 (trường mới về mặc định), nhưng không ghi lại: khoá
+ * chỉ thành bản 4 ở lần ghi đầu do người dùng đổi gì đó.
  */
 export function readWorkspace(raw: string | null): TerminalWorkspace {
     let saved: unknown;
@@ -432,9 +435,9 @@ export function readWorkspace(raw: string | null): TerminalWorkspace {
                 typeof width === 'number' && Number.isFinite(width)
                     ? Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, Math.round(width)))
                     : DEFAULT_SIDEBAR_WIDTH,
-            // Trang "Chi tiết mã" cũ: ngăn dự báo và dãy số thay nó.
+            // Trước bản 4, "Theo dõi" là mặc định và "Chi tiết mã" là một trang: nay là dự báo.
             page:
-                sidebar.page === 'details'
+                version < 4 && (sidebar.page === 'watchlist' || sidebar.page === 'details')
                     ? 'forecast'
                     : oneOf(SIDEBAR_PAGES, sidebar.page, d.sidebar.page),
         },
@@ -459,6 +462,36 @@ export function readWorkspace(raw: string | null): TerminalWorkspace {
                     : DEFAULT_PANEL_HEIGHT,
         },
     };
+}
+
+const parsed = (raw: string | null): Record<string, unknown> | null => {
+    try {
+        const value: unknown = JSON.parse(raw ?? 'null');
+        return isObject(value) ? value : null;
+    } catch {
+        return null;
+    }
+};
+
+/**
+ * Cài đặt của trang mã cũ thành không gian làm việc của người chưa từng mở `/chart`: nó đúng là các
+ * trường của ô đầu ở bản 1.
+ */
+export function fromAssetChart(raw: string | null): string | null {
+    const slot = parsed(raw);
+    return slot && JSON.stringify({ version: 1, slots: [slot] });
+}
+
+/**
+ * Bản của máy khác sắp thay bản trên máy. Nó viết trước bản 4 thì "Theo dõi" người dùng đã chọn ở đây
+ * không được bị đổi thêm lần nữa: ra bản 4 mang theo lựa chọn đó.
+ */
+export function keepChosenPage(incoming: string, device: string | null): string {
+    const [theirs, mine] = [parsed(incoming), readWorkspace(device)];
+    const older = typeof theirs?.version === 'number' && theirs.version < WORKSPACE_VERSION;
+    const next = readWorkspace(incoming);
+    if (!older || next === DEFAULT_WORKSPACE || mine.sidebar.page !== 'watchlist') return incoming;
+    return JSON.stringify({ ...next, sidebar: { ...next.sidebar, page: 'watchlist' } });
 }
 
 /** Ghi; `false` khi không có kho hoặc kho ném lỗi (đầy, bị chặn). */

@@ -6,7 +6,11 @@ import {
     WATCHLISTS_KEY,
 } from '../terminal/workspace/watchlists';
 
-/** Đúng thứ tự CHECK của backend. */
+/**
+ * Đúng thứ tự CHECK của backend. `assetChart` không còn ai ghi, nhưng vẫn là dữ liệu của tài khoản: bỏ nó
+ * khỏi đây thì đăng xuất để nó lại máy, và người kế tiếp mở biểu đồ với cài đặt của người trước
+ * (`fromAssetChart`); máy chủ cũng còn trả các bản cũ.
+ */
 export const DOC_KINDS = [
     'workspace',
     'chartTemplates',
