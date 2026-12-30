@@ -1,5 +1,5 @@
 /**
- * Trang Thị trường ở trình duyệt: bảng giá (tìm kiếm, lọc ngành, tab Tất cả / Đang theo dõi, sao,
+ * Trang Thị trường ở trình duyệt: bảng giá (lọc ngành, tab Tất cả / Đang theo dõi, sao,
  * "Xem thêm" theo con trỏ, đồng bộ giữa các tab) và nút chọn sàn của top tăng/giảm.
  */
 import { type MarketBreadth, type MarketSnapshot, type WorkspaceData } from '@core/api/market';
@@ -34,8 +34,8 @@ if (root) {
                 : 'all';
     let saved: readonly string[] = defaultSymbols(loadWatchlists(browserStorage()));
     let stockController: AbortController | undefined;
-    let search = data.search,
-        sector = data.sector,
+    const search = data.search;
+    let sector = data.sector,
         busy = false;
     function updateStars() {
         document.querySelectorAll<HTMLButtonElement>('[data-star]').forEach((button) => {
@@ -50,9 +50,6 @@ if (root) {
                     : t('table.watchAsset', button.dataset.star!),
             );
         });
-        document
-            .querySelectorAll('[data-watch-count]')
-            .forEach((el) => (el.textContent = String(saved.length)));
     }
     function renderRows() {
         $('#stocks-body').innerHTML = boardRowsHtml(
@@ -169,23 +166,6 @@ if (root) {
     $('#sector-filter').addEventListener('change', () => {
         sector = $<HTMLSelectElement>('#sector-filter').value;
         void loadStocks();
-    });
-    let timer: ReturnType<typeof setTimeout>;
-    const input = $<HTMLInputElement>('#global-search');
-    input.addEventListener('input', () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-            search = input.value.trim();
-            void loadStocks();
-            $('#stocks-section').scrollIntoView({ block: 'nearest' });
-        }, 300);
-    });
-    input.form?.addEventListener('submit', (event) => {
-        event.preventDefault();
-        clearTimeout(timer);
-        search = input.value.trim();
-        void loadStocks();
-        $('#stocks-section').scrollIntoView({ block: 'start' });
     });
     window.addEventListener('storage', (event) => {
         if (event.key !== WATCHLISTS_KEY) return;

@@ -153,6 +153,21 @@ export function formatBoardDate(locale: Locale, iso: string): string {
     return locale === 'en' ? `${m[1]}/${m[2]}` : `${m[2]}/${m[1]}`;
 }
 
+/** Ngày phiên đủ năm: `30/12/2026` ở `vi`, `12/30/2026` ở `en`. */
+export function formatSessionDate(locale: Locale, iso: string): string {
+    return `${formatBoardDate(locale, iso)}/${iso.slice(0, 4)}`;
+}
+
+/** Tên gọn cho hàng hẹp: bỏ phần pháp lý mà công ty nào cũng có; tên đủ để ở `title`. */
+export function shortCompanyName(name: string): string {
+    return name
+        .replace(/^(Tổng )?Công ty (Cổ phần|CP|TNHH) (Tập đoàn )?/i, '')
+        .replace(/^Ngân hàng (Thương mại Cổ phần|TMCP) /i, 'Ngân hàng ')
+        .replace(/^Tập đoàn /i, '')
+        .replace(/^[-–\s]+(Tổng Công ty )?/i, '')
+        .replace(/ [-–] (Công ty (Cổ phần|CP)|CTCP)$/i, '');
+}
+
 /** Xác suất làm tròn nguyên; không có thì `—`, không bao giờ 50%. */
 export function formatProbabilityInt(p: number | null): string {
     if (p === null || !Number.isFinite(p)) return '—';

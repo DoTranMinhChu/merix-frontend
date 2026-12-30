@@ -1,5 +1,7 @@
 /** Đọc và kiểm form tài khoản. Thuần: trang gọi nó rồi mới gọi backend. */
 import { displayNameError, handleError, passwordError } from '@core/api/account-types';
+import { loginUrl } from '@core/api/session';
+import { localePath, type Locale } from '@core/i18n';
 
 export type ErrorCode =
     | 'EMAIL_INVALID'
@@ -71,6 +73,16 @@ export function focusField(
 /** Liên kết giữa các trang tài khoản giữ `next`; trang đích tự kiểm nó. */
 export function withNext(href: string, next: string | null): string {
     return next ? `${href}?next=${encodeURIComponent(next)}` : href;
+}
+
+/**
+ * Liên kết đăng nhập của khung trang, quay lại đúng trang đang xem. Trang tài khoản chỉ giữ `next`
+ * sẵn có: địa chỉ của trang xác minh và đặt lại mang token.
+ */
+export function signInUrl(url: URL, locale: Locale): string {
+    return /^(\/en)?\/account(\/|$)/.test(url.pathname)
+        ? withNext(localePath(locale, '/account/sign-in'), url.searchParams.get('next'))
+        : loginUrl(url, locale);
 }
 
 /** Token trong liên kết của thư: 64 ký tự hex. */

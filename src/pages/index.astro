@@ -21,6 +21,7 @@ import IndexStrip from '@modules/workspace/IndexStrip.astro';
 import BoardRows from '@modules/workspace/BoardRows.astro';
 import Breadth from '@modules/workspace/Breadth.astro';
 import { moverExchanges, moversHtml } from '@modules/workspace/moversView';
+import '@modules/workspace/home.css';
 const locale = Astro.locals.locale;
 const t = useTranslations(locale);
 const search = (Astro.url.searchParams.get('search') ?? '').trim().slice(0, 120);
@@ -78,7 +79,7 @@ const disclaimer = status.kind === 'ok' ? status.data.disclaimer : t('common.not
     title={t('home.title')}
     description={t('home.metaDescription')}
     dataThrough={latest}
-    active={watchlist ? 'watchlist' : 'market'}
+    active="market"
 >
     <div class="board home-grid" id="workspace-data" data-initial={JSON.stringify(state)}>
         {staleData && (

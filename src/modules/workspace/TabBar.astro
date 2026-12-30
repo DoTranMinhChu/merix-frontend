@@ -1,0 +1,57 @@
+---
+/** Thanh dưới của điện thoại (dưới 1024 px): ba trang chính và tài khoản. Kiểu ở `shell.css`. */
+import { localePath } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
+import { signInUrl } from '@modules/account/forms';
+
+interface Props {
+    active?: 'market' | 'scan' | 'library' | 'method';
+}
+const { active } = Astro.props;
+const locale = Astro.locals.locale;
+const t = usePageTranslations(locale);
+const { user, profile } = Astro.locals;
+const onAccount = /^(\/en)?\/account(\/|$)/.test(Astro.url.pathname);
+const accountHref = user ? localePath(locale, '/account') : signInUrl(Astro.url, locale);
+
+const tabs = [
+    { key: 'market', href: '/', label: t('shell.market'), icon: 'M2 13h12M4 11V7M8 11V3M12 11V8' },
+    {
+        key: 'scan',
+        href: '/scan',
+        label: t('shell.scan'),
+        icon: 'M2 3h12l-4.6 5.4V13l-2.8-1.6v-3z',
+    },
+    {
+        key: 'library',
+        href: '/library',
+        label: t('shell.library'),
+        icon: 'M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h4v4H9z',
+    },
+] as const;
+---
+
+<nav class="tabbar" aria-label={t('nav.mainNavigation')}>
+    {tabs.map((tab) => (
+        <a
+            href={localePath(locale, tab.href)}
+            aria-current={active === tab.key ? 'page' : undefined}
+        >
+            <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true">
+                <path d={tab.icon}></path>
+            </svg>
+            {tab.label}
+        </a>
+    ))}
+    <a
+        href={accountHref}
+        aria-current={onAccount ? 'page' : undefined}
+        aria-label={user && profile ? t('account.menu', profile.handle) : undefined}
+        rel="nofollow"
+    >
+        <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 7.6a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2M3 13.5c.6-3 2.4-4.2 5-4.2s4.4 1.2 5 4.2"></path>
+        </svg>
+        {user ? t('account.title') : t('auth.signIn')}
+    </a>
+</nav>

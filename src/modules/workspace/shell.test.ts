@@ -9,17 +9,19 @@ async function load(path: string, body: string) {
     await import('./shell');
 }
 
-describe('thanh thẻ', () => {
-    it('cuộn để thẻ đang mở nằm giữa', async () => {
-        const rect = vi
-            .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-            .mockImplementation(function (this: HTMLElement) {
-                return { left: this.tagName === 'A' ? 400 : 10 } as DOMRect;
-            });
-        await load('/', '<nav class="tabs-top"><a aria-current="page">d</a></nav>');
-        // happy-dom không dàn trang: bề rộng bằng 0, nên còn lại đúng khoảng cách hai mép.
-        expect(document.querySelector('.tabs-top')?.scrollLeft).toBe(390);
-        rect.mockRestore();
+describe('chỗ cuộn của main', () => {
+    it('nhớ trong mục lịch sử khi rời trang, đặt lại khi quay về', async () => {
+        document.body.dataset.frame = 'page';
+        await load('/library', '<main></main>');
+        document.querySelector('main')!.scrollTop = 420;
+        window.dispatchEvent(new Event('pagehide'));
+        expect(history.state).toEqual({ mainTop: 420 });
+
+        document.body.innerHTML = '<main></main>';
+        vi.resetModules();
+        await import('./shell');
+        expect(document.querySelector('main')!.scrollTop).toBe(420);
+        delete document.body.dataset.frame;
     });
 });
 

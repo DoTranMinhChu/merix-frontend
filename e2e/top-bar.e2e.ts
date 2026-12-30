@@ -73,14 +73,14 @@ test('the account box never widens the site bar', async ({ page }) => {
             await page.setViewportSize({ width, height: 900 });
             for (const path of ['/', '/chart/FPT']) {
                 await page.goto(path);
-                await expect(accountBox(page)).toBeInViewport({ ratio: 1 });
+                // Trang biểu đồ trên điện thoại chỉ có nút quay lại: tài khoản nằm ở thanh dưới của trang khác.
+                if (path === '/') await expect(accountBox(page)).toBeInViewport({ ratio: 1 });
+                else await expect(page.locator('header.top .back')).toBeInViewport({ ratio: 1 });
                 expect(
                     await page.evaluate(() => document.documentElement.scrollWidth),
                     `${path} at ${width}`,
                 ).toBeLessThanOrEqual(width);
-                // Hàng thẻ cuộn ngang là chủ ý; ô tài khoản phải nằm ngoài nó.
-                const bad = await horizontalOverflow(page, 'header.top');
-                expect(bad.filter((el) => !el.includes('tabs-top'))).toEqual([]);
+                expect(await horizontalOverflow(page, 'header.top')).toEqual([]);
             }
             if (user && width === 390)
                 await page.screenshot({ path: test.info().outputPath('top-bar-390.png') });

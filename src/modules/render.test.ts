@@ -55,7 +55,7 @@ async function render(
     const container = await AstroContainer.create();
     return container.renderToString(Component, {
         props,
-        locals: { locale, user: null, profile: null },
+        locals: { theme: 'dark', locale, user: null, profile: null },
     });
 }
 
@@ -250,19 +250,36 @@ describe('khung trang công khai', () => {
     it('thanh trên có ô tìm kiếm, tab đang mở và ngày dữ liệu; không còn thanh bên', async () => {
         const html = await render(
             PublicLayout,
-            { title: 'FPT', dataThrough: '2026-01-15', active: 'watchlist' },
+            { title: 'FPT', dataThrough: '2026-01-15', active: 'library' },
             'vi',
         );
         expect(html).toContain('id="global-search"');
-        expect(html).toMatch(/href="\/\?view=watchlist"[^>]*aria-current="page"/);
-        expect((html.match(/aria-current=/g) ?? []).length).toBe(1);
+        // Một lần ở thanh đầu trang, một lần ở thanh dưới của điện thoại; mỗi lúc chỉ một cái hiện.
+        expect((html.match(/href="\/library"[^>]*aria-current="page"/g) ?? []).length).toBe(2);
+        expect((html.match(/aria-current=/g) ?? []).length).toBe(2);
+        for (const href of ['/', '/scan', '/methodology']) expect(html).toContain(`href="${href}"`);
         expect(html).toContain('id="main-content"');
         expect(html).toContain('id="app-toast"');
-        expect(html).toContain('data-watch-count');
-        expect(html).toContain('2026');
+        expect(html).toContain('Phiên 15/01/2026');
+        expect(html).toMatch(/<html[^>]*data-theme="dark"/);
+        expect(html).toContain('data-frame="page"');
+        // Chân trang nằm trong khung cuộn duy nhất.
+        expect(html).toMatch(/<footer class="foot"[\s\S]*<\/footer>[\s\S]*<\/main>/);
         expect(html).not.toContain('app-sidebar');
-        expect(html).not.toContain('data-theme-toggle');
+        expect(html).toMatch(/data-theme-toggle[^>]*>\s*Nền sáng\s*</);
         expect(html).not.toContain('href="/admin"');
+    });
+
+    it('khung cố định không có chân trang; bản tiếng Anh giữ người xem ở /en', async () => {
+        const html = await render(
+            PublicLayout,
+            { title: 'FPT', dataThrough: '2026-01-15', active: 'market', frame: 'fixed' },
+            'en',
+        );
+        expect(html).toContain('data-frame="fixed"');
+        expect(html).not.toContain('<footer');
+        expect(html).toContain('href="/en/scan"');
+        expect(html).toContain('Session 01/15/2026');
     });
 });
 

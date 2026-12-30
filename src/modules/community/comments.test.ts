@@ -103,6 +103,7 @@ async function open(data: SocialPage | null, { path = '/indicator/rsi', signedIn
         request,
         params: { slug: 'rsi' },
         locals: {
+            theme: 'dark',
             locale: path.startsWith('/en/') ? 'en' : 'vi',
             user: signedIn ? { id: 7, email: 'lan@x.vn', roles: ['user'] } : null,
             profile: null,
@@ -434,7 +435,7 @@ describe('comments', () => {
         const res = await container.renderToResponse(Indicator, {
             request,
             params: { slug: 'rsi' },
-            locals: { locale: 'vi', user: null, profile: null },
+            locals: { theme: 'dark', locale: 'vi', user: null, profile: null },
         });
         const reader = res.body!.getReader();
         const decoder = new TextDecoder();

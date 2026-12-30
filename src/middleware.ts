@@ -33,6 +33,7 @@ import { PROFILE_COOKIE, REFRESH_COOKIE, TOKEN_COOKIE } from '@core/api/account-
 import { readTextLimited } from '@core/api/body';
 import { refreshTokens, tokenClaims, type SessionUser } from '@core/api/account';
 import { CSRF_COOKIE, isWellFormedToken, newCsrfToken, requestHasValidCsrf } from '@core/api/csrf';
+import { parseTheme, THEME_COOKIE } from '@modules/workspace/themeToggle';
 
 /** `base` và mọi đường dẫn con, nhưng `/administrator` không thuộc `/admin`. */
 function isUnder(base: string, pathname: string): boolean {
@@ -176,6 +177,7 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
         context.url,
         context.request.headers.get('accept-language'),
     );
+    context.locals.theme = parseTheme(context.cookies.get(THEME_COOKIE)?.value);
 
     // CSRF double-submit cho form dưới `/admin` và `/account` (`/api/account/*` kiểm nguồn và kiểu
     // nội dung thay vì token). Token được cấp ở lần GET đầu tiên và đưa vào `locals` để form chèn

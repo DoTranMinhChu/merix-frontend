@@ -1,0 +1,224 @@
+/**
+ * Ô tìm mã trên thanh đầu trang: phím `/` để vào, gợi ý kèm giá tô theo phiên hôm nay, mũi tên và
+ * Enter để mở, Esc để xoá rồi thoát. Để trống thì hiện các mã xem gần đây.
+ */
+import { boardQuote, type PriceTone } from '@core/api/board';
+import { escapeHtml as e, type MarketAsset, type MarketSnapshot } from '@core/api/market';
+import { clientTranslations, localePath } from '@core/i18n';
+import { formatBoardPct, formatBoardPrice, shortCompanyName } from '@core/i18n/format';
+import { SYMBOL_PATTERN } from '../../terminal/workspace/watchlists';
+import { getData } from './charts';
+
+export const RECENT_KEY = 'merix.recent';
+const MAX_RECENT = 9;
+const SHOWN = 8;
+const TYPING_MS = 150;
+
+const TONE_CLASS: Record<PriceTone, string> = {
+    up: 'tone-up',
+    down: 'tone-down',
+    ref: 'tone-flat',
+    ceil: 'tone-ceiling',
+    floor: 'tone-floor',
+};
+
+export function recentSymbols(): string[] {
+    try {
+        const saved: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
+        return Array.isArray(saved)
+            ? saved.filter((s) => typeof s === 'string' && SYMBOL_PATTERN.test(s))
+            : [];
+    } catch {
+        return [];
+    }
+}
+
+/** Trang mã gọi khi mở hay đổi mã; mã mới nhất đứng đầu, giữ tối đa 9 mã. */
+export function rememberSymbol(symbol: string): void {
+    if (!SYMBOL_PATTERN.test(symbol)) return;
+    const next = [symbol, ...recentSymbols().filter((s) => s !== symbol)].slice(0, MAX_RECENT);
+    try {
+        localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    } catch {
+        /* Kho đầy hay bị chặn: chỉ mất phần gợi ý. */
+    }
+}
+
+const snapshot = async (params: Record<string, string>, signal: AbortSignal) =>
+    (await getData<MarketSnapshot>('snapshot', params, signal)).items;
+
+async function findRecent(symbols: string[], signal: AbortSignal): Promise<MarketAsset[]> {
+    const params = { symbols: symbols.join(','), limit: String(SHOWN) };
+    const pages = await Promise.all(
+        ['STOCK', 'MARKET'].map((level) => snapshot({ level, ...params }, signal)),
+    );
+    const found = new Map(pages.flat().map((a) => [a.symbol, a]));
+    return symbols.flatMap((s) => found.get(s) ?? []);
+}
+
+/**
+ * Mã bắt đầu bằng chữ đã gõ, rồi chỉ số, rồi mã khớp theo tên.
+ *
+ * Máy chủ xếp theo A–Z nên "vi" ra ABR, ACV… trước VIC cả trăm mã. Con trỏ `after` có dạng
+ * `<mã>:<id>`, nên hỏi tiếp từ sau chữ đã gõ là ra đúng các mã bắt đầu bằng nó.
+ * shortcut: tìm tên còn phân biệt dấu ("ngan hang" không ra ngân hàng) tới khi máy chủ bỏ dấu.
+ */
+async function find(query: string, signal: AbortSignal): Promise<MarketAsset[]> {
+    const search = query.slice(0, 120);
+    const code = search.toUpperCase();
+    const limit = String(SHOWN);
+    const [byCode, indices, byName] = await Promise.all([
+        /^[A-Z0-9]+$/.test(code)
+            ? snapshot({ level: 'STOCK', search, limit, after: `${code}:0` }, signal)
+            : [],
+        snapshot({ level: 'MARKET', search, limit }, signal),
+        snapshot({ level: 'STOCK', search, limit }, signal),
+    ]);
+    const all = [
+        ...byCode.filter((a) => a.symbol.startsWith(code)),
+        // Sàn HNX không còn cổ phiếu nào; chỉ số của nó đã đứng.
+        ...indices.filter((a) => a.symbol !== 'HNXINDEX'),
+        ...byName,
+    ];
+    return [...new Map(all.map((a) => [a.symbol, a])).values()].slice(0, SHOWN);
+}
+
+export function bindSearch(form: HTMLFormElement): void {
+    const t = clientTranslations();
+    const input = form.querySelector('input')!;
+    const box = form.querySelector<HTMLElement>('.suggest')!;
+    const note = box.querySelector('p')!;
+    const list = box.querySelector('ul')!;
+    let items: MarketAsset[] = [];
+    let active = -1;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let request: AbortController | undefined;
+    let loading = Promise.resolve();
+
+    const mark = (index: number) => {
+        active = index < 0 || !items.length ? -1 : index % items.length;
+        [...list.children].forEach((row, i) => {
+            row.setAttribute('aria-selected', String(i === active));
+            if (i === active) row.scrollIntoView({ block: 'nearest' });
+        });
+        if (active < 0) input.removeAttribute('aria-activedescendant');
+        else input.setAttribute('aria-activedescendant', list.children[active]!.id);
+    };
+    const close = () => {
+        clearTimeout(timer);
+        timer = undefined;
+        request?.abort();
+        box.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+    };
+    const row = (a: MarketAsset, index: number) => {
+        const q = boardQuote(a);
+        const tone = q.tone ? TONE_CLASS[q.tone] : '';
+        const stock = a.level === 'STOCK';
+        const limit =
+            q.tone === 'ceil'
+                ? t('search.atCeiling')
+                : q.tone === 'floor'
+                  ? t('search.atFloor')
+                  : '';
+        return (
+            `<li role="option" id="suggest-${index}" aria-selected="false">` +
+            `<b class="${tone}">${e(stock ? a.symbol : a.name)}</b>` +
+            `<span class="name">${stock ? e(shortCompanyName(a.name)) : ''}</span>` +
+            `<span class="${tone}">${formatBoardPrice(q.price, a.level)}${limit && `<span class="sr-only"> ${e(limit)}</span>`}</span>` +
+            `<span class="${tone}">${formatBoardPct(q.changePct)}</span></li>`
+        );
+    };
+    const refresh = async () => {
+        request?.abort();
+        const { signal } = (request = new AbortController());
+        const query = input.value.trim();
+        const here = /\/(?:asset|chart)\/([^/]+)/.exec(location.pathname)?.[1];
+        const recent = query ? [] : recentSymbols().filter((s) => s !== here);
+        if (!query && !recent.length) return close();
+        let message = query ? '' : t('search.recent');
+        try {
+            const found = await (query
+                ? find(query, signal)
+                : findRecent(recent.slice(0, SHOWN), signal));
+            if (signal.aborted) return;
+            items = found;
+            if (query && !items.length) message = t('search.none');
+        } catch {
+            if (signal.aborted) return;
+            items = [];
+            message = t('load.failedData');
+        }
+        note.textContent = message;
+        list.innerHTML = items.map(row).join('');
+        box.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+        // Đang gõ thì chọn sẵn dòng đầu để Enter mở nó; danh sách gần đây thì chờ người dùng chọn.
+        mark(query ? 0 : -1);
+    };
+    const run = () => {
+        clearTimeout(timer);
+        timer = undefined;
+        loading = refresh();
+    };
+    const open = (a: MarketAsset | undefined) => {
+        if (!a) return;
+        input.value = '';
+        close();
+        location.assign(localePath(t.locale, `/asset/${encodeURIComponent(a.symbol)}`));
+    };
+
+    input.addEventListener('focus', run);
+    input.addEventListener('blur', close);
+    input.addEventListener('click', () => {
+        if (box.hidden) run();
+    });
+    input.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(run, TYPING_MS);
+    });
+    // Giữ con trỏ trong ô: bấm chọn mà ô mất focus thì danh sách đóng trước cú bấm.
+    box.addEventListener('pointerdown', (event) => event.preventDefault());
+    list.addEventListener('click', (event) => {
+        const hit = (event.target as Element).closest('li');
+        if (hit) open(items[[...list.children].indexOf(hit)]);
+    });
+    input.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            if (box.hidden) run();
+            else if (event.key === 'ArrowDown') mark(active + 1);
+            else mark(active > 0 ? active - 1 : items.length - 1);
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            if (input.value) {
+                input.value = '';
+                run();
+            } else input.blur();
+        }
+    });
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        // Gõ xong bấm Enter ngay: chờ kết quả của đúng chữ vừa gõ, không mở dòng của chữ trước.
+        if (timer !== undefined) run();
+        await loading;
+        if (timer === undefined && !box.hidden) open(items[active]);
+    });
+    document.addEventListener('keydown', (event) => {
+        const at = event.target as HTMLElement;
+        if (
+            event.key !== '/' ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.altKey ||
+            event.defaultPrevented ||
+            at.isContentEditable ||
+            at.matches?.('input, textarea, select') ||
+            document.querySelector('dialog[open]')
+        )
+            return;
+        event.preventDefault();
+        input.focus();
+    });
+}

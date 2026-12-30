@@ -98,7 +98,8 @@ function stub(body: unknown, status = 200) {
         vi.fn(async (url: string) => {
             // Phần bình luận có test riêng (`modules/community/comments.test.ts`).
             if (url.includes('/indicator-social/')) return Response.json({}, { status: 503 });
-            calls.push(url.replace('http://backend.test', ''));
+            // Ngày phiên trên thanh đầu trang: trang nào cũng hỏi, không phải lời gọi của trang này.
+            if (!url.endsWith('/data-status')) calls.push(url.replace('http://backend.test', ''));
             return reply();
         }),
     );
@@ -116,7 +117,7 @@ async function page(
     const res = await container.renderToResponse(Page, {
         request,
         params: { slug: new URL(request.url).pathname.split('/')[2] },
-        locals: { locale, user: null, profile: null },
+        locals: { theme: 'dark', locale, user: null, profile: null },
     });
     // Container chèn `data-astro-source-*`; bản build không có.
     const html = (await res.text())
@@ -632,7 +633,7 @@ describe('lineage', () => {
         const container = await AstroContainer.create();
         const html = await container.renderToString(LineageTrail, {
             props: { detail: data },
-            locals: { locale: 'vi', user: null, profile: null },
+            locals: { theme: 'dark', locale: 'vi', user: null, profile: null },
         });
         return {
             html,

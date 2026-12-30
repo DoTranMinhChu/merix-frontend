@@ -1,0 +1,220 @@
+/* Trang Thị trường: lưới ba cột, dải chỉ số, độ rộng, bảng giá. Nạp sau `terminal.css`. */
+
+/* Bảng giá chiếm hai cột trái, cột phải (độ rộng, top tăng/giảm) cùng hàng với nó. */
+.home-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.home-grid > p,
+.home-grid > noscript {
+    grid-column: 1 / -1;
+}
+
+.home-grid > .board-panel {
+    grid-column: 1 / span 2;
+    align-self: start;
+}
+
+.home-side {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    grid-column: 3;
+    align-self: start;
+    min-width: 0;
+}
+
+/* Số chỉ số thay đổi được (HNX-Index đã ngừng): chia đều cả hàng, không để trống cột nào. */
+.ix-strip {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 6px;
+}
+
+.ix {
+    color: inherit;
+    text-decoration: none;
+}
+
+.ix:hover {
+    border-color: var(--color-control);
+}
+
+.ix .pb {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 130px;
+    align-items: center;
+    gap: 2px 12px;
+}
+
+.ix .v {
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.ix-spark {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+}
+
+.ix-spark .spark {
+    width: 130px;
+    height: 46px;
+}
+
+.ix-chg {
+    font-weight: 600;
+}
+
+.nx {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-line);
+}
+
+/* Chữ trạng thái của dải chỉ số đứng tách ở mép phải, như nhãn của bản mẫu. */
+.nx-fc {
+    display: contents;
+}
+
+.nx .fc-state {
+    margin-left: auto;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: var(--color-panel2);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.br {
+    display: flex;
+    height: 14px;
+    margin: 6px 0 10px;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.br i {
+    display: block;
+    height: 100%;
+}
+
+.br-up {
+    background: var(--color-up);
+}
+.br-same {
+    background: var(--color-control);
+}
+.br-down {
+    background: var(--color-notup);
+}
+
+.leg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.leg b {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+#movers-body caption {
+    padding: 8px 12px 4px;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: left;
+}
+
+.board-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 8px 12px;
+    font-size: 12px;
+}
+
+.board-foot .r {
+    margin-left: auto;
+}
+
+/* Tên công ty nào cũng mở đầu bằng "Công ty Cổ phần": cho xuống tối đa hai dòng để phần tên
+   thật hiện ra (dòng đã cao hai dòng vì cảnh báo bằng chứng); tên đủ vẫn nằm trong `title`. */
+.pn td.name-cell {
+    min-width: 160px;
+    max-width: 180px;
+    white-space: normal;
+}
+
+.name-cell span {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+/* Ô xác suất của dòng bị từ chối mang cả lý do: cho xuống dòng thay vì tràn khỏi khung. */
+.board-panel td:last-child {
+    min-width: 210px;
+    white-space: normal;
+}
+
+.board-panel .star-button {
+    padding: 0 2px;
+    color: var(--color-muted);
+    font-size: 14px;
+}
+
+.board-panel .star-button.saved {
+    color: var(--color-ref);
+}
+
+@media (max-width: 1180px) {
+    /* Thứ tự hẹp: chỉ số, độ rộng, bảng giá, top tăng/giảm. Khung độ rộng không có gì để focus,
+       nên đổi thứ tự hiển thị không làm lệch thứ tự Tab. */
+    .home-side {
+        display: contents;
+    }
+    .breadth-panel {
+        order: 1;
+    }
+    .home-grid > .board-panel {
+        order: 2;
+    }
+    #movers-panel {
+        order: 3;
+    }
+
+    /* Dải chỉ số gọn để bảng giá lên sớm trong màn hình đầu. */
+    .ix .ph {
+        height: 30px;
+    }
+    .ix .pb {
+        grid-template-columns: minmax(0, 1fr) 96px;
+        padding: 6px 12px;
+    }
+    .ix .v {
+        font-size: 18px;
+    }
+    .ix-spark .spark {
+        width: 96px;
+        height: 30px;
+    }
+    .nx {
+        margin-top: 4px;
+        padding-top: 4px;
+    }
+    /* Vạch đo chỉ để nhìn (con số % đứng ngay cạnh); bỏ nó để dòng dự báo vừa một dòng. */
+    .nx .seg {
+        display: none;
+    }
+}

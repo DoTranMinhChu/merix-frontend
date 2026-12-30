@@ -277,7 +277,9 @@ export async function openPulled(page: Page, path: string): Promise<void> {
     expect(pulled.status()).toBe(200);
 }
 
-export const accountBox = (page: Page) => page.locator('header.top .account');
+/** Ô tài khoản đang hiện: ở thanh đầu trang trên máy tính, ở thanh dưới trên điện thoại. */
+export const accountBox = (page: Page) =>
+    page.locator('header.top .account:visible, .tabbar a[rel="nofollow"]:visible');
 
 /** Bấm "Đăng xuất" của trang `/account` đang mở; không chờ kết quả. */
 export async function pressSignOut(page: Page): Promise<void> {

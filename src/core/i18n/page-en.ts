@@ -6,8 +6,8 @@ export const pageEn: PageCatalog = {
     'nav.mainNavigation': 'Main navigation',
     'nav.brandHome': (app: string) => `${app} — Overview`,
 
-    'search.placeholder': 'Search ticker or company name…',
-    'search.labelStock': 'Search stocks',
+    'search.placeholder': 'Search ticker or company',
+    'search.results': 'Ticker results',
 
     'asset.forecastNotReady': 'No forecast for this symbol yet',
     'asset.symbolNotFound': 'Symbol not found',

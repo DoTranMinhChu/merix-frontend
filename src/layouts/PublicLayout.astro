@@ -1,26 +1,31 @@
 ---
 /**
- * Khung trang công khai kiểu bảng giao dịch (thiết kế §5.2): một thanh trên cao 48px thay cho
- * thanh bên. Trang công khai chỉ dùng `global.css` và `terminal.css`; `workspace.css` là của
- * trang quản trị.
+ * Khung trang công khai: thanh đầu trang, `main`, và thanh dưới trên điện thoại. Trang không cuộn:
+ * `frame="page"` (mặc định) cuộn cả `main`, chân trang nằm cuối nó; `frame="fixed"` thì `main`
+ * cao đúng phần còn lại, trang tự đặt `.scroll-pane` và tự viết câu miễn trừ (không có chân trang).
  */
 import '@core/styles/global.css';
+import '@core/styles/shell.css';
 import '@core/styles/terminal.css';
 import { communityT } from '@core/i18n/community';
 import { usePageTranslations } from '@core/i18n/page';
 import Meta from '@modules/workspace/Meta.astro';
 import SiteTopBar from '@modules/workspace/SiteTopBar.astro';
+import TabBar from '@modules/workspace/TabBar.astro';
+import { localePath } from '@core/i18n';
+import { PUBLIC_APP_NAME } from 'astro:env/client';
 
 interface Props {
     title: string;
     description?: string;
-    /** Ngày dữ liệu giá mới nhất (`YYYY-MM-DD`); không có thì thanh trên không hiện dòng ngày. */
+    /** Ngày phiên mới nhất (`YYYY-MM-DD`). Trang không biết thì bỏ trống, thanh đầu trang tự hỏi. */
     dataThrough?: string | null;
-    /** Tab đang mở trên thanh trên. */
-    active?: 'market' | 'watchlist' | 'library' | 'method';
+    /** Mục đang mở. */
+    active?: 'market' | 'scan' | 'library' | 'method';
+    frame?: 'page' | 'fixed';
     noindex?: boolean;
 }
-const { title, description, dataThrough, active, noindex } = Astro.props;
+const { title, description, dataThrough, active, frame = 'page', noindex } = Astro.props;
 const locale = Astro.locals.locale;
 const t = usePageTranslations(locale);
 const ct = communityT(locale);
@@ -29,6 +34,7 @@ const ct = communityT(locale);
 <!doctype html>
 <html
     lang={locale}
+    data-theme={Astro.locals.theme}
     data-account={Astro.locals.user?.id}
     data-session={Astro.locals.sessionUnknown ? 'unknown' : undefined}
 >
@@ -41,42 +47,33 @@ const ct = communityT(locale);
             noindex={noindex || (Astro.response.status ?? 200) >= 400 || !!Astro.url.search}
         />
     </head>
-    <body>
+    <body data-frame={frame}>
         <a href="#main-content" class="skip-link">
             {t('nav.skipToContent')}
         </a>
         <SiteTopBar dataThrough={dataThrough} active={active} />
         <main id="main-content" tabindex="-1">
             <slot />
+            {frame === 'page' && (
+                <footer class="foot">
+                    <slot name="disclaimer">{t('common.notAdvice')}</slot>
+                    {/* Điện thoại không có mục này ở thanh dưới. */}
+                    {active !== 'method' && (
+                        <a href={localePath(locale, '/methodology')}>
+                            {t('shell.method', PUBLIC_APP_NAME)}
+                        </a>
+                    )}
+                </footer>
+            )}
         </main>
-        <footer class="foot">
-            <slot name="disclaimer">{t('common.notAdvice')}</slot>
-        </footer>
         {Astro.locals.user && (
             <p class="social-failed" data-social-failed role="alert" hidden>
                 {ct('loadFailed')}
                 <a href={Astro.url.pathname + Astro.url.search}>{ct('reload')}</a>
             </p>
         )}
+        <TabBar active={active} />
         <div id="app-toast" role="status" aria-live="polite"></div>
         <script src="../modules/workspace/shell.ts"></script>
     </body>
 </html>
-
-<style>
-    /* Dính ở mép dưới màn hình; tới cuối trang thì về chỗ của nó, không che gì. */
-    .social-failed:not([hidden]) {
-        position: sticky;
-        bottom: 0;
-        z-index: 50;
-        padding: 10px 16px;
-        border-top: 1px solid var(--color-warn);
-        background: var(--color-panel);
-        font-size: 13px;
-    }
-
-    .social-failed a {
-        color: var(--color-accent);
-        text-decoration: underline;
-    }
-</style>

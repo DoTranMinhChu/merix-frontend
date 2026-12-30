@@ -146,13 +146,11 @@ export function createWorkspaceStore(opts: {
         const url = chartUrl(symbol);
         // Giữ trạng thái của mục hiện tại: mục `merixSheet` của ngăn "Thêm" vẫn nhận ra được.
         history.replaceState(history.state, '', url);
-        // Thẻ "Biểu đồ" của thanh trên trỏ theo, kẻo bấm nó lại mở mã cũ.
-        document.querySelector('a[data-nav="chart"]')?.setAttribute('href', url);
         document.title = `${t('chart.pageTitle', symbol)} · ${PUBLIC_APP_NAME}`;
         try {
             storage?.setItem(LAST_SYMBOL_KEY, symbol);
         } catch {
-            /* Kho đầy hay bị chặn: liên kết "Biểu đồ" về mặc định, không sao. */
+            /* Kho đầy hay bị chặn: chỉ mất mã mở gần nhất, không sao. */
         }
     };
     const cur = () => unwrap(ws);

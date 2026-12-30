@@ -262,6 +262,20 @@ describe('localeRewriteTarget', () => {
     });
 });
 
+describe('nền của trang', () => {
+    it.each([
+        ['light', 'light'],
+        ['dark', 'dark'],
+        ['Light', 'dark'],
+        ['"><script>', 'dark'],
+        [undefined, 'dark'],
+    ])('cookie %j thì locals.theme là %s', async (cookie, theme) => {
+        const c = ctx('/', { jar: cookie === undefined ? {} : { merix_theme: cookie } });
+        await run(c);
+        expect(c.locals.theme).toBe(theme);
+    });
+});
+
 describe('/en/admin gets the /admin protections', () => {
     it('rejects a POST without a CSRF token', async () => {
         const { res, reached } = await run(ctx('/en/admin/login', { method: 'POST', body: 'x=1' }));

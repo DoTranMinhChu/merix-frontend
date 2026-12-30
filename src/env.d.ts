@@ -10,6 +10,8 @@ declare namespace App {
          * dùng báo.
          */
         locale: import('@core/i18n').Locale;
+        /** Nền của trang, từ cookie `merix_theme`; layout ghi vào `<html data-theme>`. */
+        theme: import('@modules/workspace/themeToggle').Theme;
         /**
          * Token CSRF của request, chỉ có dưới `/admin` và `/account` (xem `middleware.ts`). Form
          * POST chèn nó vào trường ẩn `_csrf` qua `CsrfField.astro`.
