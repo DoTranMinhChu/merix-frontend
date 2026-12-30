@@ -62,6 +62,13 @@
     white-space: normal;
 }
 
+/* Điện thoại: không có rãnh thanh cuộn ở mép phải. */
+@media (max-width: 599px) {
+    .symbol-panels .grid-table :is(th, td):last-child {
+        padding-right: var(--sp-4);
+    }
+}
+
 /* Thanh bên bị kéo hẹp: bỏ cột giá trị, số còn lại vẫn đọc trọn. */
 @container (max-width: 289px) {
     .symbol-panels [data-table='sessions'] :is(th, td):nth-child(4) {

@@ -80,6 +80,7 @@ export function SymbolPanels(props: {
             <div
                 ref={pane}
                 class="scroll-pane"
+                data-main-pane
                 role="region"
                 tabindex="0"
                 aria-label={title()}

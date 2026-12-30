@@ -36,9 +36,16 @@
     margin: 0;
 }
 
+/* Số dài bất thường thì cuộn ngang, không đè lên nhau. */
 .facts-row {
     flex: 1;
     align-items: center;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.facts dl {
+    flex: none;
 }
 
 .facts.busy .facts-row {
@@ -125,6 +132,14 @@
 
     .facts .f-up {
         display: flex;
+    }
+
+    .facts-row {
+        gap: var(--sp-3);
+    }
+
+    .facts dl + dl {
+        padding-left: var(--sp-3);
     }
 
     .watch span,
@@ -228,8 +243,6 @@
         height: 40px;
         min-height: 0;
         padding-block: 0;
-        overflow-x: auto;
-        scrollbar-width: none;
     }
 
     .facts-row {
