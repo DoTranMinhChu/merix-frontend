@@ -1,6 +1,6 @@
 /**
- * Kiểu viết tay của cộng đồng, thư viện, công thức ẩn, công cụ và tài khoản khớp hai chiều với
- * `contracts/openapi.json`: tên trường, loại (mã số hay mã chữ), có thể thiếu hay `null`, giá trị cố
+ * Kiểu viết tay của bảng giá, trang mã, cộng đồng, thư viện, công thức ẩn, công cụ, tài khoản và
+ * nhóm cảnh báo khớp hai chiều với `contracts/openapi.json`: tên trường, loại (mã số hay mã chữ), có thể thiếu hay `null`, giá trị cố
  * định, và mọi mã lỗi hiện ra được đều có câu.
  *
  * `Fields<T>` tính bảng trường từ kiểu, nên bảng sai với kiểu là lỗi biên dịch, bảng sai với hợp đồng
@@ -25,7 +25,10 @@ import { editorEn, editorVi } from '../../terminal/i18n/editor';
 import type * as Tools from '../../tools/types';
 import type { SignUpInput } from './account';
 import type { Account, TokenPair } from './account-types';
+import type { OpenGroup } from './admin-types';
+import type { BoardItem, BoardSector, MarketBoard, SessionTone } from './marketBoard';
 import type { AuditEntry, AuditPage, HiddenSource, SourceReadInput } from './protected';
+import type { SymbolNews, SymbolOverview, SymbolQuote, SymbolSession } from './symbolOverview';
 
 interface Schema {
     type?: string | string[];
@@ -170,6 +173,117 @@ const LIST_INPUT = {
 } as const satisfies Fields<ListInput>;
 
 const TYPES: Record<string, Record<string, string>> = {
+    // Bảng giá và trang mã.
+    MarketBoard: {
+        tradingDate: '?string',
+        foreignDate: '?string',
+        refreshedAt: '?string',
+        totalAssets: 'number',
+        market: 'object',
+        sectors: 'object[]',
+        items: 'object[]',
+        disclaimer: 'string',
+    } satisfies Fields<MarketBoard>,
+    BoardMarket: {
+        valueVnd: '?number',
+        foreignNetVnd: '?number',
+        advancers: 'number',
+        decliners: 'number',
+        unchanged: 'number',
+    } satisfies Fields<MarketBoard['market']>,
+    BoardSector: {
+        code: 'string',
+        name: 'string',
+        changePct: '?number',
+        monthPct: '?number',
+        valueVnd: 'number',
+    } satisfies Fields<BoardSector>,
+    BoardItem: {
+        symbol: 'string',
+        name: 'string',
+        exchange: 'string',
+        sector: '?string',
+        tradingDate: 'string',
+        close: 'number',
+        reference: 'number',
+        ceiling: '?number',
+        floor: '?number',
+        tone: 'string',
+        changePct: 'number',
+        weekPct: '?number',
+        monthPct: '?number',
+        volume: '?number',
+        volumeRatio: '?number',
+        valueVnd: '?number',
+        foreignNetVnd: '?number',
+        spark: 'number[]',
+        rsi14: '?number',
+        sma20GapPct: '?number',
+        sma20Cross: '?string',
+        atYearHigh: 'boolean',
+        atYearLow: 'boolean',
+        probabilityUp: '?number',
+    } satisfies Fields<BoardItem>,
+    SymbolOverview: {
+        symbol: 'string',
+        name: 'string',
+        level: 'string',
+        exchange: '?string',
+        sector: '?string',
+        quote: '?object',
+        sessions: 'object[]',
+        news: 'object[]',
+    } satisfies Fields<SymbolOverview>,
+    OverviewQuote: {
+        tradingDate: 'string',
+        close: 'number',
+        reference: 'number',
+        ceiling: '?number',
+        floor: '?number',
+        tone: 'string',
+        changePct: 'number',
+        volume: '?number',
+        valueVnd: '?number',
+        foreignNetVnd: '?number',
+        foreignDate: '?string',
+        yearLow: 'number',
+        yearHigh: 'number',
+    } satisfies Fields<SymbolQuote>,
+    OverviewSession: {
+        date: 'string',
+        close: 'number',
+        changePct: '?number',
+        tone: 'string',
+        volume: '?number',
+        valueVnd: '?number',
+        foreignNetVnd: '?number',
+        propNetVnd: '?number',
+    } satisfies Fields<SymbolSession>,
+    OverviewNews: {
+        title: 'string',
+        url: 'string',
+        publishedAt: '?string',
+        timeKnown: 'boolean',
+        source: 'string',
+    } satisfies Fields<SymbolNews>,
+
+    // Nhóm cảnh báo của trang quản trị.
+    AlertGroup: {
+        code: 'string',
+        severity: 'string',
+        count: 'number',
+        newestAt: 'string',
+        newestAlertId: 'number',
+        alerts: 'object[]',
+    } satisfies Fields<OpenGroup>,
+    OpenAlert: {
+        alertId: 'number',
+        severity: 'string',
+        message: 'string',
+        jobRunId: '?number',
+        createdAt: 'string',
+    } satisfies Fields<OpenGroup['alerts'][number]>,
+
     // Cộng đồng.
     Person: PERSON,
     AuthorProfile: {
@@ -657,6 +771,16 @@ const ALERT_KIND = { PRICE: 1, DRAWING: 1, INDICATOR: 1, FORMULA: 1 } satisfies 
 type Detail = Required<Community.NotificationItem['detail']>;
 
 describe('giá trị cố định khớp hợp đồng', () => {
+    it.each([
+        [
+            'SessionTone',
+            { UP: 1, DOWN: 1, FLAT: 1, CEILING: 1, FLOOR: 1 } satisfies Record<SessionTone, 1>,
+        ],
+        ['MeanCross', { UP: 1, DOWN: 1 } satisfies Record<NonNullable<BoardItem['sma20Cross']>, 1>],
+    ])('%s', (name, known) => {
+        expect(Object.keys(known).sort()).toEqual([...schemaOf(name).enum!].sort());
+    });
+
     const values: [string, string, Record<string, 1>][] = [
         [
             'CommentView',

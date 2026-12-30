@@ -174,7 +174,7 @@
             }
           },
           "400": {
-            "description": "The body selects nothing"
+            "description": "The body selects nothing, or has `upToAlertId` without `code`"
           },
           "401": {
             "description": "Missing or invalid token"
@@ -205,6 +205,36 @@
                   },
                   "propertyNames": {
                     "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "The caller is not an admin"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/alerts/open-groups": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "`GET /api/v1/admin/alerts/open-groups`",
+        "operationId": "open_groups",
+        "responses": {
+          "200": {
+            "description": "Unacknowledged alerts of severity CRITICAL, ERROR or WARNING, one item per code: the highest severity first, then the newest first. Empty when there is none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AlertGroup"
                   }
                 }
               }
@@ -2896,6 +2926,61 @@
         }
       }
     },
+    "/api/v1/market-board": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "operationId": "board",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–1000; default 250. Ignored when symbols is given",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 1000,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "symbols",
+            "in": "query",
+            "description": "Comma-separated symbols, at most 100: exactly these, whatever their rank. A symbol that did not trade in the latest session is absent",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sector",
+            "in": "query",
+            "description": "Exact ICB code",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketBoard"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter"
+          }
+        }
+      }
+    },
     "/api/v1/market-breadth": {
       "get": {
         "tags": [
@@ -2982,7 +3067,7 @@
           {
             "name": "search",
             "in": "query",
-            "description": "Symbol or name, literal substring",
+            "description": "Part of the symbol or the name; case, accents and punctuation do not matter, so a name is found when typed without its accents",
             "required": false,
             "schema": {
               "type": "string"
@@ -5033,6 +5118,43 @@
         }
       }
     },
+    "/api/v1/symbol-overview/{symbol}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "operationId": "overview",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "description": "Asset symbol, case insensitive",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymbolOverview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid symbol"
+          },
+          "404": {
+            "description": "Unknown asset"
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -5176,6 +5298,14 @@
               "null"
             ],
             "description": "Optional note, stored in `context` so the reason for acknowledging survives."
+          },
+          "upToAlertId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "With `code`: leave alerts with a larger `alertId` open. Send the `newestAlertId` of the group\nthat was on screen, so an alert raised after the page was loaded is not marked as seen.\nRefused with 400 when `code` is missing."
           }
         }
       },
@@ -5319,6 +5449,48 @@
           "session": {
             "type": "string",
             "description": "YYYY-MM-DD."
+          }
+        }
+      },
+      "AlertGroup": {
+        "type": "object",
+        "description": "The open alerts of one code that need attention.",
+        "required": [
+          "code",
+          "severity",
+          "count",
+          "newestAt",
+          "newestAlertId",
+          "alerts"
+        ],
+        "properties": {
+          "alerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenAlert"
+            },
+            "description": "The newest 20 alerts of the group, newest first."
+          },
+          "code": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "All open alerts of the group, not only those in `alerts`."
+          },
+          "newestAlertId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Largest `alertId` of the group: send it as `upToAlertId` when acknowledging the group."
+          },
+          "newestAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "severity": {
+            "type": "string",
+            "description": "Highest severity in the group: CRITICAL, ERROR or WARNING."
           }
         }
       },
@@ -6259,6 +6431,250 @@
           }
         },
         "additionalProperties": false
+      },
+      "BoardItem": {
+        "type": "object",
+        "description": "One stock that traded in the latest session. Prices are in dong, percentages in percentage\npoints (1.23 is +1.23%).",
+        "required": [
+          "symbol",
+          "name",
+          "exchange",
+          "tradingDate",
+          "close",
+          "reference",
+          "tone",
+          "changePct",
+          "spark",
+          "atYearHigh",
+          "atYearLow"
+        ],
+        "properties": {
+          "atYearHigh": {
+            "type": "boolean",
+            "description": "The close is the highest of 250 sessions; false when the history is shorter."
+          },
+          "atYearLow": {
+            "type": "boolean",
+            "description": "The close is the lowest of 250 sessions; false when the history is shorter."
+          },
+          "ceiling": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Null on the first session of a stock and for an unknown exchange."
+          },
+          "changePct": {
+            "type": "number",
+            "format": "double"
+          },
+          "close": {
+            "type": "number",
+            "format": "double",
+            "description": "Unadjusted closing price."
+          },
+          "exchange": {
+            "type": "string"
+          },
+          "floor": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "foreignNetVnd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Foreign buy value minus sell value in dong, order-matched, of `foreignDate`."
+          },
+          "monthPct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Change of the adjusted price over 21 sessions; null when the history is shorter."
+          },
+          "name": {
+            "type": "string"
+          },
+          "probabilityUp": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Probability (0 to 1) that the price is higher after 5 sessions; null when there is no\nforecast of the last year or the model abstained."
+          },
+          "reference": {
+            "type": "number",
+            "format": "double",
+            "description": "Previous close on the price basis of the session, so a dividend is not a fall. Equals `close`\non the first session of a stock."
+          },
+          "rsi14": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "sector": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sma20Cross": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MeanCross",
+                "description": "Set only in the session of the cross."
+              }
+            ]
+          },
+          "sma20GapPct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Distance of the adjusted close from its 20-session mean."
+          },
+          "spark": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "Up to 63 adjusted closes, oldest first."
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "tone": {
+            "$ref": "#/components/schemas/SessionTone"
+          },
+          "tradingDate": {
+            "type": "string"
+          },
+          "valueVnd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Order-matched traded value in dong; close times volume until a source reports the value."
+          },
+          "volume": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Order-matched volume in shares."
+          },
+          "volumeRatio": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Volume against the mean of the 20 sessions before."
+          },
+          "weekPct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Change of the adjusted price over 5 sessions; null when the history is shorter."
+          }
+        }
+      },
+      "BoardMarket": {
+        "type": "object",
+        "description": "Totals over every stock that traded in the session, not only the returned ones.",
+        "required": [
+          "advancers",
+          "decliners",
+          "unchanged"
+        ],
+        "properties": {
+          "advancers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "decliners": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "foreignNetVnd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Foreign buy value minus sell value in dong, order-matched, of `foreignDate`: over every\nlisted stock that has it, also those that did not trade on `tradingDate`. Null while fewer\nthan 95% of the stocks that had it in the session before have it, or when none had it then."
+          },
+          "unchanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "valueVnd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Order-matched traded value in dong."
+          }
+        }
+      },
+      "BoardSector": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "valueVnd"
+        ],
+        "properties": {
+          "changePct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Change of the sector index in the latest session, in percentage points; null until the\nindex of that session is built."
+          },
+          "code": {
+            "type": "string",
+            "description": "ICB code; pass it as `sector`."
+          },
+          "monthPct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Change over 21 sessions, in percentage points."
+          },
+          "name": {
+            "type": "string"
+          },
+          "valueVnd": {
+            "type": "number",
+            "format": "double",
+            "description": "Order-matched traded value of the sector's stocks, in dong."
+          }
+        }
       },
       "BundleImport": {
         "type": "object",
@@ -8738,6 +9154,63 @@
           }
         }
       },
+      "MarketBoard": {
+        "type": "object",
+        "required": [
+          "totalAssets",
+          "market",
+          "sectors",
+          "items",
+          "disclaimer"
+        ],
+        "properties": {
+          "disclaimer": {
+            "type": "string"
+          },
+          "foreignDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Session of every `foreignNetVnd`: the latest one for which at least 80% of the stocks have\nforeign trading. It is one session behind `tradingDate` until the evening."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardItem"
+            },
+            "description": "Largest traded value first."
+          },
+          "market": {
+            "$ref": "#/components/schemas/BoardMarket"
+          },
+          "refreshedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sectors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardSector"
+            },
+            "description": "Largest traded value first."
+          },
+          "totalAssets": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of stocks that traded on `tradingDate`."
+          },
+          "tradingDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Latest session with prices for at least half as many stocks as the board before it; null while\nnothing has been computed."
+          }
+        }
+      },
       "MarketBreadth": {
         "type": "object",
         "required": [
@@ -8815,6 +9288,14 @@
             "description": "Opaque cursor `<SYMBOL>:<assetId>` of the last item; pass it as `after`. Null on the last page."
           }
         }
+      },
+      "MeanCross": {
+        "type": "string",
+        "description": "Direction in which the close crossed its 20-session mean.",
+        "enum": [
+          "UP",
+          "DOWN"
+        ]
       },
       "ModelStatus": {
         "type": "string",
@@ -9317,6 +9798,219 @@
           },
           "read": {
             "type": "boolean"
+          }
+        }
+      },
+      "OpenAlert": {
+        "type": "object",
+        "description": "One open alert of a group.",
+        "required": [
+          "alertId",
+          "severity",
+          "message",
+          "createdAt"
+        ],
+        "properties": {
+          "alertId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "jobRunId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "message": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "description": "CRITICAL, ERROR or WARNING."
+          }
+        }
+      },
+      "OverviewNews": {
+        "type": "object",
+        "required": [
+          "title",
+          "url",
+          "timeKnown",
+          "source"
+        ],
+        "properties": {
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "description": "Host name of the site, such as `cafef.vn`."
+          },
+          "timeKnown": {
+            "type": "boolean",
+            "description": "`false` when only the day of `publishedAt` is known."
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "OverviewQuote": {
+        "type": "object",
+        "description": "Latest session of a symbol. Prices are in dong for a stock, in points for an index.",
+        "required": [
+          "tradingDate",
+          "close",
+          "reference",
+          "tone",
+          "changePct",
+          "yearLow",
+          "yearHigh"
+        ],
+        "properties": {
+          "ceiling": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Null for an index, on the first session of a stock and for an unknown exchange."
+          },
+          "changePct": {
+            "type": "number",
+            "format": "double",
+            "description": "Percentage points against `reference`."
+          },
+          "close": {
+            "type": "number",
+            "format": "double"
+          },
+          "floor": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "foreignDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Latest session with foreign trading of this symbol."
+          },
+          "foreignNetVnd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Foreign buy value minus sell value in dong, order-matched, of `foreignDate`."
+          },
+          "reference": {
+            "type": "number",
+            "format": "double"
+          },
+          "tone": {
+            "$ref": "#/components/schemas/SessionTone"
+          },
+          "tradingDate": {
+            "type": "string"
+          },
+          "valueVnd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Order-matched traded value in dong; null for an index."
+          },
+          "volume": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Order-matched volume in shares."
+          },
+          "yearHigh": {
+            "type": "number",
+            "format": "double"
+          },
+          "yearLow": {
+            "type": "number",
+            "format": "double",
+            "description": "Lowest and highest price of the last 250 sessions, on the price basis of `close`."
+          }
+        }
+      },
+      "OverviewSession": {
+        "type": "object",
+        "required": [
+          "date",
+          "close",
+          "tone"
+        ],
+        "properties": {
+          "changePct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Percentage points against the reference price of that session; null on the first session."
+          },
+          "close": {
+            "type": "number",
+            "format": "double",
+            "description": "Unadjusted closing price; the adjusted one when no source has the unadjusted price."
+          },
+          "date": {
+            "type": "string"
+          },
+          "foreignNetVnd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Foreign buy value minus sell value in dong, order-matched."
+          },
+          "propNetVnd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Buy value minus sell value of brokers trading for themselves, in dong."
+          },
+          "tone": {
+            "$ref": "#/components/schemas/SessionTone"
+          },
+          "valueVnd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "volume": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
           }
         }
       },
@@ -10155,6 +10849,17 @@
           }
         }
       },
+      "SessionTone": {
+        "type": "string",
+        "description": "Where the close of a session stands: at the ceiling or the floor price of the exchange, or up,\ndown or flat against the reference price.",
+        "enum": [
+          "UP",
+          "DOWN",
+          "FLAT",
+          "CEILING",
+          "FLOOR"
+        ]
+      },
       "SetLockInput": {
         "type": "object",
         "description": "Input for locking or unlocking an account.",
@@ -10491,6 +11196,65 @@
           "sourceEnabled": {
             "type": "boolean",
             "description": "The source master switch (`data_source.enabled`). When false the route is never tried,\nwhatever `enabled` says, so a client must not show it as usable."
+          }
+        }
+      },
+      "SymbolOverview": {
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "level",
+          "sessions",
+          "news"
+        ],
+        "properties": {
+          "exchange": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level": {
+            "type": "string",
+            "description": "`STOCK`, `MARKET` or `SECTOR`."
+          },
+          "name": {
+            "type": "string"
+          },
+          "news": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewNews"
+            },
+            "description": "Newest first, at most 20, of the last 12 months. Empty for an index: no article names one."
+          },
+          "quote": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OverviewQuote",
+                "description": "Null when the symbol has no price."
+              }
+            ]
+          },
+          "sector": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewSession"
+            },
+            "description": "Newest first, at most 126, the latest session included."
+          },
+          "symbol": {
+            "type": "string"
           }
         }
       },

@@ -1,6 +1,5 @@
 /**
- * Bảng giá tính sẵn: `GET /api/v1/market-board`.
- * Kiểu viết tay theo hợp đồng ở kế hoạch 2026-12-31, vì `contracts/` chưa có địa chỉ này.
+ * Bảng giá tính sẵn: `GET /api/v1/market-board`. `contract.test.ts` đối chiếu với hợp đồng.
  */
 export type SessionTone = 'UP' | 'DOWN' | 'FLAT' | 'CEILING' | 'FLOOR';
 

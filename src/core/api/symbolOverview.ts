@@ -1,6 +1,6 @@
 /**
  * Tổng quan một mã: `GET /api/v1/symbol-overview/{symbol}`, 404 khi mã không có.
- * Kiểu viết tay theo hợp đồng ở kế hoạch 2026-12-31, vì `contracts/` chưa có địa chỉ này.
+ * `contract.test.ts` đối chiếu với hợp đồng.
  */
 import type { SessionTone } from './marketBoard';
 import type { AssetLevel } from './types';
