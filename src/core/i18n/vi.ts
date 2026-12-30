@@ -129,6 +129,7 @@ export const vi = {
     'abstain.NO_PARENT_SERIES': 'chưa có số liệu thị trường hoặc ngành để so sánh',
     'abstain.TARGET_AXIS_MISMATCH': 'số liệu thị trường hoặc ngành lệch ngày với mã này',
     'abstain.NO_PRICE_AT_ORIGIN': 'mã không có giá ở phiên gần nhất',
+    'abstain.noPriceRelative': 'mã hoặc chỉ số so sánh không có giá ở phiên gần nhất',
     'abstain.unknown': 'chưa rõ lý do',
 
     // ── Mục tiêu: con số đang trả lời câu hỏi nào ──────────────────────────────────────────

@@ -276,8 +276,16 @@ export function validationLabel(t: Translate, s: ValidationStatus): string {
     return t(`validation.${s}`);
 }
 
-/** Lý do không phát dự báo. Cùng khuôn với [`validationLabel`]. */
-export function abstainLabel(t: Translate, r: AbstainReason | null | undefined): string {
+/**
+ * Lý do không phát dự báo. Cùng khuôn với [`validationLabel`]. `relative`: dòng so với thị trường
+ * hay ngành, nơi bên thiếu giá có thể là chỉ số so sánh chứ không phải mã.
+ */
+export function abstainLabel(
+    t: Translate,
+    r: AbstainReason | null | undefined,
+    relative = false,
+): string {
+    if (relative && r === 'NO_PRICE_AT_ORIGIN') return t('abstain.noPriceRelative');
     return r ? t(`abstain.${r}`) : t('abstain.unknown');
 }
 

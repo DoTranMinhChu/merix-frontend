@@ -315,7 +315,7 @@ export function describeHorizon(
     switch (state.kind) {
         case 'refused':
             stateLabel = t('state.refused');
-            stateNote = abstainLabel(t, state.reason);
+            stateNote = abstainLabel(t, state.reason, f.targetDefinition !== TARGET_ABSOLUTE);
             break;
         case 'no-basis':
             stateLabel = t('state.noBasis');

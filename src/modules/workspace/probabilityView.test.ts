@@ -14,6 +14,7 @@ import {
     summaryVerdict,
 } from './probabilityView';
 import {
+    describeHorizon,
     DEFAULT_HORIZON,
     TARGET_ABSOLUTE,
     TARGET_RELATIVE_MARKET,
@@ -506,6 +507,29 @@ describe('khung độ tin cậy', () => {
         expect(text(forecastSummaryHtml(useTranslations('en'), rows, 5))).toContain(
             'no price in the latest session',
         );
+    });
+    it('a relative row without a price names the stock or its benchmark', () => {
+        const own = 'mã không có giá ở phiên gần nhất';
+        const either = 'mã hoặc chỉ số so sánh không có giá ở phiên gần nhất';
+        for (const targetDefinition of [TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR]) {
+            const relative = h({
+                horizonSessions: 5,
+                targetDefinition,
+                predictionStatus: 'ABSTAINED',
+                probabilityUp: null,
+                probabilityNotUp: null,
+                abstainReason: 'NO_PRICE_AT_ORIGIN',
+            });
+            // Mã vẫn có dự báo giá: chỉ số so sánh mới là bên thiếu giá.
+            const board = text(forecastBoardHtml(t, [h({ horizonSessions: 5 }), relative], 5));
+            expect(board).toContain(either);
+            expect(board).not.toContain(own);
+            expect(text(forecastSummaryHtml(t, [relative], 5))).toContain(either);
+            expect(describeHorizon(t, relative).stateNote).toBe(either);
+            expect(text(forecastSummaryHtml(useTranslations('en'), [relative], 5))).toContain(
+                'no price for the stock or its benchmark in the latest session',
+            );
+        }
     });
     it('nhãn mức theo bốn trạng thái', () => {
         expect(text(reliabilityPanelHtml(t, h({})))).toContain('Đã kiểm chứng');

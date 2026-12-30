@@ -106,6 +106,7 @@ export const en: Catalog = {
     'abstain.NO_PARENT_SERIES': 'there are no market or sector figures to compare against',
     'abstain.TARGET_AXIS_MISMATCH': 'the market or sector figures are on different dates',
     'abstain.NO_PRICE_AT_ORIGIN': 'no price in the latest session',
+    'abstain.noPriceRelative': 'no price for the stock or its benchmark in the latest session',
     'abstain.unknown': 'the reason is not known',
 
     'target.absolute.name': 'Absolute price',

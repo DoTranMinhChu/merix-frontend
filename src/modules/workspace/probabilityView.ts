@@ -131,7 +131,9 @@ function cellHtml(t: Translate, f: ForecastLike | undefined, upWord = ''): strin
     const s = classify(f);
     const p = s.kind === 'refused' ? null : f.probabilityUp;
     const reason =
-        s.kind === 'refused' ? ` <small class="mute">${e(abstainLabel(t, s.reason))}</small>` : '';
+        s.kind === 'refused'
+            ? ` <small class="mute">${e(describeHorizon(t, f).stateNote)}</small>`
+            : '';
     const word = p !== null && upWord ? `<span class="mute">${e(upWord)}</span> ` : '';
     return `${meterHtml(p, s.kind === 'signal')} <b class="fc-num${s.kind === 'signal' ? '' : ' mute'}">${formatProbabilityInt(p)}</b> ${word}<span class="fc-state fc-${s.kind}">${e(summaryVerdict(t, f))}</span>${reason}`;
 }
@@ -205,7 +207,7 @@ export function forecastSummaryHtml(
     html += '</span>';
     html +=
         s.kind === 'refused'
-            ? `<span>${e(t('forecast.because', abstainLabel(t, s.reason)))}</span>`
+            ? `<span>${e(t('forecast.because', describeHorizon(t, f).stateNote))}</span>`
             : `<span>${e(t(`forecast.often.${wordOf(f.targetDefinition)}`, tenths(f.probabilityUp!)))}</span>`;
     if (relative) {
         const abs = pickHorizon(forecasts, horizon);
