@@ -59,12 +59,12 @@ const VALUE_LABEL: Record<PresetId, ScanKey> = {
     volumeSpike: 'scan.value.volume',
 };
 
-const PRESET_INDICATOR: Record<PresetId, DefId> = {
-    rsiBelow: 'rsi',
-    rsiAbove: 'rsi',
-    aboveSma: 'sma',
-    belowSma: 'sma',
-    volumeSpike: 'volume',
+const PRESET_INDICATORS: Record<PresetId, readonly DefId[]> = {
+    rsiBelow: ['rsi'],
+    rsiAbove: ['rsi'],
+    aboveSma: ['sma'],
+    belowSma: ['sma'],
+    volumeSpike: ['volume', 'volumeMa'],
 };
 
 export type Formula =
@@ -79,8 +79,8 @@ export type Formula =
 export interface ScanSource {
     name(): string;
     readonly preset: boolean;
-    /** Chỉ báo cho thấy điều kiện này trên biểu đồ; `null`: chưa lưu ở đâu nên không bật được. */
-    readonly defId: DefId | null;
+    /** Chỉ báo cho thấy điều kiện này trên biểu đồ; công thức chưa lưu ở đâu thì không có. */
+    readonly indicators: readonly DefId[];
     /** Bản trong thư viện, khi là nó. */
     readonly versionId?: number | undefined;
     /** Đã biết là có phần ẩn; `false` thì có thể chưa biết. */
@@ -208,7 +208,7 @@ export function createFormulaPicker(props: {
         return {
             name,
             preset: false,
-            defId: target.defId === PREVIEW_ID ? null : target.defId,
+            indicators: target.defId === PREVIEW_ID ? [] : [target.defId],
             versionId: target.defId.startsWith('lib:') ? Number(target.defId.slice(4)) : undefined,
             hidden: () => {
                 const now = info();
@@ -495,7 +495,7 @@ export function createFormulaPicker(props: {
                     now && {
                         name: () => now.name,
                         preset: false,
-                        defId: `lib:${now.latestVersionId}`,
+                        indicators: [`lib:${now.latestVersionId}`],
                         versionId: now.latestVersionId,
                         hidden: () => now.visibility === 'PROTECTED',
                         formula: async () => ({
@@ -514,7 +514,7 @@ export function createFormulaPicker(props: {
                 return {
                     name: () => t(`scan.name.${which}`, { value: formatNumber(now, locale) }),
                     preset: true,
-                    defId: PRESET_INDICATOR[which],
+                    indicators: PRESET_INDICATORS[which],
                     hidden: () => false,
                     formula: async () => ({
                         ok: true,

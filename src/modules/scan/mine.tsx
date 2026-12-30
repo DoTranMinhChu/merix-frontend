@@ -144,7 +144,7 @@ export async function mountMine(
                 if (typed === null) return;
                 const { source, params, name } = typed;
                 const live = toolTarget({ defId: PREVIEW_ID, params }, locale);
-                const handed = {
+                const handed: ToolTarget = {
                     defId: PREVIEW_ID,
                     source,
                     get params() {

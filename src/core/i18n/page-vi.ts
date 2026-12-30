@@ -613,7 +613,7 @@ export const pageVi = {
     'screen.chart': 'Biểu đồ mã đang chọn',
     'screen.chartFailed': 'Biểu đồ chưa tải được.',
     'screen.open': (symbol: string) => `Mở trang ${symbol}`,
-    'screen.scope': (date: string) => `Lọc trong 250 mã giao dịch nhiều nhất phiên ${date}.`,
+    'screen.scope': 'Lọc trong 250 mã giao dịch nhiều nhất.',
     'screen.empty': 'Phiên này không có mã nào thoả điều kiện. Thử một điều kiện khác.',
     'screen.group.momentum': 'Đà giá',
     'screen.group.trend': 'Xu hướng',

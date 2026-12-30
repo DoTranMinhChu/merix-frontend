@@ -597,7 +597,7 @@ export const pageEn: PageCatalog = {
     'screen.chart': 'Chart of the selected stock',
     'screen.chartFailed': 'The chart did not load.',
     'screen.open': (symbol) => `Open ${symbol}`,
-    'screen.scope': (date) => `Out of the 250 most traded stocks on ${date}.`,
+    'screen.scope': 'Out of the 250 most traded stocks.',
     'screen.empty': 'No stock meets this condition in this session. Try another one.',
     'screen.group.momentum': 'Momentum',
     'screen.group.trend': 'Trend',

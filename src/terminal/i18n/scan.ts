@@ -81,8 +81,7 @@ export const scanVi = {
     'scan.behind':
         '{count} mã không có giá ở phiên này, nên được tính theo phiên gần nhất của mã đó.',
     'scan.openBar': 'Nến cuối chưa kết thúc nên kết quả còn đổi được.',
-    'scan.units':
-        'Công thức tính trên giá đã điều chỉnh (nghìn đồng) của 1,500 phiên gần nhất. Hôm nay và giá trị là của bảng giá phiên mới nhất.',
+    'scan.units': 'Tính trên giá đã điều chỉnh (nghìn đồng) của 1,500 phiên gần nhất.',
 
     'scan.date': 'Ngày',
     'scan.barStart': 'Nến từ ngày',
@@ -227,8 +226,7 @@ export const scanEn: Record<ScanKey, string> = {
     'scan.behind':
         'Stocks with no price in this session, computed at their own latest session: {count}.',
     'scan.openBar': 'The last bar has not ended, so the result can still change.',
-    'scan.units':
-        'Formulas run on adjusted prices (thousands of VND) of the latest 1,500 sessions. Today and value come from the board of the latest session.',
+    'scan.units': 'Computed on adjusted prices (thousands of VND) of the latest 1,500 sessions.',
 
     'scan.date': 'Date',
     'scan.barStart': 'Bar starts',

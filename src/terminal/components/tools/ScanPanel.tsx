@@ -69,7 +69,7 @@ const PASSING = new Set([
 interface Asked {
     readonly name: string;
     readonly preset: boolean;
-    readonly defId: DefId | null;
+    readonly indicators: readonly DefId[];
     readonly request: ScanRequest;
 }
 interface Problem {
@@ -108,7 +108,7 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
         setState(next);
         if (next.phase !== 'done') return;
         setFound({ asked: asked!, status: next.status });
-        props.onRan?.(asked!.defId ? [asked!.defId] : []);
+        props.onRan?.(asked!.indicators);
         // Kết quả lên ngay dưới tên điều kiện; nút vừa bấm bị giấu thì tiêu điểm về chỗ mở lại.
         const leaving = side.contains(document.activeElement);
         side.open = false;
@@ -163,7 +163,7 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
             begin({
                 name: withInputs(source.name(), got.params, locale),
                 preset: source.preset,
-                defId: source.defId,
+                indicators: source.indicators,
                 request: { target: got.target, params: got.params, ...settings },
             });
         setOpening(false);

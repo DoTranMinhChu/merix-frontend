@@ -16,6 +16,7 @@ import {
 } from '@core/i18n/format';
 import { SSR_BUDGET_MS } from '@core/api/client';
 import { cachedApiGet } from '@core/api/cache';
+import { escapeHtml } from '@core/api/market';
 import type { BoardItem, MarketBoard } from '@core/api/marketBoard';
 import {
     BURST_RATIO,
@@ -53,6 +54,10 @@ const sets = CONDITIONS.map((condition) => ({
 const countOf = (id: string) => sets.find(({ condition }) => condition.id === id)!.items.length;
 const pageOf = (symbol: string) => localePath(locale, `/asset/${encodeURIComponent(symbol)}`);
 const first = sets.find(({ condition }) => condition.id === current)?.items[0]?.symbol;
+const burst =
+    `<svg class="burst" viewBox="0 0 9 10" role="img"><title>${escapeHtml(t('board.burst'))}</title>` +
+    '<path d="M0 7h2v3H0zM3.5 6h2v4h-2zM7 0h2v10H7z"/></svg>';
+const burstOf = (item: BoardItem) => ((item.volumeRatio ?? 0) >= BURST_RATIO ? burst : '');
 const volumeOf = (item: BoardItem) =>
     item.volume === null ? '–' : item.volume.toLocaleString('en-US');
 
@@ -61,7 +66,10 @@ const headOf = ({ figure }: Condition) =>
     figure.head === 'screen.head.net' && late
         ? t('screen.head.netOn', formatBoardDate(locale, late))
         : t(figure.head);
-const scope = session && t('screen.scope', formatSessionDate(locale, session));
+const notes = [
+    ['session', session && `${t('home.indexSession', formatSessionDate(locale, session))}.`],
+    ['scope', session && t('screen.scope')],
+];
 ---
 
 <PublicLayout
@@ -164,7 +172,7 @@ const scope = session && t('screen.scope', formatSessionDate(locale, session));
                     sets.map(({ condition, items }) => (
                         <div
                             data-set={condition.id}
-                            data-indicator={condition.indicator}
+                            data-indicators={condition.indicators}
                             hidden={condition.id !== current}
                         >
                             {items.length === 0 ? (
@@ -183,8 +191,8 @@ const scope = session && t('screen.scope', formatSessionDate(locale, session));
                                     <tbody>
                                         {items.map((item) => {
                                             const shown = condition.figure.write(item);
-                                            const isVolume = shown === 'volume';
                                             const tone = toneClass(item.tone);
+                                            const mark = shown === 'volume' ? burstOf(item) : '';
                                             return (
                                                 <tr data-s={item.symbol}>
                                                     <th scope="row">
@@ -203,7 +211,8 @@ const scope = session && t('screen.scope', formatSessionDate(locale, session));
                                                         </span>
                                                         <small>
                                                             {headOf(condition)}{' '}
-                                                            {isVolume
+                                                            <Fragment set:html={mark} />
+                                                            {shown === 'volume'
                                                                 ? formatBoardVolume(
                                                                       locale,
                                                                       item.volume,
@@ -213,24 +222,13 @@ const scope = session && t('screen.scope', formatSessionDate(locale, session));
                                                         <span
                                                             class:list={[
                                                                 'figure',
-                                                                !isVolume && shown.tone,
+                                                                shown !== 'volume' && shown.tone,
                                                             ]}
                                                         >
-                                                            {isVolume &&
-                                                                (item.volumeRatio ?? 0) >=
-                                                                    BURST_RATIO && (
-                                                                    <svg
-                                                                        class="burst"
-                                                                        viewBox="0 0 9 10"
-                                                                        role="img"
-                                                                    >
-                                                                        <title>
-                                                                            {t('board.burst')}
-                                                                        </title>
-                                                                        <path d="M0 7h2v3H0zM3.5 6h2v4h-2zM7 0h2v10H7z" />
-                                                                    </svg>
-                                                                )}
-                                                            {isVolume ? volumeOf(item) : shown.text}
+                                                            <Fragment set:html={mark} />
+                                                            {shown === 'volume'
+                                                                ? volumeOf(item)
+                                                                : shown.text}
                                                         </span>
                                                     </td>
                                                     <td class={tone}>{points(item.changePct)}</td>
@@ -255,7 +253,7 @@ const scope = session && t('screen.scope', formatSessionDate(locale, session));
                     </noscript>
                 </div>
                 <p class="screen-note phone">
-                    <span class="scope">{scope}</span>
+                    {notes.map(([name, text]) => text && <span class={name}>{text} </span>)}
                     {t('common.notAdvice')}
                 </p>
             </div>
@@ -269,7 +267,7 @@ const scope = session && t('screen.scope', formatSessionDate(locale, session));
                     {first && t('screen.open', first)}
                 </a>
                 <p class="screen-note">
-                    <span class="scope">{scope}</span>
+                    {notes.map(([name, text]) => text && <span class={name}>{text} </span>)}
                     {t('common.notAdvice')}
                 </p>
             </div>

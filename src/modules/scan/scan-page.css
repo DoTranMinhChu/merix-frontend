@@ -99,7 +99,7 @@
 }
 
 .screen-table th:nth-child(2) {
-    width: 106px;
+    width: 116px;
 }
 .screen-table th:nth-child(3) {
     width: 78px;
@@ -109,7 +109,6 @@
 }
 
 .screen-table :is(th, td):first-child {
-    padding-left: var(--sp-4);
     text-align: left;
 }
 
@@ -136,7 +135,8 @@
 }
 
 /* Chỉ điện thoại: tên công ty, giá, và nhãn của con số. */
-.screen-table :is(small, .price),
+.screen-table small,
+.screen-table .price,
 .screen-note.phone {
     display: none;
 }
@@ -178,6 +178,13 @@
 
 .screen-foot .btn:not([hidden]) + .screen-note {
     padding-top: var(--sp-2);
+}
+
+/* Màn rộng thì ngày của phiên đã ở thanh đầu trang. */
+@media (min-width: 1101px) {
+    .screen-note .session {
+        display: none;
+    }
 }
 
 /* Điều kiện của tôi lọc trên mọi mã, không phải 250 mã. */

@@ -7,7 +7,6 @@ import type { PageKey } from '@core/i18n/page';
 import { netFlow, signClass } from '@modules/workspace/board/boardTable';
 
 const NONE = '–';
-const whole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 
 /** `1.23` là `+1.2%`. */
 function percent(points: number | null): string {
@@ -25,7 +24,8 @@ interface Figure {
 }
 const rsi: Figure = {
     head: 'screen.head.rsi',
-    write: ({ rsi14 }) => ({ text: rsi14 === null ? NONE : whole.format(rsi14) }),
+    // Một chữ số lẻ: 29.88 làm tròn thành 30 thì trái với "dưới 30".
+    write: ({ rsi14 }) => ({ text: rsi14 === null ? NONE : rsi14.toFixed(1) }),
 };
 const average = (head: PageKey): Figure => ({
     head,
@@ -49,8 +49,8 @@ export interface Condition {
     readonly name: PageKey;
     test(item: BoardItem): boolean;
     readonly figure: Figure;
-    /** Chỉ báo dựng sẵn bật tạm trên biểu đồ. */
-    readonly indicator?: 'rsi' | 'sma' | 'volume';
+    /** Chỉ báo dựng sẵn bật tạm trên biểu đồ, cách nhau một dấu cách. */
+    readonly indicators?: 'rsi' | 'sma' | 'volume volumeMa';
 }
 
 /** Từng nhóm, theo thứ tự trên trang. */
@@ -63,14 +63,14 @@ export const GROUPS: readonly { readonly name: PageKey; readonly items: readonly
                 name: 'screen.rsi30',
                 test: ({ rsi14 }) => rsi14 !== null && rsi14 < 30,
                 figure: rsi,
-                indicator: 'rsi',
+                indicators: 'rsi',
             },
             {
                 id: 'rsi70',
                 name: 'screen.rsi70',
                 test: ({ rsi14 }) => rsi14 !== null && rsi14 > 70,
                 figure: rsi,
-                indicator: 'rsi',
+                indicators: 'rsi',
             },
         ],
     },
@@ -82,14 +82,14 @@ export const GROUPS: readonly { readonly name: PageKey; readonly items: readonly
                 name: 'screen.vuot',
                 test: ({ sma20Cross }) => sma20Cross === 'UP',
                 figure: average('screen.head.above'),
-                indicator: 'sma',
+                indicators: 'sma',
             },
             {
                 id: 'roi',
                 name: 'screen.roi',
                 test: ({ sma20Cross }) => sma20Cross === 'DOWN',
                 figure: average('screen.head.below'),
-                indicator: 'sma',
+                indicators: 'sma',
             },
             {
                 id: 'dinh',
@@ -113,7 +113,7 @@ export const GROUPS: readonly { readonly name: PageKey; readonly items: readonly
                 name: 'screen.kl',
                 test: ({ volumeRatio }) => (volumeRatio ?? 0) >= 2,
                 figure: volume,
-                indicator: 'volume',
+                indicators: 'volume volumeMa',
             },
             {
                 id: 'mua',

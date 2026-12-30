@@ -101,8 +101,8 @@ function start(page: HTMLElement) {
 
     const indicators = (): readonly DefId[] => {
         if (now === MINE) return own;
-        const id = sets.find((set) => set.dataset.set === now)?.dataset.indicator;
-        return id ? [id as DefId] : [];
+        const ids = sets.find((set) => set.dataset.set === now)?.dataset.indicators;
+        return ids ? (ids.split(' ') as DefId[]) : [];
     };
     const show = (next: string) => {
         now = next;
