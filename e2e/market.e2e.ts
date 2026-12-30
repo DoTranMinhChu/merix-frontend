@@ -59,6 +59,27 @@ test('the session date is on the screen at every width', async ({ page }) => {
     }
 });
 
+test('Page Down moves the board before anything is clicked', async ({ page }) => {
+    test.skip(!wide(page), 'the phone has no keyboard');
+    await page.goto('/');
+    await expect(rows(page).first()).toBeVisible();
+    await page.keyboard.press('PageDown');
+    await expect.poll(() => board(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(300);
+});
+
+test('the search box starts with the most traded stocks and finds names without accents', async ({
+    page,
+}) => {
+    await page.goto('/');
+    const first = await rows(page).locator('th').allTextContents();
+    const options = page.getByRole('option');
+    await page.locator('#global-search').click();
+    await expect(options.locator('b')).toHaveText(first.slice(0, 8));
+    await page.locator('#global-search').fill('ngan hang');
+    await expect(options.first()).toContainText('Ngân hàng');
+    await expect(options).toHaveCount(8);
+});
+
 test('each tab keeps its own stocks in its own order', async ({ page }) => {
     await page.goto('/');
     const all = await rows(page).count();
