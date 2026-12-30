@@ -490,6 +490,13 @@ describe('formulas the browser may not hold', () => {
         expect(workers).toHaveLength(0);
     });
 
+    it('a preview the server refused says that it was the server', async () => {
+        answersHidden();
+        api.runDraft.mockResolvedValue(refused('RUN_FAILED', 400));
+        expect(await host.setPreview(CALLS_HIDDEN)).toMatchObject({ ok: false, server: true });
+        expect(await host.setPreview('indicator("X")\nplot(nope)')).not.toHaveProperty('server');
+    });
+
     it('a draft that calls a hidden one needs a session', async () => {
         answersHidden();
         api.runDraft.mockResolvedValue(refused('UNAUTHORIZED', 401));

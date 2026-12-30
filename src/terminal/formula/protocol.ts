@@ -61,6 +61,8 @@ export interface Failure {
     readonly ok: false;
     readonly reason: FailureReason;
     readonly diagnostics: readonly Diagnostic[];
+    /** Công thức phải do máy chủ tính, vì có gọi một bản ẩn. */
+    readonly server?: boolean;
     /** Import không lấy được, từ bundle. */
     readonly problems?: readonly { readonly ref: string; readonly code: string }[];
 }

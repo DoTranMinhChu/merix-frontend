@@ -30,6 +30,8 @@ export interface EditorBuffer {
     /** `updatedAt` của nháp lúc mở hay lưu; `null` khi chưa từng lưu (`changedDraft`). */
     readonly openedAt: string | null;
     readonly lost: LostTry | null;
+    /** Mức người viết đã chọn cho lần đăng tới; `null`: chưa chọn. */
+    readonly level: Visibility | null;
 }
 
 export const newBuffer = (): EditorBuffer => ({
@@ -43,6 +45,7 @@ export const newBuffer = (): EditorBuffer => ({
     savedParams: {},
     openedAt: null,
     lost: null,
+    level: null,
 });
 
 export const draftBuffer = (draft: Draft): EditorBuffer => ({
@@ -56,6 +59,7 @@ export const draftBuffer = (draft: Draft): EditorBuffer => ({
     savedParams: draft.params,
     openedAt: draft.updatedAt,
     lost: null,
+    level: null,
 });
 
 /** Nguồn gốc ghi ngay ở đây, để không lối lưu hay đăng nào làm mất nó. */
@@ -104,7 +108,7 @@ function parse(text: string | null): EditorBuffer | null {
         JSON.stringify({ ...blank, id: draftId ?? blank.id, params, derivedFrom, published }),
     );
     if (draft === null) return null;
-    const { savedSource, savedParams, openedAt, lost } = raw;
+    const { savedSource, savedParams, openedAt, lost, level } = raw;
     const known =
         [lost?.slug, lost?.version, lost?.source].every((each) => typeof each === 'string') &&
         (lost!.draftId === null || typeof lost!.draftId === 'string');
@@ -120,6 +124,7 @@ function parse(text: string | null): EditorBuffer | null {
         openedAt: typeof openedAt === 'string' ? openedAt : null,
         // Bản trước chỉ đăng được mức mở và không ghi nó.
         lost: known ? { ...lost!, visibility: lost!.visibility ?? 'OPEN' } : null,
+        level: level === 'OPEN' || level === 'PROTECTED' ? level : null,
     };
 }
 

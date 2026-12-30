@@ -70,9 +70,11 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('chữ đang gõ', () => {
     it('unsaved text survives a reload', () => {
-        const buffer = typed({ name: 'Đà giá', params: { length: 5 } });
+        const buffer = typed({ name: 'Đà giá', params: { length: 5 }, level: 'PROTECTED' });
         storeBuffer(buffer);
         expect(loadBuffer(sessionStorage)).toEqual(buffer);
+        sessionStorage.setItem(EDITOR_BUFFER_KEY, JSON.stringify({ ...buffer, level: 'X' }));
+        expect(loadBuffer(sessionStorage)).toEqual({ ...buffer, level: null });
     });
 
     it('a publish without an answer survives a reload, a damaged one is dropped alone', () => {

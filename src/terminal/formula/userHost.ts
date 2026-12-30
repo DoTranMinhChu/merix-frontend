@@ -239,7 +239,7 @@ export function createUserHost(deps: {
             const outline = await remote.outline(linked.program, slot);
             // Hết bộ tham số mới trong ngày thì các bộ đã dùng vẫn chạy: để lần chạy nói.
             const spent = !outline.ok && outline.reason === 'paramsLimit';
-            if (!outline.ok && !spent) return outline;
+            if (!outline.ok && !spent) return { ...outline, server: true };
             const sample = outline.ok ? outline.sample : NO_OUTPUT;
             return { ok: true, program, described: { ...linked.checked, sample } };
         }

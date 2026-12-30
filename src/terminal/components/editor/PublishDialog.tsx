@@ -51,6 +51,8 @@ export interface PublishDialogProps {
     onPublished(published: Published, name: string, sent: EditorBuffer): void;
     /** Ghi vào `buffer.lost`, để đóng form hay tải lại trang vẫn nhớ. */
     onLost(lost: LostTry | null): void;
+    /** Ghi vào `buffer.level`, cùng lý do: form che ô mã nên phải đóng nó mới sửa được công thức. */
+    onLevel(level: Visibility | null): void;
     /** Mở mã ẩn của mình thay cho bản đang soạn. */
     onOpen(next: EditorBuffer): void;
     onClose(): void;
@@ -124,7 +126,6 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
     const [typedVersion, setTypedVersion] = createSignal<string | null>(null);
     const [mine, setMine] = createSignal<readonly OwnIndicator[] | null>(null);
     const [mineFailed, setMineFailed] = createSignal(false);
-    const [chosen, setChosen] = createSignal<Visibility | null>(null);
     const [refusal, setRefusal] = createSignal<Refusal | null>(null);
     const [listing, setListing] = createSignal(false);
     const busy = () => sending() || listing();
@@ -151,8 +152,10 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
         };
         const same = sent.source === lost.source && card.visibility === wanted;
         props.onPublished(published, card.name, sent);
-        // Đã sửa tiếp hay đổi mức từ đó thì thứ vừa sửa chưa đăng: form ở lại, cho phiên bản kế tiếp.
+        // Đã sửa tiếp hay đổi mức từ đó thì thứ vừa sửa chưa đăng: form ở lại, cho phiên bản kế tiếp,
+        // vẫn ở mức đã chọn chứ không theo bản vừa thấy.
         if (same) setDone(published);
+        else props.onLevel(wanted);
         return true;
     };
     const loadMine = async () => {
@@ -160,7 +163,7 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
         const res = await myIndicators();
         if (!res.ok) return void setMineFailed(true);
         setMine(res.data);
-        if (!sending()) recover(res.data, props.buffer, level());
+        if (!sending()) recover(res.data, props.buffer, wanted());
         return res.data;
     };
     const signedIn = signedInUserId() !== null;
@@ -189,13 +192,13 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
         if (fork) return t('publish.levelFork');
         return extendsOther(props.buffer.source) ? t('publish.error.FORK_MUST_STAY_OPEN') : null;
     });
+    const wanted = (): Visibility | null =>
+        props.buffer.level ?? lostOf(props.buffer)?.visibility ?? ownCard()?.visibility ?? null;
     /** `null`: phải tự chọn. */
     const level = (): Visibility | null => {
-        const wanted =
-            chosen() ?? lostOf(props.buffer)?.visibility ?? ownCard()?.visibility ?? null;
-        if (locked() === null) return wanted;
+        if (locked() === null) return wanted();
         // Đang ẩn mà nay chỉ đăng mở được: không tự mở thay người viết.
-        return wanted === 'PROTECTED' ? null : 'OPEN';
+        return wanted() === 'PROTECTED' ? null : 'OPEN';
     };
     // Phải biết đang có gì thì về sau mới nhận ra được lần đăng mất câu trả lời.
     const ready = () => props.blocked === null && mine() !== null;
@@ -446,7 +449,7 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
                 source={props.buffer.source}
                 exposed={props.exposed}
                 openVersion={ownCard()?.visibility === 'OPEN' ? ownCard()!.latestVersion : null}
-                onChange={setChosen}
+                onChange={(level) => props.onLevel(level)}
                 t={t}
                 tt={tt}
             />

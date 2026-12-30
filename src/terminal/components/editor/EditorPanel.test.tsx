@@ -37,6 +37,7 @@ const library = vi.hoisted(() => ({
     bundleById: vi.fn(),
     myIndicators: vi.fn(),
     publishNew: vi.fn(),
+    publishVersion: vi.fn(),
     ownSource: vi.fn(),
 }));
 vi.mock('../../../library/client', async (importOriginal) => ({
@@ -885,6 +886,121 @@ describe('publishing', () => {
         expect(screen.queryByText(/^Đã đăng/)).toBeNull();
     });
 
+    const level = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
+    const isHidden = () => level(tt('indicator.user.hidden')).checked;
+    const press = async () => {
+        fireEvent.submit(document.querySelector('.editor-publish form')!);
+        await tick();
+    };
+
+    it('a level that was picked stays while the formula is fixed, until it is published', async () => {
+        const draft = seed('Bản A', 'plot(close)');
+        saveDraft({ ...draft, published: link }, storage as unknown as Storage);
+        arrived();
+        library.publishVersion.mockResolvedValue({
+            ok: false,
+            status: 400,
+            code: 'SOURCE_INVALID',
+        });
+        open({ request: { kind: 'draft', id: draft.id, n: 1 } });
+        await wait();
+        await bench.accept();
+        fireEvent.click(toggle());
+        await tick();
+        expect(isHidden()).toBe(false);
+        fireEvent.click(level(tt('indicator.user.hidden')));
+        await press();
+        // Form che ô mã: phải đóng nó mới sửa được, rồi lưu; tải lại trang cũng vậy.
+        fireEvent.click(toggle());
+        type('plot(open)');
+        await wait();
+        await bench.accept();
+        fireEvent.click(button(t('editor.save')));
+        cleanup();
+        open();
+        await wait();
+        await bench.accept();
+        fireEvent.click(toggle());
+        await tick();
+        expect(isHidden()).toBe(true);
+        library.publishVersion.mockResolvedValue({
+            ok: true,
+            data: { ...link, versionId: 31, version: '1.0.1' },
+        });
+        await press();
+        expect(library.publishVersion.mock.lastCall![1]).toMatchObject({ visibility: 'PROTECTED' });
+
+        // Đăng xong thì lần sau lại theo phiên bản mới nhất.
+        fireEvent.click(toggle());
+        fireEvent.click(toggle());
+        await tick();
+        expect(isHidden()).toBe(false);
+    });
+
+    it('a level that was picked is not for the next formula that is opened', async () => {
+        const b = seed('Bản B', 'plot(open)');
+        const setProps = open();
+        fireEvent.click(toggle());
+        await tick();
+        fireEvent.click(level(tt('indicator.user.hidden')));
+        setProps('request', { kind: 'draft', id: b.id, n: 1 });
+        fireEvent.click(toggle());
+        await tick();
+        expect(isHidden()).toBe(false);
+        expect(level(t('library.open')).checked).toBe(false);
+    });
+
+    it('two lost answers: what arrived as open does not undo the choice to hide', async () => {
+        const a = seed('Bản A', 'plot(close)');
+        const b = seed('Bản B', 'plot(open)');
+        const setProps = open({ request: { kind: 'draft', id: a.id, n: 1 } });
+        await send();
+        await answer(lostAnswer);
+        fireEvent.click(level(tt('indicator.user.hidden')));
+        await press();
+        await answer(lostAnswer);
+        // Qua một nháp khác rồi quay lại: chỉ còn lần đăng ấy nhớ mức đã chọn.
+        setProps('request', { kind: 'draft', id: b.id, n: 2 });
+        setProps('request', { kind: 'draft', id: a.id, n: 3 });
+        arrived();
+        fireEvent.click(toggle());
+        expect(isHidden()).toBe(true);
+        await tick();
+        expect(publishedOf(a.id)).toEqual(link);
+        expect(isHidden()).toBe(true);
+        expect(screen.getByText(t('publish.staysOpen', { version: '1.0.0' }))).toBeTruthy();
+        expect(screen.queryByText(/^Đã đăng/)).toBeNull();
+    });
+
+    it('my hidden source saved over a draft of that name keeps its own indicator', async () => {
+        const other = { indicatorId: 4, slug: 'khac' };
+        const old = seed('Bản A', 'plot(close)');
+        saveDraft({ ...old, published: other }, storage as unknown as Storage);
+        library.myIndicators.mockResolvedValue(mine({ visibility: 'PROTECTED' }));
+        library.ownSource.mockResolvedValue({ ok: true, data: { source: 'plot(low)' } });
+        open();
+        fireEvent.click(toggle());
+        await tick();
+        fireEvent.click(button(`${t('publish.ownSource')} Bản A`));
+        await tick();
+        saveAs('Bản A');
+        fireEvent.click(button(t('editor.replace')));
+        expect(getDraft(old.id, storage as unknown as Storage)).toMatchObject({
+            source: 'plot(low)',
+            published: link,
+        });
+
+        // Bản khác của một nháp đã đăng thì không mang chỉ báo của nháp ấy theo.
+        const c = seed('Bản C', 'plot(open)');
+        saveDraft({ ...c, published: other }, storage as unknown as Storage);
+        fireEvent.click(button(t('editor.saveAs')));
+        const field = screen.getByRole('textbox', { name: t('editor.name') });
+        fireEvent.input(field, { target: { value: 'Bản C' } });
+        fireEvent.submit(field.closest('form')!);
+        fireEvent.click(button(t('editor.replace')));
+        expect(publishedOf(c.id)).toEqual(other);
+    });
+
     it('tells the form what others will see of a hidden formula', async () => {
         const line = (title: string) => plot(title, [1]);
         const sample = output({
@@ -962,9 +1078,11 @@ describe('a formula that calls a hidden indicator', () => {
         open();
         await wait();
         await bench.checks.at(-1)!.answer(checkedOk());
-        await bench.previews
-            .at(-1)!
-            .answer({ ...failed('argument'), diagnostics: [error('FL5001', 2, 6, 20)] });
+        await bench.previews.at(-1)!.answer({
+            ...failed('argument'),
+            server: true,
+            diagnostics: [error('FL5001', 2, 6, 20)],
+        });
         expect(button(/Dòng 2, cột 6/).textContent).toContain(t('diag.FL5001'));
         expect(screen.getByText(t('editor.serverRun'))).toBeTruthy();
         // Hỏi lại cũng vẫn sai, và không đăng được.
@@ -973,6 +1091,16 @@ describe('a formula that calls a hidden indicator', () => {
         await tick();
         expect(screen.getByText(t('publish.fixFirst'))).toBeTruthy();
         delete document.documentElement.dataset.account;
+    });
+
+    it('says so too when the first request to the server fails', async () => {
+        open();
+        await wait();
+        await bench.checks.at(-1)!.answer(checkedOk());
+        await bench.previews.at(-1)!.answer({ ...failed('busy'), server: true });
+        expect(screen.getByText(t('editor.serverRun'))).toBeTruthy();
+        fireEvent.click(screen.getByRole('tab', { name: t('editor.debug') }));
+        expect(screen.getByText(t('editor.debugHidden'))).toBeTruthy();
     });
 
     it('extending a hidden indicator is named', async () => {

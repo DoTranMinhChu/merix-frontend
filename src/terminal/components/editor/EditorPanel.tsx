@@ -133,7 +133,7 @@ function initialBuffer(): EditorBuffer {
  * Nơi nhận câu trả lời của lần đăng: trình soạn gắn gần nhất, vì bảng có thể đã đóng hay mở lại trong
  * lúc chờ.
  */
-let latest: Pick<PublishDialogProps, 'onPublished' | 'onLost'>;
+let latest: Pick<PublishDialogProps, 'onPublished' | 'onLost' | 'onLevel'>;
 
 export function EditorPanel(props: EditorPanelProps): JSX.Element {
     const t = editorT(props.locale);
@@ -294,7 +294,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         return info?.state === 'ready' ? info : null;
     });
     /** Có gọi chỉ báo ẩn: chỉ máy chủ tính được. */
-    const onServer = () => shownInfo()?.server || failure()?.why.reason === 'argument';
+    const onServer = () => shownInfo()?.server || failure()?.why.server;
     const exposed = () =>
         exposedBy(
             current() ? checked()!.found : null,
@@ -383,9 +383,9 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
     let writing = false;
     /** Bản đang mở vừa lưu hay vừa mất nháp: lần đăng chưa rõ kết quả của nó đi theo. */
     const become = (next: EditorBuffer) => {
-        const { draftId, lost } = buffer();
+        const { draftId, lost, level } = buffer();
         const moved = lost?.draftId === draftId && (draftId === null || next.draftId === null);
-        setBuffer({ ...next, lost: moved ? { ...lost!, draftId: next.draftId } : lost });
+        setBuffer({ ...next, level, lost: moved ? { ...lost!, draftId: next.draftId } : lost });
     };
     /** Nháp đang mở có thể vừa đổi hay bị xoá ở nơi khác. */
     const follow = () => {
@@ -466,9 +466,12 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         else saveNew(name, after);
     };
     const replaceDraft = (target: string, name: string, after?: () => void) => {
+        const { draftId, derivedFrom, published } = buffer();
+        // Mã ẩn vừa mở lại chưa có nháp nào: chỉ báo của nó đi theo, như `saveNew`.
+        const linked = draftId === null ? published : null;
         // Bản sửa của người khác không đăng tiếp được vào chỉ báo cũ.
-        const published = buffer().derivedFrom ? null : getDraft(target, storage)?.published;
-        write(target, name, published ?? null, after);
+        const theirs = derivedFrom ? null : getDraft(target, storage)?.published;
+        write(target, name, linked ?? theirs ?? null, after);
     };
 
     const addToChart = () => {
@@ -491,7 +494,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         const now = buffer();
         const stored = target === null ? null : getDraft(target, storage);
         const same = now.draftId === target || now.draftId === null;
-        if (same) setBuffer({ ...now, published });
+        if (same) setBuffer({ ...now, published, level: null });
         if (stored === null) {
             if (!same) return;
             const taken = takenNames();
@@ -501,7 +504,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         const saved = saveTo({ ...stored, published });
         // Bản đã đổi ở nơi khác thì vẫn phải hỏi ở lần lưu sau.
         if (same && saved && stored.updatedAt === now.openedAt)
-            setBuffer({ ...now, published, openedAt: saved.updatedAt });
+            setBuffer({ ...buffer(), openedAt: saved.updatedAt });
     };
     // Bảng đã đóng thì hiệu ứng tự cất không còn chạy.
     const keep = () => setKept(storeBuffer(buffer()));
@@ -512,6 +515,10 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         },
         onLost: (lost) => {
             setBuffer({ ...buffer(), lost });
+            keep();
+        },
+        onLevel: (level) => {
+            setBuffer({ ...buffer(), level });
             keep();
         },
     };
@@ -777,6 +784,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
                         exposed={exposed()}
                         onPublished={(...answer) => latest.onPublished(...answer)}
                         onLost={(lost) => latest.onLost(lost)}
+                        onLevel={(level) => latest.onLevel(level)}
                         onOpen={(next) => leave(() => open(next))}
                         onClose={() => setPublishing(false)}
                     />

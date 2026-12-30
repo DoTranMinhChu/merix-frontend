@@ -62,6 +62,7 @@ function open(patch: Partial<PublishDialogProps> = {}, buffer: Partial<EditorBuf
         onPublished,
         onOpen,
         onLost: (lost) => setProps({ buffer: { ...props.buffer, lost } }),
+        onLevel: (level) => setProps({ buffer: { ...props.buffer, level } }),
         onClose,
         ...patch,
     });
