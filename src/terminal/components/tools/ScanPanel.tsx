@@ -2,7 +2,7 @@
  * Bảng lọc mã: chọn điều kiện, máy chủ chạy nó trên mọi cổ phiếu. Không bao giờ tự chạy. Kết quả ghi
  * rõ của điều kiện và phiên nào, nên đổi cài đặt không làm nó thành sai; lượt mới xong thì thay nó.
  */
-import { createMemo, createSignal, onCleanup, Show, type JSX } from 'solid-js';
+import { createEffect, createMemo, createSignal, on, onCleanup, Show, type JSX } from 'solid-js';
 import { localePath, type Locale } from '@core/i18n';
 import { createToolsClient } from '../../../tools/client';
 import type { ScanRequest, ScanStatus } from '../../../tools/types';
@@ -88,6 +88,9 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
         const why = source?.problem?.();
         return why ? { text: why } : null;
     });
+
+    // Lời từ chối là của công thức vừa chọn trước đó.
+    createEffect(on(picker.source, () => setRefused(null), { defer: true }));
 
     function begin(next: Asked) {
         asked = next;
@@ -260,7 +263,7 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
                     <button
                         type="button"
                         class="props-text-button primary"
-                        disabled={!busy() && known() !== null}
+                        disabled={!busy() && known()?.signIn}
                         onClick={(event) => {
                             // Nửa sau của một cú bấm đúp không được dừng thứ nửa đầu vừa chạy.
                             if (event.detail > 1) return;

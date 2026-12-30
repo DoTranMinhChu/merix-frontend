@@ -32,7 +32,7 @@ export const scanVi = {
     'scan.indicator': 'Chỉ báo',
     'scan.chartEmpty':
         'Biểu đồ đang chọn chưa có chỉ báo nào lọc được. Chỉ báo đó phải có filter() hoặc column(); chỉ báo có sẵn của MERIX thì không có.',
-    'scan.libraryEmpty': 'Không có chỉ báo nào lọc được khớp với chữ này.',
+    'scan.libraryEmpty': 'Không tìm thấy chỉ báo nào lọc mã được.',
     'scan.other': 'Chọn chỉ báo khác',
     'scan.timeframe': 'Khung',
     'scan.timeframe.1D': 'Ngày',
@@ -148,7 +148,7 @@ export const scanEn: Record<ScanKey, string> = {
     'scan.indicator': 'Indicator',
     'scan.chartEmpty':
         'The selected chart has no indicator that can screen. It needs filter() or column(), which the built-in indicators of MERIX do not have.',
-    'scan.libraryEmpty': 'No indicator that can screen matches this text.',
+    'scan.libraryEmpty': 'No indicator that can screen was found.',
     'scan.other': 'Choose another indicator',
     'scan.timeframe': 'Bars',
     'scan.timeframe.1D': 'Daily',

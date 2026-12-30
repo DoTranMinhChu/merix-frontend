@@ -22,7 +22,7 @@ import { LOCAL_WRITE_EVENT } from '../../../account/announce';
 import { searchLibrary } from '../../../library/client';
 import type { IndicatorCard } from '../../../library/types';
 import type { FormulaTarget } from '../../../tools/types';
-import type { FailureReason, Params, Workbench } from '../../formula/protocol';
+import type { FailureReason, Params, UserDefId, Workbench } from '../../formula/protocol';
 import { terminalT } from '../../i18n';
 import { editorT } from '../../i18n/editor';
 import { formatNumber, parseNumber } from '../../i18n/numbers';
@@ -179,6 +179,8 @@ export function createFormulaPicker(props: {
             },
             async formula() {
                 const host = await props.loadHost().catch(() => null);
+                // Lần nạp hỏng (mất mạng) không tự lặp lại: bấm chạy là thử lại.
+                if (info()?.state === 'failed') host?.retry(target.defId as UserDefId);
                 const got = await host?.serverTarget(target.defId).catch(() => null);
                 // Tới đây công thức mới chắc chắn đã nạp: trước đó `target.params` có thể còn rỗng.
                 if (!got) return { ok: false, text: t('fail.host') };
@@ -480,8 +482,11 @@ export function createFormulaPicker(props: {
                         <Show when={given()}>
                             {(target) => (
                                 <option value="given" selected={kind() === 'given'}>
-                                    {target().name
-                                        ? t('scan.source.given', { name: target().name })
+                                    {/* Liên kết tới chỉ báo không có hay đã gỡ thì không bao giờ có tên. */}
+                                    {target().name || fromHost(target()).problem?.()
+                                        ? t('scan.source.given', {
+                                              name: fromHost(target()).name(),
+                                          })
                                         : et('editor.loading')}
                                 </option>
                             )}

@@ -157,7 +157,26 @@
     flex: 1 1 120px;
     max-width: 320px;
     height: 6px;
-    accent-color: var(--color-accent);
+    background: var(--color-line);
+    border: 0;
+    appearance: none;
+}
+
+/* Hai trình duyệt, hai tên: gộp một luật thì cả hai cùng bỏ nó. */
+.scan-progress ::-webkit-progress-bar {
+    background: var(--color-line);
+}
+
+.scan-progress ::-webkit-progress-value {
+    background: var(--color-accent);
+}
+
+.scan-progress ::-moz-progress-bar {
+    background: var(--color-accent);
+}
+
+.scan-progress progress:indeterminate::-moz-progress-bar {
+    background: none;
 }
 
 .scan-problem {
@@ -207,7 +226,7 @@
 }
 
 .scan-tools input[type='search'] {
-    width: 110px;
+    width: 130px;
 }
 
 .scan-tools .props-text-button {

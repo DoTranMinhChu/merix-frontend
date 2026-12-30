@@ -6,7 +6,7 @@ import { getMarket } from '../../data/merixBars';
 import { searchLibrary, type LibResult } from '../../../library/client';
 import type { IndicatorCard } from '../../../library/types';
 import type { ScanRequest, ScanStatus } from '../../../tools/types';
-import type { UserInfo, Workbench } from '../../formula/protocol';
+import type { FailureReason, UserInfo, Workbench } from '../../formula/protocol';
 import { scanT, type ScanKey } from '../../i18n/scan';
 import { newDraft, saveDraft } from '../../indicators/drafts';
 import { failed, fakeUserHost, ready } from '../../indicators/fakeUserHost';
@@ -507,6 +507,50 @@ describe('where the formula comes from', () => {
         });
         await run();
         expect(client.startScan).toHaveBeenCalledTimes(1);
+    });
+
+    const broken = (reason: FailureReason): UserInfo => ({
+        ...failed(reason),
+        state: 'failed',
+        rev: 1,
+        name: null,
+    });
+    it.each([
+        ['missing', 'Chỉ báo của người dùng: không tìm thấy trong thư viện.'],
+        ['removed', 'Chỉ báo của người dùng: đã bị gỡ khỏi MERIX.'],
+    ] as const)(
+        'a link to a %s version says so and leaves the other sources',
+        async (why, text) => {
+            const target = { defId: 'lib:7' as const, params: {}, name: '' };
+            const { serverTarget } = show({ target }, { 'lib:7': broken(why) });
+            serverTarget.mockResolvedValue(failed(why));
+            screen.getByText(text);
+            const source = screen.getByLabelText<HTMLSelectElement>(t('scan.source'));
+            expect(source.selectedOptions[0]!.textContent).toBe('Vừa chọn: Chỉ báo của người dùng');
+            await run();
+            // Một câu, một lần.
+            expect(screen.getAllByText(text)).toHaveLength(1);
+            expect(client.startScan).not.toHaveBeenCalled();
+            pick('scan.source', 'preset');
+            expect(screen.queryByText(text)).toBeNull();
+            await run();
+            expect(symbols()).toEqual(['AAA', 'FPT']);
+        },
+    );
+
+    it('a formula that did not load is loaded again when asked to run', async () => {
+        const target = { defId: 'lib:7' as const, params: {}, name: '' };
+        const { host, change } = fakeUserHost({ 'lib:7': broken('offline') });
+        const retry = vi.fn(() => change('lib:7', ready({ name: 'Của An' })));
+        const serverTarget = async () => ({ target: { versionId: 7 }, hidden: false });
+        show({
+            target,
+            loadHost: async () => ({ ...host, retry, serverTarget }) as unknown as Workbench,
+        });
+        setUserHost(host);
+        await run();
+        expect(retry).toHaveBeenCalledExactlyOnceWith('lib:7');
+        expect(requests()).toHaveLength(1);
     });
 
     it('a draft runs with the inputs it still has', async () => {
