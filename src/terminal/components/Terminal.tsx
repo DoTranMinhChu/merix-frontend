@@ -41,7 +41,6 @@ import { createDrawingDocs } from '../drawings/docs';
 import { terminalT, type TerminalKey } from '../i18n';
 import { MAX_INDICATORS, type IndicatorInstance } from '../indicators/instance';
 import { indicatorName } from '../indicators/resolve';
-import { isBuiltinId } from '../indicators/registry';
 import { isUserDefId, userInfo, type DefId } from '../indicators/user';
 import { bindKeyboard, type ChartActions } from '../shortcuts/keyboard';
 import {
@@ -52,7 +51,7 @@ import {
 } from '../shortcuts/overrides';
 import type { ShortcutId } from '../shortcuts/registry';
 import { createDrawingStore } from '../state/drawing';
-import { applySetWithUndo, createSettingsChannel } from '../state/indicators';
+import { applySetWithUndo, createSettingsChannel, fromLink } from '../state/indicators';
 import { createNotices, type NoticeAction, type NoticeStore } from '../state/notices';
 import { createUserIndicators } from '../state/userIndicators';
 import { createWatchlistStore, type WatchlistStore } from '../state/watchlists';
@@ -872,17 +871,26 @@ export function Terminal(props: TerminalProps): JSX.Element {
             () => {},
         );
     };
+    /** `#indicator=sma:20,sma:50` của thư viện: thêm các chỉ báo dựng sẵn mà ô đang chọn chưa có. */
+    const addBuiltins = (text: string) => {
+        const slot = ws.activeSlot;
+        const list = unwrap(ws).slots[slot]!.indicators;
+        const added = fromLink(text, list);
+        if (added === null) return void notices.push('indicators.linkInvalid');
+        if (added.length === 0) return;
+        if (list.length + added.length > MAX_INDICATORS)
+            return void notices.push('indicators.limit', { max: MAX_INDICATORS });
+        actions.setIndicators(slot, [...list, ...added]);
+        const name = added.map((each) => indicatorName(each, props.locale, tt)).join(', ');
+        const undo = () => added.forEach(({ id }) => actions.removeIndicator(slot, id));
+        notices.push('indicators.addedOne', { name }, { labelKey: 'toast.undo', run: undo });
+    };
     /** Liên kết ở phần `#`: áp rồi xoá hash. `saved` là thứ nút hoàn tác của `#view=` trả về. */
     const openLink = (saved: () => TerminalWorkspace) => {
         const [, kind, id] = /^#(add|fork|scan|indicator)=(.*)$/.exec(location.hash) ?? [];
         if (!kind) return openShared(saved);
         history.replaceState(history.state, '', location.pathname + location.search);
-        // Xem thử một chỉ báo dựng sẵn: hiện tạm, chỉ được lưu khi người dùng chỉnh nó.
-        if (kind === 'indicator') {
-            if (isBuiltinId(id)) actions.setTransient([id]);
-            else notices.push('indicators.linkInvalid');
-            return;
-        }
+        if (kind === 'indicator') return addBuiltins(id!);
         // Cùng luật với kho: số lạ thì lần đọc sau sẽ bỏ chỉ báo.
         const defId = `lib:${id}`;
         if (!isUserDefId(defId))

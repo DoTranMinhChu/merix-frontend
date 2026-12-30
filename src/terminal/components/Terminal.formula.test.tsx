@@ -390,14 +390,28 @@ describe('links that name an indicator', () => {
         expect(inSlot()).toEqual([]);
     });
 
-    it('#indicator shows a built-in one without saving it; junk only shows a notice', () => {
-        open([], { hash: '#indicator=rsi' });
+    it('#indicator adds the built-in ones that are missing, with one undo', () => {
+        open([{ id: 'sma:a', defId: 'sma' }], { hash: '#indicator=sma:20,sma:50,macd' });
         expect(location.hash).toBe('');
-        expect(notices().textContent).toBe('');
-        expect(inSlot()).toEqual([]);
-        paste('#indicator=__proto__');
-        expect(notices().textContent).toContain(tt('indicators.linkInvalid'));
+        // SMA 20 là mặc định, đã có trên biểu đồ.
+        expect(inSlot()).toEqual(['sma', 'sma', 'macd']);
+        expect(saved().slots[0]!.indicators[1]!.params).toEqual({ length: 50 });
+        expect(notices().textContent).toContain('SMA 50, MACD');
+        paste('#indicator=macd');
+        expect(inSlot()).toHaveLength(3);
+        fireEvent.click(within(notices()).getByRole('button', { name: tt('toast.undo') }));
+        expect(inSlot()).toEqual(['sma']);
     });
+
+    it.each(['', '__proto__', 'constructor', 'sma:x', 'rsi,khong', 'lib:4'])(
+        '#indicator=%s only shows a notice',
+        (list) => {
+            open([], { hash: '#indicator=' + list });
+            expect(location.hash).toBe('');
+            expect(inSlot()).toEqual([]);
+            expect(notices().textContent).toContain(tt('indicators.linkInvalid'));
+        },
+    );
 
     it('#add works in an open page too', () => {
         open();

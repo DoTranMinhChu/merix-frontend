@@ -126,15 +126,37 @@ test.describe('desktop', () => {
         await expect(button(page, 'Cây đối tượng')).toHaveAttribute('aria-pressed', 'true');
     });
 
-    test('#indicator= shows a built-in indicator that is not saved', async ({ page }) => {
-        await seed(page, { 'merix.workspace': workspace({}) });
-        await open(page, '/asset/FPT#indicator=rsi');
-        await expect(page.locator('.chart-legend', { hasText: 'RSI' }).first()).toBeVisible();
-        await page.getByRole('button', { name: 'Lưới biểu đồ' }).click();
-        await page.getByRole('menuitemradio', { name: '4 biểu đồ' }).click();
-        await expect(ready(page)).toHaveCount(4);
-        expect((await stored(page)).slots[0]!.indicators).toEqual([]);
-    });
+    // Các ô của thư viện chỉ báo.
+    for (const [list, names] of [
+        ['sma:20,sma:50', ['SMA 20', 'SMA 50']],
+        ['ema:12,ema:26', ['EMA 12', 'EMA 26']],
+        ['donchian', ['DC']],
+        ['bbands', ['BB']],
+        ['atr', ['ATR']],
+        ['rsi', ['RSI']],
+        ['macd', ['MACD']],
+        ['stochastic', ['Stoch']],
+        ['volumeMa', ['Vol']],
+    ] as const)
+        test(`#indicator=${list} adds to the chart and can be undone`, async ({ page }) => {
+            await seed(page, { 'merix.workspace': workspace({}) });
+            await open(page, `/asset/FPT#indicator=${list}`);
+            await expect(page).toHaveURL(/\/asset\/FPT$/);
+            const ids = async () =>
+                ((await stored(page)).slots[0]!.indicators as { defId: string }[]).map(
+                    (each) => each.defId,
+                );
+            expect(await ids()).toEqual(list.split(',').map((part) => part.split(':')[0]));
+            for (const name of names)
+                await expect(
+                    page.locator('.chart-legend', { hasText: name }).first(),
+                ).toBeVisible();
+            await page
+                .locator('.terminal-notices')
+                .getByRole('button', { name: 'Hoàn tác' })
+                .click();
+            expect(await ids()).toEqual([]);
+        });
 
     test('nothing scrolls but the panel, from 1024 to 1920', async ({ page }) => {
         for (const width of [1024, 1100, 1366, 1920]) {
