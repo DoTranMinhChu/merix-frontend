@@ -337,12 +337,12 @@ try {
     const chartEn = (await get('/en/asset/FPT')).html;
     assert.match(chartEn, /<html lang="en"/);
     assert.ok(chartEn.includes('data-locale="en"'), '/en/asset/FPT lacks data-locale="en"');
-    // Chunk của terminal: script của trang biểu đồ không thuộc layout (thanh trên dùng chung).
+    // Chunk của terminal: script của trang biểu đồ không thuộc layout (thanh trên, bản dịch dùng chung).
     const scripts = (html) => [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
     const terminalChunks = {};
     for (const path of ['/asset/FPT', '/en/asset/FPT']) {
         terminalChunks[path] = scripts((await get(path)).html).filter(
-            (src) => !/Layout\.astro/.test(src),
+            (src) => !/(Layout|EnglishTexts)\.astro/.test(src),
         );
         assert.ok(terminalChunks[path].length > 0, `${path} lacks the terminal script`);
     }
