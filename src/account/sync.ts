@@ -643,7 +643,8 @@ function createEngine(userId: number, deps: SyncDeps) {
             };
             const plan = planPull(view, before, snap, userId);
             const removed = new Set(plan.removeKeys);
-            const missing = [...plan.fetchDocs, ...plan.conflictDocs].filter(
+            // Bản máy này đã sửa trước: chưa tải được chúng thì lượt nào cũng phải kéo lại.
+            const missing = [...plan.conflictDocs, ...plan.fetchDocs].filter(
                 (ref) => !bodies.has(unitId(ref)) && !removed.has(storageKeyOf(ref)),
             );
             if (missing.length) {
@@ -853,6 +854,8 @@ function createEngine(userId: number, deps: SyncDeps) {
         }
         joined = true;
         behind = !marked || full.length + newer.length > 0;
+        // Kho đã đầy: kéo tiếp sau một phút chỉ tải lại đúng các bản không vừa này.
+        if (paused && full.length) needPull = paused = false;
 
         if (deps.pageConsumed()) markLate([...changed.keys()]);
         for (const [key, oldValue] of changed) announce(key, oldValue);

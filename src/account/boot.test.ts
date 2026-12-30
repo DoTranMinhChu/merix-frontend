@@ -194,6 +194,46 @@ describe('clean-up on a signed-out chart', () => {
     });
 });
 
+describe('a chart opened over what another person left on this computer', () => {
+    const order: string[] = [];
+    beforeEach(() => {
+        order.length = 0;
+        fake.cleanupSignedOut.mockImplementation(() => {
+            order.push('clean');
+            localStorage.removeItem(SYNC_META_KEY);
+        });
+        fake.start.mockImplementation(async () => void order.push('start'));
+    });
+
+    it('is cleaned before the first pull, so the chart never shows it', async () => {
+        terminal();
+        await (await load('8', mark(7))).waitForAccount(800);
+        expect(order).toEqual(['clean', 'start']);
+        expect(replace).not.toHaveBeenCalled();
+    });
+
+    it('is loaded again when the chart had already read it', async () => {
+        terminal();
+        const boot = await load('8', mark(7));
+        const waited = boot.waitForAccount(800);
+        boot.takeEarlyEvents();
+        await waited;
+        expect(order).toEqual(['clean']);
+        expect(replace).toHaveBeenCalledOnce();
+        expect(write).toThrow(DOMException);
+    });
+
+    it.each([
+        ['their own data', true, mark(8)],
+        ['a new browser', true, undefined],
+        ['a page without a chart', false, mark(7)],
+    ])('%s: only starts', async (_name, chart, meta) => {
+        if (chart) terminal();
+        await (await load('8', meta)).waitForAccount(800);
+        expect(order).toEqual(['start']);
+    });
+});
+
 describe('a signed-out copy of the page from the browser cache, reached by Back after sign-in', () => {
     const arrive = (type: string) =>
         vi
@@ -547,6 +587,12 @@ describe('the same person signs in again in another tab', () => {
         expect(boot.leftBehind()).toBe(true);
         await vi.waitFor(() => expect(alert()).not.toBeNull());
         elsewhere(null, mark(next));
+        // Chưa đồng bộ lần nào: có thể chỉ là một thẻ cũ vừa ghi, không ai đăng nhập.
+        expect(boot.leftBehind()).toBe(true);
+        await settle();
+        expect(alert()).not.toBeNull();
+        expect(fake.start).toHaveBeenCalledOnce();
+        elsewhere(mark(next), mark(next, 'a'));
         await settle();
         return boot;
     };
@@ -572,7 +618,7 @@ describe('the same person signs in again in another tab', () => {
         const boot = await load('7', mark(7));
         await boot.accountReady();
         elsewhere(mark(7), null);
-        elsewhere(null, mark(7));
+        elsewhere(null, mark(7, 'a'));
         await settle();
         expect(alert()).toBeNull();
         expect(fake.start).toHaveBeenCalledTimes(2);
@@ -590,7 +636,7 @@ describe('the same person signs in again in another tab', () => {
         const boot = await load('7', mark(7));
         await boot.accountReady();
         elsewhere(mark(7), null);
-        elsewhere(null, mark(7));
+        elsewhere(null, mark(7, 'a'));
         await settle();
         expect(boot.leftBehind()).toBe(true);
         expect(fake.start).toHaveBeenCalledOnce();

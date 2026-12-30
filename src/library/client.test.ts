@@ -85,6 +85,22 @@ describe('library client', () => {
             expect(await result).toEqual({ ok: true, data: {} });
         });
 
+        it('a refresh slower than the proxy waits for is tried once more too', async () => {
+            vi.useFakeTimers();
+            const unknown = () => Response.json({ code: 'SESSION_UNKNOWN' }, { status: 503 });
+            const fetch = stub(() => Response.json({}));
+            fetch.mockImplementationOnce(async () => unknown());
+            const result = runVersion(1, run);
+            await vi.advanceTimersByTimeAsync(600);
+            expect(await result).toEqual({ ok: true, data: {} });
+
+            stub(unknown);
+            const failed = runVersion(1, run);
+            await vi.advanceTimersByTimeAsync(600);
+            // Câu lỗi có sẵn: "Không kết nối được máy chủ".
+            expect(await failed).toEqual({ ok: false, status: 503, code: 'BACKEND_UNREACHABLE' });
+        });
+
         it('a second refusal is final, and other refusals are not retried', async () => {
             vi.useFakeTimers();
             const fetch = stub(ended);

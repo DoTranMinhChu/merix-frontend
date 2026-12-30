@@ -234,7 +234,7 @@ describe('/api/tools', () => {
             const res = await call(method, path, { token: null, unknown: true });
             expect(res.status).toBe(503);
             expect(res.headers.get('Cache-Control')).toBe('no-store');
-            expect(await res.json()).toEqual({ code: 'BACKEND_UNREACHABLE' });
+            expect(await res.json()).toEqual({ code: 'SESSION_UNKNOWN' });
             expect(calls).toEqual([]);
         },
     );

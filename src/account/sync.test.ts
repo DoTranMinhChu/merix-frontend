@@ -422,6 +422,22 @@ describe('pull', () => {
         expect(types()).toEqual(['synced']);
     });
 
+    it('a storage without room is not asked to take the same 100 documents again', async () => {
+        for (let i = 0; i < 260; i += 1)
+            server.set('drawings', drawings([line(`d${i}`)]), 1, `S${i}`);
+        // Mã cuối có hình trên máy mà tài khoản chưa biết: phải gộp, nên phải được tải trong lượt đầu.
+        putMeta({});
+        storage.setItem('merix.drawings.S259', JSON.stringify(drawings([line('mine')])));
+        storage.refuse = (key) => key.startsWith('merix.drawings.');
+        const gets = () => server.calls.filter((c) => c.startsWith('get')).length;
+        await start();
+        await tick(600_000);
+        expect(gets()).toBe(100);
+        expect(sync.status().state).toBe('pending');
+        expect(types()).toEqual(['storageFull']);
+        expect(ids('merix.drawings.S259')).toEqual(['mine']);
+    });
+
     it('an empty 2xx answer counts as a server error, not as data', async () => {
         await visitedBefore({ a: 2 });
         const empty = async () => ({ ok: true, data: null }) as never;

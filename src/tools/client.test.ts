@@ -106,17 +106,20 @@ describe('tools client', () => {
     describe('when the session has ended', () => {
         const refuse = (code: string) => Response.json({ code }, { status: 401 });
 
-        it('tries once more, because the next request may have refreshed the session', async () => {
-            vi.useFakeTimers();
-            const { fetch, tools } = setup();
-            fetch.mockImplementationOnce(async () => refuse('UNAUTHORIZED'));
-            const scan = tools.startScan(SCAN);
-            await vi.advanceTimersByTimeAsync(400);
-            expect(fetch).toHaveBeenCalledTimes(1);
-            await vi.advanceTimersByTimeAsync(200);
-            expect(await scan).toEqual({ ok: true, data: {} });
-            expect(fetch.mock.calls[1]![1].body).toBe(JSON.stringify(SCAN));
-        });
+        it.each(['UNAUTHORIZED', 'SESSION_UNKNOWN'])(
+            '%s: tries once more, because the next request may have refreshed the session',
+            async (code) => {
+                vi.useFakeTimers();
+                const { fetch, tools } = setup();
+                fetch.mockImplementationOnce(async () => refuse(code));
+                const scan = tools.startScan(SCAN);
+                await vi.advanceTimersByTimeAsync(400);
+                expect(fetch).toHaveBeenCalledTimes(1);
+                await vi.advanceTimersByTimeAsync(200);
+                expect(await scan).toEqual({ ok: true, data: {} });
+                expect(fetch.mock.calls[1]![1].body).toBe(JSON.stringify(SCAN));
+            },
+        );
 
         it('then asks to sign in', async () => {
             vi.useFakeTimers();

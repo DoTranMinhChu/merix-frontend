@@ -116,7 +116,8 @@ export const ALL: APIRoute = async ({ url, request, cookies, locals, clientAddre
     } else if (!target.guest || (method === 'POST' && account)) {
         // Trang ghi tên một người mà phiên đã hết: không lặng lẽ quét theo hạn mức của khách. Lượt
         // đang chạy thì vẫn hỏi và huỷ được, vì mã của nó là quyền.
-        return locals.sessionUnknown ? fail(503, 'BACKEND_UNREACHABLE') : fail(401, 'UNAUTHORIZED');
+        // Mã riêng: `retryExpired` chỉ gửi lại khi chắc chắn backend chưa nhận request.
+        return locals.sessionUnknown ? fail(503, 'SESSION_UNKNOWN') : fail(401, 'UNAUTHORIZED');
     }
 
     let rawBody: string | undefined;

@@ -74,10 +74,15 @@ async function begin(): Promise<void> {
     // người khác thì lúc họ vào dữ liệu cũ mới được dời; không ai đăng nhập thì trang sau dọn.
     if (id === null && /^(\/en)?\/account(\/|$)/.test(location.pathname)) return;
     const sync = await import('./sync');
-    if (id !== null) return sync.start(id, { pageConsumed });
-    sync.cleanupSignedOut();
-    // Dọn muộn: terminal đã đọc bố cục của người trước và sẽ ghi nó trở lại ở lần sửa đầu.
-    if (pageConsumed() && hasTerminal() && readMark() === null) leave();
+    const { owner } = markOf(readMark());
+    // Biểu đồ của người vừa đăng nhập không được hiện bố cục người trước để lại, dù máy chủ chưa trả lời.
+    // Trang khác thì để bộ đồng bộ dọn: nó báo cho trang từng khoá bị dời.
+    if (id === null || (hasTerminal() && owner !== null && owner !== id)) {
+        sync.cleanupSignedOut();
+        // Dọn muộn: terminal đã đọc bố cục của người trước và sẽ ghi nó trở lại ở lần sửa đầu.
+        if (pageConsumed() && hasTerminal() && readMark() === null) return leave();
+    }
+    if (id !== null) await sync.start(id, { pageConsumed });
 }
 
 let ready: Promise<void> | undefined;
@@ -173,7 +178,8 @@ function checkOwner(oldMark: string | null, newMark: string | null): void {
     if (next.owner === pageOwner()) {
         const id = signedInUserId();
         // Biểu đồ thì vẫn phải tải lại: bố cục trong bộ nhớ của nó có thể cũ hơn bản của tài khoản.
-        if (behind && id !== null && !hasTerminal()) resume(id);
+        // Dấu chưa đồng bộ lần nào có thể do một thẻ cũ ghi khi không còn ai đăng nhập: chờ lần đồng bộ.
+        if (behind && id !== null && next.at !== null && !hasTerminal()) resume(id);
         return;
     }
     if (next.owner === last.owner && next.at === last.at) return;

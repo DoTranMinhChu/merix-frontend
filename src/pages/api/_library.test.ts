@@ -93,7 +93,7 @@ describe('/api/library', () => {
         ]) {
             const res = await call(path!, { method, token: null, unknown: true });
             expect(res.status, path).toBe(503);
-            expect(await res.json()).toEqual({ code: 'BACKEND_UNREACHABLE' });
+            expect(await res.json()).toEqual({ code: 'SESSION_UNKNOWN' });
         }
         expect(calls).toEqual([]);
         // Phần công khai không cần phiên.

@@ -117,9 +117,8 @@ export const ALL: APIRoute = async ({ url, request, cookies, locals, clientAddre
             token = session;
             // Trang ghi tên một người mà phiên đã hết: không lặng lẽ chạy theo hạn mức của khách.
         } else if (!target.guest || account)
-            return locals.sessionUnknown
-                ? fail(503, 'BACKEND_UNREACHABLE')
-                : fail(401, 'UNAUTHORIZED');
+            // Mã riêng: `retryExpired` chỉ gửi lại khi chắc chắn backend chưa nhận request.
+            return locals.sessionUnknown ? fail(503, 'SESSION_UNKNOWN') : fail(401, 'UNAUTHORIZED');
     }
 
     let rawBody: string | undefined;
