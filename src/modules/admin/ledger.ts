@@ -18,6 +18,8 @@ const FIELDS = [
     'runs',
     'newParams',
     'refused',
+    'scans',
+    'tests',
     'newParamsInAMinute',
 ] as const;
 

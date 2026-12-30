@@ -40,7 +40,7 @@ const base = card.derivedFrom;
                 // Một phần tử duy nhất: hàng flex không được tách câu thành từng mảnh.
                 <span>
                     {t('library.basedOn')} <bdi>{base.name}</bdi> {t('library.by')}{' '}
-                    <AuthorLink author={base.author} />
+                    <AuthorLink author={base.author} locked={base.authorLocked} />
                 </span>
             )}
         </p>

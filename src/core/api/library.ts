@@ -88,6 +88,7 @@ const VERSION_REF = {
     name: null,
     version: null,
     author: AUTHOR,
+    authorLocked: null,
     state: null,
 } satisfies ShapeOf<VersionRef>;
 

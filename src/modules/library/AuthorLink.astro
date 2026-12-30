@@ -1,5 +1,8 @@
 ---
-/** Tên kèm handle, dẫn tới trang tác giả. Không có handle dùng được thì chỉ còn tên. */
+/**
+ * Tên kèm handle, dẫn tới trang tác giả; tác giả bị khoá thì không còn trang. Không có handle dùng được
+ * thì chỉ còn tên.
+ */
 import './library.css';
 import { localePath } from '@core/i18n';
 import { isHandle } from '@core/api/account-types';
@@ -7,16 +10,19 @@ import type { AuthorRef } from '../../library/types';
 
 interface Props {
     author: AuthorRef;
+    locked?: boolean;
 }
-const { handle, displayName } = Astro.props.author;
+const { author, locked } = Astro.props;
+const { handle, displayName } = author;
+const usable = !!handle && isHandle(handle);
 ---
 
-{handle && isHandle(handle) ? (
+{usable && !locked ? (
     <a class="lib-author" href={localePath(Astro.locals.locale, `/u/${handle}`)}>
         <bdi>{displayName}</bdi> (@{handle})
     </a>
 ) : (
     <span>
-        <bdi>{displayName}</bdi>
+        <bdi>{displayName}</bdi> {usable && `(@${handle})`}
     </span>
 )}

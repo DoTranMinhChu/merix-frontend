@@ -28,13 +28,21 @@ import type { AppUser, OpenAlertCounts, Page } from './admin-types';
 
 export * from './admin-types';
 
+/** Vai trò vừa bị hạ: với người dùng là không đủ quyền, và chỉ `FORBIDDEN` có câu. */
+async function asForbidden<T>(answer: Promise<FetchState<T>>): Promise<FetchState<T>> {
+    const res = await answer;
+    return res.kind === 'error' && res.code === 'ADMIN_REQUIRED'
+        ? { ...res, code: 'FORBIDDEN' }
+        : res;
+}
+
 /** GET có token. */
 export function adminGet<T>(
     path: string,
     caller: Caller,
     timeoutMs = 8000,
 ): Promise<FetchState<T>> {
-    return request<T>(path, { ...caller, timeoutMs });
+    return asForbidden(request<T>(path, { ...caller, timeoutMs }));
 }
 
 export const OPEN_ALERT_COUNTS_PATH = '/api/v1/admin/alerts/open-counts';
@@ -64,7 +72,7 @@ export function adminPost<T>(
     body: unknown,
     timeoutMs = 15000,
 ): Promise<FetchState<T>> {
-    return request<T>(path, { method: 'POST', ...caller, body, timeoutMs });
+    return asForbidden(request<T>(path, { method: 'POST', ...caller, body, timeoutMs }));
 }
 
 /** PATCH có token: cập nhật một phần, chỉ các trường có mặt trong `body` đổi. */
@@ -74,5 +82,5 @@ export function adminPatch<T>(
     body: unknown,
     timeoutMs = 15000,
 ): Promise<FetchState<T>> {
-    return request<T>(path, { method: 'PATCH', ...caller, body, timeoutMs });
+    return asForbidden(request<T>(path, { method: 'PATCH', ...caller, body, timeoutMs }));
 }

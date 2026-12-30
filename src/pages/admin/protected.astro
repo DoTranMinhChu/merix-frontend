@@ -34,9 +34,6 @@ const signIn = () => {
     clearSession(Astro.cookies);
     return Astro.redirect(loginUrl(Astro.url, locale), 303);
 };
-/** Backend trả `ADMIN_REQUIRED` khi vai trò vừa bị hạ; `error.*` không có mã này. */
-const say = (error: { code: string; status: number }) =>
-    errorMessage(t, error.status === 403 ? { ...error, code: 'FORBIDDEN' } : error);
 
 const token = readToken(Astro.cookies);
 if (!token) return Astro.redirect(loginUrl(Astro.url, locale), 303);
@@ -83,7 +80,9 @@ if (Astro.request.method === 'POST') {
         } else {
             // Backend ghi sổ trước khi trả mã nguồn, nên câu trả lời mất không có nghĩa là chưa đọc.
             const lost = read.status === 0 || read.status >= 500;
-            wrong = { text: say(read) + (lost ? ` ${t('admin.protected.maybeRead')}` : '') };
+            wrong = {
+                text: errorMessage(t, read) + (lost ? ` ${t('admin.protected.maybeRead')}` : ''),
+            };
         }
     }
 } else {
@@ -195,7 +194,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         <h2 class="font-semibold mb-2">{t('admin.protected.ledgerHeading')}</h2>
         {audit.kind === 'error' && (
             <p role="alert" class="text-sm text-[var(--color-notup)]">
-                {say(audit)}
+                {errorMessage(t, audit)}
             </p>
         )}
         {page && !page.intact && (

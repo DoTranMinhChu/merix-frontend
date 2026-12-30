@@ -441,6 +441,8 @@ export const pageVi = {
     'admin.protected.field.runs': 'Lượt chạy',
     'admin.protected.field.newParams': 'Bộ tham số mới',
     'admin.protected.field.refused': 'Lượt bị từ chối',
+    'admin.protected.field.scans': 'Lượt lọc mã',
+    'admin.protected.field.tests': 'Lượt kiểm thử',
     'admin.protected.field.newParamsInAMinute': 'Bộ tham số mới trong một phút',
     'admin.protected.value.OPEN': 'Công khai mã nguồn',
     'admin.protected.value.PROTECTED': 'Ẩn công thức',

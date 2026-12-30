@@ -30,13 +30,16 @@ const vi = {
     'error.OWN_INDICATOR': 'Bạn không thích hay báo cáo được nội dung của chính mình.',
     'error.OWN_ACCOUNT': 'Bạn không theo dõi hay báo cáo được chính mình.',
     'error.REPLY_NOT_PINNABLE': 'Chỉ ghim được bình luận gốc, không ghim được câu trả lời.',
-    'error.BIO_INVALID': 'Tiểu sử dài tối đa 300 ký tự, không có liên kết hay ký tự ẩn.',
+    'error.BIO_INVALID':
+        'Tiểu sử dài tối đa 300 ký tự, không có liên kết, ký tự ẩn hay địa chỉ trang bị chặn.',
     'error.CANNOT_MODERATE_STAFF': 'Chỉ quản trị viên quyết định được về người trong ban quản trị.',
     'error.CANNOT_MODERATE_SELF': 'Bạn không quyết định được về nội dung của chính mình.',
     'error.CASE_CHANGED':
         'Người khác vừa quyết định vụ này. Xem trạng thái mới rồi quyết định lại nếu cần.',
     'error.AUTHOR_NOT_FOUND': 'Không tìm thấy tác giả này.',
     'error.AUTHOR_LOCKED': 'Trang của tác giả này không còn hiển thị.',
+    'error.INDICATOR_NOT_FOUND': 'Không tìm thấy chỉ báo này.',
+    'error.INDICATOR_REMOVED': 'Chỉ báo này đã bị gỡ khỏi MERIX.',
 };
 
 export type CommunityErrorKey = keyof typeof vi;
@@ -68,13 +71,16 @@ const en: Record<CommunityErrorKey, string> = {
     'error.OWN_INDICATOR': 'You cannot like or report your own content.',
     'error.OWN_ACCOUNT': 'You cannot follow or report yourself.',
     'error.REPLY_NOT_PINNABLE': 'Only a top comment can be pinned, not a reply.',
-    'error.BIO_INVALID': 'A bio has at most 300 characters, no links and no hidden characters.',
+    'error.BIO_INVALID':
+        'A bio has at most 300 characters, with no links, hidden characters or blocked sites.',
     'error.CANNOT_MODERATE_STAFF': 'Only an administrator can decide about staff members.',
     'error.CANNOT_MODERATE_SELF': 'You cannot decide about your own content.',
     'error.CASE_CHANGED':
         'Someone else has just decided this case. Check its new state, then decide again if needed.',
     'error.AUTHOR_NOT_FOUND': 'Author not found.',
     'error.AUTHOR_LOCKED': 'This author page is no longer shown.',
+    'error.INDICATOR_NOT_FOUND': 'Indicator not found.',
+    'error.INDICATOR_REMOVED': 'This indicator has been removed from MERIX.',
 };
 
 export const communityErrors: Record<Locale, Record<CommunityErrorKey, string>> = { vi, en };

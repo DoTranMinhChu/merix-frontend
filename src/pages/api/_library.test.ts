@@ -329,6 +329,7 @@ describe('/api/library', () => {
             name: 'Gốc',
             version: '1.0.0',
             author,
+            authorLocked: true,
             state: 'LISTED',
         };
         const list: IndicatorPage = {

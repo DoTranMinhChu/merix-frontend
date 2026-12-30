@@ -16,11 +16,14 @@ export interface VersionRef {
     name: string;
     version: string;
     author: AuthorRef;
+    /** Trang của chỉ báo và của tác giả không mở được nữa; các phiên bản vẫn chạy. */
+    authorLocked: boolean;
     /** `REMOVED`: `slug` và `name` là chuỗi rỗng. */
     state: 'LISTED' | 'UNLISTED' | 'REMOVED';
 }
 
 export interface ImportRef extends VersionRef {
+    /** Rỗng khi công thức gọi nó là công thức ẩn. */
     alias: string;
     relation: 'IMPORT' | 'EXTEND';
 }

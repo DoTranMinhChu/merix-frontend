@@ -148,6 +148,14 @@ export const editorVi = {
     'publish.error.IMPORT_REMOVED': 'Một chỉ báo mà công thức gọi tới đã bị gỡ khỏi MERIX.',
     'publish.error.IMPORT_TOO_LARGE': 'Công thức gọi tới quá nhiều chỉ báo khác.',
     'publish.error.SOURCE_NOT_OPEN': 'Không còn tạo bản sửa từ chỉ báo gốc được nữa.',
+    'publish.error.VISIBILITY_INVALID':
+        'Hãy chọn mức chia sẻ: công khai mã nguồn hoặc ẩn công thức.',
+    'publish.error.FORK_MUST_STAY_OPEN':
+        'Bản sửa hay bản mở rộng của một công thức công khai cũng phải công khai.',
+    'publish.error.EXTEND_PROTECTED': 'Chỉ báo ẩn chỉ gọi được bằng import, không mở rộng được.',
+    'publish.error.PROTECTED_ARGUMENT':
+        'Chỉ báo ẩn chỉ nhận open, high, low, close, volume và số trong giới hạn đã khai.',
+    'publish.error.PROTECTED_CALLS': 'Mỗi công thức chỉ được gọi chỉ báo ẩn tối đa 8 lần.',
     'publish.error.TOO_MANY_INDICATORS': 'Mỗi tài khoản chỉ đăng được tối đa 100 chỉ báo.',
     'publish.error.TOO_MANY_VERSIONS': 'Mỗi chỉ báo chỉ có tối đa 200 phiên bản.',
     'publish.error.SLUG_TAKEN': 'Mã định danh này đã có người dùng. Hãy chọn mã khác.',
@@ -339,6 +347,13 @@ export const editorEn: Record<EditorKey, string> = {
     'publish.error.IMPORT_REMOVED': 'An indicator this formula imports was removed from MERIX.',
     'publish.error.IMPORT_TOO_LARGE': 'The formula imports too many other indicators.',
     'publish.error.SOURCE_NOT_OPEN': 'The original indicator can no longer be forked.',
+    'publish.error.VISIBILITY_INVALID': 'Choose how to share it: open source or hidden formula.',
+    'publish.error.FORK_MUST_STAY_OPEN':
+        'A fork or an extension of an open formula must be open too.',
+    'publish.error.EXTEND_PROTECTED': 'A hidden indicator can be imported, not extended.',
+    'publish.error.PROTECTED_ARGUMENT':
+        'A hidden indicator only accepts open, high, low, close, volume and numbers within its limits.',
+    'publish.error.PROTECTED_CALLS': 'A formula may call hidden indicators at most 8 times.',
     'publish.error.TOO_MANY_INDICATORS': 'An account can publish at most 100 indicators.',
     'publish.error.TOO_MANY_VERSIONS': 'An indicator can have at most 200 versions.',
     'publish.error.SLUG_TAKEN': 'This ID is taken. Choose another one.',

@@ -2,9 +2,7 @@
  * Quản trị viên đọc mã nguồn ẩn (có lý do, có ghi sổ) và xem sổ ghi.
  *
  * Mã nguồn chỉ đi trong thân của câu trả lời POST: không vào URL, không vào nhật ký, không được
- * giữ lại ở SSR.
- *
- * shortcut: kiểu viết tay theo DTO của backend, đổi sang `Schemas[…]` sau khi sinh lại `contracts/`.
+ * giữ lại ở SSR. `contract.test.ts` so các kiểu ở đây với hợp đồng.
  */
 import { adminGet, adminPost } from './admin';
 import type { Caller } from './account';

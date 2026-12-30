@@ -1,0 +1,678 @@
+/**
+ * Kiểu viết tay của cộng đồng, thư viện, công thức ẩn, công cụ và tài khoản khớp hai chiều với
+ * `contracts/openapi.json`: tên trường, loại (mã số hay mã chữ), có thể thiếu hay `null`, giá trị cố
+ * định, và mọi mã lỗi hiện ra được đều có câu.
+ *
+ * `Fields<T>` tính bảng trường từ kiểu, nên bảng sai với kiểu là lỗi biên dịch, bảng sai với hợp đồng
+ * là test đỏ. Hợp đồng không phân biệt "thiếu" với `null`: `?` là cả hai.
+ *
+ * Chưa kiểm được: kiểm duyệt, báo cáo vi phạm và cảnh báo giá (hợp đồng chưa có), cùng ruột của
+ * `output`, `report`, `trades`, `cells` và `inputs` (hợp đồng chỉ ghi là đối tượng).
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { Axis } from '@merix/analysis';
+import type { Signal } from '@merix/formula';
+import { describe, expect, it } from 'vitest';
+import { usePageTranslations } from '@core/i18n/page';
+import { communityError } from '@core/i18n/community-errors';
+import { actionLabel, detailLines } from '@modules/admin/ledger';
+import type { ListInput } from '../../account/client';
+import type { ServerDocMeta, ServerList, SyncSnapshot } from '../../account/plan';
+import type * as Community from '../../community/types';
+import type * as Library from '../../library/types';
+import type { WatchlistSort } from '../../terminal/watchlist/sort';
+import { editorEn, editorVi } from '../../terminal/i18n/editor';
+import type * as Tools from '../../tools/types';
+import type { SignUpInput } from './account';
+import type { Account, TokenPair } from './account-types';
+import type { AuditEntry, AuditPage, HiddenSource, SourceReadInput } from './protected';
+
+interface Schema {
+    type?: string | string[];
+    enum?: string[];
+    description?: string;
+    properties?: Record<string, Schema>;
+    required?: string[];
+    items?: Schema;
+    allOf?: Schema[];
+    oneOf?: Schema[];
+    $ref?: string;
+}
+interface Operation {
+    responses: Record<string, { description: string }>;
+}
+const openapi = JSON.parse(
+    readFileSync(
+        fileURLToPath(new URL('../../../contracts/openapi.json', import.meta.url)),
+        'utf8',
+    ),
+) as { paths: Record<string, Record<string, Operation>>; components: { schemas: object } };
+const schemas = openapi.components.schemas as Record<string, Schema>;
+
+type Base<T> = [T] extends [string]
+    ? 'string'
+    : [T] extends [number]
+      ? 'number'
+      : [T] extends [boolean]
+        ? 'boolean'
+        : [T] extends [readonly (infer Item)[]]
+          ? `${Field<Item>}[]`
+          : [T] extends [object]
+            ? 'object'
+            : 'any';
+type Field<T> = null extends T
+    ? `?${Base<NonNullable<T>>}`
+    : undefined extends T
+      ? `?${Base<NonNullable<T>>}`
+      : Base<T>;
+type Fields<T> = { [K in keyof T]-?: Field<T[K]> };
+type KeysOfEach<T> = T extends T ? keyof T : never;
+
+function schemaOf(name: string): Schema {
+    const schema = schemas[name];
+    if (!schema) throw new Error(`openapi.json không có schema ${name} (npm run gen:contract)`);
+    return schema;
+}
+
+/** Thuộc tính của một schema, gộp cả các phần `allOf`. */
+function properties(schema: Schema): Record<string, { schema: Schema; required: boolean }> {
+    const target = schema.$ref ? schemaOf(schema.$ref.split('/').at(-1)!) : schema;
+    const own = Object.entries(target.properties ?? {}).map(([name, each]) => [
+        name,
+        { schema: each, required: !!target.required?.includes(name) },
+    ]);
+    return Object.assign({}, ...(target.allOf ?? []).map(properties), Object.fromEntries(own));
+}
+
+function kindOf(schema: Schema): string {
+    if (schema.$ref) return schemaOf(schema.$ref.split('/').at(-1)!).enum ? 'string' : 'object';
+    if (schema.type === 'null') return 'null';
+    if (schema.oneOf) {
+        const kinds = schema.oneOf.map(kindOf);
+        return `${kinds.includes('null') ? '?' : ''}${kinds.find((kind) => kind !== 'null')}`;
+    }
+    // Không ghi loại nghĩa là gì cũng được, kể cả `null`.
+    if (!schema.type) return '?any';
+    const types = [schema.type].flat();
+    const type = types.find((each) => each !== 'null')!;
+    const base =
+        type === 'array' ? `${kindOf(schema.items!)}[]` : type === 'integer' ? 'number' : type;
+    return types.includes('null') ? `?${base}` : base;
+}
+
+const contractFields = (name: string) =>
+    Object.fromEntries(
+        Object.entries(properties(schemaOf(name))).map(([field, { schema, required }]) => {
+            const kind = kindOf(schema);
+            return [field, required || kind.startsWith('?') ? kind : `?${kind}`];
+        }),
+    );
+
+// `satisfies` chỉ bắt trường thừa ở chính chỗ viết bảng, nên bảng dùng chung cũng phải có nó.
+const PERSON = {
+    handle: 'string',
+    displayName: 'string',
+} as const satisfies Fields<Community.Person>;
+const COMMENT = {
+    commentId: 'string',
+    author: '?object',
+    body: '?string',
+    state: 'string',
+    createdAt: 'string',
+    editedAt: '?string',
+    mine: 'boolean',
+    byIndicatorAuthor: 'boolean',
+} as const satisfies Fields<Community.CommentView>;
+const VERSION_REF = {
+    versionId: 'number',
+    slug: 'string',
+    name: 'string',
+    version: 'string',
+    author: 'object',
+    authorLocked: 'boolean',
+    state: 'string',
+} as const satisfies Fields<Library.VersionRef>;
+const VERSION_SUMMARY = {
+    versionId: 'number',
+    version: 'string',
+    notes: 'string',
+    publishedAt: 'string',
+    visibility: 'string',
+    runsOnServer: 'boolean',
+    signals: 'string[]',
+} as const satisfies Fields<Library.VersionSummary>;
+const PUBLISH_VERSION = {
+    version: 'string',
+    notes: 'string',
+    source: 'string',
+    derivedFromVersionId: '?number',
+    visibility: 'string',
+} as const satisfies Fields<Library.PublishVersion>;
+const TEST_INPUT = {
+    window: 'object',
+    params: 'object',
+    rules: 'object',
+    from: 'string',
+    grid: '?object[]',
+} as const satisfies Fields<Tools.TestRequest>;
+const LIST_INPUT = {
+    name: 'string',
+    position: 'number',
+    sort: '?object',
+    symbols: 'string[]',
+} as const satisfies Fields<ListInput>;
+
+const TYPES: Record<string, Record<string, string>> = {
+    // Cộng đồng.
+    Person: PERSON,
+    AuthorProfile: {
+        ...PERSON,
+        bio: 'string',
+        followerCount: 'number',
+        viewer: '?object',
+    } satisfies Fields<Community.AuthorProfile>,
+    AuthorViewer: { following: 'boolean', self: 'boolean' } satisfies Fields<
+        NonNullable<Community.AuthorProfile['viewer']>
+    >,
+    CommentView: COMMENT,
+    ThreadView: {
+        ...COMMENT,
+        replies: 'object[]',
+        replyCount: 'number',
+    } satisfies Fields<Community.ThreadView>,
+    SocialPage: {
+        indicatorId: 'string',
+        likeCount: 'number',
+        viewer: '?object',
+        pinned: '?object',
+        comments: 'object[]',
+        nextBefore: '?string',
+    } satisfies Fields<Community.SocialPage>,
+    SocialViewer: {
+        liked: 'boolean',
+        followsAuthor: 'boolean',
+        isAuthor: 'boolean',
+    } satisfies Fields<NonNullable<Community.SocialPage['viewer']>>,
+    NotificationItem: {
+        notificationId: 'string',
+        kind: 'string',
+        actor: '?object',
+        count: 'number',
+        at: 'string',
+        read: 'boolean',
+        indicator: '?object',
+        commentId: '?string',
+        detail: 'object',
+    } satisfies Fields<Community.NotificationItem>,
+    NotificationIndicator: { slug: '?string', name: 'string' } satisfies Fields<
+        NonNullable<Community.NotificationItem['indicator']>
+    >,
+    NotificationDetail: {
+        version: '?string',
+        reason: '?string',
+        action: '?string',
+        rule: '?string',
+        note: '?string',
+        targetKind: '?string',
+    } satisfies Fields<Community.NotificationItem['detail']>,
+
+    // Thư viện.
+    AuthorRef: { handle: 'string', displayName: 'string' } satisfies Fields<Library.AuthorRef>,
+    VersionRef: VERSION_REF,
+    ImportRef: {
+        ...VERSION_REF,
+        alias: 'string',
+        relation: 'string',
+    } satisfies Fields<Library.ImportRef>,
+    IndicatorCard: {
+        indicatorId: 'number',
+        slug: 'string',
+        name: 'string',
+        summary: 'string',
+        category: 'string',
+        visibility: 'string',
+        author: 'object',
+        latestVersionId: 'number',
+        latestVersion: 'string',
+        publishedAt: 'string',
+        useCount: 'number',
+        likeCount: 'number',
+        derivedFrom: '?object',
+    } satisfies Fields<Library.IndicatorCard>,
+    IndicatorPage: {
+        items: 'object[]',
+        nextCursor: '?string',
+    } satisfies Fields<Library.IndicatorPage>,
+    VersionSummary: VERSION_SUMMARY,
+    VersionDetail: {
+        ...VERSION_SUMMARY,
+        source: '?string',
+        inputs: 'object[]',
+        imports: 'object[]',
+    } satisfies Fields<Library.VersionDetail>,
+    IndicatorDetail: {
+        card: 'object',
+        description: 'string',
+        state: 'string',
+        selected: 'object',
+        versions: 'object[]',
+        lineage: 'object[]',
+        importedBy: 'object[]',
+        importedByCount: 'number',
+        forks: 'object[]',
+        forkCount: 'number',
+    } satisfies Fields<Library.IndicatorDetail>,
+    PublicInput: {
+        name: 'string',
+        type: 'object',
+        // Chữ, số, đúng/sai hay `null`: hợp đồng để trống loại.
+        defaultValue: '?any',
+        title: '?string',
+        min: '?number',
+        max: '?number',
+        step: '?number',
+    } satisfies Fields<Library.PublicInput>,
+    InputType: { kind: 'string' } satisfies Fields<Library.PublicInput['type']>,
+    BundleImport: { alias: 'string', versionId: 'number' } satisfies Fields<Library.BundleImport>,
+    LatestVersion: { versionId: 'number', version: 'string' } satisfies Fields<
+        Library.BundleVersion['latest']
+    >,
+    BundleVersion: {
+        versionId: 'number',
+        slug: 'string',
+        name: 'string',
+        version: 'string',
+        author: 'object',
+        visibility: 'string',
+        source: '?string',
+        runsOnServer: 'boolean',
+        signals: 'string[]',
+        overlay: 'boolean',
+        inputs: 'object[]',
+        imports: 'object[]',
+        latest: 'object',
+        derivedFrom: '?object',
+    } satisfies Fields<Library.BundleVersion>,
+    IndicatorBundle: {
+        roots: 'object[]',
+        versions: 'object[]',
+        problems: 'object[]',
+    } satisfies Fields<Library.IndicatorBundle>,
+    BundleRoot: { ref: 'string', versionId: 'number' } satisfies Fields<
+        Library.IndicatorBundle['roots'][number]
+    >,
+    BundleProblem: { ref: 'string', code: 'string' } satisfies Fields<
+        Library.IndicatorBundle['problems'][number]
+    >,
+    OwnIndicator: {
+        card: 'object',
+        state: 'string',
+        description: 'string',
+        derivedFromVersionId: '?number',
+        sourceReads: 'object[]',
+    } satisfies Fields<Library.OwnIndicator>,
+    SourceRead: { version: 'string', reason: 'string', at: 'string' } satisfies Fields<
+        Library.OwnIndicator['sourceReads'][number]
+    >,
+    BarWindow: {
+        symbol: 'string',
+        timeframe: 'string',
+        from: 'string',
+        to: 'string',
+        priceBasis: '?string',
+    } satisfies Fields<Library.BarWindow>,
+    RunInput: { window: '?object', params: 'object' } satisfies Fields<Library.RunInput>,
+    DraftRunInput: { window: '?object', params: 'object', source: 'string' } satisfies Fields<
+        Library.RunInput & { source: string }
+    >,
+    RunResult: {
+        times: 'number[]',
+        causal: 'boolean',
+        output: 'object',
+    } satisfies Fields<Library.RunResult>,
+    Published: {
+        indicatorId: 'number',
+        versionId: 'number',
+        slug: 'string',
+        version: 'string',
+    } satisfies Fields<Library.Published>,
+    PublishVersion: PUBLISH_VERSION,
+    PublishNew: {
+        ...PUBLISH_VERSION,
+        slug: 'string',
+        name: 'string',
+        description: 'string',
+        category: 'string',
+    } satisfies Fields<Library.PublishNew>,
+    IndicatorPatch: {
+        name: '?string',
+        description: '?string',
+        category: '?string',
+        listed: '?boolean',
+    } satisfies Fields<Library.IndicatorPatchInput>,
+
+    // Công thức ẩn ở trang quản trị.
+    SourceReadInput: { versionId: 'number', reason: 'string' } satisfies Fields<SourceReadInput>,
+    HiddenSource: {
+        slug: 'string',
+        version: 'string',
+        author: 'string',
+        source: 'string',
+    } satisfies Fields<HiddenSource>,
+    AuditPage: {
+        items: 'object[]',
+        intact: 'boolean',
+        nextBefore: '?number',
+    } satisfies Fields<AuditPage>,
+    AuditEntry: {
+        sequence: 'number',
+        at: 'string',
+        actor: '?string',
+        action: 'string',
+        slug: 'string',
+        version: '?string',
+        versionId: '?number',
+        detail: 'object',
+    } satisfies Fields<AuditEntry>,
+
+    // Lọc mã và kiểm thử.
+    ScanInput: {
+        target: 'object',
+        params: 'object',
+        timeframe: 'string',
+        within: 'number',
+    } satisfies Fields<Tools.ScanRequest>,
+    ScanStatus: {
+        scanId: 'string',
+        state: 'string',
+        ahead: 'number',
+        done: 'number',
+        total: 'number',
+        reason: '?string',
+        session: '?string',
+        current: 'number',
+        columns: 'object[]',
+        rows: 'object[]',
+        skipped: 'object',
+        failed: 'number',
+    } satisfies Fields<Tools.ScanStatus>,
+    ScanColumn: {
+        name: 'string',
+        format: 'string',
+        decimals: '?number',
+        align: 'string',
+    } satisfies Fields<Tools.ScanStatus['columns'][number]>,
+    ScanRow: {
+        symbol: 'string',
+        date: 'string',
+        close: 'number',
+        volume: '?number',
+        values: '?number[]',
+    } satisfies Fields<Tools.ScanStatus['rows'][number]>,
+    ScanSkipped: { quiet: 'number', adjusting: 'number' } satisfies Fields<
+        Tools.ScanStatus['skipped']
+    >,
+    TestRules: {
+        capital: 'number',
+        size: 'number',
+        fee: 'number',
+        tax: 'number',
+        slippage: 'number',
+    } satisfies Fields<Tools.TestRules>,
+    TestInput: TEST_INPUT,
+    DraftTestInput: { ...TEST_INPUT, source: 'string' } satisfies Fields<
+        Tools.TestRequest & { source: string }
+    >,
+    GridAxis: {
+        name: 'string',
+        from: 'number',
+        to: 'number',
+        step: 'number',
+    } satisfies Fields<Axis>,
+
+    // Tài khoản và đồng bộ.
+    TokenPair: {
+        accessToken: 'string',
+        refreshToken: 'string',
+        expiresIn: 'number',
+    } satisfies Fields<TokenPair>,
+    Account: {
+        ...PERSON,
+        id: 'number',
+        email: 'string',
+        bio: 'string',
+        role: 'string',
+        createdAt: 'string',
+    } satisfies Fields<Account>,
+    SignupInput: {
+        handle: 'string',
+        displayName: 'string',
+        email: 'string',
+        password: 'string',
+        locale: 'string',
+    } satisfies Fields<SignUpInput>,
+    SyncSnapshot: { watchlists: 'object[]', documents: 'object[]' } satisfies Fields<SyncSnapshot>,
+    WatchlistDto: {
+        ...LIST_INPUT,
+        id: 'string',
+        version: 'number',
+        updatedAt: 'string',
+    } satisfies Fields<ServerList>,
+    WatchlistSort: { column: 'string', dir: 'string' } satisfies Fields<WatchlistSort>,
+    PutWatchlistInput: { ...LIST_INPUT, version: 'number' } satisfies Fields<
+        ListInput & { version: number }
+    >,
+    DocumentMeta: {
+        kind: 'string',
+        key: 'string',
+        version: 'number',
+        updatedAt: 'string',
+    } satisfies Fields<ServerDocMeta>,
+};
+
+describe('kiểu viết tay khớp hai chiều với hợp đồng', () => {
+    it.each(Object.entries(TYPES))('%s', (name, fields) => {
+        expect(fields).toEqual(contractFields(name));
+    });
+
+    // Ở đây kiểu là hợp của các dạng, còn hợp đồng ghi chung một đối tượng: chỉ so được tên.
+    it.each(
+        Object.entries({
+            FormulaTarget: { versionId: 1, source: 1 } satisfies Record<
+                KeysOfEach<Tools.FormulaTarget>,
+                1
+            >,
+            TestResult: { kind: 1, report: 1, trades: 1, split: 1, cells: 1 } satisfies Record<
+                KeysOfEach<Tools.TestReply>,
+                1
+            >,
+        }),
+    )('%s', (name, fields) => {
+        expect(Object.keys(fields).sort()).toEqual(Object.keys(contractFields(name)).sort());
+    });
+});
+
+/** Hợp đồng ghi các giá trị cố định trong mô tả của trường: `` `A`, `B` or `C`, of … ``. */
+function documented(name: string, field: string): string[] {
+    const text = properties(schemaOf(name))[field]!.schema.description ?? '';
+    const values = [...text.split(', of ')[0]!.matchAll(/`(\w+)`/g)].map((found) => found[1]!);
+    if (!values.length) throw new Error(`${name}.${field}: hợp đồng không nêu giá trị nào`);
+    return [...new Set(values)].sort();
+}
+
+const VISIBILITY = { OPEN: 1, PROTECTED: 1 } satisfies Record<Library.Visibility, 1>;
+const SIGNALS = { FILTER: 1, COLUMN: 1, BUY: 1, SELL: 1 } satisfies Record<Signal, 1>;
+const CATEGORY = {
+    TREND: 1,
+    MOMENTUM: 1,
+    VOLATILITY: 1,
+    VOLUME: 1,
+    OTHER: 1,
+} satisfies Record<Library.Category, 1>;
+type Detail = Required<Community.NotificationItem['detail']>;
+
+describe('giá trị cố định khớp hợp đồng', () => {
+    const values: [string, string, Record<string, 1>][] = [
+        [
+            'CommentView',
+            'state',
+            { VISIBLE: 1, DELETED: 1, HIDDEN: 1 } satisfies Record<
+                Community.CommentView['state'],
+                1
+            >,
+        ],
+        [
+            'NotificationItem',
+            'kind',
+            {
+                COMMENT: 1,
+                REPLY: 1,
+                FOLLOW: 1,
+                NEW_VERSION: 1,
+                MODERATION: 1,
+                SOURCE_READ: 1,
+            } satisfies Record<Community.NotificationItem['kind'], 1>,
+        ],
+        [
+            'NotificationDetail',
+            'action',
+            { HIDE: 1, RESTORE: 1, LOCK: 1, UNLOCK: 1 } satisfies Record<Detail['action'], 1>,
+        ],
+        [
+            'NotificationDetail',
+            'rule',
+            {
+                SPAM: 1,
+                SCAM: 1,
+                ABUSE: 1,
+                COPIED: 1,
+                MISLEADING: 1,
+                OTHER: 1,
+            } satisfies Record<Community.Rule, 1>,
+        ],
+        [
+            'NotificationDetail',
+            'targetKind',
+            { INDICATOR: 1, COMMENT: 1, USER: 1 } satisfies Record<Community.TargetKind, 1>,
+        ],
+        [
+            'VersionRef',
+            'state',
+            { LISTED: 1, UNLISTED: 1, REMOVED: 1 } satisfies Record<Library.VersionRef['state'], 1>,
+        ],
+        [
+            'ImportRef',
+            'relation',
+            { IMPORT: 1, EXTEND: 1 } satisfies Record<Library.ImportRef['relation'], 1>,
+        ],
+        ['IndicatorCard', 'visibility', VISIBILITY],
+        ['VersionSummary', 'visibility', VISIBILITY],
+        ['BundleVersion', 'visibility', VISIBILITY],
+        ['PublishNew', 'visibility', VISIBILITY],
+        ['VersionSummary', 'signals', SIGNALS],
+        ['BundleVersion', 'signals', SIGNALS],
+        ['IndicatorCard', 'category', CATEGORY],
+        ['PublishNew', 'category', CATEGORY],
+        [
+            'ScanInput',
+            'timeframe',
+            { '1D': 1, '1W': 1, '1M': 1 } satisfies Record<Tools.ScanRequest['timeframe'], 1>,
+        ],
+        [
+            'ScanStatus',
+            'state',
+            { QUEUED: 1, RUNNING: 1, DONE: 1, FAILED: 1 } satisfies Record<
+                Tools.ScanStatus['state'],
+                1
+            >,
+        ],
+        [
+            'ScanStatus',
+            'reason',
+            {
+                HEAVY: 1,
+                CRASHED: 1,
+                FAILED: 1,
+                UNAVAILABLE: 1,
+                TOO_MANY_COLUMNS: 1,
+            } satisfies Record<Tools.ScanFailure, 1>,
+        ],
+        [
+            'ScanColumn',
+            'align',
+            { left: 1, right: 1 } satisfies Record<Tools.ScanStatus['columns'][number]['align'], 1>,
+        ],
+        ['TestResult', 'kind', { test: 1, sweep: 1 } satisfies Record<Tools.TestReply['kind'], 1>],
+        [
+            'Account',
+            'role',
+            { user: 1, moderator: 1, admin: 1 } satisfies Record<Account['role'], 1>,
+        ],
+        ['WatchlistSort', 'dir', { asc: 1, desc: 1 } satisfies Record<WatchlistSort['dir'], 1>],
+    ];
+    it.each(values)('%s.%s', (name, field, known) => {
+        expect(Object.keys(known).sort()).toEqual(documented(name, field));
+    });
+});
+
+describe('sổ ghi của công thức ẩn', () => {
+    it.each(['vi', 'en'] as const)('mọi việc và mọi trường đều có tên (%s)', (locale) => {
+        const t = usePageTranslations(locale);
+        for (const action of documented('AuditEntry', 'action'))
+            expect(actionLabel(t, action), action).not.toBe(action);
+        // `detail` không có trong hợp đồng: các trường mà `NewEntry` của backend ghi.
+        for (const field of [
+            'visibility',
+            'state',
+            'reason',
+            'runs',
+            'newParams',
+            'refused',
+            'scans',
+            'tests',
+            'newParamsInAMinute',
+        ]) {
+            const [line] = detailLines(t, { detail: { [field]: 3 } } as unknown as AuditEntry);
+            expect(line, field).toMatch(/: 3$/);
+            expect(line).not.toBe(`${field}: 3`);
+        }
+    });
+});
+
+/** Các mã lỗi mà mô tả câu trả lời của những đường này nêu tên. */
+function errorCodes(path: RegExp, method = /./): string[] {
+    const codes = Object.entries(openapi.paths)
+        .filter(([route]) => path.test(route))
+        .flatMap(([, operations]) => Object.entries(operations))
+        .filter(([name]) => method.test(name))
+        .flatMap(([, { responses }]) => Object.entries(responses))
+        .filter(([status]) => status >= '400')
+        .flatMap(([, { description }]) => description.match(/(?<=`)[A-Z][A-Z0-9_]+(?=`)/g) ?? []);
+    if (!codes.length) throw new Error(`${path}: hợp đồng không nêu mã lỗi nào`);
+    return [...new Set(codes)];
+}
+
+describe('mọi mã lỗi hiện ra được đều có câu', () => {
+    it.each([
+        ['cộng đồng', /^\/api\/v1\/(me\/community|authors|indicator-social)\//],
+        ['tài khoản', /^\/api\/v1\/(auth\/.+|me|me\/password)$/],
+    ])('%s', (_name, path) => {
+        for (const locale of ['vi', 'en'] as const) {
+            const unknown = communityError(locale, 'NO_SUCH_CODE');
+            const silent = errorCodes(path).filter(
+                (code) => communityError(locale, code) === unknown,
+            );
+            expect(silent, locale).toEqual([]);
+        }
+    });
+
+    it('đăng chỉ báo', () => {
+        for (const catalog of [editorVi, editorEn])
+            expect(
+                errorCodes(/^\/api\/v1\/me\/indicators(\/\{id\}\/versions)?$/, /^post$/).filter(
+                    (code) => !Object.hasOwn(catalog, `publish.error.${code}`),
+                ),
+            ).toEqual([]);
+    });
+});

@@ -19,6 +19,7 @@ const ref = (slug: string, over: Partial<VersionRef> = {}): VersionRef => ({
     name: `Name of ${slug}`,
     version: '1.0.0',
     author,
+    authorLocked: false,
     state: 'LISTED',
     ...over,
 });
@@ -550,5 +551,19 @@ describe('lineage', () => {
         expect(shown).toContain('Chỉ báo đã bị gỡ');
         expect(html).not.toContain('secret_slug');
         expect(shown).not.toContain('Secret name');
+    });
+
+    // Cả hai trang đó trả 410 và 404: liên kết tới chúng là liên kết hỏng.
+    it('an indicator of a locked author is named without links, here and on the card', async () => {
+        const base = ref('base', { authorLocked: true });
+        const { html, shown } = await render(detail({ lineage: [base] }));
+        expect(shown).toContain('Name of base 1.0.0 @anh');
+        expect(html).not.toContain('<a');
+        const minh = { handle: 'minh', displayName: 'Minh' };
+        stub({ items: [card({ author: minh, derivedFrom: base })], nextCursor: null });
+        const list = await page(Library, '/library');
+        expect(list.shown).toContain('Name of base của Anh (@anh)');
+        expect(list.main).not.toContain('/u/anh');
+        expect(list.main).toContain('/u/minh');
     });
 });

@@ -41,6 +41,21 @@ describe('admin calls forward the browser IP', () => {
         await adminGet('/p', caller);
         expect(headers[0].get('Authorization')).toBe('Bearer t');
     });
+
+    it('ADMIN_REQUIRED reads as FORBIDDEN, the code that has a sentence', async () => {
+        const refused = () =>
+            Response.json({ code: 'ADMIN_REQUIRED', message: 'x' }, { status: 403 });
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => refused()),
+        );
+        for (const call of [
+            adminGet('/p', caller),
+            adminPost('/p', caller, {}),
+            adminPatch('/p', caller, {}),
+        ])
+            expect(await call).toMatchObject({ kind: 'error', status: 403, code: 'FORBIDDEN' });
+    });
 });
 
 it('204 thành ok với data null, và rawBody được gửi nguyên chuỗi', async () => {

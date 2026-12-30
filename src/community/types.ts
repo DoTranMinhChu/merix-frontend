@@ -54,13 +54,13 @@ export interface NotificationItem {
     /** Đủ micro giây: gửi lại nguyên chuỗi làm `upTo`, không qua `Date`. */
     at: string;
     read: boolean;
-    /** `slug` là `null` khi chỉ báo đã gỡ: còn tên, không còn trang. */
+    /** `slug` là `null` khi chỉ báo đã gỡ hay tác giả bị khoá: còn tên, không còn trang. */
     indicator: { slug: string | null; name: string } | null;
     commentId: string | null;
     detail: {
         version?: string;
         reason?: string;
-        action?: Action;
+        action?: Exclude<Action, 'DISMISS'>;
         rule?: Rule;
         note?: string;
         targetKind?: TargetKind;

@@ -429,6 +429,8 @@ export const pageEn: PageCatalog = {
     'admin.protected.field.runs': 'Runs',
     'admin.protected.field.newParams': 'New parameter sets',
     'admin.protected.field.refused': 'Refused runs',
+    'admin.protected.field.scans': 'Scans',
+    'admin.protected.field.tests': 'Strategy tests',
     'admin.protected.field.newParamsInAMinute': 'New parameter sets in one minute',
     'admin.protected.value.OPEN': 'Open source',
     'admin.protected.value.PROTECTED': 'Hidden formula',

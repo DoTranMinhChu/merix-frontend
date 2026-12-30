@@ -420,7 +420,7 @@ describe('library versions', () => {
         const author = { handle: dirty, displayName: 'An' };
         const base = { versionId: 3, slug: 'rsi', name: dirty, version: dirty, author };
         const latest = { versionId: 9, version: dirty };
-        const derivedFrom = { ...base, state: 'LISTED' } as const;
+        const derivedFrom = { ...base, authorLocked: false, state: 'LISTED' } as const;
         api.bundleById.mockResolvedValue(
             byId(version(7, { slug: dirty, version: dirty, author, latest, derivedFrom })),
         );
@@ -436,7 +436,7 @@ describe('library versions', () => {
         const author = { handle: 'an', displayName: 'An' };
         const gone = { versionId: 3, slug: '', name: '', version: '1.0.0', author } as const;
         api.bundleById.mockResolvedValue(
-            byId(version(7, { derivedFrom: { ...gone, state: 'REMOVED' } })),
+            byId(version(7, { derivedFrom: { ...gone, authorLocked: false, state: 'REMOVED' } })),
         );
         expect((await readyOf('lib:7')).basedOn).toBeNull();
         api.bundleById.mockResolvedValue(byId(version(8)));
