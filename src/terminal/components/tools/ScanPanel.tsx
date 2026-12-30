@@ -1,8 +1,22 @@
-/** Bảng lọc mã: chỗ giữ, task 9 của kế hoạch 6a thay thân. */
-import type { JSX } from 'solid-js';
-import type { Locale } from '@core/i18n';
+/**
+ * Bảng lọc mã: chọn điều kiện, máy chủ chạy nó trên mọi cổ phiếu. Không bao giờ tự chạy. Kết quả ghi
+ * rõ của điều kiện và phiên nào, nên đổi cài đặt không làm nó thành sai; lượt mới xong thì thay nó.
+ */
+import { createMemo, createSignal, onCleanup, Show, type JSX } from 'solid-js';
+import { localePath, type Locale } from '@core/i18n';
+import { createToolsClient } from '../../../tools/client';
+import type { ScanRequest, ScanStatus } from '../../../tools/types';
 import type { Workbench } from '../../formula/protocol';
+import { writeDate } from '../../i18n/dates';
+import { editorT, type EditorKey } from '../../i18n/editor';
+import { formatNumber } from '../../i18n/numbers';
+import { FAILURES, scanT, scanVi, waitText, type ScanKey } from '../../i18n/scan';
+import { createScanRun, lastBarOpen, type ScanState } from '../../tools/scan';
+import { createFormulaPicker } from './FormulaPicker';
+import { createKept } from './kept';
+import { ScanTable } from './ScanTable';
 import type { ToolTarget } from './types';
+import '../../styles/scan.css';
 
 export interface ScanPanelProps {
     locale: Locale;
@@ -17,6 +31,302 @@ export interface ScanPanelProps {
     watchlist(): readonly string[];
 }
 
-export function ScanPanel(_props: ScanPanelProps): JSX.Element {
-    return null;
+const TIMEFRAMES = ['1D', '1W', '1M'] as const;
+const WITHIN = [1, 3, 5, 10, 20] as const;
+/** Trình đọc màn hình nghe tiến độ sau mỗi phần tư, không phải mỗi giây. */
+const SPOKEN_STEPS = 4;
+
+/** Điều kiện của một lượt lọc, như lúc bấm. */
+interface Asked {
+    readonly name: string;
+    readonly preset: boolean;
+    readonly request: ScanRequest;
+}
+interface Problem {
+    readonly text: string;
+    readonly signIn?: boolean;
+    readonly again?: boolean;
+}
+
+export function ScanPanel(props: ScanPanelProps): JSX.Element {
+    const { locale } = props;
+    const [t, et] = [scanT(locale), editorT(locale)];
+    const count = (value: number) => formatNumber(value, locale);
+    let side!: HTMLDivElement;
+
+    const picker = createFormulaPicker(props);
+    const [timeframe, setTimeframe] = createKept<ScanRequest['timeframe']>('timeframe', '1D');
+    const [within, setWithin] = createKept<number>('within', 1);
+
+    /* ---------------------------------------------------------------- chạy */
+
+    const [state, setState] = createSignal<ScanState>({ phase: 'idle' });
+    /** Đang mở công thức, trước khi gửi. */
+    const [opening, setOpening] = createSignal(false);
+    const [refused, setRefused] = createSignal<Problem | null>(null);
+    const [found, setFound] = createKept<{ asked: Asked; status: ScanStatus } | null>(
+        'found',
+        null,
+    );
+    let asked: Asked | null = null;
+    const run = createScanRun(createToolsClient(), (next) => {
+        setState(next);
+        if (next.phase === 'done') setFound({ asked: asked!, status: next.status });
+    });
+    let turn = 0;
+    onCleanup(() => {
+        turn += 1;
+        run.dispose();
+    });
+
+    const busy = () => opening() || state().phase === 'busy';
+    const guest = (): Problem => ({ text: t('scan.guest'), signIn: true });
+    /** Vì sao chưa chạy được, biết trước khi bấm. */
+    const known = createMemo((): Problem | null => {
+        const source = picker.source();
+        if (source?.hidden() && !props.signedIn) return guest();
+        const why = source?.problem?.();
+        return why ? { text: why } : null;
+    });
+
+    function begin(next: Asked) {
+        asked = next;
+        setRefused(null);
+        run.start(next.request);
+    }
+    async function start() {
+        const source = picker.source();
+        if (source === null) {
+            // Chưa có gì để chạy: đưa tới ô sai, không thì ô chọn nguồn.
+            const wrong = side.querySelector<HTMLElement>('[aria-invalid="true"]');
+            return (wrong ?? side.querySelector('select'))?.focus();
+        }
+        const mine = ++turn;
+        const settings = { timeframe: timeframe(), within: within() };
+        setRefused(null);
+        setOpening(true);
+        const got = await source.formula();
+        if (mine !== turn) return;
+        if (!got.ok || (got.hidden && !props.signedIn)) {
+            // Lỗi của lượt trước không còn là chuyện đang nói.
+            setState({ phase: 'idle' });
+            setRefused(got.ok ? guest() : { text: got.text });
+        } else
+            begin({
+                name: source.name(),
+                preset: source.preset,
+                request: { target: got.target, params: got.params, ...settings },
+            });
+        setOpening(false);
+    }
+    function stop() {
+        turn += 1;
+        setOpening(false);
+        run.cancel();
+    }
+
+    /* ----------------------------------------------------------------- chữ */
+
+    const problem = createMemo((): Problem | null => {
+        const now = state();
+        if (busy()) return null;
+        // `known` đứng ngay dưới ô chọn, không nói hai lần.
+        if (now.phase !== 'failed') return known() ? null : refused();
+        const key = FAILURES[now.code] ?? 'fail.unknown';
+        const text =
+            key in scanVi
+                ? t(key as ScanKey, { code: now.code })
+                : et(key as EditorKey, { code: now.code });
+        return {
+            text: [
+                ...(now.position ? [`${et('editor.errorAt', { ...now.position })}:`] : []),
+                text,
+                ...(now.retryAfter ? [waitText(now.retryAfter, t)] : []),
+            ].join(' '),
+            signIn: now.code === 'signIn' || now.code === 'SIGN_IN_REQUIRED',
+            again: now.code === 'LOST',
+        };
+    });
+
+    /** `steps`: tiến độ làm tròn xuống còn từng ấy nấc. */
+    const progress = (steps?: number): string => {
+        const now = state();
+        if (!busy()) return '';
+        const status = now.phase === 'busy' ? now.status : null;
+        if (status === null) return t('scan.opening');
+        if (status.ahead > 0) return t('scan.ahead', { count: count(status.ahead) });
+        const { done, total } = status;
+        if (status.state === 'QUEUED' || total === 0) return t('scan.preparing');
+        const told = steps
+            ? Math.floor((Math.floor((done / total) * steps) / steps) * total)
+            : done;
+        return t('scan.progress', { done: count(told), total: count(total) });
+    };
+    const share = () => {
+        const now = state();
+        const status = now.phase === 'busy' ? now.status : null;
+        return status && status.total > 0 ? status.done / status.total : undefined;
+    };
+
+    const summary = (status: ScanStatus, { request }: Asked): string => {
+        const { session, total, rows, skipped, failed, current } = status;
+        const numbers = {
+            session: session === null ? '—' : writeDate(session, locale),
+            count: count(rows.length),
+            total: count(total),
+        };
+        const all = rows.length > 0 && rows.length === total - failed;
+        const parts = [t(all ? 'scan.matchedAll' : 'scan.matched', numbers)];
+        const say = (key: ScanKey, value: number) => {
+            if (value > 0) parts.push(t(key, { count: count(value) }));
+        };
+        say('scan.quiet', skipped.quiet);
+        say('scan.adjusting', skipped.adjusting);
+        say('scan.broken', failed);
+        say('scan.behind', total - current);
+        if (session !== null && lastBarOpen(session, request.timeframe, Date.now()))
+            parts.push(t('scan.openBar'));
+        return parts.join(' ');
+    };
+
+    // Memo: cùng câu thì vùng đọc không đổi, và không có gì được đọc lại.
+    const spoken = createMemo(() => {
+        const now = found();
+        return now !== null && !busy() && state().phase === 'done'
+            ? summary(now.status, now.asked)
+            : progress(SPOKEN_STEPS);
+    });
+
+    const Notice = (notice: { problem: Problem }) => (
+        <div class="scan-problem" role="alert">
+            <p>{notice.problem.text}</p>
+            <Show when={notice.problem.signIn}>
+                <a
+                    class="scan-link"
+                    href={`${localePath(locale, '/account/sign-in')}?next=${encodeURIComponent(location.pathname + location.search)}`}
+                >
+                    {t('scan.signIn')}
+                </a>
+            </Show>
+            <Show when={notice.problem.again && asked}>
+                {(last) => (
+                    <button type="button" class="props-text-button" onClick={() => begin(last())}>
+                        {t('scan.again')}
+                    </button>
+                )}
+            </Show>
+        </div>
+    );
+
+    return (
+        <section class="scan" aria-label={t('scan.title')}>
+            <div class="scan-side" ref={side}>
+                <div class="scan-settings">
+                    {picker.view()}
+                    <div class="scan-pair">
+                        <label class="props-field">
+                            <span class="props-label">{t('scan.timeframe')}</span>
+                            <select
+                                onChange={(event) =>
+                                    setTimeframe(
+                                        event.currentTarget.value as ScanRequest['timeframe'],
+                                    )
+                                }
+                            >
+                                {TIMEFRAMES.map((each) => (
+                                    <option value={each} selected={each === timeframe()}>
+                                        {t(`scan.timeframe.${each}`)}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <label class="props-field">
+                            <span class="props-label">{t('scan.within')}</span>
+                            <select
+                                onChange={(event) => setWithin(Number(event.currentTarget.value))}
+                            >
+                                {WITHIN.map((each) => (
+                                    <option value={each} selected={each === within()}>
+                                        {t('scan.withinBars', { count: each })}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    </div>
+                    <Show when={known()}>{(now) => <Notice problem={now()} />}</Show>
+                </div>
+                <div class="scan-run">
+                    {/* Một nút cho hai việc: chạy xong hay dừng thì tiêu điểm vẫn ở đó. */}
+                    <button
+                        type="button"
+                        class="props-text-button primary"
+                        disabled={!busy() && known() !== null}
+                        onClick={(event) => {
+                            // Nửa sau của một cú bấm đúp không được dừng thứ nửa đầu vừa chạy.
+                            if (event.detail > 1) return;
+                            if (busy()) stop();
+                            else void start();
+                        }}
+                    >
+                        {t(busy() ? 'scan.stop' : 'scan.run')}
+                    </button>
+                </div>
+            </div>
+            <div class="scan-results">
+                <p class="sr-only" role="status">
+                    {spoken()}
+                </p>
+                <Show when={busy()}>
+                    <div class="scan-progress">
+                        <span>{progress()}</span>
+                        {/* `value` không nhận `undefined`: trình duyệt ném lỗi. */}
+                        <Show
+                            when={share() !== undefined}
+                            fallback={<progress aria-label={t('scan.title')} />}
+                        >
+                            <progress value={share() ?? 0} aria-label={t('scan.title')} />
+                        </Show>
+                    </div>
+                </Show>
+                <Show when={problem()}>{(now) => <Notice problem={now()} />}</Show>
+                <Show
+                    when={found()}
+                    fallback={
+                        <Show when={!busy() && problem() === null}>
+                            <p class="scan-empty">{t('scan.start')}</p>
+                        </Show>
+                    }
+                >
+                    {(now) => (
+                        <>
+                            <div class="scan-about">
+                                <h3>
+                                    {t('scan.result', {
+                                        name: now().asked.name,
+                                        timeframe: t(
+                                            `scan.timeframe.${now().asked.request.timeframe}`,
+                                        ).toLowerCase(),
+                                        within: now().asked.request.within,
+                                    })}
+                                </h3>
+                                <p>
+                                    {summary(now().status, now().asked)}{' '}
+                                    <span class="scan-note">{t('scan.units')}</span>
+                                </p>
+                            </div>
+                            <ScanTable
+                                locale={locale}
+                                result={now().status}
+                                timeframe={now().asked.request.timeframe}
+                                preset={now().asked.preset}
+                                openSymbol={props.openSymbol}
+                                addToWatchlist={props.addToWatchlist}
+                                watchlist={props.watchlist}
+                            />
+                        </>
+                    )}
+                </Show>
+            </div>
+        </section>
+    );
 }

@@ -1,0 +1,522 @@
+/**
+ * Chọn công thức để lọc mã: mẫu sẵn, bản nháp, chỉ báo ở ô biểu đồ đang chọn, chỉ báo trong thư viện,
+ * hay thứ vừa đưa vào bảng (`target`). Chỉ giữ lựa chọn; `source()` cho biết lấy công thức ra sao.
+ */
+import {
+    batch,
+    createEffect,
+    createMemo,
+    createSignal,
+    createUniqueId,
+    For,
+    Match,
+    on,
+    onCleanup,
+    Show,
+    Switch,
+    type JSX,
+} from 'solid-js';
+import { PRESETS, presetSource, type PresetId } from '@merix/analysis';
+import type { Locale } from '@core/i18n';
+import { LOCAL_WRITE_EVENT } from '../../../account/announce';
+import { searchLibrary } from '../../../library/client';
+import type { IndicatorCard } from '../../../library/types';
+import type { FormulaTarget } from '../../../tools/types';
+import type { FailureReason, Params, Workbench } from '../../formula/protocol';
+import { terminalT } from '../../i18n';
+import { editorT } from '../../i18n/editor';
+import { formatNumber, parseNumber } from '../../i18n/numbers';
+import { scanT, type ScanKey } from '../../i18n/scan';
+import { loadDrafts, onDraftsChange } from '../../indicators/drafts';
+import type { IndicatorInstance } from '../../indicators/instance';
+import { failureText } from '../../indicators/lines';
+import { effectiveParams } from '../../indicators/resolve';
+import { isUserDefId, userInfo, type DefId } from '../../indicators/user';
+import { readWorkspace, WORKSPACE_KEY } from '../../workspace/storage';
+import { browserStorage } from '../../workspace/watchlists';
+import { checkNumber } from '../checkNumber';
+import { SearchPicker } from '../SearchPicker';
+import { createKept } from './kept';
+import type { ToolTarget } from './types';
+
+type Kind = 'given' | 'preset' | 'mine' | 'chart' | 'library';
+const KINDS = ['preset', 'mine', 'chart', 'library'] as const satisfies readonly Kind[];
+
+const VALUE_LABEL: Record<PresetId, ScanKey> = {
+    rsiBelow: 'scan.value.rsi',
+    rsiAbove: 'scan.value.rsi',
+    aboveSma: 'scan.value.sma',
+    belowSma: 'scan.value.sma',
+    volumeSpike: 'scan.value.volume',
+};
+
+export type Formula =
+    | {
+          readonly ok: true;
+          readonly target: FormulaTarget;
+          readonly params: Params;
+          readonly hidden: boolean;
+      }
+    | { readonly ok: false; readonly text: string };
+
+export interface ScanSource {
+    name(): string;
+    readonly preset: boolean;
+    /** Đã biết là có phần ẩn; `false` thì có thể chưa biết. */
+    hidden(): boolean;
+    /** Đã biết là không mở được, và vì sao. */
+    problem?(): string | null;
+    formula(): Promise<Formula>;
+}
+
+const WAIT = 300;
+/** Trần của `q` ở máy chủ, tính theo điểm mã. */
+const MAX_QUERY = 80;
+const SIGNALS = ['FILTER', 'COLUMN'] as const;
+type Cursors = Partial<Record<(typeof SIGNALS)[number], string>>;
+
+/** Chỉ báo của thư viện lọc được. Máy chủ lọc một tín hiệu mỗi lượt, nên mỗi trang là hai lượt. */
+function createLibrary(active: () => boolean) {
+    const [query, setQuery] = createSignal('');
+    const wanted = createMemo(() =>
+        Array.from(query().normalize('NFC').trim()).slice(0, MAX_QUERY).join(''),
+    );
+    const tooShort = () => Array.from(wanted()).length === 1;
+    const [cards, setCards] = createSignal<readonly IndicatorCard[]>([]);
+    /** `null`: chưa tải trang nào. Tín hiệu không còn trang sau thì không có mặt. */
+    const [cursors, setCursors] = createSignal<Cursors | null>(null);
+    const [state, setState] = createSignal<'idle' | 'loading' | 'failed'>('idle');
+    // Câu trả lời của chữ cũ, hay tới sau khi bảng đã đóng, thì bỏ.
+    let turn = 0;
+    const load = async () => {
+        const mine = ++turn;
+        setState('loading');
+        const from = cursors();
+        const asked = SIGNALS.filter((signal) => from === null || signal in from);
+        const pages = await Promise.all(
+            asked.map((signal) =>
+                searchLibrary({ q: wanted(), signal, after: from?.[signal] ?? '' }),
+            ),
+        );
+        if (mine !== turn) return;
+        const next: Cursors = {};
+        const found: IndicatorCard[] = [];
+        for (const [i, page] of pages.entries()) {
+            if (!page.ok) return void setState('failed');
+            found.push(...page.data.items);
+            if (page.data.nextCursor !== null) next[asked[i]!] = page.data.nextCursor;
+        }
+        const have = new Set(cards().map((card) => card.indicatorId));
+        const fresh = found
+            .filter(({ indicatorId: id }) => !have.has(id) && have.add(id))
+            .sort((a, b) => b.useCount - a.useCount);
+        batch(() => {
+            setCards([...cards(), ...fresh]);
+            setCursors(next);
+            setState('idle');
+        });
+    };
+    createEffect(
+        on([active, wanted], ([open, q]) => {
+            turn += 1;
+            setCards([]);
+            setCursors(null);
+            setState('idle');
+            if (!open || tooShort()) return;
+            if (q === '') return void load();
+            setState('loading');
+            const timer = setTimeout(() => void load(), WAIT);
+            onCleanup(() => clearTimeout(timer));
+        }),
+    );
+    onCleanup(() => (turn += 1));
+    const more = () => Object.keys(cursors() ?? {}).length > 0;
+    return { cards, more, state, tooShort, setQuery, load };
+}
+
+export function createFormulaPicker(props: {
+    readonly locale: Locale;
+    readonly target: ToolTarget | null;
+    loadHost(): Promise<Workbench>;
+}): {
+    /** `null`: chưa chọn, hay ô số đang sai. */
+    source(): ScanSource | null;
+    view(): JSX.Element;
+} {
+    const { locale } = props;
+    const [t, et, tt] = [scanT(locale), editorT(locale), terminalT(locale)];
+    const id = createUniqueId();
+    const storage = browserStorage();
+
+    const [kind, setKind] = createKept<Kind>('kind', 'preset');
+    // Terminal bỏ `target` khi bảng gỡ, nên bảng tự nhớ nó cho lần mở sau.
+    const [given, setGiven] = createKept<ToolTarget | null>('given', null);
+    const take = (target: ToolTarget | null) =>
+        batch(() => {
+            setGiven(target);
+            setKind((now) => (target ? 'given' : now === 'given' ? 'preset' : now));
+        });
+    if (props.target) take(props.target);
+    // Vừa đưa vào thứ khác thì chọn nó; thứ đó bị rút lại thì về mẫu sẵn.
+    createEffect(on(() => props.target, take, { defer: true }));
+
+    /** Qua host: tham số cũ không còn hợp bị bỏ, và biết có phần ẩn hay không. */
+    const fromHost = (target: ToolTarget): ScanSource => {
+        const name = () => target.name || tt('indicator.user.unnamed');
+        const failed = (reason: FailureReason) =>
+            `${name()}: ${failureText(reason, tt, target.defId)}.`;
+        const info = () => (isUserDefId(target.defId) ? userInfo(target.defId) : null);
+        return {
+            name,
+            preset: false,
+            hidden: () => {
+                const now = info();
+                return now?.state === 'ready' && now.server;
+            },
+            problem: () => {
+                const now = info();
+                return now?.state === 'failed' ? failed(now.reason) : null;
+            },
+            async formula() {
+                const host = await props.loadHost().catch(() => null);
+                const got = await host?.serverTarget(target.defId).catch(() => null);
+                // Tới đây công thức mới chắc chắn đã nạp: trước đó `target.params` có thể còn rỗng.
+                if (!got) return { ok: false, text: t('fail.host') };
+                if ('reason' in got) return { ok: false, text: failed(got.reason) };
+                return { ok: true, ...got, params: { ...target.params } };
+            },
+        };
+    };
+    const targetOf = (
+        { defId, params = {} }: Pick<IndicatorInstance, 'defId' | 'params'>,
+        name = '',
+    ): ToolTarget => ({
+        defId,
+        get params() {
+            return effectiveParams({ id: '', defId, params });
+        },
+        get name() {
+            return name || (isUserDefId(defId) ? (userInfo(defId).name ?? '') : '');
+        },
+    });
+
+    /* ------------------------------------------------------------- mẫu sẵn */
+
+    const [presetId, setPresetId] = createKept<PresetId>('preset', PRESETS[0]!.id);
+    const preset = () => PRESETS.find((each) => each.id === presetId())!;
+    const [text, setText] = createKept('value', formatNumber(PRESETS[0]!.defaultValue, locale));
+    const value = createMemo(() => {
+        const { min, max } = preset();
+        const whole = presetId() === 'aboveSma' || presetId() === 'belowSma';
+        const typed = parseNumber(text(), locale);
+        return checkNumber(String(typed ?? ''), { min, max, whole }, tt, locale);
+    });
+    const wrong = () => {
+        const now = value();
+        return typeof now === 'string' ? now : null;
+    };
+    const presetFields = () => (
+        <>
+            <div class="props-field">
+                <label class="props-label" for={`${id}-preset`}>
+                    {t('scan.preset')}
+                </label>
+                <select
+                    id={`${id}-preset`}
+                    onChange={(event) => {
+                        setPresetId(event.currentTarget.value as PresetId);
+                        setText(formatNumber(preset().defaultValue, locale));
+                    }}
+                >
+                    <For each={PRESETS}>
+                        {(each) => (
+                            <option value={each.id} selected={each.id === presetId()}>
+                                {t(`scan.preset.${each.id}`)}
+                            </option>
+                        )}
+                    </For>
+                </select>
+            </div>
+            <div class="props-field">
+                <label class="props-label" for={`${id}-value`}>
+                    {t(VALUE_LABEL[presetId()])}
+                </label>
+                <input
+                    id={`${id}-value`}
+                    // Không phải `type="number"`: ô đó bỏ mất dấu phẩy ở trình duyệt tiếng Anh, "0,3" thành 3.
+                    type="text"
+                    inputMode="decimal"
+                    autocomplete="off"
+                    value={text()}
+                    aria-invalid={wrong() !== null}
+                    aria-describedby={`${id}-wrong`}
+                    onInput={(event) => setText(event.currentTarget.value)}
+                />
+                <span class="field-error" id={`${id}-wrong`} role="status">
+                    {wrong()}
+                </span>
+            </div>
+        </>
+    );
+
+    /* ------------------------------------------------------- nháp, biểu đồ */
+
+    /** Danh sách tính lại khi `stale` đổi, chỉ lúc nguồn đó đang được chọn. */
+    const listOf = (own: Kind, read: () => readonly ToolTarget[]) => {
+        const [stale, setStale] = createSignal(0);
+        const list = createMemo(() => (stale(), kind() === own ? read() : []));
+        const [chosen, setChosen] = createKept<{ at: number; defId: DefId } | null>(own, null);
+        /** Danh sách đổi chỗ thì theo chỉ báo; một chỉ báo nằm hai lần thì theo vị trí. */
+        const at = createMemo(() => {
+            const want = chosen();
+            if (want === null || list()[want.at]?.defId === want.defId) return want?.at ?? 0;
+            return Math.max(
+                0,
+                list().findIndex(({ defId }) => defId === want.defId),
+            );
+        });
+        const optionName = ({ name, params }: ToolTarget) => {
+            const shown = name || tt('indicator.user.unnamed');
+            return list().filter((other) => other.name === name).length > 1
+                ? `${shown} (${Object.values(params).join(', ')})`
+                : shown;
+        };
+        return {
+            list,
+            reread: () => setStale((n) => n + 1),
+            picked: () => list()[at()],
+            select: (label: ScanKey) => (
+                <div class="props-field">
+                    <label class="props-label" for={`${id}-${own}`}>
+                        {t(label)}
+                    </label>
+                    <select
+                        id={`${id}-${own}`}
+                        onChange={(event) => {
+                            const next = Number(event.currentTarget.value);
+                            setChosen({ at: next, defId: list()[next]!.defId });
+                        }}
+                    >
+                        <For each={list()}>
+                            {(each, i) => (
+                                <option value={i()} selected={i() === at()}>
+                                    {optionName(each)}
+                                </option>
+                            )}
+                        </For>
+                    </select>
+                </div>
+            ),
+        };
+    };
+
+    const mine = listOf('mine', () =>
+        loadDrafts(storage).map(({ id: draft, name, params }) =>
+            targetOf({ defId: `custom:${draft}`, params }, name),
+        ),
+    );
+    onCleanup(onDraftsChange(mine.reread));
+
+    // Bảng không nhận danh sách chỉ báo của ô đang chọn: đọc từ bố cục mà terminal vừa ghi.
+    const chart = listOf('chart', () => {
+        let raw: string | null = null;
+        try {
+            raw = storage?.getItem(WORKSPACE_KEY) ?? null;
+        } catch {
+            // Kho bị chặn: như không có chỉ báo nào.
+        }
+        const { slots, activeSlot } = readWorkspace(raw);
+        return slots[activeSlot]!.indicators.filter(({ defId }) => {
+            const info = isUserDefId(defId) ? userInfo(defId) : null;
+            return (
+                info?.state === 'ready' && SIGNALS.some((signal) => info.signals.includes(signal))
+            );
+        }).map((inst) => targetOf(inst));
+    });
+    const onWrite = (event: Event) =>
+        (event as CustomEvent<string>).detail === WORKSPACE_KEY && chart.reread();
+    globalThis.addEventListener(LOCAL_WRITE_EVENT, onWrite);
+    onCleanup(() => globalThis.removeEventListener(LOCAL_WRITE_EVENT, onWrite));
+
+    /* ------------------------------------------------------------ thư viện */
+
+    const [card, setCard] = createKept<IndicatorCard | null>('card', null);
+    const library = createLibrary(() => kind() === 'library' && card() === null);
+    const items = createMemo(() =>
+        library.cards().map((each) => ({
+            id: String(each.indicatorId),
+            label: each.name,
+            card: each,
+        })),
+    );
+    const about = ({ author, visibility }: IndicatorCard) =>
+        `${visibility === 'OPEN' ? et('library.open') : tt('indicator.user.hidden')} · ${et('library.by', { author: author.handle })}`;
+    const libraryEmpty = () => {
+        if (library.tooShort()) return et('library.tooShort');
+        if (library.state() === 'failed') return et('library.failed');
+        return library.state() === 'loading' ? et('library.loading') : t('scan.libraryEmpty');
+    };
+    let other: HTMLButtonElement | undefined;
+    // Đổi nguồn bằng phím mũi tên đi ngang qua ô tìm: chỉ lấy tiêu điểm khi bấm "Chọn chỉ báo khác".
+    let returning = false;
+    const libraryFields = () => (
+        <Show
+            when={card()}
+            fallback={
+                <div class="scan-library">
+                    <SearchPicker
+                        items={items()}
+                        label={t('scan.source.library')}
+                        autoFocus={returning}
+                        placeholder={et('library.search')}
+                        emptyText={libraryEmpty()}
+                        onQuery={library.setQuery}
+                        onClose={() => false}
+                        onChoose={(item) => {
+                            setCard(item.card);
+                            other?.focus();
+                        }}
+                        renderItem={(item) => (
+                            <span class="user-row">
+                                <bdi class="search-label">{item.label}</bdi>
+                                <span class="user-row-note">{about(item.card)}</span>
+                            </span>
+                        )}
+                    />
+                    <Show when={library.state() === 'failed' || library.more()}>
+                        <button
+                            type="button"
+                            class="props-text-button"
+                            aria-disabled={library.state() === 'loading'}
+                            onClick={() => library.state() !== 'loading' && void library.load()}
+                        >
+                            {library.state() === 'failed' ? tt('legend.retry') : et('library.more')}
+                        </button>
+                    </Show>
+                </div>
+            }
+        >
+            {(now) => (
+                <div class="scan-card">
+                    <p>
+                        <bdi class="search-label">{now().name}</bdi>
+                        <span class="scan-note">{about(now())}</span>
+                    </p>
+                    <button
+                        ref={(el) => (other = el)}
+                        type="button"
+                        class="props-text-button"
+                        onClick={() => {
+                            returning = true;
+                            setCard(null);
+                            returning = false;
+                        }}
+                    >
+                        {t('scan.other')}
+                    </button>
+                </div>
+            )}
+        </Show>
+    );
+
+    const source = createMemo((): ScanSource | null => {
+        switch (kind()) {
+            case 'given':
+                return given() && fromHost(given()!);
+            case 'mine': {
+                const now = mine.picked();
+                return now ? fromHost(now) : null;
+            }
+            case 'chart': {
+                const now = chart.picked();
+                return now ? fromHost(now) : null;
+            }
+            case 'library': {
+                const now = card();
+                return (
+                    now && {
+                        name: () => now.name,
+                        preset: false,
+                        hidden: () => now.visibility === 'PROTECTED',
+                        formula: async () => ({
+                            ok: true,
+                            target: { versionId: now.latestVersionId },
+                            params: {},
+                            hidden: now.visibility === 'PROTECTED',
+                        }),
+                    }
+                );
+            }
+            case 'preset': {
+                const [which, now] = [presetId(), value()];
+                if (typeof now === 'string') return null;
+                return {
+                    name: () => t(`scan.name.${which}`, { value: formatNumber(now, locale) }),
+                    preset: true,
+                    hidden: () => false,
+                    formula: async () => ({
+                        ok: true,
+                        target: { source: presetSource(which, now) },
+                        params: {},
+                        hidden: false,
+                    }),
+                };
+            }
+        }
+    });
+
+    return {
+        source,
+        view: () => (
+            <>
+                <div class="props-field">
+                    <label class="props-label" for={`${id}-source`}>
+                        {t('scan.source')}
+                    </label>
+                    <select
+                        id={`${id}-source`}
+                        onChange={(event) => setKind(event.currentTarget.value as Kind)}
+                    >
+                        <Show when={given()}>
+                            {(target) => (
+                                <option value="given" selected={kind() === 'given'}>
+                                    {target().name
+                                        ? t('scan.source.given', { name: target().name })
+                                        : et('editor.loading')}
+                                </option>
+                            )}
+                        </Show>
+                        <For each={KINDS}>
+                            {(each) => (
+                                <option value={each} selected={kind() === each}>
+                                    {t(`scan.source.${each}`)}
+                                </option>
+                            )}
+                        </For>
+                    </select>
+                </div>
+                <Switch>
+                    <Match when={kind() === 'preset'}>{presetFields()}</Match>
+                    <Match when={kind() === 'mine'}>
+                        <Show
+                            when={mine.list().length > 0}
+                            fallback={<p class="scan-note">{et('mine.empty')}</p>}
+                        >
+                            {mine.select('scan.draft')}
+                            <p class="scan-note">{t('scan.draftHint')}</p>
+                        </Show>
+                    </Match>
+                    <Match when={kind() === 'chart'}>
+                        <Show
+                            when={chart.list().length > 0}
+                            fallback={<p class="scan-note">{t('scan.chartEmpty')}</p>}
+                        >
+                            {chart.select('scan.indicator')}
+                        </Show>
+                    </Match>
+                    <Match when={kind() === 'library'}>{libraryFields()}</Match>
+                </Switch>
+            </>
+        ),
+    };
+}
