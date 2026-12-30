@@ -16,6 +16,7 @@ import { localePath, type Locale } from '@core/i18n';
 import { createToolsClient } from '../../../tools/client';
 import type { ScanRequest, ScanStatus } from '../../../tools/types';
 import type { Workbench } from '../../formula/protocol';
+import type { DefId } from '../../indicators/user';
 import { writeDate } from '../../i18n/dates';
 import { editorT, type EditorKey } from '../../i18n/editor';
 import { formatNumber } from '../../i18n/numbers';
@@ -33,8 +34,6 @@ export interface ScanPanelProps {
     target: ToolTarget | null;
     signedIn: boolean;
     loadHost(): Promise<Workbench>;
-    /** Mở mã ở ô đang chọn. */
-    openSymbol(symbol: string): void;
     /** Vào danh mục đang mở; mã đã có hay danh mục đầy thì bỏ qua, so `watchlist()` trước và sau. */
     addToWatchlist(symbols: readonly string[]): void;
     /** Khỏi danh mục đang mở. */
@@ -43,17 +42,34 @@ export interface ScanPanelProps {
     watchlist(): readonly string[];
     /** Danh mục đang mở là cái nào. */
     watchlistId: string;
+    /** Bảng kết quả vừa có danh sách khác, theo thứ tự đang hiện. */
+    onListed?(): void;
+    /** Vừa lọc xong bằng các chỉ báo này: biểu đồ bật chúng lên được. */
+    onRan?(ids: readonly DefId[]): void;
 }
 
 const TIMEFRAMES = ['1D', '1W', '1M'] as const;
 const WITHIN = [1, 3, 5, 10, 20] as const;
 /** Trình đọc màn hình nghe tiến độ sau mỗi phần tư, không phải mỗi giây. */
 const SPOKEN_STEPS = 4;
+/** Hỏng vì máy chủ bận hay mất mạng: hỏi lại y như cũ là đủ. */
+const PASSING = new Set([
+    'LOST',
+    'RUNNER_UNAVAILABLE',
+    'UNAVAILABLE',
+    'DATABASE_BUSY',
+    'RATE_LIMITED',
+    'SCAN_QUEUE_FULL',
+    'SCAN_BUSY',
+    'BARS_CHANGED',
+    'NETWORK',
+]);
 
 /** Điều kiện của một lượt lọc, như lúc bấm. */
 interface Asked {
     readonly name: string;
     readonly preset: boolean;
+    readonly defId: DefId | null;
     readonly request: ScanRequest;
 }
 interface Problem {
@@ -66,7 +82,7 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
     const { locale } = props;
     const [t, et] = [scanT(locale), editorT(locale)];
     const count = (value: number) => formatNumber(value, locale);
-    let side!: HTMLDivElement;
+    let side!: HTMLDetailsElement;
 
     const [timeframe, setTimeframe] = createKept<ScanRequest['timeframe']>('timeframe', '1D');
     const [within, setWithin] = createKept<number>('within', 1);
@@ -90,7 +106,13 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
     let asked: Asked | null = null;
     const run = createScanRun(createToolsClient(), (next) => {
         setState(next);
-        if (next.phase === 'done') setFound({ asked: asked!, status: next.status });
+        if (next.phase !== 'done') return;
+        setFound({ asked: asked!, status: next.status });
+        props.onRan?.(asked!.defId ? [asked!.defId] : []);
+        // Kết quả lên ngay dưới tên điều kiện; nút vừa bấm bị giấu thì tiêu điểm về chỗ mở lại.
+        const leaving = side.contains(document.activeElement);
+        side.open = false;
+        if (leaving) side.querySelector('summary')!.focus();
     });
     let turn = 0;
     onCleanup(() => {
@@ -141,6 +163,7 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
             begin({
                 name: withInputs(source.name(), got.params, locale),
                 preset: source.preset,
+                defId: source.defId,
                 request: { target: got.target, params: got.params, ...settings },
             });
         setOpening(false);
@@ -170,7 +193,7 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
                 ...(now.retryAfter ? [waitText(now.retryAfter, t)] : []),
             ].join(' '),
             signIn: now.code === 'signIn' || now.code === 'SIGN_IN_REQUIRED',
-            again: now.code === 'LOST',
+            again: PASSING.has(now.code),
         };
     });
 
@@ -240,7 +263,7 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
             </Show>
             <Show when={notice.problem.again && asked}>
                 {(last) => (
-                    <button type="button" class="props-text-button" onClick={() => begin(last())}>
+                    <button type="button" class="btn btn-secondary" onClick={() => begin(last())}>
                         {t('scan.again')}
                     </button>
                 )}
@@ -250,7 +273,8 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
 
     return (
         <section class="scan" aria-label={t('scan.title')}>
-            <div class="scan-side" ref={side}>
+            <details class="scan-side" ref={side} open={found() === null}>
+                <summary>{t('scan.settings')}</summary>
                 <div class="scan-settings">
                     {picker.view()}
                     <div class="scan-pair">
@@ -289,15 +313,23 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
                     {/* Một nút cho hai việc: chạy xong hay dừng thì tiêu điểm vẫn ở đó. */}
                     <button
                         type="button"
-                        class="props-text-button primary"
+                        class="btn btn-primary"
                         disabled={!busy() && known()?.signIn}
                         // Nửa sau của một cú bấm đúp không được dừng thứ nửa đầu vừa chạy.
                         onClick={onePress(() => (busy() ? stop() : void start()))}
                     >
                         {t(busy() ? 'scan.stop' : 'scan.run')}
                     </button>
+                    <Show when={!props.signedIn && !known()?.signIn && !problem()?.signIn}>
+                        <p class="scan-note">
+                            <a class="scan-link" href={signInHref()}>
+                                {t('scan.signIn')}
+                            </a>{' '}
+                            {t('scan.signInGives')}
+                        </p>
+                    </Show>
                 </div>
-            </div>
+            </details>
             <div class="scan-results">
                 <p class="sr-only" role="status">
                     {spoken()}
@@ -339,14 +371,14 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
                                     {summary(now().status, now().asked)}{' '}
                                     <span class="scan-note">{t('scan.units')}</span>
                                 </p>
-                                <p class="scan-note">{t('scan.notAdvice')}</p>
                             </div>
                             <ScanTable
                                 locale={locale}
                                 result={now().status}
                                 timeframe={now().asked.request.timeframe}
+                                within={now().asked.request.within}
                                 preset={now().asked.preset}
-                                openSymbol={props.openSymbol}
+                                onListed={props.onListed}
                                 addToWatchlist={props.addToWatchlist}
                                 removeFromWatchlist={props.removeFromWatchlist}
                                 watchlist={props.watchlist}

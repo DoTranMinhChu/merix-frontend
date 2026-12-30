@@ -1,6 +1,6 @@
-/** Phần không có giao diện của bảng lọc mã: một lượt quét, sàn của các mã, và nến cuối đã xong chưa. */
+/** Phần không có giao diện của bảng lọc mã: một lượt quét, dòng bảng giá của các mã, và nến cuối đã xong chưa. */
 import type { ErrorPosition } from '@core/api/client';
-import type { MarketSnapshot } from '@core/api/market';
+import type { BoardItem, MarketBoard } from '@core/api/marketBoard';
 import { periodStart, sessionTime } from '@merix/market';
 import type { ToolsClient } from '../../tools/client';
 import type { ScanRequest, ScanStatus } from '../../tools/types';
@@ -138,30 +138,22 @@ export function lastBarOpen(
 
 /** Số lô hỏi cùng lúc: bảng có thể có cả thị trường. */
 const BATCHES_AT_ONCE = 4;
-// Sàn ít đổi: nhớ cho cả phiên của trang. Mã không có sàn cũng được nhớ, kẻo hỏi mãi.
-const exchanges = new Map<string, string | null>();
 
-/** Sàn của từng mã (`HSX`, `HNX`, `UPCOM`); ném khi có lô không tải được. */
-export async function loadExchanges(
+/** Dòng bảng giá của từng mã; mã không giao dịch ở phiên cuối thì không có. Ném khi có lô không tải được. */
+export async function loadBoard(
     symbols: readonly string[],
-): Promise<ReadonlyMap<string, string | null>> {
-    const wanted = symbols.filter((symbol) => !exchanges.has(symbol));
+): Promise<ReadonlyMap<string, BoardItem>> {
     const batches: string[][] = [];
-    for (let i = 0; i < wanted.length; i += BATCH) batches.push(wanted.slice(i, i + BATCH));
+    for (let i = 0; i < symbols.length; i += BATCH) batches.push(symbols.slice(i, i + BATCH));
+    const found = new Map<string, BoardItem>();
     for (let i = 0; i < batches.length; i += BATCHES_AT_ONCE)
         await Promise.all(
             batches.slice(i, i + BATCHES_AT_ONCE).map(async (batch) => {
-                const page = await getMarket<MarketSnapshot>(
-                    new URLSearchParams({
-                        kind: 'snapshot',
-                        level: 'STOCK',
-                        symbols: batch.join(','),
-                        limit: String(BATCH),
-                    }),
+                const page = await getMarket<MarketBoard>(
+                    new URLSearchParams({ kind: 'board', symbols: batch.join(',') }),
                 );
-                for (const symbol of batch) exchanges.set(symbol, null);
-                for (const { symbol, exchange } of page.items) exchanges.set(symbol, exchange);
+                for (const item of page.items) found.set(item.symbol, item);
             }),
         );
-    return exchanges;
+    return found;
 }

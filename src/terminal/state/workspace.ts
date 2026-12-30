@@ -18,6 +18,7 @@ import {
     type IndicatorPatch,
 } from '../indicators/instance';
 import { hasOwnPane } from '../indicators/layer';
+import { effectiveParams } from '../indicators/resolve';
 import { isUserDefId, type DefId } from '../indicators/user';
 import {
     addComparison,
@@ -312,7 +313,13 @@ export function createWorkspaceStore(opts: {
                     (each) => !before.has(each.id),
                 );
                 for (const defId of index === cur().activeSlot ? defIds : []) {
-                    if (list.some((each) => each.defId === defId)) continue;
+                    // Đang ẩn hay chu kỳ khác thì chưa phải thứ trang chứa muốn cho thấy.
+                    const wanted = JSON.stringify(effectiveParams({ id: '', defId }));
+                    const seen = (each: IndicatorInstance) =>
+                        each.defId === defId &&
+                        !each.hidden &&
+                        JSON.stringify(effectiveParams(each)) === wanted;
+                    if (list.some(seen)) continue;
                     const outcome = addInstance(list, defId);
                     if (!outcome.ok) continue;
                     list = outcome.list;

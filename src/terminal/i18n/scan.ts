@@ -1,6 +1,6 @@
 /**
  * Catalog chữ của bảng lọc mã. Cả hai thứ tiếng ở chunk nạp chậm của bảng, nên không tính vào ngân
- * sách của `/chart`. `en` không có dấu tiếng Việt.
+ * sách của `/scan`. `en` không có dấu tiếng Việt.
  */
 import type { Locale } from '../../core/i18n';
 import type { EditorKey } from './editor';
@@ -59,6 +59,10 @@ export const scanVi = {
     'scan.guest': 'Công thức này có phần ẩn. Đăng nhập để lọc mã bằng nó.',
     'scan.signIn': 'Đăng nhập',
 
+    'scan.signInGives': 'để lọc 20 lượt mỗi 10 phút thay vì 5, và dùng được công thức ẩn.',
+    'scan.settings': 'Đặt điều kiện',
+    'scan.loading': 'Đang mở…',
+
     'scan.start': 'Chọn điều kiện rồi bấm "Lọc mọi mã". Các mã thoả điều kiện sẽ hiện ở đây.',
     'scan.opening': 'Đang gửi công thức…',
     'scan.preparing': 'Đang chuẩn bị giá của mọi mã. Lượt đầu sau khi có giá mới thì lâu hơn.',
@@ -78,24 +82,22 @@ export const scanVi = {
         '{count} mã không có giá ở phiên này, nên được tính theo phiên gần nhất của mã đó.',
     'scan.openBar': 'Nến cuối chưa kết thúc nên kết quả còn đổi được.',
     'scan.units':
-        'Giá là nghìn đồng, đã điều chỉnh; khối lượng thì chưa điều chỉnh theo chia tách. Mỗi mã tính trên 1,500 phiên gần nhất.',
-    'scan.notAdvice':
-        'Danh sách này chỉ cho biết mã nào thoả điều kiện, không phải lời khuyên mua bán.',
+        'Công thức tính trên giá đã điều chỉnh (nghìn đồng) của 1,500 phiên gần nhất. Hôm nay và giá trị là của bảng giá phiên mới nhất.',
 
     'scan.date': 'Ngày',
     'scan.barStart': 'Nến từ ngày',
     'scan.close': 'Đóng cửa',
+    'scan.today': 'Hôm nay',
+    'scan.traded': 'Giá trị (tỷ)',
+    'scan.tools': 'Tìm, lọc theo sàn, lưu',
     'scan.search': 'Tìm mã',
     'scan.everyExchange': 'Mọi sàn',
-    'scan.exchangeLoading': 'Đang tải sàn của các mã…',
-    'scan.exchangeFailed':
-        'Chưa tải được sàn của các mã nên chưa lọc theo sàn được. Bấm vào ô chọn sàn để thử lại.',
+    'scan.boardFailed': 'Chưa tải được giá hôm nay và sàn của các mã.',
     'scan.listOnly': 'Chỉ mã trong danh mục',
     'scan.count': '{count} mã',
     'scan.none': 'Không có mã nào thoả điều kiện này.',
     'scan.noneLeft': 'Không có mã nào khớp với bộ lọc của bảng.',
     'scan.more': 'Hiện thêm {count} mã (còn {left})',
-    'scan.open': 'Mở {symbol} trên biểu đồ',
     'scan.addAll': 'Thêm tất cả vào danh mục',
     'scan.added': 'Đã thêm {count} mã vào danh mục đang xem.',
     'scan.present': 'Các mã này đã có trong danh mục đang xem.',
@@ -200,6 +202,11 @@ export const scanEn: Record<ScanKey, string> = {
     'scan.guest': 'This formula has a hidden part. Sign in to screen with it.',
     'scan.signIn': 'Sign in',
 
+    'scan.signInGives':
+        'to run 20 scans every 10 minutes instead of 5, and to use hidden formulas.',
+    'scan.settings': 'Set the condition',
+    'scan.loading': 'Opening…',
+
     'scan.start':
         'Choose a condition, then press "Screen all stocks". The stocks that match appear here.',
     'scan.opening': 'Sending the formula…',
@@ -221,24 +228,22 @@ export const scanEn: Record<ScanKey, string> = {
         'Stocks with no price in this session, computed at their own latest session: {count}.',
     'scan.openBar': 'The last bar has not ended, so the result can still change.',
     'scan.units':
-        'Prices are adjusted and in thousands of VND; volumes are not adjusted for splits. Each stock is computed on its latest 1,500 sessions.',
-    'scan.notAdvice':
-        'This list only tells which stocks meet the condition. It is not advice to buy or sell.',
+        'Formulas run on adjusted prices (thousands of VND) of the latest 1,500 sessions. Today and value come from the board of the latest session.',
 
     'scan.date': 'Date',
     'scan.barStart': 'Bar starts',
     'scan.close': 'Close',
+    'scan.today': 'Today',
+    'scan.traded': 'Value (bn)',
+    'scan.tools': 'Find, filter, save',
     'scan.search': 'Find a symbol',
     'scan.everyExchange': 'All exchanges',
-    'scan.exchangeLoading': 'Loading the exchange of each stock…',
-    'scan.exchangeFailed':
-        'The exchanges could not be loaded, so they cannot be filtered yet. Press the exchange box to try again.',
+    'scan.boardFailed': "Today's prices and the exchanges of these stocks did not load.",
     'scan.listOnly': 'Only the open watchlist',
     'scan.count': 'Stocks: {count}',
     'scan.none': 'No stock matches this condition.',
     'scan.noneLeft': 'No stock matches the filters of the table.',
     'scan.more': 'Show {count} more ({left} left)',
-    'scan.open': 'Open {symbol} on the chart',
     'scan.addAll': 'Add all to the watchlist',
     'scan.added': 'Added to the open watchlist: {count}.',
     'scan.present': 'These symbols are already in the open watchlist.',

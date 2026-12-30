@@ -24,7 +24,13 @@ import { searchLibrary } from '../../../library/client';
 import type { IndicatorCard } from '../../../library/types';
 import type { FormulaTarget } from '../../../tools/types';
 import { handedProblem } from '../../editor/handover';
-import type { FailureReason, Params, UserDefId, Workbench } from '../../formula/protocol';
+import {
+    PREVIEW_ID,
+    type FailureReason,
+    type Params,
+    type UserDefId,
+    type Workbench,
+} from '../../formula/protocol';
 import { terminalT } from '../../i18n';
 import { editorT } from '../../i18n/editor';
 import { formatNumber, parseNumber } from '../../i18n/numbers';
@@ -53,6 +59,14 @@ const VALUE_LABEL: Record<PresetId, ScanKey> = {
     volumeSpike: 'scan.value.volume',
 };
 
+const PRESET_INDICATOR: Record<PresetId, DefId> = {
+    rsiBelow: 'rsi',
+    rsiAbove: 'rsi',
+    aboveSma: 'sma',
+    belowSma: 'sma',
+    volumeSpike: 'volume',
+};
+
 export type Formula =
     | {
           readonly ok: true;
@@ -65,6 +79,8 @@ export type Formula =
 export interface ScanSource {
     name(): string;
     readonly preset: boolean;
+    /** Chỉ báo cho thấy điều kiện này trên biểu đồ; `null`: chưa lưu ở đâu nên không bật được. */
+    readonly defId: DefId | null;
     /** Bản trong thư viện, khi là nó. */
     readonly versionId?: number | undefined;
     /** Đã biết là có phần ẩn; `false` thì có thể chưa biết. */
@@ -178,6 +194,10 @@ export function createFormulaPicker(props: {
     if (props.target) take(props.target);
     // Vừa đưa vào thứ khác thì chọn nó; thứ đó bị rút lại thì về mẫu sẵn.
     createEffect(on(() => props.target, take, { defer: true }));
+    // Tên, tham số và việc lọc được hay không chỉ có sau khi host nạp công thức.
+    createEffect(() => {
+        if (kind() === 'given' || kind() === 'chart') void props.loadHost().catch(() => {});
+    });
 
     /** Qua host: tham số cũ không còn hợp bị bỏ, và biết có phần ẩn hay không. */
     const fromHost = (target: ToolTarget): ScanSource => {
@@ -188,6 +208,7 @@ export function createFormulaPicker(props: {
         return {
             name,
             preset: false,
+            defId: target.defId === PREVIEW_ID ? null : target.defId,
             versionId: target.defId.startsWith('lib:') ? Number(target.defId.slice(4)) : undefined,
             hidden: () => {
                 const now = info();
@@ -423,7 +444,7 @@ export function createFormulaPicker(props: {
                     <Show when={library.state() === 'failed' || library.more()}>
                         <button
                             type="button"
-                            class="props-text-button"
+                            class="btn btn-secondary"
                             aria-disabled={library.state() === 'loading'}
                             onClick={() => library.state() !== 'loading' && void library.load()}
                         >
@@ -442,7 +463,7 @@ export function createFormulaPicker(props: {
                     <button
                         ref={(el) => (other = el)}
                         type="button"
-                        class="props-text-button"
+                        class="btn btn-secondary"
                         onClick={() => {
                             returning = true;
                             setCard(null);
@@ -474,6 +495,7 @@ export function createFormulaPicker(props: {
                     now && {
                         name: () => now.name,
                         preset: false,
+                        defId: `lib:${now.latestVersionId}`,
                         versionId: now.latestVersionId,
                         hidden: () => now.visibility === 'PROTECTED',
                         formula: async () => ({
@@ -492,6 +514,7 @@ export function createFormulaPicker(props: {
                 return {
                     name: () => t(`scan.name.${which}`, { value: formatNumber(now, locale) }),
                     preset: true,
+                    defId: PRESET_INDICATOR[which],
                     hidden: () => false,
                     formula: async () => ({
                         ok: true,
