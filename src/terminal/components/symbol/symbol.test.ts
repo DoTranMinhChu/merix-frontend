@@ -1,0 +1,156 @@
+// @vitest-environment happy-dom
+import { createRoot, createSignal } from 'solid-js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useTranslations } from '@core/i18n';
+import { factsHtml, headingText } from './facts';
+import { INDEX, STOCK } from './fixture';
+import { createLoader, stoppedOn } from './overview';
+import { forecastHtml, newsHtml, peersHtml, sessionsHtml } from './panels';
+
+const t = useTranslations('vi');
+const text = (html: string) =>
+    html
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+const facts = (overview = STOCK, over = {}) =>
+    factsHtml(t, { overview, marketDate: '2026-12-30', stopped: null, ...over });
+
+describe('dãy số', () => {
+    it('cổ phiếu: thay đổi, tham chiếu, trần, sàn, giá trị, khối ngoại, 52 tuần', () => {
+        expect(text(facts())).toBe(
+            'Thay đổi −0.80 Tham chiếu 45.40 Trần 48.55 Sàn 42.25 Giá trị 171.9 tỷ ' +
+                'Khối ngoại ròng Ngoại ròng −7.0 tỷ 52 tuần 43.06 – 95.28',
+        );
+        expect(headingText(STOCK)).toBe('FPT, Công ty Cổ phần FPT, 44.60, −1.76%');
+    });
+    it('chỉ số: không trần, sàn, khối ngoại, giá trị; giữ đơn vị điểm; tiêu đề không nhắc mã', () => {
+        expect(text(facts(INDEX))).toBe(
+            'Thay đổi +4.46 Tham chiếu 1,570.00 52 tuần 1,100.50 – 1,700.00',
+        );
+        expect(headingText(INDEX)).toBe('VN-Index, 1,574.46, +0.28%');
+    });
+    it('khối ngoại của phiên trước thì nhãn nói ngày của nó', () => {
+        const quote = { ...STOCK.quote!, foreignDate: '2026-12-29' };
+        expect(text(facts({ ...STOCK, quote }))).toContain('Khối ngoại ròng (29/12)');
+    });
+    it('giá trần có chữ cho người đọc màn hình, không chỉ có màu', () => {
+        const quote = { ...STOCK.quote!, tone: 'CEILING' as const };
+        expect(facts({ ...STOCK, quote })).toContain('<span class="sr-only"> giá trần</span>');
+    });
+    it('giá cũ hơn phiên của thị trường: nói phiên nào; đã thôi giao dịch: nói giá cuối ngày nào', () => {
+        expect(text(facts(STOCK, { marketDate: '2026-12-31' }))).toMatch(/^Phiên 30\/12\/2026/);
+        const stopped = stoppedOn(STOCK, '2027-06-01');
+        expect(stopped).toBe('2026-12-30');
+        const shown = text(facts(STOCK, { marketDate: '2027-06-01', stopped }));
+        expect(shown).toContain('Giá gần nhất: ngày 30/12/2026. Mã này không còn giao dịch');
+        expect(shown).not.toMatch(/^Phiên/);
+        // Không biết phiên của thị trường thì không kết luận.
+        expect(stoppedOn(STOCK, null)).toBeNull();
+    });
+    it('chưa có giá nào', () => {
+        expect(text(facts({ ...STOCK, quote: null }))).toBe('Mã này không có dữ liệu giá.');
+    });
+});
+
+describe('các ngăn', () => {
+    it('phiên gần đây bắt đầu từ phiên trước phiên mới nhất; cột tự doanh chỉ khi có số', () => {
+        const html = sessionsHtml(t, STOCK);
+        expect(html.match(/<tr><th/g)).toHaveLength(3);
+        expect(text(html)).not.toContain('30/12');
+        expect(text(html)).toContain('29/12 45.40 +1.34% 164.2 +11.9');
+        expect(text(html)).not.toContain('Tự doanh');
+        const sessions = STOCK.sessions.map((s, i) => ({ ...s, propNetVnd: i ? 0 : -2e9 }));
+        expect(text(sessionsHtml(t, { ...STOCK, sessions }))).toContain('Tự doanh');
+    });
+    it('chỉ số: khối lượng thay cho giá trị và khối ngoại', () => {
+        expect(text(sessionsHtml(t, INDEX))).toContain('Ngày Đóng cửa Thay đổi Khối lượng');
+    });
+    it('tin: chữ được thoát, chỉ địa chỉ http(s), giờ Việt Nam', () => {
+        const html = newsHtml(t, STOCK, new Date('2026-12-31T00:00:00Z'));
+        expect(html).toContain('FPT &lt;ký&gt; hợp đồng');
+        expect(html).toContain('cafef.vn · 14:20 30/12<');
+        expect(html).toContain('rel="noopener noreferrer"');
+        expect(html).not.toContain('javascript:');
+        expect(newsHtml(t, STOCK, new Date('2027-01-02T00:00:00Z'))).toContain('30/12/2026<');
+        expect(text(newsHtml(t, INDEX))).toBe(
+            'Chưa có tin nào gắn với VN-Index trong 12 tháng qua.',
+        );
+    });
+    it('cùng ngành: bỏ chính mã đang xem', () => {
+        const item = { symbol: 'CMG', name: 'CMC', tone: 'UP', changePct: 1, monthPct: -2 };
+        const board = { sectors: [{ code: '9500', name: 'Công nghệ' }], items: [item, STOCK] };
+        const html = peersHtml(t, board as never, 'FPT', '9500');
+        expect(html).toContain('href="/asset/CMG"');
+        expect(html).not.toContain('/asset/FPT');
+        expect(text(html)).toContain('Công nghệ');
+        expect(text(peersHtml(t, { ...board, items: [STOCK] } as never, 'FPT', '9500'))).toContain(
+            'Không có mã cùng ngành',
+        );
+    });
+    it('chưa có dự báo: lý do khác nhau khi mã còn giá, và lỗi mạng không bao giờ là "không có dự báo"', () => {
+        const show = (error: string, stopped: string | null = null) =>
+            text(forecastHtml(t, undefined, error, { overview: STOCK, stopped, market: null }));
+        expect(show('FORECAST_NOT_READY')).toMatch(/^Chưa có dự báo cho mã này\. Dự báo được tính/);
+        expect(show('FORECAST_NOT_READY', '2022-05-31')).toBe(
+            'Không có dự báo cho mã này. Dự báo cần có giá của phiên gần nhất.',
+        );
+        expect(show('BACKEND_UNREACHABLE')).toMatch(/^Không lấy được dự báo\. .* Thử lại$/);
+    });
+});
+
+describe('createLoader', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    /** Backend trả lời theo lệnh của ca. */
+    function setup(seed?: { key: string; value: string }) {
+        const asked: { key: string; answer(ok: boolean): Promise<void> }[] = [];
+        vi.stubGlobal('fetch', (url: string) => {
+            const key = new URL(url, 'http://x').searchParams.get('symbol')!;
+            return new Promise((resolve) =>
+                asked.push({
+                    key,
+                    answer: async (ok) => {
+                        resolve(
+                            ok
+                                ? Response.json({ of: key })
+                                : Response.json({ code: 'TIMEOUT' }, { status: 504 }),
+                        );
+                        await new Promise((r) => setTimeout(r));
+                    },
+                }),
+            );
+        });
+        return createRoot(() => {
+            const [key, setKey] = createSignal<string | null>('FPT');
+            const loader = createLoader<unknown>(key, (symbol) => ({ symbol }), seed);
+            return { asked, setKey, loader };
+        });
+    }
+    it('câu trả lời muộn của mã cũ không thay mã mới; trong lúc tải vẫn giữ bản cũ để làm mờ', async () => {
+        const { asked, setKey, loader } = setup({ key: 'FPT', value: 'seed' });
+        expect(asked).toHaveLength(0);
+        setKey('VCB');
+        setKey('HPG');
+        expect(asked.map((a) => a.key)).toEqual(['VCB', 'HPG']);
+        expect([loader.loading(), loader.data(), loader.current()]).toEqual([
+            true,
+            'seed',
+            undefined,
+        ]);
+        await asked[1]!.answer(true);
+        await asked[0]!.answer(true);
+        expect(loader.current()).toEqual({ of: 'HPG' });
+        expect(loader.loading()).toBe(false);
+    });
+    it('hỏng thì báo lỗi, thử lại thì tải lại; nạp lại nền mà hỏng thì giữ số đang có', async () => {
+        const { asked, loader } = setup();
+        await asked[0]!.answer(false);
+        expect([loader.error(), loader.loading()]).toEqual(['TIMEOUT', false]);
+        loader.reload();
+        expect([loader.error(), loader.loading()]).toEqual([undefined, true]);
+        await asked[1]!.answer(true);
+        loader.reload();
+        await asked[2]!.answer(false);
+        expect([loader.error(), loader.current()]).toEqual([undefined, { of: 'FPT' }]);
+    });
+});

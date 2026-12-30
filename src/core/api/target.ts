@@ -51,8 +51,7 @@ export const TARGET_RELATIVE_SECTOR: TargetDefinition = 'LOG_RETURN_RELATIVE_TO_
  *   dau tien khong duoc dong thoi la ky han khong ai hoi VA ky han tra loi "khong" cho mot phan
  *   ba thi truong.
  *
- * Đổi ở đây là đổi MỌI nơi: `dashboard.ts`, `ForecastBoard.astro`, `asset.ts` và `index.astro`
- * đều đọc hằng này.
+ * Đổi ở đây là đổi MỌI nơi: trang chủ, dãy số và ngăn dự báo của trang mã đều đọc hằng này.
  */
 export const DEFAULT_HORIZON = 5;
 

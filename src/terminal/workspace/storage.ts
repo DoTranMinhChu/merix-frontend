@@ -55,8 +55,8 @@ export type SidebarPage = (typeof SIDEBAR_PAGES)[number] | 'sessions';
 /** Bốn trang nói về mã, theo thứ tự thẻ trên điện thoại. */
 export const SYMBOL_PAGES = ['forecast', 'sessions', 'news', 'peers'] as const;
 export type SymbolPage = (typeof SYMBOL_PAGES)[number];
-export const isSymbolPage = (page: SidebarPage): page is SymbolPage =>
-    (SYMBOL_PAGES as readonly SidebarPage[]).includes(page);
+export const isSymbolPage = (page: string | undefined): page is SymbolPage =>
+    (SYMBOL_PAGES as readonly (string | undefined)[]).includes(page);
 // Hình vẽ luôn dùng chung theo mã, nên không có trục "hình vẽ": `priceBasis` là của từng mã, tài
 // liệu theo tài khoản (dự án 2) cũng có khoá là mã, và nút "drawings" của BI chưa từng nối vào đâu.
 export const SYNC_AXES = ['symbol', 'timeframe', 'crosshair', 'timeRange'] as const;
@@ -433,7 +433,10 @@ export function readWorkspace(raw: string | null): TerminalWorkspace {
                     ? Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, Math.round(width)))
                     : DEFAULT_SIDEBAR_WIDTH,
             // Trang "Chi tiết mã" cũ: ngăn dự báo và dãy số thay nó.
-            page: sidebar.page === 'details' ? 'forecast' : oneOf(SIDEBAR_PAGES, sidebar.page, d.sidebar.page),
+            page:
+                sidebar.page === 'details'
+                    ? 'forecast'
+                    : oneOf(SIDEBAR_PAGES, sidebar.page, d.sidebar.page),
         },
         uiScale: oneOf(UI_SCALES, saved.uiScale, d.uiScale),
         recentSymbols: cleanSymbolList(saved.recentSymbols, RECENT_LIMIT),

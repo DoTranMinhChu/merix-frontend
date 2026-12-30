@@ -446,8 +446,8 @@ describe('/indicator/[slug]', () => {
         expect(status).toBe(200);
         expect(calls).toEqual(['/api/v1/indicators/rsi_plus?version=1.1.0']);
         expect(html).toContain('Line one\nLine two');
-        expect(html).toContain('href="/chart/VNINDEX#add=11"');
-        expect(html).toContain('href="/chart/VNINDEX#fork=11"');
+        expect(html).toContain('href="/asset/VNINDEX#add=11"');
+        expect(html).toContain('href="/asset/VNINDEX#fork=11"');
         expect(html).toContain('href="/indicator/rsi_plus?version=1.0.0"');
         expect(html).toMatch(/<pre[^>]*>indicator\(&quot;x&quot;\)\nplot\(close\)<\/pre>/);
         for (const text of ['Length', 'Số nguyên', '14', 'newer']) expect(shown).toContain(text);
@@ -464,7 +464,7 @@ describe('/indicator/[slug]', () => {
             stub(data);
             const { html } = await page(Indicator, '/indicator/rsi_plus');
             expect(html).toMatch(/class="lib-signal"/);
-            expect(html.includes('href="/chart/VNINDEX#scan=11"')).toBe(linked);
+            expect(html.includes('href="/asset/VNINDEX#scan=11"')).toBe(linked);
         }
         data.selected.signals = ['FILTER'];
         stub(data);
@@ -472,7 +472,7 @@ describe('/indicator/[slug]', () => {
             'Lọc mã bằng chỉ báo này',
         );
         const english = await page(Indicator, '/en/indicator/rsi_plus', 'en');
-        expect(english.html).toContain('href="/en/chart/VNINDEX#scan=11"');
+        expect(english.html).toContain('href="/en/asset/VNINDEX#scan=11"');
         expect(DIACRITIC.test(english.shown)).toBe(false);
     });
 
@@ -488,7 +488,7 @@ describe('/indicator/[slug]', () => {
     it('is English on /en and keeps the prefix on its links', async () => {
         stub(detail());
         const { html, shown } = await page(Indicator, '/en/indicator/rsi_plus', 'en');
-        expect(html).toContain('href="/en/chart/VNINDEX#add=11"');
+        expect(html).toContain('href="/en/asset/VNINDEX#add=11"');
         expect(DIACRITIC.test(shown)).toBe(false);
         expect(html).not.toContain('undefined');
     });
@@ -508,7 +508,7 @@ describe('/indicator/[slug]', () => {
         expect(html).not.toContain('0.7391');
         expect(html).not.toContain('#fork=');
         expect(main).not.toContain('ind-source');
-        expect(html).toContain('href="/chart/VNINDEX#add=11"');
+        expect(html).toContain('href="/asset/VNINDEX#add=11"');
         for (const text of [
             'Tác giả giữ kín công thức này',
             'chỉ gửi về kết quả.',

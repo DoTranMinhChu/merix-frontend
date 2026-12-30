@@ -270,7 +270,7 @@ describe('không gõ cứng chuỗi hiển thị trong trang', () => {
      */
     it('modules: không một chữ hiển thị nào gõ thẳng', () => {
         const modules = sourceFiles(join(SRC, 'modules')).filter(
-            (f) => !f.path.endsWith('.test.ts'),
+            (f) => !/(\.test|\/fixture)\.ts$/.test(f.path),
         );
         expect(modules.length).toBeGreaterThan(5);
         expect(

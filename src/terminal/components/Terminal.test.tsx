@@ -1627,7 +1627,7 @@ describe('ChartGrid', () => {
 
 describe('Terminal view link', () => {
     const open = (hash: string) => {
-        history.replaceState(null, '', `/chart/HPG${hash}`);
+        history.replaceState(null, '', `/asset/HPG${hash}`);
         render(() => <Terminal symbol="HPG" locale="vi" />);
     };
     const stored = () => JSON.parse(data.get(WORKSPACE_KEY) ?? 'null');
@@ -1696,7 +1696,7 @@ describe('Terminal view link', () => {
         copyLink();
         expect(await screen.findByText('Đã sao chép liên kết')).toBeTruthy();
         const url = writeText.mock.calls[0]![0];
-        expect(url.startsWith(`${location.origin}/chart/HPG#view=1.`)).toBe(true);
+        expect(url.startsWith(`${location.origin}/asset/HPG#view=1.`)).toBe(true);
     });
 
     it('says so when the copied link holds only the selected chart', async () => {
@@ -1737,7 +1737,7 @@ describe('Terminal view link', () => {
             { name: 'Sao chép liên kết này' },
             { timeout: 5000 },
         );
-        expect(input.value).toContain('/chart/HPG#view=1.');
+        expect(input.value).toContain('/asset/HPG#view=1.');
         fireEvent.keyDown(input, { key: 'Escape' });
         expect(screen.queryByRole('textbox', { name: 'Sao chép liên kết này' })).toBeNull();
     });
@@ -1751,7 +1751,7 @@ describe('Terminal view link in an open tab', () => {
         slots: DEFAULT_WORKSPACE.slots.map((s, i) => (i === 0 ? { ...s, symbol: 'HPG' } : s)),
     };
     const paste = (hash: string) => {
-        history.replaceState(null, '', `/chart/HPG${hash}`);
+        history.replaceState(null, '', `/asset/HPG${hash}`);
         // Như trình duyệt khi chỉ đổi hash: `popstate` trước, rồi mới `hashchange`.
         fireEvent(window, new PopStateEvent('popstate'));
         fireEvent(window, new HashChangeEvent('hashchange'));
@@ -1763,7 +1763,7 @@ describe('Terminal view link in an open tab', () => {
             }),
         );
     const mount = () => {
-        history.replaceState(null, '', '/chart/HPG');
+        history.replaceState(null, '', '/asset/HPG');
         data.set(WORKSPACE_KEY, JSON.stringify(DEFAULT_WORKSPACE));
         render(() => <Terminal symbol="HPG" locale="vi" />);
     };
@@ -1789,7 +1789,7 @@ describe('Terminal view link in an open tab', () => {
     });
 
     it('undo puts back a sync flag the link turned off', () => {
-        history.replaceState(null, '', '/chart/HPG');
+        history.replaceState(null, '', '/asset/HPG');
         data.set(
             WORKSPACE_KEY,
             JSON.stringify({

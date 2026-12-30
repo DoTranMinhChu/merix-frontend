@@ -298,10 +298,12 @@ export const en: Record<TerminalKey, string> = {
     'sidebar.resize': 'Resize the side panels',
 
     'widget.watchlist': 'Watchlist',
-    'widget.details': 'Symbol details',
     'widget.objects': 'Object tree',
     'widget.indicators': 'Indicators',
     'widget.alerts': 'Alerts',
+    'widget.forecast': 'Forecast',
+    'widget.news': 'News',
+    'widget.peers': 'Same sector',
     'panel.loadFailed': 'Could not load this panel, try again later',
 
     'phone.tabs': 'Pages',

@@ -1,0 +1,115 @@
+/* Ngăn của mã đang xem; cũng là ngăn máy chủ dựng sẵn trong lúc biểu đồ đang tải (`.symbol-aside`). */
+.symbol-panels {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--color-surface);
+    font-size: var(--fs-2);
+    font-variant-numeric: tabular-nums;
+}
+
+.symbol-panels .scroll-pane {
+    flex: 1 1 0;
+}
+
+.symbol-panels h2 {
+    padding: var(--sp-3) var(--sp-4) var(--sp-1);
+    font-size: var(--fs-3);
+    font-weight: 600;
+}
+
+.symbol-panels .scroll-pane > div > p {
+    padding: var(--sp-3) var(--sp-4) 0;
+    color: var(--color-ink2);
+    line-height: 1.5;
+}
+
+.symbol-panels .scroll-pane > div > p:last-child {
+    padding-bottom: var(--sp-3);
+}
+
+.symbol-panels .scroll-pane > p {
+    padding: var(--sp-1) var(--sp-4) var(--sp-4);
+}
+
+.symbol-panels p b {
+    color: var(--color-ink);
+    font-weight: 600;
+}
+
+.symbol-panels .busy {
+    opacity: 0.5;
+}
+
+.symbol-panels .grid-table {
+    table-layout: fixed;
+}
+
+.symbol-panels .grid-table :is(th, td) {
+    padding: 0 6px;
+}
+
+.symbol-panels .grid-table :is(th, td):first-child {
+    padding-left: var(--sp-4);
+}
+
+/* Tiêu đề hai dòng; cột ngày hẹp hơn để nhường cho số. */
+.symbol-panels .grid-table thead th {
+    height: 40px;
+    padding-bottom: 6px;
+    line-height: 1.25;
+    vertical-align: bottom;
+}
+
+.symbol-panels [data-table='sessions'] th:first-child {
+    width: 64px;
+}
+
+.symbol-panels [data-table='peers'] tbody tr {
+    cursor: pointer;
+}
+
+.symbol-panels [data-table='peers'] tbody :is(a, td:nth-child(2)) {
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.symbol-panels .news {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.symbol-panels .news a {
+    display: block;
+    padding: var(--sp-2) var(--sp-4);
+    box-shadow: inset 0 -1px var(--color-line);
+    color: var(--color-ink);
+    text-decoration: none;
+}
+
+.symbol-panels .news a:hover {
+    background: var(--color-panel);
+}
+
+.symbol-panels .news a:hover span {
+    color: var(--color-accent);
+}
+
+.symbol-panels .news span {
+    display: block;
+    line-height: 1.4;
+}
+
+.symbol-panels .news small,
+.symbol-panels .foot-note {
+    color: var(--color-muted);
+    font-size: var(--fs-1);
+}
+
+.symbol-panels .foot-note {
+    flex: none;
+    padding: var(--sp-2) var(--sp-4);
+    border-top: 1px solid var(--color-line-strong);
+}

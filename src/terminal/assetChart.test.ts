@@ -5,7 +5,9 @@ import { aggregateBars, sessionTime } from '@merix/market';
 import type { ChartBarDto, ChartBars, ChartEventDto } from '@core/api/types';
 import { vi as viCatalog } from '@core/i18n/vi';
 import { clearDailyHistory, FIRST_PAGE_SESSIONS, toEngineBars } from './data/merixBars';
-import { mountAssetChart, readAssetChartState } from './assetChart';
+import { useTranslations } from '@core/i18n';
+import { statusText } from './assetChart';
+import { mountChartCell } from './chartCell';
 
 // happy-dom không có canvas thật: bọc `createChart` để cấp canvas giả, khung tay, kích thước cố
 // định, và theo dõi `addPriceLine`, `setEvents`, `addLineSeries` (engine không có hàm đọc lại
@@ -102,16 +104,23 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const stockOpts = {
-    symbol: 'FPT',
-    level: 'STOCK' as const,
-    locale: 'vi' as const,
-    limits: { ceil: 51050, floor: 44450 },
-    ref: 47750,
-};
-
-const priceLines = (chart: IChart) =>
-    vi.mocked(chart.addPriceLine).mock.calls.map(([options]) => options);
+/** Một ô và dòng trạng thái của nó. */
+function mountCell(el: HTMLElement, opts: { symbol?: string; status?: HTMLElement } = {}) {
+    const cell = mountChartCell(el, {
+        state: {
+            symbol: opts.symbol ?? 'FPT',
+            timeframe: '1D',
+            seriesType: 'candlestick',
+            range: '6M',
+            indicators: [],
+        },
+        locale: 'vi',
+    });
+    cell.onStatus((status) => {
+        if (opts.status) opts.status.textContent = statusText(useTranslations('vi'), status);
+    });
+    return cell;
+}
 
 /**
  * `time` của nến mang từng dấu sự kiện, theo đúng cách `#eventMarkers` của engine chọn: bỏ sự kiện
@@ -125,156 +134,33 @@ const markedBars = (chart: IChart) => {
         .map((e) => bars.find((b) => b.time >= e.time)!.time);
 };
 
-describe('readAssetChartState', () => {
-    const defaults = {
-        timeframe: '1D',
-        seriesType: 'candlestick',
-        range: '6M',
-        quick: ['volume', 'ma20'],
-    };
-
-    it('null, JSON hỏng: mặc định', () => {
-        expect(readAssetChartState(null)).toEqual(defaults);
-        expect(readAssetChartState('not json')).toEqual(defaults);
-    });
-
-    it('giá trị lạ trở về mặc định, giá trị đúng được giữ', () => {
-        expect(readAssetChartState('{"timeframe":"5m"}').timeframe).toBe('1D');
-        expect(
-            readAssetChartState('{"timeframe":"1M","range":"ALL","quick":["rsi14","x","rsi14"]}'),
-        ).toEqual({ ...defaults, timeframe: '1M', range: 'ALL', quick: ['rsi14'] });
-    });
-});
-
-describe('mountAssetChart', () => {
-    it('cổ phiếu: 30 nến, đường tham chiếu, trần, sàn theo nghìn đồng, có volume pane', async () => {
+describe('một ô biểu đồ', () => {
+    it('setState({ timeframe: 1W }) cho nến tuần gộp', async () => {
         const el = document.createElement('div');
-        await mountAssetChart(el, stockOpts).setState({});
-        const chart = made.charts[0]!;
-        expect(chart.bars()).toHaveLength(30);
-        expect(chart.bars()[0]!.close).toBe(47);
-        expect(chart.panes().map((p) => p.id)).toContain('volume');
-        expect(priceLines(chart)).toEqual([
-            expect.objectContaining({ price: 47.75, color: '#f2b705' }),
-            expect.objectContaining({ price: 51.05, color: '#c77dff' }),
-            expect.objectContaining({ price: 44.45, color: '#22c7e5' }),
-        ]);
-    });
-
-    it('quick ma50 draws an SMA 50', async () => {
-        barsPage = page(dtos(60));
-        localStorage.setItem('merix.assetChart', JSON.stringify({ quick: ['ma50'] }));
-        const mounted = mountAssetChart(document.createElement('div'), stockOpts);
-        await mounted.setState({});
-        const chart = made.charts[0]!;
-        const lines = vi.mocked(chart.addLineSeries);
-        const at = lines.mock.calls.findIndex(([options]) => options?.style?.color === '#A78BFA');
-        expect(lines.mock.calls[at]![0]).toMatchObject({ paneId: 'main' });
-        const line = lines.mock.results[at]!.value as ILineSeries;
-        const points = vi.mocked(line.setPoints).mock.calls.at(-1)![0];
-        // Giá 47 + 0,1·i nghìn đồng: SMA 50 bắt đầu ở nến thứ 50, bằng 47 + 0,1·24,5.
-        expect(points[48]!.value).toBeNull();
-        expect(points[49]!.value).toBeCloseTo(49.45);
-        expect(chart.panes().map((p) => p.id)).toEqual(['main']);
-
-        // Bật Khối lượng từ thanh công cụ: thêm khung, SMA 50 không dựng lại.
-        lines.mockClear();
-        await mounted.setState({ quick: ['ma50', 'volume'] });
-        expect(lines).not.toHaveBeenCalled();
-        expect(chart.panes().map((p) => p.id)).toEqual(['main', 'volume']);
-    });
-
-    it('setState({ timeframe: 1W }) cho nến tuần gộp và lưu trạng thái', async () => {
-        const el = document.createElement('div');
-        const mounted = mountAssetChart(el, stockOpts);
+        const mounted = mountCell(el);
         await mounted.setState({ timeframe: '1W' });
         const chart = made.charts[0]!;
         expect(chart.bars()).toEqual(aggregateBars(toEngineBars(barsPage), '1W'));
-        expect(JSON.parse(localStorage.getItem('merix.assetChart')!)).toMatchObject({
-            timeframe: '1W',
-        });
-    });
-
-    it('bấm lại mốc đang chọn vẫn đặt lại khung (mốc là một thao tác)', async () => {
-        const mounted = mountAssetChart(document.createElement('div'), stockOpts);
-        await mounted.setState({});
-        const apply = vi.spyOn(made.charts[0]!, 'applyRangePreset');
-        await mounted.setState({ range: '6M' });
-        expect(apply).toHaveBeenCalledWith('6M');
-    });
-
-    it('chỉ số: chỉ đường tham chiếu, giữ đơn vị điểm, không trần và sàn', async () => {
-        barsPage = page(dtos(), 'POINT');
-        const el = document.createElement('div');
-        await mountAssetChart(el, {
-            symbol: 'VNINDEX',
-            level: 'MARKET',
-            locale: 'en',
-            limits: null,
-            ref: 1648.63,
-        }).setState({});
-        const chart = made.charts[0]!;
-        expect(chart.bars()[0]!.close).toBe(47000);
-        expect(chart.panes().map((p) => p.id)).toContain('volume');
-        expect(priceLines(chart)).toEqual([
-            expect.objectContaining({ price: 1648.63, color: '#f2b705' }),
-        ]);
     });
 
     it('engine từ chối nến (trùng ngày): báo lỗi, không treo ở "đang tải"', async () => {
         const [first] = dtos();
         barsPage = page([first!, first!]);
         const status = document.createElement('p');
-        await mountAssetChart(document.createElement('div'), { ...stockOpts, status }).setState({});
+        await mountCell(document.createElement('div'), { status }).setState({});
         expect(status.textContent).toBe(viCatalog['error.UNKNOWN']);
     });
 
     it('không có phiên nào: dòng trạng thái nói chưa có dữ liệu giá', async () => {
         barsPage = page([]);
         const status = document.createElement('p');
-        await mountAssetChart(document.createElement('div'), { ...stockOpts, status }).setState({});
+        await mountCell(document.createElement('div'), { status }).setState({});
         expect(status.textContent).toBe(viCatalog['chart.noPriceData']);
-    });
-
-    it('chú thích đọc màn hình theo khoảng nến đã tải', async () => {
-        const caption = document.createElement('p');
-        await mountAssetChart(document.createElement('div'), { ...stockOpts, caption }).setState(
-            {},
-        );
-        expect(caption.textContent).toBe(
-            viCatalog['chart.captionLoaded']('02/11/2026', '11/12/2026'),
-        );
-    });
-
-    it('caption follows an empty and an error state', async () => {
-        barsPage = page([]);
-        const caption = document.createElement('p');
-        caption.textContent = viCatalog['load.priceShort'];
-        await mountAssetChart(document.createElement('div'), { ...stockOpts, caption }).setState(
-            {},
-        );
-        expect(caption.textContent).toBe(viCatalog['chart.noPriceData']);
-
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        vi.stubGlobal(
-            'fetch',
-            vi.fn(async () => Response.json({ code: 'TIMEOUT' }, { status: 504 })),
-        );
-        const failed = document.createElement('p');
-        failed.textContent = viCatalog['load.priceShort'];
-        await mountAssetChart(document.createElement('div'), {
-            ...stockOpts,
-            symbol: 'HPG',
-            caption: failed,
-        }).setState({});
-        expect(failed.textContent).toBe(viCatalog['error.TIMEOUT']);
-        await vi.waitFor(() => expect(warn).toHaveBeenCalled());
-        warn.mockRestore();
     });
 
     it('first page is small', async () => {
         barsPage = { ...page(dtos(600)), nextBefore: '2026-11-02' };
-        await mountAssetChart(document.createElement('div'), stockOpts).setState({});
+        await mountCell(document.createElement('div')).setState({});
         const bars = vi
             .mocked(fetch)
             .mock.calls.map(([url]) => new URL(String(url), 'http://x').searchParams)
@@ -284,8 +170,7 @@ describe('mountAssetChart', () => {
 
     it('tải lần đầu từ mạng: đang tải rồi xoá dòng trạng thái; mã không có thì chưa có dữ liệu', async () => {
         const status = document.createElement('p');
-        const mounted = mountAssetChart(document.createElement('div'), {
-            ...stockOpts,
+        const mounted = mountCell(document.createElement('div'), {
             status,
         });
         expect(status.textContent).toBe(viCatalog['load.priceShort']);
@@ -299,8 +184,7 @@ describe('mountAssetChart', () => {
             vi.fn(async () => Response.json({ code: 'NOT_FOUND' }, { status: 404 })),
         );
         const missing = document.createElement('p');
-        await mountAssetChart(document.createElement('div'), {
-            ...stockOpts,
+        await mountCell(document.createElement('div'), {
             symbol: 'XXX',
             status: missing,
         }).setState({});
@@ -312,8 +196,7 @@ describe('mountAssetChart', () => {
         );
         const failed = document.createElement('p');
         // Mã khác FPT: lịch sử ngày của FPT đã nằm trong bộ nhớ dùng chung từ lần gắn đầu.
-        await mountAssetChart(document.createElement('div'), {
-            ...stockOpts,
+        await mountCell(document.createElement('div'), {
             symbol: 'HPG',
             status: failed,
         }).setState({});
@@ -328,7 +211,7 @@ describe('mountAssetChart', () => {
             { exDate: '2026-11-18', code: 'DIV', valuePerShare: 2000, ratio: null },
             { exDate: '2026-12-10', code: 'ISS', valuePerShare: null, ratio: 0.1 },
         ];
-        const mounted = mountAssetChart(document.createElement('div'), stockOpts);
+        const mounted = mountCell(document.createElement('div'));
         const chart = made.charts[0]!;
         await vi.waitFor(() =>
             expect(markedBars(chart)).toEqual([
@@ -363,7 +246,7 @@ describe('mountAssetChart', () => {
         );
         const el = document.createElement('div');
         const status = document.createElement('p');
-        await mountAssetChart(el, { ...stockOpts, status }).setState({});
+        await mountCell(el, { status }).setState({});
         expect(made.charts[0]!.bars()).toHaveLength(499);
         // Kéo về mép trái thì engine mới tải lùi.
         made.charts[0]!.timeScale().setVisibleLogicalRange({ from: 0, to: 100 });
@@ -388,8 +271,7 @@ describe('mountAssetChart', () => {
             })),
         );
         const status = document.createElement('p');
-        await mountAssetChart(document.createElement('div'), {
-            ...stockOpts,
+        await mountCell(document.createElement('div'), {
             status,
         }).setState({});
         expect(status.textContent).toBe(viCatalog['error.UNKNOWN']);
@@ -407,7 +289,7 @@ describe('mountAssetChart', () => {
                     : Response.json(barsPage),
             ),
         );
-        await mountAssetChart(document.createElement('div'), stockOpts).setState({});
+        await mountCell(document.createElement('div')).setState({});
         await vi.waitFor(() => expect(warn).toHaveBeenCalled());
         expect(made.charts[0]!.bars()).toHaveLength(30);
         warn.mockRestore();

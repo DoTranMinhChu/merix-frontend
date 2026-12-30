@@ -113,13 +113,12 @@ export const vi = {
     //
     // Kỳ hạn tính bằng **phiên**, không phải ngày lịch. Nhãn `1 tháng` luôn đi kèm số phiên ở
     // chỗ hiển thị, vì "1 tháng" một mình sẽ bị đọc thành tháng dương lịch.
-    'horizon.1': 'Phiên tới',
+    'horizon.1': '1 phiên',
     'horizon.5': '1 tuần',
     'horizon.21': '1 tháng',
-    'horizon.63': '1 quý',
+    'horizon.63': '3 tháng',
     'horizon.252': '1 năm',
     'horizon.sessions': (n: number) => `${n} phiên`,
-    'horizon.labelled': (label: string, n: number) => `${label} (${n} phiên)`,
 
     // ── Trạng thái kiểm chứng ──────────────────────────────────────────────────────────────
     'validation.NOT_VALIDATED': 'Chưa kiểm chứng',
@@ -181,14 +180,22 @@ export const vi = {
     //
     // Ba mục tiêu nói ba câu khác nhau. Cột và câu của mục tiêu so với thị trường hoặc ngành
     // không bao giờ dùng chữ "tăng", và phần bù của "tăng" là "không tăng", không phải "giảm".
-    'forecast.heading': (app: string) => `Dự báo ${app}`,
-    'forecast.caption':
-        'Khả năng theo thời gian nắm giữ. Cột “Giá tăng” nói về giá của chính mã này; cột “Vượt …” so với thị trường hoặc ngành, không cho biết giá lên hay xuống.',
-    'forecast.holdingColumn': 'Nắm giữ',
-    'forecast.column.absolute': 'Giá tăng',
-    'forecast.column.market': 'Vượt thị trường',
-    'forecast.column.sector': 'Vượt ngành',
-    'forecast.holding': (label: string) => `Nắm giữ ${label}`,
+    'forecast.column.absoluteHtml': 'Khả năng<br>giá tăng',
+    'forecast.column.marketHtml': 'Khả năng mạnh<br>hơn thị trường',
+    'forecast.column.sectorHtml': 'Khả năng mạnh<br>hơn ngành',
+    'forecast.within': 'Trong',
+    // Ghép sau "Thử nghiệm." hay sau kết luận; mỗi mục tiêu nói đúng việc của nó.
+    'forecast.unproven': 'Chưa đủ cơ sở để tin hơn đoán 50/50',
+    'forecast.unmeasured': 'và chưa có kết quả đo',
+    'forecast.past': 'Kết quả đo',
+    'forecast.measured.absolute': (said: string, within: string, real: string, n: string) =>
+        `những lần trước đưa ra ${said} cho ${within}, giá tăng thật ${real} số lần (${n} lần)`,
+    'forecast.measured.market': (said: string, within: string, real: string, n: string) =>
+        `những lần trước đưa ra ${said} cho ${within}, mã mạnh hơn thị trường thật ${real} số lần (${n} lần)`,
+    'forecast.measured.sector': (said: string, within: string, real: string, n: string) =>
+        `những lần trước đưa ra ${said} cho ${within}, mã mạnh hơn ngành thật ${real} số lần (${n} lần)`,
+    'forecast.refused': (reasons: string) => `Ô “–” chưa có dự báo: ${reasons}.`,
+    'forecast.because': (reason: string) => `Vì ${reason}.`,
     'forecast.leanUp.absolute': 'Nghiêng về tăng',
     'forecast.leanUp.market': 'Nghiêng về vượt thị trường',
     'forecast.leanUp.sector': 'Nghiêng về vượt ngành',
@@ -197,59 +204,21 @@ export const vi = {
     'forecast.leanNotUp.market': 'Nghiêng về kém thị trường',
     'forecast.leanNotUp.sector': 'Nghiêng về kém ngành',
     'forecast.leanNotUp.unknown': 'Nghiêng xuống dưới 50/50 (chưa rõ so với gì)',
-    'forecast.often.absolute': (k: number) =>
-        `Khoảng ${k}/10 lần giá tăng trong tình huống tương tự.`,
-    'forecast.often.market': (k: number) =>
-        `Khoảng ${k}/10 lần mã này vượt thị trường trong tình huống tương tự.`,
-    'forecast.often.sector': (k: number) =>
-        `Khoảng ${k}/10 lần mã này vượt ngành trong tình huống tương tự.`,
-    'forecast.often.unknown': (k: number) =>
-        `Khoảng ${k}/10 lần trong tình huống tương tự (chưa rõ con số này đo điều gì).`,
-    'forecast.because': (reason: string) => `Vì ${reason}.`,
-    'forecast.absoluteRefused': (reason: string) => `Giá tự thân chưa có dự báo, vì ${reason}.`,
-    'forecast.absoluteMissing': 'Giá tự thân chưa có dự báo.',
     'forecast.trial': 'Thử nghiệm',
     'forecast.empty': 'Chưa có dự báo nào cho mã này.',
 
     // ── Khung "Độ tin cậy" của trang mã ────────────────────────────────────────────────────
-    'reliability.heading': 'Độ tin cậy',
-    'reliability.level.signal': 'Đã kiểm chứng',
-    'reliability.level.no-signal': 'Không khác 50/50',
-    'reliability.level.no-basis': 'Thử nghiệm',
-    'reliability.level.refused': 'Chưa có',
-    'reliability.intro': 'Những lần trước hệ thống đưa ra mức tương tự:',
-    'reliability.said': 'Hệ thống nói',
-    'reliability.happened': 'Thực tế xảy ra',
-    'reliability.cases': (n: string, assets: string) => `(${n} lần, trên nhóm ${assets} mã)`,
-    'reliability.noCases': 'Chưa có lần nào ở mức này.',
-    'reliability.notMeasured': 'Chưa đo. Chưa có số liệu đối chiếu với thực tế cho dòng này.',
     'reliability.conclusion.signal':
         'Con số này khác đoán 50/50 một cách rõ ràng. Vẫn có sai số, không phải điều chắc chắn.',
     'reliability.conclusion.no-signal': 'Con số này còn quá gần 50/50 để mang ý nghĩa.',
     // Chỉ cho dòng kiểm chứng sơ bộ: `classify` coi nó là đã kiểm chứng, câu này nói rõ mức độ.
     'reliability.preliminary':
         'Mới kiểm tra trên số liệu quá khứ, chưa được xác nhận bằng các dự báo đưa ra trước khi biết kết quả.',
-    'reliability.conclusion.no-basis':
-        'Chưa chứng minh được là tốt hơn đoán 50/50. Chỉ nên xem như tham khảo.',
-    'reliability.conclusion.refused':
-        'Chưa có dự báo cho thời gian nắm giữ này, nên chưa có gì để đối chiếu.',
-    'reliability.tech.summary': 'Chi tiết kỹ thuật',
-    'reliability.tech.caption': 'Số đo của dòng đang chọn',
-    'reliability.tech.skill': 'Điểm so với đoán 50/50 (Brier skill)',
-    'reliability.tech.ci': 'Khoảng dao động 95% (CI)',
-    'reliability.tech.scored': 'Số lần đã chấm điểm',
-    'reliability.tech.independent': 'Số giai đoạn không chồng lấn',
-    'reliability.tech.period': 'Giai đoạn đo',
-    'reliability.tech.dataThrough': 'Dữ liệu tính đến',
-    'reliability.tech.targetDate': 'Phiên mục tiêu',
-    'reliability.tech.about': (date: string) => `khoảng ${date}`,
 
     // ── Bằng chứng đo được ─────────────────────────────────────────────────────────────────
-    'evidence.binNoRate': (n: number) => `${n} lần chấm, nhưng không có tỷ lệ đo được`,
     'evidence.shortWarning': 'Bằng chứng không nói về mã này',
 
     // ── Khối xác suất ──────────────────────────────────────────────────────────────────────
-    'probability.noResultForHorizon': 'Chưa có kết quả cho thời gian nắm giữ này.',
     'probability.noForecast': 'Chưa có dự báo',
     'probability.noForecastTitle': 'Chưa có dòng dự báo tuyệt đối cho tài sản này',
     'probability.unknownTarget': 'Không rõ mục tiêu',
@@ -260,9 +229,7 @@ export const vi = {
 
     // ── Không gian làm việc (chạy trong trình duyệt) ───────────────────────────────────────
     'load.stocks': 'Đang tải dữ liệu…',
-    'load.priceShort': 'Đang tải giá…',
     'load.failedData': 'Không tải được dữ liệu.',
-    'load.failedPrices': 'Không tải được giá.',
     'load.failedListHtml':
         'Không thể tải danh sách. <button type="button" class="chip" id="retry-stocks">Thử lại</button>',
     'workspace.savedOnDevice': 'Danh sách được lưu trên thiết bị này.',
@@ -273,19 +240,56 @@ export const vi = {
     'workspace.watchlistRemoved': (symbol: string) => `Đã bỏ ${symbol} khỏi danh sách theo dõi.`,
     'workspace.watchlistNotSaved':
         'Trình duyệt không cho lưu; lựa chọn chỉ tồn tại trong phiên này.',
-    'workspace.watching': '★ Đang theo dõi',
-    'workspace.watch': '☆ Theo dõi',
-    'workspace.watchAdded': 'Đã thêm vào danh sách theo dõi.',
-    'workspace.watchRemoved': 'Đã bỏ theo dõi.',
-    'workspace.watchNotSaved': 'Không lưu được trên trình duyệt; lựa chọn chỉ có trong phiên này.',
+
+    // ── Trang mã: dãy số và các ngăn ───────────────────────────────────────────────────────
+    'symbol.facts': (symbol: string) => `Số liệu của ${symbol}`,
+    'symbol.change': 'Thay đổi',
+    'symbol.value': 'Giá trị',
+    'symbol.volume': 'Khối lượng',
+    'symbol.foreign': 'Khối ngoại ròng',
+    'symbol.foreignShort': 'Ngoại ròng',
+    'symbol.foreignOn': (label: string, date: string) => `${label} (${date})`,
+    'symbol.foreignNote': 'Khối ngoại mua trừ bán, chỉ tính khớp lệnh',
+    'symbol.year': '52 tuần',
+    'symbol.upWeek': 'Tăng 1 tuần tới',
+    'symbol.session': 'Phiên',
+    'symbol.billion': 'tỷ',
+    'symbol.tabs': 'Thông tin về mã',
+    'symbol.chart': 'Biểu đồ',
+    'symbol.forecast': 'Dự báo',
+    'symbol.sessions': 'Phiên gần đây',
+    'symbol.sessionsShort': 'Phiên',
+    'symbol.news': 'Tin mới',
+    'symbol.peers': 'Cùng ngành',
+    'symbol.date': 'Ngày',
+    'symbol.close': 'Đóng cửa',
+    'symbol.today': 'Hôm nay',
+    'symbol.month': '1 tháng',
+    'symbol.valueHtml': 'Giá trị<br>(tỷ)',
+    'symbol.foreignHtml': 'Khối ngoại<br>ròng (tỷ)',
+    'symbol.propHtml': 'Tự doanh<br>ròng (tỷ)',
+    'symbol.noSessions': 'Chưa có phiên nào trước phiên này.',
+    'symbol.noNews': (symbol: string) => `Chưa có tin nào gắn với ${symbol} trong 12 tháng qua.`,
+    'symbol.noPeers': 'Không có mã cùng ngành nào có giá ở phiên này.',
+    'symbol.method': (app: string) => `Cách ${app} dự báo`,
+    'load.priceShort': 'Đang tải giá…',
+    'load.retry': 'Thử lại',
+    'asset.forecastNotReady': 'Chưa có dự báo cho mã này.',
+    'asset.forecastUnavailable': 'Không lấy được dự báo.',
+    'asset.notReadyExplanation':
+        'Dự báo được tính sau mỗi phiên, cho mã có đủ dữ liệu. Thiếu dữ liệu thì để trống, không thay bằng một con số giả định.',
+    'asset.noForecast': 'Không có dự báo cho mã này.',
+    'asset.needsRecentPrice': 'Dự báo cần có giá của phiên gần nhất.',
+    'asset.noPrice': 'Mã này không có dữ liệu giá.',
+    'asset.stoppedTrading': (date: string) =>
+        `Giá gần nhất: ngày ${date}. Mã này không còn giao dịch gần đây.`,
+    'asset.staleForecast': (session: string) =>
+        `Dữ liệu dự báo đã cũ, tới phiên ${session}. Đây không phải dự báo dựa trên giá hôm nay.`,
 
     // ── Biểu đồ giá ────────────────────────────────────────────────────────────────────────
     'chart.noPriceData': 'Chưa có dữ liệu giá',
-    'chart.captionLoaded': (first: string, last: string) => `Biểu đồ giá từ ${first} đến ${last}`,
-    'chart.openFull': 'Mở biểu đồ đầy đủ',
-    'chart.pageTitle': (s: string) => `Biểu đồ ${s}`,
+    'chart.openDefault': 'Mở VN-Index',
     'chart.unknownSymbol': (s: string) => `Không có mã ${s}`,
-    'chart.openDefault': 'Mở biểu đồ VNINDEX',
     'chart.terminal': 'Vùng biểu đồ',
     'chart.timeframes': 'Khung nến',
     'chart.tf.1D': 'D',
@@ -312,19 +316,12 @@ export const vi = {
     'chart.rangeName.1Y': '1 năm',
     'chart.rangeName.5Y': '5 năm',
     'chart.rangeName.ALL': 'Toàn bộ lịch sử',
-    'chart.indicators': 'Chỉ báo',
-    'chart.volume': 'Khối lượng',
     // Một ký tự trên trục thời gian: C là cổ tức, P là phát hành thêm.
     'chart.event.DIV': 'C',
     'chart.event.ISS': 'P',
-    'priceBar.label': (symbol: string) => `Thông tin giá ${symbol}`,
     'priceBar.ref': 'Tham chiếu',
     'priceBar.ceil': 'Trần',
     'priceBar.floor': 'Sàn',
-    'priceBar.open': 'Mở cửa',
-    'priceBar.high': 'Cao nhất',
-    'priceBar.low': 'Thấp nhất',
-    'priceBar.volume': 'Khối lượng',
     'board.code': 'Mã',
     'board.ref': 'Tham chiếu',
     'board.price': 'Giá',
@@ -334,8 +331,6 @@ export const vi = {
     'board.spark': '8 phiên',
     'board.forecast': 'Giá tăng · 1 tuần',
     'board.unit': 'Giá: nghìn đồng',
-    'watchBoard.heading': 'Bảng giá theo dõi',
-    'watchBoard.caption': 'Các mã bạn đang theo dõi, giá phiên gần nhất',
     'watchBoard.empty':
         'Chưa theo dõi mã nào. Bấm “Theo dõi” trên trang của một cổ phiếu để thêm vào bảng.',
     'watchBoard.noData': 'Không có số liệu giá cho các mã đang theo dõi.',

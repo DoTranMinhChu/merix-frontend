@@ -226,7 +226,7 @@ function open(
         i === 0 ? { ...slot, symbol: 'FPT', indicators } : slot,
     );
     data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, slots, panel }));
-    history.replaceState(null, '', `/chart/FPT${hash}`);
+    history.replaceState(null, '', `/asset/FPT${hash}`);
     render(() => <Terminal symbol="FPT" locale="vi" />);
 }
 /** Khung hình kế tiếp: số đọc của ô tới trang ở `requestAnimationFrame`. */
@@ -235,7 +235,7 @@ const settle = async (turns = 5) => {
     for (let i = 0; i < turns; i++) await new Promise((done) => setTimeout(done, 0));
 };
 const paste = (hash: string) => {
-    history.replaceState(null, '', `/chart/FPT${hash}`);
+    history.replaceState(null, '', `/asset/FPT${hash}`);
     // Như trình duyệt khi chỉ đổi hash: `popstate` trước, rồi mới `hashchange`.
     fireEvent(window, new PopStateEvent('popstate'));
     fireEvent(window, new HashChangeEvent('hashchange'));

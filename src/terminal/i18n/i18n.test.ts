@@ -157,8 +157,8 @@ describe('catalog terminal', () => {
 
 describe('locale helpers', () => {
     it('localePath', () => {
-        expect(localePath('en', '/chart/FPT')).toBe('/en/chart/FPT');
-        expect(localePath('vi', '/chart/FPT')).toBe('/chart/FPT');
+        expect(localePath('en', '/asset/FPT')).toBe('/en/asset/FPT');
+        expect(localePath('vi', '/asset/FPT')).toBe('/asset/FPT');
     });
 
     it('numbers', () => {

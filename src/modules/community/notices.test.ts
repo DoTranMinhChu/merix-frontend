@@ -295,8 +295,8 @@ describe('noticeView', () => {
         expect(text(index)).toBe(
             'VNINDEX: giá đóng cửa 1.643,33 đã cắt lên mức 1.600,00 ở phiên 29/12/2026.',
         );
-        expect(noticeView(alerted(), 'vi')!.href).toBe('/chart/FPT');
-        expect(noticeView(alerted(), 'en')!.href).toBe('/en/chart/FPT');
+        expect(noticeView(alerted(), 'vi')!.href).toBe('/asset/FPT');
+        expect(noticeView(alerted(), 'en')!.href).toBe('/en/asset/FPT');
         expect(noticeView(alerted(), 'vi')!.note).toBeNull();
         // Gộp nhiều lần: câu nói về lần gần nhất.
         expect(noticeView(alerted({}, { count: 3 }), 'vi')!.text).toMatch(
@@ -322,7 +322,7 @@ describe('noticeView', () => {
         // Lý do của backend mới hơn: vẫn báo là đã dừng.
         expect(noticeView(stopped('NEW'), 'vi')).toEqual({
             text: expect.stringContaining('Cảnh báo “RSI 14” trên FPT đã dừng.'),
-            href: '/chart/FPT',
+            href: '/asset/FPT',
             note: null,
         });
     });
@@ -330,9 +330,9 @@ describe('noticeView', () => {
     it('a stopped alert opens the chart, where the Alerts page is', () => {
         for (const reason of ['REMOVED', 'FAILED', 'DELISTED'])
             expect(noticeView(stopped(reason, { indicator: rsi }), 'en')!.href, reason).toBe(
-                '/en/chart/FPT',
+                '/en/asset/FPT',
             );
-        expect(noticeView(stopped('FAILED'), 'vi')!.href).toBe('/chart/FPT');
+        expect(noticeView(stopped('FAILED'), 'vi')!.href).toBe('/asset/FPT');
     });
 
     it('an alert that told its owner once says it is no longer watching', () => {

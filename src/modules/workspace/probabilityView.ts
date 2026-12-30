@@ -1,7 +1,6 @@
 /**
- * Dựng HTML cho bảng dự báo, ô tóm tắt, khung độ tin cậy và ô xác suất gọn. Thuần chuỗi: không
- * chạm DOM, nên chạy được ở cả máy chủ (`ForecastBoard.astro`) lẫn trình duyệt (`asset.ts`) và
- * test được bằng giá trị cụ thể.
+ * Dựng HTML cho ngăn dự báo và ô xác suất gọn. Thuần chuỗi: không chạm DOM, nên chạy được ở cả
+ * máy chủ lẫn trình duyệt và test được bằng giá trị cụ thể.
  *
  * Mục tiêu TUYỆT ĐỐI là cột chính. Mục tiêu tương đối là cột riêng có tên riêng — không bao giờ
  * dưới chữ "xác suất tăng". Xem `core/api/target.ts`.
@@ -16,28 +15,23 @@ import { outOfPopulationNoteHtml, reliabilityBinFor } from '../forecast/evidence
 import { escapeHtml as e, type SnapshotForecast } from '../../core/api/market';
 import {
     classify,
+    DEFAULT_HORIZON,
     describeHorizon,
     pickHorizon,
-    relativeHorizons,
-    targetInfo,
     TARGET_ABSOLUTE,
     TARGET_RELATIVE_MARKET,
     TARGET_RELATIVE_SECTOR,
-    type DisplayState,
     type ForecastLike,
 } from '../../core/api/target';
 import {
     abstainLabel,
     horizonLabel,
     requiresWarning,
-    validationLabel,
     type HorizonForecast,
     type TargetDefinition,
-    type ValidationStatus,
 } from '../../core/api/types';
 import type { Translate } from '../../core/i18n';
-import { formatCount, formatFixed, formatProbabilityInt } from '../../core/i18n/format';
-import { writeDate } from '../../terminal/i18n/dates';
+import { formatProbabilityInt } from '../../core/i18n/format';
 
 /**
  * Ô xác suất gọn (hàng cổ phiếu, thẻ thị trường, ô ngành). `snapshot` chỉ mang mục tiêu tuyệt
@@ -93,18 +87,6 @@ function tenths(p: number): number {
 }
 
 /**
- * Trạng thái kiểm chứng cần lưu ý của một dòng `signal` / `no-signal`, hoặc `null`.
- *
- * `classify` gộp kiểm chứng sơ bộ vào "đã kiểm chứng"; chỉ kiểm chứng tiến cứu mới được miễn
- * cảnh báo (`requiresWarning`). Dòng sơ bộ vì thế mang nhãn của chính trạng thái ấy và một câu lưu ý.
- */
-function preliminaryStatus(f: ForecastLike, s: DisplayState): ValidationStatus | null {
-    if (s.kind !== 'signal' && s.kind !== 'no-signal') return null;
-    const v = f.validationStatus ?? 'NOT_VALIDATED';
-    return requiresWarning(v) ? v : null;
-}
-
-/**
  * Vạch đo 10 nấc, tô `tenths(p)` nấc. Chỉ để nhìn (`aria-hidden`): con số % đứng ngay cạnh.
  * `strong` (chỉ khi `signal`) tô màu nhấn; các trạng thái khác tô mờ. `null` là vạch rỗng.
  */
@@ -138,171 +120,108 @@ function cellHtml(t: Translate, f: ForecastLike | undefined, upWord = ''): strin
     return `${meterHtml(p, s.kind === 'signal')} <b class="fc-num${s.kind === 'signal' ? '' : ' mute'}">${formatProbabilityInt(p)}</b> ${word}<span class="fc-state fc-${s.kind}">${e(summaryVerdict(t, f))}</span>${reason}`;
 }
 
-/** Cột của bảng: "Giá tăng" luôn có và đứng đầu; cột tương đối chỉ khi dữ liệu có. */
+/** Cột của bảng: khả năng giá tăng luôn có và đứng đầu; cột tương đối chỉ khi dữ liệu có. */
 const COLUMNS = [
-    [TARGET_ABSOLUTE, 'forecast.column.absolute'],
-    [TARGET_RELATIVE_MARKET, 'forecast.column.market'],
-    [TARGET_RELATIVE_SECTOR, 'forecast.column.sector'],
+    [TARGET_ABSOLUTE, 'forecast.column.absoluteHtml'],
+    [TARGET_RELATIVE_MARKET, 'forecast.column.marketHtml'],
+    [TARGET_RELATIVE_SECTOR, 'forecast.column.sectorHtml'],
 ] as const;
 
-/**
- * Bảng dự báo theo thời gian nắm giữ: một dòng mỗi kỳ hạn có mặt, ô đầu là nút chọn dòng.
- * Mục tiêu tương đối là cột riêng có tên riêng, không bao giờ nằm dưới chữ "tăng".
- */
-export function forecastBoardHtml(
-    t: Translate,
-    forecasts: readonly HorizonForecast[],
-    selected: number,
-): string {
-    const horizons = [...new Set(forecasts.map((f) => f.horizonSessions))].sort((a, b) => a - b);
-    if (!horizons.length) return `<p class="mute">${e(t('forecast.empty'))}</p>`;
-    const columns = COLUMNS.filter(
-        ([d], i) => i === 0 || forecasts.some((f) => f.targetDefinition === d),
+/** Kỳ dài hơn chừng này (1 năm) chỉ có dòng khi có số: hiện nó rỗng quanh năm thì không nói gì. */
+const MAX_EMPTY_HORIZON = 63;
+
+const count = new Intl.NumberFormat('en-US');
+
+/** "những lần trước đưa ra 40–50% cho 1 tuần, giá tăng thật 48% số lần (8,188 lần)", hay `null` khi chưa đo. */
+function measuredText(t: Translate, f: HorizonForecast): string | null {
+    const bin = f.evidence && reliabilityBinFor(f.evidence.reliabilityBins, f.probabilityUp!);
+    const word = wordOf(f.targetDefinition);
+    if (!bin?.n || bin.observedRate === null || word === 'unknown') return null;
+    return t(
+        `forecast.measured.${word}`,
+        `${Math.round(bin.pLow * 100)}–${Math.round(bin.pHigh * 100)}%`,
+        horizonLabel(t, f.horizonSessions),
+        formatProbabilityInt(bin.observedRate),
+        count.format(bin.n),
     );
-    const head = columns.map(([, key]) => `<th scope="col" class="l">${e(t(key))}</th>`).join('');
-    const rows = horizons
-        .map((n) => {
-            const on = n === selected;
-            const cells = columns
-                .map(([d]) => `<td class="l">${cellHtml(t, pickHorizon(forecasts, n, d))}</td>`)
-                .join('');
-            return `<tr aria-selected="${on}"><th scope="row"><button type="button" data-horizon="${n}" aria-pressed="${on}">${e(horizonLabel(t, n))}</button></th>${cells}</tr>`;
-        })
-        .join('');
-    return `<table class="fc-board"><caption class="sr-only">${e(t('forecast.caption'))}</caption><thead><tr><th scope="col">${e(t('forecast.holdingColumn'))}</th>${head}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 /**
- * Dòng mà ô tóm tắt và khung độ tin cậy nói tới: dòng tuyệt đối, trừ khi nó bị từ chối (hoặc
- * vắng) mà có một dòng tương đối có số — khi đó là dòng tương đối ấy, và ô tóm tắt gọi tên nó.
+ * Ngăn dự báo: một dòng mỗi kỳ, một cột mỗi câu hỏi, rồi một đoạn nói các con số ấy đáng tin tới đâu.
+ *
+ * Đoạn văn theo ô YẾU NHẤT của bảng: còn một ô chưa đủ cơ sở thì cả bảng là thử nghiệm. Kết quả đo là
+ * của chính một ô trong bảng (ưu tiên giá tăng trong 1 tuần), không mượn của ô khác. Ô bị từ chối là
+ * `–` và lý do đứng ngay dưới bảng.
  */
-export function focusRow(
-    forecasts: readonly HorizonForecast[],
-    horizon: number,
-): HorizonForecast | undefined {
-    const abs = pickHorizon(forecasts, horizon);
-    if (abs && classify(abs).kind !== 'refused') return abs;
-    const relative = relativeHorizons(forecasts, horizon);
-    return relative.find((r) => classify(r).kind !== 'refused') ?? abs ?? relative[0];
-}
+export function forecastPanelHtml(t: Translate, forecasts: readonly HorizonForecast[]): string {
+    const known = forecasts.filter((f) => wordOf(f.targetDefinition) !== 'unknown');
+    if (!known.length) return `<p class="empty">${e(t('forecast.empty'))}</p>`;
+    const refused = known.filter((f) => classify(f).kind === 'refused');
+    const given = known.filter((f) => !refused.includes(f));
+    const reasons = (of: readonly HorizonForecast[]) =>
+        [
+            ...new Set(
+                of.map((f) =>
+                    abstainLabel(t, f.abstainReason, f.targetDefinition !== TARGET_ABSOLUTE),
+                ),
+            ),
+        ].join('; ');
+    if (!given.length)
+        return `<p class="empty">${e(t('asset.noForecast'))} ${e(t('forecast.because', reasons(refused)))}</p>`;
 
-/** Ô tóm tắt dưới bảng, cho dòng đang chọn. */
-export function forecastSummaryHtml(
-    t: Translate,
-    forecasts: readonly HorizonForecast[],
-    horizon: number,
-): string {
-    const f = focusRow(forecasts, horizon);
-    if (!f) return `<p class="mute">${e(t('probability.noResultForHorizon'))}</p>`;
-    const s = classify(f);
-    const relative = f.targetDefinition !== TARGET_ABSOLUTE;
-    const about = relative ? ` · ${e(targetInfo(t, f.targetDefinition).name)}` : '';
-    let html = `<span class="mute">${e(t('forecast.holding', horizonLabel(t, horizon)))}${about}</span>`;
-    html += `<span><strong class="v">${e(summaryVerdict(t, f))}</strong>`;
-    if (s.kind !== 'refused') {
-        html += ` <b class="fc-num${s.kind === 'signal' ? '' : ' mute'}">${formatProbabilityInt(f.probabilityUp)}</b>`;
-    }
-    if (s.kind === 'no-basis')
-        html += ` <span class="tag tag-test">${e(t('forecast.trial'))}</span>`;
-    html += '</span>';
-    html +=
-        s.kind === 'refused'
-            ? `<span>${e(t('forecast.because', describeHorizon(t, f).stateNote))}</span>`
-            : `<span>${e(t(`forecast.often.${wordOf(f.targetDefinition)}`, tenths(f.probabilityUp!)))}</span>`;
-    if (relative) {
-        const abs = pickHorizon(forecasts, horizon);
-        const note = abs
-            ? t('forecast.absoluteRefused', abstainLabel(t, abs.abstainReason))
-            : t('forecast.absoluteMissing');
-        html += `<span class="mute">${e(note)}</span>`;
-    }
-    if (preliminaryStatus(f, s))
-        html += `<span class="mute">${e(t('reliability.preliminary'))}</span>`;
-    return `<div class="fc-sum">${html}</div>`;
-}
+    const horizons = [...new Set(known.map((f) => f.horizonSessions))]
+        .filter((n) => n <= MAX_EMPTY_HORIZON || given.some((f) => f.horizonSessions === n))
+        .sort((a, b) => a - b);
+    const columns = COLUMNS.filter(
+        ([d], i) => i === 0 || known.some((f) => f.targetDefinition === d),
+    );
+    const cell = (f: HorizonForecast | undefined) =>
+        f && given.includes(f) ? formatProbabilityInt(f.probabilityUp) : '–';
+    const rows = horizons.map(
+        (n) =>
+            `<tr><th scope="row" class="l" title="${e(t('horizon.sessions', n))}">${e(horizonLabel(t, n))}</th>` +
+            columns.map(([d]) => `<td>${cell(pickHorizon(known, n, d))}</td>`).join('') +
+            '</tr>',
+    );
+    let html =
+        `<table class="grid-table" data-table="forecast"><thead><tr><th scope="col" class="l">${e(t('forecast.within'))}</th>` +
+        columns.map(([, key]) => `<th scope="col">${t(key)}</th>`).join('') +
+        `</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+    const unseen = refused.filter((f) => horizons.includes(f.horizonSessions));
+    if (unseen.length) html += `<p>${e(t('forecast.refused', reasons(unseen)))}</p>`;
 
-/** Một thanh của khung độ tin cậy. `width` là phần trăm 0–100. */
-function barHtml(label: string, width: number, value: string, css: string): string {
-    return `<div class="cal ${css}"><span>${e(label)}</span><div class="b"><i style="width:${width.toFixed(0)}%"></i></div><b>${e(value)}</b></div>`;
-}
-
-/** Khung "Độ tin cậy" của dòng đang chọn. Bằng chứng là của CHÍNH dòng đó, không mượn dòng khác. */
-export function reliabilityPanelHtml(t: Translate, f: HorizonForecast): string {
-    const s = classify(f);
-    const ev = f.evidence;
-    // Dòng tương đối phải gọi tên mục tiêu, kẻo "vượt ngành" bị đọc thành "giá tăng".
-    const about =
-        f.targetDefinition === TARGET_ABSOLUTE
-            ? ''
-            : `<span class="mute">${e(targetInfo(t, f.targetDefinition).name)} · </span>`;
-    const weak = preliminaryStatus(f, s);
-    const level = weak ? validationLabel(t, weak) : t(`reliability.level.${s.kind}`);
-    let html = `<p>${about}<span class="tag ${s.kind === 'no-basis' ? 'tag-test' : 'tag-none'}">${e(level)}</span></p>`;
-    if (!ev) {
-        html += `<p>${e(t('reliability.notMeasured'))}</p>`;
-    } else if (s.kind !== 'refused') {
-        const bin = reliabilityBinFor(ev.reliabilityBins, f.probabilityUp!);
-        if (!bin || bin.n === 0) {
-            html += `<p class="mute">${e(t('reliability.noCases'))}</p>`;
-        } else if (bin.observedRate === null) {
-            html += `<p class="mute">${e(t('evidence.binNoRate', bin.n))}</p>`;
-        } else {
-            const said = `${Math.round(bin.pLow * 100)}–${Math.round(bin.pHigh * 100)}%`;
-            html +=
-                `<p class="mute">${e(t('reliability.intro'))}</p>` +
-                barHtml(t('reliability.said'), ((bin.pLow + bin.pHigh) / 2) * 100, said, 'said') +
-                barHtml(
-                    t('reliability.happened'),
-                    bin.observedRate * 100,
-                    formatProbabilityInt(bin.observedRate),
-                    'real',
-                ) +
-                `<p class="mute">${e(t('reliability.cases', formatCount(t.locale, bin.n), formatCount(t.locale, ev.population.assetCount)))}</p>`;
-        }
-    }
-    html += `<p>${e(t(`reliability.conclusion.${s.kind}`))}</p>`;
-    if (weak) html += `<p>${e(t('reliability.preliminary'))}</p>`;
-    html += outOfPopulationNoteHtml(t, ev?.population.includesThisAsset);
-    const pct = (v: number | null | undefined) =>
-        v == null ? t('common.emptyValue') : `${formatFixed(t.locale, v, 1)}%`;
-    const date = (iso: string | null | undefined) =>
-        iso ? writeDate(iso, t.locale) : t('common.emptyValue');
-    const rows: [string, string][] = [
-        [t('reliability.tech.skill'), pct(ev?.brierSkill)],
-        [
-            t('reliability.tech.ci'),
-            ev?.ciLow == null || ev.ciHigh == null
-                ? t('common.emptyValue')
-                : `${pct(ev.ciLow)} … ${pct(ev.ciHigh)}`,
-        ],
-        [
-            t('reliability.tech.scored'),
-            ev ? formatCount(t.locale, ev.scoredCount) : t('common.emptyValue'),
-        ],
-        [
-            t('reliability.tech.independent'),
-            ev?.independentSessions == null
-                ? t('common.emptyValue')
-                : formatCount(t.locale, ev.independentSessions),
-        ],
-        [
-            t('reliability.tech.period'),
-            ev ? `${date(ev.population.from)} → ${date(ev.population.to)}` : t('common.emptyValue'),
-        ],
-        [t('reliability.tech.dataThrough'), date(f.dataThrough)],
-        [
-            t('reliability.tech.targetDate'),
-            // Không có dự báo thì không có phiên mục tiêu, dù backend còn giữ ngày của dòng đó.
-            s.kind === 'refused' || !f.targetDate
-                ? t('common.emptyValue')
-                : f.targetDateProjected
-                  ? t('reliability.tech.about', date(f.targetDate))
-                  : date(f.targetDate),
-        ],
-    ];
-    const body = rows
-        .map(([k, v]) => `<tr><th scope="row" class="l">${e(k)}</th><td>${e(v)}</td></tr>`)
-        .join('');
-    html += `<details class="fc-tech"><summary>${e(t('reliability.tech.summary'))}</summary><table><caption>${e(t('reliability.tech.caption'))}</caption><tbody>${body}</tbody></table></details>`;
+    const weakest = (['no-basis', 'no-signal', 'signal'] as const).find((kind) =>
+        given.some((f) => classify(f).kind === kind),
+    )!;
+    // Giá tăng trước, 1 tuần trước.
+    const order = (f: HorizonForecast) =>
+        COLUMNS.findIndex(([d]) => d === f.targetDefinition) * 1000 +
+        (f.horizonSessions === DEFAULT_HORIZON ? 0 : f.horizonSessions);
+    const measured = given
+        .filter((f) => classify(f).kind === weakest)
+        .sort((a, b) => order(a) - order(b))
+        .map((f) => measuredText(t, f))
+        .find((text) => text !== null);
+    html += '<p>';
+    if (weakest === 'no-basis')
+        html +=
+            `<b>${e(t('forecast.trial'))}.</b> ${e(t('forecast.unproven'))}` +
+            (measured ? `: ${e(measured)}.` : `, ${e(t('forecast.unmeasured'))}.`);
+    else
+        html +=
+            e(t(`reliability.conclusion.${weakest}`)) +
+            (measured ? ` ${e(t('forecast.past'))}: ${e(measured)}.` : '');
+    // `classify` gộp kiểm chứng sơ bộ vào "đã kiểm chứng"; chỉ kiểm chứng tiến cứu mới khỏi cảnh báo.
+    if (
+        given.some(
+            (f) =>
+                classify(f).kind !== 'no-basis' &&
+                requiresWarning(f.validationStatus ?? 'NOT_VALIDATED'),
+        )
+    )
+        html += ` ${e(t('reliability.preliminary'))}`;
+    html += '</p>';
+    if (given.some((f) => f.evidence?.population.includesThisAsset === false))
+        html += `<p>${outOfPopulationNoteHtml(t, false)}</p>`;
     return html;
 }

@@ -268,7 +268,7 @@ function open(
     const slots = DEFAULT_WORKSPACE.slots.map((slot, i) => ({ ...slot, ...shown[i] }));
     const layout = second ? 'two' : 'single';
     data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, layout, slots, panel }));
-    history.replaceState(null, '', `/chart/FPT${hash}`);
+    history.replaceState(null, '', `/asset/FPT${hash}`);
     render(() => <Terminal symbol="FPT" locale="vi" />);
 }
 
@@ -690,7 +690,7 @@ describe('links and saved layouts', () => {
     it('#scan pasted into an open tab works too', async () => {
         open();
         const paste = (hash: string) => {
-            history.replaceState(null, '', `/chart/FPT${hash}`);
+            history.replaceState(null, '', `/asset/FPT${hash}`);
             // Như trình duyệt khi chỉ đổi hash: `popstate` trước, rồi mới `hashchange`.
             fireEvent(window, new PopStateEvent('popstate'));
             fireEvent(window, new HashChangeEvent('hashchange'));

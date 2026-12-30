@@ -62,9 +62,9 @@ describe('createWorkspaceStore', () => {
             ({ ws, actions }) => {
                 actions.setSymbol(0, 'HPG');
                 expect(ws.slots[0]!.symbol).toBe('HPG');
-                expect(replace).toHaveBeenCalledWith(null, '', '/en/chart/HPG');
+                expect(replace).toHaveBeenCalledWith(null, '', '/en/asset/HPG');
                 expect(storage.data.get(LAST_SYMBOL_KEY)).toBe('HPG');
-                expect(document.title).toContain('HPG chart');
+                expect(document.title).toMatch(/^HPG · /);
                 expect(ws.recentSymbols[0]).toBe('HPG');
             },
             { storage, locale: 'en' },
@@ -523,7 +523,7 @@ describe('createWorkspaceStore', () => {
                 actions.setSync('symbol', true);
                 actions.toggleMaximize(3);
                 actions.setUiScale(1.3);
-                actions.setSidebar({ page: 'details' });
+                actions.setSidebar({ page: 'news' });
                 actions.toggleFavourite('FPT');
             }).not.toThrow();
             expect(ws.activeSlot).toBe(3);

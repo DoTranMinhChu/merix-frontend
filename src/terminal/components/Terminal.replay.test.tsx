@@ -320,7 +320,7 @@ describe('Terminal replay with real cells', () => {
 
     it('a pasted link that changes only the chart type stops replay', async () => {
         store(['FPT'], 'single');
-        history.replaceState(null, '', '/chart/FPT');
+        history.replaceState(null, '', '/asset/FPT');
         render(() => <Terminal symbol="FPT" locale="vi" />);
         await ready(0);
         await startReplay();
@@ -332,7 +332,7 @@ describe('Terminal replay with real cells', () => {
             null,
         );
         // Như trình duyệt khi chỉ đổi hash.
-        history.replaceState(null, '', `/chart/FPT${link}`);
+        history.replaceState(null, '', `/asset/FPT${link}`);
         fireEvent(window, new HashChangeEvent('hashchange'));
         expect(fpt.isReplaying()).toBe(false);
         await vi.waitFor(() => expect(replayBar()).toBeNull());
@@ -352,7 +352,7 @@ describe('Terminal replay with real cells', () => {
 
     it('a pasted link that changes only a parameter the chart type does not read keeps replaying', async () => {
         store(['FPT'], 'single');
-        history.replaceState(null, '', '/chart/FPT');
+        history.replaceState(null, '', '/asset/FPT');
         render(() => <Terminal symbol="FPT" locale="vi" />);
         await ready(0);
         await startReplay();
@@ -369,7 +369,7 @@ describe('Terminal replay with real cells', () => {
             }),
             null,
         );
-        history.replaceState(null, '', `/chart/FPT${link}`);
+        history.replaceState(null, '', `/asset/FPT${link}`);
         fireEvent(window, new HashChangeEvent('hashchange'));
         await settle();
         expect(fpt.isReplaying()).toBe(true);

@@ -95,7 +95,7 @@ const valueText = (value: unknown, kind?: string) => {
     return source ? t(`indicatorPage.value.${source}`) : String(value);
 };
 const signals = data?.selected.signals ?? [];
-const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
+const chart = data ? localePath(locale, '/asset/VNINDEX') : '';
 ---
 
 <PublicLayout

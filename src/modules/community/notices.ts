@@ -48,7 +48,7 @@ function alertView({ detail, count }: NotificationItem, locale: Locale): NoticeV
     const { symbol, kind, condition, session, message, stopReason } = detail;
     const label = isText(detail.label) && plain(detail.label);
     if (!isText(symbol) || !SYMBOL_PATTERN.test(symbol) || !label) return null;
-    const chart = localePath(locale, `/chart/${symbol}`);
+    const chart = localePath(locale, `/asset/${symbol}`);
 
     if (stopReason) {
         const reason = known(`notice.stop.${stopReason}`);
