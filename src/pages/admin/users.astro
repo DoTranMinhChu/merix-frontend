@@ -44,12 +44,14 @@ if (Astro.request.method === 'POST') {
     const userId = String(form.get('userId') ?? '');
     const email = String(form.get('email') ?? userId);
     const role = String(form.get('role') ?? '');
-    const locked = String(form.get('locked'));
+    // Khoá lại một tài khoản đã khoá: từ đó người kiểm duyệt không mở được nữa.
+    const takeOver = action === 'takeover';
+    const locked = takeOver ? 'true' : String(form.get('locked'));
     const valid =
         /^\d{1,18}$/.test(userId) &&
         (action === 'role'
             ? (ACCOUNT_ROLES as readonly string[]).includes(role)
-            : action === 'lock' && (locked === 'true' || locked === 'false'));
+            : takeOver || (action === 'lock' && (locked === 'true' || locked === 'false')));
     if (!valid) {
         notice = { ok: false, text: t('admin.users.invalid') };
     } else {
@@ -64,7 +66,8 @@ if (Astro.request.method === 'POST') {
             const label = t(`admin.users.role.${role as AccountRole}`);
             notice = { ok: true, text: t('admin.users.saved', email, label) };
         } else {
-            const key = locked === 'true' ? 'lockedNotice' : 'unlockedNotice';
+            const did = locked === 'true' ? 'lockedNotice' : 'unlockedNotice';
+            const key = takeOver ? 'takeOverNotice' : did;
             notice = { ok: true, text: t(`admin.users.${key}`, email) };
         }
     }
@@ -207,6 +210,25 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                             {lockText}
                                         </button>
                                     </form>
+                                    {can.canTakeOver && (
+                                        <form method="post" class="mt-2">
+                                            <CsrfField />
+                                            <input type="hidden" name="action" value="takeover" />
+                                            <input
+                                                type="hidden"
+                                                name="userId"
+                                                value={u.appUserId}
+                                            />
+                                            <input type="hidden" name="email" value={u.email} />
+                                            <button
+                                                type="submit"
+                                                aria-label={`${t('admin.users.takeOver')}: ${u.email}`}
+                                                class={CONTROL}
+                                            >
+                                                {t('admin.users.takeOver')}
+                                            </button>
+                                        </form>
+                                    )}
                                 </td>
                                 <td class={CELL}>{date(u.emailVerifiedAt)}</td>
                                 <td class={CELL}>{date(u.createdAt)}</td>

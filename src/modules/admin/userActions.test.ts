@@ -13,6 +13,7 @@ describe('userActions', () => {
         expect(userActions(user(2), 1)).toEqual({
             canChangeRole: true,
             canLock: true,
+            canTakeOver: false,
             lockLabel: 'lock',
         });
     });

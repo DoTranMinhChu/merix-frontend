@@ -385,6 +385,9 @@ export const pageEn: PageCatalog = {
     'admin.users.lockedNotice': (email: string) =>
         `Locked ${email}. Every session of the account was revoked.`,
     'admin.users.unlockedNotice': (email: string) => `Unlocked ${email}.`,
+    'admin.users.takeOver': 'Keep locked, only administrators unlock',
+    'admin.users.takeOverNotice': (email: string) =>
+        `From now on only an administrator can unlock ${email}.`,
     'admin.protected': 'Hidden formulas',
     'admin.protected.title': 'Hidden formulas',
     'admin.protected.readHeading': 'Read hidden source',

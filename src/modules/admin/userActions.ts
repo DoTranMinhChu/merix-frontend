@@ -6,6 +6,8 @@ export function userActions(user: AppUser, selfId: number | null) {
     return {
         canChangeRole: other,
         canLock: other,
+        /** Backend không cho biết ai đã khoá; quản trị viên đã khoá rồi thì gửi lại không đổi gì. */
+        canTakeOver: other && !user.isActive,
         lockLabel: user.isActive ? ('lock' as const) : ('unlock' as const),
     };
 }

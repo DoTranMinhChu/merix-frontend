@@ -399,6 +399,9 @@ export const pageVi = {
     'admin.users.lockedNotice': (email: string) =>
         `Đã khoá ${email}. Mọi phiên của tài khoản đã bị thu hồi.`,
     'admin.users.unlockedNotice': (email: string) => `Đã mở khoá ${email}.`,
+    'admin.users.takeOver': 'Giữ khoá, chỉ quản trị viên mở',
+    'admin.users.takeOverNotice': (email: string) =>
+        `Từ giờ chỉ quản trị viên mở khoá được ${email}.`,
     'admin.protected': 'Công thức ẩn',
     'admin.protected.title': 'Công thức ẩn',
     'admin.protected.readHeading': 'Đọc mã nguồn ẩn',
