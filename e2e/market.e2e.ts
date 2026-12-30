@@ -22,6 +22,7 @@ test('the page stands still while the board scrolls', async ({ page }) => {
         ? [
               [1366, 768],
               [1440, 900],
+              [1200, 800],
               [1100, 768],
               [1024, 600],
           ]
@@ -30,6 +31,12 @@ test('the page stands still while the board scrolls', async ({ page }) => {
         await page.setViewportSize({ width: width!, height: height! });
         await page.goto('/');
         await expect(rows(page).first()).toBeVisible();
+        const cut = await page
+            .locator('.strip > *')
+            .evaluateAll(
+                (parts) => parts.filter((p) => p.getBoundingClientRect().right > innerWidth).length,
+            );
+        expect(cut, `strip at ${width}`).toBe(0);
         await board(page).hover();
         await page.mouse.wheel(0, 900);
         await expect.poll(() => board(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(300);

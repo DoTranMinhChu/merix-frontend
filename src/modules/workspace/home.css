@@ -340,7 +340,7 @@
     }
 }
 
-@media (max-width: 1399px) {
+@media (max-width: 1439px) {
     .strip {
         gap: var(--sp-5);
     }
@@ -350,8 +350,18 @@
     }
 }
 
+@media (min-width: 1350px) and (max-width: 1439px) {
+    .strip[data-late] .breadth i {
+        width: 64px;
+    }
+}
+
 /* Cột đường giá 3 tháng nhường chỗ trước, để bảng không phải cuộn ngang. */
-@media (min-width: 1350px) and (max-width: 1399px), (min-width: 1024px) and (max-width: 1099px) {
+@media (min-width: 1350px) and (max-width: 1439px), (min-width: 1024px) and (max-width: 1099px) {
+    .board-table:not([data-late]) th:nth-child(3) {
+        width: 140px;
+    }
+
     .board-table :is(th, td):nth-child(12) {
         display: none;
     }
@@ -396,6 +406,14 @@
     }
 }
 
+/* Ngày nhiều tiền (giá trị năm chữ số, khối ngoại bốn chữ số) dải số vẫn phải vừa một dòng. */
+@media (min-width: 1024px) and (max-width: 1319px) {
+    .breadth i,
+    .strip a > :nth-child(3) {
+        display: none;
+    }
+}
+
 @media (min-width: 1024px) and (max-width: 1199px) {
     .strip {
         gap: var(--sp-3);
@@ -407,11 +425,6 @@
 
     .strip b {
         font-size: var(--fs-2);
-    }
-
-    .breadth i,
-    .strip a > :nth-child(3) {
-        display: none;
     }
 }
 
