@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { IChart, ILineSeries } from '@merix/chart';
+import type { IChart } from '@merix/chart';
 import { aggregateBars, sessionTime } from '@merix/market';
 import type { ChartBarDto, ChartBars, ChartEventDto } from '@core/api/types';
 import { vi as viCatalog } from '@core/i18n/vi';

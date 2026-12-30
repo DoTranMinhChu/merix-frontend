@@ -26,8 +26,8 @@ export interface WidgetBarProps {
     page: SidebarPage;
     collapsed: boolean;
     locale: Locale;
-    /** Mã đang xem là chỉ số: không có trang "Cùng ngành". */
-    noPeers: boolean;
+    /** Mã đang xem không có trang này. */
+    lacks(page: SidebarPage): boolean;
     /**
      * Mở trang này; hỏi lại đúng trang đang mở thì thu gọn thanh bên. `button` là nút được bấm:
      * chạm trên iPad không đặt tiêu điểm lên nút, nên người gọi giữ nó để trả tiêu điểm về.
@@ -40,7 +40,7 @@ export function WidgetBar(props: WidgetBarProps): JSX.Element {
     const tt = terminalT(props.locale);
     return (
         <nav class="widget-bar" aria-label={tt('sidebar.title')}>
-            <For each={SIDEBAR_PAGES.filter((p) => p !== 'peers' || !props.noPeers)}>
+            <For each={SIDEBAR_PAGES.filter((p) => !props.lacks(p))}>
                 {(page) => {
                     const on = () => !props.collapsed && props.page === page;
                     return (

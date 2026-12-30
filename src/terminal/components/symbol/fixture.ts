@@ -1,6 +1,14 @@
 /** Dùng trong test: tổng quan của một cổ phiếu và một chỉ số, theo hợp đồng của `/symbol-overview`. */
 import type { SymbolOverview } from '@core/api/symbolOverview';
 
+/** `/api/market` giả: mã nào cũng là `STOCK`, chưa có dự báo; mọi yêu cầu khác là danh sách rỗng. */
+export async function fakeMarket(url: string | URL | Request): Promise<Response> {
+    const kind = new URL(String(url), 'http://x').searchParams.get('kind');
+    if (kind === 'overview') return Response.json(STOCK);
+    if (kind === 'forecast') return Response.json({ code: 'FORECAST_NOT_READY' }, { status: 404 });
+    return Response.json({ items: [] });
+}
+
 export const STOCK: SymbolOverview = {
     symbol: 'FPT',
     name: 'Công ty Cổ phần FPT',

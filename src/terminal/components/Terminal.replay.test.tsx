@@ -21,6 +21,7 @@ import {
     type TerminalWorkspace,
 } from '../workspace/storage';
 import { saveChartTemplate } from '../workspace/templates';
+import { fakeMarket } from './symbol/fixture';
 import { Terminal } from './Terminal';
 
 // happy-dom không có canvas thật: engine vẽ vào canvas giả, kích thước cố định, khung hình tay.
@@ -118,7 +119,7 @@ beforeEach(() => {
                 return bars(searchParams);
             if (pathname === '/api/market' && searchParams.get('kind') === 'status')
                 return Response.json({ latestTradingDate: null, refreshedAt: stamp });
-            return Response.json({ items: [] });
+            return fakeMarket(url);
         }),
     );
     // Giữ lượt hỏi 5 phút của tự làm mới để gọi tay; hẹn giờ khác chạy như thường.

@@ -10,6 +10,7 @@ import type { IndicatorReading } from '../indicators/layer';
 import { LAYOUT_QUERIES } from '../workspace/layout-mode';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
 import { WATCHLISTS_KEY } from '../workspace/watchlists';
+import { fakeMarket } from './symbol/fixture';
 import { Terminal } from './Terminal';
 
 const mount = vi.fn();
@@ -188,7 +189,7 @@ beforeEach(() => {
         vi.fn(async (url: string) =>
             url.includes('kind=forecast')
                 ? new Response(JSON.stringify({ horizons: [], disclaimer: 'Research only.' }))
-                : new Response(JSON.stringify({ items: [] })),
+                : fakeMarket(url),
         ),
     );
     stack = [{ state: null, url: '/asset/' + DEFAULT_WORKSPACE.slots[0]!.symbol }];

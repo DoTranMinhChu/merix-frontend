@@ -41,6 +41,7 @@ import { createDrawingDocs } from '../drawings/docs';
 import { terminalT, type TerminalKey } from '../i18n';
 import { MAX_INDICATORS, type IndicatorInstance } from '../indicators/instance';
 import { indicatorName } from '../indicators/resolve';
+import { isBuiltinId } from '../indicators/registry';
 import { isUserDefId, userInfo, type DefId } from '../indicators/user';
 import { bindKeyboard, type ChartActions } from '../shortcuts/keyboard';
 import {
@@ -392,7 +393,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
             overview: () => props.page !== undefined || symbolPage() !== undefined,
             // Màn hẹp: khả năng tăng 1 tuần nằm ngay ở dãy số.
             forecast: () =>
-                symbolPage() === 'forecast' || (props.page !== undefined && isDrawerMode(mode())),
+                symbolPage() !== undefined || (props.page !== undefined && isDrawerMode(mode())),
         },
         props.seed,
     );
@@ -873,9 +874,15 @@ export function Terminal(props: TerminalProps): JSX.Element {
     };
     /** Liên kết ở phần `#`: áp rồi xoá hash. `saved` là thứ nút hoàn tác của `#view=` trả về. */
     const openLink = (saved: () => TerminalWorkspace) => {
-        const [, kind, id] = /^#(add|fork|scan)=(.*)$/.exec(location.hash) ?? [];
+        const [, kind, id] = /^#(add|fork|scan|indicator)=(.*)$/.exec(location.hash) ?? [];
         if (!kind) return openShared(saved);
         history.replaceState(history.state, '', location.pathname + location.search);
+        // Xem thử một chỉ báo dựng sẵn: hiện tạm, chỉ được lưu khi người dùng chỉnh nó.
+        if (kind === 'indicator') {
+            if (isBuiltinId(id)) actions.setTransient([id]);
+            else notices.push('indicators.linkInvalid');
+            return;
+        }
         // Cùng luật với kho: số lạ thì lần đọc sau sẽ bỏ chỉ báo.
         const defId = `lib:${id}`;
         if (!isUserDefId(defId))

@@ -14,6 +14,7 @@ import type { IndicatorReading } from '../indicators/layer';
 import { LAYOUT_QUERIES } from '../workspace/layout-mode';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
 import type { EditorPanelProps } from './editor/EditorPanel';
+import { fakeMarket } from './symbol/fixture';
 import { Terminal } from './Terminal';
 
 const tt = terminalT('vi');
@@ -192,10 +193,7 @@ beforeEach(() => {
         },
     });
     layoutIs('desktop');
-    vi.stubGlobal(
-        'fetch',
-        vi.fn(async () => new Response(JSON.stringify({ items: [] }))),
-    );
+    vi.stubGlobal('fetch', vi.fn(fakeMarket));
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 });
 afterEach(() => {
@@ -390,6 +388,15 @@ describe('links that name an indicator', () => {
         await vi.waitFor(() => expect(recordUse).toHaveBeenCalledWith(41));
         fireEvent.click(within(notices()).getByRole('button', { name: tt('toast.undo') }));
         expect(inSlot()).toEqual([]);
+    });
+
+    it('#indicator shows a built-in one without saving it; junk only shows a notice', () => {
+        open([], { hash: '#indicator=rsi' });
+        expect(location.hash).toBe('');
+        expect(notices().textContent).toBe('');
+        expect(inSlot()).toEqual([]);
+        paste('#indicator=__proto__');
+        expect(notices().textContent).toContain(tt('indicators.linkInvalid'));
     });
 
     it('#add works in an open page too', () => {

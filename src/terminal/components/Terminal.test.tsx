@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
-import { createRoot } from 'solid-js';
+import { createRoot, createSignal } from 'solid-js';
 import type { Drawing } from '@merix/chart';
 import { SYNC_EVENT } from '../../account/announce';
 import { pageConsumed, waitForAccount } from '../../account/boot';
@@ -15,6 +15,7 @@ import { ChartLink } from '../workspace/link';
 import { encodeView } from '../workspace/share';
 import { createWorkspaceStore } from '../state/workspace';
 import { ChartGrid } from './ChartGrid';
+import { fakeMarket } from './symbol/fixture';
 import { Terminal } from './Terminal';
 
 interface FakeCell {
@@ -209,11 +210,8 @@ beforeEach(() => {
         addEventListener() {},
         removeEventListener() {},
     }));
-    // Thanh trên hỏi tên mã: trả rỗng, khỏi gọi mạng thật.
-    vi.stubGlobal(
-        'fetch',
-        vi.fn(async () => new Response(JSON.stringify({ items: [] }))),
-    );
+    // Khỏi gọi mạng thật.
+    vi.stubGlobal('fetch', vi.fn(fakeMarket));
 });
 afterEach(() => {
     cleanup();
@@ -229,6 +227,29 @@ describe('Terminal', () => {
         render(() => <Terminal symbol="FPT" locale="vi" />);
         expect(slots()).toHaveLength(4);
         expect(document.querySelector('.terminal')?.getAttribute('data-layout')).toBe('desktop');
+    });
+
+    it('inside another page: one chart, and neither the workspace nor the address changes', () => {
+        const saved = JSON.stringify({ ...DEFAULT_WORKSPACE, layout: 'quad' });
+        data.set(WORKSPACE_KEY, saved);
+        const before = location.href;
+        const [symbol, setSymbol] = createSignal('FPT');
+        const heard: string[] = [];
+        render(() => (
+            <Terminal
+                symbol={symbol()}
+                locale="vi"
+                persist={false}
+                onSymbol={(s) => heard.push(s)}
+            />
+        ));
+        expect(slots()).toHaveLength(1);
+        expect(document.querySelector('.sidebar')).toBeNull();
+        setSymbol('HPG');
+        expect(slots()[0]!.dataset.symbol).toBe('HPG');
+        expect(heard).toEqual(['HPG']);
+        expect(data.get(WORKSPACE_KEY)).toBe(saved);
+        expect(location.href).toBe(before);
     });
 
     it('puts the URL symbol in the active slot, upper-cased', () => {
@@ -288,7 +309,7 @@ describe('Terminal', () => {
             vi.fn(async (url: string) =>
                 String(url).includes('adjustments')
                     ? Response.json({ code: 'TIMEOUT' }, { status: 504 })
-                    : Response.json({ items: [] }),
+                    : fakeMarket(url),
             ),
         );
         render(() => <Terminal symbol="FPT" locale="vi" />);

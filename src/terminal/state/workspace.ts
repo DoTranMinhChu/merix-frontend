@@ -97,7 +97,7 @@ export interface WorkspaceActions {
     setSidebar(patch: Partial<SidebarState>, persist?: boolean): void;
     toggleFavourite(symbol: string): void;
     setTools(patch: Partial<ToolState>): void;
-    /** Thay các chỉ báo hiện tạm ở ô đang chọn: thấy trên màn hình, không bao giờ được lưu. */
+    /** Thay các chỉ báo hiện tạm ở ô đang chọn: thấy trên màn hình, không được lưu trừ khi người dùng chỉnh nó. */
     setTransient(defIds: readonly DefId[]): void;
 }
 
@@ -133,7 +133,7 @@ export function createWorkspaceStore(opts: {
         if (symbol === undefined) return;
         // Dán liên kết vào tab đang mở: trình duyệt phát `popstate` trước `hashchange`, nên giữ hash
         // lại cho `Terminal` đọc (đọc xong nó tự xoá).
-        const link = /^#(view|add|fork|scan)=/.test(location.hash) ? location.hash : '';
+        const link = /^#(view|add|fork|scan|indicator)=/.test(location.hash) ? location.hash : '';
         history.replaceState(history.state, '', chartUrl(symbol) + link);
     };
     if (address) {
@@ -150,10 +150,7 @@ export function createWorkspaceStore(opts: {
                   indicators: slot.indicators.filter((each) => !transient.has(each.id)),
               }))
             : next.slots;
-        writeWorkspace(
-            { ...next, slots: kept, sidebar: savedSidebar, panel: savedPanel },
-            storage,
-        );
+        writeWorkspace({ ...next, slots: kept, sidebar: savedSidebar, panel: savedPanel }, storage);
     };
 
     const commit = (next: TerminalWorkspace, persist = true) => {
@@ -204,6 +201,8 @@ export function createWorkspaceStore(opts: {
         updateIndicator: (index, id, patch) => {
             const list = indicatorsOf(index);
             if (!list?.some((each) => each.id === id)) return;
+            // Người dùng đã chỉnh nó: từ đây là chỉ báo của họ.
+            transient.delete(id);
             writeIndicators(
                 index,
                 list.map((each) => (each.id === id ? patchInstance(each, patch) : each)),

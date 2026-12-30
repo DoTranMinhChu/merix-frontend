@@ -132,12 +132,6 @@ export const viPanels = {
     'names.save': 'Lưu',
     'names.cancel': 'Huỷ',
 
-    'details.title': 'Thông tin mã',
-    'details.exchange': 'Sàn giao dịch',
-    'details.type': 'Loại',
-    'details.sector': 'Ngành',
-    'details.openAssetPage': 'Mở trang mã',
-
     // Phần vẽ, menu và cài đặt biểu đồ: khoá và chữ theo broker_intelligence, như `vi.ts`.
     'drawing.properties': 'Thuộc tính hình vẽ',
     'drawing.appliesTo': 'Hiện trên',

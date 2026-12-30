@@ -9,7 +9,7 @@ import { currentLayoutMode, LAYOUT_QUERIES, type LayoutMode } from '../workspace
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY, type TerminalWorkspace } from '../workspace/storage';
 import { WATCHLISTS_KEY } from '../workspace/watchlists';
 import { Sidebar } from './Sidebar';
-import { STOCK } from './symbol/fixture';
+import { fakeMarket } from './symbol/fixture';
 import { createSymbolAbout } from './symbol/overview';
 
 // Đếm số lần module cây đối tượng được nạp, và giả một lần tải chunk hỏng (mất mạng, bản mới).
@@ -56,17 +56,7 @@ beforeEach(() => {
         setItem: vi.fn((k: string, v: string) => void data.set(k, v)),
         removeItem: (k: string) => void data.delete(k),
     } as unknown as typeof storage;
-    vi.stubGlobal(
-        'fetch',
-        vi.fn(
-            async (url: string) =>
-                ({
-                    forecast: () => Response.json({ code: 'FORECAST_NOT_READY' }, { status: 404 }),
-                    overview: () => Response.json(STOCK),
-                })[new URL(url, 'http://x').searchParams.get('kind')!]?.() ??
-                Response.json({ items: [] }),
-        ),
-    );
+    vi.stubGlobal('fetch', vi.fn(fakeMarket));
     vi.spyOn(history, 'replaceState').mockImplementation(() => {});
 });
 afterEach(() => {
@@ -84,13 +74,22 @@ function setup(mode: () => LayoutMode, initial: Partial<TerminalWorkspace> = {})
     let notices!: NoticeStore;
     render(() => {
         const store = createWorkspaceStore({
-            initial: { ...DEFAULT_WORKSPACE, ...initial },
+            initial: {
+                ...DEFAULT_WORKSPACE,
+                sidebar: { ...DEFAULT_WORKSPACE.sidebar, page: 'watchlist' },
+                ...initial,
+            },
             storage,
             locale: 'vi',
         });
         setSidebar = vi.fn(store.actions.setSidebar);
         setSymbol = vi.fn(store.actions.setSymbol);
         notices = createNotices();
+        // Dựng ngoài JSX: prop là getter, mỗi lần đọc sẽ dựng một bộ tải mới.
+        const about = createSymbolAbout(() => store.ws.slots[store.ws.activeSlot]!.symbol, {
+            overview: () => true,
+            forecast: () => true,
+        });
         const drawing = createDrawingStore({ workspace: store, storage: null, notices });
         return (
             <div class="terminal-body">
@@ -103,10 +102,7 @@ function setup(mode: () => LayoutMode, initial: Partial<TerminalWorkspace> = {})
                     drawing={drawing}
                     notices={notices}
                     lists={createWatchlistStore(storage)}
-                    about={createSymbolAbout(() => store.ws.slots[store.ws.activeSlot]!.symbol, {
-                        overview: () => true,
-                        forecast: () => true,
-                    })}
+                    about={about}
                 />
             </div>
         );
@@ -205,7 +201,7 @@ describe('Sidebar', () => {
         const { setSymbol } = setup(() => currentLayoutMode());
         expect(document.querySelector('.sidebar')).toBeNull();
         expect(storage.setItem).not.toHaveBeenCalledWith(WORKSPACE_KEY, expect.anything());
-        expect(screen.queryByRole('separator')).toBeNull();
+        expect(document.querySelector('.sidebar-resizer')).toBeNull();
 
         fireEvent.click(page('Danh mục theo dõi'));
         expect(document.querySelector('.sidebar.drawer')).toBeTruthy();

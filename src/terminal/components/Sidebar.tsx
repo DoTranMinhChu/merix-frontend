@@ -106,7 +106,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     const sb = () => props.ws.sidebar;
     const page = (): SidebarPage => {
         const { page } = props.ws.sidebar;
-        return page === 'peers' && props.about.noPeers() ? 'forecast' : page;
+        return props.about.lacks(page) ? 'forecast' : page;
     };
     const symbolPage = (): SymbolPage | undefined => {
         const now = page();
@@ -384,7 +384,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
             </Show>
             <WidgetBar
                 page={page()}
-                noPeers={props.about.noPeers()}
+                lacks={props.about.lacks}
                 collapsed={sb().collapsed}
                 locale={props.locale}
                 onPage={onPage}

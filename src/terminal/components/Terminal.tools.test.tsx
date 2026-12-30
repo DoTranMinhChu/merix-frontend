@@ -16,6 +16,7 @@ import { LAYOUT_QUERIES } from '../workspace/layout-mode';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
 import { WATCHLISTS_KEY } from '../workspace/watchlists';
 import type { EditorPanelProps } from './editor/EditorPanel';
+import { fakeMarket } from './symbol/fixture';
 import { Terminal } from './Terminal';
 import type { AlertsPanelProps } from './tools/AlertsPanel';
 import type { ScanPanelProps } from './tools/ScanPanel';
@@ -223,10 +224,7 @@ beforeEach(() => {
         },
     });
     layoutIs('desktop');
-    vi.stubGlobal(
-        'fetch',
-        vi.fn(async () => new Response(JSON.stringify({ items: [] }))),
-    );
+    vi.stubGlobal('fetch', vi.fn(fakeMarket));
 });
 afterEach(() => {
     cleanup();
@@ -360,6 +358,7 @@ describe('the panels', () => {
         scan().addToWatchlist(['HPG', 'FPT', 'VCB']);
         expect(scan().watchlist()).toEqual(['FPT', 'HPG', 'VCB']);
         // Danh mục ở thanh bên là cùng một danh mục.
+        fireEvent.click(screen.getByRole('button', { name: 'Danh mục theo dõi' }));
         expect(document.querySelector('.sidebar')!.textContent).toContain('HPG');
         scan().openSymbol('HPG');
         expect(saved().slots[0]!.symbol).toBe('HPG');

@@ -76,9 +76,9 @@ export function bindSymbolPage(ctx: PageContext): void {
         return isSymbolPage(view) ? view : 'chart';
     };
     createEffect(() => {
-        const view = ctx.view() === 'peers' && about.noPeers() ? 'forecast' : ctx.view();
+        const view = about.lacks(ctx.view()) ? 'forecast' : ctx.view();
         for (const tab of tabs) {
-            tab.hidden = viewOf(tab) === 'peers' && about.noPeers();
+            tab.hidden = about.lacks(viewOf(tab));
             const on = viewOf(tab) === view;
             tab.setAttribute('aria-selected', String(on));
             // Trang khác đang mở (danh mục theo dõi): thẻ đầu vẫn vào được bằng bàn phím.

@@ -12,6 +12,7 @@ import { stale } from '@core/api/market';
 import type { SymbolOverview } from '@core/api/symbolOverview';
 import type { ForecastResponse } from '@core/api/types';
 import { getMarket } from '../../data/merixBars';
+import { lacks } from './facts';
 
 export interface Loader<T> {
     /** Bản tải được gần nhất; có thể là của mã trước trong lúc `loading`. */
@@ -82,8 +83,8 @@ export interface SymbolAbout {
     forecast: Loader<ForecastResponse>;
     marketDate: Accessor<string | null>;
     setMarketDate(date: string | null): void;
-    /** Chỉ số và ngành không có mã cùng ngành. */
-    noPeers: Accessor<boolean>;
+    /** Mã đang xem không có ngăn này (`lacks` của `facts.ts`). */
+    lacks(page: string | null): boolean;
     /** Mã không còn giao dịch: phiên cuối có giá. */
     stoppedOn: Accessor<string | null>;
     reload(): void;
@@ -121,7 +122,7 @@ export function createSymbolAbout(
         forecast,
         marketDate,
         setMarketDate,
-        noPeers: () => (overview.data()?.level ?? 'STOCK') !== 'STOCK',
+        lacks: (page) => lacks(overview.data()?.level, page),
         stoppedOn: () => stoppedOn(overview.current(), marketDate()),
         reload: () => {
             overview.reload();

@@ -17,7 +17,7 @@ function terminalSources(dir: string, out: { path: string; src: string }[] = [])
         const full = join(dir, name);
         if (statSync(full).isDirectory()) {
             if (name !== 'i18n') terminalSources(full, out);
-        } else if (/\.(ts|tsx)$/.test(name) && !/\.test\./.test(name)) {
+        } else if (/\.(ts|tsx)$/.test(name) && !/\.test\.|^fixture\./.test(name)) {
             out.push({ path: full.slice(TERMINAL.length), src: readFileSync(full, 'utf8') });
         }
     }
@@ -70,7 +70,8 @@ describe('catalog terminal', () => {
         const banned = /probabilit|forecast|validat|\bhorizons?\b/i;
         expect('Horizontal line').not.toMatch(banned);
         expect('the 5-session horizon').toMatch(banned);
-        for (const k of keys) {
+        // Nút của ngăn dự báo là chỗ duy nhất trong terminal được nói tới nó.
+        for (const k of keys.filter((each) => each !== 'widget.forecast')) {
             expect(vi[k], k).not.toMatch(/xác suất|dự báo|kiểm chứng|kỳ hạn/i);
             expect(en[k], k).not.toMatch(banned);
         }

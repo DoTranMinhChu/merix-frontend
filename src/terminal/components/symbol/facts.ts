@@ -23,6 +23,11 @@ export interface FactsInput {
     stopped: string | null;
 }
 
+/** Ngăn không có gì để nói về loại mã này: chỉ số và ngành không có mã cùng ngành, chỉ số không có tin. */
+export const lacks = (level: string | undefined, page: string | null): boolean =>
+    (page === 'peers' && level !== undefined && level !== 'STOCK') ||
+    (page === 'news' && level === 'MARKET');
+
 /** `FPT, Công ty Cổ phần FPT, 44.60, −1.76%`; chỉ số không nhắc mã vì tên đã là nó. */
 export function headingText(o: SymbolOverview): string {
     const { quote: q } = o;
