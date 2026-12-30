@@ -442,7 +442,7 @@ describe('where the formula comes from', () => {
         unmount();
         show();
         const source = screen.getByLabelText<HTMLSelectElement>(t('scan.source'));
-        expect(source.selectedOptions[0]!.textContent).toBe('Vừa chọn: Của An');
+        expect(source.selectedOptions[0]!.textContent).toBe('Vừa chọn: Của An (9)');
     });
 
     const card = (n: number, patch: Partial<IndicatorCard> = {}): IndicatorCard => ({
@@ -459,6 +459,7 @@ describe('where the formula comes from', () => {
         useCount: n,
         likeCount: 0,
         derivedFrom: null,
+        signals: ['FILTER'],
         ...patch,
     });
     const library = (filter: IndicatorCard[], column: IndicatorCard[] = []) =>

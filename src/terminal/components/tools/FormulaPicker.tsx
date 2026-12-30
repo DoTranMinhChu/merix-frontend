@@ -500,7 +500,11 @@ export function createFormulaPicker(props: {
                                     {/* Liên kết tới chỉ báo không có hay đã gỡ thì không bao giờ có tên. */}
                                     {target().name || fromHost(target()).problem?.()
                                         ? t('scan.source.given', {
-                                              name: fromHost(target()).name(),
+                                              name: withInputs(
+                                                  fromHost(target()).name(),
+                                                  target().params,
+                                                  locale,
+                                              ),
                                           })
                                         : et('editor.loading')}
                                 </option>
