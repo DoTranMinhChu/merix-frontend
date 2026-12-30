@@ -17,24 +17,26 @@ import { join } from 'node:path';
 
 const SRC = join(import.meta.dirname, '..');
 
-/** Mọi file `.astro` dưới `src/`. */
-function astroFiles(dir = SRC): string[] {
+/** Mọi file `.astro` (hay đuôi khác) dưới `src/`. */
+function sourceFiles(ext = '.astro', dir = SRC): string[] {
     const out: string[] = [];
     for (const name of readdirSync(dir)) {
         const p = join(dir, name);
-        if (statSync(p).isDirectory()) out.push(...astroFiles(p));
-        else if (name.endsWith('.astro')) out.push(p);
+        if (statSync(p).isDirectory()) out.push(...sourceFiles(ext, p));
+        else if (name.endsWith(ext)) out.push(p);
     }
     return out;
 }
 
-const files = astroFiles().map((p) => ({
+const load = (p: string) => ({
     path: p
         .slice(SRC.length + 1)
         .split('\\')
         .join('/'),
     src: readFileSync(p, 'utf8'),
-}));
+});
+const files = sourceFiles().map(load);
+const cssFiles = sourceFiles('.css').map(load);
 
 /** Bỏ các khối chú thích để không bắt ví dụ trong comment. */
 function khongCoChuThich(s: string): string {
@@ -46,7 +48,7 @@ function khongCoChuThich(s: string): string {
 
 describe('a11y tĩnh trong source .astro', () => {
     it('tìm thấy các file .astro để kiểm', () => {
-        // Nếu `astroFiles` hỏng thì mọi test dưới đây xanh vì không có gì để kiểm.
+        // Nếu `sourceFiles` hỏng thì mọi test dưới đây xanh vì không có gì để kiểm.
         expect(files.length).toBeGreaterThanOrEqual(8);
     });
 
@@ -153,7 +155,7 @@ describe('a11y tĩnh trong source .astro', () => {
 
 describe('biến CSS', () => {
     /**
-     * Mọi `var(--color-*)` dùng trong `.astro` phải được khai trong `global.css`.
+     * Mọi `var(--color-*)` dùng trong `.astro` và `.css` phải được khai trong `global.css`.
      *
      * Biến CSS không tồn tại **không gây lỗi** — trình duyệt bỏ qua cả khai báo chứa nó, nên
      * viền biến mất mà không có cảnh báo nào. Đo được: `--color-accent` được dùng ở hai chỗ
@@ -162,14 +164,14 @@ describe('biến CSS', () => {
      */
     it('không dùng biến màu nào chưa được khai', () => {
         const css = readFileSync(join(SRC, 'core/styles/global.css'), 'utf8');
-        const khai = new Set([...css.matchAll(/--color-([a-z-]+):/g)].map((m) => m[1]));
+        const khai = new Set([...css.matchAll(/--color-([a-z0-9-]+):/g)].map((m) => m[1]));
         expect(khai.size, 'global.css phải khai ít nhất 8 màu').toBeGreaterThanOrEqual(8);
 
         const thieu = new Set<string>();
-        for (const f of files) {
+        for (const f of [...files, ...cssFiles]) {
             // `\(` phải là dấu ngoặc THẬT. Lần đầu viết test này nó thành một nhóm bắt, nên
             // regex đi tìm `var--color-up` — không khớp gì, và test xanh mà không kiểm gì.
-            for (const m of f.src.matchAll(/var\(--color-([a-z-]+)\)/g)) {
+            for (const m of f.src.matchAll(/var\(--color-([a-z0-9-]+)\)/g)) {
                 if (!khai.has(m[1])) thieu.add(`${f.path}: --color-${m[1]}`);
             }
         }
@@ -179,65 +181,93 @@ describe('biến CSS', () => {
     /** Test trên phải thực sự tìm thấy biến, nếu không nó xanh vì rỗng. */
     it('quét được biến màu trong source', () => {
         let n = 0;
-        for (const f of files) n += [...f.src.matchAll(/var\(--color-([a-z-]+)\)/g)].length;
+        for (const f of files) n += [...f.src.matchAll(/var\(--color-([a-z0-9-]+)\)/g)].length;
         expect(n, 'không tìm thấy var(--color-*) nào ⇒ regex đã hỏng').toBeGreaterThan(30);
     });
 });
 
-describe('tương phản màu WCAG', () => {
+describe('tương phản màu WCAG, hai nền', () => {
+    const read = (path: string) =>
+        readFileSync(join(SRC, path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    /** Đọc bảng màu từ chính `global.css` — không chép lại giá trị. */
+    const css = read('core/styles/global.css');
+    const tokens = (block: string) =>
+        Object.fromEntries(
+            [...block.matchAll(/--color-([a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!]),
+        );
+    const blockOf = (head: string) => {
+        const at = css.indexOf(head);
+        if (at < 0) throw new Error(`global.css không có ${head}`);
+        return css.slice(at, css.indexOf('}', at));
+    };
+    const dark = tokens(blockOf('@theme static {'));
+    const THEMES = { tối: dark, sáng: tokens(blockOf("html[data-theme='light'] {")) };
+
     /** Độ chói tương đối theo WCAG 2.1. */
     function lum(hex: string): number {
-        const h = hex.replace('#', '');
-        const ch = [0, 2, 4].map((i) => {
-            const c = Number.parseInt(h.slice(i, i + 2), 16) / 255;
+        if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`không phải mã màu: ${hex}`);
+        const [r, g, b] = [1, 3, 5].map((i) => {
+            const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
             return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
         });
-        return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
     }
     function ratio(a: string, b: string): number {
         const [la, lb] = [lum(a), lum(b)];
         return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
     }
 
-    /** Đọc bảng màu từ chính `global.css` — không chép lại giá trị. */
-    const css = readFileSync(join(SRC, 'core/styles/global.css'), 'utf8');
-    function mau(ten: string): string {
-        const m = css.match(new RegExp(`--color-${ten}:\\s*(#[0-9a-fA-F]{6})`));
-        if (!m) throw new Error(`global.css không khai --color-${ten}`);
-        return m[1];
+    const TEXT = 'ink ink2 muted up notup ref ceil floor accent warn'.split(' ');
+    const GROUND = ['surface', 'panel', 'panel2'];
+
+    it('hai nền khai đúng cùng bộ màu', () => {
+        expect(Object.keys(THEMES.sáng).sort()).toEqual(Object.keys(dark).sort());
+    });
+
+    for (const [theme, color] of Object.entries(THEMES)) {
+        it(`nền ${theme}: mọi màu chữ đạt 4.5:1, viền ô nhập đạt 3:1, trên cả ba màu nền`, () => {
+            const poor: string[] = [];
+            const measure = (name: string, ground: string, least: number) => {
+                const r = ratio(color[name]!, color[ground]!);
+                if (r < least) poor.push(`${name} trên ${ground}: ${r.toFixed(2)}:1`);
+            };
+            for (const ground of GROUND) {
+                for (const name of TEXT) measure(name, ground, 4.5);
+                measure('control', ground, 3);
+            }
+            for (const ground of ['button', 'button-hover']) {
+                const r = ratio('#ffffff', color[ground]!);
+                if (r < 4.5) poor.push(`trắng trên ${ground}: ${r.toFixed(2)}:1`);
+            }
+            expect(poor).toEqual([]);
+        });
+
+        it(`nền ${theme}: luật nào đặt cả chữ lẫn nền thì cặp đó đạt 4.5:1`, () => {
+            const poor: string[] = [];
+            let pairs = 0;
+            const value = (raw: string | undefined) => {
+                const name = /^var\(--color-([a-z0-9-]+)\)$/.exec(raw?.trim() ?? '')?.[1];
+                const hex = name ? color[name] : raw?.trim();
+                return hex && /^#[0-9a-f]{6}$/i.test(hex) ? hex : null;
+            };
+            for (const path of ['core/styles/global.css', 'core/styles/shell.css'])
+                for (const [, selector, body] of read(path).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+                    const text = value(/(?:^|[\s;])color:\s*([^;]+);/.exec(body!)?.[1]);
+                    const ground = value(
+                        /(?:^|[\s;])background(?:-color)?:\s*([^;]+);/.exec(body!)?.[1],
+                    );
+                    if (!text || !ground) continue;
+                    pairs++;
+                    const r = ratio(text, ground);
+                    if (r < 4.5) poor.push(`${selector!.trim()}: ${r.toFixed(2)}:1`);
+                }
+            expect(pairs, 'không đọc được cặp màu nào ⇒ regex đã hỏng').toBeGreaterThan(8);
+            expect(poor).toEqual([]);
+        });
     }
 
-    const surface = mau('surface');
-    const panel = mau('panel');
-
-    it.each([
-        ['ink'],
-        ['muted'],
-        ['up'],
-        ['notup'],
-        ['ref'],
-        ['ceil'],
-        ['floor'],
-        ['accent'],
-        ['warn'],
-    ])('màu chữ %s đạt AA 4.5:1 trên cả hai nền', (ten) => {
-        const c = mau(ten);
-        const xau = Math.min(ratio(c, surface), ratio(c, panel));
-        expect(xau, `--color-${ten} = ${c} chỉ đạt ${xau.toFixed(2)}:1`).toBeGreaterThanOrEqual(
-            4.5,
-        );
-    });
-
-    it('màu viền của ô nhập đạt 3:1 cho thành phần giao diện', () => {
-        const c = mau('control');
-        const xau = Math.min(ratio(c, surface), ratio(c, panel));
-        expect(xau, `--color-control = ${c} chỉ đạt ${xau.toFixed(2)}:1`).toBeGreaterThanOrEqual(3);
-    });
-
-    it('vành focus đủ tương phản để thấy được trên nền tối', () => {
-        // Vành focus dùng `--color-up`; nó phải nổi so với cả hai nền.
-        expect(css, 'thiếu quy tắc :focus-visible').toContain(':focus-visible');
-        const c = mau('up');
-        expect(Math.min(ratio(c, surface), ratio(c, panel))).toBeGreaterThanOrEqual(3);
+    it('vành focus dùng màu nhấn, không dùng màu giá', () => {
+        const rule = /:focus-visible \{([^}]*)\}/.exec(css)?.[1];
+        expect(rule).toContain('outline: 2px solid var(--color-accent)');
     });
 });

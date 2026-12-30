@@ -50,7 +50,8 @@ function stub(
         vi.fn(async (url: string, init: RequestInit) => {
             const auth = (init.headers as Record<string, string>).Authorization;
             const path = url.replace('http://backend.test/api/v1/', '');
-            calls.push({ url: path, auth });
+            // Ngày phiên trên thanh đầu trang: trang nào cũng hỏi, không phải lời gọi của trang này.
+            if (path !== 'data-status') calls.push({ url: path, auth });
             const answer = path.startsWith('authors/') ? author : list;
             return typeof answer === 'function' ? answer(auth) : Response.json(answer);
         }),
@@ -67,7 +68,7 @@ async function page(path = '/u/lan', locale: Locale = 'vi', user: App.Locals['us
     const res = await container.renderToResponse(Author, {
         request,
         params: { handle: decodeURIComponent(new URL(request.url).pathname.split('/').pop()!) },
-        locals: { locale, user, profile: null },
+        locals: { theme: 'dark', locale, user, profile: null },
     });
     const html = (await res.text()).replace(/\s+data-astro-[\w-]+(="[^"]*")?/g, '');
     const main = /<main[\s\S]*<\/main>/.exec(html)?.[0] ?? '';

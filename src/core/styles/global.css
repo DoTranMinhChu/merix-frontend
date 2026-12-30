@@ -145,19 +145,16 @@ body {
 }
 
 /*
- * Vành focus thấy được trên nền tối.
- *
- * Mặc định của trình duyệt là một vành mảnh màu hệ thống; trên nền `#0d1117` nó gần như vô hình,
- * nên người điều hướng bằng Tab mất dấu vị trí. `:focus-visible` chỉ hiện khi điều hướng bằng
- * bàn phím, nên nó không làm bẩn giao diện khi bấm chuột.
+ * Vành focus thấy được trên cả hai nền, chỉ khi điều hướng bằng bàn phím. Nằm phía trong phần tử,
+ * vì nhiều khung cuộn cắt mất phần ngoài.
  *
  * Dùng `outline` chứ không `box-shadow`: `outline` không bị `overflow: hidden` của phần tử cha
  * cắt mất, và nó vẫn hiện trong chế độ tương phản cao của hệ điều hành.
  */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 3px solid var(--color-up);
-    outline-offset: 2px;
-    border-radius: 2px;
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+    border-radius: var(--r-1);
 }
 
 /* Bỏ vành khi bấm chuột, nhưng KHÔNG bỏ `:focus-visible` ở trên. */
@@ -177,8 +174,8 @@ body {
     top: -3rem;
     z-index: 50;
     padding: 0.5rem 1rem;
-    background: var(--color-up);
-    color: var(--color-surface);
+    background: var(--color-button);
+    color: #ffffff;
     font-weight: 600;
     border-radius: 0 0 0.375rem 0.375rem;
     transition: top 120ms ease-out;

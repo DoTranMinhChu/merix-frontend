@@ -218,13 +218,6 @@ test('english', async ({ page }) => {
     await expect(page.locator('a.detail-link')).toHaveAttribute('href', '/en/asset/HPG');
 });
 
-test('nav points to the last symbol', async ({ page }) => {
-    await page.goto('/chart/HPG');
-    await expect(ready(page)).toHaveCount(1);
-    await page.goto('/');
-    await expect(page.locator('a[data-nav="chart"]')).toHaveAttribute('href', '/chart/HPG');
-});
-
 test('noindex and no CSP errors', async ({ page }) => {
     const messages: string[] = [];
     page.on('console', (m) => messages.push(m.text()));

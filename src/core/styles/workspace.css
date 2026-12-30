@@ -309,7 +309,7 @@ html {
     scroll-behavior: smooth;
     scroll-padding-top: 25px;
 }
-.light {
+[data-theme='light'] {
     color-scheme: light;
     --ground: #f2f5f6;
     --sidebar: #fcfdfd;
@@ -324,8 +324,8 @@ html {
     --amber: #89651e;
 }
 
-.light .exchange,
-.light .market-card-bottom {
+[data-theme='light'] .exchange,
+[data-theme='light'] .market-card-bottom {
     border-color: var(--line);
 }
 
@@ -515,7 +515,7 @@ thead {
     --amber: var(--color-warn);
     --line: var(--color-line);
 }
-:root.light {
+:root[data-theme='light'] {
     --color-surface: #f2f5f6;
     --color-panel: #ffffff;
     --color-line: #d7e1e5;
@@ -530,10 +530,10 @@ thead {
 .logo-light {
     display: none;
 }
-.light .logo-light {
+[data-theme='light'] .logo-light {
     display: block;
 }
-.light .logo-dark {
+[data-theme='light'] .logo-dark {
     display: none;
 }
 .global-search {

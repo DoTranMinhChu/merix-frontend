@@ -49,6 +49,7 @@ async function open(fields?: Record<string, string>) {
     const res = await container.renderToResponse(AccountPage, {
         request,
         locals: {
+            theme: 'dark',
             locale: 'vi',
             user: { id: 7, email: 'lan@x.vn', roles: ['user'] },
             profile: null,

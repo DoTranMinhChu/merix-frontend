@@ -124,20 +124,6 @@ describe('createWorkspaceStore', () => {
         );
     });
 
-    it('points the "Chart" nav tab at the new active symbol', () => {
-        document.body.innerHTML = '<a data-nav="chart" href="/en/chart/FPT">Chart</a>';
-        vi.spyOn(history, 'replaceState');
-        withStore(
-            ({ actions }) => {
-                actions.setSymbol(0, 'HPG');
-                expect(document.querySelector('a[data-nav="chart"]')?.getAttribute('href')).toBe(
-                    '/en/chart/HPG',
-                );
-            },
-            { locale: 'en' },
-        );
-    });
-
     it('does not mutate the initial workspace', () => {
         withStore(({ actions }) => actions.setSymbol(0, 'HPG'));
         expect(DEFAULT_WORKSPACE.slots[0]!.symbol).toBe('VNINDEX');

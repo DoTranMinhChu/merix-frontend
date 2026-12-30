@@ -9,12 +9,19 @@ import type { Catalog } from './vi';
 
 export const en: Catalog = {
     'shell.market': 'Market',
-    'shell.watchlist': 'Watchlist',
+    'shell.scan': 'Screener',
     'shell.method': (app: string) => `How ${app} forecasts`,
-    'shell.dataThrough': 'Data through',
-    'shell.chart': 'Chart',
+    'shell.session': (date: string) => `Session ${date}`,
+    'shell.back': 'Back',
 
-    'theme.toggleLabel': 'Switch between light and dark theme',
+    'theme.light': 'Light theme',
+    'theme.dark': 'Dark theme',
+
+    'search.short': 'Ticker, name',
+    'search.recent': 'Recently viewed',
+    'search.none': 'No ticker or company matches.',
+    'search.atCeiling': 'ceiling price',
+    'search.atFloor': 'floor price',
 
     'common.notAdvice': 'Research information, not investment advice.',
     'common.notAvailable': 'not available',
@@ -317,9 +324,6 @@ export const en: Catalog = {
     'movers.exchange': 'Choose an exchange',
     'movers.gainers': (exchange: string) => `Top gainers · ${exchange}`,
     'movers.losers': (exchange: string) => `Top losers · ${exchange}`,
-
-    'theme.switchToDark': 'Switch to the dark theme',
-    'theme.switchToLight': 'Switch to the light theme',
 
     // ── Indicator library (`/library`, `/indicator/[slug]`) ────────────────────────────────
     'shell.library': 'Library',

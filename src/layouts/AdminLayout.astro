@@ -42,6 +42,7 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/admin';
 <!doctype html>
 <html
     lang={locale}
+    data-theme={Astro.locals.theme}
     data-account={Astro.locals.user?.id}
     data-session={Astro.locals.sessionUnknown ? 'unknown' : undefined}
 >
@@ -75,8 +76,8 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/admin';
                         height="40"
                     />
                 </a>
-                <button data-theme-toggle aria-label={t('theme.toggleLabel')}>
-                    ◐
+                <button type="button" data-theme-toggle>
+                    {t(Astro.locals.theme === 'light' ? 'theme.dark' : 'theme.light')}
                 </button>
                 <span
                     class="text-[10px] uppercase tracking-widest px-2 py-0.5 rounded

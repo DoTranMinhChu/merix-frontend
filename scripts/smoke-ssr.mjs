@@ -272,7 +272,7 @@ try {
     );
     if (vi) assert.equal(new URL(vi[1]).pathname, '/', 'vi language link');
     // Trang biểu đồ: khung terminal gắn bằng `<script src>` (CSP không cho script nội tuyến),
-    // luôn noindex, thẻ "Biểu đồ" trên thanh trên; mã lạ trả 404, mã sai dạng không tới backend.
+    // luôn noindex, có thanh đầu trang chung; mã lạ trả 404, mã sai dạng không tới backend.
     for (const path of ['/chart/FPT', '/en/chart/FPT']) {
         const { status, html } = await get(path);
         console.log(`${path} -> ${status}`);
@@ -280,7 +280,7 @@ try {
         for (const mark of [
             'id="terminal-root"',
             '<meta name="robots" content="noindex,nofollow">',
-            'data-nav="chart"',
+            'data-nav="market"',
         ])
             assert.ok(html.includes(mark), `${path} lacks ${mark}`);
         assert.equal(html.match(/<script(?![^>]*\bsrc=)[^>]*>/g), null, `${path} inline script`);
@@ -346,7 +346,7 @@ try {
     // CSP riêng của file script: worker chạy công thức chỉ theo header này.
     const chunk = await fetch(base + terminalChunks['/chart/FPT'][0]);
     assert.equal(chunk.headers.get('content-security-policy'), "default-src 'none'", 'script CSP');
-    // Liên kết phải nằm trong khung báo mã lạ: thẻ "Biểu đồ" trên thanh trên cũng trỏ VNINDEX.
+    // Liên kết phải nằm trong khung báo mã lạ.
     // Trang 404 không tải gói terminal.
     for (const [path, href, page] of [
         ['/chart/NOPE123', '/chart/VNINDEX', '/chart/FPT'],
@@ -577,7 +577,7 @@ try {
     const keepsNext = (await get('/account/sign-up?next=%2Fmethodology')).html;
     assert.match(
         keepsNext,
-        /class="account signin"[^>]*href="\/account\/sign-in\?next=%2Fmethodology"/,
+        /class="btn btn-secondary account"[^>]*href="\/account\/sign-in\?next=%2Fmethodology"/,
         'top bar drops next on account pages',
     );
     const anon = await fetch(`${site}/account`, { redirect: 'manual' });

@@ -466,7 +466,12 @@ describe('/notifications', () => {
             'fetch',
             vi.fn(async (url: string, init: RequestInit) => {
                 const { Authorization } = init.headers as Record<string, string>;
-                calls.push({ url: url.replace('http://backend.test', ''), auth: Authorization });
+                // Ngày phiên trên thanh đầu trang: trang nào cũng hỏi, không phải lời gọi của trang này.
+                if (!url.endsWith('/data-status'))
+                    calls.push({
+                        url: url.replace('http://backend.test', ''),
+                        auth: Authorization,
+                    });
                 return reply();
             }),
         );
@@ -481,7 +486,7 @@ describe('/notifications', () => {
         const user = { id: 7, email: 'lan@x.vn', roles: ['user'] };
         const res = await container.renderToResponse(Notifications, {
             request,
-            locals: { locale, user, profile: null },
+            locals: { theme: 'dark', locale, user, profile: null },
         });
         const html = (await res.text()).replace(/\s+data-astro-[\w-]+(="[^"]*")?/g, '');
         const main = /<main[\s\S]*<\/main>/.exec(html)?.[0] ?? '';

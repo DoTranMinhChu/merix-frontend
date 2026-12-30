@@ -8,8 +8,8 @@ export const pageVi = {
     'nav.brandHome': (app: string) => `${app} — Tổng quan`,
 
     // ── Tìm kiếm ───────────────────────────────────────────────────────────────────────────
-    'search.placeholder': 'Tìm mã cổ phiếu, tên công ty…',
-    'search.labelStock': 'Tìm cổ phiếu',
+    'search.placeholder': 'Tìm mã hoặc tên công ty',
+    'search.results': 'Kết quả tìm mã',
 
     // ── Trang chi tiết mã ──────────────────────────────────────────────────────────────────
     'asset.forecastNotReady': 'Chưa có dự báo cho mã này',

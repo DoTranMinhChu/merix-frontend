@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { DIACRITIC } from '../src/core/i18n/hardcoded';
 import {
     accountBox,
@@ -44,13 +44,20 @@ import { horizontalOverflow } from './overflow';
 test.describe.configure({ timeout: 90_000 });
 test.afterAll(forgetAccounts);
 
-const watchCount = '[data-watch-count]';
+/** Số mã trong danh mục mặc định của trình duyệt này. */
+const watching = (page: Page, count: number) =>
+    expect
+        .poll(async () => {
+            const saved = await stored(page, 'merix.watchlists');
+            return saved ? JSON.parse(saved).lists[0].symbols.length : 0;
+        })
+        .toBe(count);
 
 test('sign up, verify, and the watchlist of this browser reaches the account', async ({ page }) => {
     const acc = uniqueAccount();
     await page.goto('/asset/FPT');
     await page.locator('#asset-watch').click();
-    await expect(page.locator(watchCount)).toHaveText('1');
+    await watching(page, 1);
     expect(await stored(page, 'merix.watchlists')).toContain('FPT');
 
     await page.goto('/account/sign-up');
@@ -79,7 +86,7 @@ test('a second device gets the account, and its change reaches the first one', a
     const acc = await newAccount();
     await putServerSymbols(acc, ['FPT']);
     await signIn(page, acc);
-    await expect(page.locator(watchCount)).toHaveText('1');
+    await watching(page, 1);
 
     const second = await device();
     await signIn(second, acc);
@@ -89,7 +96,7 @@ test('a second device gets the account, and its change reaches the first one', a
     await expect.poll(() => serverSymbols(acc), SYNCED).toEqual(['FPT', 'HPG']);
 
     await page.goto('/');
-    await expect(page.locator(watchCount)).toHaveText('2');
+    await watching(page, 2);
     await page.screenshot({ path: test.info().outputPath('top-bar-1440.png') });
 });
 
@@ -100,10 +107,10 @@ test('the account wins over the data of this browser, which is kept as a copy', 
     await putServerSymbols(acc, ['FPT', 'HPG']);
     await page.goto('/asset/VNM');
     await page.locator('#asset-watch').click();
-    await expect(page.locator(watchCount)).toHaveText('1');
+    await watching(page, 1);
 
     await signIn(page, acc);
-    await expect(page.locator(watchCount)).toHaveText('2');
+    await watching(page, 2);
     expect(await stored(page, 'merix.watchlists')).not.toContain('VNM');
     expect(await stored(page, 'merix.localBackup')).toContain('VNM');
     expect(await serverSymbols(acc)).toEqual(['FPT', 'HPG']);
@@ -158,7 +165,7 @@ test('signing out clears this browser and leaves the account alone', async ({ pa
     await expect.poll(() => serverDrawings(acc), SYNCED).toBe(1);
 
     await signOut(page);
-    await expect(page.locator(watchCount)).toHaveText('0');
+    await watching(page, 0);
     for (const key of ['merix.watchlists', 'merix.sync', 'merix.drawings.FPT'])
         expect(await stored(page, key), key).toBeNull();
     expect(await serverSymbols(acc)).toEqual(['FPT', 'HPG']);

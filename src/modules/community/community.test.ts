@@ -21,10 +21,12 @@ async function render(
     { path = '/indicator/rsi', locale = 'vi' as Locale, user = null as App.Locals['user'] } = {},
 ): Promise<string> {
     const container = await AstroContainer.create();
+    const request = new Request(`http://localhost${path}`);
+    Reflect.set(request, Symbol.for('astro.clientAddress'), '203.0.113.7');
     const html = await container.renderToString(Component, {
         props,
-        request: new Request(`http://localhost${path}`),
-        locals: { locale, user, profile: null },
+        request,
+        locals: { theme: 'dark', locale, user, profile: null },
     });
     return html.replace(/\s+data-astro-[\w-]+(="[^"]*")?/g, '');
 }
@@ -182,18 +184,22 @@ describe('the bell in the top bar', () => {
     const user = { id: 7, email: 'lan@x.vn', roles: ['user'] };
 
     it('a signed-in reader has a named link to the notifications', async () => {
-        const html = await render(SiteTopBar, {}, { user });
+        const html = await render(SiteTopBar, { dataThrough: null }, { user });
         const bell = /<a[^>]*data-bell[\s\S]*?<\/a>/.exec(html)![0];
         expect(attribute(bell, 'href')).toBe('/notifications');
         expect(attribute(bell, 'aria-label')).toBe('Thông báo');
         expect(attribute(bell, 'data-bell')).toBe('Thông báo: {n} chưa đọc');
         expect(bell).toMatch(/<span[^>]*data-count[^>]* hidden/);
-        const english = await render(SiteTopBar, {}, { user, locale: 'en', path: '/en' });
+        const english = await render(
+            SiteTopBar,
+            { dataThrough: null },
+            { user, locale: 'en', path: '/en' },
+        );
         expect(english).toContain('href="/en/notifications"');
         expect(english).toContain('aria-label="Notifications"');
     });
 
     it('a visitor has none', async () => {
-        expect(await render(SiteTopBar, {})).not.toContain('data-bell');
+        expect(await render(SiteTopBar, { dataThrough: null })).not.toContain('data-bell');
     });
 });

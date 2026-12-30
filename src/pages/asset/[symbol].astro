@@ -24,6 +24,7 @@ import CandleChart from '@modules/workspace/CandleChart.astro';
 import ForecastBoard from '@modules/workspace/ForecastBoard.astro';
 import { positiveOrNull, priceStats } from '@modules/workspace/candles';
 import { writeDate } from '../../terminal/i18n/dates';
+import '@modules/workspace/symbol.css';
 const t = usePageTranslations(Astro.locals.locale);
 const ma = (Astro.params.symbol ?? '').trim().toUpperCase();
 const core = { timeoutMs: SSR_BUDGET_MS.core, clientIp: Astro.clientAddress };

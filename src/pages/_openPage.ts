@@ -33,7 +33,7 @@ export async function openPage(
     const res = await container.renderToResponse(Page, {
         params,
         request,
-        locals: { locale, user: null, profile: null },
+        locals: { theme: 'dark', locale, user: null, profile: null },
     });
     return { status: res.status, html: await res.text() };
 }

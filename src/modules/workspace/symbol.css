@@ -1,0 +1,290 @@
+/* Trang mã; ngăn dự báo của trang biểu đồ dùng chung vài lớp. Nạp sau `terminal.css`. */
+
+/* ── Khung dự báo và độ tin cậy của trang mã ─────────────────────────────────────────────── */
+.fc-board caption,
+.fc-tech caption {
+    padding-bottom: 6px;
+    color: var(--color-muted);
+    font-size: 12px;
+    text-align: left;
+    white-space: normal;
+}
+
+.fc-board th[scope='row'] {
+    color: var(--color-ink);
+    font-size: 13px;
+}
+
+.fc-board button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.fc-board tr[aria-selected='true'] > * {
+    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-panel));
+}
+
+.fc-sum {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 6px;
+    background: var(--color-panel2);
+}
+
+.fc-sum .v {
+    font-size: 18px;
+}
+
+.fc-trust .pb > p + p {
+    margin-top: 8px;
+}
+
+.cal {
+    display: grid;
+    grid-template-columns: 100px 1fr 64px;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.cal .b {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--color-line-strong);
+    overflow: hidden;
+}
+
+.cal .b i {
+    display: block;
+    height: 100%;
+    background: var(--color-accent);
+}
+
+.cal.real .b i {
+    background: var(--color-ref);
+}
+
+.cal b {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.fc-tech summary {
+    margin-top: 12px;
+    color: var(--color-accent);
+    cursor: pointer;
+}
+
+.fc-tech th,
+.fc-tech td {
+    border: 0;
+    padding: 4px 0;
+    font-size: 12px;
+    /* Nhãn dài xuống dòng, kẻo giá trị (ngày đích, khoảng dao động) bị cắt ở mép khung. */
+    white-space: normal;
+}
+
+/* ── Trang mã: lưới ba cột của bản mẫu `fpt.html` ───────────────────────────────────────── */
+
+.fc-intro {
+    margin-bottom: 6px;
+    font-size: 12px;
+}
+
+/* Ô bị từ chối mang cả lý do, nhãn nắm giữ dài: cho xuống dòng để bảng vừa cột 380px. */
+.fc-board td,
+.fc-board th[scope='row'] {
+    white-space: normal;
+}
+
+/* Đủ cho "1 tháng" trên một dòng; phần "(21 phiên)" xuống dòng dưới. */
+.fc-board th[scope='row'] {
+    min-width: 84px;
+}
+
+.fc-board td small {
+    display: block;
+}
+
+.fc-board .fc-state {
+    white-space: nowrap;
+}
+
+.fc-board .seg i {
+    width: 3px;
+}
+
+.asset-grid {
+    grid-template-columns: minmax(0, 1fr) 380px 330px;
+    grid-template-areas:
+        'bar bar bar'
+        'chart fc hist'
+        'board trust hist'
+        'board trust stat';
+}
+
+.asset-grid .pbar {
+    grid-area: bar;
+}
+.asset-grid .candle-panel {
+    grid-area: chart;
+}
+.asset-grid .fc-panel {
+    grid-area: fc;
+}
+.asset-grid .fc-trust {
+    grid-area: trust;
+}
+.asset-grid .hist-panel {
+    grid-area: hist;
+}
+.asset-grid .stat-panel {
+    grid-area: stat;
+}
+.asset-grid .watch-panel {
+    grid-area: board;
+}
+
+.pbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 22px;
+    padding: 10px 14px;
+}
+
+.pbar .sym {
+    display: inline;
+    margin: 0 6px 0 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+
+.pbar-name {
+    font-size: 12px;
+}
+
+.pbar .big {
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.pbar-change {
+    font-weight: 600;
+}
+
+.vr {
+    width: 1px;
+    height: 32px;
+    background: var(--color-line-strong);
+}
+
+.star {
+    height: 32px;
+    margin-left: auto;
+    padding: 0 14px;
+    border: 1px solid var(--color-control);
+    border-radius: 6px;
+    background: var(--color-panel2);
+    color: var(--color-ink);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.star[aria-pressed='true'] {
+    border-color: var(--color-ref);
+    color: var(--color-ref);
+}
+
+.pbar-notice {
+    flex-basis: 100%;
+    color: var(--color-warn);
+    font-size: 12px;
+}
+
+/* Biểu đồ giãn theo ô lưới: hàng của nó cao bằng khung dự báo bên cạnh, không để khoảng trống. */
+.candle-panel .pb {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+/* Engine theo kích thước khung (ResizeObserver), nên khung phải có chiều cao trước khi có nến. */
+#candle-body {
+    flex: 1;
+    min-height: 420px;
+}
+
+/* Thanh công cụ gọn của biểu đồ: khung, kiểu, mốc thời gian, menu chỉ báo. */
+.ctb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 12px 0;
+}
+
+.ctb-menu {
+    position: relative;
+}
+
+/* Liên kết sang trang biểu đồ đầy đủ, dồn về cuối thanh. */
+.ctb-full {
+    margin-left: auto;
+    text-decoration: none;
+}
+
+.ctb-menu summary {
+    list-style: none;
+}
+
+.ctb-menu summary::-webkit-details-marker {
+    display: none;
+}
+
+.ctb-menu[open] summary {
+    border-color: var(--color-accent);
+}
+
+.ctb-pop {
+    position: absolute;
+    z-index: 10;
+    top: 28px;
+    left: 0;
+    display: grid;
+    gap: 6px;
+    min-width: 140px;
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--color-line);
+    border-radius: 4px;
+    background: var(--color-panel2);
+    font-size: 12px;
+}
+
+.ctb-pop label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+}
+
+.hist-panel tbody th {
+    color: var(--color-ink);
+    font-size: 13px;
+    font-weight: 400;
+}

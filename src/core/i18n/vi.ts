@@ -18,13 +18,23 @@
 export const vi = {
     // ── Thanh trên của trang công khai ─────────────────────────────────────────────────────
     'shell.market': 'Thị trường',
-    'shell.watchlist': 'Danh mục theo dõi',
+    'shell.scan': 'Lọc mã',
     'shell.method': (app: string) => `Cách ${app} dự báo`,
-    'shell.dataThrough': 'Dữ liệu đến',
-    'shell.chart': 'Biểu đồ',
+    'shell.session': (date: string) => `Phiên ${date}`,
+    'shell.back': 'Quay lại',
 
     // ── Giao diện ──────────────────────────────────────────────────────────────────────────
-    'theme.toggleLabel': 'Chuyển giao diện sáng hoặc tối',
+    // Chữ trên nút đổi nền: nền sẽ có sau khi bấm.
+    'theme.light': 'Nền sáng',
+    'theme.dark': 'Nền tối',
+
+    // ── Ô tìm mã ───────────────────────────────────────────────────────────────────────────
+    // Chữ gợi ý trong ô tìm trên điện thoại, nơi ô hẹp hơn.
+    'search.short': 'Tìm mã, tên',
+    'search.recent': 'Xem gần đây',
+    'search.none': 'Không có mã hay công ty nào khớp.',
+    'search.atCeiling': 'giá trần',
+    'search.atFloor': 'giá sàn',
 
     // ── Chung ──────────────────────────────────────────────────────────────────────────────
     'common.notAdvice': 'Thông tin nghiên cứu, không phải tư vấn đầu tư.',
@@ -353,10 +363,6 @@ export const vi = {
     'movers.exchange': 'Chọn sàn',
     'movers.gainers': (exchange: string) => `Tăng mạnh nhất · ${exchange}`,
     'movers.losers': (exchange: string) => `Giảm mạnh nhất · ${exchange}`,
-
-    // ── Giao diện sáng / tối ───────────────────────────────────────────────────────────────
-    'theme.switchToDark': 'Chuyển sang giao diện tối',
-    'theme.switchToLight': 'Chuyển sang giao diện sáng',
 
     // ── Thư viện chỉ báo (`/library`, `/indicator/[slug]`) ─────────────────────────────────
     'shell.library': 'Thư viện',
