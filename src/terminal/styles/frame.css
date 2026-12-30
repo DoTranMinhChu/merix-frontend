@@ -3,13 +3,12 @@
  * một mặt riêng; màu nền trang lộ ra qua khe vài điểm ảnh giữa chúng thay cho đường kẻ.
  */
 
-/* Bóng đổ, lớp phủ sau hộp thoại, viền ô nhập trong bảng nổi, chữ phụ trên hàng đang chọn, nền biểu
-   đồ, khe giữa các vùng và màu cú pháp của ô soạn công thức. */
+/* Bóng đổ, lớp phủ sau hộp thoại, viền ô nhập trong bảng nổi, nền biểu đồ, khe giữa các vùng và màu
+   cú pháp của ô soạn công thức. */
 :root {
     --shade: 0 0 0;
     --shade-strength: 1;
     --field-line: var(--color-line);
-    --picked-muted: var(--color-muted);
     --chart-surface: var(--color-panel);
     --frame-gap: var(--color-surface);
     --tok-keyword: #c084fc;
@@ -22,7 +21,6 @@ html[data-theme='light'] {
     --shade: 24 46 55;
     --shade-strength: 0.45;
     --field-line: var(--color-control);
-    --picked-muted: #3f535c;
     --chart-surface: var(--color-surface);
     --frame-gap: var(--color-panel2);
     --tok-keyword: #7e22ce;

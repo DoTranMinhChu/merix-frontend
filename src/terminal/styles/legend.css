@@ -161,14 +161,14 @@
     white-space: nowrap;
 }
 
-/* Số mang màu của đường nó đọc (`--ink`); nhạt hay đậm quá so với nền thì chỉ đổi độ sáng. */
+/* Số mang màu của đường nó đọc (`--ink`), luôn đặc; nhạt hay đậm quá so với nền thì chỉ đổi độ sáng. */
 .legend-value[style] {
     color: var(--ink);
 }
 
 @supports (color: oklch(from red l c h)) {
     .legend-value[style] {
-        color: oklch(from var(--ink) max(l, 0.4) c h / alpha);
+        color: oklch(from var(--ink) max(l, 0.62) c h / 1);
     }
 
     html[data-theme='light'] .legend-value[style] {

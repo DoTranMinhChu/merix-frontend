@@ -97,9 +97,13 @@
 .symbol-select .symbol-name {
     max-width: 18ch;
     overflow: hidden;
-    color: var(--picked-muted);
+    color: var(--color-muted);
     font-size: 0.9em;
     text-overflow: ellipsis;
+}
+
+.symbol-select:hover .symbol-name {
+    color: var(--color-ink2);
 }
 
 @media (max-width: 700px) {

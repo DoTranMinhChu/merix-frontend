@@ -98,7 +98,7 @@ export type { Measurement } from './drawings/measure.js';
 export type { DrawingPatch } from './drawings/store.js';
 export { DRAWING_KINDS, isStrokeKind, isVariableAnchorKind } from './drawings/store.js';
 export { hasLevels, levelsFor } from './drawings/levels.js';
-export { SchemaError, readDrawings } from './serialization/schema.js';
+export { readDrawings } from './serialization/schema.js';
 
 export type { CandleStyle } from './renderer/candlestick.js';
 export type { LinePoint, LineStyle } from './renderer/line.js';

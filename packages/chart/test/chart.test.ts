@@ -388,7 +388,6 @@ describe('public barrel', () => {
             'PRICE_SCALE_MODES',
             'PROFILE_ROWS',
             'PROFILE_VALUE_AREA',
-            'SchemaError',
             'TEXT_ALONG',
             'TEXT_KINDS',
             'TIME_RANGE_PRESETS',

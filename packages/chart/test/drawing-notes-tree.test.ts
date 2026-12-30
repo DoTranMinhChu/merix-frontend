@@ -12,11 +12,7 @@ import { inkOn } from '../src/ink.js';
 import { drawDrawings } from '../src/drawings/render.js';
 import type { DrawingProjection } from '../src/drawings/projection.js';
 import { DARK_THEME, LIGHT_THEME } from '../src/theme.js';
-import {
-    CHART_SCHEMA_VERSION,
-    deserializeChartState,
-    serializeChartState,
-} from '../src/serialization/schema.js';
+import { readDrawings } from '../src/serialization/schema.js';
 import {
     createFakeRaf,
     createRecordingContext,
@@ -158,12 +154,7 @@ describe("a drawing's name (K-87, K-88)", () => {
             text: 'Breakout',
             name: 'Support',
         };
-        const payload = JSON.stringify({ version: CHART_SCHEMA_VERSION, drawings: [drawing] });
-        const restored = deserializeChartState(payload).drawings[0];
-        expect(restored).toEqual(drawing);
-        expect(
-            deserializeChartState(serializeChartState(deserializeChartState(payload))).drawings[0],
-        ).toEqual(drawing);
+        expect(readDrawings(JSON.parse(JSON.stringify([drawing]))).drawings).toEqual([drawing]);
     });
 });
 
@@ -351,11 +342,11 @@ describe('review round 1', () => {
         chart.drawings().activate('text');
         click(300, 200);
         chart.drawings().update(chart.drawings().all()[0]!.id, { text: 'Light' });
-        const saved = chart.saveState();
+        const saved = chart.drawings().all();
         container.remove();
 
         make();
-        chart.loadState(saved);
+        chart.drawings().replaceAll(saved);
         raf.tick();
         expect(chart.drawings().all()[0]!.style.color).toBe(LIGHT_THEME.axis.textColor);
         expect(painted()).toContain(DARK_THEME.axis.textColor);
@@ -369,12 +360,12 @@ describe('review round 1', () => {
         const id = chart.drawings().all()[0]!.id;
         chart.drawings().update(id, { text: 'White', style: { color: '#FFFFFF' } });
         const range = chart.timeScale().visibleLogicalRange();
-        const saved = JSON.stringify(chart.saveState());
+        const saved = JSON.stringify(chart.drawings().all());
         expect(painted()).toContain('#FFFFFF');
         chart.setTheme('light');
         expect(painted()).not.toContain('#FFFFFF');
         expect(painted()).toContain(inkOn('#FFFFFF', LIGHT_THEME.background, 1.8, 4.5));
-        expect(JSON.stringify(chart.saveState())).toBe(saved);
+        expect(JSON.stringify(chart.drawings().all())).toBe(saved);
         expect(chart.timeScale().visibleLogicalRange()).toEqual(range);
         // On a box of its own it is read against the box, not the chart.
         chart.drawings().update(id, { style: { background: '#000000' } });

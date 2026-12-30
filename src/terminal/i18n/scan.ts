@@ -23,7 +23,7 @@ export const scanVi = {
     'scan.value.sma': 'Đường trung bình của mấy nến',
     'scan.value.volume': 'Gấp mấy lần trung bình 20 nến',
     'scan.tooLong':
-        'Khung tháng, xét trong {within} nến: đường trung bình dài nhất là {max} nến, vì mỗi mã tính trên 1.500 phiên gần nhất.',
+        'Khung tháng, xét trong {within} nến: đường trung bình dài nhất là {max} nến, vì mỗi mã tính trên 1,500 phiên gần nhất.',
     'scan.help.rsiBelow':
         'RSI đo giá gần đây tăng hay giảm mạnh, từ 0 đến 100. Dưới 30 là vừa giảm mạnh, và giá vẫn có thể giảm tiếp.',
     'scan.help.rsiAbove':
@@ -78,7 +78,7 @@ export const scanVi = {
         '{count} mã không có giá ở phiên này, nên được tính theo phiên gần nhất của mã đó.',
     'scan.openBar': 'Nến cuối chưa kết thúc nên kết quả còn đổi được.',
     'scan.units':
-        'Giá là nghìn đồng, đã điều chỉnh; khối lượng thì chưa điều chỉnh theo chia tách. Mỗi mã tính trên 1.500 phiên gần nhất.',
+        'Giá là nghìn đồng, đã điều chỉnh; khối lượng thì chưa điều chỉnh theo chia tách. Mỗi mã tính trên 1,500 phiên gần nhất.',
     'scan.notAdvice':
         'Danh sách này chỉ cho biết mã nào thoả điều kiện, không phải lời khuyên mua bán.',
 

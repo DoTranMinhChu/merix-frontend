@@ -27,7 +27,7 @@ const DROP_FIRST: readonly WatchColumn[] = [
     'changePercent',
     'last',
 ];
-/** Bề rộng tối thiểu ở tỉ lệ 1: cột mã (8ch in đậm), một cột số ("1.234,56", "+10,25%"), khe. */
+/** Bề rộng tối thiểu ở tỉ lệ 1: cột mã (8ch in đậm), một cột số ("1,234.56", "+10.25%"), khe. */
 const SYMBOL_MIN = 62;
 const COLUMN_MIN = 60;
 const GAP = 8;

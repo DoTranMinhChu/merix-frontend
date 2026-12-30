@@ -110,12 +110,6 @@ import {
     type DrawingContext,
     type PatternBar,
 } from '../drawings/types.js';
-import {
-    CHART_SCHEMA_VERSION,
-    deserializeChartState,
-    serializeChartState,
-    type SavedViewport,
-} from '../serialization/schema.js';
 import { follow, inkOn, inkStyle } from '../ink.js';
 import {
     DARK_THEME,
@@ -752,15 +746,6 @@ export interface IChart {
      * dragged, so a host can show it beside the chart (WP-21).
      */
     subscribeMeasure(listener: (measure: Measurement | null) => void): Unsubscribe;
-    /** Serialized chart state: drawings, series type and viewport. */
-    saveState(): string;
-    /**
-     * Replace chart state. Throws SchemaError with a readable message on bad
-     * input. `viewport: false` keeps the current framing: a saved viewport
-     * belongs to the interval it was saved on. True when a saved viewport was
-     * put back, so a host knows whether to frame the chart itself.
-     */
-    loadState(payload: string, options?: { readonly viewport?: boolean }): boolean;
     locale(): string;
     theme(): ChartTheme;
 
@@ -2014,21 +1999,6 @@ class Chart implements IChart {
         };
     }
 
-    #applyDisplay(display: Partial<ChartDisplay>): void {
-        if (display.rightMargin !== undefined) this.setRightMargin(display.rightMargin);
-        if (display.previousCloseLine !== undefined) {
-            this.setPreviousCloseLine(display.previousCloseLine);
-        }
-        if (display.countdown !== undefined) this.setCountdownVisible(display.countdown);
-        if (display.rangeLabels !== undefined) this.setRangeLabels(display.rangeLabels);
-        if (display.sessionBreaks !== undefined) this.setSessionBreaks(display.sessionBreaks);
-        if (display.watermark !== undefined) this.setWatermarkVisible(display.watermark);
-        if (display.crosshairMagnet !== undefined) this.setCrosshairMagnet(display.crosshairMagnet);
-        if (display.indicatorValues !== undefined) {
-            this.setIndicatorValueLabels(display.indicatorValues);
-        }
-    }
-
     axisTicks(paneId: string): readonly PriceTick[] {
         return this.#drawnTicks.get(paneId) ?? [];
     }
@@ -2388,104 +2358,6 @@ class Chart implements IChart {
 
     drawings(): IDrawings {
         return this.#drawingsApi;
-    }
-
-    saveState(): string {
-        return serializeChartState({
-            version: CHART_SCHEMA_VERSION,
-            seriesType: this.#seriesType,
-            viewport: this.#savedViewport(),
-            priceScaleMode: this.priceScaleMode(),
-            lastPriceLine: this.#lastPriceLine,
-            priceScaleInverted: this.#mainScale().isInverted(),
-            priceScaleLocked: this.#mainScale().isLocked(),
-            priceAxisPlacement: this.priceAxisPlacement(),
-            gridVisible: this.#gridVisible,
-            display: this.display(),
-            visibleRange: null,
-            drawings: this.#drawingStore.all(),
-        });
-    }
-
-    /**
-     * The viewport as a bar time plus two offsets.
-     *
-     * Logical indices shift under the chart whenever an older page of history
-     * arrives, so saving them meant coming back to a different stretch of the
-     * market. A bar's timestamp does not move.
-     */
-    #savedViewport(): SavedViewport | null {
-        const count = this.#store.length;
-        if (count === 0) return null;
-
-        const range = this.#timeScale.visibleLogicalRange();
-        const anchorIndex = Math.min(count - 1, Math.max(0, Math.round(range.to)));
-        const anchor = this.#store.at(anchorIndex);
-        if (anchor === undefined) return null;
-
-        return {
-            anchorTime: anchor.time,
-            anchorOffset: range.to - anchorIndex,
-            span: range.to - range.from,
-        };
-    }
-
-    /**
-     * Put the right edge back on the bar it was on.
-     *
-     * A viewport whose anchor bar is not in this history — a different
-     * instrument, or a window that never reached that far back — is not
-     * restored at all. Guessing at an index would land the user somewhere they
-     * never were, which is worse than the default framing.
-     */
-    #restoreViewport(viewport: SavedViewport): boolean {
-        const count = this.#store.length;
-        if (count === 0) return false;
-
-        const index = this.#store.indexOfTime(viewport.anchorTime);
-        if (index >= count || this.#store.at(index)?.time !== viewport.anchorTime) return false;
-
-        const to = index + viewport.anchorOffset;
-        this.#timeScale.setVisibleLogicalRange({ from: to - viewport.span, to });
-        // setVisibleLogicalRange honours the left edge and lets the spacing limits
-        // trim the right one. The right edge is the one that was saved, so put it
-        // back where it belongs.
-        this.#timeScale.shiftBy(to - this.#timeScale.visibleLogicalRange().to);
-        return true;
-    }
-
-    loadState(payload: string, options: { readonly viewport?: boolean } = {}): boolean {
-        const state = deserializeChartState(payload);
-        if (state.display != null) this.#applyDisplay(state.display);
-        this.#seriesType = state.seriesType;
-        this.#drawingStore.restore(state.drawings);
-        if (state.priceScaleMode !== null) this.setPriceScaleMode(state.priceScaleMode);
-        if (state.lastPriceLine !== null) this.setLastPriceLine(state.lastPriceLine);
-        if (state.priceAxisPlacement !== null) {
-            this.setPriceAxisPlacement(state.priceAxisPlacement);
-        }
-        if (state.priceScaleInverted !== null) {
-            this.#mainScale().setInverted(state.priceScaleInverted);
-        }
-        // Last of the three: locking first would refuse the range the viewport
-        // restore is about to ask for.
-        if (state.priceScaleLocked !== null) this.#mainScale().setLocked(state.priceScaleLocked);
-        if (state.gridVisible !== null) this.setGridVisible(state.gridVisible);
-        let restored = false;
-        if (options.viewport === false) {
-            // The caller frames the chart itself.
-        } else if (state.viewport !== null) {
-            restored = this.#restoreViewport(state.viewport);
-        } else if (state.visibleRange !== null) {
-            // A version 1 payload. Its indices mean whatever they meant when it was
-            // written; applying them verbatim is the only reading available.
-            this.#timeScale.setVisibleLogicalRange(state.visibleRange);
-            restored = true;
-        }
-        // The actions on the stack describe drawings that may no longer exist.
-        this.#commands.clear();
-        this.#invalidateContent();
-        return restored;
     }
 
     bars(): readonly Bar[] {

@@ -18,7 +18,7 @@ const vi = {
     'error.NOT_FOUND': 'Nội dung này không còn nữa. Hãy tải lại trang.',
 
     'error.COMMENT_INVALID':
-        'Bình luận cần từ 1 đến 2.000 ký tự và không có ký tự ẩn. Hãy sửa rồi gửi lại.',
+        'Bình luận cần từ 1 đến 2,000 ký tự và không có ký tự ẩn. Hãy sửa rồi gửi lại.',
     'error.LINKS_NOT_ALLOWED':
         'Tài khoản mới chưa gửi được liên kết trong 24 giờ đầu. Hãy bỏ liên kết rồi gửi lại.',
     'error.TOO_MANY_LINKS': 'Mỗi bình luận có tối đa 2 liên kết. Hãy bỏ bớt rồi gửi lại.',
