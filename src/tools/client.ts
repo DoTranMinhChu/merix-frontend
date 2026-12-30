@@ -96,7 +96,8 @@ export function createToolsClient(fetcher: typeof fetch = fetch) {
         createAlert: (input: AlertInput) => call<AlertView>('POST', 'alerts', input),
         updateAlert: (id: string, patch: AlertPatch) =>
             call<AlertView>('PATCH', alertPath(id), patch),
-        deleteAlert: (id: string) => call<null>('DELETE', alertPath(id)),
+        /** `keepalive`: chờ hoàn tác xong mới gửi, nên có khi gửi lúc trang đang đóng. */
+        deleteAlert: (id: string) => call<null>('DELETE', alertPath(id), undefined, true),
         fires: () => call<AlertFire[]>('GET', 'alert-fires'),
     };
 }

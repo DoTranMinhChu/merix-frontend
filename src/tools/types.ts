@@ -85,9 +85,12 @@ export interface AlertInput {
     message: string;
 }
 
-/** Bật lại (`ACTIVE`) thì xét tiếp từ phiên mới nhất. */
+/**
+ * Bật lại (`ACTIVE`) hay đổi mức, đổi điều kiện thì xét tiếp từ phiên mới nhất. `level` luôn đi kèm
+ * `priceBasis` của nến mà người đặt đang nhìn: thiếu là `BASIS_CHANGED` với mã từng được điều chỉnh giá.
+ */
 export type AlertPatch = { state?: 'ACTIVE' | 'PAUSED' } & Partial<
-    Pick<AlertInput, 'condition' | 'level' | 'repeat' | 'expiresOn' | 'message'>
+    Pick<AlertInput, 'condition' | 'level' | 'priceBasis' | 'repeat' | 'expiresOn' | 'message'>
 >;
 
 export interface AlertView extends Omit<AlertInput, 'target' | 'geometry' | 'priceBasis'> {
@@ -101,8 +104,8 @@ export interface AlertView extends Omit<AlertInput, 'target' | 'geometry' | 'pri
 }
 
 /**
- * Một lần báo. Hợp đồng chưa ghi kiểu này: đây là `lastFire` kèm mã cảnh báo. Xoá cảnh báo thì các
- * lần báo của nó cũng mất, nên mã và mô tả tra được trong danh sách cảnh báo.
+ * Một lần báo. Xoá cảnh báo thì các lần báo của nó cũng mất, nên mã và mô tả tra được trong danh sách
+ * cảnh báo.
  */
 export interface AlertFire extends NonNullable<AlertView['lastFire']> {
     alertId: string;

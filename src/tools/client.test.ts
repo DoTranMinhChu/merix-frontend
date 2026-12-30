@@ -95,7 +95,11 @@ describe('tools client', () => {
     it('deleting answers with nothing', async () => {
         const { fetch, tools } = setup(() => new Response(null, { status: 204 }));
         expect(await tools.deleteAlert('5')).toEqual({ ok: true, data: null });
-        expect(fetch.mock.calls[0]).toMatchObject(['/api/tools/alerts/5', { method: 'DELETE' }]);
+        // `keepalive`: lệnh xoá còn chờ hoàn tác được gửi cả khi trang đang đóng.
+        expect(fetch.mock.calls[0]).toMatchObject([
+            '/api/tools/alerts/5',
+            { method: 'DELETE', keepalive: true },
+        ]);
         // Chỉ 204 mới là đã xoá.
         for (const wrong of ['<html>', '{}']) {
             const { tools: other } = setup(() => new Response(wrong));
