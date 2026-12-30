@@ -74,8 +74,10 @@ describe('GET /api/market', () => {
         });
     });
 
-    it('status: backend trả null hay không phải đối tượng thì hai trường là null, không lỗi 500', async () => {
+    it('status: backend trả null là lỗi 502 và được hỏi lại, không phải đối tượng thì hai trường là null', async () => {
         vi.mocked(fetch).mockImplementationOnce(async () => Response.json(null));
+        expect((await get('kind=status')).status).toBe(502);
+        vi.mocked(fetch).mockImplementationOnce(async () => Response.json('x'));
         const response = await get('kind=status');
         expect(response.status).toBe(200);
         expect(await response.json()).toEqual({ latestTradingDate: null, refreshedAt: null });
