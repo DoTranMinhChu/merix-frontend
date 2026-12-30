@@ -32,6 +32,7 @@ export const vi = {
     // Chữ gợi ý trong ô tìm trên điện thoại, nơi ô hẹp hơn.
     'search.short': 'Tìm mã, tên',
     'search.recent': 'Xem gần đây',
+    'search.mostTraded': 'Giao dịch nhiều nhất',
     'search.none': 'Không có mã hay công ty nào khớp.',
     'search.atCeiling': 'giá trần',
     'search.atFloor': 'giá sàn',

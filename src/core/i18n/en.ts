@@ -19,6 +19,7 @@ export const en: Catalog = {
 
     'search.short': 'Ticker, name',
     'search.recent': 'Recently viewed',
+    'search.mostTraded': 'Most traded',
     'search.none': 'No ticker or company matches.',
     'search.atCeiling': 'ceiling price',
     'search.atFloor': 'floor price',

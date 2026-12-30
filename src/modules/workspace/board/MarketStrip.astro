@@ -68,7 +68,7 @@ const foreignDate = board && lateForeignDate(board);
                         : t('home.foreign')}
                 </span>
                 <b class={net.tone}>{net.text}</b>
-                <span>{t('home.billion')}</span>
+                {market.foreignNetVnd !== null && <span>{t('home.billion')}</span>}
             </div>
         </>
     )}

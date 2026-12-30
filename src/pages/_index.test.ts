@@ -74,6 +74,14 @@ describe('trang Thị trường', () => {
         expect(late).toContain('Khối ngoại ròng 29/12 +68.1 tỷ');
     });
 
+    it('shows – for the net foreign figure while the source is still loading', async () => {
+        const { market } = marketBoard();
+        const loading = marketBoard({ market: { ...market, foreignNetVnd: null } });
+        expect(text((await open([200, loading])).html)).toMatch(
+            /7,325\.5 tỷ Khối ngoại ròng – [^t]/,
+        );
+    });
+
     it('old links open a sector or the watched stocks', async () => {
         const board = marketBoard({
             items: [boardItem(), boardItem({ symbol: 'TCB', sector: '8300' })],
