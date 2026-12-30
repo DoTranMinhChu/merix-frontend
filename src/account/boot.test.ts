@@ -1,23 +1,25 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SYNC_EVENT, SYNC_META_KEY } from './announce';
 import { EDITOR_BUFFER_KEY } from './editorBuffer';
 import { KEPT_MAX_AGE_MS, keptKeyOf } from './keptAge';
 import type { SyncEvent } from './sync';
 
-/** Mỗi ca nạp lại `boot.ts`, nên phần đồng bộ giả cũng được nạp lại: `loads` đếm số lần đó. */
+/** `loads` đếm số lần phần đồng bộ được nạp trong một ca. */
 const fake = vi.hoisted(() => ({
     loads: 0,
     fail: false,
     start: vi.fn(async (_id: number, _deps: { pageConsumed: () => boolean }) => {}),
     cleanupSignedOut: vi.fn(),
 }));
-vi.mock('./sync', () => {
-    fake.loads += 1;
-    if (fake.fail) throw new Error('chunk failed');
-    const { start, cleanupSignedOut } = fake;
-    return { start, cleanupSignedOut };
-});
+/** Gọi trước mỗi ca: `resetModules` giữ lại bản giả đã nạp, nên `vi.mock` chỉ đếm được lần đầu của cả file. */
+const mockSync = () =>
+    vi.doMock('./sync', () => {
+        fake.loads += 1;
+        if (fake.fail) throw new Error('chunk failed');
+        const { start, cleanupSignedOut } = fake;
+        return { start, cleanupSignedOut };
+    });
 
 const root = document.documentElement;
 const listeners: [EventTarget, string, EventListenerOrEventListenerObject][] = [];
@@ -34,6 +36,8 @@ async function load(account?: string, meta?: string): Promise<typeof import('./b
 }
 const never = () => new Promise<never>(() => {});
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+/** Cho mọi thứ chờ một `import()`: máy bận thì có lúc nó lâu hơn hạn 3 giây của `test-setup.ts`. */
+const eventually = (check: () => void) => vi.waitFor(check, { timeout: 5000 });
 const say = (detail: SyncEvent) => window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail }));
 const mark = (userId: number, lastSyncAt: string | null = null) =>
     JSON.stringify({ version: 1, userId, docs: {}, lists: {}, lastSyncAt });
@@ -53,8 +57,19 @@ const write = (to = localStorage) => Storage.prototype.setItem.call(to, 'merix.w
 // happy-dom gắn hàm vào từng kho ở lần đọc đầu: đọc trước để `sessionStorage` giữ hàm thật.
 void sessionStorage.setItem;
 
+vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 });
+
+// Lần nạp đầu phải biên dịch cả chuỗi import, máy bận thì lâu hơn hạn chờ của một ca.
+beforeAll(async () => {
+    // `prompts` kéo theo `boot`: bản này không được để lại bộ nghe.
+    for (const target of [document, window])
+        vi.spyOn(target as EventTarget, 'addEventListener').mockImplementation(() => {});
+    await import('./prompts');
+    vi.restoreAllMocks();
+});
 beforeEach(() => {
     vi.resetModules();
+    mockSync();
     vi.clearAllMocks();
     fake.loads = 0;
     fake.fail = false;
@@ -321,14 +336,18 @@ describe('text the editor has not saved yet', () => {
         fake.start.mockImplementation(never);
         const boot = await load(account, meta);
         // Terminal có thể đọc kho ngay khi hết giờ chờ: phải xong trước mọi lần chờ.
-        void boot.accountReady();
+        const ready = boot.accountReady();
         expect(buffer()).toBeNull();
+        // Phần đang nạp phải xong ở đây, kẻo nó chạy vào ca sau. `typed` đã gọi `start` một lần.
+        if (account) await eventually(() => expect(fake.start).toHaveBeenCalledTimes(2));
+        else await ready;
     });
 
     it('its owner still sees it', async () => {
         await typed();
-        void (await load('7')).accountReady();
+        const ready = (await load('7')).accountReady();
         expect(buffer()).toBe('typing');
+        await ready;
     });
 
     it('comes back to its owner after a chart that was cleaned and loaded again for someone else', async () => {
@@ -343,8 +362,9 @@ describe('text the editor has not saved yet', () => {
             vi.resetModules();
         }
         expect(replace).toHaveBeenCalledOnce();
-        void (await load('7')).accountReady();
+        const ready = (await load('7')).accountReady();
         expect(buffer()).toBe('typing');
+        await ready;
     });
 
     describe('on a page whose server could not ask who is signed in', () => {
@@ -359,8 +379,9 @@ describe('text the editor has not saved yet', () => {
         it('is left alone', async () => {
             await unknown(mark(7));
             expect(buffer()).toBe('typing');
-            void (await load('8')).accountReady();
+            const ready = (await load('8')).accountReady();
             expect(buffer()).toBeNull();
+            await ready;
         });
 
         it.each([mark(8), undefined])(
@@ -368,8 +389,9 @@ describe('text the editor has not saved yet', () => {
             async (meta) => {
                 await unknown(meta);
                 expect(buffer()).toBeNull();
-                void (await load('7')).accountReady();
+                const ready = (await load('7')).accountReady();
                 expect(buffer()).toBe('typing');
+                await ready;
             },
         );
 
@@ -395,8 +417,9 @@ describe('text the editor has not saved yet', () => {
                 ] as const) {
                     vi.resetModules();
                     delete root.dataset.account;
-                    void (await load(account)).accountReady();
+                    const ready = (await load(account)).accountReady();
                     expect(buffer()).toBe(text);
+                    await ready;
                 }
             },
         );
@@ -419,6 +442,8 @@ describe('waitForAccount', () => {
         expect(boot.pageConsumed()).toBe(false);
         boot.takeEarlyEvents();
         expect(boot.pageConsumed()).toBe(true);
+        vi.useRealTimers();
+        await eventually(() => expect(fake.start).toHaveBeenCalledOnce());
     });
 
     it('pageConsumed is false from the call on, and true on a page that never waits', async () => {
@@ -523,7 +548,7 @@ describe('a tab left behind by another tab', () => {
         history.replaceState(null, '', path);
         await load();
         elsewhere(null, mark(7));
-        await vi.waitFor(() => expect(alert()).not.toBeNull());
+        await eventually(() => expect(alert()).not.toBeNull());
         expect(replace).not.toHaveBeenCalled();
         setHidden(true);
         expect(replace).toHaveBeenCalledOnce();
@@ -547,7 +572,7 @@ describe('a tab left behind by another tab', () => {
             await load();
             hidden = true;
             elsewhere(null, mark(7));
-            await vi.waitFor(() => expect(alert()).not.toBeNull());
+            await eventually(() => expect(alert()).not.toBeNull());
             setHidden(true);
             expect(replace).not.toHaveBeenCalled();
         },
@@ -560,7 +585,7 @@ describe('a tab left behind by another tab', () => {
         elsewhere(before, after);
         expect(boot.leftBehind()).toBe(true);
         expect(events).toEqual([CHANGED]);
-        await vi.waitFor(() =>
+        await eventually(() =>
             expect(alert()?.querySelector('button')?.textContent).toBe('Tải lại'),
         );
         // Hộp nổi ở đáy: cuối trang phải cuộn lên trên được nó.
@@ -658,7 +683,7 @@ describe('a tab left behind by another tab', () => {
         type('half a sen');
         hidden = true;
         elsewhere(null, mark(7));
-        await vi.waitFor(() => expect(alert()).not.toBeNull());
+        await eventually(() => expect(alert()).not.toBeNull());
         setHidden(false);
         setHidden(true);
         expect(replace).not.toHaveBeenCalled();
@@ -688,6 +713,8 @@ describe('a tab left behind by another tab', () => {
         await load();
         elsewhere(null, mark(7));
         expect(write).not.toThrow();
+        // Lời mời còn đang nạp thì sẽ hiện ra trong ca sau.
+        await eventually(() => expect(alert()).not.toBeNull());
     });
 });
 
@@ -698,7 +725,7 @@ describe('the same person signs in again in another tab', () => {
         await boot.accountReady();
         elsewhere(mark(7), null);
         expect(boot.leftBehind()).toBe(true);
-        await vi.waitFor(() => expect(alert()).not.toBeNull());
+        await eventually(() => expect(alert()).not.toBeNull());
         elsewhere(null, mark(next));
         // Chưa đồng bộ lần nào: có thể chỉ là một thẻ cũ vừa ghi, không ai đăng nhập.
         expect(boot.leftBehind()).toBe(true);
@@ -712,10 +739,12 @@ describe('the same person signs in again in another tab', () => {
 
     it('A, nobody, A: the notice goes and sync starts again', async () => {
         const boot = await back(7);
-        expect(alert()).toBeNull();
+        await eventually(() => {
+            expect(alert()).toBeNull();
+            expect(fake.start).toHaveBeenCalledTimes(2);
+        });
         expect(document.body.style.paddingBottom).toBe('');
         expect(boot.leftBehind()).toBe(false);
-        expect(fake.start).toHaveBeenCalledTimes(2);
         expect(fake.start).toHaveBeenLastCalledWith(7, { pageConsumed: boot.pageConsumed });
         setHidden(true);
         expect(replace).not.toHaveBeenCalled();
@@ -724,7 +753,7 @@ describe('the same person signs in again in another tab', () => {
         expect(fake.start).toHaveBeenCalledTimes(2);
         setHidden(false);
         elsewhere(mark(7), mark(8));
-        await vi.waitFor(() => expect(alert()).not.toBeNull());
+        await eventually(() => expect(alert()).not.toBeNull());
     });
 
     it('A is back before the notice has loaded: it never appears', async () => {
@@ -732,9 +761,11 @@ describe('the same person signs in again in another tab', () => {
         await boot.accountReady();
         elsewhere(mark(7), null);
         elsewhere(null, mark(7, 'a'));
+        await eventually(() => expect(fake.start).toHaveBeenCalledTimes(2));
+        // Chỉ sau khi phần lời mời nạp xong thì "không hiện" mới có nghĩa.
+        await import('./prompts');
         await settle();
         expect(alert()).toBeNull();
-        expect(fake.start).toHaveBeenCalledTimes(2);
     });
 
     it('A, nobody, B: the notice stays and nothing starts', async () => {
@@ -790,7 +821,7 @@ describe('a page brought back by the Back button', () => {
         leave();
         localStorage.setItem(SYNC_META_KEY, mark(7));
         comeBack();
-        await vi.waitFor(() => expect(alert()).not.toBeNull());
+        await eventually(() => expect(alert()).not.toBeNull());
         expect(replace).not.toHaveBeenCalled();
     });
 
