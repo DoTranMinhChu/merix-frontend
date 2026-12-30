@@ -390,6 +390,7 @@
 
 .search input::placeholder {
     color: var(--color-muted);
+    font-size: var(--fs-2);
     opacity: 1;
 }
 
@@ -662,7 +663,9 @@
     }
 
     .unread {
-        left: 21px;
+        /* Neo mép phải: "99+" dài ra phía trong, không tràn khỏi màn hình. */
+        right: 3px;
+        left: auto;
     }
 
     .tabbar {
