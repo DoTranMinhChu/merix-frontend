@@ -55,14 +55,9 @@ export const scanRows = (page: Page): Promise<string[][]> =>
             rows.map((row) => [...row.children].map((cell) => cell.textContent!.trim())),
         );
 
-/** Số kiểu Việt (`1.234,5`, `−2,5%`) thành số. */
+/** Số như trang viết (`1,234.5`, `−2.5%`) thành số. */
 export const viNumber = (text: string): number =>
-    Number(
-        text
-            .replace(/[.%+\s]/g, '')
-            .replace(',', '.')
-            .replace('\u2212', '-'),
-    );
+    Number(text.replace(/[,%+\s]/g, '').replace('\u2212', '-'));
 
 /** Công thức mua bán theo hai đường trung bình; `title` để phân biệt các bài đăng. */
 export const crossFormula = (title: string) =>

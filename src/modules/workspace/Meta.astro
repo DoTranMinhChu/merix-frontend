@@ -3,6 +3,7 @@ import { PUBLIC_APP_NAME } from 'astro:env/client';
 import { LOCALES } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import { intlTag } from '@core/i18n/format';
+import EnglishTexts from './EnglishTexts.astro';
 interface Props {
     title: string;
     description?: string;
@@ -42,6 +43,7 @@ const alternates = site
 ---
 
 <title>{title} · {PUBLIC_APP_NAME}</title>
+{Astro.locals.locale === 'en' && <EnglishTexts />}
 <meta name="description" content={description} />
 {noindex && <meta name="robots" content="noindex,nofollow" />}
 <link rel="icon" href="/brand/favicon.ico" sizes="16x16 32x32 48x48" />

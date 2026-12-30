@@ -23,7 +23,6 @@ export type {
     VolumeLayerOptions,
     IVolumeLayer,
     NavigationResult,
-    ChartDisplay,
     AxisLabelBox,
     LineAxisLabel,
     VolumeProfileOptions,
@@ -56,9 +55,11 @@ export {
     type MarkerSize,
 } from './renderer/markers.js';
 
-export type { SeriesMarker, DropTarget } from './core/chart.js';
+export type { SeriesMarker } from './core/chart.js';
 
-export type { ChartTheme, ChartStyleSet } from './theme.js';
+export { themeStyles, type ChartTheme, type ChartStyleSet } from './theme.js';
+
+export { numberFormat } from './renderer/intl.js';
 
 export type {
     Bar,
@@ -96,7 +97,7 @@ export type { Measurement } from './drawings/measure.js';
 export type { DrawingPatch } from './drawings/store.js';
 export { DRAWING_KINDS, isStrokeKind, isVariableAnchorKind } from './drawings/store.js';
 export { hasLevels, levelsFor } from './drawings/levels.js';
-export { SchemaError, readDrawings } from './serialization/schema.js';
+export { readDrawings } from './serialization/schema.js';
 
 export type { CandleStyle } from './renderer/candlestick.js';
 export type { LinePoint, LineStyle } from './renderer/line.js';
@@ -104,7 +105,6 @@ export { DEFAULT_LINE_STYLE } from './renderer/line.js';
 export { PLOT_SHAPES } from './renderer/plot-styles.js';
 export type { PlotShape } from './renderer/plot-styles.js';
 export type { VolumeStyle } from './renderer/volume.js';
-export { DEFAULT_VOLUME_STYLE } from './renderer/volume.js';
 export type { GridStyle } from './renderer/grid.js';
 export type { CrosshairPosition, CrosshairStyle } from './renderer/crosshair.js';
 export type { Unsubscribe } from './interaction/pointer.js';

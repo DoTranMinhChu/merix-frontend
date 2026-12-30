@@ -284,6 +284,7 @@ export const viPanels = {
     'colour.pink': 'Hồng',
     'colour.teal': 'Xanh ngọc',
     'colour.white': 'Trắng',
+    'colour.black': 'Đen',
 
     // Tên input của công thức dựng sẵn: khoá và chữ BI; ba input cuối là của MERIX.
     'indicator.user.server': 'Tính trên máy chủ MERIX',

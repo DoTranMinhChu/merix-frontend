@@ -111,6 +111,20 @@ describe('asset page imports', () => {
     );
 });
 
+describe('page texts', () => {
+    it.each([
+        'modules/workspace/asset.ts',
+        'modules/workspace/dashboard.ts',
+        'modules/workspace/shell.ts',
+        'terminal/main.ts',
+        'account/page.ts',
+    ])('%s does not download the English catalog', (entry) => {
+        const { files } = staticGraph(resolve(ROOT, 'src', entry));
+        expect(files).toContain('src/core/i18n/vi.ts');
+        expect(files.filter((f) => /i18n\/(en|page-en)\.ts$/.test(f))).toEqual([]);
+    });
+});
+
 describe('chart page imports', () => {
     const CATALOG = 'src/terminal/i18n/vi-panels.ts';
     const graphOf = (file: string) => staticGraph(resolve(ROOT, file)).files;

@@ -93,7 +93,7 @@ describe('the data window', () => {
 
     it('reads the change against the previous close, not the open', () => {
         show({ readout: { ...READOUT, prevClose: 90 } });
-        expect(value('Change')).toBe('-1.00 (-1.11%)');
+        expect(value('Change')).toBe('\u22121.00 (\u22121.11%)');
         expect(find('Change')!.querySelector('.data-value')!.className).toContain('down');
     });
 
@@ -106,8 +106,8 @@ describe('the data window', () => {
     it('writes numbers and dates the reader way', () => {
         show({ locale: 'vi' });
         expect(value('Thời gian')).toBe('05/01/2026');
-        expect(value('Đ')).toBe('89,00');
-        expect(value('Khối lượng')).toContain('1,2');
+        expect(value('Đ')).toBe('89.00');
+        expect(value('Khối lượng')).toBe('1.2tr');
     });
 
     it('shows what every indicator read at that bar', () => {
@@ -232,7 +232,7 @@ describe('the data window', () => {
                 ],
             },
         });
-        expect(value('VNINDEX')).toBe('1,250.50 (-2.50%)');
+        expect(value('VNINDEX')).toBe('1,250.50 (\u22122.50%)');
         expect(value('HPG')).toBe('—');
         expect(find('MWG')).toBeUndefined();
     });

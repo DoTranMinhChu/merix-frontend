@@ -14,8 +14,8 @@ interface Bounds {
 }
 
 /** Viết để `parseNumber` đọc lại đúng số ấy, nên không chia nghìn. */
-export const writeNumber = (value: number, locale: string): string =>
-    value.toLocaleString(locale, { useGrouping: false, maximumFractionDigits: 20 });
+export const writeNumber = (value: number): string =>
+    value.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 });
 
 /** Vài bàn phím số của điện thoại không có dấu trừ. */
 export const keypad = ({ above = -1, min = above }: Bounds, whole: boolean) =>
@@ -54,15 +54,14 @@ export function stepKey(
     event: KeyboardEvent & { currentTarget: HTMLInputElement },
     value: number,
     bounds: Bounds,
-    locale: string,
-    read = (text: string) => parseNumber(text, locale),
+    read = parseNumber,
 ): number | null {
     const by = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : null;
     if (by === null || event.altKey || event.ctrlKey || event.metaKey) return null;
     event.preventDefault();
     const field = event.currentTarget;
     const next = stepped(read(field.value) ?? value, by, bounds);
-    field.value = writeNumber(next, locale);
+    field.value = writeNumber(next);
     field.dispatchEvent(new Event('input', { bubbles: true }));
     return next;
 }

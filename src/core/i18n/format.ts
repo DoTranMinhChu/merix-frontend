@@ -1,16 +1,14 @@
 /**
- * Định dạng số và ngày theo locale (ADR-035).
+ * Định dạng số và ngày (ADR-035).
  *
- * # Vì sao không gọi thẳng `toLocaleString('vi-VN')`
- *
- * Trước ADR-035 có năm chỗ gõ cứng `'vi-VN'`. Mỗi chỗ như vậy là một chỗ mà bản tiếng Anh vẫn
- * hiện dấu phân cách kiểu Việt — và vì nó *chạy được*, không ai phát hiện cho tới khi người dùng
- * báo. Ở đây locale đến từ ngữ cảnh request, nên không có đường nào gõ cứng mà vẫn biên dịch.
+ * Số viết **một kiểu** ở mọi trang và mọi ngôn ngữ, như bảng giá: phẩy chia nghìn, chấm thập phân
+ * (`8,188`, `47.05`). Ngày thì theo locale. Trang không tự gọi `toLocaleString`: mỗi chỗ gõ cứng một
+ * tag là một chỗ lệch khỏi phần còn lại mà không ai phát hiện, vì nó vẫn *chạy được*.
  */
 import type { AssetLevel } from '../api/types';
 import { DEFAULT_LOCALE, type Locale } from './index';
 
-/** BCP-47 tag cho `Intl`. Locale nội bộ là mã hai chữ; `Intl` cần tag đầy đủ. */
+/** BCP-47 tag cho ngày giờ. Locale nội bộ là mã hai chữ; `Intl` cần tag đầy đủ. */
 const INTL_TAG: Record<Locale, string> = {
     vi: 'vi-VN',
     en: 'en-US',
@@ -20,41 +18,44 @@ export function intlTag(locale: Locale): string {
     return INTL_TAG[locale] ?? INTL_TAG[DEFAULT_LOCALE];
 }
 
+/** Kiểu số chung; các hàm dưới vẫn nhận `locale` cùng chỗ với hàm ngày nhưng số không đổi theo nó. */
+const NUMBER_TAG = 'en-US';
+
 /** Số nguyên có phân cách hàng nghìn. */
-export function formatCount(locale: Locale, value: number): string {
-    return value.toLocaleString(intlTag(locale));
+export function formatCount(_locale: Locale, value: number): string {
+    return value.toLocaleString(NUMBER_TAG);
 }
 
-/** Số thập phân, tối đa `digits` chữ số sau dấu phẩy. */
-export function formatDecimal(locale: Locale, value: number, digits = 2): string {
-    return value.toLocaleString(intlTag(locale), { maximumFractionDigits: digits });
+/** Số thập phân, tối đa `digits` chữ số sau dấu chấm. */
+export function formatDecimal(_locale: Locale, value: number, digits = 2): string {
+    return value.toLocaleString(NUMBER_TAG, { maximumFractionDigits: digits });
 }
 
 /**
  * Số thập phân với **đúng** `digits` chữ số, kể cả khi phần lẻ là 0.
  *
  * Khác [`formatDecimal`] ở chỗ nó không rút gọn: một cột số đo xếp thẳng hàng chỉ thẳng hàng khi
- * mọi ô có cùng số chữ số. `12,3` và `12,30` nằm cạnh nhau trong cùng một cột là một bảng khó
+ * mọi ô có cùng số chữ số. `12.3` và `12.30` nằm cạnh nhau trong cùng một cột là một bảng khó
  * đọc, và với một khoảng tin cậy thì nó còn gợi ý sai về độ chính xác.
  *
- * `null`/`undefined`/`NaN` trả về `em dash`: không có số thì nói là không có, không in `0,00`.
+ * `null`/`undefined`/`NaN` trả về `em dash`: không có số thì nói là không có, không in `0.00`.
  */
-export function formatFixed(locale: Locale, value: number | null | undefined, digits = 2): string {
+export function formatFixed(_locale: Locale, value: number | null | undefined, digits = 2): string {
     if (value === null || value === undefined || !Number.isFinite(value)) return '—';
-    return value.toLocaleString(intlTag(locale), {
+    return value.toLocaleString(NUMBER_TAG, {
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
     });
 }
 
 /**
- * Phần trăm từ một tỷ lệ (`0.0734` → `7,3%`).
+ * Phần trăm từ một tỷ lệ (`0.0734` → `7.3%`).
  *
  * Nhân 100 ở đây chứ không ở chỗ gọi: nửa số chỗ gọi quên nhân là một lớp lỗi có thật, và nó
  * hiện ra dưới dạng một con số *trông hợp lý* nên không ai nghi ngờ.
  */
-export function formatPercent(locale: Locale, ratio: number, digits = 1): string {
-    return `${(ratio * 100).toLocaleString(intlTag(locale), {
+export function formatPercent(_locale: Locale, ratio: number, digits = 1): string {
+    return `${(ratio * 100).toLocaleString(NUMBER_TAG, {
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
     })}%`;
@@ -97,8 +98,7 @@ export function formatDate(locale: Locale, iso: string | null | undefined): stri
           });
 }
 
-// ── Định dạng bảng giá: chữ số KHÔNG theo locale (bảng giá Việt Nam luôn 47.05 và 1,643.33).
-// Chỉ hậu tố khối lượng đổi theo locale.
+// ── Định dạng bảng giá: chỉ hậu tố khối lượng đổi theo locale.
 
 const MINUS = '\u2212';
 
@@ -108,8 +108,8 @@ function boardScaled(value: number, level: AssetLevel): number {
 
 function boardFixed(value: number, level: AssetLevel): string {
     const scaled = boardScaled(value, level);
-    // Cổ phiếu: không phân cách nghìn (47.05); chỉ số: en-US (1,643.33).
-    return scaled.toLocaleString('en-US', {
+    // Cổ phiếu: không phân cách nghìn (47.05); chỉ số thì có (1,643.33).
+    return scaled.toLocaleString(NUMBER_TAG, {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
         useGrouping: level !== 'STOCK',
@@ -185,7 +185,7 @@ export const shortSectorName = (name: string): string => SHORT_SECTOR[name] ?? n
 /** Xác suất làm tròn nguyên; không có thì `—`, không bao giờ 50%. */
 export function formatProbabilityInt(p: number | null): string {
     if (p === null || !Number.isFinite(p)) return '—';
-    // Chỉ 0 và 1 đúng nghĩa mới được đọc là chắc chắn; một dự báo 0,995 không phải "100%".
+    // Chỉ 0 và 1 đúng nghĩa mới được đọc là chắc chắn; một dự báo 0.995 không phải "100%".
     const n = Math.round(p * 100);
     return `${p > 0 && p < 1 ? Math.min(99, Math.max(1, n)) : n}%`;
 }

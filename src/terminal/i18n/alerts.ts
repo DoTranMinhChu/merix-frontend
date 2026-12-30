@@ -132,7 +132,7 @@ export const alertsVi = {
 
     'alerts.problem.weekly':
         'Chưa lưu được cảnh báo này: đường đang thấy được vẽ trên khung khác nến ngày, hoặc trên kiểu nến biến đổi. Cảnh báo xét trên nến ngày thường, và ở đó đường này có mức khác. Hãy chuyển biểu đồ sang khung ngày với kiểu nến thường rồi đặt lại.',
-    'alerts.problem.level': 'Nhập một con số, ví dụ 47,05.',
+    'alerts.problem.level': 'Nhập một con số, ví dụ 47.05.',
     'alerts.problem.positive': 'Mức giá phải lớn hơn 0.',
     'alerts.problem.expiresOn': 'Chọn một ngày sau phiên gần nhất, hoặc bỏ trống.',
     'alerts.problem.message': 'Lời nhắn dài tối đa 200 ký tự và không chứa ký tự ẩn.',

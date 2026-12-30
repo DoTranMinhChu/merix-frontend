@@ -17,7 +17,7 @@ import {
 import type { DrawingProjection } from '../src/drawings/projection.js';
 import type { Bar, Rect } from '../src/types.js';
 import { cypherRatios, forecastOutcome, isForecast } from '../src/drawings/measure.js';
-import { deserializeChartState } from '../src/serialization/schema.js';
+import { readDrawings } from '../src/serialization/schema.js';
 import {
     createFakeRaf,
     createRecordingContext,
@@ -195,7 +195,7 @@ describe('highlighter', () => {
         expect(drawing.style.opacity).toBe(KIND_STYLES.highlighter!.opacity);
         expect(drawing.style.color).toBe(KIND_STYLES.highlighter!.color);
 
-        const restored = deserializeChartState(chart.saveState()).drawings[0]!;
+        const restored = readDrawings(chart.drawings().all()).drawings[0]!;
         expect(restored.kind).toBe('highlighter');
         expect(restored.anchors).toEqual(drawing.anchors);
         chart.drawings().undo();
@@ -525,13 +525,12 @@ describe('bars pattern', () => {
         expect(copy.id).not.toBe(id);
         expect(copy.pattern).toEqual(drawing.pattern);
 
-        const restored = deserializeChartState(chart.saveState()).drawings[0]!;
+        const restored = readDrawings(chart.drawings().all()).drawings[0]!;
         expect(restored.pattern).toEqual(drawing.pattern);
     });
 
     it('drops a saved pattern that is not bars, and keeps the drawing', () => {
-        const state = JSON.parse(createChartState()) as { drawings: unknown[] };
-        state.drawings = [
+        const { drawings } = readDrawings([
             {
                 id: 'd1',
                 kind: 'barsPattern',
@@ -542,17 +541,12 @@ describe('bars pattern', () => {
                 style: {},
                 pattern: [{ open: 1, high: 'x', low: 0, close: 1 }],
             },
-        ];
-        const read = deserializeChartState(JSON.stringify(state)).drawings[0]!;
+        ]);
+        const read = drawings[0]!;
         expect(read.kind).toBe('barsPattern');
         expect(read.pattern).toBeUndefined();
     });
 });
-
-function createChartState(): string {
-    const { chart } = chartOnPage();
-    return chart.saveState();
-}
 
 describe('triangle pattern', () => {
     // Each side narrowing by a quarter of a pixel a pixel: converging at x 525.
@@ -677,9 +671,8 @@ describe('final review', () => {
     });
 
     it('keeps no saved pattern longer than a pattern can be copied (M-3)', () => {
-        const state = JSON.parse(createChartState()) as { drawings: unknown[] };
         const bar = { open: 1, high: 2, low: 0, close: 1 };
-        state.drawings = [PATTERN_BARS_MAX, PATTERN_BARS_MAX + 1].map((count, index) => ({
+        const saved = [PATTERN_BARS_MAX, PATTERN_BARS_MAX + 1].map((count, index) => ({
             id: `d${index + 1}`,
             kind: 'barsPattern',
             anchors: [
@@ -689,7 +682,7 @@ describe('final review', () => {
             style: {},
             pattern: Array.from({ length: count }, () => bar),
         }));
-        const [kept, dropped] = deserializeChartState(JSON.stringify(state)).drawings;
+        const [kept, dropped] = readDrawings(saved).drawings;
         expect(kept!.pattern).toHaveLength(PATTERN_BARS_MAX);
         expect(dropped!.pattern).toBeUndefined();
     });

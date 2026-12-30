@@ -231,10 +231,17 @@ export const PROFILE_COLORS: ProfileColors = {
     valueArea: '#3B82F6',
 };
 
+/** Deeper tints on white, where the dark theme's rows read faint (WP-22 review M-4). */
+const LIGHT_PROFILE_COLORS: ProfileColors = {
+    ...PROFILE_COLORS,
+    up: '#2563EB',
+    down: '#D97706',
+    valueArea: '#2563EB',
+};
+
 /** A profile's colours in a theme, before the reader picks their own. */
-// MERIX chỉ có theme tối; giữ tham số để chỗ gọi không đổi.
-export function profileColors(_theme: ChartTheme): ProfileColors {
-    return PROFILE_COLORS;
+export function profileColors(theme: ChartTheme): ProfileColors {
+    return theme === 'light' ? LIGHT_PROFILE_COLORS : PROFILE_COLORS;
 }
 
 export interface ProfileDrawArgs {

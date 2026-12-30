@@ -149,15 +149,15 @@ describe('setting an alert', () => {
         bars.basis = '2026-12-01T00:00:00Z';
         open({ draft: asked({ ...PRICE, priceBasis: '2026-12-01T00:00:00Z' }) });
         await settle();
-        expect(level().value).toBe('47,05');
-        expect(text()).toContain('Giá đóng cửa gần nhất: 40,00.');
+        expect(level().value).toBe('47.05');
+        expect(text()).toContain('Giá đóng cửa gần nhất: 40.00.');
         // Mức đang trên giá: chờ giá cắt lên.
         const condition = screen.getByLabelText<HTMLSelectElement>(t('alerts.form.condition'));
         expect(condition.value).toBe('CROSS_UP');
         fireEvent.input(level(), { target: { value: '38' } });
         expect(condition.value).toBe('CROSS_DOWN');
         expect(text()).not.toContain('hơn 50%');
-        fireEvent.input(level(), { target: { value: '47.050' } });
+        fireEvent.input(level(), { target: { value: '47,050' } });
         expect(text()).toContain('hơn 50%');
         fireEvent.input(level(), { target: { value: '38,5' } });
 
@@ -175,7 +175,7 @@ describe('setting an alert', () => {
             }),
         );
         expect(document.querySelector('form')).toBeNull();
-        expect(screen.getAllByRole('listitem')[0]!.textContent).toContain('38,50');
+        expect(screen.getAllByRole('listitem')[0]!.textContent).toContain('38.50');
         expect(sessionStorage.length).toBe(0);
     });
 
@@ -301,7 +301,7 @@ describe('setting an alert', () => {
         await settle();
         expect(api.createAlert.mock.lastCall![0].priceBasis).toBe('old');
         expect(screen.getByRole('alert').textContent).toBe(alertsVi['alerts.error.BASIS_CHANGED']);
-        expect(text()).toContain('Giá đóng cửa gần nhất: 8,00.');
+        expect(text()).toContain('Giá đóng cửa gần nhất: 8.00.');
         expect(text()).toContain('hơn 50%');
         api.createAlert.mockResolvedValueOnce(ok(VIEW));
         fireEvent.input(level(), { target: { value: '9,41' } });
@@ -325,12 +325,12 @@ describe('setting an alert', () => {
         };
         const { setProps } = open({ draft: asked(line) });
         await settle();
-        expect(text()).toContain('khoảng 41,00');
+        expect(text()).toContain('khoảng 41.00');
         expect(screen.getByLabelText<HTMLSelectElement>('Điều kiện').value).toBe('CROSS_UP');
         setProps('draft', asked({ ...line, daily: false }));
         await settle();
         expect(text()).toContain(alertsVi['alerts.problem.weekly']);
-        expect(text()).not.toContain('khoảng 41,00');
+        expect(text()).not.toContain('khoảng 41.00');
         expect(button(t('alerts.form.save')).disabled).toBe(true);
         save();
         await settle();
@@ -481,7 +481,7 @@ describe('setting an alert', () => {
         fireEvent.click(button(t('alerts.ask.keep')));
         expect(screen.queryByRole('group')).toBeNull();
         expect(document.querySelector('form')!.contains(document.activeElement)).toBe(true);
-        expect(level().value).toBe('47,05');
+        expect(level().value).toBe('47.05');
 
         // Sửa một cảnh báo khác cũng hỏi như vậy.
         fireEvent.click(onRow(t('alerts.edit')));
@@ -504,7 +504,7 @@ describe('setting an alert', () => {
         api.createAlert.mockResolvedValueOnce(ok({ ...VIEW, alertId: '8' }));
         save();
         await settle();
-        expect(level().value).toBe('60,00');
+        expect(level().value).toBe('60.00');
         expect(screen.queryByRole('group')).toBeNull();
     });
 });
@@ -649,7 +649,7 @@ describe('the list', () => {
         save();
         await settle();
         expect(api.updateAlert).toHaveBeenLastCalledWith('5', { level: 48, priceBasis: null });
-        expect(text()).toContain('48,00');
+        expect(text()).toContain('48.00');
         fireEvent.click(button('Mở FPT trên biểu đồ'));
         expect(openSymbol).toHaveBeenCalledWith('FPT');
     });
@@ -672,10 +672,10 @@ describe('the list', () => {
         const rows = screen.getAllByRole('listitem');
         // Cảnh báo đã xoá ở thẻ khác thì lần báo của nó cũng không còn.
         expect(rows).toHaveLength(2);
-        for (const part of ['FPT', '24/12/2026', 'Giá đóng cửa 47,30, mức 47,05'])
+        for (const part of ['FPT', '24/12/2026', 'Giá đóng cửa 47.30, mức 47.05'])
             expect(rows[0]!.textContent).toContain(part);
         // Điều kiện của lúc báo, không phải của cảnh báo bây giờ; lần báo cũ thì không đoán.
-        expect(rows[0]!.textContent).toContain('Giá đóng cửa cắt xuống 47,05');
+        expect(rows[0]!.textContent).toContain('Giá đóng cửa cắt xuống 47.05');
         expect(rows[1]!.textContent).toContain('Giá đóng cửa thoả điều kiện đặt lúc đó');
         expect(rows[1]!.textContent).not.toContain('cắt lên');
     });
@@ -799,7 +799,7 @@ describe('who is looking', () => {
         expect(panel.getAllByRole('alert')).toHaveLength(1);
         expect(screen.queryAllByRole('listitem')).toHaveLength(0);
         expect(link(t('alerts.signIn')).getAttribute('href')).toBe(NEXT);
-        expect(level().value).toBe('47,05');
+        expect(level().value).toBe('47.05');
         // Đăng nhập lại ở thẻ khác rồi bấm lưu lần nữa.
         api.createAlert.mockResolvedValueOnce(ok(VIEW));
         save();

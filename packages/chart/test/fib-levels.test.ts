@@ -3,11 +3,7 @@ import { DrawingStore } from '../src/drawings/store.js';
 import { drawDrawings } from '../src/drawings/render.js';
 import { levelsFor } from '../src/drawings/levels.js';
 import { FIB_LEVELS, type FibLevel } from '../src/drawings/types.js';
-import {
-    deserializeChartState,
-    serializeChartState,
-    CHART_SCHEMA_VERSION,
-} from '../src/serialization/schema.js';
+import { readDrawings } from '../src/serialization/schema.js';
 import type { DrawingProjection } from '../src/drawings/projection.js';
 import type { Rect } from '../src/types.js';
 import { createRecordingContext, type RecordingContext } from './helpers/recording-context.js';
@@ -203,64 +199,29 @@ describe('fib levels', () => {
 
         it('round-trips an edited set', () => {
             store.setLevels(id, levels);
-
-            const payload = serializeChartState({
-                version: CHART_SCHEMA_VERSION,
-                seriesType: 'candlestick',
-                viewport: null,
-                priceScaleMode: null,
-                lastPriceLine: null,
-                priceScaleInverted: null,
-                priceScaleLocked: null,
-                priceAxisPlacement: null,
-                gridVisible: null,
-                visibleRange: null,
-                drawings: store.all(),
-            });
-
-            expect(deserializeChartState(payload).drawings[0]!.levels).toEqual(levels);
+            expect(readDrawings(store.all()).drawings[0]!.levels).toEqual(levels);
         });
 
         it('reads a fib saved before levels were editable', () => {
-            const payload = serializeChartState({
-                version: CHART_SCHEMA_VERSION,
-                seriesType: 'candlestick',
-                viewport: null,
-                priceScaleMode: null,
-                lastPriceLine: null,
-                priceScaleInverted: null,
-                priceScaleLocked: null,
-                priceAxisPlacement: null,
-                gridVisible: null,
-                visibleRange: null,
-                drawings: store.all(),
-            });
-
-            const restored = deserializeChartState(payload).drawings[0]!;
+            const restored = readDrawings(store.all()).drawings[0]!;
             expect(restored.levels).toBeUndefined();
             expect(levelsFor(restored)).toHaveLength(FIB_LEVELS.length);
         });
 
         it('drops a level the payload wrote badly and keeps the rest', () => {
             // This comes back from a browser any extension could have written to.
-            const payload = JSON.stringify({
-                version: CHART_SCHEMA_VERSION,
-                seriesType: 'candlestick',
-                drawings: [
-                    {
-                        ...store.get(id)!,
-                        levels: [
-                            { ratio: 0.5, visible: true },
-                            { ratio: 'nonsense' },
-                            { visible: true },
-                        ],
-                    },
-                ],
-            });
-
-            expect(deserializeChartState(payload).drawings[0]!.levels).toEqual([
-                { ratio: 0.5, visible: true },
+            const { drawings } = readDrawings([
+                {
+                    ...store.get(id)!,
+                    levels: [
+                        { ratio: 0.5, visible: true },
+                        { ratio: 'nonsense' },
+                        { visible: true },
+                    ],
+                },
             ]);
+
+            expect(drawings[0]!.levels).toEqual([{ ratio: 0.5, visible: true }]);
         });
     });
 });

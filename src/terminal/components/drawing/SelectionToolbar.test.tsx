@@ -172,7 +172,7 @@ describe('SelectionToolbar', () => {
         const widths = screen
             .getAllByRole('menuitemradio')
             .map((el) => el.getAttribute('aria-label'));
-        expect(widths).toEqual(['1', '1,5', '2', '3', '4']);
+        expect(widths).toEqual(['1', '1.5', '2', '3', '4']);
         fireEvent.click(screen.getByRole('menuitemradio', { name: '3' }));
         expect(drawings.get('a')!.style.lineWidth).toBe(3);
         fireEvent.click(button(t('style.lineStyle')));

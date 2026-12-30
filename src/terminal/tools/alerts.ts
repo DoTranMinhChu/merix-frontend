@@ -176,11 +176,10 @@ export function conditionOf(
     draft: AlertDraft,
     form: AlertForm,
     prices: AlertPrices,
-    locale: Locale,
 ): AlertCondition {
     if (form.condition !== null) return form.condition;
     if (draft.kind === 'INDICATOR') return 'CROSS';
-    const level = draft.kind === 'PRICE' ? parseNumber(form.level, locale) : prices.line;
+    const level = draft.kind === 'PRICE' ? parseNumber(form.level) : prices.line;
     return conditionToward(level, prices.last);
 }
 
@@ -191,9 +190,8 @@ export const isFar = (level: number | null, last: number | null): boolean =>
 function readLevel(
     text: string,
     isPrice: boolean,
-    locale: Locale,
 ): { readonly level: number | null; readonly problem?: AlertsKey } {
-    const level = parseNumber(text, locale);
+    const level = parseNumber(text);
     if (level === null) return { level, problem: 'alerts.problem.level' };
     return isPrice && level <= 0 ? { level, problem: 'alerts.problem.positive' } : { level };
 }
@@ -226,7 +224,7 @@ export function alertInput(
     const levelled =
         draft.kind === 'PRICE' || (draft.kind === 'INDICATOR' && form.against === 'level');
     const isPrice = draft.kind === 'PRICE';
-    const read = levelled ? readLevel(form.level, isPrice, locale) : { level: null };
+    const read = levelled ? readLevel(form.level, isPrice) : { level: null };
     const { message, problem: messageProblem } = readMessage(form.message);
     const needsBasis = levelled || draft.kind === 'DRAWING';
     const problems = found({
@@ -241,7 +239,7 @@ export function alertInput(
         input: {
             symbol: draft.symbol,
             kind: draft.kind,
-            condition: draft.kind === 'FORMULA' ? null : conditionOf(draft, form, prices, locale),
+            condition: draft.kind === 'FORMULA' ? null : conditionOf(draft, form, prices),
             level: read.level,
             priceBasis: prices.basis ?? null,
             geometry: draft.kind === 'DRAWING' ? draft.geometry : null,
@@ -279,7 +277,7 @@ export function alertPatch(
     const before = formOf(alert, locale);
     const resume = savesActive(alert);
     const newLevel = alert.level !== null && form.level.trim() !== before.level;
-    const read = newLevel ? readLevel(form.level, alert.kind === 'PRICE', locale) : null;
+    const read = newLevel ? readLevel(form.level, alert.kind === 'PRICE') : null;
     const { message, problem: messageProblem } = readMessage(form.message);
     const newExpiry = form.expiresOn !== before.expiresOn;
     const problems = found({

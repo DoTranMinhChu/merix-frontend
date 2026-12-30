@@ -110,13 +110,14 @@ import {
     type DrawingContext,
     type PatternBar,
 } from '../drawings/types.js';
+import { follow, inkOn, inkStyle } from '../ink.js';
 import {
-    CHART_SCHEMA_VERSION,
-    deserializeChartState,
-    serializeChartState,
-    type SavedViewport,
-} from '../serialization/schema.js';
-import { DARK_THEME, themeStyles, type ChartStyleSet, type ChartTheme } from '../theme.js';
+    DARK_THEME,
+    LIGHT_THEME,
+    themeStyles,
+    type ChartStyleSet,
+    type ChartTheme,
+} from '../theme.js';
 import { DEFAULT_MARGIN_RATIO, PriceScale, type PriceScaleMode } from '../scales/price-scale.js';
 import { DEFAULT_BAR_SPACING, TimeScale } from '../scales/time-scale.js';
 import { priceDecimals } from '../scales/price-format.js';
@@ -269,19 +270,6 @@ export interface ProfileMarket {
     readonly tickAt: (price: number) => number;
     /** Bars that are an auction's print, or null when this timeframe cannot tell them apart. */
     readonly isAuction: ((time: EpochMs) => boolean) | null;
-}
-
-/** The chart's own display switches, saved with its state. */
-export interface ChartDisplay {
-    /** Bars of space after the newest one. */
-    readonly rightMargin: number;
-    readonly previousCloseLine: boolean;
-    readonly countdown: boolean;
-    readonly rangeLabels: boolean;
-    readonly sessionBreaks: boolean;
-    readonly watermark: boolean;
-    readonly crosshairMagnet: boolean;
-    readonly indicatorValues: boolean;
 }
 
 /** One label on a price axis, as drawn: for a host or a test to check placement. */
@@ -519,13 +507,6 @@ export interface IPriceLayer {
     remove(): void;
 }
 
-export type DropTarget =
-    | { readonly kind: 'join'; readonly paneId: string }
-    | { readonly kind: 'insert'; readonly index: number };
-
-/** Height of the strip at a pane's top and bottom edge that means "insert here". */
-const DROP_EDGE_BAND = 24;
-
 export interface IChart {
     addCandlestickSeries(style?: Partial<CandleStyle>): ICandlestickSeries;
     addVolumePane(style?: Partial<VolumeStyle>, options?: VolumePaneOptions): IVolumeSeries;
@@ -543,11 +524,6 @@ export interface IChart {
     paneHeights(): Record<string, number>;
     /** Fires after the pane rects change: resize, add/remove/move, divider drag, setPaneHeights. */
     subscribeLayoutChange(listener: () => void): Unsubscribe;
-    /**
-     * What dropping at a container-relative point would mean: join the pane
-     * under it, or insert a new pane at an index. Null outside the plot areas.
-     */
-    dropTargetAt(x: number, y: number): DropTarget | null;
     removePane(id: string): void;
     /** Every pane, top to bottom, with its current height. The main pane is always first. */
     panes(): readonly { readonly id: string; readonly heightRatio: number }[];
@@ -627,9 +603,6 @@ export interface IChart {
     /** The bar countdown under the last-price label. */
     setCountdownVisible(visible: boolean): void;
     countdownVisible(): boolean;
-    /** A dashed line where each trading day starts on an intraday chart. The session shading is separate and always on. */
-    setSessionBreaks(visible: boolean): void;
-    sessionBreaks(): boolean;
     setWatermarkVisible(visible: boolean): void;
     watermarkVisible(): boolean;
     /** Snap the crosshair's price to the nearest of the bar's open, high, low and close. */
@@ -638,8 +611,6 @@ export interface IChart {
     /** Each indicator's latest value as a label on its axis. */
     setIndicatorValueLabels(visible: boolean): void;
     indicatorValueLabels(): boolean;
-    /** Every display switch at once, as saved with the chart. */
-    display(): ChartDisplay;
     /** The price-axis tick labels as last drawn on a pane, top to bottom. */
     axisTicks(paneId: string): readonly PriceTick[];
     /** The boxed labels on the price axes as last drawn: last price, previous close, levels, values. */
@@ -745,15 +716,6 @@ export interface IChart {
      * dragged, so a host can show it beside the chart (WP-21).
      */
     subscribeMeasure(listener: (measure: Measurement | null) => void): Unsubscribe;
-    /** Serialized chart state: drawings, series type and viewport. */
-    saveState(): string;
-    /**
-     * Replace chart state. Throws SchemaError with a readable message on bad
-     * input. `viewport: false` keeps the current framing: a saved viewport
-     * belongs to the interval it was saved on. True when a saved viewport was
-     * put back, so a host knows whether to frame the chart itself.
-     */
-    loadState(payload: string, options?: { readonly viewport?: boolean }): boolean;
     locale(): string;
     theme(): ChartTheme;
 
@@ -814,7 +776,7 @@ export interface IChart {
     lastPriceLabel(): string | null;
     /** The crosshair's price label as the axis last drew it, or null when none is drawn. */
     crosshairLabel(): string | null;
-    /** MERIX chỉ có theme "dark"; giữ hàm để API giống BI. */
+    /** Dark or light. A repaint rather than a rebuild: viewport and drawings are kept. */
     setTheme(theme: ChartTheme): void;
     theme(): ChartTheme;
     setTimeZone(timeZone: string): void;
@@ -826,7 +788,10 @@ export interface IChart {
 
 const MAIN_PANE = 'main';
 /** The colours a note is made with in each theme: followed when the theme changes. */
-const THEME_FOREGROUNDS: ReadonlySet<string> = new Set([DARK_THEME.axis.textColor]);
+const THEME_FOREGROUNDS: ReadonlySet<string> = new Set([
+    DARK_THEME.axis.textColor,
+    LIGHT_THEME.axis.textColor,
+]);
 /** A new note's size (K-90): read at a glance, unlike a line's 12px label. */
 const TEXT_FONT_SIZE = 14;
 const VOLUME_PANE = 'volume';
@@ -1110,8 +1075,6 @@ class Chart implements IChart {
     #drawnCrosshairLabel: string | null = null;
     #previousCloseLine = true;
     #countdownVisible = true;
-    /** Off by default: day-start lines are extra marks a reader asks for. */
-    #sessionBreaks = false;
     #watermarkVisible = true;
     #crosshairMagnet = false;
     #indicatorValues = false;
@@ -1663,30 +1626,6 @@ class Chart implements IChart {
         return () => this.#layoutListeners.delete(listener);
     }
 
-    dropTargetAt(x: number, y: number): DropTarget | null {
-        for (let i = 0; i < this.#panes.length; i += 1) {
-            const pane = this.#panes[i]!;
-            const rect = this.#layout.paneRect(pane.id);
-            if (x < rect.x || x > rect.x + rect.width || y < rect.y || y > rect.y + rect.height) {
-                continue;
-            }
-            const band = Math.min(DROP_EDGE_BAND, 0.25 * rect.height);
-            // Nothing can be inserted above the main pane, so its top edge joins it.
-            if (i > 0 && y < rect.y + band) return { kind: 'insert', index: i };
-            if (y > rect.y + rect.height - band) return { kind: 'insert', index: i + 1 };
-            return { kind: 'join', paneId: pane.id };
-        }
-        // The separator gap belongs to the insertion line between its neighbours,
-        // so the indicator does not blink off while the pointer crosses it.
-        for (let i = 0; i + 1 < this.#panes.length; i += 1) {
-            const above = this.#layout.paneRect(this.#panes[i]!.id);
-            const below = this.#layout.paneRect(this.#panes[i + 1]!.id);
-            if (x < above.x || x > above.x + above.width) continue;
-            if (y > above.y + above.height && y < below.y) return { kind: 'insert', index: i + 1 };
-        }
-        return null;
-    }
-
     /**
      * Notify only when a rect actually moved: a listener that answers by
      * re-applying the same heights must not be able to start a loop.
@@ -1953,16 +1892,6 @@ class Chart implements IChart {
         return this.#countdownVisible;
     }
 
-    setSessionBreaks(visible: boolean): void {
-        if (this.#sessionBreaks === visible) return;
-        this.#sessionBreaks = visible;
-        this.#invalidateContent();
-    }
-
-    sessionBreaks(): boolean {
-        return this.#sessionBreaks;
-    }
-
     setWatermarkVisible(visible: boolean): void {
         if (this.#watermarkVisible === visible) return;
         this.#watermarkVisible = visible;
@@ -1989,34 +1918,6 @@ class Chart implements IChart {
 
     indicatorValueLabels(): boolean {
         return this.#indicatorValues;
-    }
-
-    display(): ChartDisplay {
-        return {
-            rightMargin: this.rightMargin(),
-            previousCloseLine: this.#previousCloseLine,
-            countdown: this.#countdownVisible,
-            rangeLabels: this.#rangeLabels,
-            sessionBreaks: this.#sessionBreaks,
-            watermark: this.#watermarkVisible,
-            crosshairMagnet: this.#crosshairMagnet,
-            indicatorValues: this.#indicatorValues,
-        };
-    }
-
-    #applyDisplay(display: Partial<ChartDisplay>): void {
-        if (display.rightMargin !== undefined) this.setRightMargin(display.rightMargin);
-        if (display.previousCloseLine !== undefined) {
-            this.setPreviousCloseLine(display.previousCloseLine);
-        }
-        if (display.countdown !== undefined) this.setCountdownVisible(display.countdown);
-        if (display.rangeLabels !== undefined) this.setRangeLabels(display.rangeLabels);
-        if (display.sessionBreaks !== undefined) this.setSessionBreaks(display.sessionBreaks);
-        if (display.watermark !== undefined) this.setWatermarkVisible(display.watermark);
-        if (display.crosshairMagnet !== undefined) this.setCrosshairMagnet(display.crosshairMagnet);
-        if (display.indicatorValues !== undefined) {
-            this.setIndicatorValueLabels(display.indicatorValues);
-        }
     }
 
     axisTicks(paneId: string): readonly PriceTick[] {
@@ -2300,7 +2201,7 @@ class Chart implements IChart {
             length: main.width * (Number.isFinite(options.width) ? clamp01(options.width) : 0.3),
             lineFrom: main.x,
             lineTo: main.x + main.width,
-            colors: { ...profileColors(this.#theme), ...options.colors },
+            colors: inkStyle({ ...profileColors(this.#theme), ...options.colors }, this.#ink),
             barX: (offset) => main.x + this.#timeScale.indexToX(from + offset - 0.5),
         });
         ctx.restore();
@@ -2378,104 +2279,6 @@ class Chart implements IChart {
 
     drawings(): IDrawings {
         return this.#drawingsApi;
-    }
-
-    saveState(): string {
-        return serializeChartState({
-            version: CHART_SCHEMA_VERSION,
-            seriesType: this.#seriesType,
-            viewport: this.#savedViewport(),
-            priceScaleMode: this.priceScaleMode(),
-            lastPriceLine: this.#lastPriceLine,
-            priceScaleInverted: this.#mainScale().isInverted(),
-            priceScaleLocked: this.#mainScale().isLocked(),
-            priceAxisPlacement: this.priceAxisPlacement(),
-            gridVisible: this.#gridVisible,
-            display: this.display(),
-            visibleRange: null,
-            drawings: this.#drawingStore.all(),
-        });
-    }
-
-    /**
-     * The viewport as a bar time plus two offsets.
-     *
-     * Logical indices shift under the chart whenever an older page of history
-     * arrives, so saving them meant coming back to a different stretch of the
-     * market. A bar's timestamp does not move.
-     */
-    #savedViewport(): SavedViewport | null {
-        const count = this.#store.length;
-        if (count === 0) return null;
-
-        const range = this.#timeScale.visibleLogicalRange();
-        const anchorIndex = Math.min(count - 1, Math.max(0, Math.round(range.to)));
-        const anchor = this.#store.at(anchorIndex);
-        if (anchor === undefined) return null;
-
-        return {
-            anchorTime: anchor.time,
-            anchorOffset: range.to - anchorIndex,
-            span: range.to - range.from,
-        };
-    }
-
-    /**
-     * Put the right edge back on the bar it was on.
-     *
-     * A viewport whose anchor bar is not in this history — a different
-     * instrument, or a window that never reached that far back — is not
-     * restored at all. Guessing at an index would land the user somewhere they
-     * never were, which is worse than the default framing.
-     */
-    #restoreViewport(viewport: SavedViewport): boolean {
-        const count = this.#store.length;
-        if (count === 0) return false;
-
-        const index = this.#store.indexOfTime(viewport.anchorTime);
-        if (index >= count || this.#store.at(index)?.time !== viewport.anchorTime) return false;
-
-        const to = index + viewport.anchorOffset;
-        this.#timeScale.setVisibleLogicalRange({ from: to - viewport.span, to });
-        // setVisibleLogicalRange honours the left edge and lets the spacing limits
-        // trim the right one. The right edge is the one that was saved, so put it
-        // back where it belongs.
-        this.#timeScale.shiftBy(to - this.#timeScale.visibleLogicalRange().to);
-        return true;
-    }
-
-    loadState(payload: string, options: { readonly viewport?: boolean } = {}): boolean {
-        const state = deserializeChartState(payload);
-        if (state.display != null) this.#applyDisplay(state.display);
-        this.#seriesType = state.seriesType;
-        this.#drawingStore.restore(state.drawings);
-        if (state.priceScaleMode !== null) this.setPriceScaleMode(state.priceScaleMode);
-        if (state.lastPriceLine !== null) this.setLastPriceLine(state.lastPriceLine);
-        if (state.priceAxisPlacement !== null) {
-            this.setPriceAxisPlacement(state.priceAxisPlacement);
-        }
-        if (state.priceScaleInverted !== null) {
-            this.#mainScale().setInverted(state.priceScaleInverted);
-        }
-        // Last of the three: locking first would refuse the range the viewport
-        // restore is about to ask for.
-        if (state.priceScaleLocked !== null) this.#mainScale().setLocked(state.priceScaleLocked);
-        if (state.gridVisible !== null) this.setGridVisible(state.gridVisible);
-        let restored = false;
-        if (options.viewport === false) {
-            // The caller frames the chart itself.
-        } else if (state.viewport !== null) {
-            restored = this.#restoreViewport(state.viewport);
-        } else if (state.visibleRange !== null) {
-            // A version 1 payload. Its indices mean whatever they meant when it was
-            // written; applying them verbatim is the only reading available.
-            this.#timeScale.setVisibleLogicalRange(state.visibleRange);
-            restored = true;
-        }
-        // The actions on the stack describe drawings that may no longer exist.
-        this.#commands.clear();
-        this.#invalidateContent();
-        return restored;
     }
 
     bars(): readonly Bar[] {
@@ -2662,13 +2465,20 @@ class Chart implements IChart {
 
     setTheme(theme: ChartTheme): void {
         if (this.#theme === theme) return;
+        const old = this.#styles;
         this.#theme = theme;
         this.#styles = themeStyles(theme);
 
         // The styles a caller has since overridden are theirs; everything the
         // theme owns follows it.
-        this.#crosshairStyle = this.#styles.crosshair;
-        this.#axisStyle = this.#styles.axis;
+        const { crosshair, axis, candle, volume, line } = this.#styles;
+        this.#crosshairStyle = follow(this.#crosshairStyle, old.crosshair, crosshair);
+        this.#axisStyle = follow(this.#axisStyle, old.axis, axis);
+        this.#candleStyle = follow(this.#candleStyle, old.candle, candle);
+        this.#volumeStyle = follow(this.#volumeStyle, old.volume, volume);
+        for (const layer of this.#volumeLayers)
+            layer.style = follow(layer.style, old.volume, volume);
+        for (const entry of this.#lines) entry.style = follow(entry.style, old.line, line);
         if (!this.#gridColorChosen) {
             this.#gridStyle = { ...this.#gridStyle, color: this.#styles.grid.color };
         }
@@ -3698,7 +3508,7 @@ class Chart implements IChart {
                 paneId: MAIN_PANE,
                 text: this.#axisText(mainScale, options.price, true),
                 y,
-                background: options.color,
+                background: this.#ink(options.color),
                 priority: LABEL_PRIORITY.priceLine,
             });
         }
@@ -3725,7 +3535,7 @@ class Chart implements IChart {
                       }).format(value)
                     : this.#axisText(pane.priceScale, value, false),
                 y,
-                background: line.style.color,
+                background: this.#ink(line.style.color),
                 priority: LABEL_PRIORITY[line.axisLabel],
             });
         }
@@ -4062,6 +3872,10 @@ class Chart implements IChart {
         return this.#drawnCrosshairLabel;
     }
 
+    /** A caller's colour as it is drawn on the background now showing. */
+    readonly #ink = (color: string, least?: number): string =>
+        inkOn(color, this.#styles.background, least);
+
     /** One formatter for every price from the data the chart prints itself. */
     #formatPrice(price: number): string {
         if (!this.#exactPrices) return this.#formatLevel(price);
@@ -4123,7 +3937,7 @@ class Chart implements IChart {
                 timeScale: this.#timeScale,
                 priceScale: layer.scale ?? pane.priceScale,
                 rect,
-                style: layer.style,
+                style: inkStyle(layer.style, this.#ink),
             });
         }
     }
@@ -4148,13 +3962,11 @@ class Chart implements IChart {
             }
         };
 
-        // The lunch break and the auctions are always tinted; the day-start
-        // lines are the reader's switch (K-49).
+        // The lunch break and the auctions are always tinted.
         if (this.#sessionShade !== null && main.height > 0) {
             const shade = this.#sessionShade;
             isolated(() => drawSessionBands(ctx, main, this.#sessionBands(shade)));
         }
-        if (this.#sessionBreaks && main.height > 0) isolated(() => this.#drawSessionBreaks(ctx));
 
         // Under the bars, not over them: a watermark that dimmed the candles
         // would be a watermark a desk turns off on the first day.
@@ -4184,7 +3996,7 @@ class Chart implements IChart {
                 isolated(() =>
                     drawPriceLine(ctx, main, {
                         y: main.y + mainScale.priceToY(options.price),
-                        color: options.color,
+                        color: this.#ink(options.color),
                         ...(options.label === undefined ? {} : { label: options.label }),
                     }),
                 );
@@ -4207,7 +4019,7 @@ class Chart implements IChart {
                 main,
                 mainScale,
                 this.#seriesType,
-                this.#candleStyle,
+                inkStyle(this.#candleStyle, this.#ink),
                 this.#styles.line,
             );
         }
@@ -4219,7 +4031,7 @@ class Chart implements IChart {
             if (rect.height <= 0) continue;
             // One colour overrides every part of the style, so a recoloured layer
             // cannot show a theme colour through its wicks or fill.
-            const color = layer.color;
+            const color = layer.color === null ? null : this.#ink(layer.color);
             const candle: CandleStyle =
                 color === null
                     ? this.#styles.candle
@@ -4258,8 +4070,9 @@ class Chart implements IChart {
             timeScale: this.#timeScale,
             priceScale: this.#scaleOf(line, pane),
             rect,
-            style: line.style,
+            style: inkStyle(line.style, this.#ink),
             dpr: this.#layout.devicePixelRatio(),
+            ink: this.#ink,
         };
 
         if (line.bound !== null) {
@@ -4307,7 +4120,7 @@ class Chart implements IChart {
                         marker.price === null
                             ? rect.y
                             : rect.y + this.#scaleOf(line, pane).priceToY(marker.price);
-                    return [{ ...marker, x, y }];
+                    return [{ ...marker, color: this.#ink(marker.color), x, y }];
                 }),
             );
         }
@@ -4325,44 +4138,6 @@ class Chart implements IChart {
                 ...(label.subtext === undefined ? {} : { subtext: label.subtext }),
             });
         }
-    }
-
-    /**
-     * A dashed vertical where each trading day begins, on an intraday chart:
-     * TradingView's session breaks. A daily bar is a whole day, so there is
-     * nothing between two of them to mark.
-     */
-    #drawSessionBreaks(ctx: CanvasRenderingContext2D): void {
-        if (!this.#intraday()) return;
-        const plot = this.#plotRect();
-        const range = this.#timeScale.visibleLogicalRange();
-        const first = Math.max(1, Math.floor(range.from));
-        const last = Math.min(this.#store.length - 1, Math.ceil(range.to));
-        const day = new Intl.DateTimeFormat('en-CA', {
-            timeZone: this.#timeZone,
-            dateStyle: 'short',
-        });
-
-        ctx.save();
-        ctx.strokeStyle = this.#axisStyle.textColor;
-        ctx.globalAlpha = 0.35;
-        ctx.lineWidth = 1;
-        ctx.setLineDash([4, 4]);
-        ctx.beginPath();
-        let before = this.#store.at(first - 1);
-        for (let index = first; index <= last; index += 1) {
-            const bar = this.#store.at(index);
-            if (bar === undefined || before === undefined) continue;
-            if (day.format(bar.time) !== day.format(before.time)) {
-                // Between the two bars, where the night falls.
-                const x = Math.round(plot.x + this.#timeScale.indexToX(index - 0.5)) + 0.5;
-                ctx.moveTo(x, plot.y);
-                ctx.lineTo(x, plot.y + plot.height);
-            }
-            before = bar;
-        }
-        ctx.stroke();
-        ctx.restore();
     }
 
     /** A note's words measured the way the drawings layer will draw them (review M-3). */
@@ -4389,13 +4164,19 @@ class Chart implements IChart {
         const foreground = this.#axisStyle.textColor;
         // The in-progress shape is drawn from the same code as a committed one,
         // so what the user sees while dragging is what they will get.
-        const drawings: Drawing[] = committed.map((drawing) =>
-            TEXT_KINDS.has(drawing.kind) &&
-            THEME_FOREGROUNDS.has(drawing.style.color) &&
-            drawing.style.color !== foreground
-                ? { ...drawing, style: { ...drawing.style, color: foreground } }
-                : drawing,
-        );
+        const drawings: Drawing[] = committed.map((drawing) => {
+            const { style, kind } = drawing;
+            const box = (style.backgroundOpacity ?? 1) >= 0.5 && style.background;
+            const text = TEXT_KINDS.has(kind);
+            const color = inkOn(
+                text && THEME_FOREGROUNDS.has(style.color) ? foreground : style.color,
+                // A note is read against its own box, when it has one.
+                box || this.#styles.background,
+                undefined,
+                text ? 4.5 : undefined,
+            );
+            return color === style.color ? drawing : { ...drawing, style: { ...style, color } };
+        });
         // A path's preview has as many points as were placed, plus the live one:
         // matching its floor exactly showed nothing after the first two (K-80).
         if (
@@ -4428,6 +4209,8 @@ class Chart implements IChart {
             projection: this.#projection(),
             rect: this.#layout.paneRect(MAIN_PANE),
             locale: this.#locale,
+            theme: this.#theme,
+            ink: this.#ink,
             ...(this.#touching() ? { handleRadius: TOUCH_HANDLE_RADIUS } : {}),
             // Only copied out when something on the chart actually needs prices
             // it was not given directly: every other drawing is self-contained in
@@ -4465,7 +4248,7 @@ class Chart implements IChart {
 
         ctx.save();
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = this.#crosshairStyle.color;
+        ctx.strokeStyle = this.#ink(this.#crosshairStyle.color);
         ctx.lineWidth = 1;
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
@@ -4563,7 +4346,7 @@ class Chart implements IChart {
             if (x < plot.x || x > plot.x + plot.width) return;
 
             ctx.save();
-            ctx.strokeStyle = this.#crosshairStyle.color;
+            ctx.strokeStyle = this.#ink(this.#crosshairStyle.color);
             ctx.lineWidth = this.#crosshairStyle.lineWidth;
             ctx.setLineDash([...this.#crosshairStyle.dash]);
             ctx.globalAlpha = LINKED_CROSSHAIR_ALPHA;
@@ -4579,7 +4362,12 @@ class Chart implements IChart {
         const paneRect = this.#layout.paneRect(pane.id);
         const plot = this.#plotRect();
 
-        drawCrosshair(ctx, position, { plot, pane: paneRect }, this.#crosshairStyle);
+        drawCrosshair(
+            ctx,
+            position,
+            { plot, pane: paneRect },
+            inkStyle(this.#crosshairStyle, this.#ink),
+        );
 
         // A pinned crosshair whose bar has scrolled off the plot draws no line,
         // and its labels go with it: a price box stuck at the axis's foot and a

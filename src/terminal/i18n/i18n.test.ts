@@ -163,7 +163,7 @@ describe('locale helpers', () => {
     });
 
     it('numbers', () => {
-        expect(formatNumber(1643.33, 'vi', { precision: 2 })).toBe('1.643,33');
+        expect(formatNumber(1643.33, 'vi', { precision: 2 })).toBe('1,643.33');
         expect(formatNumber(1643.33, 'en', { precision: 2 })).toBe('1,643.33');
     });
 });

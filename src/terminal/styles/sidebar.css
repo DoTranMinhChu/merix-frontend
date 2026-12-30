@@ -87,7 +87,7 @@
     right: calc(var(--widgetbar-width) + 4px);
     z-index: 20;
     width: min(var(--sidebar-shown), 100% - var(--widgetbar-width) - 8px - 160px);
-    box-shadow: -8px 0 24px rgb(0 0 0 / 35%);
+    box-shadow: -8px 0 24px rgb(var(--shade) / calc(35% * var(--shade-strength)));
 }
 
 /* Ngăn kéo nhận tiêu điểm khi mở (như `.phone-page`), không cần vòng viền. */
@@ -139,7 +139,7 @@
     left: 0;
     right: calc(var(--widgetbar-width) + 4px);
     z-index: 19;
-    background: rgb(0 0 0 / 35%);
+    background: rgb(var(--shade) / calc(35% * var(--shade-strength)));
 }
 
 /* ---------------------------------------------------------- resizers

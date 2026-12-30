@@ -9,7 +9,7 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX } from 'solid-js';
 import type { DrawingLineStyle, DrawingPatch, Rect } from '@merix/chart';
 import type { ChartCell } from '../../chartCell';
-import { colourName, PALETTE } from '../../drawings/palette';
+import { colourName, palette } from '../../drawings/palette';
 import type { TerminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import type { DrawingStore } from '../../state/drawing';
@@ -144,7 +144,7 @@ export function SelectionToolbar(props: SelectionToolbarProps): JSX.Element {
                         disabled={locked()}
                         menu={(close) => (
                             <div class="swatch-grid">
-                                <For each={PALETTE}>
+                                <For each={palette()}>
                                     {(color) => (
                                         <button
                                             type="button"

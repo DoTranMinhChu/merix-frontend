@@ -578,6 +578,7 @@ export const en: Record<TerminalKey, string> = {
     'colour.pink': 'Pink',
     'colour.teal': 'Teal',
     'colour.white': 'White',
+    'colour.black': 'Black',
     'indicator.user.loading': 'Loading indicator',
     'indicator.user.unnamed': 'User indicator',
     'indicator.user.hidden': 'Hidden formula',

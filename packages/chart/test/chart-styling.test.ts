@@ -80,9 +80,9 @@ describe('runtime styling', () => {
     describe('volume', () => {
         it('applies a new volume colour', () => {
             series().reset();
-            chart.setVolumeStyle({ upColor: '#010203' });
+            chart.setVolumeStyle({ upColor: '#A1B2C3' });
             raf.tick();
-            expect(series().assignmentsTo('fillStyle')).toContain('#010203');
+            expect(series().assignmentsTo('fillStyle')).toContain('#A1B2C3');
         });
     });
 

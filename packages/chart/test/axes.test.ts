@@ -271,12 +271,12 @@ describe('priceTicks', () => {
         }
     });
 
-    it('formats large numbers differently for en and vi', () => {
+    it('prints a price the same way in en and vi', () => {
         priceScale.autoScaleTo({ min: 1_000_000, max: 2_000_000 });
         const en = priceTicks(priceScale, PRICE_RECT, 'en');
         const vi = priceTicks(priceScale, PRICE_RECT, 'vi');
         expect(vi[0]!.value).toBe(en[0]!.value);
-        expect(vi[0]!.label).not.toBe(en[0]!.label);
+        expect(vi[0]!.label).toBe(en[0]!.label);
     });
 
     it('prints a volume axis in compact form', () => {
