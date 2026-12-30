@@ -100,7 +100,6 @@ async function mostTraded(signal: AbortSignal): Promise<Suggestion[]> {
  *
  * Máy chủ xếp theo A–Z nên "vi" ra ABR, ACV… trước VIC cả trăm mã. Con trỏ `after` có dạng
  * `<mã>:<id>`, nên hỏi tiếp từ sau chữ đã gõ là ra đúng các mã bắt đầu bằng nó.
- * shortcut: tìm tên còn phân biệt dấu ("ngan hang" không ra ngân hàng) tới khi máy chủ bỏ dấu.
  */
 async function find(query: string, signal: AbortSignal): Promise<MarketAsset[]> {
     const search = query.slice(0, 120);
