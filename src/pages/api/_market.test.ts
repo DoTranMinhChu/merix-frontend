@@ -45,16 +45,11 @@ describe('GET /api/market', () => {
         expect(calls).toHaveLength(1);
     });
 
-    it('trang mã: số liệu của mã và các mã cùng ngành, chỉ chuyển tham số đã khai', async () => {
+    it('overview qua cache phản hồi, mã sai dạng không tới backend', async () => {
         await get('kind=overview&symbol=FPT&limit=9');
         await get('kind=overview&symbol=FPT');
-        await get('kind=board&sector=83&limit=100&token=x');
-        expect(calls).toEqual([
-            'http://backend.test/api/v1/symbol-overview/FPT?',
-            'http://backend.test/api/v1/market-board?limit=100&sector=83',
-        ]);
         expect((await get('kind=overview&symbol=..')).status).toBe(400);
-        expect(calls).toHaveLength(2);
+        expect(calls).toEqual(['http://backend.test/api/v1/symbol-overview/FPT?']);
     });
 
     it.each(['board', 'bars', 'events', 'adjustments'])(
@@ -69,10 +64,10 @@ describe('GET /api/market', () => {
         },
     );
 
-    it('board chỉ chuyển danh sách mã và số dòng', async () => {
-        await get('kind=board&symbols=FPT,VCB&limit=8&sector=8300');
+    it('board chỉ chuyển danh sách mã, số dòng và ngành', async () => {
+        await get('kind=board&symbols=FPT,VCB&limit=8&sector=8300&token=x');
         expect(calls).toEqual([
-            'http://backend.test/api/v1/market-board?symbols=FPT%2CVCB&limit=8',
+            'http://backend.test/api/v1/market-board?symbols=FPT%2CVCB&limit=8&sector=8300',
         ]);
     });
 
@@ -86,8 +81,10 @@ describe('GET /api/market', () => {
         });
     });
 
-    it('status: backend trả null hay không phải đối tượng thì hai trường là null, không lỗi 500', async () => {
+    it('status: backend trả null là lỗi 502 và được hỏi lại, không phải đối tượng thì hai trường là null', async () => {
         vi.mocked(fetch).mockImplementationOnce(async () => Response.json(null));
+        expect((await get('kind=status')).status).toBe(502);
+        vi.mocked(fetch).mockImplementationOnce(async () => Response.json('x'));
         const response = await get('kind=status');
         expect(response.status).toBe(200);
         expect(await response.json()).toEqual({ latestTradingDate: null, refreshedAt: null });
