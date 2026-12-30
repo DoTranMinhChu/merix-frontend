@@ -428,10 +428,12 @@ describe('comments', () => {
         while (!html.includes('Các bản sửa')) await read();
         expect(html).toContain('About it');
         expect(html).toContain('plot(close)');
-        expect(html).not.toContain('Bình luận');
+        expect(html).not.toMatch(/Bình luận|social-panel/);
         answer(Response.json(social({ comments: [thread('5')] })));
         while (await read());
         expect(html).toContain('Text 5');
+        // Khung thích là con trực tiếp của lưới, đứng cạnh phần bình luận: CSS mới đưa được nó lên dưới tên.
+        expect(html).toMatch(/<\/section>\s*<\/div>\s*<section class="pn social-panel"/);
     });
 
     it.each([

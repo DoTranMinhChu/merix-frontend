@@ -266,10 +266,11 @@ const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
                     </ul>
                 </section>
                 <LineageTrail detail={data} />
-                <SocialBar social={social} slug={slug} handle={data.card.author.handle} />
             </div>
         )}
 
+        {/* Đứng sau trong HTML để không giữ phần trên lại; `comments.css` đặt nó ngay dưới tên. */}
+        {data && <SocialBar social={social} slug={slug} handle={data.card.author.handle} />}
         {data && (
             <Comments
                 social={social}

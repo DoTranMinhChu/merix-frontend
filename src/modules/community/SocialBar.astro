@@ -1,5 +1,5 @@
 ---
-/** Khung cuối cột phải: thích, theo dõi tác giả, báo cáo. Chưa tải được thì chỉ còn báo cáo. */
+/** Khung ngay dưới tên: thích, theo dõi tác giả, báo cáo. Chưa tải được thì chỉ còn báo cáo. */
 import '@modules/library/library.css';
 import './comments.css';
 import { loginUrl } from '@core/api/session';
@@ -25,7 +25,7 @@ const { liked = false, followsAuthor = false, isAuthor = false } = social?.viewe
 const likes = social ? formatCount(locale, social.likeCount) : '';
 ---
 
-<section class="pn">
+<section class="pn social-panel">
     <div class="pb social-bar">
         {social && !isAuthor && signedIn && (
             <button
