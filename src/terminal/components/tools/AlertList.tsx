@@ -19,6 +19,10 @@ export interface AlertListProps {
     onEdit(alert: AlertView): void;
     onDelete(alert: AlertView): void;
     onUndo(alert: AlertView): void;
+    /** Biểu mẫu sửa, khi nó đang mở cho dòng này: đứng thay nội dung của dòng. */
+    editor(id: string): JSX.Element;
+    /** Phiên đã xét mà đầu danh sách nói rồi. */
+    said: string | null;
     openSymbol(symbol: string): void;
 }
 
@@ -67,109 +71,131 @@ export function AlertList(props: AlertListProps): JSX.Element {
                         else props.onState(alert, now.to);
                     };
                     return (
-                        <li class="alert-row">
+                        <li class="alert-row" data-alert={alert.alertId}>
                             <Show
-                                when={!props.isPending(alert.alertId)}
+                                when={props.editor(alert.alertId)}
                                 fallback={
-                                    <p class="alert-gone" role="status">
-                                        {t('alerts.deleted', { symbol: alert.symbol })}
-                                        <button
-                                            type="button"
-                                            id={undoId(alert)}
-                                            class="props-text-button"
-                                            onClick={() => {
-                                                props.onUndo(alert);
-                                                focus(deleteId(alert));
-                                            }}
-                                        >
-                                            {t('alerts.undo')}
-                                        </button>
-                                    </p>
-                                }
-                            >
-                                <p class="alert-what">
-                                    <button
-                                        type="button"
-                                        class="alert-symbol"
-                                        aria-label={t('alerts.open', { symbol: alert.symbol })}
-                                        title={t('alerts.open', { symbol: alert.symbol })}
-                                        onClick={() => props.openSymbol(alert.symbol)}
+                                    <Show
+                                        when={!props.isPending(alert.alertId)}
+                                        fallback={
+                                            <p class="alert-gone" role="status">
+                                                {t('alerts.deleted', { symbol: alert.symbol })}
+                                                <button
+                                                    type="button"
+                                                    id={undoId(alert)}
+                                                    class="btn btn-text"
+                                                    onClick={() => {
+                                                        props.onUndo(alert);
+                                                        focus(deleteId(alert));
+                                                    }}
+                                                >
+                                                    {t('alerts.undo')}
+                                                </button>
+                                            </p>
+                                        }
                                     >
-                                        {alert.symbol}
-                                    </button>
-                                    <bdi>{what()}</bdi>
-                                </p>
-                                <p class="alert-help">
-                                    <strong class="alert-state">
-                                        {t(
-                                            waiting()
-                                                ? 'alerts.state.waiting'
-                                                : `alerts.state.${alert.state}`,
-                                        )}
-                                        .
-                                    </strong>{' '}
-                                    {explainState(alert, props.locale)}
-                                </p>
-                                <Show when={extras().length}>
-                                    <p class="alert-help">
-                                        <bdi>{extras().join(' · ')}</bdi>
-                                    </p>
-                                </Show>
-                                <Show when={alert.message}>
-                                    <p class="alert-message" dir="auto">
-                                        {alert.message}
-                                    </p>
-                                </Show>
-                                <Show when={props.errorOf(alert.alertId)}>
-                                    {(error) => (
-                                        <p class="field-error" role="alert">
-                                            {error()}
+                                        <OpenSymbol
+                                            symbol={alert.symbol}
+                                            locale={props.locale}
+                                            open={props.openSymbol}
+                                        />
+                                        <p class="alert-what">
+                                            <bdi>{what()}</bdi>
                                         </p>
-                                    )}
-                                </Show>
-                                <div class="alert-actions">
-                                    <Show when={action()}>
-                                        {(now) => (
+                                        <p class="alert-help">
+                                            <strong class="alert-state" data-state={alert.state}>
+                                                {t(
+                                                    waiting()
+                                                        ? 'alerts.state.waiting'
+                                                        : `alerts.state.${alert.state}`,
+                                                )}
+                                                .
+                                            </strong>{' '}
+                                            {explainState(alert, props.locale, props.said)}
+                                        </p>
+                                        <Show when={extras().length}>
+                                            <p class="alert-help">
+                                                <bdi>{extras().join(' · ')}</bdi>
+                                            </p>
+                                        </Show>
+                                        <Show when={alert.message}>
+                                            <p class="alert-message" dir="auto">
+                                                {alert.message}
+                                            </p>
+                                        </Show>
+                                        <Show when={props.errorOf(alert.alertId)}>
+                                            {(error) => (
+                                                <p class="field-error" role="alert">
+                                                    {error()}
+                                                </p>
+                                            )}
+                                        </Show>
+                                        <div class="alert-actions">
+                                            <Show when={action()}>
+                                                {(now) => (
+                                                    <button
+                                                        type="button"
+                                                        class="alert-act"
+                                                        aria-label={about(now().key)}
+                                                        aria-disabled={props.isBusy(alert.alertId)}
+                                                        onClick={run}
+                                                    >
+                                                        {t(now().key)}
+                                                    </button>
+                                                )}
+                                            </Show>
+                                            <Show when={action() && action()!.to !== 'edit'}>
+                                                <button
+                                                    type="button"
+                                                    class="alert-act"
+                                                    aria-label={about('alerts.edit')}
+                                                    onClick={() => props.onEdit(alert)}
+                                                >
+                                                    {t('alerts.edit')}
+                                                </button>
+                                            </Show>
                                             <button
                                                 type="button"
-                                                class="props-text-button"
-                                                aria-label={about(now().key)}
-                                                aria-disabled={props.isBusy(alert.alertId)}
-                                                onClick={run}
+                                                id={deleteId(alert)}
+                                                class="alert-act"
+                                                aria-label={about('alerts.delete')}
+                                                onClick={() => {
+                                                    props.onDelete(alert);
+                                                    focus(undoId(alert));
+                                                }}
                                             >
-                                                {t(now().key)}
+                                                {t('alerts.delete')}
                                             </button>
-                                        )}
+                                        </div>
                                     </Show>
-                                    <Show when={action() && action()!.to !== 'edit'}>
-                                        <button
-                                            type="button"
-                                            class="props-text-button"
-                                            aria-label={about('alerts.edit')}
-                                            onClick={() => props.onEdit(alert)}
-                                        >
-                                            {t('alerts.edit')}
-                                        </button>
-                                    </Show>
-                                    <button
-                                        type="button"
-                                        id={deleteId(alert)}
-                                        class="props-text-button"
-                                        aria-label={about('alerts.delete')}
-                                        onClick={() => {
-                                            props.onDelete(alert);
-                                            focus(undoId(alert));
-                                        }}
-                                    >
-                                        {t('alerts.delete')}
-                                    </button>
-                                </div>
+                                }
+                            >
+                                {props.editor(alert.alertId)}
                             </Show>
                         </li>
                     );
                 }}
             </For>
         </ul>
+    );
+}
+
+function OpenSymbol(props: {
+    symbol: string;
+    locale: Locale;
+    open(symbol: string): void;
+}): JSX.Element {
+    const label = () => alertsT(props.locale)('alerts.open', { symbol: props.symbol });
+    return (
+        <button
+            type="button"
+            class="alert-symbol"
+            aria-label={label()}
+            title={label()}
+            onClick={() => props.open(props.symbol)}
+        >
+            {props.symbol}
+        </button>
     );
 }
 
@@ -184,16 +210,12 @@ export function FireList(props: {
             <For each={props.fires}>
                 {({ fire, alert }) => (
                     <li class="alert-row">
+                        <OpenSymbol
+                            symbol={alert.symbol}
+                            locale={props.locale}
+                            open={props.openSymbol}
+                        />
                         <p class="alert-what">
-                            <button
-                                type="button"
-                                class="alert-symbol"
-                                aria-label={t('alerts.open', { symbol: alert.symbol })}
-                                title={t('alerts.open', { symbol: alert.symbol })}
-                                onClick={() => props.openSymbol(alert.symbol)}
-                            >
-                                {alert.symbol}
-                            </button>
                             <bdi>{describePast(fire, alert, props.locale)}</bdi>
                         </p>
                         <p class="alert-help">

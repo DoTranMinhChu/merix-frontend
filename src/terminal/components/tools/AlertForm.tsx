@@ -460,6 +460,7 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
             <Show when={draft?.kind === 'INDICATOR' && !incomparable()}>
                 <Field name="against" label={t('alerts.form.against')}>
                     <select
+                        class="sel"
                         id={field('against')}
                         value={state().against}
                         aria-describedby={cumulative() ? field('against-help') : undefined}
@@ -485,6 +486,7 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
             >
                 <Field name="condition" label={t('alerts.form.condition')}>
                     <select
+                        class="sel"
                         id={field('condition')}
                         value={condition()}
                         aria-describedby={field('condition-help')}
@@ -549,6 +551,7 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
             </Show>
             <Field name="repeat" label={t('alerts.form.repeat')}>
                 <select
+                    class="sel"
                     id={field('repeat')}
                     value={state().repeat ? 'each' : 'once'}
                     onChange={(event) => change({ repeat: event.currentTarget.value === 'each' })}
@@ -601,7 +604,7 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
                 <Show when={props.signedIn} fallback={props.signInLink(t('alerts.signInToSave'))}>
                     <button
                         type="submit"
-                        class="props-text-button primary"
+                        class="btn btn-primary"
                         disabled={blocked || incomparable() || outdated() !== null}
                         aria-disabled={busy()}
                     >

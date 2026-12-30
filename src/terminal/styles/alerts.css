@@ -1,15 +1,15 @@
 /*
- * Trang cảnh báo của thanh bên, nạp cùng chunk của `AlertsPanel`. Nút, nhãn và câu lỗi dùng kiểu của bảng
- * thuộc tính (`props-*`, `field-error`), ô nhập theo kiểu của hộp cài đặt.
+ * Trang cảnh báo của thanh bên, nạp cùng chunk của `AlertsPanel`. Nút, tab và ô chọn dùng lớp chung của
+ * `shell.css`; nhãn của ô nhập dùng kiểu của bảng thuộc tính (`props-*`).
  */
 
 .alerts-panel {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 10px 12px 12px;
+    gap: var(--sp-3);
+    padding: var(--sp-3);
     color: var(--color-ink);
-    font-size: 13px;
+    font-size: var(--fs-2);
     overflow-wrap: anywhere;
 }
 
@@ -19,160 +19,154 @@
     outline: none;
 }
 
-.alerts-panel :focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
+.alerts-panel .btn {
+    align-self: flex-start;
+    max-width: 100%;
 }
 
-.alerts-panel p {
-    margin: 0;
+.alerts-say {
+    color: var(--color-ink2);
+    line-height: 1.5;
 }
 
 .alerts-note,
 .alert-help {
     color: var(--color-muted);
-    font-size: 12px;
+    font-size: var(--fs-1);
+    line-height: 1.45;
 }
 
 .alert-warn {
     color: var(--color-warn);
-    font-size: 12px;
+    font-size: var(--fs-1);
+    line-height: 1.45;
 }
 
 .alert-warn:empty {
     display: none;
 }
 
+/* Màu giá (đỏ, xanh) không dùng cho báo lỗi. */
+.alerts-panel .field-error {
+    color: var(--color-warn);
+    font-weight: 500;
+    line-height: 1.45;
+}
+
 .alert-code {
-    margin: 0;
-    font-size: 12px;
+    font-size: var(--fs-1);
     white-space: pre-wrap;
 }
 
 .alert-ask {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    padding: 8px 10px;
-    background: var(--color-panel2);
-    border: 1px solid var(--color-warn);
-    border-radius: 6px;
+    gap: var(--sp-2);
+    padding: var(--sp-3);
+    border-radius: var(--r-2);
+    box-shadow: inset 0 0 0 1px var(--color-warn);
 }
 
 .alert-ask p {
     flex: 1 1 100%;
-}
-
-.alerts-link {
-    align-self: flex-start;
-    color: var(--color-accent);
-    text-decoration: underline;
-}
-
-/* Lỗi ở đây dài vài câu, đọc trong cột hẹp. */
-.alerts-panel .field-error {
     line-height: 1.45;
-}
-
-.alerts-tabs {
-    display: flex;
-    gap: 4px;
-    border-bottom: 1px solid var(--color-line);
-}
-
-.alerts-tabs .panel-tab {
-    padding: 6px 8px;
-    color: var(--color-muted);
-    font: inherit;
-    background: none;
-    border: 0;
-    cursor: pointer;
-}
-
-.alerts-tabs .panel-tab:hover {
-    color: var(--color-ink);
-}
-
-.alerts-tabs .panel-tab[aria-selected='true'] {
-    color: var(--color-ink);
-    font-weight: 600;
-    box-shadow: inset 0 -2px var(--color-accent);
-}
-
-.alerts-tabs .panel-tab:focus-visible {
-    outline-offset: -2px;
 }
 
 .alerts-body {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--sp-2);
 }
 
-/* ------------------------------------------------------------- danh sách */
+/* ------------------------------------------------------------- danh sách
+   Như bảng giá: mã thành một cột thẳng hàng, bên phải là điều kiện rồi trạng thái. */
 
 .alert-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    display: grid;
+    grid-template-columns: minmax(40px, auto) minmax(0, 1fr);
+    column-gap: var(--sp-3);
 }
 
 .alert-row {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 8px 0 10px;
-    border-bottom: 1px solid var(--color-line);
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    padding: var(--sp-2) 0 var(--sp-1);
+    box-shadow: inset 0 1px var(--color-line);
 }
 
-.alert-row:first-child {
-    padding-top: 0;
+.alert-row > * {
+    grid-column: 2;
 }
 
-.alert-symbol {
-    margin-right: 6px;
+.alert-row > :is(.alert-gone, .alert-form) {
+    grid-column: 1 / -1;
+}
+
+.alert-row > .alert-symbol {
+    grid-row: 1;
+    grid-column: 1;
+    align-self: start;
     padding: 0;
     background: none;
     border: 0;
-    border-radius: 2px;
     color: var(--color-ink);
     font: inherit;
-    font-weight: 700;
+    font-weight: 600;
+    text-align: left;
     cursor: pointer;
 }
 
-.alert-symbol:hover {
+.alert-row > .alert-symbol:hover {
     color: var(--color-accent);
-    text-decoration: underline;
-}
-
-.alert-what,
-.alert-help {
-    font-variant-numeric: tabular-nums;
 }
 
 .alert-state {
-    color: var(--color-ink);
+    color: var(--color-ink2);
     font-weight: 600;
 }
 
+.alert-state[data-state='ACTIVE'] {
+    color: var(--color-ink);
+}
+
+.alert-state[data-state='STOPPED'] {
+    color: var(--color-warn);
+}
+
 .alert-message {
-    padding-left: 8px;
-    border-left: 2px solid var(--color-line);
+    padding-left: var(--sp-2);
+    border-left: 2px solid var(--color-line-strong);
+    color: var(--color-ink2);
     white-space: pre-wrap;
 }
 
 .alert-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 2px;
+    gap: 0 var(--sp-4);
 }
 
-.alerts-panel [aria-disabled='true'],
-.alerts-panel :disabled {
+/* Việc của một dòng: chữ nhỏ, để danh sách dày như bảng. */
+.alert-act {
+    min-height: 24px;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--color-muted);
+    font: inherit;
+    font-size: var(--fs-1);
+    cursor: pointer;
+}
+
+.alert-act:hover {
+    color: var(--color-ink);
+    text-decoration: underline;
+}
+
+.alerts-panel [aria-disabled='true'] {
     cursor: default;
-    opacity: 0.45;
+    opacity: 0.5;
 }
 
 .alert-gone {
@@ -180,10 +174,10 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
+    gap: var(--sp-2);
 }
 
-.alert-gone .props-text-button {
+.alert-gone .btn {
     align-self: auto;
 }
 
@@ -193,48 +187,64 @@
 .alert-form {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 0 10px var(--covered, 0);
+    gap: var(--sp-3);
+    padding: 0 var(--sp-3) var(--covered, 0);
     background: var(--color-panel2);
-    border: 1px solid var(--color-line);
-    border-radius: 6px;
+    border-radius: var(--r-2);
+}
+
+.alert-row > .alert-form {
+    margin-bottom: var(--sp-1);
 }
 
 .alert-form-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding-top: 6px;
+    gap: var(--sp-2);
+    margin-right: calc(-1 * var(--sp-2));
+    padding-top: var(--sp-2);
 }
 
 .alert-form-head h3 {
-    margin: 0;
-    font-size: 14px;
+    font-size: var(--fs-3);
     font-weight: 600;
 }
 
-.alert-subject {
-    font-weight: 600;
+.alert-form :is(.alert-help, .alerts-note, .props-label) {
+    color: var(--color-ink2);
 }
 
-.alert-form :is(input, select, textarea) {
+.alert-form .props-field {
+    gap: var(--sp-1);
+}
+
+.alert-form :is(input, textarea, .sel) {
     width: 100%;
     min-width: 0;
-    padding: 5px 6px;
-    background: var(--color-surface);
+    background-color: var(--color-surface);
     border: 1px solid var(--color-control);
-    border-radius: 4px;
+    border-radius: var(--r-2);
     color: var(--color-ink);
     font: inherit;
 }
 
+.alert-form :is(input, textarea) {
+    min-height: var(--ctl);
+    padding: 3px var(--sp-2);
+}
+
+.alert-form .sel {
+    padding-left: var(--sp-2);
+}
+
 .alert-form textarea {
     resize: vertical;
+    line-height: 1.45;
 }
 
 .alert-form :is(input, textarea)[aria-invalid='true'] {
-    border-color: var(--color-notup);
+    border-color: var(--color-warn);
 }
 
 /* Đứng ở mép dưới khung cuộn: biểu mẫu dài hơn màn hình thì nút lưu và lý do chưa lưu vẫn thấy. */
@@ -243,28 +253,29 @@
     bottom: var(--covered, 0);
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin: 0 -10px;
-    padding: 8px 10px 10px;
+    gap: var(--sp-2);
+    margin: 0 calc(-1 * var(--sp-3));
+    padding: var(--sp-2) var(--sp-3) var(--sp-3);
     background: var(--color-panel2);
-    border-top: 1px solid var(--color-line);
-    border-radius: 0 0 6px 6px;
+    border-top: 1px solid var(--color-line-strong);
+    border-radius: 0 0 var(--r-2) var(--r-2);
 }
 
 @media (pointer: coarse) {
-    .alerts-panel :is(.props-text-button, .props-icon, .panel-tab, input, select) {
+    .alerts-panel :is(.btn, .tab, .sel, .props-icon, .alert-act, .alert-symbol, input) {
         min-height: 40px;
     }
 
-    .alerts-panel .props-icon {
+    .alerts-panel :is(.props-icon, .alert-act) {
         min-width: 40px;
     }
 
-    .alerts-panel .props-text-button {
-        padding: 0 14px;
+    .alerts-panel .alert-act {
+        text-align: left;
     }
 
-    .alert-symbol {
-        min-height: 32px;
+    /* Ô mã cao cho ngón tay mà chữ vẫn ngang hàng với điều kiện. */
+    .alert-row > .alert-symbol {
+        margin-block: -11px;
     }
 }

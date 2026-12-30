@@ -6,6 +6,7 @@
  */
 import {
     createEffect,
+    createMemo,
     createSignal,
     createUniqueId,
     For,
@@ -26,6 +27,7 @@ import { createToolsClient } from '../../../tools/client';
 import type { AlertFire, AlertView } from '../../../tools/types';
 import type { Workbench } from '../../formula/protocol';
 import { alertErrorText, alertsT } from '../../i18n/alerts';
+import { writeDate } from '../../i18n/dates';
 import { dropForm, keptForm } from '../../tools/alerts';
 import { AlertForm, type FormSubject } from './AlertForm';
 import { AlertList, FireList } from './AlertList';
@@ -88,8 +90,14 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
     const ask = (next: FormSubject) => (touched ? setWaiting(next) : show(next));
     /** Biểu mẫu đang mở đã xong: tới lượt cái đang chờ, nếu có. */
     const finish = () => {
+        const edited = form()?.alert?.alertId;
         show(waiting());
-        if (!form()) root.focus();
+        if (form()) return;
+        // Sửa ngay tại dòng thì tiêu điểm về dòng ấy.
+        const row = [...root.querySelectorAll<HTMLElement>('[data-alert]')].find(
+            (each) => each.dataset.alert === edited,
+        );
+        (row?.querySelector<HTMLElement>('.alert-act') ?? root).focus();
     };
 
     // ── Ai đang xem ────────────────────────────────────────────────────────────────────────────
@@ -262,6 +270,19 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
         const formulas = now?.filter(({ kind }) => kind === 'INDICATOR' || kind === 'FORMULA');
         return now && { count: now.length, formulas: formulas!.length };
     };
+    /** Phiên mới nhất đã xét, nói một lần cho cả danh sách. */
+    const checked = () =>
+        alerts()
+            ?.filter(({ state }) => state === 'ACTIVE')
+            .map(({ checkedSession }) => checkedSession)
+            .sort()
+            .at(-1) ?? null;
+    /** Cảnh báo đang được sửa ngay tại dòng của nó; `null` thì biểu mẫu đứng đầu trang. */
+    const inRow = () => {
+        const edited = form()?.alert?.alertId;
+        const here = props.signedIn && left() === null && tab() === 'list';
+        return here && alerts()?.some(({ alertId }) => alertId === edited) ? edited! : null;
+    };
     const happened = () =>
         fires()?.flatMap((fire) => {
             const alert = alerts()?.find(({ alertId }) => alertId === fire.alertId);
@@ -269,7 +290,7 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
         }) ?? null;
     const signInLink = (text: string) => (
         <a
-            class="alerts-link"
+            class="btn btn-primary"
             href={`${localePath(props.locale, '/account/sign-in')}?next=${encodeURIComponent(location.pathname + location.search)}`}
         >
             {text}
@@ -295,18 +316,59 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
         <Switch fallback={<p class="alert-help">{t('alerts.loading')}</p>}>
             <Match when={own.count}>{own.children}</Match>
             <Match when={own.count === 0}>
-                <p class="alert-help">{own.empty}</p>
+                <p class="alerts-say">{own.empty}</p>
             </Match>
             <Match when={own.failed}>
                 <p class="field-error" role="alert">
                     {t('alerts.loadFailed')}
                 </p>
-                <button type="button" class="props-text-button" onClick={refresh}>
+                <button type="button" class="btn btn-secondary" onClick={refresh}>
                     {t('alerts.retry')}
                 </button>
             </Match>
         </Switch>
     );
+
+    /**
+     * Dựng một lần cho mỗi yêu cầu rồi đặt vào dòng hay đầu trang: dòng biến mất giữa chừng (hết phiên, bị
+     * xoá ở thẻ khác) thì vẫn là biểu mẫu ấy, cùng những gì đã điền.
+     */
+    const formView = createMemo(() => {
+        const subject = form();
+        return (
+            subject && (
+                <AlertForm
+                    subject={subject}
+                    locale={props.locale}
+                    signedIn={props.signedIn}
+                    owner={owner}
+                    tools={tools}
+                    lastClose={props.lastClose}
+                    loadHost={props.loadHost}
+                    counts={counts}
+                    beforeSend={async () => {
+                        sendDeletes();
+                        await Promise.all(sending);
+                    }}
+                    onSaved={(alert) => {
+                        changed(alert);
+                        if (form() !== subject) return;
+                        setTab('list');
+                        finish();
+                    }}
+                    onRefused={(code) => {
+                        if (isLeaving(code)) return;
+                        setTab('list');
+                        void load();
+                    }}
+                    onTouched={(now) => (touched = now)}
+                    onClose={finish}
+                    signedOut={left() === 'session'}
+                    signInLink={signInLink}
+                />
+            )
+        );
+    });
 
     return (
         <section
@@ -315,19 +377,15 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
             tabIndex={-1}
             aria-label={t('alerts.title')}
         >
-            {/* Có biểu mẫu thì các câu này ở trong nó: lúc mở, nó cuộn lên đầu và che phần phía trên. */}
-            <Show when={!form()}>
-                <p class="alerts-note">{t('alerts.note')}</p>
-                <Show when={!props.signedIn}>
-                    <p class="alert-help">{t('alerts.guest')}</p>
-                    {signInLink(t('alerts.signIn'))}
-                </Show>
+            <Show when={!form() && !props.signedIn}>
+                <p class="alerts-say">{t('alerts.guest')}</p>
+                {signInLink(t('alerts.signIn'))}
             </Show>
             <Show when={left() === 'account'}>
                 <p class="alert-warn" role="alert">
                     {t('alerts.accountChanged')}
                 </p>
-                <button type="button" class="props-text-button" onClick={reloadPage}>
+                <button type="button" class="btn btn-secondary" onClick={reloadPage}>
                     {t('alerts.reload')}
                 </button>
             </Show>
@@ -347,7 +405,7 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
                                 // Sau khi biểu mẫu mở cùng lúc đã nhận tiêu điểm của nó.
                                 ref={(el) => queueMicrotask(() => el.focus())}
                                 type="button"
-                                class="props-text-button"
+                                class="btn btn-secondary"
                                 onClick={() => {
                                     setWaiting(null);
                                     root.querySelector<HTMLElement>('.alert-form')?.focus();
@@ -357,7 +415,7 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
                             </button>
                             <button
                                 type="button"
-                                class="props-text-button"
+                                class="btn btn-secondary"
                                 onClick={() => show(next)}
                             >
                                 {t('alerts.ask.discard')}
@@ -366,44 +424,12 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
                     );
                 }}
             </Show>
-            <Show when={form()} keyed>
-                {(subject) => (
-                    <AlertForm
-                        subject={subject}
-                        locale={props.locale}
-                        signedIn={props.signedIn}
-                        owner={owner}
-                        tools={tools}
-                        lastClose={props.lastClose}
-                        loadHost={props.loadHost}
-                        counts={counts}
-                        beforeSend={async () => {
-                            sendDeletes();
-                            await Promise.all(sending);
-                        }}
-                        onSaved={(alert) => {
-                            changed(alert);
-                            if (form() !== subject) return;
-                            setTab('list');
-                            finish();
-                        }}
-                        onRefused={(code) => {
-                            if (isLeaving(code)) return;
-                            setTab('list');
-                            void load();
-                        }}
-                        onTouched={(now) => (touched = now)}
-                        onClose={finish}
-                        signedOut={left() === 'session'}
-                        signInLink={signInLink}
-                    />
-                )}
-            </Show>
+            <Show when={inRow() === null}>{formView()}</Show>
             <Show when={props.signedIn && left() === null}>
                 <Show when={!form()}>
                     <button
                         type="button"
-                        class="props-text-button"
+                        class="btn btn-primary"
                         onClick={() =>
                             ask({ draft: { kind: 'PRICE', symbol: props.symbol, level: null } })
                         }
@@ -412,7 +438,7 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
                     </button>
                 </Show>
                 <div
-                    class="alerts-tabs"
+                    class="tabs"
                     role="tablist"
                     aria-label={t('alerts.title')}
                     onKeyDown={onTabKey}
@@ -423,7 +449,7 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
                                 type="button"
                                 role="tab"
                                 id={tabId(each)}
-                                class="panel-tab"
+                                class="tab"
                                 aria-selected={tab() === each}
                                 aria-controls={`${id}-body`}
                                 tabIndex={tab() === each ? 0 : -1}
@@ -461,8 +487,17 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
                             count={alerts()?.length}
                             empty={t('alerts.empty')}
                         >
+                            <p class="alert-help">
+                                {t('alerts.quota', counts()!)}{' '}
+                                {checked() &&
+                                    t('alerts.checked', {
+                                        session: writeDate(checked()!, props.locale),
+                                    })}
+                            </p>
                             <AlertList
                                 locale={props.locale}
+                                said={checked()}
+                                editor={(alertId) => inRow() === alertId && formView()}
                                 alerts={alerts()!}
                                 isPending={(alertId) => pending().has(alertId)}
                                 isBusy={(alertId) => busy().has(alertId)}
@@ -481,6 +516,10 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
                         </Loaded>
                     </Show>
                 </div>
+            </Show>
+            {/* Có biểu mẫu thì câu này ở trong nó, cạnh nút lưu. */}
+            <Show when={!form()}>
+                <p class="alerts-note">{t('alerts.note')}</p>
             </Show>
         </section>
     );

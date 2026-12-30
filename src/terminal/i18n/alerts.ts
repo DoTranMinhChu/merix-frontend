@@ -7,7 +7,7 @@ import { editorT, type EditorKey } from './editor';
 
 export const alertsVi = {
     'alerts.title': 'Cảnh báo',
-    'alerts.tab.list': 'Cảnh báo',
+    'alerts.tab.list': 'Đã đặt',
     'alerts.tab.fires': 'Đã báo',
     'alerts.note':
         'Xét theo giá đóng cửa, sau khi có dữ liệu của phiên. Không báo trong giờ giao dịch. Khi xảy ra, bạn thấy ở mục Thông báo (biểu tượng chuông ở đầu trang). Chưa gửi thư hay tin nhắn điện thoại.',
@@ -16,7 +16,8 @@ export const alertsVi = {
     'alerts.loadFailed': 'Chưa tải được danh sách. Kiểm tra mạng rồi thử lại.',
     'alerts.retry': 'Thử lại',
     'alerts.empty':
-        'Bạn chưa có cảnh báo nào. Bấm chuột phải (hoặc chạm giữ) lên biểu đồ hay lên một hình vẽ, hoặc mở menu của một chỉ báo, rồi chọn đặt cảnh báo.',
+        'Bạn chưa có cảnh báo nào. Bấm nút ở trên để đặt theo giá của mã đang xem. Muốn đặt theo hình vẽ hay chỉ báo: bấm chuột phải (hoặc chạm giữ) lên biểu đồ hay lên một hình vẽ, hoặc mở menu của một chỉ báo, rồi chọn đặt cảnh báo.',
+    'alerts.quota': '{count}/50 cảnh báo, {formulas}/20 có chỉ báo hoặc công thức.',
     'alerts.noFires': 'Chưa có lần báo nào. Trang này giữ 100 lần gần nhất, tối đa 180 ngày.',
     'alerts.guest':
         'Cảnh báo được máy chủ xét sau mỗi phiên và gửi vào mục thông báo của bạn, nên cần có tài khoản.',
@@ -195,7 +196,7 @@ export type AlertsKey = keyof typeof alertsVi;
 
 export const alertsEn: Record<AlertsKey, string> = {
     'alerts.title': 'Alerts',
-    'alerts.tab.list': 'Alerts',
+    'alerts.tab.list': 'Set',
     'alerts.tab.fires': 'Happened',
     'alerts.note':
         'Checked on closing prices, once the data of a session is in. Nothing is sent during trading hours. When it happens you see it under Notifications (the bell at the top of the page). No e-mail or phone message is sent.',
@@ -204,7 +205,8 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.loadFailed': 'Could not load the list. Check your network and try again.',
     'alerts.retry': 'Try again',
     'alerts.empty':
-        'You have no alerts yet. Right-click (or long-press) the chart or a drawing, or open the menu of an indicator, and choose to set an alert.',
+        'You have no alerts yet. Press the button above to set one on the price of the symbol you are viewing. For a drawing or an indicator: right-click (or long-press) the chart or a drawing, or open the menu of an indicator, and choose to set an alert.',
+    'alerts.quota': '{count}/50 alerts, {formulas}/20 with an indicator or a formula.',
     'alerts.noFires':
         'Nothing has happened yet. This page keeps the latest 100, for up to 180 days.',
     'alerts.guest':
