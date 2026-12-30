@@ -1,8 +1,36 @@
-/** Trang cảnh báo: chỗ giữ, task 11 của kế hoạch 6a thay thân. */
-import type { JSX } from 'solid-js';
-import type { Locale } from '@core/i18n';
+/**
+ * Trang cảnh báo của thanh bên: đặt, sửa, tạm dừng, xoá và xem những lần đã báo. Máy chủ xét sau mỗi
+ * phiên trên giá đóng cửa; ở đây không xét gì.
+ *
+ * Danh sách thuộc về một tài khoản, còn cookie là chung của mọi thẻ: biết người dùng đã đổi là bỏ ngay.
+ */
+import {
+    createEffect,
+    createSignal,
+    createUniqueId,
+    For,
+    Match,
+    on,
+    onCleanup,
+    onMount,
+    Show,
+    Switch,
+    type JSX,
+} from 'solid-js';
+import { createStore, reconcile } from 'solid-js/store';
+import { localePath, type Locale } from '@core/i18n';
+import { SYNC_EVENT } from '../../../account/announce';
+import { reloadPage, signedInUserId } from '../../../account/boot';
+import type { SyncEvent } from '../../../account/sync';
+import { createToolsClient } from '../../../tools/client';
+import type { AlertFire, AlertView } from '../../../tools/types';
 import type { Workbench } from '../../formula/protocol';
+import { alertErrorText, alertsT } from '../../i18n/alerts';
+import { dropForm, keptForm } from '../../tools/alerts';
+import { AlertForm, type FormSubject } from './AlertForm';
+import { AlertList, FireList } from './AlertList';
 import type { AlertDraft } from './types';
+import '../../styles/alerts.css';
 
 export interface AlertsPanelProps {
     locale: Locale;
@@ -18,6 +46,427 @@ export interface AlertsPanelProps {
     openSymbol(symbol: string): void;
 }
 
-export function AlertsPanel(_props: AlertsPanelProps): JSX.Element {
-    return null;
+const UNDO_MS = 6000;
+const TABS = ['list', 'fires'] as const;
+type Tab = (typeof TABS)[number];
+
+const without = <T,>(set: ReadonlySet<T>, item: T): ReadonlySet<T> =>
+    new Set([...set].filter((each) => each !== item));
+
+export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
+    const t = alertsT(props.locale);
+    const id = createUniqueId();
+    const tabId = (tab: Tab) => `${id}-${tab}`;
+    const tools = createToolsClient();
+    const owner = signedInUserId();
+    let root!: HTMLElement;
+
+    const [tab, setTab] = createSignal<Tab>('list');
+    const [store, setStore] = createStore<{ list: AlertView[] | null }>({ list: null });
+    const [fires, setFires] = createSignal<AlertFire[] | null>(null);
+    const [failed, setFailed] = createSignal(false);
+    /** `account`: trang của người cũ, phải tải lại. `session`: phiên đã hết, vẫn có thể là người này. */
+    const [left, setLeft] = createSignal<'account' | 'session' | null>(null);
+    const [form, setForm] = createSignal<FormSubject | null>(null);
+    const [busy, setBusy] = createSignal<ReadonlySet<string>>(new Set());
+    const [rowError, setRowError] = createSignal<{ id: string; text: string } | null>(null);
+
+    // ── Biểu mẫu ───────────────────────────────────────────────────────────────────────────────
+
+    /** Biểu mẫu vừa được yêu cầu, chờ người dùng quyết định về bản đang điền dở. */
+    const [waiting, setWaiting] = createSignal<FormSubject | null>(null);
+    let touched = false;
+    const show = (next: FormSubject | null) => {
+        dropForm();
+        touched = false;
+        setWaiting(null);
+        setForm(next);
+    };
+    const ask = (next: FormSubject) => (touched ? setWaiting(next) : show(next));
+    /** Biểu mẫu đang mở đã xong: tới lượt cái đang chờ, nếu có. */
+    const finish = () => {
+        show(waiting());
+        if (!form()) root.focus();
+    };
+
+    // ── Ai đang xem ────────────────────────────────────────────────────────────────────────────
+
+    const leave = (why: 'account' | 'session') => {
+        // Lệnh xoá đang hẹn là của người cũ: không gửi thay ai.
+        for (const timer of timers.values()) clearTimeout(timer);
+        timers.clear();
+        setPending(new Set<string>());
+        setStore('list', null);
+        setFires(null);
+        setLeft(why);
+        if (why === 'session') return;
+        // Bản đang điền còn trong kho: khách vừa đăng nhập ở thẻ khác gặp lại nó sau khi tải lại.
+        setWaiting(null);
+        setForm(null);
+    };
+    /** Câu trả lời cho biết người dùng đã đổi hay đã hết phiên. */
+    const isLeaving = (code: string): boolean => {
+        const why = { ACCOUNT_MISMATCH: 'account', signIn: 'session' } as const;
+        if (!(code in why)) return false;
+        leave(why[code as keyof typeof why]);
+        return true;
+    };
+    const onSync = (event: Event) => {
+        if ((event as CustomEvent<SyncEvent>).detail.type === 'accountChanged') leave('account');
+    };
+
+    // ── Tải ────────────────────────────────────────────────────────────────────────────────────
+
+    /** Lượt tải mới nhất; câu trả lời của lượt cũ hơn bị bỏ. */
+    let asked = 0;
+    let loading = false;
+    const load = async () => {
+        if (!props.signedIn || left() === 'account') return;
+        const mine = ++asked;
+        loading = true;
+        setFailed(false);
+        const res = await tools.alerts();
+        if (mine !== asked || left() === 'account') return;
+        loading = false;
+        if (res.ok) {
+            setLeft(null);
+            // Giữ nguyên dòng đang hiện, và tiêu điểm trong nó.
+            setStore('list', reconcile(res.data, { key: 'alertId' }));
+        } else if (!isLeaving(res.code)) setFailed(true);
+    };
+    const [firesFailed, setFiresFailed] = createSignal(false);
+    const loadFires = async () => {
+        if (!props.signedIn || left() === 'account') return;
+        setFiresFailed(false);
+        const res = await tools.fires();
+        if (left() === 'account') return;
+        if (res.ok) setFires(res.data);
+        else if (!isLeaving(res.code)) setFiresFailed(true);
+    };
+    const refresh = () => {
+        void load();
+        if (tab() === 'fires') void loadFires();
+    };
+
+    /** Câu trả lời của một lần sửa mới hơn mọi lượt tải đang bay. */
+    const changed = (alert: AlertView) => {
+        // Lưu được sau khi hết phiên: người dùng đã đăng nhập lại ở thẻ khác.
+        if (left() === 'session') setLeft(null);
+        const { list } = store;
+        if (list) {
+            const at = list.findIndex((each) => each.alertId === alert.alertId);
+            if (at === -1) setStore('list', [alert, ...list]);
+            else setStore('list', at, reconcile(alert));
+        }
+        if (loading || !list) void load();
+    };
+
+    // ── Xoá, có hoàn tác ───────────────────────────────────────────────────────────────────────
+
+    const [pending, setPending] = createSignal<ReadonlySet<string>>(new Set());
+    /** Đã gửi lệnh xoá: không hiện lại dù một lượt tải cũ còn thấy nó. */
+    const [removed, setRemoved] = createSignal<ReadonlySet<string>>(new Set());
+    const timers = new Map<string, ReturnType<typeof setTimeout>>();
+    const sending = new Set<Promise<void>>();
+
+    const cancelDelete = (alertId: string) => {
+        clearTimeout(timers.get(alertId));
+        timers.delete(alertId);
+        setPending((now) => without(now, alertId));
+    };
+    const sendDelete = (alertId: string): void => {
+        const hadFocus = root.contains(document.activeElement);
+        cancelDelete(alertId);
+        setRemoved((now) => new Set(now).add(alertId));
+        // Nút hoàn tác vừa mất cùng dòng của nó.
+        if (hadFocus && !root.contains(document.activeElement)) root.focus();
+        const job = tools.deleteAlert(alertId).then((res) => {
+            sending.delete(job);
+            if (res.ok || res.status === 404 || isLeaving(res.code)) return;
+            setRowError({ id: alertId, text: alertErrorText(res, props.locale) });
+            setRemoved((now) => without(now, alertId));
+            void load();
+        });
+        sending.add(job);
+    };
+    const sendDeletes = () => [...timers.keys()].forEach(sendDelete);
+    const askDelete = ({ alertId }: AlertView) => {
+        if (waiting()?.alert?.alertId === alertId) setWaiting(null);
+        if (form()?.alert?.alertId === alertId) show(waiting());
+        setRowError(null);
+        setPending((now) => new Set(now).add(alertId));
+        timers.set(
+            alertId,
+            setTimeout(() => sendDelete(alertId), UNDO_MS),
+        );
+    };
+
+    const setState = async ({ alertId }: AlertView, state: 'ACTIVE' | 'PAUSED') => {
+        setRowError(null);
+        setBusy((now) => new Set(now).add(alertId));
+        const res = await tools.updateAlert(alertId, { state });
+        setBusy((now) => without(now, alertId));
+        if (res.ok) return changed(res.data);
+        if (isLeaving(res.code)) return;
+        const gone = res.code === 'NOT_FOUND';
+        setRowError({
+            id: alertId,
+            text: gone ? t('alerts.error.gone') : alertErrorText(res, props.locale),
+        });
+        if (!gone) void load();
+    };
+
+    // ── Vòng đời ───────────────────────────────────────────────────────────────────────────────
+
+    createEffect(
+        on(
+            () => props.draft?.n,
+            () => {
+                const { draft } = props;
+                if (left() === 'account') return;
+                if (!form()) {
+                    // Lần mở đầu: lấy lại bản đang điền dở, trừ khi nó chưa có gì để mất.
+                    const kept = keptForm(owner);
+                    if (kept && (!draft || kept.touched)) {
+                        show({ draft: kept.draft, kept });
+                        touched = kept.touched === true;
+                    }
+                }
+                if (draft) ask({ draft });
+            },
+        ),
+    );
+    onMount(() => {
+        void load();
+        const onVisible = () => document.visibilityState === 'visible' && refresh();
+        document.addEventListener('visibilitychange', onVisible);
+        window.addEventListener('pagehide', sendDeletes);
+        window.addEventListener(SYNC_EVENT, onSync);
+        onCleanup(() => {
+            document.removeEventListener('visibilitychange', onVisible);
+            window.removeEventListener('pagehide', sendDeletes);
+            window.removeEventListener(SYNC_EVENT, onSync);
+            sendDeletes();
+        });
+    });
+
+    // ── Hiện ───────────────────────────────────────────────────────────────────────────────────
+
+    const alerts = () => store.list?.filter(({ alertId }) => !removed().has(alertId)) ?? null;
+    const counts = () => {
+        const now = alerts();
+        const formulas = now?.filter(({ kind }) => kind === 'INDICATOR' || kind === 'FORMULA');
+        return now && { count: now.length, formulas: formulas!.length };
+    };
+    const happened = () =>
+        fires()?.flatMap((fire) => {
+            const alert = alerts()?.find(({ alertId }) => alertId === fire.alertId);
+            return alert ? [{ fire, alert }] : [];
+        }) ?? null;
+    const signInLink = (text: string) => (
+        <a
+            class="alerts-link"
+            href={`${localePath(props.locale, '/account/sign-in')}?next=${encodeURIComponent(location.pathname + location.search)}`}
+        >
+            {text}
+        </a>
+    );
+    const choose = (next: Tab) => {
+        setTab(next);
+        refresh();
+    };
+    const onTabKey = (event: KeyboardEvent) => {
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+        event.preventDefault();
+        choose(tab() === 'list' ? 'fires' : 'list');
+        document.getElementById(tabId(tab()))?.focus();
+    };
+    /** Đang tải, tải hỏng, rỗng, hoặc danh sách. */
+    const Loaded = (own: {
+        failed: boolean;
+        count: number | undefined;
+        empty: string;
+        children: JSX.Element;
+    }) => (
+        <Switch fallback={<p class="alert-help">{t('alerts.loading')}</p>}>
+            <Match when={own.count}>{own.children}</Match>
+            <Match when={own.count === 0}>
+                <p class="alert-help">{own.empty}</p>
+            </Match>
+            <Match when={own.failed}>
+                <p class="field-error" role="alert">
+                    {t('alerts.loadFailed')}
+                </p>
+                <button type="button" class="props-text-button" onClick={refresh}>
+                    {t('alerts.retry')}
+                </button>
+            </Match>
+        </Switch>
+    );
+
+    return (
+        <section
+            ref={(el) => (root = el)}
+            class="alerts-panel"
+            tabIndex={-1}
+            aria-label={t('alerts.title')}
+        >
+            <p class="alerts-note">{t('alerts.note')}</p>
+            <Show when={!props.signedIn}>
+                <p class="alert-help">
+                    {t('alerts.guest')} {form() && t('alerts.guestKept')}
+                </p>
+                <Show when={!form()}>{signInLink(t('alerts.signIn'))}</Show>
+            </Show>
+            <Show when={left() === 'account'}>
+                <p class="alert-warn" role="alert">
+                    {t('alerts.accountChanged')}
+                </p>
+                <button type="button" class="props-text-button" onClick={reloadPage}>
+                    {t('alerts.reload')}
+                </button>
+            </Show>
+            <Show when={left() === 'session' && !form()}>
+                <p class="alert-warn" role="alert">
+                    {t('alerts.error.SIGN_IN_REQUIRED')}
+                </p>
+                {signInLink(t('alerts.signIn'))}
+            </Show>
+            <Show when={waiting()} keyed>
+                {(next) => {
+                    const text = t('alerts.ask', { symbol: (next.draft ?? next.alert).symbol });
+                    return (
+                        <div class="alert-ask" role="group" aria-label={text}>
+                            <p>{text}</p>
+                            <button
+                                // Sau khi biểu mẫu mở cùng lúc đã nhận tiêu điểm của nó.
+                                ref={(el) => queueMicrotask(() => el.focus())}
+                                type="button"
+                                class="props-text-button"
+                                onClick={() => {
+                                    setWaiting(null);
+                                    root.querySelector<HTMLElement>('.alert-form')?.focus();
+                                }}
+                            >
+                                {t('alerts.ask.keep')}
+                            </button>
+                            <button
+                                type="button"
+                                class="props-text-button"
+                                onClick={() => show(next)}
+                            >
+                                {t('alerts.ask.discard')}
+                            </button>
+                        </div>
+                    );
+                }}
+            </Show>
+            <Show when={form()} keyed>
+                {(subject) => (
+                    <AlertForm
+                        subject={subject}
+                        locale={props.locale}
+                        signedIn={props.signedIn}
+                        owner={owner}
+                        tools={tools}
+                        priceBasis={props.priceBasis}
+                        lastClose={props.lastClose}
+                        loadHost={props.loadHost}
+                        counts={counts}
+                        beforeSend={async () => {
+                            sendDeletes();
+                            await Promise.all(sending);
+                        }}
+                        onSaved={(alert) => {
+                            changed(alert);
+                            if (form() !== subject) return;
+                            setTab('list');
+                            finish();
+                        }}
+                        onRefused={(code) => {
+                            if (isLeaving(code)) return;
+                            setTab('list');
+                            void load();
+                        }}
+                        onTouched={(now) => (touched = now)}
+                        onClose={finish}
+                        signedOut={left() === 'session'}
+                        signInLink={signInLink}
+                    />
+                )}
+            </Show>
+            <Show when={props.signedIn && left() === null}>
+                <div
+                    class="alerts-tabs"
+                    role="tablist"
+                    aria-label={t('alerts.title')}
+                    onKeyDown={onTabKey}
+                >
+                    <For each={TABS}>
+                        {(each) => (
+                            <button
+                                type="button"
+                                role="tab"
+                                id={tabId(each)}
+                                class="panel-tab"
+                                aria-selected={tab() === each}
+                                aria-controls={`${id}-body`}
+                                tabIndex={tab() === each ? 0 : -1}
+                                onClick={() => choose(each)}
+                            >
+                                {t(`alerts.tab.${each}`)}
+                            </button>
+                        )}
+                    </For>
+                </div>
+                <div
+                    id={`${id}-body`}
+                    class="alerts-body"
+                    role="tabpanel"
+                    aria-labelledby={tabId(tab())}
+                >
+                    <Show
+                        when={tab() === 'list'}
+                        fallback={
+                            <Loaded
+                                failed={failed() || firesFailed()}
+                                count={happened()?.length}
+                                empty={t('alerts.noFires')}
+                            >
+                                <FireList
+                                    locale={props.locale}
+                                    fires={happened()!}
+                                    openSymbol={props.openSymbol}
+                                />
+                            </Loaded>
+                        }
+                    >
+                        <Loaded
+                            failed={failed()}
+                            count={alerts()?.length}
+                            empty={t('alerts.empty')}
+                        >
+                            <AlertList
+                                locale={props.locale}
+                                alerts={alerts()!}
+                                isPending={(alertId) => pending().has(alertId)}
+                                isBusy={(alertId) => busy().has(alertId)}
+                                errorOf={(alertId) =>
+                                    rowError()?.id === alertId ? rowError()!.text : null
+                                }
+                                onState={(alert, state) => void setState(alert, state)}
+                                onEdit={(alert) => {
+                                    setRowError(null);
+                                    ask({ alert: { ...alert } });
+                                }}
+                                onDelete={askDelete}
+                                onUndo={({ alertId }) => cancelDelete(alertId)}
+                                openSymbol={props.openSymbol}
+                            />
+                        </Loaded>
+                    </Show>
+                </div>
+            </Show>
+        </section>
+    );
 }

@@ -1,0 +1,264 @@
+/*
+ * Trang cảnh báo của thanh bên, nạp cùng chunk của `AlertsPanel`. Nút, nhãn và câu lỗi dùng kiểu của bảng
+ * thuộc tính (`props-*`, `field-error`), ô nhập theo kiểu của hộp cài đặt.
+ */
+
+.alerts-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px 12px;
+    color: var(--color-ink);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+/* Nhận tiêu điểm khi mở biểu mẫu, hay khi nút đang giữ nó biến mất. */
+.alerts-panel:focus,
+.alerts-panel .alert-form:focus {
+    outline: none;
+}
+
+.alerts-panel :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+}
+
+.alerts-panel p {
+    margin: 0;
+}
+
+.alerts-note,
+.alert-help {
+    color: var(--color-muted);
+    font-size: 12px;
+}
+
+.alert-warn {
+    color: var(--color-warn);
+    font-size: 12px;
+}
+
+.alert-warn:empty {
+    display: none;
+}
+
+.alert-ask {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 10px;
+    background: var(--color-panel2);
+    border: 1px solid var(--color-warn);
+    border-radius: 6px;
+}
+
+.alert-ask p {
+    flex: 1 1 100%;
+}
+
+.alerts-link {
+    align-self: flex-start;
+    color: var(--color-accent);
+    text-decoration: underline;
+}
+
+/* Lỗi ở đây dài vài câu, đọc trong cột hẹp. */
+.alerts-panel .field-error {
+    line-height: 1.45;
+}
+
+.alerts-tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--color-line);
+}
+
+.alerts-tabs .panel-tab {
+    padding: 6px 8px;
+    color: var(--color-muted);
+    font: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+.alerts-tabs .panel-tab:hover {
+    color: var(--color-ink);
+}
+
+.alerts-tabs .panel-tab[aria-selected='true'] {
+    color: var(--color-ink);
+    font-weight: 600;
+    box-shadow: inset 0 -2px var(--color-accent);
+}
+
+.alerts-tabs .panel-tab:focus-visible {
+    outline-offset: -2px;
+}
+
+.alerts-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* ------------------------------------------------------------- danh sách */
+
+.alert-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.alert-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 0 10px;
+    border-bottom: 1px solid var(--color-line);
+}
+
+.alert-row:first-child {
+    padding-top: 0;
+}
+
+.alert-symbol {
+    margin-right: 6px;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 2px;
+    color: var(--color-ink);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.alert-symbol:hover {
+    color: var(--color-accent);
+    text-decoration: underline;
+}
+
+.alert-what,
+.alert-help {
+    font-variant-numeric: tabular-nums;
+}
+
+.alert-state {
+    color: var(--color-ink);
+    font-weight: 600;
+}
+
+.alert-message {
+    padding-left: 8px;
+    border-left: 2px solid var(--color-line);
+    white-space: pre-wrap;
+}
+
+.alert-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+}
+
+.alerts-panel [aria-disabled='true'],
+.alerts-panel :disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
+.alert-gone {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.alert-gone .props-text-button {
+    align-self: auto;
+}
+
+/* ------------------------------------------------------------- biểu mẫu
+   `--covered`: phần dưới của khung cuộn mà bàn phím điện thoại đang che (`followKeyboard`). */
+
+.alert-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0 10px var(--covered, 0);
+    background: var(--color-panel2);
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+}
+
+.alert-form-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 6px;
+}
+
+.alert-form-head h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.alert-subject {
+    font-weight: 600;
+}
+
+.alert-form :is(input, select, textarea) {
+    width: 100%;
+    min-width: 0;
+    padding: 5px 6px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-control);
+    border-radius: 4px;
+    color: var(--color-ink);
+    font: inherit;
+}
+
+.alert-form textarea {
+    resize: vertical;
+}
+
+.alert-form :is(input, textarea)[aria-invalid='true'] {
+    border-color: var(--color-notup);
+}
+
+/* Đứng ở mép dưới khung cuộn: biểu mẫu dài hơn màn hình thì nút lưu và lý do chưa lưu vẫn thấy. */
+.alert-form-foot {
+    position: sticky;
+    bottom: var(--covered, 0);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0 -10px;
+    padding: 8px 10px 10px;
+    background: var(--color-panel2);
+    border-top: 1px solid var(--color-line);
+    border-radius: 0 0 6px 6px;
+}
+
+@media (pointer: coarse) {
+    .alerts-panel :is(.props-text-button, .props-icon, .panel-tab, input, select) {
+        min-height: 40px;
+    }
+
+    .alerts-panel .props-icon {
+        min-width: 40px;
+    }
+
+    .alerts-panel .props-text-button {
+        padding: 0 14px;
+    }
+
+    .alert-symbol {
+        min-height: 32px;
+    }
+}
