@@ -230,6 +230,8 @@ const settle = async (turns = 5) => {
 };
 const paste = (hash: string) => {
     history.replaceState(null, '', `/chart/FPT${hash}`);
+    // Như trình duyệt khi chỉ đổi hash: `popstate` trước, rồi mới `hashchange`.
+    fireEvent(window, new PopStateEvent('popstate'));
     fireEvent(window, new HashChangeEvent('hashchange'));
 };
 const tab = (name: string) => screen.findByRole('tab', { name });
@@ -303,7 +305,9 @@ describe('the legend of a user indicator', () => {
     it('is read again when an answer from the worker arrives', async () => {
         const legend = await legendOf(LIB, ready({ name: 'Sóng' }), { pending: true });
         expect(legend.textContent).not.toContain('77,00');
-        cells[0]!.readings = [{ id: LIB.id, values: [{ title: 'Line', color: '#fff', value: 77 }] }];
+        cells[0]!.readings = [
+            { id: LIB.id, values: [{ title: 'Line', color: '#fff', value: 77 }] },
+        ];
         cells[0]!.async();
         expect(legend.textContent).toContain('77,00');
     });
@@ -545,14 +549,16 @@ describe('the panel below the chart', () => {
         fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight' });
         expect(view.textContent).toBe('results');
         expect(document.querySelector('.bottom-panel')).toBeNull();
-        // Yêu cầu tới lúc ngăn đang mở: vẫn trình soạn ấy, về thẻ soạn, và nhận được yêu cầu.
+        // Liên kết dán lúc ngăn đang mở: `popstate` đóng ngăn, rồi ngăn mở lại với yêu cầu mới.
         paste('#fork=12');
-        expect(view.textContent).toBe('editor');
-        expect(editor.mounts).toBe(1);
-        expect(editing().request).toMatchObject({ kind: 'fork', versionId: 12 });
-        fireEvent.click(within(drawer).getByRole('button', { name: tt('phone.back') }));
+        await vi.waitFor(() => expect(editor.mounts).toBe(2));
+        expect(editing()).toMatchObject({
+            view: 'editor',
+            request: { kind: 'fork', versionId: 12 },
+        });
+        fireEvent.click(screen.getByRole('button', { name: tt('phone.back') }));
         expect(screen.queryByRole('dialog')).toBeNull();
-        expect(editor.unmounts).toBe(1);
+        expect(editor.unmounts).toBe(2);
     });
 });
 

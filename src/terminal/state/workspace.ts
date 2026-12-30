@@ -127,10 +127,10 @@ export function createWorkspaceStore(opts: {
     const onPop = () => {
         const symbol = activeSymbol(unwrap(ws));
         if (symbol === undefined) return;
-        // Dán liên kết chia sẻ vào tab đang mở: trình duyệt phát `popstate` trước `hashchange`, nên
-        // giữ hash lại cho `Terminal` đọc (đọc xong nó tự xoá).
-        const share = location.hash.startsWith('#view=') ? location.hash : '';
-        history.replaceState(history.state, '', chartUrl(symbol) + share);
+        // Dán liên kết vào tab đang mở: trình duyệt phát `popstate` trước `hashchange`, nên giữ hash
+        // lại cho `Terminal` đọc (đọc xong nó tự xoá).
+        const link = /^#(view|add|fork)=/.test(location.hash) ? location.hash : '';
+        history.replaceState(history.state, '', chartUrl(symbol) + link);
     };
     window.addEventListener('popstate', onPop);
     onCleanup(() => window.removeEventListener('popstate', onPop));
