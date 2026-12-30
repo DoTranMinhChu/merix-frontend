@@ -22,6 +22,7 @@ import {
     JOB_TYPES,
     type Alert,
     type JobRun,
+    type OpenGroup,
     type Page,
 } from '@core/api/admin';
 import {
@@ -149,16 +150,6 @@ if (Astro.request.method === 'POST') {
 const SEVERE = 'filter=needsAttention:eq:true';
 // `isNull` camelCase theo ADR-019, giống mọi tên khác trong query string.
 const UNHANDLED = 'filter=acknowledgedAt:isNull';
-
-/** Một nhóm của `open-groups`: mỗi mã một phần tử, kèm tối đa 20 cảnh báo mới nhất. */
-interface OpenGroup {
-    code: string;
-    severity: string;
-    count: number;
-    newestAt: string;
-    newestAlertId: number;
-    alerts: Pick<Alert, 'alertId' | 'severity' | 'message' | 'jobRunId' | 'createdAt'>[];
-}
 
 /** `?code=` liệt kê mọi cảnh báo đang mở của một mã. Chỉ nhận đúng dạng mã: nó đi vào bộ lọc. */
 const asked = Astro.url.searchParams.get('code') ?? '';

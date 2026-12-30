@@ -53,6 +53,16 @@ export interface Alert {
     acknowledgedAt: string | null;
 }
 
+/** Một nhóm của `open-groups`: mỗi mã một phần tử, kèm tối đa 20 cảnh báo mới nhất. */
+export interface OpenGroup {
+    code: string;
+    severity: string;
+    count: number;
+    newestAt: string;
+    newestAlertId: number;
+    alerts: Pick<Alert, 'alertId' | 'severity' | 'message' | 'jobRunId' | 'createdAt'>[];
+}
+
 /**
  * `GET /api/v1/admin/alerts/open-counts`: cảnh báo chưa xác nhận theo mức, luôn đủ bốn khoá.
  * Số chính xác — backend giữ nó lúc ghi, không đếm lại mỗi lần tải trang.
