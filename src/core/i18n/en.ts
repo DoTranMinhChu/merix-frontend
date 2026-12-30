@@ -310,6 +310,7 @@ export const en: Catalog = {
     'home.boardCaption':
         'Stocks: latest session price in thousand VND, change against the reference, volume and the chance of a rise within 1 week',
     'board.name': 'Company',
+    'board.burst': 'Volume at least twice the average of the previous 20 sessions',
     'breadth.heading': 'Market breadth',
     'breadth.scope': (exchanges: number, date: string) =>
         `${exchanges} ${exchanges === 1 ? 'exchange' : 'exchanges'} · ${date}`,

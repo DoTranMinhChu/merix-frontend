@@ -349,6 +349,7 @@ export const vi = {
     'home.boardCaption':
         'Cổ phiếu: giá phiên gần nhất theo nghìn đồng, thay đổi so với tham chiếu, khối lượng và khả năng giá tăng trong 1 tuần',
     'board.name': 'Công ty',
+    'board.burst': 'Khối lượng từ 2 lần trung bình 20 phiên trước trở lên',
     'breadth.heading': 'Độ rộng thị trường',
     'breadth.scope': (exchanges: number, date: string) => `${exchanges} sàn · ${date}`,
     'breadth.up': 'Tăng',
