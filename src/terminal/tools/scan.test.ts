@@ -2,7 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LibResult } from '../../library/client';
 import type { ScanRequest, ScanStatus } from '../../tools/types';
-import { createScanRun, lastBarOpen, type ScanState } from './scan';
+import { getMarket } from '../data/merixBars';
+import { createScanRun, lastBarOpen, loadBoard, type ScanState } from './scan';
+
+vi.mock('../data/merixBars', async (original) => ({
+    ...(await original<object>()),
+    getMarket: vi.fn(),
+}));
 
 const REQUEST: ScanRequest = {
     target: { source: 'filter(close > 10)' },
@@ -43,6 +49,21 @@ const second = (n = 1) => vi.advanceTimersByTimeAsync(n * 1000);
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
+
+it('the price board is asked for in batches, and one that fails fails the whole', async () => {
+    const market = vi.mocked(getMarket);
+    const asked = (params: URLSearchParams) => params.get('symbols')!.split(',');
+    market.mockImplementation(async (params) => ({
+        items: asked(params as URLSearchParams).map((symbol) => ({ symbol })),
+    }));
+    const symbols = Array.from({ length: 200 }, (_, i) => `S${i}`);
+    expect([...(await loadBoard(symbols)).keys()].sort()).toEqual([...symbols].sort());
+    expect(market.mock.calls.map(([params]) => asked(params as URLSearchParams).length)).toEqual([
+        90, 90, 20,
+    ]);
+    market.mockRejectedValueOnce(new Error('offline'));
+    await expect(loadBoard(symbols)).rejects.toThrow('offline');
+});
 
 describe('scan run', () => {
     it('polls until done and stops', async () => {

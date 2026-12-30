@@ -649,8 +649,8 @@ describe('drafts', () => {
     });
 
     it('the editor offers only what the formula can do', async () => {
-        const onTool = vi.fn();
-        const setProps = open({ onTool });
+        const [onTool, onScan] = [vi.fn(), vi.fn()];
+        const setProps = open({ onTool, onScan });
         const [scan, test, alert] = [t('editor.scan'), t('editor.test'), t('editor.alert')];
         const offered = () =>
             [scan, test, alert].filter((name) => screen.queryByRole('button', { name }));
@@ -679,15 +679,15 @@ describe('drafts', () => {
             name: t('editor.new'),
             source: 'filter(close > open)',
         };
-        expect(onTool).toHaveBeenLastCalledWith('scan', target);
+        expect(onScan).toHaveBeenLastCalledWith(target);
         fireEvent.click(button(alert));
         const asked = { kind: 'FORMULA', symbol: 'FPT', target };
         expect(onTool).toHaveBeenLastCalledWith('alerts', asked);
         const draft = onTool.mock.lastCall![1];
         // Bấm hai lần là hai yêu cầu.
-        const first = onTool.mock.calls[0]![1];
+        const first = onScan.mock.calls[0]![0];
         fireEvent.click(button(scan));
-        expect(onTool.mock.lastCall![1]).not.toBe(first);
+        expect(onScan.mock.lastCall![0]).not.toBe(first);
 
         // Đang gõ dở: nút còn đó nhưng tắt, vì bảng kia sẽ chạy bản cũ.
         type('filter(close > ope');
@@ -700,11 +700,11 @@ describe('drafts', () => {
         // Chưa lưu thì gọi bằng tên khai báo trong mã; đã lưu thì bằng tên đã lưu.
         await accept('indicator("Sóng")', ['FILTER'], 'Sóng');
         fireEvent.click(button(scan));
-        const second = onTool.mock.lastCall![1];
+        const second = onScan.mock.lastCall![0];
         expect(second.name).toBe('Sóng');
         saveAs('Tên mới');
         fireEvent.click(button(scan));
-        expect(onTool.mock.lastCall![1].name).toBe('Tên mới');
+        expect(onScan.mock.lastCall![0].name).toBe('Tên mới');
 
         // Yêu cầu là bản chụp: đổi tên công thức, sửa mã, đóng trình soạn đều không đụng tới.
         expect([first.name, second.name]).toEqual([t('editor.new'), 'Sóng']);

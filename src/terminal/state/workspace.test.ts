@@ -79,6 +79,24 @@ describe('createWorkspaceStore', () => {
         );
     });
 
+    it('a hidden indicator, or one with other inputs, does not stand in for the temporary one', () => {
+        withStore(({ ws, actions }) => {
+            const list = () => ws.slots[0]!.indicators;
+            const added = () => list().filter((each) => each.defId === 'sma').length;
+            for (const { id } of [...list()]) actions.removeIndicator(0, id);
+            const mine = actions.addIndicator(0, 'sma');
+            if (!mine.ok) throw new Error('not added');
+            actions.setTransient(['sma']);
+            expect(added()).toBe(1);
+            actions.updateIndicator(0, mine.added.id, { params: { length: 50 } });
+            actions.setTransient(['sma']);
+            expect(added()).toBe(2);
+            actions.updateIndicator(0, mine.added.id, { params: { length: 20 }, hidden: true });
+            actions.setTransient(['sma']);
+            expect(added()).toBe(2);
+        });
+    });
+
     it('inside another page the address stays as it is', () => {
         const replace = vi.spyOn(history, 'replaceState');
         withStore(({ actions }) => actions.setSymbol(0, 'VCB'), { address: false });

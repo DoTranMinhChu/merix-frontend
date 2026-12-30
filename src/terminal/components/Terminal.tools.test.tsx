@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Lối vào của lọc mã, kiểm thử và cảnh báo. Ô, host, trình soạn và ba bảng đều là bản giả; nút của
+// Lối vào của lọc mã, kiểm thử và cảnh báo. Ô, host, trình soạn và hai bảng đều là bản giả; nút của
 // trình soạn thật có ca riêng ở `editor/EditorPanel.test.tsx`.
 import { onCleanup, onMount } from 'solid-js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,12 +14,10 @@ import type { IndicatorInstance } from '../indicators/instance';
 import type { IndicatorReading } from '../indicators/layer';
 import { LAYOUT_QUERIES } from '../workspace/layout-mode';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
-import { WATCHLISTS_KEY } from '../workspace/watchlists';
 import type { EditorPanelProps } from './editor/EditorPanel';
 import { fakeMarket } from './symbol/fixture';
-import { Terminal } from './Terminal';
+import { Terminal, type TerminalProps } from './Terminal';
 import type { AlertsPanelProps } from './tools/AlertsPanel';
-import type { ScanPanelProps } from './tools/ScanPanel';
 import type { TesterPanelProps } from './tools/TesterPanel';
 
 const tt = terminalT('vi');
@@ -34,7 +32,7 @@ beforeAll(async () => {
     ]);
 }, 30_000);
 
-/** Ba bảng giả: đếm lần nạp chunk, lần gắn, lần gỡ, và giữ prop của lần gắn gần nhất. */
+/** Hai bảng giả: đếm lần nạp chunk, lần gắn, lần gỡ, và giữ prop của lần gắn gần nhất. */
 const tools = vi.hoisted(() => {
     const one = () => ({
         loads: 0,
@@ -43,18 +41,14 @@ const tools = vi.hoisted(() => {
         fail: false,
         props: undefined as unknown,
     });
-    return { scan: one(), tester: one(), alerts: one() };
+    return { tester: one(), alerts: one() };
 });
-const fakeTool = vi.hoisted(() => (kind: 'scan' | 'tester' | 'alerts') => (props: unknown) => {
+const fakeTool = vi.hoisted(() => (kind: 'tester' | 'alerts') => (props: unknown) => {
     if (tools[kind].fail) throw new Error('panel failed');
     tools[kind].props = props;
     onMount(() => tools[kind].mounts++);
     onCleanup(() => tools[kind].unmounts++);
     return document.createTextNode(`fake ${kind}`);
-});
-vi.mock('./tools/ScanPanel', () => {
-    tools.scan.loads++;
-    return { ScanPanel: fakeTool('scan') };
 });
 vi.mock('./tools/TesterPanel', () => {
     tools.tester.loads++;
@@ -64,7 +58,6 @@ vi.mock('./tools/AlertsPanel', () => {
     tools.alerts.loads++;
     return { AlertsPanel: fakeTool('alerts') };
 });
-const scan = () => tools.scan.props as ScanPanelProps;
 const tester = () => tools.tester.props as TesterPanelProps;
 const alerts = () => tools.alerts.props as AlertsPanelProps;
 const mounted = (kind: keyof typeof tools, times = 1) =>
@@ -260,6 +253,7 @@ function open(
         /** Có thì hai biểu đồ cạnh nhau; ô đầu đang chọn. */
         second = undefined as
             { symbol: string; indicators: readonly IndicatorInstance[] } | undefined,
+        props = {} as Partial<TerminalProps>,
     } = {},
 ) {
     const shown = [{ symbol: 'FPT', indicators }, second];
@@ -267,8 +261,13 @@ function open(
     const layout = second ? 'two' : 'single';
     data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, layout, slots, panel }));
     history.replaceState(null, '', `/asset/FPT${hash}`);
-    render(() => <Terminal symbol="FPT" locale="vi" />);
+    render(() => <Terminal symbol="FPT" locale="vi" {...props} />);
 }
+/** Các lần sang trang khác. */
+const leaving = () => ({
+    assign: vi.spyOn(location, 'assign').mockImplementation(() => {}),
+    replace: vi.spyOn(location, 'replace').mockImplementation(() => {}),
+});
 
 const shape = (extra: Partial<Drawing> = {}): Drawing => ({
     id: 'd-1',
@@ -295,28 +294,26 @@ describe('the panels', () => {
         open([], { panel: dataTab });
         await vi.waitFor(() => expect(document.querySelector('.data-window')).not.toBeNull());
         await settle();
-        expect([tools.scan.loads, tools.tester.loads, tools.alerts.loads]).toEqual([0, 0, 0]);
-        fireEvent.click(await tab('Lọc mã'));
-        await mounted('scan');
-        expect([tools.scan.loads, tools.tester.loads, tools.alerts.loads]).toEqual([1, 0, 0]);
+        expect([tools.tester.loads, tools.alerts.loads]).toEqual([0, 0]);
+        fireEvent.click(await tab('Kiểm thử'));
+        await mounted('tester');
+        expect([tools.tester.loads, tools.alerts.loads]).toEqual([1, 0]);
         expect(host.made).toBe(0);
     });
 
     it('switching tabs keeps a panel, closing the bottom panel drops it', async () => {
         open([], { panel: dataTab });
-        fireEvent.click(await tab('Lọc mã'));
-        await mounted('scan');
-        const view = screen.getByText('fake scan');
         fireEvent.click(await tab('Kiểm thử'));
         await mounted('tester');
+        const view = screen.getByText('fake tester');
+        fireEvent.click(await tab('Dữ liệu'));
         expect(view.closest('[hidden]')).not.toBeNull();
-        expect(screen.getByText('fake tester').closest('[hidden]')).toBeNull();
-        fireEvent.click(await tab('Lọc mã'));
+        fireEvent.click(await tab('Kiểm thử'));
         expect(view.closest('[hidden]')).toBeNull();
-        expect(tools.scan).toMatchObject({ mounts: 1, unmounts: 0 });
-        expect(saved().panel).toEqual({ open: true, height: 360, tab: 'scan' });
+        expect(tools.tester).toMatchObject({ mounts: 1, unmounts: 0 });
+        expect(saved().panel).toEqual({ open: true, height: 360, tab: 'tester' });
         fireEvent.click(screen.getByRole('button', { name: tt('panel.close') }));
-        expect(tools.scan.unmounts).toBe(1);
+        expect(tools.tester.unmounts).toBe(1);
     });
 
     it('the bell opens the alerts page beside the chart', async () => {
@@ -332,36 +329,13 @@ describe('the panels', () => {
     it('a panel that cannot be drawn closes and says so', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         open([], { panel: dataTab });
-        tools.scan.fail = true;
-        fireEvent.click(await tab('Lọc mã'));
+        tools.tester.fail = true;
+        fireEvent.click(await tab('Kiểm thử'));
         await vi.waitFor(() => expect(notices().textContent).toContain(tt('panel.loadFailed')));
         expect(saved().panel.tab).toBe('data');
-        tools.scan.fail = false;
-        fireEvent.click(await tab('Lọc mã'));
-        await mounted('scan');
-    });
-
-    it('a result opens in the active chart and goes to the open watchlist', async () => {
-        data.set(
-            WATCHLISTS_KEY,
-            JSON.stringify({
-                version: 1,
-                lists: [{ id: 'default', name: '', symbols: ['FPT'], sort: null }],
-                active: 0,
-                columns: null,
-            }),
-        );
-        open([], { panel: { ...dataTab, tab: 'scan' } });
-        await mounted('scan');
-        expect(scan()).toMatchObject({ target: null, signedIn: false });
-        expect(scan().watchlist()).toEqual(['FPT']);
-        scan().addToWatchlist(['HPG', 'FPT', 'VCB']);
-        expect(scan().watchlist()).toEqual(['FPT', 'HPG', 'VCB']);
-        // Danh mục ở thanh bên là cùng một danh mục.
-        fireEvent.click(screen.getByRole('button', { name: 'Danh mục theo dõi' }));
-        expect(document.querySelector('.sidebar')!.textContent).toContain('HPG');
-        scan().openSymbol('HPG');
-        expect(saved().slots[0]!.symbol).toBe('HPG');
+        tools.tester.fail = false;
+        fireEvent.click(await tab('Kiểm thử'));
+        await mounted('tester');
     });
 
     it('alerts read the last close of the chart', async () => {
@@ -605,15 +579,14 @@ describe('the formula editor and the command list', () => {
             name: 'Nháp',
             source: 'filter(true)',
         } as const;
-        const { onTool } = editor.props as EditorPanelProps;
-        onTool!('scan', target);
-        await mounted('scan');
-        expect(scan().target).toBe(target);
+        const { onTool, onScan } = editor.props as EditorPanelProps;
+        // Trang Lọc mã đọc lại công thức đang soạn từ kho của thẻ.
+        const { assign } = leaving();
+        onScan!(target);
+        expect(assign).toHaveBeenLastCalledWith('/scan#scan=formula');
         onTool!('tester', { ...target });
         await mounted('tester');
         expect(tester().target).toEqual(target);
-        // Bảng kia giữ công thức của nó.
-        expect(scan().target).toBe(target);
         onTool!('alerts', { kind: 'FORMULA', symbol: 'FPT', target });
         await mounted('alerts');
         const draft = { kind: 'FORMULA', symbol: 'FPT', target, n: 1 };
@@ -624,10 +597,8 @@ describe('the formula editor and the command list', () => {
         expect(alerts().draft).toEqual(draft);
     });
 
-    it.each([
-        ['scan', 'Lọc mã'],
-        ['tester', 'Kiểm thử'],
-    ] as const)('sending it to the %s moves the focus to that tab', async (kind, name) => {
+    it('sending it to the tester moves the focus to that tab', async () => {
+        const name = 'Kiểm thử';
         open([], { panel: { ...dataTab, tab: 'editor' } });
         const send = await screen.findByRole('button', { name: 'fake send' });
         const target = { defId: 'custom:preview', params: {}, name: 'Nháp' } as const;
@@ -635,22 +606,42 @@ describe('the formula editor and the command list', () => {
         // Cảnh báo mở bên cạnh, nút không bị giấu: tiêu điểm ở nguyên chỗ.
         (editor.props as EditorPanelProps).onTool!('alerts');
         expect(document.activeElement).toBe(send);
-        (editor.props as EditorPanelProps).onTool!(kind, target);
+        (editor.props as EditorPanelProps).onTool!('tester', target);
         expect(document.activeElement).toBe(screen.getByRole('tab', { name }));
-        await mounted(kind);
+        await mounted('tester');
         expect(document.activeElement).toBe(screen.getByRole('tab', { name }));
     });
 
-    it.each([
-        ['Lọc mã', 'scan'],
-        ['Kiểm thử', 'tester'],
-        ['Cảnh báo', 'alerts'],
-    ] as const)('the command "%s" opens its panel', async (name, kind) => {
-        open();
+    const command = async (name: string) => {
         fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK', ctrlKey: true });
         const box = await screen.findByRole('combobox', { name: tt('palette.title') });
         fireEvent.input(box, { target: { value: name } });
         fireEvent.keyDown(box, { key: 'Enter' });
+    };
+
+    it('the command "Lọc mã" opens that page', async () => {
+        const { assign } = leaving();
+        open();
+        await command('Lọc mã');
+        await vi.waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith('/scan'));
+    });
+
+    it("inside another page scanning is that page's own business", async () => {
+        const { assign } = leaving();
+        const onScan = vi.fn();
+        open([], { hash: '#scan=41', props: { persist: false, onScan } });
+        await command('Lọc mã');
+        await vi.waitFor(() => expect(onScan).toHaveBeenCalledExactlyOnceWith(undefined));
+        expect(assign).not.toHaveBeenCalled();
+        expect(location.hash).toBe('#scan=41');
+    });
+
+    it.each([
+        ['Kiểm thử', 'tester'],
+        ['Cảnh báo', 'alerts'],
+    ] as const)('the command "%s" opens its panel', async (name, kind) => {
+        open();
+        await command(name);
         await mounted(kind);
         // Cảnh báo: mở luôn biểu mẫu cho mã đang xem, mức giá để trống.
         if (kind === 'alerts')
@@ -659,34 +650,38 @@ describe('the formula editor and the command list', () => {
 });
 
 describe('links and saved layouts', () => {
-    it('#scan opens the tab once and clears the hash', async () => {
-        host.infos = { 'lib:41': ready({ name: 'Đỉnh đáy' }) };
-        open([], { hash: '#scan=41' });
-        expect(location.hash).toBe('');
-        await mounted('scan');
-        expect(scan().target!.defId).toBe('lib:41');
-        // Bảng cần tên: host nạp ngay, không chờ biểu đồ.
-        await vi.waitFor(() => expect(scan().target!.name).toBe('Đỉnh đáy'));
+    it.each([
+        ['vi', '/scan#scan=41'],
+        ['en', '/en/scan#scan=41'],
+    ] as const)('an old #scan link leads to the scan page: %s', async (locale, url) => {
+        const { replace } = leaving();
+        open([], { hash: '#scan=41', props: { locale } });
+        // Thay chứ không thêm mục lịch sử: Quay lại về trang có liên kết.
+        expect(replace).toHaveBeenCalledExactlyOnceWith(url);
         expect(saved().slots[0]!.indicators).toEqual([]);
-        fireEvent.click(screen.getByRole('button', { name: tt('panel.close') }));
-        cleanup();
-        render(() => <Terminal symbol="FPT" locale="vi" />);
-        await settle();
-        expect(tools.scan.mounts).toBe(1);
+    });
+
+    it('a saved layout with the old scan tab open shows the tester', async () => {
+        open([], { panel: { ...dataTab, tab: 'scan' as never } });
+        await mounted('tester');
+        expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Kiểm thử');
+        expect(screen.queryByRole('tab', { name: 'Lọc mã' })).toBeNull();
     });
 
     it.each(['#scan=', '#scan=0', '#scan=4x', '#scan=-1'])(
         'a broken %s only shows a notice',
         async (hash) => {
+            const { assign, replace } = leaving();
             open([], { hash });
             expect(location.hash).toBe('');
             expect(notices().textContent).toContain(tt('share.invalid'));
             await settle();
-            expect(tools.scan.mounts).toBe(0);
+            expect([assign, replace].flatMap(({ mock }) => mock.calls)).toEqual([]);
         },
     );
 
-    it('#scan pasted into an open tab works too', async () => {
+    it('#scan pasted into an open tab works too', () => {
+        const { replace } = leaving();
         open();
         const paste = (hash: string) => {
             history.replaceState(null, '', `/asset/FPT${hash}`);
@@ -697,8 +692,7 @@ describe('links and saved layouts', () => {
         paste('#scan=x');
         expect(notices().textContent).toContain(tt('share.invalid'));
         paste('#scan=41');
-        await mounted('scan');
-        expect(scan().target!.defId).toBe('lib:41');
+        expect(replace).toHaveBeenCalledExactlyOnceWith('/scan#scan=41');
         expect(location.hash).toBe('');
     });
 
@@ -721,8 +715,18 @@ describe('links and saved layouts', () => {
 describe('on a phone', () => {
     const more = () => document.querySelector<HTMLElement>('.mobile-tab-bar [data-tab="more"]')!;
 
+    it('Lọc mã in the drawer leaves for the page without a history entry of the drawer', () => {
+        const { assign, replace } = leaving();
+        layoutIs('phone');
+        open();
+        vi.spyOn(history, 'state', 'get').mockReturnValue({ merixSheet: 'x' });
+        fireEvent.click(more());
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Lọc mã' }));
+        expect(replace).toHaveBeenCalledExactlyOnceWith('/scan');
+        expect(assign).not.toHaveBeenCalled();
+    });
+
     it.each([
-        ['Lọc mã', 'scan'],
         ['Kiểm thử', 'tester'],
         ['Cảnh báo', 'alerts'],
     ] as const)('%s opens from the phone drawer and Back closes it', async (name, kind) => {
@@ -762,13 +766,13 @@ describe('on a phone', () => {
         fireEvent.click(more());
         fireEvent.click(screen.getByRole('button', { name: tt('toolbar.formulaEditor') }));
         await screen.findByText('fake editor');
-        (editor.props as EditorPanelProps).onTool!('scan', {
+        (editor.props as EditorPanelProps).onTool!('tester', {
             defId: 'custom:preview',
             params: {},
             name: 'Nháp',
         });
-        await mounted('scan');
-        expect(drawers()).toEqual(['Lọc mã']);
+        await mounted('tester');
+        expect(drawers()).toEqual(['Kiểm thử']);
     };
 
     it('Back from a panel opened in the editor returns to the editor', async () => {
@@ -783,8 +787,8 @@ describe('on a phone', () => {
         expect(entries).toEqual([null]);
         // Mở lại từ "Thêm" thì Back về biểu đồ, không về trình soạn.
         fireEvent.click(more());
-        fireEvent.click(screen.getByRole('button', { name: 'Lọc mã' }));
-        await mounted('scan', 2);
+        fireEvent.click(screen.getByRole('button', { name: 'Kiểm thử' }));
+        await mounted('tester', 2);
         goBack();
         expect(drawers()).toEqual([]);
         await settle();
@@ -800,21 +804,6 @@ describe('on a phone', () => {
         await settle();
         expect(drawers()).toEqual([]);
         expect(entries).toEqual([null]);
-    });
-
-    it('picking a result of a formula from the editor shows the chart', async () => {
-        await fromEditor();
-        scan().openSymbol('HPG');
-        expect(drawers()).toEqual([]);
-    });
-
-    it('picking a result closes the drawer, to show the chart', async () => {
-        layoutIs('phone');
-        open([], { hash: '#scan=41' });
-        await mounted('scan');
-        scan().openSymbol('HPG');
-        expect(screen.queryByRole('dialog')).toBeNull();
-        expect(saved().slots[0]!.symbol).toBe('HPG');
     });
 
     it('an alert from the command list opens the drawer, not the sidebar', async () => {

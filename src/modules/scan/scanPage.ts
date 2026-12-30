@@ -182,6 +182,8 @@ function start(page: HTMLElement) {
         try {
             const { mountTerminal } = await import('../../terminal/mount');
             const { DEFAULT_SYMBOL } = await import('../../terminal/workspace/storage');
+            // Cửa sổ vừa kéo rộng: kho bảng này tự tạo phải nhả trước khi biểu đồ tạo kho của nó.
+            (await mine?.catch(() => null))?.setContext(null);
             const first = symbol || DEFAULT_SYMBOL;
             chart = mountTerminal(el, {
                 symbol: first,

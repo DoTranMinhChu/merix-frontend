@@ -222,6 +222,8 @@ describe('readWorkspace', () => {
             tab: 'data',
         });
         expect(panel({ open: true, height: 300, tab: 'results' }).tab).toBe('results');
+        // Lọc mã đã là một trang riêng.
+        expect(panel({ open: true, height: 300, tab: 'scan' }).tab).toBe('tester');
     });
 
     it('an unknown tab falls back', () => {
