@@ -383,9 +383,18 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
     let writing = false;
     /** Bản đang mở vừa lưu hay vừa mất nháp: lần đăng chưa rõ kết quả của nó đi theo. */
     const become = (next: EditorBuffer) => {
-        const { draftId, lost, level } = buffer();
-        const moved = lost?.draftId === draftId && (draftId === null || next.draftId === null);
-        setBuffer({ ...next, level, lost: moved ? { ...lost!, draftId: next.draftId } : lost });
+        const { draftId, lost, level, published } = buffer();
+        const kept = draftId === null || next.draftId === null;
+        const moved = lost?.draftId === draftId && kept;
+        // Sang nháp hay chỉ báo khác thì phải chọn lại "mở": đã đăng mở là không rút lại được.
+        const elsewhere =
+            (!kept && next.draftId !== draftId) ||
+            next.published?.indicatorId !== published?.indicatorId;
+        setBuffer({
+            ...next,
+            level: elsewhere && level === 'OPEN' ? null : level,
+            lost: moved ? { ...lost!, draftId: next.draftId } : lost,
+        });
     };
     /** Nháp đang mở có thể vừa đổi hay bị xoá ở nơi khác. */
     const follow = () => {

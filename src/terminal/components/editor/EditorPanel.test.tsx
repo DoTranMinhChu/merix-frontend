@@ -950,6 +950,46 @@ describe('publishing', () => {
         expect(level(t('library.open')).checked).toBe(false);
     });
 
+    it('a picked open does not follow the text into another draft, a picked hidden does', async () => {
+        const draft = seed('Bản A', 'plot(close)');
+        open({ request: { kind: 'draft', id: draft.id, n: 1 } });
+        const copyWith = async (picked: string, name: string) => {
+            fireEvent.click(toggle());
+            await tick();
+            fireEvent.click(level(picked));
+            fireEvent.click(toggle());
+            fireEvent.click(button(t('editor.saveAs')));
+            const field = screen.getByRole('textbox', { name: t('editor.name') });
+            fireEvent.input(field, { target: { value: name } });
+            fireEvent.submit(field.closest('form')!);
+            fireEvent.click(toggle());
+            await tick();
+            const open = level(t('library.open')).checked;
+            const hidden = isHidden();
+            fireEvent.click(toggle());
+            return [open, hidden];
+        };
+        expect(await copyWith(t('library.open'), 'Bản B')).toEqual([false, false]);
+        expect(await copyWith(tt('indicator.user.hidden'), 'Bản C')).toEqual([false, true]);
+    });
+
+    it('a picked open is dropped when the text takes over a hidden indicator', async () => {
+        const old = seed('Bản A', 'plot(close)');
+        saveDraft({ ...old, published: link }, storage as unknown as Storage);
+        library.myIndicators.mockResolvedValue(mine({ visibility: 'PROTECTED' }));
+        open();
+        type('plot(open)');
+        fireEvent.click(toggle());
+        await tick();
+        fireEvent.click(level(t('library.open')));
+        fireEvent.click(toggle());
+        saveAs('Bản A');
+        fireEvent.click(button(t('editor.replace')));
+        fireEvent.click(toggle());
+        await tick();
+        expect(isHidden()).toBe(true);
+    });
+
     it('two lost answers: what arrived as open does not undo the choice to hide', async () => {
         const a = seed('Bản A', 'plot(close)');
         const b = seed('Bản B', 'plot(open)');
