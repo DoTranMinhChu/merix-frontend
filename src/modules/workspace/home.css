@@ -626,6 +626,22 @@
     }
 }
 
+/* Máy tính bảng ngang dùng bảng của máy tính: ngôi sao đủ 40px và không lấn sang dòng bên cạnh. */
+@media (min-width: 1024px) and (pointer: coarse) {
+    .market-body {
+        --row: 44px;
+    }
+
+    .board-table :is(th, td):first-child {
+        padding: 0;
+    }
+
+    .board-table .star {
+        width: 40px;
+        height: 40px;
+    }
+}
+
 @media (prefers-reduced-motion: no-preference) {
     :is(.board-table, .sector-table) tbody tr,
     .board-table .star {

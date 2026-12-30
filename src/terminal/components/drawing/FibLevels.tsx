@@ -94,7 +94,7 @@ export function FibLevels(props: FibLevelsProps): JSX.Element {
                     inherits again, so a later change to the default set reaches it. */}
                 <button
                     type="button"
-                    class="props-text-button"
+                    class="btn btn-secondary"
                     aria-label={t('fib.reset')}
                     disabled={props.disabled}
                     onClick={() => props.onLevels(null)}

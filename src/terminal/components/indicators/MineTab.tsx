@@ -161,7 +161,7 @@ export function createMineTab(deps: UserTabDeps): UserTab {
                 {(edit) => (
                     <button
                         type="button"
-                        class="props-text-button"
+                        class="btn btn-secondary"
                         onClick={() => edit()({ kind: 'new' })}
                     >
                         <Icon name="plus" />

@@ -418,6 +418,7 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
                         </Labelled>
                         <Labelled field="category" label={t('publish.category')}>
                             <select
+                                class="sel"
                                 id={fieldId('category')}
                                 value={category()}
                                 onChange={(event) => setCategory(event.currentTarget.value)}
@@ -484,7 +485,7 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
             {alert((at) => at !== 'mine')}
             <button
                 type="submit"
-                class="props-text-button primary"
+                class="btn btn-primary"
                 disabled={!ready()}
                 aria-disabled={busy()}
             >
@@ -531,7 +532,7 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
                         <p class="editor-note">{t('publish.mineFailed')}</p>
                         <button
                             type="button"
-                            class="props-text-button"
+                            class="btn btn-secondary"
                             onClick={() => void loadMine()}
                         >
                             {tt('legend.retry')}
@@ -584,7 +585,7 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
                                         <Show when={own().card.visibility === 'PROTECTED'}>
                                             <button
                                                 type="button"
-                                                class="props-text-button"
+                                                class="btn btn-secondary"
                                                 aria-label={`${t('publish.ownSource')} ${own().card.name}`}
                                                 aria-disabled={busy()}
                                                 onClick={() =>
@@ -597,7 +598,7 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
                                         <Show when={own().state !== 'REMOVED'}>
                                             <button
                                                 type="button"
-                                                class="props-text-button"
+                                                class="btn btn-secondary"
                                                 aria-label={`${t('publish.older')} ${own().card.name}`}
                                                 aria-disabled={busy()}
                                                 onClick={() => void showOlder(own())}
@@ -606,7 +607,7 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
                                             </button>
                                             <button
                                                 type="button"
-                                                class="props-text-button"
+                                                class="btn btn-secondary"
                                                 aria-label={`${action()} ${own().card.name}`}
                                                 aria-disabled={busy()}
                                                 onClick={() => void setListed(own())}
@@ -629,7 +630,7 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
                                                         {({ versionId, version }) => (
                                                             <button
                                                                 type="button"
-                                                                class="props-text-button"
+                                                                class="btn btn-secondary"
                                                                 aria-label={`${t('publish.ownSource')} ${own().card.name} ${version}`}
                                                                 aria-disabled={busy()}
                                                                 onClick={() =>

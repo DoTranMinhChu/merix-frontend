@@ -100,7 +100,7 @@ export function DebugPanel(props: {
                 <Show
                     when={step()}
                     fallback={
-                        <button type="button" class="props-text-button" onClick={start}>
+                        <button type="button" class="btn btn-secondary" onClick={start}>
                             {props.t('debug.start')}
                         </button>
                     }
@@ -109,7 +109,7 @@ export function DebugPanel(props: {
                         <>
                             <button
                                 type="button"
-                                class="props-text-button"
+                                class="btn btn-secondary"
                                 aria-disabled={now().done}
                                 onClick={() => !now().done && go('next')}
                             >
@@ -117,13 +117,13 @@ export function DebugPanel(props: {
                             </button>
                             <button
                                 type="button"
-                                class="props-text-button"
+                                class="btn btn-secondary"
                                 aria-disabled={now().done}
                                 onClick={() => !now().done && go('end')}
                             >
                                 {props.t('debug.end')}
                             </button>
-                            <button type="button" class="props-text-button" onClick={stop}>
+                            <button type="button" class="btn btn-secondary" onClick={stop}>
                                 {props.t('debug.stop')}
                             </button>
                         </>

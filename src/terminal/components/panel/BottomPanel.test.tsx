@@ -76,8 +76,8 @@ describe('BottomPanel', () => {
         press('ArrowRight');
         expect(screen.getAllByRole('tab').map((tab) => tab.tabIndex)).toEqual([-1, 0, -1, -1]);
         // happy-dom không dựng khung: hàng thẻ cuộn được là do CSS này.
-        const css = readFileSync('src/terminal/styles/panel.css', 'utf8');
-        const row = /\.panel-tabs \{([^}]*)\}/.exec(css)![1];
+        const css = readFileSync('src/core/styles/shell.css', 'utf8');
+        const row = /\n\.tabs \{([^}]*)\}/.exec(css)![1];
         expect(row).toContain('overflow-x: auto');
         expect(row).toContain('min-width: 0');
         const panel = screen.getByRole('tabpanel', { name: 'Dữ liệu' });

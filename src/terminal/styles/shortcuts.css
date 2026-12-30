@@ -22,10 +22,10 @@
     max-height: calc(100dvh - max(16px, 16dvh));
     padding: 12px;
     color: var(--color-ink);
-    font-size: 13px;
+    font-size: var(--fs-2);
     background: var(--color-panel);
     border: 1px solid var(--color-line);
-    border-radius: 8px;
+    border-radius: var(--r-3);
     box-shadow: 0 12px 32px rgb(var(--shade) / calc(50% * var(--shade-strength)));
     transform: translateX(-50%);
 }
@@ -39,7 +39,7 @@
 .shortcut-help h2,
 .shortcut-help h3 {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--fs-3);
     font-weight: 600;
 }
 
@@ -64,7 +64,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 8px;
-    padding: 3px 0;
+    padding: 1px 0;
 }
 
 .shortcut-label {
@@ -81,28 +81,14 @@
 .shortcut-keys kbd {
     padding: 1px 6px;
     border: 1px solid var(--color-line);
-    border-radius: 4px;
+    border-radius: var(--r-1);
     white-space: nowrap;
-}
-
-.shortcut-button {
-    padding: 2px 8px;
-    color: inherit;
-    background: none;
-    border: 1px solid var(--color-line);
-    border-radius: 4px;
-    cursor: pointer;
-}
-
-.shortcut-button:disabled {
-    opacity: 0.4;
-    cursor: default;
 }
 
 .shortcut-conflict {
     flex-basis: 100%;
     color: var(--color-warn);
-    font-size: 12px;
+    font-size: var(--fs-1);
 }
 
 /* Bảng lệnh: trên cả ô tìm mã đang mở (60). Điện thoại là tấm cao hết màn hình. */
@@ -125,10 +111,10 @@
     max-height: calc(100dvh - max(16px, 20dvh));
     padding: 12px;
     color: var(--color-ink);
-    font-size: 13px;
+    font-size: var(--fs-2);
     background: var(--color-panel);
     border: 1px solid var(--color-line);
-    border-radius: 8px;
+    border-radius: var(--r-3);
     box-shadow: 0 12px 32px rgb(var(--shade) / calc(50% * var(--shade-strength)));
     transform: translateX(-50%);
 }
@@ -141,7 +127,7 @@
 
 .command-head h2 {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--fs-3);
     font-weight: 600;
 }
 

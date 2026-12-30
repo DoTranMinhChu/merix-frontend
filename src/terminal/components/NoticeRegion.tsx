@@ -80,7 +80,7 @@ export function NoticeRegion(props: { notices: NoticeStore; t: TerminalT }): JSX
                             {(action) => (
                                 <button
                                     type="button"
-                                    class="name-button"
+                                    class="btn btn-secondary"
                                     onClick={() => press(n.id, () => action().run())}
                                 >
                                     {props.t(action().labelKey)}
@@ -90,7 +90,7 @@ export function NoticeRegion(props: { notices: NoticeStore; t: TerminalT }): JSX
                         <Show when={n.closable}>
                             <button
                                 type="button"
-                                class="name-button"
+                                class="btn btn-secondary"
                                 onClick={() => press(n.id, () => {})}
                             >
                                 {props.t('settings.close')}

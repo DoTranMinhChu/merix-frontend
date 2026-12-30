@@ -239,7 +239,11 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
                     {(message) => (
                         <p class="watchlist-undo">
                             <span>{message()}</span>
-                            <button type="button" class="name-button" onClick={() => act().undo()}>
+                            <button
+                                type="button"
+                                class="btn btn-secondary"
+                                onClick={() => act().undo()}
+                            >
                                 {tt('watchlist.undo')}
                             </button>
                         </p>
@@ -260,6 +264,7 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
                         <SortHeader
                             column={column}
                             label={tt(column === 'symbol' ? 'watchlist.symbol' : heading(column))}
+                            short={column === 'changePercent' ? '%' : undefined}
                             dir={list().sort?.column === column ? list().sort!.dir : null}
                             onSort={() => act().setSort(nextSort(list().sort, column))}
                         />

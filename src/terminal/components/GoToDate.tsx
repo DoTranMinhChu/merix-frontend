@@ -169,10 +169,10 @@ export function GoToDate(props: {
                             {t('nav.going')}
                         </span>
                     </Show>
-                    <button type="button" onClick={() => props.onClose()}>
+                    <button type="button" class="btn btn-secondary" onClick={() => props.onClose()}>
                         {t('settings.cancel')}
                     </button>
-                    <button type="submit" disabled={busy()}>
+                    <button type="submit" class="btn btn-primary" disabled={busy()}>
                         {t('nav.goToDate')}
                     </button>
                 </div>

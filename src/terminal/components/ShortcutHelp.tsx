@@ -121,7 +121,7 @@ export function ShortcutHelp(props: {
                     <h2>{tt('shortcuts.title')}</h2>
                     <button
                         type="button"
-                        class="tb-button"
+                        class="command-close"
                         title={tt('settings.close')}
                         aria-label={tt('settings.close')}
                         onClick={() => props.onClose()}
@@ -159,7 +159,7 @@ export function ShortcutHelp(props: {
                                                         </Show>
                                                         <button
                                                             type="button"
-                                                            class="shortcut-button"
+                                                            class="btn btn-secondary"
                                                             aria-label={`${tt('shortcuts.rebind')} ${label}`}
                                                             onClick={() =>
                                                                 setListening(shortcut.id)
@@ -171,7 +171,7 @@ export function ShortcutHelp(props: {
                                                         </button>
                                                         <button
                                                             type="button"
-                                                            class="shortcut-button"
+                                                            class="btn btn-secondary"
                                                             aria-label={`${tt('shortcuts.reset')} ${label}`}
                                                             disabled={!own()}
                                                             onClick={() =>

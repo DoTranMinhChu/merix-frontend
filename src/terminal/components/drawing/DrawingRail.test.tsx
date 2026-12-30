@@ -309,6 +309,24 @@ describe('DrawingRail', () => {
         expect(document.activeElement).toBe(magnet);
     });
 
+    it('a finger opens the pointer modes by touching the pointer again; a mouse does not', async () => {
+        const { store } = setup();
+        await settle();
+        const face = button(t('tool.cursor'));
+        const press = (pointerType: string) => {
+            fireEvent.pointerDown(face, { pointerType });
+            fireEvent.click(face, { detail: 1 });
+        };
+        store.actions.pickTool('trendline');
+        press('touch');
+        expect(store.view.tool).toBeNull();
+        expect(screen.queryByRole('menu')).toBeNull();
+        press('mouse');
+        expect(screen.queryByRole('menu')).toBeNull();
+        press('touch');
+        expect(screen.getByRole('menu', { name: t('tool.cursorModes') })).toBeTruthy();
+    });
+
     it('cursor modes go through the store', async () => {
         const { store, cell } = setup();
         await settle();

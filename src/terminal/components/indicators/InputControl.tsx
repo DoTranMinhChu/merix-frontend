@@ -80,6 +80,7 @@ export function InputControl(props: InputControlProps): JSX.Element {
                             <bdi>{label()}</bdi>
                         </label>
                         <select
+                            class="sel"
                             id={id}
                             value={String(current())}
                             onChange={(e) => props.onValue(e.currentTarget.value)}

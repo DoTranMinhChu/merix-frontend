@@ -19,7 +19,7 @@
     gap: 8px;
     min-height: 0;
     color: var(--color-ink);
-    font-size: 13px;
+    font-size: var(--fs-2);
 }
 
 .indicator-browser.dialog {
@@ -32,7 +32,7 @@
     padding: 12px;
     background: var(--color-panel);
     border: 1px solid var(--color-line);
-    border-radius: 8px;
+    border-radius: var(--r-3);
     box-shadow: 0 12px 32px rgb(var(--shade) / calc(50% * var(--shade-strength)));
     transform: translateX(-50%);
 }
@@ -64,39 +64,20 @@
 
 .indicator-browser-title {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--fs-3);
     font-weight: 600;
 }
 
 .indicator-browser-count {
     color: var(--color-accent);
-    font-size: 12px;
+    font-size: var(--fs-1);
 }
 
-.indicator-tabs {
-    display: flex;
+/* Bảng ở thanh bên hẹp: hàng thẻ xuống dòng, không giấu thẻ nào sau thanh cuộn. */
+.tabs.indicator-tabs {
     flex-wrap: wrap;
-    gap: 4px;
-}
-
-.indicator-tab {
-    height: 26px;
-    padding: 0 10px;
-    background: transparent;
-    border: 1px solid var(--color-line);
-    border-radius: 13px;
-    color: var(--color-muted);
-    font: inherit;
-    cursor: pointer;
-}
-
-.indicator-tab:hover {
-    color: var(--color-ink);
-}
-
-.indicator-tab[aria-selected='true'] {
-    color: var(--color-accent);
-    border-color: var(--color-accent);
+    row-gap: 0;
+    overflow: visible;
 }
 
 .indicator-browser .search-choice {
@@ -113,14 +94,9 @@
     outline: none;
 }
 
-.indicator-set-form .name-button:disabled {
-    opacity: 0.45;
-    cursor: default;
-}
-
 .search-mark {
     color: var(--color-accent);
-    font-size: 11px;
+    font-size: var(--fs-1);
     white-space: nowrap;
 }
 
@@ -133,16 +109,16 @@
     outline: none;
 }
 
-.indicator-tabpanel > .props-text-button {
-    flex: none;
+.indicator-tabpanel > .btn {
+    align-self: flex-start;
     margin-bottom: 8px;
 }
 
-.indicator-tabpanel > .search-picker ~ .props-text-button {
+.indicator-tabpanel > .search-picker ~ .btn {
     margin: 8px 0 0;
 }
 
-.indicator-tabpanel > .props-text-button[aria-disabled='true'] {
+.indicator-tabpanel > .btn[aria-disabled='true'] {
     cursor: progress;
     opacity: 0.6;
 }
@@ -161,7 +137,7 @@
 .user-row-note {
     flex-basis: 100%;
     color: var(--color-muted);
-    font-size: 12px;
+    font-size: var(--fs-1);
 }
 
 .user-row-note svg {
@@ -176,9 +152,9 @@
     gap: 4px;
     width: auto;
     padding: 0 8px;
-    color: var(--color-notup);
+    color: var(--color-warn);
     font: inherit;
-    font-size: 12px;
+    font-size: var(--fs-1);
     white-space: nowrap;
 }
 
@@ -193,7 +169,7 @@
 .settings-origin {
     margin: 0;
     color: var(--color-muted);
-    font-size: 12px;
+    font-size: var(--fs-1);
     overflow-wrap: anywhere;
 }
 
@@ -206,7 +182,7 @@
 .settings-section {
     margin: 4px 0 0;
     color: var(--color-muted);
-    font-size: 12px;
+    font-size: var(--fs-1);
     font-weight: 600;
 }
 
@@ -218,12 +194,12 @@
     margin: 0;
     padding: 6px 8px 8px;
     border: 1px solid var(--color-line);
-    border-radius: 6px;
+    border-radius: var(--r-2);
 }
 
 .settings-part legend {
     padding: 0 4px;
-    font-size: 12px;
+    font-size: var(--fs-1);
     font-weight: 600;
 }
 
@@ -234,7 +210,7 @@
 /* Màu giá (đỏ, xanh) không dùng cho lỗi nhập. */
 .field-error {
     color: var(--color-warn);
-    font-size: 12px;
+    font-size: var(--fs-1);
 }
 
 .settings-foot {
@@ -244,17 +220,8 @@
     gap: 6px;
 }
 
-.settings-foot .props-text-button {
-    align-self: auto;
-}
-
-.settings-foot .props-text-button:first-child {
+.settings-foot .btn:first-child {
     margin-right: auto;
-}
-
-.props-text-button.primary {
-    color: var(--color-accent);
-    border-color: var(--color-accent);
 }
 
 /* ------------------------------------------------------- cây đối tượng */
@@ -262,11 +229,10 @@
 /* Mục "Chỉ báo" của cây: dòng thường, không chọn được như hàng hình vẽ. */
 .object-tree-subtitle {
     margin: 0;
-    padding: 6px 14px 2px;
+    padding: 5px 14px 2px;
     color: var(--color-muted);
-    font-size: calc(11px * var(--ui-scale));
+    font-size: calc(var(--fs-1) * var(--ui-scale));
     font-weight: 600;
-    text-transform: uppercase;
 }
 
 .indicator-row {

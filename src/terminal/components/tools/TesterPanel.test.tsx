@@ -187,7 +187,7 @@ async function openSweep() {
 const sweepButton = () =>
     screen
         .getAllByRole<HTMLButtonElement>('button', { name: t('sweep.run') })
-        .find((b) => b.classList.contains('primary'))!;
+        .find((b) => b.classList.contains('btn-primary'))!;
 const FOUR = [
     cell({ fast: 6, slow: 20 }, 0.3),
     cell({ fast: 5, slow: 20 }, 0.1),

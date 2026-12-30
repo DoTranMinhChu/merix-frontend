@@ -232,10 +232,10 @@ export function ListNameForm(props: {
                 }}
             />
             <span class="name-actions">
-                <button type="submit" class="name-button">
+                <button type="submit" class="btn btn-primary">
                     {tt('names.save')}
                 </button>
-                <button type="button" class="name-button" onClick={() => props.onCancel()}>
+                <button type="button" class="btn btn-secondary" onClick={() => props.onCancel()}>
                     {tt('names.cancel')}
                 </button>
             </span>

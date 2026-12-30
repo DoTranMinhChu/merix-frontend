@@ -57,7 +57,7 @@ export function TabbedPanel(props: {
         <>
             <header class="panel-bar">
                 <div
-                    class="panel-tabs"
+                    class="tabs"
                     role="tablist"
                     aria-label={tt('panel.title')}
                     onKeyDown={onKeyDown}
@@ -68,7 +68,7 @@ export function TabbedPanel(props: {
                                 type="button"
                                 role="tab"
                                 id={tabId(tab)}
-                                class="panel-tab"
+                                class="tab"
                                 aria-selected={props.tab === tab}
                                 aria-controls={id}
                                 tabIndex={props.tab === tab ? 0 : -1}

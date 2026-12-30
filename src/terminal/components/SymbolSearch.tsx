@@ -176,7 +176,7 @@ export function SymbolSearch(props: SymbolSearchProps): JSX.Element {
                     {(entry) => (
                         <button
                             type="button"
-                            class="search-kind"
+                            class="tab"
                             aria-pressed={kind() === entry.kind}
                             onClick={() => setKind(entry.kind)}
                         >
@@ -186,7 +186,7 @@ export function SymbolSearch(props: SymbolSearchProps): JSX.Element {
                 </For>
                 <Show when={kind() === 'STOCK'}>
                     <select
-                        class="search-sector"
+                        class="sel"
                         aria-label={tt('search.filterSector')}
                         value={sector()}
                         onChange={(event) => setSector(event.currentTarget.value)}

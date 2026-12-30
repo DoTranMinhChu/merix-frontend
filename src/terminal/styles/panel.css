@@ -41,39 +41,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 4px 8px;
+    padding: 3px 8px;
     border-bottom: 1px solid var(--color-line);
-}
-
-/* Khung hẹp không đủ chỗ cho năm thẻ: hàng thẻ cuộn, nút đóng đứng yên. */
-.panel-tabs {
-    display: flex;
-    gap: 4px;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-
-.panel-tab {
-    flex: none;
-    padding: 4px 8px;
-    color: var(--color-muted);
-    font: inherit;
-    font-size: 13px;
-    background: none;
-    border: 0;
-    border-radius: 4px 4px 0 0;
-    cursor: pointer;
-}
-
-.panel-tab:hover {
-    color: var(--color-ink);
-}
-
-.panel-tab[aria-selected='true'] {
-    color: var(--color-ink);
-    font-weight: 600;
-    box-shadow: inset 0 -2px var(--color-accent);
 }
 
 /* Trên điện thoại hàng thẻ nằm trong ngăn kéo cuộn được: thẻ vừa ngón tay, thân thẻ chiếm phần còn
@@ -82,7 +51,7 @@
     flex: none;
 }
 
-.more-drawer .panel-tab {
+.more-drawer .panel-bar .tab {
     min-height: 44px;
     padding: 0 14px;
 }
@@ -94,6 +63,12 @@
     background: none;
     border: 0;
     cursor: pointer;
+}
+
+@media (pointer: coarse) {
+    .panel-close {
+        padding: 12px;
+    }
 }
 
 .panel-body {

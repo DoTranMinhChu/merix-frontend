@@ -51,6 +51,9 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
     const groups = (): readonly ToolGroup[] =>
         starred().length === 0 ? TOOL_GROUPS : [favGroup, ...TOOL_GROUPS];
     let nav: HTMLElement | undefined;
+    let modes: HTMLButtonElement | undefined;
+    /** Ngón tay bấm xuống nút con trỏ khi bảng kiểu con trỏ đang đóng. */
+    let touched = false;
 
     // Nút đang có tiêu điểm sắp bị khoá (ô đổi mã, tài liệu đang tải): tiêu điểm đỗ trên rail thay vì
     // rơi xuống `body`, rồi về đúng nút ấy khi rail mở lại. `createComputed` chạy trước khi `disabled`
@@ -257,7 +260,16 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
                     title={t('tool.cursor')}
                     aria-label={t('tool.cursor')}
                     disabled={off()}
-                    onClick={() => act.pickTool(null)}
+                    onPointerDown={(e) => {
+                        touched =
+                            e.pointerType !== 'mouse' &&
+                            modes?.getAttribute('aria-expanded') !== 'true';
+                    }}
+                    // Chạm lại nút đang chọn mở bảng kiểu con trỏ, như các nhóm công cụ.
+                    onClick={(e) => {
+                        if (e.detail > 0 && touched && view.tool === null) modes?.click();
+                        else act.pickTool(null);
+                    }}
                 >
                     <Icon name={CURSOR_ICONS[view.cursor]} />
                 </button>
@@ -266,6 +278,7 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
                     side="right"
                     label={t('tool.cursorModes')}
                     disabled={off()}
+                    ref={(el) => (modes = el)}
                     menu={(close) => (
                         <For each={CURSOR_MODES}>
                             {(mode) => (

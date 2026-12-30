@@ -36,10 +36,10 @@
     background-size: 4px 4px;
     background-repeat: no-repeat;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--r-2);
     color: var(--color-ink);
     font: inherit;
-    font-size: 15px;
+    font-size: var(--fs-3);
     font-weight: 700;
     cursor: pointer;
 }
@@ -50,7 +50,7 @@
 
 .watchlist-lists option {
     background: var(--color-panel);
-    font-size: 13px;
+    font-size: var(--fs-2);
     font-weight: 400;
 }
 
@@ -63,7 +63,7 @@
     padding: 0;
     background: transparent;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--r-2);
     color: var(--color-ink);
     cursor: pointer;
 }
@@ -77,10 +77,8 @@
 .menu-heading {
     padding: 4px 14px 2px;
     color: var(--color-muted);
-    font-size: 11px;
+    font-size: var(--fs-1);
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
 }
 
 .flyout-item:disabled {
@@ -102,7 +100,7 @@
     padding: 4px 6px;
     background: var(--color-surface);
     border: 1px solid var(--color-accent);
-    border-radius: 4px;
+    border-radius: var(--r-2);
     color: var(--color-ink);
     font: inherit;
 }
@@ -116,20 +114,15 @@
     gap: 4px;
 }
 
-.name-button {
-    padding: 4px 8px;
-    background: var(--color-line);
-    border: 0;
-    border-radius: 4px;
-    color: var(--color-ink);
-    font: inherit;
-    cursor: pointer;
+/* Thanh bên hẹp nhất vẫn đủ chỗ cho ô tên và hai nút trên một dòng. */
+.name-actions .btn {
+    padding: 0 var(--sp-2);
 }
 
 .name-error {
     flex-basis: 100%;
     color: var(--color-warn);
-    font-size: 12px;
+    font-size: var(--fs-1);
 }
 
 .watchlist-picker {
@@ -137,13 +130,13 @@
     padding-top: 6px;
     background: var(--color-surface);
     border: 1px solid var(--color-line);
-    border-radius: 6px;
+    border-radius: var(--r-2);
 }
 
 .watchlist-notice {
     margin: 0 12px;
     color: var(--color-warn);
-    font-size: 12px;
+    font-size: var(--fs-1);
 }
 
 .watchlist-notice:empty {
@@ -158,7 +151,7 @@
     padding: 4px 14px 6px;
     border-bottom: 1px solid var(--color-line);
     color: var(--color-muted);
-    font-size: 12px;
+    font-size: var(--fs-1);
 }
 
 .watchlist-sort {
@@ -185,7 +178,7 @@
 
 .sort-arrow {
     color: var(--color-accent);
-    font-size: 9px;
+    font-size: var(--fs-1);
 }
 
 .watchlist-rows {
@@ -210,17 +203,20 @@
     border: 0;
     color: var(--color-ink);
     font: inherit;
-    font-size: calc(13px * var(--ui-scale));
+    font-size: calc(var(--fs-2) * var(--ui-scale));
     text-align: left;
     cursor: pointer;
 }
 
 .watchlist-row:hover {
+    --color-muted: var(--color-ink2);
     background: var(--color-line);
 }
 
+/* Nền nhạt để màu giá đủ tương phản trên nền sáng; vạch bên trái mới là dấu chọn. */
 .watchlist-row.selected {
-    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+    box-shadow: inset 2px 0 var(--color-accent);
 }
 
 /* Số căn phải; cột chật (thanh bên hẹp) thì số tràn sang trái, vào khe và phần trống của cột bên
@@ -252,7 +248,7 @@
     padding: 0;
     background: var(--color-panel);
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--r-2);
     color: var(--color-muted);
     cursor: pointer;
 }
@@ -289,7 +285,7 @@
     /* Tiêu đề chừa cùng chỗ cho nút gỡ như dòng, kẻo cột số của tiêu đề lệch khỏi số bên dưới. */
     .watchlist-row,
     .watchlist-head {
-        padding-right: 34px;
+        padding-right: 40px;
     }
 }
 
@@ -305,5 +301,5 @@
     justify-content: space-between;
     gap: 8px;
     margin: 0 12px 6px;
-    font-size: 12px;
+    font-size: var(--fs-1);
 }

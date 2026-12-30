@@ -417,7 +417,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                     </Show>
                 </header>
                 <div
-                    class="indicator-tabs"
+                    class="tabs indicator-tabs"
                     role="tablist"
                     aria-label={t('indicators.title')}
                     onKeyDown={onTabKey}
@@ -428,7 +428,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                                 type="button"
                                 role="tab"
                                 id={tabId(each)}
-                                class="indicator-tab"
+                                class="tab"
                                 aria-selected={tab() === each}
                                 aria-controls={panelId}
                                 tabIndex={tab() === each ? 0 : -1}
@@ -471,7 +471,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                             />
                             <button
                                 type="submit"
-                                class="name-button"
+                                class="btn btn-primary"
                                 disabled={props.indicators.length === 0 || setName().trim() === ''}
                             >
                                 {t('indicators.templateSave')}

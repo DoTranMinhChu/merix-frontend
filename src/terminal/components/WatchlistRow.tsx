@@ -104,6 +104,8 @@ function cellOf(
 export function SortHeader(props: {
     column: string;
     label: string;
+    /** Chữ hiện thay cho `label` khi cột không đủ chỗ cho tên đầy đủ. */
+    short?: string;
     dir: 'asc' | 'desc' | null;
     onSort(): void;
 }): JSX.Element {
@@ -115,7 +117,10 @@ export function SortHeader(props: {
             title={props.label}
             onClick={() => props.onSort()}
         >
-            {props.label}
+            <Show when={props.short} fallback={props.label}>
+                <span aria-hidden="true">{props.short}</span>
+                <span class="sr-only">{props.label}</span>
+            </Show>
             <Show when={props.dir}>
                 {(d) => <span class="sort-arrow">{d() === 'asc' ? ' ▲' : ' ▼'}</span>}
             </Show>

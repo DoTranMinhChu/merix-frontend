@@ -5,7 +5,7 @@
 
 .tester {
     height: 100%;
-    font-size: 13px;
+    font-size: var(--fs-2);
     container: tester / inline-size;
 }
 
@@ -15,7 +15,7 @@
 }
 
 .tester h3 {
-    font-size: 13px;
+    font-size: var(--fs-2);
     font-weight: 600;
     overflow-wrap: anywhere;
 }
@@ -30,13 +30,17 @@
     opacity: 0.45;
 }
 
-.tester :is(input[type='text'], select) {
+.tester .sel {
+    width: 100%;
+}
+
+.tester input[type='text'] {
     width: 100%;
     min-width: 0;
     padding: 4px 6px;
     background: var(--color-surface);
     border: 1px solid var(--color-control);
-    border-radius: 4px;
+    border-radius: var(--r-2);
     color: var(--color-ink);
     font: inherit;
 }
@@ -106,11 +110,6 @@
     display: none;
 }
 
-.tester-run .primary {
-    align-self: stretch;
-    font-weight: 600;
-}
-
 .tester progress {
     width: 100%;
     height: 6px;
@@ -142,7 +141,7 @@
 
 .tester-note {
     color: var(--color-muted);
-    font-size: 12px;
+    font-size: var(--fs-1);
     overflow-wrap: anywhere;
 }
 
@@ -207,7 +206,7 @@
     padding: 6px 12px;
     background: var(--color-panel2);
     border-bottom: 1px solid var(--color-line);
-    font-size: 12px;
+    font-size: var(--fs-1);
     line-height: 1.4;
 }
 
@@ -240,11 +239,6 @@
     color: var(--color-warn);
 }
 
-.tester-stale .props-text-button {
-    align-self: auto;
-    color: var(--color-ink);
-}
-
 .tester-problem pre {
     max-width: 100%;
     margin: 0;
@@ -252,7 +246,7 @@
     overflow-x: auto;
     background: var(--color-surface);
     border: 1px solid var(--color-line);
-    border-radius: 4px;
+    border-radius: var(--r-2);
 }
 
 .tester-link {
@@ -286,12 +280,12 @@
 
 .tester-figures dt {
     color: var(--color-muted);
-    font-size: 12px;
+    font-size: var(--fs-1);
 }
 
 .tester-figures dd {
     margin: 0;
-    font-size: 15px;
+    font-size: var(--fs-3);
     font-variant-numeric: tabular-nums;
     font-weight: 600;
     text-align: right;
@@ -319,7 +313,7 @@
 .tester-table caption {
     padding: 4px 0;
     color: var(--color-muted);
-    font-size: 12px;
+    font-size: var(--fs-1);
     text-align: left;
 }
 
@@ -370,7 +364,7 @@
 
 .tester-few {
     color: var(--color-warn);
-    font-size: 12px;
+    font-size: var(--fs-1);
 }
 
 .tester-map td {
@@ -385,8 +379,9 @@
     background: var(--color-panel);
 }
 
+/* Ô dính phải đặc, kẻo số của cột cuộn dưới nó lộ ra. */
 .tester-sweep .pickable:hover th {
-    background: var(--color-line);
+    background: color-mix(in srgb, var(--color-ink) 8%, var(--color-panel));
 }
 
 /* Chữ giữ màu mực để đọc được trên nền đậm; dấu của số nói lãi hay lỗ. */
@@ -456,7 +451,7 @@
         margin-bottom: 8px;
         padding: 6px 8px;
         border: 1px solid var(--color-line);
-        border-radius: 4px;
+        border-radius: var(--r-2);
     }
 
     .tester-trades td {
@@ -491,7 +486,7 @@
         margin-bottom: 8px;
         padding: 6px 8px;
         border: 1px solid var(--color-line);
-        border-radius: 4px;
+        border-radius: var(--r-2);
     }
 
     .tester-sweep tbody th {
@@ -521,7 +516,7 @@
     .tester-sweep td::before {
         margin-right: auto;
         color: var(--color-muted);
-        font-size: 12px;
+        font-size: var(--fs-1);
         content: attr(data-label);
     }
 
@@ -551,7 +546,7 @@
 }
 
 @media (pointer: coarse) {
-    .tester :is(.props-text-button, .props-icon, .tester-rules-line, .tester-sweep th button) {
+    .tester :is(.props-icon, .tester-rules-line, .tester-sweep th button) {
         min-height: 40px;
     }
 

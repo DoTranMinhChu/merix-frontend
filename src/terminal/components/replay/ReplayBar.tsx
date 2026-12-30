@@ -92,6 +92,7 @@ export function ReplayBar(props: ReplayBarProps): JSX.Element {
             />
             <Show when={props.width >= COMPACT_BELOW}>
                 <select
+                    class="sel"
                     aria-label={tt('replay.speed')}
                     value={String(props.state.speed)}
                     onChange={(e) => props.onSpeed(Number(e.currentTarget.value))}

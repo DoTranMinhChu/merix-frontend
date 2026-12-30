@@ -230,6 +230,7 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
                         <label class="props-field">
                             <span class="props-label">{t('style.opacity')}</span>
                             <select
+                                class="sel"
                                 value={String(d().style.opacity)}
                                 disabled={off()}
                                 onChange={(e) =>
@@ -247,6 +248,7 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
                             <label class="props-field">
                                 <span class="props-label">{t('style.fontSize')}</span>
                                 <select
+                                    class="sel"
                                     value={String(d().style.fontSize)}
                                     disabled={off()}
                                     onChange={(e) =>
@@ -262,7 +264,7 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
                         <Show when={FILLABLE.has(d().kind)}>
                             <button
                                 type="button"
-                                class="props-text-button"
+                                class="btn btn-secondary"
                                 aria-pressed={d().style.fill}
                                 disabled={off()}
                                 onClick={() => set({ style: { fill: !d().style.fill } })}
@@ -301,6 +303,7 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
                         <label class="props-field">
                             <span class="props-label">{t('drawing.textAlong')}</span>
                             <select
+                                class="sel"
                                 value={d().style.textAlign ?? 'middle'}
                                 disabled={off()}
                                 onChange={(e) =>
@@ -369,7 +372,7 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
                     <Show when={hasLevels(d().kind)}>
                         <button
                             type="button"
-                            class="props-text-button"
+                            class="btn btn-secondary"
                             aria-expanded={levelsOpen()}
                             onClick={() => setLevelsOpen(!levelsOpen())}
                         >
@@ -481,6 +484,7 @@ function TextStyle(props: {
                 <label class="props-field">
                     <span class="props-label">{t('style.backgroundOpacity')}</span>
                     <select
+                        class="sel"
                         value={String(style().backgroundOpacity ?? 1)}
                         disabled={props.off}
                         onChange={(e) =>
