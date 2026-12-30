@@ -134,7 +134,7 @@ export async function publish(
 export const publishByApi = (
     acc: TestAccount,
     source: string,
-    meta: { slug: string; name: string; visibility?: 'PROTECTED' },
+    meta: { slug: string; name: string },
     to?: { indicatorId: number; version: string },
     visibility: Visibility = 'OPEN',
 ): Promise<Published> => {

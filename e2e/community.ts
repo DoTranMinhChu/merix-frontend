@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { Action, Rule } from '../src/community/types';
 import { communityT } from '../src/core/i18n/community';
-import { BACKEND, setHidden, signIn, t, type TestAccount } from './account';
+import { setHidden, signIn, t, type TestAccount } from './account';
 import { offsetFormula, publishByApi, uniqueSlug } from './formulas';
 
 // Helper của các spec cộng đồng: trang chỉ báo, bình luận, chuông, kiểm duyệt.
@@ -42,12 +42,12 @@ export const bell = (page: Page) => page.locator('header.top a.bell');
 export async function bellShows(page: Page, count: number): Promise<void> {
     await expect(async () => {
         await setHidden(page, false);
-        // Sau một câu trả lời lỗi (hạn mức 300 request mỗi phút là chung cho cả máy) chuông im vài
-        // phút: câu báo lỗi phải nói điều đó, không đổ cho thông báo.
+        // Sau một lượt hỏi hỏng chuông im ít nhất một phút: câu báo lỗi phải nói điều đó, không đổ cho
+        // thông báo.
         const at = await page.evaluate(
             () => JSON.parse(sessionStorage.getItem('merix.unread') ?? 'null')?.at ?? 0,
         );
-        expect(at, 'the bell waits after a refused request').toBeLessThan(Date.now() + 5000);
+        expect(at, 'the bell waits after a failed request').toBeLessThan(Date.now() + 5000);
         await expect(bell(page)).toHaveAccessibleName(ct('bell.unread', { n: count }), {
             timeout: 700,
         });
@@ -72,10 +72,6 @@ export const allWords = (page: Page): Promise<string> =>
     });
 
 // ── Kiểm duyệt ────────────────────────────────────────────────────────────────────────────────
-
-/** Backend đang chạy đã có `/moderation` chưa: chưa đăng nhập thì có là 401, không có là 404. */
-export const hasModeration = async (): Promise<boolean> =>
-    (await fetch(`${BACKEND.origin}/api/v1/moderation/queue`)).status !== 404;
 
 export async function signInAdmin(page: Page): Promise<void> {
     const { E2E_ADMIN_EMAIL: email, E2E_ADMIN_PASSWORD: password } = process.env;
@@ -144,7 +140,7 @@ export async function decide(
 ): Promise<void> {
     if (action === 'HIDE' || action === 'LOCK')
         await view.getByLabel(ct('moderation.rule')).selectOption(rule);
-    if (action === 'LOCK') await view.getByLabel(ct('moderation.lockConfirm')).check();
+    if (action === 'LOCK') await view.getByRole('checkbox').check();
     await view.getByLabel(ct('moderation.note')).fill(note);
     await view.locator(`button[value="${action}"]`).click();
     await expect(view.page().getByRole('status')).toContainText(ct('moderation.saved'));

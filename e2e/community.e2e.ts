@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { communityError } from '../src/core/i18n/community-errors';
 import { DIACRITIC } from '../src/core/i18n/hardcoded';
 import {
     call,
@@ -23,7 +24,6 @@ import {
     comment,
     ct,
     decide,
-    hasModeration,
     hideIndicator,
     likeButton,
     newIndicator,
@@ -298,10 +298,6 @@ test('the English pages have no Vietnamese in them', async ({ page }) => {
 });
 
 test.describe('moderation', () => {
-    test.beforeEach(async () => {
-        test.skip(!(await hasModeration()), 'waits for the moderation backend (5a task 2)');
-    });
-
     /** Người kiểm duyệt mới, đã đăng nhập. */
     async function moderator(page: Page, adminPage: Page): Promise<TestAccount> {
         const acc = await newAccount();
@@ -385,8 +381,15 @@ test.describe('moderation', () => {
         await signedIn(reporter);
         await reporter.goto(indicator.path);
         await report(comment(reporter, spam), ct('report.COMMENT'));
+        await me(await newAccount(), 'POST', '/community/reports', {
+            kind: 'USER',
+            target: locked.handle,
+            rule: 'SPAM',
+            note: '',
+        });
 
-        await moderator(page, await device());
+        const adminPage = await device();
+        await moderator(page, adminPage);
         await decide(await openCase(page, spam), 'LOCK', { note: 'Rao bán tín hiệu.' });
 
         await likes(0);
@@ -408,7 +411,17 @@ test.describe('moderation', () => {
         expect(more).toEqual([]);
         expect(mail!.bodyText).toContain('Rao bán tín hiệu.');
 
-        await decide(await openCase(page, spam, 'closed'), 'UNLOCK');
+        // Quản trị viên nhận lấy khoá này ở vụ còn chờ: không có thư thứ hai, và người kiểm duyệt không
+        // mở được nữa.
+        const waiting = await openCase(adminPage, `@${locked.handle}`);
+        await expect(waiting).toContainText(ct('moderation.takeOverConfirm'));
+        await decide(waiting, 'LOCK');
+        expect(await mails('ACCOUNT_LOCKED')).toHaveLength(1);
+        const kept = await openCase(page, spam, 'closed');
+        await expect(kept).toContainText(communityError('vi', 'LOCKED_BY_ADMIN'));
+        await expect(kept.locator('button[value="UNLOCK"]')).toHaveCount(0);
+
+        await decide(await openCase(adminPage, spam, 'closed'), 'UNLOCK');
         await likes(1);
         await expect(comment(visitor, spam)).toBeVisible();
         await signIn(victim, locked);
@@ -425,7 +438,7 @@ test.describe('moderation', () => {
         const probe = `bimat_${slug}`;
         const source = `${offsetFormula(0, slug)}${probe} = 0.7391\n`;
         const name = `Ẩn ${slug}`;
-        await publishByApi(author, source, { slug, name, visibility: 'PROTECTED' });
+        await publishByApi(author, source, { slug, name }, undefined, 'PROTECTED');
         const reporter = await newAccount();
         await me(reporter, 'POST', '/community/reports', {
             kind: 'INDICATOR',
@@ -445,7 +458,8 @@ test.describe('moderation', () => {
         await expect(view.getByRole('link', { name: ct('moderation.protectedLink') })).toHaveCount(
             0,
         );
-        await expect(page.locator('nav a[href^="/admin"]')).toHaveCount(1);
+        // Hai thẻ của trang (`?state=`) không phải mục của menu.
+        await expect(page.locator('nav a[href^="/admin"]:not([href*="?"])')).toHaveCount(1);
         await decide(view, 'DISMISS');
         const { accessToken } = await call<{ accessToken: string }>('POST', 'auth/login', {
             email: acc.email,

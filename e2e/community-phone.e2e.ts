@@ -5,7 +5,6 @@ import {
     bellShows,
     comment,
     ct,
-    hasModeration,
     newIndicator,
     openCase,
     say,
@@ -86,7 +85,6 @@ test('long comments fit, and one can be written and sent', async ({ page }) => {
 });
 
 test('a moderation case fits and its buttons can be pressed', async ({ page, device }) => {
-    test.skip(!(await hasModeration()), 'waits for the moderation backend (5a task 2)');
     const indicator = await newIndicator(
         await newAccount(),
         'Tên_dài_không_có_chỗ_ngắt_nào_cả_trong_vụ',
