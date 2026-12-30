@@ -594,6 +594,46 @@
     resize: vertical;
 }
 
+/* Nút chọn đứng trước, câu giải thích dưới tên; cả khối bấm được. */
+.editor-level {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 4px 0;
+    cursor: pointer;
+}
+
+.editor-level input {
+    margin: 0;
+    accent-color: var(--color-accent);
+}
+
+.editor-level .editor-note {
+    grid-column: 2;
+}
+
+.editor-level:has(:disabled) {
+    cursor: not-allowed;
+}
+
+.editor-exposed {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.editor-exposed:empty {
+    display: none;
+}
+
+.editor-exposed ul {
+    margin: 0;
+    padding-left: 18px;
+    overflow-wrap: anywhere;
+    list-style: disc;
+}
+
 .editor-mine li {
     display: flex;
     flex-wrap: wrap;
@@ -605,6 +645,14 @@
 
 .editor-mine li > button {
     margin-left: auto;
+}
+
+.editor-mine li > button + button {
+    margin-left: 0;
+}
+
+.editor-mine li > p {
+    flex-basis: 100%;
 }
 
 /* ----------------------------------------------------------- một cột */

@@ -33,6 +33,9 @@ export const editorVi = {
     'editor.foreign': 'Hàm foreign chưa có dữ liệu trên MERIX, nên trả về khoảng trống.',
     'editor.importMissing': 'Không tìm thấy {ref} trong thư viện.',
     'editor.importRemoved': '{ref} đã bị gỡ khỏi MERIX.',
+    'editor.serverRun':
+        'Công thức gọi chỉ báo ẩn nên được gửi lên máy chủ MERIX để tính. MERIX không lưu bản gửi này.',
+    'editor.debugHidden': 'Không chạy từng bước được khi công thức gọi chỉ báo ẩn.',
     'editor.basedOn': 'Dựa trên {name} {version} của @{author}',
     'editor.code': 'Mã công thức',
     'editor.codeHint': 'Tab chèn 4 khoảng trắng. Nhấn Esc rồi Tab để rời ô.',
@@ -98,8 +101,18 @@ export const editorVi = {
     'library.failed': 'Chưa tải được thư viện.',
     'publish.open': 'Đăng lên thư viện',
     'publish.signIn': 'Đăng nhập để đăng',
-    'publish.disclosure':
-        'Ai cũng đọc, dùng và sửa lại được mã nguồn này. Phiên bản đã đăng không sửa hay xoá được.',
+    'publish.disclosure': 'Phiên bản đã đăng không sửa hay xoá được.',
+    'publish.level': 'Ai đọc được công thức?',
+    'publish.levelOpen': 'Mọi người. Ai cũng đọc và tạo bản sửa được.',
+    'publish.levelProtected':
+        'Chỉ mình bạn. Người khác dùng được kết quả nhưng không đọc được công thức.',
+    'publish.levelFork': 'Bản sửa của công thức mở phải để mở.',
+    'publish.disclosureProtected':
+        'Người khác vẫn thấy kết quả, tên tham số, tên các đường và chỉ báo được gọi. Công thức đơn giản có thể bị đoán ra từ kết quả. Quản trị MERIX chỉ mở mã khi có lý do được ghi lại, và bạn nhận thư mỗi lần.',
+    'publish.exposedPlots': 'Đường và cột',
+    'publish.exposedImports': 'Chỉ báo được gọi',
+    'publish.staysOpen': 'Phiên bản {version} đã mở và sẽ luôn mở.',
+    'publish.shortFormula': 'Công thức này ngắn nên dễ bị đoán ra.',
     'publish.done': 'Đã đăng {slug} {version}.',
     'publish.name': 'Tên',
     'publish.slug': 'Mã định danh (không đổi được sau khi đăng)',
@@ -117,6 +130,7 @@ export const editorVi = {
     'publish.wait': 'Đang đăng. Đợi xong rồi hãy mở bản khác.',
     'publish.nextVersion': 'Phiên bản mới của {name} (đang là {version})',
     'publish.checking': 'Đang kiểm tra công thức…',
+    'publish.fixFirst': 'Công thức còn lỗi. Sửa lỗi rồi đăng lại.',
     'publish.mine': 'Bài đã đăng của tôi',
     'publish.mineLoading': 'Đang tải bài đã đăng…',
     'publish.mineFailed': 'Chưa tải được bài đã đăng.',
@@ -124,6 +138,8 @@ export const editorVi = {
     'publish.relist': 'Đưa lại thư viện',
     'publish.unlisted': 'không hiện trong thư viện',
     'publish.removed': 'đã bị gỡ khỏi MERIX',
+    'publish.ownSource': 'Xem lại mã của tôi',
+    'publish.sourceRead': 'Quản trị đã đọc mã {version} lúc {at}: {reason}',
     'publish.error.UNKNOWN': 'Chưa làm được việc này (mã {code}). Hãy thử lại sau.',
     'publish.error.BAD_REQUEST': 'Máy chủ không nhận nội dung này. Tải lại trang rồi thử lại.',
     'publish.error.ACCOUNT_MISMATCH':
@@ -139,7 +155,8 @@ export const editorVi = {
     'publish.error.SOURCE_TOO_LARGE': 'Công thức quá dài (tối đa 64 KB).',
     'publish.error.RATE_LIMITED': 'Bạn đã đăng thử quá nhiều lần. Đợi một giờ rồi thử lại.',
     'publish.error.COMPILER_UNAVAILABLE': 'Máy kiểm công thức đang bận. Thử lại sau ít phút.',
-    'publish.error.SOURCE_INVALID': 'Công thức còn lỗi. Sửa lỗi rồi đăng lại.',
+    'publish.error.SOURCE_INVALID':
+        'Máy chủ thấy công thức có lỗi nhưng không cho biết ở dòng nào. Hãy bỏ bớt từng phần để tìm chỗ sai.',
     'publish.error.SOURCE_TOO_COMPLEX': 'Công thức quá phức tạp. Hãy rút gọn rồi đăng lại.',
     'publish.error.FOREIGN_UNSUPPORTED': 'Chưa đăng được công thức có dùng hàm foreign.',
     'publish.error.SOURCE_ALREADY_PUBLISHED':
@@ -149,9 +166,9 @@ export const editorVi = {
     'publish.error.IMPORT_TOO_LARGE': 'Công thức gọi tới quá nhiều chỉ báo khác.',
     'publish.error.SOURCE_NOT_OPEN': 'Không còn tạo bản sửa từ chỉ báo gốc được nữa.',
     'publish.error.VISIBILITY_INVALID':
-        'Hãy chọn mức chia sẻ: công khai mã nguồn hoặc ẩn công thức.',
+        'Hãy chọn ai đọc được công thức: mã nguồn mở hoặc ẩn công thức.',
     'publish.error.FORK_MUST_STAY_OPEN':
-        'Bản sửa hay bản mở rộng của một công thức công khai cũng phải công khai.',
+        'Bản sửa hay bản mở rộng của một công thức mở cũng phải để mở.',
     'publish.error.EXTEND_PROTECTED': 'Chỉ báo ẩn chỉ gọi được bằng import, không mở rộng được.',
     'publish.error.PROTECTED_ARGUMENT':
         'Chỉ báo ẩn chỉ nhận open, high, low, close, volume và số trong giới hạn đã khai.',
@@ -228,6 +245,9 @@ export const editorEn: Record<EditorKey, string> = {
     'editor.foreign': 'foreign has no data on MERIX yet, so it returns gaps.',
     'editor.importMissing': '{ref} is not in the library.',
     'editor.importRemoved': '{ref} was removed from MERIX.',
+    'editor.serverRun':
+        'This formula calls a hidden indicator, so it is sent to the MERIX server to be computed. MERIX does not store it.',
+    'editor.debugHidden': 'Stepping is not available when the formula calls a hidden indicator.',
     'editor.basedOn': 'Based on {name} {version} by @{author}',
     'editor.code': 'Formula code',
     'editor.codeHint': 'Tab inserts 4 spaces. Press Esc, then Tab to leave the field.',
@@ -294,8 +314,17 @@ export const editorEn: Record<EditorKey, string> = {
     'library.failed': 'The library could not be loaded.',
     'publish.open': 'Publish',
     'publish.signIn': 'Sign in to publish',
-    'publish.disclosure':
-        'Anyone can read, use and fork this source. A published version cannot be edited or deleted.',
+    'publish.disclosure': 'A published version cannot be edited or deleted.',
+    'publish.level': 'Who can read the formula?',
+    'publish.levelOpen': 'Everyone. Anyone can read and fork it.',
+    'publish.levelProtected': 'Only you. Others can use the result but not read the formula.',
+    'publish.levelFork': 'A fork of an open formula must stay open.',
+    'publish.disclosureProtected':
+        'Others still see the result, input names, plot names and the indicators it calls. A simple formula can be guessed from its result. MERIX administrators open the source only with a recorded reason, and you get an email each time.',
+    'publish.exposedPlots': 'Plots and columns',
+    'publish.exposedImports': 'Indicators it calls',
+    'publish.staysOpen': 'Version {version} is open and will stay open.',
+    'publish.shortFormula': 'This formula is short, so it is easy to guess.',
     'publish.done': 'Published {slug} {version}.',
     'publish.name': 'Name',
     'publish.slug': 'ID (cannot be changed after publishing)',
@@ -313,6 +342,7 @@ export const editorEn: Record<EditorKey, string> = {
     'publish.wait': 'Publishing. Wait until it is done, then open another formula.',
     'publish.nextVersion': 'New version of {name} (now {version})',
     'publish.checking': 'Checking the formula…',
+    'publish.fixFirst': 'The formula has errors. Fix them and publish again.',
     'publish.mine': 'My published indicators',
     'publish.mineLoading': 'Loading your published indicators…',
     'publish.mineFailed': 'Your published indicators could not be loaded.',
@@ -320,6 +350,8 @@ export const editorEn: Record<EditorKey, string> = {
     'publish.relist': 'Put back in the library',
     'publish.unlisted': 'not shown in the library',
     'publish.removed': 'removed from MERIX',
+    'publish.ownSource': 'Load my code',
+    'publish.sourceRead': 'An administrator read {version} at {at}: {reason}',
     'publish.error.UNKNOWN': 'This could not be done (code {code}). Try again later.',
     'publish.error.BAD_REQUEST': 'The server did not accept this. Reload the page and try again.',
     'publish.error.ACCOUNT_MISMATCH':
@@ -337,7 +369,8 @@ export const editorEn: Record<EditorKey, string> = {
     'publish.error.RATE_LIMITED': 'Too many publish attempts. Wait an hour and try again.',
     'publish.error.COMPILER_UNAVAILABLE':
         'The formula checker is busy. Try again in a few minutes.',
-    'publish.error.SOURCE_INVALID': 'The formula has errors. Fix them and publish again.',
+    'publish.error.SOURCE_INVALID':
+        'The server found an error in the formula but did not say on which line. Remove parts of it to find the cause.',
     'publish.error.SOURCE_TOO_COMPLEX':
         'The formula is too complex. Simplify it and publish again.',
     'publish.error.FOREIGN_UNSUPPORTED': 'A formula that uses foreign cannot be published yet.',
@@ -347,9 +380,10 @@ export const editorEn: Record<EditorKey, string> = {
     'publish.error.IMPORT_REMOVED': 'An indicator this formula imports was removed from MERIX.',
     'publish.error.IMPORT_TOO_LARGE': 'The formula imports too many other indicators.',
     'publish.error.SOURCE_NOT_OPEN': 'The original indicator can no longer be forked.',
-    'publish.error.VISIBILITY_INVALID': 'Choose how to share it: open source or hidden formula.',
+    'publish.error.VISIBILITY_INVALID':
+        'Choose who can read the formula: open source or hidden formula.',
     'publish.error.FORK_MUST_STAY_OPEN':
-        'A fork or an extension of an open formula must be open too.',
+        'A fork or an extension of an open formula must stay open too.',
     'publish.error.EXTEND_PROTECTED': 'A hidden indicator can be imported, not extended.',
     'publish.error.PROTECTED_ARGUMENT':
         'A hidden indicator only accepts open, high, low, close, volume and numbers within its limits.',

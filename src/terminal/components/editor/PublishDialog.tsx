@@ -8,14 +8,18 @@ import {
     createUniqueId,
     For,
     Index,
+    onCleanup,
     onMount,
     Show,
     type JSX,
 } from 'solid-js';
+import { tokenize, TokenKind } from '@merix/formula';
 import { localePath, type Locale } from '@core/i18n';
+import { formatDateTime } from '@core/i18n/format';
 import { signedInUserId } from '../../../account/boot';
 import {
     myIndicators,
+    ownSource,
     publishNew,
     publishVersion,
     updateIndicator,
@@ -27,24 +31,33 @@ import {
     type OwnIndicator,
     type Published,
     type PublishVersion,
+    type Visibility,
 } from '../../../library/types';
-import { publishTarget, type EditorBuffer, type LostTry } from '../../editor/session';
+import { ownBuffer, publishTarget, type EditorBuffer, type LostTry } from '../../editor/session';
 import { terminalT } from '../../i18n';
 import { editorT, editorVi, type EditorKey, type EditorT } from '../../i18n/editor';
 import { foldVi } from '../../i18n/fold';
 import { Icon } from '../icons';
+import { LevelChoice, type Exposed } from './LevelChoice';
 
 export interface PublishDialogProps {
     locale: Locale;
     buffer: EditorBuffer;
     /** Vì sao công thức đang có chưa đăng được. */
     blocked: 'checking' | 'errors' | 'foreign' | null;
+    /** Tên người khác vẫn thấy khi ẩn công thức; thứ chưa biết thì để trống. */
+    exposed: Exposed;
     /** `sent`: bản đã gửi; tới lúc có câu trả lời thì bản đang mở có thể đã khác. */
     onPublished(published: Published, name: string, sent: EditorBuffer): void;
     /** Ghi vào `buffer.lost`, để đóng form hay tải lại trang vẫn nhớ. */
     onLost(lost: LostTry | null): void;
+    /** Mở mã ẩn của mình thay cho bản đang soạn. */
+    onOpen(next: EditorBuffer): void;
     onClose(): void;
 }
+
+/** Lần đăng chưa rõ kết quả của chính bản này. */
+const lostOf = ({ lost, draftId }: EditorBuffer) => (lost?.draftId === draftId ? lost : null);
 
 /** Đang chờ câu trả lời của một lần đăng. Ở ngoài form: đóng mở bảng cũng không được gửi lần hai. */
 const [sending, setSending] = createSignal(false);
@@ -57,7 +70,7 @@ const isLost = (status: number, code: string) =>
 
 const BLOCKED = {
     checking: 'publish.checking',
-    errors: 'publish.error.SOURCE_INVALID',
+    errors: 'publish.fixFirst',
     foreign: 'publish.error.FOREIGN_UNSUPPORTED',
 } as const satisfies Record<string, EditorKey>;
 
@@ -79,15 +92,22 @@ const slugFrom = (name: string) =>
         .slice(0, 40)
         .replace(/^_+|_+$/g, '');
 
-type Field = 'name' | 'slug' | 'description' | 'version' | 'notes';
+type Field = 'name' | 'slug' | 'description' | 'version' | 'notes' | 'level';
 interface Refusal {
     readonly code: string;
+    readonly position?: { readonly line: number; readonly column: number };
     /** `mine`: việc với một bài đã đăng. */
     readonly at: Field | 'form' | 'mine';
 }
 /** Ô mà mã lỗi của máy chủ nói tới. */
 const fieldOf = (code: string): Refusal['at'] =>
     code.startsWith('SLUG_') ? 'slug' : code.startsWith('VERSION_') ? 'version' : 'form';
+
+/** `extend` chép cả thân của chỉ báo gốc vào công thức. */
+const extendsOther = (source: string) =>
+    tokenize(source).tokens.some(
+        ({ kind, value }) => kind === TokenKind.Keyword && value === 'extend',
+    );
 
 const findOwn = (list: readonly OwnIndicator[], slug: string, version: string) =>
     list.find(({ card }) => card.slug === slug && card.latestVersion === version)?.card;
@@ -104,15 +124,23 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
     const [typedVersion, setTypedVersion] = createSignal<string | null>(null);
     const [mine, setMine] = createSignal<readonly OwnIndicator[] | null>(null);
     const [mineFailed, setMineFailed] = createSignal(false);
+    const [chosen, setChosen] = createSignal<Visibility | null>(null);
     const [refusal, setRefusal] = createSignal<Refusal | null>(null);
     const [listing, setListing] = createSignal(false);
     const busy = () => sending() || listing();
     const [done, setDone] = createSignal<Published | null>(null);
 
-    /** Lần đăng chưa rõ kết quả của chính bản này mà có trong danh sách: đã đăng xong. */
-    const recover = (list: readonly OwnIndicator[], sent: EditorBuffer): boolean => {
-        const { lost } = sent;
-        if (lost?.draftId !== sent.draftId) return false;
+    /**
+     * Lần đăng chưa rõ kết quả của chính bản này mà có trong danh sách: đã đăng xong. `wanted`: mức
+     * người viết đang muốn.
+     */
+    const recover = (
+        list: readonly OwnIndicator[],
+        sent: EditorBuffer,
+        wanted: Visibility | null,
+    ): boolean => {
+        const lost = lostOf(sent);
+        if (!lost) return false;
         const card = findOwn(list, lost.slug, lost.version);
         if (!card) return false;
         const published = {
@@ -121,9 +149,10 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
             slug: lost.slug,
             version: lost.version,
         };
+        const same = sent.source === lost.source && card.visibility === wanted;
         props.onPublished(published, card.name, sent);
-        // Đã sửa tiếp từ đó thì thứ vừa sửa chưa đăng: form ở lại, cho phiên bản kế tiếp.
-        if (sent.source === lost.source) setDone(published);
+        // Đã sửa tiếp hay đổi mức từ đó thì thứ vừa sửa chưa đăng: form ở lại, cho phiên bản kế tiếp.
+        if (same) setDone(published);
         return true;
     };
     const loadMine = async () => {
@@ -131,7 +160,7 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
         const res = await myIndicators();
         if (!res.ok) return void setMineFailed(true);
         setMine(res.data);
-        if (!sending()) recover(res.data, props.buffer);
+        if (!sending()) recover(res.data, props.buffer, level());
         return res.data;
     };
     const signedIn = signedInUserId() !== null;
@@ -143,15 +172,31 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
             ? mine() && publishTarget(props.buffer, mine()!)
             : { kind: 'new' as const },
     );
-    const ownCard = () => {
+    const ownIndicator = () => {
         const now = target();
         return now?.kind === 'version'
-            ? mine()!.find(({ card }) => card.indicatorId === now.indicatorId)!.card
+            ? mine()!.find(({ card }) => card.indicatorId === now.indicatorId)!
             : null;
     };
+    const ownCard = () => ownIndicator()?.card ?? null;
     const slug = () => typedSlug() ?? slugFrom(text().name);
     const version = () =>
         typedVersion() ?? (ownCard() ? nextVersion(ownCard()!.latestVersion) : '1.0.0');
+    /** Vì sao không ẩn được. Nguồn gốc của bài đã đăng thì máy chủ nhớ. */
+    const locked = createMemo(() => {
+        const own = ownIndicator();
+        const fork = own ? own.derivedFromVersionId !== null : props.buffer.derivedFrom !== null;
+        if (fork) return t('publish.levelFork');
+        return extendsOther(props.buffer.source) ? t('publish.error.FORK_MUST_STAY_OPEN') : null;
+    });
+    /** `null`: phải tự chọn. */
+    const level = (): Visibility | null => {
+        const wanted =
+            chosen() ?? lostOf(props.buffer)?.visibility ?? ownCard()?.visibility ?? null;
+        if (locked() === null) return wanted;
+        // Đang ẩn mà nay chỉ đăng mở được: không tự mở thay người viết.
+        return wanted === 'PROTECTED' ? null : 'OPEN';
+    };
     // Phải biết đang có gì thì về sau mới nhận ra được lần đăng mất câu trả lời.
     const ready = () => props.blocked === null && mine() !== null;
 
@@ -172,6 +217,7 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
         }
         if (!VERSION.test(version())) return { code: 'VERSION_INVALID', at: 'version' };
         if (badText('notes')) return { code: 'TEXT_INVALID', at: 'notes' };
+        if (level() === null) return { code: 'VISIBILITY_INVALID', at: 'level' };
         return hasHidden(props.buffer.source, true) ? { code: 'TEXT_INVALID', at: 'form' } : null;
     };
 
@@ -183,7 +229,7 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
             notes: text().notes,
             source,
             derivedFromVersionId: derivedFrom?.versionId ?? null,
-            visibility: 'OPEN',
+            visibility: level()!,
         };
         const card = ownCard();
         if (card) return publishVersion(card.indicatorId, body);
@@ -208,14 +254,17 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
         const sent = props.buffer;
         const name = ownCard()?.name ?? text().name.trim();
         const { source, draftId } = sent;
-        const now = { slug: ownCard()?.slug ?? slug(), version: version(), source, draftId };
-        const earlier = sent.lost?.draftId === draftId ? sent.lost : null;
+        const visibility = level()!;
+        const now = { slug: ownCard()?.slug ?? slug(), version: version() };
+        const earlier = lostOf(sent);
         // Gửi lại đúng số ấy sau khi sửa: nhớ mã của lần đầu, kẻo báo nhầm là bản sửa đã đăng.
         const again = earlier?.slug === now.slug && earlier.version === now.version;
         const request = send();
         // Ghi trước khi có câu trả lời: tải lại trang giữa chừng cũng là mất nó. Có sẵn từ trước khi
         // gửi thì không phải do lần gửi này.
-        if (!again && !findOwn(mine()!, now.slug, now.version)) props.onLost(now);
+        if (again) props.onLost({ ...earlier, visibility });
+        else if (!findOwn(mine()!, now.slug, now.version))
+            props.onLost({ ...now, source, draftId, visibility });
         const res = await request;
         if (res.ok) {
             setSending(false);
@@ -225,15 +274,15 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
         }
         let code = isLost(res.status, res.code) ? OUTCOME_UNKNOWN : res.code;
         if (code !== OUTCOME_UNKNOWN) {
-            props.onLost(sent.lost);
+            if (!again) props.onLost(sent.lost);
             if (earlier && ['SLUG_TAKEN', 'VERSION_NOT_NEWER'].includes(code)) {
                 const list = await loadMine();
                 if (!list) code = OUTCOME_UNKNOWN;
-                else if (recover(list, sent)) code = 'VERSION_NOT_NEWER';
+                else if (recover(list, sent, visibility)) code = 'VERSION_NOT_NEWER';
             }
         }
         setSending(false);
-        if (!done()) setRefusal({ code, at: fieldOf(code) });
+        if (!done()) setRefusal({ code, at: fieldOf(code), position: res.position });
     };
 
     const setListed = async (own: OwnIndicator) => {
@@ -249,6 +298,19 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
         );
     };
 
+    let closed = false;
+    onCleanup(() => (closed = true));
+    const openOwn = async (own: OwnIndicator) => {
+        if (busy()) return;
+        setListing(true);
+        setRefusal(null);
+        const res = await ownSource(own.card.latestVersionId);
+        setListing(false);
+        if (closed) return;
+        if (res.ok) props.onOpen(ownBuffer(own, res.data.source));
+        else setRefusal({ code: res.code, at: 'mine' });
+    };
+
     const signIn = () => {
         const back = encodeURIComponent(location.pathname + location.search);
         return (
@@ -260,11 +322,16 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
             </a>
         );
     };
+    const levelName = ({ card }: OwnIndicator) =>
+        card.visibility === 'OPEN' ? t('library.open') : tt('indicator.user.hidden');
     const alert = (shown: (at: Refusal['at']) => boolean) => (
         <Show when={refusal() && shown(refusal()!.at) && refusal()}>
             {(now) => (
                 <>
                     <p class="field-error" role="alert">
+                        <Show when={now().position}>
+                            {(at) => `${t('editor.errorAt', { ...at() })}: `}
+                        </Show>
                         {libraryErrorText(now().code, t)}
                     </p>
                     {now().code === 'UNAUTHORIZED' && signIn()}
@@ -371,6 +438,18 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
                     onInput={(event) => setText({ ...text(), notes: event.currentTarget.value })}
                 />
             </Labelled>
+            <LevelChoice
+                id={fieldId('level')}
+                level={level()}
+                locked={locked()}
+                wrong={isWrong('level')}
+                source={props.buffer.source}
+                exposed={props.exposed}
+                openVersion={ownCard()?.visibility === 'OPEN' ? ownCard()!.latestVersion : null}
+                onChange={setChosen}
+                t={t}
+                tt={tt}
+            />
             <Show when={props.blocked}>
                 {(why) => (
                     <p class="editor-note" role="status">
@@ -466,7 +545,9 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
                                                 <bdi>{own().card.name}</bdi>
                                             </a>
                                         </Show>
-                                        <span class="editor-note">{own().card.latestVersion}</span>
+                                        <span class="editor-note">
+                                            {own().card.latestVersion} · {levelName(own())}
+                                        </span>
                                         <Show when={own().state !== 'LISTED'}>
                                             <span class="editor-note">
                                                 {t(
@@ -475,6 +556,17 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
                                                         : 'publish.unlisted',
                                                 )}
                                             </span>
+                                        </Show>
+                                        <Show when={own().card.visibility === 'PROTECTED'}>
+                                            <button
+                                                type="button"
+                                                class="props-text-button"
+                                                aria-label={`${t('publish.ownSource')} ${own().card.name}`}
+                                                aria-disabled={busy()}
+                                                onClick={() => void openOwn(own())}
+                                            >
+                                                {t('publish.ownSource')}
+                                            </button>
                                         </Show>
                                         <Show when={own().state !== 'REMOVED'}>
                                             <button
@@ -487,6 +579,17 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
                                                 {action()}
                                             </button>
                                         </Show>
+                                        <For each={own().sourceReads}>
+                                            {({ version, at, reason }) => (
+                                                <p class="editor-note">
+                                                    {t('publish.sourceRead', {
+                                                        version,
+                                                        at: formatDateTime(props.locale, at) ?? at,
+                                                        reason,
+                                                    })}
+                                                </p>
+                                            )}
+                                        </For>
                                     </li>
                                 );
                             }}

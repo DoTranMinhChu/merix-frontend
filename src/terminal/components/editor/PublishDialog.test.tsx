@@ -2,6 +2,7 @@
 import { createStore } from 'solid-js/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import { formatDateTime } from '@core/i18n/format';
 import type { OwnIndicator } from '../../../library/types';
 import { newBuffer, type EditorBuffer } from '../../editor/session';
 import { terminalT } from '../../i18n';
@@ -16,6 +17,7 @@ const api = vi.hoisted(() => ({
     publishNew: vi.fn(),
     publishVersion: vi.fn(),
     updateIndicator: vi.fn(),
+    ownSource: vi.fn(),
 }));
 vi.mock('../../../library/client', async (importOriginal) => ({
     ...(await importOriginal<object>()),
@@ -49,13 +51,16 @@ const refuse = (code: string, status = 400) => ({ ok: false, status, code });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const onPublished = vi.fn();
+const onOpen = vi.fn();
 const onClose = vi.fn();
 function open(patch: Partial<PublishDialogProps> = {}, buffer: Partial<EditorBuffer> = {}) {
     const [props, setProps] = createStore<PublishDialogProps>({
         locale: 'vi',
         buffer: { ...newBuffer(), name: 'Đường của tôi', source: 'plot(close)', ...buffer },
         blocked: null,
+        exposed: { inputs: [], plots: [], imports: [] },
         onPublished,
+        onOpen,
         onLost: (lost) => setProps({ buffer: { ...props.buffer, lost } }),
         onClose,
         ...patch,
@@ -66,10 +71,23 @@ function open(patch: Partial<PublishDialogProps> = {}, buffer: Partial<EditorBuf
 const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
 const fill = (name: string, value: string) => fireEvent.input(field(name), { target: { value } });
 const send = () => screen.getByRole<HTMLButtonElement>('button', { name: t('publish.send') });
-const submit = () => fireEvent.submit(document.querySelector('form')!);
+const level = (name: 'open' | 'hidden') =>
+    screen.getByRole<HTMLInputElement>('radio', {
+        name: name === 'open' ? t('library.open') : tt('indicator.user.hidden'),
+    });
+const picked = () =>
+    (['open', 'hidden'] as const).filter((name) => level(name).checked).join() || null;
+const press = () => fireEvent.submit(document.querySelector('form')!);
+/** Chưa chọn mức thì chọn mở: chỉ các test về mức chia sẻ mới nói tới nó. */
+const submit = () => {
+    if (picked() === null) fireEvent.click(level('open'));
+    press();
+};
+/** Hơn 40 token. */
+const LONG = 'plot(' + Array.from({ length: 30 }, () => 'close').join(' + ') + ')';
 
 beforeEach(() => {
-    for (const each of [...Object.values(api), onPublished, onClose]) each.mockReset();
+    for (const each of [...Object.values(api), onPublished, onOpen, onClose]) each.mockReset();
     api.myIndicators.mockResolvedValue(done([]));
     document.documentElement.dataset.account = '3';
     history.replaceState(null, '', '/chart/FPT?tf=1W');
@@ -84,7 +102,7 @@ describe('who may publish', () => {
         const setProps = open({ blocked: 'errors' });
         await settle();
         expect(send().disabled).toBe(true);
-        expect(screen.getByText(t('publish.error.SOURCE_INVALID'))).toBeTruthy();
+        expect(screen.getByText(t('publish.fixFirst'))).toBeTruthy();
         submit();
         expect(api.publishNew).not.toHaveBeenCalled();
         setProps('blocked', 'foreign');
@@ -365,6 +383,7 @@ describe('when the answer is lost', () => {
         version: '1.4.3',
         source: 'plot(close)',
         draftId: null,
+        visibility: 'OPEN' as const,
     };
     const next = { published: { indicatorId: 5, slug: 'my_line' }, lost };
 
@@ -381,6 +400,43 @@ describe('when the answer is lost', () => {
         answer(refuse('RATE_LIMITED', 429));
         await settle();
         expect(onLost).toHaveBeenLastCalledWith(null);
+    });
+
+    it('the level that was sent is remembered, and is where the form starts again', async () => {
+        const onLost = vi.fn();
+        api.publishNew.mockResolvedValue(refuse('TIMEOUT', 504));
+        open({ onLost });
+        await settle();
+        fireEvent.click(level('hidden'));
+        press();
+        await settle();
+        const sent = onLost.mock.lastCall![0];
+        expect(sent).toMatchObject({ slug: first.slug, visibility: 'PROTECTED' });
+        cleanup();
+        // Gửi lại dưới mức khác thì nhớ mức ấy, nhưng vẫn là mã của lần đầu.
+        open({ onLost }, { source: 'plot(open)', lost: sent });
+        await settle();
+        expect(picked()).toBe('hidden');
+        fireEvent.click(level('open'));
+        press();
+        await settle();
+        expect(onLost).toHaveBeenLastCalledWith({ ...sent, visibility: 'OPEN' });
+        cleanup();
+        // Lần thử của một nháp khác không nói gì về bản này.
+        open({ onLost }, { lost: { ...sent, draftId: 'khac' } });
+        await settle();
+        expect(picked()).toBeNull();
+    });
+
+    it('one that arrived as open is not called published as hidden', async () => {
+        open();
+        await attempt(refuse('TIMEOUT', 504));
+        fireEvent.click(level('hidden'));
+        api.myIndicators.mockResolvedValue(done([own(first)]));
+        await attempt(refuse('SLUG_TAKEN', 409));
+        expect(onPublished).toHaveBeenCalledOnce();
+        expect(alertText()).toBe(t('publish.error.VERSION_NOT_NEWER'));
+        expect(picked()).toBe('hidden');
     });
 
     it('a next version that did arrive is not sent again under a new number', async () => {
@@ -451,7 +507,219 @@ describe('when the answer is lost', () => {
     });
 });
 
+describe('who can read the formula', () => {
+    const published = { indicatorId: 5, slug: 'my_line' };
+    const hidden = { visibility: 'PROTECTED' as const };
+    const note = (key: 'publish.disclosureProtected' | 'publish.shortFormula') =>
+        screen.queryByText(t(key));
+
+    it('a new indicator must pick a level', async () => {
+        api.publishNew.mockResolvedValue(refuse('RATE_LIMITED', 429));
+        open({}, { source: LONG });
+        await settle();
+        expect(picked()).toBeNull();
+        press();
+        expect(api.publishNew).not.toHaveBeenCalled();
+        expect(screen.getByRole('alert').textContent).toBe(t('publish.error.VISIBILITY_INVALID'));
+        expect(document.activeElement).toBe(level('open'));
+        fireEvent.click(level('hidden'));
+        press();
+        await settle();
+        expect(api.publishNew.mock.calls[0]![0]).toMatchObject(hidden);
+    });
+
+    it('the next version starts from the last level', async () => {
+        for (const [visibility, expected] of [
+            ['OPEN', 'open'],
+            ['PROTECTED', 'hidden'],
+        ] as const) {
+            api.myIndicators.mockResolvedValue(done([own({ visibility })]));
+            api.publishVersion.mockResolvedValue(refuse('RATE_LIMITED', 429));
+            open({}, { published });
+            await settle();
+            expect(picked()).toBe(expected);
+            press();
+            await settle();
+            expect(api.publishVersion.mock.lastCall![1]).toMatchObject({ visibility });
+            cleanup();
+        }
+    });
+
+    it('a fork cannot be hidden and says why', async () => {
+        const derivedFrom = { versionId: 7, slug: 'a', version: '1.0.0', name: 'A', author: 'an' };
+        open({}, { derivedFrom });
+        await settle();
+        expect(level('hidden').disabled).toBe(true);
+        expect(picked()).toBe('open');
+        expect(screen.getByText(t('publish.levelFork'))).toBeTruthy();
+        cleanup();
+        // Bài của mình vốn là bản sửa: máy chủ nhớ, dù bản đang soạn không còn ghi.
+        api.myIndicators.mockResolvedValue(done([{ ...own(), derivedFromVersionId: 7 }]));
+        open({}, { published });
+        await settle();
+        expect(level('hidden').disabled).toBe(true);
+        expect(screen.getByText(t('publish.levelFork'))).toBeTruthy();
+    });
+
+    it('a formula that extends an open one cannot be hidden, nor opened without asking', async () => {
+        const source = 'indicator("A")\nextend rsi_plus@1.0.0 as r\nplot(close)';
+        open({}, { source });
+        await settle();
+        expect(level('hidden').disabled).toBe(true);
+        expect(screen.getByText(t('publish.error.FORK_MUST_STAY_OPEN'))).toBeTruthy();
+        cleanup();
+        // Bản trước ẩn: mở công thức ra là việc phải tự chọn.
+        api.myIndicators.mockResolvedValue(done([own(hidden)]));
+        open({}, { source, published });
+        await settle();
+        expect(picked()).toBeNull();
+        press();
+        expect(api.publishVersion).not.toHaveBeenCalled();
+        cleanup();
+        open({}, { source: 'indicator("A") // extend\nplot(close)' });
+        await settle();
+        expect(level('hidden').disabled).toBe(false);
+    });
+
+    it('hiding lists what others will still see', async () => {
+        const setProps = open({
+            exposed: {
+                inputs: ['Độ dài (length)', 'k'],
+                plots: ['Đường trên'],
+                imports: ['rsi_plus@1.0.0'],
+            },
+        });
+        await settle();
+        fireEvent.click(level('open'));
+        expect(note('publish.disclosureProtected')).toBeNull();
+        expect(screen.queryByText(/Đường trên/)).toBeNull();
+        fireEvent.click(level('hidden'));
+        expect(note('publish.disclosureProtected')).toBeTruthy();
+        for (const text of [
+            `${t('editor.params')}: Độ dài (length), k`,
+            `${t('publish.exposedPlots')}: Đường trên`,
+            `${t('publish.exposedImports')}: rsi_plus@1.0.0`,
+        ])
+            expect(screen.getByText(text)).toBeTruthy();
+        setProps('exposed', { inputs: [], plots: [], imports: [] });
+        expect(screen.queryByText(new RegExp(`^${t('editor.params')}:`))).toBeNull();
+    });
+
+    it('an open earlier version is named', async () => {
+        const text = t('publish.staysOpen', { version: '1.4.2' });
+        api.myIndicators.mockResolvedValue(done([own()]));
+        open({}, { published });
+        await settle();
+        expect(screen.queryByText(text)).toBeNull();
+        fireEvent.click(level('hidden'));
+        expect(screen.getByText(text)).toBeTruthy();
+        cleanup();
+        api.myIndicators.mockResolvedValue(done([own(hidden)]));
+        open({}, { published });
+        await settle();
+        expect(screen.queryByText(text)).toBeNull();
+    });
+
+    it('a short hidden formula warns but publishes', async () => {
+        api.publishNew.mockResolvedValue(refuse('RATE_LIMITED', 429));
+        const setProps = open();
+        await settle();
+        fireEvent.click(level('open'));
+        expect(note('publish.shortFormula')).toBeNull();
+        fireEvent.click(level('hidden'));
+        expect(note('publish.shortFormula')).toBeTruthy();
+        press();
+        await settle();
+        expect(api.publishNew).toHaveBeenCalledOnce();
+        // Máy chủ đếm cả dấu hết công thức, không đếm xuống dòng: 40 token thì thôi là ngắn.
+        const tokens = (count: number) => 'plot' + ' close\n'.repeat(count - 2);
+        setProps('buffer', { source: tokens(39) });
+        expect(note('publish.shortFormula')).toBeTruthy();
+        setProps('buffer', { source: tokens(40) });
+        expect(note('publish.shortFormula')).toBeNull();
+    });
+
+    it('each new server code has its own message', async () => {
+        open();
+        await settle();
+        const texts = new Set<string>();
+        const codes = ['FORK_MUST_STAY_OPEN', 'EXTEND_PROTECTED', 'PROTECTED_CALLS'];
+        for (const code of [...codes, 'VISIBILITY_INVALID', 'PROTECTED_ARGUMENT']) {
+            api.publishNew.mockResolvedValue(refuse(code));
+            submit();
+            await settle();
+            const text = screen.getByRole('alert').textContent!;
+            expect(text, code).not.toContain(code);
+            texts.add(text);
+        }
+        expect(texts.size).toBe(5);
+        api.publishNew.mockResolvedValue({
+            ...refuse('PROTECTED_ARGUMENT'),
+            position: { line: 4, column: 9 },
+        });
+        submit();
+        await settle();
+        expect(screen.getByRole('alert').textContent).toBe(
+            `${t('editor.errorAt', { line: 4, column: 9 })}: ${t('publish.error.PROTECTED_ARGUMENT')}`,
+        );
+    });
+});
+
 describe('my published indicators', () => {
+    const hidden = own({ indicatorId: 6, name: 'Đường ẩn', visibility: 'PROTECTED' });
+
+    it('my hidden source can be opened again', async () => {
+        api.myIndicators.mockResolvedValue(done([own(), hidden]));
+        open();
+        await settle();
+        const items = screen.getAllByRole('listitem');
+        expect(items[0]!.textContent).toContain(t('library.open'));
+        expect(items[1]!.textContent).toContain(tt('indicator.user.hidden'));
+        const load = screen.getByRole('button', { name: `${t('publish.ownSource')} Đường ẩn` });
+        expect(
+            screen.queryByRole('button', { name: `${t('publish.ownSource')} Đường cũ` }),
+        ).toBeNull();
+        api.ownSource.mockResolvedValueOnce(refuse('NETWORK', 0));
+        fireEvent.click(load);
+        await settle();
+        expect(screen.getByRole('alert').textContent).toBe(t('publish.error.NETWORK'));
+        api.ownSource.mockResolvedValueOnce(done({ source: LONG }));
+        fireEvent.click(load);
+        await settle();
+        expect(api.ownSource).toHaveBeenLastCalledWith(11);
+        expect(onOpen).toHaveBeenCalledOnce();
+        expect(onOpen.mock.calls[0]![0]).toMatchObject({
+            name: 'Đường ẩn',
+            source: LONG,
+            published: { indicatorId: 6, slug: 'my_line' },
+        });
+        // Đóng form rồi thì câu trả lời tới muộn không mở gì nữa.
+        let answer = (_: unknown) => {};
+        api.ownSource.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+        fireEvent.click(load);
+        cleanup();
+        answer(done({ source: LONG }));
+        await settle();
+        expect(onOpen).toHaveBeenCalledOnce();
+    });
+
+    it('administrator reads are shown to the author', async () => {
+        const reason = 'Kiểm tra khiếu nại của một tác giả khác';
+        const at = '2026-12-29T03:05:00Z';
+        api.myIndicators.mockResolvedValue(
+            done([{ ...hidden, sourceReads: [{ version: '1.2.0', reason, at }] }]),
+        );
+        open();
+        await settle();
+        const text = t('publish.sourceRead', {
+            version: '1.2.0',
+            at: formatDateTime('vi', at)!,
+            reason,
+        });
+        expect(text).toContain('10:05');
+        expect(screen.getByText(text)).toBeTruthy();
+    });
+
     it('can be taken out of the library and put back', async () => {
         api.myIndicators.mockResolvedValue(
             done([own(), own({ indicatorId: 6, name: 'Bị gỡ' }, 'REMOVED')]),

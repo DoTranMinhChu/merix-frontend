@@ -9,6 +9,7 @@ import {
     isDirty,
     loadBuffer,
     newBuffer,
+    ownBuffer,
     publishTarget,
     storeBuffer,
     takeSetAsideBuffer,
@@ -76,8 +77,13 @@ describe('chữ đang gõ', () => {
 
     it('a publish without an answer survives a reload, a damaged one is dropped alone', () => {
         const lost = { slug: 'my_line', version: '1.4.3', source: LINE, draftId: null };
-        storeBuffer(typed({ lost }));
-        expect(loadBuffer(sessionStorage)).toEqual(typed({ lost }));
+        for (const visibility of ['OPEN', 'PROTECTED'] as const) {
+            storeBuffer(typed({ lost: { ...lost, visibility } }));
+            expect(loadBuffer(sessionStorage)).toEqual(typed({ lost: { ...lost, visibility } }));
+        }
+        // Ghi bởi bản trước, lúc chỉ có mức mở.
+        sessionStorage.setItem(EDITOR_BUFFER_KEY, JSON.stringify({ ...typed(), lost }));
+        expect(loadBuffer(sessionStorage)?.lost).toEqual({ ...lost, visibility: 'OPEN' });
         for (const bad of [3, {}, { ...lost, slug: 1 }, { ...lost, draftId: 2 }]) {
             sessionStorage.setItem(EDITOR_BUFFER_KEY, JSON.stringify({ ...typed(), lost: bad }));
             expect(loadBuffer(sessionStorage)).toEqual(typed());
@@ -195,5 +201,17 @@ describe('publishTarget', () => {
         expect(publishTarget(typed({ published }), [own({ state: 'REMOVED' })])).toEqual({
             kind: 'new',
         });
+    });
+});
+
+it('opening my hidden source publishes back to the same indicator', () => {
+    const hidden = own({ card: { ...own().card, visibility: 'PROTECTED' } });
+    const buffer = ownBuffer(hidden, LINE);
+    expect(buffer).toMatchObject({ name: 'My line', source: LINE, draftId: null, params: {} });
+    expect(isDirty(buffer)).toBe(true);
+    expect(publishTarget(buffer, [hidden])).toEqual({
+        kind: 'version',
+        indicatorId: 5,
+        from: '1.4.2',
     });
 });

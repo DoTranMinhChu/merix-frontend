@@ -369,6 +369,7 @@ describe('refusals', () => {
         ['NETWORK', 0, 'offline'],
         ['RUN_FAILED', 400, 'crashed'],
         ['PROTECTED_CALLS', 400, 'argument'],
+        ['EXTEND_PROTECTED', 400, 'argument'],
     ])('%s is reported once, and not remembered', async (code, status, reason) => {
         api.runVersion.mockResolvedValueOnce(refused(code, status, { retryAfter: 40 }));
         expect(await run()).toMatchObject({ ok: false, reason, diagnostics: [] });

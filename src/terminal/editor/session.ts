@@ -1,7 +1,7 @@
 /** Trạng thái của trình soạn công thức: đang soạn bản nào, còn gì chưa lưu. Không Solid, không DOM. */
 import { signedInUserId } from '../../account/boot';
 import { EDITOR_BUFFER_KEY, storeEditorBuffer, takeSetAsideText } from '../../account/editorBuffer';
-import type { BundleVersion, OwnIndicator } from '../../library/types';
+import type { BundleVersion, OwnIndicator, Visibility } from '../../library/types';
 import type { Params } from '../formula/protocol';
 import { newDraft, readDraft, type Draft, type DraftOrigin } from '../indicators/drafts';
 import { STARTER } from './starter';
@@ -13,6 +13,7 @@ export interface LostTry {
     readonly source: string;
     /** Nháp đã gửi, có thể không phải bản đang mở. `null`: chính chữ chưa lưu đang mở. */
     readonly draftId: string | null;
+    readonly visibility: Visibility;
 }
 
 export interface EditorBuffer {
@@ -71,6 +72,14 @@ export const forkBuffer = (v: BundleVersion): EditorBuffer => ({
     },
 });
 
+/** Mã ẩn của chính mình, đăng tiếp vào đúng chỉ báo ấy. */
+export const ownBuffer = ({ card }: OwnIndicator, source: string): EditorBuffer => ({
+    ...newBuffer(),
+    name: card.name,
+    source,
+    published: { indicatorId: card.indicatorId, slug: card.slug },
+});
+
 /** Công thức mở đầu còn nguyên thì không có gì để lưu. */
 export function isDirty(b: EditorBuffer): boolean {
     return (
@@ -109,7 +118,8 @@ function parse(text: string | null): EditorBuffer | null {
         savedSource: typeof savedSource === 'string' ? savedSource : null,
         savedParams: savedParams ?? {},
         openedAt: typeof openedAt === 'string' ? openedAt : null,
-        lost: known ? lost! : null,
+        // Bản trước chỉ đăng được mức mở và không ghi nó.
+        lost: known ? { ...lost!, visibility: lost!.visibility ?? 'OPEN' } : null,
     };
 }
 

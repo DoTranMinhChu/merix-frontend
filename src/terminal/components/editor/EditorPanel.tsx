@@ -20,12 +20,11 @@ import {
     type JSX,
 } from 'solid-js';
 import type { Bar } from '@merix/chart';
-import { positionAt, typeName } from '@merix/formula';
+import { typeName } from '@merix/formula';
 import type { Locale } from '@core/i18n';
 import { bundleById } from '../../../library/client';
 import type { Published } from '../../../library/types';
 import type { KnownNames } from '../../editor/completion';
-import { diagnosticText } from '../../editor/diagnostics';
 import { formatSource } from '../../editor/format';
 import {
     draftBuffer,
@@ -59,14 +58,14 @@ import {
     type Draft,
 } from '../../indicators/drafts';
 import { MAX_INDICATORS, type IndicatorInstance } from '../../indicators/instance';
-import { failureText } from '../../indicators/lines';
 import { effectiveParams } from '../../indicators/resolve';
 import { MenuButton, MenuSeparator } from '../MenuButton';
 import { CodeInput, type CodeApi, type Range } from './CodeInput';
 import { DebugPanel } from './DebugPanel';
-import { DiagnosticList, type Problem } from './DiagnosticList';
+import { DiagnosticList, listProblems } from './DiagnosticList';
 import { FindBar } from './FindBar';
 import { FunctionReference } from './FunctionReference';
+import { exposedBy } from './LevelChoice';
 import { ParameterPanel } from './ParameterPanel';
 import { PreviewChart } from './PreviewChart';
 import { libraryErrorText, PublishDialog, sending, type PublishDialogProps } from './PublishDialog';
@@ -268,58 +267,15 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
             : null;
     });
 
-    const problems = createMemo((): readonly Problem[] => {
-        const out: Problem[] = [];
-        const add = (list: Failure['diagnostics'], of: string) => {
-            for (const each of list)
-                out.push({
-                    text: diagnosticText(each, t, of),
-                    at: { ...each.start, start: each.start.offset, end: each.end.offset },
-                    warning: each.severity !== 'error',
-                });
-        };
-        const whole = (why: Failure['reason']) =>
-            out.push({
-                text: `${t('editor.preview')}: ${failureText(why, tt, PREVIEW_ID)}.`,
-                at: null,
-            });
-        const last = checked();
-        if (last) add(last.found.diagnostics, last.source);
-        const failed = failure();
-        if (failed) {
-            const { diagnostics, problems = [], reason } = failed.why;
-            add(diagnostics, failed.source);
-            for (const { ref, code: why } of problems) {
-                const line = last?.found.imports.find(
-                    ({ slug, version }) => `${slug}@${version}` === ref,
-                );
-                const removed = why === 'INDICATOR_REMOVED';
-                out.push({
-                    text: t(removed ? 'editor.importRemoved' : 'editor.importMissing', { ref }),
-                    at: line
-                        ? {
-                              ...positionAt(failed.source, line.start),
-                              start: line.start,
-                              end: line.end,
-                          }
-                        : null,
-                });
-            }
-            if (diagnostics.length + problems.length === 0) whole(reason);
-        }
-        if (hostFailed()) whole('offline');
-        // Vài lỗi chỉ khác nhau ở câu tiếng Anh của bộ biên dịch: dịch xong thì đọc y hệt.
-        const keyOf = ({ text, at }: Problem) => `${at?.start} ${text}`;
-        return [...new Map(out.map((each) => [keyOf(each), each])).values()];
-    });
+    const problems = createMemo(() => listProblems(checked(), failure(), hostFailed(), t, tt));
     const hasError = () => problems().some(({ warning }) => !warning);
     /** Lần kiểm gần nhất nói về đúng mã đang có. */
     const current = () => checked()?.source === source();
     const fine = () => accepted()?.source === source() && !hasError();
-    /** Hỏng không phải vì mã: hỏi lại có thể được. */
-    const canRetry = () =>
-        hostFailed() ||
-        (failure() !== null && !['compile', 'removed'].includes(failure()!.why.reason));
+    /** Hỏng vì chính mã: hỏi lại vẫn thế, và không đăng được. */
+    const codeFault = () =>
+        ['compile', 'removed', 'argument'].includes(failure()?.why.reason ?? '');
+    const canRetry = () => hostFailed() || (failure() !== null && !codeFault());
     const retry = async () => {
         // Nến đã đổi thì hỏi lại với nến cũ vẫn lệch, như nút của chú giải.
         if (failure()?.why.reason === 'barsChanged') await props.reloadBars();
@@ -329,9 +285,21 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         // Không kiểm được ở đây thì để máy chủ kiểm.
         if (!current()) return hostFailed() || failure() ? null : 'checking';
         const { valid, usesForeign } = checked()!.found;
-        if (!valid || ['compile', 'removed'].includes(failure()?.why.reason ?? '')) return 'errors';
+        if (!valid || codeFault()) return 'errors';
         return usesForeign ? 'foreign' : null;
     };
+    /** Bản đang xem trước, khi đã gắn. */
+    const shownInfo = createMemo(() => {
+        const info = accepted()?.host.info(PREVIEW_ID);
+        return info?.state === 'ready' ? info : null;
+    });
+    /** Có gọi chỉ báo ẩn: chỉ máy chủ tính được. */
+    const onServer = () => shownInfo()?.server || failure()?.why.reason === 'argument';
+    const exposed = () =>
+        exposedBy(
+            current() ? checked()!.found : null,
+            accepted()?.source === source() ? (shownInfo()?.sample ?? null) : null,
+        );
     const marks = createMemo(() =>
         current() ? problems().flatMap(({ at }) => (at ? [at] : [])) : [],
     );
@@ -806,8 +774,10 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
                         locale={props.locale}
                         buffer={buffer()}
                         blocked={blocked()}
+                        exposed={exposed()}
                         onPublished={(...answer) => latest.onPublished(...answer)}
                         onLost={(lost) => latest.onLost(lost)}
+                        onOpen={(next) => leave(() => open(next))}
                         onClose={() => setPublishing(false)}
                     />
                 </Show>
@@ -854,6 +824,9 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
                             />
                             <Show when={canRetry()}>
                                 <Action text={tt('legend.retry')} run={() => void retry()} />
+                            </Show>
+                            <Show when={onServer()}>
+                                <p class="editor-note">{t('editor.serverRun')}</p>
                             </Show>
                             <Show when={checked()?.found.usesForeign}>
                                 <p class="editor-note warn">{t('editor.foreign')}</p>
@@ -922,6 +895,9 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
                                 </Match>
                                 <Match when={tab() === 'reference'}>
                                     <FunctionReference t={t} />
+                                </Match>
+                                <Match when={tab() === 'debug' && onServer()}>
+                                    <p class="editor-note">{t('editor.debugHidden')}</p>
                                 </Match>
                                 <Match when={tab() === 'debug'}>
                                     <DebugPanel

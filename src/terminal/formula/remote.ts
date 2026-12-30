@@ -56,6 +56,7 @@ const REASONS: Readonly<Record<string, FailureReason>> = {
     SOURCE_INVALID: 'compile',
     PROTECTED_ARGUMENT: 'argument',
     PROTECTED_CALLS: 'argument',
+    EXTEND_PROTECTED: 'argument',
 };
 
 type Refusal = Extract<LibResult<never>, { ok: false }>;

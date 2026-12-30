@@ -25,12 +25,19 @@ import { EditorPanel, type EditorPanelProps } from './EditorPanel';
 const t = editorT('vi');
 const tt = terminalT('vi');
 
-vi.mock('./PreviewChart', () => ({ PreviewChart: () => <p class="fake-preview" /> }));
+const preview = vi.hoisted(() => ({ props: undefined as unknown }));
+vi.mock('./PreviewChart', () => ({
+    PreviewChart: (props: unknown) => {
+        preview.props = props;
+        return <p class="fake-preview" />;
+    },
+}));
 
 const library = vi.hoisted(() => ({
     bundleById: vi.fn(),
     myIndicators: vi.fn(),
     publishNew: vi.fn(),
+    ownSource: vi.fn(),
 }));
 vi.mock('../../../library/client', async (importOriginal) => ({
     ...(await importOriginal<object>()),
@@ -127,10 +134,10 @@ function fakeWorkbench() {
         debugStop,
         runs: fake.runs,
         /** Trả lời lần kiểm và lần gắn gần nhất như một công thức chạy được. */
-        async accept(patch: Partial<Checked> = {}) {
+        async accept(patch: Partial<Checked> = {}, info: Parameters<typeof ready>[0] = {}) {
             const checked = checkedOk(patch);
             await checks.at(-1)!.answer(checked);
-            infos[PREVIEW_ID] = ready({ inputs: checked.inputs, rev: previews.length });
+            infos[PREVIEW_ID] = ready({ inputs: checked.inputs, rev: previews.length, ...info });
             await previews.at(-1)!.answer({ ...checked, sample: output() });
         },
     };
@@ -301,6 +308,27 @@ describe('checking what is typed', () => {
         await wait();
         await bench.accept();
         expect(bench.runs.map((run) => run.ref)).toEqual([ref]);
+    });
+
+    it('preview passes the bar reference', () => {
+        const ref = {
+            symbol: 'FPT',
+            timeframe: '1D',
+            lastSession: '2026-01-05',
+            priceBasis: null,
+            plain: true,
+        };
+        open({ chart: { symbol: 'FPT', timeframe: '1D', bars: bars(3), ref } });
+        expect((preview.props as { barsRef: unknown }).barsRef).toEqual(ref);
+    });
+
+    it('an error the server found without a line says so', async () => {
+        open();
+        await wait();
+        await bench.checks.at(-1)!.answer(checkedOk());
+        await bench.previews.at(-1)!.answer(failed('compile'));
+        expect(screen.getByText(t('publish.error.SOURCE_INVALID'))).toBeTruthy();
+        expect(screen.queryByRole('button', { name: tt('legend.retry') })).toBeNull();
     });
 
     it('prices that changed are loaded again before the formula is', async () => {
@@ -676,12 +704,16 @@ describe('publishing', () => {
     });
     const published = { ok: true, data: { ...link, versionId: 30, version: '1.0.0' } };
     const toggle = () => button(t('publish.open')) as HTMLButtonElement;
+    const submit = () => {
+        fireEvent.click(screen.getByRole('radio', { name: t('library.open') }));
+        fireEvent.submit(document.querySelector('.editor-publish form')!);
+    };
     async function send() {
         await wait();
         await bench.accept();
         fireEvent.click(toggle());
         await tick();
-        fireEvent.submit(document.querySelector('.editor-publish form')!);
+        submit();
         await tick();
         expect(library.publishNew).toHaveBeenCalledOnce();
     }
@@ -744,7 +776,7 @@ describe('publishing', () => {
         fireEvent.click(toggle());
         await tick();
         fireEvent.input(screen.getByLabelText(t('publish.name')), { target: { value: 'Bản A' } });
-        fireEvent.submit(document.querySelector('.editor-publish form')!);
+        submit();
         cleanup();
         open();
         expect(toggle().disabled).toBe(true);
@@ -764,7 +796,7 @@ describe('publishing', () => {
         fireEvent.click(toggle());
         await tick();
         fireEvent.input(screen.getByLabelText(t('publish.name')), { target: { value: 'Bản A' } });
-        fireEvent.submit(document.querySelector('.editor-publish form')!);
+        submit();
         cleanup();
         await answer(published);
         open();
@@ -774,9 +806,25 @@ describe('publishing', () => {
     });
 
     const lostAnswer = { ok: false, status: 504, code: 'TIMEOUT' };
-    const card = { ...link, latestVersion: '1.0.0', latestVersionId: 30, name: 'Bản A' };
-    const arrived = () =>
-        library.myIndicators.mockResolvedValue({ ok: true, data: [{ card, state: 'LISTED' }] });
+    const card = {
+        ...link,
+        latestVersion: '1.0.0',
+        latestVersionId: 30,
+        name: 'Bản A',
+        visibility: 'OPEN',
+    };
+    const mine = (patch = {}) => ({
+        ok: true,
+        data: [
+            {
+                card: { ...card, ...patch },
+                state: 'LISTED',
+                derivedFromVersionId: null,
+                sourceReads: [],
+            },
+        ],
+    });
+    const arrived = () => library.myIndicators.mockResolvedValue(mine());
 
     it('a lost try survives a reload and a visit to another draft', async () => {
         const a = seed('Bản A', 'plot(close)');
@@ -811,7 +859,7 @@ describe('publishing', () => {
             await tick();
             const name = screen.getByLabelText(t('publish.name'));
             fireEvent.input(name, { target: { value: 'Bản A' } });
-            fireEvent.submit(document.querySelector('.editor-publish form')!);
+            submit();
             await answer(lostAnswer);
             // Đóng form: ô tên của nó trùng nhãn với ô tên nháp.
             fireEvent.click(toggle());
@@ -837,6 +885,54 @@ describe('publishing', () => {
         expect(screen.queryByText(/^Đã đăng/)).toBeNull();
     });
 
+    it('tells the form what others will see of a hidden formula', async () => {
+        const line = (title: string) => plot(title, [1]);
+        const sample = output({
+            plots: [line('Trên'), line('Trên'), line('')],
+            columns: [{ name: 'Đổi' }] as never,
+        });
+        const input = { type: { kind: 'int' }, defaultValue: 1, span: { start: 0, end: 1 } };
+        open();
+        await wait();
+        await bench.accept(
+            {
+                inputs: [
+                    { ...input, name: 'length', title: 'Độ dài' },
+                    { ...input, name: 'k' },
+                ] as Checked['inputs'],
+                imports: [{ alias: 'r', slug: 'rsi_plus', version: '1.0.0', start: 0, end: 1 }],
+            },
+            { sample },
+        );
+        fireEvent.click(toggle());
+        await tick();
+        fireEvent.click(screen.getByRole('radio', { name: tt('indicator.user.hidden') }));
+        for (const text of ['Độ dài (length), k', 'Trên, Đổi', 'rsi_plus@1.0.0'])
+            expect(
+                screen.getByText(new RegExp(`: ${text.replace(/[()]/g, '\\$&')}$`)),
+            ).toBeTruthy();
+    });
+
+    it('my hidden source opens like another draft, asking about unsaved text first', async () => {
+        library.myIndicators.mockResolvedValue(mine({ visibility: 'PROTECTED' }));
+        library.ownSource.mockResolvedValue({ ok: true, data: { source: 'plot(low)' } });
+        open();
+        type('plot(typed)');
+        fireEvent.click(toggle());
+        await tick();
+        fireEvent.click(button(`${t('publish.ownSource')} Bản A`));
+        await tick();
+        expect(code().value).toBe('plot(typed)');
+        fireEvent.click(button(t('editor.discard')));
+        expect(code().value).toBe('plot(low)');
+        expect(document.querySelector('.editor-publish')).toBeNull();
+        fireEvent.click(toggle());
+        await tick();
+        expect(
+            screen.getByText(t('publish.nextVersion', { name: 'Bản A', version: '1.0.0' })),
+        ).toBeTruthy();
+    });
+
     it('format and find are off while the code is hidden', () => {
         open();
         const off = () =>
@@ -846,6 +942,55 @@ describe('publishing', () => {
         expect(off()).toEqual([false, false]);
         fireEvent.click(toggle());
         expect(off()).toEqual([true, true]);
+    });
+});
+
+describe('a formula that calls a hidden indicator', () => {
+    it('a formula calling a hidden indicator says it is sent to the server', async () => {
+        open();
+        await wait();
+        await bench.accept();
+        expect(screen.queryByText(t('editor.serverRun'))).toBeNull();
+        type(STARTER + ' ');
+        await wait();
+        await bench.accept({}, { server: true });
+        expect(screen.getByText(t('editor.serverRun'))).toBeTruthy();
+    });
+
+    it('a refused argument is listed at its line', async () => {
+        document.documentElement.dataset.account = '3';
+        open();
+        await wait();
+        await bench.checks.at(-1)!.answer(checkedOk());
+        await bench.previews
+            .at(-1)!
+            .answer({ ...failed('argument'), diagnostics: [error('FL5001', 2, 6, 20)] });
+        expect(button(/Dòng 2, cột 6/).textContent).toContain(t('diag.FL5001'));
+        expect(screen.getByText(t('editor.serverRun'))).toBeTruthy();
+        // Hỏi lại cũng vẫn sai, và không đăng được.
+        expect(screen.queryByRole('button', { name: tt('legend.retry') })).toBeNull();
+        fireEvent.click(button(t('publish.open')));
+        await tick();
+        expect(screen.getByText(t('publish.fixFirst'))).toBeTruthy();
+        delete document.documentElement.dataset.account;
+    });
+
+    it('extending a hidden indicator is named', async () => {
+        open();
+        await wait();
+        await bench.checks.at(-1)!.answer(checkedOk());
+        await bench.previews.at(-1)!.answer(failed('argument'));
+        expect(screen.getByText(t('publish.error.EXTEND_PROTECTED'))).toBeTruthy();
+        expect(screen.queryByRole('button', { name: tt('legend.retry') })).toBeNull();
+    });
+
+    it('stepping explains why it is off', async () => {
+        open();
+        await wait();
+        await bench.accept({}, { server: true });
+        fireEvent.click(screen.getByRole('tab', { name: t('editor.debug') }));
+        expect(screen.getByText(t('editor.debugHidden'))).toBeTruthy();
+        expect(screen.queryByRole('button', { name: t('debug.start') })).toBeNull();
     });
 });
 
