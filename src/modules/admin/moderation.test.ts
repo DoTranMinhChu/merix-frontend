@@ -570,6 +570,19 @@ describe('/admin/moderation', () => {
         expect(noteIn(refused.html)).toBe('Giữ lại');
     });
 
+    it("an administrator takes over a moderator's lock", async () => {
+        const over = { owner: { locked: true } };
+        const admin = await page(null, { open: [view(over)], roles: ['admin'] });
+        expect(buttons(admin.html)).toEqual(['HIDE', 'LOCK', 'UNLOCK', 'DISMISS']);
+        expect(admin.text).toContain('Tôi hiểu: sau khi tôi khoá, chỉ quản trị viên mở khoá được');
+        expect(admin.text).not.toContain('sẽ bị đăng xuất');
+        const viewer = { admin: true, handle: 'mai' };
+        const own = { owner: { locked: true, lockedByAdmin: true } };
+        expect(possibleActions(view(own), viewer)).toEqual(['HIDE', 'UNLOCK', 'DISMISS']);
+        const closed = view({ ...over, closedAt: '2026-12-29T03:00:00Z' });
+        expect(possibleActions(closed, viewer)).toEqual(['UNLOCK']);
+    });
+
     it('a case kept at the top still counts as waiting', async () => {
         const { text } = await page(act('HIDE'), { open: [view()] });
         expect(text).not.toContain('Không có vụ nào đang chờ');
@@ -636,6 +649,11 @@ describe('/admin/moderation', () => {
     it('blocks and unblocks domains', async () => {
         const { html } = await page(null, { domains: ['bit.ly', 't.me'] });
         expect(html).toContain('aria-label="Bỏ chặn t.me"');
+        expect(html).toMatch(/aria-describedby="domains-shared"/);
+        expect(/id="domains-shared"[^>]*>([^<]*)/.exec(html)![1]!.trim()).toBe(
+            'Nếu nhiều người dùng chung tên miền này, như github.io hay google.com, thì trang của ' +
+                'mọi người ở đó đều bị chặn.',
+        );
         const added = await page({ action: 'block', domain: 'https://T.me/x' });
         expect(calls[0]!.sent).toBe('PUT blocked-domains/t.me');
         expect(statusOf(added.html)).toBe('Đã chặn t.me.');

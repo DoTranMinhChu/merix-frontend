@@ -10,7 +10,14 @@ import { localePath } from '@core/i18n';
 import { communityError, communityT } from '@core/i18n/community';
 import { formatCount, formatDate, formatDateTime } from '@core/i18n/format';
 import { RULES, type Action, type CaseView } from '../../community/types';
-import { NOTE_MAX, oldSnapshots, possibleActions, refusal, type FieldErrors } from './moderation';
+import {
+    NOTE_MAX,
+    oldSnapshots,
+    possibleActions,
+    refusal,
+    takesLockOver,
+    type FieldErrors,
+} from './moderation';
 
 interface Props {
     view: CaseView;
@@ -281,7 +288,13 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
                                 checked={typed?.confirm}
                                 {...invalid('confirm')}
                             />
-                            <span>{t('moderation.lockConfirm')}</span>
+                            <span>
+                                {t(
+                                    takesLockOver(view, viewer)
+                                        ? 'moderation.takeOverConfirm'
+                                        : 'moderation.lockConfirm',
+                                )}
+                            </span>
                         </label>
                     )}
                     <div class="flex flex-col sm:flex-row sm:flex-wrap gap-2">

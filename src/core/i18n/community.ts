@@ -190,6 +190,7 @@ const vi = {
     'moderation.note': 'Ghi chú',
     'moderation.noteHint': 'Tối đa 500 ký tự, không có liên kết. Người bị tác động đọc được.',
     'moderation.lockConfirm': 'Tôi hiểu tài khoản này sẽ bị đăng xuất và mọi nội dung sẽ ẩn',
+    'moderation.takeOverConfirm': 'Tôi hiểu: sau khi tôi khoá, chỉ quản trị viên mở khoá được',
     'moderation.do.HIDE': 'Ẩn',
     'moderation.do.HIDE.USER': 'Xoá tiểu sử và tên hiển thị',
     'moderation.do.RESTORE': 'Khôi phục',
@@ -222,6 +223,9 @@ const vi = {
     'domains.intro':
         'Bình luận, tên hiển thị và tiểu sử mới nhắc tới các tên miền này, hay tên miền con của ' +
         'chúng, sẽ bị từ chối. Nội dung đã đăng không đổi.',
+    'domains.shared':
+        'Nếu nhiều người dùng chung tên miền này, như github.io hay google.com, thì trang của ' +
+        'mọi người ở đó đều bị chặn.',
     'domains.empty': 'Chưa chặn tên miền nào.',
     'domains.unavailable': 'Chưa tải được danh sách tên miền.',
     'domains.label': 'Tên miền',
@@ -433,6 +437,8 @@ const en: Record<keyof typeof vi, string> = {
     'moderation.noteHint': 'Up to 500 characters, no links. The person affected can read it.',
     'moderation.lockConfirm':
         'I understand that this account will be signed out and all its content hidden',
+    'moderation.takeOverConfirm':
+        'I understand that once I lock it, only an administrator can unlock this account',
     'moderation.do.HIDE': 'Hide',
     'moderation.do.HIDE.USER': 'Clear bio and display name',
     'moderation.do.RESTORE': 'Restore',
@@ -465,6 +471,9 @@ const en: Record<keyof typeof vi, string> = {
     'domains.intro':
         'New comments, display names and bios that mention these domains, or their subdomains, are ' +
         'refused. What was already posted does not change.',
+    'domains.shared':
+        'If many people share this domain, like github.io or google.com, everyone’s pages there ' +
+        'are blocked too.',
     'domains.empty': 'No domains are blocked.',
     'domains.unavailable': 'The list of domains could not be loaded.',
     'domains.label': 'Domain',

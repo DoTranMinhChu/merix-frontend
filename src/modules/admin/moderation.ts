@@ -76,6 +76,13 @@ export function refusal(view: CaseView, viewer: Viewer) {
     return view.owner.locked && view.owner.lockedByAdmin ? 'LOCKED_BY_ADMIN' : null;
 }
 
+/**
+ * Quản trị viên khoá lại được tài khoản mà người kiểm duyệt đã khoá, để từ đó chỉ quản trị viên mở được.
+ * Không có thư thứ hai.
+ */
+export const takesLockOver = ({ owner }: CaseView, viewer: Viewer): boolean =>
+    viewer.admin && owner.locked && !owner.lockedByAdmin;
+
 /** Vụ đã đóng chỉ nhận khôi phục và mở khoá. Tài khoản không có gì để khôi phục. */
 export function possibleActions(view: CaseView, viewer: Viewer): Action[] {
     const stopped = refusal(view, viewer);
@@ -87,7 +94,7 @@ export function possibleActions(view: CaseView, viewer: Viewer): Action[] {
     const can: Record<Action, boolean> = {
         HIDE: open && !target.hidden && !gone,
         RESTORE: target.hidden,
-        LOCK: open && !owner.locked,
+        LOCK: open && (!owner.locked || takesLockOver(view, viewer)),
         UNLOCK: owner.locked && !stopped,
         DISMISS: open,
     };

@@ -281,13 +281,18 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                     autocapitalize="none"
                     spellcheck="false"
                     aria-invalid={domainWrong ? 'true' : undefined}
-                    aria-describedby={domainWrong ? 'domain-notice' : undefined}
+                    aria-describedby={
+                        domainWrong ? 'domain-notice domains-shared' : 'domains-shared'
+                    }
                     class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1"
                 />
             </label>
             <button type="submit" class={CONTROL}>
                 {t('domains.add')}
             </button>
+            <p id="domains-shared" class="basis-full text-xs text-[var(--color-muted)]">
+                {t('domains.shared')}
+            </p>
         </form>
         {domains.kind === 'error' && (
             <p role="alert" class="text-[var(--color-notup)]">
