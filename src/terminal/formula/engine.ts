@@ -404,7 +404,9 @@ export function createEngine(): Engine {
                 const linked = open(bundle);
                 if (!linked.ok) return linked;
                 const sample = runLinked(linked, {}, SAMPLE);
-                return sample.ok ? { ...linked.checked, sample: sample.output } : sample;
+                return sample.ok
+                    ? { ...linked.checked, sample: sample.output, signals: [] }
+                    : sample;
             }),
         run: (bundle, params, bars) =>
             guarded(() => {

@@ -86,6 +86,7 @@ export const ready = (patch: Partial<Ready> = {}): Ready => ({
     overlay: true,
     inputs: [],
     sample: output({ plots: [plot('Line', [1])] }),
+    signals: [],
     origin: null,
     newer: null,
     server: false,

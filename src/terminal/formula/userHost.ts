@@ -241,7 +241,7 @@ export function createUserHost(deps: {
             const spent = !outline.ok && outline.reason === 'paramsLimit';
             if (!outline.ok && !spent) return { ...outline, server: true };
             const sample = outline.ok ? outline.sample : NO_OUTPUT;
-            return { ok: true, program, described: { ...linked.checked, sample } };
+            return { ok: true, program, described: { ...linked.checked, sample, signals: [] } };
         }
         const request = { kind: 'describe', bundle: linked.program } as const;
         const described = await ask<Described>(host, request, slot);
@@ -296,7 +296,7 @@ export function createUserHost(deps: {
         };
         const rev = ++revs;
         if (built.ok) {
-            const { overlay, inputs, sample } = built.described;
+            const { overlay, inputs, sample, signals } = built.described;
             entry.program = built.program;
             entry.info = {
                 state: 'ready',
@@ -305,6 +305,7 @@ export function createUserHost(deps: {
                 overlay,
                 inputs,
                 sample,
+                signals,
                 origin,
                 basedOn,
                 newer,
@@ -560,6 +561,8 @@ export function createUserHost(deps: {
             return out;
         },
         debugStop,
+        serverTarget: async () => failure('unsupported'),
+        testRun: async () => failure('unsupported'),
         dispose() {
             disposed = true;
             offDrafts();

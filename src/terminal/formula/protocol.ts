@@ -1,7 +1,17 @@
 // Hợp đồng giữa giao diện, worker chạy công thức của người dùng, và lõi biểu đồ. Chỉ có kiểu và
 // hằng, không import gì lúc chạy: trang mã và worker đều kéo file này vào mà không nặng thêm.
+import type { Report, Rules, TestBar, Trade } from '@merix/analysis';
 import type { Bar } from '@merix/chart';
-import type { Diagnostic, FormulaOutput, InputDeclaration, ParameterValue } from '@merix/formula';
+import type {
+    Diagnostic,
+    FormulaOutput,
+    InputDeclaration,
+    ParameterValue,
+    Signal,
+} from '@merix/formula';
+import type { DailyTimeframe } from '@merix/market';
+import type { FormulaTarget } from '../../tools/types';
+import type { DefId } from '../indicators/user';
 
 /** `custom:` là nháp trên máy, `lib:` là một phiên bản đã đăng. */
 export type UserDefId = `custom:${string}` | `lib:${number}`;
@@ -48,7 +58,7 @@ export type FailureReason =
     | 'accountChanged'
     /** Kiểu nến biến đổi: máy chủ chỉ có nến thật. */
     | 'chartType'
-    /** Công thức nhìn nến cuối, nên lúc phát lại sẽ lộ tương lai. */
+    /** Công thức nhìn nến cuối, nên lúc phát lại hay kiểm thử sẽ lộ tương lai. */
     | 'replay'
     /** Nến của máy chủ khác nến đang vẽ: phải tải lại nến. */
     | 'barsChanged'
@@ -100,6 +110,8 @@ export interface SafeOutput extends FormulaOutput {
 export interface Described extends Checked {
     /** Đầu ra khi chạy trên một nến giả: đủ để biết có những đường nào. */
     readonly sample: SafeOutput;
+    /** Công thức khai báo những gì cho lọc mã và kiểm thử: `signalsOf` của `@merix/formula`. */
+    readonly signals: readonly Signal[];
 }
 
 export interface Ran {
@@ -129,6 +141,7 @@ export type UserInfo = { readonly rev: number; readonly name: string | null } & 
           readonly overlay: boolean;
           readonly inputs: readonly InputDeclaration[];
           readonly sample: SafeOutput;
+          readonly signals: readonly Signal[];
           readonly origin: {
               readonly slug: string;
               readonly version: string;
@@ -180,6 +193,24 @@ export interface DebugStep {
     readonly values: readonly { readonly name: string; readonly value: number | null }[];
 }
 
+/** Một lần chạy công thức rồi mua bán thử trên từng khoảng. */
+export interface TestJob {
+    readonly params: Params;
+    /** `key` đổi khi nến đổi: cả lượt dò tham số chỉ gửi nến cho worker một lần. */
+    readonly bars: { readonly key: string; readonly rows: readonly TestBar[] };
+    readonly rules: Rules;
+    readonly timeframe: DailyTimeframe;
+    /** Nến đầu và nến cuối của mỗi khoảng; khoảng nào cũng bắt đầu lại từ vốn ban đầu. */
+    readonly ranges: readonly (readonly [number, number])[];
+    /** `false`: `trades` của mỗi khoảng là mảng rỗng. */
+    readonly trades: boolean;
+}
+
+export interface TestPart {
+    readonly report: Report;
+    readonly trades: readonly Trade[];
+}
+
 export interface Workbench extends UserHost {
     /** Chạy ở worker của trình soạn; bản mới bỏ bản cũ. */
     check(source: string): Promise<Checked | Failure>;
@@ -188,4 +219,18 @@ export interface Workbench extends UserHost {
     debugStart(source: string, params: Params, bars: readonly Bar[]): Promise<DebugStep | Failure>;
     debugStep(to: 'next' | 'end', barIndex: number): Promise<DebugStep | Failure>;
     debugStop(): void;
+    /**
+     * Thứ gửi cho máy chủ để lọc mã, kiểm thử hay đặt cảnh báo; chờ nạp xong nếu đang nạp. Chỉ báo
+     * dựng sẵn là mã nguồn của nó.
+     *
+     * `hidden`: có phần ẩn, dù ở chính nó hay ở thứ nó gọi, nên phải đăng nhập và máy chủ phải tính.
+     */
+    serverTarget(
+        defId: DefId,
+    ): Promise<{ readonly target: FormulaTarget; readonly hidden: boolean } | Failure>;
+    /**
+     * Mỗi khoảng của `job.ranges` một phần tử. Dãy tín hiệu không ra khỏi worker. Có phần ẩn thì trả
+     * `unsupported`, đọc nến cuối thì trả `replay`.
+     */
+    testRun(defId: UserDefId, job: TestJob): Promise<readonly TestPart[] | Failure>;
 }
