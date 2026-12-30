@@ -410,7 +410,7 @@ describe('noticeView', () => {
     it.each([
         item({ kind: 'FUTURE' as never }),
         item({ kind: 'constructor' as never }),
-        moderated({ action: 'LOCK', targetKind: 'USER' }),
+        moderated({ action: 'LOCK' as never, targetKind: 'USER' }),
         moderated({ action: 'RESTORE', targetKind: 'USER' }),
         moderated({}),
     ])('an unknown kind is skipped, not shown broken: $kind $detail.action', (notice) => {

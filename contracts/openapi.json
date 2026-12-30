@@ -796,7 +796,7 @@
         ],
         "responses": {
           "200": {
-            "description": "What happened to published indicators, newest first",
+            "description": "What happened to published indicators, and every decision of moderation, account lock and change of role, newest first",
             "content": {
               "application/json": {
                 "schema": {
@@ -813,54 +813,6 @@
           },
           "403": {
             "description": "Requires one of these roles: admin."
-          }
-        }
-      }
-    },
-    "/api/v1/admin/indicator-removals/{id}": {
-      "patch": {
-        "tags": [
-          "indicator"
-        ],
-        "summary": "`PATCH /api/v1/admin/indicator-removals/{id}`",
-        "operationId": "set_indicator_removal",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "The indicator to remove or put back.",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RemovalInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Saved. While it is removed only its author and `/api/v1/admin/source-reads` get its source, and versions that import it do not load."
-          },
-          "400": {
-            "description": "`TEXT_INVALID`: the reason is missing or invalid"
-          },
-          "401": {
-            "description": "Authentication required, or the account is locked or gone"
-          },
-          "403": {
-            "description": "Requires one of these roles: admin. `ADMIN_REQUIRED` also when the caller was demoted after the token was issued."
-          },
-          "404": {
-            "description": "`INDICATOR_NOT_FOUND`"
           }
         }
       }
@@ -1280,7 +1232,7 @@
         },
         "responses": {
           "204": {
-            "description": "Saved. Locking revokes every refresh token; an access token already issued stays valid until it expires (at most 15 minutes)."
+            "description": "Saved. Locking revokes every refresh token; an access token already issued stays valid until it expires (at most 15 minutes). Locking an account that a moderator locked sends no second email; from then on only an administrator unlocks it."
           },
           "400": {
             "description": "`CANNOT_CHANGE_SELF` (locking or unlocking one's own account) or `LAST_ACTIVE_ADMIN`"
@@ -3717,6 +3669,42 @@
         }
       }
     },
+    "/api/v1/me/community/reports": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`POST /api/v1/me/community/reports`",
+        "operationId": "report_content",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Received. Another report of the same content by the same account replaces the first one."
+          },
+          "400": {
+            "description": "`BAD_REQUEST`; `OWN_INDICATOR`: the indicator or comment is the caller's; `OWN_ACCOUNT`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "404": {
+            "description": "`INDICATOR_NOT_FOUND`, `INDICATOR_REMOVED`, `AUTHOR_NOT_FOUND`, `AUTHOR_LOCKED`, or `NOT_FOUND` for a comment that cannot be read"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: 20 a day; no limit for moderators and administrators"
+          }
+        }
+      }
+    },
     "/api/v1/me/documents/{kind}/{key}": {
       "get": {
         "tags": [
@@ -4725,6 +4713,198 @@
         ]
       }
     },
+    "/api/v1/moderation/blocked-domains": {
+      "get": {
+        "tags": [
+          "moderation"
+        ],
+        "summary": "`GET /api/v1/moderation/blocked-domains`",
+        "operationId": "list_blocked_domains",
+        "responses": {
+          "200": {
+            "description": "Domains that comments, names and bios may not mention, subdomains included, in alphabetical order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "403": {
+            "description": "Requires one of these roles: moderator, admin"
+          }
+        }
+      }
+    },
+    "/api/v1/moderation/blocked-domains/{domain}": {
+      "put": {
+        "tags": [
+          "moderation"
+        ],
+        "summary": "`PUT /api/v1/moderation/blocked-domains/{domain}`",
+        "operationId": "block_domain",
+        "parameters": [
+          {
+            "name": "domain",
+            "in": "path",
+            "description": "A domain, or a percent-encoded address that contains it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "New text may not mention it; what was already posted stays"
+          },
+          "400": {
+            "description": "`DOMAIN_INVALID`: not a domain, or a whole suffix such as `com.vn`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "403": {
+            "description": "Requires one of these roles: moderator, admin"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "moderation"
+        ],
+        "summary": "`DELETE /api/v1/moderation/blocked-domains/{domain}`",
+        "operationId": "unblock_domain",
+        "parameters": [
+          {
+            "name": "domain",
+            "in": "path",
+            "description": "A domain of the list.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Not blocked any more, also when it never was"
+          },
+          "400": {
+            "description": "`DOMAIN_INVALID`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "403": {
+            "description": "Requires one of these roles: moderator, admin"
+          }
+        }
+      }
+    },
+    "/api/v1/moderation/decisions": {
+      "post": {
+        "tags": [
+          "moderation"
+        ],
+        "summary": "`POST /api/v1/moderation/decisions`",
+        "operationId": "decide_case",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved and recorded in the ledger, and the case is closed. The owner is told about `HIDE` and `RESTORE` with a notification, about `LOCK` and `UNLOCK` with an email. `LOCK` by an administrator on an account that a moderator locked sends no email: from then on only an administrator unlocks it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`BAD_REQUEST`; `LINKS_NOT_ALLOWED`: the note has a link"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "403": {
+            "description": "Requires one of these roles: moderator, admin; also when the caller lost the role after the token was issued. `CANNOT_MODERATE_SELF`: the content is the caller's. `CANNOT_MODERATE_STAFF`: only an administrator decides on moderators and administrators. `LOCKED_BY_ADMIN`: only an administrator unlocks an account that an administrator locked."
+          },
+          "404": {
+            "description": "`NOT_FOUND`: no such case, or its account was deleted"
+          },
+          "409": {
+            "description": "`CASE_CHANGED`: someone else decided in the meantime, the case is closed, or the account is already locked or unlocked; read the case again"
+          }
+        }
+      }
+    },
+    "/api/v1/moderation/queue": {
+      "get": {
+        "tags": [
+          "moderation"
+        ],
+        "summary": "`GET /api/v1/moderation/queue`",
+        "operationId": "list_cases",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "description": "`open` (default) or `closed`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "`nextBefore` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "20 cases. Open ones: most reported first, then oldest first. Closed ones: latest decided first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`BAD_REQUEST`: `state` or `before` is invalid"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "403": {
+            "description": "Requires one of these roles: moderator, admin; also when the caller lost the role after the token was issued"
+          }
+        }
+      }
+    },
     "/api/v1/scans": {
       "post": {
         "tags": [
@@ -5110,7 +5290,7 @@
               "null"
             ],
             "format": "double",
-            "description": "The level, or the value of the line or plot, at that session; `null` for `FORMULA`."
+            "description": "The level, or the value of the line or plot, at that session; `null` for `FORMULA`. Of an\n`INDICATOR` always the value of the plot, never the level its owner set. The `level` of the alert\nitself may have been changed since; whether it is `null` never changes."
           },
           "session": {
             "type": "string",
@@ -5246,7 +5426,7 @@
               "null"
             ],
             "format": "double",
-            "description": "The level, or the value of the line or plot, at that session; `null` for `FORMULA`."
+            "description": "The level, or the value of the line or plot, at that session; `null` for `FORMULA`. Of an\n`INDICATOR` always the value of the plot, never the level its owner set."
           },
           "session": {
             "type": "string",
@@ -5862,13 +6042,12 @@
           "sequence",
           "at",
           "action",
-          "slug",
           "detail"
         ],
         "properties": {
           "action": {
             "type": "string",
-            "description": "`PUBLISH`, `LISTING_CHANGED`, `REMOVAL_CHANGED`, `RUN_SUMMARY`, `SWEEP_SUSPECTED` or\n`SOURCE_READ`."
+            "description": "`PUBLISH`, `LISTING_CHANGED`, `MODERATION`, `ACCOUNT_LOCK_CHANGED`, `ACCOUNT_ROLE_CHANGED`,\n`BLOCKED_DOMAIN_CHANGED`, `RUN_SUMMARY`, `SWEEP_SUSPECTED` or `SOURCE_READ`. Older entries\ncan also be `REMOVAL_CHANGED`."
           },
           "actor": {
             "type": [
@@ -5890,7 +6069,11 @@
             "description": "1, 2, 3 and so on, without gaps."
           },
           "slug": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` for an entry that is not about an indicator."
           },
           "version": {
             "type": [
@@ -6175,6 +6358,280 @@
           }
         }
       },
+      "CaseCopy": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "CaseDecision": {
+        "type": "object",
+        "required": [
+          "decisionId",
+          "moderator",
+          "action",
+          "note",
+          "at"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`HIDE`, `RESTORE`, `LOCK`, `UNLOCK` or `DISMISS`."
+          },
+          "at": {
+            "type": "string"
+          },
+          "decisionId": {
+            "type": "string"
+          },
+          "moderator": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "note": {
+            "type": "string"
+          },
+          "rule": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CaseLiker": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Person"
+          },
+          {
+            "type": "object",
+            "required": [
+              "createdAt",
+              "likedAt"
+            ],
+            "properties": {
+              "createdAt": {
+                "type": "string",
+                "description": "When the account was created."
+              },
+              "likedAt": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "CaseOwner": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Person"
+          },
+          {
+            "type": "object",
+            "required": [
+              "createdAt",
+              "locked",
+              "lockedByAdmin",
+              "staff"
+            ],
+            "properties": {
+              "createdAt": {
+                "type": "string"
+              },
+              "locked": {
+                "type": "boolean"
+              },
+              "lockedByAdmin": {
+                "type": "boolean",
+                "description": "An administrator locked it: only an administrator can unlock it."
+              },
+              "staff": {
+                "type": "boolean",
+                "description": "A moderator or administrator: only an administrator decides on them."
+              }
+            }
+          }
+        ],
+        "description": "The account that owns what was reported."
+      },
+      "CasePage": {
+        "type": "object",
+        "required": [
+          "cases"
+        ],
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseView"
+            }
+          },
+          "nextBefore": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass it as `before` for the next page."
+          }
+        }
+      },
+      "CaseReport": {
+        "type": "object",
+        "required": [
+          "reporter",
+          "rule",
+          "note",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "description": "Plain text of the reporter."
+          },
+          "reporter": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "rule": {
+            "type": "string",
+            "description": "`SPAM`, `SCAM`, `ABUSE`, `COPIED`, `MISLEADING` or `OTHER`."
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The content when it was reported: its name on the first line, then its text. `null` once it is\ncleaned, 180 days after the case was closed."
+          }
+        }
+      },
+      "CaseTarget": {
+        "type": "object",
+        "description": "What was reported, as it is now. Never source code.",
+        "required": [
+          "label",
+          "text",
+          "hidden"
+        ],
+        "properties": {
+          "hidden": {
+            "type": "boolean"
+          },
+          "href": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Path of its page without the language prefix; `null` when that page cannot be opened."
+          },
+          "label": {
+            "type": "string",
+            "description": "The name of the indicator, also for a comment under it; the display name of an account."
+          },
+          "text": {
+            "type": "string",
+            "description": "Plain text: the description, the comment or the bio. Empty when there is none, or when the\nwriter deleted the comment."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`x.y.z`, the latest version of an indicator."
+          },
+          "visibility": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`OPEN` or `PROTECTED`, of the latest version of an indicator."
+          }
+        }
+      },
+      "CaseView": {
+        "type": "object",
+        "required": [
+          "caseId",
+          "targetKind",
+          "reportCount",
+          "lastReportedAt",
+          "owner",
+          "target",
+          "reports",
+          "decisions",
+          "recentLikers",
+          "copies"
+        ],
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` while it waits."
+          },
+          "copies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseCopy"
+            },
+            "description": "Only for a hidden indicator: others of the same author that have a version with the same\nformula and are not hidden."
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseDecision"
+            },
+            "description": "The latest 10, newest first."
+          },
+          "lastReportedAt": {
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/CaseOwner"
+          },
+          "recentLikers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseLiker"
+            },
+            "description": "The latest 20 accounts that liked it, newest first; only for an indicator."
+          },
+          "reportCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Accounts that reported it since it was last closed."
+          },
+          "reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseReport"
+            },
+            "description": "The latest 10, newest first."
+          },
+          "target": {
+            "$ref": "#/components/schemas/CaseTarget"
+          },
+          "targetKind": {
+            "type": "string",
+            "description": "`INDICATOR`, `COMMENT` or `USER`."
+          }
+        }
+      },
       "ChangePasswordInput": {
         "type": "object",
         "description": "Input for changing one's own password.",
@@ -6248,7 +6705,8 @@
           "high",
           "low",
           "close",
-          "ohlcFilled"
+          "ohlcFilled",
+          "ohlcSuspect"
         ],
         "properties": {
           "close": {
@@ -6291,6 +6749,10 @@
           "ohlcFilled": {
             "type": "boolean",
             "description": "Open/high/low were filled with close because the source has only a closing price."
+          },
+          "ohlcSuspect": {
+            "type": "boolean",
+            "description": "The source gave an open or a close outside low..high, so at least one of the four prices is\nwrong. The prices are shown as the source gave them."
           },
           "open": {
             "type": "number",
@@ -6867,6 +7329,42 @@
             "type": "boolean"
           }
         }
+      },
+      "DecisionInput": {
+        "type": "object",
+        "required": [
+          "caseId",
+          "action",
+          "note"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`HIDE`, `RESTORE`, `LOCK`, `UNLOCK` or `DISMISS`. A closed case only takes `RESTORE` and\n`UNLOCK`; an account cannot be restored."
+          },
+          "caseId": {
+            "type": "string"
+          },
+          "lastDecisionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The newest `decisionId` the caller has seen; `null` when there was none."
+          },
+          "note": {
+            "type": "string",
+            "description": "At most 500 characters of plain text without links. The affected account reads it, except\nwith `DISMISS`."
+          },
+          "rule": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`SPAM`, `SCAM`, `ABUSE`, `COPIED`, `MISLEADING` or `OTHER`; required by `HIDE` and `LOCK`."
+          }
+        },
+        "additionalProperties": false
       },
       "DocumentMeta": {
         "type": "object",
@@ -8561,7 +9059,16 @@
               "string",
               "null"
             ],
-            "description": "`HIDE`, `RESTORE`, `LOCK` or `UNLOCK`, of `MODERATION`.",
+            "description": "`HIDE` or `RESTORE`, of `MODERATION`; a lock is told by email.",
+            "default": null
+          },
+          "alertLevel": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Only of `INDICATOR`: the level its owner set, in current prices when it is a price. `null`: the\nclose was compared with the plot. Absent in notices written before this field existed.",
             "default": null
           },
           "close": {
@@ -8602,7 +9109,7 @@
               "null"
             ],
             "format": "double",
-            "description": "The level, or the value of the line or plot, at that session, in the unit of the chart.",
+            "description": "The level, or the value of the line or plot, at that session, in the unit of the chart. Of an\n`INDICATOR` always the value of the plot; the level it was compared with is `alertLevel`.",
             "default": null
           },
           "message": {
@@ -8732,7 +9239,7 @@
           "count": {
             "type": "integer",
             "format": "int32",
-            "description": "How many events it stands for."
+            "description": "How many events it stands for. Of an `ALERT` that happened: the sessions since its last notice was\nread. A new condition or level, or switching the alert on again, starts another notice."
           },
           "detail": {
             "$ref": "#/components/schemas/NotificationDetail"
@@ -8743,7 +9250,8 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/NotificationIndicator"
+                "$ref": "#/components/schemas/NotificationIndicator",
+                "description": "Of an `ALERT`: only when it stopped, and `null` for a formula of one's own."
               }
             ]
           },
@@ -9287,20 +9795,30 @@
           }
         }
       },
-      "RemovalInput": {
+      "ReportInput": {
         "type": "object",
         "required": [
-          "removed",
-          "reason"
+          "kind",
+          "target",
+          "rule",
+          "note"
         ],
         "properties": {
-          "reason": {
+          "kind": {
             "type": "string",
-            "description": "1 to 500 characters; ignored when `removed` is `false`."
+            "description": "`INDICATOR`, `COMMENT` or `USER`."
           },
-          "removed": {
-            "type": "boolean",
-            "description": "`false` puts it back."
+          "note": {
+            "type": "string",
+            "description": "At most 500 characters of plain text; only moderators read it."
+          },
+          "rule": {
+            "type": "string",
+            "description": "`SPAM`, `SCAM`, `ABUSE`, `COPIED`, `MISLEADING` or `OTHER`."
+          },
+          "target": {
+            "type": "string",
+            "description": "The slug of an indicator, the id of a comment or the handle of an account."
           }
         },
         "additionalProperties": false

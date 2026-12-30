@@ -6,7 +6,8 @@
  * `Fields<T>` tính bảng trường từ kiểu, nên bảng sai với kiểu là lỗi biên dịch, bảng sai với hợp đồng
  * là test đỏ. Hợp đồng không phân biệt "thiếu" với `null`: `?` là cả hai.
  *
- * Chưa kiểm được: kiểm duyệt và báo cáo vi phạm (hợp đồng chưa có), cùng ruột của `output`, `report`, `trades`, `cells` và `inputs` (hợp đồng chỉ ghi là đối tượng).
+ * Chưa kiểm được: ruột của `output`, `report`, `trades`, `cells` và `inputs` (hợp đồng chỉ ghi là đối
+ * tượng), và `ReportInput` (trang gửi thẳng các ô của biểu mẫu, không có kiểu viết tay).
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -229,6 +230,65 @@ const TYPES: Record<string, Record<string, string>> = {
         message: '?string',
         stopReason: '?string',
     } satisfies Fields<Community.NotificationItem['detail']>,
+
+    // Kiểm duyệt.
+    CasePage: { cases: 'object[]', nextBefore: '?string' } satisfies Fields<Community.CasePage>,
+    CaseView: {
+        caseId: 'string',
+        targetKind: 'string',
+        closedAt: '?string',
+        reportCount: 'number',
+        lastReportedAt: 'string',
+        owner: 'object',
+        target: 'object',
+        reports: 'object[]',
+        decisions: 'object[]',
+        recentLikers: 'object[]',
+        copies: 'object[]',
+    } satisfies Fields<Community.CaseView>,
+    CaseOwner: {
+        ...PERSON,
+        createdAt: 'string',
+        locked: 'boolean',
+        lockedByAdmin: 'boolean',
+        staff: 'boolean',
+    } satisfies Fields<Community.CaseView['owner']>,
+    CaseTarget: {
+        label: 'string',
+        text: 'string',
+        href: '?string',
+        hidden: 'boolean',
+        visibility: '?string',
+        version: '?string',
+    } satisfies Fields<Community.CaseView['target']>,
+    CaseReport: {
+        reporter: 'object',
+        rule: 'string',
+        note: 'string',
+        at: 'string',
+        snapshot: '?string',
+    } satisfies Fields<Community.CaseView['reports'][number]>,
+    CaseDecision: {
+        decisionId: 'string',
+        moderator: 'object',
+        action: 'string',
+        rule: '?string',
+        note: 'string',
+        at: 'string',
+    } satisfies Fields<Community.CaseView['decisions'][number]>,
+    CaseLiker: { ...PERSON, createdAt: 'string', likedAt: 'string' } satisfies Fields<
+        Community.CaseView['recentLikers'][number]
+    >,
+    CaseCopy: { slug: 'string', name: 'string' } satisfies Fields<
+        Community.CaseView['copies'][number]
+    >,
+    DecisionInput: {
+        caseId: 'string',
+        action: 'string',
+        rule: '?string',
+        note: 'string',
+        lastDecisionId: '?string',
+    } satisfies Fields<Community.DecisionInput>,
 
     // Thư viện.
     AuthorRef: { handle: 'string', displayName: 'string' } satisfies Fields<Library.AuthorRef>,
@@ -547,17 +607,9 @@ const TYPES: Record<string, Record<string, string>> = {
     } satisfies Fields<ServerDocMeta>,
 };
 
-/**
- * Backend đã đổi mà hợp đồng chưa sinh lại (phần kiểm duyệt, kế hoạch 5a). Sinh lại xong thì xoá, và
- * thêm các kiểu của `/moderation/*` vào `TYPES`.
- */
-const NOT_GENERATED_YET: Record<string, Record<string, string>> = {
-    AuditEntry: { slug: '?string' },
-};
-
 describe('kiểu viết tay khớp hai chiều với hợp đồng', () => {
     it.each(Object.entries(TYPES))('%s', (name, fields) => {
-        expect(fields).toEqual({ ...contractFields(name), ...NOT_GENERATED_YET[name] });
+        expect(fields).toEqual(contractFields(name));
     });
 
     // Ở đây kiểu là hợp của các dạng, còn hợp đồng ghi chung một đối tượng: chỉ so được tên.
@@ -626,7 +678,15 @@ describe('giá trị cố định khớp hợp đồng', () => {
         [
             'NotificationDetail',
             'action',
-            { HIDE: 1, RESTORE: 1, LOCK: 1, UNLOCK: 1 } satisfies Record<Detail['action'], 1>,
+            { HIDE: 1, RESTORE: 1 } satisfies Record<Detail['action'], 1>,
+        ],
+        [
+            'CaseDecision',
+            'action',
+            { HIDE: 1, RESTORE: 1, LOCK: 1, UNLOCK: 1, DISMISS: 1 } satisfies Record<
+                Community.Action,
+                1
+            >,
         ],
         [
             'NotificationDetail',

@@ -62,7 +62,8 @@ export interface NotificationItem {
     detail: {
         version?: string;
         reason?: string;
-        action?: Exclude<Action, 'DISMISS'>;
+        /** Khoá và mở khoá thì báo bằng thư. */
+        action?: 'HIDE' | 'RESTORE';
         rule?: Rule;
         note?: string;
         targetKind?: TargetKind;
