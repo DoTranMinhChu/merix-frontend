@@ -32,3 +32,12 @@ export function horizontalOverflow(page: Page, root: string): Promise<string[]> 
         return bad;
     }, root);
 }
+
+/** Chữ của khung giao diện, để trang tiếng Anh không lẫn tiếng Việt. */
+export const frameText = (page: Page, root = 'body') =>
+    page.evaluate((sel) => {
+        const copy = document.querySelector(sel)!.cloneNode(true) as HTMLElement;
+        // Tên và mô tả là chữ của tác giả; tên ngôn ngữ kia luôn viết bằng tiếng của nó.
+        for (const el of copy.querySelectorAll('script, bdi, .lib-text, [lang="vi"]')) el.remove();
+        return copy.textContent;
+    }, root);

@@ -12,6 +12,7 @@ import { usePageTranslations } from '../src/core/i18n/page';
 import type { OwnIndicator } from '../src/library/types';
 import { terminalT } from '../src/terminal/i18n';
 import '../src/terminal/i18n/vi-panels';
+import type { AlertView } from '../src/tools/types';
 
 // Helper của các spec tài khoản. Mỗi test tự tạo tài khoản của nó; máy chủ phải chạy với
 // `DEV_MAIL_INBOX=1` (đọc thư) và `AUTH_RATE_LIMITS=off`. Dữ liệu của tài khoản đọc thẳng từ backend
@@ -206,6 +207,9 @@ export async function forgetAccounts(): Promise<void> {
                 if (id !== 'default')
                     await me(acc, 'DELETE', `/watchlists/${id}?version=${version}`);
             await putServerSymbols(acc, []);
+            // Cảnh báo để lại thì vòng xét của máy chủ còn chạy công thức của nó sau mỗi phiên.
+            for (const { alertId } of await me<AlertView[]>(acc, 'GET', '/alerts'))
+                await me(acc, 'DELETE', `/alerts/${alertId}`);
         } catch (error) {
             // Tài khoản chưa xác minh không đăng nhập được, và cũng không có dữ liệu.
             const { message } = error as Error;

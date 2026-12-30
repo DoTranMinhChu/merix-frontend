@@ -15,22 +15,13 @@ import {
     uniqueSlug,
     write,
 } from './formulas';
-import { horizontalOverflow } from './overflow';
+import { frameText, horizontalOverflow } from './overflow';
 
 // Chỉ báo của terminal trên điện thoại (project `phone`: 390×844, cảm ứng).
 
 const cell = (page: Page) => page.locator('[data-slot="0"]');
 const drawer = (page: Page) => page.locator('.more-drawer');
 const scrollWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
-
-/** Chữ của khung giao diện, để trang tiếng Anh không lẫn tiếng Việt. */
-const frameText = (page: Page) =>
-    page.evaluate(() => {
-        const copy = document.body.cloneNode(true) as HTMLElement;
-        // Tên và mô tả là chữ của tác giả; tên ngôn ngữ kia luôn viết bằng tiếng của nó.
-        for (const el of copy.querySelectorAll('script, bdi, .lib-text, [lang="vi"]')) el.remove();
-        return copy.textContent;
-    });
 
 test.afterAll(forgetAccounts);
 

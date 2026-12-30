@@ -728,6 +728,16 @@ try {
         assert.deepEqual(got, [getStatus, postStatus], `GET, POST ${path}`);
     }
     assert.equal(calls.length, beforePaths, 'a path spelling reached the backend');
+
+    // Proxy của lọc mã, kiểm thử, cảnh báo: chỉ các đường của nó, và cảnh báo thì phải có phiên.
+    for (const [path, status] of [
+        ['/api/tools/alerts', 401],
+        ['/api/tools/alert-fires', 401],
+        ['/api/tools/admin/users', 404],
+        ['/api/tools/scans/..%2f..%2fadmin%2fusers', 404],
+    ])
+        assert.equal((await raw('GET', path)).status, status, `GET ${path}`);
+    assert.equal(calls.length, beforePaths, 'a tools path reached the backend');
     for (const method of ['GET', 'POST'])
         assert.equal(
             (await raw(method, '/%61pi/account/sync', { headers: post })).status,
