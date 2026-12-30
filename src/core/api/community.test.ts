@@ -28,23 +28,23 @@ afterEach(() => vi.unstubAllGlobals());
 describe('community on the server', () => {
     it('a visitor reads authors and comments without a token, a reader with one', async () => {
         await api.getAuthor(guest, 'lan');
-        await api.getSocial(guest, 12);
-        await api.getSocial(caller, '12', { thread: '9' });
+        await api.getSocial(guest, 12, { slug: 'rsi' });
+        await api.getSocial(caller, '12', { slug: 'rsi', thread: '9' });
         expect(calls.map((c) => [c.sent, c.auth])).toEqual([
             ['GET authors/lan', undefined],
-            ['GET indicator-social/12', undefined],
-            ['GET indicator-social/12?thread=9', 'Bearer jwt'],
+            ['GET indicator-social/12?slug=rsi', undefined],
+            ['GET indicator-social/12?slug=rsi&thread=9', 'Bearer jwt'],
         ]);
         expect(calls.every((c) => c.ip === '203.0.113.7')).toBe(true);
     });
 
     it('what comes from an address or a form cannot change the path', async () => {
-        await api.getSocial(guest, 12, { before: '5&thread=1#', thread: null });
+        await api.getSocial(guest, 12, { slug: 'rsi', before: '5&thread=1#', thread: null });
         await api.putBlockedDomain(caller, 'HTTPS://Bit.ly/x');
         await api.deleteBlockedDomain(caller, 'bit.ly');
         await api.getQueue(caller, { state: 'open', before: '7&state=closed' });
         expect(calls.map((c) => c.sent)).toEqual([
-            'GET indicator-social/12?before=5%26thread%3D1%23',
+            'GET indicator-social/12?slug=rsi&before=5%26thread%3D1%23',
             'PUT moderation/blocked-domains/bit.ly',
             'DELETE moderation/blocked-domains/bit.ly',
             'GET moderation/queue?state=open&before=7%26state%3Dclosed',

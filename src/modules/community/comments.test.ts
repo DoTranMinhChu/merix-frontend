@@ -327,7 +327,7 @@ describe('comments', () => {
         });
         expect(calls).toEqual([
             { path: 'indicators/rsi?version=1.1.0', auth: undefined },
-            { path: 'indicator-social/12?before=8', auth: 'Bearer jwt' },
+            { path: 'indicator-social/12?slug=rsi&before=8', auth: 'Bearer jwt' },
         ]);
         const form = action(comments, 'POST', 'comments')!;
         expect(fixed(form)).toEqual({ indicatorId: '12', replyToId: null });
@@ -340,7 +340,7 @@ describe('comments', () => {
 
     it('an address that is not a comment number is ignored', async () => {
         await open(social(), { path: '/indicator/rsi?thread=5%26x&comments=0' });
-        expect(calls[1]!.path).toBe('indicator-social/12');
+        expect(calls[1]!.path).toBe('indicator-social/12?slug=rsi');
     });
 
     it('a pinned comment is not listed twice', async () => {
@@ -383,7 +383,7 @@ describe('comments', () => {
             signedIn: true,
             path: '/indicator/rsi?thread=103',
         });
-        expect(calls[1]!.path).toBe('indicator-social/12?thread=103');
+        expect(calls[1]!.path).toBe('indicator-social/12?slug=rsi&thread=103');
         expect(item(comments, '9')).toBe('');
         expect(comments.match(/<article/g)).toHaveLength(26);
         expect(comments).toContain('href="/indicator/rsi#comments"');

@@ -73,14 +73,18 @@ const isSocialPage = (value: Partial<SocialPage> | null) =>
     Array.isArray(value!.comments) &&
     value!.comments.every(isThread);
 
-/** Hạn ngắn: trang chỉ báo không chờ phần bình luận. `thread` nhận mã bất kỳ trong chuỗi. */
+/**
+ * Hạn ngắn: trang chỉ báo không chờ phần bình luận. `slug`: thiếu nó thì chỉ báo không niêm yết trả 404.
+ * `thread` nhận mã bất kỳ trong chuỗi.
+ */
 export async function getSocial(
     caller: Reader,
     indicatorId: string | number,
-    { before, thread }: { before?: string | null; thread?: string | null } = {},
+    where: { slug: string; before?: string | null; thread?: string | null },
 ): Promise<FetchState<SocialPage | null>> {
+    const { slug, before, thread } = where;
     const res = await request<SocialPage | null>(
-        `/api/v1/indicator-social/${indicatorId}${query({ before, thread })}`,
+        `/api/v1/indicator-social/${indicatorId}${query({ slug, before, thread })}`,
         { ...caller, timeoutMs: SSR_BUDGET_MS.optional },
     );
     return res.kind === 'ok' && !isSocialPage(res.data) ? { kind: 'ok', data: null } : res;

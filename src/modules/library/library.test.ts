@@ -680,14 +680,16 @@ describe('lineage', () => {
 
     // Cả hai trang đó trả 410 và 404: liên kết tới chúng là liên kết hỏng.
     it('an indicator of a locked author is named without links, here and on the card', async () => {
-        const base = ref('base', { authorLocked: true });
+        // Backend gửi handle ở chỗ tên của người bị khoá.
+        const author = { handle: 'anh', displayName: 'anh' };
+        const base = ref('base', { author, authorLocked: true });
         const { html, shown } = await render(detail({ lineage: [base] }));
         expect(shown).toContain('Name of base 1.0.0 @anh');
         expect(html).not.toContain('<a');
         const minh = { handle: 'minh', displayName: 'Minh' };
         stub({ items: [card({ author: minh, derivedFrom: base })], nextCursor: null });
         const list = await page(Library, '/library');
-        expect(list.shown).toContain('Name of base của Anh (@anh)');
+        expect(list.shown).toContain('Name of base của @anh');
         expect(list.main).not.toContain('/u/anh');
         expect(list.main).toContain('/u/minh');
     });

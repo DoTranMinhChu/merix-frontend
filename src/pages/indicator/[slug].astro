@@ -63,7 +63,7 @@ const social = data
               clientIp: Astro.clientAddress,
           },
           data.card.indicatorId,
-          { before, thread },
+          { slug: data.card.slug, before, thread },
       ).then((page) => (page.kind === 'ok' ? page.data : null))
     : Promise.resolve(null);
 const open = data?.selected.visibility === 'OPEN';

@@ -240,6 +240,16 @@ describe('noticeView', () => {
         );
     });
 
+    // Chỉ báo bị gỡ thì chỉ tác giả của nó còn thấy tên.
+    it.each(KINDS)('%s reads as a sentence without its indicator', (_name, notice) => {
+        for (const locale of ['vi', 'en'] as const) {
+            const seen = noticeView({ ...notice, indicator: null }, locale)!;
+            expect(seen.text).toMatch(/\.$/);
+            expect(seen.text).not.toMatch(/[{}]|RSI plus|null|undefined/);
+            expect(seen.href ?? '').not.toContain('/indicator/');
+        }
+    });
+
     it('moderators and administrators are never named', () => {
         const actor = { handle: 'mod_minh', displayName: 'Minh' };
         for (const [, notice] of KINDS.filter(([kind]) => /READ|HIDE|RESTORE/.test(kind)))

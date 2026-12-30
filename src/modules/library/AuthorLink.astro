@@ -23,6 +23,7 @@ const usable = !!handle && isHandle(handle);
     </a>
 ) : (
     <span>
-        <bdi>{displayName}</bdi> {usable && `(@${handle})`}
+        {/* Tên của tác giả bị khoá không hiện nữa: backend gửi handle thay cho nó. */}
+        {usable ? `@${handle}` : <bdi>{displayName}</bdi>}
     </span>
 )}
