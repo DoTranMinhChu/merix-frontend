@@ -350,6 +350,11 @@
 /* -------------------------------------------------------------- một cột */
 
 @container scan (width < 720px) {
+    /* Năm cột của mẫu sẵn vừa màn hình 360px: cuộn vài pixel thì cột mã che mất số đầu của ngày. */
+    .scan-table :is(th, td) {
+        padding-inline: 5px;
+    }
+
     .scan-side,
     .scan-results {
         position: static;

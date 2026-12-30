@@ -71,7 +71,7 @@ export const scanVi = {
     'scan.exchangeLoading': 'Đang tải sàn của các mã…',
     'scan.exchangeFailed':
         'Chưa tải được sàn của các mã nên vẫn hiện mọi sàn. Chọn lại để thử lại.',
-    'scan.listOnly': 'Chỉ mã trong danh mục đang xem',
+    'scan.listOnly': 'Chỉ mã trong danh mục',
     'scan.count': '{count} mã',
     'scan.none': 'Không có mã nào thoả điều kiện này.',
     'scan.noneLeft': 'Không có mã nào khớp với bộ lọc của bảng.',
@@ -190,7 +190,7 @@ export const scanEn: Record<ScanKey, string> = {
     'scan.exchangeLoading': 'Loading the exchange of each stock…',
     'scan.exchangeFailed':
         'The exchanges could not be loaded, so all of them are shown. Choose again to retry.',
-    'scan.listOnly': 'Only symbols in the open watchlist',
+    'scan.listOnly': 'Only the open watchlist',
     'scan.count': 'Stocks: {count}',
     'scan.none': 'No stock matches this condition.',
     'scan.noneLeft': 'No stock matches the filters of the table.',
