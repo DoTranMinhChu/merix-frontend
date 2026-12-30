@@ -10,6 +10,7 @@ const KEY = 'merix.unread';
 const FRESH_MS = 60_000;
 const EVERY_MS = 5 * 60_000;
 const MAX_WAIT_MS = 60 * 60_000;
+const LEAVING_MS = 1000;
 
 interface Unread {
     account: string;
@@ -74,6 +75,9 @@ export function startBell(link: HTMLAnchorElement): void {
         if (document.hidden || asking) return;
         const turn = (asking = Symbol());
         const res = await callCommunity<{ count: number }>('GET', 'unread');
+        // Rời trang thì trình duyệt cắt lượt đang hỏi, trước cả `pagehide`: đó không phải lỗi, và trang
+        // sau phải hỏi lại ngay. Chờ một chút: trang đã đi thì không ghi được gì nữa.
+        if (!res.ok && res.status === 0) await new Promise((done) => setTimeout(done, LEAVING_MS));
         if (asking !== turn) return;
         asking = null;
         if (!res.ok && res.status === 401) {
@@ -111,6 +115,7 @@ export function startBell(link: HTMLAnchorElement): void {
         refresh = () => {};
     };
     document.addEventListener('visibilitychange', wake, { signal });
+    window.addEventListener('pagehide', () => (asking = null), { signal });
     // Nút Quay lại có thể đưa nguyên trang cũ về, cùng con số cũ.
     window.addEventListener('pageshow', (event) => event.persisted && wake(), { signal });
     refresh = () => {

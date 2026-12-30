@@ -187,6 +187,7 @@ describe('bell', () => {
         await setHidden(false);
         expect(badge()).toBe('3');
         for (let i = 0; i < 20; i++) await setHidden(false);
+        await vi.advanceTimersByTimeAsync(1000);
         await open();
         expect(calls).toHaveLength(2);
         // Sau 1, 2, 4, 8… phút: trong một giờ chỉ vài lần, dù cứ mỗi phút lại quay lại thẻ.
@@ -214,6 +215,21 @@ describe('bell', () => {
         await vi.advanceTimersByTimeAsync(10 * MIN);
         await setHidden(false);
         expect(calls).toHaveLength(2);
+    });
+
+    it('a request cut off by leaving the page is not a failure', async () => {
+        let cut: (error: Error) => void = () => {};
+        reply = () => new Promise<Response>((_, no) => (cut = no));
+        await open();
+        // Thứ tự của Edge: cắt trước, `pagehide` sau.
+        cut(new TypeError('Failed to fetch'));
+        await settle();
+        window.dispatchEvent(new Event('pagehide'));
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(stored()).toBeNull();
+        reply = () => Response.json({ count: 3 });
+        await open();
+        expect(badge()).toBe('3');
     });
 
     it('never has two requests open', async () => {
