@@ -2,7 +2,14 @@ import os from 'node:os';
 import { expect, type Page } from '@playwright/test';
 import { forgetAccounts, newAccount, test } from './account';
 import { seed, workspace } from './chart';
-import { draftItem, hasNumber, offsetFormula, publishByApi, uniqueSlug } from './formulas';
+import {
+    draftItem,
+    hasNumber,
+    offsetFormula,
+    publishByApi,
+    publishHidden,
+    uniqueSlug,
+} from './formulas';
 
 // Chồng 8 chỉ báo cùng 2 mã so sánh (VNINDEX, HPG) trên `/chart/FPT` mốc "Tất cả" (spec §7.6, kế
 // hoạch 1e task 14): trung vị thời gian xử lý mỗi khung hình khi kéo và phóng to phải dưới 16 ms.
@@ -11,7 +18,8 @@ import { draftItem, hasNumber, offsetFormula, publishByApi, uniqueSlug } from '.
 // `mousemove`, `wheel` (con trỏ → chú giải, PF18) vào khung kế tiếp.
 //
 // Cùng phép đo cho 8 chỉ báo do người dùng viết, và khung biểu đồ đầu tiên khi có một chỉ báo của thư
-// viện (kế hoạch 3a task 12).
+// viện (kế hoạch 3a task 12). Chỉ báo ẩn thì tính ở máy chủ: từ khung đầu tiên tới khi có số, chưa đệm
+// và đã đệm, rồi 8 ô mỗi ô một cái (kế hoạch 4a task 11).
 
 const EIGHT = [
     { id: 'sma:p1', defId: 'sma' },
@@ -145,6 +153,115 @@ test('one indicator of the library keeps the first chart frame under 1.5 s', asy
         console.log(`first-chart-frame ${summary}`);
         if (label !== 'warm-up') expect(startTime, label).toBeLessThan(1500);
     }
+});
+
+/** Chạy trước script của trang: ghi lúc chú giải của từng ô có số đầu tiên. */
+function numberProbe() {
+    const at: Record<string, number> = {};
+    (window as unknown as { __numbers: typeof at }).__numbers = at;
+    const look = () => {
+        for (const cell of document.querySelectorAll<HTMLElement>('[data-slot]')) {
+            const slot = cell.dataset['slot']!;
+            const text = cell.querySelector('.legend-row .legend-value')?.textContent ?? '';
+            if (!(slot in at) && /\d/.test(text)) at[slot] = performance.now();
+        }
+        requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+}
+
+/** Mở `/chart/<mã>` với các ô ấy; trả lúc có khung biểu đồ đầu tiên và lúc mỗi ô có số. */
+async function openHidden(page: Page, layout: string, slots: { symbol: string; defId: string }[]) {
+    const refused: number[] = [];
+    page.on('response', (res) => {
+        if (/\/api\/library\/run\/\d+$/.test(res.url()) && !res.ok()) refused.push(res.status());
+    });
+    await page.addInitScript(numberProbe);
+    await seed(page, {
+        'merix.workspace': workspace(
+            {},
+            {
+                layout,
+                slots: slots.map(({ symbol, defId }) => ({
+                    symbol,
+                    range: '6M',
+                    indicators: [{ id: `${defId}:a`, defId }],
+                })),
+            },
+        ),
+    });
+    await page.goto(`/chart/${slots[0]!.symbol}`);
+    const numbers = () =>
+        page.evaluate(() =>
+            Object.values((window as unknown as { __numbers: Record<string, number> }).__numbers),
+        );
+    await expect.poll(async () => (await numbers()).length, { timeout: 30_000 }).toBe(slots.length);
+    const firstFrame = await page.evaluate(
+        () => performance.getEntriesByName('merix:first-chart-frame')[0]!.startTime,
+    );
+    return { firstFrame, shown: Math.max(...(await numbers())), refused };
+}
+
+const report = (type: string, description: string) => {
+    test.info().annotations.push({ type, description });
+    console.log(`${type} ${description}`);
+};
+const middle = (list: number[]) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]!;
+
+test('a hidden indicator shows soon after the first frame, sooner once its result is kept', async ({
+    device,
+}) => {
+    test.setTimeout(120_000);
+    const slug = uniqueSlug();
+    const { versionId } = await publishHidden(await newAccount(), offsetFormula(0, slug), {
+        slug,
+        name: slug,
+    });
+    const measure = async (symbol: string) => {
+        const page = await device();
+        const found = await openHidden(page, 'single', [{ symbol, defId: `lib:${versionId}` }]);
+        await page.context().close();
+        expect(found.refused).toEqual([]);
+        return { frame: found.firstFrame, wait: Math.max(0, found.shown - found.firstFrame) };
+    };
+    // Làm nóng server và Edge, không tính.
+    await measure('VNM');
+    // Máy chủ giữ kết quả theo mã: lần đầu của mỗi mã phải tính, lần sau thì không.
+    const [fresh, kept] = [[], []] as { frame: number; wait: number }[][];
+    for (const symbol of ['FPT', 'HPG', 'VCB']) {
+        fresh!.push(await measure(symbol));
+        kept!.push(await measure(symbol));
+    }
+    const ms = (list: number[]) =>
+        `${middle(list).toFixed(0)} ms (${list.map((n) => n.toFixed(0)).join(', ')})`;
+    const frames = [...fresh!, ...kept!].map(({ frame }) => frame);
+    const waits = [fresh!, kept!].map((list) => list.map(({ wait }) => wait));
+    report('hidden-first-frame', ms(frames));
+    report('hidden-after-frame', `chưa đệm ${ms(waits[0]!)} · đã đệm ${ms(waits[1]!)}`);
+    expect(middle(frames)).toBeLessThan(1500);
+    expect(middle(waits[0]!)).toBeLessThan(1000);
+    expect(middle(waits[1]!)).toBeLessThan(300);
+});
+
+test('eight cells with a hidden indicator each are complete within 4 s', async ({ device }) => {
+    test.setTimeout(120_000);
+    const author = await newAccount();
+    const slots: { symbol: string; defId: string }[] = [];
+    for (const symbol of ['FPT', 'HPG', 'VCB', 'VNM', 'MWG', 'SSI', 'VIC', 'VNINDEX']) {
+        const slug = uniqueSlug();
+        const { versionId } = await publishHidden(author, offsetFormula(slots.length, slug), {
+            slug,
+            name: slug,
+        });
+        slots.push({ symbol, defId: `lib:${versionId}` });
+    }
+    const page = await device();
+    const { shown, refused } = await openHidden(page, 'eight', slots);
+    report('eight-hidden-cells', `${shown.toFixed(0)} ms`);
+    // Không lần nào chạm hạn mức hay bị từ chối.
+    expect(refused).toEqual([]);
+    await expect(page.locator('.legend-error')).toHaveCount(0);
+    expect(shown).toBeLessThan(4000);
 });
 
 /** Đo trung vị thời gian mỗi khung khi kéo và phóng to cả lịch sử của FPT. */

@@ -179,6 +179,7 @@ test('VPVR counts only the bars up to the cursor', async ({ page, request }) => 
     const k = unit === 'VND' ? 1000 : 1;
     const engine = bars.map((b) => ({
         time: 0,
+        isClosed: true,
         open: b.open / k,
         high: Math.max(b.high, b.open, b.close) / k,
         low: Math.min(b.low, b.open, b.close) / k,

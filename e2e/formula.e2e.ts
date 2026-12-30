@@ -78,8 +78,9 @@ test('hostile formulas stop within 4 s and leave the chart and its other indicat
     await page.waitForLoadState('networkidle');
     await openEditor(page);
     for (const { source, why } of [
-        { source: EXPONENTIAL, why: et('diag.FL2004') },
-        { source: LONGEST, why: et('diag.FL4001') },
+        { source: EXPONENTIAL, why: new RegExp(et('diag.FL2004')) },
+        // Số phép tính hay đồng hồ 2 giây hết trước là tuỳ máy nhanh hay chậm.
+        { source: LONGEST, why: new RegExp(`${et('diag.FL4001')}|${et('diag.FL4004')}`) },
     ]) {
         const before = csvDates(await visibleCsv(page)).at(-1);
         const start = Date.now();

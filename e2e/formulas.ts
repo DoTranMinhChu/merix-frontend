@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
-import type { Published } from '../src/library/types';
+import type { Published, Visibility } from '../src/library/types';
 import { editorT } from '../src/terminal/i18n/editor';
-import { me, type TestAccount } from './account';
+import { me, tt, type TestAccount } from './account';
 import { cell, visibleCsv } from './chart';
 
 // Helper chung của các spec có công thức của người dùng: trình soạn, bản nháp, thư viện.
@@ -83,10 +83,20 @@ export const addToChart = (page: Page) => press(page, et('editor.addToChart'));
 
 export const publishPanel = (page: Page) => page.locator('.editor-publish');
 
-/** Mở form đăng và bấm "Đăng"; `slug` chỉ có ở lần đăng đầu. Không chờ kết quả. */
+/** Nút chọn ai đọc được công thức, trong form đăng. */
+export const levelChoice = (page: Page, level: Visibility) =>
+    publishPanel(page).getByRole('radio', {
+        name: level === 'OPEN' ? et('library.open') : tt('indicator.user.hidden'),
+        exact: true,
+    });
+
+/**
+ * Mở form đăng và bấm "Đăng"; `slug` chỉ có ở lần đăng đầu. Không có `level`: lần đầu để mở, phiên
+ * bản sau giữ mức form đã chọn. Không chờ kết quả.
+ */
 export async function sendPublish(
     page: Page,
-    to: { version: string; slug?: string; name?: string },
+    to: { version: string; slug?: string; name?: string; level?: Visibility },
 ): Promise<void> {
     const panel = publishPanel(page);
     if ((await panel.count()) === 0) await press(page, et('publish.open'));
@@ -97,6 +107,8 @@ export async function sendPublish(
     if (to.name !== undefined) await fill(et('publish.name'), to.name);
     if (to.slug !== undefined) await fill(et('publish.slug'), to.slug);
     await fill(et('publish.version'), to.version);
+    const level = to.level ?? (to.slug === undefined ? null : 'OPEN');
+    if (level) await levelChoice(page, level).check();
     await send.click();
 }
 
@@ -106,8 +118,9 @@ export async function publish(
     slug: string,
     version = '1.0.0',
     first: { name?: string } | null = {},
+    level?: Visibility,
 ): Promise<void> {
-    await sendPublish(page, { version, ...(first && { slug, ...first }) });
+    await sendPublish(page, { version, level, ...(first && { slug, ...first }) });
     const panel = publishPanel(page);
     await expect(panel.getByText(et('publish.done', { slug, version }))).toBeVisible({
         timeout: 20_000,
@@ -122,13 +135,14 @@ export const publishByApi = (
     source: string,
     meta: { slug: string; name: string; visibility?: 'PROTECTED' },
     to?: { indicatorId: number; version: string },
+    visibility: Visibility = 'OPEN',
 ): Promise<Published> => {
     const version = {
         version: to?.version ?? '1.0.0',
         notes: '',
         source,
         derivedFromVersionId: null,
-        visibility: 'OPEN',
+        visibility,
     };
     return to
         ? me(acc, 'POST', `/indicators/${to.indicatorId}/versions`, version)
@@ -139,6 +153,17 @@ export const publishByApi = (
               category: 'OTHER',
           });
 };
+
+/** Đăng một bản ẩn qua backend rồi đưa khỏi thư viện: trang và biểu đồ của nó vẫn dùng được. */
+export async function publishHidden(
+    acc: TestAccount,
+    source: string,
+    meta: { slug: string; name: string },
+): Promise<Published> {
+    const made = await publishByApi(acc, source, meta, undefined, 'PROTECTED');
+    await me(acc, 'PATCH', `/indicators/${made.indicatorId}`, { listed: false });
+    return made;
+}
 
 /** Lỗi của trang, lỗi CSP và mọi yêu cầu ra ngoài nơi phục vụ trang (trừ phông chữ của mọi trang). */
 export function watch(page: Page) {

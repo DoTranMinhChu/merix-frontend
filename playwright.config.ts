@@ -8,6 +8,9 @@ export default defineConfig({
     testDir: 'e2e',
     testMatch: '**/*.e2e.ts',
     workers: 1,
+    // Máy đang biên dịch thứ khác thì biểu đồ lên chậm; giới hạn là yêu cầu (4 giây, 16 ms) ghi ngay trong ca.
+    timeout: 60_000,
+    expect: { timeout: 15_000 },
     // Trang không tiền tố theo Accept-Language: đặt tiếng Việt, `/en/...` mới là tiếng Anh.
     use: { baseURL: SITE, locale: 'vi-VN' },
     projects: [
@@ -42,6 +45,7 @@ export default defineConfig({
                 '**/formula.e2e.ts',
                 '**/library.e2e.ts',
                 '**/community.e2e.ts',
+                '**/protected.e2e.ts',
             ],
             use: {
                 channel: 'msedge',

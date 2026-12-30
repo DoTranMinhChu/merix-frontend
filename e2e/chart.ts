@@ -40,6 +40,15 @@ export async function pickLayout(page: Page, name: string) {
     await page.getByRole('menuitemradio', { name }).click();
 }
 
+/** Đổi mã của ô đang chọn bằng ô tìm mã. */
+export async function searchSymbol(page: Page, symbol: string) {
+    await page.locator('.top-bar .symbol-select').click();
+    // Thanh trên của trang cũng có ô tìm: lấy ô trong khung tìm mã của terminal.
+    const input = page.locator('.symbol-popover').getByRole('combobox');
+    await input.fill(symbol);
+    await input.press('Enter');
+}
+
 /** Kho đã lưu (`merix.workspace`). */
 export const stored = (page: Page) =>
     page.evaluate(() => JSON.parse(localStorage.getItem('merix.workspace') ?? 'null')) as Promise<{

@@ -1,6 +1,7 @@
 import os from 'node:os';
 import { expect, test, type Page } from '@playwright/test';
 import { DIACRITIC } from '../src/core/i18n/hardcoded';
+import { searchSymbol } from './chart';
 
 // Terminal `/chart/[symbol]` trên máy tính (project `desktop`). Chỉ đọc DOM và `localStorage`.
 
@@ -21,14 +22,6 @@ async function turnOnSync(page: Page, axis: string) {
     await page.getByRole('button', { name: 'Liên kết biểu đồ' }).click();
     await page.getByRole('menuitemcheckbox', { name: axis }).click();
     await page.keyboard.press('Escape');
-}
-
-async function searchSymbol(page: Page, symbol: string) {
-    await page.locator('.top-bar .symbol-select').click();
-    // Thanh trên của trang cũng có ô tìm: lấy ô trong khung tìm mã của terminal.
-    const input = page.locator('.symbol-popover').getByRole('combobox');
-    await input.fill(symbol);
-    await input.press('Enter');
 }
 
 test('first chart frame under 1.5 s', async ({ page, request }) => {
@@ -211,7 +204,7 @@ test('english', async ({ page }) => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(ready(page)).toHaveCount(1);
     // Tên công ty là dữ liệu của API (chỉ có tiếng Việt), không phải chữ của terminal: bỏ ra.
-    const bar = await page.locator('.top-bar').evaluate((el) => {
+    const bar = await page.locator('.top-bar').evaluate((el: HTMLElement) => {
         const name = el.querySelector<HTMLElement>('.symbol-name')?.innerText ?? '';
         return el.innerText.replace(name, '');
     });
