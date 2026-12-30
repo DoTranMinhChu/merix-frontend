@@ -26,6 +26,7 @@ import {
     profile,
     putServerDoc,
     putServerSymbols,
+    rangeButton,
     rangeOf,
     reloadNotice,
     serverDoc,
@@ -415,6 +416,59 @@ test('signing out and in again in a second tab restarts the first one in place',
     await expect.poll(() => serverSymbols(acc), SYNCED).toEqual(['FPT']);
     await expect(pageReload(page)).toHaveCount(0);
     expect(loads).toEqual([]);
+});
+
+test('a mark that never synced does not restart the first tab', async ({ page }) => {
+    const acc = await newAccount();
+    await signIn(page, acc);
+    await openPulled(page, '/asset/FPT');
+    const pulls: number[] = [];
+    page.on('response', (r) => r.url().endsWith('/api/account/sync') && pulls.push(r.status()));
+    const other = await page.context().newPage();
+    await signOut(other);
+    await expect(pageReload(page)).toBeVisible();
+    // Dấu như của một thẻ cũ ghi khi không còn ai đăng nhập. Khởi động lại vì nó thì gặp ngay một 401.
+    const mark = { version: 1, docs: {}, lists: {}, lastSyncAt: null };
+    const { id: userId } = await profile(acc);
+    await other.evaluate(
+        (value) => localStorage.setItem('merix.sync', value),
+        JSON.stringify({ ...mark, userId }),
+    );
+
+    await signIn(other, acc);
+    await expect(pageReload(page)).toHaveCount(0);
+    await expect.poll(() => pulls.length).toBeGreaterThan(0);
+    expect(pulls).toEqual([200]);
+});
+
+test('the chart of the next person never shows the layout left behind, even before the server answers', async ({
+    page,
+}) => {
+    const first = await accountWithData(page);
+    const second = await newAccount();
+    const other = await page.context().newPage();
+    // Không ai đăng xuất, và máy chủ chưa trả lời lượt kéo nào của người mới.
+    await expireSession(page.context());
+    let release!: () => void;
+    const shut = new Promise<void>((resolve) => (release = resolve));
+    await page.context().route('**/api/account/sync', async (route) => {
+        await shut;
+        await route.continue();
+    });
+    await signIn(other, second);
+    await openChart(other);
+    await expect(rangeButton(other, '1Y')).toHaveAttribute('aria-pressed', 'false');
+    await expect(watchRows(other)).toHaveCount(0);
+    expect(await localDrawings(other)).toBe(0);
+    await expect(reloadNotice(page)).toBeVisible();
+
+    release();
+    await addToWatchlist(other, 'VNM');
+    await expect.poll(() => serverSymbols(second), SYNCED).toEqual(['VNM']);
+    expect(await serverDrawings(second)).toBe(0);
+    expect(await layoutOf(second)).not.toBe('1Y');
+    expect(await serverDrawings(first)).toBe(1);
+    expect(await layoutOf(first)).toBe('1Y');
 });
 
 /** Server của trang với một backend mà phần đăng nhập có lúc không trả lời. */
