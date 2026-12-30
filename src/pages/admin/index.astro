@@ -352,8 +352,12 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                                 )}
                                             </details>
                                         </td>
-                                        <td>{formatCount(locale, g.alerts.length)}</td>
-                                        <td>{vnTime(locale, g.alerts[0]!.createdAt)}</td>
+                                        <td data-label={t('admin.alerts.count')}>
+                                            {formatCount(locale, g.alerts.length)}
+                                        </td>
+                                        <td data-label={t('admin.alerts.newest')}>
+                                            {vnTime(locale, g.alerts[0]!.createdAt)}
+                                        </td>
                                         <td class="l">
                                             <form method="post">
                                                 <CsrfField />

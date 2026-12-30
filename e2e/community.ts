@@ -93,7 +93,9 @@ export async function makeModerator(adminPage: Page, handle: string): Promise<vo
     const row = adminPage.locator('tbody tr').filter({ hasText: `@${handle}` });
     await row.getByRole('combobox').selectOption('moderator');
     await row.getByRole('button', { name: new RegExp(`^${t('admin.users.save')}`) }).click();
-    await expect(adminPage.getByRole('status')).toContainText(t('admin.users.role.moderator'));
+    await expect(adminPage.getByRole('main').getByRole('status')).toContainText(
+        t('admin.users.role.moderator'),
+    );
 }
 
 /** Một người kiểm duyệt mới, đã đăng nhập ở `page`. `adminPage` đã đăng nhập bằng quản trị viên. */
@@ -143,7 +145,9 @@ export async function decide(
     if (action === 'LOCK') await view.getByRole('checkbox').check();
     await view.getByLabel(ct('moderation.note')).fill(note);
     await view.locator(`button[value="${action}"]`).click();
-    await expect(view.page().getByRole('status')).toContainText(ct('moderation.saved'));
+    await expect(view.page().getByRole('main').getByRole('status')).toContainText(
+        ct('moderation.saved'),
+    );
 }
 
 /** Ẩn chỉ báo của vụ đang mở; tên của nó có mã định danh. */

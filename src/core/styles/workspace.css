@@ -150,6 +150,16 @@
     color: var(--color-ink2);
 }
 
+/* Ô chọn dài không được đẩy form ra ngoài màn hình hẹp. */
+.admin-bar > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.admin-field .sel {
+    max-width: 100%;
+}
+
 .admin-input {
     min-height: var(--ctl);
     padding: 0 var(--sp-2);
@@ -305,6 +315,11 @@ textarea.admin-input {
         white-space: normal;
     }
 
+    .admin-stack td[data-label]::before {
+        content: attr(data-label) ': ';
+        color: var(--color-ink2);
+    }
+
     .admin-stack td:is(.wrap, :last-child) {
         width: 100%;
     }
@@ -398,6 +413,17 @@ textarea.admin-input {
     border-top: 1px solid var(--color-line-strong);
 }
 
+/* Giờ và việc đứng riêng một dòng, nội dung lấy hết bề rộng còn lại. */
+.admin-group li > .is-dim {
+    width: 100%;
+}
+
+/* Nhóm đang mở: dòng rất cao, các ô khác bám đầu dòng để còn nhìn thấy. */
+.admin-shell .grid-table tr:has(.admin-group[open]) > td {
+    padding-top: var(--sp-2);
+    vertical-align: top;
+}
+
 .admin-group .grow {
     flex: 1;
     min-width: 24ch;
@@ -409,6 +435,16 @@ textarea.admin-input {
 }
 
 /* Ghi chú dài: hai dòng, bấm vào thì mở hết. Chạy không cần JavaScript. */
+.admin-url {
+    overflow: hidden;
+    max-width: 34ch;
+    text-overflow: ellipsis;
+}
+
+.admin-shell .grid-table .admin-note {
+    min-width: 44ch;
+}
+
 .admin-clamp summary {
     display: -webkit-box;
     overflow: hidden;

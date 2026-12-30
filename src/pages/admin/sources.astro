@@ -211,7 +211,12 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                         <td class="is-dim">{s.priority}</td>
                                         <td class="l" title={s.code}>
                                             {s.displayName}
-                                            <div class="is-dim admin-code">{s.baseUrl}</div>
+                                            <div
+                                                class="is-dim admin-code admin-url"
+                                                title={s.baseUrl}
+                                            >
+                                                {s.baseUrl}
+                                            </div>
                                         </td>
                                         <td class:list={['l', !s.enabled && 'is-dim']}>
                                             {s.enabled
@@ -260,7 +265,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                                 />
                                             </form>
                                         </td>
-                                        <td class="wrap is-dim">
+                                        <td class="wrap is-dim admin-note">
                                             <details class="admin-clamp">
                                                 <summary>{s.licenceNote}</summary>
                                             </details>
