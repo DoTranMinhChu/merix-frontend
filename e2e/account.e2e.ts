@@ -10,13 +10,17 @@ import {
     field,
     fillSignIn,
     forgetAccounts,
-    latestMailLink,
+    lastMailAt,
     newAccount,
+    notices,
     openChart,
+    openMailLink,
     pickRange,
     putServerDoc,
     putServerSymbols,
+    rangeButton,
     rangeOf,
+    reloadNotice,
     serverDoc,
     serverDrawings,
     serverSymbols,
@@ -59,9 +63,7 @@ test('sign up, verify, and the watchlist of this browser reaches the account', a
     await expect(page.getByText(t('account.checkInbox', acc.email))).toBeVisible();
     await page.screenshot({ path: test.info().outputPath('check-inbox.png') });
 
-    await page.goto(await latestMailLink(acc.email, '/account/verify'));
-    // Token không ở lại thanh địa chỉ hay lịch sử.
-    await expect(page).toHaveURL(/\/account\/verify$/);
+    await openMailLink(page, acc.email, '/account/verify');
     await field(page, t('auth.password')).fill(acc.password);
     await button(page, t('account.verifyTitle')).click();
     await expect(page).toHaveURL(/\/account\?notice=verified$/);
@@ -206,8 +208,12 @@ test('wrong password, unverified email and the English page', async ({ page }) =
     await page.goto('/account/sign-in');
     await fillSignIn(page, unverified.email, unverified.password);
     await expect(page.locator('#form-error')).toHaveText(t('error.EMAIL_NOT_VERIFIED'));
+    const before = await lastMailAt(unverified.email);
+    expect(before).toBeDefined();
     await button(page, t('account.resend')).click();
+    // Câu trả lời giống nhau dù có gửi hay không: chỉ hộp thư nói được là đã gửi.
     await expect(page.getByText(t('account.resent'))).toBeVisible();
+    await expect.poll(() => lastMailAt(unverified.email), SYNCED).not.toBe(before);
 
     await page.goto('/en/account/sign-in');
     await expect(page.getByRole('heading', { name: 'Sign in to MERIX' })).toBeVisible();
@@ -224,8 +230,7 @@ test('a forgotten password is replaced through the mail', async ({ page, device 
     await button(page, t('account.sendLink')).click();
     await expect(page.getByText(t('account.forgotSent'))).toBeVisible();
 
-    await page.goto(await latestMailLink(acc.email, '/account/reset'));
-    await expect(page).toHaveURL(/\/account\/reset$/);
+    await openMailLink(page, acc.email, '/account/reset');
     const old = acc.password;
     // Phiên riêng của test bị thu hồi cùng lúc: lần gọi sau đăng nhập lại bằng mật khẩu mới.
     acc.password = `${old} mới`;
@@ -279,13 +284,18 @@ test('the layout of the account is there before the chart is drawn', async ({ pa
     await openChart(page);
     await pickRange(page, '1Y');
     await expect.poll(async () => rangeOf(await serverDoc(acc, 'workspace')), SYNCED).toBe('1Y');
-    // Lần mở đầu của một máy khác: kho trống, bố cục phải tới trước khi terminal đọc kho.
+    // Lần mở đầu của một máy khác: kho trống, bố cục phải tới trước khi terminal đọc kho. Đồng hồ của
+    // trang đứng yên tới khi kéo xong, nên máy chậm không làm mức chờ 800 ms của terminal hết trước.
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 60_000);
     await page.evaluate(() => localStorage.clear());
-    await openChart(page);
-    await expect(
-        page.locator('.range-bar').getByRole('button', { name: t('chart.range.1Y'), exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.terminal-notices p')).toHaveCount(0);
+    await page.goto('/chart/FPT');
+    const synced = async () => JSON.parse((await stored(page, 'merix.sync')) ?? '{}').lastSyncAt;
+    await expect.poll(synced, SYNCED).toBeTruthy();
+    await page.clock.resume();
+    await chartReady(page);
+    await expect(rangeButton(page, '1Y')).toHaveAttribute('aria-pressed', 'true');
+    await expect(notices(page)).toHaveCount(0);
 });
 
 test('a slow first pull offers a reload that applies the layout', async ({ page }) => {
@@ -303,17 +313,11 @@ test('a slow first pull offers a reload that applies the layout', async ({ page 
         await route.continue();
     });
     await openChart(page);
-    const oneYear = page
-        .locator('.range-bar')
-        .getByRole('button', { name: t('chart.range.1Y'), exact: true });
-    await expect(oneYear).toHaveAttribute('aria-pressed', 'false');
+    await expect(rangeButton(page, '1Y')).toHaveAttribute('aria-pressed', 'false');
     release();
-    await page
-        .locator('.terminal-notices')
-        .getByRole('button', { name: tt('notice.reload') })
-        .click();
+    await reloadNotice(page).click();
     await chartReady(page);
-    await expect(oneYear).toHaveAttribute('aria-pressed', 'true');
+    await expect(rangeButton(page, '1Y')).toHaveAttribute('aria-pressed', 'true');
     expect(rangeOf(await serverDoc(acc, 'workspace'))).toBe('1Y');
 });
 
@@ -332,9 +336,7 @@ test('a layout changed elsewhere is offered when the tab is shown again', async 
     await setHidden(page, true);
     await page.clock.fastForward(61_000);
     await setHidden(page, false);
-    const reload = page
-        .locator('.terminal-notices')
-        .getByRole('button', { name: tt('notice.reload') });
+    const reload = reloadNotice(page);
     await expect(reload).toBeVisible();
     await page.screenshot({ path: test.info().outputPath('reload-notice.png') });
     await page.setViewportSize({ width: 360, height: 740 });
@@ -343,9 +345,7 @@ test('a layout changed elsewhere is offered when the tab is shown again', async 
     await page.setViewportSize({ width: 1440, height: 900 });
     await reload.click();
     await chartReady(page);
-    await expect(
-        page.locator('.range-bar').getByRole('button', { name: t('chart.range.1Y'), exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(rangeButton(page, '1Y')).toHaveAttribute('aria-pressed', 'true');
     expect(rangeOf(await serverDoc(acc, 'workspace'))).toBe('1Y');
 });
 
@@ -368,6 +368,8 @@ test('first chart frame under 1.5 s while signed in', async ({ page, request }) 
         );
     await expect.poll(first).not.toBeNull();
     const startTime = (await first())!;
+    // Khung đầu của một trang chưa nhận dữ liệu tài khoản không phải là khung cần đo.
+    await expect(rangeButton(page, '1Y')).toHaveAttribute('aria-pressed', 'true');
     test.info().annotations.push({
         type: 'first-chart-frame-signed-in',
         description: `${startTime.toFixed(0)} ms`,

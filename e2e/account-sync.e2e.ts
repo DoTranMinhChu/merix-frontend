@@ -6,6 +6,7 @@ import {
     accountBox,
     addToWatchlist,
     at,
+    BACKEND,
     button,
     chartReady,
     drawHorizontal,
@@ -17,6 +18,8 @@ import {
     newAccount,
     notices,
     openChart,
+    openPulled,
+    pageReload,
     pickRange,
     pressHorizontal,
     pressSignOut,
@@ -49,7 +52,6 @@ test.describe.configure({ timeout: 90_000 });
 test.afterAll(forgetAccounts);
 
 const API = '**/api/account/**';
-const BACKEND = new URL(process.env.BACKEND_URL ?? 'http://127.0.0.1:8080');
 const layoutOf = async (acc: TestAccount) => rangeOf(await serverDoc(acc, 'workspace'));
 
 /** Tài khoản có danh mục và một hình trên máy chủ: thứ không được lọt sang ai khác. */
@@ -118,13 +120,15 @@ test('signing out in one tab: an open chart brings nothing back and gives nothin
     await signOut(other);
 
     await expect(reloadNotice(page)).toBeVisible();
+    expect(await stored(page, 'merix.sync')).toBeNull();
     // Người ngồi trước máy vẫn bấm vào biểu đồ đang mở.
     await pressHorizontal(page, 0.6);
     await pickRange(page, '3M');
-    // Khách ngồi sau không được thấy lại bố cục hay hình của người vừa đăng xuất.
-    for (const key of ['merix.workspace', 'merix.drawings.FPT', 'merix.sync'])
-        expect(await stored(page, key), key).toBeNull();
     await signIn(other, second);
+    // Khách ngồi sau không được thấy lại bố cục hay hình của người vừa đăng xuất. Hỏi sau lần đăng
+    // nhập: hình vẽ chỉ được ghi sau 150 ms.
+    for (const key of ['merix.workspace', 'merix.drawings.FPT'])
+        expect(await stored(page, key), key).toBeNull();
     await openChart(other);
     await expect(watchRows(other)).toHaveCount(0);
     await addToWatchlist(other, 'VNM');
@@ -232,10 +236,7 @@ test('the reload offered on a form page does not send the form again', async ({ 
     await signIn(other, second);
     const methods: string[] = [];
     page.on('request', (r) => r.isNavigationRequest() && methods.push(r.method()));
-    await page
-        .getByRole('alert')
-        .getByRole('button', { name: at('reload') })
-        .click();
+    await pageReload(page).click();
     await expect(accountBox(page)).toHaveAccessibleName(t('account.menu', second.handle));
     expect(methods).toEqual(['GET']);
     expect((await profile(first)).displayName).toBe('Tên của người đầu');
@@ -246,8 +247,8 @@ for (const how of ['leaving', 'closing'] as const)
     test(`an edit just before ${how} the page reaches the account`, async ({ page }) => {
         const acc = await newAccount();
         await signIn(page, acc);
-        await openChart(page);
-        await expect.poll(async () => (await stored(page, 'merix.sync')) !== null).toBe(true);
+        await openPulled(page, '/chart/FPT');
+        await chartReady(page);
         await drawHorizontal(page);
         // Trang trống không chạy gì, và 1,5 giây chờ chưa qua: chỉ request `keepalive` gửi được.
         if (how === 'leaving') await page.goto('about:blank');
@@ -383,77 +384,100 @@ test('signing out does not wait for an API or a chunk that never answers', async
 test('the same person signs in again in a second tab: the first one goes on syncing', async ({
     page,
 }) => {
-    // Lỗi đã biết ở 59a19b0 (Important 3), đang sửa ở fe-p2-final: sửa xong thì xoá dòng này.
-    test.fail();
     const acc = await newAccount();
     await signIn(page, acc);
-    await page.goto('/asset/FPT');
-    await expect.poll(async () => (await stored(page, 'merix.sync')) !== null).toBe(true);
+    await openPulled(page, '/asset/FPT');
     const other = await page.context().newPage();
     await expireSession(page.context());
     await signIn(other, acc);
 
-    // Không tải lại, không rời thẻ: hai cửa sổ cạnh nhau.
+    // Không tải lại, không rời thẻ: hai cửa sổ cạnh nhau. Thẻ đầu không gọi gì trong lúc mất phiên.
     await page.locator('#asset-watch').click();
     await expect.poll(() => serverSymbols(acc), SYNCED).toEqual(['FPT']);
-    await expect(page.getByRole('alert').getByRole('button', { name: at('reload') })).toHaveCount(
-        0,
-    );
+    await expect(pageReload(page)).toHaveCount(0);
+});
+
+test('signing out and in again in a second tab restarts the first one in place', async ({
+    page,
+}) => {
+    const acc = await newAccount();
+    await signIn(page, acc);
+    await openPulled(page, '/asset/FPT');
+    const loads: string[] = [];
+    page.on('request', (r) => r.isNavigationRequest() && loads.push(r.url()));
+    const other = await page.context().newPage();
+    await signOut(other);
+    await expect(pageReload(page)).toBeVisible();
+
+    await signIn(other, acc);
+    await expect(pageReload(page)).toHaveCount(0);
+    await page.locator('#asset-watch').click();
+    await expect.poll(() => serverSymbols(acc), SYNCED).toEqual(['FPT']);
+    await expect(pageReload(page)).toHaveCount(0);
+    expect(loads).toEqual([]);
 });
 
 /** Server của trang với một backend mà phần đăng nhập có lúc không trả lời. */
 async function siteWithSilentAuth() {
+    const baseURL = 'http://[::1]:4412';
+    const up = async () => (await fetch(`${baseURL}/healthz`).catch(() => null))?.ok ?? false;
+    // Server bị bỏ quên của lượt trước trỏ tới một proxy đã tắt.
+    if (await up()) throw new Error('port 4412 is taken by another server');
     let silent = false;
     const held = new Set<http.ServerResponse>();
     const proxy = http.createServer((req, res) => {
         if (silent && req.url!.startsWith('/api/v1/auth/')) return void held.add(res);
-        const { method, headers, url: path } = req;
-        const { hostname: host, port } = BACKEND;
-        const up = http.request({ host, port, path, method, headers }, (answer) => {
+        const { method, headers } = req;
+        const ask = http.request(new URL(req.url!, BACKEND), { method, headers }, (answer) => {
             res.writeHead(answer.statusCode!, answer.headers);
             answer.pipe(res);
         });
-        up.on('error', () => res.destroy());
-        req.pipe(up);
+        ask.on('error', () => res.destroy());
+        req.pipe(ask);
     });
     await new Promise<void>((done) => proxy.listen(0, '127.0.0.1', done));
-    const baseURL = 'http://[::1]:4412';
     const backend = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
     const server = spawn(process.execPath, ['server.mjs'], {
         env: { ...process.env, PORT: '4412', HOST: '::1', BACKEND_URL: backend },
         stdio: 'ignore',
     });
-    const up = async () => (await fetch(`${baseURL}/healthz`).catch(() => null))?.ok;
-    await expect.poll(up, { timeout: 20_000 }).toBe(true);
+    const close = () => {
+        server.kill();
+        proxy.close();
+        proxy.closeAllConnections();
+    };
+    const started = () => {
+        if (server.exitCode !== null) throw new Error(`server.mjs exited: ${server.exitCode}`);
+        return up();
+    };
+    try {
+        await expect.poll(started, { timeout: 20_000 }).toBe(true);
+    } catch (error) {
+        close();
+        throw error;
+    }
     return {
         baseURL,
+        close,
         hold: () => (silent = true),
         release() {
             silent = false;
             for (const res of held) res.destroy();
             held.clear();
         },
-        close() {
-            server.kill();
-            proxy.close();
-            proxy.closeAllConnections();
-        },
     };
 }
 
 test('a backend that does not answer when the session is due signs nobody out', async ({
-    browser,
+    device,
 }) => {
-    // Lỗi đã biết ở 59a19b0 (Important 1), đang sửa ở fe-p2-final: sửa xong thì xoá dòng này.
-    test.fail();
     const site = await siteWithSilentAuth();
-    const context = await browser.newContext({ baseURL: site.baseURL });
     try {
-        const page = await context.newPage();
+        const page = await device({ baseURL: site.baseURL });
         const acc = await accountWithData(page);
         // Access token đã hết hạn, refresh token còn: trang kế tiếp phải hỏi backend.
         site.hold();
-        await context.clearCookies({ name: 'merix_at' });
+        await page.context().clearCookies({ name: 'merix_at' });
         await openChart(page);
         expect(await localDrawings(page)).toBe(1);
         await expect(watchRows(page)).toHaveText(['FPT', 'HPG']);
@@ -466,7 +490,6 @@ test('a backend that does not answer when the session is due signs nobody out', 
         expect(await localDrawings(page)).toBe(2);
         expect(await serverSymbols(acc)).toEqual(['FPT', 'HPG']);
     } finally {
-        await context.close();
         site.close();
     }
 });

@@ -1,4 +1,10 @@
-import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
+import {
+    expect,
+    test as base,
+    type BrowserContext,
+    type BrowserContextOptions,
+    type Page,
+} from '@playwright/test';
 import { accountTranslations } from '../src/account/i18n';
 import type { ServerList, SyncSnapshot } from '../src/account/plan';
 import type { DocKind } from '../src/account/units';
@@ -13,7 +19,11 @@ export const t = usePageTranslations('vi');
 /** Chữ của các phần tài khoản nạp chậm. */
 export const at = accountTranslations('vi');
 export const tt = terminalT('vi');
-const API = `${process.env.BACKEND_URL ?? 'http://127.0.0.1:8080'}/api/v1`;
+export const BACKEND = new URL(process.env.BACKEND_URL ?? 'http://127.0.0.1:8080');
+// Các spec này đăng ký tài khoản thật: một `BACKEND_URL` còn sót trong shell không được đưa chúng đi xa.
+if (!['127.0.0.1', 'localhost', '[::1]'].includes(BACKEND.hostname))
+    throw new Error(`the account specs only run against a local backend, not ${BACKEND.host}`);
+const API = `${BACKEND.origin}/api/v1`;
 /** Đợt đẩy đầu sau một lần sửa mất 1,5 giây; máy bận thì lâu hơn. */
 export const SYNCED = { timeout: 15_000 };
 
@@ -56,23 +66,48 @@ async function call<T>(method: string, path: string, body?: unknown, token?: str
     return data as T;
 }
 
-/** Đường dẫn trong thư mới nhất gửi tới `email`, bỏ origin: test mở nó trên server của test. */
-export async function latestMailLink(
-    email: string,
-    path: '/account/verify' | '/account/reset',
-): Promise<string> {
+type MailPath = '/account/verify' | '/account/reset';
+
+/** Thư đã gửi tới `email`, mới nhất trước. Có token: đừng đưa vào `expect`, câu báo lỗi sẽ in nó ra. */
+const mails = async (email: string) =>
+    (
+        await call<{ items: { bodyText: string; createdAt: string }[] }>(
+            'GET',
+            `dev/outbox?to=${encodeURIComponent(email)}`,
+        )
+    ).items;
+
+/** Lúc tạo thư mới nhất. Không đếm thư: thư gửi lại thay thư trước nếu thư đó còn trong hàng đợi. */
+export const lastMailAt = async (email: string): Promise<string | undefined> =>
+    (await mails(email))[0]?.createdAt;
+
+/** Đường dẫn trong thư mới nhất, bỏ origin: test mở nó trên server của test. */
+async function latestMailLink(email: string, path: MailPath): Promise<string> {
     const pattern = new RegExp(`${path}\\?token=[0-9a-f]{64}`);
     let link: string | undefined;
     const find = async () => {
-        const { items } = await call<{ items: { bodyText: string }[] }>(
-            'GET',
-            `dev/outbox?to=${encodeURIComponent(email)}`,
-        );
-        link = items.map((mail) => pattern.exec(mail.bodyText)?.[0]).find(Boolean);
+        link = (await mails(email)).map((mail) => pattern.exec(mail.bodyText)?.[0]).find(Boolean);
         return link !== undefined;
     };
     await expect.poll(find, { message: `mail with ${path}`, timeout: 10_000 }).toBe(true);
     return link!;
+}
+
+/**
+ * Mở liên kết trong thư, rồi chờ token rời thanh địa chỉ. Token không được vào log, trace hay câu báo
+ * lỗi: `page.goto` và `toHaveURL` in cả địa chỉ, nên trang tự chuyển và ở đây chỉ so đúng/sai.
+ */
+export async function openMailLink(page: Page, email: string, path: MailPath): Promise<void> {
+    const { trace = 'off' } = test.info().project.use;
+    if ((typeof trace === 'string' ? trace : trace.mode) !== 'off')
+        throw new Error('a trace would keep the token of the mail link: run without --trace');
+    const link = await latestMailLink(email, path);
+    await page.evaluate((to) => void setTimeout(() => location.assign(to)), link);
+    const opened = () => {
+        const { pathname, search } = new URL(page.url());
+        return pathname === path && search === '';
+    };
+    await expect.poll(opened, { message: `${path} without its token`, ...SYNCED }).toBe(true);
 }
 
 /** Tài khoản đã xác minh, tạo thẳng qua backend cho các test không nói về đăng ký. */
@@ -146,6 +181,8 @@ export async function putServerSymbols(acc: TestAccount, symbols: string[]): Pro
 export async function forgetAccounts(): Promise<void> {
     for (const acc of made.splice(0)) {
         try {
+            // Token của lúc đăng ký có thể đã quá hạn 15 phút.
+            acc.token = undefined;
             const { watchlists, documents } = await snapshot(acc);
             for (const { kind, key, version } of documents)
                 await me(acc, 'DELETE', `/documents/${kind}/${key}?version=${version}`);
@@ -153,14 +190,19 @@ export async function forgetAccounts(): Promise<void> {
                 if (id !== 'default')
                     await me(acc, 'DELETE', `/watchlists/${id}?version=${version}`);
             await putServerSymbols(acc, []);
-        } catch {
+        } catch (error) {
             // Tài khoản chưa xác minh không đăng nhập được, và cũng không có dữ liệu.
+            const { message } = error as Error;
+            if (!message.includes('EMAIL_NOT_VERIFIED'))
+                console.warn(`data of ${acc.email} left behind: ${message}`);
         }
     }
 }
 
+type Device = (options?: BrowserContextOptions) => Promise<Page>;
+
 /** `device()` mở một trình duyệt trống khác (kho và cookie riêng). */
-export const test = base.extend<{ market: void; device: () => Promise<Page> }>({
+export const test = base.extend<{ market: void; device: Device }>({
     // Lần đọc giá đầu trên máy bận có thể quá hạn 3 giây của trang, và ô biểu đồ khi ấy đứng yên.
     market: [
         async ({ request }, use) => {
@@ -168,12 +210,13 @@ export const test = base.extend<{ market: void; device: () => Promise<Page> }>({
             await expect.poll(async () => (await bars()).ok(), { timeout: 30_000 }).toBe(true);
             await use();
         },
-        { auto: true },
+        // Hạn riêng: lần chờ này không ăn vào thời gian của test.
+        { auto: true, timeout: 40_000 },
     ],
     device: async ({ browser }, use) => {
         const open: BrowserContext[] = [];
-        await use(async () => {
-            const context = await browser.newContext();
+        await use(async (options) => {
+            const context = await browser.newContext(options);
             open.push(context);
             return context.newPage();
         });
@@ -198,6 +241,20 @@ export async function signIn(page: Page, acc: TestAccount): Promise<void> {
     await fillSignIn(page, acc.email, acc.password);
     await expect(page).toHaveURL(/\/account$/);
     await expect(accountBox(page)).toHaveAccessibleName(t('account.menu', acc.handle));
+}
+
+/**
+ * Mở trang và chờ lượt kéo của chính nó. Dấu `merix.sync` không nói được điều này: trang trước đã ghi
+ * nó, và câu trả lời tới muộn của trang trước cũng không được tính.
+ */
+export async function openPulled(page: Page, path: string): Promise<void> {
+    const [pulled] = await Promise.all([
+        page.waitForResponse(
+            (r) => r.url().endsWith('/api/account/sync') && page.url().endsWith(path),
+        ),
+        page.goto(path),
+    ]);
+    expect(pulled.status()).toBe(200);
 }
 
 export const accountBox = (page: Page) => page.locator('header.top .account');
@@ -259,12 +316,14 @@ export async function drawHorizontal(page: Page, fy = 0.5): Promise<void> {
     await expect.poll(() => localDrawings(page)).toBe(before + 1);
 }
 
-/** Chọn mốc thời gian của ô; mốc nằm trong bố cục (`merix.workspace`). */
-export const pickRange = (page: Page, range: '1M' | '3M' | '1Y') =>
+type Range = '1M' | '3M' | '1Y';
+export const rangeButton = (page: Page, range: Range) =>
     page
         .locator('.range-bar')
-        .getByRole('button', { name: t(`chart.range.${range}`), exact: true })
-        .click();
+        .getByRole('button', { name: t(`chart.range.${range}`), exact: true });
+
+/** Chọn mốc thời gian của ô; mốc nằm trong bố cục (`merix.workspace`). */
+export const pickRange = (page: Page, range: Range) => rangeButton(page, range).click();
 
 export const rangeOf = (workspace: unknown): unknown =>
     (workspace as { slots?: { range?: unknown }[] } | null)?.slots?.[0]?.range;
@@ -287,6 +346,10 @@ export async function addToWatchlist(page: Page, symbol: string): Promise<void> 
 export const notices = (page: Page) => page.locator('.terminal-notices p');
 export const reloadNotice = (page: Page) =>
     notices(page).getByRole('button', { name: tt('notice.reload') });
+
+/** Cùng lời báo đó trên trang không có biểu đồ. */
+export const pageReload = (page: Page) =>
+    page.getByRole('alert').getByRole('button', { name: at('reload') });
 
 /**
  * Thẻ ẩn hay hiện. Trình duyệt không giao diện coi mọi thẻ là đang hiện, nên trạng thái phải giả;

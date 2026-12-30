@@ -23,7 +23,10 @@ npm run dev        # http://localhost:4321
 npm run build      # astro check + astro build
 npm run check      # chỉ type-check
 npm run lint       # oxlint
+npm run test:e2e   # Playwright trên Edge, với bản đã build
 ```
+
+`test:e2e` cần backend ở `127.0.0.1:8080` (đổi bằng `BACKEND_URL`, chỉ nhận máy này). Các spec tài khoản cần backend đó chạy với `DEV_MAIL_INBOX=1` và `AUTH_RATE_LIMITS=off`.
 
 ## Vì sao SSR cho user page, SPA cho admin
 
