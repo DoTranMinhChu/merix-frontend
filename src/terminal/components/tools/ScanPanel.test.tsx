@@ -370,6 +370,15 @@ describe('scan panel', () => {
         screen.getByText(t('scan.start'));
     });
 
+    it('a quick press right after the one that opened the panel still runs', async () => {
+        client.startScan.mockResolvedValue(ok({ state: 'RUNNING' }));
+        show();
+        // Trình duyệt đếm cả lần bấm nút mở bảng, vì nút ấy vừa ở đúng chỗ này.
+        fireEvent.click(button('scan.run'), { detail: 2 });
+        await answer(1);
+        expect(client.startScan).toHaveBeenCalledOnce();
+    });
+
     it('closing the panel cancels', async () => {
         client.startScan.mockResolvedValue(ok({ state: 'RUNNING' }));
         const { unmount } = show();

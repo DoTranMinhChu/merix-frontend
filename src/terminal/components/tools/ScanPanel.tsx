@@ -14,6 +14,7 @@ import { FAILURES, scanT, scanVi, waitText, type ScanKey } from '../../i18n/scan
 import { createScanRun, lastBarOpen, type ScanState } from '../../tools/scan';
 import { createFormulaPicker, withInputs } from './FormulaPicker';
 import { createKept } from './kept';
+import { onePress } from './press';
 import { ScanTable } from './ScanTable';
 import type { ToolTarget } from './types';
 import '../../styles/scan.css';
@@ -264,12 +265,8 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
                         type="button"
                         class="props-text-button primary"
                         disabled={!busy() && known()?.signIn}
-                        onClick={(event) => {
-                            // Nửa sau của một cú bấm đúp không được dừng thứ nửa đầu vừa chạy.
-                            if (event.detail > 1) return;
-                            if (busy()) stop();
-                            else void start();
-                        }}
+                        // Nửa sau của một cú bấm đúp không được dừng thứ nửa đầu vừa chạy.
+                        onClick={onePress(() => (busy() ? stop() : void start()))}
                     >
                         {t(busy() ? 'scan.stop' : 'scan.run')}
                     </button>

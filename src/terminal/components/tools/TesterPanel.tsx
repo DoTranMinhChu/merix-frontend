@@ -26,6 +26,7 @@ import { formatNumber } from '../../i18n/numbers';
 import { failureKey, testerT, type TesterT } from '../../i18n/tester';
 import { isUserDefId } from '../../indicators/user';
 import { InputControl } from '../indicators/InputControl';
+import { onePress } from './press';
 import { loadRules, RulesForm, rulesText, saveRules } from './RulesForm';
 import {
     axisOf,
@@ -646,12 +647,8 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                         type="button"
                         class="props-text-button primary"
                         disabled={running() === null && !canRun()}
-                        onClick={(e) => {
-                            // Bấm đúp là một lần bấm: lần thứ hai sẽ dừng việc vừa chạy.
-                            if (e.detail > 1) return;
-                            if (running()) stop();
-                            else void start();
-                        }}
+                        // Lần thứ hai của một cú bấm đúp sẽ dừng việc vừa chạy.
+                        onClick={onePress(() => (running() ? stop() : void start()))}
                     >
                         {running()
                             ? t('sweep.stop')
