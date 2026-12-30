@@ -193,17 +193,17 @@ export const pageVi = {
     'admin.alerts.acknowledged': (n: number) => `Đã xác nhận ${n} cảnh báo.`,
     'admin.alerts.nothingChanged': 'Không có dòng nào đổi — các cảnh báo này đã được xác nhận.',
     'admin.alerts.acknowledge': 'Đã xem',
-    'admin.alerts.acknowledgeGroup': (kind: string) =>
-        `Đã xem mọi cảnh báo "${kind}" đang mở, từ mọi lần chạy`,
+    'admin.alerts.acknowledgeGroup': (kind: string, n: number) =>
+        `Đã xem cả nhóm ${kind}: ${n.toLocaleString('en-US')} cảnh báo`,
+    'admin.alerts.showNewest': (n: number) => `Xem ${n} cảnh báo mới nhất`,
+    'admin.alerts.viewAll': (n: number) => `Xem cả ${n.toLocaleString('en-US')} cảnh báo loại này`,
+    'admin.alerts.allKinds': '← Mọi loại cảnh báo',
+    'admin.alerts.olderPage': 'Cũ hơn',
     'admin.alerts.meaning': 'Nghĩa là gì',
     'admin.alerts.count': 'Đang mở',
     'admin.alerts.newest': 'Mới nhất (giờ Việt Nam)',
     'admin.alerts.noHelp': 'Loại này chưa có giải thích. Mở ra đọc nội dung từng cảnh báo.',
     'admin.alerts.showList': (n: number) => `Xem ${n.toLocaleString('en-US')} cảnh báo`,
-    'admin.alerts.older': (n: number) =>
-        `Còn ${n.toLocaleString('en-US')} cảnh báo cũ hơn, không liệt kê.`,
-    'admin.alerts.truncated': (n: number) =>
-        `Nhóm và số đếm tính trong ${n.toLocaleString('en-US')} cảnh báo mới nhất, cộng các lỗi.`,
     'admin.jobRun': (id: number) => `việc #${id}`,
 
     // ── Admin · mô tả loại job ─────────────────────────────────────────────────────────────

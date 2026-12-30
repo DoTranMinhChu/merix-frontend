@@ -185,17 +185,18 @@ export const pageEn: PageCatalog = {
     'admin.alerts.acknowledged': (n: number) => `Acknowledged ${n} alerts.`,
     'admin.alerts.nothingChanged': 'No row changed — these alerts were already acknowledged.',
     'admin.alerts.acknowledge': 'Seen',
-    'admin.alerts.acknowledgeGroup': (kind: string) =>
-        `Acknowledge every open "${kind}" alert, from all runs`,
+    'admin.alerts.acknowledgeGroup': (kind: string, n: number) =>
+        `Acknowledge group ${kind}: ${n.toLocaleString('en-US')} alerts`,
+    'admin.alerts.showNewest': (n: number) => `Show the newest ${n} alerts`,
+    'admin.alerts.viewAll': (n: number) =>
+        `Show all ${n.toLocaleString('en-US')} alerts of this kind`,
+    'admin.alerts.allKinds': '← All kinds of alert',
+    'admin.alerts.olderPage': 'Older',
     'admin.alerts.meaning': 'What it means',
     'admin.alerts.count': 'Open',
     'admin.alerts.newest': 'Newest (Vietnam time)',
     'admin.alerts.noHelp': 'No explanation for this kind yet. Open to read each alert.',
     'admin.alerts.showList': (n: number) => `Show ${n.toLocaleString('en-US')} alerts`,
-    'admin.alerts.older': (n: number) =>
-        `${n.toLocaleString('en-US')} older alerts are not listed.`,
-    'admin.alerts.truncated': (n: number) =>
-        `Groups and counts cover the newest ${n.toLocaleString('en-US')} alerts, plus errors.`,
     'admin.jobRun': (id: number) => `job #${id}`,
 
     'jobType.INGEST_UNIVERSE': 'Sync the list of listed symbols',

@@ -1,0 +1,96 @@
+/** Render thật `/admin` với backend giả: cảnh báo gộp theo mã. */
+import { experimental_AstroContainer as AstroContainer } from 'astro/container';
+import { afterEach, expect, it, vi } from 'vitest';
+
+vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
+
+import Overview from '../../pages/admin/index.astro';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const alert = (alertId: number) => ({
+    alertId,
+    severity: 'ERROR',
+    message: `failed ${alertId}`,
+    jobRunId: null,
+    createdAt: '2026-12-30T12:00:00Z',
+});
+const group = {
+    code: 'NO_PROVIDER_AVAILABLE',
+    severity: 'ERROR',
+    count: 124,
+    newestAt: '2026-12-30T12:00:00Z',
+    newestAlertId: 3520,
+    alerts: Array.from({ length: 20 }, (_, i) => alert(3520 - i)),
+};
+
+async function render(path: string, form?: Record<string, string>) {
+    const calls: string[] = [];
+    const sent: unknown[] = [];
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: string, init: RequestInit) => {
+            const url = new URL(input);
+            calls.push(url.pathname + url.search);
+            if (init.method === 'POST') {
+                sent.push(JSON.parse(String(init.body)));
+                return Response.json({ acknowledged: 124 });
+            }
+            if (url.pathname.endsWith('/open-groups')) return Response.json([group]);
+            if (url.pathname.endsWith('/open-counts'))
+                return Response.json({ CRITICAL: 0, ERROR: 124, WARNING: 0, INFO: 0 });
+            const edges = url.pathname.endsWith('/alerts')
+                ? [{ cursor: 'c 1', node: alert(7) }]
+                : [];
+            return Response.json({
+                edges,
+                pageInfo: { hasNextPage: edges.length > 0, totalCount: null },
+            });
+        }),
+    );
+    const request = new Request(`http://localhost${path}`, {
+        method: form ? 'POST' : 'GET',
+        headers: { cookie: 'merix_at=token', origin: 'http://localhost' },
+        body: form ? new URLSearchParams(form) : undefined,
+    });
+    Reflect.set(request, Symbol.for('astro.clientAddress'), '203.0.113.7');
+    const container = await AstroContainer.create();
+    const res = await container.renderToResponse(Overview, {
+        request,
+        locals: {
+            locale: 'vi',
+            user: { id: 1, email: 'toi@b.test', roles: ['admin'] },
+            profile: null,
+            csrfToken: 'csrf',
+        } as unknown as App.Locals,
+    });
+    return { html: await res.text(), calls, sent };
+}
+
+it('one row per group, closing up to the newest alert shown', async () => {
+    const { html } = await render('/admin');
+    expect(html).toMatch(/name="upToAlertId" value="3520"/);
+    expect(html).toContain(
+        'aria-label="Đã xem cả nhóm Không còn nguồn nào dùng được: 124 cảnh báo"',
+    );
+    expect(html).toContain('Xem 20 cảnh báo mới nhất');
+    expect(html).toContain('href="?code=NO_PROVIDER_AVAILABLE"');
+});
+
+it('sends code and upToAlertId, and refuses a damaged one', async () => {
+    const ok = await render('/admin', { action: 'ack', code: 'X_Y', upToAlertId: '3520' });
+    expect(ok.sent).toEqual([{ code: 'X_Y', upToAlertId: 3520 }]);
+    for (const upToAlertId of ['', '0', '-1', '1.5', 'abc']) {
+        const bad = await render('/admin', { action: 'ack', code: 'X_Y', upToAlertId });
+        expect(bad.sent).toEqual([]);
+    }
+});
+
+it('lists one code page by page', async () => {
+    const { html, calls } = await render('/admin?code=NO_PROVIDER_AVAILABLE&after=c%200');
+    expect(calls.find((c) => c.startsWith('/api/v1/admin/alerts?'))).toContain(
+        'filter=code:eq:NO_PROVIDER_AVAILABLE&limit=100&sort=createdAt:desc&after=c%200',
+    );
+    expect(html).toContain('failed 7');
+    expect(html).toContain('href="?code=NO_PROVIDER_AVAILABLE&#38;after=c%201"');
+});
