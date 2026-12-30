@@ -61,7 +61,7 @@ chứng" thì con số mới có thể không còn là số thử nghiệm.
 
 ## Ba trường hợp khi đọc một con số
 
-- **Chưa có dự báo:** MERIX từ chối và nói lý do. Không có con số nào, ô chỉ ghi dấu "–".
+- **Chưa có dự báo:** MERIX từ chối và nói lý do. Không có con số nào, ô chỉ ghi dấu “–”.
 - **Chưa đủ cơ sở:** có con số, nhưng chưa đủ cơ sở để tin nó hơn đoán 50/50. Trên trang, những số này
   được gọi là **"Thử nghiệm"**. Từng con số trông như mọi số khác, không bị làm mờ; trang chỉ nói một
   lần, ngay gần bảng số, rằng đó là số thử nghiệm.

@@ -63,7 +63,7 @@ number stop being experimental.
 
 ## Three cases when reading a number
 
-- **No forecast yet:** MERIX declines and says why. There is no number, only "–" in the cell.
+- **No forecast yet:** MERIX declines and says why. There is no number, only “–” in the cell.
 - **Not enough basis:** there is a number, but not enough basis to trust it over a 50/50 guess. On the
   pages these numbers are called **"Experimental"**. Each one looks like any other number and is not
   dimmed; the page says once, close to the table, that the figures are experimental.
