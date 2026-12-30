@@ -22,7 +22,7 @@ import type { FormulaOutput } from './output.js';
 import type { ImportDeclaration, IndicatorDeclaration, InputDeclaration } from './types.js';
 
 export { DIAGNOSTIC_CODES, compareDiagnostics } from './diagnostics.js';
-export { isCausal } from './causal.js';
+export { hasRunningTotal, isCausal } from './causal.js';
 export { DEFAULT_LIMITS, MAX_SEALED_CALLS } from './runtime/budget.js';
 export { typeName } from './types.js';
 export { KEYWORDS, tokenize, TokenKind } from './lexer.js';

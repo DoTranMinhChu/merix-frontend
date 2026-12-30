@@ -114,6 +114,8 @@ export interface Described extends Checked {
     readonly sample: SafeOutput;
     /** Công thức khai báo những gì cho lọc mã và kiểm thử: `signalsOf` của `@merix/formula`. */
     readonly signals: readonly Signal[];
+    /** Có cộng dồn từ nến đầu (`hasRunningTotal`); vắng khi máy chủ chạy, vì ở đây không có mã. */
+    readonly runningTotal?: boolean;
 }
 
 export interface Ran {
@@ -144,6 +146,7 @@ export type UserInfo = { readonly rev: number; readonly name: string | null } & 
           readonly inputs: readonly InputDeclaration[];
           readonly sample: SafeOutput;
           readonly signals: readonly Signal[];
+          readonly runningTotal?: boolean;
           readonly origin: {
               readonly slug: string;
               readonly version: string;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     compile,
+    hasRunningTotal,
     isCausal,
     REFERENCE,
     run,
@@ -136,6 +137,25 @@ describe('isCausal', () => {
         expect(isCausal(from(importing, new Map([['a', middle]])))).toBe(false);
         // Không có chương trình thì lời gọi đọc ra khoảng trống, ở mọi độ dài.
         expect(isCausal(from(importing))).toBe(true);
+    });
+
+    it('a running total is found in the formula and in what it imports', () => {
+        const from = (body: string, imports?: ReadonlyMap<string, ImportedProgram>) => ({
+            lowered: program(body).lowered,
+            inputs: [],
+            ...(imports === undefined ? {} : { imports }),
+        });
+        const importing = 'import a@1.0.0 as a\nplot(a())';
+        const total = from('plot(cum(volume))');
+        expect(hasRunningTotal(total)).toBe(true);
+        const branch = 'input on = bool(true)\nfn f(x) = cum(x)\nif on {\nplot(f(close))\n}';
+        expect(hasRunningTotal(from(branch))).toBe(true);
+        expect(hasRunningTotal(from('plot(sum(volume, 20))'))).toBe(false);
+        expect(hasRunningTotal(from(importing, new Map([['a', from('plot(close)')]])))).toBe(false);
+        const middle = from(importing, new Map([['a', total]]));
+        expect(hasRunningTotal(from(importing, new Map([['a', middle]])))).toBe(true);
+        // Đọc tới nến đầu chứ không đọc nến sau.
+        expect(isCausal(total)).toBe(true);
     });
 
     it('ends on a program that imports itself', () => {

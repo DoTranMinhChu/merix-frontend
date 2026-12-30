@@ -402,6 +402,17 @@ describe('createEngine', () => {
         expect(createEngine().describe(unused)).toMatchObject({ ok: true, usesForeign: false });
     });
 
+    it('describe tells a running total, in the formula or in what it calls', () => {
+        const total = 'indicator("O")\nplot(cum(volume))';
+        const calling = bundle('indicator("R")\nimport o@1.0.0 as o\nplot(o())', {
+            imports: [{ alias: 'o', versionId: 1 }],
+            library: [{ versionId: 1, source: total, imports: [] }],
+        });
+        for (const each of [bundle(total), calling])
+            expect(createEngine().describe(each)).toMatchObject({ ok: true, runningTotal: true });
+        expect(createEngine().describe(bundle(SMA))).toMatchObject({ runningTotal: false });
+    });
+
     it('remembers a linked program by its key', () => {
         const engine = createEngine();
         const first = bundle(SMA);

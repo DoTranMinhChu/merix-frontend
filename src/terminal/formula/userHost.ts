@@ -303,7 +303,7 @@ export function createUserHost(deps: {
         };
         const rev = ++revs;
         if (built.ok) {
-            const { overlay, inputs, sample, signals } = built.described;
+            const { overlay, inputs, sample, signals, runningTotal = false } = built.described;
             entry.program = built.program;
             entry.info = {
                 state: 'ready',
@@ -313,6 +313,7 @@ export function createUserHost(deps: {
                 inputs,
                 sample,
                 signals,
+                runningTotal,
                 origin,
                 basedOn,
                 newer,

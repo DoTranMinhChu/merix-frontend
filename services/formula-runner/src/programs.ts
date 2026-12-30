@@ -4,6 +4,7 @@ import {
     decodeProgram,
     DIAGNOSTIC_CODES,
     fullArguments,
+    hasRunningTotal,
     isCausal,
     positionAt,
     signalsOf,
@@ -189,6 +190,7 @@ export interface Opened {
     readonly sealed: boolean;
     readonly signals: readonly Signal[];
     readonly causal: boolean;
+    readonly runningTotal: boolean;
     accepts(params: Readonly<Record<string, unknown>>): boolean;
     /** Ghi vào `sealedCalls` ngay khi từng lượt bắt đầu, để lần chạy hỏng cũng còn. */
     run(
@@ -236,6 +238,7 @@ export function open(root: Root, { get, bind, idOf }: ReturnType<typeof linker>)
         sealed,
         signals: signalsOf(program.lowered),
         causal: isCausal({ lowered: program.lowered, imports }),
+        runningTotal: hasRunningTotal({ lowered: program.lowered, imports }),
         accepts: (params) => acceptsAll(program.inputs, params),
         run(params, bars, timeframe, sealedCalls, milliseconds, now) {
             if (!acceptsAll(program.inputs, params)) return refuse('PARAMS');

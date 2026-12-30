@@ -177,6 +177,30 @@ filter(close > bimat_a3f1)`;
     });
 });
 
+describe('a running total', () => {
+    const TOTAL = 'indicator("O")\nplot(cum(close), title = "Line")\nfilter(cum(close) > 1)';
+    const programs = [stored(8, TOTAL, { sealed: true })];
+    const calling = {
+        source: 'indicator("M")\nimport o@1.0.0 as o\nplot(o(), title = "Line")',
+        imports: [{ alias: 'o', id: 8 }],
+    };
+
+    it('is refused against a fixed level, also in a formula it calls or a hidden one', () => {
+        const roots = [draft(TOTAL).root, calling, { programId: 8 }];
+        const alerts = roots.map((root, i) => alert(i, { root, plotId: 'line', level: 100 }));
+        expect(check(alerts, undefined, { programs })).toEqual(
+            roots.map((_, id) => ({ id, fires: [], problem: 'CUMULATIVE' })),
+        );
+    });
+
+    it('is still compared with the close, and still decides a filter', () => {
+        const root = { programId: 8 };
+        const alerts = [alert(1, { root, plotId: 'line' }), alert(2, { root, condition: null })];
+        const results = check(alerts, undefined, { programs });
+        expect(results.map((each) => each.problem)).toEqual([null, null]);
+    });
+});
+
 describe('a failing alert', () => {
     it('a missing plot is a failure, and leaves the others alone', () => {
         const heavy = Array.from({ length: 600 }, (_, i) => `plot(close + ${i})`).join('\n');

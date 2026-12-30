@@ -1,6 +1,11 @@
 import { OPCODES, type Instruction, type LoweredProgram } from './ir.js';
 import type { ImportedProgram } from './runtime/interpreter.js';
 
+interface Program {
+    readonly lowered: LoweredProgram;
+    readonly imports?: ReadonlyMap<string, ImportedProgram>;
+}
+
 /**
  * Các hàm dựng sẵn mà giá trị ở một nến còn tuỳ vào nến sau nó.
  *
@@ -9,14 +14,26 @@ import type { ImportedProgram } from './runtime/interpreter.js';
  */
 const READS_AHEAD: ReadonlySet<string> = new Set(['lastValue', 'isLastBarOfSession']);
 
-function readsAhead(instructions: readonly Instruction[]): boolean {
+/** Hàm cộng dồn từ nến đầu tiên được gửi: đổi nến đầu là đổi mọi giá trị. */
+const RUNNING_TOTAL: ReadonlySet<string> = new Set(['cum']);
+
+function callsAny(instructions: readonly Instruction[], names: ReadonlySet<string>): boolean {
     return instructions.some((instruction) =>
         instruction.op === OPCODES.Branch
-            ? readsAhead(instruction.consequent) || readsAhead(instruction.alternate)
-            : instruction.op === OPCODES.Call &&
-              instruction.pure &&
-              READS_AHEAD.has(instruction.name),
+            ? callsAny(instruction.consequent, names) || callsAny(instruction.alternate, names)
+            : instruction.op === OPCODES.Call && instruction.pure && names.has(instruction.name),
     );
+}
+
+/** Công thức, hay một công thức nó gọi, có gọi hàm nào trong `names` không. */
+function reaches(program: Program, names: ReadonlySet<string>): boolean {
+    // `Set` duyệt cả phần tử thêm vào giữa chừng, và mỗi chương trình chỉ một lần dù import vòng.
+    const pending = new Set([program]);
+    for (const { lowered, imports } of pending) {
+        if (callsAny(lowered.instructions, names)) return true;
+        for (const imported of imports?.values() ?? []) pending.add(imported);
+    }
+    return false;
 }
 
 /**
@@ -28,15 +45,14 @@ function readsAhead(instructions: readonly Instruction[]): boolean {
  * `interval()` chỉ giữ được điều đó khi nơi chạy gửi `intervalMinutes`: thiếu thì nó đo từ hai nến
  * đầu, nên trên đúng một nến là khoảng trống.
  */
-export function isCausal(program: {
-    readonly lowered: LoweredProgram;
-    readonly imports?: ReadonlyMap<string, ImportedProgram>;
-}): boolean {
-    // `Set` duyệt cả phần tử thêm vào giữa chừng, và mỗi chương trình chỉ một lần dù import vòng.
-    const pending = new Set([program]);
-    for (const { lowered, imports } of pending) {
-        if (readsAhead(lowered.instructions)) return false;
-        for (const imported of imports?.values() ?? []) pending.add(imported);
-    }
-    return true;
+export function isCausal(program: Program): boolean {
+    return !reaches(program, READS_AHEAD);
+}
+
+/**
+ * Có dùng tổng cộng dồn không. Số của nó tuỳ nơi tính bắt đầu từ nến nào, nên so nó với một mức cố
+ * định thì mỗi nơi, và mỗi ngày, cho một câu trả lời khác.
+ */
+export function hasRunningTotal(program: Program): boolean {
+    return reaches(program, RUNNING_TOTAL);
 }

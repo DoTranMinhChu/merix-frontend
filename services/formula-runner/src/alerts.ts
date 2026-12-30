@@ -51,9 +51,12 @@ export interface AlertsReply {
     readonly results: readonly {
         readonly id: number;
         readonly fires: readonly AlertFire[];
-        readonly problem: 'FAILED' | 'HEAVY' | null;
+        readonly problem: Problem | null;
     }[];
 }
+
+/** `CUMULATIVE`: so tổng cộng dồn với một mức cố định, xem `hasRunningTotal`. */
+type Problem = 'FAILED' | 'HEAVY' | 'CUMULATIVE';
 
 /** Nghỉ lâu rồi xét lại thì chỉ báo chuyện của ngần này phiên gần nhất. */
 const MAX_SESSIONS = 5;
@@ -75,7 +78,7 @@ function firesOf(
     alert: AlertCheck,
     bars: readonly DailyBar[],
     links: ReturnType<typeof linker>,
-): readonly AlertFire[] | 'FAILED' | 'HEAVY' {
+): readonly AlertFire[] | Problem {
     const { condition, level, geometry, root, params, plotId } = alert;
     const armed = indexOf(alert.armed, bars);
     const after = Math.max(indexOf(alert.after, bars), bars.length - 1 - MAX_SESSIONS);
@@ -96,6 +99,8 @@ function firesOf(
     const opened = open(root, links);
     // Công thức biết nến cuối thì hôm nay nói một đằng, mai xét lại cùng phiên ấy nói một nẻo.
     if (!opened.ok || !opened.causal) return 'FAILED';
+    // Biểu đồ cộng từ nến đầu nó tải, ở đây từ nến đầu máy chủ gửi: người đặt mức nhìn một số khác.
+    if (condition !== null && level !== null && opened.runningTotal) return 'CUMULATIVE';
     // Vòng nền không tính vào hạn mức của ai: số lượt gọi chỉ báo ẩn ở đây không được báo lại.
     const ran = opened.run(params, toColumns(bars), '1D', [], SYMBOL_MS, threadMs);
     if (!ran.ok) return ran.reason === 'HEAVY' ? 'HEAVY' : 'FAILED';

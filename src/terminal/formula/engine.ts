@@ -10,6 +10,7 @@ import {
     debug,
     debugNames,
     DIAGNOSTIC_CODES,
+    hasRunningTotal,
     isCausal,
     positionAt,
     run,
@@ -455,7 +456,10 @@ export function createEngine(): Engine {
                 const linked = open(bundle);
                 if (!linked.ok) return linked;
                 const sample = runLinked(linked, {}, SAMPLE, '1D');
-                return sample.ok ? { ...linked.checked, sample: sample.output } : sample;
+                if (!sample.ok) return sample;
+                const { program, imports, checked } = linked;
+                const runningTotal = hasRunningTotal({ lowered: program.lowered, imports });
+                return { ...checked, sample: sample.output, runningTotal };
             }),
         run: (bundle, params, bars, timeframe) =>
             guarded(() => {
