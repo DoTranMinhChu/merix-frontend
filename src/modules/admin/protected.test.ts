@@ -114,10 +114,13 @@ describe('/admin/protected', () => {
         expect(broken.html).toMatch(/role="alert"[^>]*color-notup[^>]*>[^<]*Sổ ghi đã bị sửa/);
         const whole = await page(null);
         expect(whole.html).not.toContain('role="alert"');
+        expect(whole.html).toContain('còn nguyên');
+        const empty = await page(null, { audit: { ...ledger, items: [] } });
+        expect(empty.html).not.toContain('còn nguyên');
         // Câu trả lời thiếu `intact` không được coi là sổ còn nguyên.
         const unknown = await page(null, { audit: { items: [], nextBefore: null } });
         expect(unknown.html).toContain('role="alert"');
-        expect(unknown.html).not.toContain('Sổ ghi còn nguyên');
+        expect(unknown.html).not.toContain('còn nguyên');
     });
 
     it('no source reaches the URL', async () => {

@@ -37,7 +37,7 @@ export interface AuditEntry {
 export interface AuditPage {
     /** Mới nhất đứng đầu. */
     items: AuditEntry[];
-    /** `false`: chuỗi băm đứt, sổ đã bị sửa. */
+    /** `false`: chuỗi băm đứt trong trang này. Các dòng mới nhất bị xoá thì không phát hiện được. */
     intact: boolean;
     nextBefore: number | null;
 }

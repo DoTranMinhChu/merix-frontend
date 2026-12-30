@@ -401,9 +401,10 @@ export const pageEn: PageCatalog = {
     'admin.protected.source': 'Source',
     'admin.protected.ledgerHeading': 'Ledger',
     'admin.protected.caption': 'What was done with indicators, newest first',
-    'admin.protected.intact': 'The ledger is intact: no entry was changed or deleted.',
+    'admin.protected.intact':
+        'The entries on this page are intact: none was changed and none is missing in between.',
     'admin.protected.broken':
-        'The ledger was tampered with: an entry was changed or deleted after it was written. Do not rely on what is below until the cause is found.',
+        'The ledger was tampered with: an entry on this page was changed after it was written, or an entry was deleted. Do not rely on what is below until the cause is found.',
     'admin.protected.empty': 'No entries.',
     'admin.protected.older': 'Older entries',
     'admin.protected.sequence': 'No.',

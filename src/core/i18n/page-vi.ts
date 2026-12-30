@@ -413,9 +413,10 @@ export const pageVi = {
     'admin.protected.source': 'Mã nguồn',
     'admin.protected.ledgerHeading': 'Sổ ghi',
     'admin.protected.caption': 'Các việc đã làm với chỉ báo, mới nhất đứng đầu',
-    'admin.protected.intact': 'Sổ ghi còn nguyên: không dòng nào bị sửa hay xoá.',
+    'admin.protected.intact':
+        'Các dòng trên trang này còn nguyên: không dòng nào bị sửa và không thiếu dòng nào ở giữa.',
     'admin.protected.broken':
-        'Sổ ghi đã bị sửa: có dòng bị đổi hoặc bị xoá sau khi ghi. Đừng dựa vào nội dung bên dưới cho tới khi tìm ra nguyên nhân.',
+        'Sổ ghi đã bị sửa: trên trang này có dòng bị đổi sau khi ghi, hoặc có dòng bị xoá. Đừng dựa vào nội dung bên dưới cho tới khi tìm ra nguyên nhân.',
     'admin.protected.empty': 'Không có dòng nào.',
     'admin.protected.older': 'Các dòng cũ hơn',
     'admin.protected.sequence': 'Số',

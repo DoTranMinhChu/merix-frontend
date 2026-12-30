@@ -197,7 +197,8 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                 {t('admin.protected.broken')}
             </p>
         )}
-        {page?.intact && (
+        {/* Sổ trống cũng `intact`, nhưng không chứng tỏ được gì. */}
+        {page?.intact && page.items.length > 0 && (
             <p class="text-sm text-[var(--color-muted)] mb-4">{t('admin.protected.intact')}</p>
         )}
         {page && page.items.length === 0 && (
