@@ -8,8 +8,8 @@
  */
 import { errorMessage } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
-import { formatCount, formatSessionDate } from '@core/i18n/format';
-import { codeName, vnTime } from '@modules/admin/labels';
+import { formatCount, formatSessionDate, formatDateTime } from '@core/i18n/format';
+import { codeName } from '@modules/admin/labels';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import {
     RECONCILIATION_CHECKS,
@@ -418,7 +418,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                 const published = formatPublished(n.publishedAt, n.timeKnown);
                                 return (
                                     <tr>
-                                        <td class="l">{vnTime(locale, n.firstSeenAt)}</td>
+                                        <td class="l">{formatDateTime(locale, n.firstSeenAt)}</td>
                                         <td class="wrap">
                                             <a
                                                 href={n.url}
@@ -438,7 +438,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                                         </span>
                                                     </>
                                                 ) : (
-                                                    vnTime(locale, n.publishedAt!)
+                                                    formatDateTime(locale, n.publishedAt!)
                                                 )
                                             ) : (
                                                 '—'
@@ -452,7 +452,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                                 <div title={s.sourceCode}>
                                                     {sourceName(s.sourceCode)}{' '}
                                                     <span class="is-dim">
-                                                        {vnTime(locale, s.seenAt)}
+                                                        {formatDateTime(locale, s.seenAt)}
                                                     </span>
                                                 </div>
                                             ))}

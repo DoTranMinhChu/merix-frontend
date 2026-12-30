@@ -8,7 +8,7 @@
  * Không có biểu đồ; số đếm và màu sắc đọc nhanh hơn.
  */
 import { errorMessage } from '@core/i18n';
-import { formatCount } from '@core/i18n/format';
+import { formatCount, formatDateTime } from '@core/i18n/format';
 import { usePageTranslations } from '@core/i18n/page';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import JobTable from '@modules/admin/JobTable.astro';
@@ -31,7 +31,7 @@ import {
     rejectCrossOrigin,
     clearSession,
 } from '@core/api/session';
-import { codeName, vnTime } from '@modules/admin/labels';
+import { codeName } from '@modules/admin/labels';
 import { groupAlerts } from '@modules/admin/alertGroups';
 
 const locale = Astro.locals.locale;
@@ -315,7 +315,10 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                                     {g.alerts.slice(0, LISTED).map((a) => (
                                                         <li>
                                                             <span class="is-dim">
-                                                                {vnTime(locale, a.createdAt)}
+                                                                {formatDateTime(
+                                                                    locale,
+                                                                    a.createdAt,
+                                                                )}
                                                                 {a.jobRunId !== null &&
                                                                     ` · ${t('admin.jobRun', a.jobRunId)}`}
                                                             </span>
@@ -356,7 +359,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                             {formatCount(locale, g.alerts.length)}
                                         </td>
                                         <td data-label={t('admin.alerts.newest')}>
-                                            {vnTime(locale, g.alerts[0]!.createdAt)}
+                                            {formatDateTime(locale, g.alerts[0]!.createdAt)}
                                         </td>
                                         <td class="l">
                                             <form method="post">

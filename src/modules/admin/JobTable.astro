@@ -11,8 +11,8 @@
  */
 import { jobNeedsAttention, jobStatusLabel, type JobRun } from '@core/api/admin';
 import { usePageTranslations } from '@core/i18n/page';
-import { codeName, vnTime } from './labels';
-import { formatCount } from '@core/i18n/format';
+import { codeName } from './labels';
+import { formatCount, formatDateTime } from '@core/i18n/format';
 
 interface Props {
     jobs: JobRun[];
@@ -110,7 +110,7 @@ function statsSummary(j: JobRun): { raw: string; text: string } | null {
                                     </span>
                                 )}
                             </td>
-                            <td class="is-dim">{vnTime(locale, j.requestedAt)}</td>
+                            <td class="is-dim">{formatDateTime(locale, j.requestedAt)}</td>
                             <td class="is-dim">{duration(j)}</td>
                             <td class="wrap">
                                 {/* Cảnh báo đứng TRƯỚC tóm tắt: nó là thứ cần đọc, số đếm chỉ là bối cảnh. */}
