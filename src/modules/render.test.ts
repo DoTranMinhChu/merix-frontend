@@ -263,7 +263,9 @@ describe('khung trang công khai', () => {
         expect(html).toContain('Phiên 15/01/2026');
         expect(html).toMatch(/<html[^>]*data-theme="dark"/);
         expect(html).toContain('data-frame="page"');
-        // Chân trang nằm trong khung cuộn duy nhất.
+        // Chân trang nằm trong khung cuộn duy nhất, có mục mà thanh dưới của điện thoại không có:
+        // từ mọi trang, mở mục tài khoản ở thanh dưới là tới nó.
+        expect(html).toMatch(/<footer class="foot"[\s\S]*href="\/methodology"[\s\S]*<\/footer>/);
         expect(html).toMatch(/<footer class="foot"[\s\S]*<\/footer>[\s\S]*<\/main>/);
         expect(html).not.toContain('app-sidebar');
         expect(html).toMatch(/data-theme-toggle[^>]*>\s*Nền sáng\s*</);
