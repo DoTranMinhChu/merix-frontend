@@ -571,6 +571,13 @@ describe('IndicatorSettings', () => {
             open('custom:a');
             expect(document.querySelector('.settings-origin')).toBeNull();
         });
+        cleanup();
+        withUser(ready({ server: true, hidden: true }), () => {
+            const { dialog } = open('lib:42');
+            expect(dialog.querySelector('.settings-origin')!.textContent).toBe(
+                t('indicator.user.server'),
+            );
+        });
     });
 
     it('the style tab lists what the last run drew, not only what the sample has', () => {

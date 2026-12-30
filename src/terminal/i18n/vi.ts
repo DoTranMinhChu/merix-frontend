@@ -625,6 +625,8 @@ export const vi = {
     // đổi chữ vì mốc là tháng trước.
     'indicator.user.loading': 'Đang tải chỉ báo',
     'indicator.user.unnamed': 'Chỉ báo của người dùng',
+    'indicator.user.hidden': 'Ẩn công thức',
+    'indicator.user.server': 'Tính trên máy chủ MERIX',
     'indicator.volume': 'Khối lượng',
     'indicator.volumeMa': 'Trung bình khối lượng',
     'indicator.obv': 'Khối lượng cân bằng (OBV)',

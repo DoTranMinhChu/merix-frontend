@@ -481,17 +481,20 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         // Chỉ theo số đọc của ô: mã đổi trước, nến của nó tới sau, không được ghép lẫn hai thứ.
         const chart = createMemo(
             on(reading, (now, _, before: EditorChart | null = null): EditorChart | null => {
-                const drawn = cells.get(ws.activeSlot)?.chart;
-                if (now?.unit == null || !drawn) return null;
+                const cell = cells.get(ws.activeSlot);
+                if (now?.unit == null || !cell) return null;
+                const drawn = cell.chart;
+                const ref = cell.barsRef();
                 const { symbol, timeframe } = ws.slots[ws.activeSlot]!;
                 const count = drawn.barCount();
                 // Rê chuột cũng tới đây: không chép cả mảng nến khi không có gì đổi.
                 return before?.symbol === symbol &&
                     before.timeframe === timeframe &&
                     before.bars.length === count &&
-                    before.bars.at(-1)?.close === drawn.barAt(count - 1)?.close
+                    before.bars.at(-1)?.close === drawn.barAt(count - 1)?.close &&
+                    JSON.stringify(before.ref) === JSON.stringify(ref)
                     ? before
-                    : { symbol, timeframe, bars: drawn.bars() };
+                    : { symbol, timeframe, bars: drawn.bars(), ref };
             }),
         );
         return (

@@ -206,6 +206,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
                 ? [`${et('library.by', { author: origin.author })} · ${origin.version}`]
                 : []),
             ...(basedOn ? [et('editor.basedOn', { ...basedOn })] : []),
+            ...(info.server ? [t('indicator.user.server')] : []),
         ];
     };
     const changed = () => FIELDS.some((key) => inst()[key] !== undefined);

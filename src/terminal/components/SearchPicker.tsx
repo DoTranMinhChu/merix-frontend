@@ -33,8 +33,6 @@ export interface SearchPickerProps<T extends { id: string; label: string }> {
     renderItem?(item: T): JSX.Element;
     /** Nút phụ của dòng (sao ưa thích); nằm ngoài `role="option"`, không nhận Tab. */
     renderAction?(item: T): JSX.Element;
-    /** Dòng chỉ để đọc: không chọn được, và trình đọc màn hình nói thế. */
-    disabled?(item: T): boolean;
     /** Việc phụ của dòng đang chọn, gọi bằng Shift+Enter (thường là việc của `renderAction`). */
     onAction?(item: T): void;
     /** Việc phụ là xoá dòng: Delete cũng gọi `onAction`, khi phím không xoá chữ nào trong ô tìm. */
@@ -93,7 +91,7 @@ export function SearchPicker<T extends { id: string; label: string }>(
 
     const choose = (index: number) => {
         const item = matches()[index];
-        if (item !== undefined && !props.disabled?.(item)) props.onChoose(item);
+        if (item !== undefined) props.onChoose(item);
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -192,7 +190,6 @@ export function SearchPicker<T extends { id: string; label: string }>(
                                 class="search-choice"
                                 role="option"
                                 aria-selected={index() === highlighted()}
-                                aria-disabled={props.disabled?.(item) || undefined}
                                 onMouseDown={(event) => event.preventDefault()}
                                 onClick={() => choose(index())}
                             >

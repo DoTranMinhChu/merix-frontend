@@ -3,11 +3,11 @@
  * (đưa khung lên, xuống, vào khung giá hay ra khung riêng, gỡ). Dựa trên broker_intelligence
  * `components/ChartLegend.tsx` và `components/IndicatorMenu.tsx` (`750b1eb`); đã sửa: viết lại bằng
  * Solid, menu dòng là `MenuButton` thay menu chuột phải, bỏ kéo thả, chạm giữ, cảnh báo, "áp mọi ô" và
- * "thêm vào khung này". Chỉ báo của người dùng thêm lý do hỏng, "Thử lại", dấu có bản mới, và trong
+ * "thêm vào khung này". Chỉ báo của người dùng thêm khoá, lý do hỏng, "Thử lại", dấu có bản mới, và trong
  * menu "Cập nhật lên…", "Sửa công thức".
  */
 import { createMemo, Index, onCleanup, Show, type JSX } from 'solid-js';
-import type { Locale } from '@core/i18n';
+import { localePath, type Locale } from '@core/i18n';
 import { terminalT, type TerminalKey } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import type { IndicatorInstance } from '../../indicators/instance';
@@ -21,7 +21,14 @@ import { Icon } from '../icons';
 import { MenuButton } from '../MenuButton';
 
 /** Những lần hỏng mà chạy lại có thể được; còn lại phải sửa công thức hay đổi chỉ báo. */
-const RECOVERABLE: readonly (FailureReason | null)[] = ['timeout', 'offline', 'crashed'];
+const RECOVERABLE: readonly (FailureReason | null)[] = [
+    'timeout',
+    'offline',
+    'crashed',
+    'busy',
+    'limited',
+    'barsChanged',
+];
 
 export interface LegendRowCallbacks {
     onToggle(id: string): void;
@@ -54,11 +61,12 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
     const value = (v: number | null) =>
         v === null ? '—' : formatNumber(v, props.locale, { precision: 2, compact: true });
     const def = () => builtinById(props.instance.defId);
-    const newer = () => {
+    const user = () => {
         const { defId } = props.instance;
         const info = isUserDefId(defId) ? userInfo(defId) : null;
-        return info?.state === 'ready' ? info.newer : null;
+        return info?.state === 'ready' ? info : null;
     };
+    const newer = () => user()?.newer;
     const why = () => failureText(props.reading.failure, t, props.instance.defId);
     // Chưa biết tên thì tên tạm đã nói là đang tải.
     const loading = t('indicator.user.loading');
@@ -154,6 +162,16 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
             <bdi class="legend-name" title={props.label}>
                 {props.label}
             </bdi>
+            <Show when={user()?.hidden}>
+                <span
+                    class="legend-lock"
+                    role="img"
+                    aria-label={t('indicator.user.hidden')}
+                    title={t('indicator.user.hidden')}
+                >
+                    <Icon name="lock" size={12} />
+                </span>
+            </Show>
             <Show when={newer()}>
                 <span
                     class="legend-newer"
@@ -167,7 +185,17 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
                     when={!props.reading.error}
                     fallback={
                         <>
-                            <span class="legend-error">{why()}</span>
+                            <Show
+                                when={props.reading.failure === 'signIn'}
+                                fallback={<span class="legend-error">{why()}</span>}
+                            >
+                                <a
+                                    class="legend-error"
+                                    href={`${localePath(props.locale, '/account/sign-in')}?next=${encodeURIComponent(location.pathname + location.search)}`}
+                                >
+                                    {why()}
+                                </a>
+                            </Show>
                             <Show
                                 when={props.onRetry && RECOVERABLE.includes(props.reading.failure)}
                             >

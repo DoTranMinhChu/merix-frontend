@@ -15,6 +15,7 @@ import {
 import { baseTimeframe, sessionTime } from '@merix/market';
 import type { ChartEventDto } from '@core/api/types';
 import { errorMessage, useTranslations, type Locale } from '@core/i18n';
+import type { BarsRef } from './formula/protocol';
 import {
     asMerix,
     createMerixDataSource,
@@ -94,6 +95,8 @@ export interface CompareReading {
 export interface ChartCell {
     readonly chart: IChart;
     readonly layer: IndicatorLayer;
+    /** Nến đang vẽ là khoảng nào, cho công thức do máy chủ tính; null khi chưa có nến. */
+    barsRef(): BarsRef | null;
     setState(patch: Partial<CellState>): Promise<void>;
     /**
      * Tải lại nến của mã hiện tại từ API (giá đã được tính lại, `priceBasis` mới); mã so sánh đã hỏng
@@ -167,6 +170,8 @@ interface Keep {
 
 /** Màu tham chiếu của MERIX, cho dấu sự kiện. */
 const EVENT_COLOR = '#f2b705';
+/** Máy chủ thấy nến khác: tự tải lại nhiều nhất một lần trong khoảng này. */
+const CHANGED_BARS_MS = 60_000;
 const FIRST_FRAME = 'merix:first-chart-frame';
 /** Số lẻ "Tự động" của terminal: như mọi chỗ khác của trang (giá hiển thị hai số lẻ). */
 const DISPLAY_PRECISION = 2;
@@ -314,7 +319,31 @@ export function mountChartCell(
     };
     applyScale();
 
-    const layer = createIndicatorLayer(chart);
+    /** Lượt nạp mà nến trên màn hình thuộc về: `state` và `history` đổi trước, nến mới tới sau. */
+    let drawn: { history: DailyHistory; timeframe: ChartSlot['timeframe']; plain: boolean } | null =
+        null;
+    const barsRef = (): BarsRef | null => {
+        const last = drawn?.history.bars().at(-1);
+        if (!drawn || !last || chart.barCount() === 0) return null;
+        const { history: source, timeframe, plain } = drawn;
+        return {
+            symbol: source.symbol,
+            timeframe,
+            lastSession: dayOf(last.time),
+            priceBasis: source.priceBasis,
+            plain,
+        };
+    };
+    const layer = createIndicatorLayer(chart, barsRef);
+    // Tải lại xong mà vẫn lệch thì để chú giải nói, kẻo tải mãi.
+    let changedAt = -Infinity;
+    layer.onAsync(() => {
+        if (!layer.valuesAt(0).some((each) => each.failure === 'barsChanged')) return;
+        const now = Date.now();
+        if (now - changedAt < CHANGED_BARS_MS) return;
+        changedAt = now;
+        void reloadBars();
+    });
     /** Nến cuối có `time <= time` (nến xếp theo thời gian): tìm nhị phân qua `barAt`. */
     const barIndexAt = (time: number): number =>
         lastAtOrBefore(chart.barCount(), (i) => chart.barAt(i)!.time, time);
@@ -530,6 +559,7 @@ export function mountChartCell(
             showReal();
             // `keep` là tải lại cùng mã, khung và kiểu nến: đường đang vẽ ở lại tới khi có kết quả mới.
             if (!keep) layer.forget();
+            drawn = { history: daily, timeframe, plain: source !== null };
             // Engine ném lỗi với nến hỏng: phải báo, không để trạng thái "đang tải" treo mãi.
             series.setData(loaded.bars);
         } catch (error) {
@@ -794,6 +824,7 @@ export function mountChartCell(
     return {
         chart,
         layer,
+        barsRef,
         async setState(patch) {
             const before = state;
             state = { ...state, ...patch };

@@ -6,6 +6,7 @@ import type { Rect } from '@merix/chart';
 import type { Locale } from '@core/i18n';
 import type { CellReadout } from '../chartCell';
 import type { MerixBar } from '../data/merixBars';
+import type { FailureReason } from '../formula/protocol';
 import { terminalT } from '../i18n';
 import type { IndicatorInstance } from '../indicators/instance';
 import type { IndicatorReading } from '../indicators/layer';
@@ -949,6 +950,75 @@ describe('Legend', () => {
             });
             expect(offered).toEqual(['timeout', 'offline', 'crashed']);
             expect(onRetry.mock.calls).toEqual([[inst.id], [inst.id], [inst.id]]);
+        } finally {
+            setUserHost(null);
+        }
+    });
+
+    /** Dòng của một chỉ báo thư viện hỏng vì `failure`. */
+    const failing = (failure: FailureReason, options: Options = {}) => {
+        const inst: IndicatorInstance = { id: 'lib:42:a', defId: 'lib:42' };
+        cleanup();
+        show(
+            { indicators: [reading(inst.id, 1, '', { values: [], error: true, failure })] },
+            { indicators: [inst], ...options },
+        );
+        return document.querySelector<HTMLElement>('.legend-error')!;
+    };
+
+    it('each server reason has its own words', () => {
+        const words = {
+            busy: 'máy chủ đang bận',
+            limited: 'chạy quá nhiều lần, chờ một phút',
+            paramsLimit: 'đã thử quá nhiều bộ tham số hôm nay',
+            signIn: 'cần đăng nhập để xem chỉ báo ẩn công thức',
+            accountChanged: 'tài khoản đã đổi ở thẻ khác, tải lại trang',
+            chartType: 'chỉ chạy trên nến thường',
+            replay: 'không dùng được khi phát lại',
+            barsChanged: 'dữ liệu giá vừa đổi, tải lại biểu đồ',
+            argument: 'gọi chỉ báo ẩn sai cách, mở công thức để xem',
+        } as const;
+        setUserHost(fakeUserHost({ 'lib:42': ready() }).host);
+        try {
+            const onRetry = vi.fn();
+            const offered = (Object.keys(words) as (keyof typeof words)[]).filter((failure) => {
+                expect(failing(failure, { onRetry }).textContent).toBe(words[failure]);
+                return screen.queryByRole('button', { name: 'Thử lại My line' }) !== null;
+            });
+            expect(offered).toEqual(['busy', 'limited', 'barsChanged']);
+        } finally {
+            setUserHost(null);
+        }
+    });
+
+    it('sign-in links back to this chart', () => {
+        history.replaceState(null, '', '/en/chart/FPT?tf=1W');
+        try {
+            const link = failing('signIn', { locale: 'en' });
+            expect(link.matches('a')).toBe(true);
+            expect(link.getAttribute('href')).toBe(
+                '/en/account/sign-in?next=' + encodeURIComponent('/en/chart/FPT?tf=1W'),
+            );
+            expect(failing('busy').matches('a')).toBe(false);
+        } finally {
+            history.replaceState(null, '', '/');
+        }
+    });
+
+    it('the lock has a text label', () => {
+        const inst: IndicatorInstance = { id: 'lib:42:a', defId: 'lib:42' };
+        const fake = fakeUserHost({ 'lib:42': ready({ server: true }) });
+        setUserHost(fake.host);
+        try {
+            const lock = () => {
+                cleanup();
+                show({ indicators: [reading(inst.id, 1)] }, { indicators: [inst] });
+                return screen.queryByRole('img', { name: 'Ẩn công thức' });
+            };
+            // Máy chủ tính vì có gọi bản ẩn, nhưng chính nó vẫn mở mã.
+            expect(lock()).toBeNull();
+            fake.change('lib:42', ready({ server: true, hidden: true }));
+            expect(lock()!.getAttribute('title')).toBe('Ẩn công thức');
         } finally {
             setUserHost(null);
         }

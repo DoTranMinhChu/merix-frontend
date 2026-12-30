@@ -8,7 +8,7 @@ import { resolveSize, transformBars } from './data/chartTypes';
 import { clearDailyHistory, dailyHistory } from './data/merixBars';
 import { drawingId, groupId } from './drawings/ids';
 import { sessions } from './fakeChart';
-import { fakeUserHost, output, plot, ran, ready } from './indicators/fakeUserHost';
+import { failed, fakeUserHost, output, plot, ran, ready } from './indicators/fakeUserHost';
 import type { IndicatorInstance } from './indicators/instance';
 import { resolveInstance } from './indicators/resolve';
 import { setUserHost } from './indicators/user';
@@ -1526,6 +1526,75 @@ describe('user indicators', () => {
         cell.startReplay(at);
         expect(cell.chart.barCount()).toBe(full.length);
         expect(cell.layer.valuesAt(full.length - 1)[0]!.values[0]!.value).toBeNull();
+        cell.destroy();
+    });
+
+    it('barsRef keeps the last daily session on 3D and during replay', async () => {
+        basis = '2026-12-09T14:20:31.123456Z';
+        const { runs } = host();
+        const cell = mount({ timeframe: '3D', indicators: [MINE] });
+        expect(cell.barsRef()).toBeNull();
+        await cell.setState({});
+        const ref = {
+            symbol: 'FPT',
+            timeframe: '3D',
+            lastSession: '2026-12-18',
+            priceBasis: basis,
+            plain: true,
+        };
+        expect(cell.barsRef()).toEqual(ref);
+        expect(runs.at(-1)!.ref).toEqual(ref);
+        cell.startReplay(2);
+        expect(cell.chart.barCount()).toBe(3);
+        expect(cell.barsRef()).toEqual(ref);
+        expect(runs.at(-1)!.ref).toEqual(ref);
+        cell.destroy();
+    });
+
+    it('a transformed type is not plain', async () => {
+        data.FPT = wave(sessions('2026-01-01', '2026-12-18', 100_500));
+        const cell = mount({ chartType: 'renko' });
+        await cell.setState({});
+        expect(cell.barsRef()).toMatchObject({ plain: false, lastSession: '2026-12-18' });
+        // Trong lúc đổi, nến trên màn hình vẫn là nến cũ.
+        const regular = cell.setState({ chartType: 'regular' });
+        expect(cell.barsRef()!.plain).toBe(false);
+        await regular;
+        expect(cell.barsRef()!.plain).toBe(true);
+        const weekly = cell.setState({ timeframe: '1W' });
+        expect(cell.barsRef()!.timeframe).toBe('1D');
+        await weekly;
+        expect(cell.barsRef()!.timeframe).toBe('1W');
+        cell.destroy();
+    });
+
+    it('changed bars reload once, not in a loop', async () => {
+        const { runs } = host();
+        const cell = mount({ indicators: [MINE] });
+        await cell.setState({});
+        expect(barCalls()).toHaveLength(1);
+        const mismatch = async () => {
+            const asked = runs.length;
+            await runs.at(-1)!.answer(failed('barsChanged'));
+            await cell.setState({});
+            return runs.length - asked;
+        };
+        expect(await mismatch()).toBeGreaterThan(0);
+        expect(barCalls()).toHaveLength(2);
+        // Vẫn lệch với nến vừa tải lại: để chú giải nói, không tải mãi.
+        await mismatch();
+        expect(barCalls()).toHaveLength(2);
+        expect(cell.layer.valuesAt(0)[0]!.failure).toBe('barsChanged');
+        const now = Date.now();
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 61_000);
+        try {
+            await cell.reload();
+            expect(barCalls()).toHaveLength(3);
+            await mismatch();
+            expect(barCalls()).toHaveLength(4);
+        } finally {
+            clock.mockRestore();
+        }
         cell.destroy();
     });
 });

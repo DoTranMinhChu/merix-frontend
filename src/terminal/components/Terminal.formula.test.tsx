@@ -2,11 +2,11 @@
 // Nối chỉ báo của người dùng vào terminal: host nạp chậm, thẻ soạn và kết quả, liên kết `#add`,
 // `#fork`. Ô, host và trình soạn đều là bản giả; phần thật của chúng có test riêng.
 import { onCleanup } from 'solid-js';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import type { Bar } from '@merix/chart';
 import type { CellStatus } from '../chartCell';
-import type { UserInfo } from '../formula/protocol';
+import type { BarsRef, UserInfo } from '../formula/protocol';
 import { terminalT } from '../i18n';
 import { fakeUserHost, ready } from '../indicators/fakeUserHost';
 import type { IndicatorInstance } from '../indicators/instance';
@@ -75,6 +75,8 @@ interface FakeCell {
     async(): void;
     bars: Bar[];
     readings: Partial<IndicatorReading>[];
+    ref: BarsRef | null;
+    reload: Mock<() => Promise<void>>;
 }
 const cells: FakeCell[] = [];
 vi.mock('../chartCell', async () => {
@@ -111,6 +113,8 @@ vi.mock('../chartCell', async () => {
                 async: () => asyncs.forEach((cb) => cb()),
                 bars: [],
                 readings: [],
+                ref: null,
+                reload: vi.fn(async () => {}),
             };
             cells.push(cell);
             return {
@@ -158,6 +162,8 @@ vi.mock('../chartCell', async () => {
                 setVisibleTimeRange() {},
                 visibleTimeRange: () => ({ from: 100, to: 200 }),
                 barIndexAt: () => -1,
+                barsRef: () => cell.ref,
+                reload: cell.reload,
                 onStatus(cb: (s: CellStatus) => void) {
                     cb({ kind: 'loading' });
                     return on(statuses)(cb);
@@ -344,6 +350,16 @@ describe('the legend of a user indicator', () => {
         expect(retry).toHaveBeenCalledWith('lib:7');
     });
 
+    it('a retry after prices changed reloads the bars', async () => {
+        const legend = await legendOf(LIB, ready(), { error: true, failure: 'barsChanged' });
+        const retry = vi.spyOn(fake().host, 'retry');
+        fireEvent.click(
+            within(legend).getByRole('button', { name: new RegExp(tt('legend.retry')) }),
+        );
+        expect(cells[0]!.reload).toHaveBeenCalledTimes(1);
+        expect(retry).not.toHaveBeenCalled();
+    });
+
     it('a draft opens in the editor', async () => {
         const legend = await legendOf(DRAFT, ready({ name: 'Nháp' }));
         fireEvent.click(options(legend));
@@ -514,6 +530,33 @@ describe('the panel below the chart', () => {
         cells[0]!.async();
         await frame();
         expect(editing().chart!.bars[2]!.close).toBe(9);
+    });
+
+    it('the editor receives the bar reference of the selected cell', async () => {
+        open([], { panel: { open: true, height: 240, tab: 'editor' } });
+        await vi.waitFor(() => expect(editor.mounts).toBe(1));
+        const ref: BarsRef = {
+            symbol: 'FPT',
+            timeframe: '1D',
+            lastSession: '2026-12-18',
+            priceBasis: 'a',
+            plain: true,
+        };
+        cells[0]!.bars = [bar(1), bar(2)];
+        cells[0]!.ref = ref;
+        cells[0]!.status('ready');
+        await frame();
+        const first = editing().chart!;
+        expect(first.ref).toEqual(ref);
+        cells[0]!.ref = { ...ref };
+        cells[0]!.async();
+        await frame();
+        expect(editing().chart).toBe(first);
+        // Giá tính lại mà nến cuối vẫn thế.
+        cells[0]!.ref = { ...ref, priceBasis: 'b' };
+        cells[0]!.async();
+        await frame();
+        expect(editing().chart!.ref!.priceBasis).toBe('b');
     });
 
     it('adds the draft being edited to the active chart once', async () => {

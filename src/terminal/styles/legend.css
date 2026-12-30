@@ -132,12 +132,19 @@
 
 /* Tên do người dùng đặt dài tới 60 ký tự: cắt, tên đủ ở tooltip; các nút của dòng không bị đẩy đi. */
 .legend-name {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 4em;
     max-width: 18em;
     overflow: hidden;
     color: var(--color-ink);
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* Khoá của bản ẩn công thức. */
+.legend-lock {
+    display: inline-flex;
+    flex: none;
 }
 
 /* Chấm "Có bản mới"; cập nhật ở menu "⋯". */
@@ -169,6 +176,13 @@
 
 .legend-error {
     color: var(--color-notup);
+}
+
+/* Liên kết đăng nhập: đệm cho đủ 24 px để chạm, lề âm để dòng không cao lên. */
+a.legend-error {
+    margin: -4px 0;
+    padding: 4px 0;
+    text-decoration: underline;
 }
 
 /* Luôn hiện, không đợi rê chuột như các nút khác. Cao hơn dòng một chút cho đủ 24 px. */

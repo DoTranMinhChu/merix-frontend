@@ -68,7 +68,7 @@ export function createLibraryTab(deps: UserTabDeps): UserTab {
 
     const rowOf = (card: IndicatorCard): UserRow => {
         const defId: DefId = `lib:${card.latestVersionId}`;
-        const hidden = card.visibility === 'PROTECTED';
+        const open = card.visibility === 'OPEN';
         const users =
             card.useCount === 1
                 ? et('library.oneUser')
@@ -77,7 +77,6 @@ export function createLibraryTab(deps: UserTabDeps): UserTab {
             id: defId,
             label: card.name,
             user: {
-                disabled: hidden,
                 add: () => {
                     if (deps.add(defId, card.name)) recordUse(card.latestVersionId);
                 },
@@ -86,16 +85,16 @@ export function createLibraryTab(deps: UserTabDeps): UserTab {
                         <bdi class="search-label">{card.name}</bdi>
                         <span class="search-mark">{deps.mark(defId)}</span>
                         <span class="user-row-note">
-                            {`${et('library.by', { author: card.author.handle })} · ${users}`}
+                            <Show when={!open}>
+                                <Icon name="lock" size={12} />
+                            </Show>
+                            {`${open ? et('library.open') : deps.t('indicator.user.hidden')} · ${et('library.by', { author: card.author.handle })} · ${users}`}
                         </span>
-                        <Show when={hidden}>
-                            <span class="user-row-note">{et('library.hidden')}</span>
-                        </Show>
                     </span>
                 ),
                 actions: () => (
                     <>
-                        <Show when={!hidden && deps.edit}>
+                        <Show when={open && deps.edit}>
                             {(edit) => (
                                 <button
                                     type="button"

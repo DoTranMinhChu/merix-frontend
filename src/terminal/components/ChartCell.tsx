@@ -439,6 +439,9 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         );
     };
     const retryIndicator = (id: string) => {
+        // Nến đã đổi thì hỏi lại với nến cũ vẫn lệch: tải lại nến, chỉ báo tự chạy theo.
+        if (readout().indicators.find((each) => each.id === id)?.failure === 'barsChanged')
+            return void cell?.reload();
         const defId = indicatorOf(id)?.defId;
         if (isUserDefId(defId)) userHost()?.retry(defId);
     };

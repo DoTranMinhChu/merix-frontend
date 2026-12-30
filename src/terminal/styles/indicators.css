@@ -164,6 +164,12 @@
     font-size: 12px;
 }
 
+.user-row-note svg {
+    display: inline;
+    margin-right: 4px;
+    vertical-align: -2px;
+}
+
 /* Nút xoá đã bấm một lần: hiện chữ, rộng theo chữ. */
 .search-star.armed {
     grid-auto-flow: column;

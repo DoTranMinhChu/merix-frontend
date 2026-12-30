@@ -274,23 +274,20 @@ describe('library', () => {
         expect(recordUse).not.toHaveBeenCalled();
     });
 
-    it('a hidden indicator says it is not usable yet and cannot be added or forked', async () => {
+    it('hidden library items cannot be forked', async () => {
         search.mockResolvedValue(page([card(5, { visibility: 'PROTECTED' }), card(6)]));
         const { list } = setup();
         tab('Thư viện');
         await pass();
-        expect(
-            screen.getAllByRole('option').map((each) => each.getAttribute('aria-disabled')),
-        ).toEqual(['true', null]);
-        expect(document.querySelector('[role=option]')!.textContent).toContain(
-            'Công thức ẩn, chưa dùng được trên biểu đồ.',
-        );
-        choose('Chỉ báo 5');
-        fireEvent.keyDown(input(), { key: 'Enter' });
-        expect(list()).toEqual([]);
-        expect(recordUse).not.toHaveBeenCalled();
+        const [hidden, open] = screen.getAllByRole('option').map((each) => each.textContent);
+        expect(hidden).toContain('Ẩn công thức');
+        expect(open).toContain('Mã nguồn mở');
         expect(screen.queryByRole('button', { name: 'Tạo bản sửa Chỉ báo 5' })).toBeNull();
+        expect(button('Tạo bản sửa Chỉ báo 6')).toBeTruthy();
         expect(screen.getByRole('link', { name: /Chỉ báo 5/ })).toBeTruthy();
+        choose('Chỉ báo 5');
+        expect(list().map((each) => each.defId)).toEqual(['lib:50']);
+        expect(recordUse).toHaveBeenCalledExactlyOnceWith(50);
     });
 
     it('loads more after the last one, without repeats', async () => {

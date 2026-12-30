@@ -605,6 +605,8 @@ export const en: Record<TerminalKey, string> = {
     'colour.white': 'White',
     'indicator.user.loading': 'Loading indicator',
     'indicator.user.unnamed': 'User indicator',
+    'indicator.user.hidden': 'Hidden formula',
+    'indicator.user.server': 'Computed on the MERIX server',
     'indicator.volume': 'Volume',
     'indicator.volumeMa': 'Volume moving average',
     'indicator.obv': 'On-balance volume',

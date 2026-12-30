@@ -19,8 +19,7 @@ const DOUBLE_PRESS = 500;
 export interface UserRow {
     id: string;
     label: string;
-    /** `disabled`: chỉ để đọc, không thêm được. */
-    user: { disabled?: boolean; add(): void; body(): JSX.Element; actions(): JSX.Element };
+    user: { add(): void; body(): JSX.Element; actions(): JSX.Element };
 }
 
 export interface UserTab {
