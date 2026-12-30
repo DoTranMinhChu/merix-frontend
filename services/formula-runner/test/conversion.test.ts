@@ -1,6 +1,6 @@
-// Đổi nến nhanh phải ra đúng từng bit như cách viết ban đầu. Ba hàm `plain…` giữ cách viết ấy làm mốc.
+// Đổi nến nhanh phải ra đúng từng bit như cách viết ban đầu. Các hàm `plain…` giữ cách viết ấy làm mốc.
 import { scanHit } from '@merix/analysis';
-import { compile, run } from '@merix/formula';
+import { compile, run, type FormulaOutput } from '@merix/formula';
 import {
     aggregateBars,
     sessionDate,
@@ -13,7 +13,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { toColumns } from '../../../src/terminal/formula/columns';
 import { runProgram, USER_LIMITS, type BarColumns } from '../../../src/terminal/formula/engine';
-import { sanitise } from '../../../src/terminal/formula/sanitise';
+import { cleanNumber, MAX_POINTS, sanitise } from '../../../src/terminal/formula/sanitise';
 import { scanBytes, type ScanReply } from '../src/scan';
 import { frame } from './fixtures/programs';
 
@@ -32,11 +32,45 @@ function plainColumns(bars: readonly Omit<DailyBar, 'ohlcFilled' | 'raw'>[]): Ba
         volume: column((bar) => bar.volume ?? Number.NaN),
     };
 }
+function plainDense<T>(values: readonly unknown[], length: number, clean: (v: unknown) => T): T[] {
+    return Array.from({ length: Math.min(length, MAX_POINTS) }, (_, i) => clean(values[i]));
+}
+/** `sanitise`, với mọi dãy dựng lại từ kết quả thô. Màu công thức tự chọn luôn hợp lệ. */
+function plainSanitise(out: FormulaOutput) {
+    const safe = sanitise(out);
+    const numbers = (values: readonly unknown[], length = values.length) =>
+        plainDense(values, length, cleanNumber);
+    const flags = (values: readonly boolean[] | null) =>
+        values && plainDense(values, values.length, (v) => v === true);
+    return {
+        ...safe,
+        plots: safe.plots.map((plot, i) => {
+            const { values, colors } = out.plots[i]!;
+            return {
+                ...plot,
+                values: numbers(values),
+                colors: colors && plainDense(colors, values.length, (v) => v ?? null),
+            };
+        }),
+        fills: safe.fills.map((fill, i) => {
+            const { lower, upper } = out.fills[i]!;
+            const length = Math.max(lower.length, upper.length);
+            return { ...fill, lower: numbers(lower, length), upper: numbers(upper, length) };
+        }),
+        filter: flags(out.filter),
+        buy: flags(out.buy),
+        sell: flags(out.sell),
+        columns: safe.columns.map((column, i) => ({
+            ...column,
+            values: numbers(out.columns[i]!.values),
+        })),
+    };
+}
 function plainRun(source: string, bars: BarColumns, timeframe: string) {
     const { length } = bars.time;
     const column = (name: keyof BarColumns) =>
         Array.from({ length }, (_, i) => bars[name][i] ?? Number.NaN);
-    return sanitise(
+    return plainSanitise(
         run(compile(source).program!, {
             bars: {
                 open: column('open'),
@@ -113,6 +147,37 @@ describe('the fast conversion equals the plain one', () => {
         const expected = all.map(plainSessionTime);
         expect(all.map(sessionTime)).toEqual(expected);
         expect(all.map(sessionTime)).toEqual(expected);
+    });
+
+    it('sanitise, on holes, odd values, uneven lengths and too many points', () => {
+        const program = compile(
+            'indicator("S")\nplot(close, colors = colorWhen(close > open, "green", "red"))\nfill(open, close)\nfilter(close > open)\ncolumn("C", close)',
+        ).program!;
+        const bar = { open: [1, 2, 3], close: [2, 1, 4] };
+        const real = run(program, { bars: bar, params: {}, budget: USER_LIMITS });
+        // eslint-disable-next-line no-sparse-arrays
+        const odd = [1, , -0, Number.NaN, Infinity, 1e300, undefined, null, '7', 0.1 + 0.2];
+        const long = Array.from({ length: MAX_POINTS + 2 }, (_, i) => i / 3);
+        const cases = [
+            { values: odd, colors: ['red'], lower: odd, upper: [5] },
+            { values: [1], colors: ['red', 'green'], lower: [], upper: odd },
+            { values: [], colors: [], lower: [], upper: [] },
+            { values: long, colors: ['red'], lower: long, upper: [5] },
+        ];
+        for (const { values, colors, lower, upper } of cases) {
+            const out = {
+                ...real,
+                plots: [{ ...real.plots[0]!, values, colors }],
+                fills: [{ ...real.fills[0]!, lower, upper }],
+                filter: values,
+                columns: [{ ...real.columns[0]!, values }],
+            } as unknown as FormulaOutput;
+            const [safe, plain] = [sanitise(out), plainSanitise(out)];
+            expect(safe.truncated).toBe(values === long);
+            // Dãy nửa triệu điểm so bằng chuỗi: `toStrictEqual` mất vài giây.
+            if (values === long) expect(JSON.stringify(safe) === JSON.stringify(plain)).toBe(true);
+            else expect(safe).toStrictEqual(plain);
+        }
     });
 
     it.each(['1D', '1W', '1M'])('bars, columns and formulas on %s', (timeframe) => {

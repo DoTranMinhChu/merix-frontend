@@ -132,7 +132,10 @@ export function sanitise(out: FormulaOutput): SafeOutput {
         clean: (v: unknown) => T,
     ): T[] => {
         if (length > MAX_POINTS) truncated = true;
-        return Array.from({ length: Math.min(length, MAX_POINTS) }, (_, i) => clean(values[i]));
+        const end = Math.min(length, MAX_POINTS);
+        const cleaned: T[] = [];
+        for (let i = 0; i < end; i += 1) cleaned.push(clean(values[i]));
+        return cleaned;
     };
     const numbers = (values: readonly unknown[], length = values.length) =>
         dense(values, length, cleanNumber);
