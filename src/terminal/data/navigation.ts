@@ -11,6 +11,7 @@ import type { NavigationResult } from '@merix/chart';
 import { sessionTime } from '@merix/market';
 import type { TerminalKey } from '../i18n';
 import { datePattern, writeDate } from '../i18n/dates';
+import '../i18n/vi-panels';
 
 export { datePattern, writeDate };
 

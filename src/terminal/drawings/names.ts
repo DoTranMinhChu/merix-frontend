@@ -12,6 +12,7 @@
  */
 import type { Locale } from '@core/i18n';
 import { terminalT, vi, type TerminalKey } from '../i18n';
+import '../i18n/vi-panels';
 
 export function drawingName(kind: string, locale: Locale): string {
     const own = `drawing.${kind}`;

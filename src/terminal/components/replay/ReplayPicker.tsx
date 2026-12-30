@@ -14,6 +14,7 @@ import type { ChartCell } from '../../chartCell';
 import { dayOf } from '../../data/merixBars';
 import { formatDate } from '../../data/navigation';
 import { terminalT } from '../../i18n';
+import '../../i18n/vi-panels';
 import { focusBack } from '../dialogFocus';
 import { Icon } from '../icons';
 import '../../styles/replay.css';

@@ -13,6 +13,7 @@ import { dayOf, type MerixBar } from '../../data/merixBars';
 import { writeDate } from '../../i18n/dates';
 import { terminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
+import '../../i18n/vi-panels';
 import type { IndicatorInstance } from '../../indicators/instance';
 import { failureText, lineNames } from '../../indicators/lines';
 import { indicatorName } from '../../indicators/resolve';

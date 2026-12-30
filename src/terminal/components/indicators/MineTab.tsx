@@ -7,6 +7,7 @@ import type { Locale } from '@core/i18n';
 import type { TerminalT } from '../../i18n';
 import { editorT } from '../../i18n/editor';
 import { foldVi } from '../../i18n/fold';
+import '../../i18n/vi-panels';
 import { deleteDraft, loadDrafts, onDraftsChange, type Draft } from '../../indicators/drafts';
 import type { DefId } from '../../indicators/user';
 import type { NoticeStore } from '../../state/notices';

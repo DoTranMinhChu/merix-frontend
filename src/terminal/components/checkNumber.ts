@@ -5,6 +5,7 @@
 import type { Locale } from '@core/i18n';
 import type { TerminalT } from '../i18n';
 import { formatNumber } from '../i18n/numbers';
+import '../i18n/vi-panels';
 
 export interface NumberBounds {
     readonly min?: number;

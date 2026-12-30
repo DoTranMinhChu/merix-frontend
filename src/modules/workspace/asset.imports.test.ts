@@ -3,9 +3,11 @@
  * khẳng định không kéo Solid hay giao diện terminal (`state`, `components`, `drawings`, `shortcuts`, `replay`) vào gói.
  * Import kiểu (`import type`, `export type`) bị xoá khi build nên không tính; `import()` động cũng không.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+
+import { viPanels } from '../../terminal/i18n/vi-panels';
 
 const ROOT = resolve(__dirname, '../../..');
 const ALIASES: [string, string][] = [
@@ -17,8 +19,9 @@ const ALIASES: [string, string][] = [
 const FROM = /^\s*(?:import|export)\s+(?!type\b)[^;'"]*?\bfrom\s*['"]([^'"]+)['"]/gm;
 const BARE = /^\s*import\s*['"]([^'"]+)['"]/gm;
 
-/** Đường file của một import, hoặc null với gói npm. */
+/** Đường file của một import, hoặc null với gói npm và file CSS. */
 function resolveImport(spec: string, from: string): string | null {
+    if (spec.endsWith('.css')) return null;
     let base: string;
     if (spec.startsWith('.')) base = resolve(dirname(from), spec);
     else if (spec.startsWith('@merix/'))
@@ -91,4 +94,37 @@ describe('asset page imports', () => {
             expect(files.filter((f) => /^src\/community\/|i18n\/community/.test(f))).toEqual([]);
         },
     );
+});
+
+describe('chart page imports', () => {
+    const CATALOG = 'src/terminal/i18n/vi-panels.ts';
+    const graphOf = (file: string) => staticGraph(resolve(ROOT, file)).files;
+    /** Khoá của phần nạp chậm mà file dùng: viết thẳng `'a.b'`, hay ghép `` `a.${x}` ``. */
+    const panelKeysIn = (file: string) => {
+        const code = readFileSync(resolve(ROOT, file), 'utf8').replace(/^\s*(\/\/|\/?\*).*$/gm, '');
+        const heads = [...code.matchAll(/`([a-zA-Z]+\.[a-zA-Z.]*)\$\{/g)].map((m) => m[1]!);
+        return Object.keys(viPanels).filter(
+            (key) =>
+                code.includes(`'${key}'`) ||
+                heads.some((h) => key.startsWith(h) && !key.slice(h.length).includes('.')),
+        );
+    };
+
+    it('the first screen neither loads nor uses the texts of the lazy parts', () => {
+        const files = graphOf('src/terminal/main.ts');
+        expect(files).toContain('src/terminal/i18n/vi.ts');
+        expect(files).not.toContain(CATALOG);
+        // `registry.ts` chỉ giữ khoá làm dữ liệu; bảng phím tắt và bảng lệnh mới đọc ra chữ.
+        const users = files.filter((f) => !/shortcuts\/registry|terminal\/i18n\/vi\.ts/.test(f));
+        expect(users.flatMap((f) => panelKeysIn(f).map((key) => `${f} ${key}`))).toEqual([]);
+    });
+
+    it('every lazy part that uses those texts loads them', () => {
+        const users = readdirSync(resolve(ROOT, 'src/terminal'), { recursive: true })
+            .map((f) => `src/terminal/${String(f).replaceAll('\\', '/')}`)
+            .filter((f) => /\.tsx?$/.test(f) && !/\.test\.|\/i18n\/|shortcuts\/registry/.test(f))
+            .filter((f) => panelKeysIn(f).length);
+        expect(users.length).toBeGreaterThan(20);
+        expect(users.filter((f) => !graphOf(f).includes(CATALOG))).toEqual([]);
+    });
 });

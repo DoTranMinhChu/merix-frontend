@@ -1,6 +1,7 @@
 // Dựa trên broker_intelligence `frontend/src/components/palette.ts` (`750b1eb`); đã sửa: thêm khoá
 // tên màu (`colourName`), để ô màu có tên đọc được thay cho mã hex.
 import type { TerminalKey } from '../i18n';
+import '../i18n/vi-panels';
 
 /** The swatches every colour setting offers. */
 export const PALETTE = [

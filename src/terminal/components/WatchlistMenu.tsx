@@ -6,6 +6,7 @@
 import { For, Show, type JSX } from 'solid-js';
 import { errorMessage, useTranslations, type Locale } from '@core/i18n';
 import { terminalT } from '../i18n';
+import '../i18n/vi-panels';
 import type { QuoteStore, WatchlistStore } from '../state/watchlists';
 import {
     download,

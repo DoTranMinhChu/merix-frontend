@@ -139,7 +139,7 @@ describe('catalog terminal', () => {
     });
 
     it('terminalT fills params', () => {
-        expect(terminalT('vi')('watchlist.removed', { symbol: 'FPT' })).toBe('Đã bỏ FPT');
+        expect(terminalT('vi')('legend.removed', { name: 'RSI' })).toBe('Đã gỡ RSI');
         expect(terminalT('en')('phone.slot', { n: 2, count: 8 })).toBe('Chart 2/8');
         expect(terminalT('en')('phone.slot', { n: 2 })).toBe('Chart 2/{count}');
     });

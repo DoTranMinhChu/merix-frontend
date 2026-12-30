@@ -11,7 +11,7 @@ describe('loadTerminalCatalog', () => {
         vi.resetModules();
         const { loadTerminalCatalog, terminalT, vi: viCatalog } = await import('./index');
         await expect(loadTerminalCatalog('en')).rejects.toThrow();
-        expect(terminalT('en')('toolbar.symbol')).toBe(viCatalog['toolbar.symbol']);
+        expect(terminalT('en')('toolbar.layout')).toBe(viCatalog['toolbar.layout']);
         // `vi` có sẵn: không tải gì.
         await expect(loadTerminalCatalog('vi')).resolves.toBeUndefined();
     });

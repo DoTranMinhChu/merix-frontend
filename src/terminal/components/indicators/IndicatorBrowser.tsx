@@ -13,6 +13,7 @@ import type { Locale } from '@core/i18n';
 import type { TerminalT } from '../../i18n';
 import { editorT } from '../../i18n/editor';
 import { foldVi } from '../../i18n/fold';
+import '../../i18n/vi-panels';
 import {
     MAX_INDICATORS,
     ONE_PER_CHART,

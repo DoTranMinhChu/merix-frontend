@@ -14,6 +14,7 @@ import { SERIES_TYPES } from '../assetChart';
 import { TOOL_GROUPS } from '../drawings/groups';
 import { foldVi } from '../i18n/fold';
 import { terminalT, type TerminalKey } from '../i18n';
+import '../i18n/vi-panels';
 import { BUILTINS, type BuiltinId } from '../indicators/registry';
 import {
     CHART_DATA_TYPES,

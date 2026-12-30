@@ -18,8 +18,8 @@ describe('createNotices', () => {
     it('push, expire, dismiss', () => {
         withNotices((n) => {
             n.push('drawing.notSaved');
-            n.push('watchlist.removed', { symbol: 'FPT' });
-            expect(n.list().map((x) => x.key)).toEqual(['drawing.notSaved', 'watchlist.removed']);
+            n.push('compare.removed', { symbol: 'FPT' });
+            expect(n.list().map((x) => x.key)).toEqual(['drawing.notSaved', 'compare.removed']);
             expect(n.list()[1]!.params).toEqual({ symbol: 'FPT' });
             n.dismiss(n.list()[1]!.id);
             expect(n.list().map((x) => x.key)).toEqual(['drawing.notSaved']);

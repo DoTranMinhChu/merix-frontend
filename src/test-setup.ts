@@ -3,8 +3,10 @@ import { vi } from 'vitest';
 import { loadTerminalCatalog } from './terminal/i18n';
 
 // Ứng dụng nạp catalog `en` ở `main.ts` trước khi gắn terminal; test component dựng thẳng với
-// `locale="en"` nên nạp sẵn ở đây.
+// `locale="en"` nên nạp sẵn ở đây. Chữ `vi` của các phần nạp chậm cũng vậy: test đọc chữ trước khi
+// chunk tới (`asset.imports.test.ts` canh để ứng dụng tự nạp đủ).
 await loadTerminalCatalog('en');
+await import('./terminal/i18n/vi-panels');
 
 // Test DOM: `findBy…` và `waitFor` chờ 3 giây thay vì 1. Lần đầu nạp chunk của `lazy()` (biên dịch,
 // chạy module) trên máy bận có thể quá 1 giây. Không nạp sẵn chunk ở đây: module đã nạp trong file

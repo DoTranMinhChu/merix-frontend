@@ -11,6 +11,7 @@ import { createSignal, createUniqueId, For, Show, type JSX } from 'solid-js';
 import type { IChart, PriceScaleMode } from '@merix/chart';
 import type { Locale } from '@core/i18n';
 import { terminalT, type TerminalKey } from '../../i18n';
+import '../../i18n/vi-panels';
 import type { ChartSettings, SlotScale } from '../../workspace/storage';
 import { MenuShell } from '../MenuShell';
 

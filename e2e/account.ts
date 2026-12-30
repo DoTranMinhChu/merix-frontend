@@ -11,6 +11,7 @@ import type { DocKind } from '../src/account/units';
 import { usePageTranslations } from '../src/core/i18n/page';
 import type { OwnIndicator } from '../src/library/types';
 import { terminalT } from '../src/terminal/i18n';
+import '../src/terminal/i18n/vi-panels';
 
 // Helper của các spec tài khoản. Mỗi test tự tạo tài khoản của nó; máy chủ phải chạy với
 // `DEV_MAIL_INBOX=1` (đọc thư) và `AUTH_RATE_LIMITS=off`. Dữ liệu của tài khoản đọc thẳng từ backend

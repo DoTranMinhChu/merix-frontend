@@ -14,6 +14,7 @@ import type { NavigationResult } from '@merix/chart';
 import type { Locale } from '@core/i18n';
 import { datePattern, dateTime, formatDate, isoDate, parseDate } from '../data/navigation';
 import { terminalT } from '../i18n';
+import '../i18n/vi-panels';
 import { holdDialogFocus, trapTab } from './dialogFocus';
 import type { Held } from './holdKeys';
 import { Icon } from './icons';

@@ -6,6 +6,7 @@
 import { createSignal, For, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT, type TerminalKey } from '../i18n';
+import '../i18n/vi-panels';
 import {
     chordFromEvent,
     conflictsOf,

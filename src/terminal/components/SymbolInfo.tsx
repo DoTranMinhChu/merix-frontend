@@ -32,6 +32,7 @@ import { getMarket } from '../data/merixBars';
 import { sectorName } from '../data/symbols';
 import { terminalT } from '../i18n';
 import { formatNumber } from '../i18n/numbers';
+import '../i18n/vi-panels';
 import { signed } from '../format';
 
 export interface SymbolInfoProps {

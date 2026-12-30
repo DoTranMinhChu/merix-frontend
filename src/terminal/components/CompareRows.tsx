@@ -7,6 +7,7 @@ import type { Locale } from '@core/i18n';
 import type { CompareReading } from '../chartCell';
 import { terminalT } from '../i18n';
 import { formatNumber } from '../i18n/numbers';
+import '../i18n/vi-panels';
 import { Icon } from './icons';
 
 export interface CompareRowsProps {

@@ -4,6 +4,7 @@
  */
 import { onCleanup, type JSX } from 'solid-js';
 import type { TerminalT } from '../i18n';
+import '../i18n/vi-panels';
 
 export function LinkPrompt(props: { url: string; t: TerminalT; onClose(): void }): JSX.Element {
     const onKey = (e: KeyboardEvent) => {

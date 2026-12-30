@@ -6,6 +6,7 @@ import { createSignal, createUniqueId, For, Show, type JSX } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import type { Locale } from '@core/i18n';
 import { terminalT } from '../i18n';
+import '../i18n/vi-panels';
 import type { NoticeStore } from '../state/notices';
 import type { WorkspaceActions } from '../state/workspace';
 import { nameError, type NameError } from '../workspace/names';

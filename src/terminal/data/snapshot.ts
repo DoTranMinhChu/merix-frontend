@@ -6,6 +6,7 @@ import { useTranslations, type Locale } from '@core/i18n';
 import type { ChartCell } from '../chartCell';
 import { formatTimeframe } from '../components/IntervalEntry';
 import type { TerminalKey, TerminalT } from '../i18n';
+import '../i18n/vi-panels';
 import type { ChartSlot } from '../workspace/storage';
 import { dayOf } from './merixBars';
 import { writeDate } from './navigation';

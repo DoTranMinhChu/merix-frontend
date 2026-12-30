@@ -10,6 +10,7 @@ import { createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import type { Drawing } from '@merix/chart';
 import type { ChartCell } from '../../chartCell';
 import type { TerminalT } from '../../i18n';
+import '../../i18n/vi-panels';
 import type { DrawingStore } from '../../state/drawing';
 import type { NoticeStore } from '../../state/notices';
 

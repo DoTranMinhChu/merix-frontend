@@ -7,6 +7,7 @@ import '../../styles/panel.css';
 import { createSignal, createUniqueId, For, onCleanup, onMount, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT } from '../../i18n';
+import '../../i18n/vi-panels';
 import {
     MAX_PANEL_HEIGHT,
     MIN_PANEL_HEIGHT,

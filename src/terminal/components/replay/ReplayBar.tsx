@@ -7,6 +7,7 @@ import { For, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
+import '../../i18n/vi-panels';
 import { REPLAY_SPEEDS, atEnd, type ReplayState } from '../../replay/state';
 import { Icon, IconFrame, type IconName } from '../icons';
 import '../../styles/replay.css';
