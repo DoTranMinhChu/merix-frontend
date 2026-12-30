@@ -34,7 +34,7 @@ test.describe('without JavaScript', () => {
         page,
     }) => {
         await page.goto('/asset/FPT');
-        await expect(page.locator('h1')).toHaveText(/^FPT, .+, \d+\.\d\d, [+−]?\d+\.\d\d%$/);
+        await expect(page.locator('h1')).toHaveText(/^\s*FPT, .+, \d+\.\d\d, [+−]?\d+\.\d\d%\s*$/);
         await expect(facts(page)).toContainText('Tham chiếu');
         const aside = page.locator('.symbol-aside');
         await expect(aside).toBeVisible();
@@ -75,7 +75,7 @@ test.describe('desktop', () => {
     test('the last session of the figures is the last bar of the chart', async ({ page }) => {
         await open(page);
         const price = /, (\d[\d,]*\.\d\d), /.exec((await page.locator('h1').textContent())!)![1]!;
-        await expect(legendField(page, 'C')).toHaveText(price);
+        await expect(legendField(page, 'Đ')).toHaveText(price);
     });
 
     test('an index has no ceiling, no foreign flow, no news and no sector', async ({ page }) => {
