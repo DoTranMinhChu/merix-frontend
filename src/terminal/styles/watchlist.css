@@ -108,7 +108,7 @@
 }
 
 .name-field input[aria-invalid='true'] {
-    border-color: var(--color-notup);
+    border-color: var(--color-warn);
 }
 
 .name-actions {
@@ -128,7 +128,7 @@
 
 .name-error {
     flex-basis: 100%;
-    color: var(--color-notup);
+    color: var(--color-warn);
     font-size: 12px;
 }
 

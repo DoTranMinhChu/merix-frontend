@@ -536,13 +536,13 @@
 .drawing-properties input[aria-invalid='true'],
 .indicator-settings input[aria-invalid='true'],
 .data-type-param input[aria-invalid='true'] {
-    border-color: var(--color-notup);
+    border-color: var(--color-warn);
 }
 
 /* Câu báo sai dưới ô (mã màu): cùng màu với viền, như `.name-error` của danh mục. */
 .props-error {
     margin: -6px 0 0;
-    color: var(--color-notup);
+    color: var(--color-warn);
     font-size: 12px;
 }
 

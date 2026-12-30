@@ -57,7 +57,7 @@
 }
 
 .chart-settings input[aria-invalid='true'] {
-    border-color: var(--color-notup);
+    border-color: var(--color-warn);
 }
 
 .chart-settings :focus-visible {

@@ -53,6 +53,7 @@ import {
     type KeptForm,
 } from '../../tools/alerts';
 import { Icon } from '../icons';
+import { echoNumber } from '../numberText';
 import type { AlertsPanelProps } from './AlertsPanel';
 import type { AlertDraft } from './types';
 
@@ -522,6 +523,9 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
                         aria-invalid={problems().level !== undefined}
                         aria-describedby={describedBy('level')}
                         onInput={(event) => change({ level: event.currentTarget.value })}
+                        onChange={(event) =>
+                            change({ level: echoNumber(event.currentTarget.value) })
+                        }
                     />
                     {wrong('level')}
                 </Field>

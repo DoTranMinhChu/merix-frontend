@@ -160,7 +160,12 @@ describe('setting an alert', () => {
         expect(text()).not.toContain('hơn 50%');
         fireEvent.input(level(), { target: { value: '47,050' } });
         expect(text()).toContain('hơn 50%');
+        // Rời ô: phẩy đã đọc là dấu chia nghìn thì viết lại cho thấy.
+        fireEvent.change(level());
+        expect(level().value).toBe('47050');
         fireEvent.input(level(), { target: { value: '38,5' } });
+        fireEvent.change(level());
+        expect(level().value).toBe('38.5');
 
         api.createAlert.mockResolvedValue(
             ok({ ...VIEW, alertId: '6', symbol: 'FPT', level: 38.5 }),

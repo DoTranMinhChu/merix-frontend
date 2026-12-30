@@ -46,9 +46,7 @@
     display: none;
 }
 
-/* Màu giá (đỏ, xanh) không dùng cho báo lỗi. */
 .alerts-panel .field-error {
-    color: var(--color-warn);
     font-weight: 500;
     line-height: 1.45;
 }
