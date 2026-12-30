@@ -1,40 +1,87 @@
 @import 'tailwindcss';
 
 /*
- * Bảng màu bảng giao dịch nền tối (thiết kế §5.1). Màu giá theo quy ước bảng giá Việt Nam:
- * xanh lá tăng, đỏ giảm, vàng tham chiếu, tím trần, xanh lơ sàn. Mọi màu chữ đạt 4,5:1 trên
- * `surface` và `panel` — `a11y.test.ts` đọc thẳng từ đây.
+ * Bộ biến chung của mọi trang, hai nền. Nền tối là mặc định, nền sáng ở `html[data-theme='light']`.
+ * Màu giá theo bảng giá Việt Nam: xanh lá tăng, đỏ giảm, vàng tham chiếu, tím trần, xanh lơ sàn;
+ * chỉ dùng cho giá và dòng tiền. Nút và liên kết dùng `accent`, `button`.
+ * Mọi màu chữ đạt 4,5:1 trên `surface`, `panel`, `panel2` ở cả hai nền: `a11y.test.ts` đọc thẳng từ đây.
+ * `static`: Tailwind phát đủ biến kể cả khi chỉ tệp CSS khác dùng.
  */
-@theme {
-    --color-surface: #0a0d13;
-    --color-panel: #121621;
-    --color-panel2: #171c28;
-    --color-line: #232a38;
-    --color-ink: #e6e9ef;
-    --color-muted: #8e97ab;
-    --color-up: #16c784;
-    --color-notup: #f0435b;
-    --color-ref: #f2b705;
-    --color-ceil: #c77dff;
-    --color-floor: #22c7e5;
-    --color-accent: #3d8bfd;
-    --color-warn: #f2b705;
-
-    /*
-   * Viền của THÀNH PHẦN TƯƠNG TÁC — input, select, nút viền.
-   *
-   * Khác `--color-line` (viền trang trí, 1,26:1 trên panel) vì WCAG 1.4.11 đòi **3:1** cho
-   * ranh giới của một thành phần giao diện: với một ô nhập, cái viền là thứ duy nhất cho biết
-   * ô đó ở đâu. Đo được: `#5f6a7e` cho 3,31:1 trên panel và 3,56:1 trên surface.
-   *
-   * `--color-line` giữ nguyên cho đường kẻ bảng và vách ngăn — chúng trang trí, bỏ đi vẫn đọc
-   * được nội dung, nên 3:1 không áp dụng.
-   */
-    --color-control: #5f6a7e;
+@theme static {
+    --color-surface: #0b1017;
+    --color-panel: #131b26;
+    --color-panel2: #1f2b3d;
+    /* Đường kẻ trang trí. Viền của ô nhập và nút viền dùng `control` (WCAG 1.4.11 đòi 3:1). */
+    --color-line: rgb(160 185 215 / 0.08);
+    --color-line-strong: rgb(160 185 215 / 0.2);
+    --color-ink: #e9eef5;
+    --color-ink2: #a9b5c5;
+    --color-muted: #8c9aad;
+    --color-up: #27cc7f;
+    --color-notup: #ff6675;
+    --color-ref: #f0c33c;
+    --color-ceil: #d391ff;
+    --color-floor: #3fcbea;
+    --color-accent: #82b1ff;
+    --color-warn: #f0c33c;
+    --color-control: #6b7b94;
+    /* Nền của nút chính; chữ trên nó luôn trắng. */
+    --color-button: #2b66dd;
+    --color-button-hover: #2359c4;
+    --color-logo: #69e6be;
 }
 
 :root {
     color-scheme: dark;
+
+    /* Cỡ chữ 12/13/15/18/28, khoảng cách 4…32, bo góc 3/6/10. */
+    --fs-1: 12px;
+    --fs-2: 13px;
+    --fs-3: 15px;
+    --fs-4: 18px;
+    --fs-5: 28px;
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-5: 24px;
+    --sp-6: 32px;
+    --r-1: 3px;
+    --r-2: 6px;
+    --r-3: 10px;
+    /* Chiều cao hàng bảng và nút; màn dưới 1024 px chạm bằng ngón tay nên cao hơn. */
+    --row: 32px;
+    --ctl: 28px;
+}
+
+@media (max-width: 1023px) {
+    :root {
+        --row: 44px;
+        --ctl: 40px;
+    }
+}
+
+html[data-theme='light'] {
+    color-scheme: light;
+    --color-surface: #ffffff;
+    --color-panel: #f2f6f7;
+    --color-panel2: #dfe9ec;
+    --color-line: rgb(24 46 55 / 0.08);
+    --color-line-strong: rgb(24 46 55 / 0.2);
+    --color-ink: #182e37;
+    --color-ink2: #465c66;
+    --color-muted: #566b75;
+    --color-up: #08703d;
+    --color-notup: #c0202f;
+    --color-ref: #7d5a00;
+    --color-ceil: #8a22b0;
+    --color-floor: #006a88;
+    --color-accent: #1c4fc4;
+    --color-warn: #7d5a00;
+    --color-control: #6d828d;
+    --color-button: #1c4fc4;
+    --color-button-hover: #153f9f;
+    --color-logo: #087b61;
 }
 
 body {
