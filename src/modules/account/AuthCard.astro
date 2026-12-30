@@ -1,6 +1,7 @@
 ---
-/** Khung chung của các trang tài khoản: một cột hẹp trong khung trang công khai. */
+/** Khung chung của các trang tài khoản có đúng một biểu mẫu: một cột hẹp trong khung công khai. */
 import PublicLayout from '@layouts/PublicLayout.astro';
+import './account.css';
 
 interface Props {
     title: string;
@@ -10,9 +11,9 @@ const { title, intro } = Astro.props;
 ---
 
 <PublicLayout title={title} noindex>
-    <div class="max-w-sm mx-auto px-4 py-10">
-        <h1 class="text-xl font-semibold mb-3">{title}</h1>
-        {intro && <p class="text-[var(--color-muted)] mb-6">{intro}</p>}
+    <div class="acct">
+        <h1>{title}</h1>
+        {intro && <p class="acct-intro">{intro}</p>}
         <slot />
     </div>
 </PublicLayout>

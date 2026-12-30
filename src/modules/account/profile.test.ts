@@ -233,6 +233,15 @@ describe('the bio on /account', () => {
         expect(html).toContain('trang bị chặn');
     });
 
+    it('the answer is next to the pressed button and takes the focus', async () => {
+        stub(() => Response.json(saved));
+        const { html } = await open({ ...was, handle: 'lan', displayName: 'Lan', bio: '' });
+        const answer = /<p[^>]*role="status"[^>]*autofocus[^>]*>\s*Đã lưu\./.exec(html);
+        expect(answer).not.toBeNull();
+        expect(answer!.index).toBeLessThan(html.indexOf('id="password-title"'));
+        expect(answer!.index).toBeGreaterThan(html.indexOf('id="profile-title"'));
+    });
+
     it('without a save, an account that cannot be read shows no form', async () => {
         const down = () => Promise.reject(new TypeError('down'));
         stub(down, down);

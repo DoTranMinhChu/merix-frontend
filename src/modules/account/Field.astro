@@ -1,5 +1,8 @@
 ---
-/** Ô nhập có nhãn, gợi ý và liên hệ với dòng báo lỗi của form (`id="form-error"`). */
+/**
+ * Ô nhập có nhãn, gợi ý và lỗi. Lỗi của riêng ô này (`error`) nằm ngay dưới ô; lỗi của nhiều ô thì trang
+ * để ở `Notice` cùng `id="form-error"`, nên `invalid` trỏ tới đó dù câu lỗi nằm đâu.
+ */
 import type { HTMLAttributes } from 'astro/types';
 
 interface Props extends HTMLAttributes<'input'> {
@@ -7,15 +10,14 @@ interface Props extends HTMLAttributes<'input'> {
     label: string;
     hint?: string;
     invalid?: boolean;
+    error?: string | null;
 }
-const { name, label, hint, invalid = false, ...input } = Astro.props;
+const { name, label, hint, invalid = false, error, ...input } = Astro.props;
 const describedBy = [invalid && 'form-error', hint && `${name}-hint`].filter(Boolean).join(' ');
 ---
 
 <div>
-    <label class="block text-xs text-[var(--color-muted)] mb-1" for={name}>
-        {label}
-    </label>
+    <label for={name}>{label}</label>
     <input
         {...input}
         id={name}
@@ -23,10 +25,14 @@ const describedBy = [invalid && 'form-error', hint && `${name}-hint`].filter(Boo
         required
         aria-describedby={describedBy || undefined}
         aria-invalid={invalid ? 'true' : undefined}
-        class="w-full bg-[var(--color-panel)] border border-[var(--color-control)] rounded px-3 py-2 text-sm"
     />
+    {invalid && error && (
+        <p id="form-error" class="acct-error" role="alert">
+            {error}
+        </p>
+    )}
     {hint && (
-        <p id={`${name}-hint`} class="text-xs text-[var(--color-muted)] mt-1">
+        <p id={`${name}-hint`} class="acct-hint">
             {hint}
         </p>
     )}
