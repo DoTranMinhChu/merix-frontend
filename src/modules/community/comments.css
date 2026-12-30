@@ -148,8 +148,7 @@
     margin-top: 0;
 }
 
-.comment-name {
-    color: var(--color-ink);
+.comment .lib-meta bdi {
     font-weight: 600;
 }
 

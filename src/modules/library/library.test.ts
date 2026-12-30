@@ -219,6 +219,24 @@ describe('/library', () => {
         expect(lineage.main).toMatch(/href="\/u\/anh"[^>]*>\s*@anh/);
     });
 
+    it('the indicator page links to its author, and an author without a handle has no link', async () => {
+        stub(detail());
+        const linked = await page(Indicator, '/en/indicator/rsi_plus', 'en');
+        expect(linked.main).toMatch(/<a [^>]*href="\/en\/u\/anh"[^>]*>\s*<bdi>\s*Anh\s*<\/bdi>/);
+        for (const handle of ['', null, '../admin']) {
+            const nobody = { handle, displayName: 'Anh' } as typeof author;
+            stub(detail({ card: card({ author: nobody }) }));
+            const one = await page(Indicator, '/indicator/rsi_plus');
+            stub({ items: [card({ author: nobody })], nextCursor: null });
+            const list = await page(Library, '/library');
+            for (const { main, shown } of [one, list]) {
+                expect(shown).toContain('Anh');
+                expect(main).not.toContain('class="lib-author"');
+                expect(shown).not.toContain('(@');
+            }
+        }
+    });
+
     it('likes and users are both labelled in words', async () => {
         stub({ items: [card({ useCount: 1200, likeCount: 3456 })], nextCursor: null });
         const { shown } = await page(Library, '/library');

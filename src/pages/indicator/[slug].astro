@@ -14,6 +14,7 @@ import { readSession } from '@core/api/session';
 import { communityT } from '@core/i18n/community';
 import Comments from '@modules/community/Comments.astro';
 import SocialBar from '@modules/community/SocialBar.astro';
+import AuthorLink from '@modules/library/AuthorLink.astro';
 import Level from '@modules/library/Level.astro';
 import LineageTrail from '@modules/library/LineageTrail.astro';
 import { categoryName } from '@modules/library/names';
@@ -111,10 +112,7 @@ const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
                 {data && (
                     <>
                         <p class="lib-meta">
-                            <span>
-                                <bdi>{data.card.author.displayName}</bdi>
-                                {`(@${data.card.author.handle})`}
-                            </span>
+                            <AuthorLink author={data.card.author} />
                             <code>
                                 {data.card.slug}@{data.selected.version}
                             </code>

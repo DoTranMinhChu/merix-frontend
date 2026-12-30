@@ -272,6 +272,26 @@ describe('comments', () => {
         expect(shown(html)).toContain('Trả lời @lan');
     });
 
+    it('a name leads to the author page, unless the comment is gone or has no handle', async () => {
+        const lan = { handle: 'lan', displayName: 'Lan' };
+        const { comments } = await open(
+            social({
+                comments: [
+                    thread('5', { replies: [comment('6')] }),
+                    // Backend gửi thừa tác giả của một bình luận đã xoá hay đang ẩn.
+                    thread('7', { ...gone('DELETED'), author: lan }),
+                    thread('8', { ...gone('HIDDEN'), author: lan }),
+                    thread('9', { author: { ...lan, handle: '' } }),
+                ],
+            }),
+            { path: '/en/indicator/rsi' },
+        );
+        for (const id of ['5', '6'])
+            expect(item(comments, id)).toMatch(/<a [^>]*href="\/en\/u\/lan"[^>]*>\s*<bdi>/);
+        for (const id of ['7', '8', '9']) expect(item(comments, id)).not.toContain('/u/');
+        expect(shown(item(comments, '9'))).toMatch(/^Lan (?!\(@)/);
+    });
+
     it('the controls of a comment say whose comment it is', async () => {
         const page = { comments: [thread('5')], viewer: { ...reader, isAuthor: true } };
         const member = item((await open(social(page), { signedIn: true })).comments, '5');
