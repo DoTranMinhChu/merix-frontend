@@ -153,17 +153,41 @@ describe('one test', () => {
         expect(alone.ok).toBe(true);
     });
 
-    it('starts at the first bar on or after the chosen day, or at the first bar there is', async () => {
+    it('starts at the last bar on or before the chosen day, or at the first bar there is', async () => {
         const { tester, jobs } = setup();
         const weekly = await tester.test({ ...INPUT, timeframe: '1W', years: 1 });
         const rows = jobs[0]!.bars.rows;
         const [start, end] = jobs[0]!.ranges[0]!;
         expect(end).toBe(rows.length - 1);
-        expect(rows[start]!.time).toBeGreaterThanOrEqual(sessionTime('2025-12-25'));
-        expect(rows[start - 1]!.time).toBeLessThan(sessionTime('2025-12-25'));
+        // Tuần cuối bắt đầu ngày 21/12/2026.
+        expect(rows[start]!.time).toBeLessThanOrEqual(sessionTime('2025-12-21'));
+        expect(rows[start + 1]!.time).toBeGreaterThan(sessionTime('2025-12-21'));
         expect(weekly).toMatchObject({ ok: true, from: sessionDate(rows[start]!.time) });
         for (const years of [10, null] as const)
             expect(await tester.test({ ...INPUT, years })).toMatchObject({ from: FIRST_DATE });
+    });
+
+    it('one year is always long enough for yearly numbers', async () => {
+        // Bỏ cuối tuần, rồi để dữ liệu kết thúc ở từng ngày của tuần: cùng ngày năm trước hay rơi vào ngày nghỉ.
+        const open = HISTORY.filter(({ date }) => ![0, 6].includes(new Date(date).getUTCDay()));
+        for (let cut = 0; cut < 5; cut += 1) {
+            clearDailyHistory();
+            const bars = open.slice(0, open.length - cut);
+            const page = { unit, priceBasis: null, bars, nextBefore: null };
+            vi.stubGlobal('fetch', async () => Response.json(page));
+            for (const timeframe of ['1D', '1W', '1M'] as const) {
+                const { tester, jobs } = setup();
+                const result = await tester.test({ ...INPUT, timeframe, years: 1 });
+                if (!result.ok) throw new Error(result.reason);
+                const { rows } = jobs[0]!.bars;
+                const [start, end] = jobs[0]!.ranges[0]!;
+                const days = (at: number) => (rows[end]!.time - rows[at]!.time) / DAY;
+                expect(days(start), `${timeframe} ${cut}`).toBeGreaterThanOrEqual(365);
+                expect(days(start + 1), `${timeframe} ${cut}`).toBeLessThan(366);
+                // Máy chủ tìm nến đầu bằng `from`: phải ra đúng nến ấy.
+                expect(rows.findIndex(({ time }) => time >= sessionTime(result.from))).toBe(start);
+            }
+        }
     });
 
     it('counts money in the unit of the chart, and an index can still be tested', async () => {
@@ -236,6 +260,47 @@ describe('one test', () => {
     });
 });
 
+describe('a formula edited while it is tested', () => {
+    const edited = { ...infoOf('indicator("P")\nplot(close)'), rev: 2 };
+
+    it('a single test says so, whichever wait the edit falls into', async () => {
+        const loading = setup();
+        vi.stubGlobal('fetch', async (url: string) => {
+            loading.change(ID, edited);
+            return marketApi(url);
+        });
+        expect(await loading.tester.test(INPUT)).toMatchObject({ ok: false, reason: 'changed' });
+        expect(loading.jobs).toEqual([]);
+
+        vi.stubGlobal('fetch', marketApi);
+        const running = setup();
+        running.answerWith(() => void running.change(ID, edited));
+        expect(await running.tester.test(INPUT)).toMatchObject({ ok: false, reason: 'changed' });
+        expect(running.listeners.size).toBe(0);
+
+        const served = setup(STRATEGY, { server: true, hidden: true });
+        served.runTest.mockImplementation(async () => {
+            served.change(ID, edited);
+            return { ok: true, data: { kind: 'test', report: report(3), trades: [] } };
+        });
+        expect(await served.tester.test(INPUT)).toMatchObject({ ok: false, reason: 'changed' });
+    });
+
+    it('a sweep on the server keeps its cells and says so', async () => {
+        const { tester, runTest, change } = setup(STRATEGY, { server: true, hidden: true });
+        const cell = { params: { fast: 4 }, train: report(20), check: report(9), failure: null };
+        runTest.mockImplementationOnce(async () => {
+            change(ID, edited);
+            return { ok: true, data: { kind: 'sweep', split: '2026-01-05', cells: [cell] } };
+        });
+        expect(await tester.sweep(INPUT, [FAST], none, never)).toMatchObject({
+            ok: true,
+            ended: 'changed',
+            cells: [cell],
+        });
+    });
+});
+
 describe('a sweep', () => {
     it('ranks by the first part and shows the second beside it', async () => {
         const { tester, jobs } = setup();
@@ -292,6 +357,9 @@ describe('a sweep', () => {
         vi.stubGlobal('fetch', hang);
         const early = await sweep((stop) => setTimeout(stop, 5));
         expect(early).toMatchObject({ ok: false, reason: 'superseded' });
+        vi.spyOn(host, 'serverTarget').mockImplementation(hang);
+        const first = await sweep((stop) => setTimeout(stop, 5));
+        expect(first).toMatchObject({ ok: false, reason: 'superseded' });
     });
 
     it('three broken cells in a row end the sweep', async () => {
@@ -374,6 +442,16 @@ describe('planSweep', () => {
         expect(fine).toMatchObject({ ok: true, total: 21, skipped: 4 });
         expect(fine.ok && fine.cells.map((cell) => cell.band)).toContain(0.3);
         expect(plan({ from: 31, to: 40 })).toMatchObject({ reason: 'outOfRange', name: 'fast' });
+        // Một giá trị thì bước không có nghĩa gì, kể cả ở hai đầu giới hạn.
+        for (const at of [1, 5, 30])
+            for (const step of [0, Number.NaN])
+                expect(values({ from: at, to: at, step })).toMatchObject({
+                    fast: [at],
+                    skipped: 0,
+                    axes: [{ step: 1 }],
+                });
+        for (const at of [0, 31])
+            expect(plan({ from: at, to: at, step: 0 })).toMatchObject({ reason: 'outOfRange' });
     });
 
     it('names every other problem', () => {

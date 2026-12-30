@@ -148,6 +148,8 @@ export function createUserHost(deps: {
     const listeners = new Set<(defId: UserDefId) => void>();
     /** Vừa báo mà chưa ai đọc lại, xem `stillUsed`. */
     const unread = new Set<UserDefId>();
+    /** Trả lời những nơi đang chờ một lần nạp, xem `loadedOf`. */
+    const waiting = new Set<() => void>();
     let disposed = false;
     let revs = 0;
     let keys = 0;
@@ -480,17 +482,21 @@ export function createUserHost(deps: {
     /** Chương trình của một chỉ báo; đang nạp thì chờ, kể cả khi nó không nằm trên biểu đồ nào. */
     const loadedOf = (defId: UserDefId) =>
         new Promise<{ readonly ok: true; readonly program: Program } | Failure>((resolve) => {
+            if (disposed) return resolve(crashed());
+            const stop = () => resolve(crashed());
             const look = (changed: UserDefId) => {
                 if (changed !== defId) return;
                 const { info, program, source } = open(defId);
-                // Chưa ai gắn công thức xem trước, hay host đã dọn: không có lần nạp nào để chờ.
-                const idle = disposed || (defId === PREVIEW_ID && source === null);
-                if (info.state === 'loading' && !idle) return;
+                // Chưa ai gắn công thức xem trước: không có lần nạp nào để chờ.
+                const unset = defId === PREVIEW_ID && source === null;
+                if (info.state === 'loading' && !unset) return;
                 listeners.delete(look);
+                waiting.delete(stop);
                 if (program !== null) resolve({ ok: true, program });
                 else resolve(failure(info.state === 'failed' ? info.reason : 'missing'));
             };
             listeners.add(look);
+            waiting.add(stop);
             look(defId);
         });
 
@@ -624,6 +630,7 @@ export function createUserHost(deps: {
             window.removeEventListener('online', recover);
             document.removeEventListener('visibilitychange', seen);
             listeners.clear();
+            for (const stop of waiting) stop();
             chart.dispose();
             editor.dispose();
             remote.dispose();

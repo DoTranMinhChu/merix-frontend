@@ -818,6 +818,14 @@ describe('strategy tests', () => {
         expect(await host.testRun(id, JOB)).toHaveLength(1);
     });
 
+    it('a formula still loading when the host goes away is answered', async () => {
+        api.bundleById.mockReturnValue(new Promise(() => {}));
+        const waiting = [host.serverTarget('lib:9'), host.testRun('lib:9', JOB)];
+        host.dispose();
+        for (const each of waiting) expect(await each).toMatchObject({ reason: 'crashed' });
+        expect(await host.serverTarget('lib:9')).toMatchObject({ reason: 'crashed' });
+    });
+
     it('names what the server needs, whatever holds the formula', async () => {
         const id = idOf(saved(STRATEGY));
         expect(await host.serverTarget(id)).toEqual({

@@ -56,6 +56,8 @@ export type TesterReason =
     | 'noBars'
     /** Máy chủ từ chối một tham số: sai tên, sai kiểu hay ngoài giới hạn. */
     | 'params'
+    /** Công thức vừa đổi giữa chừng: chạy lại. */
+    | 'changed'
     /** Phần ẩn đã thành mở từ lúc nạp công thức: tải lại trang là chạy được trong trình duyệt. */
     | 'nowOpen'
     | 'noAxes'
@@ -163,10 +165,12 @@ const named = ({ reason, diagnostics }: Failure): TesterFailure =>
 
 /** Bỏ các giá trị ngoài giới hạn mà không dựng chúng: người dùng có thể gõ một tỉ giá trị. */
 function trimmed(axis: Axis, { min = -Infinity, max = Infinity }: { min?: number; max?: number }) {
-    const { from, to, step } = axis;
+    const { from, to } = axis;
+    // Một giá trị thì bước không có nghĩa, ô bước có thể đang trống.
+    const step = from === to ? 1 : axis.step;
     // Như `gridOf`: phần bù nhỏ giữ lại giá trị rơi đúng vào đầu mút.
     const slack = 1e-6;
-    const all = from === to ? 1 : Math.floor(Math.abs(to - from) / step + slack) + 1;
+    const all = Math.floor(Math.abs(to - from) / step + slack) + 1;
     const [near, far] = to >= from ? [min - from, max - from] : [from - max, from - min];
     const first = Math.max(0, Math.ceil(near / step - slack));
     const last = Math.min(all - 1, Math.floor(far / step + slack));
@@ -175,7 +179,7 @@ function trimmed(axis: Axis, { min = -Infinity, max = Infinity }: { min?: number
     return {
         kept,
         skipped: all - kept,
-        axis: { ...axis, from: at(first), to: at(last) },
+        axis: { ...axis, step, from: at(first), to: at(last) },
     };
 }
 
@@ -213,7 +217,7 @@ export function planSweep(
     return { ok: true, axes: kept, cells: grid.cells, total, skipped };
 }
 
-/** Phiên cuối lùi `years` năm. Tính từ dữ liệu, không từ hôm nay: cùng dữ liệu thì cùng khoảng. */
+/** Nến cuối lùi `years` năm. Tính từ dữ liệu, không từ hôm nay: cùng dữ liệu thì cùng khoảng. */
 function startOf(last: number, years: number): number {
     const [year, month, day] = sessionDate(last).split('-').map(Number) as [number, number, number];
     // 29/02 của năm không nhuận thành 01/03.
@@ -296,8 +300,13 @@ export function createTester({ host, tools }: { host: Workbench; tools: ToolsCli
         const [first, last] = [daily[0], daily.at(-1)];
         if (first === undefined || last === undefined) return refuse('noBars');
         const rows: readonly TestBar[] = aggregateBars(daily, timeframe);
-        const since = years === null ? -Infinity : startOf(last.time, years);
-        const start = rows.findIndex((bar) => bar.time >= since);
+        const since = years === null ? -Infinity : startOf(rows.at(-1)!.time, years);
+        // Không muộn hơn mốc: thiếu một ngày là `report` không quy ra năm được. Lịch sử ngắn hơn thì
+        // từ nến đầu.
+        const start = Math.max(
+            0,
+            rows.findLastIndex((bar) => bar.time <= since),
+        );
         const to = sessionDate(last.time);
         return {
             ok: true,
@@ -359,47 +368,67 @@ export function createTester({ host, tools }: { host: Workbench; tools: ToolsCli
         trades,
     });
 
-    async function test(input: TesterInput): Promise<TestResult | TesterFailure> {
-        const formula = await open(input);
+    /** Mở công thức rồi làm `work`. `changed`: từ lúc mở tới giờ nó đã bị sửa. */
+    async function withFormula<T>(
+        input: TesterInput,
+        work: (formula: Formula, changed: () => boolean) => Promise<T>,
+        signal?: AbortSignal,
+    ): Promise<T | TesterFailure> {
+        const opening = open(input);
+        const formula = await (signal ? orAborted(opening, signal) : opening);
+        if (formula === ABORTED) return refuse('superseded');
         if (!formula.ok) return formula;
+        const { defId } = input;
+        // Đọc lại `info` ngay khi được báo thì công thức không bị thả khi nó không nằm trên biểu đồ nào.
+        const off = host.onChange((id) => void (id === defId && host.info(id)));
+        try {
+            return await work(formula, () => host.info(defId).rev !== formula.rev);
+        } finally {
+            off();
+        }
+    }
+
+    const test = (input: TesterInput): Promise<TestResult | TesterFailure> =>
+        withFormula(input, (formula, changed) => testOnce(input, formula, changed));
+
+    async function testOnce(
+        input: TesterInput,
+        formula: Formula,
+        changed: () => boolean,
+    ): Promise<TestResult | TesterFailure> {
         const prices = await load(input);
         if (!prices.ok) return prices;
+        if (changed()) return refuse('changed');
         const { from, to, unit, rows, start } = prices;
         const about = { ok: true, from, to, unit } as const;
         if (formula.hidden) {
             const reply = await askServer('test', input, formula, prices, null);
+            if (changed()) return refuse('changed');
             if (!reply.ok) return reply;
             const { report, trades } = reply.data;
             return { ...about, report, trades };
         }
         const job = jobOf(input, formula, prices, [[start, rows.length - 1]], true);
         const parts = await host.testRun(input.defId, job);
+        if (changed()) return refuse('changed');
         return 'reason' in parts ? named(parts) : { ...about, ...parts[0]! };
     }
 
-    async function sweep(
+    const sweep = (
         input: TesterInput,
         axes: readonly Axis[],
         onProgress: (done: number, total: number) => void,
         signal: AbortSignal,
-    ): Promise<SweepResult | TesterFailure> {
-        const formula = await open(input);
-        if (!formula.ok) return formula;
-        const limit = formula.hidden ? LIMITS.serverCells : LIMITS.browserCells;
-        const plan = planSweep(formula.inputs, axes, limit);
-        if (!plan.ok) return plan;
-        const { defId } = input;
-        let changed = false;
-        // Đọc lại `info` cũng là giữ công thức không bị thả khi nó không nằm trên biểu đồ nào.
-        const off = host.onChange((id) => {
-            if (id === defId && host.info(id).rev !== formula.rev) changed = true;
-        });
-        try {
-            return await run(input, formula, plan, onProgress, signal, () => changed);
-        } finally {
-            off();
-        }
-    }
+    ): Promise<SweepResult | TesterFailure> =>
+        withFormula(
+            input,
+            async (formula, changed) => {
+                const limit = formula.hidden ? LIMITS.serverCells : LIMITS.browserCells;
+                const plan = planSweep(formula.inputs, axes, limit);
+                return plan.ok ? run(input, formula, plan, onProgress, signal, changed) : plan;
+            },
+            signal,
+        );
 
     async function run(
         input: TesterInput,
@@ -411,6 +440,7 @@ export function createTester({ host, tools }: { host: Workbench; tools: ToolsCli
     ): Promise<SweepResult | TesterFailure> {
         const prices = await load(input, signal);
         if (!prices.ok) return prices;
+        if (changed()) return refuse('changed');
         const { from, to, unit, rows, start } = prices;
         const about = { ok: true, from, to, unit, total, skipped } as const;
         onProgress(0, total);
@@ -419,14 +449,19 @@ export function createTester({ host, tools }: { host: Workbench; tools: ToolsCli
             const asked = askServer('sweep', input, formula, prices, axes);
             const reply = await orAborted(asked, signal);
             if (reply === ABORTED) return refuse('superseded');
-            if (!reply.ok) return reply;
+            if (!reply.ok) return changed() ? refuse('changed') : reply;
             onProgress(total, total);
             const done = reply.data.cells.map((cell) =>
                 cell.failure === null
                     ? cell
                     : { ...cell, failure: CELL_FAILURES[cell.failure] ?? 'crashed' },
             );
-            return { ...about, split: reply.data.split, cells: done, ended: null };
+            return {
+                ...about,
+                split: reply.data.split,
+                cells: done,
+                ended: changed() ? 'changed' : null,
+            };
         }
 
         const last = rows.length - 1;
