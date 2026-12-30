@@ -1,8 +1,10 @@
 /**
  * Bảng kiểm thử và dò tham số. Không bao giờ tự chạy: đổi cài đặt thì kết quả cũ mờ đi và có nút
- * chạy lại. Mỗi việc giữ kết quả riêng, chuyển qua lại không mất.
+ * chạy lại. Mỗi việc giữ kết quả riêng, chuyển qua lại không mất. Đóng rồi mở lại cũng còn (`kept.ts`):
+ * trên điện thoại, muốn đổi mã là phải đóng bảng.
  */
 import {
+    batch,
     createEffect,
     createMemo,
     createSignal,
@@ -10,9 +12,10 @@ import {
     on,
     onCleanup,
     Show,
+    untrack,
     type JSX,
 } from 'solid-js';
-import { LIMITS } from '@merix/analysis';
+import { LIMITS, type Cell, type Report } from '@merix/analysis';
 import { controlBounds, type ParameterValue } from '@merix/formula';
 import { isDailyTimeframe, type DailyTimeframe } from '@merix/market';
 import { localePath, type Locale } from '@core/i18n';
@@ -24,8 +27,12 @@ import { terminalT, type TerminalT } from '../../i18n';
 import { writeDate } from '../../i18n/dates';
 import { formatNumber } from '../../i18n/numbers';
 import { failureKey, testerT, type TesterT } from '../../i18n/tester';
+import { MAX_DRAFTS } from '../../indicators/drafts';
 import { isUserDefId } from '../../indicators/user';
+import { browserStorage } from '../../workspace/watchlists';
 import { InputControl } from '../indicators/InputControl';
+import { openExample } from './example';
+import { createKept } from './kept';
 import { onePress } from './press';
 import { loadRules, RulesForm, rulesText, saveRules } from './RulesForm';
 import {
@@ -37,7 +44,7 @@ import {
     type AxisDraft,
     type Labels,
 } from './SweepTable';
-import { TestReport } from './TestReport';
+import { percent, TestReport } from './TestReport';
 import type { ToolTarget } from './types';
 import '../../styles/tester.css';
 
@@ -74,8 +81,20 @@ interface Done<Result> {
 }
 interface Problem {
     readonly text: string;
+    /** Hai dòng `buy` và `sell` mẫu, cho người viết công thức. */
     readonly example?: boolean;
+    /** Mời chạy chiến lược mẫu hay chọn trong thư viện. */
+    readonly start?: boolean;
     readonly signIn?: boolean;
+}
+/** Bộ tham số lấy từ một dòng của lượt dò, và nó ra sao ở phần kiểm lại. */
+interface Chosen {
+    readonly defId: string;
+    readonly symbol: string;
+    readonly params: Cell['params'];
+    readonly labels: Labels;
+    readonly split: string;
+    readonly check: Report | null;
 }
 
 const EXAMPLE = `buy(crossover(ema(close, 10), ema(close, 30)))
@@ -118,18 +137,43 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
 
     /* ------------------------------------------------------------- cài đặt */
 
-    const [mode, setMode] = createSignal<Mode>('test');
-    const [picked, setPicked] = createSignal<{ key: string; defId: string } | null>(null);
-    const [years, setYears] = createSignal<Years>('5');
+    const [mode, setMode] = createKept<Mode>('tester.mode', 'test');
+    // Terminal bỏ `target` khi bảng gỡ, nên bảng tự nhớ nó cho lần mở sau.
+    const [given, setGiven] = createKept<ToolTarget | null>('tester.given', null);
+    const [example, setExample] = createKept<ToolTarget | null>('tester.example', null);
+    const [picked, setPicked] = createKept<{ key: string; defId: string } | null>(
+        'tester.picked',
+        null,
+    );
+    const take = (target: ToolTarget | null) => {
+        if (target)
+            batch(() => {
+                setGiven(target);
+                setPicked(null);
+            });
+    };
+    take(props.target);
+    const [years, setYears] = createKept<Years>('tester.years', '5');
     const [rules, setRules] = createSignal(loadRules());
-    const [overrides, setOverrides] = createSignal<Params>({});
+    /** Tham số đã sửa, của đúng lựa chọn mang khoá ấy. */
+    const [edits, setEdits] = createKept<{ key: string | undefined; params: Params }>(
+        'tester.edits',
+        { key: undefined, params: {} },
+    );
     /** Lời báo gần nhất ở dòng trạng thái: chạy xong, hay vừa lấy tham số từ một dòng của lượt dò. */
     const [news, setNews] = createSignal<string | null>(null);
-    const [axes, setAxes] = createSignal<readonly AxisDraft[]>([]);
+    /** `key`: công thức mà các trục này thuộc về. */
+    const [sweepOf, setSweepOf] = createKept<{ key: string; axes: readonly AxisDraft[] }>(
+        'tester.axes',
+        { key: '', axes: [] },
+    );
+    const axes = () => sweepOf().axes;
+    const setAxes = (next: readonly AxisDraft[]) => setSweepOf({ ...sweepOf(), axes: next });
+    const [chosen, setChosen] = createKept<Chosen | null>('tester.chosen', null);
 
     const options = createMemo(() => {
         const byKey = new Map<string, ToolTarget>();
-        for (const target of [props.target, ...props.choices()])
+        for (const target of [given(), ...props.choices(), example()])
             if (target && !byKey.has(keyOf(target))) byKey.set(keyOf(target), target);
         return [...byKey].map(([key, target]) => ({ key, target }));
     });
@@ -144,25 +188,18 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
         );
     });
     const selectedKey = createMemo(() => selected()?.key);
+    const overrides = () => (edits().key === selectedKey() ? edits().params : {});
+    const setOverrides = (params: Params) => setEdits({ key: selectedKey(), params });
     createEffect(
         on(
             // Theo đối tượng: mỗi lần mở bảng cho một công thức là một đối tượng mới, còn tham số của
             // nó đổi trên biểu đồ thì không được giật lựa chọn của người dùng.
             () => props.target,
-            () => setPicked(null),
+            take,
             { defer: true },
         ),
     );
-    createEffect(
-        on(
-            selectedKey,
-            () => {
-                setOverrides({});
-                setNews(null);
-            },
-            { defer: true },
-        ),
-    );
+    createEffect(on(selectedKey, () => setNews(null), { defer: true }));
 
     const info = createMemo(() => {
         changes();
@@ -224,13 +261,17 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
     // Công thức khác, hay vừa thêm bớt tham số: gợi ý lại từ đầu.
     createEffect(
         on(
-            () => JSON.stringify([selected()?.target.defId, numeric().map(({ name }) => name)]),
             () =>
-                setAxes(
-                    numeric()
-                        .slice(0, 1)
-                        .map((input) => suggest(input, params()[input.name], props.locale)),
-                ),
+                formula() &&
+                JSON.stringify([selected()?.target.defId, numeric().map(({ name }) => name)]),
+            (key) => {
+                if (key === undefined || key === sweepOf().key) return;
+                const first = numeric().slice(0, 1);
+                setSweepOf({
+                    key,
+                    axes: first.map((each) => suggest(each, params()[each.name], props.locale)),
+                });
+            },
         ),
     );
     const limit = () => (formula()?.server ? LIMITS.serverCells : LIMITS.browserCells);
@@ -257,13 +298,14 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
             ...(more.retryAfter ? [t('tester.retryAfter', { seconds: more.retryAfter })] : []),
         ].join(' '),
         example: reason === 'noBuy',
+        start: ['noBuy', 'missing', 'removed'].includes(reason),
         signIn: reason === 'signIn',
     });
     /** Vì sao chưa chạy được; biết trước khi bấm. */
     const problem = createMemo((): Problem | null => {
         const now = info();
         const option = selected();
-        if (!option) return { text: t('tester.empty') };
+        if (!option) return { text: t('tester.empty'), start: true };
         if (!props.chart) return { text: t('tester.noChart') };
         if (!isUserDefId(option.target.defId)) return explain('noBuy');
         const handed = handedProblem(option.target.source);
@@ -280,8 +322,8 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
     const [running, setRunning] = createSignal<{ mode: Mode; done: number; total: number } | null>(
         null,
     );
-    const [tested, setTested] = createSignal<Done<TestResult> | null>(null);
-    const [swept, setSwept] = createSignal<Done<SweepResult> | null>(null);
+    const [tested, setTested] = createKept<Done<TestResult> | null>('tester.tested', null);
+    const [swept, setSwept] = createKept<Done<SweepResult> | null>('tester.swept', null);
     const [fixFirst, setFixFirst] = createSignal(false);
     let turn = 0;
     let stopper = new AbortController();
@@ -367,6 +409,34 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                 setSwept,
             );
     }
+    /* Nút "Chạy thử ví dụ": lưu nháp, chọn nó, rồi chạy ngay khi nó nạp xong. */
+    const [exampleFailed, setExampleFailed] = createSignal(false);
+    const [opening, setOpening] = createSignal<string | null>(null);
+    function tryExample() {
+        const target = openExample(t, props.locale, browserStorage());
+        setExampleFailed(target === null);
+        if (target === null) return;
+        const { defId } = target;
+        batch(() => {
+            setExample(target);
+            setPicked({ key: keyOf(target), defId });
+            setMode('test');
+            setOpening(defId);
+        });
+    }
+    createEffect(() => {
+        const defId = opening();
+        if (defId === null) return;
+        const waiting = ['loading', undefined].includes(info()?.state);
+        const same = selected()?.target.defId === defId && mode() === 'test';
+        if (waiting && same) return;
+        setOpening(null);
+        if (!same) return;
+        untrack(() => void start());
+        // Nút vừa bấm đã mất; nút chạy hết mờ sau lượt cập nhật này.
+        queueMicrotask(() => runButton.focus());
+    });
+
     function stop() {
         stopper.abort();
         // Kiểm thử không huỷ được giữa chừng: bỏ câu trả lời tới muộn.
@@ -389,13 +459,43 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
         Object.keys(result.cells[0]?.params ?? {}).every((name) =>
             numeric().some((input) => input.name === name),
         );
-    function pick(params: Readonly<Record<string, number>>) {
+    function pick({ params, check }: Cell, { settings }: Done<SweepResult>, split: string) {
+        const { defId, symbol } = settings.input;
         setOverrides({ ...overrides(), ...params });
+        setChosen({ defId, symbol, params, labels: labels(), split, check });
         setMode('test');
         setNews(t('sweep.used', { params: paramsText(params, labels(), props.locale) }));
         // Dòng vừa bấm đã mất cùng bảng.
         runButton.focus();
     }
+    /** Còn dùng bộ lấy từ lượt dò, ở kết quả đang hiện hay ở các ô: nói nó được chọn thế nào. */
+    const chosenNote = () => {
+        const set = chosen();
+        if (set === null || mode() !== 'test') return null;
+        const { symbol, split, check } = set;
+        const used = [tested()?.settings, settings()].find(
+            (each) =>
+                each?.input.defId === set.defId &&
+                Object.entries(set.params).every(
+                    ([name, value]) => each.input.params[name] === value,
+                ),
+        );
+        if (!used) return null;
+        const params = paramsText(set.params, set.labels, props.locale);
+        const here = used.input.symbol === symbol;
+        return [
+            t(here ? 'sweep.chosenHere' : 'sweep.chosenElsewhere', { params, symbol }),
+            ...(check
+                ? [
+                      t('sweep.chosenCheck', {
+                          split: day(split),
+                          profit: percent(check.totalReturn, props.locale),
+                          count: check.trades,
+                      }),
+                  ]
+                : []),
+        ].join(' ');
+    };
 
     /* ----------------------------------------------------------------- vẽ */
 
@@ -405,6 +505,23 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
             <p>{own.problem.text}</p>
             <Show when={own.problem.example}>
                 <pre>{EXAMPLE}</pre>
+            </Show>
+            <Show when={own.problem.start}>
+                <p>{t('tester.example')}</p>
+                <button
+                    type="button"
+                    class="props-text-button primary"
+                    disabled={loaded() === null || running() !== null}
+                    onClick={onePress(tryExample)}
+                >
+                    {t('tester.tryExample')}
+                </button>
+                <Show when={exampleFailed()}>
+                    <p role="alert">{t('tester.exampleFailed', { max: MAX_DRAFTS })}</p>
+                </Show>
+                <a class="tester-link" href={`${localePath(props.locale, '/library')}?signal=BUY`}>
+                    {t('tester.library')}
+                </a>
             </Show>
             <Show when={own.problem.signIn}>
                 <a
@@ -465,6 +582,11 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                     <>
                         <Show when={own.done.result.unit === 'POINT'}>
                             <p class="tester-note warn">{t('tester.notTradable')}</p>
+                        </Show>
+                        <Show
+                            when={own.done.result.unit === 'VND' && own.done.result.from < '2016'}
+                        >
+                            <p class="tester-note">{t('tester.oldRules')}</p>
                         </Show>
                         {own.children(own.done.result)}
                     </>
@@ -600,6 +722,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                             </fieldset>
                         </Show>
                     </Show>
+                    <p class="tester-note">{t('tester.fills')}</p>
                     <p class="tester-note">{t('tester.fullHistory')}</p>
                 </div>
                 <div class="tester-run">
@@ -664,6 +787,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                         <p>{t('sweep.best')}</p>
                         <p>{t('sweep.repeat')}</p>
                     </Show>
+                    <Show when={chosenNote()}>{(note) => <p class="warn">{note()}</p>}</Show>
                 </div>
                 <div class="tester-report">
                     <Show
@@ -717,7 +841,11 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                                             t={t}
                                             result={result}
                                             labels={done().settings.labels}
-                                            onPick={pickable(done()) ? pick : undefined}
+                                            onPick={
+                                                pickable(done())
+                                                    ? (cell) => pick(cell, done(), result.split)
+                                                    : undefined
+                                            }
                                         />
                                     )}
                                 </Outcome>

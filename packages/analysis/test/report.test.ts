@@ -202,11 +202,14 @@ describe('report', () => {
         const open = always(barsOf([20, 12, 9, 15]));
         expect(open.totalReturn).toBeCloseTo(15 / 12 - 1, 12);
         expect(open.holdReturn).toBeCloseTo(open.totalReturn, 12);
-        const halted = always(
-            barsOf([20, 12, 10, 15]).map((b, i) => (i === 1 ? { ...b, volume: 0 } : b)),
-        );
-        expect(halted.totalReturn).toBeCloseTo(0.5, 12);
-        expect(halted.holdReturn).toBeCloseTo(0.5, 12);
+        // Mua và giữ cũng không khớp ở phiên chưa đủ một lô.
+        for (const volume of [0, 99]) {
+            const halted = always(
+                barsOf([20, 12, 10, 15]).map((b, i) => (i === 1 ? { ...b, volume } : b)),
+            );
+            expect(halted.totalReturn).toBeCloseTo(0.5, 12);
+            expect(halted.holdReturn).toBeCloseTo(0.5, 12);
+        }
     });
 
     it('an empty range reports nothing', () => {

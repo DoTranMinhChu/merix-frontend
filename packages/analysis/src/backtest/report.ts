@@ -79,7 +79,7 @@ function holdReturn(
 ): number | null {
     // Mua sớm hơn chiến lược một nến thì phần chênh giữa hai con số chỉ là biến động của nến ấy.
     for (let index = from + 1; index <= to; index += 1) {
-        const opening = openingOf(bars, index, 'buy');
+        const opening = openingOf(bars, index, 'buy', rules);
         if ('blocked' in opening) continue;
         const cost = paid(buyPrice(opening.price, rules), rules);
         const last = lastClose(bars, to, index) ?? opening.price;

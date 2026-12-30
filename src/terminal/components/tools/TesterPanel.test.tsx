@@ -13,7 +13,9 @@ import type {
     TestResult,
 } from '../../formula/tester';
 import type { UserDefId, UserInfo, Workbench } from '../../formula/protocol';
+import { loadDrafts, newDraft, saveDraft } from '../../indicators/drafts';
 import { fakeUserHost, failed, ready } from '../../indicators/fakeUserHost';
+import { setUserHost } from '../../indicators/user';
 import { testerT } from '../../i18n/tester';
 import type { ToolTarget } from './types';
 import { TesterPanel, type TesterPanelProps } from './TesterPanel';
@@ -32,6 +34,9 @@ interface SweepCall {
     answer(result: SweepResult | TesterFailure): void;
 }
 const calls = vi.hoisted(() => ({ tests: [] as unknown[], sweeps: [] as unknown[] }));
+/** Mỗi ca là một người khác: bảng quên những gì ca trước để lại. */
+const account = vi.hoisted(() => ({ id: 0 }));
+vi.mock('../../../account/boot', () => ({ signedInUserId: () => account.id }));
 const tests = calls.tests as TestCall[];
 const sweeps = calls.sweeps as SweepCall[];
 vi.mock('../../formula/tester', async (importOriginal) => ({
@@ -209,7 +214,13 @@ beforeEach(() => {
     vi.stubGlobal('localStorage', {
         getItem: (k: string) => data.get(k) ?? null,
         setItem: (k: string, v: string) => void data.set(k, v),
+        removeItem: (k: string) => void data.delete(k),
+        key: (i: number) => [...data.keys()][i] ?? null,
+        get length() {
+            return data.size;
+        },
     });
+    account.id += 1;
     tests.length = 0;
     sweeps.length = 0;
 });
@@ -301,8 +312,83 @@ describe('settings', () => {
         await screen.findByText(t('tester.fail.timeframe'));
         setProps('chart', null);
         await screen.findByText(t('tester.noChart'));
-        setProps('target', null);
+    });
+
+    it('with nothing to test, one press runs an example that is kept for the reader', async () => {
+        const { fake } = mount(CROSS, { target: null });
+        setUserHost(fake.host);
         await screen.findByText(t('tester.empty'));
+        expect(screen.getByRole('link', { name: t('tester.library') }).getAttribute('href')).toBe(
+            '/library?signal=BUY',
+        );
+        expect(button(t('tester.run')).disabled).toBe(true);
+        const press = () => fireEvent.click(button(t('tester.tryExample')));
+        await waitFor(() => expect(button(t('tester.tryExample')).disabled).toBe(false));
+        press();
+        const [draft, ...others] = loadDrafts(localStorage);
+        expect(others).toEqual([]);
+        const defId = `custom:${draft!.id}` as UserDefId;
+        expect(tests).toHaveLength(0);
+        fake.change(defId, { ...CROSS, name: draft!.name } as UserInfo);
+        await waitFor(() => expect(tests).toHaveLength(1));
+        expect(tests[0]!.input).toMatchObject({ defId, symbol: 'FPT', params: { slow: 20 } });
+        // Nút vừa bấm đã mất cùng lời mời.
+        expect(document.activeElement).toBe(button(t('sweep.stop')));
+        tests[0]!.answer(tested());
+        await waitFor(() => expect(words()).toContain('+12,34%'));
+        expect(words()).not.toContain(t('tester.empty'));
+        setUserHost(null);
+    });
+
+    it('the example that is already there is used again, and a full list says so', async () => {
+        const first = mount(CROSS, { target: null });
+        await waitFor(() => expect(button(t('tester.tryExample')).disabled).toBe(false));
+        fireEvent.click(button(t('tester.tryExample')));
+        first.unmount();
+        account.id += 1;
+        mount(CROSS, { target: null });
+        await waitFor(() => expect(button(t('tester.tryExample')).disabled).toBe(false));
+        fireEvent.click(button(t('tester.tryExample')));
+        expect(loadDrafts(localStorage)).toHaveLength(1);
+
+        cleanup();
+        localStorage.removeItem(`merix.customIndicators.${loadDrafts(localStorage)[0]!.id}`);
+        for (let i = 0; i < 100; i += 1)
+            saveDraft(newDraft({ name: String(i), source: String(i) }), localStorage);
+        account.id += 1;
+        mount(CROSS, { target: null });
+        await waitFor(() => expect(button(t('tester.tryExample')).disabled).toBe(false));
+        fireEvent.click(button(t('tester.tryExample')));
+        expect(screen.getByRole('alert').textContent).toBe(t('tester.exampleFailed', { max: 100 }));
+    });
+
+    it('a panel opened again keeps the formula, the inputs, the years and the result', async () => {
+        const { unmount } = mount();
+        await screen.findByText(t('tester.none'));
+        change('fast', '8');
+        fireEvent.change(field(t('tester.years')), { target: { value: '3' } });
+        await runTest();
+        await openSweep();
+        unmount();
+        // Terminal bỏ `target` khi bảng gỡ; trên điện thoại, đổi mã là phải đóng bảng.
+        const again = mount(CROSS, { target: null, chart: { symbol: 'VNM', timeframe: '1D' } });
+        await screen.findByText(t('sweep.count', { total: 4 }));
+        fireEvent.click(button(t('tester.mode.test')));
+        expect(field('fast').value).toBe('8');
+        expect(words()).toContain('Cắt nhau trên FPT');
+        expect(words()).toContain(t('tester.stale'));
+        await runTest();
+        expect(tests.at(-1)!.input).toMatchObject({
+            symbol: 'VNM',
+            years: 3,
+            params: { fast: 8, slow: 20 },
+        });
+        again.unmount();
+        // Người khác đăng nhập thì không thấy gì của người trước.
+        account.id += 1;
+        mount(CROSS, { target: null });
+        await screen.findByText(t('tester.empty'));
+        expect(words()).not.toContain('Cắt nhau');
     });
 
     it('a panel that cannot load offers to try again', async () => {
@@ -394,6 +480,28 @@ describe('the report', () => {
         ).toEqual(['05/01/2026', '100,00', '12/01/2026', '110,00', '900', '+9,67%', '+8.700.000']);
     });
 
+    it('says what the figures and prices are, in plain words', async () => {
+        const { setProps } = mount();
+        await runTest();
+        for (const key of ['tester.about.drawdown', 'tester.about.sharpe'] as const)
+            expect(words()).toContain(t(key));
+        expect(words()).toContain(t('tester.fills'));
+        expect(words()).toContain(t('tester.priceNote'));
+        setProps('chart', { symbol: 'VNINDEX', timeframe: '1D' });
+        await runTest(tested({ unit: 'POINT' }));
+        // Điểm của chỉ số không phải nghìn đồng.
+        expect(words()).not.toContain(t('tester.priceNote'));
+        expect(words()).toContain(t('tester.pointNote'));
+    });
+
+    it('years before 2016 say that today’s rules are used for them', async () => {
+        mount();
+        await runTest(tested({ from: '2016-01-04' }));
+        expect(words()).not.toContain(t('tester.oldRules'));
+        await runTest(tested({ from: '2015-12-31' }));
+        expect(words()).toContain(t('tester.oldRules'));
+    });
+
     it('few trades are marked in words', async () => {
         mount();
         await runTest(tested({ report: report({ trades: 4 }) }));
@@ -413,7 +521,7 @@ describe('the report', () => {
         setProps('chart', { symbol: 'VNINDEX', timeframe: '1D' });
         await runTest(tested({ ...held, unit: 'POINT' }));
         expect(words()).toContain(t('tester.fewTradesNote', { count: 10 }));
-        expect(words()).toContain(t('tester.openTradeOnly'));
+        expect(words()).toContain(t('tester.openTradeOnly', { date: '29/12/2026' }));
         expect(words()).not.toContain('90.000.000');
     });
 
@@ -447,10 +555,13 @@ describe('the report', () => {
             }),
         );
         expect(words()).toContain(
-            'Lệnh không khớp: 2 lần vì phiên chỉ có giá trần hoặc giá sàn, 1 lần vì không đủ tiền mua 100 cổ phiếu.',
+            'Lệnh không khớp: 2 lần vì cả phiên chỉ có một mức giá, tăng khi muốn mua hoặc giảm khi muốn bán, 1 lần vì không đủ tiền mua 100 cổ phiếu.',
         );
         expect(words()).toContain(t('tester.filledOpens', { count: 3 }));
-        expect(words()).toContain(t('tester.openTrade', { profit: '+1.500.000' }));
+        expect(words()).toContain(
+            t('tester.openTrade', { profit: '+1.500.000', date: '29/12/2026' }),
+        );
+        expect(words()).toContain('+1.500.000 đồng');
     });
 
     it('an index says it cannot be traded', async () => {
@@ -648,6 +759,36 @@ describe('the sweep', () => {
         fireEvent.keyDown(field('fast'), { key: 'ArrowUp' });
         expect(field('fast').value).toBe('7');
         expect(words()).not.toContain(t('sweep.used', { params: 'fast 6, slow 20' }));
+    });
+
+    it('a set picked from the sweep says so for as long as it is used', async () => {
+        const { setProps } = mount();
+        await runSweep();
+        const here = t('sweep.chosenHere', { params: 'fast 6, slow 20' });
+        const check = t('sweep.chosenCheck', { split: '27/06/2025', profit: '−5,00%', count: 12 });
+        expect(words()).not.toContain(here);
+        fireEvent.click(button('fast 6, slow 20'));
+        const note = () => screen.queryByText(`${here} ${check}`);
+        expect(note()!.closest('.tester-report')).toBeNull();
+        await runTest();
+        await runTest();
+        expect(note()).not.toBeNull();
+        // Đổi tham số: kết quả đang hiện vẫn là của bộ ấy, tới khi chạy lại.
+        change('fast', '7');
+        expect(note()).not.toBeNull();
+        await runTest();
+        expect(note()).toBeNull();
+        change('fast', '6');
+        expect(note()).not.toBeNull();
+        // Mã khác: bộ này không được chọn trên giá của nó.
+        setProps('chart', { symbol: 'VNM', timeframe: '1D' });
+        await runTest();
+        expect(note()).toBeNull();
+        expect(words()).toContain(
+            `${t('sweep.chosenElsewhere', { params: 'fast 6, slow 20', symbol: 'FPT' })} ${check}`,
+        );
+        fireEvent.click(button(t('tester.mode.sweep')));
+        expect(words()).not.toContain(check);
     });
 
     it('stopping keeps the finished rows', async () => {

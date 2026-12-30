@@ -94,13 +94,21 @@ export type Opening =
  * Giá khớp lúc mở cửa (chưa trượt giá), hoặc lý do nến này không khớp được. Mở cửa của một tuần
  * hay tháng là mở cửa của phiên đầu, nên xét trần, sàn và khối lượng của riêng phiên ấy: cả tuần
  * có biên độ và khối lượng thì vẫn có thể không ai mua được lúc nó mở.
+ *
+ * Cả phiên khớp chưa đủ một lô thì không lô nào đổi chủ. Lệnh lớn hơn khối lượng của phiên vẫn khớp đủ:
+ * khớp một phần không nằm trong mô phỏng, và bảng nói rõ điều đó.
  */
-export function openingOf(bars: readonly TestBar[], index: number, side: 'buy' | 'sell'): Opening {
+export function openingOf(
+    bars: readonly TestBar[],
+    index: number,
+    side: 'buy' | 'sell',
+    { lot }: Pick<Rules, 'lot'>,
+): Opening {
     const bar: TestBar = bars[index]!.first ?? bars[index]!;
     const filled = bar.ohlcFilled === true || !isPrice(bar.open);
     const price = filled ? bar.close : bar.open;
     // Không biết khối lượng cũng coi là không khớp: đoán là khớp được thì kết quả đẹp hơn sự thật.
-    if (!((bar.volume ?? 0) > 0) || !isPrice(price)) return { blocked: 'noTrading' };
+    if (!((bar.volume ?? 0) >= lot) || !isPrice(price)) return { blocked: 'noTrading' };
     // Phiên bị lấp giá luôn "một giá", không nói lên điều gì về trần hay sàn.
     if (!filled && bar.high === bar.low) {
         const before = lastClose(bars, index - 1);

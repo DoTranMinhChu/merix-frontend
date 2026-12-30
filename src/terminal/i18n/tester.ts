@@ -14,10 +14,23 @@ export const testerVi = {
     'tester.mode.sweep': 'Dò tham số',
     'tester.formula': 'Công thức',
     'tester.empty':
-        'Chưa có công thức nào mua bán được. Thêm vào biểu đồ một chỉ báo có buy(), hoặc bấm "Kiểm thử" trong trình soạn công thức.',
+        'Chưa có chiến lược nào để thử. Chạy ngay ví dụ dưới đây, hoặc chọn một chỉ báo có nhãn "Chiến lược" trong thư viện rồi thêm vào biểu đồ. Nếu tự viết công thức, bấm "Kiểm thử" trong trình soạn.',
+    'tester.example':
+        'Ví dụ: mua khi đường trung bình 10 nến cắt lên đường 30 nến, bán khi cắt xuống. Chỉ để làm quen với bảng này. Ví dụ được lưu vào thẻ "Của tôi" để bạn xem và sửa.',
+    'tester.example.name': 'Ví dụ: hai đường trung bình cắt nhau',
+    'tester.example.fast': 'Đường ngắn',
+    'tester.example.slow': 'Đường dài',
+    'tester.tryExample': 'Chạy thử ví dụ',
+    'tester.exampleFailed':
+        'Chưa lưu được ví dụ: trình duyệt không cho lưu, hoặc thẻ "Của tôi" đã đủ {max} công thức.',
+    'tester.library': 'Xem các chiến lược trong thư viện',
     'tester.market': '{symbol}, khung {timeframe}',
     'tester.fullHistory':
         'Luôn dùng nến thường và cả lịch sử của mã, kể cả khi biểu đồ đang phát lại hay đang vẽ kiểu nến khác.',
+    'tester.fills':
+        'Nến đóng cửa thoả điều kiện thì mua bán ở giá mở cửa của nến sau. Mua xong, sớm nhất ba phiên sau mới bán được. Mỗi lệnh là bội số của 100 cổ phiếu, và chỉ giữ một lệnh một lúc.',
+    'tester.oldRules':
+        'Các năm cũ cũng tính theo luật hiện nay. Trước 2016, cổ phiếu mua về chậm hơn một phiên; trước 2021, lô ở HOSE là 10 cổ phiếu.',
     'tester.noChart': 'Chọn một ô biểu đồ có mã trước.',
     'tester.years': 'Khoảng mua bán',
     'tester.years.1': '1 năm cuối',
@@ -52,20 +65,29 @@ export const testerVi = {
     'tester.trades': 'Số lệnh',
     'tester.winRate': 'Tỉ lệ thắng',
     'tester.profitFactor': 'Tổng lãi / tổng lỗ',
-    'tester.cagr': 'Lãi mỗi năm',
-    'tester.sharpe': 'Sharpe',
-    'tester.openTrade': 'Còn một lệnh đang giữ, tính theo giá đóng cửa cuối: {profit}.',
-    'tester.openTradeOnly': 'Còn một lệnh đang giữ, tính theo giá đóng cửa cuối.',
+    'tester.cagr': 'Bình quân mỗi năm',
+    'tester.sharpe': 'Độ đều của lãi (Sharpe)',
+    'tester.about.drawdown':
+        'Giảm sâu nhất tính theo giá đóng cửa của từng nến; giữa nến có thể giảm sâu hơn.',
+    'tester.about.sharpe':
+        'Sharpe so lãi với mức lên xuống của vốn: càng cao thì lãi càng đều. Số này chưa trừ lãi gửi tiết kiệm, nên dương vẫn có thể kém gửi tiết kiệm.',
+    'tester.openTrade':
+        'Còn một lệnh đang giữ, tính như bán được ở giá đóng cửa ngày {date}: {profit} đồng. Mã ít giao dịch hay bị đình chỉ thì có thể không có người mua.',
+    'tester.openTradeOnly': 'Còn một lệnh đang giữ, tính theo giá đóng cửa ngày {date}.',
     'tester.fewTrades': 'ít lệnh',
     'tester.fewTradesNote': 'Dưới {count} lệnh: quá ít để kết luận.',
     'tester.noTrades': 'Không có lệnh nào trong khoảng này.',
     'tester.missed': 'Lệnh không khớp: {list}.',
-    'tester.missed.locked': '{count} lần vì phiên chỉ có giá trần hoặc giá sàn',
-    'tester.missed.noTrading': '{count} lần vì không có giao dịch',
+    'tester.missed.locked':
+        '{count} lần vì cả phiên chỉ có một mức giá, tăng khi muốn mua hoặc giảm khi muốn bán',
+    'tester.missed.noTrading': '{count} lần vì cả phiên khớp chưa tới 100 cổ phiếu',
     'tester.missed.tooSmall': '{count} lần vì không đủ tiền mua 100 cổ phiếu',
     'tester.filledOpens': '{count} lần khớp ở giá đóng cửa vì phiên thiếu giá mở cửa.',
     'tester.notTradable': 'Không mua bán được mã này; chỉ để tham khảo công thức',
     'tester.tradeList': 'Danh sách lệnh, mới nhất trước',
+    'tester.priceNote':
+        'Giá mua và giá bán tính bằng nghìn đồng, đã gồm trượt giá nên lệch chút so với biểu đồ.',
+    'tester.pointNote': 'Giá mua và giá bán đã gồm trượt giá nên lệch chút so với biểu đồ.',
     'tester.bought': 'Ngày mua',
     'tester.buyPrice': 'Giá mua',
     'tester.sold': 'Ngày bán',
@@ -111,6 +133,10 @@ export const testerVi = {
     'sweep.check': 'Kiểm lại (30% cuối)',
     'sweep.use': 'Dùng bộ này cho lần kiểm thử',
     'sweep.used': 'Đã đặt {params} cho lần kiểm thử. Chỉ báo trên biểu đồ không đổi.',
+    'sweep.chosenHere': 'Bộ {params} được chọn trên chính giá này, nên kết quả dễ đẹp hơn thật.',
+    'sweep.chosenElsewhere': 'Bộ {params} được chọn trên giá của {symbol}.',
+    'sweep.chosenCheck':
+        'Ở phần kiểm lại, từ {split}, bộ này có lãi sau phí {profit} (số lệnh: {count}).',
     'sweep.hold': 'Mua và giữ: {train} ở phần dò, {check} ở phần kiểm lại.',
     'sweep.set': 'Bộ tham số',
     'sweep.view': 'Cách xem',
@@ -176,10 +202,23 @@ export const testerEn: Record<TesterKey, string> = {
     'tester.mode.sweep': 'Sweep',
     'tester.formula': 'Formula',
     'tester.empty':
-        'No formula here can trade yet. Add an indicator with buy() to the chart, or press "Test" in the formula editor.',
+        'There is no strategy to test yet. Run the example below, or choose an indicator marked "Strategy" in the library and add it to the chart. If you write formulas, press "Test strategy" in the editor.',
+    'tester.example':
+        'Example: buy when the 10-bar average crosses above the 30-bar average, sell when it crosses below. It is only for getting to know this panel. It is saved under "Mine", where you can read and change it.',
+    'tester.example.name': 'Example: two averages crossing',
+    'tester.example.fast': 'Short average',
+    'tester.example.slow': 'Long average',
+    'tester.tryExample': 'Try the example',
+    'tester.exampleFailed':
+        'The example could not be saved: the browser does not allow it, or "Mine" already holds {max} formulas.',
+    'tester.library': 'See the strategies in the library',
     'tester.market': '{symbol}, {timeframe} bars',
     'tester.fullHistory':
         'Always uses normal bars and the whole history of the symbol, even while the chart is replaying or draws another bar type.',
+    'tester.fills':
+        'When a bar closes and meets the condition, the order fills at the opening price of the next bar. Shares can be sold three sessions after buying at the earliest. Orders are multiples of 100 shares, one position at a time.',
+    'tester.oldRules':
+        'Today’s rules are used for the old years too. Before 2016 bought shares arrived one session later; before 2021 the lot on HOSE was 10 shares.',
     'tester.noChart': 'Choose a chart with a symbol first.',
     'tester.years': 'Trading range',
     'tester.years.1': 'Last year',
@@ -214,21 +253,31 @@ export const testerEn: Record<TesterKey, string> = {
     'tester.trades': 'Trades',
     'tester.winRate': 'Win rate',
     'tester.profitFactor': 'Gains / losses',
-    'tester.cagr': 'Return per year',
-    'tester.sharpe': 'Sharpe',
-    'tester.openTrade': 'One trade is still open, valued at the last close: {profit}.',
-    'tester.openTradeOnly': 'One trade is still open, valued at the last close.',
+    'tester.cagr': 'Average per year',
+    'tester.sharpe': 'Steadiness of return (Sharpe)',
+    'tester.about.drawdown':
+        'The deepest fall uses the closing price of each bar; within a bar it can be deeper.',
+    'tester.about.sharpe':
+        'Sharpe compares the return with its ups and downs: higher is steadier. Savings interest is not taken off, so a positive number can still earn less than a savings account.',
+    'tester.openTrade':
+        'One trade is still open, valued as if sold at the close of {date}: {profit} VND. A stock that is suspended or rarely traded may have no buyer.',
+    'tester.openTradeOnly': 'One trade is still open, valued at the close of {date}.',
     'tester.fewTrades': 'few trades',
     'tester.fewTradesNote': 'Under {count} trades: too few to conclude anything.',
     'tester.noTrades': 'No trades in this range.',
     'tester.missed': 'Orders not filled: {list}.',
-    'tester.missed.locked': '{count} because the session stayed at its limit price',
-    'tester.missed.noTrading': '{count} because nothing traded',
+    'tester.missed.locked':
+        '{count} because the session had a single price, up when buying or down when selling',
+    'tester.missed.noTrading': '{count} because fewer than 100 shares traded in the session',
     'tester.missed.tooSmall': '{count} because the money could not buy 100 shares',
     'tester.filledOpens': '{count} fills at the close because the session has no opening price.',
     'tester.notTradable':
         'This symbol cannot be traded; the result only shows how the formula works',
     'tester.tradeList': 'Trades, newest first',
+    'tester.priceNote':
+        'Buy and sell prices are in thousand VND and include slippage, so they differ slightly from the chart.',
+    'tester.pointNote':
+        'Buy and sell prices include slippage, so they differ slightly from the chart.',
     'tester.bought': 'Bought on',
     'tester.buyPrice': 'Buy price',
     'tester.sold': 'Sold on',
@@ -276,6 +325,11 @@ export const testerEn: Record<TesterKey, string> = {
     'sweep.check': 'Check (last 30%)',
     'sweep.use': 'Use this set for the test',
     'sweep.used': '{params} set for the test. The indicator on the chart did not change.',
+    'sweep.chosenHere':
+        'The set {params} was chosen on these same prices, so the result tends to look better than it is.',
+    'sweep.chosenElsewhere': 'The set {params} was chosen on the prices of {symbol}.',
+    'sweep.chosenCheck':
+        'In the check part, from {split}, it returned {profit} after costs (trades: {count}).',
     'sweep.hold': 'Buy and hold: {train} in the sweep part, {check} in the check part.',
     'sweep.set': 'Input set',
     'sweep.view': 'View',

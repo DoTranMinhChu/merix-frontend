@@ -207,7 +207,7 @@ export function SweepTable(props: {
     result: SweepResult;
     labels: Labels;
     /** Vắng khi các bộ này không phải của công thức đang chọn. */
-    onPick?: ((params: Cell['params']) => void) | undefined;
+    onPick?: ((cell: Cell) => void) | undefined;
 }): JSX.Element {
     const [map, setMap] = createSignal(false);
     const id = createUniqueId();
@@ -291,6 +291,7 @@ export function SweepTable(props: {
                         <p class="tester-note" id={id}>
                             {props.t('sweep.table')}
                         </p>
+                        <p class="tester-note">{props.t('tester.about.drawdown')}</p>
                         <div class="tester-frame">
                             <table
                                 class="tester-table tester-sweep"
@@ -340,7 +341,7 @@ export function SweepTable(props: {
                                                     <tr
                                                         role="row"
                                                         classList={{ pickable: !!props.onPick }}
-                                                        onClick={() => props.onPick?.(cell.params)}
+                                                        onClick={() => props.onPick?.(cell)}
                                                     >
                                                         <th scope="row" role="rowheader">
                                                             <button

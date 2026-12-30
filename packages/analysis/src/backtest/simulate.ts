@@ -100,7 +100,7 @@ export function simulate(
             held += bars[index - 1]!.sessions ?? SETTLE_SESSIONS;
             const settled = index >= entryIndex + rules.settle && held >= SETTLE_SESSIONS;
             if (leaving && settled) {
-                const opening = openingOf(bars, index, 'sell');
+                const opening = openingOf(bars, index, 'sell', rules);
                 if ('blocked' in opening) missed[opening.blocked] += 1;
                 else {
                     if (opening.filled) filledOpens += 1;
@@ -108,7 +108,7 @@ export function simulate(
                 }
             }
         } else if (index > from && buy[index - 1] === true) {
-            const opening = openingOf(bars, index, 'buy');
+            const opening = openingOf(bars, index, 'buy', rules);
             if ('blocked' in opening) missed[opening.blocked] += 1;
             else {
                 const price = buyPrice(opening.price, rules);

@@ -78,6 +78,8 @@ export function TestReport(props: { locale: Locale; t: TesterT; result: TestResu
                 />
                 <Figure name="tester.sharpe" value={plain(report().sharpe, 2)} />
             </dl>
+            <p class="tester-note">{props.t('tester.about.drawdown')}</p>
+            <p class="tester-note">{props.t('tester.about.sharpe')}</p>
             {/* `trades` chỉ đếm lệnh đã đóng: một lệnh mở duy nhất cũng là quá ít. */}
             <Show when={props.result.trades.length > 0 && report().trades < LIMITS.fewTrades}>
                 <p class="tester-note warn">
@@ -89,11 +91,10 @@ export function TestReport(props: { locale: Locale; t: TesterT; result: TestResu
             </Show>
             <Show when={report().openProfit !== null}>
                 <p class="tester-note">
-                    {money()
-                        ? props.t('tester.openTrade', {
-                              profit: signedNumber(report().openProfit! * 1_000, props.locale, 0),
-                          })
-                        : props.t('tester.openTradeOnly')}
+                    {props.t(money() ? 'tester.openTrade' : 'tester.openTradeOnly', {
+                        date: writeDate(props.result.to, props.locale),
+                        profit: signedNumber(report().openProfit! * 1_000, props.locale, 0),
+                    })}
                 </p>
             </Show>
             <Show when={missed()}>
@@ -105,6 +106,9 @@ export function TestReport(props: { locale: Locale; t: TesterT; result: TestResu
                 </p>
             </Show>
             <Show when={props.result.trades.length > 0}>
+                <p class="tester-note">
+                    {props.t(money() ? 'tester.priceNote' : 'tester.pointNote')}
+                </p>
                 <Trades locale={props.locale} t={props.t} result={props.result} money={money()} />
             </Show>
         </>

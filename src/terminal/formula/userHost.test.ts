@@ -52,7 +52,7 @@ const BARS: Bar[] = [1, 2, 3, 4].map((close, i) => ({
     high: close,
     low: close,
     close,
-    volume: 10,
+    volume: 1_000,
     isClosed: true,
 }));
 
@@ -740,7 +740,7 @@ describe('running', () => {
         await readyOf(id);
         const bars = BARS.map((bar, i) => (i === 1 ? { ...bar, volume: undefined } : bar));
         const out = await host.run(id, {}, bars as Bar[]);
-        expect(out.ok && out.output.plots[0]!.values).toEqual([10, null, 10, 10]);
+        expect(out.ok && out.output.plots[0]!.values).toEqual([1_000, null, 1_000, 1_000]);
     });
 
     it('a newer run replaces the one waiting in the same slot, not in another cell', async () => {

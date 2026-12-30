@@ -603,6 +603,17 @@ describe('grouped bars follow their first session', () => {
 });
 
 describe('sessions nobody could trade', () => {
+    it('a session with less than one lot traded fills nothing', () => {
+        const day = (volume: number): Row => [10, 10.5, 9.5, 10, volume];
+        const bought = (volume: number) => run(barsOf([day(1_000), day(volume)]), 'B.');
+        expect(bought(99)).toMatchObject({ trades: [], missed: { noTrading: 1 } });
+        expect(bought(100).trades).toHaveLength(1);
+        // Bán thì thử lại ở phiên sau.
+        const sold = run(barsOf([1_000, 1_000, 1_000, 3, 100].map(day)), 'B.S..');
+        expect(sold.trades[0]).toMatchObject({ exitTime: 4 * DAY, open: false });
+        expect(sold.missed.noTrading).toBe(1);
+    });
+
     it('a one-price session up cannot be bought, down cannot be sold and is retried', () => {
         const up = run(barsOf([[10, 10.5, 9.5, 10], single(10.7), [11, 11.5, 10.5, 11]]), 'B..');
         expect(up.trades).toEqual([]);

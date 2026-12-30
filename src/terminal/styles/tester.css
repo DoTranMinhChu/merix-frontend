@@ -217,6 +217,10 @@
     margin-right: 4px;
 }
 
+.tester-warnings .warn {
+    color: var(--color-warn);
+}
+
 .tester-report {
     padding: 8px 12px 12px;
 }
