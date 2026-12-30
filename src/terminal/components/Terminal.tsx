@@ -64,7 +64,7 @@ import {
     type LayoutMode,
 } from '../workspace/layout-mode';
 import { ChartLink } from '../workspace/link';
-import { decodeView, encodeView, type ViewRange } from '../workspace/share';
+import type { ViewRange } from '../workspace/share';
 import {
     DEFAULT_PANEL_HEIGHT,
     isSymbolPage,
@@ -109,6 +109,7 @@ import {
     type PopoverApi,
 } from './TopBar';
 
+const loadShare = () => import('../workspace/share');
 const LinkPrompt = lazy(() => import('./LinkPrompt').then((m) => ({ default: m.LinkPrompt })));
 // Hộp phím tắt (tải lần đầu bấm `?`), bảng lệnh (Ctrl/Cmd+K, cả danh sách lệnh nằm trong chunk)
 // và hộp "Cài đặt biểu đồ": mỗi thứ một chunk riêng, tải lần đầu mở.
@@ -260,11 +261,20 @@ export function Terminal(props: TerminalProps): JSX.Element {
             };
         },
     };
+    let gone = false;
+    onCleanup(() => (gone = true));
+    // Safari chỉ cho chép ngay trong cú bấm: phần mã hoá phải có sẵn trước lần bấm đầu.
+    const early = setTimeout(() => void loadShare().catch(() => {}), 3000);
+    onCleanup(() => clearTimeout(early));
     // Liên kết chia sẻ `#view=`: áp rồi xoá hash. `saved` là thứ nút hoàn tác trả về.
-    const openShared = (saved: () => TerminalWorkspace) => {
-        if (!location.hash.startsWith('#view=')) return;
-        const decoded = decodeView(location.hash, unwrap(ws));
+    const openShared = async (saved: () => TerminalWorkspace) => {
+        const { hash } = location;
+        if (!hash.startsWith('#view=')) return;
         history.replaceState(history.state, '', location.pathname + location.search);
+        const share = await loadShare().catch(() => null);
+        if (gone) return;
+        if (share === null) return void notices.push('panel.loadFailed');
+        const decoded = share.decodeView(hash, unwrap(ws));
         if (decoded === null) return void notices.push('share.invalid');
         const before = saved();
         const off = SYNC_AXES.filter((axis) => unwrap(ws).sync[axis] && !decoded.ws.sync[axis]);
@@ -294,7 +304,9 @@ export function Terminal(props: TerminalProps): JSX.Element {
     };
     const share = async (opener: HTMLElement) => {
         const range = cellViews.get(ws.activeSlot)?.read() ?? null;
-        const { link, trimmed, dropped } = encodeView(unwrap(ws), range);
+        const encoder = await loadShare().catch(() => null);
+        if (encoder === null) return void notices.push('panel.loadFailed');
+        const { link, trimmed, dropped } = encoder.encodeView(unwrap(ws), range);
         const url = location.origin + localePath(props.locale, '/asset/' + active()) + link;
         try {
             await navigator.clipboard.writeText(url);
@@ -906,7 +918,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
     /** Liên kết ở phần `#`: áp rồi xoá hash. `saved` là thứ nút hoàn tác của `#view=` trả về. */
     const openLink = (saved: () => TerminalWorkspace) => {
         const [, kind, id] = /^#(add|fork|scan|indicator)=(.*)$/.exec(location.hash) ?? [];
-        if (!kind) return openShared(saved);
+        if (!kind) return void openShared(saved);
         history.replaceState(history.state, '', location.pathname + location.search);
         if (kind === 'indicator') return tryBuiltins(id!);
         // Cùng luật với kho: số lạ thì lần đọc sau sẽ bỏ chỉ báo.

@@ -17,6 +17,9 @@ import { isUserDefId, type DefId } from '../../terminal/indicators/user';
 import { createUserIndicators } from '../../terminal/state/userIndicators';
 import { createWatchlistStore, type WatchlistStore } from '../../terminal/state/watchlists';
 import { browserStorage } from '../../terminal/workspace/watchlists';
+// Cùng một gói với biểu đồ: tách phần dùng chung ra thì trang mã phải tải thêm 3 kB ngay lúc đầu. Điện
+// thoại tải cả gói ở mục này, và dùng lại nó khi bấm một mã.
+import '../../terminal/mount';
 
 export interface MineContext {
     loadHost(): Promise<Workbench>;

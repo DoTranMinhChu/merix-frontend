@@ -33,6 +33,7 @@ import {
     matches,
     type Condition,
 } from '@modules/scan/conditions';
+import { DEFAULT_SYMBOL } from '../terminal/workspace/storage';
 import '../terminal/styles/index.css';
 import '../terminal/components/symbol/symbol-panels.css';
 import '@modules/scan/scan-page.css';
@@ -79,7 +80,7 @@ const notes = [
     active="scan"
     frame="fixed"
 >
-    <div class="screen-page" data-now={current}>
+    <div class="screen-page" data-now={current} data-symbol={DEFAULT_SYMBOL}>
         <h1 class="sr-only">{t('screen.title')}</h1>
         <aside class="screen-list">
             <div class="screen-bar">

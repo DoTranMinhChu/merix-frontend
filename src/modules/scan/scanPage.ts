@@ -180,11 +180,10 @@ function start(page: HTMLElement) {
         // Phần tài khoản nhận ra trang có biểu đồ qua id này.
         el.id = 'terminal-root';
         try {
-            const { mountTerminal } = await import('../../terminal/mount');
-            const { DEFAULT_SYMBOL } = await import('../../terminal/workspace/storage');
+            const { mountTerminal } = await import('./chart');
             // Cửa sổ vừa kéo rộng: kho bảng này tự tạo phải nhả trước khi biểu đồ tạo kho của nó.
             (await mine?.catch(() => null))?.setContext(null);
-            const first = symbol || DEFAULT_SYMBOL;
+            const first = symbol || page.dataset.symbol!;
             chart = mountTerminal(el, {
                 symbol: first,
                 locale,

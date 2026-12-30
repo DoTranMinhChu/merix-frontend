@@ -335,7 +335,7 @@ describe('Terminal replay with real cells', () => {
         // Như trình duyệt khi chỉ đổi hash.
         history.replaceState(null, '', `/asset/FPT${link}`);
         fireEvent(window, new HashChangeEvent('hashchange'));
-        expect(fpt.isReplaying()).toBe(false);
+        await vi.waitFor(() => expect(fpt.isReplaying()).toBe(false));
         await vi.waitFor(() => expect(replayBar()).toBeNull());
         await vi.waitFor(() => expect(kinds.at(-1)).toBe('ready'));
         await settle();
