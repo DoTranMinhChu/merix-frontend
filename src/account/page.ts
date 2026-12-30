@@ -111,7 +111,7 @@ function mountBackup(block: HTMLElement): void {
         const at = new Date(savedAt);
         const when = Number.isNaN(at.getTime())
             ? ''
-            : `: ${at.toLocaleString(intlTag(t.locale), { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' })}`;
+            : `: ${at.toLocaleString(intlTag(t.locale), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`;
         return row(dataName(accountTranslations(t.locale), key) + when);
     };
     const show = () => {

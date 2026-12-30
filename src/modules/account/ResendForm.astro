@@ -6,7 +6,6 @@
 import { usePageTranslations } from '@core/i18n/page';
 import CsrfField from '@modules/admin/CsrfField.astro';
 import Field from './Field.astro';
-import { LINK_CLASS } from './classes';
 
 interface Props {
     email?: string;
@@ -15,7 +14,7 @@ const { email } = Astro.props;
 const t = usePageTranslations(Astro.locals.locale);
 ---
 
-<form method="post" class="mb-6 space-y-4">
+<form method="post" class="acct-resend">
     <CsrfField />
     <input type="hidden" name="action" value="resend" />
     {email === undefined ? (
@@ -23,7 +22,10 @@ const t = usePageTranslations(Astro.locals.locale);
     ) : (
         <input type="hidden" name="email" value={email} />
     )}
-    <button type="submit" class={LINK_CLASS}>
+    <button
+        type="submit"
+        class:list={['btn', email === undefined ? 'btn-primary' : 'btn-secondary']}
+    >
         {t('account.resend')}
     </button>
 </form>

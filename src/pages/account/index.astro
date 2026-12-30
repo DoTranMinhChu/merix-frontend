@@ -18,13 +18,13 @@ import {
     saveProfile,
     saveSession,
 } from '@core/api/session';
+import PublicLayout from '@layouts/PublicLayout.astro';
 import CsrfField from '@modules/admin/CsrfField.astro';
-import AuthCard from '@modules/account/AuthCard.astro';
 import Field from '@modules/account/Field.astro';
 import EnglishTexts from '@modules/account/EnglishTexts.astro';
 import Notice from '@modules/account/Notice.astro';
-import { LINK_CLASS, SUBMIT_CLASS } from '@modules/account/classes';
 import { errorFields, readProfile, readReset } from '@modules/account/forms';
+import '@modules/account/account.css';
 
 const locale = Astro.locals.locale;
 const t = usePageTranslations(locale);
@@ -117,195 +117,222 @@ const noticeKey =
         : null;
 
 const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(code);
+// Lỗi của đúng một ô thì nằm ngay dưới ô đó, lỗi chung thì cạnh nút vừa bấm.
+const beside = invalid.length === 1 ? error : null;
+const showPassword = account !== null || (action === 'password' && error !== null);
 ---
 
-<AuthCard title={t('account.title')}>
-    {noticeKey && (
-        <Notice kind={noticeKey === 'account.adminRequired' ? 'alert' : 'status'}>
-            {t(noticeKey)}
-        </Notice>
-    )}
-    {done && <Notice>{done}</Notice>}
-    {me.kind === 'error' && !error && <Notice kind="alert">{errorMessage(t, me)}</Notice>}
+<PublicLayout title={t('account.title')} noindex>
+    <div class="acct acct-settings">
+        <nav class="acct-toc" aria-label={t('account.sections')}>
+            {typed && was && <a href="#profile">{t('account.profile')}</a>}
+            {showPassword && <a href="#password-section">{t('auth.password')}</a>}
+            <a href="#sync">{t('account.syncAndSignOut')}</a>
+        </nav>
 
-    {role && (
-        <p class="mb-4 flex gap-3 items-center text-sm">
-            <span class="border border-[var(--color-control)] rounded px-2 py-0.5">
-                {t(`admin.users.role.${role}`)}
-            </span>
-            <a
-                class={LINK_CLASS}
-                href={localePath(locale, role === 'admin' ? '/admin' : '/admin/moderation')}
-            >
-                {t('account.adminLink')}
-            </a>
-        </p>
-    )}
-
-    {typed && was && (
-        <>
-            <h2 class="font-semibold mb-3">{t('account.profile')}</h2>
-            {action === 'profile' && error && (
-                <Notice kind="alert" id="form-error">
-                    {error}
+        <header>
+            <h1>{t('account.title')}</h1>
+            {role && (
+                <p class="acct-intro">
+                    {t('account.role', t(`admin.users.role.${role}`))}{' '}
+                    <a href={localePath(locale, role === 'admin' ? '/admin' : '/admin/moderation')}>
+                        {t('account.adminLink')}
+                    </a>
+                </p>
+            )}
+            {noticeKey && (
+                <Notice kind={noticeKey === 'account.adminRequired' ? 'alert' : 'status'}>
+                    {t(noticeKey)}
                 </Notice>
             )}
-            <form method="post" class="space-y-4 mb-8">
-                <CsrfField />
-                <input type="hidden" name="action" value="profile" />
-                <input type="hidden" name="was.handle" value={was.handle} />
-                <input type="hidden" name="was.displayName" value={was.displayName} />
-                <input type="hidden" name="was.bio" value={was.bio ?? ''} />
-                {account && (
-                    <Field
-                        name="email"
-                        type="email"
-                        label={t('account.emailReadOnly')}
-                        value={account.email}
-                        autocomplete="username"
-                        readonly
-                    />
-                )}
-                <Field
-                    name="handle"
-                    type="text"
-                    label={t('account.handle')}
-                    hint={t('account.handleHint')}
-                    value={typed.handle}
-                    autocomplete="off"
-                    autocapitalize="none"
-                    spellcheck="false"
-                    autofocus={invalid.includes('handle')}
-                    invalid={invalid.includes('handle')}
-                />
-                <Field
-                    name="displayName"
-                    type="text"
-                    label={t('account.displayName')}
-                    value={typed.displayName}
-                    autocomplete="name"
-                    autofocus={invalid.includes('displayName')}
-                    invalid={invalid.includes('displayName')}
-                />
-                <div>
-                    <label class="block text-xs text-[var(--color-muted)] mb-1" for="bio">
-                        {ct('bio.label')}
-                    </label>
-                    <textarea
-                        id="bio"
-                        name="bio"
-                        rows="4"
-                        maxlength="300"
-                        aria-describedby={
-                            invalid.includes('bio') ? 'form-error bio-hint' : 'bio-hint'
-                        }
-                        aria-invalid={invalid.includes('bio') ? 'true' : undefined}
-                        autofocus={invalid.includes('bio')}
-                        class="w-full bg-[var(--color-panel)] border border-[var(--color-control)] rounded px-3 py-2 text-sm"
-                        set:text={typed.bio ?? ''}
-                    />
-                    <p id="bio-hint" class="text-xs text-[var(--color-muted)] mt-1">
-                        {ct('bio.hint')}{' '}
+            {me.kind === 'error' && !error && <Notice kind="alert">{errorMessage(t, me)}</Notice>}
+        </header>
+
+        <div class="acct-sections">
+            {typed && was && (
+                <section id="profile" aria-labelledby="profile-title">
+                    <h2 id="profile-title">{t('account.profile')}</h2>
+                    <p>{t('account.profileIntro')}</p>
+                    <form method="post" class="acct-form">
+                        <CsrfField />
+                        <input type="hidden" name="action" value="profile" />
+                        <input type="hidden" name="was.handle" value={was.handle} />
+                        <input type="hidden" name="was.displayName" value={was.displayName} />
+                        <input type="hidden" name="was.bio" value={was.bio ?? ''} />
                         {account && (
-                            <a class={LINK_CLASS} href={localePath(locale, `/u/${account.handle}`)}>
-                                {ct('bio.view')}
-                            </a>
+                            <Field
+                                name="email"
+                                type="email"
+                                label={t('account.emailReadOnly')}
+                                value={account.email}
+                                autocomplete="username"
+                                readonly
+                            />
                         )}
-                    </p>
-                </div>
-                <button type="submit" class={SUBMIT_CLASS}>
-                    {t('account.save')}
-                </button>
-            </form>
-        </>
-    )}
-
-    {(account || (action === 'password' && error)) && (
-        <>
-            <h2 class="font-semibold mb-3">{t('account.changePassword')}</h2>
-            {action === 'password' && error && (
-                <Notice kind="alert" id="form-error">
-                    {error}
-                </Notice>
+                        <Field
+                            name="handle"
+                            type="text"
+                            label={t('account.handle')}
+                            hint={t('account.handleHint')}
+                            value={typed.handle}
+                            autocomplete="off"
+                            autocapitalize="none"
+                            spellcheck="false"
+                            autofocus={invalid.includes('handle')}
+                            invalid={invalid.includes('handle')}
+                            error={beside}
+                        />
+                        <Field
+                            name="displayName"
+                            type="text"
+                            label={t('account.displayName')}
+                            value={typed.displayName}
+                            autocomplete="name"
+                            autofocus={invalid.includes('displayName')}
+                            invalid={invalid.includes('displayName')}
+                            error={beside}
+                        />
+                        <div>
+                            <label for="bio">{ct('bio.label')}</label>
+                            <textarea
+                                id="bio"
+                                name="bio"
+                                rows="4"
+                                maxlength="300"
+                                aria-describedby={
+                                    invalid.includes('bio') ? 'form-error bio-hint' : 'bio-hint'
+                                }
+                                aria-invalid={invalid.includes('bio') ? 'true' : undefined}
+                                autofocus={invalid.includes('bio')}
+                                set:text={typed.bio ?? ''}
+                            />
+                            {invalid.includes('bio') && (
+                                <p id="form-error" class="acct-error" role="alert">
+                                    {error}
+                                </p>
+                            )}
+                            <p id="bio-hint" class="acct-hint">
+                                {ct('bio.hint')}{' '}
+                                {account && (
+                                    <a href={localePath(locale, `/u/${account.handle}`)}>
+                                        {ct('bio.view')}
+                                    </a>
+                                )}
+                            </p>
+                        </div>
+                        <div class="acct-save">
+                            <button type="submit" class="btn btn-primary">
+                                {t('account.save')}
+                            </button>
+                            {action === 'profile' && done && <Notice focus>{done}</Notice>}
+                            {action === 'profile' && error && !beside && (
+                                <Notice kind="alert" id="form-error" focus>
+                                    {error}
+                                </Notice>
+                            )}
+                        </div>
+                    </form>
+                </section>
             )}
-            <form method="post" class="space-y-4 mb-8">
-                <CsrfField />
-                <input type="hidden" name="action" value="password" />
-                <Field
-                    name="currentPassword"
-                    type="password"
-                    label={t('account.currentPassword')}
-                    autocomplete="current-password"
-                    autofocus={invalid.includes('currentPassword')}
-                    invalid={invalid.includes('currentPassword')}
-                />
-                <Field
-                    name="password"
-                    type="password"
-                    label={t('account.newPassword')}
-                    hint={t('account.passwordHint')}
-                    autocomplete="new-password"
-                    autofocus={invalid.includes('password')}
-                    invalid={invalid.includes('password')}
-                />
-                <Field
-                    name="confirm"
-                    type="password"
-                    label={t('account.confirmPassword')}
-                    autocomplete="new-password"
-                    autofocus={invalid.includes('confirm')}
-                    invalid={invalid.includes('confirm')}
-                />
-                <button type="submit" class={SUBMIT_CLASS}>
-                    {t('account.changePassword')}
-                </button>
-            </form>
-        </>
-    )}
 
-    <section class="mb-8 text-sm">
-        <h2 class="font-semibold text-base mb-3">{t('account.sync')}</h2>
-        <p class="text-[var(--color-muted)] mb-2">{t('account.syncIntro')}</p>
-        <p role="status" data-sync-status></p>
-    </section>
-    <section class="mb-8 text-sm" data-local-backup hidden>
-        <h2 class="font-semibold text-base mb-3">{t('account.backupTitle')}</h2>
-        <p class="text-[var(--color-muted)] mb-2">{t('account.backupIntro')}</p>
-        <ul class="space-y-1 mb-3 break-words" data-backup-list></ul>
-        <div class="flex flex-wrap gap-2">
-            <button
-                type="button"
-                class="border border-[var(--color-control)] rounded px-3 py-2"
-                data-backup-download
-            >
-                {t('account.backupDownload')}
-            </button>
-            <button
-                type="button"
-                class="border border-[var(--color-control)] rounded px-3 py-2"
-                aria-live="polite"
-                data-backup-delete
-            >
-                {t('account.backupDelete')}
-            </button>
+            {showPassword && (
+                <section id="password-section" aria-labelledby="password-title">
+                    <h2 id="password-title">{t('auth.password')}</h2>
+                    <p>{t('account.passwordIntro')}</p>
+                    <form method="post" class="acct-form">
+                        <CsrfField />
+                        <input type="hidden" name="action" value="password" />
+                        {/* Để trình quản lý mật khẩu biết mật khẩu mới là của tài khoản nào. */}
+                        {account && (
+                            <input
+                                type="email"
+                                value={account.email}
+                                autocomplete="username"
+                                hidden
+                                readonly
+                            />
+                        )}
+                        <Field
+                            name="currentPassword"
+                            type="password"
+                            label={t('account.currentPassword')}
+                            autocomplete="current-password"
+                            autofocus={invalid.includes('currentPassword')}
+                            invalid={invalid.includes('currentPassword')}
+                            error={beside}
+                        />
+                        <Field
+                            name="password"
+                            type="password"
+                            label={t('account.newPassword')}
+                            hint={t('account.passwordHint')}
+                            autocomplete="new-password"
+                            autofocus={invalid.includes('password')}
+                            invalid={invalid.includes('password')}
+                            error={beside}
+                        />
+                        <Field
+                            name="confirm"
+                            type="password"
+                            label={t('account.confirmPassword')}
+                            autocomplete="new-password"
+                            autofocus={invalid.includes('confirm')}
+                            invalid={invalid.includes('confirm')}
+                            error={beside}
+                        />
+                        <div class="acct-save">
+                            <button type="submit" class="btn btn-primary">
+                                {t('account.changePassword')}
+                            </button>
+                            {action === 'password' && done && <Notice focus>{done}</Notice>}
+                            {action === 'password' && error && !beside && (
+                                <Notice kind="alert" id="form-error" focus>
+                                    {error}
+                                </Notice>
+                            )}
+                        </div>
+                    </form>
+                </section>
+            )}
+
+            <section id="sync" aria-labelledby="sync-title">
+                <h2 id="sync-title">{t('account.syncAndSignOut')}</h2>
+                <p>{t('account.syncIntro')}</p>
+                <p role="status" data-sync-status></p>
+                <div class="acct-block" data-local-backup hidden>
+                    <h3>{t('account.backupTitle')}</h3>
+                    <p>{t('account.backupIntro')}</p>
+                    <ul data-backup-list></ul>
+                    <div class="acct-save">
+                        <button type="button" class="btn btn-secondary" data-backup-download>
+                            {t('account.backupDownload')}
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-text"
+                            aria-live="polite"
+                            data-backup-delete
+                        >
+                            {t('account.backupDelete')}
+                        </button>
+                    </div>
+                </div>
+                <form
+                    class="acct-block"
+                    method="post"
+                    action={localePath(locale, '/account/sign-out')}
+                    data-sign-out={t('account.signingOut')}
+                >
+                    <CsrfField />
+                    <p>{t('account.signOutNote')}</p>
+                    <button type="submit" class="btn btn-secondary">
+                        {t('account.signOut')}
+                    </button>
+                </form>
+            </section>
         </div>
-    </section>
-
-    <form
-        method="post"
-        action={localePath(locale, '/account/sign-out')}
-        data-sign-out={t('account.signingOut')}
-    >
-        <CsrfField />
-        <p class="text-xs text-[var(--color-muted)] mb-2">{t('account.signOutNote')}</p>
-        <button
-            type="submit"
-            class="border border-[var(--color-control)] rounded px-3 py-2 text-sm"
-        >
-            {t('account.signOut')}
-        </button>
-    </form>
+    </div>
     {locale === 'en' && <EnglishTexts />}
     <script src="../../account/page.ts"></script>
     <script src="../../account/signOut.ts"></script>
-</AuthCard>
+</PublicLayout>
