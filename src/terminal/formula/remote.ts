@@ -105,7 +105,7 @@ function argumentError(source: string, { code, position }: Refusal): Diagnostic[
     ];
 }
 
-function failureOf(refusal: Refusal, target: RemoteTarget): Failure {
+export function failureOf(refusal: Refusal, target: RemoteTarget): Failure {
     if (busy(refusal)) return failure('busy');
     const reason =
         REASONS[refusal.code] ?? (refusal.status === 401 ? ('signIn' as const) : 'crashed');

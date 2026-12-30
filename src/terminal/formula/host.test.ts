@@ -1,3 +1,4 @@
+import type { Rules } from '@merix/analysis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineReply, EngineRequest } from './engine';
 import { createFormulaHost, type FromWorker, type ToWorker } from './host';
@@ -230,6 +231,34 @@ describe('createFormulaHost', () => {
         workers[0]!.held = [];
         await send('b');
         expect(await send('a')).toBe('// a');
+    });
+
+    it('sends the bars of a strategy test once, and again to a new worker', async () => {
+        const h = host();
+        const rows = [{ time: 1, open: 1, high: 1, low: 1, close: 1, isClosed: true }];
+        const test = (key: string): EngineRequest => ({
+            kind: 'test',
+            bundle: bundle(key),
+            params: {},
+            bars: { key: 'rows', rows },
+            rules: {} as Rules,
+            timeframe: '1D',
+            ranges: [[0, 0]],
+            trades: false,
+        });
+        const sent = () =>
+            (workers.at(-1)!.last as Extract<EngineRequest, { kind: 'test' }>).bars.rows;
+        void h.call(test('a'));
+        workers[0]!.ready();
+        expect(sent()).toHaveLength(1);
+        workers[0]!.held = ['a', 'rows'];
+        workers[0]!.reply();
+        void h.call(test('b'));
+        expect(sent()).toHaveLength(0);
+        await vi.advanceTimersByTimeAsync(2_500);
+        void h.call(test('a'));
+        workers[1]!.ready();
+        expect(sent()).toHaveLength(1);
     });
 
     it('forget sends the whole bundle again, even if a reply was on its way', async () => {

@@ -1,9 +1,10 @@
+import { rulesFor, type TestBar } from '@merix/analysis';
 import { compile, run } from '@merix/formula';
 import { describe, expect, it, vi } from 'vitest';
 import { BUILTINS } from '../indicators/registry';
 import { toColumns } from './columns';
 import { answer, check, createEngine, type BarColumns } from './engine';
-import { MAX_SOURCE_BYTES, type ProgramBundle } from './protocol';
+import { MAX_SOURCE_BYTES, type ProgramBundle, type TestJob, type TestPart } from './protocol';
 
 const DAY = 86_400_000;
 function barsOf(count: number): BarColumns {
@@ -567,6 +568,96 @@ describe('debugging', () => {
         expect(engine.debugStart(bundle(heavy), {}, barsOf(5_000))).toMatchObject({
             reason: 'budget',
         });
+    });
+});
+
+describe('strategy tests', () => {
+    /** Nến ngày: không có `first`, `sessions`. Giá đi lên đều, mỗi phiên đều có biên độ. */
+    const rows: TestBar[] = Array.from({ length: 40 }, (_, i) => ({
+        time: i * DAY,
+        open: 10 + i,
+        high: 11 + i,
+        low: 9 + i,
+        close: 10.5 + i,
+        volume: 1_000,
+        isClosed: true,
+    }));
+    const rules = rulesFor('1D', { capital: 100_000, size: 1, fee: 0, tax: 0, slippage: 0 });
+    const ALWAYS = 'indicator("B")\nbuy(close > 0)\nplot(close, title = "Secret")';
+    const request = (source: string, over: Partial<TestJob> = {}) => ({
+        kind: 'test' as const,
+        bundle: bundle(source),
+        params: {},
+        bars: { key: 'rows', rows },
+        rules,
+        timeframe: '1D' as const,
+        ranges: [[0, 39]] as const,
+        trades: true,
+        ...over,
+    });
+    const parts = (reply: ReturnType<typeof answer>) => {
+        if (!Array.isArray(reply)) throw new Error(JSON.stringify(reply));
+        return reply as readonly TestPart[];
+    };
+
+    it('a test returns reports, not signals', () => {
+        const reply = parts(answer(createEngine(), request(ALWAYS)));
+        // Không có `sell()`: mua một lần rồi giữ tới nến cuối.
+        expect(reply).toHaveLength(1);
+        expect(Object.keys(reply[0]!).sort()).toEqual(['report', 'trades']);
+        expect(reply[0]!.trades).toMatchObject([{ entryTime: DAY, entryPrice: 11, open: true }]);
+        expect(JSON.stringify(reply)).not.toContain('Secret');
+        const quiet = parts(answer(createEngine(), request(ALWAYS, { trades: false })));
+        expect(quiet).toEqual([{ report: reply[0]!.report, trades: [] }]);
+    });
+
+    it('train and check parts start with fresh capital', () => {
+        const engine = createEngine();
+        const both = [
+            [0, 27],
+            [28, 39],
+        ] as const;
+        const [train, checked] = parts(answer(engine, request(ALWAYS, { ranges: both })));
+        const [alone] = parts(answer(engine, request(ALWAYS, { ranges: [[28, 39]] })));
+        expect(checked).toEqual(alone);
+        expect(train!.trades[0]!.entryTime).toBe(DAY);
+        // Tín hiệu của nến 27 thuộc phần dò, nên phần kiểm lại mua sớm nhất ở nến 29.
+        expect(checked!.trades).toMatchObject([{ entryTime: 29 * DAY, entryPrice: 39 }]);
+    });
+
+    it('remembers the bars by key, and says it holds them', () => {
+        const engine = createEngine();
+        const whole = answer(engine, request(ALWAYS));
+        expect(engine.held()).toContain('rows');
+        expect(answer(engine, request(ALWAYS, { bars: { key: 'rows', rows: [] } }))).toEqual(whole);
+        const other = { key: 'other', rows: rows.slice(0, 20) };
+        answer(engine, request(ALWAYS, { bars: other, ranges: [[0, 19]] }));
+        expect(engine.held()).toContain('other');
+        expect(engine.held()).not.toContain('rows');
+    });
+
+    it('refuses a formula that reads the last bar, also inside an import', () => {
+        const own = 'indicator("L")\nbuy(close > lastValue(close))';
+        expect(answer(createEngine(), request(own))).toMatchObject({ reason: 'replay' });
+        const caller = bundle('indicator("L")\nimport ahead@1.0.0 as a\nbuy(close > a())', {
+            imports: [{ alias: 'a', versionId: 1 }],
+            library: [
+                {
+                    versionId: 1,
+                    source: 'indicator("A")\nplot(lastValue(close))',
+                    imports: [],
+                },
+            ],
+        });
+        const reply = answer(createEngine(), { ...request(own), bundle: caller });
+        expect(reply).toMatchObject({ reason: 'replay' });
+    });
+
+    it('a formula that runs out of its budget is a failure, not a test without orders', () => {
+        const heavy = `indicator("X")\nbuy(close > 0)\n${'plot(close)\n'.repeat(200)}`;
+        const long = Array.from({ length: 5_000 }, (_, i) => ({ ...rows[0]!, time: i * DAY }));
+        const reply = answer(createEngine(), request(heavy, { bars: { key: 'long', rows: long } }));
+        expect(reply).toMatchObject({ reason: 'budget' });
     });
 });
 

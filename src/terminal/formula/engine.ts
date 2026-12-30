@@ -3,14 +3,17 @@
 //
 // Mã nguồn, tham số và nến đều coi là do người lạ gửi: không hàm nào ở đây ném lỗi ra ngoài, và
 // chữ ra khỏi file này đều đã lọc.
+import { report, simulate } from '@merix/analysis';
 import {
     compile,
     DEFAULT_LIMITS,
     debug,
     debugNames,
     DIAGNOSTIC_CODES,
+    isCausal,
     positionAt,
     run,
+    signalsOf,
     usesForeign,
     type BudgetLimits,
     type CompiledProgram,
@@ -24,6 +27,7 @@ import {
     type ParameterValue,
     type RunRequest,
 } from '@merix/formula';
+import { toColumns } from './columns';
 import {
     MAX_SOURCE_BYTES,
     type BoundImport,
@@ -35,6 +39,8 @@ import {
     type ProgramBundle,
     type Ran,
     type SafeOutput,
+    type TestJob,
+    type TestPart,
 } from './protocol';
 import {
     cleanNumber,
@@ -53,10 +59,11 @@ export type EngineRequest =
     | { kind: 'check'; source: string }
     | { kind: 'describe'; bundle: ProgramBundle }
     | { kind: 'run' | 'debugStart'; bundle: ProgramBundle; params: Params; bars: BarColumns }
+    | ({ kind: 'test'; bundle: ProgramBundle } & TestJob)
     | { kind: 'debugStep'; to: 'next' | 'end'; barIndex: number }
     | { kind: 'debugStop' };
 
-export type EngineReply = Checked | Described | Ran | DebugStep | Failure;
+export type EngineReply = Checked | Described | Ran | DebugStep | Failure | readonly TestPart[];
 
 export const USER_LIMITS: Partial<BudgetLimits> = { outputPoints: MAX_POINTS, milliseconds: 2_000 };
 
@@ -91,11 +98,13 @@ export const SAMPLE: BarColumns = {
     volume: Float64Array.of(0),
 };
 
+type Outline = Omit<Described, 'sample'>;
+
 interface Linked {
     readonly ok: true;
     readonly program: CompiledProgram;
     readonly imports: ReadonlyMap<string, ImportedProgram>;
-    readonly checked: Checked;
+    readonly checked: Outline;
     readonly weight: number;
 }
 
@@ -185,7 +194,7 @@ function safeInput({
     };
 }
 
-function describeCompiled(result: CompileResult): Checked {
+function describeCompiled(result: CompileResult): Outline {
     const { program, declaration } = result;
     return {
         ok: true,
@@ -201,12 +210,13 @@ function describeCompiled(result: CompileResult): Checked {
             end: span.end,
         })),
         usesForeign: program !== null && usesForeign(program.lowered),
+        signals: program === null ? [] : signalsOf(program.lowered),
         diagnostics: result.diagnostics.slice(0, MAX_DIAGNOSTICS).map(safeDiagnostic),
         valid: program !== null,
     };
 }
 
-export const check = (source: string): Checked => describeCompiled(compileSource(source));
+export const check = (source: string): Outline => describeCompiled(compileSource(source));
 
 /**
  * Biên dịch gốc và mọi import được khai báo, kể cả import không ai gọi; mỗi phiên bản một lần.
@@ -367,16 +377,19 @@ function runLinked({ program, imports }: Linked, params: Params, bars: BarColumn
 export interface Engine {
     describe(bundle: ProgramBundle): Described | Failure;
     run(bundle: ProgramBundle, params: Params, bars: BarColumns): Ran | Failure;
+    test(bundle: ProgramBundle, job: TestJob): readonly TestPart[] | Failure;
     debugStart(bundle: ProgramBundle, params: Params, bars: BarColumns): DebugStep | Failure;
     debugStep(to: 'next' | 'end', barIndex: number): DebugStep | Failure;
     /** Bỏ phiên gỡ lỗi cùng mọi dãy của nó. */
     debugStop(): DebugStep;
-    /** Khoá các gói còn nhớ, cũ nhất trước: gói ngoài danh sách phải được gửi lại đủ. */
+    /** Khoá các gói còn nhớ, cũ nhất trước, rồi khoá nến kiểm thử: thứ ngoài danh sách phải gửi lại đủ. */
     held(): string[];
 }
 
 export function createEngine(): Engine {
     const programs = new Map<string, Linked | Failure>();
+    /** Nến của lần kiểm thử gần nhất: các tổ hợp sau của một lượt dò chỉ gửi khoá. */
+    let tested: (TestJob['bars'] & { readonly columns: BarColumns }) | null = null;
     let debugging: { readonly program: CompiledProgram; readonly session: DebugSession } | null =
         null;
 
@@ -404,14 +417,32 @@ export function createEngine(): Engine {
                 const linked = open(bundle);
                 if (!linked.ok) return linked;
                 const sample = runLinked(linked, {}, SAMPLE);
-                return sample.ok
-                    ? { ...linked.checked, sample: sample.output, signals: [] }
-                    : sample;
+                return sample.ok ? { ...linked.checked, sample: sample.output } : sample;
             }),
         run: (bundle, params, bars) =>
             guarded(() => {
                 const linked = open(bundle);
                 return linked.ok ? runLinked(linked, params, bars) : linked;
+            }),
+        test: (bundle, { params, bars, rules, timeframe, ranges, trades }) =>
+            guarded(() => {
+                const linked = open(bundle);
+                if (!linked.ok) return linked;
+                const { program, imports } = linked;
+                if (!isCausal({ lowered: program.lowered, imports })) return failure('replay');
+                if (tested?.key !== bars.key) tested = { ...bars, columns: toColumns(bars.rows) };
+                const { rows, columns } = tested;
+                const ran = runLinked(linked, params, columns);
+                if (!ran.ok) return ran;
+                const none = rows.map(() => false);
+                const { buy, sell } = ran.output;
+                return ranges.map(([from, to]) => {
+                    const sim = simulate(rows, buy ?? none, sell ?? none, rules, from, to);
+                    return {
+                        report: report(sim, rows, rules, timeframe, from, to),
+                        trades: trades ? sim.trades : [],
+                    };
+                });
             }),
         debugStart: (bundle, params, bars) =>
             guarded(() => {
@@ -453,7 +484,7 @@ export function createEngine(): Engine {
             debugging = null;
             return { line: null, names: [], done: true, values: [] };
         },
-        held: () => [...programs.keys()],
+        held: () => [...programs.keys(), ...(tested === null ? [] : [tested.key])],
     };
 }
 
@@ -467,6 +498,8 @@ export const answer = (engine: Engine, request: EngineRequest): EngineReply =>
                 return engine.describe(request.bundle);
             case 'run':
                 return engine.run(request.bundle, request.params, request.bars);
+            case 'test':
+                return engine.test(request.bundle, request);
             case 'debugStart':
                 return engine.debugStart(request.bundle, request.params, request.bars);
             case 'debugStep':

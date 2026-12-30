@@ -1,13 +1,22 @@
 // @vitest-environment happy-dom
+import { rulesFor } from '@merix/analysis';
 import type { Bar } from '@merix/chart';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LibResult } from '../../library/client';
 import type { BundleVersion, IndicatorBundle, RunInput, RunResult } from '../../library/types';
 import { deleteDraft, DRAFT_PREFIX, newDraft, saveDraft, type Draft } from '../indicators/drafts';
 import { output, plot } from '../indicators/fakeUserHost';
+import { builtinById } from '../indicators/registry';
 import { answer, createEngine, type EngineReply } from './engine';
 import type { FromWorker, ToWorker } from './host';
-import { PREVIEW_ID, type BarsRef, type Ran, type UserDefId, type Workbench } from './protocol';
+import {
+    PREVIEW_ID,
+    type BarsRef,
+    type Ran,
+    type TestJob,
+    type UserDefId,
+    type Workbench,
+} from './protocol';
 import { createUserHost } from './userHost';
 
 /** Worker thật thu gọn: engine chạy thẳng trong test, trả lời ở lượt sau. */
@@ -751,6 +760,90 @@ describe('running', () => {
         const id = idOf(saved(PLAIN));
         expect(await host.run(id, {}, BARS)).toMatchObject({ ok: false, reason: 'superseded' });
         await readyOf(id);
+    });
+});
+
+describe('strategy tests', () => {
+    const STRATEGY = 'indicator("B")\ninput n = int(2)\nbuy(close > n)\nsell(close < n)';
+    const JOB: TestJob = {
+        params: {},
+        bars: { key: '1', rows: BARS.map((bar) => ({ ...bar, high: bar.high + 1 })) },
+        rules: rulesFor('1D', { capital: 100_000, size: 1, fee: 0, tax: 0, slippage: 0 }),
+        timeframe: '1D',
+        ranges: [[0, 3]],
+        trades: true,
+    };
+    const callsHidden = (source: string) => {
+        api.bundleByRefs.mockResolvedValue(
+            bundle({
+                roots: [{ ref: 'lib_7@1.0.0', versionId: 7 }],
+                versions: [version(7, HIDDEN)],
+            }),
+        );
+        return idOf(saved(`${importing('lib_7@1.0.0')}\n${source}`));
+    };
+
+    it('signals are known before running', async () => {
+        expect(await readyOf(idOf(saved(STRATEGY)))).toMatchObject({ signals: ['BUY', 'SELL'] });
+        expect(await host.setPreview('indicator("F")\nfilter(close > 1)')).toMatchObject({
+            signals: ['FILTER'],
+        });
+        // Bản ẩn: thư viện nói. Bản mở gọi bản ẩn: mã của nó nói.
+        api.bundleById.mockResolvedValue(byId(version(7, { ...HIDDEN, signals: ['BUY'] })));
+        expect(await readyOf('lib:7')).toMatchObject({ server: true, signals: ['BUY'] });
+        expect(await readyOf(callsHidden('buy(close > 1)'))).toMatchObject({
+            server: true,
+            signals: ['BUY'],
+        });
+        expect(workers.flatMap((worker) => worker.kinds())).not.toContain('run');
+    });
+
+    it('a formula is tested without being on the chart, and waits until it is loaded', async () => {
+        onChart = false;
+        const id = idOf(saved(STRATEGY));
+        const parts = await host.testRun(id, JOB);
+        expect(parts).toMatchObject([{ trades: [{ entryTime: BARS[3]!.time, open: true }] }]);
+        expect(await host.testRun('custom:gone', JOB)).toMatchObject({ reason: 'missing' });
+        expect(await host.testRun(PREVIEW_ID, JOB)).toMatchObject({ reason: 'missing' });
+    });
+
+    it('a test that hangs stops neither the line on the chart nor the next test', async () => {
+        const id = idOf(saved(STRATEGY));
+        await readyOf(id);
+        intercept = ({ request }) =>
+            request.kind === 'test' ? { ok: false, reason: 'crashed', diagnostics: [] } : undefined;
+        expect(await host.testRun(id, JOB)).toMatchObject({ reason: 'crashed' });
+        intercept = null;
+        expect(await host.run(id, {}, BARS)).toMatchObject({ ok: true });
+        expect(await host.testRun(id, JOB)).toHaveLength(1);
+    });
+
+    it('names what the server needs, whatever holds the formula', async () => {
+        const id = idOf(saved(STRATEGY));
+        expect(await host.serverTarget(id)).toEqual({
+            target: { source: STRATEGY },
+            hidden: false,
+        });
+        const rsi = await host.serverTarget('rsi');
+        expect(rsi).toEqual({ target: { source: builtinById('rsi')!.source }, hidden: false });
+        expect(await host.serverTarget('volume')).toMatchObject({ reason: 'unsupported' });
+
+        api.bundleById.mockResolvedValue(byId(version(5)));
+        expect(await host.serverTarget('lib:5')).toEqual({
+            target: { versionId: 5 },
+            hidden: false,
+        });
+        api.bundleById.mockResolvedValue(byId(version(7, HIDDEN)));
+        expect(await host.serverTarget('lib:7')).toEqual({
+            target: { versionId: 7 },
+            hidden: true,
+        });
+        expect(await host.testRun('lib:7', JOB)).toMatchObject({ reason: 'unsupported' });
+        const caller = callsHidden('buy(close > 1)');
+        expect(await host.serverTarget(caller)).toMatchObject({ hidden: true });
+
+        api.bundleById.mockResolvedValue(refused('INDICATOR_REMOVED', 410));
+        expect(await host.serverTarget('lib:8')).toMatchObject({ reason: 'removed' });
     });
 });
 

@@ -6,6 +6,8 @@ import { positionAt, type Type } from '@merix/formula';
 import * as library from '../../library/client';
 import type { BundleVersion } from '../../library/types';
 import { getDraft, onDraftsChange } from '../indicators/drafts';
+import { builtinById } from '../indicators/registry';
+import { isUserDefId } from '../indicators/user';
 import { toColumns } from './columns';
 import type { BarColumns, EngineReply, EngineRequest } from './engine';
 import { createFormulaHost, spawnFormulaWorker, type FormulaHost } from './host';
@@ -18,6 +20,7 @@ import {
     type ProgramBundle,
     type Ran,
     type SafeOutput,
+    type TestPart,
     type UserDefId,
     type UserInfo,
     type Workbench,
@@ -30,9 +33,10 @@ type BasedOn = NonNullable<Ready['basedOn']>;
 type About = Pick<Ready, 'name' | 'origin' | 'basedOn' | 'newer' | 'hidden'>;
 /** Gói chạy trong hộp cát, hay thứ phải nhờ máy chủ tính. */
 type Program = ProgramBundle | RemoteTarget;
+type Outline = Omit<Described, 'sample'>;
 type Linked =
     | { readonly ok: true; readonly program: ProgramBundle }
-    | { readonly ok: true; readonly program: RemoteTarget; readonly checked: Checked };
+    | { readonly ok: true; readonly program: RemoteTarget; readonly checked: Outline };
 type Built =
     { readonly ok: true; readonly program: Program; readonly described: Described } | Failure;
 
@@ -93,7 +97,7 @@ const NO_OUTPUT: SafeOutput = {
 };
 
 /** Điều ai cũng biết về một phiên bản, thay cho kết quả kiểm: mã của nó không ở đây. */
-const checkedOf = ({ overlay, inputs }: BundleVersion): Checked => ({
+const checkedOf = ({ overlay, inputs, signals }: BundleVersion): Outline => ({
     ok: true,
     title: null,
     overlay,
@@ -110,6 +114,7 @@ const checkedOf = ({ overlay, inputs }: BundleVersion): Checked => ({
     functions: [],
     imports: [],
     usesForeign: false,
+    signals,
     diagnostics: [],
     valid: true,
 });
@@ -187,7 +192,7 @@ export function createUserHost(deps: {
         source: string,
         slot?: string,
     ): Promise<Linked | Failure> {
-        const checked = await ask<Checked>(host, { kind: 'check', source }, slot);
+        const checked = await ask<Outline>(host, { kind: 'check', source }, slot);
         if (!checked.ok) return checked;
         if (!checked.valid) return failure('compile', { diagnostics: checked.diagnostics });
         const last = checked.imports.at(-1);
@@ -241,7 +246,7 @@ export function createUserHost(deps: {
             const spent = !outline.ok && outline.reason === 'paramsLimit';
             if (!outline.ok && !spent) return { ...outline, server: true };
             const sample = outline.ok ? outline.sample : NO_OUTPUT;
-            return { ok: true, program, described: { ...linked.checked, sample, signals: [] } };
+            return { ok: true, program, described: { ...linked.checked, sample } };
         }
         const request = { kind: 'describe', bundle: linked.program } as const;
         const described = await ask<Described>(host, request, slot);
@@ -472,6 +477,23 @@ export function createUserHost(deps: {
     window.addEventListener('online', recover);
     document.addEventListener('visibilitychange', seen);
 
+    /** Chương trình của một chỉ báo; đang nạp thì chờ, kể cả khi nó không nằm trên biểu đồ nào. */
+    const loadedOf = (defId: UserDefId) =>
+        new Promise<{ readonly ok: true; readonly program: Program } | Failure>((resolve) => {
+            const look = (changed: UserDefId) => {
+                if (changed !== defId) return;
+                const { info, program, source } = open(defId);
+                // Chưa ai gắn công thức xem trước, hay host đã dọn: không có lần nạp nào để chờ.
+                const idle = disposed || (defId === PREVIEW_ID && source === null);
+                if (info.state === 'loading' && !idle) return;
+                listeners.delete(look);
+                if (program !== null) resolve({ ok: true, program });
+                else resolve(failure(info.state === 'failed' ? info.reason : 'missing'));
+            };
+            listeners.add(look);
+            look(defId);
+        });
+
     function debugStop(): void {
         debugTurn += 1;
         if (!debugging) return;
@@ -561,8 +583,41 @@ export function createUserHost(deps: {
             return out;
         },
         debugStop,
-        serverTarget: async () => failure('unsupported'),
-        testRun: async () => failure('unsupported'),
+        async serverTarget(defId) {
+            if (!isUserDefId(defId)) {
+                const source = builtinById(defId)?.source ?? null;
+                return source === null
+                    ? failure('unsupported')
+                    : { target: { source }, hidden: false };
+            }
+            const loaded = await loadedOf(defId);
+            if (!loaded.ok) return loaded;
+            const { program } = loaded;
+            const target =
+                defId.startsWith(DRAFT) && 'source' in program
+                    ? { source: program.source }
+                    : { versionId: Number(defId.slice('lib:'.length)) };
+            return { target, hidden: !('key' in program) };
+        },
+        async testRun(defId, { bars, ...job }) {
+            const loaded = await loadedOf(defId);
+            if (!loaded.ok) return loaded;
+            const { program } = loaded;
+            if (!('key' in program)) return failure('unsupported');
+            const host = defId === PREVIEW_ID ? editor : chart;
+            // Khoá riêng: một bộ tham số làm treo worker thì hộp cát chỉ từ chối gói này, không từ
+            // chối đường đang vẽ. `forget` để bộ tham số kế tiếp vẫn được thử.
+            const key = `${program.key} test`;
+            const out = await ask<readonly TestPart[]>(host, {
+                ...job,
+                kind: 'test',
+                bundle: { ...program, key },
+                params: { ...job.params },
+                bars: { key: `bars ${bars.key}`, rows: bars.rows },
+            });
+            if ('reason' in out) host.forget(key);
+            return out;
+        },
         dispose() {
             disposed = true;
             offDrafts();

@@ -81,7 +81,7 @@ export function createFormulaHost(spawn: () => Worker): FormulaHost {
     };
     // Các việc gỡ lỗi chung một lượt để giữ nguyên thứ tự của chúng.
     const groupOf = (request: EngineRequest) =>
-        request.kind === 'run' || request.kind === 'describe'
+        request.kind === 'run' || request.kind === 'describe' || request.kind === 'test'
             ? `program ${request.bundle.key}`
             : request.kind === 'check'
               ? 'check'
@@ -180,7 +180,12 @@ export function createFormulaHost(spawn: () => Worker): FormulaHost {
         const { bundle } = request;
         const known = held.has(bundle.key) && !forgotten.has(bundle.key);
         const slim = known ? { ...bundle, source: '', imports: [], library: [] } : bundle;
-        target.postMessage({ id, request: { ...request, bundle: slim } } satisfies ToWorker);
+        const sent = { ...request, bundle: slim };
+        const light =
+            sent.kind === 'test' && held.has(sent.bars.key)
+                ? { ...sent, bars: { ...sent.bars, rows: [] } }
+                : sent;
+        target.postMessage({ id, request: light } satisfies ToWorker);
         // Sau khi gửi: tham số không sao chép được thì gói cũng chưa tới worker.
         forgotten.delete(bundle.key);
         if (request.kind === 'debugStart') debugKey = bundle.key;
