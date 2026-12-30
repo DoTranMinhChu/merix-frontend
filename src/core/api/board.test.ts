@@ -97,20 +97,20 @@ describe('định dạng bảng giá', () => {
     it('giá', () => {
         expect(formatBoardPrice(47050, 'STOCK')).toBe('47.05');
         expect(formatBoardPrice(1643.33, 'MARKET')).toBe('1,643.33');
-        expect(formatBoardPrice(null, 'STOCK')).toBe('—');
-        expect(formatBoardPrice(NaN, 'STOCK')).toBe('—');
+        expect(formatBoardPrice(null, 'STOCK')).toBe('–');
+        expect(formatBoardPrice(NaN, 'STOCK')).toBe('–');
     });
     it('thay đổi có dấu', () => {
         expect(formatBoardChange(700, 'STOCK')).toBe('+0.70');
         expect(formatBoardChange(-700, 'STOCK')).toBe('\u22120.70');
         expect(formatBoardChange(0, 'STOCK')).toBe('0.00');
-        expect(formatBoardChange(null, 'STOCK')).toBe('—');
+        expect(formatBoardChange(null, 'STOCK')).toBe('–');
     });
     it('phần trăm', () => {
         expect(formatBoardPct(0.0147)).toBe('+1.47%');
         expect(formatBoardPct(-0.0147)).toBe('\u22121.47%');
         expect(formatBoardPct(0)).toBe('0.00%');
-        expect(formatBoardPct(null)).toBe('—');
+        expect(formatBoardPct(null)).toBe('–');
     });
     it('khối lượng', () => {
         expect(formatBoardVolume('vi', 8097600)).toBe('8.10tr');
@@ -118,11 +118,11 @@ describe('định dạng bảng giá', () => {
         expect(formatBoardVolume('vi', 12345)).toBe('12.3k');
         expect(formatBoardVolume('en', 12345)).toBe('12.3K');
         expect(formatBoardVolume('vi', 999)).toBe('999');
-        expect(formatBoardVolume('vi', null)).toBe('—');
+        expect(formatBoardVolume('vi', null)).toBe('–');
     });
     it('xác suất nguyên', () => {
         expect(formatProbabilityInt(0.542)).toBe('54%');
-        expect(formatProbabilityInt(null)).toBe('—');
+        expect(formatProbabilityInt(null)).toBe('–');
     });
     it('xác suất chưa chắc chắn không bao giờ đọc thành 0% hay 100%', () => {
         expect(formatProbabilityInt(0.995)).toBe('99%');

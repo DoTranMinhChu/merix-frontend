@@ -10,9 +10,9 @@ import {
     formatBoardPrice,
     formatProbabilityInt,
     shortCompanyName,
+    NO_VALUE,
 } from '@core/i18n/format';
 
-const NONE = '–';
 const fixed = [0, 1].map(
     (digits) =>
         new Intl.NumberFormat('en-US', {
@@ -40,18 +40,18 @@ export function signClass(value: number | null): string {
 
 /** `1.23` là `+1.23%`. */
 export const points = (value: number | null): string =>
-    value === null ? NONE : formatBoardPct(value / 100);
+    value === null ? NO_VALUE : formatBoardPct(value / 100);
 
 /** Đồng → tỷ đồng, một chữ số lẻ (hay `digits`). Có tiền mà làm tròn ra 0 thì viết `<0.1`: chưa thoát HTML. */
 export function billions(vnd: number | null, digits: 0 | 1 = 1): string {
-    if (vnd === null) return NONE;
+    if (vnd === null) return NO_VALUE;
     const least = digits ? 0.1 : 1;
     return vnd > 0 && vnd / 1e9 < least / 2 ? `<${least}` : fixed[digits]!.format(vnd / 1e9);
 }
 
 /** Dòng tiền ròng, tỷ đồng có dấu. Dưới 0.05 tỷ viết là `0.0` nên cũng không tô màu. */
 export function netFlow(vnd: number | null): { text: string; tone: string } {
-    if (vnd === null) return { text: NONE, tone: '' };
+    if (vnd === null) return { text: NO_VALUE, tone: '' };
     const tenths = Math.round(vnd / 1e8);
     const text = fixed[1]!.format(Math.abs(tenths) / 10);
     return {
@@ -66,7 +66,7 @@ export const lateForeignDate = ({ foreignDate, tradingDate }: MarketBoard): stri
 
 /** Phần trăm nguyên; không có dự báo thì `–`, không bao giờ 50%. */
 export const chance = (probability: number | null): string =>
-    probability === null ? NONE : formatProbabilityInt(probability);
+    probability === null ? NO_VALUE : formatProbabilityInt(probability);
 
 /**
  * Thuộc tính `d` của đường giá trong khung `w`×`h`, toạ độ nguyên và tương đối nên 63 phiên chỉ dài
@@ -149,7 +149,7 @@ export function rowHtml(item: BoardItem, t: Translate): string {
         toned(item.weekPct) +
         toned(item.monthPct) +
         `<td>${e(billions(item.valueVnd))}</td>` +
-        `<td>${burst}${item.volume === null ? NONE : fixed[0]!.format(item.volume)}</td>` +
+        `<td>${burst}${item.volume === null ? NO_VALUE : fixed[0]!.format(item.volume)}</td>` +
         `<td${net.tone && ` class="${net.tone}"`}>${net.text}</td>` +
         `<td>${spark && `<svg viewBox="0 0 ${SPARK.w} ${SPARK.h}" preserveAspectRatio="none" aria-hidden="true"><path d="${spark}"/></svg>`}</td></tr>`
     );

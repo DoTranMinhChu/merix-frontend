@@ -167,7 +167,12 @@
 .comment-acts {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 var(--sp-4);
+    gap: 0 var(--sp-2);
+}
+
+/* Chữ của nút thẳng lề với bình luận ở trên nó. */
+.comment-acts .btn-text {
+    margin-left: calc(-1 * var(--sp-2));
 }
 
 /* Khung đang mở chiếm trọn hàng, các nút khác xuống dưới nó. */

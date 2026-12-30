@@ -110,7 +110,8 @@ it('one alert: a damaged group marker is not sent along, and a damaged id sends 
 it('the job that drops data asks once before it is queued', async () => {
     const asked = await render('/admin', { action: 'enqueue', jobType: 'ARCHIVE_RAW_PAYLOADS' });
     expect(asked.sent).toEqual([]);
-    expect(asked.html).toContain('role="alertdialog"');
+    // Tiêu điểm vào câu hỏi, kẻo trình đọc màn hình bắt đầu từ đầu trang.
+    expect(asked.html).toMatch(/<form[^>]*role="alertdialog"[^>]*tabindex="-1"[^>]*autofocus/);
     const yes = await render('/admin', {
         action: 'enqueue',
         jobType: 'ARCHIVE_RAW_PAYLOADS',

@@ -25,29 +25,22 @@
     color: var(--color-warn);
 }
 
-/* Việc nhỏ dưới một nội dung: liên kết, nút, hay phần bấm để mở một form. */
+/* Giờ của một bình luận, cũng là địa chỉ của nó. Việc làm được thì dùng `.btn-text`. */
 .social-act {
-    width: fit-content;
+    display: inline-block;
     min-height: 24px;
     color: var(--color-muted);
     font-size: var(--fs-1);
     line-height: 24px;
-    list-style: none;
-    cursor: pointer;
 }
 
-.social-act::-webkit-details-marker {
-    display: none;
-}
-
-.social-act:hover,
-details[open] > .social-act {
+.social-act:hover {
     color: var(--color-ink);
     text-decoration: underline;
 }
 
-a.social-act {
-    display: inline-block;
+details[open] > .btn-text {
+    background: var(--color-panel2);
 }
 
 /* Nút chữ đứng đầu hàng: chữ thẳng lề với phần trên và dưới nó. */

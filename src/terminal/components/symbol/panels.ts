@@ -12,6 +12,8 @@ import {
     formatBoardPrice,
     formatBoardVolume,
     formatSessionDate,
+    NO_VALUE,
+    shortSectorName,
 } from '@core/i18n/format';
 import {
     billions,
@@ -87,7 +89,7 @@ export function sessionsHtml(t: Translate, o: SymbolOverview, limit?: number): s
                     `<td class="${tone}">${formatBoardPrice(s.close, o.level)}</td><td class="${tone}">${points(s.changePct)}</td>` +
                     (stock
                         ? `<td>${e(billions(s.valueVnd))}</td>${flow(s.foreignNetVnd)}${prop ? flow(s.propNetVnd) : ''}`
-                        : `<td>${s.volume === null ? '–' : formatBoardVolume(t.locale, s.volume)}</td>`) +
+                        : `<td>${s.volume === null ? NO_VALUE : formatBoardVolume(t.locale, s.volume)}</td>`) +
                     '</tr>'
                 );
             })
@@ -139,7 +141,7 @@ export function peersHtml(
     if (!items.length) return empty(t('symbol.noPeers'));
     const name = board.sectors.find((s) => s.code === sector)?.name ?? t('symbol.peers');
     return (
-        `<table class="grid-table" data-table="peers"><thead><tr><th scope="col" class="l" title="${e(name)}">${e(name)}</th>` +
+        `<table class="grid-table" data-table="peers"><thead><tr><th scope="col" class="l" title="${e(name)}" aria-label="${e(name)}">${e(shortSectorName(name))}</th>` +
         `<th scope="col">${e(t('symbol.today'))}</th><th scope="col">${e(t('symbol.month'))}</th><th scope="col">${t('symbol.valueHtml')}</th></tr></thead><tbody>` +
         items
             .map((i) => {

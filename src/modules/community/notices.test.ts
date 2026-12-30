@@ -236,7 +236,7 @@ describe('noticeView', () => {
         );
         const bare = item({ kind: 'SOURCE_READ', detail: null as never });
         expect(noticeView(bare, 'en')!.text).toBe(
-            'MERIX administration read the hidden formula of RSI plus, version —.',
+            'MERIX administration read the hidden formula of RSI plus, version –.',
         );
     });
 

@@ -87,7 +87,7 @@ export function SymbolPanels(props: {
     };
     const title = () => t(`symbol.${page()}`);
     return (
-        <div class="symbol-panels">
+        <div class="symbol-panels" id="symbol-panel">
             <div
                 ref={pane}
                 class="scroll-pane"
@@ -128,7 +128,10 @@ export function SymbolPanels(props: {
                     <Html of={peerRows()} busy={about.overview.loading() || peers.loading()} />
                 </Show>
             </div>
-            <p class="foot-note">{t('common.notAdvice')}</p>
+            <p class="foot-note">
+                {about.overview.current()?.level === 'STOCK' && `${t('board.unit')}. `}
+                {t('common.notAdvice')}
+            </p>
         </div>
     );
 }

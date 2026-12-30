@@ -29,7 +29,7 @@ import {
     type TargetDefinition,
 } from '../../core/api/types';
 import type { Translate } from '../../core/i18n';
-import { formatProbabilityInt } from '../../core/i18n/format';
+import { formatProbabilityInt, NO_VALUE } from '../../core/i18n/format';
 
 /** Từ khoá của mỗi mục tiêu trong catalog `forecast.*`. Thiếu một mục tiêu là lỗi biên dịch. */
 type TargetWord = 'absolute' | 'market' | 'sector' | 'unknown';
@@ -97,7 +97,7 @@ export function forecastPanelHtml(t: Translate, forecasts: readonly HorizonForec
         ([d], i) => i === 0 || known.some((f) => f.targetDefinition === d),
     );
     const cell = (f: HorizonForecast | undefined) =>
-        f && given.includes(f) ? formatProbabilityInt(f.probabilityUp) : '–';
+        f && given.includes(f) ? formatProbabilityInt(f.probabilityUp) : NO_VALUE;
     const rows = horizons.map(
         (n) =>
             `<tr><th scope="row" class="l" title="${e(t('horizon.sessions', n))}">${e(horizonLabel(t, n))}</th>` +

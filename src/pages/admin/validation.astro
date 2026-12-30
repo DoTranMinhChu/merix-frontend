@@ -11,7 +11,7 @@
 import { errorMessage } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import { codeName } from '@modules/admin/labels';
-import { formatCount, formatFixed, formatSessionDate } from '@core/i18n/format';
+import { formatCount, formatFixed, formatSessionDate, NO_VALUE } from '@core/i18n/format';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import {
     adminGet,
@@ -241,7 +241,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                             t('admin.validation.notMeasured')}
                                     </td>
                                     <td class:list={['', skillColour(h.worstSkill)]}>
-                                        {skillLabel(h.worstSkill) ?? '—'}
+                                        {skillLabel(h.worstSkill) ?? NO_VALUE}
                                     </td>
                                     <td class="is-dim">
                                         {h.runCount}
@@ -258,7 +258,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                     <td class="is-dim">
                                         {h.independentSessionsMax > 0
                                             ? h.independentSessionsMax
-                                            : '—'}
+                                            : NO_VALUE}
                                         {h.missingIndependentSessions &&
                                             h.independentSessionsMax > 0 && (
                                                 <span>
@@ -334,7 +334,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                             ? `${mv.family} · ${codeName(locale, 'assetLevel', mv.assetLevel)}`
                                             : `#${r.modelVersionId}`}
                                     </td>
-                                    <td class="is-dim">{mv ? mv.horizonSessions : '—'}</td>
+                                    <td class="is-dim">{mv ? mv.horizonSessions : NO_VALUE}</td>
                                     <td class="l is-dim">
                                         {formatSessionDate(locale, r.periodFrom)} →{' '}
                                         {formatSessionDate(locale, r.periodTo)}
@@ -352,7 +352,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                         )}
                                     </td>
                                     <td class="is-dim">
-                                        {r.trialsBefore === 0 ? '—' : r.trialsBefore}
+                                        {r.trialsBefore === 0 ? NO_VALUE : r.trialsBefore}
                                         {r.ciAdjusted && ' ·'}
                                         {r.ciAdjusted && (
                                             <abbr
@@ -363,14 +363,14 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                             </abbr>
                                         )}
                                     </td>
-                                    <td>{r.brier === null ? '—' : r.brier.toFixed(4)}</td>
+                                    <td>{r.brier === null ? NO_VALUE : r.brier.toFixed(4)}</td>
                                     <td
                                         class:list={[
                                             'font-semibold',
                                             skillColour(r.brierSkillPercent),
                                         ]}
                                     >
-                                        {skillLabel(r.brierSkillPercent) ?? '—'}
+                                        {skillLabel(r.brierSkillPercent) ?? NO_VALUE}
                                     </td>
                                     {/* Khoảng tin cậy là cột quyết định `validationStatus`, nên nó đứng ngay cạnh
                       skill. Khoảng chứa 0 nghĩa là không phân biệt được với dự báo khí hậu. */}
@@ -397,17 +397,17 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                         )}
                                     </td>
                                     <td class="is-dim">
-                                        {r.logLoss === null ? '—' : r.logLoss.toFixed(4)}
+                                        {r.logLoss === null ? NO_VALUE : r.logLoss.toFixed(4)}
                                     </td>
                                     <td class="is-dim">
                                         {r.accuracy === null
-                                            ? '—'
+                                            ? NO_VALUE
                                             : `${(r.accuracy * 100).toFixed(1)}%`}
                                     </td>
                                     {/* ADR-010: luôn hiện, kể cả khi bằng 0 — "0%" là một thông tin, ô trống thì không. */}
                                     <td class="is-warn">
                                         {r.inferredMembershipRatio === null
-                                            ? '—'
+                                            ? NO_VALUE
                                             : `${(Number(r.inferredMembershipRatio) * 100).toFixed(0)}%`}
                                     </td>
                                     <td class="l is-dim">
@@ -416,7 +416,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                                   t,
                                                   mv.validationStatus as ValidationStatus,
                                               )
-                                            : '—'}
+                                            : NO_VALUE}
                                     </td>
                                 </tr>
                             );

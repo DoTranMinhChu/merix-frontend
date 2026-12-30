@@ -5,6 +5,7 @@
  */
 import { createEffect, createSignal, For, on, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
+import { NO_VALUE } from '@core/i18n/format';
 import { dayOf } from '../../data/merixBars';
 import {
     PREVIEW_ID,
@@ -167,7 +168,7 @@ export function DebugPanel(props: {
                                             <dt>{name}</dt>
                                             <dd>
                                                 {value === null
-                                                    ? '—'
+                                                    ? NO_VALUE
                                                     : formatNumber(value, props.locale)}
                                             </dd>
                                         </div>

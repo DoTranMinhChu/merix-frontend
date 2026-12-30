@@ -398,7 +398,7 @@ describe('monitor helpers', () => {
     });
 
     it('formats numbers and a missing side', () => {
-        expect(formatNumber(null)).toBe('—');
+        expect(formatNumber(null)).toBe('–');
         expect(formatNumber(12345.6)).toBe('12,346');
         expect(formatNumber(0.123456789)).toBe('0.123457');
     });

@@ -99,6 +99,11 @@ describe('cùng ngành', () => {
     });
 });
 
+it('ngăn có id mà hàng thẻ của điện thoại trỏ tới, và nói đơn vị giá', () => {
+    setup('forecast', { phone: true });
+    expect($('#symbol-panel .foot-note').textContent).toMatch(/^Giá: nghìn đồng\. Thông tin/);
+});
+
 describe('tên và phiên', () => {
     it('một dòng ở đầu thẻ Dự báo của điện thoại, không ở thẻ khác hay màn rộng', () => {
         const { setPage } = setup('forecast', { phone: true });

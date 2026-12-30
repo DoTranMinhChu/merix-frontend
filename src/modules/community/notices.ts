@@ -2,7 +2,7 @@
 import { handleError } from '@core/api/account-types';
 import { localePath, type Locale } from '@core/i18n';
 import { communityCatalog, communityT, type CommunityKey } from '@core/i18n/community';
-import { formatCount, formatFixed } from '@core/i18n/format';
+import { formatCount, formatFixed, NO_VALUE } from '@core/i18n/format';
 import type { NotificationItem } from '../../community/types';
 import { slugError } from '../../library/text';
 import { writeDate } from '../../terminal/i18n/dates';
@@ -107,7 +107,7 @@ export function noticeView(item: NotificationItem, locale: Locale): NoticeView |
         name: actor ? `${plain(actor.displayName)} (@${actor.handle})` : t('notice.someone'),
         n: formatCount(locale, count - 1),
         indicator: indicator ? plain(indicator.name) : t('notice.anIndicator'),
-        version: detail.version ?? '—',
+        version: detail.version ?? NO_VALUE,
     };
     const slug = indicator?.slug;
     const page =

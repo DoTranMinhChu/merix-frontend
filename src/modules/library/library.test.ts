@@ -497,13 +497,13 @@ describe('/indicator/[slug]', () => {
         stub(data);
         const { shown } = await page(Indicator, '/indicator/rsi_plus');
         for (const text of [
-            'nguon Chuỗi giá Giá đóng cửa — —',
-            'bat Đúng/sai Đúng — —',
-            'tat Đúng/sai Sai — —',
+            'nguon Chuỗi giá Giá đóng cửa – –',
+            'bat Đúng/sai Đúng – –',
+            'tat Đúng/sai Sai – –',
             'he_so Số thực 0.5 −1.25 1,000',
-            'nho Số thực 0.0001 — —',
-            'nhan Chữ close — —',
-            'la Số nguyên — — —',
+            'nho Số thực 0.0001 – –',
+            'nhan Chữ close – –',
+            'la Số nguyên – – –',
         ])
             expect(shown).toContain(text);
         const english = await page(Indicator, '/en/indicator/rsi_plus', 'en');

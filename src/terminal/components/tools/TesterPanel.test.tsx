@@ -502,7 +502,7 @@ describe('the report', () => {
         expect(value('tester.hold')).toBe('−10.00%');
         expect(value('tester.drawdown')).toBe('−20.00%');
         expect(value('tester.winRate')).toBe('40.0%');
-        expect(value('tester.profitFactor')).toBe('—');
+        expect(value('tester.profitFactor')).toBe('–');
         expect(value('tester.sharpe')).toBe('−0.40');
         const table = screen.getByRole('table', { name: t('tester.tradeList') });
         expect(

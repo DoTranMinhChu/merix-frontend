@@ -112,7 +112,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                     <h2 class="break-words">
                         {t('admin.protected.sourceOf', hidden.slug, hidden.version, hidden.author)}
                     </h2>
-                    <p role="status" class="is-dim">
+                    <p role="status" tabindex="-1" autofocus class="is-dim">
                         {t('admin.protected.readDone')}
                     </p>
                     <pre
@@ -129,7 +129,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                 <p class="admin-hint">{t('admin.protected.intro')}</p>
 
                 {wrong && (
-                    <p id="form-error" role="alert" class="is-warn">
+                    <p id="form-error" role="alert" tabindex="-1" autofocus class="is-warn">
                         {wrong.text}
                     </p>
                 )}

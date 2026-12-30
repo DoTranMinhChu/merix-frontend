@@ -8,6 +8,7 @@
  */
 import { createMemo, Index, onCleanup, Show, untrack, type JSX } from 'solid-js';
 import { localePath, type Locale } from '@core/i18n';
+import { NO_VALUE } from '@core/i18n/format';
 import { terminalT, type TerminalKey } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import type { IndicatorInstance } from '../../indicators/instance';
@@ -65,7 +66,7 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
     const id = () => props.instance.id;
     const named = (key: TerminalKey) => `${t(key)} ${props.label}`;
     const value = (v: number | null) =>
-        v === null ? '—' : formatNumber(v, props.locale, { precision: 2, compact: true });
+        v === null ? NO_VALUE : formatNumber(v, props.locale, { precision: 2, compact: true });
     const def = () => builtinById(props.instance.defId);
     const user = () => {
         const { defId } = props.instance;

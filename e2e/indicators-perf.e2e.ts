@@ -300,7 +300,7 @@ async function measure(
     for (const { symbol } of slot.compare)
         await expect(
             cell.locator(`.compare-row[data-symbol="${symbol}"] .legend-value`).first(),
-        ).not.toHaveText('—');
+        ).not.toHaveText('–');
     // Lớp chỉ báo tính lại khi trang nến cũ về, mã so sánh nạp thêm trang: chờ trang yên.
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(1500);

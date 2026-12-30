@@ -51,7 +51,7 @@ const roots = [
     {(thread || older) && (
         <p>
             {roots.length > 0 && thread && t('comment.threadOnly')}
-            <a class="social-act" href={at(null, '#comments')}>
+            <a class="btn btn-text" href={at(null, '#comments')}>
                 {t(thread ? 'comment.all' : 'comment.newest')}
             </a>
         </p>
@@ -115,7 +115,7 @@ const roots = [
                         )}
                         {!thread && root.replyCount > root.replies.length && (
                             <p>
-                                <a class="social-act" href={open(root.commentId)}>
+                                <a class="btn btn-text" href={open(root.commentId)}>
                                     {t('comment.wholeThread', {
                                         n: formatCount(locale, root.replyCount),
                                     })}

@@ -124,7 +124,7 @@ describe('trang Thị trường', () => {
 
     it('writes the session in full on the note, and in the warning about old figures', async () => {
         expect(text((await open([200, marketBoard()])).html)).toContain(
-            'Phiên 30/12/2026. Số nhỏ bên phải',
+            'Phiên 30/12/2026. Giá: nghìn đồng. Số nhỏ bên phải',
         );
         clearApiCache();
         const old = marketBoard({ tradingDate: '2026-12-10', foreignDate: '2026-12-10' });

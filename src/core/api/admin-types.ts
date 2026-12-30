@@ -12,6 +12,7 @@
  */
 
 import type { PageTranslate } from '@core/i18n/page';
+import { NO_VALUE } from '@core/i18n/format';
 import type { AccountRole } from './account-types';
 
 export { ACCOUNT_ROLES, type AccountRole } from './account-types';
@@ -410,7 +411,7 @@ export function formatPublished(
 
 /** Giá trị đối chiếu để hiển thị; thiếu một phía thì là dấu gạch. */
 export function formatNumber(v: number | null): string {
-    if (v === null || !Number.isFinite(v)) return '—';
+    if (v === null || !Number.isFinite(v)) return NO_VALUE;
     return Math.abs(v) >= 1000
         ? Math.round(v).toLocaleString('en-US')
         : String(Number(v.toPrecision(6)));

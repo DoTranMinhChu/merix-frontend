@@ -2,12 +2,13 @@
  * Một dòng của danh mục theo dõi, tiêu đề cột bấm để sắp, và giá trị từng cột. Tách từ
  * `Watchlist.tsx` (dựa trên broker_intelligence `components/Watchlist.tsx`, `750b1eb`).
  *
- * Số thiếu hiện "—", không bao giờ là 0: một dòng ghi 0,00 khẳng định điều dữ liệu chưa nói.
+ * Số thiếu hiện `NO_VALUE`, không bao giờ là 0: một dòng ghi 0,00 khẳng định điều dữ liệu chưa nói.
  */
 import { For, Show, type JSX } from 'solid-js';
 import { boardQuote, exchangeLabel } from '@core/api/board';
 import type { MarketAsset } from '@core/api/market';
 import type { Locale } from '@core/i18n';
+import { NO_VALUE } from '@core/i18n/format';
 import { toDisplayUnit } from '@merix/market';
 import { signed } from '../format';
 import { terminalT, type TerminalKey } from '../i18n';
@@ -89,7 +90,7 @@ function cellOf(
     locale: Locale,
 ): { text: string; class: string } {
     const v = columnValue(column, symbol, asset);
-    if (v === null) return { text: '—', class: numeric(column) ? 'num muted' : 'muted' };
+    if (v === null) return { text: NO_VALUE, class: numeric(column) ? 'num muted' : 'muted' };
     if (typeof v === 'string') return { text: v, class: 'muted' };
     const tone = asset ? (boardQuote(asset).tone ?? 'ref') : 'ref';
     if (column === 'last')

@@ -4,6 +4,7 @@ import { LIMITS, type Axis, type Cell, type Report } from '@merix/analysis';
 import { numberFormat } from '@merix/chart';
 import { controlBounds, type InputDeclaration, type ParameterValue } from '@merix/formula';
 import type { Locale } from '@core/i18n';
+import { NO_VALUE } from '@core/i18n/format';
 import type { Params } from '../../formula/protocol';
 import type { SweepResult } from '../../formula/tester';
 import { parseNumber } from '../../i18n/numbers';
@@ -206,7 +207,7 @@ export function SweepTable(props: {
             when={own.report}
             fallback={
                 <td role="cell" colSpan={HEADS.length}>
-                    —
+                    {NO_VALUE}
                 </td>
             }
         >

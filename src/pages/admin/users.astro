@@ -6,7 +6,7 @@
  * trong danh sách đóng `ACCOUNT_ROLES`, kiểm lại ở SSR và ở backend. Form không đặt `action`, nên
  * POST giữ nguyên `?q=` và `?after=` đang xem.
  */
-import { formatDateTime } from '@core/i18n/format';
+import { formatDateTime, NO_VALUE } from '@core/i18n/format';
 import { errorMessage } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import AdminLayout from '@layouts/AdminLayout.astro';
@@ -85,7 +85,7 @@ const cursor = res.kind === 'ok' && res.data.pageInfo.hasNextPage && res.data.ed
 const nextHref = cursor
     ? `?${new URLSearchParams(q ? { q, after: cursor } : { after: cursor })}`
     : null;
-const date = (iso: string | null) => (iso && formatDateTime(locale, iso)) || t('common.emptyValue');
+const date = (iso: string | null) => (iso && formatDateTime(locale, iso)) || NO_VALUE;
 
 const COLUMNS = ['email', 'handle', 'name', 'role', 'status', 'verifiedAt', 'createdAt'] as const;
 const CONTROL = 'btn btn-secondary';
@@ -109,6 +109,8 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     {notice && (
         <p
             role={notice.ok ? 'status' : 'alert'}
+            tabindex="-1"
+            autofocus
             class:list={['admin-box', !notice.ok && 'is-warn']}
         >
             {notice.text}

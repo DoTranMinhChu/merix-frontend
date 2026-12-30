@@ -164,7 +164,7 @@ test('the narrowest watchlist has no overlapping numbers', async ({ page }) => {
         'merix-watchlist': '["VNINDEX","FPT","VCB"]',
     });
     await page.goto('/asset/FPT');
-    await expect(page.locator('.watchlist-row .num').first()).not.toHaveText('—');
+    await expect(page.locator('.watchlist-row .num').first()).not.toHaveText('–');
     // Chữ của mỗi ô (không phải hộp của ô: số căn phải tràn sang trái khi chật) không chạm chữ ô bên.
     const clashes = await page.locator('.watchlist-head, .watchlist-row').evaluateAll((rows) =>
         rows.flatMap((row, i) => {

@@ -22,7 +22,7 @@ describe('the measure live region', () => {
         expect(region.textContent).toBe('');
         setM({ kind: 'priceRange', move: -5, percent: null, bars: 0 });
         expect(document.querySelector('[role="status"]')).toBe(region);
-        expect(region.textContent).toBe('— · 0 bars · −5.00');
+        expect(region.textContent).toBe('– · 0 bars · −5.00');
         cleanup();
     });
 });
@@ -36,7 +36,7 @@ describe('the measure readout', () => {
 
     it('signs a fall, and has no per cent of nothing', () => {
         const down = { kind: 'priceRange', move: -5, percent: null, bars: 0 } as const;
-        expect(measureText(down, 'en')).toBe('— · 0 bars · −5.00');
+        expect(measureText(down, 'en')).toBe('– · 0 bars · −5.00');
     });
 
     it("writes the move at the symbol's precision, not every digit of a dragged anchor", () => {

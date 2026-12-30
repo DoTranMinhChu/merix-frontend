@@ -6,7 +6,7 @@
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
-import { formatSessionDate, shortCompanyName } from '@core/i18n/format';
+import { formatSessionDate, shortCompanyName, shortSectorName } from '@core/i18n/format';
 import { SSR_BUDGET_MS } from '@core/api/client';
 import { cachedApiGet } from '@core/api/cache';
 import { STALE_LAG_DAYS } from '@core/api/types';
@@ -125,8 +125,13 @@ const message = !board
                     >
                         <option value="">{t('home.allSectors')}</option>
                         {board.sectors.map((s) => (
-                            <option value={s.code} selected={s.code === state.sector}>
-                                {s.name}
+                            <option
+                                value={s.code}
+                                selected={s.code === state.sector}
+                                title={s.name}
+                                aria-label={s.name}
+                            >
+                                {shortSectorName(s.name)}
                             </option>
                         ))}
                     </select>
@@ -157,7 +162,7 @@ const message = !board
                         <p class="board-note phone">
                             {session &&
                                 `${t('home.indexSession', formatSessionDate(t.locale, session))}. `}
-                            {t('home.trialPhone')}
+                            {t('board.unit')}. {t('home.trialPhone')}
                         </p>
                         <p class="board-note" id="board-list" hidden />
                         <p
@@ -211,7 +216,7 @@ const message = !board
                                     {`${t('home.indexSession', formatSessionDate(t.locale, session))}. `}
                                 </span>
                             )}
-                            {t('home.trial')} {t('common.notAdvice')}
+                            {t('board.unit')}. {t('home.trial')} {t('common.notAdvice')}
                         </p>
                     </aside>
                 </div>

@@ -7,6 +7,7 @@
 import '../../styles/panel.css';
 import { Show, type JSX } from 'solid-js';
 import { useTranslations, type Locale } from '@core/i18n';
+import { NO_VALUE } from '@core/i18n/format';
 import type { ChartTimeframe } from '@merix/market';
 import type { CellReadout } from '../../chartCell';
 import { dayOf, type MerixBar } from '../../data/merixBars';
@@ -32,7 +33,6 @@ export interface DataWindowProps {
     readonly indicators: readonly IndicatorInstance[];
 }
 
-const DASH = '—';
 const OHLC = ['open', 'high', 'low', 'close'] as const;
 const signed = (v: number, text: string) => (v > 0 ? `+${text}` : text);
 
@@ -40,7 +40,7 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
     const t = useTranslations(props.locale);
     const tt = terminalT(props.locale);
     const price = (v: number | null | undefined) =>
-        v == null ? DASH : formatNumber(v, props.locale, { precision: 2 });
+        v == null ? NO_VALUE : formatNumber(v, props.locale, { precision: 2 });
     const percent = (v: number) => `${signed(v, price(v))}%`;
     const row = (label: string, value: string, tone = '', swatch?: string) => (
         <div class="data-row">
@@ -81,14 +81,14 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
                 {row(
                     tt('chart.change'),
                     points === null
-                        ? DASH
+                        ? NO_VALUE
                         : `${signed(points, price(points))} (${percent((points / readout.prevClose!) * 100)})`,
                     points === null ? '' : points < 0 ? 'down' : 'up',
                 )}
                 {row(
                     tt('legend.volume'),
                     b.volume === undefined
-                        ? DASH
+                        ? NO_VALUE
                         : formatNumber(b.volume, props.locale, { compact: true }),
                 )}
                 {real && row(tt('panel.real'), price(real.close))}
@@ -100,7 +100,7 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
                     if (reading.error || (reading.pending && reading.values.length === 0))
                         return row(
                             indicatorName(inst, props.locale, tt),
-                            reading.error ? failureText(reading.failure, tt, inst.defId) : DASH,
+                            reading.error ? failureText(reading.failure, tt, inst.defId) : NO_VALUE,
                             'data-reason',
                         );
                     const names = lineNames(inst, reading.values, props.locale, tt);
@@ -108,7 +108,7 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
                         row(
                             names[i]!,
                             line.value === null
-                                ? DASH
+                                ? NO_VALUE
                                 : formatNumber(line.value, props.locale, {
                                       precision: 2,
                                       compact: true,
@@ -124,7 +124,7 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
                         row(
                             each.symbol,
                             each.close === null
-                                ? DASH
+                                ? NO_VALUE
                                 : each.percent === null
                                   ? price(each.close)
                                   : `${price(each.close)} (${percent(each.percent)})`,

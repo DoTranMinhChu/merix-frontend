@@ -40,7 +40,7 @@ export const legendRow = (page: Page, name: string) =>
         .locator('.legend-row')
         .filter({ has: page.locator('.legend-name').getByText(name, { exact: true }) });
 
-/** Dòng đó đã có số (không phải "—" hay câu đang tải). */
+/** Dòng đó đã có số (không phải "–" hay câu đang tải). */
 export const hasNumber = (page: Page, name: string, timeout = 15_000) =>
     expect(legendRow(page, name).locator('.legend-value').first()).toHaveText(/\d/, { timeout });
 

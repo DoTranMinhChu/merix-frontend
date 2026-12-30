@@ -11,6 +11,7 @@
  */
 
 import { numberFormat } from '@merix/chart';
+import { NO_VALUE } from '@core/i18n/format';
 
 export { parseNumber } from './parseNumber';
 
@@ -40,7 +41,7 @@ export function formatNumber(
     locale: string,
     options: FormatNumberOptions = {},
 ): string {
-    if (!Number.isFinite(value)) return '—';
+    if (!Number.isFinite(value)) return NO_VALUE;
     if (options.compact === true && Math.abs(value) >= COMPACT_FROM) {
         return numberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
             value,

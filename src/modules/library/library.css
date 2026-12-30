@@ -566,6 +566,11 @@
 }
 
 @media (max-width: 639px) {
+    /* Nút chữ xuống hàng riêng: chữ thẳng lề với phần trên và dưới nó. */
+    .ind-actions > .btn-text {
+        margin-left: calc(-1 * var(--sp-2));
+    }
+
     .tiles {
         grid-template-columns: minmax(0, 1fr);
     }

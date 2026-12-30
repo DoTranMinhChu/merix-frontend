@@ -7,7 +7,7 @@
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
-import { formatCount, formatDecimal } from '@core/i18n/format';
+import { formatCount, formatDecimal, NO_VALUE } from '@core/i18n/format';
 import { getSocial } from '@core/api/community';
 import { getIndicator } from '@core/api/library';
 import { readSession } from '@core/api/session';
@@ -83,12 +83,12 @@ const inputs = (
 const KINDS = ['series', 'number', 'int', 'bool', 'string'] as const;
 const kindName = (kind: string | undefined) => {
     const known = KINDS.find((k) => k === kind);
-    return known ? t(`indicatorPage.kind.${known}`) : '—';
+    return known ? t(`indicatorPage.kind.${known}`) : NO_VALUE;
 };
 const SOURCES = ['open', 'high', 'low', 'close', 'volume'] as const;
 /** Giá trị của một tham số bằng chữ thường ngày; chữ của tác giả thì giữ nguyên. */
 const valueText = (value: unknown, kind?: string) => {
-    if (value === null || value === undefined) return '—';
+    if (value === null || value === undefined) return NO_VALUE;
     if (typeof value === 'boolean') return t(`indicatorPage.value.${value}`);
     // 20: số nhiều nhất mà mọi máy nhận, để không làm tròn số của tác giả.
     if (typeof value === 'number') return formatDecimal(locale, value, 20);

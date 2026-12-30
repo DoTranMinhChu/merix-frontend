@@ -40,7 +40,6 @@ export const vi = {
     // ── Chung ──────────────────────────────────────────────────────────────────────────────
     'common.retry': 'Thử lại',
     'common.notAdvice': 'Thông tin nghiên cứu, không phải tư vấn đầu tư.',
-    'common.emptyValue': '—',
 
     // ── Trang chủ: phần đầu ────────────────────────────────────────────────────────────────
     'home.title': 'Tổng quan',

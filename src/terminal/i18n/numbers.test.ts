@@ -89,7 +89,7 @@ describe('formatNumber', () => {
     });
 
     it('shows a dash for a value that is not a number', () => {
-        expect(formatNumber(Number.NaN, 'en')).toBe('—');
-        expect(formatNumber(Number.POSITIVE_INFINITY, 'vi')).toBe('—');
+        expect(formatNumber(Number.NaN, 'en')).toBe('–');
+        expect(formatNumber(Number.POSITIVE_INFINITY, 'vi')).toBe('–');
     });
 });

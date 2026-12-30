@@ -151,7 +151,7 @@ describe('the data window', () => {
                 return value('X');
             };
             expect(state({ error: true, failure: 'timeout' })).toBe('chạy quá lâu, đã dừng');
-            expect(state({ pending: true })).toBe('—');
+            expect(state({ pending: true })).toBe('–');
             // Tên viết từ phải sang trái không đảo chữ quanh nó.
             expect(find('X')!.querySelector('bdi')!.textContent).toBe('X');
         } finally {
@@ -169,7 +169,7 @@ describe('the data window', () => {
 
     it('shows the em dash the legend uses for an indicator still warming up', () => {
         show({ readout: { ...READOUT, indicators: [reading('a', null)] } });
-        expect(value('SMA 20')).toBe('—');
+        expect(value('SMA 20')).toBe('–');
     });
 
     it('says the pointer is away rather than showing the last bar as if hovered', () => {
@@ -233,7 +233,7 @@ describe('the data window', () => {
             },
         });
         expect(value('VNINDEX')).toBe('1,250.50 (\u22122.50%)');
-        expect(value('HPG')).toBe('—');
+        expect(value('HPG')).toBe('–');
         expect(find('MWG')).toBeUndefined();
     });
 });

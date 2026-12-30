@@ -26,7 +26,6 @@ export const en: Catalog = {
 
     'common.retry': 'Try again',
     'common.notAdvice': 'Research information, not investment advice.',
-    'common.emptyValue': '—',
 
     'home.title': 'Overview',
     'home.metaDescription':

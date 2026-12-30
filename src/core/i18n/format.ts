@@ -19,6 +19,9 @@ export function intlTag(locale: Locale): string {
     return INTL_TAG[locale] ?? INTL_TAG[DEFAULT_LOCALE];
 }
 
+/** Ô không có số, ở mọi trang và cả biểu đồ. Không bao giờ in 0 hay 50% thay cho nó. */
+export const NO_VALUE = '\u2013';
+
 /** Dấu trừ thật (U+2212), như bảng giá và biểu đồ. */
 const MINUS = '\u2212';
 
@@ -43,10 +46,10 @@ export function formatDecimal(_locale: Locale, value: number, digits = 2): strin
  * mọi ô có cùng số chữ số. `12.3` và `12.30` nằm cạnh nhau trong cùng một cột là một bảng khó
  * đọc, và với một khoảng tin cậy thì nó còn gợi ý sai về độ chính xác.
  *
- * `null`/`undefined`/`NaN` trả về `em dash`: không có số thì nói là không có, không in `0.00`.
+ * `null`/`undefined`/`NaN` trả về [`NO_VALUE`]: không có số thì nói là không có, không in `0.00`.
  */
 export function formatFixed(_locale: Locale, value: number | null | undefined, digits = 2): string {
-    if (value === null || value === undefined || !Number.isFinite(value)) return '—';
+    if (value === null || value === undefined || !Number.isFinite(value)) return NO_VALUE;
     return write(value, {
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
@@ -108,27 +111,27 @@ function boardFixed(value: number, level: AssetLevel): string {
 }
 
 export function formatBoardPrice(value: number | null, level: AssetLevel): string {
-    if (value === null || !Number.isFinite(value)) return '—';
+    if (value === null || !Number.isFinite(value)) return NO_VALUE;
     return boardFixed(value, level);
 }
 
 /** Có dấu: `+0.70`, `−0.70` (U+2212), `0.00`. */
 export function formatBoardChange(value: number | null, level: AssetLevel): string {
-    if (value === null || !Number.isFinite(value)) return '—';
+    if (value === null || !Number.isFinite(value)) return NO_VALUE;
     const s = boardFixed(Math.abs(value), level);
     if (Number(s.replace(/,/g, '')) === 0) return s;
     return (value > 0 ? '+' : MINUS) + s;
 }
 
 export function formatBoardPct(ratio: number | null): string {
-    if (ratio === null || !Number.isFinite(ratio)) return '—';
+    if (ratio === null || !Number.isFinite(ratio)) return NO_VALUE;
     const s = Math.abs(ratio * 100).toFixed(2);
     if (Number(s) === 0) return '0.00%';
     return `${ratio > 0 ? '+' : MINUS}${s}%`;
 }
 
 export function formatBoardVolume(locale: Locale, v: number | null): string {
-    if (v === null || !Number.isFinite(v)) return '—';
+    if (v === null || !Number.isFinite(v)) return NO_VALUE;
     if (v >= 1e6) return `${(v / 1e6).toFixed(2)}${locale === 'vi' ? 'tr' : 'M'}`;
     if (v >= 1e3) return `${(v / 1e3).toFixed(1)}${locale === 'vi' ? 'k' : 'K'}`;
     return String(Math.round(v));
@@ -174,9 +177,9 @@ const SHORT_SECTOR: Record<string, string> = {
 };
 export const shortSectorName = (name: string): string => SHORT_SECTOR[name] ?? name;
 
-/** Xác suất làm tròn nguyên; không có thì `—`, không bao giờ 50%. */
+/** Xác suất làm tròn nguyên; không có thì [`NO_VALUE`], không bao giờ 50%. */
 export function formatProbabilityInt(p: number | null): string {
-    if (p === null || !Number.isFinite(p)) return '—';
+    if (p === null || !Number.isFinite(p)) return NO_VALUE;
     // Chỉ 0 và 1 đúng nghĩa mới được đọc là chắc chắn; một dự báo 0.995 không phải "100%".
     const n = Math.round(p * 100);
     return `${p > 0 && p < 1 ? Math.min(99, Math.max(1, n)) : n}%`;

@@ -273,10 +273,10 @@ export function createQuoteStore(): QuoteStore {
                 controller?.abort();
                 const c = (controller = new AbortController());
                 fetchQuotes(list, c.signal).then(
-                    // Gộp chứ không thay: dòng đang có số không nháy về "—" khi danh sách đổi.
+                    // Gộp chứ không thay: dòng đang có số không nháy về "–" khi danh sách đổi.
                     (got) => c.signal.aborted || setQuotes(new Map([...quotes(), ...got])),
                     () => {
-                        /* Lỗi mạng: dòng giữ "—", lần đổi danh sách hay lần làm mới sau hỏi lại. */
+                        /* Lỗi mạng: dòng giữ "–", lần đổi danh sách hay lần làm mới sau hỏi lại. */
                     },
                 );
             };

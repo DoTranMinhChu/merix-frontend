@@ -123,6 +123,7 @@ const tabs = [
                             role="tab"
                             class="tab"
                             data-view={view}
+                            aria-controls={view === 'chart' ? 'terminal-root' : 'symbol-panel'}
                             aria-selected={i === 0}
                             tabindex={i === 0 ? 0 : -1}
                             hidden={lacks(o?.level, view)}
@@ -154,7 +155,10 @@ const tabs = [
                             </>
                         )}
                     </div>
-                    <p class="foot-note">{t('common.notAdvice')}</p>
+                    <p class="foot-note">
+                        {o?.level === 'STOCK' && `${t('board.unit')}. `}
+                        {t('common.notAdvice')}
+                    </p>
                 </aside>
             </>
         )}

@@ -174,9 +174,16 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
 <AdminLayout title={t('moderation.title')}>
-    <div id="result" tabindex="-1" class="outline-none!">
+    {/* Form gửi tới `#result` nên trình duyệt đưa tiêu điểm vào đây: tên của khối là câu trả lời. */}
+    <div
+        id="result"
+        tabindex="-1"
+        role="group"
+        aria-labelledby={done ? 'result-done' : problems.length ? 'form-error' : undefined}
+        class="outline-none!"
+    >
         {done && (
-            <div role="status" class="admin-box">
+            <div id="result-done" role="status" class="admin-box">
                 {done}
             </div>
         )}
@@ -240,8 +247,15 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         )}
     </p>
 
-    <section id="domains" tabindex="-1" class="outline-none!">
-        <h2 class="mb-2">{t('domains.title')}</h2>
+    <section
+        id="domains"
+        tabindex="-1"
+        aria-labelledby={domainNotice ? 'domain-notice' : 'domains-title'}
+        class="outline-none!"
+    >
+        <h2 id="domains-title" class="mb-2">
+            {t('domains.title')}
+        </h2>
         <p class="admin-hint mb-4">{t('domains.intro')}</p>
         {domainNotice && (
             <div

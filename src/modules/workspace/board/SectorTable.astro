@@ -33,6 +33,7 @@ const t = usePageTranslations(Astro.locals.locale);
                         data-sector={s.code}
                         aria-pressed={String(s.code === selected) as 'true' | 'false'}
                         title={s.name}
+                        aria-label={s.name}
                     >
                         {shortSectorName(s.name)}
                     </button>

@@ -21,7 +21,7 @@ const t = communityT(locale);
 
 {signedIn ? (
     <details>
-        <summary class="social-act">
+        <summary class="btn btn-text">
             {t(`report.${kind}`)} {by && <span class="sr-only">@{by}</span>}
         </summary>
         <form
@@ -52,7 +52,7 @@ const t = communityT(locale);
         </form>
     </details>
 ) : (
-    <a class="social-act" href={loginUrl(Astro.url, locale)}>
+    <a class="btn btn-text" href={loginUrl(Astro.url, locale)}>
         {t(`report.${kind}`)} {by && <span class="sr-only">@{by}</span>}
     </a>
 )}

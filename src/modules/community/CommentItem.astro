@@ -52,7 +52,7 @@ const signedIn = !!Astro.locals.user;
             <div class="comment-acts">
                 {signedIn && (
                     <details>
-                        <summary class="social-act">
+                        <summary class="btn btn-text">
                             {t('comment.reply')} <span class="sr-only">@{author.handle}</span>
                         </summary>
                         <CommentForm
@@ -68,7 +68,7 @@ const signedIn = !!Astro.locals.user;
                 {signedIn && mine && (
                     <>
                         <details>
-                            <summary class="social-act">{t('comment.edit')}</summary>
+                            <summary class="btn btn-text">{t('comment.edit')}</summary>
                             <CommentForm
                                 method="PATCH"
                                 path={`comments/${commentId}`}
@@ -78,7 +78,7 @@ const signedIn = !!Astro.locals.user;
                             />
                         </details>
                         <details>
-                            <summary class="social-act">{t('comment.delete')}</summary>
+                            <summary class="btn btn-text">{t('comment.delete')}</summary>
                             <p>{t('comment.deleteQuestion')}</p>
                             <button
                                 type="button"
@@ -96,7 +96,7 @@ const signedIn = !!Astro.locals.user;
                 {canPin && (
                     <button
                         type="button"
-                        class="social-act"
+                        class="btn btn-text"
                         disabled
                         data-social
                         data-method={pinned ? 'DELETE' : 'PUT'}

@@ -2,6 +2,7 @@
 import { For, Show, type JSX } from 'solid-js';
 import { LIMITS, type Trade } from '@merix/analysis';
 import type { Locale } from '@core/i18n';
+import { NO_VALUE } from '@core/i18n/format';
 import { dayOf } from '../../data/merixBars';
 import type { TestResult } from '../../formula/tester';
 import { writeDate } from '../../i18n/dates';
@@ -17,7 +18,7 @@ export function signedNumber(value: number, locale: Locale, precision: number): 
 }
 
 export function percent(fraction: number | null, locale: Locale, precision = 2): string {
-    return fraction === null ? '—' : `${signedNumber(fraction * 100, locale, precision)}%`;
+    return fraction === null ? NO_VALUE : `${signedNumber(fraction * 100, locale, precision)}%`;
 }
 
 /** Số hiện ra là 0,00% thì không có màu. */
@@ -33,7 +34,7 @@ export function TestReport(props: { locale: Locale; t: TesterT; result: TestResu
     const money = () => props.result.unit === 'VND';
     const plain = (value: number | null, precision: number) =>
         value === null
-            ? '—'
+            ? NO_VALUE
             : formatNumber(value, props.locale, { precision }).replace('-', '\u2212');
     const missed = () =>
         MISSED.filter((why) => report().missed[why] > 0)
@@ -67,7 +68,9 @@ export function TestReport(props: { locale: Locale; t: TesterT; result: TestResu
                 <Figure
                     name="tester.winRate"
                     value={
-                        report().winRate === null ? '—' : `${plain(report().winRate! * 100, 1)}%`
+                        report().winRate === null
+                            ? NO_VALUE
+                            : `${plain(report().winRate! * 100, 1)}%`
                     }
                 />
                 <Figure name="tester.profitFactor" value={plain(report().profitFactor, 2)} />

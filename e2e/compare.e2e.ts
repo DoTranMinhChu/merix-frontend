@@ -51,7 +51,7 @@ test('adding VNINDEX to FPT turns the axis to percent and draws a line', async (
     ).toBeVisible();
     await search.press('Enter');
     await expect(row(page, 'VNINDEX')).toHaveCount(1);
-    await expect(row(page, 'VNINDEX').locator('.legend-value').first()).not.toHaveText('—');
+    await expect(row(page, 'VNINDEX').locator('.legend-value').first()).not.toHaveText('–');
     await expect.poll(() => percentAxis(page)).toBe(true);
     const colour = await colourOf(page, 'VNINDEX');
     await expect.poll(() => colourPixels(page, colour)).toBeGreaterThan(100);
@@ -65,7 +65,7 @@ test('the value at a fixed bar holds while older pages load', async ({ page }) =
         if (r.url().includes('kind=bars') && r.url().includes('before=')) pages.push(r.url());
     });
     await open(page);
-    await expect(row(page, 'VNINDEX').locator('.legend-value').first()).not.toHaveText('—');
+    await expect(row(page, 'VNINDEX').locator('.legend-value').first()).not.toHaveText('–');
     await page.keyboard.press('Alt+D');
     await expect(page.locator('.data-window')).toBeVisible();
     const read = async () => ({
@@ -74,7 +74,7 @@ test('the value at a fixed bar holds while older pages load', async ({ page }) =
         close: (await dataRow(page, 'VNINDEX').textContent())!.split(' (')[0],
     });
     await hover(page, 0.2);
-    await expect(dataRow(page, 'VNINDEX')).not.toHaveText('—');
+    await expect(dataRow(page, 'VNINDEX')).not.toHaveText('–');
     const before = await read();
     expect(before.close).toMatch(/\d/);
 
@@ -101,7 +101,7 @@ test('the value at a fixed bar holds while older pages load', async ({ page }) =
 test('the eye hides the line and stays hidden after a reload', async ({ page }) => {
     await seed(page, { 'merix.workspace': workspace({ compare: [{ symbol: 'VNINDEX' }] }) });
     await open(page);
-    await expect(row(page, 'VNINDEX').locator('.legend-value').first()).not.toHaveText('—');
+    await expect(row(page, 'VNINDEX').locator('.legend-value').first()).not.toHaveText('–');
     const colour = await colourOf(page, 'VNINDEX');
     await expect.poll(() => colourPixels(page, colour)).toBeGreaterThan(100);
     await row(page, 'VNINDEX').getByRole('button', { name: 'Ẩn VNINDEX' }).click();

@@ -13,7 +13,7 @@
  * tắc `servesAdjustedReads`: nó chọn nguồn nào cấp chuỗi giá điều chỉnh, một lựa chọn vận hành
  * chứ không phải một con số tốc độ, và một công tắc bật/tắt không thể gõ nhầm thành giá trị lạ.
  */
-import { formatDateTime } from '@core/i18n/format';
+import { formatDateTime, NO_VALUE } from '@core/i18n/format';
 import { errorMessage } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import { codeName } from '@modules/admin/labels';
@@ -126,6 +126,8 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         <form
             method="post"
             role="alertdialog"
+            tabindex="-1"
+            autofocus
             aria-labelledby="adjusted-confirm"
             class="admin-box border-[var(--color-warn)]!"
         >
@@ -154,6 +156,8 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     {notice && (
         <p
             role={notice.ok ? 'status' : 'alert'}
+            tabindex="-1"
+            autofocus
             class:list={['admin-box', !notice.ok && 'is-warn']}
         >
             {notice.text}
@@ -347,7 +351,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                                 {t(`admin.sources.routeState.${state}`)}
                                             </td>
                                             <td>{r.consecutiveFailures}</td>
-                                            <td>{when(r.openUntil) ?? '—'}</td>
+                                            <td>{when(r.openUntil) ?? NO_VALUE}</td>
                                             <td>
                                                 {when(r.lastSuccessAt) ?? t('admin.sources.never')}
                                             </td>
@@ -357,7 +361,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                                         <summary>{r.lastError}</summary>
                                                     </details>
                                                 ) : (
-                                                    '—'
+                                                    NO_VALUE
                                                 )}
                                             </td>
                                         </tr>

@@ -4,6 +4,7 @@
  */
 import { For, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
+import { NO_VALUE } from '@core/i18n/format';
 import type { CompareReading } from '../chartCell';
 import { terminalT } from '../i18n';
 import { formatNumber } from '../i18n/numbers';
@@ -68,7 +69,7 @@ export function CompareRows(props: CompareRowsProps): JSX.Element {
                                         }
                                     >
                                         <span class="legend-value" style={{ '--ink': row().color }}>
-                                            {row().close === null ? '—' : price(row().close!)}
+                                            {row().close === null ? NO_VALUE : price(row().close!)}
                                         </span>
                                         <Show when={row().percent !== null}>
                                             <span

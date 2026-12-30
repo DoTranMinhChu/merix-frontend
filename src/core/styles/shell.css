@@ -551,7 +551,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--sp-1) var(--sp-4);
-    padding: 10px var(--sp-3);
+    padding: 10px var(--sp-4);
     border-top: 1px solid var(--color-line);
     color: var(--color-muted);
     font-size: var(--fs-1);

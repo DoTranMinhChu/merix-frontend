@@ -89,6 +89,10 @@
     color: var(--color-muted);
 }
 
+.admin-hint strong {
+    color: var(--color-ink);
+}
+
 .admin-hint code,
 .admin-code {
     font-family: ui-monospace, Consolas, monospace;
@@ -482,12 +486,6 @@ textarea.admin-input {
 
 .admin-clamp[open] summary {
     display: block;
-}
-
-.admin-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-1) var(--sp-2);
 }
 
 /* Chữ ngắn được phép xuống dòng để nhường chỗ cho cột dài bên cạnh. */

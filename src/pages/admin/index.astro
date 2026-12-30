@@ -215,7 +215,12 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 
 <AdminLayout title={t('admin.jobsAndAlerts')}>
     {notice && (
-        <p role="status" class:list={['admin-box', !notice.ok && 'is-warn']}>
+        <p
+            role={notice.ok ? 'status' : 'alert'}
+            tabindex="-1"
+            autofocus
+            class:list={['admin-box', !notice.ok && 'is-warn']}
+        >
             {notice.text}
         </p>
     )}
@@ -224,6 +229,8 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         <form
             method="post"
             role="alertdialog"
+            tabindex="-1"
+            autofocus
             aria-labelledby="job-confirm"
             class="admin-box border-[var(--color-warn)]!"
         >

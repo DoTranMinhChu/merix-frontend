@@ -13,6 +13,7 @@ import {
     formatBoardPct,
     formatBoardPrice,
     formatSessionDate,
+    NO_VALUE,
 } from '@core/i18n/format';
 import { billions, chance, netFlow, toneClass } from '@modules/workspace/board/boardTable';
 
@@ -77,7 +78,7 @@ export function factsHtml(t: Translate, { overview: o, ...x }: FactsInput): stri
                 'change',
                 e(t('symbol.change')),
                 first
-                    ? '–'
+                    ? NO_VALUE
                     : formatBoardChange(q.close - q.reference, o.level) +
                           (limit && `<span class="sr-only"> ${e(limit)}</span>`),
                 first ? '' : toneClass(q.tone),
@@ -85,7 +86,7 @@ export function factsHtml(t: Translate, { overview: o, ...x }: FactsInput): stri
             item(
                 'ref',
                 e(t('priceBar.ref')),
-                first ? '–' : price(q.reference),
+                first ? NO_VALUE : price(q.reference),
                 first ? '' : 'tone-flat',
             ),
             ...(q.ceiling === null
@@ -110,7 +111,7 @@ export function factsHtml(t: Translate, { overview: o, ...x }: FactsInput): stri
             item(
                 'value',
                 e(t('symbol.value')),
-                q.valueVnd === null ? '–' : `${e(billions(q.valueVnd))} ${unit}`,
+                q.valueVnd === null ? NO_VALUE : `${e(billions(q.valueVnd))} ${unit}`,
             ),
             item(
                 'foreign',
