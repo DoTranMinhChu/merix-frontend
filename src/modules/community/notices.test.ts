@@ -159,8 +159,8 @@ const KINDS: [string, NotificationItem, string, string][] = [
     [
         'ALERT.stopped',
         stopped('REMOVED'),
-        'Cảnh báo “RSI 14” trên FPT đã dừng.',
-        'Your alert “RSI 14” on FPT has stopped.',
+        'Cảnh báo “RSI 14” trên FPT đã dừng. Mở biểu đồ, vào trang Cảnh báo để thử lại hoặc xoá.',
+        'Your alert “RSI 14” on FPT has stopped. Open the chart and go to the Alerts page to try again or delete it.',
     ],
 ];
 
@@ -321,20 +321,26 @@ describe('noticeView', () => {
         }
         // Lý do của backend mới hơn: vẫn báo là đã dừng.
         expect(noticeView(stopped('NEW'), 'vi')).toEqual({
-            text: 'Cảnh báo “RSI 14” trên FPT đã dừng.',
+            text: expect.stringContaining('Cảnh báo “RSI 14” trên FPT đã dừng.'),
             href: '/chart/FPT',
             note: null,
         });
     });
 
-    it('a stopped alert opens the indicator while it has a page, else the chart', () => {
+    it('a stopped alert opens the chart, where the Alerts page is', () => {
         for (const reason of ['REMOVED', 'FAILED', 'DELISTED'])
             expect(noticeView(stopped(reason, { indicator: rsi }), 'en')!.href, reason).toBe(
-                '/en/indicator/rsi_plus',
+                '/en/chart/FPT',
             );
         expect(noticeView(stopped('FAILED'), 'vi')!.href).toBe('/chart/FPT');
-        const gone = { indicator: { slug: null, name: 'RSI plus' } };
-        expect(noticeView(stopped('REMOVED', gone), 'vi')!.href).toBe('/chart/FPT');
+    });
+
+    it('an alert that told its owner once says it is no longer watching', () => {
+        const text = (detail: object) => noticeView(alerted(detail), 'vi')!.text;
+        expect(text({ repeat: false })).toMatch(/2026\. Cảnh báo này .*thôi theo dõi\.$/);
+        // Thông báo cũ không ghi: không nói gì.
+        for (const repeat of [true, null, undefined])
+            expect(text({ repeat })).not.toContain('thôi theo dõi');
     });
 
     it("the reader's own message is shown as text", () => {
@@ -525,7 +531,7 @@ describe('/notifications', () => {
         expect(auto).toBeUndefined();
     });
 
-    it('alerts: how often it happened, and the indicator of the one that stopped', async () => {
+    it('alerts: how often it happened, and what to do about the one that stopped', async () => {
         const over = { kind: 'INDICATOR', label: 'RSI 14', level: 71.3, alertLevel: 70 };
         stub(() =>
             Response.json([alerted(over, { count: 3 }), stopped('FAILED', { indicator: rsi })]),
@@ -533,8 +539,8 @@ describe('/notifications', () => {
         const { main, shown } = await page();
         expect(shown).toContain('đã cắt lên mức 70,00');
         expect(shown).toContain('Đã xảy ra 3 lần, đây là lần gần nhất.');
-        expect(main).toContain('href="/chart/FPT"');
-        expect(main).toContain('href="/indicator/rsi_plus"');
+        expect(shown).toContain('vào trang Cảnh báo để thử lại hoặc xoá');
+        expect(main.match(/href="\/chart\/FPT"/g)).toHaveLength(2);
     });
 
     it('text of users stays text', async () => {

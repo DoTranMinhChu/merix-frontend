@@ -72,9 +72,13 @@ const TEST = {
     } satisfies ShapeOf<Extract<TestReply, { kind: 'sweep' }>>,
 };
 
-const FIRE = { session: null, close: null, level: null } satisfies ShapeOf<
-    NonNullable<AlertView['lastFire']>
->;
+const FIRE = {
+    session: null,
+    close: null,
+    level: null,
+    condition: null,
+    alertLevel: null,
+} satisfies ShapeOf<NonNullable<AlertView['lastFire']>>;
 
 const ALERT = {
     alertId: null,

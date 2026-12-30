@@ -100,7 +100,15 @@ export interface AlertView extends Omit<AlertInput, 'target' | 'geometry' | 'pri
     checkedSession: string;
     waitingForPrices: boolean;
     indicator: { slug: string; version: string; name: string } | null;
-    lastFire: { session: string; close: number; level: number | null } | null;
+    lastFire: {
+        session: string;
+        close: number;
+        /** Mức hay giá trị của đường ở phiên ấy; của chỉ báo thì luôn là giá trị của nó. */
+        level: number | null;
+        /** Điều kiện và mức người dùng đặt lúc ấy; lần báo cũ không có `condition`. */
+        condition?: AlertCondition | null;
+        alertLevel?: number | null;
+    } | null;
 }
 
 /**

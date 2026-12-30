@@ -220,7 +220,7 @@ describe('/library', () => {
             '/api/v1/indicators?q=du&category=TREND&signal=BUY&sort=new&after=1%3A2',
         ]);
         const [labelled, plain] = main.split('<li class="lib-item">').slice(1);
-        for (const label of ['Lọc mã', 'Khám phá', 'Chiến lược']) {
+        for (const label of ['Lọc mã', 'Bảng số liệu', 'Chiến lược']) {
             expect(labelled).toMatch(new RegExp(`class="lib-signal"[^>]*>\\s*${label}`));
             expect(plain).not.toContain(label);
         }
@@ -238,7 +238,7 @@ describe('/library', () => {
         );
         expect(main).toContain('signal=BUY&#38;sort=new&#38;after=5%3A2"');
         const english = await page(Library, '/en/library?signal=FILTER', 'en');
-        for (const label of ['Screening', 'Explore', 'Strategy'])
+        for (const label of ['Screening', 'Data table', 'Strategy'])
             expect(english.shown).toContain(label);
         expect(DIACRITIC.test(english.shown)).toBe(false);
     });

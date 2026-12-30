@@ -159,6 +159,8 @@ const FIRE = {
     session: 'string',
     close: 'number',
     level: '?number',
+    condition: '?string',
+    alertLevel: '?number',
 } as const satisfies Fields<NonNullable<Tools.AlertView['lastFire']>>;
 const LIST_INPUT = {
     name: 'string',
@@ -229,6 +231,7 @@ const TYPES: Record<string, Record<string, string>> = {
         label: '?string',
         message: '?string',
         stopReason: '?string',
+        repeat: '?boolean',
     } satisfies Fields<Community.NotificationItem['detail']>,
 
     // Kiểm duyệt.

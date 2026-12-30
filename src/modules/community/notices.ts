@@ -43,11 +43,7 @@ function alertSentence({ kind, alertLevel }: NotificationItem['detail']) {
 }
 
 /** Cảnh báo đã xảy ra, hay đã dừng. `null` khi thiếu thứ mà câu phải nói. */
-function alertView(
-    { detail, count }: NotificationItem,
-    page: string | null,
-    locale: Locale,
-): NoticeView | null {
+function alertView({ detail, count }: NotificationItem, locale: Locale): NoticeView | null {
     const t = communityT(locale);
     const { symbol, kind, condition, session, message, stopReason } = detail;
     const label = isText(detail.label) && plain(detail.label);
@@ -58,7 +54,8 @@ function alertView(
         const reason = known(`notice.stop.${stopReason}`);
         return {
             text: t('notice.ALERT.stopped', { label, symbol }),
-            href: page ?? chart,
+            // Trang Cảnh báo mà câu này nhắc tới nằm ở biểu đồ.
+            href: chart,
             note: reason && t('notice.reason', { reason: t(reason, { symbol }) }),
         };
     }
@@ -81,7 +78,13 @@ function alertView(
     });
     const times = formatCount(locale, count);
     return {
-        text: count > 1 ? `${text} ${t('notice.ALERT.times', { times })}` : text,
+        text: [
+            text,
+            count > 1 && t('notice.ALERT.times', { times }),
+            detail.repeat === false && t('notice.ALERT.once'),
+        ]
+            .filter(Boolean)
+            .join(' '),
         href: chart,
         note: isText(message) ? t('notice.message', { message: plain(message) }) : null,
     };
@@ -156,7 +159,7 @@ export function noticeView(item: NotificationItem, locale: Locale): NoticeView |
             };
         }
         case 'ALERT':
-            return alertView({ ...item, detail }, page, locale);
+            return alertView({ ...item, detail }, locale);
         default:
             return null;
     }

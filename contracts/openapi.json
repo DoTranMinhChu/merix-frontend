@@ -3198,7 +3198,7 @@
             }
           },
           "400": {
-            "description": "`ALERT_INVALID`; `NOT_CAUSAL`; `PARAMS_INVALID`; `RUN_TOO_HEAVY` or `RUN_FAILED`; `PROTECTED_ARGUMENT` or `PROTECTED_CALLS`; `TEXT_INVALID`, `SOURCE_TOO_LARGE`, `SOURCE_INVALID`, `SOURCE_TOO_COMPLEX`, `FOREIGN_UNSUPPORTED`, `IMPORT_NOT_FOUND`, `IMPORT_REMOVED`, `IMPORT_TOO_LARGE` or `EXTEND_PROTECTED` of the source; or `BAD_REQUEST` for a body that does not follow the contract"
+            "description": "`ALERT_INVALID`; `NOT_CAUSAL`; `PARAMS_INVALID`; `ALERT_LEVEL_CUMULATIVE`: a fixed level for a formula that calls `cum()`, itself or through an import; `RUN_TOO_HEAVY` or `RUN_FAILED`; `PROTECTED_ARGUMENT` or `PROTECTED_CALLS`; `TEXT_INVALID`, `SOURCE_TOO_LARGE`, `SOURCE_INVALID`, `SOURCE_TOO_COMPLEX`, `FOREIGN_UNSUPPORTED`, `IMPORT_NOT_FOUND`, `IMPORT_REMOVED`, `IMPORT_TOO_LARGE` or `EXTEND_PROTECTED` of the source; or `BAD_REQUEST` for a body that does not follow the contract"
           },
           "401": {
             "description": "Authentication required, or the account is locked or gone; nothing was counted"
@@ -5289,9 +5289,24 @@
           "alertId": {
             "type": "string"
           },
+          "alertLevel": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The level its owner had set when it happened, in the unit and the price basis of the check, like\n`level` and `close`: a later adjustment of the prices changes none of the three. `null` when there\nwas no level to set, and whenever `condition` is `null`."
+          },
           "close": {
             "type": "number",
             "format": "double"
+          },
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The condition of the alert when it happened; editing the alert does not change it. `null` for\n`FORMULA`, and for one that happened before this field existed."
           },
           "level": {
             "type": [
@@ -5299,7 +5314,7 @@
               "null"
             ],
             "format": "double",
-            "description": "The level, or the value of the line or plot, at that session; `null` for `FORMULA`. Of an\n`INDICATOR` always the value of the plot, never the level its owner set. The `level` of the alert\nitself may have been changed since; whether it is `null` never changes."
+            "description": "The level, or the value of the line or plot, at that session; `null` for `FORMULA`. Of an\n`INDICATOR` always the value of the plot, never the level its owner set: that is\n`alertLevel`."
           },
           "session": {
             "type": "string",
@@ -5425,9 +5440,24 @@
           "close"
         ],
         "properties": {
+          "alertLevel": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The level its owner had set when it happened, in the unit and the price basis of the check, like\n`level` and `close`: a later adjustment of the prices changes none of the three. `null` when there\nwas no level to set, and whenever `condition` is `null`."
+          },
           "close": {
             "type": "number",
             "format": "double"
+          },
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The condition of the alert when it happened; editing the alert does not change it. `null` for\n`FORMULA`, and for one that happened before this field existed."
           },
           "level": {
             "type": [
@@ -5435,7 +5465,7 @@
               "null"
             ],
             "format": "double",
-            "description": "The level, or the value of the line or plot, at that session; `null` for `FORMULA`. Of an\n`INDICATOR` always the value of the plot, never the level its owner set."
+            "description": "The level, or the value of the line or plot, at that session; `null` for `FORMULA`. Of an\n`INDICATOR` always the value of the plot, never the level its owner set: that is\n`alertLevel`."
           },
           "session": {
             "type": "string",
@@ -9149,6 +9179,14 @@
               "null"
             ],
             "description": "Why an administrator read the hidden source.",
+            "default": null
+          },
+          "repeat": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the alert keeps watching: `false`, it happens once and is done. Absent in notices written\nbefore this field existed.",
             "default": null
           },
           "rule": {

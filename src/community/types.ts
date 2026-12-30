@@ -88,6 +88,8 @@ export interface NotificationItem {
         label?: string;
         message?: string;
         stopReason?: Exclude<StopReason, 'EXPIRED'>;
+        /** `false`: báo một lần, nay đã thôi theo dõi. Thông báo cũ không có. */
+        repeat?: boolean | null;
     };
 }
 

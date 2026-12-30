@@ -60,7 +60,14 @@ const sweep: TestReply = {
         { params: { length: 20 }, train: null, check: null, failure: 'budget' },
     ],
 };
-const fire: AlertFire = { alertId: '5', session: '2026-12-29', close: 95.1, level: null };
+const fire: AlertFire = {
+    alertId: '5',
+    session: '2026-12-29',
+    close: 95.1,
+    level: 95,
+    condition: 'BELOW',
+    alertLevel: 96,
+};
 const alert: AlertView = {
     alertId: '5',
     symbol: 'FPT',
@@ -78,7 +85,13 @@ const alert: AlertView = {
     checkedSession: '2026-12-29',
     waitingForPrices: false,
     indicator: { slug: 'rsi_plus', version: '1.0.0', name: 'RSI plus' },
-    lastFire: { session: '2026-12-29', close: 95.1, level: 30 },
+    lastFire: {
+        session: '2026-12-29',
+        close: 95.1,
+        level: 31.2,
+        condition: 'CROSS_UP',
+        alertLevel: 30,
+    },
 };
 /** Câu trả lời đúng hợp đồng của mỗi đường. */
 function answer(url: string, method?: string): unknown {
