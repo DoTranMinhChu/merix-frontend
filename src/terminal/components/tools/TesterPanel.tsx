@@ -108,6 +108,9 @@ const keyOf = ({ defId, params }: ToolTarget) => JSON.stringify([defId, params])
 export function TesterPanel(props: TesterPanelProps): JSX.Element {
     const t: TesterT = (key, params) => testerT(props.locale)(key, params);
     const tt: TerminalT = (key, params) => terminalT(props.locale)(key, params);
+    /** Khung khác (3D) không kiểm thử được, có câu riêng nói thế: giữ nguyên mã của nó. */
+    const frameName = (timeframe: string) =>
+        isDailyTimeframe(timeframe) ? t(`tester.timeframe.${timeframe}`) : timeframe;
     let root!: HTMLElement;
     let runButton!: HTMLButtonElement;
 
@@ -570,7 +573,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                         {t('tester.result', {
                             name: own.done.settings.name,
                             symbol: own.done.settings.input.symbol,
-                            timeframe: own.done.settings.input.timeframe,
+                            timeframe: frameName(own.done.settings.input.timeframe),
                         })}
                     </h3>
                     <Show when={own.done.result.ok && own.done.result}>
@@ -636,7 +639,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                                 <p class="tester-market">
                                     {t('tester.market', {
                                         symbol: chart().symbol,
-                                        timeframe: chart().timeframe,
+                                        timeframe: frameName(chart().timeframe),
                                     })}
                                 </p>
                             )}

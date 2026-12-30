@@ -159,8 +159,8 @@ const KINDS: [string, NotificationItem, string, string][] = [
     [
         'ALERT.stopped',
         stopped('REMOVED'),
-        'Cảnh báo “RSI 14” trên FPT đã dừng. Mở biểu đồ, vào trang Cảnh báo để thử lại hoặc xoá.',
-        'Your alert “RSI 14” on FPT has stopped. Open the chart and go to the Alerts page to try again or delete it.',
+        'Cảnh báo “RSI 14” trên FPT đã dừng. Mở biểu đồ, vào trang Cảnh báo để xem cách xử lý.',
+        'Your alert “RSI 14” on FPT has stopped. Open the chart and go to the Alerts page to see what you can do.',
     ],
 ];
 
@@ -539,7 +539,7 @@ describe('/notifications', () => {
         const { main, shown } = await page();
         expect(shown).toContain('đã cắt lên mức 70,00');
         expect(shown).toContain('Đã xảy ra 3 lần, đây là lần gần nhất.');
-        expect(shown).toContain('vào trang Cảnh báo để thử lại hoặc xoá');
+        expect(shown).toContain('vào trang Cảnh báo để xem cách xử lý');
         expect(main.match(/href="\/chart\/FPT"/g)).toHaveLength(2);
     });
 

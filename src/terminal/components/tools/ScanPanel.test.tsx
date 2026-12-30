@@ -880,8 +880,13 @@ describe('the table', () => {
         screen.getByText('Đã bỏ 1 mã vừa thêm.');
         expect(screen.queryByRole('button', { name: t('scan.undo') })).toBeNull();
         expect(document.activeElement).toBe(button('scan.addAll'));
+        // Mã vừa thêm đã bị bỏ ở danh mục: không còn gì để hoàn tác.
+        fireEvent.click(button('scan.addAll'));
+        setList(['FPT']);
+        expect(screen.queryByRole('button', { name: t('scan.undo') })).toBeNull();
         // Đã sang danh mục khác thì không bỏ gì khỏi nó.
         fireEvent.click(button('scan.addAll'));
+        button('scan.undo');
         setListId('b');
         expect(screen.queryByRole('button', { name: t('scan.undo') })).toBeNull();
         expect(screen.queryByText(/^Đã thêm/)).toBeNull();

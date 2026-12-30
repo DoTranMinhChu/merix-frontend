@@ -293,7 +293,7 @@ test('an alert on a hidden indicator tells its line, and stops with a notice whe
     await page.goto('/notifications');
     const notice = page.locator('.notice').filter({ hasText: 'đã dừng' });
     await expect(notice.locator('a, span').first()).toHaveText(
-        `Cảnh báo “${fired!.label}” trên ${SYMBOL} đã dừng. Mở biểu đồ, vào trang Cảnh báo để thử lại hoặc xoá.`,
+        `Cảnh báo “${fired!.label}” trên ${SYMBOL} đã dừng. Mở biểu đồ, vào trang Cảnh báo để xem cách xử lý.`,
     );
     await expect(notice.locator('.notice-note')).toHaveText(
         'Lý do: chỉ báo này, hoặc một chỉ báo nó gọi, đã bị gỡ khỏi MERIX.',

@@ -107,6 +107,7 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
     const [message, setMessage] = createSignal('');
     /** Các mã vừa thêm vào danh mục đang mở, còn bỏ ra được. */
     const [justAdded, setJustAdded] = createSignal<readonly string[]>([]);
+    const canUndo = () => justAdded().some((symbol) => props.watchlist().includes(symbol));
     let addButton!: HTMLButtonElement;
 
     /** Sàn của các mã trong kết quả, để ô chọn chỉ có sàn lọc ra được gì đó. */
@@ -321,7 +322,7 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
             <p class="scan-note" role="status">
                 {[exchangeNote(), message()].filter(Boolean).join(' ')}
             </p>
-            <Show when={justAdded().length > 0}>
+            <Show when={canUndo()}>
                 <p>
                     <button type="button" class="props-text-button" onClick={undoAdd}>
                         {t('scan.undo')}

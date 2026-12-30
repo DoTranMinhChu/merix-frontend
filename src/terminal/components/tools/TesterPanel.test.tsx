@@ -616,7 +616,7 @@ describe('the report', () => {
         setProps('chart', { symbol: 'VNM', timeframe: '1D' });
         expect(words()).toContain(t('tester.stale'));
         // Kết quả vẫn mang tên mã đã chạy, và không tự chạy lại.
-        expect(words()).toContain('Cắt nhau trên FPT, khung 1D');
+        expect(words()).toContain('Cắt nhau trên FPT, khung ngày');
         expect(tests).toHaveLength(1);
         fireEvent.click(button(t('tester.again')));
         expect(tests[1]!.input.symbol).toBe('VNM');

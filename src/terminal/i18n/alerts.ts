@@ -10,7 +10,7 @@ export const alertsVi = {
     'alerts.tab.list': 'Cảnh báo',
     'alerts.tab.fires': 'Đã báo',
     'alerts.note':
-        'Xét theo giá đóng cửa, sau khi có dữ liệu của phiên. Không báo trong giờ giao dịch. Khi xảy ra, bạn thấy ở biểu tượng chuông trên MERIX. Chưa gửi thư hay tin nhắn điện thoại.',
+        'Xét theo giá đóng cửa, sau khi có dữ liệu của phiên. Không báo trong giờ giao dịch. Khi xảy ra, bạn thấy ở mục Thông báo (biểu tượng chuông ở đầu trang). Chưa gửi thư hay tin nhắn điện thoại.',
     'alerts.newPrice': 'Đặt cảnh báo giá cho {symbol}',
     'alerts.loading': 'Đang tải…',
     'alerts.loadFailed': 'Chưa tải được danh sách. Kiểm tra mạng rồi thử lại.',
@@ -90,9 +90,9 @@ export const alertsVi = {
     'alerts.form.against.close': 'Giá đóng cửa',
     'alerts.form.against.level': 'Một mức cố định',
     'alerts.form.against.total':
-        'Chỉ báo này cộng dồn từ nến đầu được tải, nên số trên biểu đồ khác số MERIX dùng để xét. Vì vậy không so với một mức cố định được.',
+        'Công thức của chỉ báo này có phần cộng dồn từ nến đầu được tải, nên số trên biểu đồ có thể khác số MERIX dùng để xét. Vì vậy không so với một mức cố định được. So với giá đóng cửa thì MERIX cũng xét theo số của mình, không theo đường trên biểu đồ.',
     'alerts.form.totalOnly':
-        'Chưa đặt được cảnh báo cho chỉ báo này. Nó cộng dồn từ nến đầu được tải, nên số trên biểu đồ khác số MERIX dùng để xét, và nó không cùng đơn vị với giá. Hãy viết một công thức so nó với trung bình 20 phiên của chính nó, rồi bấm "Đặt cảnh báo" trong trình soạn. Ví dụ với OBV:',
+        'Chưa đặt được cảnh báo cho chỉ báo này. Công thức của chỉ báo này có phần cộng dồn từ nến đầu được tải, nên số trên biểu đồ có thể khác số MERIX dùng để xét. Nó cũng không cùng đơn vị với giá. Hãy viết một công thức so nó với trung bình 20 phiên của chính nó, rồi bấm "Đặt cảnh báo" trong trình soạn. Ví dụ với OBV:',
     'alerts.form.condition': 'Điều kiện',
     'alerts.when.CROSS': 'Cắt, từ hướng nào cũng báo',
     'alerts.when.CROSS_UP': 'Cắt lên',
@@ -131,7 +131,7 @@ export const alertsVi = {
     'alerts.form.savingFormula': 'Đang chạy thử công thức rồi lưu…',
 
     'alerts.problem.weekly':
-        'Chưa lưu được cảnh báo này: đường đang thấy được vẽ trên khung khác nến ngày, hoặc trên kiểu nến biến đổi. Cảnh báo xét trên nến ngày thường, và ở đó đường này có mức khác. Hãy chuyển biểu đồ sang khung 1D với kiểu nến thường rồi đặt lại.',
+        'Chưa lưu được cảnh báo này: đường đang thấy được vẽ trên khung khác nến ngày, hoặc trên kiểu nến biến đổi. Cảnh báo xét trên nến ngày thường, và ở đó đường này có mức khác. Hãy chuyển biểu đồ sang khung ngày với kiểu nến thường rồi đặt lại.',
     'alerts.problem.level': 'Nhập một con số, ví dụ 47,05.',
     'alerts.problem.positive': 'Mức giá phải lớn hơn 0.',
     'alerts.problem.expiresOn': 'Chọn một ngày sau phiên gần nhất, hoặc bỏ trống.',
@@ -146,7 +146,7 @@ export const alertsVi = {
     'alerts.error.ALERT_INVALID':
         'Máy chủ không nhận cảnh báo này. Hãy xem lại mức, ngày hết hạn, và mã còn giao dịch hay không.',
     'alerts.error.ALERT_LEVEL_CUMULATIVE':
-        'Chỉ báo này cộng dồn từ nến đầu được tính, nên không so với một mức cố định được. Hãy viết một công thức so nó với trung bình 20 phiên của chính nó, rồi bấm "Đặt cảnh báo" trong trình soạn.',
+        'Công thức của chỉ báo này có phần cộng dồn từ nến đầu được tải, nên không so với một mức cố định được. Hãy viết một công thức so nó với trung bình 20 phiên của chính nó, rồi bấm "Đặt cảnh báo" trong trình soạn.',
     'alerts.error.BASIS_CHANGED':
         'Giá của mã này vừa được điều chỉnh lại. Hãy xem lại mức so với giá gần nhất rồi lưu lại.',
     'alerts.error.basisLine':
@@ -198,7 +198,7 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.tab.list': 'Alerts',
     'alerts.tab.fires': 'Happened',
     'alerts.note':
-        'Checked on closing prices, once the data of a session is in. Nothing is sent during trading hours. When it happens you see it under the bell on MERIX. No e-mail or phone message is sent.',
+        'Checked on closing prices, once the data of a session is in. Nothing is sent during trading hours. When it happens you see it under Notifications (the bell at the top of the page). No e-mail or phone message is sent.',
     'alerts.newPrice': 'Set a price alert for {symbol}',
     'alerts.loading': 'Loading…',
     'alerts.loadFailed': 'Could not load the list. Check your network and try again.',
@@ -281,9 +281,9 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.form.against.close': 'Closing price',
     'alerts.form.against.level': 'A fixed level',
     'alerts.form.against.total':
-        'This indicator adds up from the first bar loaded, so the number on the chart differs from the one MERIX checks. That is why a fixed level is not offered.',
+        'Part of the formula of this indicator adds up from the first bar loaded, so the number on the chart can differ from the one MERIX checks. That is why a fixed level is not offered. Against the closing price, MERIX also checks its own number, not the line on the chart.',
     'alerts.form.totalOnly':
-        'An alert cannot be set on this indicator yet. It adds up from the first bar loaded, so the number on the chart differs from the one MERIX checks, and its unit is not that of a price. Write a formula that compares it with its own 20-session average, then press "Set alert" in the editor. For OBV:',
+        'An alert cannot be set on this indicator yet. Part of its formula adds up from the first bar loaded, so the number on the chart can differ from the one MERIX checks. Its unit is not that of a price either. Write a formula that compares it with its own 20-session average, then press "Set alert" in the editor. For OBV:',
     'alerts.form.condition': 'Condition',
     'alerts.when.CROSS': 'Crosses, from either side',
     'alerts.when.CROSS_UP': 'Crosses above',
@@ -322,7 +322,7 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.form.savingFormula': 'Trying the formula, then saving…',
 
     'alerts.problem.weekly':
-        'This alert cannot be saved: the line you see is drawn on bars other than daily ones, or on a transformed bar type. Alerts are checked on normal daily bars, where this line has another level. Switch the chart to 1D with normal bars and set it again.',
+        'This alert cannot be saved: the line you see is drawn on bars other than daily ones, or on a transformed bar type. Alerts are checked on normal daily bars, where this line has another level. Switch the chart to normal daily bars and set it again.',
     'alerts.problem.level': 'Enter a number, for example 47.05.',
     'alerts.problem.positive': 'The price level must be above 0.',
     'alerts.problem.expiresOn': 'Choose a day after the latest session, or leave it empty.',
@@ -338,7 +338,7 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.error.ALERT_INVALID':
         'The server did not accept this alert. Check the level, the end date, and whether the symbol still trades.',
     'alerts.error.ALERT_LEVEL_CUMULATIVE':
-        'This indicator adds up from the first bar it is given, so it cannot be compared with a fixed level. Write a formula that compares it with its own 20-session average, then press "Set alert" in the editor.',
+        'Part of the formula of this indicator adds up from the first bar loaded, so it cannot be compared with a fixed level. Write a formula that compares it with its own 20-session average, then press "Set alert" in the editor.',
     'alerts.error.BASIS_CHANGED':
         'The prices of this symbol were just adjusted. Check the level against the latest close, then save again.',
     'alerts.error.basisLine':

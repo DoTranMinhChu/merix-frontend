@@ -142,7 +142,7 @@ const vi = {
     'notice.ALERT.times': 'Đã xảy ra {times} lần, đây là lần gần nhất.',
     'notice.ALERT.once': 'Cảnh báo này đặt để báo một lần, nên đã thôi theo dõi.',
     'notice.ALERT.stopped':
-        'Cảnh báo “{label}” trên {symbol} đã dừng. Mở biểu đồ, vào trang Cảnh báo để thử lại hoặc xoá.',
+        'Cảnh báo “{label}” trên {symbol} đã dừng. Mở biểu đồ, vào trang Cảnh báo để xem cách xử lý.',
     'notice.stop.REMOVED': 'chỉ báo này, hoặc một chỉ báo nó gọi, đã bị gỡ khỏi MERIX.',
     'notice.stop.FAILED': 'công thức báo lỗi hoặc chạy quá lâu nhiều lần liền.',
     'notice.stop.DELISTED': '{symbol} đã huỷ niêm yết nên không còn phiên mới để xét.',
@@ -392,7 +392,7 @@ const en: Record<keyof typeof vi, string> = {
     'notice.ALERT.times': 'It happened {times} times; this is the latest.',
     'notice.ALERT.once': 'This alert tells you once, so it is no longer watching.',
     'notice.ALERT.stopped':
-        'Your alert “{label}” on {symbol} has stopped. Open the chart and go to the Alerts page to try again or delete it.',
+        'Your alert “{label}” on {symbol} has stopped. Open the chart and go to the Alerts page to see what you can do.',
     'notice.stop.REMOVED': 'this indicator, or one it calls, was removed from MERIX.',
     'notice.stop.FAILED': 'the formula failed or ran too long several times in a row.',
     'notice.stop.DELISTED': '{symbol} was delisted, so there are no new sessions to check.',

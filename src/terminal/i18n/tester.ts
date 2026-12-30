@@ -25,6 +25,9 @@ export const testerVi = {
         'Chưa lưu được ví dụ: trình duyệt không cho lưu, hoặc thẻ "Của tôi" đã đủ {max} công thức.',
     'tester.library': 'Xem các chiến lược trong thư viện',
     'tester.market': '{symbol}, khung {timeframe}',
+    'tester.timeframe.1D': 'ngày',
+    'tester.timeframe.1W': 'tuần',
+    'tester.timeframe.1M': 'tháng',
     'tester.fullHistory':
         'Luôn dùng nến thường và cả lịch sử của mã, kể cả khi biểu đồ đang phát lại hay đang vẽ kiểu nến khác.',
     'tester.fills':
@@ -167,7 +170,7 @@ export const testerVi = {
     'tester.fail.notCausal':
         'Công thức đọc nến cuối (lastValue hoặc isLastBarOfSession), tức là biết trước giá sau này. Kết quả sẽ đẹp giả, nên không kiểm thử được.',
     'tester.fail.timeframe':
-        'Chỉ kiểm thử được khung 1D, 1W và 1M. Đổi khung của biểu đồ rồi thử lại.',
+        'Chỉ kiểm thử được khung ngày, tuần và tháng. Đổi khung của biểu đồ rồi thử lại.',
     'tester.fail.rules': 'Vốn hoặc chi phí nằm ngoài giới hạn. Mở phần chi phí để sửa.',
     'tester.fail.noBars': 'Mã này chưa có phiên giao dịch nào.',
     'tester.fail.params': 'Một tham số có giá trị không hợp lệ. Xem lại các ô tham số.',
@@ -212,6 +215,9 @@ export const testerEn: Record<TesterKey, string> = {
         'The example could not be saved: the browser does not allow it, or "Mine" already holds {max} formulas.',
     'tester.library': 'See the strategies in the library',
     'tester.market': '{symbol}, {timeframe} bars',
+    'tester.timeframe.1D': 'daily',
+    'tester.timeframe.1W': 'weekly',
+    'tester.timeframe.1M': 'monthly',
     'tester.fullHistory':
         'Always uses normal bars and the whole history of the symbol, even while the chart is replaying or draws another bar type.',
     'tester.fills':
@@ -363,7 +369,7 @@ export const testerEn: Record<TesterKey, string> = {
     'tester.fail.notCausal':
         'The formula reads the last bar (lastValue or isLastBarOfSession), so it knows later prices. The result would look falsely good, so it cannot be tested.',
     'tester.fail.timeframe':
-        'Only 1D, 1W and 1M bars can be tested. Change the bars of the chart, then try again.',
+        'Only daily, weekly and monthly bars can be tested. Change the bars of the chart, then try again.',
     'tester.fail.rules': 'The capital or a cost is outside its limits. Open the costs to fix it.',
     'tester.fail.noBars': 'This symbol has no trading sessions yet.',
     'tester.fail.params': 'One of the inputs has a value that is not allowed. Check the inputs.',
