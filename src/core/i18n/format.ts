@@ -60,6 +60,9 @@ export function formatPercent(locale: Locale, ratio: number, digits = 1): string
     })}%`;
 }
 
+/** `toLocaleString` dựng lại bộ định dạng ở mỗi lần gọi: 400 bình luận trên một trang mất thêm 60 ms. */
+const dateTimes: Partial<Record<Locale, Intl.DateTimeFormat>> = {};
+
 /**
  * Mốc thời gian ISO → ngày giờ đọc được của locale, theo giờ Việt Nam.
  *
@@ -69,16 +72,16 @@ export function formatPercent(locale: Locale, ratio: number, digits = 1): string
 export function formatDateTime(locale: Locale, iso: string | null | undefined): string | null {
     if (!iso) return null;
     const d = new Date(iso);
-    return Number.isNaN(d.getTime())
-        ? iso
-        : d.toLocaleString(intlTag(locale), {
-              timeZone: 'Asia/Ho_Chi_Minh',
-              year: 'numeric',
-              month: 'short',
-              day: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-          });
+    if (Number.isNaN(d.getTime())) return iso;
+    dateTimes[locale] ??= new Intl.DateTimeFormat(intlTag(locale), {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+    return dateTimes[locale].format(d);
 }
 
 /** Ngày dạng ISO (`2026-10-28`) → dạng đọc được của locale. */

@@ -10,7 +10,7 @@
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi as vitest } from 'vitest';
 
 import { DEFAULT_LOCALE, LOCALES, errorMessage, resolveLocale, useTranslations } from './index';
 import { en as commonEn } from './en';
@@ -34,6 +34,19 @@ describe('formatDateTime', () => {
     });
     it('không có mốc thì trả null để trang nói "chưa có"', () => {
         expect(formatDateTime('vi', null)).toBeNull();
+    });
+    it('một trang nhiều mốc giờ chỉ dựng bộ định dạng một lần cho mỗi ngôn ngữ', () => {
+        // `toLocaleString` dựng lại nó ở mỗi lần gọi.
+        const slow = vitest.spyOn(Date.prototype, 'toLocaleString');
+        const built = vitest.spyOn(Intl, 'DateTimeFormat');
+        const at = (locale: 'vi' | 'en') =>
+            Array.from({ length: 50 }, () => formatDateTime(locale, '2026-12-10T18:14:42Z'));
+        expect(new Set(at('vi')).size).toBe(1);
+        expect(new Set(at('en')).size).toBe(1);
+        expect(at('vi')[0]).not.toBe(at('en')[0]);
+        expect(slow).not.toHaveBeenCalled();
+        expect(built.mock.calls.length).toBeLessThanOrEqual(2);
+        vitest.restoreAllMocks();
     });
 });
 
