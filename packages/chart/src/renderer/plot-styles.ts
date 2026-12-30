@@ -1,4 +1,4 @@
-import type { LineDrawArgs, LinePoint } from './line.js';
+import { pointColor, type LineDrawArgs, type LinePoint } from './line.js';
 
 /** Ways a series can be drawn other than as a line. */
 export const PLOT_SHAPES = ['stepLine', 'histogram', 'columns', 'dots', 'cross'] as const;
@@ -51,7 +51,7 @@ export function drawBars(
         ctx.fillStyle = style.color;
         for (const point of points) {
             // Each point may override the plot's color (e.g. per-bar up/down coloring).
-            ctx.fillStyle = point.color ?? style.color;
+            ctx.fillStyle = pointColor(args, point);
             const x = rect.x + timeScale.indexToX(point.index);
             const y = rect.y + priceScale.priceToY(point.value as number);
             const top = Math.min(y, zero);

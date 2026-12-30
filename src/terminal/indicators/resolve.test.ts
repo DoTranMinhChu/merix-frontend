@@ -332,7 +332,7 @@ describe('labels and placement', () => {
         expect(shortLabel(of('sma'), 'vi')).toBe('SMA 20');
         expect(shortLabel(of('bbands'), 'vi')).toBe('BB 20 2');
         expect(shortLabel(of('macd'), 'en')).toBe('MACD 12 26 9');
-        expect(shortLabel(of('envelope'), 'vi')).toBe('Env 20 2,5');
+        expect(shortLabel(of('envelope'), 'vi')).toBe('Env 20 2.5');
         expect(shortLabel(of('envelope'), 'en')).toBe('Env 20 2.5');
         expect(shortLabel(of('sma', { params: { length: 50 } }), 'en')).toBe('SMA 50');
         expect(shortLabel(of('volume'), 'vi')).toBe('');

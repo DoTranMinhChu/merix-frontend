@@ -225,7 +225,7 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
     };
     const toCsv = () => {
         const cells = columns();
-        // Giá trị chứ không phải chữ của ô: "1.656,09" là chữ với bảng tính.
+        // Giá trị chứ không phải chữ của ô: "1,656.09" là chữ với bảng tính.
         const csv = exportCsv(
             rows().map(({ symbol }) => symbol),
             [tt('watchlist.symbol'), ...cells.map(({ name }) => name)],

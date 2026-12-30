@@ -10,7 +10,7 @@
     background: var(--color-panel);
     border: 1px solid var(--color-line);
     border-radius: 6px;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+    box-shadow: 0 8px 24px rgb(var(--shade) / calc(45% * var(--shade-strength)));
     color: var(--color-ink);
     font-size: 13px;
 }
@@ -60,7 +60,7 @@
     max-width: 50%;
     padding: 0 6px;
     background: var(--color-surface);
-    border: 1px solid var(--color-line);
+    border: 1px solid var(--field-line);
     border-radius: 4px;
     color: var(--color-ink);
     font: inherit;
@@ -76,7 +76,7 @@
 .search-input {
     padding: 7px 10px;
     background: var(--color-surface);
-    border: 1px solid var(--color-line);
+    border: 1px solid var(--field-line);
     border-radius: 5px;
     color: var(--color-ink);
     font: inherit;
@@ -119,6 +119,7 @@
 
 .search-option.active,
 .search-option:hover {
+    --color-muted: var(--color-ink2);
     background: color-mix(in srgb, var(--color-accent) 22%, transparent);
 }
 

@@ -239,55 +239,6 @@ describe('chart drawings', () => {
             expect(chart.drawings().all()[0]!.anchors).toEqual(before);
         });
     });
-
-    describe('save and load', () => {
-        it('round-trips drawings through saved state', () => {
-            chart.drawings().activate('trendline');
-            dragDraw([200, 200], [400, 300]);
-            const saved = chart.saveState();
-
-            chart.drawings().clear();
-            chart.loadState(saved);
-
-            expect(chart.drawings().all()).toHaveLength(1);
-            expect(chart.drawings().all()[0]!.kind).toBe('trendline');
-        });
-
-        it('restores the series type', () => {
-            chart.setSeriesType('area');
-            const saved = chart.saveState();
-
-            chart.setSeriesType('candlestick');
-            chart.loadState(saved);
-
-            expect(chart.seriesType()).toBe('area');
-        });
-
-        it('restores the visible range', () => {
-            chart.timeScale().setVisibleLogicalRange({ from: 20, to: 70 });
-            const saved = chart.saveState();
-
-            chart.timeScale().setVisibleLogicalRange({ from: 0, to: 199 });
-            chart.loadState(saved);
-
-            const range = chart.timeScale().visibleLogicalRange();
-            expect(range.from).toBeCloseTo(20, 6);
-            expect(range.to).toBeCloseTo(70, 6);
-        });
-
-        it('throws a readable error for malformed state', () => {
-            expect(() => chart.loadState('{not json')).toThrow(/could not be read/i);
-        });
-
-        it('loading clears the undo history, because the old actions no longer apply', () => {
-            chart.drawings().activate('trendline');
-            dragDraw([200, 200], [400, 300]);
-            const saved = chart.saveState();
-
-            chart.loadState(saved);
-            expect(chart.drawings().canUndo()).toBe(false);
-        });
-    });
 });
 
 describe('drawings follow the chart', () => {

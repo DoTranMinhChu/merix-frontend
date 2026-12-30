@@ -119,12 +119,12 @@ describe('a recoloured candle price layer', () => {
         chart.setSeriesType('line');
         chart.setLastPriceLine(false);
         chart.addPane('p2', 0.3);
-        chart.addPriceLayer({ paneId: 'p2', type: 'candlestick', color: '#123456' });
+        chart.addPriceLayer({ paneId: 'p2', type: 'candlestick', color: '#3498DB' });
         rec.reset();
         raf.tick();
 
         const used = [...rec.assignmentsTo('fillStyle'), ...rec.assignmentsTo('strokeStyle')];
-        expect(used).toContain('#123456');
+        expect(used).toContain('#3498DB');
         expect(used).not.toContain(DARK_THEME.candle.upColor);
         expect(used).not.toContain(DARK_THEME.candle.downColor);
     });

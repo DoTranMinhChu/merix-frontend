@@ -252,7 +252,7 @@ describe('library', () => {
         await pass();
         const row = document.querySelector('.search-option')!;
         expect(row.textContent).toContain('của @an');
-        expect(row.textContent).toContain('1.234 người dùng');
+        expect(row.textContent).toContain('1,234 người dùng');
         const link = screen.getByRole('link', { name: 'Mở trang chỉ báo Chỉ báo 4' });
         expect(link.getAttribute('href')).toBe('/indicator/slug_4');
 

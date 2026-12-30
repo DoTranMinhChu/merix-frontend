@@ -23,7 +23,7 @@ import {
     Show,
     type JSX,
 } from 'solid-js';
-import { DEFAULT_LINE_STYLE, DEFAULT_VOLUME_STYLE, profileColors } from '@merix/chart';
+import { DEFAULT_LINE_STYLE, profileColors, themeStyles, type ChartTheme } from '@merix/chart';
 import type { InputDeclaration, ParameterValue } from '@merix/formula';
 import type { Locale } from '@core/i18n';
 import { type TerminalKey, type TerminalT } from '../../i18n';
@@ -57,6 +57,7 @@ import { isUserDefId, userInfo } from '../../indicators/user';
 import { editorT } from '../../i18n/editor';
 import { ColourField } from '../ColourField';
 import { holdDialogFocus } from '../dialogFocus';
+import { currentTheme } from '../../theme';
 import { Icon } from '../icons';
 import { InputControl } from './InputControl';
 
@@ -90,20 +91,24 @@ function hexOf(colour: string): string {
     return opaque(ctx.fillStyle);
 }
 /** Tên ô màu và màu mặc định của engine (đục hẳn) theo công thức và khoá của `COLOUR_KEYS`. */
-const COLOURS: {
+function coloursOf(theme: ChartTheme): {
     [Id in ColouredId]: Record<(typeof COLOUR_KEYS)[Id][number], [TerminalKey, string]>;
-} = {
-    volume: {
-        up: ['settings.volumeUp', opaque(DEFAULT_VOLUME_STYLE.upColor)],
-        down: ['settings.volumeDown', opaque(DEFAULT_VOLUME_STYLE.downColor)],
-    },
-    vpvr: {
-        up: ['settings.profileUp', profileColors('dark').up],
-        down: ['settings.profileDown', profileColors('dark').down],
-        poc: ['settings.profilePoc', profileColors('dark').poc],
-        valueArea: ['settings.profileValueArea', profileColors('dark').valueArea],
-    },
-};
+} {
+    const { volume } = themeStyles(theme);
+    const profile = profileColors(theme);
+    return {
+        volume: {
+            up: ['settings.volumeUp', opaque(volume.upColor)],
+            down: ['settings.volumeDown', opaque(volume.downColor)],
+        },
+        vpvr: {
+            up: ['settings.profileUp', profile.up],
+            down: ['settings.profileDown', profile.down],
+            poc: ['settings.profilePoc', profile.poc],
+            valueArea: ['settings.profileValueArea', profile.valueArea],
+        },
+    };
+}
 type Fields = Pick<IndicatorInstance, (typeof FIELDS)[number]>;
 /** Đủ bốn khoá, `undefined` khi thiếu: dùng làm bản vá thì trường thiếu được xoá. */
 const fieldsOf = (inst: Fields): IndicatorPatch =>
@@ -156,7 +161,9 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
     const defId = createMemo(() => inst().defId);
     const colours = createMemo(() => {
         const id = defId();
-        return isColoured(id) ? Object.entries<[TerminalKey, string]>(COLOURS[id]) : undefined;
+        return isColoured(id)
+            ? Object.entries<[TerminalKey, string]>(coloursOf(currentTheme())[id])
+            : undefined;
     });
     // VPVR trên nến ngày: tuỳ chọn bỏ phiên ATO/ATC không có nghĩa, luôn tắt (ràng buộc chung).
     const inputs = () =>

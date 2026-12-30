@@ -52,7 +52,7 @@ export function WatchlistMenu(props: WatchlistMenuProps): JSX.Element {
         if (kind === 'txt') return download(`${base}.txt`, exportTxt(props.shown), 'text/plain');
         const cols = props.columns;
         const header = [tt('watchlist.symbol'), ...cols.map((c) => tt(heading(c)))];
-        // Giá trị chứ không phải chữ của ô: "1.656,09" và "68 Tr" là chữ với bảng tính.
+        // Giá trị chứ không phải chữ của ô: "1,656.09" và "68tr" là chữ với bảng tính.
         const row = (s: string) => [
             s,
             ...cols.map((c) => columnValue(c, s, props.quotes.quote(s))),

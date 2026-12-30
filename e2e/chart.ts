@@ -305,6 +305,5 @@ export function colourPixels(
     );
 }
 
-/** Số của nhãn trục (`1.234,5` kiểu Việt, có thể có `%`). */
-export const labelValue = (label: string) =>
-    Number(label.replace(/\./g, '').replace(',', '.').replace('%', '').replace('−', '-'));
+/** Số của nhãn trục (`1,234.5`, có thể có `%`). */
+export const labelValue = (label: string) => Number(label.replace(/[,%]/g, '').replace('−', '-'));

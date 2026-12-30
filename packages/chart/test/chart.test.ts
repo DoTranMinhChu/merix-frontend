@@ -372,11 +372,11 @@ describe('public barrel', () => {
         // trả khung về đúng mức của engine khi bỏ chiều cao đã lưu (1d).
         // DEFAULT_LINE_STYLE: bề dày đường engine vẽ khi không ai đặt, để hộp cài đặt chỉ báo
         // hiện đúng nút đang chọn (1d).
-        // DEFAULT_VOLUME_STYLE: màu cột khối lượng khi không ai đặt, cho ô màu của hộp (1e).
+        // themeStyles: màu của từng nền, cho ô màu mặc định của các hộp cài đặt; numberFormat: một
+        // cách viết số cho cả biểu đồ và phần còn lại của trang.
         expect(Object.keys(api).sort()).toEqual([
             'CROSSHAIR_MODES',
             'DEFAULT_LINE_STYLE',
-            'DEFAULT_VOLUME_STYLE',
             'DRAWING_KINDS',
             'INDICATOR_HEIGHT_RATIO',
             'KIND_STYLES',
@@ -388,7 +388,6 @@ describe('public barrel', () => {
             'PRICE_SCALE_MODES',
             'PROFILE_ROWS',
             'PROFILE_VALUE_AREA',
-            'SchemaError',
             'TEXT_ALONG',
             'TEXT_KINDS',
             'TIME_RANGE_PRESETS',
@@ -398,9 +397,11 @@ describe('public barrel', () => {
             'isStrokeKind',
             'isVariableAnchorKind',
             'levelsFor',
+            'numberFormat',
             'priceDecimals',
             'profileColors',
             'readDrawings',
+            'themeStyles',
         ]);
     });
 });

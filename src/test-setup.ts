@@ -1,5 +1,7 @@
 // Chạy trước mỗi file test (`setupFiles` của `vitest.config.ts`).
 import { vi } from 'vitest';
+import './core/i18n/load-en';
+import './core/i18n/load-page-en';
 import { loadTerminalCatalog } from './terminal/i18n';
 
 // Ứng dụng nạp catalog `en` ở `main.ts` trước khi gắn terminal; test component dựng thẳng với

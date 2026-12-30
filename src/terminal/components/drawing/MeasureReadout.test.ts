@@ -31,7 +31,7 @@ describe('the measure readout', () => {
     it('reads per cent, bars and the move', () => {
         const up = { kind: 'dateAndPriceRange', move: 340, percent: 1.25, bars: 12 } as const;
         expect(measureText(up, 'en')).toBe('+1.25% · 12 bars · +340.00');
-        expect(measureText(up, 'vi')).toBe('+1,25% · 12 nến · +340,00');
+        expect(measureText(up, 'vi')).toBe('+1.25% · 12 nến · +340.00');
     });
 
     it('signs a fall, and has no per cent of nothing', () => {

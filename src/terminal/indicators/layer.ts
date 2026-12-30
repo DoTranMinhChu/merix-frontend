@@ -8,6 +8,7 @@
 // Không import Solid hay catalog chữ: trang mã cũng dùng file này.
 import {
     INDICATOR_HEIGHT_RATIO,
+    themeStyles,
     VOLUME_HEIGHT_RATIO,
     type Bar,
     type IChart,
@@ -298,19 +299,16 @@ export function createIndicatorLayer(
      */
     let bars: readonly Bar[] = [];
     let profileKey = 'null';
-    const defaultVolume = chart.volumeStyle();
-    let volumeKey = JSON.stringify(defaultVolume);
     /** Màu người dùng chọn đục một nửa như màu mặc định của engine (`#rrggbb80`). */
     function styleVolume(colors: IndicatorInstance['colors']): void {
         const half = (chosen: string | undefined, fallback: string) =>
             chosen === undefined ? fallback : chosen + '80';
-        const style = {
-            upColor: half(colors?.['up'], defaultVolume.upColor),
-            downColor: half(colors?.['down'], defaultVolume.downColor),
-        };
-        if (JSON.stringify(style) === volumeKey) return;
-        volumeKey = JSON.stringify(style);
-        chart.setVolumeStyle(style);
+        const { volume } = themeStyles(chart.theme());
+        const now = chart.volumeStyle();
+        const upColor = half(colors?.['up'], volume.upColor);
+        const downColor = half(colors?.['down'], volume.downColor);
+        if (upColor === now.upColor && downColor === now.downColor) return;
+        chart.setVolumeStyle({ upColor, downColor });
     }
     const listeners = new Set<(heights: Readonly<Record<string, number>>) => void>();
     /** Tỉ lệ chiều cao đã biết của mỗi khung, để chỉ báo khi người dùng kéo. */

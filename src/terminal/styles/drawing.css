@@ -281,7 +281,7 @@
     background: var(--color-panel);
     border: 1px solid var(--color-line);
     border-radius: 20px;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+    box-shadow: 0 8px 24px rgb(var(--shade) / calc(45% * var(--shade-strength)));
     transform: translateX(-50%);
 }
 
@@ -320,7 +320,7 @@
     background: var(--color-panel);
     border: 1px solid var(--color-line);
     border-radius: 7px;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+    box-shadow: 0 8px 24px rgb(var(--shade) / calc(45% * var(--shade-strength)));
 }
 
 .selection-button {
@@ -454,7 +454,7 @@
     background: var(--color-panel);
     border: 1px solid var(--color-line);
     border-radius: 8px;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+    box-shadow: 0 8px 24px rgb(var(--shade) / calc(45% * var(--shade-strength)));
     color: var(--color-ink);
 }
 

@@ -88,11 +88,11 @@ const input = (draft: AlertDraft, form: Partial<AlertForm> = {}, prices = {}) =>
 describe('describing an alert', () => {
     it('every kind reads naturally in both languages', () => {
         const cases: [Partial<AlertView>, string, string][] = [
-            [{}, 'Giá đóng cửa cắt lên 47,05', 'Closing price crosses above 47.05'],
-            [{ condition: 'CROSS' }, 'Giá đóng cửa cắt 47,05', 'Closing price crosses 47.05'],
+            [{}, 'Giá đóng cửa cắt lên 47.05', 'Closing price crosses above 47.05'],
+            [{ condition: 'CROSS' }, 'Giá đóng cửa cắt 47.05', 'Closing price crosses 47.05'],
             [
                 { condition: 'BELOW', level: 1234.5 },
-                'Giá đóng cửa thấp hơn 1.234,50',
+                'Giá đóng cửa thấp hơn 1,234.50',
                 'Closing price is below 1,234.50',
             ],
             [
@@ -107,7 +107,7 @@ describe('describing an alert', () => {
             ],
             [
                 { kind: 'INDICATOR', level: 70, label: 'RSI 14' },
-                'RSI 14 cắt lên 70,00',
+                'RSI 14 cắt lên 70.00',
                 'RSI 14 crosses above 70.00',
             ],
             [
@@ -124,8 +124,8 @@ describe('describing an alert', () => {
 
     it('the level of an indicator is not shown beside the closing price', () => {
         const fire = { session: '2026-12-24', close: 66.1, level: 70 };
-        expect(describeFire(fire, 'INDICATOR', 'vi')).toBe('Giá đóng cửa 66,10');
-        expect(describeFire(fire, 'PRICE', 'vi')).toBe('Giá đóng cửa 66,10, mức 70,00');
+        expect(describeFire(fire, 'INDICATOR', 'vi')).toBe('Giá đóng cửa 66.10');
+        expect(describeFire(fire, 'PRICE', 'vi')).toBe('Giá đóng cửa 66.10, mức 70.00');
     });
 
     it('what happened before a change keeps the condition and the level it had', () => {
@@ -138,7 +138,7 @@ describe('describing an alert', () => {
         };
         const fire = { session: '2026-12-10', close: 47.05, level: 71.3 };
         const known = { ...fire, condition: 'CROSS_UP', alertLevel: 70 } as const;
-        expect(describePast(known, edited, 'vi')).toBe('RSI 14 cắt lên 70,00');
+        expect(describePast(known, edited, 'vi')).toBe('RSI 14 cắt lên 70.00');
         const line = { ...fire, condition: 'ABOVE', alertLevel: null } as const;
         expect(describePast(line, edited, 'vi')).toBe('Giá đóng cửa cao hơn “RSI 14”');
         // Lần báo cũ không ghi lại điều kiện: không nói gì theo cảnh báo của hôm nay.
@@ -154,14 +154,14 @@ describe('describing an alert', () => {
         const last = (lastFire: AlertView['lastFire']) =>
             explainState({ ...edited, lastFire }, 'vi');
         expect(last(known)).toContain(
-            'giá đóng cửa 47,05, theo điều kiện lúc đó: RSI 14 cắt lên 70,00.',
+            'giá đóng cửa 47.05, theo điều kiện lúc đó: RSI 14 cắt lên 70.00.',
         );
         for (const same of [fire, { ...known, condition: 'CROSS_DOWN', alertLevel: 80 } as const])
-            expect(last(same)).toMatch(/phiên 10\/12\/2026, giá đóng cửa 47,05\.$/);
+            expect(last(same)).toMatch(/phiên 10\/12\/2026, giá đóng cửa 47.05\.$/);
     });
 
     it('a level keeps its digits, up to four', () => {
-        expect(['47,00', '9,411', '0,0012']).toEqual(
+        expect(['47.00', '9.411', '0.0012']).toEqual(
             [47, 9.411, 0.00123].map((level) => levelText(level, 'vi')),
         );
     });
@@ -205,17 +205,15 @@ it('the formula offered instead of a running total runs, and ignores where the p
 });
 
 describe('what is sent for a new alert', () => {
-    it('47,05 and 47.05 are read the reader’s way', () => {
+    it('47,05 and 47.05 are the same level', () => {
         for (const locale of ['vi', 'en'] as const)
             for (const level of ['47,05', '47.05', ' 47,05 '])
                 expect(alertInput(PRICE, { ...FORM, level }, PRICES, locale)).toMatchObject({
                     input: { level: 47.05, condition: 'CROSS_UP', label: expect.any(String) },
                 });
-        // Ba chữ số sau dấu: mỗi ngôn ngữ một nghĩa.
-        expect(input(PRICE, { level: '47.050' })).toMatchObject({ input: { level: 47050 } });
-        expect(alertInput(PRICE, { ...FORM, level: '47.050' }, PRICES, 'en')).toMatchObject({
-            input: { level: 47.05 },
-        });
+        // Ba chữ số sau dấu: phẩy là hàng nghìn, chấm là số lẻ, ở ngôn ngữ nào cũng vậy.
+        expect(input(PRICE, { level: '1,574' })).toMatchObject({ input: { level: 1574 } });
+        expect(input(PRICE, { level: '47.050' })).toMatchObject({ input: { level: 47.05 } });
         for (const level of ['', 'abc', '4,7,1'])
             expect(input(PRICE, { level })).toEqual({
                 problems: { level: 'alerts.problem.level' },

@@ -40,6 +40,20 @@ describe('chart snapshot', () => {
         expect(ctx.fillText).toHaveBeenCalledWith('MERIX', expect.any(Number), 14);
     });
 
+    it('titles the image in the colours of the theme now showing', () => {
+        const ctx = fakeContext();
+        const fills: string[] = [];
+        ctx.fillRect.mockImplementation(() => fills.push(ctx.fillStyle));
+        ctx.fillText.mockImplementation(() => fills.push(ctx.fillStyle));
+        const { style } = document.documentElement;
+        style.setProperty('--color-panel', '#f2f6f7');
+        style.setProperty('--color-ink', '#182e37');
+        snapshotCanvas(image, 't', 'MERIX');
+        expect(fills).toEqual(['#f2f6f7', '#182e37', '#182e37']);
+        style.removeProperty('--color-panel');
+        style.removeProperty('--color-ink');
+    });
+
     it('scales the strip with the device pixel ratio of the chart image', () => {
         fakeContext();
         expect(snapshotCanvas(image, 't', 'MERIX', 2).height).toBe(456);
