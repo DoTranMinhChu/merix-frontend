@@ -628,6 +628,9 @@ describe('the formula editor and the command list', () => {
         fireEvent.input(box, { target: { value: name } });
         fireEvent.keyDown(box, { key: 'Enter' });
         await mounted(kind);
+        // Cảnh báo: mở luôn biểu mẫu cho mã đang xem, mức giá để trống.
+        if (kind === 'alerts')
+            expect(alerts().draft).toEqual({ kind: 'PRICE', symbol: 'FPT', level: null, n: 1 });
     });
 });
 

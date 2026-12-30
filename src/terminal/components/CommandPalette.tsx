@@ -243,7 +243,10 @@ export function CommandPaletteHost(props: {
                 else notices.push('indicators.once', { name: tt(`indicator.${defId}`) });
             },
             onPage: (page) => {
-                if (page === 'alerts') return props.deps.openTool(page);
+                if (page === 'alerts') {
+                    const { symbol } = ws.slots[ws.activeSlot]!;
+                    return props.deps.openTool(page, { kind: 'PRICE', symbol, level: null });
+                }
                 // Điện thoại: hai trang này có thẻ riêng.
                 if (mode === 'phone' && (page === 'watchlist' || page === 'indicators'))
                     onTab(page);
