@@ -58,7 +58,7 @@ const unknownSession = document.documentElement.dataset.session === 'unknown';
 
 async function begin(): Promise<void> {
     // Không dọn, không tải lại. Lần sửa trên trang này được nhận ra và gửi ở trang kế.
-    if (unknownSession) return hideOthersText(ownerAtLoad);
+    if (unknownSession) return hideOthersText(typeof ownerAtLoad === 'number' ? ownerAtLoad : null);
     const id = signedInUserId();
     claimEditorBuffer(id);
     if (id === null && readMark() === null) {
@@ -107,6 +107,8 @@ export async function waitForAccount(ms: number): Promise<void> {
 export function takeEarlyEvents(): SyncEvent[] {
     waiting = false;
     window.removeEventListener(SYNC_EVENT, keepEarly);
+    // Chưa rõ là ai thì lời báo chờ tới trang biết: xoá ở đây là người đó không bao giờ thấy.
+    if (unknownSession) return early.splice(0);
     const news = readNews();
     try {
         sessionStorage.removeItem(NEWS_KEY);

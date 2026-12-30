@@ -368,11 +368,15 @@ function createEngine(userId: number, deps: SyncDeps) {
     let asked = 0;
     let paused = false;
     /**
-     * Các bản đã tải mà phải để yên, và vì sao: các lượt kéo tiếp sau `paused` không tải lại chúng.
+     * Các bản đã tải mà phải để yên, và vì sao: các lượt bộ đồng bộ tự hẹn không tải lại chúng.
      *
-     * shortcut: chỗ vừa trống giữa các lượt đó chỉ được dùng ở lần kéo sau (mở trang, quay về thẻ).
+     * shortcut: chỗ vừa trống giữa các lượt đó chỉ được dùng ở lần `pull()` sau (mở trang, quay về thẻ).
      */
     const leftOut = new Map<string, { v: number; why: 'full' | 'newer' | 'unbacked' }>();
+    /** Các bản hình đã tải mà chưa gộp được: lượt sau gộp lại từ đây, không tải lại. */
+    const unmerged = new Map<string, Body>();
+    /** Kho không còn chỗ cho dấu của lượt kéo vừa rồi: dấu cũ nói gì cũng không đáng để tự hẹn làm lại. */
+    let unmarked = false;
     let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let burstAt: number | null = null;
@@ -505,10 +509,7 @@ function createEngine(userId: number, deps: SyncDeps) {
         snap: SyncSnapshot,
         bodies: Map<string, Body | null>,
     ): Promise<void> {
-        // Lượt sau không được chỉ còn lại bố cục và cài đặt; nháp sau cùng, như khi ghi (`apply`).
-        const rank = ({ kind }: DocRef) =>
-            kind === 'customIndicators' ? 2 : kind === 'drawings' ? 1 : 0;
-        const queue = [...refs].sort((a, b) => rank(a) - rank(b));
+        const queue = [...refs];
         for (const ref of refs) bodies.set(unitId(ref), null);
         const worker = async () => {
             for (let ref = queue.shift(); ref && ours(); ref = queue.shift()) {
@@ -676,7 +677,6 @@ function createEngine(userId: number, deps: SyncDeps) {
         // rõ của ai, thì chờ máy chủ xác nhận người đăng nhập đã.
         const known = storage.getItem(SYNC_META_KEY) === null || owner === userId || joined;
         if (known && storage.getItem(keptKeyOf(userId)) !== null) enter();
-        if (!paused) leftOut.clear();
         needPull = paused = false;
         asked = 0;
         pullAfter = undefined;
@@ -691,6 +691,11 @@ function createEngine(userId: number, deps: SyncDeps) {
         expired = false;
         const snap = r.data;
         const bodies = new Map<string, Body | null>();
+        for (const d of snap.documents) {
+            const body = unmerged.get(unitId(d));
+            if (body?.version === d.version) bodies.set(unitId(d), body);
+        }
+        unmerged.clear();
         const merges = new Map<string, { local: string | null; value: string | null }>();
         for (;;) {
             // Người dùng có thể đã sửa trong lúc tải: mỗi vòng lập lại kế hoạch từ dữ liệu lúc này,
@@ -705,8 +710,12 @@ function createEngine(userId: number, deps: SyncDeps) {
             };
             const plan = planPull(view, before, snap, userId);
             const removed = new Set(plan.removeKeys);
-            // Bản máy này đã sửa trước: chưa tải được chúng thì lượt nào cũng phải kéo lại.
-            const wanted = [...plan.conflictDocs, ...plan.fetchDocs].filter(
+            // Bản máy này đã sửa trước: chưa tải được chúng thì lượt nào cũng phải kéo lại. Rồi tới bố cục
+            // và cài đặt; nháp sau cùng, như khi ghi (`apply`).
+            const rank = ({ kind }: DocRef) =>
+                kind === 'customIndicators' ? 2 : kind === 'drawings' ? 1 : 0;
+            const fetching = [...plan.fetchDocs].sort((a, b) => rank(a) - rank(b));
+            const wanted = [...plan.conflictDocs, ...fetching].filter(
                 (ref) => !removed.has(storageKeyOf(ref)),
             );
             const unfitOf = (ref: DocRef) => own(plan.meta.docs, unitId(ref))?.unfit;
@@ -748,6 +757,7 @@ function createEngine(userId: number, deps: SyncDeps) {
                     () => null,
                 );
                 merges.set(id, { local, value });
+                if (value === null) unmerged.set(id, body);
             }
             if (!ours()) return (halt(), false);
             if (waited) continue;
@@ -988,7 +998,8 @@ function createEngine(userId: number, deps: SyncDeps) {
             marked = saveMeta(storage, meta);
         }
         joined = true;
-        behind = !marked || full.length + newer.length > 0;
+        unmarked = !marked;
+        behind = unmarked || full.length + newer.length > 0;
 
         if (deps.pageConsumed()) markLate([...changed.keys()]);
         for (const [key, oldValue] of changed) announce(key, oldValue);
@@ -1189,15 +1200,21 @@ function createEngine(userId: number, deps: SyncDeps) {
         if (halted || (expired && !wantPull)) return;
         if (joined && !ours()) return halt();
         needPull ||= wantPull || !joined || isStuck(mine());
-        if (wantPull) paused = false;
+        if (wantPull) {
+            paused = false;
+            leftOut.clear();
+        }
         for (let attempt = 0; attempt < 2; attempt += 1) {
             if (needPull && !(await doPull())) return;
             const outcome = await pushAll();
             if (outcome === 'stop') return;
-            if (outcome === 'done') return needPull || isStuck(mine()) ? pullOn() : finish();
+            if (outcome === 'done')
+                return needPull || (!unmarked && isStuck(mine())) ? pullOn() : finish();
             needPull = true;
         }
-        retryLater();
+        // Tải xong cả rồi thì chờ lần sửa hay lần `pull()` sau: lượt nào cũng gặp lại đúng chỗ này.
+        if (unmarked && !paused) failures = 0;
+        else retryLater();
     }
 
     function finish(): void {

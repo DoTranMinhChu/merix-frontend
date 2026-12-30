@@ -113,17 +113,6 @@ it('an old page never overwrites the unsaved text of a visitor', () => {
     expect([1, 2].map(() => takeSetAsideText(ME))).toEqual(['mine, longer', null]);
 });
 
-it('typing on a page that could not ask who is signed in keeps the owner', () => {
-    open(ME);
-    type('mine');
-    document.documentElement.dataset.session = 'unknown';
-    expect(storeEditorBuffer(null, 'mine, longer')).toBe(true);
-    delete document.documentElement.dataset.session;
-    expect(open(null)).toBeNull();
-    expect(open(ME)).toBe('mine, longer');
-    expect(takeSetAsideText(ME)).toBeNull();
-});
-
 it('no room to set the text of a visitor aside: it stays, and the old page is told', () => {
     open(null);
     type('visitor');

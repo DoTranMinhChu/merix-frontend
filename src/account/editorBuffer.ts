@@ -63,14 +63,18 @@ export function claimEditorBuffer(userId: number | null): void {
     }
 }
 
+/** Chủ của chữ gõ trên trang chưa rõ ai mở; `undefined` khi trang biết đó là ai. */
+let assumed: number | null | undefined;
+
 /**
- * Cho trang mà máy chủ chưa hỏi được là ai mở: chữ trong trình soạn ở yên, trừ khi dữ liệu trên máy đã là
- * của người khác (`owner`). Không ghi chủ mới và không trả lại gì, vì chưa chắc người mở là ai.
+ * Cho trang mà máy chủ chưa hỏi được là ai mở: chữ gõ ở đây là của chủ dữ liệu trên máy (`owner`), và chữ
+ * đã có chủ khác thì cất đi. Không trả lại gì, vì chưa chắc người mở là ai.
  */
-export function hideOthersText(owner: unknown): void {
+export function hideOthersText(owner: number | null): void {
+    assumed = owner;
     try {
         const author = sessionStorage.getItem(OWNER_KEY);
-        if (owner !== null && author !== null && author !== String(owner)) changeOwner(null);
+        if (author !== null && author !== String(owner)) changeOwner(null);
     } catch {
         // Như trên.
     }
@@ -83,14 +87,12 @@ export function hideOthersText(owner: unknown): void {
 export function storeEditorBuffer(userId: number | null, text: string): boolean {
     try {
         const typed = sessionStorage.getItem(EDITOR_BUFFER_KEY);
-        // Trang chưa rõ là của ai thì chữ đang gõ vẫn của người đã gõ nó (`hideOthersText`).
-        const unknown = document.documentElement.dataset.session === 'unknown';
         // Chữ không có chủ là của khách: trang này đã mở từ trước khi thẻ sang tay khách.
         if (userId !== null && typed !== null && sessionStorage.getItem(OWNER_KEY) === null) {
             setAside(null, typed);
             sessionStorage.removeItem(EDITOR_BUFFER_KEY);
         }
-        if (!unknown) changeOwner(userId);
+        changeOwner(assumed === undefined ? userId : assumed);
         sessionStorage.setItem(EDITOR_BUFFER_KEY, text);
         return true;
     } catch {

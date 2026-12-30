@@ -356,19 +356,50 @@ describe('text the editor has not saved yet', () => {
             vi.resetModules();
         };
 
-        it.each([mark(7), undefined])('is left alone, mark %s', async (meta) => {
-            await unknown(meta);
+        it('is left alone', async () => {
+            await unknown(mark(7));
             expect(buffer()).toBe('typing');
             void (await load('8')).accountReady();
             expect(buffer()).toBeNull();
         });
 
-        it('is put away when the data on this device belongs to someone else', async () => {
-            await unknown(mark(8));
-            expect(buffer()).toBeNull();
-            void (await load('7')).accountReady();
-            expect(buffer()).toBe('typing');
-        });
+        it.each([mark(8), undefined])(
+            'is put away when nothing says that its owner is here, mark %s',
+            async (meta) => {
+                await unknown(meta);
+                expect(buffer()).toBeNull();
+                void (await load('7')).accountReady();
+                expect(buffer()).toBe('typing');
+            },
+        );
+
+        it.each([null, '8'])(
+            'typed there, it belongs to the owner of the data on this device; the tab was of %s',
+            async (before) => {
+                if (before) await (await load(before)).accountReady();
+                delete root.dataset.account;
+                vi.resetModules();
+                root.dataset.session = 'unknown';
+                const page = await load(undefined, mark(7));
+                await page.accountReady();
+                const { storeEditorBuffer } = await import('./editorBuffer');
+                expect(storeEditorBuffer(page.signedInUserId(), 'typed')).toBe(true);
+                delete root.dataset.session;
+                // Người đó đăng xuất ở một thẻ khác.
+                localStorage.removeItem(SYNC_META_KEY);
+                expect(storeEditorBuffer(page.signedInUserId(), 'typed more')).toBe(true);
+                for (const [account, text] of [
+                    [undefined, null],
+                    ['8', null],
+                    ['7', 'typed more'],
+                ] as const) {
+                    vi.resetModules();
+                    delete root.dataset.account;
+                    void (await load(account)).accountReady();
+                    expect(buffer()).toBe(text);
+                }
+            },
+        );
     });
 });
 
@@ -439,6 +470,15 @@ describe('what a page without a chart cannot show', () => {
         say(conflict);
         expect((await nextPage(reader)).takeEarlyEvents()).toEqual([]);
         expect((await nextPage('7')).takeEarlyEvents()).toEqual([]);
+    });
+
+    it('waits on while the server cannot say who is signed in', async () => {
+        await load('7');
+        say(conflict);
+        root.dataset.session = 'unknown';
+        expect((await nextPage()).takeEarlyEvents()).toEqual([]);
+        delete root.dataset.session;
+        expect((await nextPage('7')).takeEarlyEvents()).toEqual([conflict]);
     });
 
     it('does not pass from one person to the next', async () => {

@@ -470,6 +470,44 @@ describe('pull', () => {
         expect(server.calls.filter((c) => c.startsWith('get'))).toHaveLength(330);
     });
 
+    it('a server that turns some downloads away does not make it start over with newer versions', async () => {
+        for (let i = 0; i < 230; i += 1) server.set('drawings', { version: 99, i }, 1, `S${i}`);
+        for (let i = 0; i < 60; i += 1) server.set('drawings', { i }, 1, `Z${i}`);
+        let n = 0;
+        const limited = () => (n += 1) % 60 === 0;
+        server.before = (c) =>
+            c.startsWith('get') && limited() ? fail(429, 'RATE', { retryAfter: 30 }) : null;
+        await start();
+        await tick(1_800_000);
+        expect(stored()).toHaveLength(60);
+        expect(server.calls.filter((c) => c.startsWith('get')).length).toBeLessThan(300);
+    });
+
+    it('drawings that cannot be merged now are kept, not downloaded again, and wait for nobody', async () => {
+        fetchAdjustments.mockRejectedValue(new Error('down'));
+        putMeta({});
+        for (let i = 0; i < 120; i += 1) {
+            server.set('drawings', drawings([line(`t${i}`)], '2026-01-01'), 1, `S${i}`);
+            storage.setItem(
+                `merix.drawings.S${i}`,
+                JSON.stringify(drawings([line(`m${i}`)], '2025-01-01')),
+            );
+        }
+        for (let i = 0; i < 50; i += 1) server.set('drawings', { i }, 1, `Z${i}`);
+        const gets = () => server.calls.filter((c) => c.startsWith('get'));
+        await start();
+        await tick(1_200_000);
+        expect(stored()).toHaveLength(170);
+        expect(gets()).toHaveLength(170);
+        // Máy khác đổi một mã trong lúc chờ: bản mới đó thì phải tải.
+        server.set('drawings', drawings([line('t0'), line('later')], '2026-01-01'), 2, 'S0');
+        fetchAdjustments.mockResolvedValue({ basis: '2026-01-01', items: [] });
+        await tick(120_000);
+        expect(gets()).toHaveLength(171);
+        expect(ids('merix.drawings.S0')).toEqual(['t0', 'later', 'm0']);
+        expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
+    });
+
     it('a storage without room is asked to take each document once', async () => {
         for (let i = 0; i < 260; i += 1)
             server.set('drawings', drawings([line(`d${i}`)]), 1, `S${i}`);
@@ -487,6 +525,26 @@ describe('pull', () => {
         // Mỗi lượt có thêm tên; thông báo đang hiện gộp chúng lại.
         expect(types()).toEqual(['storageFull', 'storageFull', 'storageFull']);
         expect(ids('merix.drawings.S259')).toEqual(['mine']);
+    });
+
+    it('a storage too full for the marks too is not a reason to send and pull for ever', async () => {
+        storage.setItem(FPT, JSON.stringify(drawings([line('d1')])));
+        await start();
+        await tick();
+        server.set('drawings', drawings([line('d1'), line('theirs')]), 2, 'FPT');
+        edit(FPT, drawings([line('d1'), line('mine')]));
+        quota(0);
+        await tick(600_000);
+        const calls = server.calls.length;
+        await tick(3_600_000);
+        expect(server.calls).toHaveLength(calls);
+        expect(sync.status()).toMatchObject({ state: 'pending', dirty: 1 });
+        roomy();
+        await sync.pull();
+        expect(ids(FPT)).toEqual(['d1', 'theirs', 'mine']);
+        await tick();
+        expect(server.docs.get('drawings/FPT')!.version).toBe(3);
+        expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
     });
 
     it('an empty 2xx answer counts as a server error, not as data', async () => {
@@ -2592,6 +2650,85 @@ describe('indicator drafts', () => {
             expect(await sync.signOut()).toBe(true);
             expect(server.docs.size).toBe(22);
         });
+    });
+
+    describe('in a pull of more than 100 documents', () => {
+        const gets = () => server.calls.filter((c) => c.startsWith('get'));
+        /** `n` mã có hình và nháp X đổi ở cả hai nơi, trên một máy chưa biết tài khoản này có gì. */
+        const large = (n: number) => {
+            sync.stop();
+            storage = new MemoryStorage();
+            server = new Server();
+            locks = serialLocks();
+            events.length = 0;
+            putMeta({});
+            for (let i = 0; i < n; i += 1)
+                server.set('drawings', drawings([line(`d${i}`)]), 1, `S${i}`);
+            put(1, 'theirs');
+            storage.setItem(X, JSON.stringify(draft(1, 'mine')));
+        };
+
+        it.each([
+            [150, 12_000],
+            [250, 30_000],
+            [90, 9000],
+        ])('a clash and %i drawings in a storage of %i stop asking', async (n, room) => {
+            large(n);
+            quota(room);
+            await start();
+            await tick(600_000);
+            expect(gets()[0]).toBe(`get customIndicators/${idOf(1)}`);
+            expect(gets()).toHaveLength(n + 1);
+            const calls = server.calls.length;
+            await tick(3_600_000);
+            expect(server.calls).toHaveLength(calls);
+            roomy();
+            for (let i = 0; i < 3; i += 1) {
+                await sync.pull();
+                await tick(300_000);
+            }
+            expect(here()).toEqual(both);
+            expect(there()).toEqual(both);
+            expect(stored()).toHaveLength(n);
+        });
+
+        it('random sizes: always stops, and has everything once there is room', async () => {
+            let seed = 20261230;
+            const rnd = (n: number) => {
+                seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+                return (seed >>> 12) % n;
+            };
+            for (let run = 0; run < 12; run += 1) {
+                const n = 90 + rnd(200);
+                large(n);
+                for (let i = 0; i < n; i += 1)
+                    if (rnd(12) === 0)
+                        server.set('drawings', { i, pad: 'x'.repeat(3000) }, 1, `S${i}`);
+                const drafts = 2 + rnd(40);
+                for (let i = 2; i <= drafts; i += 1) put(i, 'd'.repeat(rnd(400)));
+                quota(6000 + rnd(50_000));
+                void start();
+                // Máy khác vẫn sửa trong lúc các lượt nối nhau.
+                for (let i = 0; i < 4; i += 1) {
+                    await tick(40_000);
+                    server.set('drawings', drawings([line(`new${i}`)]), 100 + i, `S${rnd(n)}`);
+                }
+                await tick(900_000);
+                const calls = server.calls.length;
+                await tick(3_600_000);
+                expect(server.calls.length - calls, `run ${run}`).toBe(0);
+                roomy();
+                for (let i = 0; i < 5; i += 1) {
+                    await sync.pull();
+                    await tick(300_000);
+                }
+                expect(stored(), `run ${run}`).toHaveLength(n);
+                expect(here(), `run ${run}`).toEqual(there());
+                expect(here(), `run ${run}`).toHaveLength(drafts + 1);
+                expect(here(), `run ${run}`).toEqual(expect.arrayContaining(both));
+                expect(sync.status(), `run ${run}`).toMatchObject({ state: 'idle', dirty: 0 });
+            }
+        }, 60_000);
     });
 
     it('a browser killed at any moment of a split ends with exactly the two drafts', async () => {
