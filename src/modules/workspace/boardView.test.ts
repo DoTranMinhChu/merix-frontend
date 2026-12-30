@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardRowsHtml, indexOrder, sparkSvg, watchRowsHtml } from './boardView';
+import { boardRowsHtml, currentIndices, indexOrder, sparkSvg, watchRowsHtml } from './boardView';
 import type { MarketAsset } from '../../core/api/market';
 import { useTranslations } from '@core/i18n';
 
@@ -16,6 +16,18 @@ describe('dải chỉ số', () => {
             'UPCOMINDEX',
             'VN30',
         ]);
+    });
+    it('an ended index is left out, one that is a session late stays', () => {
+        const index = (symbol: string, ...dates: string[]) =>
+            ({ symbol, prices: dates.map((date) => ({ date })) }) as MarketAsset;
+        const items = [
+            index('HNXINDEX', '2026-12-22', '2026-12-23'),
+            index('UPCOMINDEX', '2026-12-25', '2026-12-28'),
+            index('VNINDEX', '2026-12-25', '2026-12-28', '2026-12-29'),
+        ];
+        expect(currentIndices(items).map((a) => a.symbol)).toEqual(['UPCOMINDEX', 'VNINDEX']);
+        const empty = [index('VNINDEX')];
+        expect(currentIndices(empty)).toEqual(empty);
     });
 });
 

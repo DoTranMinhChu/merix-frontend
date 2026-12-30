@@ -20,7 +20,7 @@ import { exchangeLabel } from '@core/api/board';
 import IndexStrip from '@modules/workspace/IndexStrip.astro';
 import BoardRows from '@modules/workspace/BoardRows.astro';
 import Breadth from '@modules/workspace/Breadth.astro';
-import { MOVER_EXCHANGES, moversHtml } from '@modules/workspace/moversView';
+import { moverExchanges, moversHtml } from '@modules/workspace/moversView';
 const locale = Astro.locals.locale;
 const t = useTranslations(locale);
 const search = (Astro.url.searchParams.get('search') ?? '').trim().slice(0, 120);
@@ -61,6 +61,7 @@ const breadth: MarketBreadth =
     breadthRes.kind === 'ok' ? breadthRes.data : { items: [], refreshedAt: null };
 // Tải lỗi khác với "chưa có số liệu phiên": nói là lỗi, không nói là rỗng.
 const breadthError = breadthRes.kind === 'error' ? errorMessage(t, breadthRes) : undefined;
+const exchanges = moverExchanges(breadth);
 const latest = status.kind === 'ok' ? status.data.latestTradingDate : null;
 const staleData = status.kind === 'ok' && stale(latest);
 // Danh mục theo dõi nằm ở trình duyệt: máy chủ không biết, nên để `dashboard.ts` tải.
@@ -196,16 +197,16 @@ const disclaimer = status.kind === 'ok' ? status.data.disclaimer : t('common.not
                     <span class="dot"></span>
                     <h2 id="movers-title">{t('movers.heading')}</h2>
                     <div class="chips r" role="tablist" aria-label={t('movers.exchange')}>
-                        {MOVER_EXCHANGES.map((x) => (
+                        {exchanges.map((x, i) => (
                             <button
                                 type="button"
                                 role="tab"
                                 class="chip"
                                 id={`movers-tab-${x}`}
                                 data-exchange={x}
-                                aria-selected={x === 'HSX'}
+                                aria-selected={i === 0}
                                 aria-controls="movers-body"
-                                tabindex={x === 'HSX' ? 0 : -1}
+                                tabindex={i === 0 ? 0 : -1}
                             >
                                 {exchangeLabel(x)}
                             </button>
@@ -215,8 +216,8 @@ const disclaimer = status.kind === 'ok' ? status.data.disclaimer : t('common.not
                 <div
                     id="movers-body"
                     role="tabpanel"
-                    aria-labelledby="movers-tab-HSX"
-                    set:html={moversHtml(t, breadth, 'HSX', breadthError)}
+                    aria-labelledby={`movers-tab-${exchanges[0]}`}
+                    set:html={moversHtml(t, breadth, exchanges[0], breadthError)}
                 />
             </section>
         </div>

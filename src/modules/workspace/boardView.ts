@@ -24,6 +24,16 @@ export function indexOrder<T extends { symbol: string }>(items: readonly T[]): T
     return [...items].sort((a, b) => rank(a.symbol) - rank(b.symbol));
 }
 
+/**
+ * Bỏ chỉ số đã ngừng (HNX-Index sau 23/12/2026): giá trị cuối cũ hơn phiên áp cuối của thị trường.
+ * Chậm đúng một phiên thì giữ, vì các chỉ số không được nạp cùng một lúc.
+ */
+export function currentIndices<T extends Pick<MarketAsset, 'prices'>>(items: readonly T[]): T[] {
+    const sessions = [...new Set(items.flatMap((a) => a.prices.map((p) => p.date)))].sort();
+    const oldest = sessions.at(-2) ?? '';
+    return items.filter((a) => (a.prices.at(-1)?.date ?? '') >= oldest);
+}
+
 /** Biểu đồ nhỏ của giá đóng cửa; dưới hai phiên thì "—". Màu theo phiên cuối so với phiên đầu. */
 export function sparkSvg(values: readonly number[]): string {
     const v = values.filter((x) => Number.isFinite(x) && x > 0);

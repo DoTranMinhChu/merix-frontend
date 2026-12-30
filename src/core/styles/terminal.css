@@ -332,6 +332,8 @@
     border: 0;
     padding: 4px 0;
     font-size: 12px;
+    /* Nhãn dài xuống dòng, kẻo giá trị (ngày đích, khoảng dao động) bị cắt ở mép khung. */
+    white-space: normal;
 }
 
 /* ── Trang mã: lưới ba cột của bản mẫu `fpt.html` ───────────────────────────────────────── */
@@ -632,6 +634,14 @@
     border-radius: 6px;
     color: var(--color-warn);
     font-size: 12px;
+}
+
+/* Số chỉ số thay đổi được (HNX-Index đã ngừng): chia đều cả hàng, không để trống cột nào. */
+.ix-strip {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 6px;
 }
 
 .ix {

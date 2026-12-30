@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moversHtml } from './moversView';
+import { moverExchanges, moversHtml } from './moversView';
 import type { ExchangeBreadth, MarketBreadth } from '../../core/api/market';
 import { useTranslations } from '@core/i18n';
 
@@ -40,6 +40,12 @@ const BREADTH: MarketBreadth = {
 };
 
 describe('top tăng/giảm theo sàn', () => {
+    it('an exchange without stocks has no tab', () => {
+        const items = [item('HSX'), item('UPCOM')];
+        expect(moverExchanges({ items, refreshedAt: null })).toEqual(['HSX', 'UPCOM']);
+        // Chưa có số liệu hay tải lỗi: vẫn một thẻ để khung nói lý do.
+        expect(moverExchanges({ items: [], refreshedAt: null })).toEqual(['HSX']);
+    });
     it('chọn sàn nào thì hiện mã của sàn đó, không lẫn sàn khác', () => {
         const hsx = moversHtml(vi, BREADTH, 'HSX');
         const hnx = moversHtml(vi, BREADTH, 'HNX');

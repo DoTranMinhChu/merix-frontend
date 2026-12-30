@@ -9,7 +9,7 @@ import { usePageTranslations } from '@core/i18n/page';
 import { SSR_BUDGET_MS } from '@core/api/client';
 import { cachedApiGet } from '@core/api/cache';
 import type { ForecastResponse } from '@core/api/types';
-import type { MarketSeries } from '@core/api/market';
+import type { MarketSeries, MarketSnapshot } from '@core/api/market';
 import { stale } from '@core/api/market';
 import { boardQuote, priceTone } from '@core/api/board';
 import {
@@ -33,17 +33,23 @@ const [res, series] = await Promise.all([
         core,
     ),
 ]);
-if (res.kind === 'error' && res.status === 404) Astro.response.status = 404;
-const title =
-    res.kind === 'ok'
-        ? `${res.data.asset.symbol} — ${res.data.asset.name}`
-        : ma || t('asset.lookup');
+// Backend trả 404 cả khi mã có thật mà chưa có dự báo; khi đó trang vẫn là trang của mã ấy.
+const notReady = res.kind === 'error' && res.code === 'FORECAST_NOT_READY';
+if (res.kind === 'error' && res.status === 404 && !notReady) Astro.response.status = 404;
 const forecast = res.kind === 'ok' ? res.data : null;
 const prices = series.kind === 'ok' ? series.data.prices : [];
 const level = forecast?.asset.level ?? (series.kind === 'ok' ? series.data.level : 'STOCK');
-const exchange = forecast?.asset.exchange ?? null;
+// Chưa có dự báo thì tên và sàn của mã lấy từ bảng giá.
+const listed = notReady
+    ? await cachedApiGet<MarketSnapshot>(
+          `/api/v1/market-snapshot?level=${level}&symbols=${encodeURIComponent(ma)}&limit=1`,
+          { ...core, timeoutMs: SSR_BUDGET_MS.optional },
+      )
+    : null;
+const asset = forecast?.asset ?? (listed?.kind === 'ok' ? listed.data.items[0] : undefined);
+const title = asset ? `${asset.symbol} — ${asset.name}` : ma || t('asset.lookup');
+const exchange = asset?.exchange ?? null;
 const { ref, limits } = boardQuote({ level, exchange, prices });
-const notReady = res.kind === 'error' && res.code === 'FORECAST_NOT_READY';
 // Không có cả dự báo lẫn giá thì không có gì để dựng khung: chỉ còn thông báo lỗi.
 const nothing = !forecast && series.kind === 'error';
 const staleNote =
@@ -98,7 +104,7 @@ const initial = { symbol: ma, level, ref, limits };
             <>
                 <PriceBar
                     symbol={ma}
-                    name={forecast?.asset.name ?? null}
+                    name={asset?.name ?? null}
                     level={level}
                     exchange={exchange}
                     prices={prices}

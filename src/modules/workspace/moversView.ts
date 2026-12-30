@@ -7,8 +7,12 @@ import { exchangeLabel, priceLimits, priceTone } from '../../core/api/board';
 import type { Translate } from '../../core/i18n';
 import { formatBoardPct, formatBoardPrice, formatBoardVolume } from '../../core/i18n/format';
 
-/** Các sàn của nút chọn, theo thứ tự backend trả. */
-export const MOVER_EXCHANGES = ['HSX', 'HNX', 'UPCOM'] as const;
+/**
+ * Các sàn của nút chọn, theo thứ tự backend trả; sàn không còn cổ phiếu thì backend không trả. Chưa
+ * có số liệu nào thì giữ một thẻ HOSE để khung có chỗ nói lý do.
+ */
+export const moverExchanges = (breadth: MarketBreadth): string[] =>
+    breadth.items.length ? breadth.items.map((i) => i.exchange) : ['HSX'];
 
 function rowHtml(t: Translate, m: Mover, exchange: string): string {
     // Backend không trả giá tham chiếu; suy ngược từ % thay đổi để tô trần/sàn như bảng giá.
