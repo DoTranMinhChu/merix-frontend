@@ -34,8 +34,11 @@ const vi = {
         'Tiểu sử dài tối đa 300 ký tự, không có liên kết, ký tự ẩn hay địa chỉ trang bị chặn.',
     'error.CANNOT_MODERATE_STAFF': 'Chỉ quản trị viên quyết định được về người trong ban quản trị.',
     'error.CANNOT_MODERATE_SELF': 'Bạn không quyết định được về nội dung của chính mình.',
+    'error.LOCKED_BY_ADMIN':
+        'Quản trị viên đã khoá tài khoản này, nên chỉ quản trị viên mở khoá được.',
     'error.CASE_CHANGED':
-        'Người khác vừa quyết định vụ này. Xem trạng thái mới rồi quyết định lại nếu cần.',
+        'Người khác vừa quyết định vụ này, hoặc vừa khoá hay mở khoá tài khoản. Xem trạng thái mới ' +
+        'rồi quyết định lại nếu cần.',
     'error.AUTHOR_NOT_FOUND': 'Không tìm thấy tác giả này.',
     'error.AUTHOR_LOCKED': 'Trang của tác giả này không còn hiển thị.',
     'error.INDICATOR_NOT_FOUND': 'Không tìm thấy chỉ báo này.',
@@ -75,8 +78,11 @@ const en: Record<CommunityErrorKey, string> = {
         'A bio has at most 300 characters, with no links, hidden characters or blocked sites.',
     'error.CANNOT_MODERATE_STAFF': 'Only an administrator can decide about staff members.',
     'error.CANNOT_MODERATE_SELF': 'You cannot decide about your own content.',
+    'error.LOCKED_BY_ADMIN':
+        'An administrator locked this account, so only an administrator can unlock it.',
     'error.CASE_CHANGED':
-        'Someone else has just decided this case. Check its new state, then decide again if needed.',
+        'Someone else has just decided this case, or locked or unlocked the account. Check its new ' +
+        'state, then decide again if needed.',
     'error.AUTHOR_NOT_FOUND': 'Author not found.',
     'error.AUTHOR_LOCKED': 'This author page is no longer shown.',
     'error.INDICATOR_NOT_FOUND': 'Indicator not found.',

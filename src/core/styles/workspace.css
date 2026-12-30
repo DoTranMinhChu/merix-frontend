@@ -572,6 +572,7 @@ button:disabled {
 }
 .admin-shell > main {
     padding-top: 30px;
+    padding-bottom: 32px;
 }
 .admin-shell section {
     background: var(--panel);

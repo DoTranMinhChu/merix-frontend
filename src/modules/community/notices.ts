@@ -17,7 +17,7 @@ export interface NoticeView {
 }
 
 /** Bỏ ký tự đảo chiều: tên người khác đặt không được đổi thứ tự chữ của cả câu. */
-const plain = (text: string) => text.replace(/\p{Bidi_Control}/gu, '');
+export const plain = (text: string) => text.replace(/\p{Bidi_Control}/gu, '');
 
 /** Khoá ghép từ dữ liệu của backend; không có trong catalog thì `null`. */
 const known = (key: string): CommunityKey | null =>

@@ -132,11 +132,12 @@ const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(co
             <span class="border border-[var(--color-control)] rounded px-2 py-0.5">
                 {t(`admin.users.role.${role}`)}
             </span>
-            {role === 'admin' && (
-                <a class={LINK_CLASS} href={localePath(locale, '/admin')}>
-                    {t('account.adminLink')}
-                </a>
-            )}
+            <a
+                class={LINK_CLASS}
+                href={localePath(locale, role === 'admin' ? '/admin' : '/admin/moderation')}
+            >
+                {t('account.adminLink')}
+            </a>
         </p>
     )}
 

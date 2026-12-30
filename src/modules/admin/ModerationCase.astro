@@ -1,0 +1,286 @@
+---
+/**
+ * Một vụ kiểm duyệt: đối tượng, chủ, chữ hiện tại và lúc báo cáo, báo cáo, quyết định trước, người
+ * thích gần đây, và nút của những việc đang làm được. Chữ của người dùng luôn là chữ thuần, không
+ * thành liên kết.
+ */
+import CsrfField from '@modules/admin/CsrfField.astro';
+import { plain } from '@modules/community/notices';
+import { localePath } from '@core/i18n';
+import { communityError, communityT } from '@core/i18n/community';
+import { formatCount, formatDate, formatDateTime } from '@core/i18n/format';
+import { RULES, type Action, type CaseView } from '../../community/types';
+import { NOTE_MAX, oldSnapshots, possibleActions, refusal, type FieldErrors } from './moderation';
+
+interface Props {
+    view: CaseView;
+    /** Tiêu đề phụ, cho vụ vừa xử lý. */
+    kicker?: string;
+    /** Thứ đã gõ ở lần gửi bị từ chối. */
+    typed?: { rule: string; note: string; confirm: boolean };
+    /** Ô sai; câu lỗi nằm ở `#form-error` của trang. */
+    errors?: FieldErrors;
+}
+const { view, kicker, typed, errors = {} } = Astro.props;
+const { locale, user, profile } = Astro.locals;
+const t = communityT(locale);
+const admin = user?.roles.includes('admin') ?? false;
+const viewer = { admin, handle: profile?.handle ?? null };
+
+const { target, targetKind, owner } = view;
+const actions = possibleActions(view, viewer);
+const refused = refusal(view, viewer);
+const snapshots = oldSnapshots(view);
+const id = `case-${view.caseId}`;
+const time = (iso: string) => formatDateTime(locale, iso) ?? '';
+const who = (person: { displayName: string; handle: string }) =>
+    `${plain(person.displayName)} (@${person.handle})`;
+const by = (person: { displayName: string; handle: string }, at: string) =>
+    t('moderation.reportedBy', {
+        name: plain(person.displayName),
+        handle: person.handle,
+        time: time(at),
+    });
+const label = (stem: 'do' | 'did', action: Action) =>
+    action === 'HIDE' && targetKind === 'USER'
+        ? t(`moderation.${stem}.HIDE.USER`)
+        : t(`moderation.${stem}.${action}`);
+const invalid = (field: 'rule' | 'note' | 'confirm') =>
+    errors[field] ? ({ 'aria-invalid': 'true', 'aria-describedby': 'form-error' } as const) : {};
+
+const badges = [
+    target.version && t('moderation.version', { version: target.version }),
+    target.hidden && t('moderation.hidden'),
+].filter(Boolean);
+const TEXT = 'whitespace-pre-line break-words p-3 rounded border border-[var(--color-line)]';
+const LINK = 'text-[var(--color-accent)] underline';
+const BADGE = 'border border-[var(--color-control)] rounded px-2 py-0.5 text-xs';
+const FIELD =
+    'w-full border border-[var(--color-control)] bg-[var(--color-panel)] text-[var(--color-ink)] rounded px-2 py-1';
+const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
+---
+
+<section aria-labelledby={id} class="mb-6 text-sm">
+    {kicker && <p class="text-xs text-[var(--color-muted)] mb-1">{kicker}</p>}
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2 mb-2">
+        <h2 id={id} class="font-semibold text-base break-words min-w-0">
+            {t(`moderation.target.${targetKind}`)}: <bdi>{plain(target.label)}</bdi>
+        </h2>
+        {badges.map((badge) => (
+            <span class={BADGE}>{badge}</span>
+        ))}
+        {target.href?.startsWith('/') && (
+            <a class={LINK} href={localePath(locale, target.href)}>
+                {t('moderation.view')}
+            </a>
+        )}
+    </div>
+    <p class="text-[var(--color-muted)] mb-4 flex flex-wrap gap-x-4">
+        <span>{t('moderation.reportCount', { n: formatCount(locale, view.reportCount) })}</span>
+        <span>{t('moderation.lastReport', { time: time(view.lastReportedAt) })}</span>
+        {view.closedAt && <span>{t('moderation.closedAt', { time: time(view.closedAt) })}</span>}
+    </p>
+
+    <div class="grid gap-x-8 gap-y-5 md:grid-cols-2">
+        <div class="space-y-5 min-w-0">
+            <div>
+                <h3 class="font-medium mb-1">{t('moderation.owner')}</h3>
+                <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <a
+                        class={`${LINK} break-words min-w-0`}
+                        href={localePath(locale, `/u/${owner.handle}`)}
+                    >
+                        <bdi>{who(owner)}</bdi>
+                    </a>
+                    {owner.locked && <span class={BADGE}>{t('moderation.locked')}</span>}
+                    {owner.staff && <span class={BADGE}>{t('moderation.staff')}</span>}
+                    <span class="text-[var(--color-muted)]">
+                        {t('moderation.accountCreated', {
+                            date: formatDate(locale, owner.createdAt) ?? '',
+                        })}
+                    </span>
+                </p>
+            </div>
+
+            <div>
+                <h3 class="font-medium mb-1">{t('moderation.current')}</h3>
+                {target.text ? (
+                    <p class={TEXT} set:text={plain(target.text)} />
+                ) : (
+                    <p class="text-[var(--color-muted)]">{t('moderation.noText')}</p>
+                )}
+                {target.visibility === 'PROTECTED' && (
+                    <p class="mt-2">
+                        {t('moderation.protected')}
+                        {admin && (
+                            <a class={LINK} href="/admin/protected">
+                                {t('moderation.protectedLink')}
+                            </a>
+                        )}
+                    </p>
+                )}
+            </div>
+
+            {view.copies.length > 0 && (
+                <div>
+                    <h3 class="font-medium mb-1">{t('moderation.copies')}</h3>
+                    <ul class="list-disc pl-5">
+                        {view.copies.map((copy) => (
+                            <li>
+                                <a
+                                    class={LINK}
+                                    href={localePath(locale, `/indicator/${copy.slug}`)}
+                                >
+                                    <bdi>{plain(copy.name)}</bdi>
+                                </a>
+                            </li>
+                        ))}
+                    </ul>
+                    <p class="mt-1 text-[var(--color-muted)]">{t('moderation.copiesHint')}</p>
+                </div>
+            )}
+
+            <div>
+                <h3 class="font-medium mb-1">{t('moderation.reports')}</h3>
+                <ul class="space-y-3">
+                    {view.reports.map((report, i) => (
+                        <li class="break-words">
+                            <strong>{t(`rule.${report.rule}`)}</strong>
+                            <span class="block text-[var(--color-muted)]">
+                                <bdi>{by(report.reporter, report.at)}</bdi>
+                            </span>
+                            {report.note && (
+                                <p class="whitespace-pre-line" set:text={plain(report.note)} />
+                            )}
+                            {snapshots[i] && (
+                                <div class="mt-2">
+                                    <p class="text-[var(--color-muted)] mb-1">
+                                        {t('moderation.snapshot')}
+                                    </p>
+                                    <p class={TEXT} set:text={plain(snapshots[i])} />
+                                </div>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        </div>
+
+        <div class="space-y-5 min-w-0">
+            {view.decisions.length > 0 && (
+                <div>
+                    <h3 class="font-medium mb-1">{t('moderation.decisions')}</h3>
+                    <ul class="space-y-3">
+                        {view.decisions.map((decision) => (
+                            <li class="break-words">
+                                <strong>{label('did', decision.action)}</strong>
+                                {decision.rule && <span>({t(`rule.${decision.rule}`)})</span>}
+                                <span class="block text-[var(--color-muted)]">
+                                    <bdi>{by(decision.moderator, decision.at)}</bdi>
+                                </span>
+                                {decision.note && (
+                                    <p
+                                        class="whitespace-pre-line"
+                                        set:text={plain(decision.note)}
+                                    />
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+
+            {view.recentLikers.length > 0 && (
+                <details>
+                    <summary class="font-medium cursor-pointer">
+                        {t('moderation.recentLikers')} ({view.recentLikers.length})
+                    </summary>
+                    <ul class="mt-2 space-y-2">
+                        {view.recentLikers.map((liker) => (
+                            <li class="break-words">
+                                <bdi>{who(liker)}</bdi>
+                                <span class="block text-[var(--color-muted)]">
+                                    {t('moderation.accountCreated', {
+                                        date: formatDate(locale, liker.createdAt) ?? '',
+                                    })}
+                                    · {t('moderation.likedAt', { time: time(liker.likedAt) })}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </details>
+            )}
+
+            {refused && <p>{communityError(locale, refused)}</p>}
+
+            {actions.length > 0 && (
+                <form
+                    method="post"
+                    action="#result"
+                    data-case
+                    data-submit-once
+                    aria-label={`${t('moderation.decide')}: ${plain(target.label)}`}
+                    class="space-y-3"
+                >
+                    {/* Enter trong ô đánh dấu bấm nút gửi đầu tiên: nút này không quyết định gì. `disabled`
+                        thì Chromium bỏ qua nó và bấm "Ẩn". */}
+                    <button type="submit" name="action" value="" hidden />
+                    <CsrfField />
+                    <input type="hidden" name="caseId" value={view.caseId} />
+                    <input
+                        type="hidden"
+                        name="lastDecisionId"
+                        value={view.decisions[0]?.decisionId ?? ''}
+                    />
+                    <h3 class="font-medium">{t('moderation.decide')}</h3>
+                    {(actions.includes('HIDE') || actions.includes('LOCK')) && (
+                        <label class="block space-y-1">
+                            <span>{t('moderation.rule')}</span>
+                            <select name="rule" class={FIELD} {...invalid('rule')}>
+                                <option value="">{t('moderation.chooseRule')}</option>
+                                {RULES.map((rule) => (
+                                    <option value={rule} selected={rule === typed?.rule}>
+                                        {t(`rule.${rule}`)}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    )}
+                    <label class="block space-y-1">
+                        <span>{t('moderation.note')}</span>
+                        <textarea
+                            name="note"
+                            rows="3"
+                            maxlength={NOTE_MAX}
+                            class={FIELD}
+                            {...invalid('note')}
+                            set:text={typed?.note ?? ''}
+                        />
+                        <span class="block text-xs text-[var(--color-muted)]">
+                            {t('moderation.noteHint')}
+                        </span>
+                    </label>
+                    {actions.includes('LOCK') && (
+                        <label class="flex items-start gap-2">
+                            <input
+                                type="checkbox"
+                                name="confirm"
+                                class="mt-0.5"
+                                checked={typed?.confirm}
+                                {...invalid('confirm')}
+                            />
+                            <span>{t('moderation.lockConfirm')}</span>
+                        </label>
+                    )}
+                    <div class="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+                        {actions.map((action) => (
+                            <button type="submit" name="action" value={action} class={CONTROL}>
+                                {label('do', action)}
+                            </button>
+                        ))}
+                    </div>
+                </form>
+            )}
+        </div>
+    </div>
+</section>

@@ -7,6 +7,7 @@
  * dưới hiện trang đầu, nơi có dòng vừa ghi.
  */
 import { errorMessage, localePath } from '@core/i18n';
+import { communityT } from '@core/i18n/community';
 import { usePageTranslations } from '@core/i18n/page';
 import { formatDateTime } from '@core/i18n/format';
 import AdminLayout from '@layouts/AdminLayout.astro';
@@ -237,10 +238,15 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                 <td class={`${CELL} whitespace-nowrap`}>
                                     {formatDateTime(locale, entry.at)}
                                 </td>
-                                <td class={CELL}>{actorLabel(t, entry)}</td>
-                                <td class={CELL}>{actionLabel(t, entry.action)}</td>
+                                <td class={CELL}>{actorLabel(locale, entry)}</td>
+                                <td class={CELL}>{actionLabel(locale, entry.action)}</td>
                                 <td class={`${CELL} font-mono text-xs`}>
                                     {[entry.slug, entry.version].filter(Boolean).join(' ')}
+                                    {!entry.slug && (
+                                        <span class="font-sans text-[var(--color-muted)]">
+                                            {communityT(locale)('ledger.noIndicator')}
+                                        </span>
+                                    )}
                                     {entry.versionId && (
                                         <a
                                             class="block font-sans whitespace-nowrap text-[var(--color-accent)] underline"
@@ -251,7 +257,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                     )}
                                 </td>
                                 <td class={`${CELL} whitespace-pre-line break-words max-w-md`}>
-                                    {detailLines(t, entry).join('\n')}
+                                    {detailLines(locale, entry).join('\n')}
                                 </td>
                             </tr>
                         ))}

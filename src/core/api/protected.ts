@@ -27,7 +27,8 @@ export interface AuditEntry {
     /** `null`: máy chủ tự ghi. */
     actor: string | null;
     action: string;
-    slug: string;
+    /** `null`: dòng không nói về chỉ báo nào, như khoá một tài khoản. */
+    slug: string | null;
     version: string | null;
     /** Mã số của `version`, thứ `SourceReadInput` nhận. `null`: dòng về cả chỉ báo. */
     versionId: number | null;

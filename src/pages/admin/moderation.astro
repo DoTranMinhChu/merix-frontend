@@ -1,0 +1,302 @@
+---
+/**
+ * `/admin/moderation`: các vụ bị báo cáo và danh sách tên miền chặn. Người kiểm duyệt cũng vào được.
+ *
+ * Mọi việc là một form POST do trang này xử lý, chạy được khi không có JavaScript. Vụ vừa quyết định
+ * đứng đầu trang, cạnh câu báo kết quả, dù nó đã sang thẻ kia.
+ */
+import { localePath } from '@core/i18n';
+import { communityError, communityT } from '@core/i18n/community';
+import AdminLayout from '@layouts/AdminLayout.astro';
+import CsrfField from '@modules/admin/CsrfField.astro';
+import ModerationCase from '@modules/admin/ModerationCase.astro';
+import { decisionInput, possibleActions, type FieldErrors } from '@modules/admin/moderation';
+import {
+    decide,
+    deleteBlockedDomain,
+    getBlockedDomains,
+    getQueue,
+    putBlockedDomain,
+} from '@core/api/community';
+import {
+    loginUrl,
+    readToken,
+    clearSession,
+    isSameOrigin,
+    rejectCrossOrigin,
+} from '@core/api/session';
+import type { CaseView } from '../../community/types';
+
+const locale = Astro.locals.locale;
+const t = communityT(locale);
+const signIn = () => {
+    clearSession(Astro.cookies);
+    return Astro.redirect(loginUrl(Astro.url, locale), 303);
+};
+
+const token = readToken(Astro.cookies);
+if (!token) return Astro.redirect(loginUrl(Astro.url, locale), 303);
+const caller = { token, clientIp: Astro.clientAddress };
+
+let done: string | null = null;
+let problems: string[] = [];
+let errors: FieldErrors = {};
+let decided: CaseView | null = null;
+/** Lần gửi bị từ chối, để trang giữ thứ đã gõ. */
+let typed: { caseId: string; rule: string; note: string; confirm: boolean } | null = null;
+let domainNotice: { ok: boolean; text: string } | null = null;
+let typedDomain = '';
+let domainWrong = false;
+
+if (Astro.request.method === 'POST') {
+    if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
+    const form = await Astro.request.formData();
+    const text = (name: string) => String(form.get(name) ?? '');
+    const action = text('action');
+
+    if (action === 'block' || action === 'unblock') {
+        const change = action === 'block' ? putBlockedDomain : deleteBlockedDomain;
+        const res = await change(caller, text('domain'));
+        if (res.kind === 'ok') {
+            const key = action === 'block' ? 'domains.added' : 'domains.removed';
+            domainNotice = { ok: true, text: t(key, { domain: res.data }) };
+        } else if (res.status === 401) {
+            return signIn();
+        } else {
+            if (action === 'block') typedDomain = text('domain');
+            domainWrong = res.code === 'DOMAIN_INVALID';
+            domainNotice = {
+                ok: false,
+                text: domainWrong
+                    ? t('domains.invalid')
+                    : communityError(locale, res.code, res.retryAfter),
+            };
+        }
+    } else {
+        const read = decisionInput(form);
+        if ('errors' in read) {
+            errors = read.errors;
+        } else {
+            const res = await decide(caller, read.input);
+            if (res.kind === 'ok') {
+                decided = res.data;
+                const did =
+                    action === 'HIDE' && decided.targetKind === 'USER'
+                        ? 'moderation.did.HIDE.USER'
+                        : (`moderation.did.${read.input.action}` as const);
+                const more = action === 'LOCK' ? ` ${t('moderation.lockedNotice')}` : '';
+                done = `${t(did)}. ${t('moderation.saved')}${more}`;
+            } else if (res.status === 401) {
+                return signIn();
+            } else if (res.code === 'LINKS_NOT_ALLOWED') {
+                errors = { note: 'moderation.noteLinks' };
+            } else if (res.code === 'BAD_REQUEST') {
+                errors = { form: 'moderation.invalid' };
+            } else {
+                problems = [communityError(locale, res.code, res.retryAfter)];
+                // Câu trả lời mất không có nghĩa là chưa ghi.
+                if (res.status === 0 || res.status >= 500)
+                    problems.push(t('moderation.maybeSaved'));
+            }
+        }
+        problems.push(...Object.values(errors).map((key) => t(key)));
+        if (!decided) {
+            // Trạng thái đã đổi thì phải tự tay đánh dấu lại, sau khi xem trạng thái mới.
+            const confirm = 'errors' in read && form.has('confirm');
+            typed = { caseId: text('caseId'), rule: text('rule'), note: text('note'), confirm };
+        }
+    }
+}
+
+const { searchParams } = Astro.url;
+const state = searchParams.get('state') === 'closed' ? 'closed' : 'open';
+const asked = searchParams.get('before') ?? '';
+const before = /^\d{1,18}$/.test(asked) ? asked : null;
+const [queue, domains] = await Promise.all([
+    getQueue(caller, { state, before }),
+    getBlockedDomains(caller),
+]);
+if (queue.kind === 'error' && queue.status === 401) return signIn();
+const page = queue.kind === 'ok' ? queue.data : null;
+
+let current: CaseView | null = decided;
+if (typed) {
+    const { caseId } = typed;
+    const find = (cases: CaseView[] = []) => cases.find((view) => view.caseId === caseId) ?? null;
+    current = find(page?.cases);
+    if (!current) {
+        // Mọi quyết định đều đóng vụ, và vụ mới đóng đứng đầu thẻ "Đã đóng".
+        const closed = await getQueue(caller, { state: 'closed' });
+        if (closed.kind === 'ok') current = find(closed.data.cases);
+    }
+}
+const cases = page?.cases.filter((view) => view.caseId !== current?.caseId) ?? [];
+
+const viewer = {
+    admin: Astro.locals.user?.roles.includes('admin') ?? false,
+    handle: Astro.locals.profile?.handle ?? null,
+};
+/** Không còn ô ghi chú nào để giữ nó. */
+const orphanNote =
+    typed?.note.trim() && !(current && possibleActions(current, viewer).length) ? typed.note : null;
+
+const tab = (to: 'open' | 'closed', from?: string | null) =>
+    `${localePath(locale, '/admin/moderation')}?${new URLSearchParams({ state: to, ...(from && { before: from }) })}`;
+const LINK = 'text-[var(--color-accent)] underline';
+const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1 whitespace-nowrap';
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+
+<AdminLayout title={t('moderation.title')}>
+    <div id="result">
+        {done && (
+            <div role="status" class="text-sm mb-4 text-[var(--color-up)]">
+                {done}
+            </div>
+        )}
+        {problems.length > 0 && (
+            <div id="form-error" role="alert" class="text-sm mb-4 text-[var(--color-notup)]">
+                {problems.map((problem) => (
+                    <p>{problem}</p>
+                ))}
+            </div>
+        )}
+        {orphanNote && (
+            <div class="text-sm mb-4">
+                <p class="text-[var(--color-muted)] mb-1">{t('moderation.yourNote')}</p>
+                <p
+                    class="whitespace-pre-line break-words p-3 rounded border border-[var(--color-line)]"
+                    set:text={orphanNote}
+                />
+            </div>
+        )}
+        {current && (
+            <ModerationCase
+                view={current}
+                kicker={t('moderation.lastCase')}
+                typed={typed ?? undefined}
+                errors={errors}
+            />
+        )}
+    </div>
+
+    <nav aria-label={t('moderation.title')} class="flex gap-5 text-sm mb-6">
+        {(['open', 'closed'] as const).map((each) => (
+            <a
+                href={tab(each)}
+                aria-current={each === state ? 'page' : undefined}
+                class:list={[
+                    'pb-1 border-b-2',
+                    each === state
+                        ? 'border-[var(--color-up)] text-[var(--color-ink)]'
+                        : 'border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]',
+                ]}
+            >
+                {t(`moderation.${each}`)}
+            </a>
+        ))}
+    </nav>
+
+    {queue.kind === 'error' && (
+        <div role="alert" class="text-sm mb-6 text-[var(--color-notup)]">
+            {queue.status === 403 || queue.status === 429
+                ? communityError(locale, queue.code, queue.retryAfter)
+                : t('moderation.unavailable')}
+        </div>
+    )}
+    {page && cases.length === 0 && (
+        <p class="text-sm mb-6 text-[var(--color-muted)]">{t(`moderation.${state}Empty`)}</p>
+    )}
+    {cases.map((view) => (
+        <ModerationCase view={view} />
+    ))}
+
+    <p class="mb-8 text-sm flex flex-wrap gap-x-6 gap-y-2">
+        {before && (
+            <a class={LINK} href={tab(state)}>
+                {t('moderation.first')}
+            </a>
+        )}
+        {page?.nextBefore && (
+            <a class={LINK} href={tab(state, page.nextBefore)}>
+                {t('moderation.next')}
+            </a>
+        )}
+    </p>
+
+    <section id="domains" class="text-sm">
+        <h2 class="font-semibold text-base mb-2">{t('domains.title')}</h2>
+        <p class="text-[var(--color-muted)] mb-4 max-w-3xl">{t('domains.intro')}</p>
+        {domainNotice && (
+            <div
+                id="domain-notice"
+                role={domainNotice.ok ? 'status' : 'alert'}
+                class:list={[
+                    'mb-4',
+                    domainNotice.ok ? 'text-[var(--color-up)]' : 'text-[var(--color-notup)]',
+                ]}
+            >
+                {domainNotice.text}
+            </div>
+        )}
+        <form
+            method="post"
+            action="#domains"
+            data-submit-once
+            class="flex flex-wrap items-end gap-2 mb-4"
+        >
+            <CsrfField />
+            <input type="hidden" name="action" value="block" />
+            <label class="flex flex-col gap-1 grow max-w-sm">
+                <span>{t('domains.label')}</span>
+                <input
+                    type="text"
+                    name="domain"
+                    value={typedDomain}
+                    maxlength="253"
+                    required
+                    autocomplete="off"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    aria-invalid={domainWrong ? 'true' : undefined}
+                    aria-describedby={domainWrong ? 'domain-notice' : undefined}
+                    class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1"
+                />
+            </label>
+            <button type="submit" class={CONTROL}>
+                {t('domains.add')}
+            </button>
+        </form>
+        {domains.kind === 'error' && (
+            <p role="alert" class="text-[var(--color-notup)]">
+                {t('domains.unavailable')}
+            </p>
+        )}
+        {domains.kind === 'ok' && domains.data.length === 0 && (
+            <p class="text-[var(--color-muted)]">{t('domains.empty')}</p>
+        )}
+        {domains.kind === 'ok' && (
+            <ul class="max-w-xl">
+                {domains.data.map((domain) => (
+                    <li class="flex items-center justify-between gap-3 py-2 border-b border-[var(--color-line)] last:border-0">
+                        <span class="break-all">{domain}</span>
+                        <form method="post" action="#domains" data-submit-once>
+                            <CsrfField />
+                            <input type="hidden" name="action" value="unblock" />
+                            <input type="hidden" name="domain" value={domain} />
+                            <button
+                                type="submit"
+                                class={CONTROL}
+                                aria-label={t('domains.remove', { domain })}
+                            >
+                                {t('domains.removeButton')}
+                            </button>
+                        </form>
+                    </li>
+                ))}
+            </ul>
+        )}
+    </section>
+    <script src="../../modules/admin/submitOnce.ts"></script>
+</AdminLayout>

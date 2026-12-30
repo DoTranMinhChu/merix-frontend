@@ -12,8 +12,10 @@ const WAIT_MS = 30_000;
 document.addEventListener('submit', (event) => {
     const form = event.target as HTMLFormElement;
     if (!form.matches('form[data-submit-once]')) return;
-    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-    if (button.getAttribute('aria-busy')) return event.preventDefault();
+    if (form.querySelector('[aria-busy]')) return event.preventDefault();
+    const button =
+        (event.submitter as HTMLButtonElement | null) ??
+        form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     const label = button.textContent;
     // Không `disabled`: nút đang có tiêu điểm.
     button.setAttribute('aria-busy', 'true');

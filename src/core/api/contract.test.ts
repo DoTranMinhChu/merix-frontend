@@ -13,7 +13,6 @@ import { fileURLToPath } from 'node:url';
 import type { Axis, LineGeometry } from '@merix/analysis';
 import type { Signal } from '@merix/formula';
 import { describe, expect, it } from 'vitest';
-import { usePageTranslations } from '@core/i18n/page';
 import { communityError } from '@core/i18n/community-errors';
 import { actionLabel, detailLines } from '@modules/admin/ledger';
 import type { ListInput } from '../../account/client';
@@ -385,7 +384,7 @@ const TYPES: Record<string, Record<string, string>> = {
         at: 'string',
         actor: '?string',
         action: 'string',
-        slug: 'string',
+        slug: '?string',
         version: '?string',
         versionId: '?number',
         detail: 'object',
@@ -548,9 +547,17 @@ const TYPES: Record<string, Record<string, string>> = {
     } satisfies Fields<ServerDocMeta>,
 };
 
+/**
+ * Backend đã đổi mà hợp đồng chưa sinh lại (phần kiểm duyệt, kế hoạch 5a). Sinh lại xong thì xoá, và
+ * thêm các kiểu của `/moderation/*` vào `TYPES`.
+ */
+const NOT_GENERATED_YET: Record<string, Record<string, string>> = {
+    AuditEntry: { slug: '?string' },
+};
+
 describe('kiểu viết tay khớp hai chiều với hợp đồng', () => {
     it.each(Object.entries(TYPES))('%s', (name, fields) => {
-        expect(fields).toEqual(contractFields(name));
+        expect(fields).toEqual({ ...contractFields(name), ...NOT_GENERATED_YET[name] });
     });
 
     // Ở đây kiểu là hợp của các dạng, còn hợp đồng ghi chung một đối tượng: chỉ so được tên.
@@ -732,9 +739,8 @@ describe('giá trị cố định khớp hợp đồng', () => {
 
 describe('sổ ghi của công thức ẩn', () => {
     it.each(['vi', 'en'] as const)('mọi việc và mọi trường đều có tên (%s)', (locale) => {
-        const t = usePageTranslations(locale);
         for (const action of documented('AuditEntry', 'action'))
-            expect(actionLabel(t, action), action).not.toBe(action);
+            expect(actionLabel(locale, action), action).not.toBe(action);
         // `detail` không có trong hợp đồng: các trường mà `NewEntry` của backend ghi.
         for (const field of [
             'visibility',
@@ -746,8 +752,21 @@ describe('sổ ghi của công thức ẩn', () => {
             'scans',
             'tests',
             'newParamsInAMinute',
+            'action',
+            'targetKind',
+            'targetId',
+            'rule',
+            'note',
+            'caseId',
+            'decisionId',
+            'account',
+            'accountId',
+            'from',
+            'to',
+            'domain',
+            'actorRole',
         ]) {
-            const [line] = detailLines(t, { detail: { [field]: 3 } } as unknown as AuditEntry);
+            const [line] = detailLines(locale, { detail: { [field]: 3 } } as unknown as AuditEntry);
             expect(line, field).toMatch(/: 3$/);
             expect(line).not.toBe(`${field}: 3`);
         }

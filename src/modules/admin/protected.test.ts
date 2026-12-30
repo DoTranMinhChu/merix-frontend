@@ -6,7 +6,6 @@ vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
 
 import Protected from '../../pages/admin/protected.astro';
 import { checkReason, type AuditEntry } from '@core/api/protected';
-import { usePageTranslations } from '@core/i18n/page';
 import { actionLabel, actorLabel, detailLines } from './ledger';
 
 const NAME = `bimat_${Math.random().toString(36).slice(2, 10)}`;
@@ -223,23 +222,20 @@ describe('/admin/protected', () => {
 });
 
 describe('ledger words', () => {
-    const t = usePageTranslations('en');
-
     it('names known actions and never hides an unknown one', () => {
-        expect(actionLabel(t, 'SOURCE_READ')).toBe('Hidden source read');
+        expect(actionLabel('en', 'SOURCE_READ')).toBe('Hidden source read');
         const later = entry({
-            action: 'MODERATION',
+            action: 'SOMETHING_NEW',
             actor: null,
             detail: { verdict: 'HIDE', count: 2, version: '1.0.0' },
         });
-        expect(actionLabel(t, later.action)).toBe('MODERATION');
-        expect(detailLines(t, later)).toEqual(['verdict: HIDE', 'count: 2']);
-        expect(actorLabel(t, later)).toBe('server');
-        expect(actorLabel(t, entry({ action: 'RUN_SUMMARY', actor: null }))).toBe('guests');
-        expect(detailLines(t, entry({ detail: { state: 'REMOVED', reason: 'copied' } }))).toEqual([
-            'State: Removed',
-            'Reason: copied',
-        ]);
+        expect(actionLabel('en', later.action)).toBe('SOMETHING_NEW');
+        expect(detailLines('en', later)).toEqual(['verdict: HIDE', 'count: 2']);
+        expect(actorLabel('en', later)).toBe('server');
+        expect(actorLabel('en', entry({ action: 'RUN_SUMMARY', actor: null }))).toBe('guests');
+        expect(
+            detailLines('en', entry({ detail: { state: 'REMOVED', reason: 'copied' } })),
+        ).toEqual(['State: Removed', 'Reason: copied']);
     });
 });
 

@@ -606,8 +606,8 @@ describe('/api/library', () => {
     });
 
     it.each([
-        'admin/indicator-removals/1',
-        'indicator-removals/1',
+        'admin/source-reads',
+        'source-reads',
         'indicators/rsi',
         'mine/0',
         'mine/01/versions',

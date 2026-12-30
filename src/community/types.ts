@@ -93,7 +93,8 @@ export interface CaseView {
     closedAt: string | null;
     reportCount: number;
     lastReportedAt: string;
-    owner: Person & { createdAt: string; locked: boolean; staff: boolean };
+    /** `lockedByAdmin`: chỉ quản trị viên mở khoá được. */
+    owner: Person & { createdAt: string; locked: boolean; lockedByAdmin: boolean; staff: boolean };
     target: {
         label: string;
         text: string;
@@ -114,6 +115,8 @@ export interface CaseView {
     }[];
     /** 20 người, chỉ khi `INDICATOR`. */
     recentLikers: (Person & { createdAt: string; likedAt: string })[];
+    /** Chỉ khi chỉ báo đang ẩn: bản khác của cùng tác giả, cùng công thức, chưa ẩn. */
+    copies: { slug: string; name: string }[];
 }
 
 export interface CasePage {

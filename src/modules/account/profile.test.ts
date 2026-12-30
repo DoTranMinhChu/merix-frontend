@@ -65,6 +65,19 @@ async function open(fields?: Record<string, string>) {
     return { html, box: box?.[0] ?? '', bio: box?.[1], hidden };
 }
 
+it('staff find the way to their own area', async () => {
+    const link = async (role: Account['role']) => {
+        stub(
+            () => Response.json(saved),
+            () => Response.json({ ...saved, role }),
+        );
+        return /href="(\/admin[^"]*)"/.exec((await open()).html)?.[1];
+    };
+    expect(await link('user')).toBeUndefined();
+    expect(await link('moderator')).toBe('/admin/moderation');
+    expect(await link('admin')).toBe('/admin');
+});
+
 describe('the bio on /account', () => {
     it('shows the saved bio, its limit and the public page', async () => {
         stub(() => Response.json(saved));

@@ -10,6 +10,7 @@ import type { Caller } from './account';
 import type {
     AuthorProfile,
     CasePage,
+    CaseView,
     CommentView,
     DecisionInput,
     NotificationItem,
@@ -92,31 +93,54 @@ export function getNotifications(caller: Caller) {
     });
 }
 
-export function getQueue(
+const isCase = (value: Partial<CaseView> | null) =>
+    isId(value?.caseId) &&
+    [
+        value!.owner?.handle,
+        value!.owner?.displayName,
+        value!.target?.label,
+        value!.target?.text,
+    ].every((part) => typeof part === 'string') &&
+    [value!.reports, value!.decisions, value!.recentLikers, value!.copies].every(Array.isArray);
+
+/** Câu trả lời không đọc được là lỗi 502, không phải danh sách trống hay "đã ghi". */
+export async function getQueue(
     caller: Caller,
     { state, before }: { state: 'open' | 'closed'; before?: string | null },
-) {
-    return request<CasePage | null>(`/api/v1/moderation/queue${query({ state, before })}`, caller);
+): Promise<FetchState<CasePage>> {
+    const path = `/api/v1/moderation/queue${query({ state, before })}`;
+    return checked(
+        await request<CasePage>(path, caller),
+        (page) => Array.isArray(page?.cases) && page.cases.every(isCase),
+    );
 }
 
-export function decide(caller: Caller, input: DecisionInput) {
-    return request<unknown>('/api/v1/moderation/decisions', { ...caller, body: input });
+/** Trả về vụ sau quyết định. */
+export async function decide(caller: Caller, input: DecisionInput): Promise<FetchState<CaseView>> {
+    return checked(
+        await request<CaseView>('/api/v1/moderation/decisions', { ...caller, body: input }),
+        isCase,
+    );
 }
 
 const DOMAINS = '/api/v1/moderation/blocked-domains';
 
-export function getBlockedDomains(caller: Caller) {
-    return request<string[] | null>(DOMAINS, caller);
+export async function getBlockedDomains(caller: Caller): Promise<FetchState<string[]>> {
+    return checked(
+        await request<string[]>(DOMAINS, caller),
+        (list) => Array.isArray(list) && list.every((domain) => typeof domain === 'string'),
+    );
 }
 
 /** Ít nhất hai phần ngăn bởi dấu chấm; chữ có dấu vẫn được vì có tên miền như thế. */
 const DOMAIN = /^[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)+$/u;
 
+/** `data`: tên miền đã gửi đi. */
 async function changeDomain(
     caller: Caller,
     method: 'PUT' | 'DELETE',
     typed: string,
-): Promise<FetchState<unknown>> {
+): Promise<FetchState<string>> {
     const domain = typed
         .normalize('NFKC')
         .trim()
@@ -124,7 +148,11 @@ async function changeDomain(
         .replace(/^https?:\/\//, '')
         .replace(/[/?#].*$/s, '');
     if (!DOMAIN.test(domain)) return refused(400, 'DOMAIN_INVALID');
-    return request(`${DOMAINS}/${encodeURIComponent(domain)}`, { ...caller, method });
+    const path = `${DOMAINS}/${encodeURIComponent(domain)}`;
+    const res = await request<unknown>(path, { ...caller, method });
+    if (res.kind === 'error') return res;
+    // 204 mới là đã ghi; 2xx kèm trang bảo trì thì không.
+    return res.unreadable ? refused(502, 'BAD_GATEWAY') : { kind: 'ok', data: domain };
 }
 
 /** `domain` như người kiểm duyệt gõ, cả khi dán nguyên một địa chỉ. */

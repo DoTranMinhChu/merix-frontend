@@ -30,3 +30,21 @@ it('a second submit is ignored while the first is running', () => {
     expect(press('other')).toBe(true);
     expect(press('other')).toBe(true);
 });
+
+it('of several buttons the pressed one waits, and the others do too', () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = `
+        <form data-submit-once><button type="submit" id="hide">Hide</button><button type="submit" id="lock">Lock</button></form>`;
+    const send = (id: string) => {
+        const submitter = document.getElementById(id);
+        return document
+            .querySelector('form')!
+            .dispatchEvent(
+                new SubmitEvent('submit', { submitter, bubbles: true, cancelable: true }),
+            );
+    };
+    expect(send('lock')).toBe(true);
+    expect(document.getElementById('lock')!.getAttribute('aria-busy')).toBe('true');
+    expect(document.getElementById('hide')!.getAttribute('aria-busy')).toBeNull();
+    expect(send('hide')).toBe(false);
+});

@@ -12,6 +12,7 @@ import Meta from '@modules/workspace/Meta.astro';
 import CsrfField from '@modules/admin/CsrfField.astro';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
 import { localePath } from '@core/i18n';
+import { communityT } from '@core/i18n/community';
 import { usePageTranslations } from '@core/i18n/page';
 
 interface Props {
@@ -21,14 +22,19 @@ const { title } = Astro.props;
 const locale = Astro.locals.locale;
 const t = usePageTranslations(locale);
 
-const MENU: { href: string; label: string }[] = [
-    { href: '/admin', label: t('admin.jobsAndAlerts') },
-    { href: '/admin/validation', label: t('admin.modelValidation') },
-    { href: '/admin/sources', label: t('admin.dataSources') },
-    { href: '/admin/users', label: t('admin.users') },
-    { href: '/admin/protected', label: t('admin.protected') },
-    { href: '/admin/monitor', label: t('admin.monitor') },
-];
+const moderation = { href: '/admin/moderation', label: communityT(locale)('moderation.title') };
+// Người kiểm duyệt chỉ vào được một trang (`gate` của middleware).
+const MENU: { href: string; label: string }[] = Astro.locals.user?.roles.includes('admin')
+    ? [
+          { href: '/admin', label: t('admin.jobsAndAlerts') },
+          { href: '/admin/validation', label: t('admin.modelValidation') },
+          { href: '/admin/sources', label: t('admin.dataSources') },
+          { href: '/admin/users', label: t('admin.users') },
+          moderation,
+          { href: '/admin/protected', label: t('admin.protected') },
+          { href: '/admin/monitor', label: t('admin.monitor') },
+      ]
+    : [moderation];
 
 const here = Astro.url.pathname.replace(/\/$/, '') || '/admin';
 ---
