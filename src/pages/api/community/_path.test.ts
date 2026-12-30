@@ -30,6 +30,8 @@ interface Call {
     token?: string | null;
     /** Tài khoản trang nói nó thuộc về; null là không gửi (trang dựng cho khách). */
     account?: string | null;
+    /** Middleware chưa hỏi được backend về phiên. */
+    unknown?: boolean;
 }
 
 const jwt = (sub: string) => {
@@ -57,6 +59,7 @@ function call(method: string, path: string, options: Call = {}): Promise<Respons
             get: (name: string) =>
                 name === 'merix_at' && token !== null ? { value: token } : undefined,
         },
+        locals: { sessionUnknown: options.unknown ?? false },
         clientAddress: '203.0.113.7',
     } as unknown as Parameters<typeof ALL>[0]) as Promise<Response>;
 }
@@ -244,6 +247,13 @@ describe('/api/community', () => {
             expect(res.status).toBe(401);
             expect(await res.json()).toEqual({ code: 'UNAUTHORIZED' });
         }
+        expect(calls).toEqual([]);
+    });
+
+    it.each(ROUTES)('%s %s is 503 while the session is not known', async (method, path) => {
+        const res = await call(method, path, { token: null, unknown: true });
+        expect(res.status).toBe(503);
+        expect(await res.json()).toEqual({ code: 'SESSION_UNKNOWN' });
         expect(calls).toEqual([]);
     });
 

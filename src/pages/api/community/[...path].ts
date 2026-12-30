@@ -91,7 +91,7 @@ function fieldValue(data: unknown, field: NonNullable<Route['field']>): string |
     return Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : null;
 }
 
-export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) => {
+export const ALL: APIRoute = async ({ url, request, cookies, locals, clientAddress }) => {
     // So trên đường dẫn chưa giải mã thêm: đoạn hợp lệ chỉ gồm chữ thường, số và `_`, nên mọi `%`,
     // `.` và `/` thừa đều trượt, dù mã hoá mấy lần.
     const path = url.pathname.replace(/^\/api\/community\//, '');
@@ -108,7 +108,9 @@ export const ALL: APIRoute = async ({ url, request, cookies, clientAddress }) =>
     // Middleware đã thử làm mới phiên trước khi tới đây.
     const { token } = readSession(cookies);
     const claims = token && tokenClaims(token);
-    if (!token || !claims) return fail(401, 'UNAUTHORIZED');
+    if (!token || !claims)
+        // Mã riêng: `retryExpired` chỉ gửi lại khi chắc chắn backend chưa nhận request.
+        return locals.sessionUnknown ? fail(503, 'SESSION_UNKNOWN') : fail(401, 'UNAUTHORIZED');
     // Trang dựng cho một tài khoản (hay cho khách), cookie có thể đã đổi ở thẻ khác.
     if (request.headers.get('x-merix-account') !== String(claims.id))
         return fail(401, 'ACCOUNT_MISMATCH');

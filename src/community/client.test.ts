@@ -45,6 +45,15 @@ describe('callCommunity', () => {
         expect(new Set(signals).size).toBe(2);
     });
 
+    it('a session that stays unknown reads as a server that cannot be reached', async () => {
+        vi.useFakeTimers();
+        answer(() => Response.json({ code: 'SESSION_UNKNOWN' }, { status: 503 }));
+        const res = callCommunity('PUT', 'likes/1');
+        await vi.advanceTimersByTimeAsync(500);
+        expect(await res).toMatchObject({ status: 503, code: 'BACKEND_UNREACHABLE' });
+        expect(signals).toHaveLength(2);
+    });
+
     it('a page built signed out does not send again', async () => {
         delete document.documentElement.dataset.account;
         answer(() => Response.json({ code: 'UNAUTHORIZED' }, { status: 401 }));
