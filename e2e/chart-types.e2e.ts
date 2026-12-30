@@ -42,7 +42,7 @@ test('Heikin Ashi is named in the legend and the axis shows the real last close'
     await seed(page, {
         'merix.workspace': workspace({ symbol: 'HPG', chartType: 'heikinAshi' }),
     });
-    await open(page, '/chart/HPG');
+    await open(page, '/asset/HPG');
     await expect(meta(page).filter({ hasText: /^Heikin Ashi$/ })).toHaveCount(1);
     await expect.poll(() => lastPriceLabel(page)).toBeTruthy();
     const ha = (await lastPriceLabel(page))!;
@@ -58,7 +58,7 @@ test('Renko on HPG has at least 20 bricks, and a fixed box changes the count', a
     await seed(page, {
         'merix.workspace': workspace({ symbol: 'HPG', range: 'ALL', chartType: 'renko' }),
     });
-    await open(page, '/chart/HPG');
+    await open(page, '/asset/HPG');
     await expect(meta(page).filter({ hasText: /^Renko$/ })).toHaveCount(1);
     const bricks = async () => (await visibleCsv(page)).length - 1;
     await expect.poll(bricks).toBeGreaterThanOrEqual(20);
@@ -85,7 +85,7 @@ test('Renko on HPG has at least 20 bricks, and a fixed box changes the count', a
 
 test('Kagi and Line Break show the real change in the legend', async ({ page }) => {
     await seed(page, { 'merix.workspace': workspace({ symbol: 'HPG' }) });
-    await open(page, '/chart/HPG');
+    await open(page, '/asset/HPG');
     await expect(legendChange(page)).toHaveText(/%$/);
     const real = (await legendChange(page).textContent())!;
     for (const type of ['Kagi', 'Line Break']) {

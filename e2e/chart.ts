@@ -30,7 +30,7 @@ export const workspace = (slot: Record<string, unknown>, extra: Record<string, u
         ...extra,
     });
 
-export async function open(page: Page, path = '/chart/FPT', cells = 1) {
+export async function open(page: Page, path = '/asset/FPT', cells = 1) {
     await page.goto(path);
     await expect(ready(page)).toHaveCount(cells);
 }

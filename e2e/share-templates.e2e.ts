@@ -26,7 +26,7 @@ async function copyQuadLink(page: Page): Promise<string> {
     await seed(page, {
         'merix.workspace': JSON.stringify({ version: 3, layout: 'quad', slots: SLOTS }),
     });
-    await open(page, '/chart/FPT', 4);
+    await open(page, '/asset/FPT', 4);
     await expect(cell(page).locator('.compare-row[data-symbol="VNINDEX"]')).toHaveCount(1);
     // "Sao chép liên kết" chỉ có trong menu "Thêm" (task 12).
     await page.locator('.top-bar').getByRole('button', { name: 'Thao tác khác' }).click();
@@ -79,7 +79,7 @@ test('a copied link opens the same quad in an empty browser, and undo gives the 
     expect(undone.slots[0]!['compare']).toEqual([]);
     const symbol = undone.slots[0]!['symbol'] as string;
     await expect(cell(fresh, 0)).toHaveAttribute('data-symbol', symbol);
-    await expect(fresh).toHaveURL(new RegExp(`/chart/${symbol}$`));
+    await expect(fresh).toHaveURL(new RegExp(`/asset/${symbol}$`));
     await context.close();
 });
 

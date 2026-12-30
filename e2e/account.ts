@@ -311,7 +311,7 @@ export const serverDrawings = async (acc: TestAccount, symbol = 'FPT'): Promise<
     (await serverDoc<{ drawings: unknown[] }>(acc, 'drawings', symbol))?.drawings.length ?? 0;
 
 /** Mở biểu đồ và chờ vẽ được (thanh công cụ vẽ hết khoá). */
-export async function openChart(page: Page, path = '/chart/FPT'): Promise<void> {
+export async function openChart(page: Page, path = '/asset/FPT'): Promise<void> {
     await page.goto(path);
     await chartReady(page);
 }

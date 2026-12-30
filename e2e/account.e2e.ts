@@ -296,7 +296,7 @@ test('the layout of the account is there before the chart is drawn', async ({ pa
     await page.clock.install();
     await page.clock.pauseAt(Date.now() + 60_000);
     await page.evaluate(() => localStorage.clear());
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
     const synced = async () => JSON.parse((await stored(page, 'merix.sync')) ?? '{}').lastSyncAt;
     await expect.poll(synced, SYNCED).toBeTruthy();
     await page.clock.resume();
@@ -368,7 +368,7 @@ test('first chart frame under 1.5 s while signed in', async ({ page, request }) 
     await request.get('/api/market?kind=bars&symbol=FPT&limit=500');
     // Máy mới của người này: phải kéo cả bố cục và hình vẽ trước khung đầu.
     await page.evaluate(() => localStorage.clear());
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
     const first = () =>
         page.evaluate(
             () => performance.getEntriesByName('merix:first-chart-frame')[0]?.startTime ?? null,

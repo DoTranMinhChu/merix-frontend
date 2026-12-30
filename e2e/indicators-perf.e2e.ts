@@ -11,7 +11,7 @@ import {
     uniqueSlug,
 } from './formulas';
 
-// Chồng 8 chỉ báo cùng 2 mã so sánh (VNINDEX, HPG) trên `/chart/FPT` mốc "Tất cả" (spec §7.6, kế
+// Chồng 8 chỉ báo cùng 2 mã so sánh (VNINDEX, HPG) trên `/asset/FPT` mốc "Tất cả" (spec §7.6, kế
 // hoạch 1e task 14): trung vị thời gian xử lý mỗi khung hình khi kéo và phóng to phải dưới 16 ms.
 // `requestAnimationFrame` chạy đều 60 Hz nên khoảng cách giữa hai khung không nói gì: đo thời gian
 // các callback của một khung (engine vẽ trong đó), cộng thời gian các trình nghe `pointermove`,
@@ -140,7 +140,7 @@ test('one indicator of the library keeps the first chart frame under 1.5 s', asy
     ] as const) {
         const page = await device();
         await seed(page, { 'merix.workspace': workspace({ indicators }) });
-        await page.goto('/chart/FPT');
+        await page.goto('/asset/FPT');
         const first = () =>
             page.evaluate(
                 () => performance.getEntriesByName('merix:first-chart-frame')[0]?.startTime ?? null,
@@ -170,7 +170,7 @@ function numberProbe() {
     requestAnimationFrame(look);
 }
 
-/** Mở `/chart/<mã>` với các ô ấy; trả lúc có khung biểu đồ đầu tiên và lúc mỗi ô có số. */
+/** Mở `/asset/<mã>` với các ô ấy; trả lúc có khung biểu đồ đầu tiên và lúc mỗi ô có số. */
 async function openHidden(page: Page, layout: string, slots: { symbol: string; defId: string }[]) {
     const refused: number[] = [];
     page.on('response', (res) => {
@@ -190,7 +190,7 @@ async function openHidden(page: Page, layout: string, slots: { symbol: string; d
             },
         ),
     });
-    await page.goto(`/chart/${slots[0]!.symbol}`);
+    await page.goto(`/asset/${slots[0]!.symbol}`);
     const numbers = () =>
         page.evaluate(() =>
             Object.values((window as unknown as { __numbers: Record<string, number> }).__numbers),
@@ -289,7 +289,7 @@ async function measure(
         bars += body.bars.length;
         if (body.nextBefore === null) lastPage = true;
     });
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
     const cell = page.locator('[data-slot="0"]');
     await expect(cell).toHaveAttribute('data-ready', 'true');
     await expect.poll(() => lastPage, { timeout: 60_000 }).toBe(true);

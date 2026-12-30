@@ -96,7 +96,7 @@ test('alerts set in four places ring once, with the exact sentence', async ({ pa
             indicators: [{ id: 'rsi:r', defId: 'rsi' }],
         }),
     });
-    await open(page, `/chart/${SYMBOL}`);
+    await open(page, `/asset/${SYMBOL}`);
     await hasNumber(page, 'RSI 14');
     const { bars } = (await (
         await page.request.get(`/api/market?kind=bars&symbol=${SYMBOL}&limit=1`)
@@ -254,7 +254,7 @@ test('an alert on a hidden indicator tells its line, and stops with a notice whe
             indicators: [{ id: `lib:${versionId}:a`, defId: `lib:${versionId}` }],
         }),
     });
-    await open(page, `/chart/${SYMBOL}`);
+    await open(page, `/asset/${SYMBOL}`);
     await hasNumber(page, name);
     await alertFromLegend(page, name, tt('legend.alert'));
     await form(page).getByLabel(al('alerts.form.against'), { exact: true }).selectOption('level');
@@ -299,7 +299,7 @@ test('an alert on a hidden indicator tells its line, and stops with a notice whe
         'Lý do: chỉ báo này, hoặc một chỉ báo nó gọi, đã bị gỡ khỏi MERIX.',
     );
     await ear.settle();
-    await open(page, `/chart/${SYMBOL}`);
+    await open(page, `/asset/${SYMBOL}`);
     await expect(alertsPanel(page).locator('.alert-row')).toContainText(al('alerts.state.STOPPED'));
     await expect(cell(page).locator('.legend-error')).toHaveText(tt('legend.user.removed'));
     await ear.settle();

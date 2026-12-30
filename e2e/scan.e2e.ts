@@ -64,7 +64,7 @@ async function scanByApi(acc: TestAccount, request: ScanRequest): Promise<ScanSt
 test('a guest runs the RSI preset; its number is the one on the chart', async ({ page }) => {
     // Khởi điểm khác hẳn các mã tìm ra được: bấm dòng phải đổi mã thật.
     await seed(page, { 'merix.workspace': workspace({ symbol: 'VNINDEX', range: 'ALL' }) });
-    await open(page, '/chart/VNINDEX');
+    await open(page, '/asset/VNINDEX');
     await openTool(page, 'scan');
     const first = await runScan(page);
     expect(first.status.state).toBe('DONE');

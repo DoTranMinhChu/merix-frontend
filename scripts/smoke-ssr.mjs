@@ -273,7 +273,7 @@ try {
     if (vi) assert.equal(new URL(vi[1]).pathname, '/', 'vi language link');
     // Trang biểu đồ: khung terminal gắn bằng `<script src>` (CSP không cho script nội tuyến),
     // luôn noindex, có thanh đầu trang chung; mã lạ trả 404, mã sai dạng không tới backend.
-    for (const path of ['/chart/FPT', '/en/chart/FPT']) {
+    for (const path of ['/asset/FPT', '/en/asset/FPT']) {
         const { status, html } = await get(path);
         console.log(`${path} -> ${status}`);
         assert.equal(status, 200, `${path} status`);
@@ -285,13 +285,13 @@ try {
             assert.ok(html.includes(mark), `${path} lacks ${mark}`);
         assert.equal(html.match(/<script(?![^>]*\bsrc=)[^>]*>/g), null, `${path} inline script`);
     }
-    const chartEn = (await get('/en/chart/FPT')).html;
+    const chartEn = (await get('/en/asset/FPT')).html;
     assert.match(chartEn, /<html lang="en"/);
-    assert.ok(chartEn.includes('data-locale="en"'), '/en/chart/FPT lacks data-locale="en"');
+    assert.ok(chartEn.includes('data-locale="en"'), '/en/asset/FPT lacks data-locale="en"');
     // Chunk của terminal: script của trang biểu đồ không thuộc layout (thanh trên dùng chung).
     const scripts = (html) => [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
     const terminalChunks = {};
-    for (const path of ['/chart/FPT', '/en/chart/FPT']) {
+    for (const path of ['/asset/FPT', '/en/asset/FPT']) {
         terminalChunks[path] = scripts((await get(path)).html).filter(
             (src) => !/Layout\.astro/.test(src),
         );
@@ -303,8 +303,8 @@ try {
         ['/en/library', 200, 'href="/en/indicator/rsi_plus"'],
         ['/library?q=khongco', 200, 'Không tìm thấy chỉ báo nào.'],
         ['/library?q=loi', 503, 'role="alert"'],
-        ['/indicator/rsi_plus', 200, 'href="/chart/VNINDEX#add=11"'],
-        ['/en/indicator/rsi_plus', 200, 'href="/en/chart/VNINDEX#fork=11"'],
+        ['/indicator/rsi_plus', 200, 'href="/asset/VNINDEX#add=11"'],
+        ['/en/indicator/rsi_plus', 200, 'href="/en/asset/VNINDEX#fork=11"'],
         [
             '/indicator/dong_tien_lon_theo_phien_va_khoi_luong_a',
             200,
@@ -344,13 +344,13 @@ try {
     }
 
     // CSP riêng của file script: worker chạy công thức chỉ theo header này.
-    const chunk = await fetch(base + terminalChunks['/chart/FPT'][0]);
+    const chunk = await fetch(base + terminalChunks['/asset/FPT'][0]);
     assert.equal(chunk.headers.get('content-security-policy'), "default-src 'none'", 'script CSP');
     // Liên kết phải nằm trong khung báo mã lạ.
     // Trang 404 không tải gói terminal.
     for (const [path, href, page] of [
-        ['/chart/NOPE123', '/chart/VNINDEX', '/chart/FPT'],
-        ['/en/chart/NOPE123', '/en/chart/VNINDEX', '/en/chart/FPT'],
+        ['/asset/NOPE123', '/asset/VNINDEX', '/asset/FPT'],
+        ['/en/asset/NOPE123', '/en/asset/VNINDEX', '/en/asset/FPT'],
     ]) {
         const nope = await get(path);
         assert.equal(nope.status, 404, `${path} status`);
@@ -359,9 +359,9 @@ try {
         const loaded = scripts(nope.html).filter((src) => terminalChunks[page].includes(src));
         assert.deepEqual(loaded, [], `${path} loads the terminal bundle`);
     }
-    const bad = await get('/chart/%3Cx%3E');
-    assert.equal(bad.status, 404, '/chart/%3Cx%3E status');
-    assert.ok(!calls.some((c) => /%3c|</i.test(c.url)), '/chart/%3Cx%3E reached the backend');
+    const bad = await get('/asset/%3Cx%3E');
+    assert.equal(bad.status, 404, '/asset/%3Cx%3E status');
+    assert.ok(!calls.some((c) => /%3c|</i.test(c.url)), '/asset/%3Cx%3E reached the backend');
 
     // Trang tài khoản: form POST thật, không script nội tuyến.
     for (const path of [
@@ -537,7 +537,7 @@ try {
         refreshFails = fails;
         jar.clear();
         jar.set('merix_rt', digit.repeat(64));
-        for (const path of ['/methodology', '/chart/FPT', '/account/sign-in']) {
+        for (const path of ['/methodology', '/asset/FPT', '/account/sign-in']) {
             const page = await send(path);
             assert.equal(page.status, 200, `${path} without an answer`);
             assert.ok(page.html.includes('data-session="unknown"'), `${path} lacks the mark`);

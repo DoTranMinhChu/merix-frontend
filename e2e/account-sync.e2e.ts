@@ -248,7 +248,7 @@ for (const how of ['leaving', 'closing'] as const)
     test(`an edit just before ${how} the page reaches the account`, async ({ page }) => {
         const acc = await newAccount();
         await signIn(page, acc);
-        await openPulled(page, '/chart/FPT');
+        await openPulled(page, '/asset/FPT');
         await chartReady(page);
         await drawHorizontal(page);
         // Trang trống không chạy gì, và 1,5 giây chờ chưa qua: chỉ request `keepalive` gửi được.

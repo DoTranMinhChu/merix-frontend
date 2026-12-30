@@ -9,6 +9,7 @@ import { currentLayoutMode, LAYOUT_QUERIES, type LayoutMode } from '../workspace
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY, type TerminalWorkspace } from '../workspace/storage';
 import { WATCHLISTS_KEY } from '../workspace/watchlists';
 import { Sidebar } from './Sidebar';
+import { STOCK } from './symbol/fixture';
 import { createSymbolAbout } from './symbol/overview';
 
 // Đếm số lần module cây đối tượng được nạp, và giả một lần tải chunk hỏng (mất mạng, bản mới).
@@ -57,10 +58,13 @@ beforeEach(() => {
     } as unknown as typeof storage;
     vi.stubGlobal(
         'fetch',
-        vi.fn(async (url: string) =>
-            new URL(url, 'http://x').searchParams.get('kind') === 'forecast'
-                ? new Response(JSON.stringify({ code: 'FORECAST_NOT_READY' }), { status: 404 })
-                : new Response(JSON.stringify({ items: [] })),
+        vi.fn(
+            async (url: string) =>
+                ({
+                    forecast: () => Response.json({ code: 'FORECAST_NOT_READY' }, { status: 404 }),
+                    overview: () => Response.json(STOCK),
+                })[new URL(url, 'http://x').searchParams.get('kind')!]?.() ??
+                Response.json({ items: [] }),
         ),
     );
     vi.spyOn(history, 'replaceState').mockImplementation(() => {});
