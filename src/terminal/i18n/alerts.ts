@@ -169,7 +169,11 @@ export const alertsVi = {
         'Mất kết nối giữa chừng nên chưa rõ máy chủ đã nhận hay chưa. Hãy xem danh sách bên dưới rồi thử lại.',
     'alerts.error.formula': 'Chưa dùng được công thức này: {reason}.',
     'alerts.error.changed':
-        'Công thức đã được sửa hoặc nạp lại từ lúc bạn bấm nút cảnh báo, nên biểu mẫu này không lưu được nữa. Hãy bấm lại nút ấy ở trình soạn, hoặc trong menu của chỉ báo trên biểu đồ.',
+        'Công thức đã được sửa hoặc nạp lại từ lúc bạn bấm nút cảnh báo, nên biểu mẫu này không lưu được nữa. Hãy bấm lại nút ấy trong menu của chỉ báo trên biểu đồ.',
+    'alerts.error.edited':
+        'Công thức trong trình soạn đã khác lúc bạn đưa sang đây. Mở trình soạn rồi bấm "Đặt cảnh báo" ở đó để dùng bản mới.',
+    'alerts.error.broken':
+        'Công thức trong trình soạn đang có lỗi. Mở trình soạn để sửa, rồi bấm "Đặt cảnh báo" ở đó.',
     'alerts.error.UNKNOWN': 'Chưa làm được việc này (mã {code}). Hãy thử lại sau.',
 };
 
@@ -345,7 +349,11 @@ export const alertsEn: Record<AlertsKey, string> = {
         'The connection was lost, so it is not certain whether the server got this. Look at the list below, then try again.',
     'alerts.error.formula': 'This formula cannot be used yet: {reason}.',
     'alerts.error.changed':
-        'The formula has been edited or reloaded since you pressed the alert button, so this form can no longer be saved. Press the button again in the editor, or in the indicator menu on the chart.',
+        'The formula has been edited or reloaded since you pressed the alert button, so this form can no longer be saved. Press the button again in the indicator menu on the chart.',
+    'alerts.error.edited':
+        'The formula in the editor is no longer the one you sent here. Open the editor and press "Set alert" there to use the new one.',
+    'alerts.error.broken':
+        'The formula in the editor has an error. Open the editor to fix it, then press "Set alert" there.',
     'alerts.error.UNKNOWN': 'This could not be done (code {code}). Try again later.',
 };
 

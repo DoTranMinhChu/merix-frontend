@@ -64,7 +64,7 @@ const serverTarget = vi.fn();
 const live = { rev: 1, listeners: new Set<(defId: string) => void>() };
 const moved = (rev: number) => {
     live.rev = rev;
-    for (const tell of live.listeners) tell(PREVIEW.defId);
+    for (const tell of live.listeners) tell('custom:d1');
 };
 const host = {
     serverTarget,
@@ -74,8 +74,12 @@ const host = {
         return () => live.listeners.delete(cb);
     },
 };
-const PREVIEW = { defId: 'custom:preview', params: { n: 3 }, name: 'Của tôi' } as const;
-const FORMULA: AlertDraft = { kind: 'FORMULA', symbol: 'FPT', target: PREVIEW, rev: 1 };
+const MINE = { params: { n: 3 }, name: 'Của tôi' };
+const FORMULA: AlertDraft = {
+    kind: 'FORMULA',
+    symbol: 'FPT',
+    target: { ...MINE, defId: 'custom:preview', source: 'plot(close)' },
+};
 const openSymbol = vi.fn();
 let n = 0;
 const asked = (draft: AlertDraft) => ({ ...draft, n: ++n });
@@ -90,6 +94,8 @@ const SMA: AlertDraft = {
     name: 'SMA 20',
     daily: true,
 };
+/** Bản nháp đang nằm trên biểu đồ: chỉ có `rev`, mã thì phải hỏi host. */
+const DRAFT = { ...SMA, target: { ...MINE, defId: 'custom:d1' }, rev: 1, name: MINE.name } as const;
 
 function open(patch: Partial<AlertsPanelProps> = {}) {
     const [props, setProps] = createStore<AlertsPanelProps>({
@@ -340,10 +346,10 @@ describe('setting an alert', () => {
         expect(document.activeElement).toBe(screen.getByLabelText(t('alerts.form.level')));
     });
 
-    it('a formula that changed since the button was pressed is never saved under the old name', async () => {
+    it('a draft on the chart that changed since the button was pressed is never saved under the old name', async () => {
         const saveButton = () => button(t('alerts.form.save'));
         const changedText = alertsVi['alerts.error.changed'];
-        const { setProps, unmount } = open({ draft: asked(FORMULA) });
+        const { setProps, unmount } = open({ draft: asked(DRAFT) });
         await settle();
         expect(saveButton().disabled).toBe(false);
         // Host báo trong lúc biểu mẫu đang mở: nói ngay, không chờ bấm lưu.
@@ -353,8 +359,8 @@ describe('setting an alert', () => {
         save();
         await settle();
         expect(api.createAlert).not.toHaveBeenCalled();
-        // Bấm lại ở trình soạn.
-        setProps('draft', asked({ ...FORMULA, rev: 2 }));
+        // Bấm lại ở biểu đồ.
+        setProps('draft', asked({ ...DRAFT, rev: 2 }));
         await settle();
         expect(text()).not.toContain(changedText);
         expect(saveButton().disabled).toBe(false);
@@ -381,13 +387,13 @@ describe('setting an alert', () => {
         const target = { defId: 'lib:42', params: {}, name: 'Sóng' } as const;
         serverTarget.mockResolvedValue({ target: { versionId: 42 }, hidden: true });
         api.createAlert.mockResolvedValue(ok(VIEW));
-        open({ draft: asked({ ...FORMULA, target, rev: 1 } as AlertDraft) });
+        open({ draft: asked({ ...DRAFT, target }) });
         await settle();
         moved(5);
         save();
         await settle();
         expect(api.createAlert).toHaveBeenCalledWith(
-            expect.objectContaining({ label: 'Sóng', target: { versionId: 42 } }),
+            expect.objectContaining({ target: { versionId: 42 } }),
         );
     });
 
@@ -629,9 +635,12 @@ describe('who is looking', () => {
     const link = (name: string) => screen.getByRole<HTMLAnchorElement>('link', { name });
     const NEXT = '/account/sign-in?next=' + encodeURIComponent('/chart/FPT?tf=1W');
 
-    it('guests are invited to sign in and keep their draft', async () => {
+    it.each([
+        ['from the editor', FORMULA],
+        ['from the chart', DRAFT],
+    ])('guests are invited to sign in and keep their draft, %s', async (_from, draft) => {
         delete document.documentElement.dataset.account;
-        const { unmount } = open({ signedIn: false, draft: asked(FORMULA) });
+        const { unmount } = open({ signedIn: false, draft: asked(draft) });
         await settle();
         expect(api.alerts).not.toHaveBeenCalled();
         expect(text()).toContain(alertsVi['alerts.guest']);
@@ -652,7 +661,7 @@ describe('who is looking', () => {
         await settle();
         expect(api.createAlert).toHaveBeenCalledWith(
             expect.objectContaining({
-                kind: 'FORMULA',
+                kind: draft.kind,
                 label: 'Của tôi',
                 message: 'của khách',
                 params: { n: 3 },

@@ -25,5 +25,6 @@ export function handedProblem(
     if (now?.faulty) return 'broken';
     const target = held && 'target' in held ? held.target : null;
     const other = target !== null && 'source' in target && target.source !== source;
-    return now?.source !== source || other ? 'edited' : null;
+    // Trang vừa tải lại (đăng nhập để lưu cảnh báo) mà chưa mở trình soạn: chưa có gì khác để so.
+    return (now !== null && now.source !== source) || other ? 'edited' : null;
 }

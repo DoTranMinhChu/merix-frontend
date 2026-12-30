@@ -672,21 +672,15 @@ describe('drafts', () => {
         expect(offered()).toEqual([scan, alert]);
 
         fireEvent.click(button(scan));
-        expect(onTool).toHaveBeenLastCalledWith('scan', {
+        const target = {
             defId: PREVIEW_ID,
             params: {},
             name: t('editor.new'),
             source: 'filter(close > open)',
-        });
-        fireEvent.click(button(alert));
-        const rev = bench.workbench.info(PREVIEW_ID).rev;
-        expect(rev).toBeGreaterThan(1);
-        const asked = {
-            kind: 'FORMULA',
-            symbol: 'FPT',
-            target: { defId: PREVIEW_ID, params: {}, name: t('editor.new') },
-            rev,
         };
+        expect(onTool).toHaveBeenLastCalledWith('scan', target);
+        fireEvent.click(button(alert));
+        const asked = { kind: 'FORMULA', symbol: 'FPT', target };
         expect(onTool).toHaveBeenLastCalledWith('alerts', asked);
         const draft = onTool.mock.lastCall![1];
         // Bấm hai lần là hai yêu cầu.
@@ -714,7 +708,6 @@ describe('drafts', () => {
         // Yêu cầu là bản chụp: đổi tên công thức, sửa mã, đóng trình soạn đều không đụng tới.
         expect([first.name, second.name]).toEqual([t('editor.new'), 'Sóng']);
         expect(draft).toEqual(asked);
-        expect(bench.workbench.info(PREVIEW_ID).rev).toBeGreaterThan(rev);
         cleanup();
         expect(draft).toEqual(asked);
     });

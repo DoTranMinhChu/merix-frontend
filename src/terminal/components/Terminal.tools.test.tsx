@@ -600,7 +600,12 @@ describe('the formula editor and the command list', () => {
     it('a formula from the editor reaches the panel it was sent to', async () => {
         open([], { panel: { ...dataTab, tab: 'editor' } });
         await screen.findByText('fake editor');
-        const target = { defId: 'custom:preview', params: { n: 5 }, name: 'Nháp' } as const;
+        const target = {
+            defId: 'custom:preview',
+            params: { n: 5 },
+            name: 'Nháp',
+            source: 'filter(true)',
+        } as const;
         const { onTool } = editor.props as EditorPanelProps;
         onTool!('scan', target);
         await mounted('scan');
@@ -610,9 +615,9 @@ describe('the formula editor and the command list', () => {
         expect(tester().target).toEqual(target);
         // Bảng kia giữ công thức của nó.
         expect(scan().target).toBe(target);
-        onTool!('alerts', { kind: 'FORMULA', symbol: 'FPT', target, rev: 3 });
+        onTool!('alerts', { kind: 'FORMULA', symbol: 'FPT', target });
         await mounted('alerts');
-        const draft = { kind: 'FORMULA', symbol: 'FPT', target, rev: 3, n: 1 };
+        const draft = { kind: 'FORMULA', symbol: 'FPT', target, n: 1 };
         expect(alerts().draft).toEqual(draft);
         // Trình soạn đóng theo bảng dưới, trang cảnh báo thì còn: yêu cầu phải nguyên vẹn.
         fireEvent.click(screen.getByRole('button', { name: tt('panel.close') }));

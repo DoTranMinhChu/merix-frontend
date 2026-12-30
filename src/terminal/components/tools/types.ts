@@ -16,14 +16,15 @@ export interface ToolTarget {
     /** Chỉ khi đưa từ trình soạn. */
     readonly source?: string;
 }
+export type HandedTarget = ToolTarget & { readonly source: string };
 
 /**
  * `daily`: đường đang thấy được vẽ trên nến ngày thường. `false` (khung khác, kiểu nến biến đổi) thì
  * mức của nó khác trên nến ngày mà cảnh báo xét: biểu mẫu nói lý do và không cho lưu.
  *
- * `target` là bản chụp lúc bấm, không phải getter: tên, tham số và `rev` đi với nhau. `rev` là
- * `host.info(defId).rev` lúc ấy. Khác `rev` hiện tại thì mã đã đổi: biểu mẫu mời bấm lại nút cảnh báo,
- * không cho lưu. Chỉ báo dựng sẵn không có trong host: `rev` là 0, không cần so.
+ * `target` là bản chụp lúc bấm, không phải getter. Của chỉ báo trên biểu đồ thì tên, tham số và `rev` đi
+ * với nhau: `rev` là `host.info(defId).rev` lúc ấy, khác `rev` hiện tại thì mã đã đổi, biểu mẫu mời bấm
+ * lại nút cảnh báo, không cho lưu. Chỉ báo dựng sẵn không có trong host: `rev` là 0, không cần so.
  *
  * `priceBasis` là mốc giá của nến ở ô được bấm: ô khác cùng mã có thể đã tải giá điều chỉnh mới. Mức để
  * trống thì chưa lấy gì từ ô nào: biểu mẫu dùng mốc của lịch sử giá nó hiện.
@@ -49,7 +50,7 @@ export type AlertDraft =
           name: string;
           daily: boolean;
       }
-    | { kind: 'FORMULA'; symbol: string; target: ToolTarget; rev: number };
+    | { kind: 'FORMULA'; symbol: string; target: HandedTarget };
 
 export type ToolKind = 'scan' | 'tester' | 'alerts';
 

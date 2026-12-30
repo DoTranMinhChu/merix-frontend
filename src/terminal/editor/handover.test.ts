@@ -4,7 +4,9 @@ import { handedProblem, noteTyped } from './handover';
 const held = (source: string) => ({ target: { source }, hidden: false });
 
 it('a handed formula runs only while the editor and the host both hold it', () => {
-    expect(handedProblem('a')).toBe('edited');
+    // Tải lại trang rồi mà chưa mở trình soạn.
+    expect(handedProblem('a')).toBeNull();
+    expect(handedProblem('a', held('b'))).toBe('edited');
     noteTyped('a', false);
     expect([handedProblem('a'), handedProblem('a', held('a'))]).toEqual([null, null]);
     noteTyped('b', false);

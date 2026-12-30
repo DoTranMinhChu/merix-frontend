@@ -1,20 +1,22 @@
 // @vitest-environment happy-dom
-// Trình soạn thật đưa công thức sang bảng lọc mã và bảng kiểm thử thật. Host giả giữ bản chạy được gần
-// nhất như `setPreview` của `userHost.ts`; mã có chữ `BAD` thì không biên dịch được.
+// Trình soạn thật đưa công thức sang ba bảng lọc mã, kiểm thử, cảnh báo thật. Host giả giữ bản chạy
+// được gần nhất như `setPreview` của `userHost.ts`; mã có chữ `BAD` thì không biên dịch được.
 import { createStore } from 'solid-js/store';
 import { cleanup, fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ScanRequest } from '../../../tools/types';
+import type { AlertInput, ScanRequest } from '../../../tools/types';
 import { PREVIEW_ID, type Checked, type UserInfo, type Workbench } from '../../formula/protocol';
+import { alertsT } from '../../i18n/alerts';
 import { editorT } from '../../i18n/editor';
 import { scanT } from '../../i18n/scan';
 import { testerT } from '../../i18n/tester';
 import { failed, fakeUserHost, output, ready } from '../../indicators/fakeUserHost';
 import { setUserHost } from '../../indicators/user';
 import { EditorPanel } from '../editor/EditorPanel';
+import { AlertsPanel } from './AlertsPanel';
 import { ScanPanel } from './ScanPanel';
 import { TesterPanel } from './TesterPanel';
-import type { ToolTarget } from './types';
+import type { AlertDraft, ToolTarget } from './types';
 
 const sent = vi.hoisted(() => [] as { name?: string; source: string }[]);
 /** Mã mà host đang chạy cho `custom:preview`. */
@@ -43,7 +45,18 @@ vi.mock('../../../tools/client', () => ({
             };
         },
         cancelScan: () => {},
+        alerts: async () => ({ ok: true, data: [] }),
+        fires: async () => ({ ok: true, data: [] }),
+        createAlert: async (input: AlertInput) => {
+            sent.push({ source: (input.target as { source: string }).source });
+            const state = { state: 'ACTIVE', checkedSession: '2026-12-29', lastFire: null };
+            return { ok: true, data: { ...input, ...state, alertId: '1' } };
+        },
     }),
+}));
+vi.mock('../../data/merixBars', async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    dailyHistory: () => ({ ensure: async () => {}, priceBasis: null, unit: 'VND', bars: () => [] }),
 }));
 vi.mock('../../formula/tester', async (importOriginal) => ({
     ...(await importOriginal<object>()),
@@ -98,36 +111,56 @@ const PANELS = {
     scan: {
         send: t('editor.scan'),
         run: scanT('vi')('scan.run'),
-        changed: 'Công thức trong trình soạn đã khác lúc bạn đưa sang đây.',
     },
     tester: {
         send: t('editor.test'),
         run: testerT('vi')('tester.run'),
-        changed: 'Công thức trong trình soạn đã khác lúc bạn đưa sang đây.',
+    },
+    alerts: {
+        send: t('editor.alert'),
+        run: alertsT('vi')('alerts.form.save'),
     },
 } as const;
+const CHANGED = 'Công thức trong trình soạn đã khác lúc bạn đưa sang đây.';
 const BROKEN = 'Công thức trong trình soạn đang có lỗi.';
 
 /** Trình soạn và một bảng, như hai thẻ của bảng dưới. */
 function open(kind: keyof typeof PANELS) {
-    const [state, set] = createStore<{ target: ToolTarget | null }>({ target: null });
-    const editor = render(() => (
-        <div data-testid="editor">
+    const [state, set] = createStore<{
+        target: ToolTarget | null;
+        draft: (AlertDraft & { n: number }) | null;
+    }>({ target: null, draft: null });
+    let n = 0;
+    const onTool = (tool: string, ask: ToolTarget | AlertDraft) =>
+        tool === 'alerts'
+            ? set({ draft: { ...(ask as AlertDraft), n: ++n } })
+            : set({ target: ask as ToolTarget });
+    const openEditor = () =>
+        render(() => (
             <EditorPanel
                 locale="vi"
                 storage={localStorage}
                 view="editor"
                 loadHost={async () => host}
-                chart={null}
+                chart={{ symbol: 'FPT', timeframe: '1D', bars: [] }}
                 request={null}
                 addToChart={() => 'added'}
                 reloadBars={async () => {}}
-                onTool={((_: string, target: ToolTarget) => set({ target })) as never}
+                onTool={onTool as never}
             />
-        </div>
-    ));
+        ));
+    let editor = openEditor();
     const panel = render(() =>
-        kind === 'scan' ? (
+        kind === 'alerts' ? (
+            <AlertsPanel
+                locale="vi"
+                signedIn
+                draft={state.draft}
+                lastClose={() => 40}
+                loadHost={async () => host}
+                openSymbol={() => {}}
+            />
+        ) : kind === 'scan' ? (
             <ScanPanel
                 locale="vi"
                 target={state.target}
@@ -154,6 +187,7 @@ function open(kind: keyof typeof PANELS) {
         [...editor.container.querySelectorAll('button')].find((b) => b.textContent === name)!;
     return {
         words: () => panel.container.textContent!,
+        canRun: () => !inPanel(PANELS[kind].run).disabled,
         async write(source: string) {
             const code = screen.getByRole<HTMLTextAreaElement>('textbox', {
                 name: t('editor.code'),
@@ -180,6 +214,13 @@ function open(kind: keyof typeof PANELS) {
             fireEvent.click(inPanel(PANELS[kind].run));
             await new Promise((done) => setTimeout(done, 50));
         },
+        /** Đóng rồi mở lại trình soạn: nó nạp lại đúng mã đang gõ dở. */
+        async reopenEditor() {
+            editor.unmount();
+            running = '';
+            editor = openEditor();
+            await waitFor(() => expect(running).not.toBe(''));
+        },
         close: () => (editor.unmount(), panel.unmount()),
     };
 }
@@ -200,15 +241,30 @@ beforeEach(() => {
     running = '';
     host = bench();
     setUserHost(host);
+    // Bảng cảnh báo cần biết ai đang đăng nhập.
+    document.documentElement.dataset.account = '3';
 });
 afterEach(() => {
     cleanup();
+    delete document.documentElement.dataset.account;
     setUserHost(null);
     vi.unstubAllGlobals();
 });
 
-describe.each(['scan', 'tester'] as const)('a formula handed to the %s panel', (kind) => {
-    const { changed } = PANELS[kind];
+describe.each(['scan', 'tester', 'alerts'] as const)('a formula handed to the %s panel', (kind) => {
+    it('still runs after the editor was reopened, and after an edit that was undone', async () => {
+        const tab = open(kind);
+        await tab.write(formula('Alpha'));
+        await tab.send();
+        await tab.reopenEditor();
+        await waitFor(() => expect(tab.canRun()).toBe(true));
+        await tab.write(formula('Alpha', '1'));
+        expect(tab.words()).toContain(CHANGED);
+        await tab.write(formula('Alpha'));
+        expect(tab.words()).not.toContain(CHANGED);
+        await tab.run();
+        await waitFor(() => expect(sent).toEqual([{ source: formula('Alpha') }]));
+    });
 
     it('runs with its own name', async () => {
         const tab = open(kind);
@@ -237,10 +293,10 @@ describe.each(['scan', 'tester'] as const)('a formula handed to the %s panel', (
         await tab.write(formula('Beta'));
         await tab.run();
         expect(sent).toEqual([]);
-        expect(tab.words()).toContain(changed);
+        expect(tab.words()).toContain(CHANGED);
         expect(tab.words()).not.toContain('Beta');
         await tab.send();
-        expect(tab.words()).not.toContain(changed);
+        expect(tab.words()).not.toContain(CHANGED);
         await tab.run();
         await waitFor(() => expect(sent).toEqual([{ source: formula('Beta') }]));
         expect(tab.words()).toContain('Beta');
@@ -258,5 +314,5 @@ it('a panel opened again does not run the formula of another draft under the kep
     expect(again.words()).toContain('Vừa chọn: Alpha');
     await again.run();
     expect(sent).toEqual([]);
-    expect(again.words()).toContain(PANELS.scan.changed);
+    expect(again.words()).toContain(CHANGED);
 });

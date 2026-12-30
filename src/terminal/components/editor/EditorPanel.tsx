@@ -61,7 +61,7 @@ import {
 import { MAX_INDICATORS, type IndicatorInstance } from '../../indicators/instance';
 import { effectiveParams } from '../../indicators/resolve';
 import { MenuButton, MenuSeparator } from '../MenuButton';
-import type { OpenTool, ToolTarget } from '../tools/types';
+import type { HandedTarget, OpenTool } from '../tools/types';
 import { CodeInput, type CodeApi, type Range } from './CodeInput';
 import { DebugPanel } from './DebugPanel';
 import { DiagnosticList, listProblems } from './DiagnosticList';
@@ -300,13 +300,12 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
     const can = (signal: Signal) =>
         props.onTool !== undefined && shownInfo()?.signals.includes(signal);
     /** Công thức đang soạn, chụp lúc bấm: tên không bao giờ là của bản khác với mã. */
-    const toolTarget = (): ToolTarget => ({
+    const toolTarget = (): HandedTarget => ({
         defId: PREVIEW_ID,
         params: runParams(),
         name: buffer().name || checked()?.found.title || t('editor.new'),
+        source: source(),
     });
-    const handOver = (tool: 'scan' | 'tester') =>
-        props.onTool!(tool, { ...toolTarget(), source: source() });
     createEffect(() => noteTyped(source(), blocked() === 'errors'));
     /** Có gọi chỉ báo ẩn: chỉ máy chủ tính được. */
     const onServer = () => shownInfo()?.server || failure()?.why.server;
@@ -737,19 +736,25 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
             <Action text={t('editor.addToChart')} run={addToChart} primary />
             {/* Theo bản chạy được gần nhất: đang gõ dở thì nút tắt chứ không biến mất. */}
             <Show when={can('FILTER') || can('COLUMN')}>
-                <Action text={t('editor.scan')} run={() => handOver('scan')} disabled={!fine()} />
+                <Action
+                    text={t('editor.scan')}
+                    run={() => props.onTool!('scan', toolTarget())}
+                    disabled={!fine()}
+                />
             </Show>
             <Show when={can('BUY')}>
-                <Action text={t('editor.test')} run={() => handOver('tester')} disabled={!fine()} />
+                <Action
+                    text={t('editor.test')}
+                    run={() => props.onTool!('tester', toolTarget())}
+                    disabled={!fine()}
+                />
             </Show>
             <Show when={can('FILTER')}>
                 <Action
                     text={t('editor.alert')}
                     run={() => {
                         const { symbol } = props.chart!;
-                        const target = toolTarget();
-                        const { rev } = shownInfo()!;
-                        props.onTool!('alerts', { kind: 'FORMULA', symbol, target, rev });
+                        props.onTool!('alerts', { kind: 'FORMULA', symbol, target: toolTarget() });
                     }}
                     disabled={!fine() || !props.chart}
                 />

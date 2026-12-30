@@ -23,6 +23,7 @@ import {
     forgetDailyHistory,
     type DailyHistory,
 } from '../../data/merixBars';
+import { handedProblem } from '../../editor/handover';
 import type { UserDefId, Workbench } from '../../formula/protocol';
 import { terminalT } from '../../i18n';
 import { alertErrorText, alertsT } from '../../i18n/alerts';
@@ -223,9 +224,14 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
 
     // ── Giữ bản đang điền ──────────────────────────────────────────────────────────────────────
 
-    // Mã sau `custom:` đổi theo trình soạn và không sống qua lần tải lại: giữ chính mã lúc bấm nút. `lib:`
-    // là một bản đã đăng, không đổi, và chỉ báo dựng sẵn cũng vậy.
-    const editable = target && isUserDefId(target.defId) && target.defId.startsWith('custom:');
+    // Từ trình soạn thì mã đã đi cùng. Từ biểu đồ thì mã sau `custom:` đổi theo bản nháp: giữ chính mã lúc
+    // bấm nút. `lib:` là một bản đã đăng, không đổi, và chỉ báo dựng sẵn cũng vậy.
+    const source = target?.source;
+    const editable =
+        source === undefined &&
+        target &&
+        isUserDefId(target.defId) &&
+        target.defId.startsWith('custom:');
     const [snapshot, setSnapshot] = createSignal(kept?.target);
     /** Mã đã khác lúc bấm nút, hay không còn cách nào biết: tên cũ không được đi với mã mới. */
     const [stale, setStale] = createSignal(Boolean(editable && kept && !kept.target));
@@ -236,6 +242,10 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
             setSnapshot(undefined);
         }
         return stale();
+    };
+    const outdated = () => {
+        const why = handedProblem(source) ?? (stale() ? 'changed' : null);
+        return why && t(`alerts.error.${why}`);
     };
     let written: string | null = null;
     if (draft)
@@ -250,6 +260,7 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
             });
         });
     async function targetOf(): Promise<{ target: FormulaTarget } | { error: string }> {
+        if (source !== undefined) return { target: { source } };
         if (kept?.target) return { target: kept.target };
         const { defId } = target!;
         const failed = (reason: Parameters<typeof failureText>[0]) => ({
@@ -317,7 +328,7 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
 
     const submit = async (event: Event) => {
         event.preventDefault();
-        if (busy() || blocked || stale() || !props.signedIn) return;
+        if (busy() || blocked || outdated() || !props.signedIn) return;
         const made = draft
             ? alertInput(draft, state(), prices(), locale)
             : alertPatch(alert, state(), prices(), locale);
@@ -547,7 +558,7 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
                 {wrong('prices')}
                 <Show
                     when={
-                        (stale() && t('alerts.error.changed')) ||
+                        outdated() ||
                         refusal() ||
                         (props.signedOut && t('alerts.error.SIGN_IN_REQUIRED'))
                     }
@@ -564,7 +575,7 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
                     <button
                         type="submit"
                         class="props-text-button primary"
-                        disabled={blocked || stale()}
+                        disabled={blocked || outdated() !== null}
                         aria-disabled={busy()}
                     >
                         {t(

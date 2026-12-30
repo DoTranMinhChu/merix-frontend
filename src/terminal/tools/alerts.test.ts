@@ -209,7 +209,8 @@ describe('what is sent for a new alert', () => {
     });
 
     it('a formula decides by itself', () => {
-        expect(input({ kind: 'FORMULA', symbol: 'FPT', target, rev: 0 })).toMatchObject({
+        const handed = { ...target, source: 'filter(close > open)' };
+        expect(input({ kind: 'FORMULA', symbol: 'FPT', target: handed })).toMatchObject({
             input: { condition: null, level: null, geometry: null, plotId: null, label: 'RSI 14' },
         });
     });
