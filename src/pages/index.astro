@@ -4,9 +4,9 @@
  * cuộn, hai bảng tự cuộn. Bản mẫu: `deep-analys/audits/ban-mau-giao-dien-2026-12-30/vong-2/`.
  */
 import PublicLayout from '@layouts/PublicLayout.astro';
-import { errorMessage } from '@core/i18n';
+import { errorMessage, localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
-import { formatDate } from '@core/i18n/format';
+import { formatSessionDate, shortCompanyName } from '@core/i18n/format';
 import { SSR_BUDGET_MS } from '@core/api/client';
 import { cachedApiGet } from '@core/api/cache';
 import { STALE_LAG_DAYS } from '@core/api/types';
@@ -24,22 +24,26 @@ const t = usePageTranslations(Astro.locals.locale);
 const opts = { timeoutMs: SSR_BUDGET_MS.core, clientIp: Astro.clientAddress };
 
 const loadBoard = (query = '') => cachedApiGet<MarketBoard>(`/api/v1/market-board${query}`, opts);
-/** Không có JS thì ô tìm mã gửi `?search=` về đây: tìm mã trước, rồi lấy dòng bảng giá của chúng. */
+/**
+ * Không có JS thì ô tìm mã gửi `?search=` về đây: tìm mã trước, rồi lấy dòng bảng giá của chúng. Bảng
+ * giá bỏ mã không giao dịch ở phiên cuối, nên giữ cả danh sách tìm được.
+ */
 async function searchBoard(search: string) {
     const found = await cachedApiGet<MarketSnapshot>(
         `/api/v1/market-snapshot?${new URLSearchParams({ level: 'STOCK', limit: '50', search })}`,
         opts,
     );
-    return found.kind === 'error'
-        ? found
-        : loadBoard(
-              `?${new URLSearchParams({ symbols: found.data.items.map((a) => a.symbol).join() })}`,
-          );
+    if (found.kind === 'error') return { result: found, found: [] };
+    const symbols = found.data.items.map((a) => a.symbol).join();
+    return {
+        result: await loadBoard(`?${new URLSearchParams({ symbols })}`),
+        found: found.data.items,
+    };
 }
 
 const search = (Astro.url.searchParams.get('search') ?? '').trim().slice(0, 120);
-const [result, markets] = await Promise.all([
-    search ? searchBoard(search) : loadBoard(),
+const [{ result, found }, markets] = await Promise.all([
+    search ? searchBoard(search) : loadBoard().then((result) => ({ result, found: [] })),
     cachedApiGet<MarketSnapshot>(
         `/api/v1/market-snapshot?level=MARKET&symbols=${INDICES.join()}`,
         opts,
@@ -51,14 +55,20 @@ const state = stateFromUrl(Astro.url.searchParams);
 const indices = markets.kind === 'ok' ? markets.data.items : [];
 const rows = board ? visibleRows(board.items, state).length : 0;
 const total = board?.items.length ?? 0;
+const priced = new Set(board?.items.map((i) => i.symbol));
+const unpriced = found.filter((a) => !priced.has(a.symbol));
+/** Danh mục nằm trong trình duyệt nên máy chủ không biết có mã nào. */
+const needsScript = !!session && !search && state.tab === 'watch';
 const message = !board
     ? ''
     : !session
       ? t('home.noSession')
       : search
-        ? t('board.none')
-        : state.tab === 'watch'
-          ? t('load.stocks')
+        ? unpriced.length
+            ? ''
+            : t('search.none')
+        : needsScript
+          ? ''
           : t(state.sector ? 'board.noSector' : 'board.none');
 ---
 
@@ -82,7 +92,7 @@ const message = !board
         )}
         {session && stale(session) && (
             <p class="market-note warn" role="status">
-                {t('home.staleWarning', formatDate(t.locale, session) ?? session, STALE_LAG_DAYS)}
+                {t('home.staleWarning', formatSessionDate(t.locale, session), STALE_LAG_DAYS)}
             </p>
         )}
         <noscript>
@@ -128,7 +138,7 @@ const message = !board
                     >
                         {search
                             ? t('home.searchResultsFor', search)
-                            : state.tab === 'watch'
+                            : !rows
                               ? ''
                               : rows === total
                                 ? t('board.count', total)
@@ -143,12 +153,46 @@ const message = !board
                         tabindex="0"
                         aria-label={t('home.board')}
                     >
-                        <p class="board-note phone">{t('home.trialPhone')}</p>
-                        <p class="board-empty" id="board-empty" hidden={rows > 0}>
-                            {message}
+                        <p class="board-note phone">
+                            {session &&
+                                `${t('home.indexSession', formatSessionDate(t.locale, session))}. `}
+                            {t('home.trialPhone')}
+                        </p>
+                        <p class="board-note" id="board-list" hidden />
+                        <p
+                            class="board-empty"
+                            id="board-empty"
+                            hidden={rows > 0 || !(message || needsScript)}
+                        >
+                            {needsScript ? <noscript>{t('home.noscriptWatch')}</noscript> : message}
                         </p>
                         <BoardTable board={board} state={state} />
-                        <p class="board-note" id="board-missing" hidden />
+                        {unpriced.length > 0 && (
+                            <div class="board-note">
+                                <p>{t('home.noPrice')}</p>
+                                <ul>
+                                    {unpriced.map((a) => (
+                                        <li>
+                                            <a
+                                                href={localePath(
+                                                    t.locale,
+                                                    `/asset/${encodeURIComponent(a.symbol)}`,
+                                                )}
+                                            >
+                                                {a.symbol}
+                                            </a>{' '}
+                                            {shortCompanyName(a.name)}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+                        <p class="board-note" id="board-missing" hidden>
+                            <span role="status" />
+                            <button type="button" class="btn btn-text" hidden>
+                                {t('common.retry')}
+                            </button>
+                        </p>
                         <p class="board-note phone">{t('common.notAdvice')}</p>
                     </div>
                     <aside class="sectors">
@@ -161,6 +205,11 @@ const message = !board
                             <SectorTable sectors={board.sectors} selected={state.sector} />
                         </div>
                         <p class="board-note">
+                            {session && (
+                                <span class="session">
+                                    {`${t('home.indexSession', formatSessionDate(t.locale, session))}. `}
+                                </span>
+                            )}
                             {t('home.trial')} {t('common.notAdvice')}
                         </p>
                     </aside>

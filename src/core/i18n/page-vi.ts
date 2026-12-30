@@ -52,6 +52,8 @@ export const pageVi = {
     'home.trial': 'Khả năng tăng là số thử nghiệm, chưa đủ cơ sở để tin hơn đoán 50/50.',
     'home.trialPhone':
         'Số nhỏ bên phải là khả năng tăng trong 1 tuần tới: số thử nghiệm, chưa đủ cơ sở để tin hơn đoán 50/50.',
+    'home.noPrice': 'Khớp chữ tìm nhưng không có giá ở phiên này:',
+    'home.noscriptWatch': 'Danh mục theo dõi nằm trong trình duyệt này và cần JavaScript để mở.',
     'home.noSession': 'Chưa có số liệu phiên nào.',
     'home.reload': 'Tải lại',
     // Dấu xuống dòng trong tiêu đề cột là chỗ ngắt dòng thật (`white-space: pre-line`).

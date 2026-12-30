@@ -5,7 +5,7 @@
  */
 import { boardQuote, type PriceTone } from '@core/api/board';
 import { escapeHtml as e, type MarketAsset, type MarketSnapshot } from '@core/api/market';
-import type { MarketBoard } from '@core/api/marketBoard';
+import type { MarketBoard, SessionTone } from '@core/api/marketBoard';
 import { clientTranslations, localePath } from '@core/i18n';
 import { formatBoardPct, formatBoardPrice, shortCompanyName } from '@core/i18n/format';
 import { SYMBOL_PATTERN } from '../../terminal/workspace/watchlists';
@@ -22,6 +22,14 @@ const TONE_CLASS: Record<PriceTone, string> = {
     ref: 'tone-flat',
     ceil: 'tone-ceiling',
     floor: 'tone-floor',
+};
+
+const SESSION_TONE: Record<SessionTone, PriceTone> = {
+    UP: 'up',
+    DOWN: 'down',
+    FLAT: 'ref',
+    CEILING: 'ceil',
+    FLOOR: 'floor',
 };
 
 export function recentSymbols(): string[] {
@@ -58,7 +66,10 @@ async function findRecent(symbols: string[], signal: AbortSignal): Promise<Marke
     return symbols.flatMap((s) => found.get(s) ?? []);
 }
 
-type Suggestion = Pick<MarketAsset, 'symbol' | 'name' | 'level' | 'exchange' | 'prices'>;
+type Suggestion = Pick<MarketAsset, 'symbol' | 'name' | 'level' | 'exchange' | 'prices'> & {
+    /** Bảng giá đã biết màu, kể cả biên ±40% mà `boardQuote` không biết. */
+    tone?: PriceTone;
+};
 
 /** Hỏi một lần cho mỗi trang, ở lần đầu người xem vào ô tìm. */
 let traded: Suggestion[] | undefined;
@@ -79,6 +90,7 @@ async function mostTraded(signal: AbortSignal): Promise<Suggestion[]> {
         level: 'STOCK',
         exchange: i.exchange,
         prices: [price('', i.reference), price(i.tradingDate, i.close)],
+        tone: SESSION_TONE[i.tone],
     })));
 }
 
@@ -142,12 +154,13 @@ export function bindSearch(form: HTMLFormElement): void {
     };
     const row = (a: Suggestion, index: number) => {
         const q = boardQuote(a);
-        const tone = q.tone ? TONE_CLASS[q.tone] : '';
+        const priceTone = a.tone ?? q.tone;
+        const tone = priceTone ? TONE_CLASS[priceTone] : '';
         const stock = a.level === 'STOCK';
         const limit =
-            q.tone === 'ceil'
+            priceTone === 'ceil'
                 ? t('search.atCeiling')
-                : q.tone === 'floor'
+                : priceTone === 'floor'
                   ? t('search.atFloor')
                   : '';
         return (

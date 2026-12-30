@@ -49,6 +49,8 @@ export const pageEn: PageCatalog = {
         'The chance of a rise is a trial figure, with too little evidence to trust it over a coin toss.',
     'home.trialPhone':
         'The small figure on the right is the chance of a rise over the next week: a trial figure, with too little evidence to trust it over a coin toss.',
+    'home.noPrice': 'Match the search but have no price in this session:',
+    'home.noscriptWatch': 'The watchlist is kept in this browser and needs JavaScript to open.',
     'home.noSession': 'No session data yet.',
     'home.reload': 'Reload',
     'board.head.symbol': 'Code',

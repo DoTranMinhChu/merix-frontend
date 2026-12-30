@@ -115,6 +115,24 @@
     display: none;
 }
 
+.board-note li {
+    padding: var(--sp-1) 0;
+}
+
+/* Dưới mức này thanh trên cùng không còn chỗ cho ngày của phiên (`.clock` ở `shell.css`). */
+@media (min-width: 1101px) {
+    .board-note .session {
+        display: none;
+    }
+}
+
+/* Đủ rộng thì câu này nằm ở `.count` trên thanh thẻ. */
+@media (min-width: 1250px) {
+    #board-list {
+        display: none;
+    }
+}
+
 .board-empty {
     max-width: 46ch;
     padding: var(--sp-5) var(--sp-4);
@@ -566,10 +584,10 @@
     }
 
     /* Không có tiêu đề cột thì hai số nhỏ phải tự nói là gì. */
-    .board-table:lang(vi) td:nth-child(6)::after {
+    .board-table:lang(vi) td:nth-child(6):not(.none)::after {
         content: ' tăng';
     }
-    .board-table:lang(en) td:nth-child(6)::after {
+    .board-table:lang(en) td:nth-child(6):not(.none)::after {
         content: ' up';
     }
     .board-table:lang(vi) td:nth-child(9)::after {
@@ -577,10 +595,6 @@
     }
     .board-table:lang(en) td:nth-child(9)::after {
         content: ' bn';
-    }
-
-    .board-table td.none {
-        visibility: hidden;
     }
 }
 

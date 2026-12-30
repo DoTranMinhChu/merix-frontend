@@ -100,7 +100,7 @@ describe('mã xem gần đây', () => {
 
     it('chưa xem mã nào thì gợi ý tám mã giao dịch nhiều nhất, chỉ hỏi khi vào ô và một lần', async () => {
         expect(asked).toEqual([]);
-        answer = () => [boardItem(), boardItem({ symbol: 'VBB', close: 261_000 })];
+        answer = () => [boardItem(), boardItem({ symbol: 'VBB', tone: 'CEILING' })];
         input.focus();
         await shown();
         expect(box.querySelector('p')!.textContent).toBe('Giao dịch nhiều nhất');
