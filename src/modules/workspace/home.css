@@ -184,6 +184,19 @@
     width: 84px;
 }
 
+/* Chỗ cho mũi tên xếp: tiêu đề hai dòng không bị đẩy thành ba. */
+.board-table thead th:nth-child(n + 4):not(:last-child) {
+    padding-left: 0;
+}
+
+/* Từ lúc có giá tới lúc có khối ngoại, tiêu đề cột khối ngoại dài thêm ngày của nó. */
+.board-table[data-late] th:nth-child(3) {
+    width: 134px;
+}
+.board-table[data-late] th:nth-child(11) {
+    width: 108px;
+}
+
 .board-table tbody tr {
     cursor: pointer;
 }
@@ -320,6 +333,13 @@
     white-space: nowrap;
 }
 
+/* Ngày của khối ngoại chen vào dải số: chữ "giao dịch" nhường chỗ. */
+@media (max-width: 1599px) {
+    .strip[data-late] .wide {
+        display: none;
+    }
+}
+
 @media (max-width: 1399px) {
     .strip {
         gap: var(--sp-5);
@@ -330,9 +350,16 @@
     }
 }
 
-/* Cột đường giá 3 tháng nhường chỗ trước khi bảng ngành thành ô chọn. */
-@media (min-width: 1350px) and (max-width: 1399px) {
+/* Cột đường giá 3 tháng nhường chỗ trước, để bảng không phải cuộn ngang. */
+@media (min-width: 1350px) and (max-width: 1399px), (min-width: 1024px) and (max-width: 1099px) {
     .board-table :is(th, td):nth-child(12) {
+        display: none;
+    }
+}
+
+/* Đủ chỗ cho cả bảy thẻ cạnh ô chọn ngành; số mã là thứ nhường chỗ được. */
+@media (min-width: 1024px) and (max-width: 1249px) {
+    .count:not([data-search]) {
         display: none;
     }
 }
@@ -455,8 +482,7 @@
         display: block;
     }
 
-    .board-table thead,
-    .board-table td:is(:nth-child(1), :nth-child(7), :nth-child(8), :nth-child(n + 10)) {
+    .board-table thead {
         display: none;
     }
 
@@ -484,6 +510,10 @@
         height: auto;
         padding: 0;
         box-shadow: none;
+    }
+
+    .board-table tbody td:is(:nth-child(1), :nth-child(7), :nth-child(8), :nth-child(n + 10)) {
+        display: none;
     }
 
     .board-table tbody th {

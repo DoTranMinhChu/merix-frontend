@@ -3,7 +3,7 @@
  * nằm ngoài 250, cùng một hàm nên hai bên không lệch. Cột và màu ở `home.css` (`.board-table`).
  */
 import { escapeHtml as e } from '@core/api/market';
-import type { BoardItem, SessionTone } from '@core/api/marketBoard';
+import type { BoardItem, MarketBoard, SessionTone } from '@core/api/marketBoard';
 import { localePath, type Translate } from '@core/i18n';
 import {
     formatBoardPct,
@@ -54,6 +54,10 @@ export function netFlow(vnd: number | null): { text: string; tone: string } {
         tone: signClass(tenths),
     };
 }
+
+/** Ngày của các số khối ngoại khi chúng còn là của phiên trước (khoảng 15:46–22:00), không thì null. */
+export const lateForeignDate = ({ foreignDate, tradingDate }: MarketBoard): string | null =>
+    foreignDate !== tradingDate ? foreignDate : null;
 
 /** Phần trăm nguyên; không có dự báo thì `–`, không bao giờ 50%. */
 export const chance = (probability: number | null): string =>

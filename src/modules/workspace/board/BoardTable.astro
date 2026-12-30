@@ -7,14 +7,14 @@ import type { MarketBoard } from '@core/api/marketBoard';
 import { formatBoardDate } from '@core/i18n/format';
 import { usePageTranslations } from '@core/i18n/page';
 import { visibleRows, type BoardState, type SortKey } from './boardState';
-import { rowHtml } from './boardTable';
+import { lateForeignDate, rowHtml } from './boardTable';
 interface Props {
     board: MarketBoard;
     state: BoardState;
 }
 const { board, state } = Astro.props;
 const t = usePageTranslations(Astro.locals.locale);
-const { foreignDate } = board;
+const foreignDate = lateForeignDate(board);
 const columns: [key: SortKey | null, title: string][] = [
     ['symbol', t('board.head.symbol')],
     [null, t('board.name')],
@@ -27,7 +27,7 @@ const columns: [key: SortKey | null, title: string][] = [
     ['volume', t('board.head.volume')],
     [
         'foreignNetVnd',
-        foreignDate && foreignDate !== board.tradingDate
+        foreignDate
             ? t('board.head.foreignOn', formatBoardDate(t.locale, foreignDate))
             : t('board.head.foreign'),
     ],
@@ -42,7 +42,7 @@ const rows = board.items
     .join('');
 ---
 
-<table class="grid-table board-table" hidden={!shown.size}>
+<table class="grid-table board-table" hidden={!shown.size} data-late={foreignDate ? '' : undefined}>
     <thead>
         <tr>
             <th>

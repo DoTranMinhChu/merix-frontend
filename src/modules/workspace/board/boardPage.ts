@@ -106,13 +106,15 @@ function start(pane: HTMLElement) {
 
         if (!searching) {
             const name = lists.lists[lists.active]?.name;
-            count.textContent = watching
-                ? name
-                    ? t('board.countList', shown.length, name)
-                    : t('board.countWatched', shown.length)
-                : shown.length === rows.length
-                  ? t('board.count', rows.length)
-                  : t('board.countPart', shown.length, rows.length);
+            count.textContent = !shown.length
+                ? '' // Câu trong khung bảng đã nói.
+                : watching
+                  ? name
+                      ? t('board.countList', shown.length, name)
+                      : t('board.countWatched', shown.length)
+                  : shown.length === rows.length
+                    ? t('board.count', rows.length)
+                    : t('board.countPart', shown.length, rows.length);
         }
         for (const tab of tabs) {
             const on = tab.dataset.tab === state.tab;

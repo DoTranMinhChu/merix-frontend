@@ -11,7 +11,7 @@ import {
     formatBoardPrice,
 } from '@core/i18n/format';
 import { usePageTranslations } from '@core/i18n/page';
-import { billions, netFlow, signClass } from './boardTable';
+import { billions, lateForeignDate, netFlow, signClass } from './boardTable';
 interface Props {
     board: MarketBoard | null;
     indices: MarketAsset[];
@@ -21,10 +21,10 @@ const t = usePageTranslations(Astro.locals.locale);
 const session = board?.tradingDate ?? null;
 const market = session ? board!.market : null;
 const net = netFlow(market?.foreignNetVnd ?? null);
-const foreignDate = board?.foreignDate;
+const foreignDate = board && lateForeignDate(board);
 ---
 
-<section class="strip" aria-label={t('home.strip')}>
+<section class="strip" data-late={foreignDate ? '' : undefined} aria-label={t('home.strip')}>
     {indices.map((a) => {
         const q = boardQuote(a);
         const tone = signClass(q.change);
@@ -63,7 +63,7 @@ const foreignDate = board?.foreignDate;
             </div>
             <div>
                 <span>
-                    {foreignDate && foreignDate !== session
+                    {foreignDate
                         ? t('home.foreignOn', formatBoardDate(t.locale, foreignDate))
                         : t('home.foreign')}
                 </span>
