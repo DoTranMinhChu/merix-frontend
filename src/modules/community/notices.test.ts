@@ -545,7 +545,7 @@ describe('/notifications', () => {
         expect(shown).toContain('đã cắt lên mức 70,00');
         expect(shown).toContain('Đã xảy ra 3 lần, đây là lần gần nhất.');
         expect(shown).toContain('vào trang Cảnh báo để xem cách xử lý');
-        expect(main.match(/href="\/chart\/FPT"/g)).toHaveLength(2);
+        expect(main.match(/href="\/asset\/FPT"/g)).toHaveLength(2);
     });
 
     it('text of users stays text', async () => {
