@@ -132,11 +132,17 @@ describe('các ngăn', () => {
     });
     it('cùng ngành: bỏ chính mã đang xem', () => {
         const item = { symbol: 'CMG', name: 'CMC', tone: 'UP', changePct: 1, monthPct: -2 };
-        const board = { sectors: [{ code: '9500', name: 'Công nghệ' }], items: [item, STOCK] };
+        const board = {
+            sectors: [{ code: '9500', name: 'Công nghệ Thông tin' }],
+            items: [item, STOCK],
+        };
         const html = peersHtml(t, board as never, 'FPT', '9500');
         expect(html).toContain('href="/asset/CMG"');
         expect(html).not.toContain('/asset/FPT');
-        expect(text(html)).toContain('Công nghệ');
+        // Tên ngắn như ở trang Thị trường; tên đủ còn ở `title` và tên đọc lên.
+        expect(html).toContain(
+            'title="Công nghệ Thông tin" aria-label="Công nghệ Thông tin">Công nghệ</th>',
+        );
         expect(text(peersHtml(t, { ...board, items: [STOCK] } as never, 'FPT', '9500'))).toContain(
             'Không có mã cùng ngành',
         );
