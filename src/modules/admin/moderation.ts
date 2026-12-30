@@ -46,6 +46,21 @@ export function decisionInput(form: FormData): { input: DecisionInput } | { erro
     return { input: { caseId, action, rule, note, lastDecisionId: last || null } };
 }
 
+/**
+ * Quyết định mới nhất của vụ chính là lần gửi này: tải lại trang, bấm đúp, hay câu trả lời trước bị mất.
+ */
+export function alreadyRecorded(view: CaseView, sent: DecisionInput, viewer: Viewer): boolean {
+    const last = view.decisions[0];
+    return (
+        !!last &&
+        last.decisionId !== sent.lastDecisionId &&
+        last.moderator.handle === viewer.handle &&
+        last.action === sent.action &&
+        last.rule === sent.rule &&
+        last.note === sent.note
+    );
+}
+
 export interface Viewer {
     admin: boolean;
     /** Tên người dùng của người đang xem; `null` khi chưa biết, backend vẫn từ chối. */

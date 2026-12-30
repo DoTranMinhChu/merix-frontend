@@ -69,12 +69,15 @@ function valueText(locale: Locale, field: string, value: unknown): string {
 
 /** `Tên: giá trị` mỗi trường một dòng. Phiên bản đã có cột riêng. */
 export function detailLines(locale: Locale, entry: AuditEntry): string[] {
-    return Object.entries(entry.detail ?? {})
-        .filter(([field]) => field !== 'version')
-        .map(([field, value]) => {
-            const name = known(FIELDS, field)
-                ? usePageTranslations(locale)(`admin.protected.field.${field}`)
-                : (communityText(locale, `ledger.field.${field}`) ?? field);
-            return `${name}: ${valueText(locale, field, value)}`;
-        });
+    return (
+        Object.entries(entry.detail ?? {})
+            // Quyết định nào cũng ghi `note`, kể cả khi trống.
+            .filter(([field, value]) => field !== 'version' && value !== '')
+            .map(([field, value]) => {
+                const name = known(FIELDS, field)
+                    ? usePageTranslations(locale)(`admin.protected.field.${field}`)
+                    : (communityText(locale, `ledger.field.${field}`) ?? field);
+                return `${name}: ${valueText(locale, field, value)}`;
+            })
+    );
 }

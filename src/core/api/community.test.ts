@@ -74,7 +74,10 @@ describe('community on the server', () => {
         'https:///..',
         '../queue',
         'a b.vn',
-        '@x.vn',
+        // Backend chỉ nhận chữ Latinh không dấu.
+        'tên-miền.vn',
+        'x.vn@..',
+        `${'a'.repeat(250)}.com`,
     ])('what is not a domain is refused without asking: "%s"', async (domain) => {
         for (const send of [api.putBlockedDomain, api.deleteBlockedDomain])
             expect(await send(caller, domain)).toMatchObject({
@@ -89,10 +92,18 @@ describe('community on the server', () => {
         [' T.me ', 't.me'],
         ['http://chat.whatsapp.com/abc?x=1', 'chat.whatsapp.com'],
         ['ｔ.ｍｅ', 't.me'],
-        ['tên-miền.vn', encodeURIComponent('tên-miền.vn')],
         ['xn--tn-mia.vn#a', 'xn--tn-mia.vn'],
+        // Các dòng của `a_pasted_address_becomes_a_bare_domain` ở backend.
+        ['HTTPS://Bit.ly/x', 'bit.ly'],
+        [' https://www.Example.com:8080/a?b=c#d ', 'example.com'],
+        ['user:pass@t.me/x', 't.me'],
+        ['@x.vn', 'x.vn'],
+        ['zalo.me.', 'zalo.me'],
+        ['ｔ。ｍｅ', 't.me'],
+        ['www.com', 'www.com'],
+        ['a.vn/?to=https://b.vn', 'a.vn'],
     ])('a pasted address gives its domain: %s', async (typed, domain) => {
-        await api.putBlockedDomain(caller, typed);
+        expect(await api.putBlockedDomain(caller, typed)).toEqual({ kind: 'ok', data: domain });
         expect(calls[0]!.sent).toBe(`PUT moderation/blocked-domains/${domain}`);
     });
 

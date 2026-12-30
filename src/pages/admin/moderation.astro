@@ -10,7 +10,12 @@ import { communityError, communityT } from '@core/i18n/community';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import CsrfField from '@modules/admin/CsrfField.astro';
 import ModerationCase from '@modules/admin/ModerationCase.astro';
-import { decisionInput, possibleActions, type FieldErrors } from '@modules/admin/moderation';
+import {
+    alreadyRecorded,
+    decisionInput,
+    possibleActions,
+    type FieldErrors,
+} from '@modules/admin/moderation';
 import {
     decide,
     deleteBlockedDomain,
@@ -25,7 +30,7 @@ import {
     isSameOrigin,
     rejectCrossOrigin,
 } from '@core/api/session';
-import type { CaseView } from '../../community/types';
+import type { CaseView, DecisionInput } from '../../community/types';
 
 const locale = Astro.locals.locale;
 const t = communityT(locale);
@@ -41,6 +46,8 @@ const caller = { token, clientIp: Astro.clientAddress };
 let done: string | null = null;
 let problems: string[] = [];
 let errors: FieldErrors = {};
+/** Quyết định đã gửi tới backend, và vụ sau khi nó được ghi. */
+let sent: DecisionInput | null = null;
 let decided: CaseView | null = null;
 /** Lần gửi bị từ chối, để trang giữ thứ đã gõ. */
 let typed: { caseId: string; rule: string; note: string; confirm: boolean } | null = null;
@@ -77,15 +84,10 @@ if (Astro.request.method === 'POST') {
         if ('errors' in read) {
             errors = read.errors;
         } else {
-            const res = await decide(caller, read.input);
+            sent = read.input;
+            const res = await decide(caller, sent);
             if (res.kind === 'ok') {
                 decided = res.data;
-                const did =
-                    action === 'HIDE' && decided.targetKind === 'USER'
-                        ? 'moderation.did.HIDE.USER'
-                        : (`moderation.did.${read.input.action}` as const);
-                const more = action === 'LOCK' ? ` ${t('moderation.lockedNotice')}` : '';
-                done = `${t(did)}. ${t('moderation.saved')}${more}`;
             } else if (res.status === 401) {
                 return signIn();
             } else if (res.code === 'LINKS_NOT_ALLOWED') {
@@ -119,6 +121,10 @@ const [queue, domains] = await Promise.all([
 if (queue.kind === 'error' && queue.status === 401) return signIn();
 const page = queue.kind === 'ok' ? queue.data : null;
 
+const viewer = {
+    admin: Astro.locals.user?.roles.includes('admin') ?? false,
+    handle: Astro.locals.profile?.handle ?? null,
+};
 let current: CaseView | null = decided;
 if (typed) {
     const { caseId } = typed;
@@ -129,13 +135,22 @@ if (typed) {
         const closed = await getQueue(caller, { state: 'closed' });
         if (closed.kind === 'ok') current = find(closed.data.cases);
     }
+    if (current && sent && alreadyRecorded(current, sent, viewer)) {
+        decided = current;
+        typed = null;
+        problems = [];
+    }
+}
+if (decided && sent) {
+    const did =
+        sent.action === 'HIDE' && decided.targetKind === 'USER'
+            ? 'moderation.did.HIDE.USER'
+            : (`moderation.did.${sent.action}` as const);
+    const more = sent.action === 'LOCK' ? ` ${t('moderation.lockedNotice')}` : '';
+    done = `${t(did)}. ${t('moderation.saved')}${more}`;
 }
 const cases = page?.cases.filter((view) => view.caseId !== current?.caseId) ?? [];
 
-const viewer = {
-    admin: Astro.locals.user?.roles.includes('admin') ?? false,
-    handle: Astro.locals.profile?.handle ?? null,
-};
 /** Không còn ô ghi chú nào để giữ nó. */
 const orphanNote =
     typed?.note.trim() && !(current && possibleActions(current, viewer).length) ? typed.note : null;
@@ -149,7 +164,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
 <AdminLayout title={t('moderation.title')}>
-    <div id="result">
+    <div id="result" tabindex="-1" class="outline-none!">
         {done && (
             <div role="status" class="text-sm mb-4 text-[var(--color-up)]">
                 {done}
@@ -174,7 +189,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         {current && (
             <ModerationCase
                 view={current}
-                kicker={t('moderation.lastCase')}
+                kicker={t(typed ? 'moderation.currentCase' : 'moderation.lastCase')}
                 typed={typed ?? undefined}
                 errors={errors}
             />
@@ -205,7 +220,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                 : t('moderation.unavailable')}
         </div>
     )}
-    {page && cases.length === 0 && (
+    {page?.cases.length === 0 && (
         <p class="text-sm mb-6 text-[var(--color-muted)]">{t(`moderation.${state}Empty`)}</p>
     )}
     {cases.map((view) => (
@@ -225,7 +240,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         )}
     </p>
 
-    <section id="domains" class="text-sm">
+    <section id="domains" tabindex="-1" class="text-sm outline-none!">
         <h2 class="font-semibold text-base mb-2">{t('domains.title')}</h2>
         <p class="text-[var(--color-muted)] mb-4 max-w-3xl">{t('domains.intro')}</p>
         {domainNotice && (

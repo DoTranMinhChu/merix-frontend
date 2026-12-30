@@ -32,6 +32,13 @@ const actions = possibleActions(view, viewer);
 const refused = refusal(view, viewer);
 const snapshots = oldSnapshots(view);
 const id = `case-${view.caseId}`;
+// Nhãn của một bình luận là tên chỉ báo có nó.
+const title =
+    targetKind === 'COMMENT'
+        ? t('moderation.commentOn', { name: plain(target.label) })
+        : `${t(`moderation.target.${targetKind}`)}: ${plain(target.label)}`;
+/** `//` và `/\` đi ra trang khác. */
+const href = target.href && /^\/(?![/\\])/.test(target.href) ? target.href : null;
 const time = (iso: string) => formatDateTime(locale, iso) ?? '';
 const who = (person: { displayName: string; handle: string }) =>
     `${plain(person.displayName)} (@${person.handle})`;
@@ -64,13 +71,13 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
     {kicker && <p class="text-xs text-[var(--color-muted)] mb-1">{kicker}</p>}
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2 mb-2">
         <h2 id={id} class="font-semibold text-base break-words min-w-0">
-            {t(`moderation.target.${targetKind}`)}: <bdi>{plain(target.label)}</bdi>
+            <bdi>{title}</bdi>
         </h2>
         {badges.map((badge) => (
             <span class={BADGE}>{badge}</span>
         ))}
-        {target.href?.startsWith('/') && (
-            <a class={LINK} href={localePath(locale, target.href)}>
+        {href && (
+            <a class={LINK} href={localePath(locale, href)}>
                 {t('moderation.view')}
             </a>
         )}
@@ -86,12 +93,17 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
             <div>
                 <h3 class="font-medium mb-1">{t('moderation.owner')}</h3>
                 <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <a
-                        class={`${LINK} break-words min-w-0`}
-                        href={localePath(locale, `/u/${owner.handle}`)}
-                    >
-                        <bdi>{who(owner)}</bdi>
-                    </a>
+                    {/* Trang của tài khoản bị khoá không mở được. */}
+                    {owner.locked ? (
+                        <bdi class="break-words min-w-0">{who(owner)}</bdi>
+                    ) : (
+                        <a
+                            class={`${LINK} break-words min-w-0`}
+                            href={localePath(locale, `/u/${owner.handle}`)}
+                        >
+                            <bdi>{who(owner)}</bdi>
+                        </a>
+                    )}
                     {owner.locked && <span class={BADGE}>{t('moderation.locked')}</span>}
                     {owner.staff && <span class={BADGE}>{t('moderation.staff')}</span>}
                     <span class="text-[var(--color-muted)]">
@@ -126,7 +138,7 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
                     <h3 class="font-medium mb-1">{t('moderation.copies')}</h3>
                     <ul class="list-disc pl-5">
                         {view.copies.map((copy) => (
-                            <li>
+                            <li class="break-words">
                                 <a
                                     class={LINK}
                                     href={localePath(locale, `/indicator/${copy.slug}`)}
@@ -219,7 +231,7 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
                     action="#result"
                     data-case
                     data-submit-once
-                    aria-label={`${t('moderation.decide')}: ${plain(target.label)}`}
+                    aria-label={`${t('moderation.decide')}: ${title}`}
                     class="space-y-3"
                 >
                     {/* Enter trong ô đánh dấu bấm nút gửi đầu tiên: nút này không quyết định gì. `disabled`

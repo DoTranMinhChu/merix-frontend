@@ -132,8 +132,27 @@ export async function getBlockedDomains(caller: Caller): Promise<FetchState<stri
     );
 }
 
-/** Ít nhất hai phần ngăn bởi dấu chấm; chữ có dấu vẫn được vì có tên miền như thế. */
-const DOMAIN = /^[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)+$/u;
+/** Ít nhất hai phần ngăn bởi dấu chấm, chữ Latinh không dấu. */
+const DOMAIN = /^[a-z\d-]+(?:\.[a-z\d-]+)+$/;
+
+/**
+ * Chép từ `normalise_domain` của backend (`community/src/moderation.rs`), để trang nói đúng tên miền sẽ
+ * bị chặn. Phần đuôi chung như `com.vn` thì để backend từ chối.
+ */
+function bareDomain(typed: string): string | null {
+    const host = typed
+        .normalize('NFKC')
+        .toLowerCase()
+        .replaceAll('。', '.')
+        .trim()
+        .replace(/^[a-z]*:\/\//, '')
+        .replace(/[/?#].*$/s, '')
+        .replace(/^.*@/s, '')
+        .replace(/:.*$/s, '')
+        .replace(/\.+$/, '')
+        .replace(/^www\.(?=.*\.)/, '');
+    return host.length <= 253 && DOMAIN.test(host) ? host : null;
+}
 
 /** `data`: tên miền đã gửi đi. */
 async function changeDomain(
@@ -141,15 +160,9 @@ async function changeDomain(
     method: 'PUT' | 'DELETE',
     typed: string,
 ): Promise<FetchState<string>> {
-    const domain = typed
-        .normalize('NFKC')
-        .trim()
-        .toLowerCase()
-        .replace(/^https?:\/\//, '')
-        .replace(/[/?#].*$/s, '');
-    if (!DOMAIN.test(domain)) return refused(400, 'DOMAIN_INVALID');
-    const path = `${DOMAINS}/${encodeURIComponent(domain)}`;
-    const res = await request<unknown>(path, { ...caller, method });
+    const domain = bareDomain(typed);
+    if (!domain) return refused(400, 'DOMAIN_INVALID');
+    const res = await request<unknown>(`${DOMAINS}/${domain}`, { ...caller, method });
     if (res.kind === 'error') return res;
     // 204 mới là đã ghi; 2xx kèm trang bảo trì thì không.
     return res.unreadable ? refused(502, 'BAD_GATEWAY') : { kind: 'ok', data: domain };

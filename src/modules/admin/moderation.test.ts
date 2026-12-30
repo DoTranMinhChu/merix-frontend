@@ -325,6 +325,45 @@ describe('/admin/moderation', () => {
         }
     });
 
+    it('the own decision is recorded, also when the answer says otherwise', async () => {
+        // F5, bấm đúp khi không có JavaScript: lần gửi thứ hai gặp quyết định của lần đầu.
+        const changed = { status: 409, body: { code: 'CASE_CHANGED' } };
+        const lost = { status: 502, body: { code: 'BAD_GATEWAY' } };
+        const sent = act('HIDE', { note: 'Một\r\nhai ', rule: 'SCAM', lastDecisionId: '70' });
+        const mine = decision({ action: 'HIDE', rule: 'SCAM', note: 'Một\nhai' });
+        const closed = (over: Partial<typeof mine> = {}) => [
+            view({
+                closedAt: '2026-12-29T03:00:00Z',
+                target: { hidden: true },
+                decisions: [{ ...mine, ...over } as typeof mine, decision({ decisionId: '70' })],
+            }),
+        ];
+        for (const decide of [changed, lost]) {
+            const { html, text } = await page(sent, { closed: closed(), decide });
+            expect(statusOf(html)).toBe('Đã ẩn. Đã ghi quyết định.');
+            expect(html).not.toContain('role="alert"');
+            expect(text).toContain('Vụ vừa xử lý');
+            // Ghi chú của lượt ẩn không được thành ghi chú của lượt khôi phục.
+            expect(noteIn(html)).toBe('');
+        }
+        const other = { handle: 'an', displayName: 'An' };
+        for (const over of [
+            { moderator: other },
+            { action: 'LOCK' as const },
+            { rule: 'SPAM' as const },
+            { note: 'Khác' },
+            { decisionId: '70' },
+        ]) {
+            const { html } = await page(sent, { closed: closed(over as never), decide: changed });
+            expect(html, JSON.stringify(over)).not.toContain('role="status"');
+            expect(alertOf(html)).toContain('Người khác vừa quyết định');
+            expect(noteIn(html)).toBe('Một\r\nhai ');
+        }
+        // Không đọc lại được vụ: không nói ghi chú đã hay chưa được ghi.
+        const unknown = await page(sent, { decide: lost });
+        expect(unknown.text).toContain('Ghi chú bạn đã gõ Một hai');
+    });
+
     it('a saved decision is confirmed and its case stays in view', async () => {
         const done = view({
             closedAt: '2026-12-29T03:00:00Z',
@@ -522,6 +561,35 @@ describe('/admin/moderation', () => {
         });
         expect(alertOf(refused.html)).toBe(says);
         expect(noteIn(refused.html)).toBe('Giữ lại');
+    });
+
+    it('a case kept at the top still counts as waiting', async () => {
+        const { text } = await page(act('HIDE'), { open: [view()] });
+        expect(text).not.toContain('Không có vụ nào đang chờ');
+        expect(text).toContain('Vụ bạn đang xử lý');
+        expect(text).not.toContain('Vụ vừa xử lý');
+    });
+
+    it('links only where a page exists, on this site', async () => {
+        const comment = { targetKind: 'COMMENT' as const };
+        for (const href of ['//evil.vn/x', '/\\evil.vn', 'https://evil.vn'])
+            expect((await page(null, { open: [view({ target: { href } })] })).html).not.toContain(
+                'evil.vn',
+            );
+        const { html, text } = await page(null, {
+            open: [view({ ...comment, owner: { locked: true } })],
+        });
+        expect(text).toContain('Bình luận dưới chỉ báo Sóng lớn');
+        expect(text).toContain('Bình Trần (@binh)');
+        expect(html).not.toContain('href="/u/binh"');
+    });
+
+    it('a long name in the copies wraps', async () => {
+        const copies = [{ slug: 'dai', name: 'x'.repeat(60) }];
+        const { html } = await page(null, {
+            open: [view({ target: { hidden: true }, copies })],
+        });
+        expect(html).toMatch(/<li class="break-words">\s*<a[^>]*href="\/indicator\/dai"/);
     });
 
     it('has a tab for each state and links to the next page', async () => {

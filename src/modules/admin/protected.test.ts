@@ -234,7 +234,7 @@ describe('ledger words', () => {
         expect(actorLabel('en', later)).toBe('server');
         expect(actorLabel('en', entry({ action: 'RUN_SUMMARY', actor: null }))).toBe('guests');
         expect(
-            detailLines('en', entry({ detail: { state: 'REMOVED', reason: 'copied' } })),
+            detailLines('en', entry({ detail: { state: 'REMOVED', reason: 'copied', note: '' } })),
         ).toEqual(['State: Removed', 'Reason: copied']);
     });
 });
