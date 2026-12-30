@@ -69,6 +69,7 @@ import type { ChartMenus } from './drawing/ContextMenu';
 import { DonePill } from './drawing/DonePill';
 import { DrawingChip } from './drawing/DrawingChip';
 import { MeasureReadout } from './drawing/MeasureReadout';
+import { onTheme } from '../theme';
 import { watchTextEdits } from './drawing/textEdits';
 import type { EditorTarget } from './editor/EditorPanel';
 import { holdKeys } from './holdKeys';
@@ -668,6 +669,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             c.layer.onHeights((heights) => props.actions.setIndicatorHeights(props.index, heights)),
             // Kết quả của chỉ báo người dùng về từ worker, sau lần vẽ nến.
             c.layer.onAsync(refresh),
+            // Màu cột khối lượng ở chú giải theo nền (ô đã đổi nền trước, vì nghe trước).
+            onTheme(refresh),
             () => legendSize.disconnect(),
             () => hostSize.disconnect(),
             c.onStatus((s) => {

@@ -4414,12 +4414,13 @@ class Chart implements IChart {
         const drawings: Drawing[] = committed.map((drawing) => {
             const { style, kind } = drawing;
             const box = (style.backgroundOpacity ?? 1) >= 0.5 && style.background;
+            const text = TEXT_KINDS.has(kind);
             const color = inkOn(
-                TEXT_KINDS.has(kind) && THEME_FOREGROUNDS.has(style.color)
-                    ? foreground
-                    : style.color,
+                text && THEME_FOREGROUNDS.has(style.color) ? foreground : style.color,
                 // A note is read against its own box, when it has one.
                 box || this.#styles.background,
+                undefined,
+                text ? 4.5 : undefined,
             );
             return color === style.color ? drawing : { ...drawing, style: { ...style, color } };
         });

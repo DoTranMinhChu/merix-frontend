@@ -440,7 +440,7 @@ export function mountChartCell(
     const listening = new AbortController();
     el.addEventListener('pointerdown', retry, { signal: listening.signal });
     el.addEventListener('wheel', retry, { signal: listening.signal, passive: true });
-    onTheme((theme) => chart.setTheme(theme), listening.signal);
+    const offTheme = onTheme((theme) => chart.setTheme(theme));
     layer.set(state.indicators);
     loadEvents();
 
@@ -1071,6 +1071,7 @@ export function mountChartCell(
             offView();
             offData();
             offHistory();
+            offTheme();
             listening.abort();
             layer.dispose();
             chart.setDataSource(null);

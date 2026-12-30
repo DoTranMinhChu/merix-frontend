@@ -373,7 +373,7 @@ describe('review round 1', () => {
         expect(painted()).toContain('#FFFFFF');
         chart.setTheme('light');
         expect(painted()).not.toContain('#FFFFFF');
-        expect(painted()).toContain(inkOn('#FFFFFF', LIGHT_THEME.background));
+        expect(painted()).toContain(inkOn('#FFFFFF', LIGHT_THEME.background, 1.8, 4.5));
         expect(JSON.stringify(chart.saveState())).toBe(saved);
         expect(chart.timeScale().visibleLogicalRange()).toEqual(range);
         // On a box of its own it is read against the box, not the chart.

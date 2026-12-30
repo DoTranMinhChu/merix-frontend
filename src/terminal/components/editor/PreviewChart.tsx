@@ -29,8 +29,7 @@ export function PreviewChart(props: {
             timeZone: 'Asia/Ho_Chi_Minh',
             autoSize: true,
         });
-        const listening = new AbortController();
-        onTheme((theme) => chart.setTheme(theme), listening.signal);
+        onCleanup(onTheme((theme) => chart.setTheme(theme)));
         const candles = chart.addCandlestickSeries();
         const layer = createIndicatorLayer(chart, () => props.barsRef ?? null);
         createEffect(
@@ -51,7 +50,6 @@ export function PreviewChart(props: {
             ),
         );
         onCleanup(() => {
-            listening.abort();
             layer.dispose();
             chart.destroy();
         });

@@ -172,7 +172,7 @@
     }
 
     html[data-theme='light'] .legend-value[style] {
-        color: oklch(from var(--ink) min(l, 0.5) c h);
+        color: oklch(from var(--ink) min(l, 0.5) c h / 1);
     }
 }
 

@@ -42,19 +42,24 @@ const cache = new Map<string, string>();
 
 /**
  * `color` khi tương phản với `background` từ `least` trở lên; không thì cùng sắc màu, đậm hay nhạt
- * dần tới 3:1 (hay `least`, khi nó cao hơn).
+ * dần tới `target`.
  */
-export function inkOn(color: string, background: string, least = 1.8): string {
-    const key = color + background + least;
+export function inkOn(
+    color: string,
+    background: string,
+    least = 1.8,
+    target = Math.max(least, 3),
+): string {
+    const key = color + background + least + target;
     let drawn = cache.get(key);
     if (drawn === undefined) {
-        drawn = contrast(color, background) >= least ? color : adjust(color, background, least);
+        drawn = contrast(color, background) >= least ? color : adjust(color, background, target);
         cache.set(key, drawn);
     }
     return drawn;
 }
 
-function adjust(color: string, background: string, least: number): string {
+function adjust(color: string, background: string, target: number): string {
     const [r, g, b, alpha] = parse(color)!;
     const end = contrast('#000000', background) > contrast('#ffffff', background) ? 0 : 255;
     for (let step = 1; ; step += 1) {
@@ -63,7 +68,7 @@ function adjust(color: string, background: string, least: number): string {
                 .toString(16)
                 .padStart(2, '0');
         const next = `#${mix(r)}${mix(g)}${mix(b)}`;
-        if (step === 20 || contrast(next, background) >= Math.max(least, 3)) return next + alpha;
+        if (step === 20 || contrast(next, background) >= target) return next + alpha;
     }
 }
 
