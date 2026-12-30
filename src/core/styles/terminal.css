@@ -248,6 +248,12 @@
     font-size: 12px;
 }
 
+/* Con số xác suất, ở bảng giá và ở trang mã. */
+.fc-num {
+    margin: 0 4px;
+    font-weight: 600;
+}
+
 /* Câu "bằng chứng không nói về mã này": một dòng riêng dưới con số, màu cảnh báo. */
 .evidence-warning {
     display: block;

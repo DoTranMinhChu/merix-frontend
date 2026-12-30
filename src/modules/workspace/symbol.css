@@ -28,11 +28,6 @@
     background: color-mix(in srgb, var(--color-accent) 18%, var(--color-panel));
 }
 
-.fc-num {
-    margin: 0 4px;
-    font-weight: 600;
-}
-
 .fc-sum {
     display: flex;
     flex-direction: column;
