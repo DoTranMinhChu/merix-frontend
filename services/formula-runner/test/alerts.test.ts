@@ -226,6 +226,32 @@ describe('a failing alert', () => {
         ]);
     });
 
+    it('a pause of the process does not make an alert HEAVY, real work does', () => {
+        const long = longHistory(2_000);
+        const at = long.bars.at(-2)!.date;
+        const holds = {
+            ...draft('indicator("F")\nfilter(sma(close, 5) > 0)'),
+            condition: null,
+            after: at,
+            armed: at,
+        };
+        const problem = () => check([alert(1, holds)], { FPT: long })[0]!.problem;
+        let now = 1_000_000;
+        // Mỗi lần xem đồng hồ là đã trôi 0,3 giây, nhiều hơn hạn của một cảnh báo.
+        const wall = vi.spyOn(Date, 'now').mockImplementation(() => (now += 300));
+        const paused = problem();
+        wall.mockRestore();
+        expect(paused).toBeNull();
+
+        let user = 0;
+        const thread = vi
+            .spyOn(process, 'threadCpuUsage')
+            .mockImplementation(() => ({ user: (user += 300_000), system: 0 }));
+        const worked = problem();
+        thread.mockRestore();
+        expect(worked).toBe('HEAVY');
+    });
+
     it('alerts not reached in time are HEAVY, the ones before keep their results', () => {
         let now = 1_000_000;
         const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 1_000));

@@ -10,7 +10,7 @@ import { toColumns } from '../../../src/terminal/formula/columns';
 import { MAX_OFFSET } from '../../../src/terminal/indicators/catalogue';
 import { readFrame, type Frame, type FrameHead } from './frames';
 import { isObject, isRoot, linker, open, type Root } from './programs';
-import { SYMBOL_MS } from './scan';
+import { SYMBOL_MS, threadMs } from './scan';
 
 /**
  * Một cảnh báo cần xét. Bốn loại:
@@ -97,7 +97,7 @@ function firesOf(
     // Công thức biết nến cuối thì hôm nay nói một đằng, mai xét lại cùng phiên ấy nói một nẻo.
     if (!opened.ok || !opened.causal) return 'FAILED';
     // Vòng nền không tính vào hạn mức của ai: số lượt gọi chỉ báo ẩn ở đây không được báo lại.
-    const ran = opened.run(params, toColumns(bars), '1D', [], SYMBOL_MS);
+    const ran = opened.run(params, toColumns(bars), '1D', [], SYMBOL_MS, threadMs);
     if (!ran.ok) return ran.reason === 'HEAVY' ? 'HEAVY' : 'FAILED';
 
     if (condition === null) {

@@ -198,6 +198,8 @@ export interface Opened {
         timeframe: string,
         sealedCalls: SealedCall[],
         milliseconds?: number,
+        /** Đồng hồ của `milliseconds`; thiếu là `Date.now`. */
+        now?: () => number,
     ): { readonly ok: true; readonly output: SafeOutput; readonly columnCount: number } | Refusal;
 }
 
@@ -235,7 +237,7 @@ export function open(root: Root, { get, bind, idOf }: ReturnType<typeof linker>)
         signals: signalsOf(program.lowered),
         causal: isCausal({ lowered: program.lowered, imports }),
         accepts: (params) => acceptsAll(program.inputs, params),
-        run(params, bars, timeframe, sealedCalls, milliseconds) {
+        run(params, bars, timeframe, sealedCalls, milliseconds, now) {
             if (!acceptsAll(program.inputs, params)) return refuse('PARAMS');
             if (sealed && 'programId' in root)
                 sealedCalls.push({
@@ -250,6 +252,7 @@ export function open(root: Root, { get, bind, idOf }: ReturnType<typeof linker>)
                 timeframe,
                 (called, args) => sealedCalls.push({ id: idOf(called), args }),
                 milliseconds,
+                now,
             );
 
             const error = diagnostics.find(({ severity }) => severity === 'error');

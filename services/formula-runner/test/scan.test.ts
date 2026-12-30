@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toColumns } from '../../../src/terminal/formula/columns';
 import * as engine from '../../../src/terminal/formula/engine';
 import { MAX_REPLY_BYTES } from '../src/run';
-import { scanBytes, type ScanReply } from '../src/scan';
+import { scanBytes, threadMs, type ScanReply } from '../src/scan';
 import { CHART_BARS, frame, longHistory, stored } from './fixtures/programs';
 
 vi.mock('../../../src/terminal/formula/engine', async (load) => {
@@ -162,6 +162,47 @@ describe('a scan', () => {
         const all = scan(draft(source), Object.fromEntries(names.map((name) => [name, slow])));
         expect(all).toEqual({ ok: false, reason: 'HEAVY', sealedCalls: [] });
         expect(engine.runProgram).toHaveBeenCalledTimes(6);
+    });
+
+    describe('the time of a symbol', () => {
+        const real = vi.mocked(engine.runProgram).getMockImplementation()!;
+        afterEach(() => void vi.mocked(engine.runProgram).mockImplementation(real));
+        /** Làm `work` giữa mỗi lần chạy, ngay trước lời gọi chỉ báo ẩn. */
+        const during = (work: () => void) =>
+            vi.mocked(engine.runProgram).mockImplementation((...args) => {
+                const call = args[5]!;
+                args[5] = (program, given) => {
+                    work();
+                    call(program, given);
+                };
+                return real(...args);
+            });
+        const programs = [stored(7, 'indicator("H")\nplot(sma(close, 5))', { sealed: true })];
+        const body = {
+            ...draft('indicator("M")\nimport h@1.0.0 as h\ncolumn("C", h())', [
+                { alias: 'h', id: 7 },
+            ]),
+            programs,
+        };
+        const named = (count: number) =>
+            Object.fromEntries(Array.from({ length: count }, (_, i) => [`S${i}`, CHART_BARS]));
+
+        it('does not count a pause of the process', () => {
+            during(() => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 260));
+            const reply = accepted(scan(body, named(2)));
+            expect(reply.rows.map((row) => row.symbol)).toEqual(['S0', 'S1']);
+            expect(reply).toMatchObject({ heavy: 0, failed: 0 });
+        });
+
+        it('counts real work, and six such symbols still stop the batch', () => {
+            during(() => {
+                const until = threadMs() + 260;
+                while (threadMs() < until);
+            });
+            const { sealedCalls: _calls, ...reply } = scan(body, named(8));
+            expect(reply).toEqual({ ok: false, reason: 'HEAVY' });
+            expect(engine.runProgram).toHaveBeenCalledTimes(6);
+        });
     });
 
     it('a symbol whose columns differ from the others is not put under their names', () => {

@@ -370,6 +370,8 @@ export function runProgram(
     onSealedCall?: RunRequest['onSealedCall'],
     /** Ngắn hơn khi máy chủ chạy một công thức trên nhiều mã. */
     milliseconds = USER_LIMITS.milliseconds!,
+    /** Đồng hồ của `milliseconds`. */
+    now = Date.now,
 ): {
     output: SafeOutput;
     diagnostics: readonly Diagnostic[];
@@ -377,7 +379,7 @@ export function runProgram(
     columnCount: number;
 } {
     const base = requestOf({ program, imports }, params, bars, timeframe);
-    const request = { ...base, budget: { ...base.budget, milliseconds } };
+    const request = { ...base, now, budget: { ...base.budget, milliseconds } };
     const out = run(program, onSealedCall === undefined ? request : { ...request, onSealedCall });
     return {
         output: sanitise(out),
