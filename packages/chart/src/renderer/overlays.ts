@@ -151,40 +151,6 @@ export function drawRangeLabels(
     ctx.restore();
 }
 
-export interface ShadedBand {
-    /** Pane pixels, left and right. */
-    readonly from: number;
-    readonly to: number;
-    readonly color: string;
-}
-
-/** Tints the stretches of the chart belonging to one part of the trading day. */
-export function drawSessionBands(
-    ctx: CanvasRenderingContext2D,
-    rect: Rect,
-    bands: readonly ShadedBand[],
-): void {
-    if (rect.width <= 0 || rect.height <= 0) return;
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(rect.x, rect.y, rect.width, rect.height);
-    ctx.clip();
-
-    for (const band of bands) {
-        const left = Math.max(rect.x, rect.x + band.from);
-        const right = Math.min(rect.x + rect.width, rect.x + band.to);
-        // A band entirely off-screen costs nothing; one of zero width would
-        // still cost a fill call per frame.
-        if (right <= left) continue;
-
-        ctx.fillStyle = band.color;
-        ctx.fillRect(left, rect.y, right - left, rect.height);
-    }
-
-    ctx.restore();
-}
-
 export interface EventMarker {
     /** Pane pixels. */
     readonly x: number;

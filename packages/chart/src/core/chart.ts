@@ -17,10 +17,8 @@ import {
     drawPreviousClose,
     drawPriceLine,
     drawRangeLabels,
-    drawSessionBands,
     drawWatermark,
     type EventMarker,
-    type ShadedBand,
 } from '../renderer/overlays.js';
 import { indexAtOrAfter, presetStartTime, rangeForPreset } from '../scales/presets.js';
 import { LAYER_ORDER, LayerStack, type ContextFactory } from '../renderer/layer-stack.js';
@@ -633,8 +631,6 @@ export interface IChart {
     setEvents(events: readonly ChartEvent[]): void;
     /** Label the high and low of what is on screen. */
     setRangeLabels(visible: boolean): void;
-    /** Tint stretches of the chart by what part of the day they are, via a predicate over a bar's timestamp. */
-    setSessionShading(shade: ((time: number) => string | null) | null): void;
     /** The visible range's volume profile on the price pane (VPVR); null takes it away. */
     setVolumeProfile(options: VolumeProfileOptions | null): void;
     /** The instrument's tick grid and the exchange's auctions, for every volume profile on this chart. */
@@ -1018,8 +1014,6 @@ class Chart implements IChart {
     readonly #priceLines = new Set<{ options: PriceLineOptions }>();
     /** Whether the high and low of the visible range are labelled. */
     #rangeLabels = false;
-    /** What colour, if any, a bar's stretch of the day is tinted. */
-    #sessionShade: ((time: number) => string | null) | null = null;
     /** The visible-range volume profile's settings; null when it is off. */
     #profileOptions: VolumeProfileOptions | null = null;
     /** Until the host says, a cent grid and no auctions. */
@@ -2002,11 +1996,6 @@ class Chart implements IChart {
     setRangeLabels(visible: boolean): void {
         if (this.#rangeLabels === visible) return;
         this.#rangeLabels = visible;
-        this.#invalidateContent();
-    }
-
-    setSessionShading(shade: ((time: number) => string | null) | null): void {
-        this.#sessionShade = shade;
         this.#invalidateContent();
     }
 
@@ -3765,42 +3754,6 @@ class Chart implements IChart {
         return markers;
     }
 
-    #sessionBands(shade: (time: number) => string | null): ShadedBand[] {
-        const range = this.#timeScale.visibleLogicalRange();
-        const first = Math.max(0, Math.floor(range.from));
-        const last = Math.min(this.#store.length - 1, Math.ceil(range.to));
-
-        const bands: ShadedBand[] = [];
-        let runColor: string | null = null;
-        let runStart = first;
-
-        for (let index = first; index <= last; index += 1) {
-            const bar = this.#store.at(index);
-            const colour = bar === undefined ? null : shade(bar.time);
-
-            if (colour === runColor) continue;
-            if (runColor !== null) {
-                bands.push({
-                    from: this.#timeScale.indexToX(runStart),
-                    to: this.#timeScale.indexToX(index),
-                    color: runColor,
-                });
-            }
-            runColor = colour;
-            runStart = index;
-        }
-
-        if (runColor !== null) {
-            bands.push({
-                from: this.#timeScale.indexToX(runStart),
-                to: this.#timeScale.indexToX(last + 1),
-                color: runColor,
-            });
-        }
-
-        return bands;
-    }
-
     formatPrice(price: number): string {
         return this.#formatPrice(price);
     }
@@ -3961,12 +3914,6 @@ class Chart implements IChart {
                 ctx.restore();
             }
         };
-
-        // The lunch break and the auctions are always tinted.
-        if (this.#sessionShade !== null && main.height > 0) {
-            const shade = this.#sessionShade;
-            isolated(() => drawSessionBands(ctx, main, this.#sessionBands(shade)));
-        }
 
         // Under the bars, not over them: a watermark that dimmed the candles
         // would be a watermark a desk turns off on the first day.
