@@ -129,6 +129,9 @@ beforeEach(() => {
     Object.assign(bars, { basis: null, close: 40, broken: false });
     live.rev = 1;
     document.documentElement.dataset.account = '3';
+    // Như trang biểu đồ: thiếu gốc của terminal thì `account/boot` nạp thêm lời nhắc của các trang khác,
+    // và chunk ấy có thể về khi file test này đã xong.
+    document.body.id = 'terminal-root';
     history.replaceState(null, '', '/chart/FPT?tf=1W');
     sessionStorage.clear();
 });
