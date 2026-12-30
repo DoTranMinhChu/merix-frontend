@@ -5,9 +5,12 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { viPanels } from '../../terminal/i18n/vi-panels';
+
+// Đọc cả cây import: máy bận thì quá 5 s mặc định.
+vi.setConfig({ testTimeout: 30_000 });
 
 const ROOT = resolve(__dirname, '../../..');
 const ALIASES: [string, string][] = [

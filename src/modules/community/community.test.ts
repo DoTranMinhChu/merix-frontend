@@ -21,9 +21,11 @@ async function render(
     { path = '/indicator/rsi', locale = 'vi' as Locale, user = null as App.Locals['user'] } = {},
 ): Promise<string> {
     const container = await AstroContainer.create();
+    const request = new Request(`http://localhost${path}`);
+    Reflect.set(request, Symbol.for('astro.clientAddress'), '203.0.113.7');
     const html = await container.renderToString(Component, {
         props,
-        request: new Request(`http://localhost${path}`),
+        request,
         locals: { theme: 'dark', locale, user, profile: null },
     });
     return html.replace(/\s+data-astro-[\w-]+(="[^"]*")?/g, '');

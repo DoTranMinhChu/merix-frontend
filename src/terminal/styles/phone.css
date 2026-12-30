@@ -135,15 +135,6 @@
     display: none;
 }
 
-/* Điện thoại nằm ngang (cùng câu media của `phone` trong `layout-mode.ts`): ô tìm và ngày dữ liệu
-   của thanh trên MERIX nhường chiều cao cho biểu đồ; terminal có ô tìm mã riêng. */
-@media (max-height: 499px) and (pointer: coarse) {
-    body:has(> .chart-main) .top .search,
-    body:has(> .chart-main) .top .clock {
-        display: none;
-    }
-}
-
 /* Một thông báo mỗi lúc, mới nhất trước; đóng nó thì hiện cái kế. Xếp chồng thì che nửa biểu đồ. Cái
    đang giữ focus thì ở lại, kẻo focus rơi xuống `<body>`. */
 .terminal[data-layout='phone'] .terminal-notices p:not(:last-child, :focus-within) {

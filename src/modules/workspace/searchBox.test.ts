@@ -104,7 +104,7 @@ describe('mã xem gần đây', () => {
 });
 
 describe('gợi ý', () => {
-    it('mã bắt đầu bằng chữ đã gõ đứng trước, màu theo phiên, tên được làm sạch', async () => {
+    it('chỉ số, mã bắt đầu bằng chữ đã gõ, rồi mã khớp tên; màu theo phiên, tên được làm sạch', async () => {
         answer = (p) =>
             p.get('level') === 'MARKET'
                 ? [asset('VNINDEX', [1500, 1510], 'MARKET'), asset('HNXINDEX', [2, 1], 'MARKET')]
@@ -115,25 +115,25 @@ describe('gợi ý', () => {
         type('vn');
         await shown();
         expect(rows().map((r) => r.querySelector('b')!.textContent)).toEqual([
-            'VNM',
             'VN-Index',
+            'VNM',
             'BVN',
             'DVN',
         ]);
         expect(rows().map((r) => r.querySelector('b')!.className)).toEqual([
-            'tone-ceiling',
             'tone-up',
+            'tone-ceiling',
             'tone-floor',
             'tone-flat',
         ]);
-        expect(rows()[0]!.textContent).toContain('53.50 giá trần');
-        expect(rows()[0]!.textContent).toContain('+7.00%');
-        expect(rows()[0]!.querySelector('.name')!.innerHTML).toBe('VNM &lt;b&gt;');
+        expect(rows()[1]!.textContent).toContain('53.50 giá trần');
+        expect(rows()[1]!.textContent).toContain('+7.00%');
+        expect(rows()[1]!.querySelector('.name')!.innerHTML).toBe('VNM &lt;b&gt;');
         expect(rows()[0]!.getAttribute('aria-selected')).toBe('true');
         key('ArrowDown');
         expect(input.getAttribute('aria-activedescendant')).toBe('suggest-1');
         enter();
-        await vi.waitFor(() => expect(opened).toEqual(['/asset/VNINDEX']));
+        await vi.waitFor(() => expect(opened).toEqual(['/asset/VNM']));
     });
 
     it('gõ xong bấm Enter ngay thì mở đúng mã vừa gõ, không mở dòng của chữ trước', async () => {
