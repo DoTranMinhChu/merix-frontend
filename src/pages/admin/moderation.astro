@@ -167,8 +167,8 @@ const orphanNote =
 
 const tab = (to: 'open' | 'closed', from?: string | null) =>
     `${localePath(locale, '/admin/moderation')}?${new URLSearchParams({ state: to, ...(from && { before: from }) })}`;
-const LINK = 'text-[var(--color-accent)] underline';
-const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1 whitespace-nowrap';
+const LINK = 'admin-link';
+const CONTROL = 'btn btn-secondary';
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 ---
@@ -176,24 +176,21 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 <AdminLayout title={t('moderation.title')}>
     <div id="result" tabindex="-1" class="outline-none!">
         {done && (
-            <div role="status" class="text-sm mb-4 text-[var(--color-up)]">
+            <div role="status" class="admin-box">
                 {done}
             </div>
         )}
         {problems.length > 0 && (
-            <div id="form-error" role="alert" class="text-sm mb-4 text-[var(--color-notup)]">
+            <div id="form-error" role="alert" class="admin-box is-warn">
                 {problems.map((problem) => (
                     <p>{problem}</p>
                 ))}
             </div>
         )}
         {orphanNote && (
-            <div class="text-sm mb-4">
-                <p class="text-[var(--color-muted)] mb-1">{t('moderation.yourNote')}</p>
-                <p
-                    class="whitespace-pre-line break-words p-3 rounded border border-[var(--color-line)]"
-                    set:text={orphanNote}
-                />
+            <div>
+                <p class="is-dim mb-1">{t('moderation.yourNote')}</p>
+                <p class="admin-box whitespace-pre-line break-words" set:text={orphanNote} />
             </div>
         )}
         {current && (
@@ -206,17 +203,12 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         )}
     </div>
 
-    <nav aria-label={t('moderation.title')} class="flex gap-5 text-sm mb-6">
+    <nav aria-label={t('moderation.title')} class="tabs flex-none">
         {(['open', 'closed'] as const).map((each) => (
             <a
                 href={tab(each)}
                 aria-current={each === state ? 'page' : undefined}
-                class:list={[
-                    'pb-1 border-b-2',
-                    each === state
-                        ? 'border-[var(--color-up)] text-[var(--color-ink)]'
-                        : 'border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]',
-                ]}
+                class="tab flex items-center"
             >
                 {t(`moderation.${each}`)}
             </a>
@@ -224,20 +216,18 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     </nav>
 
     {queue.kind === 'error' && (
-        <div role="alert" class="text-sm mb-6 text-[var(--color-notup)]">
+        <div role="alert" class="is-warn">
             {queue.status === 403 || queue.status === 429
                 ? communityError(locale, queue.code, queue.retryAfter)
                 : t('moderation.unavailable')}
         </div>
     )}
-    {page?.cases.length === 0 && (
-        <p class="text-sm mb-6 text-[var(--color-muted)]">{t(`moderation.${state}Empty`)}</p>
-    )}
+    {page?.cases.length === 0 && <p class="is-dim">{t(`moderation.${state}Empty`)}</p>}
     {cases.map((view) => (
         <ModerationCase view={view} />
     ))}
 
-    <p class="mb-8 text-sm flex flex-wrap gap-x-6 gap-y-2">
+    <p class="flex flex-wrap gap-x-6 gap-y-2">
         {before && (
             <a class={LINK} href={tab(state)}>
                 {t('moderation.first')}
@@ -250,17 +240,14 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         )}
     </p>
 
-    <section id="domains" tabindex="-1" class="text-sm outline-none!">
-        <h2 class="font-semibold text-base mb-2">{t('domains.title')}</h2>
-        <p class="text-[var(--color-muted)] mb-4 max-w-3xl">{t('domains.intro')}</p>
+    <section id="domains" tabindex="-1" class="outline-none!">
+        <h2 class="mb-2">{t('domains.title')}</h2>
+        <p class="admin-hint mb-4">{t('domains.intro')}</p>
         {domainNotice && (
             <div
                 id="domain-notice"
                 role={domainNotice.ok ? 'status' : 'alert'}
-                class:list={[
-                    'mb-4',
-                    domainNotice.ok ? 'text-[var(--color-up)]' : 'text-[var(--color-notup)]',
-                ]}
+                class:list={['admin-box mb-4', !domainNotice.ok && 'is-warn']}
             >
                 {domainNotice.text}
             </div>
@@ -273,7 +260,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         >
             <CsrfField />
             <input type="hidden" name="action" value="block" />
-            <label class="flex flex-col gap-1 grow max-w-sm">
+            <label class="admin-field grow max-w-sm">
                 <span>{t('domains.label')}</span>
                 <input
                     type="text"
@@ -288,23 +275,23 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                     aria-describedby={
                         domainWrong ? 'domain-notice domains-shared' : 'domains-shared'
                     }
-                    class="border border-[var(--color-control)] bg-[var(--color-panel)] rounded px-2 py-1"
+                    class="admin-input"
                 />
             </label>
             <button type="submit" class={CONTROL}>
                 {t('domains.add')}
             </button>
-            <p id="domains-shared" class="basis-full text-xs text-[var(--color-muted)]">
+            <p id="domains-shared" class="basis-full is-dim">
                 {t('domains.shared')}
             </p>
         </form>
         {domains.kind === 'error' && (
-            <p role="alert" class="text-[var(--color-notup)]">
+            <p role="alert" class="is-warn">
                 {t('domains.unavailable')}
             </p>
         )}
         {domains.kind === 'ok' && domains.data.length === 0 && (
-            <p class="text-[var(--color-muted)]">{t('domains.empty')}</p>
+            <p class="is-dim">{t('domains.empty')}</p>
         )}
         {domains.kind === 'ok' && (
             <ul class="max-w-xl">

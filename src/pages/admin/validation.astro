@@ -5,11 +5,13 @@
  * # Trang này phải dám nói ra khi mô hình KÉM
  *
  * Đo được trên dữ liệu thật: `logistic` có skill -2,67% — tức **tệ hơn** dự báo khí hậu. Một
- * trang admin chỉ hiện "đã thẩm định" sẽ che mất điều đó. Nên ở đây skill âm được tô đỏ, và mọi
+ * trang admin chỉ hiện "đã thẩm định" sẽ che mất điều đó. Nên ở đây skill âm mang dấu trừ rõ ràng (không tô màu giá), và mọi
  * dòng mang theo `inferredMembershipRatio` theo ADR-010.
  */
 import { errorMessage } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
+import { codeName } from '@modules/admin/labels';
+import { formatCount, formatFixed, formatSessionDate } from '@core/i18n/format';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import {
     adminGet,
@@ -21,7 +23,8 @@ import {
 import { validationLabel, type ValidationStatus } from '@core/api/types';
 import { loginUrl, readToken, clearSession } from '@core/api/session';
 
-const t = usePageTranslations(Astro.locals.locale);
+const locale = Astro.locals.locale;
+const t = usePageTranslations(locale);
 
 const token = readToken(Astro.cookies);
 if (!token) return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);
@@ -129,12 +132,9 @@ const families = [...byFamily.values()]
             (b.meanSkill ?? Number.NEGATIVE_INFINITY) - (a.meanSkill ?? Number.NEGATIVE_INFINITY),
     );
 
-/** Màu theo dấu của skill. Âm là một kết luận đo được, không phải một lỗi hiển thị. */
+/** Chỉ làm mờ cái chưa đo hoặc bằng 0; màu giá không dùng cho skill. */
 function skillColour(v: number | null): string {
-    if (v === null) return 'text-[var(--color-muted)]';
-    if (v > 0) return 'text-[var(--color-up)]';
-    if (v < 0) return 'text-[var(--color-notup)]';
-    return 'text-[var(--color-muted)]';
+    return v === null || v === 0 ? 'is-dim' : '';
 }
 
 // Bảng nhãn cục bộ đã bị xoá ở đây, và đó là một BẢN SỬA LỖI chứ không phải một phép dọn dẹp.
@@ -148,182 +148,178 @@ function skillColour(v: number | null): string {
 // Nay nó dùng `validationLabel` — cùng nguồn với trang công khai, và `ValidationStatus` là union
 // đóng nên một mã lạ là lỗi biên dịch chứ không phải một ô hiện mã thô.
 
+const view = Astro.url.searchParams.get('view') === 'runs' ? 'runs' : 'families';
+/** Tải hỏng phải nói là hỏng, không được đọc thành "chưa có lần thẩm định nào". */
+const failed =
+    runRes.kind === 'error' ? runRes : view === 'families' && mvRes.kind === 'error' ? mvRes : null;
+const VIEWS = [
+    { key: 'families', label: t('admin.validation.byFamily') },
+    { key: 'runs', label: t('admin.validation.eachRun') },
+] as const;
+
 Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
 <AdminLayout title={t('admin.modelValidation')}>
-    <div class="text-sm text-[var(--color-muted)] mb-8 max-w-3xl space-y-3">
+    <div class="admin-hint">
         <p set:html={t('admin.validation.intro1')} />
-        <p set:html={t('admin.validation.intro2')} />
-        <p set:html={t('admin.validation.intro3')} />
-        <p set:html={t('admin.validation.intro4')} />
-        <p set:html={t('admin.validation.intro5')} />
-        <p set:html={t('admin.validation.intro6')} />
+        <details>
+            <summary class="admin-link cursor-pointer">{t('admin.validation.howToRead')}</summary>
+            <div class="space-y-2 pt-2">
+                <p set:html={t('admin.validation.intro2')} />
+                <p set:html={t('admin.validation.intro3')} />
+                <p set:html={t('admin.validation.intro4')} />
+                <p set:html={t('admin.validation.intro5')} />
+                <p set:html={t('admin.validation.intro6')} />
+            </div>
+        </details>
     </div>
 
-    <section class="mb-10">
-        <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)] mb-3">
-            {t('admin.validation.byFamily')}
-        </h2>
-
-        {families.length === 0 ? (
-            <p class="text-sm text-[var(--color-muted)]">{t('admin.validation.noFamilyRuns')}</p>
-        ) : (
-            <table class="w-full text-sm border-collapse">
-                <caption class="sr-only">{t('admin.validation.familyCaption')}</caption>
-                <thead>
-                    <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
-                        <th scope="col" class="py-2 pr-4 font-medium">
-                            {t('admin.validation.family')}
-                        </th>
-                        <th scope="col" class="py-2 pr-4 font-medium">
-                            {t('admin.validation.meanSkill')}
-                        </th>
-                        <th scope="col" class="py-2 pr-4 font-medium">
-                            {t('admin.validation.worstSkill')}
-                        </th>
-                        <th scope="col" class="py-2 pr-4 font-medium">
-                            {t('admin.validation.runCount')}
-                        </th>
-                        <th scope="col" class="py-2 pr-4 font-medium text-[var(--color-muted)]">
-                            <abbr title={t('admin.validation.rawNHelpFamily')}>
-                                {t('admin.validation.rawN')}
-                            </abbr>
-                        </th>
-                        <th scope="col" class="py-2 pr-4 font-medium text-[var(--color-muted)]">
-                            <abbr title={t('admin.validation.independentMaxHelp')}>
-                                {t('admin.validation.independentMax')}
-                            </abbr>
-                        </th>
-                        <th scope="col" class="py-2 font-medium">
-                            {t('admin.validation.horizon')}
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {families.map((h) => (
-                        <tr class="border-b border-[var(--color-line)] last:border-0">
-                            <td class="py-2 pr-4 font-mono text-xs">{h.family}</td>
-                            <td
-                                class:list={[
-                                    'py-2 pr-4 tabular-nums font-semibold',
-                                    skillColour(h.meanSkill),
-                                ]}
-                            >
-                                {skillLabel(h.meanSkill) ?? t('admin.validation.notMeasured')}
-                            </td>
-                            <td class:list={['py-2 pr-4 tabular-nums', skillColour(h.worstSkill)]}>
-                                {skillLabel(h.worstSkill) ?? '—'}
-                            </td>
-                            <td class="py-2 pr-4 tabular-nums text-[var(--color-muted)]">
-                                {h.runCount}
-                                {h.measuredRuns < h.runCount && (
-                                    <span class="text-xs">
-                                        {t(
-                                            'admin.validation.someNotMeasured',
-                                            h.runCount - h.measuredRuns,
-                                        )}
-                                    </span>
-                                )}
-                            </td>
-                            <td class="py-2 pr-4 tabular-nums text-[var(--color-muted)]">
-                                {h.rawForecasts}
-                            </td>
-                            <td class="py-2 pr-4 tabular-nums text-[var(--color-muted)]">
-                                {h.independentSessionsMax > 0 ? h.independentSessionsMax : '—'}
-                                {h.missingIndependentSessions && h.independentSessionsMax > 0 && (
-                                    <span class="text-xs">
-                                        {t('admin.validation.someRunsNotMeasured')}
-                                    </span>
-                                )}
-                            </td>
-                            <td class="py-2 text-xs text-[var(--color-muted)] tabular-nums">
-                                {[...h.horizons].sort((a, b) => a - b).join(', ')}
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
+    <div class="admin-bar">
+        <nav class="tabs" aria-label={t('admin.modelValidation')}>
+            {VIEWS.map((v) => (
+                <a
+                    class="tab flex items-center"
+                    href={`?view=${v.key}`}
+                    aria-current={view === v.key ? 'page' : undefined}
+                >
+                    {v.label}
+                </a>
+            ))}
+        </nav>
+        {view === 'runs' && (
+            <span class="end is-dim">{t('admin.validation.rowCount', runs.length)}</span>
         )}
-    </section>
+    </div>
 
-    <section>
-        <div class="flex items-baseline justify-between mb-3">
-            <h2 class="text-sm uppercase tracking-wider text-[var(--color-muted)]">
-                {t('admin.validation.eachRun')}
-            </h2>
-            <span class="text-xs text-[var(--color-muted)] tabular-nums">
-                {t('admin.validation.rowCount', runs.length)}
-            </span>
-        </div>
-
-        {runRes.kind === 'error' ? (
-            <p class="text-sm text-[var(--color-notup)]">
-                {t('load.generic')}: {errorMessage(t, runRes)}
+    <section class="admin-pane admin-fill" aria-label={VIEWS.find((v) => v.key === view)!.label}>
+        {failed ? (
+            <p class="is-warn">
+                {t('load.generic')}: {errorMessage(t, failed)}
             </p>
+        ) : view === 'families' ? (
+            families.length === 0 ? (
+                <p class="is-dim">{t('admin.validation.noFamilyRuns')}</p>
+            ) : (
+                <div
+                    class="scroll-pane"
+                    tabindex="0"
+                    role="region"
+                    aria-label={t('admin.validation.byFamily')}
+                >
+                    <table class="grid-table">
+                        <caption class="sr-only">{t('admin.validation.familyCaption')}</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col" class="l">
+                                    {t('admin.validation.family')}
+                                </th>
+                                <th scope="col">{t('admin.validation.meanSkill')}</th>
+                                <th scope="col">{t('admin.validation.worstSkill')}</th>
+                                <th scope="col">{t('admin.validation.runCount')}</th>
+                                <th scope="col">
+                                    <abbr title={t('admin.validation.rawNHelpFamily')}>
+                                        {t('admin.validation.rawN')}
+                                    </abbr>
+                                </th>
+                                <th scope="col">
+                                    <abbr title={t('admin.validation.independentMaxHelp')}>
+                                        {t('admin.validation.independentMax')}
+                                    </abbr>
+                                </th>
+                                <th scope="col" class="l">
+                                    {t('admin.validation.horizon')}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {families.map((h) => (
+                                <tr>
+                                    <td class="l">{h.family}</td>
+                                    <td class:list={['font-semibold', skillColour(h.meanSkill)]}>
+                                        {skillLabel(h.meanSkill) ??
+                                            t('admin.validation.notMeasured')}
+                                    </td>
+                                    <td class:list={['', skillColour(h.worstSkill)]}>
+                                        {skillLabel(h.worstSkill) ?? '—'}
+                                    </td>
+                                    <td class="is-dim">
+                                        {h.runCount}
+                                        {h.measuredRuns < h.runCount && (
+                                            <span>
+                                                {t(
+                                                    'admin.validation.someNotMeasured',
+                                                    h.runCount - h.measuredRuns,
+                                                )}
+                                            </span>
+                                        )}
+                                    </td>
+                                    <td class="is-dim">{formatCount(locale, h.rawForecasts)}</td>
+                                    <td class="is-dim">
+                                        {h.independentSessionsMax > 0
+                                            ? h.independentSessionsMax
+                                            : '—'}
+                                        {h.missingIndependentSessions &&
+                                            h.independentSessionsMax > 0 && (
+                                                <span>
+                                                    {t('admin.validation.someRunsNotMeasured')}
+                                                </span>
+                                            )}
+                                    </td>
+                                    <td class="l is-dim">
+                                        {[...h.horizons].sort((a, b) => a - b).join(', ')}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )
         ) : runs.length === 0 ? (
-            <p class="text-sm text-[var(--color-muted)]">{t('admin.validation.noRuns')}</p>
+            <p class="is-dim">{t('admin.validation.noRuns')}</p>
         ) : (
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm border-collapse min-w-[64rem]">
+            <div
+                class="scroll-pane"
+                tabindex="0"
+                role="region"
+                aria-label={t('admin.modelValidation')}
+            >
+                <table class="grid-table">
                     <caption class="sr-only">{t('admin.validation.runCaption')}</caption>
                     <thead>
-                        <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
-                            <th scope="col" class="py-2 pr-3 font-medium">
+                        <tr>
+                            <th scope="col" class="l">
                                 {t('admin.validation.model')}
                             </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.validation.horizon')}
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
+                            <th scope="col">{t('admin.validation.horizon')}</th>
+                            <th scope="col" class="l">
                                 {t('admin.validation.period')}
                             </th>
                             {/* Hai cột cạnh nhau, có chủ ý: `n` là số dự báo thô, `mốc độc lập` là lượng
                   bằng chứng thật. Trên dữ liệu thật hai con số lệch nhau hàng nghìn lần, và chỉ
                   hiện `n` là nói quá. */}
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                <abbr
-                                    title={t('admin.validation.rawNHelpRun')}
-                                    class="cursor-help underline decoration-dotted"
-                                >
+                            <th scope="col">
+                                <abbr title={t('admin.validation.rawNHelpRun')}>
                                     {t('admin.validation.rawN')}
                                 </abbr>
                             </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                <abbr
-                                    title={t('admin.validation.independentHelp')}
-                                    class="cursor-help underline decoration-dotted"
-                                >
+                            <th scope="col">
+                                <abbr title={t('admin.validation.independentHelp')}>
                                     {t('admin.validation.independent')}
                                 </abbr>
                             </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                <abbr
-                                    title={t('admin.validation.trialsHelp')}
-                                    class="cursor-help underline decoration-dotted"
-                                >
+                            <th scope="col">
+                                <abbr title={t('admin.validation.trialsHelp')}>
                                     {t('admin.validation.trials')}
                                 </abbr>
                             </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.validation.brier')}
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.validation.skill')}
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.validation.confidenceInterval')}
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.validation.logLoss')}
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.validation.accuracy')}
-                            </th>
-                            <th scope="col" class="py-2 pr-3 font-medium">
-                                {t('admin.validation.inferredSector')}
-                            </th>
-                            <th scope="col" class="py-2 font-medium">
+                            <th scope="col">{t('admin.validation.brier')}</th>
+                            <th scope="col">{t('admin.validation.skill')}</th>
+                            <th scope="col">{t('admin.validation.confidenceInterval')}</th>
+                            <th scope="col">{t('admin.validation.logLoss')}</th>
+                            <th scope="col">{t('admin.validation.accuracy')}</th>
+                            <th scope="col">{t('admin.validation.inferredSector')}</th>
+                            <th scope="col" class="l">
                                 {t('admin.validation.status')}
                             </th>
                         </tr>
@@ -332,50 +328,45 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                         {runs.map((r) => {
                             const mv = byVersionId.get(r.modelVersionId);
                             return (
-                                <tr class="border-b border-[var(--color-line)] last:border-0">
-                                    <td class="py-2 pr-3 font-mono text-xs whitespace-nowrap">
+                                <tr>
+                                    <td class="l">
                                         {mv
-                                            ? `${mv.family} · ${mv.assetLevel}`
+                                            ? `${mv.family} · ${codeName(locale, 'assetLevel', mv.assetLevel)}`
                                             : `#${r.modelVersionId}`}
                                     </td>
-                                    <td class="py-2 pr-3 tabular-nums text-[var(--color-muted)]">
-                                        {mv ? mv.horizonSessions : '—'}
-                                    </td>
-                                    <td class="py-2 pr-3 text-xs tabular-nums text-[var(--color-muted)] whitespace-nowrap">
-                                        {r.periodFrom} → {r.periodTo}
+                                    <td class="is-dim">{mv ? mv.horizonSessions : '—'}</td>
+                                    <td class="l is-dim">
+                                        {formatSessionDate(locale, r.periodFrom)} →{' '}
+                                        {formatSessionDate(locale, r.periodTo)}
                                     </td>
                                     {/* `n` thô bị làm mờ có chủ ý: nó là con số to nhất trong hàng và là con số ít
                       nói lên nhất. Mẫu số thật đứng ngay sau nó, không bị làm mờ. */}
-                                    <td class="py-2 pr-3 tabular-nums text-[var(--color-muted)]">
-                                        {r.nForecasts}
-                                    </td>
-                                    <td class="py-2 pr-3 tabular-nums font-semibold">
+                                    <td class="is-dim">{formatCount(locale, r.nForecasts)}</td>
+                                    <td class="font-semibold">
                                         {r.independentSessions === null ? (
-                                            <span class="font-normal text-[var(--color-muted)]">
+                                            <span class="font-normal is-dim">
                                                 {t('admin.validation.notMeasured')}
                                             </span>
                                         ) : (
                                             r.independentSessions
                                         )}
                                     </td>
-                                    <td class="py-2 pr-3 tabular-nums text-[var(--color-muted)]">
+                                    <td class="is-dim">
                                         {r.trialsBefore === 0 ? '—' : r.trialsBefore}
                                         {r.ciAdjusted && ' ·'}
                                         {r.ciAdjusted && (
                                             <abbr
                                                 title={t('admin.validation.widenedHelp')}
-                                                class="cursor-help text-[var(--color-warn)]"
+                                                class="is-warn"
                                             >
                                                 {t('admin.validation.widened')}
                                             </abbr>
                                         )}
                                     </td>
-                                    <td class="py-2 pr-3 tabular-nums">
-                                        {r.brier === null ? '—' : r.brier.toFixed(4)}
-                                    </td>
+                                    <td>{r.brier === null ? '—' : r.brier.toFixed(4)}</td>
                                     <td
                                         class:list={[
-                                            'py-2 pr-3 tabular-nums font-semibold',
+                                            'font-semibold',
                                             skillColour(r.brierSkillPercent),
                                         ]}
                                     >
@@ -383,45 +374,43 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                     </td>
                                     {/* Khoảng tin cậy là cột quyết định `validationStatus`, nên nó đứng ngay cạnh
                       skill. Khoảng chứa 0 nghĩa là không phân biệt được với dự báo khí hậu. */}
-                                    <td class="py-2 pr-3 tabular-nums text-xs whitespace-nowrap">
+                                    <td>
                                         {r.brierSkillCiLow === null ||
                                         r.brierSkillCiHigh === null ? (
-                                            <span class="text-[var(--color-muted)]">
+                                            <span class="is-dim">
                                                 {t('admin.validation.notMeasured')}
                                             </span>
                                         ) : (
                                             <span
                                                 class:list={[
-                                                    r.brierSkillCiLow > 0
-                                                        ? 'text-[var(--color-up)]'
-                                                        : r.brierSkillCiHigh < 0
-                                                          ? 'text-[var(--color-notup)]'
-                                                          : 'text-[var(--color-muted)]',
+                                                    r.brierSkillCiLow <= 0 &&
+                                                        r.brierSkillCiHigh >= 0 &&
+                                                        'is-dim',
                                                 ]}
                                             >
-                                                [{r.brierSkillCiLow.toFixed(2)};{' '}
-                                                {r.brierSkillCiHigh.toFixed(2)}]
+                                                [{formatFixed(locale, r.brierSkillCiLow)};{' '}
+                                                {formatFixed(locale, r.brierSkillCiHigh)}]
                                                 {r.brierSkillCiLow <= 0 &&
                                                     r.brierSkillCiHigh >= 0 &&
                                                     t('admin.validation.containsZero')}
                                             </span>
                                         )}
                                     </td>
-                                    <td class="py-2 pr-3 tabular-nums text-[var(--color-muted)]">
+                                    <td class="is-dim">
                                         {r.logLoss === null ? '—' : r.logLoss.toFixed(4)}
                                     </td>
-                                    <td class="py-2 pr-3 tabular-nums text-[var(--color-muted)]">
+                                    <td class="is-dim">
                                         {r.accuracy === null
                                             ? '—'
                                             : `${(r.accuracy * 100).toFixed(1)}%`}
                                     </td>
                                     {/* ADR-010: luôn hiện, kể cả khi bằng 0 — "0%" là một thông tin, ô trống thì không. */}
-                                    <td class="py-2 pr-3 tabular-nums text-[var(--color-warn)]">
+                                    <td class="is-warn">
                                         {r.inferredMembershipRatio === null
                                             ? '—'
                                             : `${(Number(r.inferredMembershipRatio) * 100).toFixed(0)}%`}
                                     </td>
-                                    <td class="py-2 text-xs text-[var(--color-muted)] whitespace-nowrap">
+                                    <td class="l is-dim">
                                         {mv
                                             ? validationLabel(
                                                   t,

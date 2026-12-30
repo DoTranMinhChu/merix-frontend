@@ -124,7 +124,7 @@ describe('/admin/protected', () => {
 
     it('a broken chain is announced in words', async () => {
         const broken = await page(null, { audit: { ...ledger, intact: false } });
-        expect(broken.html).toMatch(/role="alert"[^>]*color-notup[^>]*>[^<]*Sổ ghi không còn khớp/);
+        expect(broken.html).toMatch(/role="alert"[^>]*is-bad[^>]*>[^<]*Sổ ghi không còn khớp/);
         const whole = await page(null);
         expect(whole.html).not.toContain('role="alert"');
         expect(whole.html).toContain('Không thấy dòng nào');

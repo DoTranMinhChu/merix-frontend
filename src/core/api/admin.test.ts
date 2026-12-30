@@ -271,7 +271,7 @@ describe('jobNeedsAttention', () => {
             t,
             job({ stats: { symbols: 1754, failed: 1433, inserted: 321 } }),
         );
-        expect(c).toContain('1433');
+        expect(c).toContain('1,433');
     });
 
     it('kêu lên khi mọi dự báo đều abstain', () => {
@@ -306,7 +306,7 @@ describe('jobNeedsAttention', () => {
 describe('skillLabel', () => {
     it('giữ dấu của skill âm — đó là kết luận, không phải lỗi', () => {
         // `logistic` đo được -2,67%: tệ hơn dự báo khí hậu.
-        expect(skillLabel(-2.67)).toBe('-2.67%');
+        expect(skillLabel(-2.67)).toBe('\u22122.67%');
         expect(skillLabel(0.22)).toBe('+0.22%');
     });
 

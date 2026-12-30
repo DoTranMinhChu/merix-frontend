@@ -285,7 +285,7 @@ export function routeState(r: SourceRouteHealth, now: Date = new Date()): RouteS
 export function skillLabel(v: number | null): string | null {
     if (v === null || !Number.isFinite(v)) return null;
     const sign = v > 0 ? '+' : '';
-    return `${sign}${v.toFixed(2)}%`;
+    return `${sign}${v.toFixed(2).replace('-', '\u2212')}%`;
 }
 
 /** Một dòng độ phủ của một cặp (nguồn, năng lực) trong một ngày. */

@@ -181,7 +181,8 @@ describe('biến CSS', () => {
     /** Test trên phải thực sự tìm thấy biến, nếu không nó xanh vì rỗng. */
     it('quét được biến màu trong source', () => {
         let n = 0;
-        for (const f of files) n += [...f.src.matchAll(/var\(--color-([a-z0-9-]+)\)/g)].length;
+        for (const f of [...files, ...cssFiles])
+            n += [...f.src.matchAll(/var\(--color-([a-z0-9-]+)\)/g)].length;
         expect(n, 'không tìm thấy var(--color-*) nào ⇒ regex đã hỏng').toBeGreaterThan(30);
     });
 });
@@ -265,8 +266,8 @@ describe('tương phản màu WCAG, hai nền', () => {
                 const hex = name ? color[name] : raw?.trim();
                 return hex && /^#[0-9a-f]{6}$/i.test(hex) ? hex : null;
             };
-            // Mọi tệp CSS trừ terminal và quản trị (chúng có bộ màu riêng).
-            for (const f of cssFiles.filter((c) => !/terminal\/styles|workspace\.css/.test(c.path)))
+            // Mọi tệp CSS trừ terminal (có bộ màu riêng).
+            for (const f of cssFiles.filter((c) => !/terminal\/styles/.test(c.path)))
                 for (const [, selector, body] of khongCoChuThich(f.src).matchAll(
                     /([^{}]+)\{([^{}]*)\}/g,
                 )) {

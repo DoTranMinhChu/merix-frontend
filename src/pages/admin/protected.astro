@@ -99,187 +99,177 @@ if (audit.kind === 'error' && audit.status === 401 && !hidden) return signIn();
 const page = audit.kind === 'ok' ? audit.data : null;
 
 const COLUMNS = ['sequence', 'at', 'actor', 'action', 'indicator', 'detail'] as const;
-const CELL = 'py-2 pr-3';
-const FIELD =
-    'border border-[var(--color-control)] bg-[var(--color-panel)] text-[var(--color-ink)] rounded px-2 py-1';
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
 <AdminLayout title={t('admin.protected.title')}>
-    {/* Đứng trước form: ở điện thoại, form trống nằm trên cùng trông như chưa đọc được gì. */}
-    {hidden && (
-        <section class="mb-8">
-            <h2 class="font-semibold mb-2 break-words">
-                {t('admin.protected.sourceOf', hidden.slug, hidden.version, hidden.author)}
-            </h2>
-            <p role="status" class="text-sm text-[var(--color-muted)] mb-3">
-                {t('admin.protected.readDone')}
-            </p>
-            <pre
-                tabindex="0"
-                role="region"
-                aria-label={t('admin.protected.source')}
-                class="overflow-auto max-h-[70vh] text-xs font-mono p-3 rounded border border-[var(--color-line)]"
-            >{hidden.source}</pre>
-        </section>
-    )}
+    <div class:list={['admin-split admin-fill', hidden && 'has-source']}>
+        <div class="admin-column admin-pane">
+            {/* Đứng trước form: ở điện thoại, form trống nằm trên cùng trông như chưa đọc được gì. */}
+            {hidden && (
+                <section class="admin-pane">
+                    <h2 class="break-words">
+                        {t('admin.protected.sourceOf', hidden.slug, hidden.version, hidden.author)}
+                    </h2>
+                    <p role="status" class="is-dim">
+                        {t('admin.protected.readDone')}
+                    </p>
+                    <pre
+                        tabindex="0"
+                        role="region"
+                        aria-label={t('admin.protected.source')}
+                        class="admin-box admin-code overflow-x-auto"
+                    >{hidden.source}</pre>
+                </section>
+            )}
 
-    <section id="read-source" class="mb-8">
-        <h2 class="font-semibold mb-2">{t('admin.protected.readHeading')}</h2>
-        <p class="text-sm text-[var(--color-muted)] mb-4 max-w-3xl">{t('admin.protected.intro')}</p>
+            <section id="read-source" class="admin-pane">
+                <h2>{t('admin.protected.readHeading')}</h2>
+                <p class="admin-hint">{t('admin.protected.intro')}</p>
 
-        {wrong && (
-            <p id="form-error" role="alert" class="text-sm mb-4 text-[var(--color-notup)]">
-                {wrong.text}
-            </p>
-        )}
+                {wrong && (
+                    <p id="form-error" role="alert" class="is-warn">
+                        {wrong.text}
+                    </p>
+                )}
 
-        <form
-            method="post"
-            action={localePath(locale, '/admin/protected')}
-            data-submit-once={t('admin.protected.reading')}
-            class="flex flex-col items-start gap-4 text-sm max-w-3xl"
-        >
-            <CsrfField />
-            <label class="flex flex-col gap-1 w-full">
-                <span>{t('admin.protected.version')}</span>
-                <input
-                    type="text"
-                    name="versionId"
-                    value={typed.versionId}
-                    inputmode="numeric"
-                    pattern="[1-9][0-9]*"
-                    maxlength="15"
-                    required
-                    autocomplete="off"
-                    aria-describedby={
-                        wrong?.field === 'version' ? 'form-error version-hint' : 'version-hint'
-                    }
-                    aria-invalid={wrong?.field === 'version' ? 'true' : undefined}
-                    class={`${FIELD} max-w-40`}
-                />
-                <span id="version-hint" class="text-xs text-[var(--color-muted)]">
-                    {t('admin.protected.versionHint')}
-                </span>
-            </label>
-            <label class="flex flex-col gap-1 w-full">
-                <span>{t('admin.protected.reason')}</span>
-                <textarea
-                    name="reason"
-                    rows="3"
-                    minlength={REASON_MIN}
-                    maxlength={REASON_MAX}
-                    required
-                    aria-describedby={
-                        wrong?.field === 'reason' ? 'form-error reason-hint' : 'reason-hint'
-                    }
-                    aria-invalid={wrong?.field === 'reason' ? 'true' : undefined}
-                    class={FIELD}
-                    set:text={typed.reason}
-                />
-                <span id="reason-hint" class="text-xs text-[var(--color-muted)]">
-                    {t('admin.protected.reasonHint')}
-                </span>
-            </label>
-            <button
-                type="submit"
-                class="border border-[var(--color-control)] rounded px-3 py-1 whitespace-nowrap"
-            >
-                {t('admin.protected.read')}
-            </button>
-        </form>
-    </section>
-
-    <section>
-        <h2 class="font-semibold mb-2">{t('admin.protected.ledgerHeading')}</h2>
-        {audit.kind === 'error' && (
-            <p role="alert" class="text-sm text-[var(--color-notup)]">
-                {errorMessage(t, audit)}
-            </p>
-        )}
-        {page && !page.intact && (
-            <p
-                role="alert"
-                class="text-sm mb-4 p-3 rounded border border-[var(--color-notup)] text-[var(--color-notup)]"
-            >
-                {t('admin.protected.broken')}
-            </p>
-        )}
-        {/* Sổ trống cũng `intact`, nhưng không chứng tỏ được gì. */}
-        {page?.intact && page.items.length > 0 && (
-            <p class="text-sm text-[var(--color-muted)] mb-4">{t('admin.protected.intact')}</p>
-        )}
-        {page && page.items.length === 0 && (
-            <p class="text-sm text-[var(--color-muted)]">{t('admin.protected.empty')}</p>
-        )}
-        {page && page.items.length > 0 && (
-            <div
-                class="overflow-x-auto"
-                tabindex="0"
-                role="region"
-                aria-label={t('admin.protected.ledgerHeading')}
-            >
-                <table class="w-full text-sm border-collapse min-w-[52rem]">
-                    <caption class="sr-only">{t('admin.protected.caption')}</caption>
-                    <thead>
-                        <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
-                            {COLUMNS.map((column) => (
-                                <th scope="col" class="py-2 pr-3 font-medium">
-                                    {t(`admin.protected.${column}`)}
-                                </th>
-                            ))}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {page.items.map((entry) => (
-                            <tr class="border-b border-[var(--color-line)] last:border-0 align-top">
-                                <td class={CELL}>{entry.sequence}</td>
-                                <td class={`${CELL} whitespace-nowrap`}>
-                                    {formatDateTime(locale, entry.at)}
-                                </td>
-                                <td class={CELL}>{actorLabel(locale, entry)}</td>
-                                <td class={CELL}>{actionLabel(locale, entry.action)}</td>
-                                <td class={`${CELL} font-mono text-xs`}>
-                                    {[entry.slug, entry.version].filter(Boolean).join(' ')}
-                                    {!entry.slug && (
-                                        <span class="font-sans text-[var(--color-muted)]">
-                                            {communityT(locale)('ledger.noIndicator')}
-                                        </span>
-                                    )}
-                                    {entry.versionId && (
-                                        <a
-                                            class="block font-sans whitespace-nowrap text-[var(--color-accent)] underline"
-                                            href={`?versionId=${entry.versionId}#read-source`}
-                                        >
-                                            {t('admin.protected.versionLink', entry.versionId)}
-                                        </a>
-                                    )}
-                                </td>
-                                <td class={`${CELL} whitespace-pre-line break-words max-w-md`}>
-                                    {detailLines(locale, entry).join('\n')}
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-        )}
-        <p class="mt-4 text-sm flex flex-wrap gap-x-6 gap-y-2">
-            {before && (
-                <a
-                    class="text-[var(--color-accent)] underline"
-                    href={localePath(locale, '/admin/protected')}
+                <form
+                    method="post"
+                    action={localePath(locale, '/admin/protected')}
+                    data-submit-once={t('admin.protected.reading')}
+                    class="flex flex-col items-start gap-4"
                 >
-                    {t('admin.protected.newest')}
-                </a>
+                    <CsrfField />
+                    <label class="admin-field w-full">
+                        <span>{t('admin.protected.version')}</span>
+                        <input
+                            type="text"
+                            name="versionId"
+                            value={typed.versionId}
+                            inputmode="numeric"
+                            pattern="[1-9][0-9]*"
+                            maxlength="15"
+                            required
+                            autocomplete="off"
+                            aria-describedby={
+                                wrong?.field === 'version'
+                                    ? 'form-error version-hint'
+                                    : 'version-hint'
+                            }
+                            aria-invalid={wrong?.field === 'version' ? 'true' : undefined}
+                            class="admin-input max-w-40"
+                        />
+                        <span id="version-hint" class="is-dim">
+                            {t('admin.protected.versionHint')}
+                        </span>
+                    </label>
+                    <label class="admin-field w-full">
+                        <span>{t('admin.protected.reason')}</span>
+                        <textarea
+                            name="reason"
+                            rows="3"
+                            minlength={REASON_MIN}
+                            maxlength={REASON_MAX}
+                            required
+                            aria-describedby={
+                                wrong?.field === 'reason' ? 'form-error reason-hint' : 'reason-hint'
+                            }
+                            aria-invalid={wrong?.field === 'reason' ? 'true' : undefined}
+                            class="admin-input"
+                            set:text={typed.reason}
+                        />
+                        <span id="reason-hint" class="is-dim">
+                            {t('admin.protected.reasonHint')}
+                        </span>
+                    </label>
+                    <button type="submit" class="btn btn-primary">
+                        {t('admin.protected.read')}
+                    </button>
+                </form>
+            </section>
+        </div>
+
+        <section class="admin-pane">
+            <h2>{t('admin.protected.ledgerHeading')}</h2>
+            {audit.kind === 'error' && (
+                <p role="alert" class="is-warn">
+                    {errorMessage(t, audit)}
+                </p>
             )}
-            {page?.nextBefore && (
-                <a class="text-[var(--color-accent)] underline" href={`?before=${page.nextBefore}`}>
-                    {t('admin.protected.older')}
-                </a>
+            {page && !page.intact && (
+                <p role="alert" class="admin-box is-bad border-[var(--admin-red)]!">
+                    {t('admin.protected.broken')}
+                </p>
             )}
-        </p>
-    </section>
+            {/* Sổ trống cũng `intact`, nhưng không chứng tỏ được gì. */}
+            {page?.intact && page.items.length > 0 && (
+                <p class="is-dim">{t('admin.protected.intact')}</p>
+            )}
+            {page && page.items.length === 0 && <p class="is-dim">{t('admin.protected.empty')}</p>}
+            {page && page.items.length > 0 && (
+                <div
+                    class="scroll-pane"
+                    tabindex="0"
+                    role="region"
+                    aria-label={t('admin.protected.ledgerHeading')}
+                >
+                    <table class="grid-table">
+                        <caption class="sr-only">{t('admin.protected.caption')}</caption>
+                        <thead>
+                            <tr>
+                                {COLUMNS.map((column) => (
+                                    <th scope="col" class={column === 'sequence' ? undefined : 'l'}>
+                                        {t(`admin.protected.${column}`)}
+                                    </th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {page.items.map((entry) => (
+                                <tr>
+                                    <td>{entry.sequence}</td>
+                                    <td class="l">{formatDateTime(locale, entry.at)}</td>
+                                    <td class="l">{actorLabel(locale, entry)}</td>
+                                    <td class="l soft" title={entry.action}>
+                                        {actionLabel(locale, entry.action)}
+                                    </td>
+                                    <td class="l">
+                                        {[entry.slug, entry.version].filter(Boolean).join(' ')}
+                                        {!entry.slug && (
+                                            <span class="is-dim">
+                                                {communityT(locale)('ledger.noIndicator')}
+                                            </span>
+                                        )}
+                                        {entry.versionId && (
+                                            <a
+                                                class="admin-link block"
+                                                href={`?versionId=${entry.versionId}#read-source`}
+                                            >
+                                                {t('admin.protected.versionLink', entry.versionId)}
+                                            </a>
+                                        )}
+                                    </td>
+                                    <td class="wrap">{detailLines(locale, entry).join(' · ')}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+            <p class="flex flex-wrap gap-x-6 gap-y-2">
+                {before && (
+                    <a class="admin-link" href={localePath(locale, '/admin/protected')}>
+                        {t('admin.protected.newest')}
+                    </a>
+                )}
+                {page?.nextBefore && (
+                    <a class="admin-link" href={`?before=${page.nextBefore}`}>
+                        {t('admin.protected.older')}
+                    </a>
+                )}
+            </p>
+        </section>
+    </div>
     <script src="../../modules/admin/submitOnce.ts"></script>
 </AdminLayout>
