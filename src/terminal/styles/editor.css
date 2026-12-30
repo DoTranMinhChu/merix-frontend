@@ -481,6 +481,7 @@
 }
 
 .code-completion li[aria-selected='true'] {
+    --color-muted: var(--picked-muted);
     background: color-mix(in srgb, var(--color-accent) 25%, var(--color-panel));
 }
 

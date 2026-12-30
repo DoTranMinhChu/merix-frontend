@@ -119,6 +119,7 @@
 
 .search-option.active,
 .search-option:hover {
+    --color-muted: var(--picked-muted);
     background: color-mix(in srgb, var(--color-accent) 22%, transparent);
 }
 

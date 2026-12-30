@@ -97,7 +97,7 @@
 .symbol-select .symbol-name {
     max-width: 18ch;
     overflow: hidden;
-    color: var(--color-muted);
+    color: var(--picked-muted);
     font-size: 0.9em;
     text-overflow: ellipsis;
 }
