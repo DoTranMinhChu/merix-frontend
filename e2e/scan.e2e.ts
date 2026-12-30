@@ -153,6 +153,14 @@ test('a draft with only column() lists every symbol, sorts by it and saves a CSV
     const lines = await readCsv(download);
     expect(lines).toHaveLength(status.rows.length + 1);
     expect(lines[0]).toContain('Biên độ');
+
+    // Mẫu sẵn với số khác: biểu đồ cho thấy đúng đường đã lọc.
+    await unfold(page, '.scan-side');
+    await scanPanel(page).getByLabel(st('scan.source')).selectOption('preset');
+    await scanPanel(page).getByLabel(st('scan.preset')).selectOption('belowSma');
+    await scanPanel(page).getByLabel(st('scan.value.sma')).fill('50');
+    expect((await runScan(page)).status.state).toBe('DONE');
+    await hasNumber(page, 'SMA 50');
 });
 
 /** 512 dãy sống cùng lúc, nhiều nhất mà bộ kiểm công thức còn nhận: tốn bộ nhớ nhất trong mức cho phép. */

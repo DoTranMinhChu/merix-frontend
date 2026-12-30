@@ -5,6 +5,7 @@ import {
     claimEditorBuffer,
     clearEditorBuffer,
     EDITOR_BUFFER_KEY,
+    SCAN_KEY,
     storeEditorBuffer,
     takeSetAsideText,
 } from './editorBuffer';
@@ -38,6 +39,18 @@ it('text typed by a visitor goes to the next person who signs in, then stays the
     expect(open(ME)).toBe('visitor');
     expect(open(null)).toBeNull();
     expect(open(OTHER)).toBeNull();
+});
+
+it('the last scan goes when its person signs out or somebody else comes', () => {
+    const scan = () => sessionStorage.getItem(SCAN_KEY);
+    for (const leave of [clearEditorBuffer, () => open(OTHER), () => open(null)]) {
+        open(ME);
+        sessionStorage.setItem(SCAN_KEY, 'mine');
+        open(ME);
+        expect(scan()).toBe('mine');
+        leave();
+        expect(scan()).toBeNull();
+    }
 });
 
 it('two people in turn each find their own text', () => {

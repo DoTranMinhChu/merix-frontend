@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Lối vào của lọc mã, kiểm thử và cảnh báo. Ô, host, trình soạn và hai bảng đều là bản giả; nút của
 // trình soạn thật có ca riêng ở `editor/EditorPanel.test.tsx`.
-import { onCleanup, onMount } from 'solid-js';
+import { createSignal, onCleanup, onMount } from 'solid-js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import type { ContextMenuEvent, Drawing } from '@merix/chart';
@@ -10,7 +10,7 @@ import type { CellStatus } from '../chartCell';
 import type { BarsRef, UserInfo } from '../formula/protocol';
 import { terminalT } from '../i18n';
 import { fakeUserHost, ready } from '../indicators/fakeUserHost';
-import type { IndicatorInstance } from '../indicators/instance';
+import type { IndicatorInstance, WantedIndicator } from '../indicators/instance';
 import type { IndicatorReading } from '../indicators/layer';
 import { LAYOUT_QUERIES } from '../workspace/layout-mode';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
@@ -625,6 +625,32 @@ describe('the formula editor and the command list', () => {
         open();
         await command('Lọc mã');
         await vi.waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith('/scan'));
+    });
+
+    it('inside another page a lost change is said once, with the way to the page that saves', async () => {
+        const { assign } = leaving();
+        const [wanted, setWanted] = createSignal<readonly WantedIndicator[]>([{ defId: 'rsi' }]);
+        const full = Array.from({ length: 12 }, (_, i) => ({
+            id: `sma:${i}`,
+            defId: 'sma' as const,
+        }));
+        open(full, {
+            props: {
+                persist: false,
+                get transientIndicators() {
+                    return wanted();
+                },
+            },
+        });
+        // Biểu đồ đã đủ chỉ báo: nói vậy, không lặng lẽ thiếu RSI.
+        expect(notices().textContent).toContain(tt('indicators.limit', { max: 12 }));
+        setWanted([]);
+        expect(notices().textContent).not.toContain(tt('notice.unsaved'));
+        for (const name of ['Nến tuần', 'Nến tháng'])
+            fireEvent.click(screen.getByRole('button', { name }));
+        expect(within(notices()).getAllByText(tt('notice.unsaved'))).toHaveLength(1);
+        fireEvent.click(within(notices()).getByRole('button', { name: tt('notice.openSymbol') }));
+        expect(assign).toHaveBeenCalledExactlyOnceWith('/asset/FPT');
     });
 
     it("inside another page scanning is that page's own business", async () => {

@@ -15,7 +15,7 @@ import { takeEarlyEvents } from '../../account/boot';
 import type { SyncEvent } from '../../account/sync';
 import type { CellStatus } from '../chartCell';
 import type { FakeDrawings } from '../drawings/fakeDrawings';
-import { WORKSPACE_KEY } from '../workspace/storage';
+import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
 import { fakeMarket } from './symbol/fixture';
 import { Terminal } from './Terminal';
 
@@ -99,6 +99,14 @@ vi.mock('../state/accountSync', async () => {
     if (syncLoads.fail) throw new Error('chunk failed');
     if (syncLoads.wait) await syncLoads.wait;
     return { showSyncEvent: syncLoads.showSyncEvent };
+});
+
+// Phần đọc liên kết chia sẻ: chặn ở cổng, rồi hỏng.
+const shareLoads = vi.hoisted(() => ({ fail: false, wait: null as Promise<void> | null }));
+vi.mock('../workspace/share', async (importOriginal) => {
+    if (shareLoads.wait) await shareLoads.wait;
+    if (shareLoads.fail) throw new Error('chunk failed');
+    return importOriginal();
 });
 
 // Trình duyệt chỉ báo cũng phải nằm ngoài lần tải đầu.
@@ -641,6 +649,37 @@ describe('Terminal lazy panels', () => {
         fireEvent.keyDown(box, { key: 'Escape' });
         expect(screen.queryByRole('textbox')).toBeNull();
         noteLoads.wait = null;
+    });
+
+    it('a shared link that does not load stays in the address; one that comes late is undone to the chart of that moment', async () => {
+        const { encodeView } =
+            await vi.importActual<typeof import('../workspace/share')>('../workspace/share');
+        const { link } = encodeView({ ...DEFAULT_WORKSPACE, layout: 'two' }, null);
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const stored = () => JSON.parse(localStorage.getItem(WORKSPACE_KEY)!);
+        const paste = () => {
+            history.replaceState(null, '', `/asset/HPG${link}`);
+            window.dispatchEvent(new HashChangeEvent('hashchange'));
+        };
+        history.replaceState(null, '', `/asset/HPG${link}`);
+        shareLoads.fail = true;
+        render(() => <Terminal symbol="HPG" locale="vi" />);
+        expect(await screen.findByText(/Chưa mở được liên kết này/)).toBeTruthy();
+        expect(location.hash).toBe(link);
+
+        const { shut, open } = gate();
+        Object.assign(shareLoads, { fail: false, wait: shut });
+        paste();
+        // Trong lúc chờ, biểu đồ đang có vẫn dùng được.
+        fireEvent.click(screen.getByRole('button', { name: 'Nến tuần' }));
+        paste();
+        open();
+        await vi.waitFor(() => expect(stored().layout).toBe('two'));
+        expect(location.hash).toBe('');
+        fireEvent.click(screen.getAllByRole('button', { name: 'Hoàn tác' }).at(-1)!);
+        expect(stored().layout).toBe('single');
+        expect(stored().slots[0]).toMatchObject({ symbol: 'HPG', timeframe: '1W' });
+        history.replaceState(null, '', '/');
     });
 
     it('sync messages that cannot load still say so, once, and come back after the reload', async () => {

@@ -72,7 +72,12 @@ test.describe('desktop', () => {
         await hasNumber(page, 'RSI 14');
         // Bố cục và chỉ báo của người dùng vẫn được dùng.
         await expect(legendRow(page, 'EMA 20')).toHaveCount(1);
+        const lost = page.getByText(
+            'Thay đổi trên biểu đồ ở trang này không được lưu, trừ hình vẽ.',
+        );
+        await expect(lost).toHaveCount(0);
         await pickRange(page, '1Y');
+        await expect(lost).toBeVisible();
         expect(JSON.parse((await stored(page, 'merix.workspace'))!)).toEqual(JSON.parse(mine));
 
         // Đưa biểu đồ về FPT qua ô tìm mã, vẽ, rồi mở trang mã: hình ở đó.
@@ -103,6 +108,29 @@ test.describe('desktop', () => {
         await expect(scanPanel(page)).toContainText('không tìm thấy trong thư viện');
         await page.goBack();
         await expect(page).toHaveURL(/\/library$/);
+        // Công thức đang soạn không có ở thẻ này.
+        await page.goto('/scan#scan=formula');
+        await expect(page.getByRole('alert')).toContainText('Không thấy công thức đang soạn');
+        await expect(scanPanel(page)).toBeVisible();
+    });
+
+    test('the arrow keys of an open menu do not change the stock', async ({ page }) => {
+        await page.goto('/scan');
+        const first = await symbolAt(page, 0);
+        await onChart(page, first);
+        await page
+            .locator('.screen-chart .top-bar')
+            .getByRole('button', { name: 'Thao tác khác' })
+            .click();
+        await expect(page.getByRole('menu')).toBeVisible();
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('ArrowDown');
+        await expect(set(page).locator('tr[aria-current]')).toHaveAttribute('data-s', first);
+        await page.keyboard.press('Escape');
+        await rows(page).first().getByRole('link').focus();
+        await page.keyboard.press('ArrowDown');
+        await expect(rows(page).nth(1).getByRole('link')).toBeFocused();
+        await onChart(page, await symbolAt(page, 1));
     });
 
     test('the table scrolls, never the page, from 1024 to 1920', async ({ page }) => {

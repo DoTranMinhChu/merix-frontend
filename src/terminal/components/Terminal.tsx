@@ -39,7 +39,12 @@ import { createFreshnessWatch } from '../data/freshness';
 import { clearDailyHistory, fetchAdjustments, getMarket } from '../data/merixBars';
 import { createDrawingDocs } from '../drawings/docs';
 import { terminalT, type TerminalKey } from '../i18n';
-import { MAX_INDICATORS, newInstance, type IndicatorInstance } from '../indicators/instance';
+import {
+    MAX_INDICATORS,
+    newInstance,
+    type IndicatorInstance,
+    type WantedIndicator,
+} from '../indicators/instance';
 import { indicatorName } from '../indicators/resolve';
 import type { Workbench } from '../formula/protocol';
 import { isUserDefId, userInfo, type DefId } from '../indicators/user';

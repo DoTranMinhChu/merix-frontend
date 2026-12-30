@@ -16,7 +16,7 @@ import { encodeView } from '../workspace/share';
 import { createWorkspaceStore } from '../state/workspace';
 import { ChartGrid } from './ChartGrid';
 import { fakeMarket } from './symbol/fixture';
-import { Terminal } from './Terminal';
+import { loadShare, Terminal } from './Terminal';
 
 interface FakeCell {
     symbol: string;
@@ -1660,6 +1660,7 @@ describe('Terminal view link', () => {
     afterEach(() => history.replaceState(null, '', '/'));
 
     it('a #view link replaces the layout, clears the hash and can be undone', async () => {
+        await loadShare();
         data.set(WORKSPACE_KEY, JSON.stringify(DEFAULT_WORKSPACE));
         const shared = {
             ...DEFAULT_WORKSPACE,

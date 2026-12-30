@@ -72,9 +72,20 @@ test('screening works on a 360 px phone', async ({ page }) => {
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
     const row = scanPanel(page).locator('.scan-table tbody tr').first();
     await row.scrollIntoViewIfNeeded();
-    await row.getByRole('link').tap();
+    // Cả dòng là vùng chạm, không chỉ mấy chữ của mã.
+    await row.locator('td:visible').last().tap();
     await expect(page).toHaveURL(new RegExp(`/asset/${symbol}$`));
     await expect(page.locator('[data-slot="0"]')).toHaveAttribute('data-symbol', symbol!);
+
+    // Quay lại thì kết quả còn đó; tải lại trang cũng vậy, nên không phải nhờ bộ nhớ của trình duyệt.
+    const before = status.rows.length;
+    await page.goBack();
+    await expect(scanPanel(page).locator('.scan-about')).toContainText(`: ${before} trong`);
+    await page.reload();
+    await expect(scanPanel(page).locator('.scan-table tbody tr').first()).toHaveAttribute(
+        'data-s',
+        symbol!,
+    );
 });
 
 test('testing a strategy works on a 360 px phone', async ({ page }) => {

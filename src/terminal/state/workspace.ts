@@ -205,8 +205,9 @@ export function createWorkspaceStore(opts: {
     }: TerminalWorkspace) =>
         JSON.stringify([
             [layout, sync, uiScale, chartSettings, favouriteSymbols],
-            slots.map(({ symbol: _, ...slot }, i) => ({
+            slots.map((slot, i) => ({
                 ...slot,
+                symbol: '',
                 indicators: kept(slot.indicators, i),
             })),
         ]);
