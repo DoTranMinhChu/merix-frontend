@@ -3156,6 +3156,195 @@
         }
       }
     },
+    "/api/v1/me/alert-fires": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`GET /api/v1/me/alert-fires`",
+        "operationId": "list_alert_fires",
+        "responses": {
+          "200": {
+            "description": "The latest 100 sessions on which an alert of the caller happened, newest first; kept for 180 days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AlertFireItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/v1/me/alerts": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`GET /api/v1/me/alerts`",
+        "operationId": "list_alerts",
+        "responses": {
+          "200": {
+            "description": "Every alert of the caller, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AlertView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`POST /api/v1/me/alerts`",
+        "operationId": "create_alert",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Set. It is judged on the close of every session after the latest one, and each time it happens the owner gets a notification.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`ALERT_INVALID`; `NOT_CAUSAL`; `PARAMS_INVALID`; `RUN_TOO_HEAVY` or `RUN_FAILED`; `PROTECTED_ARGUMENT` or `PROTECTED_CALLS`; `TEXT_INVALID`, `SOURCE_TOO_LARGE`, `SOURCE_INVALID`, `SOURCE_TOO_COMPLEX`, `FOREIGN_UNSUPPORTED`, `IMPORT_NOT_FOUND`, `IMPORT_REMOVED`, `IMPORT_TOO_LARGE` or `EXTEND_PROTECTED` of the source; or `BAD_REQUEST` for a body that does not follow the contract"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone; nothing was counted"
+          },
+          "403": {
+            "description": "`PARAMS_LIMIT`: 200 different settings of a hidden indicator in 24 hours; settings used before still work"
+          },
+          "404": {
+            "description": "`NOT_FOUND`: no such symbol. `INDICATOR_NOT_FOUND`, or `INDICATOR_REMOVED` also for a version it imports"
+          },
+          "409": {
+            "description": "`ALERT_LIMIT`: 50 alerts, 20 of them with an indicator or a formula, whatever their state. `ALERT_DUPLICATE`. `BASIS_CHANGED` or `BARS_CHANGED`: the prices changed since the chart loaded them; load them again"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: an alert with a formula is one run, and shares the limits of `/api/v1/me/formula-runs`"
+          },
+          "503": {
+            "description": "`RUNNER_UNAVAILABLE`; nothing was saved"
+          }
+        }
+      }
+    },
+    "/api/v1/me/alerts/{id}": {
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`DELETE /api/v1/me/alerts/{id}`",
+        "operationId": "delete_alert",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The alert.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted, with its history"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "404": {
+            "description": "`NOT_FOUND`, also for an alert of someone else"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PATCH /api/v1/me/alerts/{id}`",
+        "operationId": "update_alert",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The alert.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The alert after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`ALERT_INVALID`, also when the alert stopped because its indicator was removed or its symbol was delisted; `BAD_REQUEST`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "404": {
+            "description": "`NOT_FOUND`, also for an alert of someone else"
+          },
+          "409": {
+            "description": "`ALERT_DUPLICATE`; `BASIS_CHANGED`: the prices were adjusted since the chart loaded them; load them again"
+          }
+        }
+      }
+    },
     "/api/v1/me/community/comments": {
       "post": {
         "tags": [
@@ -4879,6 +5068,218 @@
           }
         }
       },
+      "AlertAnchor": {
+        "type": "object",
+        "required": [
+          "time",
+          "price"
+        ],
+        "properties": {
+          "price": {
+            "type": "number",
+            "format": "double",
+            "description": "In the unit of the chart: thousand dong for stocks, points for indices."
+          },
+          "time": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Milliseconds, the time of a bar or between two of them."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AlertFireItem": {
+        "type": "object",
+        "required": [
+          "alertId",
+          "session",
+          "close"
+        ],
+        "properties": {
+          "alertId": {
+            "type": "string"
+          },
+          "close": {
+            "type": "number",
+            "format": "double"
+          },
+          "level": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The level, or the value of the line or plot, at that session; `null` for `FORMULA`."
+          },
+          "session": {
+            "type": "string",
+            "description": "YYYY-MM-DD."
+          }
+        }
+      },
+      "AlertIndicator": {
+        "type": "object",
+        "description": "The published indicator an alert runs.",
+        "required": [
+          "slug",
+          "version",
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "AlertInput": {
+        "type": "object",
+        "required": [
+          "symbol",
+          "kind",
+          "label"
+        ],
+        "properties": {
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`CROSS`, `CROSS_UP`, `CROSS_DOWN`, `ABOVE` or `BELOW`; `null` for `FORMULA`."
+          },
+          "expiresOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last session that may fire it, YYYY-MM-DD."
+          },
+          "geometry": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AlertLine"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "description": "`PRICE`: the close and `level`. `DRAWING`: the close and `geometry`. `INDICATOR`: a plot and\n`level`, or the close and the plot when `level` is `null`. `FORMULA`: what the formula gives to\n`filter()`."
+          },
+          "label": {
+            "type": "string",
+            "description": "1 to 120 characters, shown in lists and notifications."
+          },
+          "level": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "In the unit of the chart, or of the plot."
+          },
+          "message": {
+            "type": "string",
+            "description": "At most 200 characters, a note to oneself."
+          },
+          "params": {
+            "type": "object",
+            "description": "Numbers, booleans and strings by input name; inputs left out keep their default."
+          },
+          "plotId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For `INDICATOR`: `plotId` of the plot."
+          },
+          "priceBasis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`priceBasis` of the bars on the chart. Compared when `level` or `geometry` is a price: always for\n`PRICE` and `DRAWING`, and for `INDICATOR` when the formula draws over the prices."
+          },
+          "repeat": {
+            "type": "boolean",
+            "description": "`false`: it happens once and is done."
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "target": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FormulaTarget",
+                "description": "For `INDICATOR` and `FORMULA`."
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AlertLastFire": {
+        "type": "object",
+        "required": [
+          "session",
+          "close"
+        ],
+        "properties": {
+          "close": {
+            "type": "number",
+            "format": "double"
+          },
+          "level": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The level, or the value of the line or plot, at that session; `null` for `FORMULA`."
+          },
+          "session": {
+            "type": "string",
+            "description": "YYYY-MM-DD."
+          }
+        }
+      },
+      "AlertLine": {
+        "type": "object",
+        "description": "A line on the chart, copied when the alert is set: later changes of the drawing do not reach it.",
+        "required": [
+          "anchors",
+          "flat",
+          "log"
+        ],
+        "properties": {
+          "anchors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertAnchor"
+            },
+            "description": "One for a flat line; two, the earlier first, for any other."
+          },
+          "flat": {
+            "type": "boolean",
+            "description": "One price at every session."
+          },
+          "log": {
+            "type": "boolean",
+            "description": "Straight on a logarithmic price scale."
+          }
+        },
+        "additionalProperties": false
+      },
       "AlertPage": {
         "type": "object",
         "description": "One page of Alert records.",
@@ -4910,10 +5311,17 @@
             "required": [
               "hasNextPage",
               "hasPreviousPage",
-              "totalCount"
+              "totalCount",
+              "totalPage",
+              "totalIsEstimate"
             ],
             "properties": {
-              "endCursor": {},
+              "endCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "hasNextPage": {
                 "type": "boolean"
               },
@@ -4923,14 +5331,187 @@
               "limit": {
                 "type": "integer"
               },
-              "startCursor": {},
+              "startCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "totalCount": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "totalIsEstimate": {
+                "type": "boolean"
               },
               "totalPage": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             }
+          }
+        }
+      },
+      "AlertPatch": {
+        "type": "object",
+        "description": "Fields left out stay as they are.",
+        "properties": {
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` removes it."
+          },
+          "level": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "In current prices. Only for an alert that has a level."
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priceBasis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`priceBasis` of the bars on the chart. Send it with `level`: compared as when an alert is set."
+          },
+          "repeat": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`ACTIVE` or `PAUSED`. An alert that is switched on again, or whose condition or level changes, is\njudged from the next session."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AlertView": {
+        "type": "object",
+        "required": [
+          "alertId",
+          "symbol",
+          "kind",
+          "params",
+          "label",
+          "repeat",
+          "message",
+          "state",
+          "checkedSession",
+          "waitingForPrices"
+        ],
+        "properties": {
+          "alertId": {
+            "type": "string"
+          },
+          "checkedSession": {
+            "type": "string",
+            "description": "Latest session that was judged."
+          },
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresOn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "indicator": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AlertIndicator",
+                "description": "`null` for a formula of one's own."
+              }
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "description": "`PRICE`, `DRAWING`, `INDICATOR` or `FORMULA`."
+          },
+          "label": {
+            "type": "string"
+          },
+          "lastFire": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AlertLastFire"
+              }
+            ]
+          },
+          "level": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "A price follows the adjustments of the symbol at each check. An alert that is not `ACTIVE` is not\nchecked, so its level keeps the scale of its last check until it is changed or switched on again."
+          },
+          "message": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object"
+          },
+          "plotId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repeat": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "description": "`ACTIVE`, `FIRED` (it happened once and is done), `PAUSED` or `STOPPED`."
+          },
+          "stopReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Of a `STOPPED` alert: `REMOVED`, `FAILED`, `DELISTED` or `EXPIRED`."
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "waitingForPrices": {
+            "type": "boolean",
+            "description": "The price history of the symbol is being recomputed, or that failed and has to be done again; the\nalert is judged when it is complete."
           }
         }
       },
@@ -5029,10 +5610,17 @@
             "required": [
               "hasNextPage",
               "hasPreviousPage",
-              "totalCount"
+              "totalCount",
+              "totalPage",
+              "totalIsEstimate"
             ],
             "properties": {
-              "endCursor": {},
+              "endCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "hasNextPage": {
                 "type": "boolean"
               },
@@ -5042,12 +5630,26 @@
               "limit": {
                 "type": "integer"
               },
-              "startCursor": {},
+              "startCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "totalCount": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "totalIsEstimate": {
+                "type": "boolean"
               },
               "totalPage": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             }
           }
@@ -5183,10 +5785,17 @@
             "required": [
               "hasNextPage",
               "hasPreviousPage",
-              "totalCount"
+              "totalCount",
+              "totalPage",
+              "totalIsEstimate"
             ],
             "properties": {
-              "endCursor": {},
+              "endCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "hasNextPage": {
                 "type": "boolean"
               },
@@ -5196,12 +5805,26 @@
               "limit": {
                 "type": "integer"
               },
-              "startCursor": {},
+              "startCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "totalCount": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "totalIsEstimate": {
+                "type": "boolean"
               },
               "totalPage": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             }
           }
@@ -6112,10 +6735,17 @@
             "required": [
               "hasNextPage",
               "hasPreviousPage",
-              "totalCount"
+              "totalCount",
+              "totalPage",
+              "totalIsEstimate"
             ],
             "properties": {
-              "endCursor": {},
+              "endCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "hasNextPage": {
                 "type": "boolean"
               },
@@ -6125,12 +6755,26 @@
               "limit": {
                 "type": "integer"
               },
-              "startCursor": {},
+              "startCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "totalCount": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "totalIsEstimate": {
+                "type": "boolean"
               },
               "totalPage": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             }
           }
@@ -6642,10 +7286,17 @@
             "required": [
               "hasNextPage",
               "hasPreviousPage",
-              "totalCount"
+              "totalCount",
+              "totalPage",
+              "totalIsEstimate"
             ],
             "properties": {
-              "endCursor": {},
+              "endCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "hasNextPage": {
                 "type": "boolean"
               },
@@ -6655,12 +7306,26 @@
               "limit": {
                 "type": "integer"
               },
-              "startCursor": {},
+              "startCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "totalCount": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "totalIsEstimate": {
+                "type": "boolean"
               },
               "totalPage": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             }
           }
@@ -7004,7 +7669,8 @@
           "latestVersion",
           "publishedAt",
           "useCount",
-          "likeCount"
+          "likeCount",
+          "signals"
         ],
         "properties": {
           "author": {
@@ -7047,6 +7713,13 @@
           "publishedAt": {
             "type": "string",
             "description": "When the latest version was published."
+          },
+          "signals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the formula declares, any of `FILTER`, `COLUMN`, `BUY` and `SELL`: `FILTER` or `COLUMN` is\nneeded to scan with it, `BUY` to test it. Empty for versions published before this was recorded."
           },
           "slug": {
             "type": "string"
@@ -7307,10 +7980,17 @@
             "required": [
               "hasNextPage",
               "hasPreviousPage",
-              "totalCount"
+              "totalCount",
+              "totalPage",
+              "totalIsEstimate"
             ],
             "properties": {
-              "endCursor": {},
+              "endCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "hasNextPage": {
                 "type": "boolean"
               },
@@ -7320,12 +8000,26 @@
               "limit": {
                 "type": "integer"
               },
-              "startCursor": {},
+              "startCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "totalCount": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "totalIsEstimate": {
+                "type": "boolean"
               },
               "totalPage": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             }
           }
@@ -7687,10 +8381,17 @@
             "required": [
               "hasNextPage",
               "hasPreviousPage",
-              "totalCount"
+              "totalCount",
+              "totalPage",
+              "totalIsEstimate"
             ],
             "properties": {
-              "endCursor": {},
+              "endCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "hasNextPage": {
                 "type": "boolean"
               },
@@ -7700,12 +8401,26 @@
               "limit": {
                 "type": "integer"
               },
-              "startCursor": {},
+              "startCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "totalCount": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "totalIsEstimate": {
+                "type": "boolean"
               },
               "totalPage": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             }
           }
@@ -7843,6 +8558,55 @@
             "description": "`HIDE`, `RESTORE`, `LOCK` or `UNLOCK`, of `MODERATION`.",
             "default": null
           },
+          "close": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "default": null
+          },
+          "condition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`CROSS`, `CROSS_UP`, `CROSS_DOWN`, `ABOVE` or `BELOW`; absent for a formula.",
+            "default": null
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`PRICE`, `DRAWING`, `INDICATOR` or `FORMULA`, when the alert happened.",
+            "default": null
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name the owner gave the alert.",
+            "default": null
+          },
+          "level": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The level, or the value of the line or plot, at that session, in the unit of the chart.",
+            "default": null
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plain text of the owner.",
+            "default": null
+          },
           "note": {
             "type": [
               "string",
@@ -7865,6 +8629,30 @@
               "null"
             ],
             "description": "`SPAM`, `SCAM`, `ABUSE`, `COPIED`, `MISLEADING` or `OTHER`.",
+            "default": null
+          },
+          "session": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "YYYY-MM-DD, the latest session it happened on.",
+            "default": null
+          },
+          "stopReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Instead of the above when the alert stopped: `REMOVED`, `FAILED` or `DELISTED`.",
+            "default": null
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Of `ALERT`, like the fields below.",
             "default": null
           },
           "targetKind": {
@@ -7955,7 +8743,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`COMMENT`, `REPLY`, `FOLLOW`, `NEW_VERSION`, `MODERATION` or `SOURCE_READ`."
+            "description": "`COMMENT`, `REPLY`, `FOLLOW`, `NEW_VERSION`, `MODERATION`, `SOURCE_READ` or `ALERT`."
           },
           "notificationId": {
             "type": "string"
@@ -9724,10 +10512,17 @@
             "required": [
               "hasNextPage",
               "hasPreviousPage",
-              "totalCount"
+              "totalCount",
+              "totalPage",
+              "totalIsEstimate"
             ],
             "properties": {
-              "endCursor": {},
+              "endCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "hasNextPage": {
                 "type": "boolean"
               },
@@ -9737,12 +10532,26 @@
               "limit": {
                 "type": "integer"
               },
-              "startCursor": {},
+              "startCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "totalCount": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "totalIsEstimate": {
+                "type": "boolean"
               },
               "totalPage": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             }
           }

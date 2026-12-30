@@ -44,6 +44,8 @@ export interface IndicatorCard {
     useCount: number;
     likeCount: number;
     derivedFrom: VersionRef | null;
+    /** Của bản mới nhất; rỗng khi bản ấy đăng từ trước khi có mục này. */
+    signals: Signal[];
 }
 
 export interface IndicatorPage {

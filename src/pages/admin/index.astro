@@ -163,7 +163,7 @@ const severeTotal = counts ? counts.CRITICAL + counts.ERROR + counts.WARNING : n
 const infoTotal = counts ? counts.INFO : null;
 
 const jobTotal = jobRes.kind === 'ok' ? jobRes.data.pageInfo.totalCount : null;
-const jobTotalIsEstimate = jobRes.kind === 'ok' && jobRes.data.pageInfo.totalIsEstimate === true;
+const jobTotalIsEstimate = jobRes.kind === 'ok' && jobRes.data.pageInfo.totalIsEstimate;
 
 /**
  * Dem theo ma, trong so dong DANG HIEN.

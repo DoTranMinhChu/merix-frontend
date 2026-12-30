@@ -39,6 +39,7 @@ const own = (over: Partial<OwnIndicator['card']> = {}, state = 'LISTED'): OwnInd
         useCount: 0,
         likeCount: 0,
         derivedFrom: null,
+        signals: [],
         ...over,
     },
     state,

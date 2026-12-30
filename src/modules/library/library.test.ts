@@ -37,6 +37,7 @@ const card = (over: Partial<IndicatorCard> = {}): IndicatorCard => ({
     useCount: 1,
     likeCount: 0,
     derivedFrom: null,
+    signals: [],
     ...over,
 });
 const detail = (over: Partial<IndicatorDetail> = {}): IndicatorDetail => ({

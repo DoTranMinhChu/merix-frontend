@@ -348,6 +348,7 @@ describe('/api/library', () => {
                     useCount: 3,
                     likeCount: 4,
                     derivedFrom: origin,
+                    signals: ['FILTER'],
                 },
             ],
             nextCursor: '1:2',

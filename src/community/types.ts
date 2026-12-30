@@ -1,4 +1,6 @@
 /** Kiểu của "Hợp đồng API" cộng đồng (kế hoạch 5a). JSON camelCase; mọi mã là chuỗi. */
+import type { AlertCondition } from '@merix/analysis';
+import type { AlertKind, StopReason } from '../tools/types';
 
 export interface Person {
     handle: string;
@@ -48,7 +50,7 @@ export type Action = (typeof ACTIONS)[number];
 
 export interface NotificationItem {
     notificationId: string;
-    kind: 'COMMENT' | 'REPLY' | 'FOLLOW' | 'NEW_VERSION' | 'MODERATION' | 'SOURCE_READ';
+    kind: 'COMMENT' | 'REPLY' | 'FOLLOW' | 'NEW_VERSION' | 'MODERATION' | 'SOURCE_READ' | 'ALERT';
     actor: Person | null;
     count: number;
     /** Đủ micro giây: gửi lại nguyên chuỗi làm `upTo`, không qua `Date`. */
@@ -64,6 +66,19 @@ export interface NotificationItem {
         rule?: Rule;
         note?: string;
         targetKind?: TargetKind;
+        // Từ đây là của `ALERT`. Có `stopReason` là cảnh báo đã dừng, khi đó chỉ còn mã và tên.
+        symbol?: string;
+        kind?: AlertKind;
+        condition?: AlertCondition;
+        /** Mức của đúng phiên ấy; như `close`, theo đơn vị của biểu đồ. */
+        level?: number;
+        close?: number;
+        /** Phiên gần nhất đã xảy ra, YYYY-MM-DD. */
+        session?: string;
+        /** Tên và lời nhắn do chính chủ cảnh báo gõ. */
+        label?: string;
+        message?: string;
+        stopReason?: Exclude<StopReason, 'EXPIRED'>;
     };
 }
 

@@ -24,7 +24,7 @@ export interface Page<T> {
         hasPreviousPage: boolean;
         totalCount: number | null;
         totalPage: number | null;
-        totalIsEstimate?: boolean;
+        totalIsEstimate: boolean;
     };
 }
 

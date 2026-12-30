@@ -49,6 +49,7 @@ const own = (patch: Partial<OwnIndicator> = {}): OwnIndicator => ({
         useCount: 0,
         likeCount: 0,
         derivedFrom: null,
+        signals: [],
     },
     state: 'LISTED',
     description: '',

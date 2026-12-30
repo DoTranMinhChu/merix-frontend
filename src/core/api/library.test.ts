@@ -42,15 +42,15 @@ it.each([
     });
 });
 
-it('a card without likes reads as having none', async () => {
-    const items = [{ slug: 'a' }, { slug: 'b', likeCount: 4 }];
+it('a card without likes or signals reads as having none', async () => {
+    const items = [{ slug: 'a' }, { slug: 'b', likeCount: 4, signals: ['BUY'] }];
     vi.stubGlobal('fetch', async () => Response.json({ items, nextCursor: null }));
     expect(await listIndicators(new URLSearchParams(), '203.0.113.7')).toEqual({
         kind: 'ok',
         data: {
             items: [
-                { slug: 'a', likeCount: 0 },
-                { slug: 'b', likeCount: 4 },
+                { slug: 'a', likeCount: 0, signals: [] },
+                { slug: 'b', likeCount: 4, signals: ['BUY'] },
             ],
             nextCursor: null,
         },

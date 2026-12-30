@@ -46,8 +46,11 @@ export async function listIndicators(
     if (res.kind === 'error') return res;
     const data = res.data;
     if (!data || !isObjectList(data.items)) return MALFORMED;
-    // Backend chưa gửi `likeCount` thì coi như chưa ai thích.
-    for (const card of data.items) card.likeCount ??= 0;
+    // Backend chưa gửi hai trường này thì coi như chưa ai thích và không có nhãn.
+    for (const card of data.items) {
+        card.likeCount ??= 0;
+        card.signals ??= [];
+    }
     return { kind: 'ok', data };
 }
 
@@ -107,6 +110,7 @@ const PAGE = {
         useCount: null,
         likeCount: null,
         derivedFrom: VERSION_REF,
+        signals: null,
     } satisfies ShapeOf<IndicatorCard>,
     nextCursor: null,
 } satisfies ShapeOf<IndicatorPage>;

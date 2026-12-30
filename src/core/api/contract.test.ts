@@ -6,12 +6,11 @@
  * `Fields<T>` tính bảng trường từ kiểu, nên bảng sai với kiểu là lỗi biên dịch, bảng sai với hợp đồng
  * là test đỏ. Hợp đồng không phân biệt "thiếu" với `null`: `?` là cả hai.
  *
- * Chưa kiểm được: kiểm duyệt, báo cáo vi phạm và cảnh báo giá (hợp đồng chưa có), cùng ruột của
- * `output`, `report`, `trades`, `cells` và `inputs` (hợp đồng chỉ ghi là đối tượng).
+ * Chưa kiểm được: kiểm duyệt và báo cáo vi phạm (hợp đồng chưa có), cùng ruột của `output`, `report`, `trades`, `cells` và `inputs` (hợp đồng chỉ ghi là đối tượng).
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { Axis } from '@merix/analysis';
+import type { Axis, LineGeometry } from '@merix/analysis';
 import type { Signal } from '@merix/formula';
 import { describe, expect, it } from 'vitest';
 import { usePageTranslations } from '@core/i18n/page';
@@ -156,6 +155,11 @@ const TEST_INPUT = {
     from: 'string',
     grid: '?object[]',
 } as const satisfies Fields<Tools.TestRequest>;
+const FIRE = {
+    session: 'string',
+    close: 'number',
+    level: '?number',
+} as const satisfies Fields<NonNullable<Tools.AlertView['lastFire']>>;
 const LIST_INPUT = {
     name: 'string',
     position: 'number',
@@ -215,6 +219,15 @@ const TYPES: Record<string, Record<string, string>> = {
         rule: '?string',
         note: '?string',
         targetKind: '?string',
+        symbol: '?string',
+        kind: '?string',
+        condition: '?string',
+        level: '?number',
+        close: '?number',
+        session: '?string',
+        label: '?string',
+        message: '?string',
+        stopReason: '?string',
     } satisfies Fields<Community.NotificationItem['detail']>,
 
     // Thư viện.
@@ -239,6 +252,7 @@ const TYPES: Record<string, Record<string, string>> = {
         useCount: 'number',
         likeCount: 'number',
         derivedFrom: '?object',
+        signals: 'string[]',
     } satisfies Fields<Library.IndicatorCard>,
     IndicatorPage: {
         items: 'object[]',
@@ -431,6 +445,68 @@ const TYPES: Record<string, Record<string, string>> = {
         step: 'number',
     } satisfies Fields<Axis>,
 
+    // Cảnh báo giá.
+    AlertAnchor: { time: 'number', price: 'number' } satisfies Fields<
+        LineGeometry['anchors'][number]
+    >,
+    AlertLine: {
+        anchors: 'object[]',
+        flat: 'boolean',
+        log: 'boolean',
+    } satisfies Fields<LineGeometry>,
+    // Máy chủ cho thiếu `params`, `repeat` và `message`; trình duyệt thì luôn gửi đủ.
+    AlertInput: {
+        symbol: 'string',
+        kind: 'string',
+        condition: '?string',
+        level: '?number',
+        priceBasis: '?string',
+        geometry: '?object',
+        target: '?object',
+        params: '?object',
+        plotId: '?string',
+        label: 'string',
+        repeat: '?boolean',
+        expiresOn: '?string',
+        message: '?string',
+    } satisfies Fields<
+        Omit<Tools.AlertInput, 'params' | 'repeat' | 'message'> &
+            Partial<Pick<Tools.AlertInput, 'params' | 'repeat' | 'message'>>
+    >,
+    AlertPatch: {
+        state: '?string',
+        condition: '?string',
+        level: '?number',
+        priceBasis: '?string',
+        repeat: '?boolean',
+        expiresOn: '?string',
+        message: '?string',
+    } satisfies Fields<Tools.AlertPatch & Partial<Pick<Tools.AlertInput, 'priceBasis'>>>,
+    AlertView: {
+        alertId: 'string',
+        symbol: 'string',
+        kind: 'string',
+        condition: '?string',
+        level: '?number',
+        params: 'object',
+        plotId: '?string',
+        label: 'string',
+        repeat: 'boolean',
+        expiresOn: '?string',
+        message: 'string',
+        state: 'string',
+        stopReason: '?string',
+        checkedSession: 'string',
+        waitingForPrices: 'boolean',
+        indicator: '?object',
+        lastFire: '?object',
+    } satisfies Fields<Tools.AlertView>,
+    AlertIndicator: { slug: 'string', version: 'string', name: 'string' } satisfies Fields<
+        NonNullable<Tools.AlertView['indicator']>
+    >,
+    AlertLastFire: FIRE,
+    AlertFireItem: { ...FIRE, alertId: 'string' } satisfies Fields<Tools.AlertFire>,
+
     // Tài khoản và đồng bộ.
     TokenPair: {
         accessToken: 'string',
@@ -510,6 +586,10 @@ const CATEGORY = {
     VOLUME: 1,
     OTHER: 1,
 } satisfies Record<Library.Category, 1>;
+const ALERT_KIND = { PRICE: 1, DRAWING: 1, INDICATOR: 1, FORMULA: 1 } satisfies Record<
+    Tools.AlertKind,
+    1
+>;
 type Detail = Required<Community.NotificationItem['detail']>;
 
 describe('giá trị cố định khớp hợp đồng', () => {
@@ -532,6 +612,7 @@ describe('giá trị cố định khớp hợp đồng', () => {
                 NEW_VERSION: 1,
                 MODERATION: 1,
                 SOURCE_READ: 1,
+                ALERT: 1,
             } satisfies Record<Community.NotificationItem['kind'], 1>,
         ],
         [
@@ -556,6 +637,38 @@ describe('giá trị cố định khớp hợp đồng', () => {
             'targetKind',
             { INDICATOR: 1, COMMENT: 1, USER: 1 } satisfies Record<Community.TargetKind, 1>,
         ],
+        ['NotificationDetail', 'kind', ALERT_KIND],
+        [
+            'NotificationDetail',
+            'condition',
+            { CROSS: 1, CROSS_UP: 1, CROSS_DOWN: 1, ABOVE: 1, BELOW: 1 } satisfies Record<
+                Detail['condition'],
+                1
+            >,
+        ],
+        [
+            'NotificationDetail',
+            'stopReason',
+            { REMOVED: 1, FAILED: 1, DELISTED: 1 } satisfies Record<Detail['stopReason'], 1>,
+        ],
+        ['AlertView', 'kind', ALERT_KIND],
+        [
+            'AlertView',
+            'state',
+            { ACTIVE: 1, FIRED: 1, PAUSED: 1, STOPPED: 1 } satisfies Record<
+                Tools.AlertView['state'],
+                1
+            >,
+        ],
+        [
+            'AlertView',
+            'stopReason',
+            // `STOPPED`: câu mô tả nhắc tới trạng thái ấy, không phải một lý do.
+            { REMOVED: 1, FAILED: 1, DELISTED: 1, EXPIRED: 1, STOPPED: 1 } satisfies Record<
+                Tools.StopReason | 'STOPPED',
+                1
+            >,
+        ],
         [
             'VersionRef',
             'state',
@@ -570,6 +683,7 @@ describe('giá trị cố định khớp hợp đồng', () => {
         ['VersionSummary', 'visibility', VISIBILITY],
         ['BundleVersion', 'visibility', VISIBILITY],
         ['PublishNew', 'visibility', VISIBILITY],
+        ['IndicatorCard', 'signals', SIGNALS],
         ['VersionSummary', 'signals', SIGNALS],
         ['BundleVersion', 'signals', SIGNALS],
         ['IndicatorCard', 'category', CATEGORY],

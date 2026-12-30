@@ -26,6 +26,7 @@ const card = (n: number, patch: Partial<IndicatorCard> = {}): IndicatorCard => (
     useCount: 1234,
     likeCount: 0,
     derivedFrom: null,
+    signals: [],
     ...patch,
 });
 const page = (

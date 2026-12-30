@@ -34,6 +34,7 @@ const card = (slug = 'rsi_plus') => ({
     useCount: 5,
     likeCount: 9,
     derivedFrom: null,
+    signals: [],
 });
 const cards = (...slugs: string[]) => ({ items: slugs.map(card), nextCursor: null as unknown });
 const error = (code: string, status: number) => () => Response.json({ code }, { status });
