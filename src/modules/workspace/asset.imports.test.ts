@@ -5,9 +5,12 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { viPanels } from '../../terminal/i18n/vi-panels';
+
+// Đọc cả cây import: máy bận thì quá 5 s mặc định.
+vi.setConfig({ testTimeout: 30_000 });
 
 const ROOT = resolve(__dirname, '../../..');
 const ALIASES: [string, string][] = [
@@ -131,6 +134,5 @@ describe('chart page imports', () => {
             .filter((f) => panelKeysIn(f).length);
         expect(users.length).toBeGreaterThan(20);
         expect(users.filter((f) => !graphOf(f).includes(CATALOG))).toEqual([]);
-        // Đọc cả cây import: máy bận thì quá 5 s mặc định.
-    }, 30_000);
+    });
 });
