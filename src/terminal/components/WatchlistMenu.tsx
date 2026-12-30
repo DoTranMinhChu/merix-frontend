@@ -7,7 +7,14 @@ import { For, Show, type JSX } from 'solid-js';
 import { errorMessage, useTranslations, type Locale } from '@core/i18n';
 import { terminalT } from '../i18n';
 import type { QuoteStore, WatchlistStore } from '../state/watchlists';
-import { download, exportCsv, exportTxt, MAX_IMPORT_BYTES, shortList } from '../watchlist/io';
+import {
+    download,
+    downloadCsv,
+    exportCsv,
+    exportTxt,
+    MAX_IMPORT_BYTES,
+    shortList,
+} from '../watchlist/io';
 import { MAX_NAME_LENGTH, type NameError } from '../workspace/names';
 import { MAX_LISTS, WATCH_COLUMNS, type WatchColumn } from '../workspace/watchlists';
 import { Icon } from './icons';
@@ -49,7 +56,7 @@ export function WatchlistMenu(props: WatchlistMenuProps): JSX.Element {
             s,
             ...cols.map((c) => columnValue(c, s, props.quotes.quote(s))),
         ];
-        download(`${base}.csv`, exportCsv(props.shown, header, row), 'text/csv');
+        downloadCsv(`${base}.csv`, exportCsv(props.shown, header, row));
     };
 
     const onFile = (input: HTMLInputElement) => {

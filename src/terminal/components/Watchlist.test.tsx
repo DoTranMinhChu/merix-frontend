@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import type { MarketAsset } from '@core/api/market';
 import type { Locale } from '@core/i18n';
-import { download } from '../watchlist/io';
+import { downloadCsv } from '../watchlist/io';
 import { createWatchlistStore, type WatchlistStore } from '../state/watchlists';
 import type { WorkspaceActions } from '../state/workspace';
 import { DEFAULT_WORKSPACE } from '../workspace/storage';
@@ -13,7 +13,7 @@ import { fitColumns } from './WatchlistRow';
 
 vi.mock('../watchlist/io', async (orig) => ({
     ...(await orig<typeof import('../watchlist/io')>()),
-    download: vi.fn(),
+    downloadCsv: vi.fn(),
 }));
 
 const price = (date: string, close: number) => ({
@@ -60,7 +60,7 @@ beforeEach(() => {
 });
 afterEach(() => {
     cleanup();
-    vi.mocked(download).mockClear();
+    vi.mocked(downloadCsv).mockClear();
 });
 
 function setup(locale: Locale = 'vi') {
@@ -318,9 +318,8 @@ describe('Watchlist', () => {
         setup('vi');
         await openMenu();
         fireEvent.click(screen.getByRole('menuitem', { name: 'Xuất .csv' }));
-        const [name, text, type] = vi.mocked(download).mock.calls[0]!;
+        const [name, text] = vi.mocked(downloadCsv).mock.calls[0]!;
         expect(name).toBe('Danh mục của tôi.csv');
-        expect(type).toBe('text/csv');
         const lines = text.split('\n');
         expect(lines[0]).toBe('Mã,Giá,Thay đổi,Thay đổi %');
         expect(lines[1]).toBe('FPT,47.05,0.35,0.75');

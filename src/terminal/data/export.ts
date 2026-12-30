@@ -7,7 +7,7 @@ import type { CellReadout, ChartCell } from '../chartCell';
 import type { TerminalT } from '../i18n';
 import { lineNames } from '../indicators/lines';
 import type { ChartSlot } from '../workspace/storage';
-import { download } from '../watchlist/io';
+import { downloadCsv } from '../watchlist/io';
 import { dayOf } from './merixBars';
 
 export interface CsvRow {
@@ -82,6 +82,6 @@ export function exportVisible(
         readouts.map((r) => r.bar!),
         columns,
     );
-    download(csvFileName(slot.symbol, slot.timeframe, Date.now()), csv, 'text/csv;charset=utf-8');
+    downloadCsv(csvFileName(slot.symbol, slot.timeframe, Date.now()), csv);
     return true;
 }

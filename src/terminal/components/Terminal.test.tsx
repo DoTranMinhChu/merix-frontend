@@ -1457,7 +1457,7 @@ describe('Terminal data window and chart actions', () => {
         await vi.waitFor(() => expect(names).toHaveLength(1));
         expect(names[0]).toMatch(/^FPT_1D_\d{8}\.csv$/);
         expect((await blobs[0]!.text()).split('\n')).toEqual([
-            'date,open,high,low,close,volume,SMA 20',
+            '\uFEFFdate,open,high,low,close,volume,SMA 20',
             '1970-01-02,1,1,1,1,,',
             '1970-01-03,2,2,2,2,,',
         ]);

@@ -1,7 +1,15 @@
 // Dựa trên broker_intelligence `frontend/test/watchlist-io.test.ts` (`750b1eb`); đã sửa: test
 // "tickers it does not carry" thành kiểm dạng mã.
 import { describe, expect, it, vi } from 'vitest';
-import { download, exportCsv, exportTxt, importListName, parseWatchlist, shortList } from './io';
+import {
+    download,
+    downloadCsv,
+    exportCsv,
+    exportTxt,
+    importListName,
+    parseWatchlist,
+    shortList,
+} from './io';
 
 describe('watchlist files', () => {
     it('writes one ticker per line', () => {
@@ -76,6 +84,21 @@ describe('watchlist files', () => {
         expect(importListName('Banks.txt', 'Imported')).toBe('Banks');
         expect(importListName('   .txt', 'Imported')).toBe('Imported');
         expect(importListName('x'.repeat(60) + '.csv', 'Imported')).toHaveLength(40);
+    });
+
+    it('a CSV file starts with the UTF-8 mark, and still comes back in', async () => {
+        vi.stubGlobal('document', { createElement: () => ({ click: () => {} }) });
+        const url = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+        try {
+            downloadCsv('a.csv', 'Mã,Giá\nFPT,1\n');
+            const file = url.mock.calls[0]![0] as Blob;
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            expect([...bytes].slice(0, 4)).toEqual([0xef, 0xbb, 0xbf, 0x4d]);
+            expect(parseWatchlist(await file.text())).toEqual({ symbols: ['FPT'], skipped: [] });
+        } finally {
+            vi.restoreAllMocks();
+            vi.unstubAllGlobals();
+        }
     });
 
     it('download revokes the URL later', () => {

@@ -79,7 +79,11 @@ export function importListName(fileName: string, fallback: string): string {
     return (base === '' ? fallback : base).slice(0, 40);
 }
 
-/** Hand the reader a file, the way the CSV export of the chart does. */
+/** Mọi tệp CSV đi qua đây. Dấu UTF-8 ở đầu: thiếu nó thì Excel đọc sai chữ có dấu. */
+export const downloadCsv = (name: string, csv: string): void =>
+    download(name, `\uFEFF${csv}`, 'text/csv;charset=utf-8');
+
+/** Hand the reader a file. */
 export function download(name: string, text: string, type: string): void {
     const url = URL.createObjectURL(new Blob([text], { type }));
     const link = globalThis.document.createElement('a');

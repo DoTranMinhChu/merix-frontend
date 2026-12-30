@@ -10,7 +10,7 @@ import { barsToCsv, csvFileName, exportVisible } from './export';
 
 const saved = vi.hoisted(() => [] as string[]);
 vi.mock('../watchlist/io', () => ({
-    download: (_name: string, text: string) => void saved.push(text),
+    downloadCsv: (_name: string, text: string) => void saved.push(text),
 }));
 
 const BARS = [
