@@ -1204,8 +1204,11 @@ function createEngine(userId: number, deps: SyncDeps) {
             paused = false;
             leftOut.clear();
         }
+        /** Lượt kéo sau cùng còn dở: dừng ở `PULL_BATCH`, hay có bản tạm thời chưa tải được. */
+        let unfinished = false;
         for (let attempt = 0; attempt < 2; attempt += 1) {
             if (needPull && !(await doPull())) return;
+            unfinished = needPull;
             const outcome = await pushAll();
             if (outcome === 'stop') return;
             if (outcome === 'done')
@@ -1213,8 +1216,8 @@ function createEngine(userId: number, deps: SyncDeps) {
             needPull = true;
         }
         // Tải xong cả rồi thì chờ lần sửa hay lần `pull()` sau: lượt nào cũng gặp lại đúng chỗ này.
-        if (unmarked && !paused) failures = 0;
-        else retryLater();
+        if (unmarked && !unfinished) failures = 0;
+        else retryLater(pullAfter);
     }
 
     function finish(): void {

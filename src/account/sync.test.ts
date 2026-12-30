@@ -547,6 +547,26 @@ describe('pull', () => {
         expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
     });
 
+    it('in such a storage a download that failed for now is still tried again', async () => {
+        storage.setItem(FPT, JSON.stringify(drawings([line('d1')])));
+        await start();
+        await tick();
+        server.set('drawings', drawings([line('d1'), line('theirs')]), 2, 'FPT');
+        server.set('drawings', drawings([line('v1')]), 1, 'VNM');
+        let down = true;
+        server.before = (c) => (down && c === 'get drawings/VNM' ? fail(429, 'RATE') : null);
+        edit(FPT, drawings([line('d1'), line('mine')]));
+        quota(0);
+        await tick(60_000);
+        down = false;
+        const failed = server.calls.length;
+        await tick(600_000);
+        const calls = server.calls.slice(failed);
+        expect(calls.filter((c) => c === 'get drawings/VNM')).toHaveLength(1);
+        await tick(3_600_000);
+        expect(server.calls).toHaveLength(failed + calls.length);
+    });
+
     it('an empty 2xx answer counts as a server error, not as data', async () => {
         await visitedBefore({ a: 2 });
         const empty = async () => ({ ok: true, data: null }) as never;
