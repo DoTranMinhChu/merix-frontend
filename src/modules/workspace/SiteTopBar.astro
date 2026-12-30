@@ -30,6 +30,7 @@ let through = dataThrough;
 if (through === undefined) {
     const status = await cachedApiGet<DataStatus>('/api/v1/data-status', {
         timeoutMs: SSR_BUDGET_MS.optional,
+        clientIp: Astro.clientAddress,
     });
     through = status.kind === 'ok' ? status.data.latestTradingDate : null;
 }
