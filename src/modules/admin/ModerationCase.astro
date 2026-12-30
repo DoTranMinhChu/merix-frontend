@@ -66,18 +66,17 @@ const badges = [
     target.version && t('moderation.version', { version: target.version }),
     target.hidden && t('moderation.hidden'),
 ].filter(Boolean);
-const TEXT = 'whitespace-pre-line break-words p-3 rounded border border-[var(--color-line)]';
-const LINK = 'text-[var(--color-accent)] underline';
-const BADGE = 'border border-[var(--color-control)] rounded px-2 py-0.5 text-xs';
-const FIELD =
-    'w-full border border-[var(--color-control)] bg-[var(--color-panel)] text-[var(--color-ink)] rounded px-2 py-1';
-const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
+const TEXT = 'admin-box whitespace-pre-line break-words';
+const LINK = 'admin-link';
+const BADGE = 'admin-badge';
+const FIELD = 'admin-input w-full';
+const CONTROL = 'btn btn-secondary';
 ---
 
-<section aria-labelledby={id} class="mb-6 text-sm">
-    {kicker && <p class="text-xs text-[var(--color-muted)] mb-1">{kicker}</p>}
+<section aria-labelledby={id} class="admin-box">
+    {kicker && <p class="is-dim mb-1">{kicker}</p>}
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2 mb-2">
-        <h2 id={id} class="font-semibold text-base break-words min-w-0">
+        <h2 id={id} class="break-words min-w-0">
             <bdi>{title}</bdi>
         </h2>
         {badges.map((badge) => (
@@ -89,7 +88,7 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
             </a>
         )}
     </div>
-    <p class="text-[var(--color-muted)] mb-4 flex flex-wrap gap-x-4">
+    <p class="is-dim mb-4 flex flex-wrap gap-x-4">
         <span>{t('moderation.reportCount', { n: formatCount(locale, view.reportCount) })}</span>
         <span>{t('moderation.lastReport', { time: time(view.lastReportedAt) })}</span>
         {view.closedAt && <span>{t('moderation.closedAt', { time: time(view.closedAt) })}</span>}
@@ -113,7 +112,7 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
                     )}
                     {owner.locked && <span class={BADGE}>{t('moderation.locked')}</span>}
                     {owner.staff && <span class={BADGE}>{t('moderation.staff')}</span>}
-                    <span class="text-[var(--color-muted)]">
+                    <span class="is-dim">
                         {t('moderation.accountCreated', {
                             date: formatDate(locale, owner.createdAt) ?? '',
                         })}
@@ -126,7 +125,7 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
                 {target.text ? (
                     <p class={TEXT} set:text={plain(target.text)} />
                 ) : (
-                    <p class="text-[var(--color-muted)]">{t('moderation.noText')}</p>
+                    <p class="is-dim">{t('moderation.noText')}</p>
                 )}
                 {target.visibility === 'PROTECTED' && (
                     <p class="mt-2">
@@ -155,7 +154,7 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
                             </li>
                         ))}
                     </ul>
-                    <p class="mt-1 text-[var(--color-muted)]">{t('moderation.copiesHint')}</p>
+                    <p class="mt-1 is-dim">{t('moderation.copiesHint')}</p>
                 </div>
             )}
 
@@ -165,7 +164,7 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
                     {view.reports.map((report, i) => (
                         <li class="break-words">
                             <strong>{t(`rule.${report.rule}`)}</strong>
-                            <span class="block text-[var(--color-muted)]">
+                            <span class="block is-dim">
                                 <bdi>{by(report.reporter, report.at)}</bdi>
                             </span>
                             {report.note && (
@@ -173,9 +172,7 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
                             )}
                             {snapshots[i] && (
                                 <div class="mt-2">
-                                    <p class="text-[var(--color-muted)] mb-1">
-                                        {t('moderation.snapshot')}
-                                    </p>
+                                    <p class="is-dim mb-1">{t('moderation.snapshot')}</p>
                                     <p class={TEXT} set:text={plain(snapshots[i])} />
                                 </div>
                             )}
@@ -194,7 +191,7 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
                             <li class="break-words">
                                 <strong>{label('did', decision.action)}</strong>
                                 {decision.rule && <span>({t(`rule.${decision.rule}`)})</span>}
-                                <span class="block text-[var(--color-muted)]">
+                                <span class="block is-dim">
                                     <bdi>{by(decision.moderator, decision.at)}</bdi>
                                 </span>
                                 {decision.note && (
@@ -218,7 +215,7 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
                         {view.recentLikers.map((liker) => (
                             <li class="break-words">
                                 <bdi>{who(liker)}</bdi>
-                                <span class="block text-[var(--color-muted)]">
+                                <span class="block is-dim">
                                     {t('moderation.accountCreated', {
                                         date: formatDate(locale, liker.createdAt) ?? '',
                                     })}
@@ -278,7 +275,7 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
                             {...invalid('note')}
                             set:text={typed?.note ?? ''}
                         />
-                        <span class="block text-xs text-[var(--color-muted)]">
+                        <span class="block is-dim">
                             {t('moderation.noteHint')}
                             {takeOver && t('moderation.takeOverHint')}
                         </span>
