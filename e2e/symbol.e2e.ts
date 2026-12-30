@@ -177,6 +177,10 @@ test('phone: tabs above the chart, back button, star', async ({ page, isMobile }
     await open(page);
     await expect(tab(page, 'Biểu đồ')).toHaveAttribute('aria-selected', 'true');
     expect(await horizontalOverflow(page, '.facts')).toEqual([]);
+    // Biểu đồ không ở trên màn hình thì dãy số nói giá; ba dòng ở mọi thẻ.
+    const now = page.locator('.facts .f-now');
+    await expect(now).toBeHidden();
+    const strip = (await page.locator('.facts-row').boundingBox())!.height;
     for (const [name, table] of [
         ['Dự báo', 'forecast'],
         ['Phiên', 'sessions'],
@@ -186,6 +190,9 @@ test('phone: tabs above the chart, back button, star', async ({ page, isMobile }
         await expect(tab(page, name!)).toHaveAttribute('aria-selected', 'true');
         await expect(page.locator(`[data-table="${table}"]`)).toBeVisible();
         expect(await horizontalOverflow(page, '.symbol-panels')).toEqual([]);
+        await expect(now).toHaveText(/^FPT\s*\d+\.\d\d [+−]?\d+\.\d\d%$/);
+        await expect(page.locator('.facts .f-up')).toBeVisible({ visible: name !== 'Dự báo' });
+        expect((await page.locator('.facts-row').boundingBox())!.height).toBe(strip);
     }
     await tab(page, 'Biểu đồ').tap();
     await expect(page.locator('.sidebar')).toHaveCount(0);

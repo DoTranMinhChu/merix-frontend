@@ -54,6 +54,8 @@ export function factsHtml(t: Translate, { overview: o, ...x }: FactsInput): stri
               : '';
     const groups: string[][] = [
         [
+            // Chỉ hiện khi biểu đồ, nơi vẫn nói giá, không ở trên màn hình (`symbol.css`).
+            `<div class="f-now ${toneClass(q.tone)}"><dt>${e(o.symbol)}</dt><dd>${price(q.close)} ${formatBoardPct(q.changePct / 100)}</dd></div>`,
             ...(x.marketDate && q.tradingDate < x.marketDate && !x.stopped
                 ? [
                       item(

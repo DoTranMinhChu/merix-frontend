@@ -19,14 +19,14 @@ const facts = (overview = STOCK, over = {}) =>
 describe('dãy số', () => {
     it('cổ phiếu: thay đổi, tham chiếu, trần, sàn, giá trị, khối ngoại, 52 tuần', () => {
         expect(text(facts())).toBe(
-            'Thay đổi −0.80 Tham chiếu 45.40 Trần 48.55 Sàn 42.25 Giá trị 171.9 tỷ ' +
+            'FPT 44.60 −1.76% Thay đổi −0.80 Tham chiếu 45.40 Trần 48.55 Sàn 42.25 Giá trị 171.9 tỷ ' +
                 'Khối ngoại ròng Ngoại ròng −7.0 tỷ 52 tuần 43.06 – 95.28',
         );
         expect(headingText(STOCK)).toBe('FPT, Công ty Cổ phần FPT, 44.60, −1.76%');
     });
     it('chỉ số: không trần, sàn, khối ngoại, giá trị; giữ đơn vị điểm; tiêu đề không nhắc mã', () => {
         expect(text(facts(INDEX))).toBe(
-            'Thay đổi +4.46 Tham chiếu 1,570.00 52 tuần 1,100.50 – 1,700.00',
+            'VNINDEX 1,574.46 +0.28% Thay đổi +4.46 Tham chiếu 1,570.00 52 tuần 1,100.50 – 1,700.00',
         );
         expect(headingText(INDEX)).toBe('VN-Index, 1,574.46, +0.28%');
     });
@@ -39,12 +39,14 @@ describe('dãy số', () => {
         expect(facts({ ...STOCK, quote })).toContain('<span class="sr-only"> giá trần</span>');
     });
     it('giá cũ hơn phiên của thị trường: nói phiên nào; đã thôi giao dịch: nói giá cuối ngày nào', () => {
-        expect(text(facts(STOCK, { marketDate: '2026-12-31' }))).toMatch(/^Phiên 30\/12\/2026/);
+        expect(text(facts(STOCK, { marketDate: '2026-12-31' }))).toContain(
+            '−1.76% Phiên 30/12/2026',
+        );
         const stopped = stoppedOn(STOCK, '2027-06-01');
         expect(stopped).toBe('2026-12-30');
         const shown = text(facts(STOCK, { marketDate: '2027-06-01', stopped }));
         expect(shown).toContain('Giá gần nhất: ngày 30/12/2026. Mã này không còn giao dịch');
-        expect(shown).not.toMatch(/^Phiên/);
+        expect(shown).not.toContain('Phiên');
         // Không biết phiên của thị trường thì không kết luận.
         expect(stoppedOn(STOCK, null)).toBeNull();
     });

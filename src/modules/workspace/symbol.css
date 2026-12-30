@@ -80,8 +80,14 @@
 }
 
 .facts .narrow,
+.facts .f-now,
 .facts .f-up {
     display: none;
+}
+
+.facts .f-now dt {
+    color: inherit;
+    font-weight: 600;
 }
 
 .watch {
@@ -174,7 +180,7 @@
         display: grid;
         grid-template-columns: auto auto auto;
         justify-content: space-between;
-        gap: 0 var(--sp-3);
+        gap: 0 var(--sp-2);
     }
 
     .facts dl {
@@ -192,6 +198,27 @@
     .facts p {
         grid-column: 1 / -1;
         white-space: normal;
+    }
+
+    /* Chỉ số có ít ô: khoảng 52 tuần của nó dài, đứng cột đầu của dòng hai. */
+    .facts dl:nth-of-type(2):last-of-type > .f-year {
+        grid-column: 1;
+    }
+
+    .facts .f-now,
+    .facts dl:nth-of-type(2):last-of-type > .f-up,
+    .symbol-page:not([data-tab='chart']) .f-up {
+        grid-column: span 2;
+    }
+
+    /*
+     * Nhiều nhất ba dòng ở mọi thẻ. Thẻ không có biểu đồ thêm mã, giá và % nên bớt khoảng 52 tuần của
+     * cổ phiếu; mã nghỉ phiên này có thêm ô "Phiên"; mã đã thôi giao dịch có thêm một câu dài.
+     */
+    .symbol-page[data-tab]:not([data-tab='chart']) .facts dl:nth-of-type(3) > .f-year,
+    .facts dl:has(.f-session) ~ dl > .f-up,
+    .facts-row:has(p) :is(.f-ref, .f-ceil, .f-floor, .f-value, .f-foreign) {
+        display: none;
     }
 
     /* Nút theo dõi đứng ở cuối hàng thẻ: dãy số cần cả bề ngang. */
@@ -216,6 +243,16 @@
 
     .symbol-tabs .tab {
         padding-inline: var(--sp-2);
+    }
+}
+
+@media (max-width: 389px) {
+    .facts {
+        padding-inline: var(--sp-2);
+    }
+
+    .facts-row {
+        gap: 0 var(--sp-1);
     }
 }
 
@@ -255,12 +292,28 @@
     }
 }
 
+/* Điện thoại, thẻ không có biểu đồ: dãy số mở đầu bằng mã, giá và %. */
+@media (max-width: 599px), (max-height: 499px) and (pointer: coarse) {
+    .symbol-page[data-tab]:not([data-tab='chart']) .f-now {
+        display: flex;
+    }
+
+    .symbol-page[data-tab]:not([data-tab='chart']) .f-change,
+    .symbol-page[data-tab='forecast'] .f-up {
+        display: none;
+    }
+}
+
 /* Không có JavaScript thì không có biểu đồ: ngăn dựng sẵn chiếm cả phần còn lại. */
 @media (scripting: none) {
     .symbol-page > #terminal-root,
     .symbol-tabs,
     .watch {
         display: none;
+    }
+
+    .facts .f-now {
+        display: flex;
     }
 
     .symbol-aside {

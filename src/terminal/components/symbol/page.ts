@@ -90,6 +90,7 @@ export function bindSymbolPage(ctx: PageContext): void {
     };
     createEffect(() => {
         const view = about.lacks(ctx.view()) ? 'forecast' : ctx.view();
+        page.dataset.tab = view ?? '';
         for (const tab of tabs) {
             tab.hidden = about.lacks(viewOf(tab));
             const on = viewOf(tab) === view;
