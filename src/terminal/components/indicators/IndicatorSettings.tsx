@@ -239,7 +239,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
             type="button"
             role="tab"
             id={`${ids}-${which}-tab`}
-            class="indicator-tab"
+            class="tab"
             aria-selected={tab() === which}
             aria-controls={`${ids}-panel`}
             tabIndex={tab() === which ? 0 : -1}
@@ -304,7 +304,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
     function form(): JSX.Element {
         return (
             <>
-                <div class="indicator-tabs" role="tablist">
+                <div class="tabs indicator-tabs" role="tablist">
                     {tabButton('inputs')}
                     {tabButton('style')}
                 </div>
@@ -392,7 +392,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
                 <div class="settings-foot">
                     <button
                         type="button"
-                        class="props-text-button"
+                        class="btn btn-secondary"
                         disabled={!changed()}
                         onClick={() => {
                             props.onPatch({
@@ -409,7 +409,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
                     </button>
                     <button
                         type="button"
-                        class="props-text-button"
+                        class="btn btn-secondary"
                         onClick={() => {
                             // Không sửa gì thì không ghi gì: kho chỉ được ghi khi người dùng đổi.
                             if (JSON.stringify(fieldsOf(inst())) !== JSON.stringify(opened))
@@ -419,11 +419,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
                     >
                         {t('settings.cancel')}
                     </button>
-                    <button
-                        type="button"
-                        class="props-text-button primary"
-                        onClick={() => props.onClose()}
-                    >
+                    <button type="button" class="btn btn-primary" onClick={() => props.onClose()}>
                         {t('settings.done')}
                     </button>
                 </div>
@@ -564,6 +560,7 @@ function StyleTab(props: {
                             <label class="props-field">
                                 <span class="props-label">{t('style.lineStyle')}</span>
                                 <select
+                                    class="sel"
                                     value={level().dash ?? 'solid'}
                                     onChange={(e) => {
                                         const dash = e.currentTarget.value;
@@ -601,7 +598,7 @@ function StyleTab(props: {
             </Index>
             <button
                 type="button"
-                class="props-text-button"
+                class="btn btn-secondary"
                 disabled={levels().length >= MAX_LEVELS}
                 onClick={() => setLevels([...levels(), { value: newLevel(), color: LEVEL_COLOR }])}
             >

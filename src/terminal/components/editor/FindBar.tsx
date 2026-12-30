@@ -124,10 +124,10 @@ export function FindBar(props: {
                 placeholder={props.t('find.replacement')}
                 onInput={(event) => setReplacement(event.currentTarget.value)}
             />
-            <button type="button" class="props-text-button" onClick={replaceOne}>
+            <button type="button" class="btn btn-secondary" onClick={replaceOne}>
                 {props.t('find.replace')}
             </button>
-            <button type="button" class="props-text-button" onClick={all}>
+            <button type="button" class="btn btn-secondary" onClick={all}>
                 {props.t('find.replaceAll')}
             </button>
             <button

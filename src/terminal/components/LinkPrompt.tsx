@@ -24,7 +24,7 @@ export function LinkPrompt(props: { url: string; t: TerminalT; onClose(): void }
                 value={props.url}
                 aria-label={props.t('toolbar.linkPrompt')}
             />
-            <button type="button" class="name-button" onClick={() => props.onClose()}>
+            <button type="button" class="btn btn-secondary" onClick={() => props.onClose()}>
                 {props.t('settings.close')}
             </button>
         </div>

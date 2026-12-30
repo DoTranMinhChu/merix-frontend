@@ -23,18 +23,18 @@ describe('catalog tester', () => {
             'tester.notModelled':
                 'Chưa tính: lệnh lớn làm giá chạy, khớp một phần, lãi vay, thuế cổ tức, thời gian chờ tiền bán về. Giá đã điều chỉnh nên số cổ phiếu và số tiền chỉ gần đúng.',
             'sweep.best':
-                'Bộ đứng đầu bảng là bộ hợp nhất với quá khứ, thường có phần may. Hãy so với cột "Kiểm lại": đó là đoạn chưa dùng để chọn.',
+                'Bộ đứng đầu bảng là bộ hợp nhất với quá khứ, thường có phần may. Hãy so với cột “Kiểm lại”: đó là đoạn chưa dùng để chọn.',
             'sweep.repeat':
-                'Dò lại nhiều lần rồi chọn theo cột "Kiểm lại" thì cột đó cũng mất ý nghĩa.',
+                'Dò lại nhiều lần rồi chọn theo cột “Kiểm lại” thì cột đó cũng mất ý nghĩa.',
         });
         expect(testerEn).toMatchObject({
             'tester.past': 'This is a test on past prices, not a return you will get.',
             'tester.notModelled':
                 'Not included: price moves caused by large orders, partial fills, margin interest, dividend tax and waiting for sale proceeds. Prices are adjusted, so share counts and amounts are approximate.',
             'sweep.best':
-                'The top row fits the past best, often partly by luck. Compare it with "Check": that part was not used to choose.',
+                'The top row fits the past best, often partly by luck. Compare it with “Check”: that part was not used to choose.',
             'sweep.repeat':
-                'If you keep sweeping and pick by "Check", that column stops meaning anything.',
+                'If you keep sweeping and pick by “Check”, that column stops meaning anything.',
         });
     });
 

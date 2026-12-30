@@ -48,6 +48,7 @@ export const editorVi = {
     'editor.suggestions': 'Gợi ý',
     'editor.errors': 'Lỗi trong công thức',
     'editor.errorAt': 'Dòng {line}, cột {column}',
+    'editor.warning': 'Cảnh báo',
     'editor.loading': 'Đang mở công thức…',
     'editor.draftMissing': 'Bản nháp này không còn nữa.',
     'editor.notKept': 'Trình duyệt không giữ được chữ chưa lưu: tải lại trang là mất. Hãy lưu lại.',
@@ -179,7 +180,7 @@ export const editorVi = {
     'publish.error.SOURCE_TOO_COMPLEX': 'Công thức quá phức tạp. Hãy rút gọn rồi đăng lại.',
     'publish.error.FOREIGN_UNSUPPORTED': 'Chưa đăng được công thức có dùng hàm foreign.',
     'publish.error.SOURCE_ALREADY_PUBLISHED':
-        'Người khác đã đăng đúng công thức này, hoặc nó đã bị gỡ khỏi MERIX. Muốn dùng công thức của người khác, hãy bấm "Tạo bản sửa" ở bài gốc rồi sửa thêm.',
+        'Người khác đã đăng đúng công thức này, hoặc nó đã bị gỡ khỏi MERIX. Muốn dùng công thức của người khác, hãy bấm “Tạo bản sửa” ở bài gốc rồi sửa thêm.',
     'publish.error.IMPORT_NOT_FOUND': 'Không tìm thấy một chỉ báo mà công thức gọi tới.',
     'publish.error.IMPORT_REMOVED': 'Một chỉ báo mà công thức gọi tới đã bị gỡ khỏi MERIX.',
     'publish.error.IMPORT_TOO_LARGE': 'Công thức gọi tới quá nhiều chỉ báo khác.',
@@ -278,6 +279,7 @@ export const editorEn: Record<EditorKey, string> = {
     'editor.suggestions': 'Suggestions',
     'editor.errors': 'Errors in the formula',
     'editor.errorAt': 'Line {line}, column {column}',
+    'editor.warning': 'Warning',
     'editor.loading': 'Opening the formula…',
     'editor.draftMissing': 'This draft no longer exists.',
     'editor.notKept':
@@ -412,7 +414,7 @@ export const editorEn: Record<EditorKey, string> = {
         'The formula is too complex. Simplify it and publish again.',
     'publish.error.FOREIGN_UNSUPPORTED': 'A formula that uses foreign cannot be published yet.',
     'publish.error.SOURCE_ALREADY_PUBLISHED':
-        'Someone else has published this exact formula, or it was removed from MERIX. To build on someone\'s formula, press "Fork" on the original and change it.',
+        "Someone else has published this exact formula, or it was removed from MERIX. To build on someone's formula, press “Fork” on the original and change it.",
     'publish.error.IMPORT_NOT_FOUND': 'An indicator this formula imports was not found.',
     'publish.error.IMPORT_REMOVED': 'An indicator this formula imports was removed from MERIX.',
     'publish.error.IMPORT_TOO_LARGE': 'The formula imports too many other indicators.',

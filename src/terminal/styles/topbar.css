@@ -15,7 +15,7 @@
     padding: 0 6px 0 2px;
     overflow: hidden;
     background: var(--color-panel);
-    font-size: calc(14px * var(--ui-scale));
+    font-size: calc(var(--fs-2) * var(--ui-scale));
 }
 
 /* Vạch mảnh giữa các cụm nút không liên quan nhau. */
@@ -46,7 +46,7 @@
     padding: 0 6px;
     background: transparent;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--r-2);
     color: var(--color-ink);
     font: inherit;
     white-space: nowrap;
@@ -95,7 +95,7 @@
 
 .symbol-select .symbol-exchange {
     color: var(--color-muted);
-    font-size: 0.9em;
+    font-size: calc(var(--fs-1) * var(--ui-scale));
 }
 
 /* Tên ngắn sau mã: cắt bằng dấu ba chấm; màn hẹp thì chỉ còn mã. */
@@ -103,7 +103,7 @@
     max-width: 18ch;
     overflow: hidden;
     color: var(--color-muted);
-    font-size: 0.9em;
+    font-size: calc(var(--fs-1) * var(--ui-scale));
     text-overflow: ellipsis;
 }
 
@@ -139,10 +139,10 @@
     padding: 6px 0;
     background: var(--color-panel);
     border: 1px solid var(--color-line);
-    border-radius: 6px;
+    border-radius: var(--r-2);
     box-shadow: 0 8px 24px rgb(var(--shade) / calc(45% * var(--shade-strength)));
     color: var(--color-ink);
-    font-size: 14px;
+    font-size: var(--fs-2);
 }
 
 .flyout-item {
@@ -163,11 +163,12 @@
 
 .flyout-item:hover,
 .flyout-item:focus-visible {
+    --color-muted: var(--color-ink2);
     background: var(--color-line);
-    outline: none;
 }
 
 .flyout-item.active {
+    --color-muted: var(--color-ink2);
     color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
 }
@@ -219,7 +220,7 @@
     padding: 0;
     background: transparent;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--r-2);
     color: var(--color-muted);
     cursor: pointer;
 }
@@ -228,7 +229,6 @@
 .layout-option:focus-visible {
     background: var(--color-line);
     color: var(--color-ink);
-    outline: none;
 }
 
 .layout-option.active {
@@ -308,7 +308,7 @@
     transform: translateX(-50%);
     background: var(--color-panel);
     border: 1px solid var(--color-line);
-    border-radius: 6px;
+    border-radius: var(--r-2);
     box-shadow: 0 8px 24px rgb(var(--shade) / calc(45% * var(--shade-strength)));
     color: var(--color-ink);
 }
@@ -320,8 +320,8 @@
 .link-prompt input {
     padding: 4px 6px;
     background: var(--color-surface);
-    border: 1px solid var(--field-line);
-    border-radius: 4px;
+    border: 1px solid var(--color-control);
+    border-radius: var(--r-2);
     color: var(--color-ink);
     font: inherit;
 }
@@ -363,7 +363,7 @@
     padding: 0;
     background: var(--color-panel);
     border: 1px solid var(--color-line);
-    border-radius: 4px;
+    border-radius: var(--r-2);
     box-shadow: 0 8px 24px rgb(var(--shade) / calc(45% * var(--shade-strength)));
     color: var(--color-ink);
     font-size: 16px;

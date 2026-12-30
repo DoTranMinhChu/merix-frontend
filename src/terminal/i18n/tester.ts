@@ -14,15 +14,15 @@ export const testerVi = {
     'tester.mode.sweep': 'Dò tham số',
     'tester.formula': 'Công thức',
     'tester.empty':
-        'Chưa có chiến lược nào để thử. Chạy ngay ví dụ dưới đây, hoặc chọn một chỉ báo có nhãn "Chiến lược" trong thư viện rồi thêm vào biểu đồ. Nếu tự viết công thức, bấm "Kiểm thử" trong trình soạn.',
+        'Chưa có chiến lược nào để thử. Chạy ngay ví dụ dưới đây, hoặc chọn một chỉ báo có nhãn “Chiến lược” trong thư viện rồi thêm vào biểu đồ. Nếu tự viết công thức, bấm “Kiểm thử” trong trình soạn.',
     'tester.example':
-        'Ví dụ: mua khi đường trung bình 10 nến cắt lên đường 30 nến, bán khi cắt xuống. Chỉ để làm quen với bảng này. Ví dụ được lưu vào thẻ "Của tôi" để bạn xem và sửa.',
+        'Ví dụ: mua khi đường trung bình 10 nến cắt lên đường 30 nến, bán khi cắt xuống. Chỉ để làm quen với bảng này. Ví dụ được lưu vào thẻ “Của tôi” để bạn xem và sửa.',
     'tester.example.name': 'Ví dụ: hai đường trung bình cắt nhau',
     'tester.example.fast': 'Đường ngắn',
     'tester.example.slow': 'Đường dài',
     'tester.tryExample': 'Chạy thử ví dụ',
     'tester.exampleFailed':
-        'Chưa lưu được ví dụ: trình duyệt không cho lưu, hoặc thẻ "Của tôi" đã đủ {max} công thức.',
+        'Chưa lưu được ví dụ: trình duyệt không cho lưu, hoặc thẻ “Của tôi” đã đủ {max} công thức.',
     'tester.library': 'Xem các chiến lược trong thư viện',
     'tester.market': '{symbol}, khung {timeframe}',
     'tester.timeframe.1D': 'ngày',
@@ -107,8 +107,8 @@ export const testerVi = {
     'tester.retryAfter': 'Chờ {seconds} giây.',
 
     'sweep.best':
-        'Bộ đứng đầu bảng là bộ hợp nhất với quá khứ, thường có phần may. Hãy so với cột "Kiểm lại": đó là đoạn chưa dùng để chọn.',
-    'sweep.repeat': 'Dò lại nhiều lần rồi chọn theo cột "Kiểm lại" thì cột đó cũng mất ý nghĩa.',
+        'Bộ đứng đầu bảng là bộ hợp nhất với quá khứ, thường có phần may. Hãy so với cột “Kiểm lại”: đó là đoạn chưa dùng để chọn.',
+    'sweep.repeat': 'Dò lại nhiều lần rồi chọn theo cột “Kiểm lại” thì cột đó cũng mất ý nghĩa.',
     'sweep.axis': 'Tham số {index}',
     'sweep.from': 'Từ',
     'sweep.to': 'Đến',
@@ -176,9 +176,9 @@ export const testerVi = {
     'tester.fail.params': 'Một tham số có giá trị không hợp lệ. Xem lại các ô tham số.',
     'tester.fail.changed': 'Công thức vừa được sửa trong lúc chạy. Bấm chạy lại để thử bản mới.',
     'tester.fail.edited':
-        'Công thức trong trình soạn đã khác lúc bạn đưa sang đây. Mở trình soạn rồi bấm "Kiểm thử" ở đó để dùng bản mới.',
+        'Công thức trong trình soạn đã khác lúc bạn đưa sang đây. Mở trình soạn rồi bấm “Kiểm thử” ở đó để dùng bản mới.',
     'tester.fail.broken':
-        'Công thức trong trình soạn đang có lỗi. Mở trình soạn để sửa, rồi bấm "Kiểm thử" ở đó.',
+        'Công thức trong trình soạn đang có lỗi. Mở trình soạn để sửa, rồi bấm “Kiểm thử” ở đó.',
     'tester.fail.nowOpen':
         'Chỉ báo này không còn phần ẩn và chạy được ngay trong trình duyệt. Tải lại trang rồi thử lại.',
     'tester.fail.noAxes': 'Chọn ít nhất một tham số để dò.',
@@ -204,15 +204,15 @@ export const testerEn: Record<TesterKey, string> = {
     'tester.mode.sweep': 'Sweep',
     'tester.formula': 'Formula',
     'tester.empty':
-        'There is no strategy to test yet. Run the example below, or choose an indicator marked "Strategy" in the library and add it to the chart. If you write formulas, press "Test strategy" in the editor.',
+        'There is no strategy to test yet. Run the example below, or choose an indicator marked “Strategy” in the library and add it to the chart. If you write formulas, press “Test strategy” in the editor.',
     'tester.example':
-        'Example: buy when the 10-bar average crosses above the 30-bar average, sell when it crosses below. It is only for getting to know this panel. It is saved under "Mine", where you can read and change it.',
+        'Example: buy when the 10-bar average crosses above the 30-bar average, sell when it crosses below. It is only for getting to know this panel. It is saved under “Mine”, where you can read and change it.',
     'tester.example.name': 'Example: two averages crossing',
     'tester.example.fast': 'Short average',
     'tester.example.slow': 'Long average',
     'tester.tryExample': 'Try the example',
     'tester.exampleFailed':
-        'The example could not be saved: the browser does not allow it, or "Mine" already holds {max} formulas.',
+        'The example could not be saved: the browser does not allow it, or “Mine” already holds {max} formulas.',
     'tester.library': 'See the strategies in the library',
     'tester.market': '{symbol}, {timeframe} bars',
     'tester.timeframe.1D': 'daily',
@@ -301,8 +301,8 @@ export const testerEn: Record<TesterKey, string> = {
     'tester.retryAfter': 'Wait {seconds} seconds.',
 
     'sweep.best':
-        'The top row fits the past best, often partly by luck. Compare it with "Check": that part was not used to choose.',
-    'sweep.repeat': 'If you keep sweeping and pick by "Check", that column stops meaning anything.',
+        'The top row fits the past best, often partly by luck. Compare it with “Check”: that part was not used to choose.',
+    'sweep.repeat': 'If you keep sweeping and pick by “Check”, that column stops meaning anything.',
     'sweep.axis': 'Input {index}',
     'sweep.from': 'From',
     'sweep.to': 'To',
@@ -376,9 +376,9 @@ export const testerEn: Record<TesterKey, string> = {
     'tester.fail.changed':
         'The formula was edited during the run. Run again to test the new version.',
     'tester.fail.edited':
-        'The formula in the editor is no longer the one you sent here. Open the editor and press "Test strategy" there to use the new one.',
+        'The formula in the editor is no longer the one you sent here. Open the editor and press “Test strategy” there to use the new one.',
     'tester.fail.broken':
-        'The formula in the editor has an error. Open the editor to fix it, then press "Test strategy" there.',
+        'The formula in the editor has an error. Open the editor to fix it, then press “Test strategy” there.',
     'tester.fail.nowOpen':
         'This indicator has no hidden part any more and can run in the browser. Reload the page, then try again.',
     'tester.fail.noAxes': 'Choose at least one input to sweep.',

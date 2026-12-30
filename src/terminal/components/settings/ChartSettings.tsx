@@ -179,14 +179,14 @@ export function ChartSettings(props: ChartSettingsProps): JSX.Element {
                         <Icon name="close" />
                     </button>
                 </div>
-                <div class="indicator-tabs" role="tablist">
+                <div class="tabs indicator-tabs" role="tablist">
                     <For each={TABS}>
                         {(name) => (
                             <button
                                 type="button"
                                 role="tab"
                                 id={`${ids}-${name}`}
-                                class="indicator-tab"
+                                class="tab"
                                 aria-selected={tab() === name}
                                 aria-controls={`${ids}-panel`}
                                 tabIndex={tab() === name ? 0 : -1}
@@ -214,6 +214,7 @@ export function ChartSettings(props: ChartSettingsProps): JSX.Element {
                             <label class="props-field">
                                 <span class="props-label">{t('settings.precision')}</span>
                                 <select
+                                    class="sel"
                                     ref={precisionField}
                                     onChange={(e) => {
                                         const value = e.currentTarget.value;
@@ -283,7 +284,7 @@ export function ChartSettings(props: ChartSettingsProps): JSX.Element {
                 <div class="settings-foot">
                     <button
                         type="button"
-                        class="props-text-button"
+                        class="btn btn-secondary"
                         disabled={Object.keys(props.settings).length === 0}
                         onClick={() => {
                             props.onReset();
@@ -296,7 +297,7 @@ export function ChartSettings(props: ChartSettingsProps): JSX.Element {
                     <button
                         ref={(el) => (closeButton = el)}
                         type="button"
-                        class="props-text-button primary"
+                        class="btn btn-primary"
                         onClick={() => props.onClose()}
                     >
                         {t('settings.close')}

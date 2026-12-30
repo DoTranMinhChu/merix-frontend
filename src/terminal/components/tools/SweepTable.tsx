@@ -86,6 +86,7 @@ export function SweepAxes(props: {
                                 {props.t('sweep.axis', { index: index + 1 })}
                             </span>
                             <select
+                                class="sel"
                                 value={axis().name}
                                 onChange={(e) => {
                                     const input = props.inputs[e.currentTarget.selectedIndex]!;
@@ -153,7 +154,7 @@ export function SweepAxes(props: {
                 {(input) => (
                     <button
                         type="button"
-                        class="props-text-button"
+                        class="btn btn-secondary"
                         onClick={() =>
                             props.onAxes([
                                 ...props.axes,
@@ -259,7 +260,7 @@ export function SweepTable(props: {
                             {(on) => (
                                 <button
                                     type="button"
-                                    class="props-text-button"
+                                    class="tab"
                                     aria-pressed={map() === on}
                                     onClick={() => setMap(on)}
                                 >

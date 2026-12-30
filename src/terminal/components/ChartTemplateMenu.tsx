@@ -235,10 +235,10 @@ export function ChartTemplateMenu(props: {
                     aria-describedby={error() === null ? undefined : errorId}
                 />
                 <span class="name-actions">
-                    <button type="submit" class="name-button">
+                    <button type="submit" class="btn btn-primary">
                         {tt('template.confirm')}
                     </button>
-                    <button type="button" class="name-button" onClick={stopNaming}>
+                    <button type="button" class="btn btn-secondary" onClick={stopNaming}>
                         {tt('names.cancel')}
                     </button>
                 </span>

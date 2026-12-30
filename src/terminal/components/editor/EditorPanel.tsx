@@ -589,8 +589,8 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
     }) => (
         <button
             type="button"
-            class="props-text-button"
-            classList={{ primary: own.primary }}
+            class="btn"
+            classList={{ 'btn-primary': own.primary, 'btn-secondary': !own.primary }}
             aria-pressed={own.pressed}
             disabled={own.disabled}
             onClick={() => own.run()}
@@ -628,7 +628,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
                     placeholder={t('editor.name')}
                     value={own.name}
                 />
-                <button type="submit" class="props-text-button primary">
+                <button type="submit" class="btn btn-primary">
                     {t('editor.save')}
                 </button>
                 <Action text={tt('settings.cancel')} run={() => setAsk(null)} />
@@ -682,7 +682,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
                 <span class="editor-unsaved">{t('editor.unsaved')}</span>
             </Show>
             <MenuButton
-                class="props-text-button"
+                class="btn btn-secondary"
                 label={t('editor.open')}
                 disabled={sending()}
                 menu={(close) => {
@@ -895,7 +895,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
                     </div>
                     <div class="editor-side">
                         <div
-                            class="editor-tabs"
+                            class="tabs editor-tabs"
                             role="tablist"
                             aria-label={t('editor.title')}
                             on:keydown={onTabKey}
@@ -906,7 +906,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
                                         type="button"
                                         role="tab"
                                         id={`${id}-${each}`}
-                                        class="panel-tab"
+                                        class="tab"
                                         aria-selected={tab() === each}
                                         aria-controls={`${id}-side`}
                                         tabIndex={tab() === each ? 0 : -1}

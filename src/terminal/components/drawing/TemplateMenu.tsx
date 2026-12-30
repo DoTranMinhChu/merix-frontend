@@ -86,7 +86,7 @@ export function TemplateMenu(props: TemplateMenuProps): JSX.Element {
             fallback={
                 <MenuButton
                     label={t('drawing.templates')}
-                    class="props-text-button template-button"
+                    class="btn btn-secondary"
                     ref={(el) => (button = el)}
                     menu={(close) => (
                         <div class="drawing-template-menu">
@@ -204,10 +204,10 @@ export function TemplateMenu(props: TemplateMenuProps): JSX.Element {
                     }}
                 />
                 <span class="name-actions">
-                    <button type="submit" class="name-button">
+                    <button type="submit" class="btn btn-primary">
                         {t('names.save')}
                     </button>
-                    <button type="button" class="name-button" onClick={stopNaming}>
+                    <button type="button" class="btn btn-secondary" onClick={stopNaming}>
                         {t('names.cancel')}
                     </button>
                 </span>

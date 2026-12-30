@@ -266,8 +266,7 @@ describe('tương phản màu WCAG, hai nền', () => {
                 const hex = name ? color[name] : raw?.trim();
                 return hex && /^#[0-9a-f]{6}$/i.test(hex) ? hex : null;
             };
-            // Mọi tệp CSS trừ terminal (có bộ màu riêng).
-            for (const f of cssFiles.filter((c) => !/terminal\/styles/.test(c.path)))
+            for (const f of cssFiles)
                 for (const [, selector, body] of khongCoChuThich(f.src).matchAll(
                     /([^{}]+)\{([^{}]*)\}/g,
                 )) {
@@ -285,6 +284,56 @@ describe('tương phản màu WCAG, hai nền', () => {
                     if (r < 4.5) poor.push(`${selector!.trim()}: ${r.toFixed(2)}:1`);
                 }
             expect(pairs, 'không đọc được cặp màu nào ⇒ regex đã hỏng').toBeGreaterThan(8);
+            expect(poor).toEqual([]);
+        });
+
+        // Dòng của terminal đổi nền khi rê hay khi chọn bằng lớp màu trong suốt trên `panel`, còn chữ
+        // là của phần tử con: luật trên không ghép được cặp này.
+        it(`nền ${theme}: chữ trên dòng đang rê hay đang chọn của terminal đạt 4.5:1`, () => {
+            const poor: string[] = [];
+            const PRICE = ['up', 'notup', 'ref', 'ceil', 'floor'];
+            const ROWS: Record<string, string[]> = {
+                '.watchlist-row': ['ink', 'muted', ...PRICE],
+                '.object-row': ['ink', 'muted'],
+                '.flyout-item': ['ink', 'muted'],
+                '.search-option': ['ink', 'muted', 'accent', 'warn'],
+                '.editor-problems button': ['muted', 'warn'],
+                '.code-completion li': ['ink', 'muted'],
+                '.tester-sweep .pickable': ['ink', 'accent', 'warn', 'up', 'notup'],
+            };
+            const line = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(color.line!)!;
+            const lineHex = `#${line
+                .slice(1, 4)
+                .map((c) => Number(c).toString(16).padStart(2, '0'))
+                .join('')}`;
+            const tint = (raw: string) => {
+                if (raw === 'var(--color-line)')
+                    return blend(lineHex, Number(line[4]), color.panel!);
+                const mix =
+                    /^color-mix\(in srgb, var\(--color-(\w+)\) (\d+)%, (?:transparent|var\(--color-panel\))\)$/.exec(
+                        raw,
+                    );
+                return mix && blend(color[mix[1]!]!, Number(mix[2]) / 100, color.panel!);
+            };
+            const seen = new Set<string>();
+            for (const f of cssFiles.filter((c) => /terminal\/styles/.test(c.path)))
+                for (const [, selector, body] of khongCoChuThich(f.src).matchAll(
+                    /([^{}]+)\{([^{}]*)\}/g,
+                )) {
+                    const row = Object.keys(ROWS).find((name) => selector!.includes(name));
+                    const ground = /(?:^|[\s;])background:\s*([^;]+);/.exec(body!)?.[1];
+                    const under = row && ground && tint(ground);
+                    if (!under) continue;
+                    seen.add(row);
+                    const swap = /--color-muted: var\(--color-(\w+)\)/.exec(body!)?.[1];
+                    for (const name of ROWS[row]!) {
+                        const r = ratio(color[name === 'muted' && swap ? swap : name]!, under);
+                        if (r < 4.5) poor.push(`${selector!.trim()}, ${name}: ${r.toFixed(2)}:1`);
+                    }
+                }
+            expect([...seen].sort(), 'có dòng không còn luật nền nào').toEqual(
+                Object.keys(ROWS).sort(),
+            );
             expect(poor).toEqual([]);
         });
     }

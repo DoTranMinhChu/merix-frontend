@@ -40,7 +40,7 @@ export function MobileTabBar(props: {
                         title={props.t(TABS[tab].label)}
                         onClick={() => props.onTab(tab)}
                     >
-                        <Icon name={TABS[tab].icon} size={22} />
+                        <Icon name={TABS[tab].icon} size={20} />
                         <span class="mobile-tab-label">{props.t(TABS[tab].label)}</span>
                     </button>
                 )}

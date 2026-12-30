@@ -22,7 +22,7 @@ export const alertsVi = {
     'alerts.guest':
         'Cảnh báo được máy chủ xét sau mỗi phiên và gửi vào mục thông báo của bạn, nên cần có tài khoản.',
     'alerts.guestKept':
-        'Cảnh báo bạn đang điền được giữ lại. Đăng nhập xong, mở lại trang Cảnh báo để lưu (trên điện thoại: bấm "Thêm", rồi "Cảnh báo").',
+        'Cảnh báo bạn đang điền được giữ lại. Đăng nhập xong, mở lại trang Cảnh báo để lưu (trên điện thoại: bấm “Thêm”, rồi “Cảnh báo”).',
     'alerts.signIn': 'Đăng nhập',
     'alerts.signInToSave': 'Đăng nhập để lưu cảnh báo',
     'alerts.accountChanged':
@@ -56,12 +56,12 @@ export const alertsVi = {
     'alerts.stop.REMOVED':
         'Chỉ báo này, hoặc một chỉ báo nó gọi, đã bị gỡ khỏi MERIX. Hãy xoá cảnh báo này rồi đặt lại bằng chỉ báo khác.',
     'alerts.stop.FAILED':
-        'Công thức báo lỗi hoặc chạy quá lâu nhiều lần liền. Bấm "Thử lại" để xét tiếp. Nếu bạn đã sửa công thức, hãy xoá cảnh báo này rồi đặt lại, vì nó giữ bản công thức cũ.',
+        'Công thức báo lỗi hoặc chạy quá lâu nhiều lần liền. Bấm “Thử lại” để xét tiếp. Nếu bạn đã sửa công thức, hãy xoá cảnh báo này rồi đặt lại, vì nó giữ bản công thức cũ.',
     'alerts.stop.total':
         'Riêng chỉ báo cộng dồn như OBV thì không so với một mức cố định được, và thử lại cũng vậy. Hãy xoá cảnh báo này, rồi đặt bằng một công thức so nó với trung bình 20 phiên của chính nó.',
     'alerts.stop.DELISTED':
         '{symbol} đã huỷ niêm yết nên không còn phiên mới để xét. Bạn có thể xoá cảnh báo này.',
-    'alerts.stop.EXPIRED': 'Đã hết hạn sau phiên {date}. Bấm "Đặt hạn mới" nếu muốn theo dõi tiếp.',
+    'alerts.stop.EXPIRED': 'Đã hết hạn sau phiên {date}. Bấm “Đặt hạn mới” nếu muốn theo dõi tiếp.',
     'alerts.stop.unknown': 'Cảnh báo này không còn được xét. Hãy xoá rồi đặt lại.',
     'alerts.each': 'Báo mỗi lần xảy ra',
     'alerts.until': 'Hết hạn sau {date}',
@@ -93,7 +93,7 @@ export const alertsVi = {
     'alerts.form.against.total':
         'Công thức của chỉ báo này có phần cộng dồn từ nến đầu được tải, nên số trên biểu đồ có thể khác số MERIX dùng để xét. Vì vậy không so với một mức cố định được. So với giá đóng cửa thì MERIX cũng xét theo số của mình, không theo đường trên biểu đồ.',
     'alerts.form.totalOnly':
-        'Chưa đặt được cảnh báo cho chỉ báo này. Công thức của chỉ báo này có phần cộng dồn từ nến đầu được tải, nên số trên biểu đồ có thể khác số MERIX dùng để xét. Nó cũng không cùng đơn vị với giá. Hãy viết một công thức so nó với trung bình 20 phiên của chính nó, rồi bấm "Đặt cảnh báo" trong trình soạn. Ví dụ với OBV:',
+        'Chưa đặt được cảnh báo cho chỉ báo này. Công thức của chỉ báo này có phần cộng dồn từ nến đầu được tải, nên số trên biểu đồ có thể khác số MERIX dùng để xét. Nó cũng không cùng đơn vị với giá. Hãy viết một công thức so nó với trung bình 20 phiên của chính nó, rồi bấm “Đặt cảnh báo” trong trình soạn. Ví dụ với OBV:',
     'alerts.form.condition': 'Điều kiện',
     'alerts.when.CROSS': 'Cắt, từ hướng nào cũng báo',
     'alerts.when.CROSS_UP': 'Cắt lên',
@@ -147,7 +147,7 @@ export const alertsVi = {
     'alerts.error.ALERT_INVALID':
         'Máy chủ không nhận cảnh báo này. Hãy xem lại mức, ngày hết hạn, và mã còn giao dịch hay không.',
     'alerts.error.ALERT_LEVEL_CUMULATIVE':
-        'Công thức của chỉ báo này có phần cộng dồn từ nến đầu được tải, nên không so với một mức cố định được. Hãy viết một công thức so nó với trung bình 20 phiên của chính nó, rồi bấm "Đặt cảnh báo" trong trình soạn.',
+        'Công thức của chỉ báo này có phần cộng dồn từ nến đầu được tải, nên không so với một mức cố định được. Hãy viết một công thức so nó với trung bình 20 phiên của chính nó, rồi bấm “Đặt cảnh báo” trong trình soạn.',
     'alerts.error.BASIS_CHANGED':
         'Giá của mã này vừa được điều chỉnh lại. Hãy xem lại mức so với giá gần nhất rồi lưu lại.',
     'alerts.error.basisLine':
@@ -187,9 +187,9 @@ export const alertsVi = {
     'alerts.error.changed':
         'Công thức đã được sửa hoặc nạp lại từ lúc bạn bấm nút cảnh báo, nên biểu mẫu này không lưu được nữa. Hãy bấm lại nút ấy trong menu của chỉ báo trên biểu đồ.',
     'alerts.error.edited':
-        'Công thức trong trình soạn đã khác lúc bạn đưa sang đây. Mở trình soạn rồi bấm "Đặt cảnh báo" ở đó để dùng bản mới.',
+        'Công thức trong trình soạn đã khác lúc bạn đưa sang đây. Mở trình soạn rồi bấm “Đặt cảnh báo” ở đó để dùng bản mới.',
     'alerts.error.broken':
-        'Công thức trong trình soạn đang có lỗi. Mở trình soạn để sửa, rồi bấm "Đặt cảnh báo" ở đó.',
+        'Công thức trong trình soạn đang có lỗi. Mở trình soạn để sửa, rồi bấm “Đặt cảnh báo” ở đó.',
     'alerts.error.DATABASE_BUSY': 'Máy chủ đang bận. Chờ một lát rồi thử lại.',
     'alerts.error.UNKNOWN': 'Chưa làm được việc này (mã {code}). Hãy thử lại sau.',
 };
@@ -214,7 +214,7 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.guest':
         'The server checks alerts after every session and puts them in your notifications, so they need an account.',
     'alerts.guestKept':
-        'The alert you are filling in is kept. After signing in, open the Alerts page again to save it (on a phone: tap "More", then "Alerts").',
+        'The alert you are filling in is kept. After signing in, open the Alerts page again to save it (on a phone: tap “More”, then “Alerts”).',
     'alerts.signIn': 'Sign in',
     'alerts.signInToSave': 'Sign in to save the alert',
     'alerts.accountChanged':
@@ -248,13 +248,13 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.stop.REMOVED':
         'This indicator, or one it calls, was removed from MERIX. Delete this alert and set a new one with another indicator.',
     'alerts.stop.FAILED':
-        'The formula failed or ran too long several times in a row. Press "Try again" to keep checking. If you have fixed the formula, delete this alert and set it again, because it keeps the old formula.',
+        'The formula failed or ran too long several times in a row. Press “Try again” to keep checking. If you have fixed the formula, delete this alert and set it again, because it keeps the old formula.',
     'alerts.stop.total':
         'A running total such as OBV cannot be compared with a fixed level, and trying again does not change that. Delete this alert and set one with a formula that compares it with its own 20-session average.',
     'alerts.stop.DELISTED':
         '{symbol} was delisted, so there are no new sessions to check. You can delete this alert.',
     'alerts.stop.EXPIRED':
-        'It expired after the session of {date}. Press "New end date" to keep watching.',
+        'It expired after the session of {date}. Press “New end date” to keep watching.',
     'alerts.stop.unknown': 'This alert is no longer checked. Delete it and set it again.',
     'alerts.each': 'Tells you every time',
     'alerts.until': 'Ends after {date}',
@@ -287,7 +287,7 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.form.against.total':
         'Part of the formula of this indicator adds up from the first bar loaded, so the number on the chart can differ from the one MERIX checks. That is why a fixed level is not offered. Against the closing price, MERIX also checks its own number, not the line on the chart.',
     'alerts.form.totalOnly':
-        'An alert cannot be set on this indicator yet. Part of its formula adds up from the first bar loaded, so the number on the chart can differ from the one MERIX checks. Its unit is not that of a price either. Write a formula that compares it with its own 20-session average, then press "Set alert" in the editor. For OBV:',
+        'An alert cannot be set on this indicator yet. Part of its formula adds up from the first bar loaded, so the number on the chart can differ from the one MERIX checks. Its unit is not that of a price either. Write a formula that compares it with its own 20-session average, then press “Set alert” in the editor. For OBV:',
     'alerts.form.condition': 'Condition',
     'alerts.when.CROSS': 'Crosses, from either side',
     'alerts.when.CROSS_UP': 'Crosses above',
@@ -342,7 +342,7 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.error.ALERT_INVALID':
         'The server did not accept this alert. Check the level, the end date, and whether the symbol still trades.',
     'alerts.error.ALERT_LEVEL_CUMULATIVE':
-        'Part of the formula of this indicator adds up from the first bar loaded, so it cannot be compared with a fixed level. Write a formula that compares it with its own 20-session average, then press "Set alert" in the editor.',
+        'Part of the formula of this indicator adds up from the first bar loaded, so it cannot be compared with a fixed level. Write a formula that compares it with its own 20-session average, then press “Set alert” in the editor.',
     'alerts.error.BASIS_CHANGED':
         'The prices of this symbol were just adjusted. Check the level against the latest close, then save again.',
     'alerts.error.basisLine':
@@ -384,9 +384,9 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.error.changed':
         'The formula has been edited or reloaded since you pressed the alert button, so this form can no longer be saved. Press the button again in the indicator menu on the chart.',
     'alerts.error.edited':
-        'The formula in the editor is no longer the one you sent here. Open the editor and press "Set alert" there to use the new one.',
+        'The formula in the editor is no longer the one you sent here. Open the editor and press “Set alert” there to use the new one.',
     'alerts.error.broken':
-        'The formula in the editor has an error. Open the editor to fix it, then press "Set alert" there.',
+        'The formula in the editor has an error. Open the editor to fix it, then press “Set alert” there.',
     'alerts.error.DATABASE_BUSY': 'The server is busy. Wait a moment, then try again.',
     'alerts.error.UNKNOWN': 'This could not be done (code {code}). Try again later.',
 };

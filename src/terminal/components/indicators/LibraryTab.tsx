@@ -155,7 +155,7 @@ export function createLibraryTab(deps: UserTabDeps): UserTab {
                     {/* Không `disabled`: nút tắt giữa chừng làm rơi tiêu điểm của bàn phím. */}
                     <button
                         type="button"
-                        class="props-text-button"
+                        class="btn btn-secondary"
                         aria-disabled={state() === 'loading'}
                         onClick={() => state() !== 'loading' && void load()}
                     >

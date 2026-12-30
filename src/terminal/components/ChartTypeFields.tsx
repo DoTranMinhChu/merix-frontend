@@ -47,6 +47,7 @@ function SizeField(props: {
         <div class="data-type-param">
             <span>{props.label}</span>
             <select
+                class="sel"
                 aria-label={`${props.label}: ${tt('chartParam.method')}`}
                 value={props.size.kind}
                 onChange={(e) => {

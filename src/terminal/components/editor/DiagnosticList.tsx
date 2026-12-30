@@ -88,6 +88,9 @@ export function DiagnosticList(props: {
                 <For each={props.problems}>
                     {({ text, at, warning }) => (
                         <li classList={{ warning: warning === true }}>
+                            <Show when={warning}>
+                                <strong>{props.t('editor.warning')}</strong>
+                            </Show>
                             {at ? (
                                 <button type="button" onClick={() => props.onJump(at)}>
                                     <span class="editor-where">

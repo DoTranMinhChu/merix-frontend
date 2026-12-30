@@ -3,12 +3,11 @@
  * một mặt riêng; màu nền trang lộ ra qua khe vài điểm ảnh giữa chúng thay cho đường kẻ.
  */
 
-/* Bóng đổ, lớp phủ sau hộp thoại, viền ô nhập trong bảng nổi, nền biểu đồ, khe giữa các vùng và màu
+/* Bóng đổ, lớp phủ sau hộp thoại, nền biểu đồ, khe giữa các vùng và màu
    cú pháp của ô soạn công thức. */
 :root {
     --shade: 0 0 0;
     --shade-strength: 1;
-    --field-line: var(--color-line);
     --chart-surface: var(--color-panel);
     --frame-gap: var(--color-surface);
     --tok-keyword: #c084fc;
@@ -20,7 +19,6 @@
 html[data-theme='light'] {
     --shade: 24 46 55;
     --shade-strength: 0.45;
-    --field-line: var(--color-control);
     --chart-surface: var(--color-surface);
     --frame-gap: var(--color-panel2);
     --tok-keyword: #7e22ce;
@@ -51,7 +49,7 @@ body:has(> .chart-main) {
 }
 
 .chart-missing h1 {
-    font-size: 18px;
+    font-size: var(--fs-4);
     font-weight: 600;
 }
 
@@ -73,7 +71,7 @@ body:has(> .chart-main) {
     height: 100%;
     background: var(--frame-gap);
     color: var(--color-ink);
-    font-size: calc(13px * var(--ui-scale));
+    font-size: calc(var(--fs-2) * var(--ui-scale));
 }
 
 /* Dưới thanh trên: lưới biểu đồ, rồi thanh bên và cột icon ở mép phải. */
@@ -124,10 +122,10 @@ body:has(> .chart-main) {
     margin: 0;
     padding: 6px 10px;
     border: 1px solid var(--color-line);
-    border-radius: 4px;
+    border-radius: var(--r-2);
     background: var(--color-panel);
     color: var(--color-warn);
-    font-size: 12px;
+    font-size: var(--fs-1);
 }
 
 /* Vùng không nhận chuột để không che biểu đồ; riêng nút của thông báo thì bấm được. */

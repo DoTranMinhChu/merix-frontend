@@ -520,7 +520,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                 <p>{t('tester.example')}</p>
                 <button
                     type="button"
-                    class="props-text-button primary"
+                    class="btn btn-primary"
                     disabled={loaded() === null || running() !== null}
                     onClick={onePress(tryExample)}
                 >
@@ -555,7 +555,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                     <p>{t('tester.stale')}</p>
                     <button
                         type="button"
-                        class="props-text-button"
+                        class="btn btn-secondary"
                         disabled={!canRun()}
                         onClick={() => {
                             // Nút này biến mất khi chạy.
@@ -625,7 +625,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                                 {(each) => (
                                     <button
                                         type="button"
-                                        class="props-text-button"
+                                        class="tab"
                                         aria-pressed={mode() === each}
                                         onClick={() => setMode(each)}
                                     >
@@ -650,6 +650,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                             <label class="props-field">
                                 <span class="props-label">{t('tester.formula')}</span>
                                 <select
+                                    class="sel"
                                     onChange={(e) => {
                                         const option = options()[e.currentTarget.selectedIndex]!;
                                         setPicked({ key: option.key, defId: option.target.defId });
@@ -671,6 +672,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                         <label class="props-field">
                             <span class="props-label">{t('tester.years')}</span>
                             <select
+                                class="sel"
                                 value={years()}
                                 onChange={(e) => setYears(e.currentTarget.value as Years)}
                             >
@@ -778,7 +780,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                     <button
                         ref={runButton}
                         type="button"
-                        class="props-text-button primary"
+                        class="btn btn-primary"
                         disabled={running() === null && !canRun()}
                         // Lần thứ hai của một cú bấm đúp sẽ dừng việc vừa chạy.
                         onClick={onePress(() => (running() ? stop() : void start()))}
@@ -807,7 +809,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                                 <p role="alert">{t('tester.loadFailed')}</p>
                                 <button
                                     type="button"
-                                    class="props-text-button"
+                                    class="btn btn-secondary"
                                     onClick={() => void open()}
                                 >
                                     {t('tester.retry')}

@@ -211,9 +211,9 @@
     height: var(--phone-tab-bottom);
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     background: var(--color-panel);
-    border-top: 1px solid var(--color-line);
 }
 
+/* Cùng dáng với thanh dưới của các trang khác (`.tabbar a` ở `shell.css`). */
 .mobile-tab {
     display: flex;
     flex: 1 1 0;
@@ -225,14 +225,15 @@
     padding: 0;
     background: transparent;
     border: 0;
-    color: var(--color-muted);
+    color: var(--color-ink2);
     font: inherit;
-    font-size: 11px;
+    font-size: var(--fs-1);
     cursor: pointer;
 }
 
 .mobile-tab.active {
     color: var(--color-accent);
+    font-weight: 600;
 }
 
 .mobile-tab-label {
@@ -254,7 +255,6 @@
         width: var(--phone-tab-right);
         height: auto;
         padding: 0 env(safe-area-inset-right) 0 0;
-        border-top: 0;
         border-left: 1px solid var(--color-line);
     }
 
@@ -271,6 +271,17 @@
    Ngón tay không nhỏ đi theo cỡ giao diện: nút chạm ít nhất 40px. */
 
 @media (pointer: coarse) {
+    /* Nút, thẻ và ô chọn dùng chung (`shell.css`), cả ở máy tính bảng rộng hơn 1024px. */
+    .terminal,
+    .tool-flyout,
+    .symbol-popover {
+        --ctl: 40px;
+    }
+
+    .terminal-body {
+        --widgetbar-width: max(42px, calc(42px * var(--ui-scale)));
+    }
+
     .top-bar .tb-button,
     .top-bar .symbol-select,
     .top-bar .segmented button {
@@ -278,7 +289,7 @@
         height: 40px;
     }
 
-    .terminal[data-layout='phone'] .top-bar {
+    .top-bar {
         height: 44px;
     }
 
@@ -291,7 +302,117 @@
         min-height: 40px;
     }
 
-    .watchlist-row {
+    .watchlist-row,
+    .object-row {
         height: 44px;
+    }
+
+    /* Nút icon: hình giữ nguyên cỡ, ô bấm rộng ra và sát nhau chứ không chồng. */
+    .row-button,
+    .legend-button,
+    .panel-action,
+    .command-close,
+    .go-to-date-icon,
+    .layout-option,
+    .search-star,
+    .selection-button,
+    .drawing-rail .tool {
+        width: 40px;
+        height: 40px;
+    }
+
+    .object-controls,
+    .selection-toolbar {
+        gap: 0;
+    }
+
+    .object-row {
+        padding-right: 0;
+    }
+
+    .watchlist-remove {
+        right: 0;
+        background: none;
+    }
+
+    .watchlist-head {
+        padding-block: 0;
+    }
+
+    .watchlist-sort,
+    .watchlist-lists select {
+        height: 40px;
+    }
+
+    /* Mũi tên góc chỉ còn là dấu hiệu: nhấn giữ hay chạm lại nút thì bảng con mở. */
+    .drawing-rail .tool-more {
+        pointer-events: none;
+    }
+
+    .widget-button {
+        width: max(40px, calc(38px * var(--ui-scale)));
+        height: max(40px, calc(38px * var(--ui-scale)));
+    }
+
+    /* Nút nhỏ nằm trên biểu đồ: chỉ vùng chạm rộng ra. */
+    .chart-maximize::before,
+    .chart-realtime::before {
+        position: absolute;
+        inset: -9px;
+        content: '';
+    }
+
+    .legend-toggle,
+    .legend-retry {
+        min-width: 40px;
+        height: 40px;
+        margin: 0;
+        text-align: left;
+    }
+
+    .range-bar {
+        height: 41px;
+        scroll-padding-inline-end: 140px;
+    }
+
+    .range-preset,
+    .range-switch {
+        min-width: 40px;
+        height: 40px;
+    }
+
+    .drawing-done-pill > button,
+    .search-choice,
+    .props-check,
+    :is(.name-field, .symbol-popover, .indicator-browser, .command-palette, .go-to-date-field)
+        input,
+    :is(.drawing-properties, .indicator-settings, .chart-settings, .link-prompt, .data-type-param)
+        input:not([type='checkbox'], [type='range']) {
+        min-height: 40px;
+    }
+
+    .search-choice {
+        align-content: center;
+    }
+
+    .props-choice,
+    .props-icon {
+        min-width: 40px;
+        height: 40px;
+    }
+
+    .swatch,
+    .swatch.small,
+    .fib-swatches .swatch.small {
+        width: 40px;
+        height: 40px;
+    }
+
+    .swatch-grid {
+        grid-template-columns: repeat(4, 40px);
+    }
+
+    .fib-level {
+        grid-template-columns: 40px 64px 44px minmax(0, 1fr) 40px;
     }
 }
