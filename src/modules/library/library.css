@@ -243,11 +243,6 @@
     font-weight: 600;
 }
 
-.lib-bar .tab {
-    display: inline-flex;
-    align-items: center;
-}
-
 .lib-more {
     margin-top: var(--sp-3);
 }
