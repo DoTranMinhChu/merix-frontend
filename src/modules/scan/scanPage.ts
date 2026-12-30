@@ -3,6 +3,7 @@
  * bảng đã dùng được. Màn hẹp hơn 1024px không có biểu đồ: bấm dòng là mở trang mã.
  */
 import { DEFAULT_LOCALE, isLocale, localePath } from '@core/i18n';
+import { keepNews, takeEarlyEvents, waitForAccount } from '../../account/boot';
 import type { PageContext } from '../../terminal/components/Terminal';
 import type { TerminalHandle } from '../../terminal/mount';
 import type { WantedIndicator } from '../../terminal/indicators/instance';
@@ -32,6 +33,15 @@ function start(page: HTMLElement) {
     const wide = window.matchMedia('(min-width: 1024px)');
     const lang = mineSet.dataset.locale;
     const locale = isLocale(lang) ? lang : DEFAULT_LOCALE;
+
+    const el = $('.screen-terminal');
+    /** Phần tài khoản nhận ra trang có biểu đồ qua id này, và chờ nó đọc kho. */
+    const expectChart = () => {
+        el.id = 'terminal-root';
+        void waitForAccount(0);
+    };
+    // Ngay từ đầu, trước `shell.ts`: biểu đồ gắn muộn, mà dữ liệu của người trước phải được dọn trước đó.
+    if (wide.matches) expectChart();
 
     let now = page.dataset.now!;
     let symbol = '';
@@ -189,9 +199,7 @@ function start(page: HTMLElement) {
     const mountChart = async () => {
         if (mounting || !wide.matches) return;
         mounting = true;
-        const el = $('.screen-terminal');
-        // Phần tài khoản nhận ra trang có biểu đồ qua id này.
-        el.id = 'terminal-root';
+        expectChart();
         try {
             const { mountTerminal } = await import('./chart');
             // Cửa sổ vừa kéo rộng: kho bảng này tự tạo phải nhả trước khi biểu đồ tạo kho của nó.
@@ -216,6 +224,9 @@ function start(page: HTMLElement) {
         } catch (error) {
             console.error(error);
             failed = true;
+            // Không còn biểu đồ nào để chờ: việc cần báo để dành cho biểu đồ sau.
+            el.id = '';
+            takeEarlyEvents().forEach(keepNews);
             el.hidden = true;
             el.nextElementSibling!.removeAttribute('hidden');
             void mine?.then((panel) => panel.useOwnContext());

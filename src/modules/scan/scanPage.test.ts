@@ -37,8 +37,23 @@ const panel = vi.hoisted(() => ({
     open: (link: string) => calls.push(['open', link]),
 }));
 
+const account = vi.hoisted(() => ({ waiting: false, news: [] as unknown[] }));
+vi.mock('../../account/boot', () => ({
+    // Như `begin()`: việc dọn tuỳ vào trang có biểu đồ hay không, lúc được gọi.
+    waitForAccount: async () => {
+        account.waiting = document.getElementById('terminal-root') !== null;
+    },
+    takeEarlyEvents: () => {
+        account.waiting = false;
+        return [{ type: 'conflict', keys: [] }];
+    },
+    keepNews: (event: unknown) => account.news.push(event),
+}));
+
 let wide = true;
 let widened: () => void = () => {};
+/** Phần tài khoản đã biết có biểu đồ ngay khi mã của trang chạy, trước khi biểu đồ được tải. */
+let atStart = false;
 const rows = (...symbols: string[]) =>
     symbols.map((s) => `<tr data-s="${s}"><th><a href="/asset/${s}">${s}</a></th></tr>`).join('');
 async function open(now: string, hash = '', state: unknown = null) {
@@ -60,6 +75,7 @@ async function open(now: string, hash = '', state: unknown = null) {
     history.replaceState(state, '', `/scan?c=${now}${hash}`);
     vi.resetModules();
     await import('./scanPage');
+    atStart = account.waiting;
     await settle();
 }
 const settle = async () => {
@@ -98,6 +114,8 @@ beforeEach(() => {
         addEventListener: (_: string, run: () => void) => (widened = run),
     }));
     calls.length = 0;
+    account.waiting = false;
+    account.news.length = 0;
     fake.mountFails = false;
     fake.mineFails = false;
     wide = true;
@@ -117,6 +135,23 @@ it('the first row is on the chart with the indicators of the condition', async (
     await settle();
     expect(calls.at(-1)).toEqual(['symbol', 'CCC']);
     expect(document.querySelector('[data-open]')!.textContent).toBe('Mở trang CCC');
+});
+
+it('the account knows of the chart from the start, and is let go when there is none', async () => {
+    await open('kl');
+    expect(atStart).toBe(true);
+    fake.mountFails = true;
+    await open('kl');
+    expect([atStart, account.waiting, account.news.length]).toEqual([true, false, 1]);
+    expect(document.getElementById('terminal-root')).toBeNull();
+    fake.mountFails = false;
+    wide = false;
+    await open('kl');
+    expect([atStart, account.waiting]).toEqual([false, false]);
+    wide = true;
+    widened();
+    await settle();
+    expect(account.waiting).toBe(true);
 });
 
 it('running through the rows with the arrow keys loads only the one it stops at', async () => {
