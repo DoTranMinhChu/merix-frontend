@@ -674,11 +674,16 @@ describe('drafts', () => {
             name: t('editor.new'),
         });
         fireEvent.click(button(alert));
-        expect(onTool).toHaveBeenLastCalledWith('alerts', {
+        const rev = bench.workbench.info(PREVIEW_ID).rev;
+        expect(rev).toBeGreaterThan(1);
+        const asked = {
             kind: 'FORMULA',
             symbol: 'FPT',
-            target: expect.objectContaining({ defId: PREVIEW_ID }),
-        });
+            target: { defId: PREVIEW_ID, params: {}, name: t('editor.new') },
+            rev,
+        };
+        expect(onTool).toHaveBeenLastCalledWith('alerts', asked);
+        const draft = onTool.mock.lastCall![1];
         // Bấm hai lần là hai yêu cầu.
         const first = onTool.mock.calls[0]![1];
         fireEvent.click(button(scan));
@@ -691,6 +696,14 @@ describe('drafts', () => {
         setProps('chart', null);
         expect(button(scan)).toHaveProperty('disabled', false);
         expect(button(alert)).toHaveProperty('disabled', true);
+
+        // Yêu cầu cảnh báo là bản chụp: đổi tên công thức, sửa mã, đóng trình soạn đều không đụng tới.
+        saveAs('Tên mới');
+        expect(first.name).toBe('Tên mới');
+        expect(draft).toEqual(asked);
+        expect(bench.workbench.info(PREVIEW_ID).rev).toBeGreaterThan(rev);
+        cleanup();
+        expect(draft).toEqual(asked);
     });
 
     it('a fork opens with its origin and keeps it when saved', async () => {

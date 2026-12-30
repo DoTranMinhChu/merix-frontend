@@ -466,11 +466,24 @@ describe('the menu of an indicator', () => {
             kind: 'INDICATOR',
             symbol: 'FPT',
             target: { defId: 'sma', params: { length: 50, src: 'close' }, name: 'SMA 50' },
+            rev: 0,
             plotId: 'sma',
             name: 'SMA 50',
             daily: true,
             n: 1,
         });
+    });
+
+    it('an alert on a user formula keeps the name and revision of the click', async () => {
+        const info = (name: string, rev: number) => ({ ...ready({ name }), rev });
+        host.infos = { 'custom:a': info('Sóng', 4) };
+        await menuOf({ id: 'custom:a:1', defId: 'custom:a' }, { values: [value('Đường')] });
+        await vi.waitFor(() => expect(host.made).toBe(1));
+        await settle();
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Đặt cảnh báo trên đường này' }));
+        await mounted('alerts');
+        host.infos['custom:a'] = info('Tên mới', 5);
+        expect(alerts().draft).toMatchObject({ rev: 4, target: { name: 'Sóng' } });
     });
 
     it('several lines: one entry each, none for a line without a value today', async () => {
@@ -528,9 +541,14 @@ describe('the formula editor and the command list', () => {
         expect(tester().target).toEqual(target);
         // Bảng kia giữ công thức của nó.
         expect(scan().target).toBe(target);
-        onTool!('alerts', { kind: 'FORMULA', symbol: 'FPT', target });
+        onTool!('alerts', { kind: 'FORMULA', symbol: 'FPT', target, rev: 3 });
         await mounted('alerts');
-        expect(alerts().draft).toMatchObject({ kind: 'FORMULA', symbol: 'FPT', target });
+        const draft = { kind: 'FORMULA', symbol: 'FPT', target, rev: 3, n: 1 };
+        expect(alerts().draft).toEqual(draft);
+        // Trình soạn đóng theo bảng dưới, trang cảnh báo thì còn: yêu cầu phải nguyên vẹn.
+        fireEvent.click(screen.getByRole('button', { name: tt('panel.close') }));
+        expect(screen.queryByText('fake editor')).toBeNull();
+        expect(alerts().draft).toEqual(draft);
     });
 
     it.each([

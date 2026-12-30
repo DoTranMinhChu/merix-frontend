@@ -755,8 +755,10 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
                     text={t('editor.alert')}
                     run={() => {
                         const { symbol } = props.chart!;
-                        const target = toolTarget();
-                        props.onTool!('alerts', { kind: 'FORMULA', symbol, target });
+                        // Trải ra là đọc getter: bản chụp, đi cùng `rev` của chính lúc này.
+                        const target = { ...toolTarget() };
+                        const { rev } = shownInfo()!;
+                        props.onTool!('alerts', { kind: 'FORMULA', symbol, target, rev });
                     }}
                     disabled={!fine() || !props.chart}
                 />

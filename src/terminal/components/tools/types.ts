@@ -5,7 +5,9 @@ import type { DefId } from '../../indicators/user';
 
 /**
  * Công thức đưa vào bảng. `name` và `params` có thể là getter, đổi theo host hay theo trình soạn: đọc
- * trong JSX hay memo. Từ liên kết `#scan=` thì `name` rỗng và `params` là `{}` tới khi host nạp xong.
+ * trong JSX hay memo (trừ trong `AlertDraft`). Từ liên kết `#scan=` thì `name` rỗng và `params` là `{}`
+ * tới khi host nạp xong. Mã sau `defId` cũng đổi được: `custom:preview` luôn là công thức đang ở trình
+ * soạn, kể cả khi người dùng sửa nó hay mở công thức khác; so `rev` của `host.info(defId)` để biết.
  */
 export interface ToolTarget {
     readonly defId: DefId;
@@ -16,6 +18,10 @@ export interface ToolTarget {
 /**
  * `daily`: đường đang thấy được vẽ trên nến ngày thường. `false` (khung khác, kiểu nến biến đổi) thì
  * mức của nó khác trên nến ngày mà cảnh báo xét: biểu mẫu nói lý do và không cho lưu.
+ *
+ * `target` là bản chụp lúc bấm, không phải getter: tên, tham số và `rev` đi với nhau. `rev` là
+ * `host.info(defId).rev` lúc ấy. Khác `rev` hiện tại thì mã đã đổi: biểu mẫu mời bấm lại nút cảnh báo,
+ * không cho lưu. Chỉ báo dựng sẵn không có trong host: `rev` là 0, không cần so.
  */
 export type AlertDraft =
     | { kind: 'PRICE'; symbol: string; level: number | null }
@@ -30,11 +36,12 @@ export type AlertDraft =
           kind: 'INDICATOR';
           symbol: string;
           target: ToolTarget;
+          rev: number;
           plotId: string;
           name: string;
           daily: boolean;
       }
-    | { kind: 'FORMULA'; symbol: string; target: ToolTarget };
+    | { kind: 'FORMULA'; symbol: string; target: ToolTarget; rev: number };
 
 export type ToolKind = 'scan' | 'tester' | 'alerts';
 

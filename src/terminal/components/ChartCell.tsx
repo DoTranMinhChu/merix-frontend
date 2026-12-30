@@ -1082,10 +1082,14 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                         ((id, plotId, name) => {
                             const ref = mounted()?.barsRef();
                             if (!ref) return;
+                            const target = toolTarget(indicatorOf(id)!, props.locale);
+                            const { defId } = target;
                             props.onTool!('alerts', {
                                 kind: 'INDICATOR',
                                 symbol: ref.symbol,
-                                target: toolTarget(indicatorOf(id)!, props.locale),
+                                // Trải ra là đọc getter: bản chụp.
+                                target: { ...target },
+                                rev: isUserDefId(defId) ? userInfo(defId).rev : 0,
                                 plotId,
                                 name,
                                 daily: isDaily(ref),
