@@ -2189,7 +2189,7 @@
             "description": "Accepted. The same answer whether or not the email already has an account; what differs is the mail its owner receives."
           },
           "400": {
-            "description": "`EMAIL_INVALID`, `HANDLE_INVALID`, `HANDLE_RESERVED`, `DISPLAY_NAME_INVALID`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG` or `PASSWORD_SAME_AS_IDENTITY`"
+            "description": "`EMAIL_INVALID`, `HANDLE_INVALID`, `HANDLE_RESERVED`, `DISPLAY_NAME_INVALID`, `DISPLAY_NAME_RESERVED`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG` or `PASSWORD_SAME_AS_IDENTITY`"
           },
           "409": {
             "description": "`HANDLE_TAKEN`"
@@ -2602,6 +2602,15 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          {
+            "name": "slug",
+            "in": "query",
+            "description": "Slug of the indicator. An unlisted one answers `INDICATOR_NOT_FOUND` without it.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2619,7 +2628,7 @@
             "description": "The token is invalid; send none to read as a visitor"
           },
           "404": {
-            "description": "`INDICATOR_NOT_FOUND`, `INDICATOR_REMOVED` or `AUTHOR_LOCKED`"
+            "description": "`INDICATOR_NOT_FOUND`, also for an unlisted one without its `slug`, `INDICATOR_REMOVED` or `AUTHOR_LOCKED`"
           }
         }
       }
@@ -3097,10 +3106,10 @@
             }
           },
           "400": {
-            "description": "`HANDLE_INVALID`, `HANDLE_RESERVED`, `DISPLAY_NAME_INVALID` or `BIO_INVALID`"
+            "description": "`HANDLE_INVALID`, `HANDLE_RESERVED`, `DISPLAY_NAME_INVALID`, `DISPLAY_NAME_RESERVED` or `BIO_INVALID`"
           },
           "401": {
-            "description": "Authentication required, or the account is gone"
+            "description": "Authentication required, or the account is locked or gone"
           },
           "409": {
             "description": "`HANDLE_TAKEN`"
@@ -3745,7 +3754,7 @@
             "description": "`UNKNOWN_KIND` or `BAD_KEY`"
           },
           "401": {
-            "description": "Authentication required"
+            "description": "Authentication required, or the account is locked or gone"
           },
           "404": {
             "description": "No such document"
@@ -3801,7 +3810,7 @@
             "description": "`UNKNOWN_KIND`, `BAD_KEY`, `DOCUMENT_INVALID`, `DOCUMENT_TOO_LARGE`, `TOO_MANY_DOCUMENTS` or `BAD_REQUEST`"
           },
           "401": {
-            "description": "Authentication required, or the account is gone"
+            "description": "Authentication required, or the account is locked or gone"
           },
           "409": {
             "description": "`VERSION_CONFLICT`"
@@ -3853,7 +3862,7 @@
             "description": "`UNKNOWN_KIND`, `BAD_KEY` or `BAD_REQUEST`"
           },
           "401": {
-            "description": "Authentication required"
+            "description": "Authentication required, or the account is locked or gone"
           },
           "404": {
             "description": "No such document"
@@ -3908,7 +3917,7 @@
             "description": "`BARS_CHANGED`: `from`, `to` or `priceBasis` no longer match the stored bars; load them again"
           },
           "429": {
-            "description": "`RATE_LIMITED`: in any minute 120 runs, also of each hidden indicator it calls, where every started second of computing counts as a run; and 2 runs computing at once"
+            "description": "`RATE_LIMITED`: in any minute 120 runs, also of each hidden indicator it calls, where every started second of computing counts as a run; and 2 runs computing at once, 1 of a formula that calls nothing hidden"
           },
           "503": {
             "description": "`RUNNER_UNAVAILABLE`"
@@ -4031,7 +4040,7 @@
             }
           },
           "401": {
-            "description": "Authentication required"
+            "description": "Authentication required, or the account is locked or gone"
           },
           "404": {
             "description": "`INDICATOR_NOT_FOUND`, also for a version of someone else"
@@ -4093,7 +4102,7 @@
             }
           },
           "400": {
-            "description": "`SLUG_INVALID`, `SLUG_RESERVED`, `VERSION_INVALID`, `TEXT_INVALID`, `SOURCE_TOO_LARGE`, `SOURCE_INVALID`, `SOURCE_TOO_COMPLEX`, `FOREIGN_UNSUPPORTED`, `VISIBILITY_INVALID`, `FORK_MUST_STAY_OPEN`, `EXTEND_PROTECTED`, `IMPORT_NOT_FOUND`, `IMPORT_REMOVED`, `IMPORT_TOO_LARGE`, `SOURCE_NOT_OPEN` or `BAD_REQUEST`; `PROTECTED_ARGUMENT` and `PROTECTED_CALLS` also carry `position`"
+            "description": "`SLUG_INVALID`, `SLUG_RESERVED`, `VERSION_INVALID`, `TEXT_INVALID`, `NAME_LINK_BLOCKED`, `DESCRIPTION_LINK_BLOCKED`, `NOTES_LINK_BLOCKED`, `SOURCE_TOO_LARGE`, `SOURCE_INVALID`, `SOURCE_TOO_COMPLEX`, `FOREIGN_UNSUPPORTED`, `VISIBILITY_INVALID`, `FORK_MUST_STAY_OPEN`, `EXTEND_PROTECTED`, `IMPORT_NOT_FOUND`, `IMPORT_REMOVED`, `IMPORT_TOO_LARGE`, `SOURCE_NOT_OPEN` or `BAD_REQUEST`; `PROTECTED_ARGUMENT` and `PROTECTED_CALLS` also carry `position`"
           },
           "401": {
             "description": "Authentication required, or the account is locked or gone; the attempt does not count"
@@ -4151,7 +4160,7 @@
             }
           },
           "400": {
-            "description": "`TEXT_INVALID` or `BAD_REQUEST`"
+            "description": "`TEXT_INVALID`, `NAME_LINK_BLOCKED`, `DESCRIPTION_LINK_BLOCKED` or `BAD_REQUEST`"
           },
           "401": {
             "description": "Authentication required, or the account is locked or gone"
@@ -4203,7 +4212,7 @@
             }
           },
           "400": {
-            "description": "`VERSION_INVALID`, `TEXT_INVALID`, `SOURCE_TOO_LARGE`, `SOURCE_INVALID`, `SOURCE_TOO_COMPLEX`, `FOREIGN_UNSUPPORTED`, `VISIBILITY_INVALID`, `FORK_MUST_STAY_OPEN`, `EXTEND_PROTECTED`, `IMPORT_NOT_FOUND`, `IMPORT_REMOVED`, `IMPORT_TOO_LARGE` or `SOURCE_NOT_OPEN`; `PROTECTED_ARGUMENT` and `PROTECTED_CALLS` also carry `position`"
+            "description": "`VERSION_INVALID`, `TEXT_INVALID`, `NOTES_LINK_BLOCKED`, `SOURCE_TOO_LARGE`, `SOURCE_INVALID`, `SOURCE_TOO_COMPLEX`, `FOREIGN_UNSUPPORTED`, `VISIBILITY_INVALID`, `FORK_MUST_STAY_OPEN`, `EXTEND_PROTECTED`, `IMPORT_NOT_FOUND`, `IMPORT_REMOVED`, `IMPORT_TOO_LARGE` or `SOURCE_NOT_OPEN`; `PROTECTED_ARGUMENT` and `PROTECTED_CALLS` also carry `position`"
           },
           "401": {
             "description": "Authentication required, or the account is locked or gone; the attempt does not count"
@@ -4414,7 +4423,7 @@
             "description": "`BAD_KEY`, `BAD_SYMBOL`, `LIST_NAME_INVALID`, `TOO_MANY_LISTS`, `TOO_MANY_SYMBOLS` or `BAD_REQUEST`"
           },
           "401": {
-            "description": "Authentication required, or the account is gone"
+            "description": "Authentication required, or the account is locked or gone"
           },
           "409": {
             "description": "`VERSION_CONFLICT`"
@@ -4456,7 +4465,7 @@
             "description": "`BAD_KEY`, `DEFAULT_LIST_LOCKED` or `BAD_REQUEST`"
           },
           "401": {
-            "description": "Authentication required, or the account is gone"
+            "description": "Authentication required, or the account is locked or gone"
           },
           "404": {
             "description": "No such watchlist"
@@ -4844,7 +4853,7 @@
             "description": "Authentication required, or the account is locked or gone"
           },
           "403": {
-            "description": "Requires one of these roles: moderator, admin; also when the caller lost the role after the token was issued. `CANNOT_MODERATE_SELF`: the content is the caller's. `CANNOT_MODERATE_STAFF`: only an administrator decides on moderators and administrators. `LOCKED_BY_ADMIN`: only an administrator unlocks an account that an administrator locked."
+            "description": "Requires one of these roles: moderator, admin; also when the caller lost the role after the token was issued. `CANNOT_MODERATE_SELF`: the content is the caller's. `CANNOT_MODERATE_STAFF`: only an administrator decides on moderators and administrators. `LOCKED_BY_ADMIN`: only an administrator unlocks an account that an administrator locked. `HIDDEN_BY_ADMIN`: only an administrator restores what an administrator hid."
           },
           "404": {
             "description": "`NOT_FOUND`: no such case, or its account was deleted"
@@ -6288,7 +6297,8 @@
         ],
         "properties": {
           "author": {
-            "$ref": "#/components/schemas/AuthorRef"
+            "$ref": "#/components/schemas/AuthorRef",
+            "description": "`displayName` is the handle when the account of the author is locked or gone."
           },
           "derivedFrom": {
             "oneOf": [
@@ -6522,11 +6532,16 @@
         "required": [
           "label",
           "text",
-          "hidden"
+          "hidden",
+          "hiddenByAdmin"
         ],
         "properties": {
           "hidden": {
             "type": "boolean"
+          },
+          "hiddenByAdmin": {
+            "type": "boolean",
+            "description": "An administrator hid it: only an administrator can restore it."
           },
           "href": {
             "type": [
@@ -7533,7 +7548,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "A stable error code. The kernel emits `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `ADMIN_REQUIRED`, `NOT_FOUND`, `CONFLICT`, `RATE_LIMITED` (a 429 carrying `Retry-After` in seconds), `INTERNAL_ERROR` and `OFFSET_TOO_DEEP` (a 400 for an offset page past 10,000 rows). A module may add its own code under the same HTTP status - for example `FORECAST_NOT_READY` is a 404 meaning \"the symbol exists, no forecast yet\", as opposed to `NOT_FOUND`, which means \"no such symbol\"."
+            "description": "A stable error code. The kernel emits `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `ADMIN_REQUIRED`, `NOT_FOUND`, `CONFLICT`, `RATE_LIMITED` (a 429 carrying `Retry-After` in seconds), `INTERNAL_ERROR`, `OFFSET_TOO_DEEP` (a 400 for an offset page past 10,000 rows) and `DATABASE_BUSY` (a 503 of any route: the database did not answer in time. A read can be sent again as it is; after a write, look first whether it was saved). A module may add its own code under the same HTTP status - for example `FORECAST_NOT_READY` is a 404 meaning \"the symbol exists, no forecast yet\", as opposed to `NOT_FOUND`, which means \"no such symbol\"."
           },
           "message": {
             "type": "string"
@@ -9251,7 +9266,7 @@
               },
               {
                 "$ref": "#/components/schemas/NotificationIndicator",
-                "description": "Of an `ALERT`: only when it stopped, and `null` for a formula of one's own."
+                "description": "`null` also when moderation removed it, except for its author. Of an `ALERT`: only when it\nstopped, and `null` for a formula of one's own."
               }
             ]
           },
@@ -11170,7 +11185,7 @@
           },
           "authorLocked": {
             "type": "boolean",
-            "description": "Whether the account of the author is locked or gone: the page of the indicator answers\n`AUTHOR_LOCKED`, while its versions keep working."
+            "description": "Whether the account of the author is locked or gone: the page of the indicator answers\n`AUTHOR_LOCKED`, while its versions keep working. `author.displayName` is the handle then."
           },
           "name": {
             "type": "string",
