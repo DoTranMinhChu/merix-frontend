@@ -135,7 +135,7 @@ export function AlertList(props: AlertListProps): JSX.Element {
                                                 {(now) => (
                                                     <button
                                                         type="button"
-                                                        class="alert-act"
+                                                        class="btn btn-text"
                                                         aria-label={about(now().key)}
                                                         aria-disabled={props.isBusy(alert.alertId)}
                                                         onClick={run}
@@ -147,8 +147,9 @@ export function AlertList(props: AlertListProps): JSX.Element {
                                             <Show when={action() && action()!.to !== 'edit'}>
                                                 <button
                                                     type="button"
-                                                    class="alert-act"
+                                                    class="btn btn-text"
                                                     aria-label={about('alerts.edit')}
+                                                    data-edit
                                                     onClick={() => props.onEdit(alert)}
                                                 >
                                                     {t('alerts.edit')}
@@ -157,7 +158,7 @@ export function AlertList(props: AlertListProps): JSX.Element {
                                             <button
                                                 type="button"
                                                 id={deleteId(alert)}
-                                                class="alert-act"
+                                                class="btn btn-text"
                                                 aria-label={about('alerts.delete')}
                                                 onClick={() => {
                                                     props.onDelete(alert);

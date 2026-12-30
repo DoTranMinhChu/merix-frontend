@@ -26,7 +26,7 @@ import {
 import { handedProblem } from '../../editor/handover';
 import type { UserDefId, Workbench } from '../../formula/protocol';
 import { terminalT } from '../../i18n';
-import { alertErrorText, alertsT } from '../../i18n/alerts';
+import { alertErrorText, alertsT, isUnsure } from '../../i18n/alerts';
 import { parseNumber } from '../../i18n/numbers';
 import { failureText } from '../../indicators/lines';
 import { builtinById } from '../../indicators/registry';
@@ -324,11 +324,13 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
         setRefusal(
             code === 'NOT_FOUND' && alert
                 ? t('alerts.error.gone')
-                : code === BASIS_CHANGED && kind === 'DRAWING'
-                  ? t('alerts.error.basisLine')
-                  : [alertErrorText(res, locale), now && t('alerts.error.limitNow', now)]
-                        .filter(Boolean)
-                        .join(' '),
+                : alert && isUnsure(code)
+                  ? t('alerts.error.unsureEdit')
+                  : code === BASIS_CHANGED && kind === 'DRAWING'
+                    ? t('alerts.error.basisLine')
+                    : [alertErrorText(res, locale), now && t('alerts.error.limitNow', now)]
+                          .filter(Boolean)
+                          .join(' '),
         );
         if (code !== BASIS_CHANGED) return;
         forgetDailyHistory(history);

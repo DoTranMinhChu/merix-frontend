@@ -242,6 +242,38 @@ describe('the bio on /account', () => {
         expect(answer!.index).toBeGreaterThan(html.indexOf('id="profile-title"'));
     });
 
+    it.each([
+        ['profile', { ...was, handle: 'lan', displayName: 'Lan', bio: '' }, 'Đã lưu.'],
+        [
+            'password',
+            { currentPassword: 'cu', password: 'mat khau moi 1', confirm: 'mat khau moi 1' },
+            'Đã đổi mật khẩu.',
+        ],
+    ])(
+        'a done %s change is said even when the read after it fails',
+        async (action, fields, text) => {
+            stub(
+                () =>
+                    Response.json({
+                        accessToken: 'new',
+                        refreshToken: 'r',
+                        expiresIn: 900,
+                        ...saved,
+                    }),
+                () => Promise.reject(new TypeError('down')),
+            );
+            const { html } = await open({ action, ...fields });
+            expect(html).toMatch(new RegExp(`<p[^>]*role="status"[^>]*autofocus[^>]*>\\s*${text}`));
+            expect(html).toContain('Không kết nối được');
+        },
+    );
+
+    it('the forms send to the page itself, without the section of the address', async () => {
+        stub(() => Response.json(saved));
+        const { html } = await open();
+        expect(html.match(/<form[^>]*action="\/account"/g)).toHaveLength(2);
+    });
+
     it('without a save, an account that cannot be read shows no form', async () => {
         const down = () => Promise.reject(new TypeError('down'));
         stub(down, down);
