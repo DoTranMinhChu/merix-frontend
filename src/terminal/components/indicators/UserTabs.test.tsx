@@ -137,12 +137,39 @@ describe('own drafts', () => {
         expect(button('Xoá bản nháp Đường chậm')).toBe(gone);
         gone.focus();
         fireEvent.click(gone);
+        await pass(600);
         fireEvent.click(gone);
         await pass();
         expect(names()).toEqual(['Đường nhanh']);
         expect(storage.getItem(DRAFT_PREFIX + slow.id)).toBeNull();
         // Nút vừa bấm không còn: tiêu điểm vẫn ở trong hộp, kẻo Esc và Tab mất tác dụng.
         expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+    });
+
+    it('a double click, a double tap or a held Enter does not delete', async () => {
+        draft('A');
+        setup();
+        tab('Của tôi');
+        const trash = button('Xoá bản nháp A');
+        trash.focus();
+        // Bấm đúp chậm theo cài đặt của máy: trình duyệt vẫn đếm là lần thứ hai.
+        fireEvent.click(trash, { detail: 1 });
+        await pass(600);
+        fireEvent.click(trash, { detail: 2 });
+        expect(names()).toEqual(['A']);
+        input().focus();
+        // Chạm đúp: có máy không đếm, chỉ biết là quá sát nhau.
+        trash.focus();
+        fireEvent.click(trash);
+        await pass(200);
+        fireEvent.click(trash);
+        expect(names()).toEqual(['A']);
+        // Giữ Enter: phím lặp bị chặn nên trình duyệt không tạo cú bấm nào nữa.
+        expect(fireEvent.keyDown(trash, { key: 'Enter' })).toBe(true);
+        expect(fireEvent.keyDown(trash, { key: 'Enter', repeat: true })).toBe(false);
+        await pass(600);
+        fireEvent.click(trash);
+        expect(names()).toEqual([]);
     });
 
     it('follows drafts saved elsewhere, and says when there are none', () => {
@@ -247,17 +274,21 @@ describe('library', () => {
     });
 
     it('a hidden indicator says it is not usable yet and cannot be added or forked', async () => {
-        search.mockResolvedValue(page([card(5, { visibility: 'PROTECTED' })]));
+        search.mockResolvedValue(page([card(5, { visibility: 'PROTECTED' }), card(6)]));
         const { list } = setup();
         tab('Thư viện');
         await pass();
+        expect(
+            screen.getAllByRole('option').map((each) => each.getAttribute('aria-disabled')),
+        ).toEqual(['true', null]);
         expect(document.querySelector('[role=option]')!.textContent).toContain(
             'Công thức ẩn, chưa dùng được trên biểu đồ.',
         );
         choose('Chỉ báo 5');
+        fireEvent.keyDown(input(), { key: 'Enter' });
         expect(list()).toEqual([]);
         expect(recordUse).not.toHaveBeenCalled();
-        expect(screen.queryByRole('button', { name: /Tạo bản sửa/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Tạo bản sửa Chỉ báo 5' })).toBeNull();
         expect(screen.getByRole('link', { name: /Chỉ báo 5/ })).toBeTruthy();
     });
 

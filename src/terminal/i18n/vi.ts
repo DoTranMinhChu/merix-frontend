@@ -157,7 +157,9 @@ export const vi = {
     'legend.toOwn': 'Đưa ra khung riêng',
     // Chỉ báo người dùng tự viết: lý do không vẽ được đứng ngay sau tên, nên viết thường.
     'legend.user.missing': 'không tìm thấy bản nháp',
+    'legend.user.missingVersion': 'không tìm thấy trong thư viện',
     'legend.user.removed': 'đã bị gỡ khỏi MERIX',
+    'legend.user.removedImport': 'dùng một chỉ báo đã bị gỡ khỏi MERIX',
     'legend.user.compile': 'công thức có lỗi',
     'legend.user.timeout': 'chạy quá lâu, đã dừng',
     'legend.user.budget': 'dùng quá nhiều tài nguyên, đã dừng',

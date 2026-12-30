@@ -46,7 +46,7 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
                 <Show when={swatch}>
                     <span class="legend-swatch" style={{ background: swatch }} />
                 </Show>
-                {label}
+                <bdi>{label}</bdi>
             </span>
             <span class={`data-value ${tone}`}>{value}</span>
         </div>
@@ -97,7 +97,7 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
                     if (reading.error || (reading.pending && reading.values.length === 0))
                         return row(
                             indicatorName(inst, props.locale, tt),
-                            reading.error ? failureText(reading.failure, tt) : DASH,
+                            reading.error ? failureText(reading.failure, tt, inst.defId) : DASH,
                             'data-reason',
                         );
                     const names = lineNames(inst, reading.values, props.locale, tt);

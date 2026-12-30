@@ -12,7 +12,17 @@
  * inheriting from the indicator's definition and "reset" can delete a field
  * rather than re-write its default. Changes apply immediately.
  */
-import { createMemo, createSignal, createUniqueId, For, Index, Show, type JSX } from 'solid-js';
+import {
+    createEffect,
+    createMemo,
+    createSignal,
+    createUniqueId,
+    For,
+    Index,
+    on,
+    Show,
+    type JSX,
+} from 'solid-js';
 import { DEFAULT_LINE_STYLE, DEFAULT_VOLUME_STYLE, profileColors } from '@merix/chart';
 import type { InputDeclaration, ParameterValue } from '@merix/formula';
 import type { Locale } from '@core/i18n';
@@ -164,12 +174,28 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
         const id = inst().defId;
         return isUserDefId(id) ? userInfo(id) : null;
     };
+    let el: HTMLDivElement | undefined;
+    let held = false;
     /** Chưa có công thức để mà sửa: chỉ nói vì sao. */
-    const status = () => {
+    const status = createMemo(() => {
+        // Đọc ở đây, trước khi các ô bị gỡ cùng tiêu điểm của chúng.
+        held = el?.contains(document.activeElement) === true;
         const info = user();
         if (info?.state === 'loading') return t('indicator.user.loading');
-        return info?.state === 'failed' ? failureText(info.reason, t) : null;
-    };
+        return info?.state === 'failed' ? failureText(info.reason, t, inst().defId) : null;
+    });
+    // Ô đang gõ nhường chỗ cho dòng trạng thái: tiêu điểm về hộp, kẻo Esc không đóng được nó.
+    createEffect(
+        on(
+            status,
+            () => {
+                if (held && !el!.contains(document.activeElement)) el!.focus();
+            },
+            { defer: true },
+        ),
+    );
+    // Prop đọc lại mỗi lần rê chuột dù kết quả vẫn thế: thẻ kiểu chỉ tính lại khi có kết quả mới.
+    const output = createMemo(() => props.output);
     const et = editorT(props.locale);
     const sources = () => {
         const info = user();
@@ -184,7 +210,6 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
     };
     const changed = () => FIELDS.some((key) => inst()[key] !== undefined);
 
-    let el: HTMLDivElement | undefined;
     holdDialogFocus(() => el, props.restoreFocus);
     const onKey = (e: KeyboardEvent) => {
         if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -238,7 +263,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
         >
             <div class="props-head">
                 <h2 id={`${ids}-title`} class="props-title">
-                    {title()}
+                    <bdi>{title()}</bdi>
                     <Show when={short()}>
                         <span class="settings-short"> {short()}</span>
                     </Show>
@@ -295,7 +320,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
                                                 instance={inst()}
                                                 onPatch={props.onPatch}
                                                 latest={props.latest}
-                                                output={props.output}
+                                                output={output()}
                                                 t={t}
                                                 locale={props.locale}
                                             />

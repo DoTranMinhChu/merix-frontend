@@ -77,8 +77,9 @@ export function createLibraryTab(deps: UserTabDeps): UserTab {
             id: defId,
             label: card.name,
             user: {
+                disabled: hidden,
                 add: () => {
-                    if (!hidden && deps.add(defId, card.name)) recordUse(card.latestVersionId);
+                    if (deps.add(defId, card.name)) recordUse(card.latestVersionId);
                 },
                 body: () => (
                     <span class="user-row">

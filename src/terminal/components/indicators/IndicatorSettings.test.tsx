@@ -12,7 +12,7 @@ import {
     type IndicatorPatch,
 } from '../../indicators/instance';
 import { fakeUserHost, level, output, plot, ready } from '../../indicators/fakeUserHost';
-import { setUserHost, type DefId } from '../../indicators/user';
+import { setUserHost, setUserTracker, type DefId } from '../../indicators/user';
 import { IndicatorSettings, opaque } from './IndicatorSettings';
 
 const t = terminalT('vi');
@@ -601,6 +601,152 @@ describe('IndicatorSettings', () => {
             const group = screen.getByRole('group', { name: 'Màu Only on real bars' });
             fireEvent.click(within(group).getByRole('button', { name: t('colour.red') }));
             expect(Object.keys(patch.mock.calls[0]![0].plots)).toEqual(['1:Only on real bars']);
+        });
+    });
+
+    /** `userInfo` theo dõi được như trong trang; trả hàm báo có chỉ báo khác vừa đổi. */
+    const tracked = () => {
+        const [version, setVersion] = createSignal(0);
+        setUserTracker(version);
+        return () => void setVersion((n) => n + 1);
+    };
+    /** Đang gõ dở: chữ đã ở trong ô, chưa có sự kiện `change`. */
+    const half = (field: HTMLElement, text: string) => {
+        (field as HTMLInputElement).value = text;
+        return () => (field as HTMLInputElement).value;
+    };
+
+    it('half-typed inputs survive news about another indicator', () => {
+        const span = { start: 0, end: 0 };
+        const inputs = [
+            { name: 'length', type: { kind: 'int' }, defaultValue: 9, min: 1, span },
+            { name: 'mode', type: { kind: 'string' }, defaultValue: 'nhanh', span },
+        ] as ReturnType<typeof ready>['inputs'];
+        withUser(ready({ inputs }), () => {
+            const news = tracked();
+            try {
+                const { dialog } = open('custom:a');
+                const number = within(dialog).getByRole('spinbutton', { name: 'length' });
+                const typed = [
+                    half(number, '12'),
+                    half(within(dialog).getByRole('textbox', { name: 'mode' }), 'chậ'),
+                ];
+                news();
+                expect(typed.map((read) => read())).toEqual(['12', 'chậ']);
+                // Số bị từ chối cùng lời báo cũng ở lại.
+                enter(number, '0');
+                news();
+                expect((number as HTMLInputElement).value).toBe('0');
+                expect(within(dialog).getByRole('alert')).toBeTruthy();
+            } finally {
+                setUserTracker(null);
+            }
+        });
+    });
+
+    it('half-typed styles survive a crosshair move, built-in indicators included', () => {
+        // Mỗi lần rê chuột, chú giải đọc lại: prop `output` báo đổi dù vẫn là kết quả ấy.
+        const drawn = output({ plots: [plot('Line', [1])], levels: [level(70)] });
+        withUser(ready(), () => {
+            for (const [defId, real] of [
+                ['rsi', undefined],
+                ['custom:a', drawn],
+            ] as const) {
+                const [move, setMove] = createSignal(0);
+                render(() => (
+                    <IndicatorSettings
+                        instance={{ id: `${defId}:t`, defId }}
+                        output={(move(), real)}
+                        onPatch={() => {}}
+                        onClose={() => {}}
+                        variant="panel"
+                        t={t}
+                        locale="vi"
+                    />
+                ));
+                fireEvent.click(screen.getByRole('tab', { name: t('settings.styleTab') }));
+                const hex = document.querySelector<HTMLInputElement>('.props-hex')!;
+                enter(hex, 'đỏ');
+                const value = half(screen.getAllByRole('spinbutton')[0]!, '6');
+                setMove(1);
+                expect(hex.value).toBe('đỏ');
+                expect(screen.getByText(t('style.hexInvalid'))).toBeTruthy();
+                expect(value()).toBe('6');
+                cleanup();
+            }
+        });
+    });
+
+    it('a crosshair move does not work the whole style tab out again', () => {
+        const drawn = output({ plots: [plot('Line', [1])] });
+        const reads = vi.fn(() => drawn.plots);
+        const real = { ...drawn };
+        Object.defineProperty(real, 'plots', { get: reads });
+        withUser(ready(), () => {
+            const [move, setMove] = createSignal(0);
+            render(() => (
+                <IndicatorSettings
+                    instance={{ id: 'custom:a:t', defId: 'custom:a' }}
+                    output={(move(), real)}
+                    onPatch={() => {}}
+                    onClose={() => {}}
+                    variant="panel"
+                    t={t}
+                    locale="vi"
+                />
+            ));
+            fireEvent.click(screen.getByRole('tab', { name: t('settings.styleTab') }));
+            const before = reads.mock.calls.length;
+            expect(before).toBeGreaterThan(0);
+            setMove(1);
+            expect(reads).toHaveBeenCalledTimes(before);
+        });
+    });
+
+    it('focus stays in the dialog when the fields give way to a status line', () => {
+        const inputs = [
+            {
+                name: 'length',
+                type: { kind: 'int' },
+                defaultValue: 9,
+                span: { start: 0, end: 0 },
+            },
+        ] as ReturnType<typeof ready>['inputs'];
+        const fake = fakeUserHost({ 'custom:a': ready({ inputs }) });
+        setUserHost(fake.host);
+        const news = tracked();
+        try {
+            const { dialog, onClose } = open('custom:a');
+            within(dialog).getByRole('spinbutton').focus();
+            fake.change('custom:a', { state: 'loading', rev: 2, name: 'My line' });
+            news();
+            expect(within(dialog).getByRole('status')).toBeTruthy();
+            expect(document.activeElement).toBe(dialog);
+            fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+            expect(onClose).toHaveBeenCalledTimes(1);
+        } finally {
+            setUserTracker(null);
+            setUserHost(null);
+        }
+    });
+
+    it('text of the author is kept apart from the words around it', () => {
+        const span = { start: 0, end: 0 };
+        const inputs = [
+            { name: 'length', type: { kind: 'int' }, defaultValue: 9, title: 'א', span },
+            { name: 'on', type: { kind: 'bool' }, defaultValue: true, title: 'ב', span },
+            { name: 'src', type: { kind: 'series' }, defaultValue: 'close', title: 'ג', span },
+            { name: 'mode', type: { kind: 'string' }, defaultValue: 'x', title: 'ד', span },
+        ] as ReturnType<typeof ready>['inputs'];
+        withUser(ready({ name: 'שם', inputs }), () => {
+            const { dialog } = open('custom:a');
+            expect([...dialog.querySelectorAll('bdi')].map((each) => each.textContent)).toEqual([
+                'שם',
+                'א',
+                'ב',
+                'ג',
+                'ד',
+            ]);
         });
     });
 });

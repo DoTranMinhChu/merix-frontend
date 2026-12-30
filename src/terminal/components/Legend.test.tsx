@@ -812,6 +812,111 @@ describe('Legend', () => {
         }
     });
 
+    it('a known indicator says it is loading; an unknown one says it once', () => {
+        const row = (info: Parameters<typeof ready>[0] | null) => {
+            cleanup();
+            setUserHost(
+                fakeUserHost(
+                    info ? { 'custom:a': { state: 'loading', rev: 2, name: 'My line' } } : {},
+                ).host,
+            );
+            show(
+                { indicators: [reading('u', 1, '', { values: [], pending: true })] },
+                { indicators: [{ id: 'u', defId: 'custom:a' }] },
+            );
+            return document.querySelector('.legend-row')!.textContent!;
+        };
+        try {
+            expect(row({})).toBe('My lineĐang tải chỉ báo');
+            expect(document.querySelector('bdi')!.textContent).toBe('My line');
+            expect(row(null)).toBe('Đang tải chỉ báo');
+        } finally {
+            setUserHost(null);
+        }
+    });
+
+    it('focus follows an indicator that is back in its own pane after retry or upgrade', async () => {
+        setUserHost(
+            fakeUserHost({
+                'lib:42': ready({ name: 'Cũ', newer: { versionId: 43, version: '1.1.0' } }),
+                'lib:43': ready({ name: 'Mới' }),
+            }).host,
+        );
+        try {
+            // Chỉ báo của người dùng đứng trước SMA: lúc nó rời khung giá, dòng SMA lên thay chỗ.
+            const [list, setList] = createSignal<readonly IndicatorInstance[]>([
+                { id: 'u', defId: 'lib:42' },
+                SMA_50,
+            ]);
+            const [state, setState] = createSignal<'failed' | 'loading' | 'ready'>('failed');
+            const readout = (): CellReadout => ({
+                bar: bar(),
+                real: null,
+                prevClose: 46.5,
+                indicators: list().map((inst) => {
+                    if (inst.defId === 'sma') return reading(inst.id, 1);
+                    if (state() === 'ready') return reading(inst.id, 1, '', { paneId: 'pane:u' });
+                    return reading(inst.id, 1, '', {
+                        values: [],
+                        ...(state() === 'failed'
+                            ? { error: true, failure: 'timeout' as const }
+                            : { pending: true }),
+                    });
+                }),
+                compare: [],
+            });
+            render(() => (
+                <div class="chart-overlay">
+                    <Legend
+                        readout={readout()}
+                        symbol="FPT"
+                        timeframe="1D"
+                        unit="VND"
+                        locale="vi"
+                        phone={false}
+                        indicators={list()}
+                        onToggle={() => {}}
+                        onRemove={() => {}}
+                        onMove={() => {}}
+                        onPlace={() => {}}
+                        onRetry={() => setState('loading')}
+                        onUpgrade={() => {
+                            // Như store: phiên bản mới có id mới, ở đúng chỗ cũ.
+                            setState('loading');
+                            setList((all) => [{ id: 'u2', defId: 'lib:43' }, all[1]!]);
+                        }}
+                        paneRects={{
+                            main: PANE,
+                            'pane:u': { x: 0, y: 300, width: 700, height: 100 },
+                        }}
+                        containerWidth={764}
+                    />
+                </div>
+            ));
+            const options = (name: string) => screen.getByRole('button', { name });
+            const retry = screen.getByRole('button', { name: 'Thử lại Cũ' });
+            retry.focus();
+            fireEvent.click(retry);
+            await Promise.resolve();
+            expect(document.activeElement).toBe(options('Tùy chọn Cũ'));
+            setState('ready');
+            await Promise.resolve();
+            expect(options('Tùy chọn Cũ').closest('.pane-legend')).not.toBeNull();
+            expect(document.activeElement).toBe(options('Tùy chọn Cũ'));
+
+            fireEvent.click(options('Tùy chọn Cũ'));
+            fireEvent.click(screen.getByRole('menuitem', { name: 'Cập nhật lên 1.1.0' }));
+            await Promise.resolve();
+            expect(document.activeElement).toBe(options('Tùy chọn Mới'));
+            setState('ready');
+            await Promise.resolve();
+            expect(options('Tùy chọn Mới').closest('.pane-legend')).not.toBeNull();
+            expect(document.activeElement).toBe(options('Tùy chọn Mới'));
+        } finally {
+            setUserHost(null);
+        }
+    });
+
     it('each failure has its own words and only recoverable ones offer retry', () => {
         const inst: IndicatorInstance = { id: 'lib:42:a', defId: 'lib:42' };
         setUserHost(fakeUserHost({ 'lib:42': ready() }).host);
@@ -834,7 +939,9 @@ describe('Legend', () => {
                     { indicators: [inst], onRetry },
                 );
                 expect(document.querySelector('.legend-error')!.textContent).toBe(
-                    terminalT('vi')(`legend.user.${failure}`),
+                    failure === 'missing'
+                        ? 'không tìm thấy trong thư viện'
+                        : terminalT('vi')(`legend.user.${failure}`),
                 );
                 const retry = screen.queryByRole('button', { name: 'Thử lại My line' });
                 if (retry) fireEvent.click(retry);

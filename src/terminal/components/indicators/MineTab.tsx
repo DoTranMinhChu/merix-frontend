@@ -13,11 +13,14 @@ import type { NoticeStore } from '../../state/notices';
 import type { EditorTarget } from '../editor/EditorPanel';
 import { Icon } from '../icons';
 
+const DOUBLE_PRESS = 500;
+
 /** Dòng của "Của tôi" và "Thư viện": thẻ tự vẽ nội dung và các nút của nó. */
 export interface UserRow {
     id: string;
     label: string;
-    user: { add(): void; body(): JSX.Element; actions(): JSX.Element };
+    /** `disabled`: chỉ để đọc, không thêm được. */
+    user: { disabled?: boolean; add(): void; body(): JSX.Element; actions(): JSX.Element };
 }
 
 export interface UserTab {
@@ -70,6 +73,7 @@ export function createMineTab(deps: UserTabDeps): UserTab {
 
     const DeleteButton = (props: { draft: Draft }) => {
         const [armed, setArmed] = createSignal(false);
+        let armedAt = 0;
         const label = () => et(armed() ? 'mine.deleteAgain' : 'mine.delete');
         return (
             <button
@@ -79,13 +83,19 @@ export function createMineTab(deps: UserTabDeps): UserTab {
                 title={label()}
                 aria-label={`${label()} ${props.draft.name}`}
                 onBlur={() => setArmed(false)}
+                // Giữ Enter: mỗi lần phím lặp là một cú bấm nữa.
+                onKeyDown={(event) => event.repeat && event.preventDefault()}
                 onClick={(event) => {
                     if (!armed()) {
                         // Safari không đưa tiêu điểm vào nút khi bấm chuột, mà rời nút mới thôi xoá.
                         event.currentTarget.focus();
+                        armedAt = performance.now();
                         setArmed(true);
                         return;
                     }
+                    // Xoá không hoàn tác được: nửa sau của một cú bấm đúp (`detail`) hay chạm đúp
+                    // (có máy không đếm) chưa phải là lần xác nhận.
+                    if (event.detail > 1 || performance.now() - armedAt < DOUBLE_PRESS) return;
                     deps.holdFocus(() => {
                         if (!deleteDraft(props.draft.id, deps.storage))
                             deps.notices.push('indicators.notSaved');

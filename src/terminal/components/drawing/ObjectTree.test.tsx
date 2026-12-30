@@ -9,6 +9,7 @@ import type { ChartCell } from '../../chartCell';
 import type { CellDrawings, CellDrawingState } from '../../drawings/bind';
 import { fakeDrawings } from '../../drawings/fakeDrawings';
 import { drawingLabel } from '../../drawings/label';
+import type { FailureReason } from '../../formula/protocol';
 import { terminalT } from '../../i18n';
 import { fakeUserHost, ready } from '../../indicators/fakeUserHost';
 import type { IndicatorInstance } from '../../indicators/instance';
@@ -228,6 +229,33 @@ describe('ObjectTree indicators', () => {
             expect(remove.getAttribute('aria-description')).toBe('đã bị gỡ khỏi MERIX');
             expect(fine!.title).toBe('');
             expect(fine!.classList.contains('is-hidden')).toBe(false);
+        } finally {
+            setUserHost(null);
+        }
+    });
+
+    it('a user indicator stopped while running says why too', async () => {
+        setUserHost(fakeUserHost({ 'custom:a': ready({ name: 'Của tôi' }) }).host);
+        try {
+            const { calls } = withIndicators();
+            const [failure, setFailure] = createSignal<FailureReason | null>(null);
+            setup([], 'ready', {
+                list: [{ id: 'custom:a:1', defId: 'custom:a' }],
+                locale: 'vi',
+                get readings() {
+                    return [{ id: 'custom:a:1', failure: failure() }];
+                },
+                ...calls,
+            });
+            await settle();
+            const row = within(indicatorList()).getByRole('listitem');
+            expect(row.title).toBe('');
+            for (const reason of ['timeout', 'budget', 'crashed'] as const) {
+                setFailure(reason);
+                expect(row.title).toBe(t(`legend.user.${reason}`));
+                expect(row.classList.contains('is-hidden')).toBe(true);
+            }
+            expect(row.querySelector('bdi')!.textContent).toBe('Của tôi');
         } finally {
             setUserHost(null);
         }

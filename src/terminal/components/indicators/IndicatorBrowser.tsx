@@ -490,6 +490,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                         deleteKey={onSets()}
                         // "Tải thêm" không đưa vạch sáng về dòng đầu.
                         keepHighlight={tab() === 'library'}
+                        disabled={(item) => isUser(item) && item.user.disabled === true}
                         renderItem={(item) =>
                             isUser(item) ? (
                                 item.user.body()

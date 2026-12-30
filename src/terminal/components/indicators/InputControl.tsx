@@ -8,7 +8,16 @@
  * the way to "50" would recompute the chart at length 5 first. A refused value
  * keeps the chart on the last good one and says why under the field.
  */
-import { createEffect, createSignal, createUniqueId, For, on, Show, type JSX } from 'solid-js';
+import {
+    createEffect,
+    createMemo,
+    createSignal,
+    createUniqueId,
+    For,
+    on,
+    Show,
+    type JSX,
+} from 'solid-js';
 import { controlBounds, type InputDeclaration, type ParameterValue } from '@merix/formula';
 import type { Locale } from '@core/i18n';
 import { vi, type TerminalKey, type TerminalT } from '../../i18n';
@@ -42,6 +51,9 @@ export function InputControl(props: InputControlProps): JSX.Element {
         return key in vi ? props.t(key as TerminalKey) : props.input.name;
     };
     const kind = () => props.input.type.kind;
+    // Prop báo đổi mà giá trị vẫn thế (chỉ báo khác vừa tải xong, rê chuột trên biểu đồ) thì không
+    // ghi lại vào ô: chữ đang gõ dở còn nguyên.
+    const current = createMemo(() => props.value);
     return (
         <Show
             when={kind() === 'bool'}
@@ -53,19 +65,24 @@ export function InputControl(props: InputControlProps): JSX.Element {
                             when={kind() === 'string'}
                             fallback={
                                 <Show when={kind() === 'int' || kind() === 'number'}>
-                                    <NumberField {...props} id={id} label={label()} />
+                                    <NumberField
+                                        {...props}
+                                        value={current()}
+                                        id={id}
+                                        label={label()}
+                                    />
                                 </Show>
                             }
                         >
                             <div class="props-field">
                                 <label class="props-label" for={id}>
-                                    {label()}
+                                    <bdi>{label()}</bdi>
                                 </label>
                                 <input
                                     id={id}
                                     type="text"
                                     maxLength={MAX_PARAM_TEXT}
-                                    value={String(props.value)}
+                                    value={String(current())}
                                     onChange={(e) => props.onValue(e.currentTarget.value)}
                                 />
                             </div>
@@ -74,11 +91,11 @@ export function InputControl(props: InputControlProps): JSX.Element {
                 >
                     <div class="props-field">
                         <label class="props-label" for={id}>
-                            {label()}
+                            <bdi>{label()}</bdi>
                         </label>
                         <select
                             id={id}
-                            value={String(props.value)}
+                            value={String(current())}
                             onChange={(e) => props.onValue(e.currentTarget.value)}
                         >
                             <For each={Object.entries(FIELDS)}>
@@ -92,10 +109,10 @@ export function InputControl(props: InputControlProps): JSX.Element {
             <label class="props-check">
                 <input
                     type="checkbox"
-                    checked={props.value === true}
+                    checked={current() === true}
                     onChange={(e) => props.onValue(e.currentTarget.checked)}
                 />
-                {label()}
+                <bdi>{label()}</bdi>
             </label>
         </Show>
     );
@@ -120,7 +137,7 @@ function NumberField(props: InputControlProps & { id: string; label: string }): 
     return (
         <div class="props-field">
             <label class="props-label" for={props.id}>
-                {props.label}
+                <bdi>{props.label}</bdi>
             </label>
             <input
                 id={props.id}

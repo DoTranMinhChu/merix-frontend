@@ -3,7 +3,16 @@
  * cài đặt chỉ báo (PF11). Tách từ `DrawingProperties.tsx` (1c). Màu ghi ra luôn là `#RRGGBB` hoa,
  * dạng của bảng màu, để ô màu trùng sáng lên và kho chỉ báo đọc được.
  */
-import { createEffect, createSignal, createUniqueId, For, on, Show, type JSX } from 'solid-js';
+import {
+    createEffect,
+    createMemo,
+    createSignal,
+    createUniqueId,
+    For,
+    on,
+    Show,
+    type JSX,
+} from 'solid-js';
 import { colourName, PALETTE } from '../drawings/palette';
 import type { TerminalT } from '../i18n';
 
@@ -19,14 +28,10 @@ export function ColourField(props: {
 }): JSX.Element {
     const [bad, setBad] = createSignal(false);
     const errorId = createUniqueId();
+    // Prop báo đổi mà màu vẫn thế (rê chuột trên biểu đồ) thì không đụng tới chữ đang gõ.
+    const current = createMemo(() => props.value);
     // Màu đổi theo lối khác (ô màu, hoàn tác, về mặc định): hết báo sai.
-    createEffect(
-        on(
-            () => props.value,
-            () => setBad(false),
-            { defer: true },
-        ),
-    );
+    createEffect(on(current, () => setBad(false), { defer: true }));
     return (
         <>
             <div class="props-row" role="group" aria-label={props.label}>
@@ -37,7 +42,7 @@ export function ColourField(props: {
                             class="swatch small"
                             style={{ background: colour }}
                             aria-label={props.t(colourName(colour))}
-                            aria-pressed={colour === props.value.toUpperCase()}
+                            aria-pressed={colour === current().toUpperCase()}
                             disabled={props.disabled}
                             onClick={() => props.onColour(colour)}
                         />
@@ -49,7 +54,7 @@ export function ColourField(props: {
                 <input
                     type="text"
                     class="props-hex"
-                    value={props.value}
+                    value={current()}
                     spellcheck={false}
                     aria-invalid={bad()}
                     aria-describedby={bad() ? errorId : undefined}

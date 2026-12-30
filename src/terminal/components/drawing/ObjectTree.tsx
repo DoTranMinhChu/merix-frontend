@@ -39,6 +39,7 @@ import type { Locale } from '@core/i18n';
 import { drawingLabel } from '../../drawings/label';
 import type { TerminalKey, TerminalT } from '../../i18n';
 import type { IndicatorInstance } from '../../indicators/instance';
+import type { IndicatorReading } from '../../indicators/layer';
 import { failureText } from '../../indicators/lines';
 import { indicatorName } from '../../indicators/resolve';
 import { isUserDefId, userInfo } from '../../indicators/user';
@@ -63,6 +64,8 @@ export interface ObjectTreeProps {
     /** Chỉ báo của ô đang chọn; không có (hay rỗng) thì không có mục "Chỉ báo". */
     indicators?: {
         list: readonly IndicatorInstance[];
+        /** `readout.indicators` của ô: lỗi lúc chạy chỉ có ở đây. Thiếu thì chỉ biết lỗi lúc tải. */
+        readings?: readonly Pick<IndicatorReading, 'id' | 'failure'>[];
         locale: Locale;
         onToggle(id: string): void;
         onSettings(id: string, opener: HTMLElement): void;
@@ -477,14 +480,22 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                     {(i) => {
                                         const name = () =>
                                             indicatorName(i(), props.indicators!.locale, t);
-                                        // Không tải được thì ô không vẽ nó: như mã so sánh trùng.
-                                        const reason = () => {
+                                        // Hỏng thì ô không vẽ nó: như mã so sánh trùng. `createMemo`:
+                                        // `readings` đổi theo từng lần rê chuột.
+                                        const reason = createMemo(() => {
                                             const { defId } = i();
-                                            const info = isUserDefId(defId) && userInfo(defId);
-                                            return info && info.state === 'failed'
-                                                ? failureText(info.reason, t)
+                                            if (!isUserDefId(defId)) return undefined;
+                                            const info = userInfo(defId);
+                                            const failure =
+                                                info.state === 'failed'
+                                                    ? info.reason
+                                                    : props.indicators?.readings?.find(
+                                                          (each) => each.id === id,
+                                                      )?.failure;
+                                            return failure
+                                                ? failureText(failure, t, defId)
                                                 : undefined;
-                                        };
+                                        });
                                         return (
                                             <li
                                                 ref={(el) => indicatorRows.set(id, el)}
@@ -502,7 +513,7 @@ export function ObjectTree(props: ObjectTreeProps): JSX.Element {
                                                         .filter(Boolean)
                                                         .join(': ')}
                                                 >
-                                                    {name()}
+                                                    <bdi>{name()}</bdi>
                                                 </span>
                                                 <span class="object-controls">
                                                     <IndicatorButton

@@ -151,6 +151,7 @@
 
 .legend-value {
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
 /* Chỉ báo đang ẩn: mờ, không giá trị; nút vẫn rõ để hiện lại. */

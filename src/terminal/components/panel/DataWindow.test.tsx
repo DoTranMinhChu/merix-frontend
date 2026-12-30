@@ -152,6 +152,8 @@ describe('the data window', () => {
             };
             expect(state({ error: true, failure: 'timeout' })).toBe('chạy quá lâu, đã dừng');
             expect(state({ pending: true })).toBe('—');
+            // Tên viết từ phải sang trái không đảo chữ quanh nó.
+            expect(find('X')!.querySelector('bdi')!.textContent).toBe('X');
         } finally {
             setUserHost(null);
         }

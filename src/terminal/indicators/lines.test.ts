@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { terminalT } from '../i18n';
 import type { IndicatorInstance } from './instance';
 import { fakeUserHost, ready } from './fakeUserHost';
-import { lineNames, partName } from './lines';
+import { failureText, lineNames, partName } from './lines';
 import { setUserHost } from './user';
 
 const names = (inst: object, ...titles: string[]) =>
@@ -12,6 +12,15 @@ const names = (inst: object, ...titles: string[]) =>
         'vi',
         terminalT('vi'),
     );
+
+it('a failure names what is missing: the draft, the library version, or what the draft uses', () => {
+    const text = (reason: 'missing' | 'removed', defId: 'custom:a' | 'lib:42') =>
+        failureText(reason, terminalT('vi'), defId);
+    expect(text('missing', 'custom:a')).toBe('không tìm thấy bản nháp');
+    expect(text('missing', 'lib:42')).toBe('không tìm thấy trong thư viện');
+    expect(text('removed', 'lib:42')).toBe('đã bị gỡ khỏi MERIX');
+    expect(text('removed', 'custom:a')).toBe('dùng một chỉ báo đã bị gỡ khỏi MERIX');
+});
 
 describe('lineNames', () => {
     afterEach(() => setUserHost(null));

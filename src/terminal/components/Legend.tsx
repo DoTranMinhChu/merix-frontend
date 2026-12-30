@@ -5,7 +5,7 @@
  * `components/ChartLegend.tsx` và dòng trạng thái, nút thu gọn của `ChartPanel.tsx` (`750b1eb`);
  * không có cửa sổ dữ liệu. Dòng của mã so sánh nằm ngay dưới dòng đầu, không tính là chỉ báo.
  */
-import { createSignal, For, Index, lazy, Show, type JSX } from 'solid-js';
+import { createSignal, For, lazy, Show, type JSX } from 'solid-js';
 import type { Rect } from '@merix/chart';
 import { type ChartTimeframe } from '@merix/market';
 import { useTranslations, type Locale } from '@core/i18n';
@@ -95,32 +95,38 @@ export function Legend(props: LegendProps): JSX.Element {
         const side = delta < 0 ? list.slice(0, at) : list.slice(at + 1);
         return hasOwnPane(inst, list) && side.some((each) => hasOwnPane(each, list));
     };
-    // `Index`: mỗi lần đọc là đối tượng mới; giữ DOM (và tiêu điểm của nút), chỉ đổi chữ.
+    // Theo id: mỗi lần đọc là đối tượng mới, DOM (và tiêu điểm của nút) vẫn giữ, chỉ đổi chữ. Không
+    // `Index`: dòng rời khối thì chỉ báo sau nó sẽ nhận nút đang có tiêu điểm của nó.
     const indicatorRows = (block: string) => (
-        <Index each={rowsIn(block)}>
-            {(row) => (
-                <Show when={props.indicators.find((each) => each.id === row().id)}>
-                    {(inst) => (
-                        <LegendRow
-                            reading={row()}
-                            instance={inst()}
-                            label={indicatorName(inst(), props.locale, tt)}
-                            canMoveUp={canMove(inst(), -1)}
-                            canMoveDown={canMove(inst(), 1)}
-                            locale={props.locale}
-                            onToggle={props.onToggle}
-                            onRemove={props.onRemove}
-                            onMove={props.onMove}
-                            onPlace={props.onPlace}
-                            onSettings={props.onSettings}
-                            onEdit={props.onEdit}
-                            onUpgrade={props.onUpgrade}
-                            onRetry={props.onRetry}
-                        />
+        <For each={rowsIn(block).map((row) => row.id)}>
+            {(id) => (
+                <Show when={rows().find((each) => each.id === id)}>
+                    {(row) => (
+                        <Show when={props.indicators.find((each) => each.id === id)}>
+                            {(inst) => (
+                                <LegendRow
+                                    reading={row()}
+                                    instance={inst()}
+                                    index={props.indicators.findIndex((each) => each.id === id)}
+                                    label={indicatorName(inst(), props.locale, tt)}
+                                    canMoveUp={canMove(inst(), -1)}
+                                    canMoveDown={canMove(inst(), 1)}
+                                    locale={props.locale}
+                                    onToggle={props.onToggle}
+                                    onRemove={props.onRemove}
+                                    onMove={props.onMove}
+                                    onPlace={props.onPlace}
+                                    onSettings={props.onSettings}
+                                    onEdit={props.onEdit}
+                                    onUpgrade={props.onUpgrade}
+                                    onRetry={props.onRetry}
+                                />
+                            )}
+                        </Show>
                     )}
                 </Show>
             )}
-        </Index>
+        </For>
     );
     // Dòng chỉ báo Khối lượng đã có số khối lượng: dòng đầu không nhắc lại.
     const showVolume = () =>

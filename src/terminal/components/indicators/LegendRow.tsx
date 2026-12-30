@@ -6,7 +6,7 @@
  * "thêm vào khung này". Chỉ báo của người dùng thêm lý do hỏng, "Thử lại", dấu có bản mới, và trong
  * menu "Cập nhật lên…", "Sửa công thức".
  */
-import { createMemo, Index, Show, type JSX } from 'solid-js';
+import { createMemo, Index, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT, type TerminalKey } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
@@ -39,6 +39,8 @@ export interface LegendRowCallbacks {
 export interface LegendRowProps extends LegendRowCallbacks {
     reading: IndicatorReading;
     instance: IndicatorInstance;
+    /** Chỗ trong danh sách chỉ báo của ô: lên bản mới thì id đổi, chỗ thì không. */
+    index: number;
     label: string;
     canMoveUp: boolean;
     canMoveDown: boolean;
@@ -57,7 +59,11 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
         const info = isUserDefId(defId) ? userInfo(defId) : null;
         return info?.state === 'ready' ? info.newer : null;
     };
-    const why = () => failureText(props.reading.failure, t);
+    const why = () => failureText(props.reading.failure, t, props.instance.defId);
+    // Chưa biết tên thì tên tạm đã nói là đang tải.
+    const loading = t('indicator.user.loading');
+    const waiting = () =>
+        props.reading.pending && props.reading.values.length === 0 && props.label !== loading;
     // Khối lượng, VPVR và Vol MA đang nằm trong khung khối lượng không đổi khung được.
     const placeable = () =>
         def()?.source !== null &&
@@ -81,18 +87,21 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
         const scope = row?.closest<HTMLElement>('.chart-overlay');
         const had = row?.contains(document.activeElement) === true;
         fn();
-        if (!had || !scope) return;
+        if (had && scope)
+            refocus(
+                () =>
+                    scope.querySelector<HTMLElement>(selector) ??
+                    scope.closest('.chart-cell')?.querySelector<HTMLElement>('.chart-host'),
+            );
+    };
+    /** Sau lượt cập nhật này, nếu tiêu điểm đã rơi khỏi trang thì đưa về `target`. */
+    const refocus = (target: () => HTMLElement | null | undefined) =>
         queueMicrotask(() => {
             const now = document.activeElement;
-            if (now?.isConnected && now !== document.body) return;
-            (
-                scope.querySelector<HTMLElement>(selector) ??
-                scope.closest('.chart-cell')?.querySelector<HTMLElement>('.chart-host')
-            )?.focus();
+            if (!now?.isConnected || now === document.body) target()?.focus();
         });
-    };
-    const toggle = () =>
-        keepFocus(() => props.onToggle(id()), `.legend-row[data-id="${id()}"] .legend-eye`);
+    const eye = () => `.legend-row[data-id="${id()}"] .legend-eye`;
+    const toggle = () => keepFocus(() => props.onToggle(id()), eye());
     const remove = () => keepFocus(() => props.onRemove(id()), '.legend-toggle');
     // Đổi khung dựng lại dòng ở khối khác hay đổi chỗ các khối: tiêu điểm về nút "⋯" của dòng.
     const options = () => `.legend-row[data-id="${id()}"] .legend-button[aria-haspopup]`;
@@ -100,6 +109,21 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
     const place = (pane: 'main' | 'own') => keepFocus(() => props.onPlace(id(), pane), options());
     // Đang chạy lại thì nút "Thử lại" không còn.
     const retry = () => keepFocus(() => props.onRetry!(id()), options());
+    const upgrade = () =>
+        keepFocus(
+            () => props.onUpgrade!(id()),
+            `.legend-row[data-at="${props.index}"] .legend-button[aria-haspopup]`,
+        );
+    // Tải xong, lâu sau cú bấm, dòng mới sang khối của khung riêng: tiêu điểm đang ở nó thì theo sang.
+    // Hai chuỗi lấy sẵn: lúc dọn, `props.instance` có thể không còn.
+    const [toEye, toOptions] = [eye(), options()];
+    onCleanup(() => {
+        const active = document.activeElement;
+        if (!active || !row?.contains(active)) return;
+        const scope = row.closest<HTMLElement>('.chart-overlay');
+        const selector = active.matches('.legend-eye') ? toEye : toOptions;
+        refocus(() => scope?.querySelector<HTMLElement>(selector));
+    });
     const item = (label: string, run: () => void, close: () => void, disabled = false) => (
         <button
             type="button"
@@ -124,11 +148,12 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
                 'is-failed': props.reading.error && !props.reading.hidden,
             }}
             data-id={props.instance.id}
+            data-at={props.index}
         >
             <span class="legend-swatch" style={{ background: swatch() }} />
-            <span class="legend-name" title={props.label}>
+            <bdi class="legend-name" title={props.label}>
                 {props.label}
-            </span>
+            </bdi>
             <Show when={newer()}>
                 <span
                     class="legend-newer"
@@ -158,6 +183,9 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
                         </>
                     }
                 >
+                    <Show when={waiting()}>
+                        <span class="legend-value">{loading}</span>
+                    </Show>
                     <Index each={props.reading.values}>
                         {(each) => (
                             <span class="legend-value" style={{ color: each().color }}>
@@ -215,7 +243,7 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
                             {(next) =>
                                 item(
                                     t('legend.upgrade', { version: next().version }),
-                                    () => keepFocus(() => props.onUpgrade!(id()), options()),
+                                    upgrade,
                                     close,
                                 )
                             }

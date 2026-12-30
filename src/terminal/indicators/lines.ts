@@ -24,9 +24,17 @@ export function partName(
     return key === undefined ? title : t(key as TerminalKey);
 }
 
-/** Vì sao một chỉ báo không vẽ được; `null` là chỉ báo dựng sẵn, không có lý do riêng. */
-export const failureText = (reason: FailureReason | null, t: TerminalT): string =>
-    t(reason === null || reason === 'superseded' ? 'legend.failed' : `legend.user.${reason}`);
+/**
+ * Vì sao một chỉ báo không vẽ được; `null` là chỉ báo dựng sẵn, không có lý do riêng. Bản nháp không
+ * bao giờ bị MERIX gỡ: `removed` là thứ nó import; `missing` của bản thư viện không phải là bản nháp.
+ */
+export function failureText(reason: FailureReason | null, t: TerminalT, defId: DefId): string {
+    if (reason === null || reason === 'superseded') return t('legend.failed');
+    const library = defId.startsWith('lib:');
+    if (reason === 'missing' && library) return t('legend.user.missingVersion');
+    if (reason === 'removed' && !library) return t('legend.user.removedImport');
+    return t(`legend.user.${reason}`);
+}
 
 /**
  * Tên từng đường trong `lines` (`IndicatorReading.values` của `inst`). Một đường thì chỉ tên chỉ
