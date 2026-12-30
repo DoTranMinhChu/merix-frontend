@@ -8,7 +8,7 @@ import { localePath } from '@core/i18n';
 import { communityError, communityT } from '@core/i18n/community';
 import { formatCount } from '@core/i18n/format';
 import { usePageTranslations } from '@core/i18n/page';
-import { handleError } from '@core/api/account-types';
+import { isHandle } from '@core/api/account-types';
 import { getAuthor } from '@core/api/community';
 import { listIndicators } from '@core/api/library';
 import { readToken } from '@core/api/session';
@@ -22,7 +22,7 @@ const locale = Astro.locals.locale;
 const t = communityT(locale);
 const asked = Astro.params.handle ?? '';
 const handle = asked.toLowerCase();
-const exists = handleError(handle) !== 'HANDLE_INVALID';
+const exists = isHandle(handle);
 const here = localePath(locale, `/u/${handle}`);
 if (exists && asked !== handle) return Astro.redirect(here + Astro.url.search, 301);
 

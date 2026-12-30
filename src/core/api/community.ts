@@ -4,7 +4,7 @@
  *
  * `data` của các hàm đọc là `null` khi backend trả 2xx mà không đọc được: trang coi đó là lỗi.
  */
-import { handleError } from './account-types';
+import { isHandle } from './account-types';
 import { request, SSR_BUDGET_MS, type FetchState } from './client';
 import type { Caller } from './account';
 import type {
@@ -37,11 +37,18 @@ export async function getAuthor(
     handle: string,
 ): Promise<FetchState<AuthorProfile | null>> {
     // Tên được giữ chỗ vẫn hỏi: tài khoản có thể có từ trước khi tên bị giữ.
-    if (handleError(handle) === 'HANDLE_INVALID') return refused(404, 'AUTHOR_NOT_FOUND');
-    return request(`/api/v1/authors/${encodeURIComponent(handle)}`, {
+    if (!isHandle(handle)) return refused(404, 'AUTHOR_NOT_FOUND');
+    const res = await request<AuthorProfile | null>(`/api/v1/authors/${handle}`, {
         ...caller,
         timeoutMs: SSR_BUDGET_MS.core,
     });
+    if (res.kind === 'error') return res;
+    const author = res.data;
+    const complete =
+        [author?.handle, author?.displayName, author?.bio].every((v) => typeof v === 'string') &&
+        typeof author?.followerCount === 'number';
+    // Thiếu `viewer` thì coi là khách.
+    return { kind: 'ok', data: complete ? { ...author, viewer: author.viewer ?? null } : null };
 }
 
 /** Hạn ngắn: trang chỉ báo không chờ phần bình luận. `thread` nhận mã bất kỳ trong chuỗi. */

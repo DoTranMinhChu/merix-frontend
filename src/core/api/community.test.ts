@@ -51,7 +51,7 @@ describe('community on the server', () => {
         ]);
     });
 
-    it.each(['', '.', '..', 'a/../../admin/users?x=1', 'lan%2f..', 'tên'])(
+    it.each(['', '.', '..', 'a/../../admin/users?x=1', 'lan%2f..', 'tên', ' lan', 'lan\n'])(
         'a handle that cannot exist is not found, without asking: "%s"',
         async (handle) => {
             expect(await api.getAuthor(guest, handle)).toMatchObject({

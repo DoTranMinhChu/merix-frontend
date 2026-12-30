@@ -17,13 +17,19 @@ const saved: Account = {
     createdAt: '2026-12-01T00:00:00Z',
 };
 
+/** Các giá trị ẩn mà form mang theo khi được mở lúc hồ sơ còn là `saved`. */
+const was = { 'was.handle': 'lan', 'was.displayName': 'Lan', 'was.bio': 'Old bio' };
+
 let patches: unknown[];
-function stub(reply: (patch: object) => Response) {
+function stub(
+    reply: (patch: object) => Response | Promise<Response>,
+    read: () => Response | Promise<Response> = () => Response.json(saved),
+) {
     patches = [];
     vi.stubGlobal(
         'fetch',
         vi.fn(async (_url: string, init: RequestInit) => {
-            if (init.method !== 'PATCH') return Response.json(saved);
+            if (init.method !== 'PATCH') return read();
             const patch = JSON.parse(String(init.body)) as object;
             patches.push(patch);
             return reply(patch);
@@ -50,7 +56,13 @@ async function open(fields?: Record<string, string>) {
     });
     const html = await res.text();
     const box = /<textarea[^>]*name="bio"[^>]*>([\s\S]*?)<\/textarea>/.exec(html);
-    return { html, box: box?.[0] ?? '', bio: box?.[1] };
+    const hidden = Object.fromEntries(
+        [...html.matchAll(/<input[^>]*name="(was\.\w+)"[^>]*value="([^"]*)"/g)].map((m) => [
+            m[1]!,
+            m[2]!,
+        ]),
+    );
+    return { html, box: box?.[0] ?? '', bio: box?.[1], hidden };
 }
 
 describe('the bio on /account', () => {
@@ -67,14 +79,12 @@ describe('the bio on /account', () => {
     it('saving the profile sends the bio and keeps what was typed on an error', async () => {
         const typed = { handle: 'lan', displayName: 'Lan', bio: ' one\r\ntwo </textarea><b> ' };
         stub((patch) => Response.json({ ...saved, ...patch }));
-        await open(typed);
+        await open({ ...was, ...typed });
         // Trình duyệt gửi mỗi chỗ xuống dòng thành hai ký tự, còn giới hạn 300 đếm một.
-        expect(patches).toEqual([
-            { handle: 'lan', displayName: 'Lan', bio: 'one\ntwo </textarea><b>' },
-        ]);
+        expect(patches).toEqual([{ bio: 'one\ntwo </textarea><b>' }]);
 
         stub(() => Response.json({ code: 'BIO_INVALID', message: 'secret' }, { status: 400 }));
-        const { html, box, bio } = await open({ ...typed, displayName: 'New name' });
+        const { html, box, bio } = await open({ ...was, ...typed, displayName: 'New name' });
         expect(bio).toBe('one\ntwo &lt;/textarea&gt;&lt;b&gt;');
         expect(html).toContain('value="New name"');
         expect(html).toContain('Tiểu sử dài tối đa 300 ký tự');
@@ -85,13 +95,107 @@ describe('the bio on /account', () => {
 
     it('an empty bio is sent, so it can be cleared', async () => {
         stub((patch) => Response.json({ ...saved, ...patch }));
-        await open({ handle: 'lan', displayName: 'Lan', bio: '' });
-        expect(patches).toEqual([{ handle: 'lan', displayName: 'Lan', bio: '' }]);
+        await open({ ...was, handle: 'lan', displayName: 'Lan', bio: '' });
+        expect(patches).toEqual([{ bio: '' }]);
+    });
+
+    it('only what the person changed is sent, so an old tab brings nothing back', async () => {
+        const elsewhere = { ...saved, handle: 'lan_moi', bio: 'Newer\nbio' };
+        const oldTab = { handle: 'lan', displayName: 'New name', bio: 'Old bio' };
+        const refuse = () => Response.json({ code: 'DISPLAY_NAME_INVALID' }, { status: 400 });
+        stub(refuse, () => Response.json(elsewhere));
+        const refused = await open({ ...was, ...oldTab });
+        expect(patches).toEqual([{ displayName: 'New name' }]);
+        // Gửi lại từ trang báo lỗi cũng vậy: mốc so sánh vẫn là lúc mở tab.
+        expect(refused.hidden).toEqual(was);
+
+        stub(refuse, () => Response.json(elsewhere));
+        const { hidden, bio } = await open();
+        expect(bio).toBe('Newer\nbio');
+        expect(hidden).toEqual({
+            'was.handle': 'lan_moi',
+            'was.displayName': 'Lan',
+            'was.bio': 'Newer\nbio',
+        });
+        await open({
+            ...hidden,
+            handle: 'LAN_MOI',
+            displayName: 'Lan',
+            bio: 'Newer\r\nbio',
+            'was.bio': 'Newer\r\nbio',
+        });
+        expect(patches).toEqual([{}]);
+    });
+
+    it('a backend that has no bio yet still saves the name', async () => {
+        const before = { ...saved, bio: undefined };
+        stub(
+            () => Response.json(before),
+            () => Response.json(before),
+        );
+        const { hidden, bio } = await open();
+        expect(bio).toBe('');
+        await open({ ...hidden, handle: 'lan', displayName: 'New name', bio: '' });
+        expect(patches).toEqual([{ displayName: 'New name' }]);
+    });
+
+    it.each([
+        ['unreachable', () => Promise.reject(new TypeError('down')), 'Không kết nối được'],
+        [
+            '429',
+            () => Response.json({ code: 'RATE_LIMITED' }, { status: 429 }),
+            'Bạn thử quá nhiều lần',
+        ],
+    ])(
+        'save and read both fail (%s): the typed text and one error stay',
+        async (_n, fail, text) => {
+            stub(fail, fail);
+            const typed = { handle: 'minh', displayName: 'New name', bio: 'Long\nnew bio' };
+            const { html, bio, hidden } = await open({ ...was, ...typed });
+            expect(bio).toBe('Long\nnew bio');
+            expect(html).toContain('value="minh"');
+            expect(html).toContain('value="New name"');
+            expect(hidden).toEqual(was);
+            expect(html).toMatch(/id="form-error"/);
+            expect(html.split(text)).toHaveLength(2);
+            // Không đọc được tài khoản thì không đoán địa chỉ thư hay trang công khai.
+            expect(html).not.toMatch(/name="email"|href="\/u\//);
+        },
+    );
+
+    it('the save has its own error when the read fails in another way', async () => {
+        stub(
+            () => Response.json({ code: 'BIO_INVALID' }, { status: 400 }),
+            () => Promise.reject(new TypeError('down')),
+        );
+        const { html, box, bio } = await open({
+            ...was,
+            handle: 'lan',
+            displayName: 'Lan',
+            bio: 'x',
+        });
+        expect(bio).toBe('x');
+        expect(html).toContain('Tiểu sử dài tối đa 300 ký tự');
+        expect(html).not.toContain('Không kết nối được');
+        expect(box).toContain('aria-invalid="true"');
+    });
+
+    it('without a save, an account that cannot be read shows no form', async () => {
+        const down = () => Promise.reject(new TypeError('down'));
+        stub(down, down);
+        const { html, bio } = await open();
+        expect(bio).toBeUndefined();
+        expect(html).toContain('Không kết nối được');
     });
 
     it('an error of another field is still explained, and the bio stays', async () => {
         stub(() => Response.json({ code: 'HANDLE_TAKEN' }, { status: 409 }));
-        const { html, box, bio } = await open({ handle: 'minh', displayName: 'Lan', bio: 'new' });
+        const { html, box, bio } = await open({
+            ...was,
+            handle: 'minh',
+            displayName: 'Lan',
+            bio: 'new',
+        });
         expect(bio).toBe('new');
         expect(html).toContain('value="minh"');
         expect(html).toContain('id="form-error"');

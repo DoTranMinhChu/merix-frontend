@@ -83,9 +83,12 @@ const RESERVED = new Set(
     ).split(' '),
 );
 
+/** Đúng nguyên văn, cho handle nằm trong địa chỉ; `handleError` thì bỏ khoảng trắng người gõ thừa. */
+export const isHandle = (value: string): boolean => /^[a-z][a-z0-9_]{2,23}$/.test(value);
+
 export function handleError(raw: string): 'HANDLE_INVALID' | 'HANDLE_RESERVED' | null {
     const handle = raw.trim().toLowerCase();
-    if (!/^[a-z][a-z0-9_]{2,23}$/.test(handle)) return 'HANDLE_INVALID';
+    if (!isHandle(handle)) return 'HANDLE_INVALID';
     return RESERVED.has(handle) ? 'HANDLE_RESERVED' : null;
 }
 

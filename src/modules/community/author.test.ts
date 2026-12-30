@@ -159,7 +159,8 @@ describe('/u/[handle]', () => {
     });
 
     it('a handle that cannot exist is a 404 without asking', async () => {
-        for (const path of ['/u/a', '/u/..%2Fadmin', '/u/t%C3%AAn', '/u/%C4%90AN']) {
+        const space = ['/u/%20lan', '/u/lan%20', '/u/%0ALan', '/u/lan%0A', '/u/%EF%BB%BFLan'];
+        for (const path of ['/u/a', '/u/..%2Fadmin', '/u/t%C3%AAn', '/u/%C4%90AN', ...space]) {
             stub(profile());
             expect((await page(path)).res.status).toBe(404);
             expect(calls).toEqual([]);
@@ -184,6 +185,25 @@ describe('/u/[handle]', () => {
         expect(res.status).toBe(503);
         expect(shown).not.toMatch(/người theo dõi|Chưa có chỉ báo/);
     });
+
+    it('an answer without `viewer` is read as a visitor sees it', async () => {
+        stub({ ...profile(), viewer: undefined });
+        const { res, main } = await page();
+        expect(res.status).toBe(200);
+        expect(main).not.toContain('data-social');
+    });
+
+    it.each(['handle', 'displayName', 'bio', 'followerCount'])(
+        'an author answer without %s is an error, not a broken page',
+        async (field) => {
+            stub({ ...profile(), [field]: undefined });
+            const { res, html, main } = await page();
+            expect(res.status).toBe(503);
+            expect(html).toContain('<title>Tác giả');
+            expect(html).not.toContain('{name}');
+            expect(main).toContain('role="alert"');
+        },
+    );
 
     it('a list that fails is not an author without indicators', async () => {
         stub(profile(), error('INTERNAL', 500));

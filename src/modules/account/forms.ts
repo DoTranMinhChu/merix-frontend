@@ -26,6 +26,25 @@ export function readSignUp(form: FormData) {
     return { values, error };
 }
 
+/**
+ * Hồ sơ vừa gõ (`typed`), hồ sơ lúc form được mở (`was`, các ô ẩn `was.*`) và phần đã đổi (`patch`).
+ * So với lúc mở, không so với hồ sơ hiện tại: một tab cũ không được ghi đè chỗ người dùng không sửa.
+ */
+export function readProfile(form: FormData) {
+    const read = (prefix: string) => ({
+        handle: text(form, `${prefix}handle`).trim().toLowerCase(),
+        displayName: text(form, `${prefix}displayName`).trim(),
+        // Form gửi mỗi chỗ xuống dòng thành hai ký tự, còn giới hạn 300 đếm một.
+        bio: text(form, `${prefix}bio`).replaceAll('\r\n', '\n').trim(),
+    });
+    const typed = read('');
+    const was = read('was.');
+    const patch: Partial<typeof typed> = {};
+    for (const name of ['handle', 'displayName', 'bio'] as const)
+        if (typed[name] !== was[name]) patch[name] = typed[name];
+    return { typed, was, patch };
+}
+
 export function readReset(form: FormData) {
     const password = text(form, 'password');
     // Trang đặt lại không biết email hay tên người dùng: phần trùng do backend kiểm.
