@@ -12,18 +12,6 @@ export const pageVi = {
     'search.results': 'Kết quả tìm mã',
 
     // ── Trang chi tiết mã ──────────────────────────────────────────────────────────────────
-    'asset.forecastNotReady': 'Chưa có dự báo cho mã này',
-    'asset.symbolNotFound': 'Không tìm thấy mã này',
-    'asset.forecastUnavailable': 'Không lấy được dự báo',
-    'asset.notReadyExplanation':
-        'Mã này có trong hệ thống. Dự báo được tính theo lô; dữ liệu chưa đủ sẽ không được thay ' +
-        'bằng một xác suất giả định.',
-    'asset.noForecast': 'Không có dự báo cho mã này',
-    'asset.needsRecentPrice': 'Dự báo cần có giá của phiên gần nhất.',
-    'asset.noPrice': 'Mã này không có dữ liệu giá.',
-    'asset.stoppedTrading': (date: string) =>
-        `Giá gần nhất: ngày ${date}. Mã này không còn giao dịch gần đây.`,
-    'history.until': (date: string) => `tới ${date}`,
     'asset.metaNoForecast': (symbol: string) =>
         `Giá điều chỉnh và lịch sử giá của ${symbol}; hiện không có dự báo.`,
 
@@ -344,11 +332,8 @@ export const pageVi = {
         'Khoảng tin cậy ở hàng này ĐÃ được nới ra theo số cấu hình đã thử.',
     'admin.validation.containsZero': ' · chứa 0',
 
-    'asset.lookup': 'Tra cứu',
     'asset.metaDescription': (symbol: string) =>
-        `Giá điều chỉnh và xác suất tăng / không tăng của ${symbol} theo 5 mức thời gian nắm giữ.`,
-    'asset.staleForecast': (session: string) =>
-        `Dữ liệu dự báo đã cũ, tới phiên ${session}. Đây không phải dự báo dựa trên giá hôm nay.`,
+        `Giá điều chỉnh và xác suất tăng / không tăng của ${symbol} cho từng kỳ từ 1 phiên tới 3 tháng, kèm biểu đồ và tin mới.`,
 
     // ── Đăng nhập ──────────────────────────────────────────────────────────────────────────
     'auth.signIn': 'Đăng nhập',
@@ -511,16 +496,6 @@ export const pageVi = {
     'admin.protected.value.RESTORED': 'Đã khôi phục',
 
     // ── Trang mã: biểu đồ nến, thanh giá, lịch sử, thống kê, bảng theo dõi ─────────────────
-    'candles.heading': 'Biểu đồ giá',
-    'history.heading': 'Lịch sử giá',
-    'history.caption': '12 phiên gần nhất, mới nhất ở trên',
-    'history.date': 'Ngày',
-    'history.close': 'Đóng cửa',
-    'stats.heading': 'Thống kê 3 tháng',
-    'stats.change': 'Thay đổi',
-    'stats.avgVolume': 'Khối lượng trung bình 20 phiên',
-    'stats.up': 'Số phiên tăng',
-    'stats.down': 'Số phiên giảm',
 
     // ── Thẻ meta ───────────────────────────────────────────────────────────────────────────
     'meta.defaultDescription':

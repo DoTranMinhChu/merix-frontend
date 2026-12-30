@@ -1,12 +1,15 @@
 /**
- * Thanh bên phải của terminal: mép kéo, bảng (danh mục theo dõi, chi tiết mã, hoặc cây đối tượng,
- * trình duyệt chỉ báo và cảnh báo nạp chậm) và cột icon.
+ * Thanh bên phải của terminal: mép kéo, bảng (danh mục theo dõi, hoặc một trang nạp chậm: cây đối
+ * tượng, trình duyệt chỉ báo, cảnh báo, các trang của mã đang xem) và cột icon.
  * Viết bằng Solid theo cách broker_intelligence (`750b1eb`) dựng thanh bên: một trang mỗi lúc,
  * chọn từ cột icon; ngăn kéo theo mục "the sidebar as a drawer" của `styles.css`.
  *
  * Máy tính bảng và điện thoại (`isDrawerMode`): bảng là ngăn kéo phủ lên biểu đồ, mở đầu ở trạng
  * thái thu gọn. Mở/đóng ngăn kéo không được lưu (`setSidebar(patch, false)`); về màn rộng thì
  * thanh bên trở lại đúng trạng thái người dùng đã chọn ở đó.
+ *
+ * Điện thoại: trang của mã mở từ hàng thẻ phía trên biểu đồ (`symbol/page.ts`), nên không có thanh
+ * tiêu đề và không giành tiêu điểm.
  */
 import { baseTimeframe } from '@merix/market';
 import {
@@ -30,15 +33,18 @@ import type { NoticeStore } from '../state/notices';
 import { createQuoteStore, type WatchlistStore } from '../state/watchlists';
 import { removeComparisonWithUndo, type WorkspaceActions } from '../state/workspace';
 import { isDrawerMode, type LayoutMode } from '../workspace/layout-mode';
-import type { SidebarPage, SidebarState, TerminalWorkspace } from '../workspace/storage';
+import {
+    isSymbolPage,
+    type SidebarPage,
+    type SidebarState,
+    type SymbolPage,
+    type TerminalWorkspace,
+} from '../workspace/storage';
 import type { EditorTarget } from './editor/EditorPanel';
 import { Icon } from './icons';
-import {
-    LazyIndicatorBrowser as IndicatorBrowser,
-    LazyPanel,
-    LazySymbolInfo as SymbolInfo,
-} from './LazyPanel';
+import { LazyIndicatorBrowser as IndicatorBrowser, LazyPanel, OnArrive } from './LazyPanel';
 import { Resizer } from './Resizer';
+import type { SymbolAbout } from './symbol/overview';
 import { Watchlist } from './Watchlist';
 import { WidgetBar } from './WidgetBar';
 
@@ -58,6 +64,10 @@ export interface SidebarProps {
     onEdit?(target: EditorTarget): void;
     /** Danh mục theo dõi của trang, dùng chung với bảng lọc mã. */
     lists: WatchlistStore;
+    /** Số liệu của mã đang xem. */
+    about: SymbolAbout;
+    /** Ngăn của mã đã dựng xong lần đầu (chunk của nó đã tới). */
+    onSymbolPage?(): void;
     /** Trang cảnh báo. `onPicked` gọi khi nó mở một mã, `onFail` khi nó không tải được. */
     alerts?(on: { onPicked(): void; onFail(): void }): JSX.Element;
 }
@@ -67,12 +77,19 @@ const ObjectTree = lazy(() =>
     import('./drawing/ObjectTree').then((m) => ({ default: m.ObjectTree })),
 );
 
+const SymbolPanels = lazy(() =>
+    import('./symbol/SymbolPanels').then((m) => ({ default: m.SymbolPanels })),
+);
+
 const TITLES: Record<SidebarPage, TerminalKey> = {
     watchlist: 'widget.watchlist',
-    details: 'widget.details',
     objects: 'widget.objects',
     indicators: 'widget.indicators',
     alerts: 'widget.alerts',
+    forecast: 'widget.forecast',
+    sessions: 'widget.forecast',
+    news: 'widget.news',
+    peers: 'widget.peers',
 };
 
 export function Sidebar(props: SidebarProps): JSX.Element {
@@ -80,20 +97,26 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     const { lists } = props;
     const quotes = createQuoteStore();
     const symbol = () => props.ws.slots[props.ws.activeSlot]!.symbol;
-    // Giá cho các dòng của danh mục đang mở, và cho mã đang xem (trang chi tiết).
-    // Thu gọn thì không tải; mở ra mới hỏi các mã chưa có giá.
+    // Giá cho các dòng của danh mục đang mở. Không mở thì không tải.
     quotes.watch(
-        () => {
-            const list = lists.state.lists[lists.state.active];
-            return [...(list?.symbols ?? []), symbol()];
-        },
-        () => !props.ws.sidebar.collapsed,
+        () => lists.state.lists[lists.state.active]?.symbols ?? [],
+        () => !props.ws.sidebar.collapsed && page() === 'watchlist',
     );
 
     const sb = () => props.ws.sidebar;
+    const page = (): SidebarPage => {
+        const { page } = props.ws.sidebar;
+        return props.about.lacks(page) ? 'forecast' : page;
+    };
+    const symbolPage = (): SymbolPage | undefined => {
+        const now = page();
+        return isSymbolPage(now) ? now : undefined;
+    };
     const drawer = () => isDrawerMode(props.mode());
     // Điện thoại: ngăn kéo là trang "Theo dõi" toàn màn hình, mở từ thanh thẻ (`phone.css`).
     const phone = () => props.mode() === 'phone';
+    /** Trang của mã trên điện thoại: hàng thẻ của trang điều khiển nó. */
+    const tabbed = () => phone() && symbolPage() !== undefined;
     // Trạng thái thu gọn người dùng chọn ở màn rộng; ngăn kéo không chạm tới nó.
     let docked = props.ws.sidebar.collapsed;
     createEffect(
@@ -102,6 +125,11 @@ export function Sidebar(props: SidebarProps): JSX.Element {
             else if (was) props.actions.setSidebar({ collapsed: docked }, false);
         }),
     );
+    // Trang "Phiên" chỉ có trên điện thoại; nơi khác nó nằm dưới dự báo.
+    createEffect(() => {
+        if (!phone() && sb().page === 'sessions')
+            props.actions.setSidebar({ page: 'forecast' }, false);
+    });
 
     const set = (patch: Partial<SidebarState>) => {
         if (!drawer() && patch.collapsed !== undefined) docked = patch.collapsed;
@@ -111,12 +139,12 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     // Nút cột icon đã mở ngăn kéo, giữ tường minh: chạm trên iPad không đặt tiêu điểm lên nút, nên
     // `document.activeElement` lúc mở chỉ là `body`.
     let opener: HTMLElement | null = null;
-    const onPage = (page: SidebarPage, button: HTMLElement) => {
+    const onPage = (next: SidebarPage, button: HTMLElement) => {
         opener = button;
         set(
-            !sb().collapsed && sb().page === page
+            !sb().collapsed && page() === next
                 ? { collapsed: true }
-                : { page, collapsed: false },
+                : { page: next, collapsed: false },
         );
     };
 
@@ -142,7 +170,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     let panel: HTMLElement | undefined;
     createEffect(
         on(
-            () => drawer() && !sb().collapsed,
+            () => drawer() && !sb().collapsed && !tabbed(),
             (open, was) => {
                 if (open) panel?.focus();
                 else if (
@@ -162,7 +190,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
         ),
     );
 
-    const title = () => tt(TITLES[sb().page]);
+    const title = () => tt(TITLES[page()]);
 
     // Chỉ báo của ô đang chọn cho cây đối tượng: gỡ có hoàn tác và bánh răng dùng chung với chú
     // giải (PF6).
@@ -241,11 +269,11 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                     class="sidebar"
                     classList={{ drawer: drawer() }}
                     style={{ '--sidebar-shown': `${sb().width}px` }}
-                    role={drawer() ? 'dialog' : undefined}
+                    role={tabbed() ? 'tabpanel' : drawer() ? 'dialog' : undefined}
                     tabIndex={drawer() ? -1 : undefined}
                     aria-label={title()}
                 >
-                    <Show when={drawer()}>
+                    <Show when={drawer() && !tabbed()}>
                         <div class="drawer-bar">
                             <span class="drawer-title">{title()}</span>
                             <button
@@ -273,19 +301,31 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                                 />
                             }
                         >
-                            <Match when={sb().page === 'details'}>
-                                <LazyPanel
-                                    onFail={() => set({ page: 'watchlist' })}
-                                    notices={props.notices}
-                                >
-                                    <SymbolInfo
-                                        symbol={symbol()}
-                                        quote={quotes.quote(symbol())}
-                                        locale={props.locale}
-                                    />
-                                </LazyPanel>
+                            <Match when={symbolPage()}>
+                                {(shown) => (
+                                    <LazyPanel
+                                        onFail={() => set({ page: 'watchlist' })}
+                                        notices={props.notices}
+                                    >
+                                        <SymbolPanels
+                                            page={shown()}
+                                            about={props.about}
+                                            locale={props.locale}
+                                            phone={phone()}
+                                            // Ngăn kéo máy tính bảng che biểu đồ nên đóng lại; thẻ
+                                            // của điện thoại thì ở yên để đi tiếp trong danh sách.
+                                            onSymbol={(s) =>
+                                                (phone() ? props.actions : actions).setSymbol(
+                                                    props.ws.activeSlot,
+                                                    s,
+                                                )
+                                            }
+                                        />
+                                        <OnArrive run={() => props.onSymbolPage?.()} />
+                                    </LazyPanel>
+                                )}
                             </Match>
-                            <Match when={sb().page === 'objects'}>
+                            <Match when={page() === 'objects'}>
                                 <LazyPanel
                                     onFail={() => set({ page: 'watchlist' })}
                                     notices={props.notices}
@@ -302,7 +342,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                                     />
                                 </LazyPanel>
                             </Match>
-                            <Match when={sb().page === 'indicators'}>
+                            <Match when={page() === 'indicators'}>
                                 <LazyPanel
                                     onFail={() => set({ page: 'watchlist' })}
                                     notices={props.notices}
@@ -332,7 +372,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                                     />
                                 </LazyPanel>
                             </Match>
-                            <Match when={sb().page === 'alerts'}>
+                            <Match when={page() === 'alerts'}>
                                 {props.alerts?.({
                                     onPicked: () => drawer() && close(),
                                     onFail: () => set({ page: 'watchlist' }),
@@ -343,7 +383,8 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                 </aside>
             </Show>
             <WidgetBar
-                page={sb().page}
+                page={page()}
+                lacks={props.about.lacks}
                 collapsed={sb().collapsed}
                 locale={props.locale}
                 onPage={onPage}

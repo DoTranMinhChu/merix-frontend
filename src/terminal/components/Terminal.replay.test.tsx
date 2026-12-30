@@ -21,6 +21,7 @@ import {
     type TerminalWorkspace,
 } from '../workspace/storage';
 import { saveChartTemplate } from '../workspace/templates';
+import { fakeMarket } from './symbol/fixture';
 import { Terminal } from './Terminal';
 
 // happy-dom không có canvas thật: engine vẽ vào canvas giả, kích thước cố định, khung hình tay.
@@ -118,7 +119,7 @@ beforeEach(() => {
                 return bars(searchParams);
             if (pathname === '/api/market' && searchParams.get('kind') === 'status')
                 return Response.json({ latestTradingDate: null, refreshedAt: stamp });
-            return Response.json({ items: [] });
+            return fakeMarket(url);
         }),
     );
     // Giữ lượt hỏi 5 phút của tự làm mới để gọi tay; hẹn giờ khác chạy như thường.
@@ -320,7 +321,7 @@ describe('Terminal replay with real cells', () => {
 
     it('a pasted link that changes only the chart type stops replay', async () => {
         store(['FPT'], 'single');
-        history.replaceState(null, '', '/chart/FPT');
+        history.replaceState(null, '', '/asset/FPT');
         render(() => <Terminal symbol="FPT" locale="vi" />);
         await ready(0);
         await startReplay();
@@ -332,7 +333,7 @@ describe('Terminal replay with real cells', () => {
             null,
         );
         // Như trình duyệt khi chỉ đổi hash.
-        history.replaceState(null, '', `/chart/FPT${link}`);
+        history.replaceState(null, '', `/asset/FPT${link}`);
         fireEvent(window, new HashChangeEvent('hashchange'));
         expect(fpt.isReplaying()).toBe(false);
         await vi.waitFor(() => expect(replayBar()).toBeNull());
@@ -352,7 +353,7 @@ describe('Terminal replay with real cells', () => {
 
     it('a pasted link that changes only a parameter the chart type does not read keeps replaying', async () => {
         store(['FPT'], 'single');
-        history.replaceState(null, '', '/chart/FPT');
+        history.replaceState(null, '', '/asset/FPT');
         render(() => <Terminal symbol="FPT" locale="vi" />);
         await ready(0);
         await startReplay();
@@ -369,7 +370,7 @@ describe('Terminal replay with real cells', () => {
             }),
             null,
         );
-        history.replaceState(null, '', `/chart/FPT${link}`);
+        history.replaceState(null, '', `/asset/FPT${link}`);
         fireEvent(window, new HashChangeEvent('hashchange'));
         await settle();
         expect(fpt.isReplaying()).toBe(true);

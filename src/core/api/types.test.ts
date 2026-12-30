@@ -61,12 +61,6 @@ function enumValues(name: string): string[] {
 }
 
 describe('horizonLabel', () => {
-    it('luôn ghi rõ số PHIÊN', () => {
-        // "1 tháng" không phải một tháng dương lịch. Không ghi số phiên là mở đường cho hiểu sai.
-        expect(horizonLabel(t, 21)).toContain('21 phiên');
-        expect(horizonLabel(t, 252)).toContain('252 phiên');
-    });
-
     it('kỳ hạn lạ không có nhãn sẵn thì vẫn hiện được', () => {
         expect(horizonLabel(t, 7)).toBe('7 phiên');
     });
@@ -74,22 +68,14 @@ describe('horizonLabel', () => {
     it('mỗi kỳ hạn của MERIX đều có nhãn tiếng Việt', () => {
         for (const h of [1, 5, 21, 63, 252]) {
             expect(horizonLabel(t, h)).toMatch(/[A-Za-zÀ-ỹ]/);
-            expect(horizonLabel(t, h)).toContain(`${h} phiên`);
         }
     });
 
-    /**
-     * Số phiên phải ghi theo locale đang xem, không theo locale mặc định.
-     *
-     * Đây là chỗ một bản dịch dễ "xong một nửa": nhãn `1 tuần` dịch thành `1 week`, còn phần
-     * `(21 phiên)` thì không, vì nó sinh ra từ một template khác.
-     */
     it('bản tiếng Anh không còn chữ "phiên"', () => {
         const en = useTranslations('en');
-        expect(horizonLabel(en, 21)).toContain('21 sessions');
-        expect(horizonLabel(en, 21)).not.toContain('phiên');
+        expect(horizonLabel(en, 21)).toBe('1 month');
         expect(horizonLabel(en, 7)).toBe('7 sessions');
-        expect(horizonLabel(en, 1)).toContain('(1 session)');
+        expect(horizonLabel(en, 1)).toBe('1 session');
     });
 });
 

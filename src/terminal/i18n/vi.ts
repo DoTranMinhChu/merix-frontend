@@ -190,10 +190,12 @@ const first = {
     'sidebar.resize': 'Đổi rộng bảng bên',
 
     'widget.watchlist': 'Danh mục theo dõi',
-    'widget.details': 'Chi tiết mã',
     'widget.objects': 'Cây đối tượng',
     'widget.indicators': 'Chỉ báo',
     'widget.alerts': 'Cảnh báo',
+    'widget.forecast': 'Dự báo',
+    'widget.news': 'Tin mới',
+    'widget.peers': 'Cùng ngành',
     // Chunk nạp chậm (bảng thuộc tính, cây đối tượng) không tải được: mất mạng hay trang vừa có bản mới.
     'panel.loadFailed': 'Không tải được bảng này, thử lại sau',
 

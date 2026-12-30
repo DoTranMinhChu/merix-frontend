@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Response } from '@playwright/test';
 import { DIACRITIC } from '../src/core/i18n/hardcoded';
 
-// Hình vẽ trên terminal `/chart/[symbol]` (project `desktop`). Chỉ đọc DOM và `localStorage`, không
+// Hình vẽ trên terminal `/asset/[symbol]` (project `desktop`). Chỉ đọc DOM và `localStorage`, không
 // có hook debug; điểm bấm tính từ khung của biểu đồ trong ô.
 
 const KEY = 'merix.drawings.FPT';
@@ -34,7 +34,7 @@ const seed = (page: Page, items: Record<string, string>) =>
     }, items);
 
 /** Mở trang và chờ tài liệu hình vẽ của ô đang chọn `ready` (rail hết khoá). */
-async function open(page: Page, path = '/chart/FPT', cells = 1) {
+async function open(page: Page, path = '/asset/FPT', cells = 1) {
     await page.goto(path);
     await expect(ready(page)).toHaveCount(cells);
     await expect(rail(page).first()).toBeEnabled();
@@ -153,7 +153,7 @@ test('two cells on one symbol share drawings', async ({ page }) => {
             slots: [{ symbol: 'FPT' }, { symbol: 'FPT' }],
         }),
     });
-    await open(page, '/chart/FPT', 2);
+    await open(page, '/asset/FPT', 2);
     await expect(page.locator('[data-slot][data-symbol="FPT"]')).toHaveCount(2);
     await drawTrendline(page, 0);
 
@@ -326,7 +326,7 @@ test('failed adjustments hide drawings', async ({ page }) => {
     await page.route('**/api/market?kind=adjustments*', (r) => r.fulfill({ status: 504 }));
     const raw = oldDoc(Date.parse('2020-01-02') - VN_OFFSET_MS);
     await seed(page, { [KEY]: raw });
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
     await expect(ready(page)).toHaveCount(1);
     await expect(page.locator('.terminal-notices')).toContainText(
         'Chưa tính lại được hình vẽ theo giá điều chỉnh mới',
@@ -355,7 +355,7 @@ test('corrupt drawings doc is backed up', async ({ page }) => {
 });
 
 test('english tool names', async ({ page }) => {
-    await open(page, '/en/chart/FPT');
+    await open(page, '/en/asset/FPT');
     const carets = page.locator('.drawing-rail .tool-more');
     const n = await carets.count();
     expect(n).toBeGreaterThanOrEqual(8);

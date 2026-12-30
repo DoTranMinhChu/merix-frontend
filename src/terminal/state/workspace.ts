@@ -7,7 +7,7 @@ import { onCleanup } from 'solid-js';
 import { createStore, reconcile, unwrap } from 'solid-js/store';
 import type { ChartTimeframe } from '@merix/market';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
-import { localePath, useTranslations, type Locale } from '@core/i18n';
+import { localePath, type Locale } from '@core/i18n';
 import {
     addInstance,
     fitList,
@@ -97,6 +97,8 @@ export interface WorkspaceActions {
     setSidebar(patch: Partial<SidebarState>, persist?: boolean): void;
     toggleFavourite(symbol: string): void;
     setTools(patch: Partial<ToolState>): void;
+    /** Thay các chỉ báo hiện tạm ở ô đang chọn: thấy trên màn hình, không được lưu trừ khi người dùng chỉnh nó. */
+    setTransient(defIds: readonly DefId[]): void;
 }
 
 const activeSymbol = (ws: TerminalWorkspace) => ws.slots[ws.activeSlot]?.symbol;
@@ -113,15 +115,17 @@ export function createWorkspaceStore(opts: {
     initial: TerminalWorkspace;
     storage: Storage | null;
     locale: Locale;
+    /** `false` khi terminal nằm trong một trang khác: không đụng địa chỉ và tiêu đề của trang ấy. */
+    address?: boolean;
 }): { ws: TerminalWorkspace; actions: WorkspaceActions } {
     const { storage, locale } = opts;
-    const t = useTranslations(locale);
+    const address = opts.address ?? true;
     const [ws, setWs] = createStore<TerminalWorkspace>(detach(opts.initial));
     // Thanh bên đã lưu: lần mở/đóng ngăn kéo không lọt vào các lần ghi sau.
     let savedSidebar = opts.initial.sidebar;
     let savedPanel = opts.initial.panel;
 
-    const chartUrl = (symbol: string) => localePath(locale, '/chart/' + symbol);
+    const chartUrl = (symbol: string) => localePath(locale, '/asset/' + symbol);
     // Store giữ URL. Terminal không đẩy mục lịch sử nào cho mã, nên mỗi `popstate` trong trang (đóng
     // ngăn "Thêm" sau khi mã đổi trong ngăn) phải quay về đúng mã đang xem, không về mã cũ.
     const onPop = () => {
@@ -129,24 +133,39 @@ export function createWorkspaceStore(opts: {
         if (symbol === undefined) return;
         // Dán liên kết vào tab đang mở: trình duyệt phát `popstate` trước `hashchange`, nên giữ hash
         // lại cho `Terminal` đọc (đọc xong nó tự xoá).
-        const link = /^#(view|add|fork|scan)=/.test(location.hash) ? location.hash : '';
+        const link = /^#(view|add|fork|scan|indicator)=/.test(location.hash) ? location.hash : '';
         history.replaceState(history.state, '', chartUrl(symbol) + link);
     };
-    window.addEventListener('popstate', onPop);
-    onCleanup(() => window.removeEventListener('popstate', onPop));
+    if (address) {
+        window.addEventListener('popstate', onPop);
+        onCleanup(() => window.removeEventListener('popstate', onPop));
+    }
+
+    // Phiên bản chỉ báo đang hiện tạm, theo id; mọi lần ghi bỏ chúng ra.
+    const transient = new Set<string>();
+    const save = (next: TerminalWorkspace) => {
+        const kept = transient.size
+            ? next.slots.map((slot) => ({
+                  ...slot,
+                  indicators: slot.indicators.filter((each) => !transient.has(each.id)),
+              }))
+            : next.slots;
+        writeWorkspace({ ...next, slots: kept, sidebar: savedSidebar, panel: savedPanel }, storage);
+    };
 
     const commit = (next: TerminalWorkspace, persist = true) => {
         const before = unwrap(ws);
         if (next === before) return;
         const symbolBefore = activeSymbol(before);
         setWs(reconcile(next));
-        if (persist) writeWorkspace({ ...next, sidebar: savedSidebar, panel: savedPanel }, storage);
+        if (persist) save(next);
         const symbol = activeSymbol(next);
-        if (symbol === undefined || symbol === symbolBefore) return;
+        if (!address || symbol === undefined || symbol === symbolBefore) return;
         const url = chartUrl(symbol);
         // Giữ trạng thái của mục hiện tại: mục `merixSheet` của ngăn "Thêm" vẫn nhận ra được.
         history.replaceState(history.state, '', url);
-        document.title = `${t('chart.pageTitle', symbol)} · ${PUBLIC_APP_NAME}`;
+        // Tên công ty tới sau, cùng số liệu của mã (`symbol/page.ts`).
+        document.title = `${symbol} · ${PUBLIC_APP_NAME}`;
         try {
             storage?.setItem(LAST_SYMBOL_KEY, symbol);
         } catch {
@@ -182,6 +201,8 @@ export function createWorkspaceStore(opts: {
         updateIndicator: (index, id, patch) => {
             const list = indicatorsOf(index);
             if (!list?.some((each) => each.id === id)) return;
+            // Người dùng đã chỉnh nó: từ đây là chỉ báo của họ.
+            transient.delete(id);
             writeIndicators(
                 index,
                 list.map((each) => (each.id === id ? patchInstance(each, patch) : each)),
@@ -281,8 +302,25 @@ export function createWorkspaceStore(opts: {
             const next = setPanel(cur(), patch);
             if (next !== cur()) commit(next, persist);
             // Màn hình không đổi nhưng bản lưu đổi (đóng tạm rồi đóng thật): vẫn phải ghi.
-            else if (savedPanel !== savedBefore)
-                writeWorkspace({ ...next, sidebar: savedSidebar, panel: savedPanel }, storage);
+            else if (savedPanel !== savedBefore) save(next);
+        },
+        setTransient: (defIds) => {
+            const before = new Set(transient);
+            transient.clear();
+            const slots = cur().slots.map((slot, index) => {
+                let list: readonly IndicatorInstance[] = slot.indicators.filter(
+                    (each) => !before.has(each.id),
+                );
+                for (const defId of index === cur().activeSlot ? defIds : []) {
+                    if (list.some((each) => each.defId === defId)) continue;
+                    const outcome = addInstance(list, defId);
+                    if (!outcome.ok) continue;
+                    list = outcome.list;
+                    transient.add(outcome.added.id);
+                }
+                return { ...slot, indicators: list };
+            });
+            commit({ ...cur(), slots }, false);
         },
         replaceWorkspace: (next) => commit(detach(next)),
     };

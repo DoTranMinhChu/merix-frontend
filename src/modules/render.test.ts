@@ -24,17 +24,13 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { describe, expect, it } from 'vitest';
 
-import ForecastBoard from './workspace/ForecastBoard.astro';
 import BoardTable from './workspace/board/BoardTable.astro';
 import MarketStrip from './workspace/board/MarketStrip.astro';
 import { stateFromUrl } from './workspace/board/boardState';
 import { marketBoard } from './workspace/board/fixture';
-import PriceBar from './workspace/PriceBar.astro';
-import CandleChart from './workspace/CandleChart.astro';
 import JobTable from './admin/JobTable.astro';
 import PublicLayout from '../layouts/PublicLayout.astro';
 import AdminLayout from '../layouts/AdminLayout.astro';
-import type { HorizonForecast } from '@core/api/types';
 import type { JobRun } from '@core/api/admin';
 
 const DIACRITIC =
@@ -59,24 +55,6 @@ async function render(
     });
 }
 
-function horizon(over: Partial<HorizonForecast> = {}): HorizonForecast {
-    return {
-        horizonSessions: 21,
-        targetDefinition: 'LOG_RETURN_ABSOLUTE_TOTAL_RETURN',
-        asOf: '2026-01-15T02:00:00Z',
-        dataThrough: '2026-01-15',
-        modelVersion: 'equal_ensemble.fs1',
-        validationStatus: 'VALIDATED_PROSPECTIVE',
-        predictionStatus: 'LIVE',
-        probabilityUp: 0.62,
-        probabilityNotUp: 0.38,
-        targetDate: '2026-02-16',
-        abstainReason: null,
-        evidence: null,
-        ...over,
-    } as HorizonForecast;
-}
-
 function jobRun(over: Partial<JobRun> = {}): JobRun {
     return {
         jobRunId: 7,
@@ -92,19 +70,6 @@ function jobRun(over: Partial<JobRun> = {}): JobRun {
     } as JobRun;
 }
 
-/** Thanh giá của một cổ phiếu HOSE: tham chiếu 47.750đ, giá cuối 47.050đ (đơn vị lưu: đồng). */
-const STOCK_BAR = {
-    symbol: 'FPT',
-    name: 'FPT Corporation',
-    level: 'STOCK',
-    exchange: 'HSX',
-    prices: [
-        { date: '2026-12-17', open: 47800, high: 48400, low: 47650, close: 47750, volume: 7018800 },
-        { date: '2026-12-18', open: 48000, high: 48350, low: 47050, close: 47050, volume: 8097600 },
-    ],
-};
-
-/** Thanh giá của một chỉ số: không sàn, không trần, không chia 1.000. */
 const MARKET_BAR = {
     symbol: 'VNINDEX',
     name: 'VN-Index',
@@ -118,30 +83,6 @@ const MARKET_BAR = {
 
 /** Mỗi mục: tên, component, props. */
 const CASES = [
-    ['PriceBar', PriceBar, STOCK_BAR],
-    ['CandleChart', CandleChart, { symbol: 'FPT' }],
-    [
-        'ForecastBoard',
-        ForecastBoard,
-        {
-            forecasts: [
-                horizon({
-                    horizonSessions: 5,
-                    predictionStatus: 'ABSTAINED',
-                    probabilityUp: null,
-                    probabilityNotUp: null,
-                    abstainReason: 'TARGET_SESSION_UNKNOWN',
-                }),
-                horizon({
-                    horizonSessions: 5,
-                    targetDefinition: 'LOG_RETURN_RELATIVE_TO_SECTOR',
-                    validationStatus: 'NOT_VALIDATED',
-                    probabilityUp: 0.524,
-                    probabilityNotUp: 0.476,
-                }),
-            ],
-        },
-    ],
     ['MarketStrip', MarketStrip, { board: marketBoard(), indices: [MARKET_BAR] }],
     [
         'BoardTable',
@@ -232,57 +173,6 @@ describe('khung trang công khai', () => {
         expect(html).not.toContain('<footer');
         expect(html).toContain('href="/en/scan"');
         expect(html).toContain('Session 01/15/2026');
-    });
-});
-
-describe('khung biểu đồ giá', () => {
-    it('máy chủ không vẽ: khung trống, thanh công cụ có aria-pressed, chú thích đọc màn hình', async () => {
-        const html = await render(CandleChart, { symbol: 'FPT' }, 'vi');
-        expect(html).not.toContain('<svg');
-        expect(html).toMatch(
-            /<div id="candle-body"[^>]*aria-labelledby="candle-caption"[^>]*><\/div>/,
-        );
-        expect(html).toMatch(/data-value="1D"[^>]*aria-pressed="true"/);
-        expect(html).toMatch(/data-value="6M"[^>]*aria-pressed="true"/);
-        expect((html.match(/data-quick=/g) ?? []).length).toBe(7);
-        // Máy chủ chưa có nến: chú thích nói đang tải, client viết lại khi nến về.
-        const caption = /id="candle-caption"[^>]*>([^<]+)</.exec(html)?.[1] ?? '';
-        expect(caption.trim()).toBe('Đang tải giá…');
-        expect(text(html)).toContain('Khối lượng');
-        expect(text(html)).not.toContain('Vol');
-    });
-
-    it('liên kết "Mở biểu đồ đầy đủ" theo ngôn ngữ', async () => {
-        expect(await render(CandleChart, { symbol: 'FPT' }, 'vi')).toMatch(
-            /<a class="chip ctb-full" href="\/chart\/FPT"[^>]*>\s*Mở biểu đồ đầy đủ\s*<\/a>/,
-        );
-        expect(await render(CandleChart, { symbol: 'FPT' }, 'en')).toMatch(
-            /<a class="chip ctb-full" href="\/en\/chart\/FPT"[^>]*>\s*Open full chart\s*<\/a>/,
-        );
-    });
-});
-
-describe('thanh giá', () => {
-    it('chỉ số: không có trần/sàn, giá giữ nguyên đơn vị điểm', async () => {
-        const html = await render(PriceBar, MARKET_BAR, 'vi');
-        const shown = text(html);
-        expect(shown).toContain('1,643.33');
-        expect(shown).not.toContain('Trần');
-        expect(shown).not.toContain('Sàn');
-        expect(html).not.toMatch(/class="[^"]*\b(ceil|floor)\b/);
-        expect(shown).not.toContain('NaN');
-        // Bảng theo dõi chỉ tải cổ phiếu, nên chỉ số không có nút "Theo dõi".
-        expect(html).not.toContain('id="asset-watch"');
-    });
-    it('cổ phiếu HOSE: giá theo nghìn đồng, trần làm tròn xuống theo bước giá', async () => {
-        const shown = text(await render(PriceBar, STOCK_BAR, 'vi'));
-        expect(shown).toContain('47.05');
-        expect(shown).toContain('51.00');
-        expect(shown).toContain('44.45');
-        expect(shown).toContain('HOSE');
-        expect(shown).toContain('−0.70');
-        expect(shown).toContain('−1.47%');
-        expect(await render(PriceBar, STOCK_BAR, 'vi')).toContain('id="asset-watch"');
     });
 });
 

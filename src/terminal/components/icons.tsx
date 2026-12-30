@@ -85,6 +85,18 @@ const PATHS = {
             <path d="M8 7.2V11M8 5v.3" />
         </>
     ),
+    // Các trang của mã đang xem: dự báo, tin mới, cùng ngành.
+    percent: () => (
+        <>
+            <path d="M12.5 3.5l-9 9" />
+            <circle cx="4.7" cy="4.7" r="1.7" />
+            <circle cx="11.3" cy="11.3" r="1.7" />
+        </>
+    ),
+    news: () => (
+        <path d="M2.5 3H11v10H3.5a1 1 0 0 1-1-1zM11 6h2.5v6a1 1 0 0 1-1 1H11M4.5 5.5H9M4.5 8H9M4.5 10.5h3" />
+    ),
+    tiles: () => <path d="M2.5 2.5H7V7H2.5zM9 2.5h4.5V7H9zM2.5 9H7v4.5H2.5zM9 9h4.5v4.5H9z" />,
     // Cảnh báo, lọc mã và kiểm thử.
     bell: () => <path d="M3 11.5c1-1 1.5-2 1.5-5a3.5 3.5 0 017 0c0 3 .5 4 1.5 5zM6.8 13.8h2.4" />,
     filter: () => <path d="M2 3h12L9.5 8.5v4l-3 1.5V8.5z" />,

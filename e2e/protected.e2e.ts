@@ -156,7 +156,7 @@ test('the source of a hidden indicator reaches nobody but its author', async ({ 
     await ear.settle();
 
     // Những lối đi thẳng tới mã: liên kết tạo bản sửa, các đường của thư viện, trang tác giả.
-    await visitor.goto(`/chart/FPT#fork=${versionId}`);
+    await visitor.goto(`/asset/FPT#fork=${versionId}`);
     await expect(cell(visitor)).toHaveAttribute('data-ready', 'true');
     await ear.settle();
     await visitor.evaluate(
@@ -221,7 +221,7 @@ test('the source of a hidden indicator reaches nobody but its author', async ({ 
     const made = await publishByApi(author, shown.source, { slug: openSlug, name: 'Mở' });
     await visitor.goto(`/indicator/${openSlug}`);
     await ear.settle();
-    await openChart(visitor, `/chart/FPT#add=${made.versionId}`);
+    await openChart(visitor, `/asset/FPT#add=${made.versionId}`);
     await hasNumber(visitor, 'Mở');
     await ear.settle();
     expect(ear.found(shown)).toEqual(
@@ -313,7 +313,7 @@ for (const symbol of ['FPT', 'VNINDEX'])
             });
             const runs = serverRuns(chart);
             await seed(chart, { 'merix.workspace': workspace({ symbol, timeframe, indicators }) });
-            await open(chart, `/chart/${symbol}`);
+            await open(chart, `/asset/${symbol}`);
             const same = async (when: string) => {
                 for (const slug of [openSlug, hiddenSlug]) await hasNumber(chart, slug);
                 await chart.waitForLoadState('networkidle');
@@ -528,7 +528,7 @@ test('removing a hidden indicator stops the formulas that call it', async ({ dev
         { slug: mine, name },
     );
     const visitor = await device();
-    await openChart(visitor, `/chart/FPT#add=${made.versionId}`);
+    await openChart(visitor, `/asset/FPT#add=${made.versionId}`);
     await hasNumber(visitor, name);
 
     await hideByModerator(slug, `Gỡ ${slug}`);

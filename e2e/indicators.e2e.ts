@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { DIACRITIC } from '../src/core/i18n/hardcoded';
 
-// Chỉ báo của terminal `/chart/[symbol]` trên máy tính (project `desktop`). Chỉ đọc DOM và
+// Chỉ báo của terminal `/asset/[symbol]` trên máy tính (project `desktop`). Chỉ đọc DOM và
 // `localStorage`; kho dựng sẵn bằng `addInitScript`.
 
 const cell = (page: Page) => page.locator('[data-slot="0"]');
@@ -40,7 +40,7 @@ const seed = (page: Page, workspace: string) =>
         localStorage.setItem('merix.workspace', value);
     }, workspace);
 
-const open = async (page: Page, path = '/chart/FPT') => {
+const open = async (page: Page, path = '/asset/FPT') => {
     await page.goto(path);
     await expect(cell(page)).toHaveAttribute('data-ready', 'true');
 };
@@ -373,7 +373,7 @@ test('vpvr adds once', async ({ page }) => {
 });
 
 test('english', async ({ page }) => {
-    await open(page, '/en/chart/FPT');
+    await open(page, '/en/asset/FPT');
     await openBrowser(page, 'Indicators');
     await expect(browser(page)).toBeVisible();
     expect(await browser(page).innerText()).not.toMatch(DIACRITIC);

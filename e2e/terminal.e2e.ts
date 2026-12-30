@@ -1,9 +1,9 @@
 import os from 'node:os';
 import { expect, test, type Page } from '@playwright/test';
 import { DIACRITIC } from '../src/core/i18n/hardcoded';
-import { searchSymbol } from './chart';
+import { searchSymbol, showWatchlist } from './chart';
 
-// Terminal `/chart/[symbol]` trên máy tính (project `desktop`). Chỉ đọc DOM và `localStorage`.
+// Terminal `/asset/[symbol]` trên máy tính (project `desktop`). Chỉ đọc DOM và `localStorage`.
 
 const ready = (page: Page) => page.locator('[data-slot][data-ready="true"]');
 
@@ -26,7 +26,7 @@ async function turnOnSync(page: Page, axis: string) {
 
 test('first chart frame under 1.5 s', async ({ page, request }) => {
     await request.get('/api/market?kind=bars&symbol=FPT&limit=500');
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
     await page.waitForFunction(
         () => performance.getEntriesByName('merix:first-chart-frame').length > 0,
     );
@@ -43,7 +43,7 @@ test('first chart frame under 1.5 s', async ({ page, request }) => {
 });
 
 test('quad survives a reload', async ({ page }) => {
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
     await pickLayout(page, '4 biểu đồ');
     await expect(ready(page)).toHaveCount(4);
     await page.reload();
@@ -55,7 +55,7 @@ test('quad survives a reload', async ({ page }) => {
 });
 
 test('symbol sync and URL', async ({ page }) => {
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
     await pickLayout(page, '4 biểu đồ');
     await expect(ready(page)).toHaveCount(4);
     await turnOnSync(page, 'Mã');
@@ -63,11 +63,11 @@ test('symbol sync and URL', async ({ page }) => {
     await expect(page.locator('[data-slot="1"]')).toHaveAttribute('data-active', 'true');
     await searchSymbol(page, 'HPG');
     await expect(page.locator('[data-slot][data-symbol="HPG"]')).toHaveCount(4);
-    await expect(page).toHaveURL(/\/chart\/HPG$/);
+    await expect(page).toHaveURL(/\/asset\/HPG$/);
 });
 
 test('linked crosshair', async ({ page }) => {
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
     await pickLayout(page, '4 biểu đồ');
     await expect(ready(page)).toHaveCount(4);
     await turnOnSync(page, 'Chữ thập');
@@ -92,9 +92,9 @@ test('corrupt storage opens defaults', async ({ page }) => {
         'merix.watchlists': 'nope',
         'merix-watchlist': '["FPT"]',
     });
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
     await expect(ready(page)).toHaveCount(1);
-    await expect(page.locator('.watchlist-row .ticker')).toHaveText(['FPT']);
+    await expect(page.locator('.facts .watch')).toHaveAttribute('aria-pressed', 'true');
     // Khoá mới hỏng: danh mục từ khoá cũ chỉ nằm trong bộ nhớ; không khoá nào bị ghi đè hay xoá
     // chỉ vì vừa đọc (quyết định ở task 3).
     const stored = await page.evaluate(() => [
@@ -112,7 +112,8 @@ test('home star reaches the terminal', async ({ page }) => {
     const symbol = (await star.getAttribute('data-star'))!;
     await star.click();
     await expect(page.locator(`[data-star="${symbol}"]`)).toHaveAttribute('aria-pressed', 'true');
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
+    await showWatchlist(page);
     await expect(page.locator('.watchlist-row .ticker', { hasText: symbol })).toHaveCount(1);
 });
 
@@ -139,16 +140,10 @@ test('home star keeps symbols the terminal added meanwhile', async ({ page }) =>
     expect(await defaultList(page)).toEqual(['ZZZ1', symbol]);
 });
 
-test('asset watch button keeps symbols the terminal added meanwhile', async ({ page }) => {
-    await page.goto('/asset/FPT');
-    await page.evaluate((v) => localStorage.setItem('merix.watchlists', v), DEFAULT_LIST(['ZZZ1']));
-    await page.locator('#asset-watch').click();
-    expect(await defaultList(page)).toEqual(['ZZZ1', 'FPT']);
-});
-
 test('Alt+ArrowUp keeps moving the focused watchlist row', async ({ page }) => {
     await seed(page, { 'merix-watchlist': '["FPT","VCB","HPG"]' });
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
+    await showWatchlist(page);
     const hpg = page
         .locator('.watchlist-row')
         .filter({ has: page.locator('.ticker', { hasText: /^HPG$/ }) });
@@ -168,7 +163,7 @@ test('the narrowest watchlist has no overlapping numbers', async ({ page }) => {
         }),
         'merix-watchlist': '["VNINDEX","FPT","VCB"]',
     });
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
     await expect(page.locator('.watchlist-row .num').first()).not.toHaveText('—');
     // Chữ của mỗi ô (không phải hộp của ô: số căn phải tràn sang trái khi chật) không chạm chữ ô bên.
     const clashes = await page.locator('.watchlist-head, .watchlist-row').evaluateAll((rows) =>
@@ -193,14 +188,14 @@ test('the narrowest watchlist has no overlapping numbers', async ({ page }) => {
 });
 
 test('unknown symbol', async ({ page }) => {
-    const res = await page.goto('/chart/NOPE123');
+    const res = await page.goto('/asset/NOPE123');
     expect(res!.status()).toBe(404);
     // Trong khối báo lỗi, không phải mục "Biểu đồ" của thanh điều hướng (cùng href).
-    await expect(page.locator('.chart-missing a[href="/chart/VNINDEX"]')).toHaveCount(1);
+    await expect(page.locator('.chart-missing a[href="/asset/VNINDEX"]')).toHaveCount(1);
 });
 
 test('english', async ({ page }) => {
-    await page.goto('/en/chart/FPT');
+    await page.goto('/en/asset/FPT');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(ready(page)).toHaveCount(1);
     // Tên công ty là dữ liệu của API (chỉ có tiếng Việt), không phải chữ của terminal: bỏ ra.
@@ -211,11 +206,9 @@ test('english', async ({ page }) => {
     expect(bar).not.toMatch(DIACRITIC);
     const sidebar = page.locator('aside.sidebar');
     expect(await sidebar.getAttribute('aria-label')).not.toMatch(DIACRITIC);
-    expect(await sidebar.locator('h2').textContent()).not.toMatch(DIACRITIC);
+    expect(await sidebar.locator('h2').first().textContent()).not.toMatch(DIACRITIC);
     await searchSymbol(page, 'HPG');
-    await expect(page).toHaveURL(/\/en\/chart\/HPG$/);
-    await page.getByRole('button', { name: 'Symbol details' }).click();
-    await expect(page.locator('a.detail-link')).toHaveAttribute('href', '/en/asset/HPG');
+    await expect(page).toHaveURL(/\/en\/asset\/HPG$/);
 });
 
 // Chữ của các script dùng chung đi bằng một chunk riêng ở trang tiếng Anh.
@@ -227,12 +220,11 @@ test('scripts speak English on English pages', async ({ page }) => {
     ).toBeVisible();
 });
 
-test('noindex and no CSP errors', async ({ page }) => {
+test('no CSP errors', async ({ page }) => {
     const messages: string[] = [];
     page.on('console', (m) => messages.push(m.text()));
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
     await expect(ready(page)).toHaveCount(1);
-    await expect(page.locator('meta[name="robots"][content="noindex,nofollow"]')).toHaveCount(1);
     expect(messages.filter((m) => m.includes('Content Security Policy'))).toEqual([]);
     expect(await page.locator('#terminal-root > *').count()).toBeGreaterThan(0);
 });
@@ -241,7 +233,7 @@ test('tablet portrait eight', async ({ page }) => {
     await page.setViewportSize({ width: 820, height: 1180 });
     await seed(page, { 'merix.workspace': JSON.stringify({ version: 1, layout: 'eight' }) });
     const start = Date.now();
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
     await expect(page.locator('[data-slot]')).toHaveCount(8);
     await expect(ready(page)).toHaveCount(8, { timeout: 15000 });
     // Thông tin, không phải ngưỡng: ô thứ 8 chờ lượt nạp lịch sử của bảy ô kia.
@@ -260,7 +252,8 @@ test('tablet portrait eight', async ({ page }) => {
 
 test('watchlist txt round trip', async ({ page }) => {
     await seed(page, { 'merix-watchlist': '["FPT","HPG"]' });
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
+    await showWatchlist(page);
     await expect(page.locator('.watchlist-row .ticker')).toHaveText(['FPT', 'HPG']);
     const menu = page.getByRole('button', { name: 'Thao tác danh mục' });
     await menu.click();

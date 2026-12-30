@@ -86,6 +86,17 @@ describe('readWorkspace', () => {
         });
     });
 
+    it('trang "details" cũ thành ngăn dự báo; người mới mở ở đó; trang đã chọn thì giữ', () => {
+        const page = (page?: string) =>
+            readWorkspace(JSON.stringify({ version: 1, sidebar: { page } })).sidebar.page;
+        expect([page('details'), page(), page('news'), page('watchlist')]).toEqual([
+            'forecast',
+            'forecast',
+            'news',
+            'watchlist',
+        ]);
+    });
+
     it('trang "objects" của thanh bên đọc lại được', () => {
         const sidebar = { collapsed: false, width: 320, page: 'objects' };
         let raw: string | null = null;

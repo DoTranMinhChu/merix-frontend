@@ -14,6 +14,7 @@ import type { IndicatorReading } from '../indicators/layer';
 import { LAYOUT_QUERIES } from '../workspace/layout-mode';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
 import type { EditorPanelProps } from './editor/EditorPanel';
+import { fakeMarket } from './symbol/fixture';
 import { Terminal } from './Terminal';
 
 const tt = terminalT('vi');
@@ -192,10 +193,7 @@ beforeEach(() => {
         },
     });
     layoutIs('desktop');
-    vi.stubGlobal(
-        'fetch',
-        vi.fn(async () => new Response(JSON.stringify({ items: [] }))),
-    );
+    vi.stubGlobal('fetch', vi.fn(fakeMarket));
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 });
 afterEach(() => {
@@ -226,7 +224,7 @@ function open(
         i === 0 ? { ...slot, symbol: 'FPT', indicators } : slot,
     );
     data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, slots, panel }));
-    history.replaceState(null, '', `/chart/FPT${hash}`);
+    history.replaceState(null, '', `/asset/FPT${hash}`);
     render(() => <Terminal symbol="FPT" locale="vi" />);
 }
 /** Khung hình kế tiếp: số đọc của ô tới trang ở `requestAnimationFrame`. */
@@ -235,7 +233,7 @@ const settle = async (turns = 5) => {
     for (let i = 0; i < turns; i++) await new Promise((done) => setTimeout(done, 0));
 };
 const paste = (hash: string) => {
-    history.replaceState(null, '', `/chart/FPT${hash}`);
+    history.replaceState(null, '', `/asset/FPT${hash}`);
     // Như trình duyệt khi chỉ đổi hash: `popstate` trước, rồi mới `hashchange`.
     fireEvent(window, new PopStateEvent('popstate'));
     fireEvent(window, new HashChangeEvent('hashchange'));
@@ -391,6 +389,29 @@ describe('links that name an indicator', () => {
         fireEvent.click(within(notices()).getByRole('button', { name: tt('toast.undo') }));
         expect(inSlot()).toEqual([]);
     });
+
+    it('#indicator adds the built-in ones that are missing, with one undo', () => {
+        open([{ id: 'sma:a', defId: 'sma' }], { hash: '#indicator=sma:20,sma:50,macd' });
+        expect(location.hash).toBe('');
+        // SMA 20 là mặc định, đã có trên biểu đồ.
+        expect(inSlot()).toEqual(['sma', 'sma', 'macd']);
+        expect(saved().slots[0]!.indicators[1]!.params).toEqual({ length: 50 });
+        expect(notices().textContent).toContain('SMA 50, MACD');
+        paste('#indicator=macd');
+        expect(inSlot()).toHaveLength(3);
+        fireEvent.click(within(notices()).getByRole('button', { name: tt('toast.undo') }));
+        expect(inSlot()).toEqual(['sma']);
+    });
+
+    it.each(['', '__proto__', 'constructor', 'sma:x', 'rsi,khong', 'lib:4'])(
+        '#indicator=%s only shows a notice',
+        (list) => {
+            open([], { hash: '#indicator=' + list });
+            expect(location.hash).toBe('');
+            expect(inSlot()).toEqual([]);
+            expect(notices().textContent).toContain(tt('indicators.linkInvalid'));
+        },
+    );
 
     it('#add works in an open page too', () => {
         open();

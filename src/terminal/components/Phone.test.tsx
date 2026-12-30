@@ -10,6 +10,7 @@ import type { IndicatorReading } from '../indicators/layer';
 import { LAYOUT_QUERIES } from '../workspace/layout-mode';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY } from '../workspace/storage';
 import { WATCHLISTS_KEY } from '../workspace/watchlists';
+import { fakeMarket } from './symbol/fixture';
 import { Terminal } from './Terminal';
 
 const mount = vi.fn();
@@ -24,7 +25,7 @@ beforeAll(async () => {
         import('./indicators/IndicatorSettings'),
         import('./indicators/IndicatorBrowser'),
         import('./drawing/ContextMenu'),
-        import('./SymbolInfo'),
+        import('./symbol/SymbolPanels'),
         import('./panel/DataWindow'),
         import('./settings/ChartSettings'),
     ]);
@@ -188,10 +189,10 @@ beforeEach(() => {
         vi.fn(async (url: string) =>
             url.includes('kind=forecast')
                 ? new Response(JSON.stringify({ horizons: [], disclaimer: 'Research only.' }))
-                : new Response(JSON.stringify({ items: [] })),
+                : fakeMarket(url),
         ),
     );
-    stack = [{ state: null, url: '/chart/' + DEFAULT_WORKSPACE.slots[0]!.symbol }];
+    stack = [{ state: null, url: '/asset/' + DEFAULT_WORKSPACE.slots[0]!.symbol }];
     vi.spyOn(history, 'state', 'get').mockImplementation(() => top().state);
     vi.spyOn(history, 'pushState').mockImplementation(
         (state, _t, url) => void stack.push({ state, url: String(url ?? top().url) }),
@@ -219,7 +220,7 @@ const drawer = () => document.querySelector<HTMLElement>('.more-drawer');
 function open(layout: Partial<typeof DEFAULT_WORKSPACE> = {}) {
     data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, ...layout }));
     const symbol = DEFAULT_WORKSPACE.slots[layout.activeSlot ?? 0]!.symbol;
-    top().url = '/chart/' + symbol;
+    top().url = '/asset/' + symbol;
     render(() => <Terminal symbol={symbol} locale="vi" />);
 }
 
@@ -462,7 +463,7 @@ describe('phone layout', () => {
             expect(drawer()).toBeNull();
             await flushBack();
             expect(states()).toEqual([null]);
-            expect(top().url).toBe('/chart/' + now);
+            expect(top().url).toBe('/asset/' + now);
         },
     );
 
@@ -500,14 +501,12 @@ describe('phone layout', () => {
         expect(drawer()).toBeTruthy();
     });
 
-    it('More holds symbol info, the chart type, the grid, the interface size and the asset link', async () => {
+    it('More holds the chart type, the grid and the interface size', () => {
         open();
         fireEvent.click(tab(tt('phone.tab.more')));
         const d = within(drawer()!);
         expect(d.getByRole('button', { name: new RegExp(tt('toolbar.layout')) })).toBeTruthy();
         expect(d.getByRole('button', { name: new RegExp(tt('toolbar.uiScale')) })).toBeTruthy();
-        // Thông tin mã nạp chậm.
-        expect(await d.findByRole('link', { name: tt('details.openAssetPage') })).toBeTruthy();
     });
 
     it('the phone keyboard (a height-only resize) keeps the symbol search open', () => {
@@ -797,7 +796,7 @@ describe('phone drawing', () => {
         expect(palette()).toBeNull();
         expect(states()).toEqual([null]);
         // Mục gốc còn URL của mã cũ: `popstate` sửa lại về mã đang xem.
-        expect(top().url).toBe('/chart/' + now);
+        expect(top().url).toBe('/asset/' + now);
         expect(document.activeElement).toBe(pencil());
     });
 
@@ -863,7 +862,7 @@ describe('phone drawing', () => {
         const now = switchToSlot4();
         await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         expect(states()).toEqual([null]);
-        expect(top().url).toBe('/chart/' + now);
+        expect(top().url).toBe('/asset/' + now);
     });
 });
 
@@ -1066,7 +1065,7 @@ describe('phone command palette', () => {
         await flushBack();
     };
 
-    it.each(['widget.details', 'widget.objects'] as const)(
+    it.each(['widget.news', 'widget.objects'] as const)(
         'opening %s closes the "More" drawer first',
         async (page) => {
             open();
@@ -1075,7 +1074,7 @@ describe('phone command palette', () => {
             await runCommand(tt(page));
             expect(drawer()).toBeNull();
             const sidebar = document.querySelector<HTMLElement>('.sidebar.drawer')!;
-            expect(sidebar.textContent).toContain(tt(page));
+            expect(sidebar.getAttribute('aria-label')).toBe(tt(page));
         },
     );
 

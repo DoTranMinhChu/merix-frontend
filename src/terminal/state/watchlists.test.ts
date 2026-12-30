@@ -56,6 +56,18 @@ describe('createWatchlistStore', () => {
         window.removeEventListener('merix-watchlist', heard);
     });
 
+    it('a page woken from bfcache reads what other pages stored meanwhile', () => {
+        const storage = memoryStorage();
+        const { state, actions } = make(storage);
+        actions.add('FPT');
+        const other = JSON.parse(storage.data.get(WATCHLISTS_KEY)!);
+        other.lists[0].symbols.push('VCB');
+        storage.data.set(WATCHLISTS_KEY, JSON.stringify(other));
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+        actions.add('HPG');
+        expect(state.lists[0]!.symbols).toEqual(['FPT', 'VCB', 'HPG']);
+    });
+
     it('add says full at 100 symbols', () => {
         const storage = memoryStorage();
         const symbols = Array.from({ length: 100 }, (_v, i) => `S${i}`);

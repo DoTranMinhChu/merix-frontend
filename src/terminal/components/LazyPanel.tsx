@@ -28,11 +28,6 @@ export const LazyIndicatorBrowser = lazy(() =>
     import('./indicators/IndicatorBrowser').then((m) => ({ default: m.IndicatorBrowser })),
 );
 
-/** Thông tin mã: chunk riêng, tải lần đầu mở trang "Chi tiết" của thanh bên hay ngăn "Thêm". */
-export const LazySymbolInfo = lazy(() =>
-    import('./SymbolInfo').then((m) => ({ default: m.SymbolInfo })),
-);
-
 export function LazyPanel(props: {
     /** Đưa giao diện về chỗ không cần bảng này (đóng bảng, về trang khác). */
     onFail(): void;

@@ -45,6 +45,13 @@ describe('GET /api/market', () => {
         expect(calls).toHaveLength(1);
     });
 
+    it('overview qua cache phản hồi, mã sai dạng không tới backend', async () => {
+        await get('kind=overview&symbol=FPT&limit=9');
+        await get('kind=overview&symbol=FPT');
+        expect((await get('kind=overview&symbol=..')).status).toBe(400);
+        expect(calls).toEqual(['http://backend.test/api/v1/symbol-overview/FPT?']);
+    });
+
     it.each(['board', 'bars', 'events', 'adjustments'])(
         '%s không vào cache phản hồi: mỗi lần gọi đều tới backend',
         async (kind) => {
@@ -57,10 +64,10 @@ describe('GET /api/market', () => {
         },
     );
 
-    it('board chỉ chuyển danh sách mã và số dòng', async () => {
-        await get('kind=board&symbols=FPT,VCB&limit=8&sector=8300');
+    it('board chỉ chuyển danh sách mã, số dòng và ngành', async () => {
+        await get('kind=board&symbols=FPT,VCB&limit=8&sector=8300&token=x');
         expect(calls).toEqual([
-            'http://backend.test/api/v1/market-board?symbols=FPT%2CVCB&limit=8',
+            'http://backend.test/api/v1/market-board?symbols=FPT%2CVCB&limit=8&sector=8300',
         ]);
     });
 

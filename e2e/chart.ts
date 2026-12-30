@@ -30,7 +30,7 @@ export const workspace = (slot: Record<string, unknown>, extra: Record<string, u
         ...extra,
     });
 
-export async function open(page: Page, path = '/chart/FPT', cells = 1) {
+export async function open(page: Page, path = '/asset/FPT', cells = 1) {
     await page.goto(path);
     await expect(ready(page)).toHaveCount(cells);
 }
@@ -38,6 +38,12 @@ export async function open(page: Page, path = '/chart/FPT', cells = 1) {
 export async function pickLayout(page: Page, name: string) {
     await page.getByRole('button', { name: 'Lưới biểu đồ' }).click();
     await page.getByRole('menuitemradio', { name }).click();
+}
+
+/** Người mới mở ở ngăn dự báo: đưa thanh bên về danh mục theo dõi. */
+export async function showWatchlist(page: Page) {
+    const button = page.locator('.widget-bar .widget-button').first();
+    if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
 }
 
 /** Đổi mã của ô đang chọn bằng ô tìm mã. */

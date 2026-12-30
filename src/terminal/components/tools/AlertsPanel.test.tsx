@@ -136,7 +136,7 @@ beforeEach(() => {
     // Như trang biểu đồ: thiếu gốc của terminal thì `account/boot` nạp thêm lời nhắc của các trang khác,
     // và chunk ấy có thể về khi file test này đã xong.
     document.body.id = 'terminal-root';
-    history.replaceState(null, '', '/chart/FPT?tf=1W');
+    history.replaceState(null, '', '/asset/FPT?tf=1W');
     sessionStorage.clear();
 });
 afterEach(() => {
@@ -788,7 +788,7 @@ describe('the list', () => {
 
 describe('who is looking', () => {
     const link = (name: string) => screen.getByRole<HTMLAnchorElement>('link', { name });
-    const NEXT = '/account/sign-in?next=' + encodeURIComponent('/chart/FPT?tf=1W');
+    const NEXT = '/account/sign-in?next=' + encodeURIComponent('/asset/FPT?tf=1W');
 
     it.each([
         ['from the editor', FORMULA],

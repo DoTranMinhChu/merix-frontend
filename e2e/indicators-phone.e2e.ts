@@ -46,7 +46,7 @@ async function open(page: Page, workspace?: string) {
             (value) => localStorage.setItem('merix.workspace', value),
             workspace,
         );
-    await page.goto('/chart/FPT');
+    await page.goto('/asset/FPT');
     await expect(cell(page)).toHaveAttribute('data-ready', 'true');
 }
 

@@ -1,25 +1,26 @@
 ---
 /**
- * Khung trang biểu đồ `/chart/[symbol]`: thanh đầu trang của MERIX, phần còn lại của màn hình
- * cho terminal, không chân trang. Trang luôn `noindex`: terminal là công cụ, không phải nội dung
- * để tìm kiếm.
+ * Khung trang mã `/asset/[symbol]`: thanh đầu trang của MERIX, phần còn lại của màn hình cho dãy số
+ * và terminal, không chân trang.
  */
 import '@core/styles/global.css';
 import '@core/styles/shell.css';
 import '@core/styles/terminal.css';
-// Ngăn dự báo của terminal (`SymbolInfo.tsx`) dùng các lớp `.fc-*`, `.cal` của trang mã.
-import '@modules/workspace/symbol.css';
 import '../terminal/styles/index.css';
+import '../terminal/components/symbol/symbol-panels.css';
+import '@modules/workspace/symbol.css';
 import { usePageTranslations } from '@core/i18n/page';
 import Meta from '@modules/workspace/Meta.astro';
 import SiteTopBar from '@modules/workspace/SiteTopBar.astro';
 
 interface Props {
     title: string;
+    description?: string;
+    noindex?: boolean;
     /** Ngày dữ liệu giá mới nhất (`YYYY-MM-DD`) cho thanh trên. */
     dataThrough?: string | null;
 }
-const { title, dataThrough } = Astro.props;
+const { title, description, noindex = false, dataThrough } = Astro.props;
 const locale = Astro.locals.locale;
 const t = usePageTranslations(locale);
 ---
@@ -34,7 +35,7 @@ const t = usePageTranslations(locale);
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
-        <Meta title={title} noindex />
+        <Meta title={title} description={description} noindex={noindex} />
     </head>
     <body data-frame="fixed">
         <a href="#main-content" class="skip-link">
