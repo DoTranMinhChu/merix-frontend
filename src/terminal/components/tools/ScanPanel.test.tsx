@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
+import { cleanup, createEvent, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getMarket } from '../../data/merixBars';
@@ -374,9 +374,19 @@ describe('scan panel', () => {
         client.startScan.mockResolvedValue(ok({ state: 'RUNNING' }));
         show();
         // Trình duyệt đếm cả lần bấm nút mở bảng, vì nút ấy vừa ở đúng chỗ này.
-        fireEvent.click(button('scan.run'), { detail: 2 });
+        const press = createEvent.click(button('scan.run'), { detail: 2 });
+        Object.defineProperty(press, 'timeStamp', { value: performance.now() + 400 });
+        fireEvent(button('scan.run'), press);
         await answer(1);
         expect(client.startScan).toHaveBeenCalledOnce();
+    });
+
+    it('the second half of a double click on the button that opened the panel does not run', async () => {
+        client.startScan.mockResolvedValue(ok({ state: 'RUNNING' }));
+        show();
+        fireEvent.click(button('scan.run'), { detail: 2 });
+        await answer(1);
+        expect(client.startScan).not.toHaveBeenCalled();
     });
 
     it('closing the panel cancels', async () => {
