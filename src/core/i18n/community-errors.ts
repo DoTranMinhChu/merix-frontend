@@ -22,13 +22,14 @@ const vi = {
     'error.LINKS_NOT_ALLOWED':
         'Tài khoản mới chưa gửi được liên kết trong 24 giờ đầu. Hãy bỏ liên kết rồi gửi lại.',
     'error.TOO_MANY_LINKS': 'Mỗi bình luận có tối đa 2 liên kết. Hãy bỏ bớt rồi gửi lại.',
-    'error.LINK_BLOCKED': 'Bình luận có liên kết MERIX không cho đăng.',
+    'error.LINK_BLOCKED':
+        'Bình luận có liên kết MERIX không cho đăng. Hãy bỏ địa chỉ đó rồi gửi lại.',
     'error.DUPLICATE_COMMENT':
         'Nội dung này đã được gửi trong 24 giờ qua. Hãy viết khác đi nếu vẫn muốn gửi.',
     'error.THREAD_FULL': 'Chuỗi này đã đủ 200 trả lời. Hãy viết một bình luận mới.',
     'error.ACCOUNT_TOO_NEW': 'Tài khoản mới gửi được 5 bình luận trong ngày đầu. Hãy thử lại sau.',
-    'error.OWN_INDICATOR': 'Bạn không thích hay báo cáo được nội dung của chính mình.',
-    'error.OWN_ACCOUNT': 'Bạn không theo dõi hay báo cáo được chính mình.',
+    'error.OWN_INDICATOR': 'Bạn không thể thích hay báo cáo nội dung của chính mình.',
+    'error.OWN_ACCOUNT': 'Bạn không thể theo dõi hay báo cáo chính mình.',
     'error.REPLY_NOT_PINNABLE': 'Chỉ ghim được bình luận gốc, không ghim được câu trả lời.',
     'error.BIO_INVALID':
         'Tiểu sử dài tối đa 300 ký tự, không có liên kết, ký tự ẩn hay địa chỉ trang bị chặn.',
@@ -36,6 +37,8 @@ const vi = {
     'error.CANNOT_MODERATE_SELF': 'Bạn không quyết định được về nội dung của chính mình.',
     'error.LOCKED_BY_ADMIN':
         'Quản trị viên đã khoá tài khoản này, nên chỉ quản trị viên mở khoá được.',
+    'error.HIDDEN_BY_ADMIN':
+        'Quản trị viên đã ẩn nội dung này, nên chỉ quản trị viên khôi phục được.',
     'error.CASE_CHANGED':
         'Người khác vừa quyết định vụ này, hoặc vừa khoá hay mở khoá tài khoản. Xem trạng thái mới ' +
         'rồi quyết định lại nếu cần.',
@@ -65,7 +68,8 @@ const en: Record<CommunityErrorKey, string> = {
     'error.LINKS_NOT_ALLOWED':
         'New accounts cannot send links in their first 24 hours. Remove the link and send it again.',
     'error.TOO_MANY_LINKS': 'A comment can have at most 2 links. Remove some and send it again.',
-    'error.LINK_BLOCKED': 'The comment contains a link that MERIX does not allow.',
+    'error.LINK_BLOCKED':
+        'The comment contains a link that MERIX does not allow. Remove it and send it again.',
     'error.DUPLICATE_COMMENT':
         'This text was already sent in the last 24 hours. Write it differently to send it.',
     'error.THREAD_FULL': 'This thread already has 200 replies. Write a new comment instead.',
@@ -80,6 +84,7 @@ const en: Record<CommunityErrorKey, string> = {
     'error.CANNOT_MODERATE_SELF': 'You cannot decide about your own content.',
     'error.LOCKED_BY_ADMIN':
         'An administrator locked this account, so only an administrator can unlock it.',
+    'error.HIDDEN_BY_ADMIN': 'An administrator hid this, so only an administrator can restore it.',
     'error.CASE_CHANGED':
         'Someone else has just decided this case, or locked or unlocked the account. Check its new ' +
         'state, then decide again if needed.',

@@ -189,6 +189,7 @@ const vi = {
     'moderation.chooseRule': 'Chọn một luật',
     'moderation.note': 'Ghi chú',
     'moderation.noteHint': 'Tối đa 500 ký tự, không có liên kết. Người bị tác động đọc được.',
+    'moderation.takeOverHint': 'Khoá lại thì không gửi thư, nên họ không thấy ghi chú này.',
     'moderation.lockConfirm': 'Tôi hiểu tài khoản này sẽ bị đăng xuất và mọi nội dung sẽ ẩn',
     'moderation.takeOverConfirm': 'Tôi hiểu: sau khi tôi khoá, chỉ quản trị viên mở khoá được',
     'moderation.do.HIDE': 'Ẩn',
@@ -206,6 +207,7 @@ const vi = {
     'moderation.saved': 'Đã ghi quyết định.',
     'moderation.lockedNotice':
         'Người này đã bị đăng xuất. Trang họ đang mở còn dùng được thêm tối đa 15 phút.',
+    'moderation.takenOverNotice': 'Từ giờ chỉ quản trị viên mở khoá được tài khoản này.',
     'moderation.maybeSaved':
         'Quyết định có thể đã được ghi: xem lại vụ này trước khi quyết định lần nữa.',
     'moderation.ownChange': 'Bạn đã quyết định vụ này ở một thẻ khác.',
@@ -221,8 +223,8 @@ const vi = {
     'moderation.invalid': 'Yêu cầu không hợp lệ. Tải lại trang rồi thử lại.',
     'domains.title': 'Tên miền bị chặn',
     'domains.intro':
-        'Bình luận, tên hiển thị và tiểu sử mới nhắc tới các tên miền này, hay tên miền con của ' +
-        'chúng, sẽ bị từ chối. Nội dung đã đăng không đổi.',
+        'Bình luận, tên hiển thị, tiểu sử, và tên, mô tả hay ghi chú phiên bản của chỉ báo mà nhắc ' +
+        'tới các tên miền này, hay tên miền con của chúng, sẽ bị từ chối. Nội dung đã đăng không đổi.',
     'domains.shared':
         'Nếu nhiều người dùng chung tên miền này, như github.io hay google.com, thì trang của ' +
         'mọi người ở đó đều bị chặn.',
@@ -435,6 +437,7 @@ const en: Record<keyof typeof vi, string> = {
     'moderation.chooseRule': 'Choose a rule',
     'moderation.note': 'Note',
     'moderation.noteHint': 'Up to 500 characters, no links. The person affected can read it.',
+    'moderation.takeOverHint': 'Locking again sends no email, so they will not see this note.',
     'moderation.lockConfirm':
         'I understand that this account will be signed out and all its content hidden',
     'moderation.takeOverConfirm':
@@ -454,6 +457,7 @@ const en: Record<keyof typeof vi, string> = {
     'moderation.saved': 'Decision recorded.',
     'moderation.lockedNotice':
         'This person has been signed out. Pages they have open keep working for up to 15 more minutes.',
+    'moderation.takenOverNotice': 'From now on only an administrator can unlock this account.',
     'moderation.maybeSaved':
         'The decision may already be recorded: check this case before you decide again.',
     'moderation.ownChange': 'You already decided this case in another tab.',
@@ -469,8 +473,8 @@ const en: Record<keyof typeof vi, string> = {
     'moderation.invalid': 'The request is not valid. Reload the page and try again.',
     'domains.title': 'Blocked domains',
     'domains.intro':
-        'New comments, display names and bios that mention these domains, or their subdomains, are ' +
-        'refused. What was already posted does not change.',
+        'New comments, display names, bios, and indicator names, descriptions or version notes that ' +
+        'mention these domains, or their subdomains, are refused. What was already posted does not change.',
     'domains.shared':
         'If many people share this domain, like github.io or google.com, everyone’s pages there ' +
         'are blocked too.',

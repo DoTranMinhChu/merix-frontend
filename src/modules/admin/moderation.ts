@@ -68,12 +68,19 @@ export interface Viewer {
     handle: string | null;
 }
 
-/** Vì sao người này không làm được một việc mà vụ còn cần, bằng mã lỗi của backend; không thì `null`. */
-export function refusal(view: CaseView, viewer: Viewer) {
-    if (view.owner.handle === viewer.handle) return 'CANNOT_MODERATE_SELF';
-    if (viewer.admin) return null;
-    if (view.owner.staff) return 'CANNOT_MODERATE_STAFF';
-    return view.owner.locked && view.owner.lockedByAdmin ? 'LOCKED_BY_ADMIN' : null;
+/** Bình luận đã xoá không còn chữ nào để ẩn hay khôi phục. */
+const isGone = ({ target, targetKind }: CaseView) => targetKind === 'COMMENT' && !target.text;
+
+/** Vì sao người này không làm được việc mà vụ còn cần, bằng mã lỗi của backend. */
+export function refusals(view: CaseView, viewer: Viewer): string[] {
+    const { owner, target } = view;
+    if (owner.handle === viewer.handle) return ['CANNOT_MODERATE_SELF'];
+    if (viewer.admin) return [];
+    if (owner.staff) return ['CANNOT_MODERATE_STAFF'];
+    return [
+        ...(target.hidden && target.hiddenByAdmin && !isGone(view) ? ['HIDDEN_BY_ADMIN'] : []),
+        ...(owner.locked && owner.lockedByAdmin ? ['LOCKED_BY_ADMIN'] : []),
+    ];
 }
 
 /**
@@ -85,17 +92,16 @@ export const takesLockOver = ({ owner }: CaseView, viewer: Viewer): boolean =>
 
 /** Vụ đã đóng chỉ nhận khôi phục và mở khoá. Tài khoản không có gì để khôi phục. */
 export function possibleActions(view: CaseView, viewer: Viewer): Action[] {
-    const stopped = refusal(view, viewer);
-    if (stopped && stopped !== 'LOCKED_BY_ADMIN') return [];
-    const { target, targetKind, owner } = view;
+    const stopped = refusals(view, viewer);
+    if (stopped.some((code) => code.startsWith('CANNOT_'))) return [];
+    const { target, owner } = view;
     const open = view.closedAt === null;
-    // Bình luận đã xoá không còn chữ nào để ẩn.
-    const gone = targetKind === 'COMMENT' && !target.text;
+    const gone = isGone(view);
     const can: Record<Action, boolean> = {
         HIDE: open && !target.hidden && !gone,
-        RESTORE: target.hidden,
+        RESTORE: target.hidden && !gone && !stopped.includes('HIDDEN_BY_ADMIN'),
         LOCK: open && (!owner.locked || takesLockOver(view, viewer)),
-        UNLOCK: owner.locked && !stopped,
+        UNLOCK: owner.locked && !stopped.includes('LOCKED_BY_ADMIN'),
         DISMISS: open,
     };
     return ACTIONS.filter((action) => can[action]);

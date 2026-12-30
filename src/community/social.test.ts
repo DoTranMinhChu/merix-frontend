@@ -226,7 +226,7 @@ describe('bindSocial', () => {
         reply = () => Response.json({ code: 'LINK_BLOCKED' }, { status: 400 });
         await submit();
         expect(alerts().map((a) => a.textContent)).toEqual([
-            'Bình luận có liên kết MERIX không cho đăng.',
+            'Bình luận có liên kết MERIX không cho đăng. Hãy bỏ địa chỉ đó rồi gửi lại.',
         ]);
         expect($('form').nextElementSibling).toBe(alerts()[0]);
         expect($<HTMLTextAreaElement>('textarea').value).toBe('Chữ đã gõ');

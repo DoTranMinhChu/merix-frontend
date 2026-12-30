@@ -65,8 +65,8 @@ describe('community catalog', () => {
         const fixed: [CommunityKey, string, string][] = [
             [
                 'error.LINK_BLOCKED',
-                'Bình luận có liên kết MERIX không cho đăng.',
-                'The comment contains a link that MERIX does not allow.',
+                'Bình luận có liên kết MERIX không cho đăng. Hãy bỏ địa chỉ đó rồi gửi lại.',
+                'The comment contains a link that MERIX does not allow. Remove it and send it again.',
             ],
             [
                 'error.ACCOUNT_TOO_NEW',

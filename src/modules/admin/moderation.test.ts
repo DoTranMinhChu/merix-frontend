@@ -41,6 +41,7 @@ const view = ({ owner, target, ...over }: Over = {}): CaseView => ({
         text: 'Mô tả mới',
         href: '/indicator/song_lon',
         hidden: false,
+        hiddenByAdmin: false,
         visibility: 'OPEN',
         version: '1.0.0',
         ...target,
@@ -417,6 +418,51 @@ describe('/admin/moderation', () => {
         expect(buttons(html)).toEqual(['UNLOCK']);
     });
 
+    it('after a take-over the notice speaks of the unlock, not of a sign-out', async () => {
+        const roles = ['admin'];
+        const before = await page(null, { open: [view({ owner: { locked: true } })], roles });
+        expect(before.html).toContain('name="takeOver"');
+        expect(before.text).toContain('Khoá lại thì không gửi thư');
+        const { html } = await page(act('LOCK', { rule: 'SPAM', confirm: 'on', takeOver: '1' }), {
+            roles,
+            decide: {
+                status: 200,
+                body: view({
+                    closedAt: '2026-12-29T03:00:00Z',
+                    owner: { locked: true, lockedByAdmin: true },
+                }),
+            },
+        });
+        expect(statusOf(html)).toBe(
+            'Đã khoá tài khoản. Đã ghi quyết định. ' +
+                'Từ giờ chỉ quản trị viên mở khoá được tài khoản này.',
+        );
+        expect((await page(null, { open: [view()], roles })).html).not.toContain('takeOver');
+    });
+
+    it('what an administrator hid is restored by an administrator', async () => {
+        const over = { target: { hidden: true, hiddenByAdmin: true } };
+        const says = 'Quản trị viên đã ẩn nội dung này, nên chỉ quản trị viên khôi phục được.';
+        const moderator = await page(null, { open: [view(over)] });
+        expect(buttons(moderator.html)).toEqual(['LOCK', 'DISMISS']);
+        expect(moderator.text).toContain(says);
+        const admin = await page(null, { open: [view(over)], roles: ['admin'] });
+        expect(buttons(admin.html)).toEqual(['RESTORE', 'LOCK', 'DISMISS']);
+        expect(admin.text).not.toContain(says);
+        // Khoá và ẩn đều do quản trị viên: nói cả hai.
+        const both = await page(null, {
+            open: [view({ ...over, owner: { locked: true, lockedByAdmin: true } })],
+        });
+        expect(buttons(both.html)).toEqual(['DISMISS']);
+        expect(both.text).toContain(says);
+        expect(both.text).toContain('Quản trị viên đã khoá tài khoản này');
+        const refused = await page(act('RESTORE'), {
+            open: [view({ target: { hidden: true } })],
+            decide: { status: 403, body: { code: 'HIDDEN_BY_ADMIN' } },
+        });
+        expect(alertOf(refused.html)).toBe(says);
+    });
+
     it('a hostile snapshot stays text', async () => {
         const { html, text } = await page(null, {
             open: [
@@ -514,6 +560,11 @@ describe('/admin/moderation', () => {
             [
                 'deleted comment',
                 { targetKind: 'COMMENT', target: { text: '' } },
+                ['LOCK', 'DISMISS'],
+            ],
+            [
+                'deleted comment, hidden',
+                { targetKind: 'COMMENT', target: { text: '', hidden: true } },
                 ['LOCK', 'DISMISS'],
             ],
             ['closed', { closedAt }, []],

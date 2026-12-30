@@ -49,6 +49,8 @@ let errors: FieldErrors = {};
 /** Quyết định đã gửi tới backend, và vụ sau khi nó được ghi. */
 let sent: DecisionInput | null = null;
 let decided: CaseView | null = null;
+/** Lúc mở biểu mẫu tài khoản đã bị khoá: người này bị đăng xuất từ lâu, và không có thư. */
+let tookOver = false;
 /** Backend từ chối vì vụ đã khác lúc mở biểu mẫu. */
 let changed = false;
 /** Lần gửi bị từ chối, để trang giữ thứ đã gõ. */
@@ -87,6 +89,7 @@ if (Astro.request.method === 'POST') {
             errors = read.errors;
         } else {
             sent = read.input;
+            tookOver = form.has('takeOver');
             const res = await decide(caller, sent);
             if (res.kind === 'ok') {
                 decided = res.data;
@@ -152,7 +155,8 @@ if (decided && sent) {
         sent.action === 'HIDE' && decided.targetKind === 'USER'
             ? 'moderation.did.HIDE.USER'
             : (`moderation.did.${sent.action}` as const);
-    const more = sent.action === 'LOCK' ? ` ${t('moderation.lockedNotice')}` : '';
+    const after = tookOver ? 'moderation.takenOverNotice' : 'moderation.lockedNotice';
+    const more = sent.action === 'LOCK' ? ` ${t(after)}` : '';
     done = `${t(did)}. ${t('moderation.saved')}${more}`;
 }
 const cases = page?.cases.filter((view) => view.caseId !== current?.caseId) ?? [];

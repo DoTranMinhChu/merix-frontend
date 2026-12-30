@@ -258,6 +258,7 @@ const TYPES: Record<string, Record<string, string>> = {
         text: 'string',
         href: '?string',
         hidden: 'boolean',
+        hiddenByAdmin: 'boolean',
         visibility: '?string',
         version: '?string',
     } satisfies Fields<Community.CaseView['target']>,

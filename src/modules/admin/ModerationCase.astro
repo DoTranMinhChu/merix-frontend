@@ -14,7 +14,7 @@ import {
     NOTE_MAX,
     oldSnapshots,
     possibleActions,
-    refusal,
+    refusals,
     takesLockOver,
     type FieldErrors,
 } from './moderation';
@@ -36,7 +36,7 @@ const viewer = { admin, handle: profile?.handle ?? null };
 
 const { target, targetKind, owner } = view;
 const actions = possibleActions(view, viewer);
-const refused = refusal(view, viewer);
+const takeOver = actions.includes('LOCK') && takesLockOver(view, viewer);
 const snapshots = oldSnapshots(view);
 const id = `case-${view.caseId}`;
 // Nhãn của một bình luận là tên chỉ báo có nó.
@@ -230,7 +230,9 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
                 </details>
             )}
 
-            {refused && <p>{communityError(locale, refused)}</p>}
+            {refusals(view, viewer).map((code) => (
+                <p>{communityError(locale, code)}</p>
+            ))}
 
             {actions.length > 0 && (
                 <form
@@ -251,6 +253,7 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
                         name="lastDecisionId"
                         value={view.decisions[0]?.decisionId ?? ''}
                     />
+                    {takeOver && <input type="hidden" name="takeOver" value="1" />}
                     <h3 class="font-medium">{t('moderation.decide')}</h3>
                     {(actions.includes('HIDE') || actions.includes('LOCK')) && (
                         <label class="block space-y-1">
@@ -277,6 +280,7 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
                         />
                         <span class="block text-xs text-[var(--color-muted)]">
                             {t('moderation.noteHint')}
+                            {takeOver && t('moderation.takeOverHint')}
                         </span>
                     </label>
                     {actions.includes('LOCK') && (
@@ -290,7 +294,7 @@ const CONTROL = 'border border-[var(--color-control)] rounded px-3 py-1';
                             />
                             <span>
                                 {t(
-                                    takesLockOver(view, viewer)
+                                    takeOver
                                         ? 'moderation.takeOverConfirm'
                                         : 'moderation.lockConfirm',
                                 )}

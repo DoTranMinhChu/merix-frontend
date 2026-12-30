@@ -101,6 +101,8 @@ export interface CaseView {
         text: string;
         href: string | null;
         hidden: boolean;
+        /** Chỉ quản trị viên khôi phục được. */
+        hiddenByAdmin: boolean;
         visibility: 'OPEN' | 'PROTECTED' | null;
         version: string | null;
     };
