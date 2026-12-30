@@ -21,38 +21,47 @@ export const writeNumber = (value: number, locale: string): string =>
 export const keypad = ({ above = -1, min = above }: Bounds, whole: boolean) =>
     min < 0 ? 'text' : whole ? 'numeric' : 'decimal';
 
+/** Số chữ số lẻ, kể cả của số viết kiểu `1e-7`. */
+function decimals(value: number): number {
+    const [digits = '', exponent = '0'] = String(value).split('e');
+    return Math.max(0, (digits.split('.')[1]?.length ?? 0) - Number(exponent));
+}
+
+/** Bỏ số lẻ rác của phép cộng: kết quả không có nhiều chữ số lẻ hơn các số đã cộng. */
+const tidy = (value: number, ...from: number[]) =>
+    Number(value.toFixed(Math.min(100, Math.max(...from.map(decimals)))));
+
 /** Có `step` thì về đúng nấc, tính từ `min`, như ô số của trình duyệt; không thì cộng trừ 1. */
 function stepped(value: number, by: 1 | -1, { min, max, step }: Bounds): number {
     const base = min ?? 0;
     if (step === undefined)
-        return Math.min(max ?? Infinity, Math.max(min ?? -Infinity, value + by));
+        return Math.min(max ?? Infinity, Math.max(min ?? -Infinity, tidy(value + by, value)));
     const at = (value - base) / step;
     const near = Math.round(at);
     const next = Math.abs(at - near) < 1e-6 ? near + by : by > 0 ? Math.ceil(at) : Math.floor(at);
     const last = max === undefined ? Infinity : Math.floor((max - base) / step + 1e-6);
-    return base + Math.min(last, Math.max(min === undefined ? -Infinity : 0, next)) * step;
+    const steps = Math.min(last, Math.max(min === undefined ? -Infinity : 0, next));
+    return tidy(base + steps * step, base, step);
 }
 
 /**
  * Số sau khi bấm mũi tên lên hay xuống; `null` là phím khác. `value`: khi chữ trong ô không đọc được.
  *
  * Viết số ấy vào ô rồi phát `input`, như ô số của trình duyệt: nơi nào nghe người dùng sửa thì nghe
- * được cả mũi tên.
+ * được cả mũi tên. `read`: khi ô đọc chữ theo cách riêng.
  */
 export function stepKey(
     event: KeyboardEvent & { currentTarget: HTMLInputElement },
     value: number,
     bounds: Bounds,
     locale: string,
+    read = (text: string) => parseNumber(text, locale),
 ): number | null {
     const by = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : null;
     if (by === null || event.altKey || event.ctrlKey || event.metaKey) return null;
     event.preventDefault();
     const field = event.currentTarget;
-    const now = parseNumber(field.value, locale) ?? value;
-    // shortcut: 12 chữ số, để bỏ số lẻ rác của phép cộng; giá trị và nấc cần nhiều hơn thì mũi tên
-    // đứng yên (1234567 với nấc 0,000001), gõ vẫn được. Có chỉ báo như thế thì làm tròn theo nấc.
-    const next = Number(stepped(now, by, bounds).toPrecision(12));
+    const next = stepped(read(field.value) ?? value, by, bounds);
     field.value = writeNumber(next, locale);
     field.dispatchEvent(new Event('input', { bubbles: true }));
     return next;

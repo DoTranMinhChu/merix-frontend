@@ -23,6 +23,8 @@ export function NumberInput(props: {
     bounds: NumberBounds & { readonly step?: number };
     /** Số không bao giờ tới hàng nghìn (tỉ lệ): "1.618" và "1,618" là một, ở ngôn ngữ nào cũng vậy. */
     small?: boolean;
+    /** Câu báo khi nơi gọi không nhận số này, dù nó nằm trong `bounds`. */
+    refuse?(value: number): string | null;
     t: TerminalT;
     locale: Locale;
     onValue(value: number): void;
@@ -49,11 +51,16 @@ export function NumberInput(props: {
 
     function commit(field: HTMLInputElement, value: number | null) {
         const checked = checkNumber(String(value ?? ''), props.bounds, props.t, props.locale);
-        setError(typeof checked === 'string' ? checked : null);
-        if (typeof checked === 'string') return;
+        if (typeof checked === 'string') {
+            setError(checked);
+            return;
+        }
         // Hiện số đã hiểu: "1.125" ở tiếng Việt là một nghìn một trăm hai mươi lăm.
         field.value = writeNumber(checked, props.locale);
-        if (checked !== props.value) props.onValue(checked);
+        const changed = checked !== props.value;
+        const refused = (changed && props.refuse?.(checked)) || null;
+        setError(refused);
+        if (changed && !refused) props.onValue(checked);
     }
 
     return (
@@ -76,7 +83,8 @@ export function NumberInput(props: {
                 onChange={(e) => commit(e.currentTarget, read(e.currentTarget.value))}
                 onKeyDown={(e) => {
                     const { step = props.bounds.whole ? 1 : undefined, ...limits } = props.bounds;
-                    const next = stepKey(e, number() ?? 0, { ...limits, step }, props.locale);
+                    const now = number() ?? 0;
+                    const next = stepKey(e, now, { ...limits, step }, props.locale, read);
                     if (next !== null) commit(e.currentTarget, next);
                 }}
             />

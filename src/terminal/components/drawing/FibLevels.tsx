@@ -36,10 +36,11 @@ export function FibLevels(props: FibLevelsProps): JSX.Element {
         props.onLevels(
             levels().map((level) => (level.ratio === ratio ? { ...level, ...change } : level)),
         );
+    const has = (ratio: number) => levels().some((level) => level.ratio === ratio);
     /** A ratio nothing is using yet, so adding twice adds two rows. */
     const freeRatio = () => {
         let candidate = NEW_RATIO;
-        while (levels().some((level) => level.ratio === candidate)) candidate += 0.001;
+        while (has(candidate)) candidate += 0.001;
         return Math.round(candidate * 1000) / 1000;
     };
     // Sửa tỉ lệ thì bộ mức xếp lại theo tỉ lệ, nhưng hàng giữ theo vị trí: tiêu điểm đang ở hàng cũ
@@ -121,8 +122,10 @@ export function FibLevels(props: FibLevelsProps): JSX.Element {
                             <NumberInput
                                 class="fib-ratio"
                                 value={level().ratio}
-                                bounds={{}}
+                                bounds={{ step: 0.001 }}
                                 small
+                                // Hai mức cùng tỉ lệ thành một: mức kia mất cả nhãn và màu.
+                                refuse={(next) => (has(next) ? t('fib.taken') : null)}
                                 t={t}
                                 locale={props.locale}
                                 label={`${t('fib.ratio')} ${num(level().ratio)}`}

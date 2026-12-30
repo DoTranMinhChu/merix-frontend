@@ -32,6 +32,16 @@ function price(locale: Locale, value: unknown): string | null {
     return formatFixed(locale, value, Math.max(2, decimals));
 }
 
+/**
+ * Chỉ báo so với mức người dùng đặt (`alertLevel`), hay giá đóng cửa so với đường của chỉ báo (`null`):
+ * câu sau như của hình vẽ. Thông báo cũ không có trường này thì không biết là câu nào.
+ */
+function alertSentence({ kind, alertLevel }: NotificationItem['detail']) {
+    if (kind !== 'INDICATOR') return known(`notice.ALERT.${kind}`);
+    if (alertLevel === null) return 'notice.ALERT.DRAWING';
+    return alertLevel === undefined ? 'notice.ALERT.INDICATOR.old' : 'notice.ALERT.INDICATOR';
+}
+
 /** Cảnh báo đã xảy ra, hay đã dừng. `null` khi thiếu thứ mà câu phải nói. */
 function alertView(
     { detail, count }: NotificationItem,
@@ -52,17 +62,20 @@ function alertView(
             note: reason && t('notice.reason', { reason: t(reason, { symbol }) }),
         };
     }
-    const sentence = known(`notice.ALERT.${kind}`);
+    const sentence = alertSentence(detail);
     const is = known(`notice.is.${condition}`);
     const close = price(locale, detail.close);
     const level = price(locale, detail.level);
+    const alertLevel = price(locale, detail.alertLevel);
     if (!sentence || !close || !isText(session)) return null;
     if (kind !== 'FORMULA' && !(is && level)) return null;
+    if (sentence === 'notice.ALERT.INDICATOR' && !alertLevel) return null;
     const text = t(sentence, {
         symbol,
         label,
         close,
         level: level ?? '',
+        alertLevel: alertLevel ?? '',
         is: is ? t(is) : '',
         session: writeDate(session, locale),
     });

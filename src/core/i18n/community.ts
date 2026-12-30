@@ -129,7 +129,9 @@ const vi = {
     'notice.ALERT.DRAWING':
         '{symbol}: giá đóng cửa {close} {is} “{label}” (mức {level}) ở phiên {session}.',
     'notice.ALERT.INDICATOR':
-        '{symbol}, “{label}”: {is} mức {level} ở phiên {session}. Giá đóng cửa {close}.',
+        '{symbol}: “{label}” ở {level}, {is} mức {alertLevel} ở phiên {session}. Giá đóng cửa {close}.',
+    'notice.ALERT.INDICATOR.old':
+        '{symbol}: “{label}” đã thoả điều kiện ở phiên {session}, chỉ báo ở {level}. Giá đóng cửa {close}.',
     'notice.ALERT.FORMULA':
         '{symbol}: “{label}” đã thoả điều kiện ở phiên {session}. Giá đóng cửa {close}.',
     'notice.is.CROSS': 'đã cắt',
@@ -334,7 +336,9 @@ const en: Record<keyof typeof vi, string> = {
     'notice.ALERT.DRAWING':
         '{symbol}: the close, {close}, {is} “{label}” (at {level}) in the session of {session}.',
     'notice.ALERT.INDICATOR':
-        '{symbol}, “{label}”: {is} {level} in the session of {session}. The close was {close}.',
+        '{symbol}: “{label}”, at {level}, {is} {alertLevel} in the session of {session}. The close was {close}.',
+    'notice.ALERT.INDICATOR.old':
+        '{symbol}: “{label}” met its condition in the session of {session}, at {level}. The close was {close}.',
     'notice.ALERT.FORMULA':
         '{symbol}: “{label}” met its condition in the session of {session}. The close was {close}.',
     'notice.is.CROSS': 'crossed',

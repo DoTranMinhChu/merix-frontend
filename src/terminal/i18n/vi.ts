@@ -533,6 +533,7 @@ export const vi = {
     'fib.remove': 'Bỏ mức',
     'fib.visible': 'Hiện mức',
     'fib.ratio': 'Tỷ lệ',
+    'fib.taken': 'Đã có mức này.',
     'fib.labelPlaceholder': 'Nhãn',
     'fib.reset': 'Trả về mặc định',
     'fib.levels': 'Các mức',

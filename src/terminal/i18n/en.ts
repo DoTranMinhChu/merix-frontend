@@ -518,6 +518,7 @@ export const en: Record<TerminalKey, string> = {
     'fib.remove': 'Remove the level',
     'fib.visible': 'Show the level',
     'fib.ratio': 'Ratio',
+    'fib.taken': 'This level already exists.',
     'fib.labelPlaceholder': 'Label',
     'fib.reset': 'Reset to defaults',
     'fib.levels': 'Levels',

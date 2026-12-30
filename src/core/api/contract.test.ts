@@ -223,6 +223,7 @@ const TYPES: Record<string, Record<string, string>> = {
         kind: '?string',
         condition: '?string',
         level: '?number',
+        alertLevel: '?number',
         close: '?number',
         session: '?string',
         label: '?string',

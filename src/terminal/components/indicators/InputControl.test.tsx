@@ -90,6 +90,30 @@ describe('InputControl numbers', () => {
         expect(press('a')).toBe(true);
     });
 
+    it.each<[number, Parameters<typeof field>[0], number, number]>([
+        [0.1, { step: 0.1 }, 0.2, 0],
+        [0.2, { step: 0.1 }, 0.3, 0.1],
+        [0.1, {}, 1.1, -0.9],
+        [1234567, { step: 0.000001 }, 1234567.000001, 1234566.999999],
+        [1234567.000001, { step: 0.000001 }, 1234567.000002, 1234567],
+        [1000000.3, { min: 1000000.1, step: 0.1 }, 1000000.4, 1000000.2],
+        [1234567890123, {}, 1234567890124, 1234567890122],
+        [1234567890123, { step: 1000 }, 1234567891000, 1234567890000],
+        [3e-7, { step: 1e-7 }, 4e-7, 2e-7],
+        // Cận có nhiều số lẻ hơn giá trị: làm tròn không được vượt cận.
+        [0.5, { min: -0.25, max: 1.25 }, 1.25, -0.25],
+    ])('an arrow key moves %d by exactly one step of %o', (start, input, up, down) => {
+        for (const [key, next] of [
+            ['ArrowUp', up],
+            ['ArrowDown', down],
+        ] as const) {
+            const { input: box, seen } = field(input, start);
+            fireEvent.keyDown(box, { key });
+            expect(seen).toEqual([next]);
+            cleanup();
+        }
+    });
+
     it('whole numbers step by one, and a wrong value goes back inside', () => {
         const { input, seen } = field({ kind: 'int', min: 2, max: 9 }, 5);
         fireEvent.keyDown(input, { key: 'ArrowUp' });

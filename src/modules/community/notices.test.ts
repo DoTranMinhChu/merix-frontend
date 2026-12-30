@@ -134,9 +134,21 @@ const KINDS: [string, NotificationItem, string, string][] = [
     ],
     [
         'ALERT.INDICATOR',
-        alerted({ kind: 'INDICATOR', condition: 'CROSS', label: 'RSI 14', level: 70 }),
-        'FPT, “RSI 14”: đã cắt mức 70,00 ở phiên 29/12/2026. Giá đóng cửa 47,05.',
-        'FPT, “RSI 14”: crossed 70.00 in the session of 2026-12-29. The close was 47.05.',
+        alerted({ kind: 'INDICATOR', label: 'RSI 14', level: 71.3, alertLevel: 70 }),
+        'FPT: “RSI 14” ở 71,30, đã cắt lên mức 70,00 ở phiên 29/12/2026. Giá đóng cửa 47,05.',
+        'FPT: “RSI 14”, at 71.30, crossed above 70.00 in the session of 2026-12-29. The close was 47.05.',
+    ],
+    [
+        'ALERT.INDICATOR, the close against its line',
+        alerted({ kind: 'INDICATOR', label: 'SMA 20', level: 46.2, alertLevel: null }),
+        'FPT: giá đóng cửa 47,05 đã cắt lên “SMA 20” (mức 46,20) ở phiên 29/12/2026.',
+        'FPT: the close, 47.05, crossed above “SMA 20” (at 46.20) in the session of 2026-12-29.',
+    ],
+    [
+        'ALERT.INDICATOR, sent before the notice had the level of the alert',
+        alerted({ kind: 'INDICATOR', label: 'RSI 14', level: 71.3 }),
+        'FPT: “RSI 14” đã thoả điều kiện ở phiên 29/12/2026, chỉ báo ở 71,30. Giá đóng cửa 47,05.',
+        'FPT: “RSI 14” met its condition in the session of 2026-12-29, at 71.30. The close was 47.05.',
     ],
     [
         'ALERT.FORMULA',
@@ -306,9 +318,10 @@ describe('noticeView', () => {
     });
 
     it('a stopped alert opens the indicator while it has a page, else the chart', () => {
-        expect(noticeView(stopped('FAILED', { indicator: rsi }), 'en')!.href).toBe(
-            '/en/indicator/rsi_plus',
-        );
+        for (const reason of ['REMOVED', 'FAILED', 'DELISTED'])
+            expect(noticeView(stopped(reason, { indicator: rsi }), 'en')!.href, reason).toBe(
+                '/en/indicator/rsi_plus',
+            );
         expect(noticeView(stopped('FAILED'), 'vi')!.href).toBe('/chart/FPT');
         const gone = { indicator: { slug: null, name: 'RSI plus' } };
         expect(noticeView(stopped('REMOVED', gone), 'vi')!.href).toBe('/chart/FPT');
@@ -500,6 +513,18 @@ describe('/notifications', () => {
         expect(shown).not.toContain('Chưa đọc');
         expect(shown).toContain('Trước đó');
         expect(auto).toBeUndefined();
+    });
+
+    it('alerts: how often it happened, and the indicator of the one that stopped', async () => {
+        const over = { kind: 'INDICATOR', label: 'RSI 14', level: 71.3, alertLevel: 70 };
+        stub(() =>
+            Response.json([alerted(over, { count: 3 }), stopped('FAILED', { indicator: rsi })]),
+        );
+        const { main, shown } = await page();
+        expect(shown).toContain('đã cắt lên mức 70,00');
+        expect(shown).toContain('Đã xảy ra 3 lần, đây là lần gần nhất.');
+        expect(main).toContain('href="/chart/FPT"');
+        expect(main).toContain('href="/indicator/rsi_plus"');
     });
 
     it('text of users stays text', async () => {

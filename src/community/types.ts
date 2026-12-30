@@ -70,8 +70,13 @@ export interface NotificationItem {
         symbol?: string;
         kind?: AlertKind;
         condition?: AlertCondition;
-        /** Mức của đúng phiên ấy; như `close`, theo đơn vị của biểu đồ. */
+        /**
+         * Mức của đúng phiên ấy; như `close`, theo đơn vị của biểu đồ. Với chỉ báo: giá trị của chính
+         * nó, không phải mức người dùng đặt.
+         */
         level?: number;
+        /** Chỉ của chỉ báo: mức người dùng đặt; `null` khi so giá đóng cửa với đường của chỉ báo. */
+        alertLevel?: number | null;
         close?: number;
         /** Phiên gần nhất đã xảy ra, YYYY-MM-DD. */
         session?: string;

@@ -105,8 +105,49 @@ describe('the fib level editor', () => {
         const field = rows()[1]!.querySelector<HTMLInputElement>('.fib-ratio')!;
         field.focus();
         fireEvent.keyDown(field, { key: 'ArrowUp' });
-        expect(ratios()).toEqual(['0', '0.382', '0.5', '0.618', '0.786', '1', '1.236']);
+        expect(ratios()[1]).toBe('0.237');
+        // Từ chữ đang gõ, chưa rời ô; dấu nào cũng là dấu thập phân.
+        field.value = '1,618';
+        fireEvent.keyDown(field, { key: 'ArrowUp' });
+        expect(ratios()).toEqual(['0', '0.382', '0.5', '0.618', '0.786', '1', '1.619']);
         expect(document.activeElement).toBe(rows()[6]!.querySelector('.fib-ratio'));
+    });
+
+    it('a ratio another level has is refused, and that level keeps its label and colour', () => {
+        const input = (row: number, name: string) =>
+            rows()[row]!.querySelector<HTMLInputElement>(`.${name}`)!;
+        fireEvent.change(input(3, 'fib-label'), { target: { value: 'Half' } });
+        fireEvent.click(rows()[3]!.querySelectorAll('.swatch')[2]!);
+        const before = written.length;
+
+        const last = input(6, 'fib-ratio');
+        last.focus();
+        fireEvent.change(last, { target: { value: '0,5' } });
+        expect(screen.getByRole('alert').textContent).toBe(en['fib.taken']);
+        expect(screen.getByRole('alert').id).toBe(last.getAttribute('aria-describedby'));
+        expect(document.activeElement).toBe(last);
+        // Gõ lại đúng tỉ lệ cũ: hết lỗi, không ghi gì.
+        fireEvent.change(last, { target: { value: '1' } });
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(written).toHaveLength(before);
+
+        // Mũi tên: dừng ở tỉ lệ đã có, bấm nữa thì qua.
+        const below = input(2, 'fib-ratio');
+        below.focus();
+        fireEvent.change(below, { target: { value: '0.499' } });
+        fireEvent.keyDown(below, { key: 'ArrowUp' });
+        expect(screen.getByRole('alert').textContent).toBe(en['fib.taken']);
+        expect(written).toHaveLength(before + 1);
+        fireEvent.keyDown(below, { key: 'ArrowUp' });
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(ratios()).toEqual(['0', '0.236', '0.5', '0.501', '0.618', '0.786', '1']);
+        expect(document.activeElement).toBe(input(3, 'fib-ratio'));
+        expect(written.at(-1)?.find((level) => level.ratio === 0.5)).toEqual({
+            ratio: 0.5,
+            visible: true,
+            label: 'Half',
+            color: '#EF4444',
+        });
     });
 
     it('a ratio that moves the level keeps focus on that level', () => {
@@ -193,6 +234,9 @@ it.each(['vi', 'en'] as const)('1.618 and 1,618 are the same ratio in %s', (loca
             />
         ));
         const field = document.querySelectorAll<HTMLInputElement>('.fib-ratio')[6]!;
+        field.value = text;
+        fireEvent.keyDown(field, { key: 'ArrowUp' });
+        expect(seen.at(-1)).toContain(1.619);
         field.value = text;
         fireEvent.change(field);
         expect(seen.at(-1)).toContain(1.618);
