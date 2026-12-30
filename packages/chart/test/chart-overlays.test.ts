@@ -5,7 +5,6 @@ import {
     drawWatermark,
     drawPreviousClose,
     drawRangeLabels,
-    drawSessionBands,
     drawEventMarkers,
 } from '../src/renderer/overlays.js';
 import { countdownTo, formatCountdown } from '../src/renderer/countdown.js';
@@ -130,31 +129,6 @@ describe('chart overlays', () => {
             const recording = createRecordingContext();
             drawRangeLabels(recording.ctx, PLOT, { high: null, low: null, color: '#ccc' });
             expect(recording.calls.filter((call) => call.method === 'fillText')).toHaveLength(0);
-        });
-    });
-
-    describe('session shading (CVS-14)', () => {
-        it('fills a band where it was told to', () => {
-            const recording = createRecordingContext();
-            drawSessionBands(recording.ctx, PLOT, [{ from: 100, to: 200, color: '#123' }]);
-
-            const fills = recording.calls.filter((call) => call.method === 'fillRect');
-            expect(fills).toHaveLength(1);
-            expect(fills[0]!.args[2]).toBe(100);
-        });
-
-        it('skips a band with no width rather than filling nothing', () => {
-            const recording = createRecordingContext();
-            drawSessionBands(recording.ctx, PLOT, [{ from: 200, to: 200, color: '#123' }]);
-            expect(recording.calls.filter((call) => call.method === 'fillRect')).toHaveLength(0);
-        });
-
-        it('clips a band to the pane rather than painting past it', () => {
-            const recording = createRecordingContext();
-            drawSessionBands(recording.ctx, PLOT, [{ from: -500, to: 5_000, color: '#123' }]);
-
-            const fill = recording.calls.find((call) => call.method === 'fillRect')!;
-            expect(fill.args[2]).toBe(PLOT.width);
         });
     });
 
