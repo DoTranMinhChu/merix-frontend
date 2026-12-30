@@ -4,7 +4,17 @@ import { pageVi, type PageCatalog } from '@core/i18n/page-vi';
 import { usePageTranslations } from '@core/i18n/page';
 
 export type CodeGroup =
-    'alertCode' | 'alertHelp' | 'capability' | 'severity' | 'jobType' | 'jobStat' | 'assetLevel';
+    | 'alertCode'
+    | 'alertHelp'
+    | 'capability'
+    | 'severity'
+    | 'jobType'
+    | 'jobStat'
+    | 'jobStatus'
+    | 'assetLevel'
+    | 'admin.monitor.coverage.status'
+    | 'admin.monitor.recon.check'
+    | 'admin.monitor.recon.status';
 
 /** Mã lạ (backend mới hơn trang) hiện nguyên mã. */
 export function codeName(locale: Locale, group: CodeGroup, code: string): string {

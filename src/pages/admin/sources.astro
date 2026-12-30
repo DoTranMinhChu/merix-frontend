@@ -104,7 +104,7 @@ const single = singleSourceCapabilities(routes);
 const STATE_COLOUR: Record<string, string> = {
     ok: '',
     failing: 'is-warn',
-    open: 'is-bad',
+    open: 'is-warn',
     sourceDisabled: 'is-dim',
     disabled: 'is-dim',
     untried: 'is-dim',
@@ -152,7 +152,10 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         </form>
     )}
     {notice && (
-        <p role={notice.ok ? 'status' : 'alert'} class:list={['admin-box', !notice.ok && 'is-bad']}>
+        <p
+            role={notice.ok ? 'status' : 'alert'}
+            class:list={['admin-box', !notice.ok && 'is-warn']}
+        >
             {notice.text}
         </p>
     )}
@@ -174,7 +177,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
             <p class="admin-hint" set:html={t('admin.sources.intro')} />
             <section class="admin-pane admin-fill" aria-label={t('admin.sources.list')}>
                 {res.kind === 'error' ? (
-                    <p class="is-bad">
+                    <p class="is-warn">
                         {t('load.sources')}: {errorMessage(t, res)}
                     </p>
                 ) : sources.length === 0 ? (
@@ -284,7 +287,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
             <p class="admin-hint">{t('admin.sources.routesIntro')}</p>
             <section class="admin-pane admin-fill" aria-label={t('admin.sources.routesHeading')}>
                 {healthRes.kind === 'error' ? (
-                    <p class="is-bad">
+                    <p class="is-warn">
                         {t('load.sourceHealth')}: {errorMessage(t, healthRes)}
                     </p>
                 ) : routes.length === 0 ? (
@@ -349,12 +352,13 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                                 {when(r.lastSuccessAt) ?? t('admin.sources.never')}
                                             </td>
                                             <td class="wrap is-dim">
-                                                <div
-                                                    class="line-clamp-2"
-                                                    title={r.lastError ?? undefined}
-                                                >
-                                                    {r.lastError ?? '—'}
-                                                </div>
+                                                {r.lastError ? (
+                                                    <details class="admin-clamp">
+                                                        <summary>{r.lastError}</summary>
+                                                    </details>
+                                                ) : (
+                                                    '—'
+                                                )}
                                             </td>
                                         </tr>
                                     );

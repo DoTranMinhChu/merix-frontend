@@ -39,7 +39,6 @@ export const pageEn: PageCatalog = {
     'admin.sources.caption':
         'Data sources: priority, code, name, status, rate limit and licence note',
     'admin.sources.priority': 'Priority',
-    'admin.sources.code': 'Code',
     'admin.sources.name': 'Name',
     'admin.sources.status': 'Status',
     'admin.sources.rateLimit': 'Rate limit',
@@ -88,7 +87,7 @@ export const pageEn: PageCatalog = {
     'admin.sources.capability': 'Capability',
     'admin.sources.order': 'Order',
     'admin.sources.failures': 'Consecutive failures',
-    'admin.sources.openUntil': 'Paused until',
+    'admin.sources.openUntil': 'Paused until (Vietnam time)',
     'admin.sources.lastSuccess': 'Last success (Vietnam time)',
     'admin.sources.lastError': 'Last error',
     'admin.sources.never': 'never',
@@ -156,13 +155,12 @@ export const pageEn: PageCatalog = {
         'News: first seen, title, published time, first source, sightings and tickers',
     'admin.monitor.news.firstSeen': 'First seen (Vietnam time)',
     'admin.monitor.news.title': 'Title',
-    'admin.monitor.news.published': 'Published',
+    'admin.monitor.news.published': 'Published (Vietnam time)',
     'admin.monitor.news.dateOnly': 'date only',
     'admin.monitor.news.firstSource': 'First source',
     'admin.monitor.news.sightings': 'Sightings',
     'admin.monitor.news.tickers': 'Tickers',
 
-    'admin.jobs.enqueueHeading': 'Enqueue a job by hand',
     'admin.jobs.jobType': 'Job type',
     'admin.jobs.enqueue': 'Add to the queue',
     'admin.jobs.enqueueNote':
@@ -192,6 +190,13 @@ export const pageEn: PageCatalog = {
         `Show all ${n.toLocaleString('en-US')} alerts of this kind`,
     'admin.alerts.allKinds': '← All kinds of alert',
     'admin.alerts.olderPage': 'Older',
+    'admin.alerts.noneOfKind': 'No alert of this kind is open any more.',
+    'admin.alerts.acknowledgeOne': (message: string) => `Seen: ${message}`,
+    'admin.jobs.confirmArchive':
+        'Archive raw payloads older than 90 days to files and drop them from the database? Dropped data remains only in the files.',
+    'alertCode.SYMBOL_RELISTED': 'Symbol listed again',
+    'alertHelp.SYMBOL_RELISTED':
+        'A delisted symbol is back. Check that it is still the same company.',
     'admin.alerts.meaning': 'What it means',
     'admin.alerts.count': 'Open',
     'admin.alerts.newest': 'Newest (Vietnam time)',
@@ -210,8 +215,10 @@ export const pageEn: PageCatalog = {
     'jobType.CHECK_COVERAGE': 'Check ingestion coverage',
     'jobType.INGEST_NEWS_FEEDS': 'Load news from RSS feeds',
     'jobType.INGEST_COMPANY_NEWS': 'Load company news and filings',
-    'jobType.INGEST_DRIVERS': 'Load foreign driver closes',
-    'jobType.SNAPSHOT_DRIVERS': 'Snapshot Asian indices and US futures',
+    'jobType.INGEST_DRIVERS':
+        'Load foreign driver closes (S&P 500, VIX, VNM ETF, US 10-year yield)',
+    'jobType.SNAPSHOT_DRIVERS':
+        'Snapshot Asian indices and US futures at 08:40 (KOSPI, Nikkei, HSI, ES, NQ)',
     'jobType.REBUILD_CALENDAR': 'Rebuild the session calendar from price data',
     'jobType.BUILD_SECTOR_INDEX': 'Build sector indices (equal weighted)',
     'jobType.COMPUTE_FEATURE': 'Compute model inputs',
@@ -219,7 +226,8 @@ export const pageEn: PageCatalog = {
     'jobType.EVALUATE_FORECAST': 'Score matured forecasts against what happened',
     'jobType.RUN_VALIDATION': 'Aggregate model validation scores',
     'jobType.CLEAN_ACCOUNT_DATA': 'Remove expired account tokens and old mail',
-    'jobType.ARCHIVE_RAW_PAYLOADS': 'Archive old raw payloads to files',
+    'jobType.ARCHIVE_RAW_PAYLOADS':
+        'Archive raw payload months older than 90 days to files and drop them from the database',
 
     'admin.alerts.acknowledgeAll': 'Seen, whole group',
     'admin.alerts.severity': 'Level',
@@ -244,7 +252,7 @@ export const pageEn: PageCatalog = {
     'alertHelp.PRICE_FETCH_FAILED':
         'Some symbols have no price yet. If still missing, run the price load again.',
     'alertHelp.RECONCILIATION_DISAGREE':
-        'Two sources disagree. See Monitoring, cross-source comparison.',
+        'Two sources disagree. See Monitoring, cross-source comparison; foreign drivers appear only in the alert line.',
     'alertHelp.HOLIDAYS_NOT_LOADED':
         'The holiday calendar is not loaded. Add the holidays or sessions are counted wrongly.',
     'alertHelp.INDEX_SESSION_MISSING':
@@ -271,7 +279,7 @@ export const pageEn: PageCatalog = {
         'Company news is missing for some symbols. If still missing, run the load again.',
     'alertHelp.COMPANY_NEWS_WARNING': 'Odd company news data. Open to read each line.',
     'alertHelp.NEWS_BACKFILL_CAPPED':
-        'Older news was only partly loaded because of a limit. Rerun if older news is needed.',
+        'Older news loads only up to the page limit of the source; running again stops at the same place.',
     'alertHelp.UNIVERSE_WARNING': 'Odd data in the symbol list. Open to read each line.',
     'alertHelp.INDUSTRY_WARNING': 'Odd industry data. Open to read each line.',
     'alertHelp.DRIVER_WARNING': 'Odd foreign driver data. Open to read each line.',
@@ -287,11 +295,11 @@ export const pageEn: PageCatalog = {
         'The source returned too many corporate actions and they were cut. Check the symbols named.',
     'alertHelp.SYMBOLS_DELISTED': 'Some symbols left the listing. Nothing to do.',
     'alertHelp.EXCHANGE_MOVED': 'A symbol moved exchange. Nothing to do.',
-    'alertHelp.DOI_TEN': 'A company was renamed. Nothing to do.',
     'alertHelp.DOI_NGANH': 'A company changed industry. Nothing to do.',
     'alertHelp.ICB_CODE_KHONG_CO_TEN': 'An industry code has no name. Add the name.',
     'alertHelp.MAIL_NOT_SENT': 'Mail was not sent. Check the mail server settings.',
-    'alertHelp.MAIL_REFUSED': 'The receiving server refused the mail. Check the recipient address.',
+    'alertHelp.MAIL_REFUSED':
+        'Our mail server will not take this message (wrong or non-ASCII address, or blocked content), so it was dropped. Read the answer in each line.',
     'alertCode.SOURCE_STALE': 'Source standing still',
     'alertCode.SOURCE_FAILOVER': 'Fell back to another source',
     'alertCode.NO_PROVIDER_AVAILABLE': 'No source available',
@@ -324,13 +332,10 @@ export const pageEn: PageCatalog = {
     'alertCode.INDEX_SESSION_MISSING': 'Index session missing',
     'alertCode.SYMBOLS_DELISTED': 'Symbols delisted',
     'alertCode.EXCHANGE_MOVED': 'Symbol moved exchange',
-    'alertCode.DOI_TEN': 'Company renamed',
     'alertCode.DOI_NGANH': 'Company changed sector',
     'alertCode.ICB_CODE_KHONG_CO_TEN': 'Sector code without a name',
     'alertCode.MAIL_NOT_SENT': 'Email not sent',
     'alertCode.MAIL_REFUSED': 'Mail server refused an email',
-    'alertCode.SWEEP_SUSPECTED': 'Suspected parameter sweep',
-    'alertCode.RUN_FAILED': 'Run failed',
     'capability.dailyOhlcv': 'Daily prices',
     'capability.foreignTrading': 'Foreign trading',
     'capability.proprietaryTrading': 'Proprietary trading',
@@ -522,7 +527,7 @@ export const pageEn: PageCatalog = {
     'admin.users.lock': 'Lock',
     'admin.users.unlock': 'Unlock',
     'admin.users.verifiedAt': 'Verified (Vietnam time)',
-    'admin.users.createdAt': 'Created',
+    'admin.users.createdAt': 'Created (Vietnam time)',
     'admin.users.search': 'Search by email, name or username',
     'admin.users.searchButton': 'Search',
     'admin.users.noMatch': 'No account matches.',

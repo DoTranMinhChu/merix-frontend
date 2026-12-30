@@ -47,7 +47,6 @@ export const pageVi = {
     'admin.sources.caption':
         'Nguồn dữ liệu: thứ tự ưu tiên, mã, tên, trạng thái, giới hạn tốc độ và ghi chú giấy phép',
     'admin.sources.priority': 'Ưu tiên',
-    'admin.sources.code': 'Mã',
     'admin.sources.name': 'Tên',
     'admin.sources.status': 'Trạng thái',
     'admin.sources.rateLimit': 'Giới hạn',
@@ -96,7 +95,7 @@ export const pageVi = {
     'admin.sources.capability': 'Loại dữ liệu',
     'admin.sources.order': 'Thứ tự',
     'admin.sources.failures': 'Thất bại liên tiếp',
-    'admin.sources.openUntil': 'Tạm ngưng đến',
+    'admin.sources.openUntil': 'Tạm ngưng đến (giờ Việt Nam)',
     'admin.sources.lastSuccess': 'Thành công gần nhất (giờ Việt Nam)',
     'admin.sources.lastError': 'Lỗi gần nhất',
     'admin.sources.never': 'chưa có',
@@ -164,14 +163,13 @@ export const pageVi = {
         'Tin: lúc thấy đầu tiên, tiêu đề, giờ đăng, nguồn đầu tiên, các lần thấy và mã cổ phiếu',
     'admin.monitor.news.firstSeen': 'Thấy đầu tiên (giờ Việt Nam)',
     'admin.monitor.news.title': 'Tiêu đề',
-    'admin.monitor.news.published': 'Đăng lúc',
+    'admin.monitor.news.published': 'Đăng lúc (giờ Việt Nam)',
     'admin.monitor.news.dateOnly': 'chỉ có ngày',
     'admin.monitor.news.firstSource': 'Nguồn đầu tiên',
     'admin.monitor.news.sightings': 'Các lần thấy',
     'admin.monitor.news.tickers': 'Mã cổ phiếu',
 
     // ── Admin · job và cảnh báo ────────────────────────────────────────────────────────────
-    'admin.jobs.enqueueHeading': 'Xếp việc thủ công',
     'admin.jobs.jobType': 'Loại việc',
     'admin.jobs.enqueue': 'Xếp vào hàng đợi',
     'admin.jobs.enqueueNote':
@@ -199,6 +197,13 @@ export const pageVi = {
     'admin.alerts.viewAll': (n: number) => `Xem cả ${n.toLocaleString('en-US')} cảnh báo loại này`,
     'admin.alerts.allKinds': '← Mọi loại cảnh báo',
     'admin.alerts.olderPage': 'Cũ hơn',
+    'admin.alerts.noneOfKind': 'Không còn cảnh báo nào loại này đang mở.',
+    'admin.alerts.acknowledgeOne': (message: string) => `Đã xem: ${message}`,
+    'admin.jobs.confirmArchive':
+        'Lưu trữ phản hồi thô cũ hơn 90 ngày ra tệp rồi gỡ khỏi cơ sở dữ liệu? Dữ liệu đã gỡ chỉ còn trong tệp.',
+    'alertCode.SYMBOL_RELISTED': 'Mã niêm yết trở lại',
+    'alertHelp.SYMBOL_RELISTED':
+        'Mã đã huỷ niêm yết nay xuất hiện lại. Cần kiểm tra có còn là công ty cũ không.',
     'admin.alerts.meaning': 'Nghĩa là gì',
     'admin.alerts.count': 'Đang mở',
     'admin.alerts.newest': 'Mới nhất (giờ Việt Nam)',
@@ -218,8 +223,10 @@ export const pageVi = {
     'jobType.CHECK_COVERAGE': 'Kiểm tra độ phủ nạp dữ liệu',
     'jobType.INGEST_NEWS_FEEDS': 'Nạp tin từ các báo',
     'jobType.INGEST_COMPANY_NEWS': 'Nạp tin và công bố theo mã',
-    'jobType.INGEST_DRIVERS': 'Nạp giá các biến nước ngoài',
-    'jobType.SNAPSHOT_DRIVERS': 'Chụp giá châu Á và hợp đồng tương lai Mỹ',
+    'jobType.INGEST_DRIVERS':
+        'Nạp giá đóng cửa các biến nước ngoài (S&P 500, VIX, ETF VNM, lợi suất Mỹ 10 năm)',
+    'jobType.SNAPSHOT_DRIVERS':
+        'Chụp giá châu Á và hợp đồng tương lai Mỹ lúc 08:40 (KOSPI, Nikkei, HSI, ES, NQ)',
     'jobType.REBUILD_CALENDAR': 'Dựng lại lịch phiên từ dữ liệu giá',
     'jobType.BUILD_SECTOR_INDEX': 'Dựng chỉ số ngành (bình quân đều)',
     'jobType.COMPUTE_FEATURE': 'Tính dữ liệu đầu vào cho mô hình',
@@ -227,7 +234,8 @@ export const pageVi = {
     'jobType.EVALUATE_FORECAST': 'Đối chiếu dự báo đã đáo hạn với kết quả thật',
     'jobType.RUN_VALIDATION': 'Tổng hợp điểm kiểm chứng mô hình',
     'jobType.CLEAN_ACCOUNT_DATA': 'Dọn mã xác nhận hết hạn và thư cũ của tài khoản',
-    'jobType.ARCHIVE_RAW_PAYLOADS': 'Lưu trữ phản hồi thô cũ ra tệp',
+    'jobType.ARCHIVE_RAW_PAYLOADS':
+        'Lưu trữ ra tệp các tháng phản hồi thô cũ hơn 90 ngày rồi gỡ khỏi cơ sở dữ liệu',
 
     // ── Admin · trạng thái job ─────────────────────────────────────────────────────────────
     'admin.alerts.acknowledgeAll': 'Đã xem cả nhóm',
@@ -253,7 +261,7 @@ export const pageVi = {
     'alertHelp.PRICE_FETCH_FAILED':
         'Một số mã chưa tải được giá. Nếu vẫn thiếu, chạy lại việc nạp giá.',
     'alertHelp.RECONCILIATION_DISAGREE':
-        'Hai nguồn cho số khác nhau. Xem từng mã ở Giám sát, mục đối chiếu.',
+        'Hai nguồn cho số khác nhau. Xem từng mã ở Giám sát, mục đối chiếu; riêng biến nước ngoài chỉ có trong dòng cảnh báo.',
     'alertHelp.HOLIDAYS_NOT_LOADED':
         'Lịch nghỉ lễ chưa được nạp. Cần bổ sung ngày nghỉ, nếu không hệ thống tính nhầm phiên.',
     'alertHelp.INDEX_SESSION_MISSING':
@@ -280,7 +288,7 @@ export const pageVi = {
         'Một số mã chưa tải được tin doanh nghiệp. Nếu vẫn thiếu, chạy lại việc nạp.',
     'alertHelp.COMPANY_NEWS_WARNING': 'Tin doanh nghiệp có điểm lạ. Mở ra đọc từng dòng.',
     'alertHelp.NEWS_BACKFILL_CAPPED':
-        'Tin cũ mới tải được một phần do chạm giới hạn. Chạy lại nếu cần tin cũ hơn.',
+        'Tin cũ chỉ tải được đến giới hạn số trang của nguồn; chạy lại cũng dừng ở đó.',
     'alertHelp.UNIVERSE_WARNING': 'Danh sách mã từ nguồn có điểm lạ. Mở ra đọc từng dòng.',
     'alertHelp.INDUSTRY_WARNING': 'Dữ liệu phân ngành có điểm lạ. Mở ra đọc từng dòng.',
     'alertHelp.DRIVER_WARNING': 'Dữ liệu biến nước ngoài có điểm lạ. Mở ra đọc từng dòng.',
@@ -296,11 +304,11 @@ export const pageVi = {
         'Nguồn trả quá nhiều sự kiện quyền nên bị cắt bớt. Nên kiểm tra các mã nêu trong từng dòng.',
     'alertHelp.SYMBOLS_DELISTED': 'Có mã không còn trong danh sách niêm yết. Không cần làm gì.',
     'alertHelp.EXCHANGE_MOVED': 'Có mã chuyển sàn. Không cần làm gì.',
-    'alertHelp.DOI_TEN': 'Có công ty đổi tên. Không cần làm gì.',
     'alertHelp.DOI_NGANH': 'Có công ty đổi ngành. Không cần làm gì.',
     'alertHelp.ICB_CODE_KHONG_CO_TEN': 'Có mã ngành chưa có tên. Cần bổ sung tên ngành.',
     'alertHelp.MAIL_NOT_SENT': 'Thư chưa gửi được. Cần kiểm tra cài đặt máy chủ gửi thư.',
-    'alertHelp.MAIL_REFUSED': 'Máy chủ bên nhận từ chối thư. Nên kiểm tra địa chỉ người nhận.',
+    'alertHelp.MAIL_REFUSED':
+        'Máy chủ gửi thư của hệ thống không nhận thư này (địa chỉ sai, địa chỉ có dấu, hay nội dung bị chặn) nên thư đã bị bỏ. Đọc câu trả lời trong từng dòng.',
     'alertCode.SOURCE_STALE': 'Nguồn đứng yên',
     'alertCode.SOURCE_FAILOVER': 'Phải chuyển sang nguồn dự phòng',
     'alertCode.NO_PROVIDER_AVAILABLE': 'Không còn nguồn nào dùng được',
@@ -334,13 +342,10 @@ export const pageVi = {
     'alertCode.INDEX_SESSION_MISSING': 'Chỉ số thiếu phiên',
     'alertCode.SYMBOLS_DELISTED': 'Có mã huỷ niêm yết',
     'alertCode.EXCHANGE_MOVED': 'Mã chuyển sàn',
-    'alertCode.DOI_TEN': 'Công ty đổi tên',
     'alertCode.DOI_NGANH': 'Công ty đổi ngành',
     'alertCode.ICB_CODE_KHONG_CO_TEN': 'Mã ngành chưa có tên',
     'alertCode.MAIL_NOT_SENT': 'Thư chưa gửi được',
     'alertCode.MAIL_REFUSED': 'Máy chủ thư từ chối thư',
-    'alertCode.SWEEP_SUSPECTED': 'Nghi dò tham số công thức ẩn',
-    'alertCode.RUN_FAILED': 'Lượt chạy thất bại',
     'capability.dailyOhlcv': 'Giá hằng ngày',
     'capability.foreignTrading': 'Giao dịch khối ngoại',
     'capability.proprietaryTrading': 'Giao dịch tự doanh',
@@ -535,7 +540,7 @@ export const pageVi = {
     'admin.users.lock': 'Khoá',
     'admin.users.unlock': 'Mở khoá',
     'admin.users.verifiedAt': 'Xác minh (giờ Việt Nam)',
-    'admin.users.createdAt': 'Ngày tạo',
+    'admin.users.createdAt': 'Ngày tạo (giờ Việt Nam)',
     'admin.users.search': 'Tìm theo email, tên hay tên người dùng',
     'admin.users.searchButton': 'Tìm',
     'admin.users.noMatch': 'Không có tài khoản nào khớp.',

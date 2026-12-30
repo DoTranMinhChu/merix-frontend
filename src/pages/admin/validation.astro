@@ -5,13 +5,13 @@
  * # Trang này phải dám nói ra khi mô hình KÉM
  *
  * Đo được trên dữ liệu thật: `logistic` có skill -2,67% — tức **tệ hơn** dự báo khí hậu. Một
- * trang admin chỉ hiện "đã thẩm định" sẽ che mất điều đó. Nên ở đây skill âm được tô đỏ, và mọi
+ * trang admin chỉ hiện "đã thẩm định" sẽ che mất điều đó. Nên ở đây skill âm mang dấu trừ rõ ràng (không tô màu giá), và mọi
  * dòng mang theo `inferredMembershipRatio` theo ADR-010.
  */
 import { errorMessage } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import { codeName } from '@modules/admin/labels';
-import { formatCount, formatSessionDate } from '@core/i18n/format';
+import { formatCount, formatFixed, formatSessionDate } from '@core/i18n/format';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import {
     adminGet,
@@ -132,10 +132,9 @@ const families = [...byFamily.values()]
             (b.meanSkill ?? Number.NEGATIVE_INFINITY) - (a.meanSkill ?? Number.NEGATIVE_INFINITY),
     );
 
-/** Màu theo dấu của skill. Âm là một kết luận đo được, không phải một lỗi hiển thị. */
+/** Chỉ làm mờ cái chưa đo hoặc bằng 0; màu giá không dùng cho skill. */
 function skillColour(v: number | null): string {
-    if (v === null || v === 0) return 'is-dim';
-    return v < 0 ? 'is-bad' : '';
+    return v === null || v === 0 ? 'is-dim' : '';
 }
 
 // Bảng nhãn cục bộ đã bị xoá ở đây, và đó là một BẢN SỬA LỖI chứ không phải một phép dọn dẹp.
@@ -150,6 +149,9 @@ function skillColour(v: number | null): string {
 // đóng nên một mã lạ là lỗi biên dịch chứ không phải một ô hiện mã thô.
 
 const view = Astro.url.searchParams.get('view') === 'runs' ? 'runs' : 'families';
+/** Tải hỏng phải nói là hỏng, không được đọc thành "chưa có lần thẩm định nào". */
+const failed =
+    runRes.kind === 'error' ? runRes : view === 'families' && mvRes.kind === 'error' ? mvRes : null;
 const VIEWS = [
     { key: 'families', label: t('admin.validation.byFamily') },
     { key: 'runs', label: t('admin.validation.eachRun') },
@@ -191,7 +193,11 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     </div>
 
     <section class="admin-pane admin-fill" aria-label={VIEWS.find((v) => v.key === view)!.label}>
-        {view === 'families' ? (
+        {failed ? (
+            <p class="is-warn">
+                {t('load.generic')}: {errorMessage(t, failed)}
+            </p>
+        ) : view === 'families' ? (
             families.length === 0 ? (
                 <p class="is-dim">{t('admin.validation.noFamilyRuns')}</p>
             ) : (
@@ -260,7 +266,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                                 </span>
                                             )}
                                     </td>
-                                    <td class="is-dim">
+                                    <td class="l is-dim">
                                         {[...h.horizons].sort((a, b) => a - b).join(', ')}
                                     </td>
                                 </tr>
@@ -269,10 +275,6 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                     </table>
                 </div>
             )
-        ) : runRes.kind === 'error' ? (
-            <p class="is-bad">
-                {t('load.generic')}: {errorMessage(t, runRes)}
-            </p>
         ) : runs.length === 0 ? (
             <p class="is-dim">{t('admin.validation.noRuns')}</p>
         ) : (
@@ -333,7 +335,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                             : `#${r.modelVersionId}`}
                                     </td>
                                     <td class="is-dim">{mv ? mv.horizonSessions : '—'}</td>
-                                    <td class="is-dim">
+                                    <td class="l is-dim">
                                         {formatSessionDate(locale, r.periodFrom)} →{' '}
                                         {formatSessionDate(locale, r.periodTo)}
                                     </td>
@@ -381,15 +383,13 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                         ) : (
                                             <span
                                                 class:list={[
-                                                    r.brierSkillCiLow > 0
-                                                        ? 'tone-up'
-                                                        : r.brierSkillCiHigh < 0
-                                                          ? 'is-bad'
-                                                          : 'is-dim',
+                                                    r.brierSkillCiLow <= 0 &&
+                                                        r.brierSkillCiHigh >= 0 &&
+                                                        'is-dim',
                                                 ]}
                                             >
-                                                [{r.brierSkillCiLow.toFixed(2)};{' '}
-                                                {r.brierSkillCiHigh.toFixed(2)}]
+                                                [{formatFixed(locale, r.brierSkillCiLow)};{' '}
+                                                {formatFixed(locale, r.brierSkillCiHigh)}]
                                                 {r.brierSkillCiLow <= 0 &&
                                                     r.brierSkillCiHigh >= 0 &&
                                                     t('admin.validation.containsZero')}
@@ -410,7 +410,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                             ? '—'
                                             : `${(Number(r.inferredMembershipRatio) * 100).toFixed(0)}%`}
                                     </td>
-                                    <td class="is-dim">
+                                    <td class="l is-dim">
                                         {mv
                                             ? validationLabel(
                                                   t,

@@ -266,8 +266,8 @@ describe('tương phản màu WCAG, hai nền', () => {
                 const hex = name ? color[name] : raw?.trim();
                 return hex && /^#[0-9a-f]{6}$/i.test(hex) ? hex : null;
             };
-            // Mọi tệp CSS trừ terminal và quản trị (chúng có bộ màu riêng).
-            for (const f of cssFiles.filter((c) => !/terminal\/styles|workspace\.css/.test(c.path)))
+            // Mọi tệp CSS trừ terminal (có bộ màu riêng).
+            for (const f of cssFiles.filter((c) => !/terminal\/styles/.test(c.path)))
                 for (const [, selector, body] of khongCoChuThich(f.src).matchAll(
                     /([^{}]+)\{([^{}]*)\}/g,
                 )) {

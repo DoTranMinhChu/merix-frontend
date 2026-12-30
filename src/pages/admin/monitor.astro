@@ -101,7 +101,7 @@ if ([coverageRes, reconRes, newsRes].some((r) => r?.kind === 'error' && r.status
 const TONE_CLASS: Record<BadgeTone, string> = {
     good: '',
     warn: 'is-warn',
-    bad: 'is-bad',
+    bad: 'is-warn',
     muted: 'is-dim',
 };
 
@@ -167,7 +167,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
             </form>
 
             {coverageRes.kind === 'error' ? (
-                <p class="is-bad">
+                <p class="is-warn">
                     {t('load.coverage')}: {errorMessage(t, coverageRes)}
                 </p>
             ) : coverageRes.data.items.length === 0 ? (
@@ -219,7 +219,11 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                         class:list={['l', TONE_CLASS[coverageTone(r.status)]]}
                                         title={r.status}
                                     >
-                                        {t(`admin.monitor.coverage.status.${r.status}`)}
+                                        {codeName(
+                                            locale,
+                                            'admin.monitor.coverage.status',
+                                            r.status,
+                                        )}
                                     </td>
                                 </tr>
                             ))}
@@ -266,7 +270,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
             </form>
 
             {reconRes.kind === 'error' ? (
-                <p class="is-bad">
+                <p class="is-warn">
                     {t('load.reconciliation')}: {errorMessage(t, reconRes)}
                 </p>
             ) : reconRes.data.items.length === 0 ? (
@@ -281,9 +285,9 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                         <ul class="flex flex-wrap gap-x-6 gap-y-1">
                             {reconRes.data.counts.map((c) => (
                                 <li title={c.checkCode}>
-                                    {t(`admin.monitor.recon.check.${c.checkCode}`)}{' '}
+                                    {codeName(locale, 'admin.monitor.recon.check', c.checkCode)}{' '}
                                     <span class={TONE_CLASS[reconciliationTone(c.status)]}>
-                                        {t(`admin.monitor.recon.status.${c.status}`)}
+                                        {codeName(locale, 'admin.monitor.recon.status', c.status)}
                                     </span>{' '}
                                     <b>{formatCount(locale, c.count)}</b>
                                 </li>
@@ -319,7 +323,11 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                     <tr>
                                         <td class="l">{r.symbol}</td>
                                         <td class="l" title={r.checkCode}>
-                                            {t(`admin.monitor.recon.check.${r.checkCode}`)}
+                                            {codeName(
+                                                locale,
+                                                'admin.monitor.recon.check',
+                                                r.checkCode,
+                                            )}
                                         </td>
                                         <td>
                                             <span class="is-dim" title={r.leftSourceCode}>
@@ -341,7 +349,11 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                             ]}
                                             title={r.status}
                                         >
-                                            {t(`admin.monitor.recon.status.${r.status}`)}
+                                            {codeName(
+                                                locale,
+                                                'admin.monitor.recon.status',
+                                                r.status,
+                                            )}
                                         </td>
                                     </tr>
                                 ))}
@@ -377,7 +389,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
             </form>
 
             {newsRes.kind === 'error' ? (
-                <p class="is-bad">
+                <p class="is-warn">
                     {t('load.news')}: {errorMessage(t, newsRes)}
                 </p>
             ) : newsRes.data.items.length === 0 ? (

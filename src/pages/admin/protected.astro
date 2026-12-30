@@ -129,7 +129,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                 <p class="admin-hint">{t('admin.protected.intro')}</p>
 
                 {wrong && (
-                    <p id="form-error" role="alert" class="is-bad">
+                    <p id="form-error" role="alert" class="is-warn">
                         {wrong.text}
                     </p>
                 )}
@@ -193,15 +193,12 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         <section class="admin-pane">
             <h2>{t('admin.protected.ledgerHeading')}</h2>
             {audit.kind === 'error' && (
-                <p role="alert" class="is-bad">
+                <p role="alert" class="is-warn">
                     {errorMessage(t, audit)}
                 </p>
             )}
             {page && !page.intact && (
-                <p
-                    role="alert"
-                    class="admin-box text-[var(--color-notup)] border-[var(--color-notup)]!"
-                >
+                <p role="alert" class="admin-box is-bad border-[var(--admin-red)]!">
                     {t('admin.protected.broken')}
                 </p>
             )}

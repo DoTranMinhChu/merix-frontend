@@ -9,7 +9,7 @@
  *
  * Nen bang nay doc `stats` thay nguoi dung va keu lên: mot dong xanh co canh bao vang ben canh.
  */
-import { jobNeedsAttention, jobStatusLabel, type JobRun } from '@core/api/admin';
+import { jobNeedsAttention, type JobRun } from '@core/api/admin';
 import { usePageTranslations } from '@core/i18n/page';
 import { codeName } from './labels';
 import { formatCount, formatDateTime } from '@core/i18n/format';
@@ -102,7 +102,7 @@ function statsSummary(j: JobRun): { raw: string; text: string } | null {
                                 {codeName(locale, 'jobType', j.jobType)}
                             </td>
                             <td class:list={['l', STATUS_COLOUR[j.status]]} title={j.status}>
-                                {jobStatusLabel(t, j.status)}
+                                {codeName(locale, 'jobStatus', j.status)}
                                 {j.attempts > 1 && (
                                     <span class="is-dim">
                                         {' '}

@@ -107,14 +107,17 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     </form>
 
     {notice && (
-        <p role={notice.ok ? 'status' : 'alert'} class:list={['admin-box', !notice.ok && 'is-bad']}>
+        <p
+            role={notice.ok ? 'status' : 'alert'}
+            class:list={['admin-box', !notice.ok && 'is-warn']}
+        >
             {notice.text}
         </p>
     )}
 
     <section class="admin-pane admin-fill">
         {res.kind === 'error' ? (
-            <p class="is-bad">{errorMessage(t, res)}</p>
+            <p class="is-warn">{errorMessage(t, res)}</p>
         ) : users.length === 0 ? (
             <p class="is-dim">{t(q ? 'admin.users.noMatch' : 'admin.users.empty')}</p>
         ) : (

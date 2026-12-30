@@ -181,7 +181,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
             </div>
         )}
         {problems.length > 0 && (
-            <div id="form-error" role="alert" class="admin-box is-bad">
+            <div id="form-error" role="alert" class="admin-box is-warn">
                 {problems.map((problem) => (
                     <p>{problem}</p>
                 ))}
@@ -216,7 +216,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     </nav>
 
     {queue.kind === 'error' && (
-        <div role="alert" class="is-bad">
+        <div role="alert" class="is-warn">
             {queue.status === 403 || queue.status === 429
                 ? communityError(locale, queue.code, queue.retryAfter)
                 : t('moderation.unavailable')}
@@ -247,7 +247,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
             <div
                 id="domain-notice"
                 role={domainNotice.ok ? 'status' : 'alert'}
-                class:list={['admin-box mb-4', !domainNotice.ok && 'is-bad']}
+                class:list={['admin-box mb-4', !domainNotice.ok && 'is-warn']}
             >
                 {domainNotice.text}
             </div>
@@ -286,7 +286,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
             </p>
         </form>
         {domains.kind === 'error' && (
-            <p role="alert" class="is-bad">
+            <p role="alert" class="is-warn">
                 {t('domains.unavailable')}
             </p>
         )}
