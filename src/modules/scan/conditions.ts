@@ -3,10 +3,9 @@
  * nào quyết định; số viết thế nào và biểu đồ bật chỉ báo gì cũng ở đây. Chỉ máy chủ dùng.
  */
 import type { BoardItem } from '@core/api/marketBoard';
+import { NO_VALUE } from '@core/i18n/format';
 import type { PageKey } from '@core/i18n/page';
 import { netFlow, points, signClass } from '@modules/workspace/board/boardTable';
-
-const NONE = '–';
 
 /** Con số quyết định của một điều kiện. */
 interface Figure {
@@ -17,7 +16,7 @@ interface Figure {
 const rsi: Figure = {
     head: 'screen.head.rsi',
     // Như số ở chú giải của biểu đồ; làm tròn thành 30 thì trái với "dưới 30".
-    write: ({ rsi14 }) => ({ text: rsi14 === null ? NONE : rsi14.toFixed(2) }),
+    write: ({ rsi14 }) => ({ text: rsi14 === null ? NO_VALUE : rsi14.toFixed(2) }),
 };
 const average = (head: PageKey): Figure => ({
     head,

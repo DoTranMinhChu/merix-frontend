@@ -2,6 +2,7 @@
  * Bảng lọc mã: chọn điều kiện, máy chủ chạy nó trên mọi cổ phiếu. Không bao giờ tự chạy. Kết quả ghi
  * rõ của điều kiện và phiên nào, nên đổi cài đặt không làm nó thành sai; lượt mới xong thì thay nó.
  */
+import { NO_VALUE } from '@core/i18n/format';
 import {
     createEffect,
     createMemo,
@@ -225,7 +226,7 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
     const summary = (status: ScanStatus, { request }: Asked): string => {
         const { session, total, rows, skipped, failed, current } = status;
         const numbers = {
-            session: session === null ? '–' : writeDate(session, locale),
+            session: session === null ? NO_VALUE : writeDate(session, locale),
             count: count(rows.length),
             total: count(total),
         };

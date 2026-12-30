@@ -1010,7 +1010,7 @@ describe('the table', () => {
         fireEvent.click(button('scan.addAll'));
         expect(list()).toHaveLength(100);
         screen.getByText(
-            'Đã thêm 98 mã vào danh mục "Danh mục của tôi". 6 mã không thêm được: mỗi danh mục có tối đa 100 mã.',
+            'Đã thêm 98 mã vào danh mục “Danh mục của tôi”. 6 mã không thêm được: mỗi danh mục có tối đa 100 mã.',
         );
         fireEvent.click(screen.getByLabelText(t('scan.listOnly', { list: 'Danh mục của tôi' })));
         expect(symbols()).toHaveLength(99);

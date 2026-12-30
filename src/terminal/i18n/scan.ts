@@ -43,7 +43,7 @@ export const scanVi = {
     'scan.draftHint': 'Công thức phải có filter() hoặc column().',
     'scan.indicator': 'Chỉ báo',
     'scan.chartEmpty':
-        'Chỉ báo có sẵn của MERIX chưa lọc mã được. Hãy chọn "Mẫu sẵn", hoặc tìm trong "Thư viện".',
+        'Chỉ báo có sẵn của MERIX chưa lọc mã được. Hãy chọn “Mẫu sẵn”, hoặc tìm trong “Thư viện”.',
     'scan.chooseFirst': 'Chọn một chỉ báo trước.',
     'scan.libraryEmpty': 'Không tìm thấy chỉ báo nào lọc mã được.',
     'scan.other': 'Chọn chỉ báo khác',
@@ -63,7 +63,7 @@ export const scanVi = {
     'scan.settings': 'Đặt điều kiện',
     'scan.loading': 'Đang mở…',
 
-    'scan.start': 'Chọn điều kiện rồi bấm "Lọc mọi mã". Các mã thoả điều kiện sẽ hiện ở đây.',
+    'scan.start': 'Chọn điều kiện rồi bấm “Lọc mọi mã”. Các mã thoả điều kiện sẽ hiện ở đây.',
     'scan.opening': 'Đang gửi công thức…',
     'scan.preparing': 'Đang chuẩn bị giá của mọi mã. Lượt đầu sau khi có giá mới thì lâu hơn.',
     'scan.ahead': 'Đang chờ: còn {count} lượt lọc chạy trước.',
@@ -92,14 +92,14 @@ export const scanVi = {
     'scan.search': 'Tìm mã',
     'scan.everyExchange': 'Mọi sàn',
     'scan.boardFailed': 'Chưa tải được giá hôm nay và sàn của các mã.',
-    'scan.listOnly': 'Chỉ mã trong "{list}"',
+    'scan.listOnly': 'Chỉ mã trong “{list}”',
     'scan.count': '{count} mã',
     'scan.none': 'Không có mã nào thoả điều kiện này.',
     'scan.noneLeft': 'Không có mã nào khớp với bộ lọc của bảng.',
     'scan.more': 'Hiện thêm {count} mã (còn {left})',
-    'scan.addAll': 'Thêm tất cả vào "{list}"',
-    'scan.added': 'Đã thêm {count} mã vào danh mục "{list}".',
-    'scan.present': 'Các mã này đã có trong danh mục "{list}".',
+    'scan.addAll': 'Thêm tất cả vào “{list}”',
+    'scan.added': 'Đã thêm {count} mã vào danh mục “{list}”.',
+    'scan.present': 'Các mã này đã có trong danh mục “{list}”.',
     'scan.full': '{count} mã không thêm được: mỗi danh mục có tối đa {max} mã.',
     'scan.notAdded': '{count} mã không thêm được.',
     'scan.undo': 'Hoàn tác',
@@ -115,7 +115,7 @@ export const scanVi = {
     'fail.nothing':
         'Công thức chưa có filter() hoặc column() nên không có gì để lọc. Thêm một dòng như filter(close > sma(close, 20)) rồi lọc lại.',
     'fail.lastBar':
-        'Công thức đọc nến cuối (lastValue hoặc isLastBarOfSession) nên chỉ lọc được trong 1 nến gần nhất. Đổi ô "Xét trong" rồi lọc lại.',
+        'Công thức đọc nến cuối (lastValue hoặc isLastBarOfSession) nên chỉ lọc được trong 1 nến gần nhất. Đổi ô “Xét trong” rồi lọc lại.',
     'fail.busy':
         'Bạn đang có một lượt lọc khác, có thể ở thẻ khác. Đợi lượt đó xong, hoặc đóng nó rồi chờ khoảng 15 giây.',
     'fail.queue': 'Quá nhiều người đang lọc mã. Thử lại sau một phút.',
@@ -134,16 +134,16 @@ export const scanVi = {
         'Không còn lượt lọc này: máy chủ vừa khởi động lại, hoặc trang đã ngừng hỏi quá lâu.',
     'fail.missing': 'Không tìm thấy chỉ báo này trong thư viện.',
     'fail.noFormula':
-        'Không thấy công thức đang soạn: nó chỉ nằm trong thẻ trình duyệt đã viết nó. Mở lại trình soạn ở thẻ đó rồi bấm "Lọc mọi mã".',
+        'Không thấy công thức đang soạn: nó chỉ nằm trong thẻ trình duyệt đã viết nó. Mở lại trình soạn ở thẻ đó rồi bấm “Lọc mọi mã”.',
     'fail.removed': 'Chỉ báo này đã bị gỡ khỏi MERIX.',
     'fail.source': 'Công thức đang có lỗi. Mở trình soạn để sửa rồi lọc lại.',
     'fail.complex': 'Công thức quá phức tạp. Hãy rút gọn rồi lọc lại.',
     'fail.foreign': 'Chưa lọc mã được bằng công thức có dùng hàm foreign.',
     'fail.host': 'Chưa mở được công thức này. Kiểm tra mạng rồi thử lại.',
     'fail.edited':
-        'Công thức trong trình soạn đã khác lúc bạn đưa sang đây. Mở trình soạn rồi bấm "Lọc mọi mã" ở đó để dùng bản mới.',
+        'Công thức trong trình soạn đã khác lúc bạn đưa sang đây. Mở trình soạn rồi bấm “Lọc mọi mã” ở đó để dùng bản mới.',
     'fail.broken':
-        'Công thức trong trình soạn đang có lỗi. Mở trình soạn để sửa, rồi bấm "Lọc mọi mã" ở đó.',
+        'Công thức trong trình soạn đang có lỗi. Mở trình soạn để sửa, rồi bấm “Lọc mọi mã” ở đó.',
     'fail.unknown': 'Chưa lọc được (mã {code}). Hãy thử lại sau.',
 };
 
@@ -187,7 +187,7 @@ export const scanEn: Record<ScanKey, string> = {
     'scan.draftHint': 'The formula must have filter() or column().',
     'scan.indicator': 'Indicator',
     'scan.chartEmpty':
-        'The built-in indicators of MERIX cannot screen stocks yet. Choose "Ready-made", or search the "Library".',
+        'The built-in indicators of MERIX cannot screen stocks yet. Choose “Ready-made”, or search the “Library”.',
     'scan.chooseFirst': 'Choose an indicator first.',
     'scan.libraryEmpty': 'No indicator that can screen was found.',
     'scan.other': 'Choose another indicator',
@@ -209,7 +209,7 @@ export const scanEn: Record<ScanKey, string> = {
     'scan.loading': 'Opening…',
 
     'scan.start':
-        'Choose a condition, then press "Screen all stocks". The stocks that match appear here.',
+        'Choose a condition, then press “Screen all stocks”. The stocks that match appear here.',
     'scan.opening': 'Sending the formula…',
     'scan.preparing':
         'Getting the prices of all stocks ready. The first scan after new prices takes longer.',
@@ -239,14 +239,14 @@ export const scanEn: Record<ScanKey, string> = {
     'scan.search': 'Find a symbol',
     'scan.everyExchange': 'All exchanges',
     'scan.boardFailed': "Today's prices and the exchanges of these stocks did not load.",
-    'scan.listOnly': 'Only "{list}"',
+    'scan.listOnly': 'Only “{list}”',
     'scan.count': 'Stocks: {count}',
     'scan.none': 'No stock matches this condition.',
     'scan.noneLeft': 'No stock matches the filters of the table.',
     'scan.more': 'Show {count} more ({left} left)',
-    'scan.addAll': 'Add all to "{list}"',
-    'scan.added': 'Added to "{list}": {count}.',
-    'scan.present': 'These symbols are already in "{list}".',
+    'scan.addAll': 'Add all to “{list}”',
+    'scan.added': 'Added to “{list}”: {count}.',
+    'scan.present': 'These symbols are already in “{list}”.',
     'scan.full': 'Not added: {count}. A watchlist holds at most {max} symbols.',
     'scan.notAdded': 'Not added: {count}.',
     'scan.undo': 'Undo',
@@ -262,7 +262,7 @@ export const scanEn: Record<ScanKey, string> = {
     'fail.nothing':
         'The formula has no filter() or column(), so there is nothing to screen. Add a line such as filter(close > sma(close, 20)) and screen again.',
     'fail.lastBar':
-        'The formula reads the last bar (lastValue or isLastBarOfSession), so it can only screen the latest bar. Set "Look at" to 1 and screen again.',
+        'The formula reads the last bar (lastValue or isLastBarOfSession), so it can only screen the latest bar. Set “Look at” to 1 and screen again.',
     'fail.busy':
         'You already have a scan running, perhaps in another tab. Wait for it, or close it and wait about 15 seconds.',
     'fail.queue': 'Too many people are screening now. Try again in a minute.',
@@ -283,16 +283,16 @@ export const scanEn: Record<ScanKey, string> = {
         'This scan is gone: the server restarted, or the page stopped asking for too long.',
     'fail.missing': 'This indicator is not in the library.',
     'fail.noFormula':
-        'The formula being written is not here: it stays in the browser tab where it was written. Open the editor in that tab, then press "Screen all stocks".',
+        'The formula being written is not here: it stays in the browser tab where it was written. Open the editor in that tab, then press “Screen all stocks”.',
     'fail.removed': 'This indicator was removed from MERIX.',
     'fail.source': 'The formula has an error. Open the editor to fix it, then screen again.',
     'fail.complex': 'The formula is too complex. Simplify it and screen again.',
     'fail.foreign': 'A formula that uses foreign cannot screen stocks yet.',
     'fail.host': 'This formula could not be opened. Check your network and try again.',
     'fail.edited':
-        'The formula in the editor is no longer the one you sent here. Open the editor and press "Screen all stocks" there to use the new one.',
+        'The formula in the editor is no longer the one you sent here. Open the editor and press “Screen all stocks” there to use the new one.',
     'fail.broken':
-        'The formula in the editor has an error. Open the editor to fix it, then press "Screen all stocks" there.',
+        'The formula in the editor has an error. Open the editor to fix it, then press “Screen all stocks” there.',
     'fail.unknown': 'The scan did not run (code {code}). Try again later.',
 };
 

@@ -13,6 +13,7 @@ import {
     formatBoardVolume,
     formatSessionDate,
     shortCompanyName,
+    NO_VALUE,
 } from '@core/i18n/format';
 import { SSR_BUDGET_MS } from '@core/api/client';
 import { cachedApiGet } from '@core/api/cache';
@@ -60,7 +61,7 @@ const burst =
     '<path d="M0 7h2v3H0zM3.5 6h2v4h-2zM7 0h2v10H7z"/></svg>';
 const burstOf = (item: BoardItem) => ((item.volumeRatio ?? 0) >= BURST_RATIO ? burst : '');
 const volumeOf = (item: BoardItem) =>
-    item.volume === null ? '–' : item.volume.toLocaleString('en-US');
+    item.volume === null ? NO_VALUE : item.volume.toLocaleString('en-US');
 
 /** Tiêu đề và chữ của con số quyết định; khối ngoại còn của phiên trước thì tiêu đề ghi ngày. */
 const headOf = ({ figure }: Condition) =>
