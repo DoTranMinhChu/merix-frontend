@@ -201,6 +201,11 @@
     .chart-legend {
         gap: 0;
     }
+
+    /* Ô bấm sát nhau: bốn nút vừa một hàng trên điện thoại. */
+    .legend-button + .legend-button {
+        margin-left: -6px;
+    }
 }
 
 .legend-error {
