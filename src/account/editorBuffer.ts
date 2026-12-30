@@ -64,18 +64,33 @@ export function claimEditorBuffer(userId: number | null): void {
 }
 
 /**
+ * Cho trang mà máy chủ chưa hỏi được là ai mở: chữ trong trình soạn ở yên, trừ khi dữ liệu trên máy đã là
+ * của người khác (`owner`). Không ghi chủ mới và không trả lại gì, vì chưa chắc người mở là ai.
+ */
+export function hideOthersText(owner: unknown): void {
+    try {
+        const author = sessionStorage.getItem(OWNER_KEY);
+        if (owner !== null && author !== null && author !== String(owner)) changeOwner(null);
+    } catch {
+        // Như trên.
+    }
+}
+
+/**
  * Trình soạn ghi chữ qua đây, kèm người mà trang được dựng cho (`signedInUserId`): trang cũ về lại từ bộ
  * nhớ của trình duyệt có thể ghi khi thẻ đã sang người khác. `false` khi không ghi được.
  */
 export function storeEditorBuffer(userId: number | null, text: string): boolean {
     try {
         const typed = sessionStorage.getItem(EDITOR_BUFFER_KEY);
+        // Trang chưa rõ là của ai thì chữ đang gõ vẫn của người đã gõ nó (`hideOthersText`).
+        const unknown = document.documentElement.dataset.session === 'unknown';
         // Chữ không có chủ là của khách: trang này đã mở từ trước khi thẻ sang tay khách.
         if (userId !== null && typed !== null && sessionStorage.getItem(OWNER_KEY) === null) {
             setAside(null, typed);
             sessionStorage.removeItem(EDITOR_BUFFER_KEY);
         }
-        changeOwner(userId);
+        if (!unknown) changeOwner(userId);
         sessionStorage.setItem(EDITOR_BUFFER_KEY, text);
         return true;
     } catch {

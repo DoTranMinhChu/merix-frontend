@@ -314,8 +314,10 @@ describe('text the editor has not saved yet', () => {
         ['a visitor, after a sign-out in another tab', undefined, undefined],
         ['a visitor, after the session expired', undefined, mark(7)],
         ['the next account', '8', undefined],
+        ['the next account, on a chart over what the last person left', '8', mark(7)],
     ])('%s does not see it, not even while sync is loading', async (_who, account, meta) => {
         await typed();
+        terminal();
         fake.start.mockImplementation(never);
         const boot = await load(account, meta);
         // Terminal có thể đọc kho ngay khi hết giờ chờ: phải xong trước mọi lần chờ.
@@ -327,6 +329,46 @@ describe('text the editor has not saved yet', () => {
         await typed();
         void (await load('7')).accountReady();
         expect(buffer()).toBe('typing');
+    });
+
+    it('comes back to its owner after a chart that was cleaned and loaded again for someone else', async () => {
+        fake.cleanupSignedOut.mockImplementation(() => localStorage.removeItem(SYNC_META_KEY));
+        await typed();
+        terminal();
+        for (const meta of [mark(7), undefined]) {
+            const boot = await load('8', meta);
+            boot.takeEarlyEvents();
+            await boot.accountReady();
+            expect(buffer()).toBeNull();
+            vi.resetModules();
+        }
+        expect(replace).toHaveBeenCalledOnce();
+        void (await load('7')).accountReady();
+        expect(buffer()).toBe('typing');
+    });
+
+    describe('on a page whose server could not ask who is signed in', () => {
+        const unknown = async (meta?: string) => {
+            await typed();
+            root.dataset.session = 'unknown';
+            await (await load(undefined, meta)).accountReady();
+            delete root.dataset.session;
+            vi.resetModules();
+        };
+
+        it.each([mark(7), undefined])('is left alone, mark %s', async (meta) => {
+            await unknown(meta);
+            expect(buffer()).toBe('typing');
+            void (await load('8')).accountReady();
+            expect(buffer()).toBeNull();
+        });
+
+        it('is put away when the data on this device belongs to someone else', async () => {
+            await unknown(mark(8));
+            expect(buffer()).toBeNull();
+            void (await load('7')).accountReady();
+            expect(buffer()).toBe('typing');
+        });
     });
 });
 

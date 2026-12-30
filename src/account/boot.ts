@@ -4,7 +4,7 @@
  */
 import { browserStorage } from '../terminal/workspace/watchlists';
 import { SYNC_EVENT, SYNC_META_KEY } from './announce';
-import { claimEditorBuffer } from './editorBuffer';
+import { claimEditorBuffer, hideOthersText } from './editorBuffer';
 import { dropExpiredKept } from './keptAge';
 import type { SyncEvent } from './sync';
 
@@ -58,7 +58,7 @@ const unknownSession = document.documentElement.dataset.session === 'unknown';
 
 async function begin(): Promise<void> {
     // Không dọn, không tải lại. Lần sửa trên trang này được nhận ra và gửi ở trang kế.
-    if (unknownSession) return;
+    if (unknownSession) return hideOthersText(ownerAtLoad);
     const id = signedInUserId();
     claimEditorBuffer(id);
     if (id === null && readMark() === null) {

@@ -430,19 +430,62 @@ describe('pull', () => {
         expect(types()).toEqual(['synced']);
     });
 
-    it('a storage without room is not asked to take the same 100 documents again', async () => {
+    it('drafts come after the drawings, so that they never take their room', async () => {
+        const idOf = (i: number) => `0b0c1d2e-0000-4000-8000-${String(i).padStart(12, '0')}`;
+        for (let i = 0; i < 60; i += 1) {
+            const id = idOf(i);
+            server.set('customIndicators', { version: 1, id }, 1, id);
+            server.set('drawings', { i }, 1, `S${i}`);
+        }
+        server.set('workspace', { a: 1 });
+        await start();
+        expect(local(WS)).toEqual({ a: 1 });
+        expect(stored().filter((key) => key.startsWith('merix.drawings.'))).toHaveLength(60);
+        const drafts = () => [...storage.data.keys()].filter((k) => k.startsWith(DRAFT_PREFIX));
+        expect(drafts()).toHaveLength(39);
+        await tick(60_000);
+        expect(drafts()).toHaveLength(60);
+    });
+
+    it('one document without room does not keep the others away', async () => {
+        for (let i = 0; i < 150; i += 1) server.set('drawings', { i }, 1, `S${i}`);
+        server.set('drawings', { pad: 'x'.repeat(50_000) }, 1, 'S0');
+        quota(45_000);
+        await start();
+        await tick(600_000);
+        expect(stored()).toHaveLength(149);
+        expect(server.calls.filter((c) => c.startsWith('get'))).toHaveLength(150);
+        expect(only('storageFull')).toEqual([{ type: 'storageFull', keys: ['merix.drawings.S0'] }]);
+    });
+
+    it('documents of a newer version are not downloaded every minute', async () => {
+        for (let i = 0; i < 230; i += 1) server.set('drawings', { version: 99, i }, 1, `S${i}`);
+        await start();
+        await tick(600_000);
+        expect(server.calls.filter((c) => c.startsWith('get'))).toHaveLength(230);
+        expect(only('newerVersion').at(-1)).toMatchObject({ keys: { length: 230 } });
+        expect(only('storageFull')).toEqual([]);
+        // Quay về thẻ thì xét lại từ đầu.
+        await sync.pull();
+        expect(server.calls.filter((c) => c.startsWith('get'))).toHaveLength(330);
+    });
+
+    it('a storage without room is asked to take each document once', async () => {
         for (let i = 0; i < 260; i += 1)
             server.set('drawings', drawings([line(`d${i}`)]), 1, `S${i}`);
         // Mã cuối có hình trên máy mà tài khoản chưa biết: phải gộp, nên phải được tải trong lượt đầu.
         putMeta({});
         storage.setItem('merix.drawings.S259', JSON.stringify(drawings([line('mine')])));
         storage.refuse = (key) => key.startsWith('merix.drawings.');
-        const gets = () => server.calls.filter((c) => c.startsWith('get')).length;
         await start();
         await tick(600_000);
-        expect(gets()).toBe(100);
+        const gets = server.calls.filter((c) => c.startsWith('get'));
+        expect(gets).toHaveLength(260);
+        expect(new Set(gets).size).toBe(260);
+        expect(gets.slice(0, 100)).toContain('get drawings/S259');
         expect(sync.status().state).toBe('pending');
-        expect(types()).toEqual(['storageFull']);
+        // Mỗi lượt có thêm tên; thông báo đang hiện gộp chúng lại.
+        expect(types()).toEqual(['storageFull', 'storageFull', 'storageFull']);
         expect(ids('merix.drawings.S259')).toEqual(['mine']);
     });
 
