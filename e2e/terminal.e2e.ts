@@ -215,7 +215,9 @@ test('english', async ({ page }) => {
 test('scripts speak English on English pages', async ({ page }) => {
     await page.goto('/en/');
     await page.locator('#global-search').fill('zzzz');
-    await expect(page.getByText('No ticker or company matches.')).toBeVisible();
+    await expect(page.locator('header').getByRole('status')).toHaveText(
+        'No ticker or company matches.',
+    );
 });
 
 test('no CSP errors', async ({ page }) => {
