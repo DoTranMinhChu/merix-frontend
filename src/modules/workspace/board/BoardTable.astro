@@ -15,9 +15,9 @@ interface Props {
 const { board, state } = Astro.props;
 const t = usePageTranslations(Astro.locals.locale);
 const { foreignDate } = board;
-const columns: [key: SortKey | null, title: string, left?: true][] = [
-    ['symbol', t('board.head.symbol'), true],
-    [null, t('board.name'), true],
+const columns: [key: SortKey | null, title: string][] = [
+    ['symbol', t('board.head.symbol')],
+    [null, t('board.name')],
     [null, t('board.head.price')],
     ['changePct', t('board.head.today')],
     ['probabilityUp', t('board.head.chance')],
@@ -31,7 +31,7 @@ const columns: [key: SortKey | null, title: string, left?: true][] = [
             ? t('board.head.foreignOn', formatBoardDate(t.locale, foreignDate))
             : t('board.head.foreign'),
     ],
-    [null, t('board.head.quarter'), true],
+    [null, t('board.head.quarter')],
 ];
 const shown = new Set(visibleRows(board.items, state).map((i) => i.symbol));
 const rows = board.items
@@ -48,21 +48,14 @@ const rows = board.items
             <th>
                 <span class="sr-only">{t('table.watch')}</span>
             </th>
-            {columns.map(([key, title, left]) => (
+            {columns.map(([key, title]) => (
                 <th
                     scope="col"
-                    class={left && 'l'}
                     aria-sort={
                         key === state.sort ? (state.asc ? 'ascending' : 'descending') : undefined
                     }
                 >
-                    {key ? (
-                        <button type="button" data-sort={key}>
-                            {title}
-                        </button>
-                    ) : (
-                        title
-                    )}
+                    {key ? <button type="button" data-sort={key} set:text={title} /> : title}
                 </th>
             ))}
         </tr>
