@@ -5,12 +5,16 @@ import { editorEn, editorT, editorVi, type EditorKey } from './editor';
 const keys = Object.keys(editorVi) as EditorKey[];
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
-/** Mọi mã ở bảng "Lỗi khi đăng" của kế hoạch 3a, cộng hai lỗi phía trình duyệt. */
+/**
+ * Mọi mã ở bảng "Lỗi khi đăng" của kế hoạch 3a, ba mã khi chỉ báo không còn hay bản gửi sai, và các
+ * lỗi phía trình duyệt.
+ */
 const PUBLISH_ERRORS = `SLUG_INVALID SLUG_RESERVED VERSION_INVALID TEXT_INVALID SOURCE_TOO_LARGE
     RATE_LIMITED COMPILER_UNAVAILABLE SOURCE_INVALID SOURCE_TOO_COMPLEX FOREIGN_UNSUPPORTED
     SOURCE_ALREADY_PUBLISHED IMPORT_NOT_FOUND IMPORT_REMOVED IMPORT_TOO_LARGE SOURCE_NOT_OPEN
     TOO_MANY_INDICATORS TOO_MANY_VERSIONS SLUG_TAKEN FORK_NEEDS_NEW_INDICATOR VERSION_NOT_NEWER
-    UNAUTHORIZED NETWORK`.split(/\s+/);
+    INDICATOR_NOT_FOUND INDICATOR_REMOVED BAD_REQUEST
+    UNAUTHORIZED ACCOUNT_MISMATCH NETWORK UNKNOWN`.split(/\s+/);
 
 describe('catalog editor', () => {
     it('same keys', () => {

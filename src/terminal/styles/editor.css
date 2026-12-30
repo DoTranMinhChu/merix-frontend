@@ -1,0 +1,664 @@
+/*
+ * Trình soạn công thức và thẻ "Kết quả", từ mục "ide" của broker_intelligence `styles.css`
+ * (`750b1eb`). Nạp cùng chunk của `EditorPanel`, không nằm trong `index.css`.
+ */
+
+.formula-editor {
+    height: 100%;
+    font-size: 13px;
+    container: formula-editor / inline-size;
+}
+
+.formula-editor [hidden] {
+    display: none;
+}
+
+.editor-main {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    height: 100%;
+    padding: 6px 8px;
+}
+
+.formula-editor :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+}
+
+.formula-editor :disabled,
+.formula-editor [aria-disabled='true'] {
+    cursor: default;
+    opacity: 0.45;
+}
+
+.formula-editor .props-text-button {
+    align-self: auto;
+}
+
+.formula-editor
+    :is(input[type='text'], input[type='number'], input[type='search'], input[type='date'], select),
+.editor-form textarea {
+    min-width: 0;
+    padding: 4px 6px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-control);
+    border-radius: 4px;
+    color: var(--color-ink);
+    font: inherit;
+}
+
+.formula-editor :is(input, .editor-form textarea)[aria-invalid='true'] {
+    border-color: var(--color-notup);
+}
+
+.editor-row,
+.code-find,
+.editor-ask {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+}
+
+.editor-ask {
+    padding: 6px 8px;
+    background: var(--color-panel2);
+    border: 1px solid var(--color-warn);
+    border-radius: 6px;
+}
+
+.editor-ask p {
+    flex: 1 1 260px;
+    margin: 0;
+}
+
+.editor-name {
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.editor-unsaved {
+    color: var(--color-warn);
+    font-size: 12px;
+}
+
+.editor-note {
+    margin: 0;
+    color: var(--color-muted);
+    overflow-wrap: anywhere;
+}
+
+.editor-note.warn {
+    color: var(--color-warn);
+}
+
+.editor-note.bad {
+    color: var(--color-notup);
+}
+
+.tool-flyout .editor-note {
+    padding: 6px 14px;
+}
+
+.editor-link {
+    color: var(--color-accent);
+    text-decoration: underline;
+}
+
+.editor-inline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Hai cột: mã bên trái; xem trước, tham số, tra cứu, gỡ lỗi bên phải. */
+.editor-columns {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    min-height: 0;
+}
+
+.editor-code,
+.editor-side {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    min-height: 0;
+}
+
+.editor-tabs {
+    display: flex;
+    flex: none;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--color-line);
+}
+
+.editor-tabs .panel-tab {
+    flex: none;
+}
+
+/* Hàng thẻ tự cuộn nên cắt vòng tiêu điểm nằm ngoài nút. */
+.formula-editor .panel-tab:focus-visible {
+    outline-offset: -2px;
+}
+
+.editor-side-body {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+}
+
+.editor-preview-tab,
+.editor-preview {
+    height: 100%;
+}
+
+.editor-status {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 4px;
+    /* Cao cố định: lỗi hiện thêm lúc đang gõ mà đẩy ô mã co lại thì che mất dòng đang gõ. */
+    height: clamp(26px, 22%, 140px);
+    overflow-y: auto;
+}
+
+.editor-problems,
+.editor-reference,
+.editor-mine {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.editor-problems li {
+    color: var(--color-notup);
+}
+
+.editor-problems li.warning {
+    color: var(--color-warn);
+}
+
+.editor-problems button {
+    width: 100%;
+    padding: 3px 4px;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.editor-problems button:hover {
+    background: var(--color-line);
+}
+
+.formula-editor .editor-problems button:focus-visible {
+    outline-offset: -2px;
+}
+
+.editor-where {
+    color: var(--color-muted);
+}
+
+.editor-params {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 8px;
+    padding: 6px 2px;
+}
+
+.editor-reference li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--color-line);
+    overflow-wrap: anywhere;
+}
+
+.editor-reference code {
+    color: var(--color-accent);
+    font-weight: 600;
+}
+
+.editor-reference span {
+    color: var(--color-muted);
+}
+
+.editor-values {
+    margin: 6px 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.editor-values > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 2px 4px;
+}
+
+.editor-values > .current {
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+.editor-values dt {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.editor-values dd {
+    margin: 0;
+}
+
+/* ------------------------------------------------------------- ô gõ mã */
+
+.code-input {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 80px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-control);
+    border-radius: 6px;
+}
+
+.code-input:focus-within {
+    border-color: var(--color-accent);
+}
+
+.code-scroll {
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+}
+
+/* Mọi lớp chữ phải cùng phông, cỡ và chiều cao dòng (`LINE_HEIGHT` trong `CodeInput.tsx`). */
+.code-gutter,
+.code-text pre,
+.code-field {
+    font-family: ui-monospace, Consolas, 'Cascadia Mono', Menlo, monospace;
+    font-size: 13px;
+    font-variant-ligatures: none;
+    line-height: 20px;
+    tab-size: 4;
+}
+
+.code-gutter {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    flex: none;
+    box-sizing: border-box;
+    min-width: 40px;
+    min-height: 100%;
+    height: max-content;
+    padding: 8px 8px 8px 6px;
+    background: var(--color-panel);
+    color: var(--color-muted);
+    text-align: right;
+    user-select: none;
+}
+
+.code-line.has-error {
+    color: var(--color-notup);
+    font-weight: 700;
+}
+
+.code-line.at-debug-line {
+    color: var(--color-warn);
+    font-weight: 700;
+}
+
+.code-text {
+    position: relative;
+    flex: 1 0 auto;
+    min-height: 100%;
+    height: max-content;
+}
+
+.code-text pre,
+.code-field {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 8px 24px 8px 8px;
+    border: 0;
+    letter-spacing: normal;
+    white-space: pre;
+}
+
+.code-text .code-marks,
+.code-field {
+    position: absolute;
+    inset: 0;
+}
+
+.code-marks {
+    overflow: hidden;
+    color: transparent;
+    pointer-events: none;
+}
+
+.code-field {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    color: transparent;
+    caret-color: var(--color-ink);
+    resize: none;
+}
+
+/* Khung ngoài đã đổi màu viền; vòng ở đây thì chạy quanh cả đoạn mã dài. */
+.formula-editor .code-field:focus-visible {
+    outline: none;
+}
+
+.code-field::selection {
+    background: color-mix(in srgb, var(--color-accent) 40%, transparent);
+    color: transparent;
+}
+
+/* Màu chữ hệ thống (chế độ tương phản cao) sẽ hiện hai lớp chữ chồng nhau. */
+@media (forced-colors: active) {
+    .code-text pre {
+        visibility: hidden;
+    }
+
+    .code-field {
+        color: CanvasText;
+    }
+}
+
+.code-error {
+    text-decoration: underline wavy var(--color-notup);
+    text-decoration-skip-ink: none;
+    text-underline-offset: 3px;
+}
+
+.code-match {
+    background: color-mix(in srgb, var(--color-warn) 25%, transparent);
+}
+
+.code-match.current {
+    background: color-mix(in srgb, var(--color-warn) 55%, transparent);
+}
+
+.code-debug {
+    position: absolute;
+    right: 0;
+    left: 0;
+    height: 20px;
+    background: color-mix(in srgb, var(--color-warn) 18%, transparent);
+}
+
+.tok-keyword {
+    color: #c084fc;
+}
+
+.tok-number,
+.tok-boolean {
+    color: var(--color-warn);
+}
+
+.tok-string {
+    color: #4ade80;
+}
+
+.tok-operator {
+    color: #93c5fd;
+}
+
+.tok-punct,
+.tok-comment {
+    color: var(--color-muted);
+}
+
+.tok-version {
+    color: #2dd4bf;
+}
+
+/* Luôn giữ chỗ: hiện rồi mất theo con trỏ thì ô mã nhảy lên xuống. */
+.code-signature {
+    flex: none;
+    height: 22px;
+    padding: 2px 8px;
+    overflow-x: auto;
+    border-top: 1px solid var(--color-line);
+    color: var(--color-muted);
+    font-size: 12px;
+    white-space: nowrap;
+    scrollbar-width: none;
+}
+
+.code-signature strong {
+    color: var(--color-ink);
+}
+
+/* Nằm ở `body`, trên ngăn kéo điện thoại như mọi menu (`.tool-flyout`). */
+.code-completion {
+    position: fixed;
+    z-index: 60;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(460px, 100vw);
+    max-height: 220px;
+    margin: 0;
+    padding: 4px 0;
+    overflow-y: auto;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+    color: var(--color-ink);
+    font-size: 13px;
+    list-style: none;
+}
+
+.code-completion li {
+    display: flex;
+    gap: 10px;
+    padding: 4px 10px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.code-completion li:hover {
+    background: var(--color-line);
+}
+
+.code-completion li[aria-selected='true'] {
+    background: color-mix(in srgb, var(--color-accent) 25%, var(--color-panel));
+}
+
+.code-completion-detail {
+    overflow: hidden;
+    color: var(--color-muted);
+    text-overflow: ellipsis;
+}
+
+.code-find input:is([type='search'], [type='text']) {
+    flex: 1 1 110px;
+    max-width: 220px;
+}
+
+.code-find-count {
+    min-width: 40px;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------- kết quả */
+
+.editor-results-view {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    box-sizing: border-box;
+    height: 100%;
+    padding: 0 8px 6px;
+    overflow: auto;
+}
+
+.editor-results-view > .editor-note {
+    padding-top: 6px;
+}
+
+.editor-results {
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.editor-results caption {
+    padding: 6px 0;
+    color: var(--color-muted);
+    text-align: left;
+}
+
+.editor-results :is(th, td) {
+    padding: 3px 10px;
+    border-bottom: 1px solid var(--color-line);
+    font-weight: 400;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.editor-results :is(th, td):first-child,
+.editor-results :is(th, td).left {
+    text-align: left;
+}
+
+.editor-results thead th {
+    position: sticky;
+    top: 0;
+    max-width: 200px;
+    overflow: hidden;
+    background: var(--color-panel);
+    color: var(--color-muted);
+    text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------------- đăng */
+
+.editor-publish {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.editor-publish > * {
+    flex: none;
+    max-width: 640px;
+}
+
+.editor-publish :is(h3, h4) {
+    margin: 0;
+    font-size: 14px;
+}
+
+.editor-publish header {
+    justify-content: space-between;
+}
+
+.editor-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.editor-form .props-text-button {
+    align-self: flex-start;
+}
+
+.editor-form .field-error {
+    margin: 0;
+}
+
+.editor-form textarea {
+    resize: vertical;
+}
+
+.editor-mine li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--color-line);
+}
+
+.editor-mine li > button {
+    margin-left: auto;
+}
+
+/* ----------------------------------------------------------- một cột */
+
+@container formula-editor (width < 720px) {
+    /* Theo bề rộng của khung, không của màn hình: màn 1280px còn 886px khi thanh bên mở.
+       Cả trình soạn cuộn dọc; mã giữ ít nhất 40% màn hình. */
+    .editor-main {
+        overflow-y: auto;
+    }
+
+    .editor-columns {
+        display: flex;
+        flex: none;
+        flex-direction: column;
+    }
+
+    .code-input {
+        flex: none;
+        height: 45dvh;
+    }
+
+    .editor-status {
+        height: auto;
+        overflow: visible;
+    }
+
+    .editor-side-body {
+        flex: none;
+    }
+
+    .editor-preview-tab {
+        height: 300px;
+    }
+}
+
+@media (pointer: coarse) {
+    .formula-editor :is(.props-text-button, .props-icon, .editor-problems button) {
+        min-height: 40px;
+    }
+
+    .formula-editor .props-icon {
+        min-width: 40px;
+    }
+
+    .code-completion li {
+        padding: 9px 10px;
+    }
+
+    /* Dưới 16px thì iOS phóng to cả trang khi ô nhận tiêu điểm. */
+    .code-gutter,
+    .code-text pre,
+    .code-field,
+    .formula-editor :is(input, select, .editor-form textarea) {
+        font-size: 16px;
+    }
+}

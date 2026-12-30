@@ -119,7 +119,7 @@ export function storeBuffer(b: EditorBuffer): boolean {
 /** Chữ chưa lưu của chính người này mà trang trước đã cất đi; bản đã lưu rồi thì bỏ qua. */
 export function takeSetAsideBuffer(): EditorBuffer | null {
     try {
-        for (let text; (text = takeSetAsideText(signedInUserId())) !== null; ) {
+        for (let text; (text = takeSetAsideText(signedInUserId())) !== null;) {
             const buffer = parse(text);
             if (buffer && isDirty(buffer)) return buffer;
         }
@@ -135,8 +135,7 @@ export type PublishTarget =
 /** Bản sửa của người khác không có `published` nên luôn thành chỉ báo mới. */
 export function publishTarget(b: EditorBuffer, mine: readonly OwnIndicator[]): PublishTarget {
     const own = mine.find(
-        ({ card, state }) =>
-            card.indicatorId === b.published?.indicatorId && state !== 'REMOVED',
+        ({ card, state }) => card.indicatorId === b.published?.indicatorId && state !== 'REMOVED',
     );
     return own
         ? { kind: 'version', indicatorId: own.card.indicatorId, from: own.card.latestVersion }

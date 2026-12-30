@@ -1,0 +1,716 @@
+// @vitest-environment happy-dom
+// Trình soạn với `Workbench` giả: mỗi lần kiểm, gắn hay gỡ lỗi chờ tới khi test trả lời.
+import { createStore } from 'solid-js/store';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
+import type { Bar } from '@merix/chart';
+import type {
+    Checked,
+    DebugStep,
+    Described,
+    Failure,
+    Ran,
+    UserInfo,
+    Workbench,
+} from '../../formula/protocol';
+import { PREVIEW_ID } from '../../formula/protocol';
+import { terminalT } from '../../i18n';
+import { editorT } from '../../i18n/editor';
+import { DRAFT_PREFIX, getDraft, loadDrafts, newDraft, saveDraft } from '../../indicators/drafts';
+import { fakeUserHost, failed, output, plot, ran, ready } from '../../indicators/fakeUserHost';
+import { setUserHost } from '../../indicators/user';
+import { STARTER } from '../../editor/starter';
+import { EditorPanel, type EditorPanelProps } from './EditorPanel';
+
+const t = editorT('vi');
+const tt = terminalT('vi');
+
+vi.mock('./PreviewChart', () => ({ PreviewChart: () => <p class="fake-preview" /> }));
+
+const library = vi.hoisted(() => ({ bundleById: vi.fn(), myIndicators: vi.fn() }));
+vi.mock('../../../library/client', async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    ...library,
+}));
+
+const DAY = 86_400_000;
+const bars = (count: number): Bar[] =>
+    Array.from({ length: count }, (_, i) => ({
+        time: Date.UTC(2026, 0, 1) + i * DAY,
+        open: i,
+        high: i,
+        low: i,
+        close: i + 0.5,
+        volume: 100,
+        isClosed: true,
+    }));
+
+const checkedOk = (patch: Partial<Checked> = {}): Checked => ({
+    ok: true,
+    title: 'Đường của tôi',
+    overlay: true,
+    inputs: [],
+    functions: [],
+    imports: [],
+    usesForeign: false,
+    diagnostics: [],
+    valid: true,
+    ...patch,
+});
+const error = (code: string, line: number, column: number, offset: number) => ({
+    code,
+    severity: 'error' as const,
+    message: 'English only',
+    start: { line, column, offset },
+    end: { line, column: column + 3, offset: offset + 3 },
+});
+
+function memoryStorage() {
+    const data = new Map<string, string>();
+    const storage = {
+        data,
+        refuse: false,
+        getItem: (k: string) => data.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+            if (storage.refuse) throw new DOMException('full', 'QuotaExceededError');
+            data.set(k, v);
+        },
+        removeItem: (k: string) => void data.delete(k),
+        clear: () => data.clear(),
+        key: (i: number) => [...data.keys()][i] ?? null,
+        get length() {
+            return data.size;
+        },
+    };
+    return storage;
+}
+
+/** Lời gọi đang chờ, trả lời bằng tay. */
+interface Call<T> {
+    source: string;
+    answer(reply: T | Failure): Promise<void>;
+}
+const tick = () => vi.advanceTimersByTimeAsync(0);
+
+function fakeWorkbench() {
+    const infos: Record<string, UserInfo> = {};
+    const fake = fakeUserHost(infos);
+    const checks: Call<Checked>[] = [];
+    const previews: Call<Described>[] = [];
+    const debugs: (Call<DebugStep> & { to?: string; bar?: number })[] = [];
+    const later = <T,>(list: Call<T>[], source: string, more = {}) =>
+        new Promise<T | Failure>((resolve) => {
+            const answer = async (reply: T | Failure) => {
+                resolve(reply);
+                await tick();
+            };
+            list.push({ source, ...more, answer });
+        });
+    const debugStop = vi.fn();
+    const workbench: Workbench = {
+        ...fake.host,
+        check: (source) => later(checks, source),
+        setPreview: (source) => later(previews, source),
+        debugStart: (source) => later(debugs, source),
+        debugStep: (to, bar) => later(debugs, '', { to, bar }),
+        debugStop,
+    };
+    return {
+        workbench,
+        checks,
+        previews,
+        debugs,
+        debugStop,
+        runs: fake.runs,
+        /** Trả lời lần kiểm và lần gắn gần nhất như một công thức chạy được. */
+        async accept(patch: Partial<Checked> = {}) {
+            const checked = checkedOk(patch);
+            await checks.at(-1)!.answer(checked);
+            infos[PREVIEW_ID] = ready({ inputs: checked.inputs, rev: previews.length });
+            await previews.at(-1)!.answer({ ...checked, sample: output() });
+        },
+    };
+}
+
+let storage: ReturnType<typeof memoryStorage>;
+let bench: ReturnType<typeof fakeWorkbench>;
+let addToChart: ReturnType<typeof vi.fn<EditorPanelProps['addToChart']>>;
+
+function open(patch: Partial<EditorPanelProps> = {}) {
+    const [props, setProps] = createStore<EditorPanelProps>({
+        locale: 'vi',
+        storage: storage as unknown as Storage,
+        view: 'editor',
+        loadHost: async () => bench.workbench,
+        chart: { symbol: 'FPT', timeframe: '1D', bars: bars(300) },
+        request: null,
+        addToChart,
+        ...patch,
+    });
+    render(() => <EditorPanel {...props} />);
+    return setProps;
+}
+const code = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: t('editor.code') });
+function type(text: string, init: InputEventInit = {}) {
+    const el = code();
+    el.value = text;
+    el.setSelectionRange(text.length, text.length);
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, ...init }));
+}
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const wait = (ms = 300) => vi.advanceTimersByTimeAsync(ms);
+/** Trả lời lần chạy gần nhất; host giả chờ bằng đồng hồ, mà đồng hồ ở đây là giả. */
+const answerRun = async (reply: Ran | Failure) => {
+    void bench.runs.at(-1)!.answer(reply);
+    await tick();
+};
+/** Lưu lần đầu với tên này. */
+function saveAs(name: string) {
+    fireEvent.click(button(t('editor.save')));
+    const field = screen.getByRole('textbox', { name: t('editor.name') });
+    fireEvent.input(field, { target: { value: name } });
+    fireEvent.submit(field.closest('form')!);
+}
+const seed = (name: string, source: string) => {
+    const draft = newDraft({ name, source });
+    saveDraft(draft, storage as unknown as Storage);
+    return getDraft(draft.id, storage as unknown as Storage)!;
+};
+const stored = () => loadDrafts(storage as unknown as Storage);
+
+beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-30T03:00:00Z'));
+    sessionStorage.clear();
+    storage = memoryStorage();
+    bench = fakeWorkbench();
+    setUserHost(bench.workbench);
+    addToChart = vi.fn<EditorPanelProps['addToChart']>(() => 'added');
+    library.bundleById.mockReset();
+    library.myIndicators.mockReset();
+});
+afterEach(() => {
+    cleanup();
+    setUserHost(null);
+    vi.useRealTimers();
+});
+
+describe('checking what is typed', () => {
+    it('errors show translated with line and column and jump on click', async () => {
+        open();
+        type('indicator("A")\nplot(abc)');
+        await wait();
+        await bench.checks.at(-1)!.answer(
+            checkedOk({
+                valid: false,
+                diagnostics: [{ ...error('FL2001', 2, 6, 20), name: 'abc' }],
+            }),
+        );
+        const item = button(/Dòng 2, cột 6/);
+        expect(item.textContent).toContain('Tên này chưa được khai báo: “abc”.');
+        expect(screen.queryByText(/English only/)).toBeNull();
+        expect(bench.previews).toHaveLength(0);
+        fireEvent.click(item);
+        expect(document.activeElement).toBe(code());
+        expect([code().selectionStart, code().selectionEnd]).toEqual([20, 23]);
+        expect(document.querySelector('.code-error')?.textContent).toBe('abc');
+        // Đang gõ tiếp: chỗ sai cũ không còn đúng chữ nên thôi gạch.
+        type('indicator("A")\nplot( abc)');
+        expect(document.querySelector('.code-error')).toBeNull();
+    });
+
+    it('errors that read the same at the same place show once', async () => {
+        open();
+        type('crossover(');
+        await wait();
+        const same = error('FL3002', 1, 1, 0);
+        await bench.checks.at(-1)!.answer(
+            checkedOk({
+                valid: false,
+                diagnostics: [
+                    { ...same, name: 'missing a' },
+                    { ...same, name: 'missing b' },
+                    error('FL3002', 1, 5, 4),
+                ],
+            }),
+        );
+        expect(screen.getAllByRole('button', { name: /^Dòng 1/ })).toHaveLength(2);
+    });
+
+    it('asks once typing stops, not on every key', async () => {
+        open();
+        await wait();
+        const before = bench.checks.length;
+        type('a');
+        await wait(200);
+        type('ab');
+        await wait(200);
+        expect(bench.checks).toHaveLength(before);
+        await wait(100);
+        expect(bench.checks.slice(before).map((each) => each.source)).toEqual(['ab']);
+    });
+
+    it('a stale check never replaces a newer one', async () => {
+        open();
+        type('old');
+        await wait();
+        const old = bench.checks.at(-1)!;
+        type('new');
+        await wait();
+        await bench.checks
+            .at(-1)!
+            .answer(checkedOk({ valid: false, diagnostics: [error('FL3003', 1, 1, 0)] }));
+        await old.answer(checkedOk({ valid: false, diagnostics: [error('FL2006', 1, 1, 0)] }));
+        expect(screen.getByText(/Không có hàm này/)).toBeTruthy();
+        expect(screen.queryByText(/phải bắt đầu bằng dòng/)).toBeNull();
+    });
+
+    it('runs the preview only after it was accepted', async () => {
+        open();
+        await wait();
+        await bench.checks.at(-1)!.answer(checkedOk());
+        expect(bench.runs).toHaveLength(0);
+        await bench.previews.at(-1)!.answer(failed('offline'));
+        expect(bench.runs).toHaveLength(0);
+        expect(screen.getByText(new RegExp(tt('legend.user.offline')))).toBeTruthy();
+        type(STARTER + ' ');
+        await wait();
+        await bench.accept();
+        expect(bench.runs.map(({ defId }) => defId)).toEqual([PREVIEW_ID]);
+        expect(screen.getByText(t('editor.noErrors'))).toBeTruthy();
+    });
+
+    it('an import that is missing or removed is named at its line', async () => {
+        open();
+        const source = 'indicator("A")\nimport rsi_plus@1.0.0 as r';
+        type(source);
+        await wait();
+        const imports = [
+            { alias: 'r', slug: 'rsi_plus', version: '1.0.0', start: 15, end: source.length },
+        ];
+        await bench.checks.at(-1)!.answer(checkedOk({ imports }));
+        await bench.previews.at(-1)!.answer({
+            ...failed('removed'),
+            problems: [{ ref: 'rsi_plus@1.0.0', code: 'INDICATOR_REMOVED' }],
+        });
+        const item = button(/Dòng 2, cột 1/);
+        expect(item.textContent).toContain(t('editor.importRemoved', { ref: 'rsi_plus@1.0.0' }));
+    });
+
+    it('says what foreign and too much output mean', async () => {
+        open();
+        await wait();
+        await bench.accept({ usesForeign: true });
+        await answerRun(ran(output({ truncated: true })));
+        expect(screen.getByText(t('editor.foreign'))).toBeTruthy();
+        expect(screen.getByText(t('editor.truncated'))).toBeTruthy();
+    });
+
+    it('a host that cannot be loaded can be asked again', async () => {
+        let fail = true;
+        open({
+            loadHost: async () => {
+                if (fail) throw new Error('chunk failed');
+                return bench.workbench;
+            },
+        });
+        await wait();
+        fail = false;
+        fireEvent.click(button(tt('legend.retry')));
+        await wait();
+        expect(bench.checks).toHaveLength(1);
+    });
+});
+
+describe('typing', () => {
+    const items = () =>
+        screen.queryAllByRole('option').map((each) => each.firstElementChild?.textContent);
+
+    it('offers names, and Enter takes one', async () => {
+        open();
+        type('plot(cros');
+        expect(items()).toContain('crossover');
+        fireEvent.keyDown(code(), { key: 'Enter' });
+        expect(code().value).toBe('plot(cross');
+        expect(items()).toEqual([]);
+    });
+
+    it('leaves the caret after the name it put in', () => {
+        open();
+        type('plot(ma');
+        const at = items().indexOf('ema');
+        expect(at).toBeGreaterThan(0);
+        for (let i = 0; i < at; i++) fireEvent.keyDown(code(), { key: 'ArrowDown' });
+        // Trình duyệt thật chỉ được đưa phần đổi ("e"), vì hoàn tác của nó làm mất chữ khi thay cả đoạn.
+        const inserted: string[] = [];
+        document.execCommand = (_command, _ui, text = '') => {
+            inserted.push(text);
+            code().setRangeText(text, code().selectionStart, code().selectionEnd, 'end');
+            code().dispatchEvent(new InputEvent('input', { bubbles: true }));
+            return true;
+        };
+        fireEvent.keyDown(code(), { key: 'Enter' });
+        Reflect.deleteProperty(document, 'execCommand');
+        expect(inserted).toEqual(['e']);
+        expect(code().value).toBe('plot(ema');
+        expect(code().selectionStart).toBe('plot(ema'.length);
+    });
+
+    it('a name typed in full leaves Enter to the text', () => {
+        open();
+        type('plot(close');
+        expect(items()).toEqual([]);
+    });
+
+    it('Vietnamese composition does not open completion', () => {
+        open();
+        type('plot(cros', { isComposing: true });
+        expect(items()).toEqual([]);
+        fireEvent.keyDown(code(), { key: 'Enter', isComposing: true });
+        expect(code().value).toBe('plot(cros');
+    });
+
+    it('Tab inserts spaces, Escape then Tab leaves the field', () => {
+        open();
+        type('1');
+        expect(fireEvent.keyDown(code(), { key: 'Tab' })).toBe(false);
+        expect(code().value).toBe('1    ');
+        fireEvent.keyDown(code(), { key: 'Escape' });
+        expect(fireEvent.keyDown(code(), { key: 'Tab' })).toBe(true);
+        expect(code().value).toBe('1    ');
+    });
+
+    it('Tab indents every selected line instead of deleting them', () => {
+        open();
+        type('a\nb\nc');
+        // Chọn bằng bàn phím: danh sách gợi ý của chữ "c" phải đóng, không nhận phím.
+        expect(items()).not.toEqual([]);
+        expect(fireEvent.keyDown(code(), { key: 'ArrowUp', shiftKey: true })).toBe(true);
+        expect(items()).toEqual([]);
+        code().setSelectionRange(0, 3);
+        fireEvent.keyDown(code(), { key: 'Tab' });
+        expect(code().value).toBe('    a\n    b\nc');
+    });
+
+    it('shows the signature of the call around the caret', () => {
+        open();
+        type('sma(close, ');
+        expect(document.querySelector('.code-signature')?.textContent).toMatch(/sma.*length: int/);
+        expect(document.querySelector('.code-signature strong')?.textContent).toMatch(/length/);
+    });
+
+    it('find walks the matches and replaces them all', () => {
+        open();
+        type('sma + SMA + smart');
+        fireEvent.click(button(t('editor.find')));
+        const field = screen.getByRole('searchbox', { name: t('find.text') });
+        fireEvent.input(field, { target: { value: 'sma' } });
+        expect(screen.getByText('1/3')).toBeTruthy();
+        fireEvent.keyDown(field, { key: 'Enter' });
+        expect(screen.getByText('2/3')).toBeTruthy();
+        fireEvent.click(screen.getByRole('checkbox', { name: t('find.word') }));
+        fireEvent.input(screen.getByRole('textbox', { name: t('find.replacement') }), {
+            target: { value: 'ema' },
+        });
+        fireEvent.click(button(t('find.replaceAll')));
+        expect(code().value).toBe('ema + ema + smart');
+    });
+});
+
+describe('drafts', () => {
+    it('Ctrl+S saves and does not reach the chart', () => {
+        const chartKeys = vi.fn();
+        document.addEventListener('keydown', chartKeys);
+        open();
+        type('plot(close)');
+        fireEvent.keyDown(code(), { key: 'z', ctrlKey: true });
+        expect(fireEvent.keyDown(code(), { key: 's', ctrlKey: true })).toBe(false);
+        expect(chartKeys).not.toHaveBeenCalled();
+        document.removeEventListener('keydown', chartKeys);
+        const field = screen.getByRole('textbox', { name: t('editor.name') });
+        fireEvent.input(field, { target: { value: 'Đà giá' } });
+        fireEvent.submit(field.closest('form')!);
+        expect(stored()).toMatchObject([{ name: 'Đà giá', source: 'plot(close)' }]);
+        expect(screen.queryByText(t('editor.unsaved'))).toBeNull();
+        // Lần sau không hỏi tên nữa.
+        type('plot(open)');
+        expect(screen.getByText(t('editor.unsaved'))).toBeTruthy();
+        fireEvent.keyDown(code(), { key: 's', ctrlKey: true });
+        expect(stored()).toMatchObject([{ name: 'Đà giá', source: 'plot(open)' }]);
+    });
+
+    it('opening another draft asks first', async () => {
+        const a = seed('A', 'plot(close)');
+        const b = seed('B', 'plot(open)');
+        const setProps = open({ request: { kind: 'draft', id: a.id, n: 1 } });
+        expect(code().value).toBe('plot(close)');
+        type('plot(close + 1)');
+        setProps('request', { kind: 'draft', id: b.id, n: 2 });
+        expect(screen.getByText(t('editor.discardAsk'))).toBeTruthy();
+        fireEvent.click(button(t('editor.keep')));
+        expect(code().value).toBe('plot(close + 1)');
+        setProps('request', { kind: 'draft', id: b.id, n: 3 });
+        fireEvent.click(button(t('editor.discard')));
+        expect(code().value).toBe('plot(open)');
+        // Đúng bản đang mở thì không có gì để hỏi.
+        type('plot(open + 1)');
+        setProps('request', { kind: 'draft', id: b.id, n: 4 });
+        expect(code().value).toBe('plot(open + 1)');
+        expect(screen.queryByText(t('editor.discardAsk'))).toBeNull();
+    });
+
+    it('the menu opens drafts and starts a new formula', async () => {
+        seed('A', 'plot(close)');
+        open();
+        fireEvent.click(button(t('editor.open')));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'A' }));
+        expect(code().value).toBe('plot(close)');
+        fireEvent.click(button(t('editor.open')));
+        fireEvent.click(await screen.findByRole('menuitem', { name: t('editor.new') }));
+        expect(code().value).toBe(STARTER);
+    });
+
+    it('unsaved text is still there when the panel opens again', () => {
+        open();
+        type('plot(high)');
+        cleanup();
+        open();
+        expect(code().value).toBe('plot(high)');
+        expect(screen.getByText(t('editor.unsaved'))).toBeTruthy();
+    });
+
+    it('a name another draft has is replaced only when asked', () => {
+        const old = seed('Đà giá', 'plot(close)');
+        open();
+        type('plot(open)');
+        saveAs('đà giá');
+        expect(stored()).toHaveLength(1);
+        fireEvent.click(button(t('editor.useName', { name: 'đà giá (2)' })));
+        expect(
+            stored()
+                .map((each) => each.name)
+                .sort(),
+        ).toEqual(['đà giá (2)', 'Đà giá'].sort());
+        cleanup();
+        sessionStorage.clear();
+        open();
+        type('plot(low)');
+        saveAs('Đà giá');
+        fireEvent.click(button(t('editor.replace')));
+        expect(stored()).toHaveLength(2);
+        expect(getDraft(old.id, storage as unknown as Storage)!.source).toBe('plot(low)');
+    });
+
+    it('a full store says so and keeps the text', () => {
+        open();
+        type('plot(close)');
+        storage.refuse = true;
+        saveAs('A');
+        expect(screen.getByText(t('editor.saveFailed'))).toBeTruthy();
+        expect(code().value).toBe('plot(close)');
+        expect(screen.getByText(t('editor.unsaved'))).toBeTruthy();
+        storage.refuse = false;
+        for (let i = 0; i < 100; i++) seed(`Nháp ${i}`, 'x');
+        saveAs('A');
+        expect(screen.getByText(t('editor.draftsFull', { max: 100 }))).toBeTruthy();
+    });
+
+    it('a draft changed elsewhere is not overwritten without asking', () => {
+        const draft = seed('A', 'plot(close)');
+        open({ request: { kind: 'draft', id: draft.id, n: 1 } });
+        type('plot(mine)');
+        vi.setSystemTime(new Date('2026-12-30T04:00:00Z'));
+        saveDraft({ ...draft, source: 'plot(theirs)' }, storage as unknown as Storage);
+        fireEvent.click(button(t('editor.save')));
+        expect(screen.getByText(t('editor.changedAsk'))).toBeTruthy();
+        expect(stored()).toMatchObject([{ source: 'plot(theirs)' }]);
+        fireEvent.click(button(t('editor.overwrite')));
+        expect(stored()).toMatchObject([{ source: 'plot(mine)' }]);
+        // Đã đọc lại giờ lưu: lần sau không hỏi nữa.
+        type('plot(mine2)');
+        fireEvent.click(button(t('editor.save')));
+        expect(stored()).toMatchObject([{ source: 'plot(mine2)' }]);
+    });
+
+    it('a rename elsewhere is kept, and an untouched editor follows the newer text', () => {
+        const draft = seed('A', 'plot(close)');
+        open({ request: { kind: 'draft', id: draft.id, n: 1 } });
+        vi.setSystemTime(new Date('2026-12-30T04:00:00Z'));
+        saveDraft({ ...draft, source: 'plot(theirs)' }, storage as unknown as Storage);
+        expect(code().value).toBe('plot(theirs)');
+        type('plot(mine)');
+        vi.setSystemTime(new Date('2026-12-30T05:00:00Z'));
+        saveDraft({ ...draft, name: 'B', source: 'plot(theirs)' }, storage as unknown as Storage);
+        fireEvent.click(button(t('editor.save')));
+        expect(stored()).toMatchObject([{ name: 'B', source: 'plot(mine)' }]);
+    });
+
+    it('a draft deleted elsewhere leaves its text here as unsaved', () => {
+        const draft = seed('A', 'plot(close)');
+        open({ request: { kind: 'draft', id: draft.id, n: 1 } });
+        storage.removeItem(DRAFT_PREFIX + draft.id);
+        window.dispatchEvent(new StorageEvent('storage', { key: DRAFT_PREFIX + draft.id }));
+        expect(code().value).toBe('plot(close)');
+        expect(screen.getByText(t('editor.unsaved'))).toBeTruthy();
+    });
+
+    it('adding to the chart saves first', () => {
+        open();
+        type('plot(close)');
+        fireEvent.click(button(t('editor.addToChart')));
+        const field = screen.getByRole('textbox', { name: t('editor.name') });
+        fireEvent.input(field, { target: { value: 'A' } });
+        fireEvent.submit(field.closest('form')!);
+        expect(addToChart).toHaveBeenCalledWith(`custom:${stored()[0]!.id}`);
+        addToChart.mockReturnValue('present');
+        fireEvent.click(button(t('editor.addToChart')));
+        expect(screen.getByText(t('editor.onChart'))).toBeTruthy();
+        addToChart.mockReturnValue('limit');
+        fireEvent.click(button(t('editor.addToChart')));
+        expect(screen.getByText(tt('indicators.limit', { max: 12 }))).toBeTruthy();
+    });
+
+    it('a fork opens with its origin and keeps it when saved', async () => {
+        const version = {
+            versionId: 7,
+            slug: 'rsi_plus',
+            name: 'RSI Plus',
+            version: '1.2.0',
+            author: { handle: 'an', displayName: 'An' },
+            source: 'plot(close)',
+        };
+        library.bundleById.mockResolvedValue({ ok: true, data: { versions: [version] } });
+        const setProps = open({ request: { kind: 'fork', versionId: 7, n: 1 } });
+        await tick();
+        expect(code().value).toBe('plot(close)');
+        const origin = { name: 'RSI Plus', version: '1.2.0', author: 'an' };
+        expect(screen.getByText(t('editor.basedOn', origin))).toBeTruthy();
+        saveAs('Bản sửa');
+        expect(stored()[0]!.derivedFrom).toMatchObject({ versionId: 7, ...origin });
+
+        library.bundleById.mockResolvedValue({ ok: false, status: 404, code: 'INDICATOR_REMOVED' });
+        setProps('request', { kind: 'fork', versionId: 8, n: 2 });
+        await tick();
+        expect(screen.getByText(t('publish.error.SOURCE_NOT_OPEN'))).toBeTruthy();
+        expect(code().value).toBe('plot(close)');
+    });
+
+    it('text typed while a fork is loading is not thrown away', async () => {
+        let arrive = (_: unknown) => {};
+        library.bundleById.mockReturnValue(new Promise((done) => (arrive = done)));
+        open({ request: { kind: 'fork', versionId: 7, n: 1 } });
+        type('plot(typed)');
+        arrive({
+            ok: true,
+            data: { versions: [{ versionId: 7, name: 'A', source: 'x', author: { handle: 'a' } }] },
+        });
+        await tick();
+        expect(code().value).toBe('plot(typed)');
+        expect(screen.getByText(t('editor.discardAsk'))).toBeTruthy();
+    });
+});
+
+describe('inputs, stepping and results', () => {
+    const LENGTH = {
+        name: 'length',
+        title: 'Độ dài',
+        type: { kind: 'int' },
+        defaultValue: 20,
+        span: { start: 0, end: 1 },
+    } as Checked['inputs'][number];
+
+    it('a changed input runs again with it', async () => {
+        open();
+        await wait();
+        await bench.accept({ inputs: [LENGTH] });
+        fireEvent.click(screen.getByRole('tab', { name: t('editor.params') }));
+        const field = screen.getByRole('spinbutton', { name: 'Độ dài' });
+        fireEvent.change(field, { target: { value: '9' } });
+        expect(bench.runs.at(-1)!.params).toEqual({ length: 9 });
+    });
+
+    it('debug steps highlight the line and stop when the source changes', async () => {
+        open();
+        type('a = close\nplot(a)');
+        await wait();
+        await bench.accept();
+        fireEvent.click(screen.getByRole('tab', { name: t('editor.debug') }));
+        fireEvent.click(button(t('debug.start')));
+        await tick();
+        const at = { names: [], done: false, values: [{ name: 'a', value: null }] };
+        await bench.debugs.at(-1)!.answer({ ...at, line: null });
+        fireEvent.click(button(t('debug.next')));
+        await tick();
+        expect(bench.debugs.at(-1)).toMatchObject({ to: 'next', bar: 299 });
+        await bench.debugs
+            .at(-1)!
+            .answer({ ...at, line: 1, names: ['a'], values: [{ name: 'a', value: 12.5 }] });
+        const line = () => document.querySelector('.code-line.at-debug-line')?.textContent;
+        expect(line()).toBe('1');
+        expect(screen.getByText('12,5')).toBeTruthy();
+        bench.debugStop.mockClear();
+        type('a = open\nplot(a)');
+        expect(line()).toBeUndefined();
+        expect(bench.debugStop).toHaveBeenCalled();
+        expect(screen.getByText(t('debug.fixFirst'))).toBeTruthy();
+    });
+
+    it('results list the last bars newest first', async () => {
+        const setProps = open();
+        await wait();
+        await bench.accept();
+        const values = Array.from({ length: 300 }, (_, i) => i / 4);
+        await answerRun(
+            ran(
+                output({
+                    plots: [plot('Đường', values)],
+                    columns: [
+                        {
+                            columnId: 'c',
+                            name: 'Đổi',
+                            format: 'percent',
+                            decimals: 1,
+                            colorScale: 'none',
+                            align: 'right',
+                            values,
+                        },
+                    ],
+                    buy: values.map((_, i) => i === 299),
+                }),
+            ),
+        );
+        setProps('view', 'results');
+        const table = screen.getByRole('table');
+        expect(
+            within(table)
+                .getAllByRole('columnheader')
+                .map((th) => th.textContent),
+        ).toEqual([t('results.date'), t('results.close'), 'Đường', 'Đổi', t('results.buy')]);
+        const rows = within(table).getAllByRole('row').slice(1);
+        expect(rows).toHaveLength(250);
+        const cells = (row: HTMLElement) => [...row.children].map((cell) => cell.textContent);
+        expect(cells(rows[0]!)).toEqual(['27/10/2026', '299,50', '74,75', '74,8%', 'Có']);
+        expect(cells(rows[1]!)).toEqual(['26/10/2026', '298,50', '74,50', '74,5%', '']);
+        expect(screen.getByText(t('results.latest', { count: 250, symbol: 'FPT' }))).toBeTruthy();
+    });
+
+    it('the last good result stays while the code is broken, but not for another symbol', async () => {
+        const setProps = open({ view: 'results' });
+        await wait();
+        await bench.accept();
+        await answerRun(ran(output({ plots: [plot('Đường', [1])] })));
+        setProps('view', 'editor');
+        type('broken');
+        await wait();
+        await bench.checks
+            .at(-1)!
+            .answer(checkedOk({ valid: false, diagnostics: [error('FL2006', 1, 1, 0)] }));
+        setProps('view', 'results');
+        expect(screen.getByRole('table')).toBeTruthy();
+        // Cả đối tượng: `setProps('chart', …)` sửa ngay trên đối tượng cũ.
+        setProps({ chart: { symbol: 'VNM', timeframe: '1D', bars: bars(3) } });
+        expect(screen.queryByRole('table')).toBeNull();
+        setProps('chart', null);
+        expect(screen.getByText(t('results.noBars'))).toBeTruthy();
+    });
+});

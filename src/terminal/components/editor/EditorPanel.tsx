@@ -1,11 +1,75 @@
 /**
- * Chỗ giữ của trình soạn công thức: mới có hợp đồng, chưa vẽ gì. Luôn nạp chậm (`lazy`), nên nơi
- * khác chỉ được `import type` từ đây.
+ * Trình soạn công thức: gõ, xem trước, gỡ lỗi, lưu nháp, đăng, và thẻ "Kết quả". Dựa trên
+ * broker_intelligence `ide/{IndicatorIDE,IndicatorEditor}.tsx` (`750b1eb`); đã sửa: viết lại bằng
+ * Solid, công thức chỉ biên dịch và chạy trong worker, không `confirm()`, nháp sửa ở nơi khác không bị
+ * ghi đè lặng lẽ. Luôn nạp chậm (`lazy`), nên nơi khác chỉ được `import type` từ đây.
  */
-import type { JSX } from 'solid-js';
+import '../../styles/editor.css';
+import {
+    batch,
+    createEffect,
+    createMemo,
+    createSignal,
+    createUniqueId,
+    For,
+    Match,
+    on,
+    onCleanup,
+    Show,
+    Switch,
+    type JSX,
+} from 'solid-js';
 import type { Bar } from '@merix/chart';
+import { positionAt, typeName } from '@merix/formula';
 import type { Locale } from '@core/i18n';
-import type { UserDefId, Workbench } from '../../formula/protocol';
+import { bundleById } from '../../../library/client';
+import type { Published } from '../../../library/types';
+import type { KnownNames } from '../../editor/completion';
+import { diagnosticText } from '../../editor/diagnostics';
+import { formatSource } from '../../editor/format';
+import {
+    draftBuffer,
+    forkBuffer,
+    isDirty,
+    loadBuffer,
+    newBuffer,
+    storeBuffer,
+    takeSetAsideBuffer,
+    type EditorBuffer,
+} from '../../editor/session';
+import {
+    PREVIEW_ID,
+    type Checked,
+    type Failure,
+    type UserDefId,
+    type Workbench,
+} from '../../formula/protocol';
+import { terminalT } from '../../i18n';
+import { editorT, type EditorKey } from '../../i18n/editor';
+import {
+    changedDraft,
+    copyName,
+    getDraft,
+    loadDrafts,
+    MAX_DRAFTS,
+    newDraft,
+    onDraftsChange,
+    saveDraft,
+    type Draft,
+} from '../../indicators/drafts';
+import { MAX_INDICATORS, type IndicatorInstance } from '../../indicators/instance';
+import { failureText } from '../../indicators/lines';
+import { effectiveParams } from '../../indicators/resolve';
+import { MenuButton, MenuSeparator } from '../MenuButton';
+import { CodeInput, type CodeApi, type Range } from './CodeInput';
+import { DebugPanel } from './DebugPanel';
+import { DiagnosticList, type Problem } from './DiagnosticList';
+import { FindBar } from './FindBar';
+import { FunctionReference } from './FunctionReference';
+import { ParameterPanel } from './ParameterPanel';
+import { PreviewChart } from './PreviewChart';
+import { libraryErrorText, PublishDialog } from './PublishDialog';
+import { ResultsTable, type Result } from './ResultsTable';
 
 export type EditorTarget =
     { kind: 'new' } | { kind: 'draft'; id: string } | { kind: 'fork'; versionId: number };
@@ -29,6 +93,786 @@ export interface EditorPanelProps {
     addToChart(defId: UserDefId): 'added' | 'present' | 'limit';
 }
 
-export function EditorPanel(_props: EditorPanelProps): JSX.Element {
-    return null;
+const CHECK_WAIT = 300;
+/** Riêng của thẻ "Kết quả" trong host; lớp chỉ báo của khung xem trước tự đặt chuỗi của nó. */
+const RUN_SLOT = 'editor';
+const PREVIEW_INSTANCE = 'custom:preview:editor';
+const TABS = ['preview', 'params', 'reference', 'debug'] as const;
+type Tab = (typeof TABS)[number];
+
+/** Câu hỏi đang chờ trả lời, ngay trong trình soạn. */
+type Ask = { readonly after?: () => void } & (
+    | { readonly kind: 'discard'; readonly go: () => void }
+    | { readonly kind: 'changed' }
+    | { readonly kind: 'name'; readonly name: string }
+    | { readonly kind: 'taken'; readonly name: string; readonly id: string }
+);
+
+const nameKey = (name: string) => name.normalize('NFC').trim().toLocaleLowerCase('vi');
+/** Nháp vẫn mang đúng mã và tham số mà trình soạn đã mở hay lưu. */
+const asOpened = (draft: Draft, b: EditorBuffer) =>
+    draft.source === b.savedSource &&
+    JSON.stringify(draft.params) === JSON.stringify(b.savedParams);
+
+function initialBuffer(): EditorBuffer {
+    let session: Storage | null = null;
+    try {
+        session = sessionStorage;
+    } catch {
+        // Bị chặn: chữ chỉ còn trong trang.
+    }
+    const kept = loadBuffer(session) ?? newBuffer();
+    return isDirty(kept) ? kept : (takeSetAsideBuffer() ?? kept);
+}
+
+export function EditorPanel(props: EditorPanelProps): JSX.Element {
+    const t = editorT(props.locale);
+    const tt = terminalT(props.locale);
+    const id = createUniqueId();
+    const { storage } = props;
+    let code!: CodeApi;
+
+    const [buffer, setBuffer] = createSignal(initialBuffer());
+    const [notice, setNotice] = createSignal<{ text: string; bad?: boolean } | null>(null);
+    const [ask, setAsk] = createSignal<Ask | null>(null);
+    const [tab, setTab] = createSignal<Tab>('preview');
+    const [finding, setFinding] = createSignal(false);
+    const [publishing, setPublishing] = createSignal(false);
+    const [matches, setMatches] = createSignal<{ list: readonly Range[]; at: number }>({
+        list: [],
+        at: 0,
+    });
+    const [debugLine, setDebugLine] = createSignal<number | null>(null);
+
+    const source = createMemo(() => buffer().source);
+    const say = (key: EditorKey) => setNotice({ text: t(key) });
+    const complain = (text: string) => setNotice({ text, bad: true });
+    const focusCode = () => {
+        // Màn cảm ứng: lấy tiêu điểm là bàn phím ảo che mất nửa màn hình.
+        if (!window.matchMedia?.('(pointer: coarse)').matches) code.focus();
+    };
+    // Trả lời xong thì nút vừa bấm bị gỡ: tiêu điểm về ô mã, kẻo rơi xuống `body`.
+    createEffect(on(ask, (now, before) => before && !now && focusCode()));
+
+    const [kept, setKept] = createSignal(true);
+    createEffect(() => setKept(storeBuffer(buffer())));
+
+    // --- Kiểm, xem trước và chạy -------------------------------------------------------------------
+
+    const [hostFailed, setHostFailed] = createSignal(false);
+    /** Lần kiểm gần nhất, và lần hỏng gần nhất của bước sau nó; mỗi thứ kèm mã mà nó nói về. */
+    const [checked, setChecked] = createSignal<{ source: string; found: Checked } | null>(null);
+    const [failure, setFailure] = createSignal<{ source: string; why: Failure } | null>(null);
+    /** Công thức đang vẽ ở khung xem trước: bản chạy được gần nhất của tài liệu đang mở. */
+    const [accepted, setAccepted] = createSignal<{ source: string; host: Workbench } | null>(null);
+    const [result, setResult] = createSignal<Result | null>(null);
+    let turn = 0;
+    let runs = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const check = async () => {
+        clearTimeout(timer);
+        const mine = ++turn;
+        const text = source();
+        const fail = (why: Failure) => {
+            if (mine === turn && why.reason !== 'superseded') setFailure({ source: text, why });
+        };
+        setHostFailed(false);
+        const host = await props.loadHost().catch(() => null);
+        if (mine !== turn) return;
+        if (host === null) return void setHostFailed(true);
+        const found = await host.check(text);
+        if (!found.ok) return fail(found);
+        if (mine !== turn) return;
+        batch(() => {
+            setChecked({ source: text, found });
+            setFailure(null);
+        });
+        if (!found.valid) return;
+        // Hỏng thì `PREVIEW_ID` vẫn là bản chạy được trước đó: chỉ chạy sau khi gắn được.
+        const described = await host.setPreview(text);
+        if (!described.ok) return fail(described);
+        if (mine === turn) setAccepted({ source: text, host });
+    };
+    const checkSoon = () => {
+        turn += 1;
+        clearTimeout(timer);
+        timer = setTimeout(() => void check(), CHECK_WAIT);
+    };
+    createEffect(on(source, checkSoon));
+    const onOnline = () => {
+        if (failure()?.why.reason === 'offline') void check();
+    };
+    window.addEventListener('online', onOnline);
+    onCleanup(() => {
+        turn += 1;
+        runs += 1;
+        clearTimeout(timer);
+        window.removeEventListener('online', onOnline);
+    });
+
+    const instance = createMemo((): IndicatorInstance => ({
+        id: PREVIEW_INSTANCE,
+        defId: PREVIEW_ID,
+        params: buffer().params,
+    }));
+    /** Đọc lại sau mỗi lần gắn: tham số không còn hợp với công thức mới thì về mặc định. */
+    const runParams = createMemo(
+        () => {
+            accepted();
+            return effectiveParams(instance());
+        },
+        undefined,
+        { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+    );
+    createEffect(
+        on([accepted, runParams, () => props.chart], async ([now, params, chart]) => {
+            const mine = ++runs;
+            if (now === null || chart === null || chart.bars.length === 0) return;
+            const ran = await now.host.run(PREVIEW_ID, params, chart.bars, RUN_SLOT);
+            if (mine !== runs) return;
+            if (!ran.ok) {
+                if (ran.reason !== 'superseded') setFailure({ source: now.source, why: ran });
+                return;
+            }
+            batch(() => {
+                setResult({ output: ran.output, chart });
+                if (failure()?.source === now.source) setFailure(null);
+            });
+        }),
+    );
+
+    const known = createMemo((): KnownNames | null => {
+        const found = checked()?.found;
+        return found
+            ? {
+                  inputs: found.inputs.map(({ name, type }) => ({ name, type: typeName(type) })),
+                  imports: found.imports.map(({ alias, slug, version }) => ({
+                      name: alias,
+                      path: `${slug}@${version}`,
+                  })),
+                  functions: found.functions,
+              }
+            : null;
+    });
+
+    const problems = createMemo((): readonly Problem[] => {
+        const out: Problem[] = [];
+        const add = (list: Failure['diagnostics'], of: string) => {
+            for (const each of list)
+                out.push({
+                    text: diagnosticText(each, t, of),
+                    at: { ...each.start, start: each.start.offset, end: each.end.offset },
+                    warning: each.severity !== 'error',
+                });
+        };
+        const whole = (why: Failure['reason']) =>
+            out.push({
+                text: `${t('editor.preview')}: ${failureText(why, tt, PREVIEW_ID)}.`,
+                at: null,
+            });
+        const last = checked();
+        if (last) add(last.found.diagnostics, last.source);
+        const failed = failure();
+        if (failed) {
+            const { diagnostics, problems = [], reason } = failed.why;
+            add(diagnostics, failed.source);
+            for (const { ref, code: why } of problems) {
+                const line = last?.found.imports.find(
+                    ({ slug, version }) => `${slug}@${version}` === ref,
+                );
+                const removed = why === 'INDICATOR_REMOVED';
+                out.push({
+                    text: t(removed ? 'editor.importRemoved' : 'editor.importMissing', { ref }),
+                    at: line
+                        ? {
+                              ...positionAt(failed.source, line.start),
+                              start: line.start,
+                              end: line.end,
+                          }
+                        : null,
+                });
+            }
+            if (diagnostics.length + problems.length === 0) whole(reason);
+        }
+        if (hostFailed()) whole('offline');
+        // Vài lỗi chỉ khác nhau ở câu tiếng Anh của bộ biên dịch: dịch xong thì đọc y hệt.
+        const keyOf = ({ text, at }: Problem) => `${at?.start} ${text}`;
+        return [...new Map(out.map((each) => [keyOf(each), each])).values()];
+    });
+    const hasError = () => problems().some(({ warning }) => !warning);
+    /** Lần kiểm gần nhất nói về đúng mã đang có. */
+    const current = () => checked()?.source === source();
+    const fine = () => accepted()?.source === source() && !hasError();
+    /** Hỏng không phải vì mã: hỏi lại có thể được. */
+    const canRetry = () =>
+        hostFailed() ||
+        (failure() !== null && !['compile', 'removed'].includes(failure()!.why.reason));
+    const blocked = () => {
+        // Không kiểm được ở đây thì để máy chủ kiểm.
+        if (!current()) return hostFailed() || failure() ? null : 'checking';
+        const { valid, usesForeign } = checked()!.found;
+        if (!valid || ['compile', 'removed'].includes(failure()?.why.reason ?? '')) return 'errors';
+        return usesForeign ? 'foreign' : null;
+    };
+    const marks = createMemo(() =>
+        current() ? problems().flatMap(({ at }) => (at ? [at] : [])) : [],
+    );
+    const errorLines = createMemo(() => new Set(marks().map(({ line }) => line)));
+
+    // --- Mở, lưu -----------------------------------------------------------------------------------
+
+    const open = (next: EditorBuffer) => {
+        batch(() => {
+            setBuffer(next);
+            setAsk(null);
+            setNotice(null);
+            setPublishing(false);
+            // Không để hình và bảng của bản trước dưới tên bản này.
+            setChecked(null);
+            setFailure(null);
+            setAccepted(null);
+            setResult(null);
+        });
+        // Cùng mã với bản trước thì hiệu ứng theo `source` không chạy.
+        checkSoon();
+        queueMicrotask(focusCode);
+    };
+    const leave = (go: () => void) => {
+        if (isDirty(buffer())) setAsk({ kind: 'discard', go });
+        else go();
+    };
+
+    let forks = 0;
+    onCleanup(() => (forks += 1));
+    const fork = async (versionId: number) => {
+        const mine = forks;
+        say('editor.loading');
+        const res = await bundleById(versionId);
+        if (mine !== forks) return;
+        const version = res.ok
+            ? res.data.versions.find((each) => each.versionId === versionId)
+            : undefined;
+        if (typeof version?.source === 'string') {
+            setNotice(null);
+            return leave(() => open(forkBuffer(version)));
+        }
+        const gone = res.ok || res.code.startsWith('INDICATOR_');
+        complain(gone ? t('publish.error.SOURCE_NOT_OPEN') : libraryErrorText(res.code, t));
+    };
+    const openTarget = (target: EditorTarget) => {
+        forks += 1;
+        if (target.kind === 'fork') return void fork(target.versionId);
+        if (target.kind === 'new') return leave(() => open(newBuffer()));
+        if (target.id === buffer().draftId) return;
+        const draft = getDraft(target.id, storage);
+        if (draft === null) return complain(t('editor.draftMissing'));
+        // Đọc lại: nháp có thể đã đổi trong lúc chờ trả lời.
+        leave(() => open(draftBuffer(getDraft(draft.id, storage) ?? draft)));
+    };
+    createEffect(
+        on(
+            () => props.request?.n,
+            () => {
+                if (props.request) openTarget(props.request);
+            },
+        ),
+    );
+
+    /** Đang tự ghi: thông báo đổi nháp là của chính mình. */
+    let writing = false;
+    /** Nháp đang mở có thể vừa đổi hay bị xoá ở nơi khác. */
+    const follow = () => {
+        const now = buffer();
+        if (now.draftId === null || writing) return;
+        const stored = getDraft(now.draftId, storage);
+        if (stored === null)
+            setBuffer({
+                ...now,
+                draftId: null,
+                savedSource: null,
+                savedParams: {},
+                openedAt: null,
+            });
+        else if (!isDirty(now)) setBuffer(draftBuffer(stored));
+    };
+    follow();
+    onCleanup(
+        onDraftsChange((changed) => {
+            if (changed === buffer().draftId) follow();
+        }),
+    );
+
+    const saveTo = (draft: Draft): Draft | null => {
+        writing = true;
+        const outcome = saveDraft(draft, storage);
+        writing = false;
+        if (outcome === 'saved') return getDraft(draft.id, storage);
+        if (outcome === 'full') complain(t('editor.draftsFull', { max: MAX_DRAFTS }));
+        else complain(t(outcome === 'tooLarge' ? 'editor.tooLarge' : 'editor.saveFailed'));
+        return null;
+    };
+    /** `to`: ghi đè nháp này; `null` là nháp mới. */
+    const write = (
+        to: string | null,
+        name: string,
+        published: Draft['published'],
+        after?: () => void,
+    ) => {
+        const { source, params, derivedFrom } = buffer();
+        const base = (to !== null && getDraft(to, storage)) || newDraft({ name, source });
+        setAsk(null);
+        const saved = saveTo({
+            ...base,
+            id: to ?? base.id,
+            name,
+            source,
+            params,
+            derivedFrom,
+            published,
+        });
+        if (saved === null) return;
+        // Đọc lại từ kho nên `openedAt` là giờ của lần lưu này.
+        setBuffer(draftBuffer(saved));
+        say('editor.saved');
+        after?.();
+    };
+    const askName = (after?: () => void) => setAsk({ kind: 'name', name: buffer().name, after });
+    const save = (after?: () => void, overwrite = false) => {
+        const now = buffer();
+        if (now.draftId === null) return askName(after);
+        const theirs = changedDraft(now.draftId, now.openedAt, storage);
+        // Nơi khác chỉ đổi tên hay đăng thì giữ cả hai, không cần hỏi.
+        if (theirs && !overwrite && !asOpened(theirs, now))
+            return setAsk({ kind: 'changed', after });
+        const published = now.published ?? theirs?.published ?? null;
+        write(now.draftId, theirs?.name ?? now.name, published, after);
+    };
+    const takenNames = () => loadDrafts(storage).map(({ name }) => name);
+    const saveNew = (name: string, after?: () => void) => {
+        // Bản khác của một nháp đã đăng là chỉ báo khác; nháp bị xoá ở nơi khác thì vẫn là nó.
+        const { draftId, published } = buffer();
+        write(null, name, draftId === null ? published : null, after);
+    };
+    const onName = (name: string, after?: () => void) => {
+        const taken = loadDrafts(storage).find((each) => nameKey(each.name) === nameKey(name));
+        if (taken) setAsk({ kind: 'taken', name, id: taken.id, after });
+        else saveNew(name, after);
+    };
+    const replaceDraft = (target: string, name: string, after?: () => void) => {
+        // Bản sửa của người khác không đăng tiếp được vào chỉ báo cũ.
+        const published = buffer().derivedFrom ? null : getDraft(target, storage)?.published;
+        write(target, name, published ?? null, after);
+    };
+
+    const addToChart = () => {
+        const add = () => {
+            const { draftId, name } = buffer();
+            const outcome = props.addToChart(`custom:${draftId!}`);
+            if (outcome === 'present') say('editor.onChart');
+            else if (outcome === 'added') setNotice({ text: tt('indicators.addedOne', { name }) });
+            else complain(tt('indicators.limit', { max: MAX_INDICATORS }));
+        };
+        if (buffer().draftId === null || isDirty(buffer())) save(add);
+        else add();
+    };
+
+    const onPublished = ({ indicatorId, slug }: Published, name: string) => {
+        const published = { indicatorId, slug };
+        const now = buffer();
+        const stored = now.draftId === null ? null : getDraft(now.draftId, storage);
+        setBuffer({ ...now, published });
+        if (stored === null) {
+            const taken = takenNames();
+            const clash = taken.some((each) => nameKey(each) === nameKey(name));
+            return write(null, clash ? copyName(name, taken) : name, published);
+        }
+        const saved = saveTo({ ...stored, published });
+        // Bản đã đổi ở nơi khác thì vẫn phải hỏi ở lần lưu sau.
+        if (saved && stored.updatedAt === now.openedAt)
+            setBuffer({ ...now, published, openedAt: saved.updatedAt });
+    };
+
+    const format = () => {
+        const text = source();
+        const next = formatSource(text);
+        if (next === text) return code.focus();
+        // Định dạng giữ nguyên số dòng: con trỏ ở lại dòng cũ.
+        const line = text.slice(0, code.caret()).split('\n').length;
+        code.replace(0, text.length, next);
+        const at = next.split('\n').slice(0, line).join('\n').length;
+        code.select(at, at);
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+        const mod = event.ctrlKey || event.metaKey;
+        // Trình duyệt tự điền ô thì phát phím không có `key`.
+        const key = event.key?.toLowerCase();
+        if (mod && !event.altKey && !event.shiftKey && key === 's') {
+            event.preventDefault();
+            if (!event.repeat) save();
+        }
+        // Esc đóng ngăn kéo điện thoại, Ctrl+K mở bảng lệnh; phím khác không được tới biểu đồ.
+        if (key !== 'escape' && !(mod && key === 'k')) event.stopPropagation();
+    };
+    const onTabKey = (event: KeyboardEvent) => {
+        const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+        if (step === 0) return;
+        event.preventDefault();
+        const next = TABS[(TABS.indexOf(tab()) + step + TABS.length) % TABS.length]!;
+        setTab(next);
+        document.getElementById(`${id}-${next}`)?.focus();
+    };
+
+    // --- Dựng --------------------------------------------------------------------------------------
+
+    const Action = (own: {
+        text: string;
+        run: () => void;
+        primary?: boolean;
+        pressed?: boolean;
+    }) => (
+        <button
+            type="button"
+            class="props-text-button"
+            classList={{ primary: own.primary }}
+            aria-pressed={own.pressed}
+            onClick={() => own.run()}
+        >
+            {own.text}
+        </button>
+    );
+    const NameForm = (own: { name: string; after?: () => void }) => {
+        let field!: HTMLInputElement;
+        queueMicrotask(() => {
+            field.focus();
+            field.select();
+        });
+        return (
+            <form
+                class="editor-ask name-field"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    const name = field.value.trim();
+                    if (name) onName(name, own.after);
+                    else field.focus();
+                }}
+                on:keydown={(event) => {
+                    if (event.key !== 'Escape' || event.isComposing) return;
+                    event.preventDefault();
+                    setAsk(null);
+                }}
+            >
+                <input
+                    ref={field}
+                    type="text"
+                    maxLength={60}
+                    required
+                    aria-label={t('editor.name')}
+                    placeholder={t('editor.name')}
+                    value={own.name}
+                />
+                <button type="submit" class="props-text-button primary">
+                    {t('editor.save')}
+                </button>
+                <Action text={tt('settings.cancel')} run={() => setAsk(null)} />
+            </form>
+        );
+    };
+    const Question = (own: { text: string; children: JSX.Element }) => (
+        <div class="editor-ask" role="group" aria-label={own.text}>
+            <p role="alert">{own.text}</p>
+            {own.children}
+        </div>
+    );
+    const question = (now: Ask): JSX.Element => {
+        if (now.kind === 'name') return <NameForm name={now.name} after={now.after} />;
+        if (now.kind === 'discard')
+            return (
+                <Question text={t('editor.discardAsk')}>
+                    <Action text={t('editor.keep')} run={() => setAsk(null)} primary />
+                    <Action text={t('editor.discard')} run={now.go} />
+                </Question>
+            );
+        if (now.kind === 'changed')
+            return (
+                <Question text={t('editor.changedAsk')}>
+                    <Action text={t('editor.saveAs')} run={() => askName(now.after)} primary />
+                    <Action text={t('editor.overwrite')} run={() => save(now.after, true)} />
+                </Question>
+            );
+        const free = copyName(now.name, takenNames());
+        return (
+            <Question text={t('editor.nameTaken', { name: now.name })}>
+                <Action
+                    text={t('editor.useName', { name: free })}
+                    run={() => saveNew(free, now.after)}
+                    primary
+                />
+                <Action
+                    text={t('editor.replace')}
+                    run={() => replaceDraft(now.id, now.name, now.after)}
+                />
+            </Question>
+        );
+    };
+    const toolbar = () => (
+        <div class="editor-row">
+            <strong class="editor-name">
+                <bdi>{buffer().name || t('editor.new')}</bdi>
+            </strong>
+            {/* Bản sửa vừa mở và nháp bị xoá ở nơi khác cũng chưa có ở đâu cả. */}
+            <Show when={isDirty(buffer())}>
+                <span class="editor-unsaved">{t('editor.unsaved')}</span>
+            </Show>
+            <MenuButton
+                class="props-text-button"
+                label={t('editor.open')}
+                menu={(close) => {
+                    const item = (name: string, target: EditorTarget, active = false) => (
+                        <button
+                            type="button"
+                            role="menuitem"
+                            class="flyout-item"
+                            classList={{ active }}
+                            onClick={() => {
+                                close();
+                                openTarget(target);
+                            }}
+                        >
+                            <bdi>{name}</bdi>
+                        </button>
+                    );
+                    return (
+                        <>
+                            {item(t('editor.new'), { kind: 'new' })}
+                            <MenuSeparator />
+                            <For
+                                each={loadDrafts(storage)}
+                                fallback={<p class="editor-note">{t('mine.empty')}</p>}
+                            >
+                                {(draft) =>
+                                    item(
+                                        draft.name,
+                                        { kind: 'draft', id: draft.id },
+                                        draft.id === buffer().draftId,
+                                    )
+                                }
+                            </For>
+                        </>
+                    );
+                }}
+            >
+                {t('editor.open')}
+            </MenuButton>
+            <Action text={t('editor.save')} run={save} />
+            <Show when={buffer().draftId !== null}>
+                <Action text={t('editor.saveAs')} run={askName} />
+            </Show>
+            <Action text={t('editor.format')} run={format} />
+            <Action
+                text={t('editor.find')}
+                run={() => setFinding(!finding())}
+                pressed={finding()}
+            />
+            <Action text={t('editor.addToChart')} run={addToChart} primary />
+            <Action
+                text={t('publish.open')}
+                run={() => setPublishing(!publishing())}
+                pressed={publishing()}
+            />
+        </div>
+    );
+
+    /** Kết quả của đúng mã và khung đang mở; mã đang gõ hỏng thì vẫn là bản chạy được gần nhất. */
+    const shown = () => {
+        const [now, chart] = [result(), props.chart];
+        const same =
+            chart?.symbol === now?.chart.symbol && chart?.timeframe === now?.chart.timeframe;
+        return same ? now : null;
+    };
+    const results = () => (
+        <div class="editor-results-view">
+            <Show when={shown()?.output.truncated}>
+                <p class="editor-note warn">{t('editor.truncated')}</p>
+            </Show>
+            <Switch
+                fallback={
+                    <p class="editor-note" role="status">
+                        {t(hasError() ? 'results.none' : 'results.running')}
+                    </p>
+                }
+            >
+                <Match when={!props.chart?.bars.length}>
+                    <p class="editor-note">{t('results.noBars')}</p>
+                </Match>
+                <Match when={shown()}>
+                    {(now) => <ResultsTable result={now()} locale={props.locale} t={t} />}
+                </Match>
+            </Switch>
+        </div>
+    );
+
+    return (
+        <div class="formula-editor">
+            <Show when={props.view === 'results'}>{results()}</Show>
+            <div class="editor-main" hidden={props.view === 'results'} on:keydown={onKeyDown}>
+                {toolbar()}
+                <Show when={ask()} keyed>
+                    {question}
+                </Show>
+                <Show when={notice()}>
+                    {(now) => (
+                        <p
+                            class="editor-note"
+                            classList={{ bad: now().bad }}
+                            role={now().bad ? 'alert' : 'status'}
+                        >
+                            {now().text}
+                        </p>
+                    )}
+                </Show>
+                <Show when={!kept() && isDirty(buffer())}>
+                    <p class="editor-note warn">{t('editor.notKept')}</p>
+                </Show>
+                <Show when={publishing()}>
+                    <PublishDialog
+                        locale={props.locale}
+                        buffer={buffer()}
+                        blocked={blocked()}
+                        onPublished={onPublished}
+                        onClose={() => setPublishing(false)}
+                    />
+                </Show>
+                <div class="editor-columns" hidden={publishing()}>
+                    <div class="editor-code">
+                        <Show when={buffer().derivedFrom}>
+                            {(from) => (
+                                <p class="editor-note">{t('editor.basedOn', { ...from() })}</p>
+                            )}
+                        </Show>
+                        <Show when={finding()}>
+                            <FindBar
+                                source={source()}
+                                code={code}
+                                t={t}
+                                onMatches={(list, at) => setMatches({ list, at })}
+                                onClose={() => {
+                                    setFinding(false);
+                                    code.focus();
+                                }}
+                            />
+                        </Show>
+                        <CodeInput
+                            source={source()}
+                            onInput={(text) => {
+                                setNotice(null);
+                                setBuffer({ ...buffer(), source: text });
+                            }}
+                            known={known()}
+                            errors={marks()}
+                            errorLines={errorLines()}
+                            matches={matches().list}
+                            match={matches().at}
+                            debugLine={debugLine()}
+                            t={t}
+                            api={(api) => (code = api)}
+                        />
+                        <div class="editor-status">
+                            <DiagnosticList
+                                problems={problems()}
+                                fine={fine()}
+                                t={t}
+                                onJump={({ start, end }) => code.select(start, end)}
+                            />
+                            <Show when={canRetry()}>
+                                <Action text={tt('legend.retry')} run={() => void check()} />
+                            </Show>
+                            <Show when={checked()?.found.usesForeign}>
+                                <p class="editor-note warn">{t('editor.foreign')}</p>
+                            </Show>
+                            <Show when={props.view === 'editor' && shown()?.output.truncated}>
+                                <p class="editor-note warn">{t('editor.truncated')}</p>
+                            </Show>
+                        </div>
+                    </div>
+                    <div class="editor-side">
+                        <div
+                            class="editor-tabs"
+                            role="tablist"
+                            aria-label={t('editor.title')}
+                            on:keydown={onTabKey}
+                        >
+                            <For each={TABS}>
+                                {(each) => (
+                                    <button
+                                        type="button"
+                                        role="tab"
+                                        id={`${id}-${each}`}
+                                        class="panel-tab"
+                                        aria-selected={tab() === each}
+                                        aria-controls={`${id}-side`}
+                                        tabIndex={tab() === each ? 0 : -1}
+                                        onClick={() => setTab(each)}
+                                    >
+                                        {t(`editor.${each}`)}
+                                    </button>
+                                )}
+                            </For>
+                        </div>
+                        <div
+                            id={`${id}-side`}
+                            class="editor-side-body"
+                            role="tabpanel"
+                            aria-labelledby={`${id}-${tab()}`}
+                            // Bảng hàm không có gì nhận tiêu điểm: bàn phím cuộn nó qua khung này.
+                            tabIndex={tab() === 'reference' ? 0 : undefined}
+                        >
+                            {/* Ẩn chứ không gỡ: dựng lại biểu đồ là mất chỗ đang xem. */}
+                            <div class="editor-preview-tab" hidden={tab() !== 'preview'}>
+                                <PreviewChart
+                                    locale={props.locale}
+                                    instance={accepted() && instance()}
+                                    bars={props.chart?.bars}
+                                    label={t('editor.preview')}
+                                />
+                            </div>
+                            <Switch>
+                                <Match when={tab() === 'params'}>
+                                    <ParameterPanel
+                                        inputs={checked()?.found.inputs ?? []}
+                                        values={runParams()}
+                                        onChange={(name, value) =>
+                                            setBuffer({
+                                                ...buffer(),
+                                                params: { ...buffer().params, [name]: value },
+                                            })
+                                        }
+                                        t={tt}
+                                        locale={props.locale}
+                                    />
+                                </Match>
+                                <Match when={tab() === 'reference'}>
+                                    <FunctionReference t={t} />
+                                </Match>
+                                <Match when={tab() === 'debug'}>
+                                    <DebugPanel
+                                        loadHost={() => props.loadHost()}
+                                        source={source()}
+                                        params={runParams()}
+                                        chart={props.chart}
+                                        fine={fine()}
+                                        onLine={setDebugLine}
+                                        locale={props.locale}
+                                        t={t}
+                                        tt={tt}
+                                    />
+                                </Match>
+                            </Switch>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
 }

@@ -81,7 +81,7 @@ function declaredNames(source: string, caret: number, known: KnownNames | null):
     return items;
 }
 
-function signatureOf(signature: (typeof REFERENCE)[number]): string {
+export function signatureOf(signature: (typeof REFERENCE)[number]): string {
     const parameters = signature.parameters
         .map(
             (parameter) =>
