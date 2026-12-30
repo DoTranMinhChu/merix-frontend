@@ -34,7 +34,7 @@ export const pageEn: PageCatalog = {
     'admin.areaNav': 'Administration area',
     'admin.sources.title': 'Data sources',
     'admin.sources.intro':
-        'Priority decides which source is asked first for the same capability. The rate limit is <strong>per host</strong>, not per job — ADR-029: one source blocked the whole IP after about 180 symbols because the limit was set too high. Change these values with a migration, not from this page.',
+        'Priority decides which source is asked first for the same capability. The rate limit applies to <strong>each server of a source</strong>, not to each job: one source once blocked our network address after about 180 symbols because the limit was set too high. These values change only with a system update, not from this page.',
     'admin.sources.empty': 'No data source has been declared yet.',
     'admin.sources.caption':
         'Data sources: priority, code, name, status, rate limit and licence note',
@@ -81,21 +81,21 @@ export const pageEn: PageCatalog = {
     'admin.users.invalid': 'The role or the account is not valid.',
     'admin.sources.routesHeading': 'Source routes per capability, and their health',
     'admin.sources.routesIntro':
-        'Each row is one (source, capability) pair. For the same capability, the lower order is asked first; while its circuit is open, the system moves to the next row.',
+        'Each row is one (source, capability) pair. For the same capability, the lower order is asked first; while it is paused after repeated errors, the system moves to the next row.',
     'admin.sources.routesEmpty': 'No source route has been declared yet.',
     'admin.sources.routesCaption':
-        'Source routes: capability, order, source, state, consecutive failures, when the circuit closes again, last success and last error',
+        'Source routes: capability, order, source, state, consecutive failures, when it is asked again, last success and last error',
     'admin.sources.capability': 'Capability',
     'admin.sources.order': 'Order',
     'admin.sources.failures': 'Consecutive failures',
-    'admin.sources.openUntil': 'Circuit open until',
+    'admin.sources.openUntil': 'Paused until',
     'admin.sources.lastSuccess': 'Last success (Vietnam time)',
     'admin.sources.lastError': 'Last error',
     'admin.sources.never': 'never',
     'admin.sources.singleSource': 'Single source',
     'admin.sources.routeState.sourceDisabled': 'Source disabled',
     'admin.sources.routeState.disabled': 'Disabled',
-    'admin.sources.routeState.open': 'Circuit open',
+    'admin.sources.routeState.open': 'Paused after errors',
     'admin.sources.routeState.failing': 'Failing',
     'admin.sources.routeState.ok': 'Healthy',
     'admin.sources.routeState.untried': 'Not tried yet',
@@ -185,8 +185,17 @@ export const pageEn: PageCatalog = {
     'admin.alerts.acknowledged': (n: number) => `Acknowledged ${n} alerts.`,
     'admin.alerts.nothingChanged': 'No row changed — these alerts were already acknowledged.',
     'admin.alerts.acknowledge': 'Seen',
-    'admin.alerts.acknowledgeGroup': (code: string) => `Seen all ${code}`,
-    'admin.alerts.ofJob': (id: number) => ` from job #${id}`,
+    'admin.alerts.acknowledgeGroup': (kind: string) =>
+        `Acknowledge every open "${kind}" alert, from all runs`,
+    'admin.alerts.meaning': 'What it means',
+    'admin.alerts.count': 'Open',
+    'admin.alerts.newest': 'Newest (Vietnam time)',
+    'admin.alerts.noHelp': 'No explanation for this kind yet. Open to read each alert.',
+    'admin.alerts.showList': (n: number) => `Show ${n.toLocaleString('en-US')} alerts`,
+    'admin.alerts.older': (n: number) =>
+        `${n.toLocaleString('en-US')} older alerts are not listed.`,
+    'admin.alerts.truncated': (n: number) =>
+        `Groups and counts cover the newest ${n.toLocaleString('en-US')} alerts, plus errors.`,
     'admin.jobRun': (id: number) => `job #${id}`,
 
     'jobType.INGEST_UNIVERSE': 'Sync the list of listed symbols',
@@ -214,9 +223,6 @@ export const pageEn: PageCatalog = {
     'admin.alerts.acknowledgeAll': 'Seen, whole group',
     'admin.alerts.severity': 'Level',
     'admin.alerts.kind': 'Alert',
-    'admin.alerts.message': 'Message',
-    'admin.alerts.job': 'Job run',
-    'admin.alerts.at': 'When (Vietnam time)',
     'admin.alerts.actions': 'Actions',
     'admin.jobs.needAttention': (n: number) => `${n.toLocaleString('en-US')} runs to look at`,
     'admin.validation.howToRead': 'How to read these numbers',
@@ -225,6 +231,66 @@ export const pageEn: PageCatalog = {
     'severity.ERROR': 'Error',
     'severity.WARNING': 'Warning',
     'severity.INFO': 'Info',
+    'alertHelp.ADJUSTMENT_CHANGED':
+        "A symbol's adjusted prices changed, usually because of a new corporate action. Nothing to do.",
+    'alertHelp.ADJUSTMENT_EVENT_CHANGED':
+        'A stored corporate action was recomputed with a different ratio, or a fetch could not be stored. Check the symbols listed.',
+    'alertHelp.ANNOUNCED_AFTER_EX_DATE': 'A corporate action was announced late. Nothing to do.',
+    'alertHelp.PRICE_EMPTY':
+        'The source returned no sessions for a symbol. If it repeats for days, check that the symbol still trades.',
+    'alertHelp.PRICE_WARNING':
+        'Odd source data, such as a missing close; the broken part was dropped. Look only if a symbol lost many sessions.',
+    'alertHelp.PRICE_FETCH_FAILED':
+        'Some symbols have no price yet. If still missing, run the price load again.',
+    'alertHelp.RECONCILIATION_DISAGREE':
+        'Two sources disagree. See Monitoring, cross-source comparison.',
+    'alertHelp.HOLIDAYS_NOT_LOADED':
+        'The holiday calendar is not loaded. Add the holidays or sessions are counted wrongly.',
+    'alertHelp.INDEX_SESSION_MISSING':
+        'An index lacks sessions VN-Index has. If the index is discontinued, close it.',
+    'alertHelp.COVERAGE_MISSING':
+        'A source wrote nothing for the day. Check it and run the load again.',
+    'alertHelp.COVERAGE_LOW':
+        'A source wrote less than half its usual volume. Check and rerun if needed.',
+    'alertHelp.SOURCE_STALE':
+        'The source answers but has had no new sessions. Check it; the alert closes itself when data arrives.',
+    'alertHelp.SOURCE_FAILOVER':
+        'The preferred source failed and a fallback served the data. Look only if it keeps happening.',
+    'alertHelp.SINGLE_SOURCE_CAPABILITY':
+        'One kind of data has a single source; if it breaks the data stops. Nothing urgent to do.',
+    'alertHelp.NO_PROVIDER_AVAILABLE':
+        'Every source failed, so the data was not loaded. Check the network and sources, then run the job again.',
+    'alertHelp.FOREIGN_TRADING_FETCH_FAILED':
+        'Foreign trading is missing for some symbols. If still missing, run the load again.',
+    'alertHelp.FOREIGN_TRADING_WARNING': 'Odd foreign trading data. Open to read each line.',
+    'alertHelp.PROP_TRADING_FETCH_FAILED':
+        'Proprietary trading is missing for some symbols. If still missing, run the load again.',
+    'alertHelp.PROP_TRADING_WARNING': 'Odd proprietary trading data. Open to read each line.',
+    'alertHelp.COMPANY_NEWS_FETCH_FAILED':
+        'Company news is missing for some symbols. If still missing, run the load again.',
+    'alertHelp.COMPANY_NEWS_WARNING': 'Odd company news data. Open to read each line.',
+    'alertHelp.NEWS_BACKFILL_CAPPED':
+        'Older news was only partly loaded because of a limit. Rerun if older news is needed.',
+    'alertHelp.UNIVERSE_WARNING': 'Odd data in the symbol list. Open to read each line.',
+    'alertHelp.INDUSTRY_WARNING': 'Odd industry data. Open to read each line.',
+    'alertHelp.DRIVER_WARNING': 'Odd foreign driver data. Open to read each line.',
+    'alertHelp.UNEXPLAINED_PRICE_MOVE':
+        'Prices moved beyond the limit with no corporate action. Check the symbols named.',
+    'alertHelp.UNMATCHED_ADJUSTMENT_EVENT':
+        'A corporate action does not match the price jump. Check the symbols named.',
+    'alertHelp.CANONICAL_SOURCE_SPLICE':
+        'A price series switched source where the two disagree. Check the symbols named.',
+    'alertHelp.CANONICAL_BUILD_PARTIAL':
+        'Canonical prices are missing for some symbols. Run the build again.',
+    'alertHelp.CORPORATE_ACTION_TRUNCATED':
+        'The source returned too many corporate actions and they were cut. Check the symbols named.',
+    'alertHelp.SYMBOLS_DELISTED': 'Some symbols left the listing. Nothing to do.',
+    'alertHelp.EXCHANGE_MOVED': 'A symbol moved exchange. Nothing to do.',
+    'alertHelp.DOI_TEN': 'A company was renamed. Nothing to do.',
+    'alertHelp.DOI_NGANH': 'A company changed industry. Nothing to do.',
+    'alertHelp.ICB_CODE_KHONG_CO_TEN': 'An industry code has no name. Add the name.',
+    'alertHelp.MAIL_NOT_SENT': 'Mail was not sent. Check the mail server settings.',
+    'alertHelp.MAIL_REFUSED': 'The receiving server refused the mail. Check the recipient address.',
     'alertCode.SOURCE_STALE': 'Source standing still',
     'alertCode.SOURCE_FAILOVER': 'Fell back to another source',
     'alertCode.NO_PROVIDER_AVAILABLE': 'No source available',

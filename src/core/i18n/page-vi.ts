@@ -42,7 +42,7 @@ export const pageVi = {
     // ── Admin · nguồn dữ liệu ──────────────────────────────────────────────────────────────
     'admin.sources.title': 'Nguồn dữ liệu',
     'admin.sources.intro':
-        'Thứ tự ưu tiên quyết định nguồn nào được hỏi trước cho cùng một loại dữ liệu. Giới hạn tốc độ là <strong>trên mỗi host</strong>, không phải trên mỗi việc — ADR-029: một nguồn đã chặn toàn bộ IP sau khoảng 180 mã vì giới hạn đặt quá cao. Đổi các giá trị này bằng migration, không sửa trực tiếp từ trang này.',
+        'Thứ tự ưu tiên quyết định nguồn nào được hỏi trước cho cùng một loại dữ liệu. Giới hạn tốc độ áp cho <strong>mỗi máy chủ của nguồn</strong>, không phải cho mỗi việc: từng có nguồn chặn hẳn địa chỉ mạng của hệ thống sau khoảng 180 mã vì giới hạn đặt quá cao. Các giá trị này chỉ đổi được khi cập nhật hệ thống, không sửa từ trang này.',
     'admin.sources.empty': 'Chưa khai nguồn dữ liệu nào.',
     'admin.sources.caption':
         'Nguồn dữ liệu: thứ tự ưu tiên, mã, tên, trạng thái, giới hạn tốc độ và ghi chú giấy phép',
@@ -65,7 +65,7 @@ export const pageVi = {
         `${on ? 'Bật' : 'Tắt'} phục vụ giá điều chỉnh của ${code}? Việc này đổi nguồn mà mọi lần đọc giá điều chỉnh và lần dựng lại giá chuẩn hoá sử dụng.`,
     'admin.sources.adjustedConfirmYes': 'Xác nhận',
     'admin.sources.adjustedConfirmNo': 'Huỷ',
-    'admin.sources.adjustedReadsInvalid': 'Yêu cầu đổi cờ giá điều chỉnh không hợp lệ.',
+    'admin.sources.adjustedReadsInvalid': 'Yêu cầu bật tắt phục vụ giá điều chỉnh không hợp lệ.',
     'admin.users': 'Tài khoản',
     'admin.users.title': 'Tài khoản',
     'admin.users.intro':
@@ -89,21 +89,21 @@ export const pageVi = {
     'admin.users.invalid': 'Vai trò hoặc tài khoản không hợp lệ.',
     'admin.sources.routesHeading': 'Tuyến nguồn và tình trạng',
     'admin.sources.routesIntro':
-        'Mỗi dòng là một cặp (nguồn, loại dữ liệu). Với cùng một loại dữ liệu, nguồn có thứ tự nhỏ hơn được hỏi trước; khi cầu dao của nó đang mở, hệ thống chuyển sang dòng kế tiếp.',
+        'Mỗi dòng là một cặp (nguồn, loại dữ liệu). Với cùng một loại dữ liệu, nguồn có thứ tự nhỏ hơn được hỏi trước; khi nguồn đó đang tạm ngưng vì lỗi liên tiếp, hệ thống chuyển sang dòng kế tiếp.',
     'admin.sources.routesEmpty': 'Chưa có tuyến nguồn nào.',
     'admin.sources.routesCaption':
-        'Tuyến nguồn: năng lực, thứ tự, nguồn, trạng thái, số lần thất bại liên tiếp, thời điểm cầu dao đóng lại, lần thành công gần nhất và lỗi gần nhất',
+        'Tuyến nguồn: loại dữ liệu, thứ tự, nguồn, trạng thái, số lần thất bại liên tiếp, thời điểm được hỏi lại, lần thành công gần nhất và lỗi gần nhất',
     'admin.sources.capability': 'Loại dữ liệu',
     'admin.sources.order': 'Thứ tự',
     'admin.sources.failures': 'Thất bại liên tiếp',
-    'admin.sources.openUntil': 'Cầu dao mở đến',
+    'admin.sources.openUntil': 'Tạm ngưng đến',
     'admin.sources.lastSuccess': 'Thành công gần nhất (giờ Việt Nam)',
     'admin.sources.lastError': 'Lỗi gần nhất',
     'admin.sources.never': 'chưa có',
     'admin.sources.singleSource': 'Chỉ một nguồn',
     'admin.sources.routeState.sourceDisabled': 'Nguồn đã tắt',
     'admin.sources.routeState.disabled': 'Đã tắt',
-    'admin.sources.routeState.open': 'Cầu dao mở',
+    'admin.sources.routeState.open': 'Tạm ngưng vì lỗi',
     'admin.sources.routeState.failing': 'Đang lỗi',
     'admin.sources.routeState.ok': 'Ổn',
     'admin.sources.routeState.untried': 'Chưa thử',
@@ -112,7 +112,7 @@ export const pageVi = {
     'admin.monitor': 'Giám sát',
     'admin.monitor.title': 'Giám sát dữ liệu',
     'admin.monitor.intro':
-        'Các màn chỉ đọc của đường ống dữ liệu: mỗi nguồn có giao đủ trong ngày không, hai nguồn có khớp nhau không, và bài báo nào đã được lưu. Không thao tác nào ở đây làm đổi dữ liệu.',
+        'Chỉ để xem: mỗi nguồn có giao đủ trong ngày không, hai nguồn có khớp nhau không, và bài báo nào đã được lưu. Không thao tác nào ở đây làm đổi dữ liệu.',
     'admin.monitor.date': 'Ngày',
     'admin.monitor.apply': 'Áp dụng',
     'admin.monitor.allChecks': 'Mọi phép kiểm',
@@ -122,10 +122,10 @@ export const pageVi = {
     'admin.monitor.noDate': 'Chưa có dữ liệu',
     'admin.monitor.coverage.heading': 'Độ phủ',
     'admin.monitor.coverage.intro':
-        'Mỗi dòng là một nguồn và một năng lực trong ngày. Thiếu nghĩa là tuyến thường có dữ liệu mà không ghi gì; thấp nghĩa là ít dòng hơn thường lệ.',
+        'Mỗi dòng là một nguồn và một loại dữ liệu trong ngày. Thiếu nghĩa là tuyến thường có dữ liệu mà không ghi gì; thấp nghĩa là ít dòng hơn thường lệ.',
     'admin.monitor.coverage.empty': 'Ngày này chưa có dòng độ phủ nào.',
     'admin.monitor.coverage.caption':
-        'Độ phủ: nguồn, năng lực, số dòng đã ghi, số mục tiêu đã thử, số mục tiêu lỗi, mức tối thiểu kỳ vọng và trạng thái',
+        'Độ phủ: nguồn, loại dữ liệu, số dòng đã ghi, số mục tiêu đã thử, số mục tiêu lỗi, mức tối thiểu kỳ vọng và trạng thái',
     'admin.monitor.coverage.source': 'Nguồn',
     'admin.monitor.coverage.capability': 'Loại dữ liệu',
     'admin.monitor.coverage.rows': 'Dòng đã ghi',
@@ -193,8 +193,17 @@ export const pageVi = {
     'admin.alerts.acknowledged': (n: number) => `Đã xác nhận ${n} cảnh báo.`,
     'admin.alerts.nothingChanged': 'Không có dòng nào đổi — các cảnh báo này đã được xác nhận.',
     'admin.alerts.acknowledge': 'Đã xem',
-    'admin.alerts.acknowledgeGroup': (code: string) => `Đã xem cả ${code}`,
-    'admin.alerts.ofJob': (id: number) => ` của việc #${id}`,
+    'admin.alerts.acknowledgeGroup': (kind: string) =>
+        `Đã xem mọi cảnh báo "${kind}" đang mở, từ mọi lần chạy`,
+    'admin.alerts.meaning': 'Nghĩa là gì',
+    'admin.alerts.count': 'Đang mở',
+    'admin.alerts.newest': 'Mới nhất (giờ Việt Nam)',
+    'admin.alerts.noHelp': 'Loại này chưa có giải thích. Mở ra đọc nội dung từng cảnh báo.',
+    'admin.alerts.showList': (n: number) => `Xem ${n.toLocaleString('en-US')} cảnh báo`,
+    'admin.alerts.older': (n: number) =>
+        `Còn ${n.toLocaleString('en-US')} cảnh báo cũ hơn, không liệt kê.`,
+    'admin.alerts.truncated': (n: number) =>
+        `Nhóm và số đếm tính trong ${n.toLocaleString('en-US')} cảnh báo mới nhất, cộng các lỗi.`,
     'admin.jobRun': (id: number) => `việc #${id}`,
 
     // ── Admin · mô tả loại job ─────────────────────────────────────────────────────────────
@@ -224,9 +233,6 @@ export const pageVi = {
     'admin.alerts.acknowledgeAll': 'Đã xem cả nhóm',
     'admin.alerts.severity': 'Mức',
     'admin.alerts.kind': 'Loại cảnh báo',
-    'admin.alerts.message': 'Nội dung',
-    'admin.alerts.job': 'Việc chạy',
-    'admin.alerts.at': 'Lúc (giờ Việt Nam)',
     'admin.alerts.actions': 'Thao tác',
     'admin.jobs.needAttention': (n: number) => `${n.toLocaleString('en-US')} lần chạy cần xem`,
     'admin.validation.howToRead': 'Cách đọc các con số',
@@ -235,6 +241,66 @@ export const pageVi = {
     'severity.ERROR': 'Lỗi',
     'severity.WARNING': 'Cảnh báo',
     'severity.INFO': 'Thông tin',
+    'alertHelp.ADJUSTMENT_CHANGED':
+        'Giá điều chỉnh của mã đã đổi, thường do có sự kiện quyền mới. Không cần làm gì.',
+    'alertHelp.ADJUSTMENT_EVENT_CHANGED':
+        'Sự kiện quyền đã lưu được tính lại ra tỉ lệ khác, hoặc có lần tải chưa lưu được. Nên mở ra kiểm tra các mã.',
+    'alertHelp.ANNOUNCED_AFTER_EX_DATE': 'Sự kiện quyền được công bố muộn. Không cần làm gì.',
+    'alertHelp.PRICE_EMPTY':
+        'Nguồn không trả phiên giá nào cho mã trong khoảng ngày đã hỏi. Nếu lặp lại nhiều ngày, kiểm tra mã còn giao dịch không.',
+    'alertHelp.PRICE_WARNING':
+        'Dữ liệu nguồn có điểm lạ, chẳng hạn thiếu giá đóng cửa; phần hỏng đã bị bỏ. Chỉ cần xem khi một mã mất nhiều phiên.',
+    'alertHelp.PRICE_FETCH_FAILED':
+        'Một số mã chưa tải được giá. Nếu vẫn thiếu, chạy lại việc nạp giá.',
+    'alertHelp.RECONCILIATION_DISAGREE':
+        'Hai nguồn cho số khác nhau. Xem từng mã ở Giám sát, mục đối chiếu.',
+    'alertHelp.HOLIDAYS_NOT_LOADED':
+        'Lịch nghỉ lễ chưa được nạp. Cần bổ sung ngày nghỉ, nếu không hệ thống tính nhầm phiên.',
+    'alertHelp.INDEX_SESSION_MISSING':
+        'Một chỉ số thiếu phiên mà VN-Index có. Nếu chỉ số đã ngừng tính thì cần đóng mã đó.',
+    'alertHelp.COVERAGE_MISSING':
+        'Có nguồn không ghi được dữ liệu nào trong ngày. Cần kiểm tra nguồn và chạy lại việc nạp.',
+    'alertHelp.COVERAGE_LOW':
+        'Có nguồn ghi ít hơn một nửa mức thường lệ. Nên kiểm tra và chạy lại nếu cần.',
+    'alertHelp.SOURCE_STALE':
+        'Nguồn vẫn trả lời nhưng nhiều phiên liền không có dữ liệu mới. Cần kiểm tra nguồn; cảnh báo tự đóng khi dữ liệu về.',
+    'alertHelp.SOURCE_FAILOVER':
+        'Nguồn ưu tiên lỗi nên hệ thống đã lấy từ nguồn dự phòng; dữ liệu vẫn có. Chỉ cần xem nếu lặp lại liên tục.',
+    'alertHelp.SINGLE_SOURCE_CAPABILITY':
+        'Một loại dữ liệu chỉ còn một nguồn, nguồn đó hỏng là mất dữ liệu. Không có việc phải làm ngay.',
+    'alertHelp.NO_PROVIDER_AVAILABLE':
+        'Mọi nguồn đều lỗi nên dữ liệu chưa được nạp. Cần kiểm tra mạng và nguồn rồi chạy lại việc.',
+    'alertHelp.FOREIGN_TRADING_FETCH_FAILED':
+        'Một số mã chưa tải được giao dịch khối ngoại. Nếu vẫn thiếu, chạy lại việc nạp.',
+    'alertHelp.FOREIGN_TRADING_WARNING': 'Giao dịch khối ngoại có điểm lạ. Mở ra đọc từng dòng.',
+    'alertHelp.PROP_TRADING_FETCH_FAILED':
+        'Một số mã chưa tải được giao dịch tự doanh. Nếu vẫn thiếu, chạy lại việc nạp.',
+    'alertHelp.PROP_TRADING_WARNING': 'Giao dịch tự doanh có điểm lạ. Mở ra đọc từng dòng.',
+    'alertHelp.COMPANY_NEWS_FETCH_FAILED':
+        'Một số mã chưa tải được tin doanh nghiệp. Nếu vẫn thiếu, chạy lại việc nạp.',
+    'alertHelp.COMPANY_NEWS_WARNING': 'Tin doanh nghiệp có điểm lạ. Mở ra đọc từng dòng.',
+    'alertHelp.NEWS_BACKFILL_CAPPED':
+        'Tin cũ mới tải được một phần do chạm giới hạn. Chạy lại nếu cần tin cũ hơn.',
+    'alertHelp.UNIVERSE_WARNING': 'Danh sách mã từ nguồn có điểm lạ. Mở ra đọc từng dòng.',
+    'alertHelp.INDUSTRY_WARNING': 'Dữ liệu phân ngành có điểm lạ. Mở ra đọc từng dòng.',
+    'alertHelp.DRIVER_WARNING': 'Dữ liệu biến nước ngoài có điểm lạ. Mở ra đọc từng dòng.',
+    'alertHelp.UNEXPLAINED_PRICE_MOVE':
+        'Giá đổi vượt biên độ mà không có sự kiện quyền. Nên đối chiếu các mã nêu trong từng dòng.',
+    'alertHelp.UNMATCHED_ADJUSTMENT_EVENT':
+        'Sự kiện quyền không khớp với bước nhảy giá. Nên kiểm tra các mã nêu trong từng dòng.',
+    'alertHelp.CANONICAL_SOURCE_SPLICE':
+        'Chuỗi giá chuyển nguồn ở một phiên mà hai nguồn lệch nhau. Nên kiểm tra các mã nêu trong từng dòng.',
+    'alertHelp.CANONICAL_BUILD_PARTIAL':
+        'Một số mã chưa dựng được giá chuẩn. Cần chạy lại việc dựng giá.',
+    'alertHelp.CORPORATE_ACTION_TRUNCATED':
+        'Nguồn trả quá nhiều sự kiện quyền nên bị cắt bớt. Nên kiểm tra các mã nêu trong từng dòng.',
+    'alertHelp.SYMBOLS_DELISTED': 'Có mã không còn trong danh sách niêm yết. Không cần làm gì.',
+    'alertHelp.EXCHANGE_MOVED': 'Có mã chuyển sàn. Không cần làm gì.',
+    'alertHelp.DOI_TEN': 'Có công ty đổi tên. Không cần làm gì.',
+    'alertHelp.DOI_NGANH': 'Có công ty đổi ngành. Không cần làm gì.',
+    'alertHelp.ICB_CODE_KHONG_CO_TEN': 'Có mã ngành chưa có tên. Cần bổ sung tên ngành.',
+    'alertHelp.MAIL_NOT_SENT': 'Thư chưa gửi được. Cần kiểm tra cài đặt máy chủ gửi thư.',
+    'alertHelp.MAIL_REFUSED': 'Máy chủ bên nhận từ chối thư. Nên kiểm tra địa chỉ người nhận.',
     'alertCode.SOURCE_STALE': 'Nguồn đứng yên',
     'alertCode.SOURCE_FAILOVER': 'Phải chuyển sang nguồn dự phòng',
     'alertCode.NO_PROVIDER_AVAILABLE': 'Không còn nguồn nào dùng được',

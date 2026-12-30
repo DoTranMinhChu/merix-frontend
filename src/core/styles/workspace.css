@@ -388,6 +388,39 @@ textarea.admin-input {
     }
 }
 
+/* Danh sách cảnh báo khi mở một nhóm. */
+.admin-group li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--sp-3);
+    padding: var(--sp-1) 0;
+    border-top: 1px solid var(--color-line-strong);
+}
+
+.admin-group .grow {
+    flex: 1;
+    min-width: 24ch;
+}
+
+.admin-group summary {
+    width: fit-content;
+    cursor: pointer;
+}
+
+/* Ghi chú dài: hai dòng, bấm vào thì mở hết. Chạy không cần JavaScript. */
+.admin-clamp summary {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    cursor: pointer;
+}
+
+.admin-clamp[open] summary {
+    display: block;
+}
+
 .admin-actions {
     display: flex;
     align-items: center;

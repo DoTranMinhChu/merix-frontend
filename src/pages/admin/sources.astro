@@ -209,7 +209,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                 {sources.map((s) => (
                                     <tr>
                                         <td class="is-dim">{s.priority}</td>
-                                        <td class="wrap" title={s.code}>
+                                        <td class="l" title={s.code}>
                                             {s.displayName}
                                             <div class="is-dim admin-code">{s.baseUrl}</div>
                                         </td>
@@ -260,7 +260,11 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                                 />
                                             </form>
                                         </td>
-                                        <td class="wrap is-dim">{s.licenceNote}</td>
+                                        <td class="wrap is-dim">
+                                            <details class="admin-clamp">
+                                                <summary>{s.licenceNote}</summary>
+                                            </details>
+                                        </td>
                                     </tr>
                                 ))}
                             </tbody>

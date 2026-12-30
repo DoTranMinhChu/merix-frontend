@@ -8,6 +8,7 @@
  * Không có biểu đồ; số đếm và màu sắc đọc nhanh hơn.
  */
 import { errorMessage } from '@core/i18n';
+import { formatCount } from '@core/i18n/format';
 import { usePageTranslations } from '@core/i18n/page';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import JobTable from '@modules/admin/JobTable.astro';
@@ -31,6 +32,7 @@ import {
     clearSession,
 } from '@core/api/session';
 import { codeName, vnTime } from '@modules/admin/labels';
+import { groupAlerts } from '@modules/admin/alertGroups';
 
 const locale = Astro.locals.locale;
 const t = usePageTranslations(locale);
@@ -142,17 +144,54 @@ const SEVERE = 'filter=needsAttention:eq:true';
 // `isNull` camelCase theo ADR-019, giống mọi tên khác trong query string.
 const UNHANDLED = 'filter=acknowledgedAt:isNull';
 
-const [jobRes, alertRes, countsRes] = await Promise.all([
+const alertQuery = (filter: string, after = '') =>
+    adminGet<Page<Alert>>(
+        `/api/v1/admin/alerts?${UNHANDLED}&${filter}&limit=200&sort=createdAt:desc${after}`,
+        caller,
+    );
+
+/**
+ * Đọc hết cảnh báo đang mở để gộp theo mã, tối đa 1.000 dòng. Quá mức đó thì đọc thêm một trang
+ * riêng cho CRITICAL và ERROR, để lỗi cũ không bị cảnh báo mới đẩy khỏi trang.
+ */
+async function openAlerts() {
+    let res = await alertQuery(SEVERE);
+    const byId = new Map<number, Alert>();
+    let truncated = false;
+    for (let page = 1; res.kind === 'ok'; page++) {
+        for (const e of res.data.edges) byId.set(e.node.alertId, e.node);
+        const last = res.data.edges.at(-1)?.cursor;
+        if (!res.data.pageInfo?.hasNextPage || !last) break;
+        const next =
+            page < 5 ? await alertQuery(SEVERE, `&after=${encodeURIComponent(last)}`) : null;
+        if (next?.kind !== 'ok') {
+            truncated = true;
+            break;
+        }
+        res = next;
+    }
+    const newest = byId.size;
+    if (truncated) {
+        for (const errors of await Promise.all(
+            ['CRITICAL', 'ERROR'].map((s) => alertQuery(`filter=severity:eq:${s}`)),
+        )) {
+            if (errors.kind !== 'ok') continue;
+            for (const e of errors.data.edges) byId.set(e.node.alertId, e.node);
+        }
+    }
+    return { res, alerts: [...byId.values()], truncated, newest };
+}
+
+const [jobRes, open, countsRes] = await Promise.all([
     adminGet<Page<JobRun>>(
         '/api/v1/admin/job-runs?limit=25&sort=requestedAt:desc&withTotal=true',
         caller,
     ),
-    adminGet<Page<Alert>>(
-        `/api/v1/admin/alerts?${UNHANDLED}&${SEVERE}&limit=25&sort=createdAt:desc`,
-        caller,
-    ),
+    openAlerts(),
     getOpenAlertCounts(caller),
 ]);
+
+const alertRes = open.res;
 
 // Token het han giua phien: xoa cookie roi bat dang nhap lai, thay vi hien mot trang trong.
 if (
@@ -171,24 +210,17 @@ const ordered = [...jobs.filter(troubled), ...jobs.filter((j) => !troubled(j))];
 const troubledCount = jobs.filter(troubled).length;
 
 /** Cảnh báo nghiêm trọng chưa xử lý — đã lọc ở server, không lọc lại ở đây. */
-const severeAlerts = alertRes.kind === 'ok' ? alertRes.data.edges.map((e) => e.node) : [];
-/** Tổng số, kể cả phần không nằm trong 25 dòng đầu. `null` khi backend không đếm được. */
+const severeAlerts = open.alerts;
+const groups = groupAlerts(severeAlerts);
+/** Số dòng liệt kê khi mở một nhóm; phần cũ hơn chỉ báo số, nút của nhóm vẫn xác nhận cả. */
+const LISTED = 100;
+/** Tổng số, kể cả phần không đọc về. `null` khi backend không đếm được. */
 const counts = countsRes.kind === 'ok' ? countsRes.data : null;
 const severeTotal = counts ? counts.CRITICAL + counts.ERROR + counts.WARNING : null;
 const infoTotal = counts ? counts.INFO : null;
 
 const jobTotal = jobRes.kind === 'ok' ? jobRes.data.pageInfo.totalCount : null;
 const jobTotalIsEstimate = jobRes.kind === 'ok' && jobRes.data.pageInfo.totalIsEstimate;
-
-/**
- * Dem theo ma, trong so dong DANG HIEN.
- *
- * Chi de quyet dinh co ve nut "da xem ca nhom" hay khong: mot ma chi xuat hien mot lan thi nut
- * nhom khong them gi. Day **khong** phai tong so dong mang ma do — tong do nam o server, va nut
- * nhom xac nhan dung tong do, khong chi 25 dong dang hien.
- */
-const byCode = new Map<string, number>();
-for (const a of severeAlerts) byCode.set(a.code, (byCode.get(a.code) ?? 0) + 1);
 
 const SEVERITY_CLASS: Record<string, string> = {
     CRITICAL: 'is-bad',
@@ -228,102 +260,121 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                 {infoTotal !== null && infoTotal > 0 && t('admin.alerts.infoRemaining', infoTotal)}
             </p>
         ) : (
-            <div
-                class="scroll-pane admin-stack"
-                tabindex="0"
-                role="region"
-                aria-label={t('admin.alerts.heading')}
-            >
-                <table class="grid-table">
-                    <caption class="sr-only">{t('admin.alerts.heading')}</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col" class="l">
-                                {t('admin.alerts.severity')}
-                            </th>
-                            <th scope="col" class="l">
-                                {t('admin.alerts.kind')}
-                            </th>
-                            <th scope="col" class="l">
-                                {t('admin.alerts.message')}
-                            </th>
-                            <th scope="col">{t('admin.alerts.job')}</th>
-                            <th scope="col">{t('admin.alerts.at')}</th>
-                            <th scope="col" class="l">
-                                {t('admin.alerts.actions')}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {severeAlerts.map((a) => {
-                            const kind = codeName(locale, 'alertCode', a.code);
-                            return (
-                                <tr>
-                                    <td
-                                        class:list={['l', SEVERITY_CLASS[a.severity]]}
-                                        title={a.severity}
-                                    >
-                                        {codeName(locale, 'severity', a.severity)}
-                                    </td>
-                                    <td class="l" title={a.code}>
-                                        {kind}
-                                    </td>
-                                    <td class="wrap">{a.message}</td>
-                                    <td>{a.jobRunId !== null && t('admin.jobRun', a.jobRunId)}</td>
-                                    <td>{vnTime(locale, a.createdAt)}</td>
-                                    <td class="l">
-                                        <div class="admin-actions">
+            <>
+                {open.truncated && (
+                    <p class="admin-hint">{t('admin.alerts.truncated', open.newest)}</p>
+                )}
+                <div
+                    class="scroll-pane admin-stack"
+                    tabindex="0"
+                    role="region"
+                    aria-label={t('admin.alerts.heading')}
+                >
+                    <table class="grid-table">
+                        <caption class="sr-only">{t('admin.alerts.heading')}</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col" class="l">
+                                    {t('admin.alerts.severity')}
+                                </th>
+                                <th scope="col" class="l">
+                                    {t('admin.alerts.kind')}
+                                </th>
+                                <th scope="col" class="l">
+                                    {t('admin.alerts.meaning')}
+                                </th>
+                                <th scope="col">{t('admin.alerts.count')}</th>
+                                <th scope="col">{t('admin.alerts.newest')}</th>
+                                <th scope="col" class="l">
+                                    {t('admin.alerts.actions')}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {groups.map((g) => {
+                                const kind = codeName(locale, 'alertCode', g.code);
+                                const help = codeName(locale, 'alertHelp', g.code);
+                                return (
+                                    <tr>
+                                        <td
+                                            class:list={['l', SEVERITY_CLASS[g.severity]]}
+                                            title={g.severity}
+                                        >
+                                            {codeName(locale, 'severity', g.severity)}
+                                        </td>
+                                        <td class="l" title={g.code}>
+                                            {kind}
+                                        </td>
+                                        <td class="wrap">
+                                            {help === g.code ? t('admin.alerts.noHelp') : help}
+                                            <details class="admin-group">
+                                                <summary class="admin-link">
+                                                    {t('admin.alerts.showList', g.alerts.length)}
+                                                </summary>
+                                                <ul>
+                                                    {g.alerts.slice(0, LISTED).map((a) => (
+                                                        <li>
+                                                            <span class="is-dim">
+                                                                {vnTime(locale, a.createdAt)}
+                                                                {a.jobRunId !== null &&
+                                                                    ` · ${t('admin.jobRun', a.jobRunId)}`}
+                                                            </span>
+                                                            <span class="grow">{a.message}</span>
+                                                            <form method="post">
+                                                                <CsrfField />
+                                                                <input
+                                                                    type="hidden"
+                                                                    name="action"
+                                                                    value="ack"
+                                                                />
+                                                                <input
+                                                                    type="hidden"
+                                                                    name="alertId"
+                                                                    value={a.alertId}
+                                                                />
+                                                                <button
+                                                                    type="submit"
+                                                                    class="btn btn-text"
+                                                                >
+                                                                    {t('admin.alerts.acknowledge')}
+                                                                </button>
+                                                            </form>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                                {g.alerts.length > LISTED && (
+                                                    <p class="is-dim">
+                                                        {t(
+                                                            'admin.alerts.older',
+                                                            g.alerts.length - LISTED,
+                                                        )}
+                                                    </p>
+                                                )}
+                                            </details>
+                                        </td>
+                                        <td>{formatCount(locale, g.alerts.length)}</td>
+                                        <td>{vnTime(locale, g.alerts[0]!.createdAt)}</td>
+                                        <td class="l">
                                             <form method="post">
                                                 <CsrfField />
                                                 <input type="hidden" name="action" value="ack" />
-                                                <input
-                                                    type="hidden"
-                                                    name="alertId"
-                                                    value={a.alertId}
-                                                />
-                                                <button type="submit" class="btn btn-text">
-                                                    {t('admin.alerts.acknowledge')}
+                                                <input type="hidden" name="code" value={g.code} />
+                                                <button
+                                                    type="submit"
+                                                    class="btn btn-text"
+                                                    title={t('admin.alerts.acknowledgeGroup', kind)}
+                                                >
+                                                    {t('admin.alerts.acknowledgeAll')}
                                                 </button>
                                             </form>
-                                            {/* Xác nhận cả nhóm: 137 cảnh báo phần lớn cùng một mã từ cùng một job, nên
-                                            bấm từng dòng nghĩa là không ai bấm. */}
-                                            {(byCode.get(a.code) ?? 0) > 1 && (
-                                                <form method="post">
-                                                    <CsrfField />
-                                                    <input
-                                                        type="hidden"
-                                                        name="action"
-                                                        value="ack"
-                                                    />
-                                                    <input
-                                                        type="hidden"
-                                                        name="code"
-                                                        value={a.code}
-                                                    />
-                                                    {a.jobRunId !== null && (
-                                                        <input
-                                                            type="hidden"
-                                                            name="jobRunId"
-                                                            value={a.jobRunId}
-                                                        />
-                                                    )}
-                                                    <button
-                                                        type="submit"
-                                                        class="btn btn-text"
-                                                        title={`${t('admin.alerts.acknowledgeGroup', kind)}${a.jobRunId === null ? '' : t('admin.alerts.ofJob', a.jobRunId)}`}
-                                                    >
-                                                        {t('admin.alerts.acknowledgeAll')}
-                                                    </button>
-                                                </form>
-                                            )}
-                                        </div>
-                                    </td>
-                                </tr>
-                            );
-                        })}
-                    </tbody>
-                </table>
-            </div>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            </>
         )}
     </section>
 
