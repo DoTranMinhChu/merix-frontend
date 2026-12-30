@@ -84,6 +84,9 @@ test.describe('desktop', () => {
         await expect(cell(page)).toHaveAttribute('data-ready', 'true');
         await drawHorizontal(page);
         await expect(page).toHaveURL(/\/scan\?c=rsi70$/);
+        // Bấm lại đúng dòng đã chọn trước đó thì biểu đồ về mã ấy.
+        await rows(page).first().locator('td').last().click();
+        await onChart(page, await symbolAt(page, 0));
         await open(page, '/asset/FPT');
         await expect(legendRow(page, 'RSI 14')).toHaveCount(0);
         const kept = JSON.parse((await stored(page, 'merix.drawings.FPT'))!);
@@ -128,7 +131,7 @@ test('phone: a list, and a tap opens the page of the symbol', async ({ page, isM
     await expect(page.locator('.screen-list')).toBeHidden();
     await list(page).selectOption('mua');
     await expect(page).toHaveURL(/\?c=mua$/);
-    expect(await horizontalOverflow(page, '.screen-page')).toEqual([]);
+    expect(await horizontalOverflow(page, '.screen-found')).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     // Không tải biểu đồ nhỏ cạnh bảng.
     await expect(page.locator('.chart-host')).toHaveCount(0);

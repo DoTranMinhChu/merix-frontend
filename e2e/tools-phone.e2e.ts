@@ -62,7 +62,7 @@ test('screening works on a 360 px phone', async ({ page }) => {
     await expect(page).toHaveURL(/\/scan$/);
     await page.locator('.screen-found select[name="c"]').selectOption('mine');
     await expect(scanPanel(page)).toBeVisible();
-    expect(await horizontalOverflow(page, '.screen-page')).toEqual([]);
+    expect(await horizontalOverflow(page, '.screen-found')).toEqual([]);
     const { status } = await runScan(page);
     expect(status.state).toBe('DONE');
     const [symbol] = (await scanRows(page))[0]!;
@@ -186,7 +186,7 @@ test('the three panels are in English on the English site', async ({ page }) => 
     await openScan(page, '/en/scan?c=mine');
     await scanPanel(page).getByRole('button', { name: 'Screen all stocks' }).tap();
     await expect(scanPanel(page).locator('.scan-table')).toBeVisible({ timeout: 90_000 });
-    expect(await frameText(page, '.screen-page')).not.toMatch(DIACRITIC);
+    expect(await frameText(page, 'section.scan')).not.toMatch(DIACRITIC);
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
 
     // Khách chỉ thấy lời mời: form và danh sách cảnh báo cần đăng nhập.
