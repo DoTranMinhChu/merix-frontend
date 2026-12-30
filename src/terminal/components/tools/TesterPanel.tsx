@@ -20,6 +20,7 @@ import { controlBounds, type ParameterValue } from '@merix/formula';
 import { isDailyTimeframe, type DailyTimeframe } from '@merix/market';
 import { localePath, type Locale } from '@core/i18n';
 import { createToolsClient } from '../../../tools/client';
+import { dayOf } from '../../data/merixBars';
 import { handedProblem } from '../../editor/handover';
 import type { Params, Workbench } from '../../formula/protocol';
 import type { SweepResult, TesterFailure, TesterInput, TestResult } from '../../formula/tester';
@@ -90,6 +91,8 @@ interface Problem {
 /** Bộ tham số lấy từ một dòng của lượt dò, và nó ra sao ở phần kiểm lại. */
 interface Chosen {
     readonly defId: string;
+    /** Công thức lúc dò: sửa rồi thì con số ở phần kiểm lại không còn là của nó. */
+    readonly rev: number;
     readonly symbol: string;
     readonly params: Cell['params'];
     readonly labels: Labels;
@@ -153,6 +156,8 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
             });
     };
     take(props.target);
+    // Trình soạn đã sang công thức khác từ lần mở trước: nhường cho chiến lược trên biểu đồ.
+    if (!props.target && handedProblem(given()?.source)) setGiven(null);
     const [years, setYears] = createKept<Years>('tester.years', '5');
     const [rules, setRules] = createSignal(loadRules());
     /** Tham số đã sửa, của đúng lựa chọn mang khoá ấy. */
@@ -335,9 +340,10 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                 ([name]) => of === 'test' || !axes().some((axis) => axis.name === name),
             ),
         );
-    /** Giống nhau thì chắc chắn cùng kết quả. */
+    /** Giống nhau thì chắc chắn cùng kết quả. Có ngày: sang ngày khác là tải lại giá. */
     const runKey = (of: Mode, { input, rev }: Settings) =>
         JSON.stringify([
+            dayOf(Date.now()),
             rev,
             { ...input, params: fixedOf(of, input) },
             of === 'sweep' ? ranges() : [],
@@ -462,7 +468,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
     function pick({ params, check }: Cell, { settings }: Done<SweepResult>, split: string) {
         const { defId, symbol } = settings.input;
         setOverrides({ ...overrides(), ...params });
-        setChosen({ defId, symbol, params, labels: labels(), split, check });
+        setChosen({ defId, rev: settings.rev, symbol, params, labels: labels(), split, check });
         setMode('test');
         setNews(t('sweep.used', { params: paramsText(params, labels(), props.locale) }));
         // Dòng vừa bấm đã mất cùng bảng.
@@ -485,9 +491,10 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
         const here = used.input.symbol === symbol;
         return [
             t(here ? 'sweep.chosenHere' : 'sweep.chosenElsewhere', { params, symbol }),
-            ...(check
+            ...(check && used.rev === set.rev
                 ? [
                       t('sweep.chosenCheck', {
+                          symbol,
                           split: day(split),
                           profit: percent(check.totalReturn, props.locale),
                           count: check.trades,

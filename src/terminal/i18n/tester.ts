@@ -85,9 +85,8 @@ export const testerVi = {
     'tester.filledOpens': '{count} lần khớp ở giá đóng cửa vì phiên thiếu giá mở cửa.',
     'tester.notTradable': 'Không mua bán được mã này; chỉ để tham khảo công thức',
     'tester.tradeList': 'Danh sách lệnh, mới nhất trước',
-    'tester.priceNote':
-        'Giá mua và giá bán tính bằng nghìn đồng, đã gồm trượt giá nên lệch chút so với biểu đồ.',
-    'tester.pointNote': 'Giá mua và giá bán đã gồm trượt giá nên lệch chút so với biểu đồ.',
+    'tester.priceNote': 'Giá mua và giá bán tính bằng nghìn đồng, đã gồm trượt giá (nếu có đặt).',
+    'tester.pointNote': 'Giá mua và giá bán đã gồm trượt giá (nếu có đặt).',
     'tester.bought': 'Ngày mua',
     'tester.buyPrice': 'Giá mua',
     'tester.sold': 'Ngày bán',
@@ -136,7 +135,7 @@ export const testerVi = {
     'sweep.chosenHere': 'Bộ {params} được chọn trên chính giá này, nên kết quả dễ đẹp hơn thật.',
     'sweep.chosenElsewhere': 'Bộ {params} được chọn trên giá của {symbol}.',
     'sweep.chosenCheck':
-        'Ở phần kiểm lại, từ {split}, bộ này có lãi sau phí {profit} (số lệnh: {count}).',
+        'Ở phần kiểm lại của lượt dò trên {symbol}, từ {split}, lãi sau phí của bộ này là {profit} (số lệnh: {count}).',
     'sweep.hold': 'Mua và giữ: {train} ở phần dò, {check} ở phần kiểm lại.',
     'sweep.set': 'Bộ tham số',
     'sweep.view': 'Cách xem',
@@ -275,9 +274,8 @@ export const testerEn: Record<TesterKey, string> = {
         'This symbol cannot be traded; the result only shows how the formula works',
     'tester.tradeList': 'Trades, newest first',
     'tester.priceNote':
-        'Buy and sell prices are in thousand VND and include slippage, so they differ slightly from the chart.',
-    'tester.pointNote':
-        'Buy and sell prices include slippage, so they differ slightly from the chart.',
+        'Buy and sell prices are in thousand VND and include slippage, if you set any.',
+    'tester.pointNote': 'Buy and sell prices include slippage, if you set any.',
     'tester.bought': 'Bought on',
     'tester.buyPrice': 'Buy price',
     'tester.sold': 'Sold on',
@@ -329,7 +327,7 @@ export const testerEn: Record<TesterKey, string> = {
         'The set {params} was chosen on these same prices, so the result tends to look better than it is.',
     'sweep.chosenElsewhere': 'The set {params} was chosen on the prices of {symbol}.',
     'sweep.chosenCheck':
-        'In the check part, from {split}, it returned {profit} after costs (trades: {count}).',
+        'In the check part of the sweep on {symbol}, from {split}, it returned {profit} after costs (trades: {count}).',
     'sweep.hold': 'Buy and hold: {train} in the sweep part, {check} in the check part.',
     'sweep.set': 'Input set',
     'sweep.view': 'View',

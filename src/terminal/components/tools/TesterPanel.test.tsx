@@ -16,6 +16,7 @@ import type { UserDefId, UserInfo, Workbench } from '../../formula/protocol';
 import { loadDrafts, newDraft, saveDraft } from '../../indicators/drafts';
 import { fakeUserHost, failed, ready } from '../../indicators/fakeUserHost';
 import { setUserHost } from '../../indicators/user';
+import { noteTyped } from '../../editor/handover';
 import { testerT } from '../../i18n/tester';
 import type { ToolTarget } from './types';
 import { TesterPanel, type TesterPanelProps } from './TesterPanel';
@@ -362,6 +363,20 @@ describe('settings', () => {
         expect(screen.getByRole('alert').textContent).toBe(t('tester.exampleFailed', { max: 100 }));
     });
 
+    it('a remembered formula the editor no longer holds gives way to the chart', async () => {
+        noteTyped('A', false);
+        const handed = { defId: 'custom:preview' as UserDefId, params: {}, name: 'A', source: 'A' };
+        const first = mount(CROSS, { target: handed });
+        await screen.findByLabelText(t('tester.formula'));
+        first.unmount();
+        noteTyped('A2', false);
+        const onChart = { defId: ID, params: { fast: 5, slow: 20 }, name: 'Cắt nhau' };
+        mount(CROSS, { target: null, choices: () => [onChart] });
+        await runTest();
+        expect(tests[0]!.input.defId).toBe(ID);
+        expect(words()).not.toContain(t('tester.fail.edited'));
+    });
+
     it('a panel opened again keeps the formula, the inputs, the years and the result', async () => {
         const { unmount } = mount();
         await screen.findByText(t('tester.none'));
@@ -451,6 +466,23 @@ describe('settings', () => {
 });
 
 describe('the report', () => {
+    it('a result from an earlier day is old: the prices may have changed since', async () => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T08:00:00Z') });
+        try {
+            const { unmount } = mount();
+            await runTest();
+            expect(words()).not.toContain(t('tester.stale'));
+            unmount();
+            vi.setSystemTime(new Date('2026-12-29T08:00:00Z'));
+            mount();
+            // Chưa nạp xong thì kết quả nào cũng mờ.
+            await waitFor(() => expect(button(t('tester.run')).disabled).toBe(false));
+            expect(words()).toContain(t('tester.stale'));
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('both warnings are visible without scrolling the report', async () => {
         const { container } = mount();
         await runTest();
@@ -762,10 +794,11 @@ describe('the sweep', () => {
     });
 
     it('a set picked from the sweep says so for as long as it is used', async () => {
-        const { setProps } = mount();
+        const { setProps, fake } = mount();
         await runSweep();
         const here = t('sweep.chosenHere', { params: 'fast 6, slow 20' });
-        const check = t('sweep.chosenCheck', { split: '27/06/2025', profit: '−5,00%', count: 12 });
+        const check =
+            'Ở phần kiểm lại của lượt dò trên FPT, từ 27/06/2025, lãi sau phí của bộ này là −5,00% (số lệnh: 12).';
         expect(words()).not.toContain(here);
         fireEvent.click(button('fast 6, slow 20'));
         const note = () => screen.queryByText(`${here} ${check}`);
@@ -788,6 +821,14 @@ describe('the sweep', () => {
             `${t('sweep.chosenElsewhere', { params: 'fast 6, slow 20', symbol: 'FPT' })} ${check}`,
         );
         fireEvent.click(button(t('tester.mode.sweep')));
+        expect(words()).not.toContain(check);
+        fireEvent.click(button(t('tester.mode.test')));
+        // Công thức đã sửa: con số kia là của bản cũ. Kết quả đang hiện cũng của bản cũ thì còn đúng.
+        setProps('chart', { symbol: 'FPT', timeframe: '1D' });
+        fake.change(ID, { ...CROSS, rev: 2 } as UserInfo);
+        expect(words()).toContain(check);
+        await runTest();
+        expect(words()).toContain(here);
         expect(words()).not.toContain(check);
     });
 
