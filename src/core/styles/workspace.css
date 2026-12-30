@@ -387,3 +387,15 @@ textarea.admin-input {
         inset: -11px -3px;
     }
 }
+
+.admin-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1) var(--sp-2);
+}
+
+/* Chữ ngắn được phép xuống dòng để nhường chỗ cho cột dài bên cạnh. */
+.admin-shell .grid-table .soft {
+    min-width: 14ch;
+    white-space: normal;
+}

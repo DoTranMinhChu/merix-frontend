@@ -235,7 +235,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                     <td>{entry.sequence}</td>
                                     <td class="l">{vnTime(locale, entry.at)}</td>
                                     <td class="l">{actorLabel(locale, entry)}</td>
-                                    <td class="l" title={entry.action}>
+                                    <td class="l soft" title={entry.action}>
                                         {actionLabel(locale, entry.action)}
                                     </td>
                                     <td class="l">

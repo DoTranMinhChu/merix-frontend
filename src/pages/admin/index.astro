@@ -272,37 +272,51 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                     <td>{a.jobRunId !== null && t('admin.jobRun', a.jobRunId)}</td>
                                     <td>{vnTime(locale, a.createdAt)}</td>
                                     <td class="l">
-                                        <form method="post">
-                                            <CsrfField />
-                                            <input type="hidden" name="action" value="ack" />
-                                            <input type="hidden" name="alertId" value={a.alertId} />
-                                            <button type="submit" class="btn btn-text">
-                                                {t('admin.alerts.acknowledge')}
-                                            </button>
-                                        </form>
-                                        {/* Xác nhận cả nhóm: 137 cảnh báo phần lớn cùng một mã từ cùng một job, nên
-                                            bấm từng dòng nghĩa là không ai bấm. */}
-                                        {(byCode.get(a.code) ?? 0) > 1 && (
+                                        <div class="admin-actions">
                                             <form method="post">
                                                 <CsrfField />
                                                 <input type="hidden" name="action" value="ack" />
-                                                <input type="hidden" name="code" value={a.code} />
-                                                {a.jobRunId !== null && (
-                                                    <input
-                                                        type="hidden"
-                                                        name="jobRunId"
-                                                        value={a.jobRunId}
-                                                    />
-                                                )}
-                                                <button
-                                                    type="submit"
-                                                    class="btn btn-text"
-                                                    title={`${t('admin.alerts.acknowledgeGroup', kind)}${a.jobRunId === null ? '' : t('admin.alerts.ofJob', a.jobRunId)}`}
-                                                >
-                                                    {t('admin.alerts.acknowledgeAll')}
+                                                <input
+                                                    type="hidden"
+                                                    name="alertId"
+                                                    value={a.alertId}
+                                                />
+                                                <button type="submit" class="btn btn-text">
+                                                    {t('admin.alerts.acknowledge')}
                                                 </button>
                                             </form>
-                                        )}
+                                            {/* Xác nhận cả nhóm: 137 cảnh báo phần lớn cùng một mã từ cùng một job, nên
+                                            bấm từng dòng nghĩa là không ai bấm. */}
+                                            {(byCode.get(a.code) ?? 0) > 1 && (
+                                                <form method="post">
+                                                    <CsrfField />
+                                                    <input
+                                                        type="hidden"
+                                                        name="action"
+                                                        value="ack"
+                                                    />
+                                                    <input
+                                                        type="hidden"
+                                                        name="code"
+                                                        value={a.code}
+                                                    />
+                                                    {a.jobRunId !== null && (
+                                                        <input
+                                                            type="hidden"
+                                                            name="jobRunId"
+                                                            value={a.jobRunId}
+                                                        />
+                                                    )}
+                                                    <button
+                                                        type="submit"
+                                                        class="btn btn-text"
+                                                        title={`${t('admin.alerts.acknowledgeGroup', kind)}${a.jobRunId === null ? '' : t('admin.alerts.ofJob', a.jobRunId)}`}
+                                                    >
+                                                        {t('admin.alerts.acknowledgeAll')}
+                                                    </button>
+                                                </form>
+                                            )}
+                                        </div>
                                     </td>
                                 </tr>
                             );
