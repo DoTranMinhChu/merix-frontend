@@ -17,6 +17,7 @@ import '../../i18n/vi-panels';
 import type { IndicatorInstance } from '../../indicators/instance';
 import { failureText, lineNames } from '../../indicators/lines';
 import { indicatorName } from '../../indicators/resolve';
+import { drawnColour } from '../../themeSignal';
 import type { ChartDataType } from '../../workspace/storage';
 import { formatTimeframe } from '../IntervalEntry';
 
@@ -45,7 +46,7 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
         <div class="data-row">
             <span class="data-label">
                 <Show when={swatch}>
-                    <span class="legend-swatch" style={{ background: swatch }} />
+                    <span class="legend-swatch" style={{ background: drawnColour(swatch!) }} />
                 </Show>
                 <bdi>{label}</bdi>
             </span>

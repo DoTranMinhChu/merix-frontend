@@ -20,6 +20,7 @@ import {
 import type { Locale } from '../../core/i18n';
 import type { TerminalT } from '../i18n';
 import { formatNumber } from '../i18n/numbers';
+import { defaultColour } from '../theme';
 import type { IndicatorInstance, LevelStyle } from './instance';
 import { SHAPE_FOR } from './plotShape';
 import { builtinById, type BuiltinId } from './registry';
@@ -74,8 +75,6 @@ export interface Resolved {
     readonly error: boolean;
 }
 
-/** Màu dự phòng khi công thức không nêu màu (màu nhấn của MERIX). */
-export const FALLBACK_COLOR = '#3d8bfd';
 /** Màu mức khi công thức hay người dùng không nêu; hộp cài đặt cũng dùng cho mức mới. */
 export const LEVEL_COLOR = '#64748B';
 const FILL_OPACITY = 0.15;
@@ -247,7 +246,7 @@ export function styled(inst: IndicatorInstance, out: FormulaOutput): Resolved {
             key,
             plotId: plot.plotId,
             title: plot.title,
-            color: style?.color ?? plot.style.color ?? FALLBACK_COLOR,
+            color: style?.color ?? plot.style.color ?? defaultColour(),
             width: style?.width ?? plot.style.width,
             shape,
             values: gaps(plot.values),
@@ -286,7 +285,7 @@ export function styled(inst: IndicatorInstance, out: FormulaOutput): Resolved {
             title: fill.title,
             lower: gaps(fill.lower),
             upper: gaps(fill.upper),
-            color: style?.color ?? fill.color ?? FALLBACK_COLOR,
+            color: style?.color ?? fill.color ?? defaultColour(),
             opacity: style?.opacity ?? fill.opacity ?? FILL_OPACITY,
             offset: Math.trunc(fill.offset ?? 0),
         };

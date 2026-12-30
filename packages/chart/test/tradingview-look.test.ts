@@ -189,6 +189,33 @@ describe('the TradingView look', () => {
 
             expect(gridStrokes()).toContain('#123456');
         });
+
+        it('follows the theme again once the colour is put back', () => {
+            const chart = make();
+            chart.addCandlestickSeries().setData(makeBars(60));
+            chart.setGridStyle({ color: '#123456' });
+            chart.setGridStyle({ color: DARK_THEME.grid.color });
+            chart.setTheme('light');
+            redraw(chart);
+
+            expect(gridStrokes()).toContain(LIGHT_THEME.grid.color);
+            expect(gridStrokes()).not.toContain(DARK_THEME.grid.color);
+        });
+
+        it('so does a line nobody coloured; a coloured one keeps its colour', () => {
+            const chart = make();
+            const bars = makeBars(60);
+            chart.addCandlestickSeries().setData(bars);
+            const points = bars.map((bar, index) => ({ index, value: bar.close }));
+            chart.addLineSeries({ style: { lineWidth: 3 } }).setPoints(points);
+            // The dark default, picked by hand.
+            chart.addLineSeries({ style: { color: DARK_THEME.line.color } }).setPoints(points);
+            chart.setTheme('light');
+            redraw(chart);
+
+            expect(gridStrokes()).toContain(LIGHT_THEME.line.color);
+            expect(gridStrokes()).toContain(DARK_THEME.line.color);
+        });
     });
 
     describe('the price gutter fits its labels', () => {
@@ -224,7 +251,7 @@ describe('the TradingView look', () => {
     });
 
     describe("the crosshair's date", () => {
-        it("reads like TradingView's on a daily chart", () => {
+        it("is the weekday and the site's own date on a daily chart", () => {
             const chart = make();
             chart.addCandlestickSeries().setData(makeBars(60));
             raf.tick();
@@ -239,9 +266,9 @@ describe('the TradingView look', () => {
             );
             raf.tick();
 
-            expect(
-                texts().some((text) => /^[A-Z][a-z]{2} \d{2} [A-Z][a-z]{2} '\d{2}$/.test(text)),
-            ).toBe(true);
+            expect(texts().some((text) => /^[A-Z][a-z]{2} \d{2}\/\d{2}\/\d{4}$/.test(text))).toBe(
+                true,
+            );
         });
 
         it('adds the time of day on an intraday chart', () => {
@@ -259,10 +286,10 @@ describe('the TradingView look', () => {
             );
             raf.tick();
 
-            expect(texts().some((text) => /'\d{2} {2}\d{2}:\d{2}$/.test(text))).toBe(true);
+            expect(texts().some((text) => /\d{4} {2}\d{2}:\d{2}$/.test(text))).toBe(true);
         });
 
-        it('reads as a Vietnamese desk writes it in Vietnamese: T6 08/05/26', () => {
+        it('reads as a Vietnamese desk writes it in Vietnamese: T6 08/05/2026', () => {
             const chart = createChart(container, {
                 requestFrame: raf.request,
                 cancelFrame: raf.cancel,
@@ -284,7 +311,7 @@ describe('the TradingView look', () => {
             );
             raf.tick();
 
-            expect(texts().some((text) => /^(CN|T[2-7]) \d{2}\/\d{2}\/\d{2}$/.test(text))).toBe(
+            expect(texts().some((text) => /^(CN|T[2-7]) \d{2}\/\d{2}\/\d{4}$/.test(text))).toBe(
                 true,
             );
         });

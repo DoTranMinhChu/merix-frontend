@@ -57,7 +57,7 @@ import { isUserDefId, userInfo } from '../../indicators/user';
 import { editorT } from '../../i18n/editor';
 import { ColourField } from '../ColourField';
 import { holdDialogFocus } from '../dialogFocus';
-import { currentTheme } from '../../theme';
+import { theme } from '../../themeSignal';
 import { Icon } from '../icons';
 import { InputControl } from './InputControl';
 
@@ -162,7 +162,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
     const colours = createMemo(() => {
         const id = defId();
         return isColoured(id)
-            ? Object.entries<[TerminalKey, string]>(coloursOf(currentTheme())[id])
+            ? Object.entries<[TerminalKey, string]>(coloursOf(theme())[id])
             : undefined;
     });
     // VPVR trên nến ngày: tuỳ chọn bỏ phiên ATO/ATC không có nghĩa, luôn tắt (ràng buộc chung).
@@ -451,7 +451,7 @@ function StyleTab(props: {
             ? (defaultLevels(inst(), props.output)[0]?.value ?? 0)
             : Number(props.latest.toPrecision(4)));
     // Kiểu đang áp trên nến giả (hay lần chạy thật): màu của công thức khi người dùng chưa đổi.
-    const sample = createMemo(() => resolveSample(inst(), props.output));
+    const sample = createMemo(() => (theme(), resolveSample(inst(), props.output)));
     const patchPlot = (key: string, patch: PlotStyle) =>
         props.onPatch({ plots: { ...inst().plots, [key]: { ...inst().plots?.[key], ...patch } } });
     const patchFill = (key: string, patch: FillStyle) =>

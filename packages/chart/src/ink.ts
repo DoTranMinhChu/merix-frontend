@@ -6,18 +6,29 @@ const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 let probe: CanvasRenderingContext2D | null | undefined;
 
-/** Tên màu CSS trong công thức (`white`) thành `#rrggbb`, nhờ trình duyệt đọc giúp. */
-function byName(name: string): string {
-    probe ??= document.createElement('canvas').getContext('2d');
-    if (!probe) return name;
+/**
+ * Màu CSS viết kiểu khác trong công thức (`White`, `rgb()`, `hsl()`) thành `#…`, nhờ trình duyệt đọc
+ * giúp: canvas trả màu đục ở dạng `#rrggbb`, màu trong suốt ở dạng `rgba(r, g, b, a)`.
+ */
+function byBrowser(value: string): string {
+    if (probe === undefined)
+        probe = globalThis.document?.createElement('canvas').getContext('2d') ?? null;
+    if (!probe) return value;
     probe.fillStyle = '#010203';
-    probe.fillStyle = name;
-    return probe.fillStyle === '#010203' ? name : probe.fillStyle;
+    probe.fillStyle = value;
+    const read = probe.fillStyle;
+    if (read === '#010203') return value;
+    const rgba = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(read);
+    if (!rgba) return read;
+    const [r, g, b] = rgba.slice(1, 4).map(Number);
+    return `#${hex(r!)}${hex(g!)}${hex(b!)}${hex(Number(rgba[4]) * 255)}`;
 }
 
-/** `[r, g, b, đuôi trong suốt]`; `null` với `rgba()`: màu của chủ đề, không phải của người dùng. */
+const hex = (v: number) => Math.round(v).toString(16).padStart(2, '0');
+
+/** `[r, g, b, đuôi trong suốt]`; `null` khi không phải màu. */
 function parse(value: string): [number, number, number, string] | null {
-    const color = /^[a-z]+$/.test(value) ? byName(value) : value;
+    const color = HEX.test(value) ? value : byBrowser(value);
     if (!HEX.test(color)) return null;
     const long = color.length < 6 ? color.replace(/[0-9a-f]/gi, '$&$&') : color;
     const at = (i: number) => parseInt(long.slice(i, i + 2), 16);
@@ -32,7 +43,7 @@ function luminance([r, g, b]: readonly [number, number, number, ...unknown[]]): 
 
 const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
-/** Tương phản WCAG của hai màu `#…`, bỏ qua phần trong suốt; màu dạng khác tính là 21. */
+/** Tương phản WCAG của hai màu, bỏ qua phần trong suốt; chữ không phải màu thì tính là 21. */
 export function contrast(a: string, b: string): number {
     const [left, right] = [parse(a), parse(b)];
     return left && right ? ratio(luminance(left), luminance(right)) : 21;
@@ -63,10 +74,7 @@ function adjust(color: string, background: string, target: number): string {
     const [r, g, b, alpha] = parse(color)!;
     const end = contrast('#000000', background) > contrast('#ffffff', background) ? 0 : 255;
     for (let step = 1; ; step += 1) {
-        const mix = (v: number) =>
-            Math.round(v + ((end - v) * step) / 20)
-                .toString(16)
-                .padStart(2, '0');
+        const mix = (v: number) => hex(v + ((end - v) * step) / 20);
         const next = `#${mix(r)}${mix(g)}${mix(b)}`;
         if (step === 20 || contrast(next, background) >= target) return next + alpha;
     }

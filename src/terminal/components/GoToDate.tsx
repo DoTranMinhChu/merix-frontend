@@ -4,7 +4,7 @@
  * `escape.ts`, không portal (hộp `position: fixed` của ô). Luôn nạp chậm (`LazyPanel`).
  *
  * Jump the chart to a date (K-38). The date is typed in the reader's own
- * order — `dd/mm/yyyy` in Vietnamese, `yyyy-mm-dd` in English — with the
+ * order — `dd/mm/yyyy` in Vietnamese, `mm/dd/yyyy` in English — with the
  * browser's picker one button away. The chart may have to fetch years of
  * history to get there, so the dialog stays open with a progress line until
  * it has, rather than closing on a chart that has not moved yet.

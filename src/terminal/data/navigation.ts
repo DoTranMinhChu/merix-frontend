@@ -24,23 +24,23 @@ export interface CalendarDate {
 /**
  * A date a reader typed, in their language's order, or null.
  *
- * Each order is unambiguous on its own: 15/03/2021 cannot be read as a
- * fifteenth month, and 2021-03-15 starts with its year. A browser's own
- * date field writes mm/dd/yyyy in English, which a Vietnamese desk reads
- * the wrong way round (CHART-34).
+ * The order is the one the site writes in that language and the field's
+ * placeholder shows. English also takes 2021-03-15, which starts with its
+ * year and is what a browser's date picker answers.
  */
 export function parseDate(text: string, locale: string): CalendarDate | null {
     const trimmed = text.trim();
     const dayFirst = datePattern(locale) === 'dd/mm/yyyy';
-    const match = dayFirst
-        ? /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/u.exec(trimmed)
-        : /^(\d{4})-(\d{1,2})-(\d{1,2})$/u.exec(trimmed);
+    const iso = dayFirst ? null : /^(\d{4})-(\d{1,2})-(\d{1,2})$/u.exec(trimmed);
+    const match = iso ?? /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/u.exec(trimmed);
     if (match === null) return null;
 
     const [first, second, third] = [Number(match[1]), Number(match[2]), Number(match[3])];
-    const date = dayFirst
-        ? { year: third, month: second, day: first }
-        : { year: first, month: second, day: third };
+    const date = iso
+        ? { year: first, month: second, day: third }
+        : dayFirst
+          ? { year: third, month: second, day: first }
+          : { year: third, month: first, day: second };
 
     // 31/02 is not a date; Date.UTC would quietly roll it into March.
     const probe = new Date(Date.UTC(date.year, date.month - 1, date.day));

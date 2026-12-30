@@ -394,6 +394,7 @@ describe('public barrel', () => {
             'VOLUME_HEIGHT_RATIO',
             'createChart',
             'hasLevels',
+            'inkOn',
             'isStrokeKind',
             'isVariableAnchorKind',
             'levelsFor',

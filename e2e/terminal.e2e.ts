@@ -218,6 +218,13 @@ test('english', async ({ page }) => {
     await expect(page.locator('a.detail-link')).toHaveAttribute('href', '/en/asset/HPG');
 });
 
+// Chữ của các script dùng chung đi bằng một chunk riêng ở trang tiếng Anh.
+test('scripts speak English on English pages', async ({ page }) => {
+    await page.goto('/en/');
+    await page.locator('#global-search').fill('zzzz');
+    await expect(page.getByText('No ticker or company matches.')).toBeVisible();
+});
+
 test('noindex and no CSP errors', async ({ page }) => {
     const messages: string[] = [];
     page.on('console', (m) => messages.push(m.text()));
