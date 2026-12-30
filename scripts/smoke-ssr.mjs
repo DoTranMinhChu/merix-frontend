@@ -314,6 +314,14 @@ try {
         ['/indicator/da_go', 410, 'Chỉ báo này đã bị gỡ khỏi MERIX.'],
         ['/indicator/khong_co_that', 404, 'Không tìm thấy chỉ báo này.'],
         ['/indicator/loi_may_chu', 503, 'role="alert"'],
+        // Bình luận và tiểu sử là chữ thuần; chỉ địa chỉ https thành liên kết.
+        ['/indicator/rsi_plus', 200, '&lt;b&gt;smoke&lt;/b&gt;'],
+        ['/indicator/rsi_plus', 200, 'rel="nofollow ugc noopener noreferrer"'],
+        ['/indicator/dong_tien_lon_theo_phien_va_khoi_luong_a', 200, 'Chưa tải được bình luận.'],
+        ['/u/anh_nguyen', 200, '&lt;i&gt;smoke&lt;/i&gt;'],
+        ['/en/u/anh_nguyen', 200, 'Followers: 2'],
+        ['/u/bi_khoa', 410, 'role="alert"'],
+        ['/u/khong_co_that', 404, 'role="alert"'],
     ]) {
         const r = await get(path);
         console.log(`${path} -> ${r.status}`);
@@ -324,6 +332,16 @@ try {
         assert.equal(r.html.match(/<script(?![^>]*\bsrc=)[^>]*>/g), null, `${path} inline script`);
     }
     assert.ok(en['/asset/VCB'].html.includes('href="/library"'), 'top bar lacks /library');
+
+    // Thông báo và kiểm duyệt cần đăng nhập.
+    for (const path of ['/notifications', '/admin/moderation']) {
+        const res = await fetch(base + path, { redirect: 'manual' });
+        assert.equal(res.status, 303, `${path} status`);
+        assert.equal(
+            res.headers.get('location'),
+            `/account/sign-in?next=${encodeURIComponent(path)}`,
+        );
+    }
 
     // CSP riêng của file script: worker chạy công thức chỉ theo header này.
     const chunk = await fetch(base + terminalChunks['/chart/FPT'][0]);

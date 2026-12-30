@@ -17,6 +17,7 @@ export default defineConfig({
                 '**/terminal-phone.e2e.ts',
                 '**/drawings-phone.e2e.ts',
                 '**/indicators-phone.e2e.ts',
+                '**/community-phone.e2e.ts',
             ],
             use: { channel: 'msedge', viewport: { width: 1440, height: 900 } },
         },
@@ -40,6 +41,7 @@ export default defineConfig({
                 '**/account-sync.e2e.ts',
                 '**/formula.e2e.ts',
                 '**/library.e2e.ts',
+                '**/community.e2e.ts',
             ],
             use: {
                 channel: 'msedge',

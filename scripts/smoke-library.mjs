@@ -123,6 +123,27 @@ const items = [
     },
 ];
 
+const comment = {
+    commentId: '7',
+    author,
+    body: '<b>smoke</b> https://example.com/a',
+    state: 'VISIBLE',
+    createdAt: '2026-12-29T02:00:00Z',
+    editedAt: null,
+    mine: false,
+    byIndicatorAuthor: true,
+    replies: [],
+    replyCount: 0,
+};
+const social = {
+    indicatorId: '1',
+    likeCount: 3,
+    viewer: null,
+    pinned: null,
+    comments: [comment],
+    nextBefore: null,
+};
+
 /** Trả `true` khi đã trả lời. */
 export function library(url, send) {
     const { pathname, searchParams } = new URL(url, 'http://stub');
@@ -131,6 +152,19 @@ export function library(url, send) {
         if (q === 'loi') send(500, { code: 'INTERNAL_ERROR' });
         else if (q === 'khongco') send(200, { items: [], nextCursor: null });
         else send(200, { items, nextCursor: '1284:1' });
+        return true;
+    }
+    if (pathname.startsWith('/api/v1/indicator-social/')) {
+        // Chỉ báo ẩn công thức: phần cộng đồng hỏng thì trang vẫn đọc được.
+        if (pathname.endsWith('/1')) send(200, social);
+        else send(500, { code: 'INTERNAL_ERROR' });
+        return true;
+    }
+    if (pathname.startsWith('/api/v1/authors/')) {
+        const handle = pathname.slice('/api/v1/authors/'.length);
+        if (handle === author.handle)
+            send(200, { ...author, bio: '<i>smoke</i>', followerCount: 2, viewer: null });
+        else send(404, { code: handle === 'bi_khoa' ? 'AUTHOR_LOCKED' : 'AUTHOR_NOT_FOUND' });
         return true;
     }
     if (!pathname.startsWith('/api/v1/indicators/')) return false;
