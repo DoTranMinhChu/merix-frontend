@@ -404,6 +404,10 @@ textarea.admin-input {
 }
 
 /* Danh sách cảnh báo khi mở một nhóm. */
+.scroll-pane.admin-group {
+    padding: 0 var(--sp-3);
+}
+
 .admin-group li {
     display: flex;
     flex-wrap: wrap;
