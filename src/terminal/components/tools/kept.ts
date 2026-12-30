@@ -24,13 +24,18 @@ export function createKept<T>(key: string, initial: T): Signal<T> {
 /** Giá trị đang có của từng khoá còn lại sau khi rời trang. */
 const live = new Map<string, () => unknown>();
 
+/** Đổi hình dạng của một giá trị để lại thì tăng số này: thẻ đang mở không đọc bản cũ. */
+const VERSION = 1;
+/** Bản để lại chỉ đọc được ở đúng bản ứng dụng và ngôn ngữ này: tên điều kiện là chữ đã dịch. */
+const stamp = () => `${VERSION} ${document.documentElement.lang}`;
+
 /** Kho của thẻ, đọc một lần mỗi trang. Hỏng hay của người khác thì như chưa có gì. */
 function readBack(): void {
     if (live.size > 0) return;
     addEventListener('pagehide', leave);
     try {
         const stored = JSON.parse(sessionStorage.getItem(SCAN_KEY) ?? 'null');
-        if (stored === null || stored.owner !== signedInUserId()) return;
+        if (stored?.stamp !== stamp() || stored.owner !== signedInUserId()) return;
         setOwner();
         for (const [key, value] of Object.entries(stored.values)) kept.set(key, value);
     } catch {
@@ -42,7 +47,10 @@ function leave(): void {
         // Bỏ bản cũ trước: bản mới không vừa kho thì thà không có gì còn hơn kết quả của lượt trước.
         sessionStorage.removeItem(SCAN_KEY);
         const values = Object.fromEntries([...live].map(([key, now]) => [key, now()]));
-        sessionStorage.setItem(SCAN_KEY, JSON.stringify({ owner: signedInUserId(), values }));
+        sessionStorage.setItem(
+            SCAN_KEY,
+            JSON.stringify({ stamp: stamp(), owner: signedInUserId(), values }),
+        );
     } catch {
         /* Kho bị chặn hay đầy: quay lại thì bảng trống. */
     }

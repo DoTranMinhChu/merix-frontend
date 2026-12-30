@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createEffect, createRoot, on } from 'solid-js';
-import { newInstance } from '../indicators/instance';
+import { newInstance, type IndicatorInstance } from '../indicators/instance';
 import { quickInstance } from '../indicators/quick';
 import {
     DEFAULT_CHART_TYPE_PARAMS,
@@ -144,21 +144,21 @@ describe('createWorkspaceStore', () => {
         withStore(
             ({ ws, actions }) => {
                 const id = 'volume:volume';
-                const now = () => ws.slots[0]!.indicators.find((each) => each.id === id)!.hidden;
+                const volume = (list: readonly IndicatorInstance[]) =>
+                    list.find((each) => each.defId === 'volume')!.hidden;
+                const now = () => volume(ws.slots[0]!.indicators);
                 const saved = () =>
-                    readWorkspace(storage.data.get(WORKSPACE_KEY)!).slots[0]!.indicators.find(
-                        (each) => each.id === id,
-                    )!.hidden;
+                    volume(readWorkspace(storage.data.get(WORKSPACE_KEY)!).slots[0]!.indicators);
                 actions.updateIndicator(0, id, { hidden: true });
                 const { added, full } = actions.setTransient([newInstance('volume')]);
-                expect([added.map((each) => each.id), full, now()]).toEqual([
-                    [id],
+                expect([added.map((each) => each.defId), full, now()]).toEqual([
+                    ['volume'],
                     false,
                     undefined,
                 ]);
                 actions.setTimeframe(0, '1W');
                 expect(saved()).toBe(true);
-                expect(actions.ownIndicators(0).find((each) => each.id === id)!.hidden).toBe(true);
+                expect(volume(actions.ownIndicators(0))).toBe(true);
                 actions.setTransient([]);
                 expect(now()).toBe(true);
                 // Người dùng tự bật lại, hay bấm "Giữ lại": từ đó là của họ.
@@ -170,6 +170,62 @@ describe('createWorkspaceStore', () => {
                 expect([now(), saved()]).toEqual([undefined, undefined]);
             },
             { storage },
+        );
+    });
+
+    it('undoing a layout that replaced one with a volume shown for now leaves it hidden', () => {
+        const storage = memoryStorage();
+        withStore(
+            ({ ws, actions }) => {
+                const saved = () =>
+                    readWorkspace(storage.data.get(WORKSPACE_KEY)!).slots[0]!.indicators;
+                actions.updateIndicator(0, 'volume:volume', { hidden: true });
+                const own = saved();
+                actions.setTransient([newInstance('volume')]);
+                const before = JSON.parse(JSON.stringify(ws)) as TerminalWorkspace;
+                actions.replaceWorkspace(DEFAULT_WORKSPACE);
+                expect(saved()).toEqual(DEFAULT_WORKSPACE.slots[0]!.indicators);
+                actions.replaceWorkspace(before);
+                expect(saved()).toEqual(own);
+            },
+            { storage },
+        );
+    });
+
+    it('a temporary average gets a colour that no line on the chart has', () => {
+        withStore(({ ws, actions }) => {
+            const colours = () =>
+                ws.slots[0]!.indicators.filter((each) => each.defId === 'sma').map(
+                    (each) => each.plots?.['0']?.color,
+                );
+            const average = (length: number) => ({ ...newInstance('sma'), params: { length } });
+            for (const { id } of [...ws.slots[0]!.indicators]) actions.removeIndicator(0, id);
+            actions.setTransient([average(10)]);
+            expect(colours()).toEqual([undefined]);
+            actions.setIndicators(0, [quickInstance('ma20'), quickInstance('ma50')]);
+            actions.setTransient([average(100), average(150)]);
+            // SMA 20 xanh dương, SMA 50 tím.
+            expect(colours()).toEqual([undefined, '#A78BFA', '#F472B6', '#2DD4BF']);
+        });
+    });
+
+    it('picking a stock beside a coloured volume shown for now is not work that is lost', () => {
+        const onUnsaved = vi.fn();
+        const volume = {
+            ...quickInstance('volume'),
+            hidden: true as const,
+            height: 0.3,
+            colors: { up: '#112233' },
+        };
+        withStore(
+            ({ actions }) => {
+                actions.setTransient([newInstance('volume')]);
+                actions.setSymbol(0, 'HPG');
+                expect(onUnsaved).not.toHaveBeenCalled();
+                actions.setTimeframe(0, '1W');
+                expect(onUnsaved).toHaveBeenCalledOnce();
+            },
+            { onUnsaved, initial: setSlot(DEFAULT_WORKSPACE, 0, { indicators: [volume] }) },
         );
     });
 
@@ -825,7 +881,8 @@ describe('createWorkspaceStore', () => {
             otherTab(storage, hidden);
             const saved = () =>
                 readWorkspace(storage.data.get(WORKSPACE_KEY)!).slots[0]!.indicators;
-            expect(store.ws.slots[0]!.indicators).toEqual([volume]);
+            const [shown] = store.ws.slots[0]!.indicators;
+            expect([shown!.defId, shown!.hidden]).toEqual(['volume', undefined]);
             store.actions.setUiScale(1.3);
             expect(saved()).toEqual([{ ...volume, hidden: true }]);
             otherTab(storage, setSlot(theirs, 0, { indicators: [volume] }));

@@ -180,6 +180,16 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
         run.cancel();
     }
 
+    // Có công thức mới thì mở phần cài đặt ra: kết quả bên dưới vẫn là của công thức cũ.
+    createEffect(
+        on(
+            () => props.target,
+            (target) => {
+                if (target) side.open = true;
+            },
+        ),
+    );
+
     /* ----------------------------------------------------------------- chữ */
 
     const problem = createMemo((): Problem | null => {
