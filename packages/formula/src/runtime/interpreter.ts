@@ -210,6 +210,8 @@ export interface RunOptions {
     /** Series the host computed elsewhere, by name, for `source` inputs to read. */
     readonly series?: Readonly<Record<string, readonly (number | null)[]>>;
     readonly depth?: number;
+    /** The outermost call, in the root's own source; absent once a hidden program is on the way. */
+    readonly callSpan?: Span | undefined;
     /**
      * The exchange's timezone, for the time group.
      *
@@ -451,10 +453,11 @@ class Interpreter {
      * Stop on a series standing where one value is needed.
      *
      * The checker refuses it when it can see the type; a helper's parameter or an
-     * import hides it until now. A place inside a library is not the caller's to see.
+     * import hides it until now. A place inside a library is not the caller's to see:
+     * there, the caller's own call is named instead.
      */
     #refuseSeries(refusal = 'one value is needed here, not series'): never {
-        const at = this.#depth === 0 ? this.#span : undefined;
+        const at = this.#depth === 0 ? this.#span : this.#options.callSpan;
         this.#budget.stop(DIAGNOSTIC_CODES.typeMismatch, at, refusal);
     }
 
@@ -916,6 +919,7 @@ class Interpreter {
         });
 
         if (sealed) this.#sealedCall(program, bound, span);
+        const outermost = this.#depth === 0 ? span : this.#options.callSpan;
 
         const nested = new Interpreter(
             program.lowered,
@@ -927,6 +931,7 @@ class Interpreter {
                 imports: program.imports ?? NO_IMPORTS,
                 bound,
                 depth: this.#depth + 1,
+                callSpan: sealed ? undefined : outermost,
             },
             budget,
         );

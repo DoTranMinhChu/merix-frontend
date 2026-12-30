@@ -256,7 +256,7 @@ export function open(root: Root, { get, bind, idOf }: ReturnType<typeof linker>)
             if (error === undefined) return { ok: true, output, columnCount };
             // Vượt trần của chỉ báo ẩn cũng là `HEAVY`: nói khác đi mới là để lộ.
             if (error.code.startsWith('FL4')) return refuse('HEAVY');
-            // Lỗi trong một chương trình đã lưu mang vị trí rỗng: đó không phải mã của người gọi.
+            // Lỗi trong một chương trình đã lưu mang vị trí của lời gọi, hoặc rỗng: không bao giờ là chỗ trong mã của nó.
             const at = 'source' in root && error.end.offset > 0 ? problem(error) : undefined;
             if (error.code === DIAGNOSTIC_CODES.protectedArgument) return refuse('ARGUMENT', at);
             if (error.code === DIAGNOSTIC_CODES.protectedCalls) return refuse('CALLS', at);

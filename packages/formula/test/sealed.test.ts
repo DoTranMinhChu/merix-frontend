@@ -461,6 +461,41 @@ plot(h.raw())`);
         });
         expect(at(`${eight}plot(w())`)).toEqual({ code: 'FL5002', start: 0, end: 0 });
     });
+
+    it('a series where one value is needed points at the outermost call, but at nothing past a hidden program', () => {
+        const line = 'plot(w(close))';
+        const at = (w: ImportedProgram) => {
+            const { diagnostics } = call(`x = 1\n${line}\ny = 2`, { imports: new Map([['w', w]]) });
+            expect(diagnostics.map((item) => item.code)).toEqual(['FL3001']);
+            return [diagnostics[0]!.start.offset, diagnostics[0]!.end.offset];
+        };
+        const start = `${HEAD}x = 1\n`.length;
+        const outermost = [start, start + line.length];
+
+        const length = library('indicator("L")\ninput n = int(3)\nplot(sma(close, n))');
+        const through = (i: ImportedProgram) =>
+            library(
+                'indicator("T")\nimport inner@1.0.0 as i\ninput n = int(3)\nx = 1\nplot(i(n))',
+                { i },
+            );
+        expect(at(length)).toEqual(outermost);
+        expect(at(through(length))).toEqual(outermost);
+        expect(at(through(through(length)))).toEqual(outermost);
+
+        // Chỉ báo ẩn không nhận dãy nào cho `n`, nên lỗi phải nằm sẵn trong mã của nó.
+        const FAULTY =
+            'indicator("F")\ninput src = source(close)\nfn up(x) = x > 0\nif up(src) {\nplot(src)\n}';
+        const open = library(FAULTY);
+        const pass =
+            'indicator("P")\nimport inner@1.0.0 as i\ninput src = source(close)\nplot(i(src))';
+        const hidden = library(FAULTY, {}, true);
+        const hiddenOverOpen = library(pass, { i: open }, true);
+        expect(at(library(pass, { i: open }))).toEqual(outermost);
+        for (const each of [hidden, hiddenOverOpen]) {
+            expect(at(each)).toEqual([0, 0]);
+            expect(at(library(pass, { i: each }))).toEqual([0, 0]);
+        }
+    });
 });
 
 describe('everything else', () => {

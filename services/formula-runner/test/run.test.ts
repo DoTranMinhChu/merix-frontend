@@ -280,6 +280,24 @@ describe('errors', () => {
         expect(runStored(source)).toEqual(refused('FAILED'));
     });
 
+    it('a series given to an open library for one number points at the call, a hidden one at nothing', () => {
+        const caller = `${CALLER}plot(h(close))`;
+        const calling = (library: string, sealed: boolean) =>
+            run({ ...draft(caller, BIND), programs: [stored(7, library, { sealed })] });
+        const length = 'indicator("L")\ninput n = int(3)\nplot(sma(close, n))';
+        expect(calling(length, false)).toEqual(
+            refused('SOURCE', { at: { code: 'FL3001', line: 3, column: 1 } }),
+        );
+        const faulty =
+            'indicator("F")\ninput src = source(close)\nfn up(x) = x > 0\nif up(src) {\nplot(src)\n}';
+        expect(calling(faulty, true)).toEqual(
+            refused('FAILED', { sealedCalls: [{ id: 7, args: '[["src","close"]]' }] }),
+        );
+        // Gốc là một phiên bản đã đăng: người gọi không có dòng nào để chỉ vào.
+        const programs = [stored(7, length), stored(9, caller, { imports: BIND })];
+        expect(run({ root: { programId: 9 }, programs })).toEqual(refused('FAILED'));
+    });
+
     it('a draft over the limit is refused before it is compiled', () => {
         const big = `indicator("X")\nplot(close)\n//${'ế'.repeat(MAX_SOURCE_BYTES / 2)}`;
         expect(run(draft(big))).toEqual(
