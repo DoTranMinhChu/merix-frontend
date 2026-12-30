@@ -44,7 +44,8 @@ details[open] > .btn-text {
 }
 
 /* Nút chữ đứng đầu hàng: chữ thẳng lề với phần trên và dưới nó. */
-:is(.social-bar, .author-actions) > .btn-text:first-child {
+:is(.social-bar, .author-actions) > .btn-text:first-child,
+.social-bar > details:first-child > .btn-text {
     margin-left: calc(-1 * var(--sp-2));
 }
 
