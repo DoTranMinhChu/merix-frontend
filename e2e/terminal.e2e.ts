@@ -222,7 +222,9 @@ test('english', async ({ page }) => {
 test('scripts speak English on English pages', async ({ page }) => {
     await page.goto('/en/');
     await page.locator('#global-search').fill('zzzz');
-    await expect(page.getByText('No ticker or company matches.')).toBeVisible();
+    await expect(
+        page.getByRole('status').filter({ hasText: 'No ticker or company matches.' }),
+    ).toBeVisible();
 });
 
 test('noindex and no CSP errors', async ({ page }) => {
