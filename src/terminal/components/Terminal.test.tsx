@@ -163,6 +163,7 @@ vi.mock('../chartCell', async () => {
                 replayTo() {},
                 stopReplay() {},
                 isReplaying: () => false,
+                barsRef: () => null,
                 // Bước phát lại là nến vẽ (như ô thật với nến thường): ca đặt nến lên `chart`.
                 replayTotal: () => drawn().barCount?.() ?? 0,
                 replayTimeAt: (i: number) => drawn().barAt?.(i)?.time ?? null,

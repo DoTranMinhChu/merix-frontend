@@ -35,3 +35,18 @@ export type AlertDraft =
           daily: boolean;
       }
     | { kind: 'FORMULA'; symbol: string; target: ToolTarget };
+
+export type ToolKind = 'scan' | 'tester' | 'alerts';
+
+/** Mở một bảng; không có thứ đưa vào thì bảng giữ thứ đang có. */
+export interface OpenTool {
+    (kind: 'scan' | 'tester', target?: ToolTarget): void;
+    (kind: 'alerts', draft?: AlertDraft): void;
+}
+
+/** Thứ mỗi bảng được yêu cầu làm gần nhất. */
+export interface ToolAsks {
+    readonly scan?: ToolTarget;
+    readonly tester?: ToolTarget;
+    readonly alerts?: AlertDraft & { n: number };
+}

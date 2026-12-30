@@ -6,14 +6,14 @@
  * "thêm vào khung này". Chỉ báo của người dùng thêm khoá, lý do hỏng, "Thử lại", dấu có bản mới, và trong
  * menu "Cập nhật lên…", "Sửa công thức".
  */
-import { createMemo, Index, onCleanup, Show, type JSX } from 'solid-js';
+import { createMemo, Index, onCleanup, Show, untrack, type JSX } from 'solid-js';
 import { localePath, type Locale } from '@core/i18n';
 import { terminalT, type TerminalKey } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import type { IndicatorInstance } from '../../indicators/instance';
 import type { FailureReason } from '../../formula/protocol';
 import type { IndicatorReading } from '../../indicators/layer';
-import { failureText } from '../../indicators/lines';
+import { failureText, partName } from '../../indicators/lines';
 import { builtinById } from '../../indicators/registry';
 import { FALLBACK_COLOR, placementOf, resolveSample } from '../../indicators/resolve';
 import { isUserDefId, userInfo } from '../../indicators/user';
@@ -41,6 +41,10 @@ export interface LegendRowCallbacks {
     onEdit?(id: string): void;
     onUpgrade?(id: string): void;
     onRetry?(id: string): void;
+    /** Đặt cảnh báo trên một đường; `name` là tên đầy đủ của nó. */
+    onAlert?(id: string, plotId: string, name: string): void;
+    /** Kiểm thử chỉ báo có `buy()`. */
+    onTest?(id: string): void;
 }
 
 export interface LegendRowProps extends LegendRowCallbacks {
@@ -67,6 +71,7 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
         return info?.state === 'ready' ? info : null;
     };
     const newer = () => user()?.newer;
+    const alertable = () => props.reading.values.filter((each) => each.plotId !== undefined);
     const why = () => failureText(props.reading.failure, t, props.instance.defId);
     // Chưa biết tên thì tên tạm đã nói là đang tải.
     const loading = t('indicator.user.loading');
@@ -279,6 +284,24 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
                         <Show when={props.onEdit && props.instance.defId.startsWith('custom:')}>
                             {item(t('legend.edit'), () => props.onEdit!(id()), close)}
                         </Show>
+                        <Show when={props.onTest && user()?.signals.includes('BUY')}>
+                            {item(t('panel.tab.tester'), () => props.onTest!(id()), close)}
+                        </Show>
+                        {props.onAlert &&
+                            untrack(alertable).map(({ plotId, title }, _, { length }) => {
+                                const name = partName(title, t, 'plot', props.instance.defId);
+                                const only = length === 1;
+                                return item(
+                                    only ? t('legend.alert') : t('legend.alertOn', { name }),
+                                    () =>
+                                        props.onAlert!(
+                                            id(),
+                                            plotId!,
+                                            only ? props.label : `${props.label} ${name}`,
+                                        ),
+                                    close,
+                                );
+                            })}
                         {item(t('legend.remove'), remove, close)}
                     </>
                 )}

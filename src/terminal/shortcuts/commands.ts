@@ -1,7 +1,7 @@
 /**
  * Dựa trên broker_intelligence `frontend/src/shortcuts/commands.ts` (`750b1eb`); đã sửa: nhóm thay
- * cho `meta`/`keys`, phím hiện ở `detail`, bỏ chủ đề, ngôn ngữ, cảnh báo, chỉ báo tự viết và thư
- * viện, mã do máy chủ tìm, chỉ liệt kê việc đã nối.
+ * cho `meta`/`keys`, phím hiện ở `detail`, bỏ chủ đề, ngôn ngữ, chỉ báo tự viết và thư viện, mã do
+ * máy chủ tìm, chỉ liệt kê việc đã nối.
  *
  * The command palette's list: every action the terminal already names somewhere, found by typing.
  * Built from the registries the menus are built from, so a tool or shortcut added there is in the
@@ -63,6 +63,9 @@ export interface CommandContext {
     onChartSettings?(): void;
     /** Mở trình soạn công thức. */
     onFormulaEditor?(): void;
+    /** Mở bảng lọc mã, bảng kiểm thử (cảnh báo là một trang của thanh bên). */
+    onScan?(): void;
+    onTester?(): void;
 }
 
 const RECENTS_KEY = 'merix.commandRecents';
@@ -149,6 +152,8 @@ export function buildCommands(context: CommandContext): readonly Command[] {
     optional('share', 'toolbar.shareLink', context.onShare);
     optional('chartSettings', 'settings.chartTitle', context.onChartSettings);
     optional('formulaEditor', 'toolbar.formulaEditor', context.onFormulaEditor);
+    optional('scan', 'panel.tab.scan', context.onScan);
+    optional('tester', 'panel.tab.tester', context.onTester);
     const { onCompare } = context;
     if (onCompare)
         add(

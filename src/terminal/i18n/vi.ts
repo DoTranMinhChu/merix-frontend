@@ -177,6 +177,8 @@ export const vi = {
     'legend.user.argument': 'gọi chỉ báo ẩn sai cách, mở công thức để xem',
     'legend.retry': 'Thử lại',
     'legend.edit': 'Sửa công thức',
+    'legend.alert': 'Đặt cảnh báo trên đường này',
+    'legend.alertOn': 'Đặt cảnh báo: {name}',
     'legend.upgrade': 'Cập nhật lên {version}',
     'legend.newVersion': 'Có bản mới',
 
@@ -423,6 +425,8 @@ export const vi = {
     'menu.chartSettings': 'Cài đặt biểu đồ…',
     'menu.resetView': 'Đặt lại khung nhìn',
     'menu.volume': 'Khối lượng',
+    'menu.alertAt': 'Cảnh báo tại {price}',
+    'menu.alertDrawing': 'Cảnh báo trên hình này',
     'drawing.trendline': 'Đường xu hướng',
     'drawing.ray': 'Tia',
     'drawing.horizontal': 'Đường ngang',

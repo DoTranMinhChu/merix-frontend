@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createDrawingStore } from '../state/drawing';
 import { createNotices, type NoticeStore } from '../state/notices';
+import { createWatchlistStore } from '../state/watchlists';
 import { createWorkspaceStore } from '../state/workspace';
 import { currentLayoutMode, LAYOUT_QUERIES, type LayoutMode } from '../workspace/layout-mode';
 import { DEFAULT_WORKSPACE, WORKSPACE_KEY, type TerminalWorkspace } from '../workspace/storage';
@@ -96,6 +97,7 @@ function setup(mode: () => LayoutMode, initial: Partial<TerminalWorkspace> = {})
                     storage={storage}
                     drawing={drawing}
                     notices={notices}
+                    lists={createWatchlistStore(storage)}
                 />
             </div>
         );

@@ -506,6 +506,22 @@ describe('createIndicatorLayer', () => {
     });
 });
 
+it('a line drawn back in time, and Volume, name no plot for an alert', () => {
+    const { chart } = makeChart();
+    const layer = createIndicatorLayer(chart);
+    layer.set([of('ichimoku'), of('volume')]);
+    const [ichimoku, volume] = layer.valuesAt(100);
+    // Lagging không có giá trị ở phiên mới nhất: cảnh báo trên nó không bao giờ báo.
+    expect(ichimoku!.values.map(({ title, plotId }) => plotId !== undefined && title)).toEqual([
+        'Conversion',
+        'Base',
+        false,
+        'Lead 1',
+        'Lead 2',
+    ]);
+    expect(volume!.values.map(({ plotId }) => plotId)).toEqual([undefined]);
+});
+
 describe('user indicators', () => {
     // Lớp chưa gỡ vẫn nghe host, nên sẽ chạy công thức trên host giả của test sau.
     const open: IndicatorLayer[] = [];
@@ -584,7 +600,7 @@ describe('user indicators', () => {
         expect(layer.valuesAt(0)[0]).toEqual({
             id: MINE.id,
             paneId: 'main',
-            values: [{ title: 'Line', color: '#112233', value: null }],
+            values: [{ title: 'Line', color: '#112233', value: null, plotId: 'Line' }],
             hidden: false,
             error: false,
             pending: true,
@@ -938,8 +954,8 @@ describe('user indicators', () => {
         layer.set([{ ...MINE, params: { show: false }, plots }]);
         await run(0);
         expect(read()).toEqual([
-            { title: 'Đà', color: '#00ff00', value: bars[49]!.volume },
-            { title: 'Đà', color: '#0000ff', value: bars[49]!.high },
+            { title: 'Đà', color: '#00ff00', value: bars[49]!.volume, plotId: 'plot' },
+            { title: 'Đà', color: '#0000ff', value: bars[49]!.high, plotId: 'plot-2' },
         ]);
         expect(lines.filter((line) => !line.removed).map((line) => line.color)).toEqual([
             '#00ff00',

@@ -17,7 +17,7 @@ import { TopBar, type PopoverApi } from './TopBar';
 vi.mock('./ChartGrid', () => ({ ChartGrid: () => null }));
 
 // Biên dịch sẵn: lần biên dịch đầu lúc cả bộ chạy song song có thể quá hạn chờ của menu.
-beforeAll(() => import('./LayoutPicker'), 30_000);
+beforeAll(() => Promise.all([import('./LayoutPicker'), import('./ChartTypeFields')]), 30_000);
 
 beforeEach(() => {
     // Tên mã trên nút: không có mạng thì nút chỉ hiện mã.
@@ -294,7 +294,7 @@ describe('TopBar', () => {
         expect(actions.setSlot).toHaveBeenCalledWith(1, { chartType: 'renko' });
     });
 
-    it('renko box: switching method writes its start value, 0 fixed is refused and said', () => {
+    it('renko box: switching method writes its start value, 0 fixed is refused and said', async () => {
         const renko = {
             ...DEFAULT_WORKSPACE.slots[0]!,
             chartType: 'renko' as const,
@@ -305,7 +305,7 @@ describe('TopBar', () => {
         };
         const actions = setup({ slots: [renko] });
         fireEvent.click(screen.getByRole('button', { name: 'Kiểu biểu đồ' }));
-        fireEvent.change(screen.getByLabelText('Kích thước hộp: cách tính'), {
+        fireEvent.change(await screen.findByLabelText('Kích thước hộp: cách tính'), {
             target: { value: 'atr' },
         });
         expect(actions.setSlot).toHaveBeenLastCalledWith(0, {
@@ -329,11 +329,11 @@ describe('TopBar', () => {
         expect(actions.setSlot).toHaveBeenLastCalledWith(0, { realPrices: false });
     });
 
-    it('point and figure takes a reversal count, line break a line count', () => {
+    it('point and figure takes a reversal count, line break a line count', async () => {
         const pnf = { ...DEFAULT_WORKSPACE.slots[0]!, chartType: 'pointAndFigure' as const };
         const actions = setup({ slots: [pnf] });
         fireEvent.click(screen.getByRole('button', { name: 'Kiểu biểu đồ' }));
-        const reversal = screen.getByLabelText<HTMLInputElement>('Đảo chiều (số hộp)');
+        const reversal = await screen.findByLabelText<HTMLInputElement>('Đảo chiều (số hộp)');
         fireEvent.change(reversal, { target: { value: '11' } });
         expect(reversal.getAttribute('aria-invalid')).toBe('true');
         expect(actions.setSlot).not.toHaveBeenCalled();
@@ -343,11 +343,11 @@ describe('TopBar', () => {
         });
     });
 
-    it('kagi reversal names its unit: percent, or bars for ATR', () => {
+    it('kagi reversal names its unit: percent, or bars for ATR', async () => {
         const kagi = { ...DEFAULT_WORKSPACE.slots[0]!, chartType: 'kagi' as const };
         setup({ slots: [kagi] });
         fireEvent.click(screen.getByRole('button', { name: 'Kiểu biểu đồ' }));
-        expect(screen.getByLabelText<HTMLInputElement>('Đảo chiều (%)').value).toBe('1');
+        expect((await screen.findByLabelText<HTMLInputElement>('Đảo chiều (%)')).value).toBe('1');
         cleanup();
         setup({
             slots: [
@@ -361,7 +361,9 @@ describe('TopBar', () => {
             ],
         });
         fireEvent.click(screen.getByRole('button', { name: 'Kiểu biểu đồ' }));
-        expect(screen.getByLabelText<HTMLInputElement>('Đảo chiều (nến)').value).toBe('14');
+        expect((await screen.findByLabelText<HTMLInputElement>('Đảo chiều (nến)')).value).toBe(
+            '14',
+        );
     });
 
     it('the indicators button shows only when wired and hands over itself', () => {
@@ -549,6 +551,9 @@ describe('TopBar folds into "More"', () => {
             exportCsv: vi.fn(),
             dataWindow: vi.fn(),
             formulaEditor: vi.fn(),
+            scan: vi.fn(),
+            tester: vi.fn(),
+            alerts: vi.fn(),
             chartSettings: vi.fn(),
             shortcuts: vi.fn(),
         };
@@ -592,6 +597,9 @@ describe('TopBar folds into "More"', () => {
         tt('toolbar.exportCsv'),
         tt('panel.dataWindow'),
         tt('toolbar.formulaEditor'),
+        tt('panel.tab.scan'),
+        tt('panel.tab.tester'),
+        tt('widget.alerts'),
         tt('settings.chartTitle'),
         tt('shortcuts.title'),
     ];

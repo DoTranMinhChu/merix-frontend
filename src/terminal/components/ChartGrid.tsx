@@ -16,6 +16,7 @@ import type { ChartLink } from '../workspace/link';
 import { SLOTS_PER_LAYOUT, visibleSlots, type TerminalWorkspace } from '../workspace/storage';
 import { ChartCell, type ActiveReading, type CellViews, type PhoneDrawing } from './ChartCell';
 import type { EditorTarget } from './editor/EditorPanel';
+import type { OpenTool } from './tools/types';
 
 export interface ChartGridProps {
     views?: CellViews;
@@ -47,6 +48,8 @@ export interface ChartGridProps {
     onChartSettings?(): void;
     /** Mở trình soạn công thức (mục "Sửa công thức" của chú giải). */
     onEdit?(target: EditorTarget): void;
+    /** Mở bảng kiểm thử hay cảnh báo (chú giải, menu chuột phải). */
+    onTool?: OpenTool;
 }
 
 export function ChartGrid(props: ChartGridProps): JSX.Element {
@@ -87,6 +90,7 @@ export function ChartGrid(props: ChartGridProps): JSX.Element {
                         onCompare={props.onCompare}
                         onChartSettings={props.onChartSettings}
                         onEdit={props.onEdit}
+                        onTool={props.onTool}
                     />
                 )}
             </For>

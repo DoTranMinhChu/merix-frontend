@@ -20,7 +20,7 @@ import {
     type JSX,
 } from 'solid-js';
 import type { Bar } from '@merix/chart';
-import { typeName } from '@merix/formula';
+import { typeName, type Signal } from '@merix/formula';
 import type { Locale } from '@core/i18n';
 import { bundleById } from '../../../library/client';
 import type { Published } from '../../../library/types';
@@ -60,6 +60,7 @@ import {
 import { MAX_INDICATORS, type IndicatorInstance } from '../../indicators/instance';
 import { effectiveParams } from '../../indicators/resolve';
 import { MenuButton, MenuSeparator } from '../MenuButton';
+import type { OpenTool, ToolTarget } from '../tools/types';
 import { CodeInput, type CodeApi, type Range } from './CodeInput';
 import { DebugPanel } from './DebugPanel';
 import { DiagnosticList, listProblems } from './DiagnosticList';
@@ -95,6 +96,8 @@ export interface EditorPanelProps {
     addToChart(defId: UserDefId): 'added' | 'present' | 'limit';
     /** Tải lại nến của ô đang chọn. */
     reloadBars(): Promise<void>;
+    /** Đưa công thức đang soạn sang bảng khác; không có thì không có ba nút ấy. */
+    onTool?: OpenTool;
 }
 
 const CHECK_WAIT = 300;
@@ -292,6 +295,18 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
     const shownInfo = createMemo(() => {
         const info = accepted()?.host.info(PREVIEW_ID);
         return info?.state === 'ready' ? info : null;
+    });
+    const can = (signal: Signal) =>
+        props.onTool !== undefined && shownInfo()?.signals.includes(signal);
+    /** Công thức đang soạn, đọc sống; mỗi lần bấm là một yêu cầu mới. */
+    const toolTarget = (): ToolTarget => ({
+        defId: PREVIEW_ID,
+        get params() {
+            return runParams();
+        },
+        get name() {
+            return buffer().name || t('editor.new');
+        },
     });
     /** Có gọi chỉ báo ẩn: chỉ máy chủ tính được. */
     const onServer = () => shownInfo()?.server || failure()?.why.server;
@@ -720,6 +735,32 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
                 disabled={publishing()}
             />
             <Action text={t('editor.addToChart')} run={addToChart} primary />
+            {/* Theo bản chạy được gần nhất: đang gõ dở thì nút tắt chứ không biến mất. */}
+            <Show when={can('FILTER') || can('COLUMN')}>
+                <Action
+                    text={t('editor.scan')}
+                    run={() => props.onTool!('scan', toolTarget())}
+                    disabled={!fine()}
+                />
+            </Show>
+            <Show when={can('BUY')}>
+                <Action
+                    text={t('editor.test')}
+                    run={() => props.onTool!('tester', toolTarget())}
+                    disabled={!fine()}
+                />
+            </Show>
+            <Show when={can('FILTER')}>
+                <Action
+                    text={t('editor.alert')}
+                    run={() => {
+                        const { symbol } = props.chart!;
+                        const target = toolTarget();
+                        props.onTool!('alerts', { kind: 'FORMULA', symbol, target });
+                    }}
+                    disabled={!fine() || !props.chart}
+                />
+            </Show>
             <Action
                 text={t('publish.open')}
                 run={() => setPublishing(!publishing())}

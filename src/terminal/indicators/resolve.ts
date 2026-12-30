@@ -28,6 +28,8 @@ import { isUserDefId, userInfo, type DefId } from './user';
 export interface ResolvedPlot {
     /** Khoá kiểu của đường trong `IndicatorInstance.plots` (xem `styleKeys`). */
     readonly key: string;
+    /** Id của đường trong kết quả của công thức, cho cảnh báo. */
+    readonly plotId: string;
     readonly title: string;
     readonly color: string;
     /** `null`: độ dày mặc định của engine. */
@@ -243,6 +245,7 @@ export function styled(inst: IndicatorInstance, out: FormulaOutput): Resolved {
         const style = inst.plots?.[key];
         return {
             key,
+            plotId: plot.plotId,
             title: plot.title,
             color: style?.color ?? plot.style.color ?? FALLBACK_COLOR,
             width: style?.width ?? plot.style.width,

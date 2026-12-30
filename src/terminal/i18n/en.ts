@@ -167,6 +167,8 @@ export const en: Record<TerminalKey, string> = {
     'legend.user.argument': 'calls a hidden indicator in a way that is not allowed',
     'legend.retry': 'Retry',
     'legend.edit': 'Edit formula',
+    'legend.alert': 'Set an alert on this line',
+    'legend.alertOn': 'Set an alert: {name}',
     'legend.upgrade': 'Update to {version}',
     'legend.newVersion': 'New version',
 
@@ -408,6 +410,8 @@ export const en: Record<TerminalKey, string> = {
     'menu.chartSettings': 'Chart settings…',
     'menu.resetView': 'Reset view',
     'menu.volume': 'Volume',
+    'menu.alertAt': 'Alert at {price}',
+    'menu.alertDrawing': 'Alert on this drawing',
     'drawing.trendline': 'Trend line',
     'drawing.ray': 'Ray',
     'drawing.horizontal': 'Horizontal line',

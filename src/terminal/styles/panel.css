@@ -102,8 +102,10 @@
     overflow-y: auto;
 }
 
-/* Khung của trình soạn cao bằng thân thẻ; ẩn bằng `hidden` nên không đặt `display`. */
-.panel-formula {
+/* Khung của trình soạn và của ba bảng lọc mã, kiểm thử, cảnh báo cao bằng thân thẻ; ẩn bằng `hidden`
+   nên không đặt `display`. */
+.panel-formula,
+.tool-view {
     height: 100%;
 }
 

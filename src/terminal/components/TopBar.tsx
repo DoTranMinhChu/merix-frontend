@@ -36,7 +36,6 @@ import {
     type ChartDataType,
     type TerminalWorkspace,
 } from '../workspace/storage';
-import { ChartTypeFields } from './ChartTypeFields';
 import { focusBack } from './dialogFocus';
 import { Icon, type IconName } from './icons';
 import { formatTimeframe, IntervalEntry } from './IntervalEntry';
@@ -73,6 +72,9 @@ const ACTIONS = {
     exportCsv: ['download', 'toolbar.exportCsv'],
     dataWindow: ['list', 'panel.dataWindow'],
     formulaEditor: ['fx', 'toolbar.formulaEditor'],
+    scan: ['filter', 'panel.tab.scan'],
+    tester: ['tester', 'panel.tab.tester'],
+    alerts: ['bell', 'widget.alerts'],
     chartSettings: ['settings', 'settings.chartTitle'],
     shortcuts: ['info', 'shortcuts.title'],
 } as const satisfies Record<string, readonly [IconName, TerminalKey]>;
@@ -93,6 +95,9 @@ export const MORE_ACTIONS = [
     'exportCsv',
     'dataWindow',
     'formulaEditor',
+    'scan',
+    'tester',
+    'alerts',
     'chartSettings',
     'shortcuts',
 ] as const satisfies readonly (keyof typeof ACTIONS)[];
@@ -108,6 +113,9 @@ export interface BarTools {
     exportCsv(): void;
     dataWindow(): void;
     formulaEditor(): void;
+    scan(): void;
+    tester(): void;
+    alerts(): void;
     chartSettings(): void;
     shortcuts(): void;
 }
@@ -162,6 +170,10 @@ const ChartTemplateMenu = lazy(() =>
 // Các ô lưới của menu "Lưới biểu đồ": nạp sẵn khi nút dựng, nên lần mở đầu thường dựng đồng bộ.
 const LayoutPicker = lazy(() =>
     import('./LayoutPicker').then((m) => ({ default: m.LayoutPicker })),
+);
+// Ô tham số của kiểu biến đổi: tải lần đầu menu kiểu biểu đồ mở với một kiểu như thế.
+const ChartTypeFields = lazy(() =>
+    import('./ChartTypeFields').then((m) => ({ default: m.ChartTypeFields })),
 );
 /** Nội dung menu tới sau khi menu đã mở: tiêu điểm vào mục đầu như `MenuButton` làm lúc mở. */
 const focusFirstItem = (here: HTMLElement) => {
@@ -257,7 +269,7 @@ export function SeriesTypeMenu(props: ToolProps): JSX.Element {
         <MenuButton
             class={useToolClass(props.labelled)}
             label={t('chart.types')}
-            menu={(close) => (
+            menu={(close, place) => (
                 <>
                     <For each={SERIES_TYPES}>
                         {(item) => (
@@ -299,7 +311,10 @@ export function SeriesTypeMenu(props: ToolProps): JSX.Element {
                         </For>
                     </div>
                     <Show when={dataType() !== 'regular'}>
-                        <ChartTypeFields {...props} />
+                        <LazyPanel onFail={close} notices={props.notices}>
+                            <ChartTypeFields {...props} />
+                            <OnArrive run={place} />
+                        </LazyPanel>
                     </Show>
                 </>
             )}
@@ -601,7 +616,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
                     />
                 );
             case 'chartType':
-                return <SeriesTypeMenu {...shared} />;
+                return <SeriesTypeMenu {...shared} notices={props.templates?.notices} />;
             case 'undo':
             case 'redo': {
                 const can = () =>

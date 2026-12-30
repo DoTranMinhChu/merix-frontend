@@ -129,7 +129,7 @@ export function createWorkspaceStore(opts: {
         if (symbol === undefined) return;
         // Dán liên kết vào tab đang mở: trình duyệt phát `popstate` trước `hashchange`, nên giữ hash
         // lại cho `Terminal` đọc (đọc xong nó tự xoá).
-        const link = /^#(view|add|fork)=/.test(location.hash) ? location.hash : '';
+        const link = /^#(view|add|fork|scan)=/.test(location.hash) ? location.hash : '';
         history.replaceState(history.state, '', chartUrl(symbol) + link);
     };
     window.addEventListener('popstate', onPop);

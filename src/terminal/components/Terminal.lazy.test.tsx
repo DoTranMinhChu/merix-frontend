@@ -192,6 +192,7 @@ vi.mock('../chartCell', async () => {
                 replayTo() {},
                 stopReplay() {},
                 isReplaying: () => false,
+                barsRef: () => null,
                 replayTotal: () => 0,
                 replayTimeAt: () => null,
                 replayIndexAt: () => -1,

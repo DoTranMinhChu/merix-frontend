@@ -120,6 +120,8 @@ export function Legend(props: LegendProps): JSX.Element {
                                     onEdit={props.onEdit}
                                     onUpgrade={props.onUpgrade}
                                     onRetry={props.onRetry}
+                                    onAlert={props.onAlert}
+                                    onTest={props.onTest}
                                 />
                             )}
                         </Show>

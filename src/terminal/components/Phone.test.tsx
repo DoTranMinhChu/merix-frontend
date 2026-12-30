@@ -128,6 +128,7 @@ vi.mock('../chartCell', async () => {
                 replayTo() {},
                 stopReplay() {},
                 isReplaying: () => false,
+                barsRef: () => null,
                 replayTotal: () => 0,
                 replayTimeAt: () => null,
                 replayIndexAt: () => -1,
@@ -1112,6 +1113,9 @@ describe('phone "More" actions and the crosshair chip', () => {
             tt('toolbar.exportCsv'),
             tt('panel.dataWindow'),
             tt('toolbar.formulaEditor'),
+            tt('panel.tab.scan'),
+            tt('panel.tab.tester'),
+            tt('widget.alerts'),
             tt('settings.chartTitle'),
         ]);
         fireEvent.click(screen.getByRole('button', { name: tt('panel.dataWindow') }));

@@ -647,6 +647,52 @@ describe('drafts', () => {
         expect(screen.getByText(tt('indicators.limit', { max: 12 }))).toBeTruthy();
     });
 
+    it('the editor offers only what the formula can do', async () => {
+        const onTool = vi.fn();
+        const setProps = open({ onTool });
+        const [scan, test, alert] = [t('editor.scan'), t('editor.test'), t('editor.alert')];
+        const offered = () =>
+            [scan, test, alert].filter((name) => screen.queryByRole('button', { name }));
+        const accept = async (source: string, signals: ('FILTER' | 'COLUMN' | 'BUY')[]) => {
+            type(source);
+            await wait();
+            await bench.accept({}, { signals });
+        };
+        await accept('plot(close)', []);
+        expect(offered()).toEqual([]);
+        await accept('column(close)', ['COLUMN']);
+        expect(offered()).toEqual([scan]);
+        await accept('buy(close > open)', ['BUY']);
+        expect(offered()).toEqual([test]);
+        await accept('filter(close > open)', ['FILTER']);
+        expect(offered()).toEqual([scan, alert]);
+
+        fireEvent.click(button(scan));
+        expect(onTool).toHaveBeenLastCalledWith('scan', {
+            defId: PREVIEW_ID,
+            params: {},
+            name: t('editor.new'),
+        });
+        fireEvent.click(button(alert));
+        expect(onTool).toHaveBeenLastCalledWith('alerts', {
+            kind: 'FORMULA',
+            symbol: 'FPT',
+            target: expect.objectContaining({ defId: PREVIEW_ID }),
+        });
+        // Bấm hai lần là hai yêu cầu.
+        const first = onTool.mock.calls[0]![1];
+        fireEvent.click(button(scan));
+        expect(onTool.mock.lastCall![1]).not.toBe(first);
+
+        // Đang gõ dở: nút còn đó nhưng tắt, vì bảng kia sẽ chạy bản cũ.
+        type('filter(close > ope');
+        expect(button(scan)).toHaveProperty('disabled', true);
+        await accept('filter(close > open)', ['FILTER']);
+        setProps('chart', null);
+        expect(button(scan)).toHaveProperty('disabled', false);
+        expect(button(alert)).toHaveProperty('disabled', true);
+    });
+
     it('a fork opens with its origin and keeps it when saved', async () => {
         const version = {
             versionId: 7,

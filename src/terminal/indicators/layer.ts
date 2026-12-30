@@ -46,8 +46,15 @@ export interface IndicatorReading {
     /**
      * Các đường đang hiện. `title` là tên trong công thức của đúng đường mang số ấy ("" với Khối
      * lượng); chỉ khi chưa có kết quả nào thì các đường mới lấy từ lần chạy mẫu, giá trị `null`.
+     * `plotId` vắng khi không đặt cảnh báo trên đường được: Khối lượng, và đường vẽ lùi về trước, vốn
+     * không có giá trị ở phiên mới nhất.
      */
-    readonly values: readonly { title: string; color: string; value: number | null }[];
+    readonly values: readonly {
+        title: string;
+        color: string;
+        value: number | null;
+        plotId?: string;
+    }[];
     readonly hidden: boolean;
     readonly error: boolean;
     /** Chỉ báo của người dùng đang tải, hay đang chờ kết quả cho nến mới nhất. */
@@ -673,6 +680,7 @@ export function createIndicatorLayer(
                             title: plot.title,
                             color: plot.colors?.[at] ?? plot.color,
                             value: plot.values[at] ?? null,
+                            plotId: plot.offset < 0 ? undefined : plot.plotId,
                         };
                     }),
             };

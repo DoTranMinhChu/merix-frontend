@@ -79,6 +79,8 @@ import type { ReplayAsk } from './replay/ReplayController';
 import { Legend } from './Legend';
 import { closeOnBack } from './MoreDrawer';
 import { RangeBar } from './RangeBar';
+import { isDaily, toolTarget } from './tools/target';
+import type { OpenTool } from './tools/types';
 
 /** Bố cục điện thoại: bảng công cụ vẽ nằm ở `Terminal`, nút bút nằm trên ô. */
 export interface PhoneDrawing {
@@ -151,6 +153,8 @@ export interface ChartCellProps {
     onChartSettings?(): void;
     /** Mở trình soạn công thức; không có thì chú giải không có mục "Sửa công thức". */
     onEdit?(target: EditorTarget): void;
+    /** Mở bảng kiểm thử hay cảnh báo; không có thì chú giải và menu chuột phải không có mục ấy. */
+    onTool?: OpenTool;
     children?: JSX.Element;
 }
 
@@ -466,6 +470,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         goToDate: () => setGoingTo(true),
         compare: props.onCompare && (() => props.onCompare?.(host!)),
         openSettings: props.onChartSettings,
+        alert: props.onTool && ((draft) => props.onTool!('alerts', draft)),
     };
     /** Menu trục giá; chọn mục cũng chọn ô này trước, như menu vùng vẽ. */
     const priceScaleMenu = (c: Cell, request: ContextMenuEvent) => {
@@ -947,6 +952,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                                                 cell={c()}
                                                 host={host!}
                                                 t={tt}
+                                                locale={props.locale}
                                                 volume={volume}
                                                 startReplay={askReplay}
                                                 replayReady={ready() !== null}
@@ -1064,6 +1070,26 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                                     kind: 'draft',
                                     id: defId.slice('custom:'.length),
                                 });
+                        })
+                    }
+                    onTest={
+                        props.onTool &&
+                        ((id) =>
+                            props.onTool!('tester', toolTarget(indicatorOf(id)!, props.locale)))
+                    }
+                    onAlert={
+                        props.onTool &&
+                        ((id, plotId, name) => {
+                            const ref = mounted()?.barsRef();
+                            if (!ref) return;
+                            props.onTool!('alerts', {
+                                kind: 'INDICATOR',
+                                symbol: ref.symbol,
+                                target: toolTarget(indicatorOf(id)!, props.locale),
+                                plotId,
+                                name,
+                                daily: isDaily(ref),
+                            });
                         })
                     }
                     onMove={(id, delta) => props.actions.moveIndicator(props.index, id, delta)}

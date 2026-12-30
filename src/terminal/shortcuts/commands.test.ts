@@ -166,6 +166,8 @@ describe('the command list', () => {
         expect(BUILTINS).toHaveLength(30);
         for (const def of BUILTINS) expect(ids).toContain(`indicator:${def.id}`);
         for (const page of SIDEBAR_PAGES) expect(ids).toContain(`page:${page}`);
+        // Chưa nối thì không có dòng.
+        expect(ids).not.toContain('scan');
         for (const id of ['screenshot', 'share', 'layout:quad', 'template:tpl-1', 'timeframe:1M'])
             expect(ids).toContain(id);
         // Phát lại chưa nối bằng phím thì theo `onReplay`; đã nối thì không lặp.

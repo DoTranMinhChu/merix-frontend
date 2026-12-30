@@ -2,23 +2,30 @@
  * Menu chuột phải trên vùng vẽ và trục thời gian của một ô (trục giá: `settings/PriceScaleMenu`,
  * ô chọn theo vùng bấm). Dựa trên broker_intelligence
  * `components/DrawingContextMenu.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, chỉ giữ các mục của
- * 1c (bỏ cảnh báo, cài đặt biểu đồ, gợi ý phím), thêm nhóm lại, bỏ nhóm và dán; mọi mục
- * sửa hình đi qua `actions` của store (kiểm `ready`). Vùng trống có mục bật tắt Khối lượng (1d) và
- * "Phát lại từ đây" (1e), "So sánh" và "Cài đặt biểu đồ" (1e). Trục thời gian mở menu ba mục.
+ * 1c (bỏ gợi ý phím), thêm nhóm lại, bỏ nhóm và dán; mọi mục sửa hình đi qua `actions` của store
+ * (kiểm `ready`). Vùng trống có mục bật tắt Khối lượng (1d), "Phát lại từ đây", "So sánh" và "Cài đặt
+ * biểu đồ" (1e). Cảnh báo (6a): ở giá dưới chỗ bấm, hay trên hình. Trục thời gian mở menu ba mục.
  *
  * Phím, vị trí và cách đóng ở `MenuShell`: chỉ Esc, Tab và chọn mục trả tiêu điểm về khung biểu đồ;
  * lần bấm ra ngoài tự chuyển tiêu điểm, kéo về ô cũ sẽ chọn lại ô cũ. Chọn mục thì chọn ô của menu
  * trước, nên mục luôn tác động lên đúng ô của nó.
  */
 import { For, Show, type JSX } from 'solid-js';
-import type { ContextMenuEvent, DrawingPatch } from '@merix/chart';
+import type { ContextMenuEvent, Drawing, DrawingPatch } from '@merix/chart';
+import { alertGeometry } from '@merix/analysis';
+import type { Locale } from '@core/i18n';
 import type { ChartCell } from '../../chartCell';
+import { drawingLabel } from '../../drawings/label';
 import type { TerminalKey, TerminalT } from '../../i18n';
+import { formatNumber } from '../../i18n/numbers';
 import type { DrawingStore } from '../../state/drawing';
 import { MenuShell } from '../MenuShell';
+import { isDaily } from '../tools/target';
+import type { AlertDraft } from '../tools/types';
 
 interface Item {
     readonly key: TerminalKey;
+    readonly params?: Readonly<Record<string, string>>;
     readonly run: () => void;
     readonly disabled?: boolean;
     /** Có thì mục là `menuitemcheckbox` với trạng thái này. */
@@ -30,6 +37,8 @@ export interface ChartMenus {
     goToDate(): void;
     compare?(): void;
     openSettings?(): void;
+    /** Mở biểu mẫu cảnh báo với thứ dưới chỗ bấm. */
+    alert?(draft: AlertDraft): void;
 }
 
 export interface ContextMenuProps {
@@ -41,6 +50,7 @@ export interface ContextMenuProps {
     /** Khung biểu đồ của ô: toạ độ của sự kiện tính theo nó, đóng menu thì tiêu điểm về đó. */
     host: HTMLElement;
     t: TerminalT;
+    locale: Locale;
     /** Khối lượng đang hiện trên ô không; bật tắt thì hiện lại, thêm hoặc gỡ nó. */
     volume: { on: boolean; toggle(): void };
     /** Phát lại từ nến (chỉ số từ 0) dưới chỗ bấm phải; không có thì không có mục này. */
@@ -58,6 +68,41 @@ export interface ContextMenuProps {
 
 export function ContextMenu(props: ContextMenuProps): JSX.Element {
     const act = props.store.actions;
+    const { alert } = props.menus;
+    /** Ô chưa có nến thì không có mã hay giá nào để đặt cảnh báo. */
+    const ref = alert && props.cell.barsRef();
+    /** Chỉ hình có mức giá theo thời gian; hình khác không có mục này. */
+    function drawingAlert(drawing: Drawing): Item[] {
+        if (!alert || !ref) return [];
+        const log = props.cell.chart.priceScale().effectiveMode() === 'logarithmic';
+        const geometry = alertGeometry(drawing, log);
+        if (!geometry) return [];
+        const draft: AlertDraft = {
+            kind: 'DRAWING',
+            symbol: ref.symbol,
+            geometry,
+            name: drawingLabel(drawing, props.locale),
+            daily: isDaily(ref),
+        };
+        return [{ key: 'menu.alertDrawing', run: () => alert(draft) }];
+    }
+    /** Giá dưới chỗ bấm, khi bấm trong khung giá. */
+    function priceAlert(y: number): Item[] {
+        if (!alert || !ref) return [];
+        const pane = props.cell.chart.paneRect('main');
+        if (!pane || y < pane.y || y > pane.y + pane.height) return [];
+        const price = props.cell.chart.priceScale().yToPrice(y - pane.y);
+        // Mức đặt đúng là số đã hiện.
+        const level = Math.round(price * 100) / 100;
+        if (!(level > 0)) return [];
+        return [
+            {
+                key: 'menu.alertAt',
+                params: { price: formatNumber(level, props.locale, { precision: 2 }) },
+                run: () => alert({ kind: 'PRICE', symbol: ref.symbol, level }),
+            },
+        ];
+    }
     function drawingItems(id: string): Item[][] {
         const d = props.cell.chart.drawings();
         const drawing = d.get(id)!;
@@ -71,6 +116,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
                 { key: 'drawing.duplicate', run: () => act.duplicate(id) },
                 { key: 'menu.copy', run: () => void act.copy() },
             ],
+            drawingAlert(drawing),
             [
                 { key: 'menu.bringToFront', run: () => act.bringToFront(id) },
                 { key: 'menu.sendToBack', run: () => act.sendToBack(id) },
@@ -98,8 +144,11 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
         ];
     }
 
-    /** `clientX`: chỗ bấm phải trên màn hình, để phát lại từ nến dưới nó. */
-    const emptyItems = (clientX: number): Item[][] => {
+    /**
+     * `clientX`: chỗ bấm phải trên màn hình, để phát lại từ nến dưới nó. `y`: trong khung biểu đồ, để
+     * đặt cảnh báo ở giá dưới nó.
+     */
+    const emptyItems = (clientX: number, y: number): Item[][] => {
         // Ô bị khoá (tài liệu chưa `ready`): store từ chối, nên mục tắt hẳn.
         const locked = props.store.view.docState !== 'ready';
         const empty = props.cell.chart.drawings().here().length === 0;
@@ -126,6 +175,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
                       ]
                     : []),
             ],
+            priceAlert(y),
             [{ key: 'menu.volume', run: () => props.volume.toggle(), checked: props.volume.on }],
             [
                 ...(props.menus.compare
@@ -161,7 +211,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
             ? timeItems()
             : e.drawingId !== null && props.cell.chart.drawings().get(e.drawingId)
               ? drawingItems(e.drawingId)
-              : emptyItems(r.left + e.x)
+              : emptyItems(r.left + e.x, e.y)
     ).filter((s) => s.length > 0);
 
     /** `refocus`: tiêu điểm đang trong menu sắp bị gỡ, trả về khung biểu đồ của ô. */
@@ -209,7 +259,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
                                             {item.checked ? '✓' : ''}
                                         </span>
                                     </Show>
-                                    {props.t(item.key)}
+                                    {props.t(item.key, item.params)}
                                 </button>
                             )}
                         </For>

@@ -1,6 +1,6 @@
 /**
- * Thanh bên phải của terminal: mép kéo, bảng (danh mục theo dõi, chi tiết mã, hoặc cây đối tượng và
- * trình duyệt chỉ báo nạp chậm) và cột icon.
+ * Thanh bên phải của terminal: mép kéo, bảng (danh mục theo dõi, chi tiết mã, hoặc cây đối tượng,
+ * trình duyệt chỉ báo và cảnh báo nạp chậm) và cột icon.
  * Viết bằng Solid theo cách broker_intelligence (`750b1eb`) dựng thanh bên: một trang mỗi lúc,
  * chọn từ cột icon; ngăn kéo theo mục "the sidebar as a drawer" của `styles.css`.
  *
@@ -27,7 +27,7 @@ import { indicatorName } from '../indicators/resolve';
 import type { DrawingStore } from '../state/drawing';
 import { applySetWithUndo, removeWithUndo, type SettingsChannel } from '../state/indicators';
 import type { NoticeStore } from '../state/notices';
-import { createQuoteStore, createWatchlistStore } from '../state/watchlists';
+import { createQuoteStore, type WatchlistStore } from '../state/watchlists';
 import { removeComparisonWithUndo, type WorkspaceActions } from '../state/workspace';
 import { isDrawerMode, type LayoutMode } from '../workspace/layout-mode';
 import type { SidebarPage, SidebarState, TerminalWorkspace } from '../workspace/storage';
@@ -56,6 +56,10 @@ export interface SidebarProps {
     readings?: readonly IndicatorReading[];
     /** Mở trình soạn công thức; không có thì trình duyệt chỉ báo không có nút soạn. */
     onEdit?(target: EditorTarget): void;
+    /** Danh mục theo dõi của trang, dùng chung với bảng lọc mã. */
+    lists: WatchlistStore;
+    /** Trang cảnh báo. `onPicked` gọi khi nó mở một mã, `onFail` khi nó không tải được. */
+    alerts?(on: { onPicked(): void; onFail(): void }): JSX.Element;
 }
 
 // Cây đối tượng luôn nạp chậm: chunk riêng, tải lần đầu mở trang (ngân sách tải của `/chart`).
@@ -73,7 +77,7 @@ const TITLES: Record<SidebarPage, TerminalKey> = {
 
 export function Sidebar(props: SidebarProps): JSX.Element {
     const tt = terminalT(props.locale);
-    const lists = createWatchlistStore(props.storage, props.locale);
+    const { lists } = props;
     const quotes = createQuoteStore();
     const symbol = () => props.ws.slots[props.ws.activeSlot]!.symbol;
     // Giá cho các dòng của danh mục đang mở, và cho mã đang xem (trang chi tiết).
@@ -327,6 +331,12 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                                         locale={props.locale}
                                     />
                                 </LazyPanel>
+                            </Match>
+                            <Match when={sb().page === 'alerts'}>
+                                {props.alerts?.({
+                                    onPicked: () => drawer() && close(),
+                                    onFail: () => set({ page: 'watchlist' }),
+                                })}
                             </Match>
                         </Switch>
                     </div>

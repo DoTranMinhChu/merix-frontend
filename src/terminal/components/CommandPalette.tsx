@@ -42,6 +42,7 @@ import { focusBack, trapTab } from './dialogFocus';
 import type { Held } from './holdKeys';
 import { Icon } from './icons';
 import { SearchPicker } from './SearchPicker';
+import type { OpenTool } from './tools/types';
 
 const DEBOUNCE_MS = 150;
 
@@ -207,6 +208,7 @@ export interface PaletteDeps {
     chartSettings?(): void;
     /** Mở trình soạn công thức. */
     formulaEditor?(): void;
+    openTool: OpenTool;
 }
 
 /** Dựng danh sách lệnh một lần mỗi lần mở. */
@@ -241,6 +243,7 @@ export function CommandPaletteHost(props: {
                 else notices.push('indicators.once', { name: tt(`indicator.${defId}`) });
             },
             onPage: (page) => {
+                if (page === 'alerts') return props.deps.openTool(page);
                 // Điện thoại: hai trang này có thẻ riêng.
                 if (mode === 'phone' && (page === 'watchlist' || page === 'indicators'))
                     onTab(page);
@@ -256,6 +259,8 @@ export function CommandPaletteHost(props: {
             onCompare: props.deps.compare,
             onChartSettings: props.deps.chartSettings,
             onFormulaEditor: props.deps.formulaEditor,
+            onScan: () => props.deps.openTool('scan'),
+            onTester: () => props.deps.openTool('tester'),
             onLayout: (layout) => actions.setLayout(layout),
             onTemplate: (template) => applyTemplate(template, { ws, actions, notices }),
             onScreenshot: props.deps.screenshot,

@@ -111,6 +111,7 @@ function setup(
                     cell={a.cell}
                     host={a.host}
                     t={t}
+                    locale="vi"
                     volume={volume}
                     menus={chartMenus}
                 />
@@ -122,6 +123,7 @@ function setup(
                         cell={b.cell}
                         host={b.host}
                         t={t}
+                        locale="vi"
                         volume={volume}
                     />
                 )}
@@ -274,6 +276,7 @@ describe('ContextMenu', () => {
                     cell={a.cell}
                     host={a.host}
                     t={t}
+                    locale="vi"
                     volume={{ on: false, toggle: () => {} }}
                     startReplay={startReplay}
                     replayReady={ready()}
