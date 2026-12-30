@@ -35,6 +35,10 @@ const AT_ONCE = 2;
 const KEPT_RESULTS = 32;
 const MAX_RETRIES = 2;
 const RETRY_MS = 1_000;
+/** Bị từ chối sau từng này là đã chạy tới hạn giờ: chạy lại cũng thế mà tốn thêm số lần chạy. */
+const SLOW_MS = 2_000;
+/** Giữ phím mũi tên trong ô số là một giá trị mới mỗi 33 ms: chờ giá trị sau rồi mới gửi. */
+const SETTLE_MS = 300;
 /** Từ chối vì đang có hai lần chạy thì `Retry-After` là 1; dài hơn là đã quá số lần trong phút. */
 const SHORT_WAIT_SECONDS = 2;
 /** Proxy bỏ cuộc sau 6 giây, và một request có thể gửi lại một lần khi phiên vừa hết hạn. */
@@ -66,6 +70,8 @@ interface Job {
     readonly input: RunInput;
     readonly waiters: Set<Waiter>;
     readonly stop: AbortController;
+    /** Đang chờ xem cùng chỗ ấy có giá trị mới hơn không. */
+    held: boolean;
 }
 
 const failure = (reason: FailureReason, diagnostics: readonly Diagnostic[] = []): Failure => ({
@@ -107,7 +113,11 @@ function failureOf(refusal: Refusal, target: RemoteTarget): Failure {
         : failure(reason);
 }
 
-/** Kết quả của `count` nến đầu: mọi thứ dài theo nến bị cắt. */
+/**
+ * Kết quả của `count` nến đầu: mọi thứ dài theo nến bị cắt.
+ * shortcut: máy chủ chỉ trả 2.000 dấu mới nhất của mỗi hình, nên công thức nhiều dấu hơn thì phát lại
+ * ở đoạn đầu thiếu dấu; cần thì hỏi máy chủ riêng khoảng ấy.
+ */
 function firstBars(output: SafeOutput, count: number): SafeOutput {
     const cut = <T>(list: readonly T[]) => list.slice(0, count);
     return {
@@ -138,6 +148,8 @@ export function createRemote(api: Pick<typeof library, 'runVersion' | 'runDraft'
     const running = new Map<string, Job>();
     /** Kết quả gần nhất theo yêu cầu; cũ nhất trước. */
     const kept = new Map<string, RunResult>();
+    /** Tham số của lần gọi gần nhất ở mỗi `slot`. */
+    const latest = new Map<string, string>();
     let disposed = false;
 
     const keyOf = (target: RemoteTarget, input: RunInput) => JSON.stringify([target, input]);
@@ -150,13 +162,15 @@ export function createRemote(api: Pick<typeof library, 'runVersion' | 'runDraft'
     async function send({ target, input, stop }: Job): Promise<LibResult<RunResult>> {
         const { signal } = stop;
         for (let retries = 0; ; retries += 1) {
+            const began = Date.now();
             const timer = setTimeout(() => stop.abort(), STALLED_MS);
             const res = await (
                 'source' in target
                     ? api.runDraft({ ...input, source: target.source }, signal)
                     : api.runVersion(target.versionId, input, signal)
             ).finally(() => clearTimeout(timer));
-            if (res.ok || !busy(res) || retries === MAX_RETRIES) return res;
+            const slow = Date.now() - began > SLOW_MS;
+            if (res.ok || !busy(res) || slow || retries === MAX_RETRIES) return res;
             await new Promise((done) => setTimeout(done, RETRY_MS));
             if (signal.aborted) return res;
         }
@@ -174,8 +188,10 @@ export function createRemote(api: Pick<typeof library, 'runVersion' | 'runDraft'
     }
 
     function next(): void {
-        while (running.size < AT_ONCE && queue.length > 0) {
-            const job = queue.shift()!;
+        while (running.size < AT_ONCE) {
+            const at = queue.findIndex((each) => !each.held);
+            if (at < 0) return;
+            const job = queue.splice(at, 1)[0]!;
             running.set(job.key, job);
             void work(job);
         }
@@ -196,7 +212,13 @@ export function createRemote(api: Pick<typeof library, 'runVersion' | 'runDraft'
     const ask = (target: RemoteTarget, input: RunInput, slot: string | undefined) =>
         new Promise<Reply>((resolve) => {
             if (disposed) return resolve(failure('crashed'));
-            if (slot !== undefined) replaceWaiting(slot);
+            let held = false;
+            if (slot !== undefined) {
+                replaceWaiting(slot);
+                const params = JSON.stringify(input.params);
+                held = (latest.get(slot) ?? params) !== params;
+                latest.set(slot, params);
+            }
             const key = keyOf(target, input);
             const known = kept.get(key);
             if (known !== undefined) {
@@ -205,9 +227,17 @@ export function createRemote(api: Pick<typeof library, 'runVersion' | 'runDraft'
             }
             let job = running.get(key) ?? queue.find((each) => each.key === key);
             if (job === undefined) {
-                job = { key, target, input, waiters: new Set(), stop: new AbortController() };
-                queue.push(job);
+                const stop = new AbortController();
+                const fresh: Job = { key, target, input, waiters: new Set(), stop, held };
+                if (held)
+                    setTimeout(() => {
+                        fresh.held = false;
+                        next();
+                    }, SETTLE_MS);
+                queue.push(fresh);
+                job = fresh;
             }
+            if (!held) job.held = false;
             job.waiters.add({ slot, resolve });
             next();
         });

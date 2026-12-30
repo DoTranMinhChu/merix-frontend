@@ -159,7 +159,7 @@ export const en: Record<TerminalKey, string> = {
     'legend.user.busy': 'the server is busy',
     'legend.user.limited': 'too many runs, wait a minute',
     'legend.user.paramsLimit': 'too many different settings today',
-    'legend.user.signIn': 'sign in: it calls a hidden indicator',
+    'legend.user.signIn': 'sign in to see a hidden indicator',
     'legend.user.accountChanged': 'the account changed in another tab, reload the page',
     'legend.user.chartType': 'only runs on regular candles',
     'legend.user.replay': 'not available during replay',

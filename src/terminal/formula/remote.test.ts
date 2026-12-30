@@ -238,7 +238,7 @@ describe('the queue', () => {
         for (const each of drag.slice(0, -1))
             expect(await each).toMatchObject({ reason: 'superseded' });
         for (let i = 0; i < 4; i += 1) {
-            await settle();
+            await vi.advanceTimersByTimeAsync(300);
             open[i]!(good(BARS));
         }
         for (const each of await Promise.all([...others, drag.at(-1)!, same]))
@@ -246,6 +246,36 @@ describe('the queue', () => {
         expect(api.runVersion.mock.calls.map(([, input]) => input.params.n)).toEqual([
             100, 101, 29, 5,
         ]);
+    });
+
+    it('a held key sends the first and the last value, even when nothing else waits', async () => {
+        const values = () => api.runVersion.mock.calls.map(([, input]) => input.params.n);
+        const held: ReturnType<typeof run>[] = [];
+        for (let n = 0; n < 30; n += 1) {
+            held.push(run({ n }, BARS, REF, 'a'));
+            await vi.advanceTimersByTimeAsync(33);
+        }
+        expect(values()).toEqual([0]);
+        await vi.advanceTimersByTimeAsync(300);
+        expect(values()).toEqual([0, 29]);
+        expect(await held[0]).toMatchObject({ ok: true });
+        expect(await held[28]).toMatchObject({ reason: 'superseded' });
+        expect(await held[29]).toMatchObject({ ok: true });
+
+        // Giá trị đã có câu trả lời thì vẽ ngay; nến dài thêm thì hỏi ngay.
+        expect(await run({ n: 0 }, BARS, REF, 'a')).toMatchObject({ ok: true });
+        const longer = barsOf(125, FIRST - 5 * DAY);
+        api.runVersion.mockResolvedValue(good(longer));
+        expect(await run({ n: 0 }, longer, REF, 'a')).toMatchObject({ ok: true });
+        expect(values()).toEqual([0, 29, 0]);
+    });
+
+    it('a chart that need not wait does not wait for one that does', async () => {
+        await run({ n: 0 }, BARS, REF, 'a');
+        const waiting = run({ n: 1 }, BARS, REF, 'a');
+        expect(await run({ n: 1 }, BARS, REF, 'b')).toMatchObject({ ok: true });
+        expect(await waiting).toMatchObject({ ok: true });
+        expect(api.runVersion).toHaveBeenCalledTimes(2);
     });
 
     it('keeps the 32 latest results', async () => {
@@ -311,6 +341,19 @@ describe('refusals', () => {
             expect(await unlucky).toMatchObject({ reason: 'busy' });
             expect(api.runVersion).toHaveBeenCalledTimes(3);
         }
+    });
+
+    it('a run the server gave up on after seconds is not repeated', async () => {
+        api.runVersion.mockImplementation(
+            () =>
+                new Promise((done) =>
+                    setTimeout(() => done(refused('RUNNER_UNAVAILABLE', 503)), 4_300),
+                ),
+        );
+        const slow = run();
+        await vi.advanceTimersByTimeAsync(20_000);
+        expect(await slow).toMatchObject({ reason: 'busy' });
+        expect(api.runVersion).toHaveBeenCalledTimes(1);
     });
 
     it.each([

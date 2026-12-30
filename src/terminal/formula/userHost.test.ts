@@ -497,8 +497,9 @@ describe('formulas the browser may not hold', () => {
         await reach(id, 'failed');
         expect(host.info(id)).toMatchObject({ reason: 'signIn', name: 'My line' });
 
+        // Đăng nhập lại ở thẻ khác rồi quay về: không phải tải lại trang.
         api.runDraft.mockImplementation(async (input) => served(input));
-        host.retry(id);
+        document.dispatchEvent(new Event('visibilitychange'));
         expect(await readyOf(id)).toMatchObject({ server: true, hidden: false });
         expect(await lastOf(host.run(id, {}, BARS, '1:a', REF))).toBe(9);
         expect(api.runDraft.mock.lastCall![0]).toMatchObject({

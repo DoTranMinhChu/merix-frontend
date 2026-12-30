@@ -169,7 +169,7 @@ export const vi = {
     'legend.user.busy': 'máy chủ đang bận',
     'legend.user.limited': 'chạy quá nhiều lần, chờ một phút',
     'legend.user.paramsLimit': 'đã thử quá nhiều bộ tham số hôm nay',
-    'legend.user.signIn': 'cần đăng nhập vì có gọi chỉ báo ẩn',
+    'legend.user.signIn': 'cần đăng nhập để xem chỉ báo ẩn công thức',
     'legend.user.accountChanged': 'tài khoản đã đổi ở thẻ khác, tải lại trang',
     'legend.user.chartType': 'chỉ chạy trên nến thường',
     'legend.user.replay': 'không dùng được khi phát lại',

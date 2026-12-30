@@ -77,7 +77,8 @@ const refusedFor = (status: number): Failure =>
     );
 
 /** Những lý do có thể tự hết: thử lại khi có mạng hay khi người đọc quay lại thẻ. */
-const passing = (reason: Failure['reason']) => ['offline', 'busy', 'limited'].includes(reason);
+const passing = (reason: Failure['reason']) =>
+    ['offline', 'busy', 'limited', 'signIn'].includes(reason);
 
 const NO_OUTPUT: SafeOutput = {
     plots: [],
