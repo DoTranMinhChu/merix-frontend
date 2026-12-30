@@ -8,7 +8,13 @@ import {
     type Draft,
 } from '../terminal/indicators/drafts';
 import type { NamedWatchlist } from '../terminal/workspace/watchlists';
-import { LOCAL_BACKUP_KEY, LOCAL_WRITE_EVENT, SYNC_EVENT, SYNC_META_KEY } from './announce';
+import {
+    LOCAL_BACKUP_KEY,
+    LOCAL_WRITE_EVENT,
+    RECENT_KEY,
+    SYNC_EVENT,
+    SYNC_META_KEY,
+} from './announce';
 import { backupEntries, type BackupEntry } from './backup';
 import type { ListInput, Result } from './client';
 import { ALERT_FORM_KEY, claimEditorBuffer, EDITOR_BUFFER_KEY } from './editorBuffer';
@@ -1952,6 +1958,18 @@ describe('sign-out', () => {
         server.before = () => null;
         return out;
     };
+    it('the next person does not see the symbols looked at', async () => {
+        await start();
+        storage.setItem(RECENT_KEY, '["FPT"]');
+        await sync.signOut();
+        expect(storage.getItem(RECENT_KEY)).toBeNull();
+
+        await start();
+        storage.setItem(RECENT_KEY, '["FPT"]');
+        await start(8);
+        expect(storage.getItem(RECENT_KEY)).toBeNull();
+    });
+
     const expectSent = (theirs = server) => {
         expect(theirs.docs.get('workspace/default')?.body).toEqual({ a: 2 });
         expect(theirs.docs.has('shortcuts/default')).toBe(false);

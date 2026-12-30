@@ -52,12 +52,6 @@ export interface MarketSnapshot {
     horizonSessions: number;
     disclaimer: string;
 }
-export interface MarketSeries {
-    symbol: string;
-    level: AssetLevel;
-    currency: string;
-    prices: PricePoint[];
-}
 export function stale(date: string | null | undefined, now = Date.now()): boolean {
     if (!date) return true;
     const time = Date.parse(date);

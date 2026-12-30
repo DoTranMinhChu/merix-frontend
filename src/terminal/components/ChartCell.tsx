@@ -159,7 +159,7 @@ export interface ChartCellProps {
     children?: JSX.Element;
 }
 
-// Bảng thuộc tính luôn nạp chậm: chunk riêng, tải lần đầu mở bảng (ngân sách tải của `/chart`).
+// Bảng thuộc tính luôn nạp chậm: chunk riêng, tải lần đầu mở bảng (ngân sách tải của `/asset`).
 const DrawingProperties = lazy(() =>
     import('./drawing/DrawingProperties').then((m) => ({ default: m.DrawingProperties })),
 );

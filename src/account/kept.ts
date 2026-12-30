@@ -3,7 +3,7 @@
  * khoá đang dùng vào một khoá mang tên chủ, và trở lại ở lần chủ của nó mở trang kế tiếp.
  */
 import { LEGACY_WATCHLIST_KEY } from '../terminal/workspace/watchlists';
-import { LOCAL_BACKUP_KEY, SYNC_META_KEY } from './announce';
+import { LOCAL_BACKUP_KEY, RECENT_KEY, SYNC_META_KEY } from './announce';
 import { withBackup } from './backup';
 import { keptKeyOf } from './keptAge';
 import {
@@ -136,6 +136,7 @@ export function moveOut(storage: Storage, meta: SyncMeta, now: number): string[]
     const get = (key: string) => storage.getItem(key);
     const unsent = unsentKeys(storage, meta);
     const browser = browserKeys(get, meta);
+    storage.removeItem(RECENT_KEY);
     // Xoá phần đã có ở máy chủ trước, để có chỗ mà dời.
     for (const key of syncedKeys(storage))
         if (!unsent.has(key) && !browser.includes(key)) storage.removeItem(key);

@@ -57,19 +57,6 @@ export function formatFixed(_locale: Locale, value: number | null | undefined, d
 }
 
 /**
- * Phần trăm từ một tỷ lệ (`0.0734` → `7.3%`).
- *
- * Nhân 100 ở đây chứ không ở chỗ gọi: nửa số chỗ gọi quên nhân là một lớp lỗi có thật, và nó
- * hiện ra dưới dạng một con số *trông hợp lý* nên không ai nghi ngờ.
- */
-export function formatPercent(_locale: Locale, ratio: number, digits = 1): string {
-    return `${write(ratio * 100, {
-        minimumFractionDigits: digits,
-        maximumFractionDigits: digits,
-    })}%`;
-}
-
-/**
  * Mốc ISO → chuỗi ISO theo giờ Việt Nam (UTC+7, không đổi giờ mùa); `null` khi không đọc được.
  *
  * Giờ Việt Nam chứ không giờ của máy chủ: trang được dựng ở máy chủ, và giờ thị trường là thứ

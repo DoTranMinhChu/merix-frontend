@@ -1,5 +1,5 @@
 /**
- * Một ô biểu đồ, dùng chung cho trang mã (`assetChart.ts`) và terminal (`/chart/[symbol]`):
+ * Một ô biểu đồ, dùng chung cho trang mã (`/asset/[symbol]`) và trang lọc mã (`/scan`):
  * engine `@merix/chart`, nến tải lùi từng trang từ lịch sử ngày dùng chung (`merixBars.ts`), chỉ
  * báo (lớp `indicators/layer.ts`), dấu sự kiện doanh nghiệp, và trạng thái tải để bên ngoài hiện
  * thành chữ. Kiểu biến đổi (Heikin Ashi, Renko…) nạp sẵn lịch sử rồi vẽ nến biến đổi trên nến thật.

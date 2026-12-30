@@ -7,6 +7,8 @@
 export const SYNC_META_KEY = 'merix.sync';
 /** Bản sao dữ liệu của máy bị tài khoản thay ở lần đăng nhập đầu. */
 export const LOCAL_BACKUP_KEY = 'merix.localBackup';
+/** Các mã vừa xem ở ô tìm. Không đồng bộ, nhưng đăng xuất hay đổi người thì xoá. */
+export const RECENT_KEY = 'merix.recent';
 
 export const LOCAL_WRITE_EVENT = 'merix-local-write';
 /** Ở đây chứ không ở `sync.ts`, để `Terminal.tsx` nghe được mà không kéo theo phần đồng bộ. */

@@ -145,8 +145,6 @@ export const pageVi = {
     'admin.monitor.allChecks': 'Mọi phép kiểm',
     'admin.monitor.check': 'Phép kiểm',
     'admin.monitor.ticker': 'Mã',
-    'admin.monitor.limit': 'Số dòng',
-    'admin.monitor.noDate': 'Chưa có dữ liệu',
     'admin.monitor.coverage.heading': 'Độ phủ',
     'admin.monitor.coverage.intro':
         'Mỗi dòng là một nguồn và một loại dữ liệu trong ngày. Thiếu nghĩa là tuyến thường có dữ liệu mà không ghi gì; thấp nghĩa là ít dòng hơn thường lệ.',

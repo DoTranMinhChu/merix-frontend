@@ -137,8 +137,6 @@ export const pageEn: PageCatalog = {
     'admin.monitor.allChecks': 'All checks',
     'admin.monitor.check': 'Check',
     'admin.monitor.ticker': 'Ticker',
-    'admin.monitor.limit': 'Rows',
-    'admin.monitor.noDate': 'No data yet',
     'admin.monitor.coverage.heading': 'Coverage',
     'admin.monitor.coverage.intro':
         'One row per source and capability on the date. Missing means a route that usually delivers wrote nothing; low means fewer rows than usual.',

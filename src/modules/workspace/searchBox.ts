@@ -8,11 +8,11 @@ import { escapeHtml as e, type MarketAsset, type MarketSnapshot } from '@core/ap
 import type { MarketBoard, SessionTone } from '@core/api/marketBoard';
 import { clientTranslations, localePath } from '@core/i18n';
 import { formatBoardPct, formatBoardPrice, shortCompanyName } from '@core/i18n/format';
+import { RECENT_KEY } from '../../account/announce';
 import { foldVi } from '../../terminal/i18n/fold';
 import { SYMBOL_PATTERN } from '../../terminal/workspace/watchlists';
 import { getData } from './charts';
 
-export const RECENT_KEY = 'merix.recent';
 const MAX_RECENT = 9;
 const SHOWN = 8;
 const TYPING_MS = 150;

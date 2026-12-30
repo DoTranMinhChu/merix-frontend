@@ -72,7 +72,7 @@ export interface SidebarProps {
     alerts?(on: { onPicked(): void; onFail(): void }): JSX.Element;
 }
 
-// Cây đối tượng luôn nạp chậm: chunk riêng, tải lần đầu mở trang (ngân sách tải của `/chart`).
+// Cây đối tượng luôn nạp chậm: chunk riêng, tải lần đầu mở trang (ngân sách tải của `/asset`).
 const ObjectTree = lazy(() =>
     import('./drawing/ObjectTree').then((m) => ({ default: m.ObjectTree })),
 );

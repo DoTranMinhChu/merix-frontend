@@ -134,11 +134,6 @@ export interface ModelVersion {
     trainedThrough: string | null;
 }
 
-/** Nhãn của một trạng thái job. Khoá dịch dựng từ chính mã — xem `types.ts::validationLabel`. */
-export function jobStatusLabel(t: PageTranslate, status: JobRun['status']): string {
-    return t(`jobStatus.${status}`);
-}
-
 /** Mô tả một loại job, cho ô chọn ở trang admin. */
 export function jobTypeDescription(t: PageTranslate, jobType: JobType): string {
     return t(`jobType.${jobType}`);
