@@ -8,6 +8,7 @@ import {
     alertPatch,
     conditionToward,
     describeAlert,
+    describeFire,
     dropForm,
     explainState,
     formOf,
@@ -42,6 +43,7 @@ const LINE: LineGeometry = {
 const DRAWING: AlertDraft = {
     kind: 'DRAWING',
     symbol: 'FPT',
+    priceBasis: BASIS,
     geometry: LINE,
     name: 'Đường xu hướng',
     daily: true,
@@ -50,6 +52,7 @@ const target = { defId: 'rsi', params: { length: 14 }, name: 'RSI 14' } as const
 const RSI: AlertDraft = {
     kind: 'INDICATOR',
     symbol: 'FPT',
+    priceBasis: BASIS,
     target,
     rev: 0,
     plotId: 'rsi',
@@ -114,6 +117,12 @@ describe('describing an alert', () => {
             expect(describeAlert({ ...VIEW, ...patch }, 'vi')).toBe(vi);
             expect(describeAlert({ ...VIEW, ...patch }, 'en')).toBe(en);
         }
+    });
+
+    it('the level of an indicator is not shown beside the closing price', () => {
+        const fire = { session: '2026-12-24', close: 66.1, level: 70 };
+        expect(describeFire(fire, 'INDICATOR', 'vi')).toBe('Giá đóng cửa 66,10');
+        expect(describeFire(fire, 'PRICE', 'vi')).toBe('Giá đóng cửa 66,10, mức 70,00');
     });
 
     it('a level keeps its digits, up to four', () => {

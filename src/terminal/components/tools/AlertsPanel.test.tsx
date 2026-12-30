@@ -79,10 +79,11 @@ const FORMULA: AlertDraft = { kind: 'FORMULA', symbol: 'FPT', target: PREVIEW, r
 const openSymbol = vi.fn();
 let n = 0;
 const asked = (draft: AlertDraft) => ({ ...draft, n: ++n });
-const PRICE: AlertDraft = { kind: 'PRICE', symbol: 'FPT', level: 47.05 };
+const PRICE: AlertDraft = { kind: 'PRICE', symbol: 'FPT', priceBasis: null, level: 47.05 };
 const SMA: AlertDraft = {
     kind: 'INDICATOR',
     symbol: 'FPT',
+    priceBasis: null,
     target: { defId: 'sma', params: { length: 20 }, name: 'SMA 20' },
     rev: 0,
     plotId: 'ma',
@@ -95,7 +96,6 @@ function open(patch: Partial<AlertsPanelProps> = {}) {
         locale: 'vi',
         signedIn: true,
         draft: null,
-        priceBasis: () => null,
         lastClose: () => 40,
         loadHost: async () => host as unknown as Workbench,
         openSymbol,
@@ -135,7 +135,7 @@ afterEach(() => {
 describe('setting an alert', () => {
     it('the price of the chart becomes an alert at the top of the list', async () => {
         bars.basis = '2026-12-01T00:00:00Z';
-        open({ draft: asked(PRICE), priceBasis: () => '2026-12-01T00:00:00Z' });
+        open({ draft: asked({ ...PRICE, priceBasis: '2026-12-01T00:00:00Z' }) });
         await settle();
         expect(level().value).toBe('47,05');
         expect(text()).toContain('Giá đóng cửa gần nhất: 40,00.');
@@ -168,7 +168,9 @@ describe('setting an alert', () => {
     });
 
     it('a level typed key by key keeps its decimal mark, and an empty one is refused', async () => {
-        open({ draft: asked({ ...PRICE, level: null }) });
+        // Từ bảng lệnh: chưa lấy mức nào ở biểu đồ, nên mốc giá là của lịch sử mà biểu mẫu hiện.
+        bars.basis = 'shown';
+        open({ draft: asked({ kind: 'PRICE', symbol: 'FPT', level: null }) });
         await settle();
         save();
         await settle();
@@ -185,10 +187,29 @@ describe('setting an alert', () => {
             save();
             await settle();
             expect(api.createAlert).toHaveBeenLastCalledWith(
-                expect.objectContaining({ level: 47.05 }),
+                expect.objectContaining({ level: 47.05, priceBasis: 'shown' }),
             );
         }
         expect(level().type).toBe('text');
+    });
+
+    it('a half-typed end date is refused, not saved as no end date', async () => {
+        open({ draft: asked(PRICE) });
+        await settle();
+        const date = screen.getByLabelText<HTMLInputElement>(t('alerts.form.expiresOn'));
+        // Trình duyệt cho giá trị rỗng khi mới gõ ngày mà chưa có tháng.
+        const badInput = vi.spyOn(date, 'validity', 'get');
+        badInput.mockReturnValue({ badInput: true } as ValidityState);
+        save();
+        await settle();
+        expect(api.createAlert).not.toHaveBeenCalled();
+        expect(screen.getByRole('alert').textContent).toBe(alertsVi['alerts.problem.expiresOn']);
+        expect(document.activeElement).toBe(date);
+        badInput.mockRestore();
+        api.createAlert.mockResolvedValue(ok(VIEW));
+        save();
+        await settle();
+        expect(api.createAlert).toHaveBeenCalledWith(expect.objectContaining({ expiresOn: null }));
     });
 
     it('a failed save keeps the form', async () => {
@@ -260,7 +281,7 @@ describe('setting an alert', () => {
     });
 
     it('adjusted prices: the level is reviewed against the new close and sent with the new basis', async () => {
-        open({ draft: asked(PRICE), priceBasis: () => 'old' });
+        open({ draft: asked({ ...PRICE, priceBasis: 'old' }) });
         await settle();
         Object.assign(bars, { basis: 'new', close: 8 });
         api.createAlert.mockResolvedValueOnce(refuse('BASIS_CHANGED', 409));
@@ -285,6 +306,7 @@ describe('setting an alert', () => {
         const line: AlertDraft = {
             kind: 'DRAWING',
             symbol: 'FPT',
+            priceBasis: null,
             geometry: { anchors, flat: false, log: false },
             name: 'Đường xu hướng',
             daily: true,
@@ -516,6 +538,20 @@ describe('the list', () => {
         expect(screen.getByRole('alert').textContent).toContain('Mất kết nối');
     });
 
+    it('a delete refused because the session ended does not hide the alert after signing in again', async () => {
+        open();
+        await settle();
+        api.deleteAlert.mockResolvedValue(refuse('signIn', 401));
+        fireEvent.click(onRow('Xoá'));
+        window.dispatchEvent(new Event('pagehide'));
+        await settle();
+        expect(text()).toContain(alertsVi['alerts.error.SIGN_IN_REQUIRED']);
+        // Đăng nhập lại ở thẻ khác rồi quay về.
+        document.dispatchEvent(new Event('visibilitychange'));
+        await settle();
+        expect(onRow('Xoá')).toBeTruthy();
+    });
+
     it('an indicator name is shown as text', async () => {
         const name = '<img src=x onerror=alert(1)>';
         api.alerts.mockResolvedValue(
@@ -642,7 +678,10 @@ describe('who is looking', () => {
         ]) {
             const { unmount } = open(patch);
             await settle();
-            expect(text()).toContain(note);
+            expect(text().split(note)).toHaveLength(2);
+            // Biểu mẫu cuộn lên đầu khi mở: câu này phải ở trong nó.
+            const form = document.querySelector('form');
+            if (form) expect(form.textContent).toContain(note);
             unmount();
         }
     });

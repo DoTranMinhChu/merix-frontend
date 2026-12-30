@@ -60,7 +60,7 @@ export type FormSubject =
 
 export interface AlertFormProps extends Pick<
     AlertsPanelProps,
-    'locale' | 'signedIn' | 'priceBasis' | 'lastClose' | 'loadHost'
+    'locale' | 'signedIn' | 'lastClose' | 'loadHost'
 > {
     subject: FormSubject;
     owner: number | null;
@@ -119,6 +119,7 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
     const id = createUniqueId();
     const field = (name: string) => `${id}-${name}`;
     let form!: HTMLFormElement;
+    let expiry!: HTMLInputElement;
     let alive = true;
     onCleanup(() => (alive = false));
 
@@ -143,14 +144,12 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
     void load();
 
     /**
-     * Mốc giá lúc mở biểu mẫu: hình vẽ và mức lấy từ biểu đồ đúng với mốc ấy, dù sau đó biểu đồ tải lại
-     * theo mốc mới. `undefined`: chưa có biểu đồ nào để theo, dùng mốc của lịch sử vừa tải.
+     * Mốc giá của ô được bấm: hình vẽ và mức lấy từ biểu đồ đúng với mốc ấy, dù sau đó biểu đồ tải lại
+     * theo mốc mới. `undefined`: không lấy gì từ biểu đồ, dùng mốc của lịch sử vừa tải.
      */
-    const onChart = () =>
-        props.priceBasis(symbol) !== null || props.lastClose(symbol) !== null
-            ? props.priceBasis(symbol)
-            : undefined;
-    const [seen, setSeen] = createSignal(kept ? kept.basis : draft && onChart());
+    const [seen, setSeen] = createSignal(
+        kept ? kept.basis : draft && 'priceBasis' in draft ? draft.priceBasis : undefined,
+    );
     const basis = () => {
         const fixed = seen();
         return fixed === undefined ? loaded()?.priceBasis : fixed;
@@ -324,7 +323,13 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
             : alertPatch(alert, state(), prices(), locale);
         setProblems({});
         setRefusal(null);
-        if ('problems' in made) return reject(made.problems);
+        // Ngày gõ dở có giá trị rỗng, như không đặt hạn.
+        const { badInput } = expiry.validity;
+        if (badInput || 'problems' in made)
+            return reject({
+                ...('problems' in made && made.problems),
+                ...(badInput && { expiresOn: 'alerts.problem.expiresOn' }),
+            });
         if ('patch' in made && Object.keys(made.patch).length === 0) return props.onClose();
 
         setBusy(true);
@@ -416,6 +421,11 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
                         <bdi>{name()}</bdi>
                     </p>
                 )}
+            </Show>
+            <Show when={!props.signedIn}>
+                <p class="alert-help">
+                    {t('alerts.guest')} {t('alerts.guestKept')}
+                </p>
             </Show>
             <Show when={blocked}>
                 <p class="alert-warn">{t('alerts.problem.weekly')}</p>
@@ -511,9 +521,11 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
             </Field>
             <Field name="expiresOn" label={t('alerts.form.expiresOn')}>
                 <input
+                    ref={(el) => (expiry = el)}
                     id={field('expiresOn')}
                     type="date"
-                    value={state().expiresOn}
+                    // Chỉ đặt lúc mở: ghi lại giá trị rỗng giữa chừng là xoá phần ngày đang gõ dở.
+                    value={start.expiresOn}
                     aria-invalid={problems().expiresOn !== undefined}
                     aria-describedby={describedBy('expiresOn')}
                     onInput={(event) => change({ expiresOn: event.currentTarget.value })}
@@ -546,6 +558,7 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
                         </p>
                     )}
                 </Show>
+                <p class="alerts-note">{t('alerts.note')}</p>
                 <Show when={props.signedOut}>{props.signInLink(t('alerts.signIn'))}</Show>
                 <Show when={props.signedIn} fallback={props.signInLink(t('alerts.signInToSave'))}>
                     <button

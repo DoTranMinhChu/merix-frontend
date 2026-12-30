@@ -1087,6 +1087,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                             props.onTool!('alerts', {
                                 kind: 'INDICATOR',
                                 symbol: ref.symbol,
+                                priceBasis: ref.priceBasis,
                                 // Trải ra là đọc getter: bản chụp.
                                 target: { ...target },
                                 rev: isUserDefId(defId) ? userInfo(defId).rev : 0,

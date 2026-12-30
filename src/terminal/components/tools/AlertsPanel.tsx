@@ -37,9 +37,10 @@ export interface AlertsPanelProps {
     signedIn: boolean;
     /** `n` tăng mỗi lần yêu cầu: đặt lại đúng cảnh báo vừa bỏ vẫn là yêu cầu mới. */
     draft: (AlertDraft & { n: number }) | null;
-    /** Mốc giá của nến đang vẽ; `null` khi không ô nào đang vẽ mã này. */
-    priceBasis(symbol: string): string | null;
-    /** Giá đóng cửa của phiên mới nhất, đơn vị của biểu đồ; `null` như trên và khi đang phát lại. */
+    /**
+     * Giá đóng cửa của phiên mới nhất, đơn vị của biểu đồ; `null` khi không ô nào đang vẽ mã này và khi
+     * đang phát lại.
+     */
     lastClose(symbol: string): number | null;
     loadHost(): Promise<Workbench>;
     /** Mở mã ở ô đang chọn. */
@@ -182,9 +183,10 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
         if (hadFocus && !root.contains(document.activeElement)) root.focus();
         const job = tools.deleteAlert(alertId).then((res) => {
             sending.delete(job);
-            if (res.ok || res.status === 404 || isLeaving(res.code)) return;
-            setRowError({ id: alertId, text: alertErrorText(res, props.locale) });
+            if (res.ok || res.status === 404) return;
             setRemoved((now) => without(now, alertId));
+            if (isLeaving(res.code)) return;
+            setRowError({ id: alertId, text: alertErrorText(res, props.locale) });
             void load();
         });
         sending.add(job);
@@ -311,12 +313,13 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
             tabIndex={-1}
             aria-label={t('alerts.title')}
         >
-            <p class="alerts-note">{t('alerts.note')}</p>
-            <Show when={!props.signedIn}>
-                <p class="alert-help">
-                    {t('alerts.guest')} {form() && t('alerts.guestKept')}
-                </p>
-                <Show when={!form()}>{signInLink(t('alerts.signIn'))}</Show>
+            {/* Có biểu mẫu thì các câu này ở trong nó: lúc mở, nó cuộn lên đầu và che phần phía trên. */}
+            <Show when={!form()}>
+                <p class="alerts-note">{t('alerts.note')}</p>
+                <Show when={!props.signedIn}>
+                    <p class="alert-help">{t('alerts.guest')}</p>
+                    {signInLink(t('alerts.signIn'))}
+                </Show>
             </Show>
             <Show when={left() === 'account'}>
                 <p class="alert-warn" role="alert">
@@ -369,7 +372,6 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
                         signedIn={props.signedIn}
                         owner={owner}
                         tools={tools}
-                        priceBasis={props.priceBasis}
                         lastClose={props.lastClose}
                         loadHost={props.loadHost}
                         counts={counts}

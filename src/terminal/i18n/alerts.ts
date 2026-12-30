@@ -19,7 +19,8 @@ export const alertsVi = {
     'alerts.noFires': 'Chưa có lần báo nào. Trang này giữ 100 lần gần nhất, tối đa 180 ngày.',
     'alerts.guest':
         'Cảnh báo được máy chủ xét sau mỗi phiên và gửi vào mục thông báo của bạn, nên cần có tài khoản.',
-    'alerts.guestKept': 'Cảnh báo bạn đang điền được giữ lại để lưu sau khi đăng nhập.',
+    'alerts.guestKept':
+        'Cảnh báo bạn đang điền được giữ lại. Đăng nhập xong, mở lại trang Cảnh báo để lưu (trên điện thoại: bấm "Thêm", rồi "Cảnh báo").',
     'alerts.signIn': 'Đăng nhập',
     'alerts.signInToSave': 'Đăng nhập để lưu cảnh báo',
     'alerts.accountChanged':
@@ -88,7 +89,7 @@ export const alertsVi = {
     'alerts.when.CROSS_DOWN': 'Cắt xuống',
     'alerts.when.ABOVE': 'Cao hơn',
     'alerts.when.BELOW': 'Thấp hơn',
-    'alerts.form.crossHelp': 'Đóng cửa đúng bằng mức cũng tính là cắt.',
+    'alerts.form.crossHelp': 'Đúng bằng mức cũng tính là cắt.',
     'alerts.form.sideHelp':
         'Báo khi điều kiện bắt đầu đúng, kể cả ngay ở phiên tới nếu nó đang đúng sẵn.',
     'alerts.form.level': 'Mức',
@@ -106,7 +107,7 @@ export const alertsVi = {
     'alerts.form.formula':
         'Báo khi điều kiện filter() của công thức bắt đầu đúng, kể cả ngay ở phiên tới nếu nó đang đúng sẵn.',
     'alerts.form.formulaKept':
-        'Cảnh báo giữ công thức và tham số như lúc lưu. Sửa sau đó thì phải đặt lại cảnh báo.',
+        'Cảnh báo giữ công thức và tham số như lúc bạn bấm nút cảnh báo. Sửa sau đó thì phải đặt lại cảnh báo.',
     'alerts.form.repeat': 'Số lần báo',
     'alerts.form.once': 'Báo một lần rồi dừng',
     'alerts.form.each': 'Báo mỗi lần xảy ra',
@@ -189,7 +190,8 @@ export const alertsEn: Record<AlertsKey, string> = {
         'Nothing has happened yet. This page keeps the latest 100, for up to 180 days.',
     'alerts.guest':
         'The server checks alerts after every session and puts them in your notifications, so they need an account.',
-    'alerts.guestKept': 'The alert you are filling in is kept, ready to save after you sign in.',
+    'alerts.guestKept':
+        'The alert you are filling in is kept. After signing in, open the Alerts page again to save it (on a phone: tap "More", then "Alerts").',
     'alerts.signIn': 'Sign in',
     'alerts.signInToSave': 'Sign in to save the alert',
     'alerts.accountChanged':
@@ -260,7 +262,7 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.when.CROSS_DOWN': 'Crosses below',
     'alerts.when.ABOVE': 'Is above',
     'alerts.when.BELOW': 'Is below',
-    'alerts.form.crossHelp': 'Closing exactly at the level also counts as crossing.',
+    'alerts.form.crossHelp': 'Landing exactly on the level also counts as crossing.',
     'alerts.form.sideHelp':
         'Tells you when this becomes true, also at the next session if it is already true now.',
     'alerts.form.level': 'Level',
@@ -278,7 +280,7 @@ export const alertsEn: Record<AlertsKey, string> = {
     'alerts.form.formula':
         'Tells you when the filter() condition of the formula becomes true, also at the next session if it is already true now.',
     'alerts.form.formulaKept':
-        'The alert keeps the formula and its inputs as they are when you save. If you edit them later, set the alert again.',
+        'The alert keeps the formula and its inputs as they were when you pressed the alert button. If you edit them later, set the alert again.',
     'alerts.form.repeat': 'How often',
     'alerts.form.once': 'Tell me once, then stop',
     'alerts.form.each': 'Tell me every time it happens',

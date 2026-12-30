@@ -22,12 +22,17 @@ export interface ToolTarget {
  * `target` là bản chụp lúc bấm, không phải getter: tên, tham số và `rev` đi với nhau. `rev` là
  * `host.info(defId).rev` lúc ấy. Khác `rev` hiện tại thì mã đã đổi: biểu mẫu mời bấm lại nút cảnh báo,
  * không cho lưu. Chỉ báo dựng sẵn không có trong host: `rev` là 0, không cần so.
+ *
+ * `priceBasis` là mốc giá của nến ở ô được bấm: ô khác cùng mã có thể đã tải giá điều chỉnh mới. Mức để
+ * trống thì chưa lấy gì từ ô nào: biểu mẫu dùng mốc của lịch sử giá nó hiện.
  */
 export type AlertDraft =
-    | { kind: 'PRICE'; symbol: string; level: number | null }
+    | { kind: 'PRICE'; symbol: string; priceBasis: string | null; level: number }
+    | { kind: 'PRICE'; symbol: string; level: null }
     | {
           kind: 'DRAWING';
           symbol: string;
+          priceBasis: string | null;
           geometry: LineGeometry;
           name: string;
           daily: boolean;
@@ -35,6 +40,7 @@ export type AlertDraft =
     | {
           kind: 'INDICATOR';
           symbol: string;
+          priceBasis: string | null;
           target: ToolTarget;
           rev: number;
           plotId: string;

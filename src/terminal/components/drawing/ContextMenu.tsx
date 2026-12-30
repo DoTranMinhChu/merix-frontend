@@ -80,6 +80,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
         const draft: AlertDraft = {
             kind: 'DRAWING',
             symbol: ref.symbol,
+            priceBasis: ref.priceBasis,
             geometry,
             name: drawingLabel(drawing, props.locale),
             daily: isDaily(ref),
@@ -95,11 +96,12 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
         // Mức đặt đúng là số đã hiện.
         const level = Math.round(price * 100) / 100;
         if (!(level > 0)) return [];
+        const { symbol, priceBasis } = ref;
         return [
             {
                 key: 'menu.alertAt',
                 params: { price: formatNumber(level, props.locale, { precision: 2 }) },
-                run: () => alert({ kind: 'PRICE', symbol: ref.symbol, level }),
+                run: () => alert({ kind: 'PRICE', symbol, priceBasis, level }),
             },
         ];
     }

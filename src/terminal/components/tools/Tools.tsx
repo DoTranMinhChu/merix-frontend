@@ -131,7 +131,6 @@ export function Tools(props: ToolsProps): JSX.Element {
                     locale={props.locale}
                     signedIn={signedIn}
                     draft={draft()}
-                    priceBasis={(symbol) => cellsOf(symbol)[0]?.barsRef()?.priceBasis ?? null}
                     lastClose={lastClose}
                     loadHost={props.loadHost}
                     openSymbol={openSymbol}

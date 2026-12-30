@@ -201,7 +201,7 @@ export function FireList(props: {
                                 {writeDate(fire.session, props.locale)}
                             </time>
                             {' · '}
-                            {describeFire(fire, props.locale)}
+                            {describeFire(fire, alert.kind, props.locale)}
                         </p>
                     </li>
                 )}

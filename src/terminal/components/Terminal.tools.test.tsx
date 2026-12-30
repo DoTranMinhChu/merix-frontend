@@ -365,14 +365,13 @@ describe('the panels', () => {
         expect(saved().slots[0]!.symbol).toBe('HPG');
     });
 
-    it('alerts read the price basis and the last close of the chart', async () => {
+    it('alerts read the last close of the chart', async () => {
         open();
         cells[0]!.ready();
         fireEvent.click(screen.getByRole('button', { name: 'Cảnh báo' }));
         await mounted('alerts');
-        expect(alerts().priceBasis('FPT')).toBe('basis-1');
         expect(alerts().lastClose('FPT')).toBe(47.1);
-        expect([alerts().priceBasis('HPG'), alerts().lastClose('HPG')]).toEqual([null, null]);
+        expect(alerts().lastClose('HPG')).toBeNull();
         // Đang phát lại thì nến cuối là nến cũ.
         cells[0]!.replaying = true;
         expect(alerts().lastClose('FPT')).toBeNull();
@@ -387,7 +386,13 @@ describe('the chart menu', () => {
         // 50,0049 − 50 × 0,059: làm tròn hai chữ số lẻ, và mức gửi đi đúng là số đã hiện.
         fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 47,05' }));
         await mounted('alerts');
-        expect(alerts().draft).toEqual({ kind: 'PRICE', symbol: 'FPT', level: 47.05, n: 1 });
+        expect(alerts().draft).toEqual({
+            kind: 'PRICE',
+            symbol: 'FPT',
+            priceBasis: 'basis-1',
+            level: 47.05,
+            n: 1,
+        });
         cells[0]!.menu({ y: 60 });
         fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 47,05' }));
         expect(alerts().draft!.n).toBe(2);
@@ -437,6 +442,19 @@ describe('the chart menu', () => {
         expect(alerts().draft).toMatchObject({ kind: 'PRICE', symbol: 'FPT' });
     });
 
+    it('one symbol in two charts: the request carries the price basis of the chart that was clicked', async () => {
+        open([], { second: { symbol: 'FPT', indicators: [] } });
+        const [first, second] = [cells[0]!, cells[1]!];
+        first.ready();
+        second.ready();
+        // Ô đầu vừa tải lại giá đã điều chỉnh, ô kia còn vẽ giá cũ.
+        first.ref = { ...first.ref, priceBasis: 'basis-2' };
+        second.menu({ y: 60 });
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 47,05' }));
+        await mounted('alerts');
+        expect(alerts().draft).toMatchObject({ symbol: 'FPT', priceBasis: 'basis-1' });
+    });
+
     it('a click below the price pane proposes nothing', async () => {
         open();
         cells[0]!.ready();
@@ -473,6 +491,7 @@ describe('the chart menu', () => {
         expect(alerts().draft).toEqual({
             kind: 'DRAWING',
             symbol: 'FPT',
+            priceBasis: 'basis-1',
             geometry: { anchors: shape().anchors, flat: false, log: true },
             name: expect.stringContaining('40,00 → 44,00'),
             daily: true,
@@ -514,6 +533,7 @@ describe('the menu of an indicator', () => {
         expect(alerts().draft).toEqual({
             kind: 'INDICATOR',
             symbol: 'FPT',
+            priceBasis: 'basis-1',
             target: { defId: 'sma', params: { length: 50, src: 'close' }, name: 'SMA 50' },
             rev: 0,
             plotId: 'sma',

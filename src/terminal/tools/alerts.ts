@@ -76,11 +76,15 @@ export function describeAlert(
     return t(`alerts.is.${condition}`, { what, level: against });
 }
 
-/** Một lần báo, cạnh câu mô tả của cảnh báo. */
-export function describeFire(fire: Omit<AlertFire, 'alertId'>, locale: Locale): string {
+/** Một lần báo, cạnh câu mô tả của cảnh báo. Mức của chỉ báo (RSI 70) không phải giá nên không kèm. */
+export function describeFire(
+    fire: Omit<AlertFire, 'alertId'>,
+    kind: AlertView['kind'],
+    locale: Locale,
+): string {
     const t = alertsT(locale);
     const close = levelText(fire.close, locale);
-    return fire.level === null
+    return fire.level === null || kind === 'INDICATOR'
         ? t('alerts.fireLine', { close })
         : t('alerts.fireLevel', { close, level: levelText(fire.level, locale) });
 }
