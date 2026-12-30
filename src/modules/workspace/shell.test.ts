@@ -25,6 +25,58 @@ describe('chỗ cuộn của main', () => {
     });
 });
 
+describe('phím cuộn khi chưa focus vào đâu', () => {
+    const press = (key: string, init: KeyboardEventInit = {}, at: Element = document.body) =>
+        at.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...init }));
+
+    it('đưa focus vào main, không vẽ vành; phím khác và phím kèm Ctrl thì không', async () => {
+        document.body.dataset.frame = 'page';
+        await load('/library', '<main tabindex="-1"></main><button></button>');
+        const main = document.querySelector('main')!;
+        press('PageDown', { ctrlKey: true });
+        press('a');
+        press('PageDown', {}, document.querySelector('button')!);
+        expect(document.activeElement).toBe(document.body);
+        press('PageDown');
+        expect(document.activeElement).toBe(main);
+        expect(main.style.outlineStyle).toBe('none');
+        main.blur();
+        expect(main.style.outlineStyle).toBe('');
+        delete document.body.dataset.frame;
+    });
+
+    it('trang cố định: chỉ khi có khung được đánh dấu', async () => {
+        document.body.dataset.frame = 'fixed';
+        await load('/', '<main tabindex="-1"><div tabindex="0"></div></main>');
+        const pane = document.querySelector('div')!;
+        press(' ');
+        expect(document.activeElement).toBe(document.body);
+        pane.dataset.mainPane = '';
+        press(' ');
+        expect(document.activeElement).toBe(pane);
+        delete document.body.dataset.frame;
+    });
+});
+
+describe('nút quay lại', () => {
+    it('có trang trước thì lùi; thẻ mới thì theo liên kết', async () => {
+        const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+        const length = vi.spyOn(history, 'length', 'get').mockReturnValue(2);
+        vi.spyOn(document, 'referrer', 'get').mockReturnValue(location.origin + '/');
+        await load('/chart/FPT', '<a data-back href="#x"></a>');
+        const click = () =>
+            document
+                .querySelector('a')!
+                .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        expect(click()).toBe(false);
+        expect(back).toHaveBeenCalledOnce();
+        length.mockReturnValue(1);
+        expect(click()).toBe(true);
+        expect(back).toHaveBeenCalledOnce();
+        vi.restoreAllMocks();
+    });
+});
+
 describe('phần cộng đồng', () => {
     const startBell = vi.fn();
     const bindSocial = vi.fn();

@@ -93,7 +93,7 @@
 }
 
 .tag-test {
-    background: color-mix(in srgb, var(--color-warn) 18%, var(--color-panel));
+    background: color-mix(in srgb, var(--color-warn) 14%, var(--color-panel));
     color: var(--color-warn);
 }
 

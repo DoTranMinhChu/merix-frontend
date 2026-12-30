@@ -19,8 +19,9 @@ if (document.querySelector('[data-social]'))
 const search = document.querySelector<HTMLFormElement>('form.search');
 if (search) bindSearch(search);
 document.querySelector('[data-back]')?.addEventListener('click', (event) => {
-    // Vào thẳng từ nơi khác (thư, máy tìm kiếm) thì theo liên kết về trang Thị trường.
-    if (!document.referrer.startsWith(location.origin + '/')) return;
+    // Vào thẳng từ nơi khác (thư, máy tìm kiếm) hay mở trong thẻ mới thì không có trang trước:
+    // theo liên kết về trang Thị trường.
+    if (history.length < 2 || !document.referrer.startsWith(location.origin + '/')) return;
     event.preventDefault();
     history.back();
 });
@@ -28,6 +29,30 @@ document.querySelector('[data-back]')?.addEventListener('click', (event) => {
 // chỉ và lịch sử. Nằm ở đây vì một script riêng nhỏ sẽ bị Astro nhúng nội tuyến, CSP chặn.
 if (location.search.includes('token=') && document.querySelector('input[name="token"]'))
     history.replaceState(history.state, '', location.pathname);
+// Trang không cuộn nữa nên phím cuộn bấm lúc chưa focus vào đâu sẽ rơi mất: đưa focus vào khung
+// cuộn chính, trình duyệt cuộn tiếp ngay trong cú bấm đó. Trang `fixed` đánh dấu khung chính của
+// nó bằng `data-main-pane` (và `tabindex`); không đánh dấu thì phím giữ nguyên nghĩa cũ.
+const SCROLL_KEYS = ['PageDown', 'PageUp', ' ', 'Home', 'End', 'ArrowDown', 'ArrowUp'];
+document.addEventListener('keydown', (event) => {
+    if (
+        event.target !== document.body ||
+        !SCROLL_KEYS.includes(event.key) ||
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.shiftKey
+    )
+        return;
+    const pane = document.querySelector<HTMLElement>(
+        '[data-main-pane], body[data-frame="page"] > main',
+    );
+    if (!pane) return;
+    // Người xem không hề chọn khung này, nên không vẽ vành quanh cả trang.
+    pane.style.outlineStyle = 'none';
+    pane.addEventListener('blur', () => (pane.style.outlineStyle = ''), { once: true });
+    pane.focus({ preventScroll: true });
+});
 // Trình duyệt chỉ nhớ chỗ cuộn của cả trang, mà ở đây `main` mới cuộn: tự nhớ trong mục lịch sử.
 const main = document.querySelector<HTMLElement>('body[data-frame="page"] > main');
 if (main) {
