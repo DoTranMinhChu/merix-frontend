@@ -42,7 +42,7 @@ export const pageVi = {
     // ── Admin · nguồn dữ liệu ──────────────────────────────────────────────────────────────
     'admin.sources.title': 'Nguồn dữ liệu',
     'admin.sources.intro':
-        'Thứ tự ưu tiên quyết định nguồn nào được hỏi trước cho cùng một năng lực. Giới hạn tốc độ là <strong>trên mỗi host</strong>, không phải trên mỗi job — ADR-029: một nguồn đã chặn toàn bộ IP sau khoảng 180 mã vì giới hạn đặt quá cao. Đổi các giá trị này bằng migration, không sửa trực tiếp từ trang này.',
+        'Thứ tự ưu tiên quyết định nguồn nào được hỏi trước cho cùng một loại dữ liệu. Giới hạn tốc độ là <strong>trên mỗi host</strong>, không phải trên mỗi việc — ADR-029: một nguồn đã chặn toàn bộ IP sau khoảng 180 mã vì giới hạn đặt quá cao. Đổi các giá trị này bằng migration, không sửa trực tiếp từ trang này.',
     'admin.sources.empty': 'Chưa khai nguồn dữ liệu nào.',
     'admin.sources.caption':
         'Nguồn dữ liệu: thứ tự ưu tiên, mã, tên, trạng thái, giới hạn tốc độ và ghi chú giấy phép',
@@ -87,9 +87,9 @@ export const pageVi = {
     'admin.users.selfLocked': 'Không tự đổi vai trò hay khoá chính mình.',
     'admin.users.saved': (email: string, role: string) => `${email}: vai trò đã đổi thành ${role}.`,
     'admin.users.invalid': 'Vai trò hoặc tài khoản không hợp lệ.',
-    'admin.sources.routesHeading': 'Tuyến nguồn theo năng lực và sức khoẻ',
+    'admin.sources.routesHeading': 'Tuyến nguồn và tình trạng',
     'admin.sources.routesIntro':
-        'Mỗi dòng là một cặp (nguồn, năng lực). Với cùng một năng lực, nguồn có thứ tự nhỏ hơn được hỏi trước; khi cầu dao của nó đang mở, hệ thống chuyển sang dòng kế tiếp.',
+        'Mỗi dòng là một cặp (nguồn, loại dữ liệu). Với cùng một loại dữ liệu, nguồn có thứ tự nhỏ hơn được hỏi trước; khi cầu dao của nó đang mở, hệ thống chuyển sang dòng kế tiếp.',
     'admin.sources.routesEmpty': 'Chưa có tuyến nguồn nào.',
     'admin.sources.routesCaption':
         'Tuyến nguồn: năng lực, thứ tự, nguồn, trạng thái, số lần thất bại liên tiếp, thời điểm cầu dao đóng lại, lần thành công gần nhất và lỗi gần nhất',
@@ -177,17 +177,18 @@ export const pageVi = {
     'admin.jobs.enqueueNote':
         'Bấm hai lần trong cùng một phút chỉ tạo một việc. Việc chạy nền; tải lại trang để xem trạng thái.',
     'admin.jobs.recentHeading': 'Lần chạy gần nhất (việc lỗi xếp trước)',
-    'admin.jobs.runCount': (n: number) => `${n} lần chạy`,
+    'admin.jobs.runCount': (n: number) => `${n.toLocaleString('en-US')} lần chạy`,
     'admin.jobs.invalidType': (jobType: string) => `Loại việc không hợp lệ: ${jobType}`,
     'admin.jobs.enqueued': (id: number, jobType: string) => `Đã xếp việc #${id} · ${jobType}`,
     'admin.jobs.alreadyEnqueued': (jobType: string) =>
         `${jobType} đã được xếp trong phút này rồi, không tạo thêm.`,
     'admin.alerts.heading': 'Cảnh báo chưa xử lý',
-    'admin.alerts.totalSevere': (n: number) => `${n} cảnh báo cần xử lý`,
-    'admin.alerts.rowCount': (n: number) => `${n} dòng`,
-    'admin.alerts.infoHidden': (n: number) => ` · ${n} mục thông tin không hiện ở đây`,
+    'admin.alerts.totalSevere': (n: number) => `${n.toLocaleString('en-US')} cảnh báo cần xử lý`,
+    'admin.alerts.rowCount': (n: number) => `${n.toLocaleString('en-US')} dòng`,
+    'admin.alerts.infoHidden': (n: number) =>
+        ` · ${n.toLocaleString('en-US')} mục thông tin không hiện ở đây`,
     'admin.alerts.noneWaiting': 'Không có cảnh báo nào đang chờ xử lý.',
-    'admin.alerts.infoRemaining': (n: number) => ` Còn ${n} mục thông tin.`,
+    'admin.alerts.infoRemaining': (n: number) => ` Còn ${n.toLocaleString('en-US')} mục thông tin.`,
     'admin.alerts.noneSelected': 'Không có cảnh báo nào được chọn.',
     'admin.alerts.acknowledged': (n: number) => `Đã xác nhận ${n} cảnh báo.`,
     'admin.alerts.nothingChanged': 'Không có dòng nào đổi — các cảnh báo này đã được xác nhận.',
@@ -220,13 +221,14 @@ export const pageVi = {
     'jobType.ARCHIVE_RAW_PAYLOADS': 'Lưu trữ phản hồi thô cũ ra tệp',
 
     // ── Admin · trạng thái job ─────────────────────────────────────────────────────────────
+    'admin.alerts.acknowledgeAll': 'Đã xem cả nhóm',
     'admin.alerts.severity': 'Mức',
     'admin.alerts.kind': 'Loại cảnh báo',
     'admin.alerts.message': 'Nội dung',
     'admin.alerts.job': 'Việc chạy',
     'admin.alerts.at': 'Lúc (giờ Việt Nam)',
     'admin.alerts.actions': 'Thao tác',
-    'admin.jobs.needAttention': (n: number) => `${n} lần chạy cần xem`,
+    'admin.jobs.needAttention': (n: number) => `${n.toLocaleString('en-US')} lần chạy cần xem`,
     'admin.validation.howToRead': 'Cách đọc các con số',
     'admin.sources.list': 'Nguồn',
     'severity.CRITICAL': 'Nghiêm trọng',
@@ -300,10 +302,11 @@ export const pageVi = {
     'jobStatus.CANCELLED': 'Đã huỷ',
 
     // ── Admin · job thành công nhưng có vấn đề (ADR-026) ───────────────────────────────────
-    'jobWarning.failed': (n: number) => `${n} mã lỗi`,
-    'jobWarning.empty': (n: number) => `${n} mã nguồn trả rỗng`,
-    'jobWarning.skipped': (n: number) => `${n} mã bị bỏ qua`,
-    'jobWarning.allAbstained': (n: number) => `${n} dòng chưa có dự báo, 0 dòng phát được`,
+    'jobWarning.failed': (n: number) => `${n.toLocaleString('en-US')} mã lỗi`,
+    'jobWarning.empty': (n: number) => `${n.toLocaleString('en-US')} mã nguồn trả rỗng`,
+    'jobWarning.skipped': (n: number) => `${n.toLocaleString('en-US')} mã bị bỏ qua`,
+    'jobWarning.allAbstained': (n: number) =>
+        `${n.toLocaleString('en-US')} dòng chưa có dự báo, 0 dòng phát được`,
 
     // ── Admin · bảng lần chạy job ──────────────────────────────────────────────────────────
     'jobTable.empty': 'Chưa có lần chạy nào.',

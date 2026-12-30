@@ -10,6 +10,7 @@ import { errorMessage, localePath } from '@core/i18n';
 import { communityT } from '@core/i18n/community';
 import { usePageTranslations } from '@core/i18n/page';
 import { formatDateTime } from '@core/i18n/format';
+import { vnTime } from '@modules/admin/labels';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import CsrfField from '@modules/admin/CsrfField.astro';
 import { actionLabel, actorLabel, detailLines } from '@modules/admin/ledger';
@@ -232,7 +233,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                             {page.items.map((entry) => (
                                 <tr>
                                     <td>{entry.sequence}</td>
-                                    <td class="l">{formatDateTime(locale, entry.at)}</td>
+                                    <td class="l">{vnTime(locale, entry.at)}</td>
                                     <td class="l">{actorLabel(locale, entry)}</td>
                                     <td class="l" title={entry.action}>
                                         {actionLabel(locale, entry.action)}
@@ -253,9 +254,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                             </a>
                                         )}
                                     </td>
-                                    <td class="wrap whitespace-pre-line!">
-                                        {detailLines(locale, entry).join('\n')}
-                                    </td>
+                                    <td class="wrap">{detailLines(locale, entry).join(' · ')}</td>
                                 </tr>
                             ))}
                         </tbody>

@@ -271,7 +271,7 @@ describe('jobNeedsAttention', () => {
             t,
             job({ stats: { symbols: 1754, failed: 1433, inserted: 321 } }),
         );
-        expect(c).toContain('1433');
+        expect(c).toContain('1,433');
     });
 
     it('kêu lên khi mọi dự báo đều abstain', () => {

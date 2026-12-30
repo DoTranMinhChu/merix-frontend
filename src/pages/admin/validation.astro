@@ -11,6 +11,7 @@
 import { errorMessage } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import { codeName } from '@modules/admin/labels';
+import { formatCount, formatSessionDate } from '@core/i18n/format';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import {
     adminGet,
@@ -194,67 +195,79 @@ Astro.response.headers.set('Cache-Control', 'no-store');
             families.length === 0 ? (
                 <p class="is-dim">{t('admin.validation.noFamilyRuns')}</p>
             ) : (
-                <table class="grid-table">
-                    <caption class="sr-only">{t('admin.validation.familyCaption')}</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col" class="l">
-                                {t('admin.validation.family')}
-                            </th>
-                            <th scope="col">{t('admin.validation.meanSkill')}</th>
-                            <th scope="col">{t('admin.validation.worstSkill')}</th>
-                            <th scope="col">{t('admin.validation.runCount')}</th>
-                            <th scope="col">
-                                <abbr title={t('admin.validation.rawNHelpFamily')}>
-                                    {t('admin.validation.rawN')}
-                                </abbr>
-                            </th>
-                            <th scope="col">
-                                <abbr title={t('admin.validation.independentMaxHelp')}>
-                                    {t('admin.validation.independentMax')}
-                                </abbr>
-                            </th>
-                            <th scope="col" class="l">
-                                {t('admin.validation.horizon')}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {families.map((h) => (
+                <div
+                    class="scroll-pane"
+                    tabindex="0"
+                    role="region"
+                    aria-label={t('admin.validation.byFamily')}
+                >
+                    <table class="grid-table">
+                        <caption class="sr-only">{t('admin.validation.familyCaption')}</caption>
+                        <thead>
                             <tr>
-                                <td class="l">{h.family}</td>
-                                <td class:list={['font-semibold', skillColour(h.meanSkill)]}>
-                                    {skillLabel(h.meanSkill) ?? t('admin.validation.notMeasured')}
-                                </td>
-                                <td class:list={['', skillColour(h.worstSkill)]}>
-                                    {skillLabel(h.worstSkill) ?? '—'}
-                                </td>
-                                <td class="is-dim">
-                                    {h.runCount}
-                                    {h.measuredRuns < h.runCount && (
-                                        <span>
-                                            {t(
-                                                'admin.validation.someNotMeasured',
-                                                h.runCount - h.measuredRuns,
-                                            )}
-                                        </span>
-                                    )}
-                                </td>
-                                <td class="is-dim">{h.rawForecasts}</td>
-                                <td class="is-dim">
-                                    {h.independentSessionsMax > 0 ? h.independentSessionsMax : '—'}
-                                    {h.missingIndependentSessions &&
-                                        h.independentSessionsMax > 0 && (
-                                            <span>{t('admin.validation.someRunsNotMeasured')}</span>
-                                        )}
-                                </td>
-                                <td class="is-dim">
-                                    {[...h.horizons].sort((a, b) => a - b).join(', ')}
-                                </td>
+                                <th scope="col" class="l">
+                                    {t('admin.validation.family')}
+                                </th>
+                                <th scope="col">{t('admin.validation.meanSkill')}</th>
+                                <th scope="col">{t('admin.validation.worstSkill')}</th>
+                                <th scope="col">{t('admin.validation.runCount')}</th>
+                                <th scope="col">
+                                    <abbr title={t('admin.validation.rawNHelpFamily')}>
+                                        {t('admin.validation.rawN')}
+                                    </abbr>
+                                </th>
+                                <th scope="col">
+                                    <abbr title={t('admin.validation.independentMaxHelp')}>
+                                        {t('admin.validation.independentMax')}
+                                    </abbr>
+                                </th>
+                                <th scope="col" class="l">
+                                    {t('admin.validation.horizon')}
+                                </th>
                             </tr>
-                        ))}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {families.map((h) => (
+                                <tr>
+                                    <td class="l">{h.family}</td>
+                                    <td class:list={['font-semibold', skillColour(h.meanSkill)]}>
+                                        {skillLabel(h.meanSkill) ??
+                                            t('admin.validation.notMeasured')}
+                                    </td>
+                                    <td class:list={['', skillColour(h.worstSkill)]}>
+                                        {skillLabel(h.worstSkill) ?? '—'}
+                                    </td>
+                                    <td class="is-dim">
+                                        {h.runCount}
+                                        {h.measuredRuns < h.runCount && (
+                                            <span>
+                                                {t(
+                                                    'admin.validation.someNotMeasured',
+                                                    h.runCount - h.measuredRuns,
+                                                )}
+                                            </span>
+                                        )}
+                                    </td>
+                                    <td class="is-dim">{formatCount(locale, h.rawForecasts)}</td>
+                                    <td class="is-dim">
+                                        {h.independentSessionsMax > 0
+                                            ? h.independentSessionsMax
+                                            : '—'}
+                                        {h.missingIndependentSessions &&
+                                            h.independentSessionsMax > 0 && (
+                                                <span>
+                                                    {t('admin.validation.someRunsNotMeasured')}
+                                                </span>
+                                            )}
+                                    </td>
+                                    <td class="is-dim">
+                                        {[...h.horizons].sort((a, b) => a - b).join(', ')}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
             )
         ) : runRes.kind === 'error' ? (
             <p class="is-bad">
@@ -321,11 +334,12 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                     </td>
                                     <td class="is-dim">{mv ? mv.horizonSessions : '—'}</td>
                                     <td class="is-dim">
-                                        {r.periodFrom} → {r.periodTo}
+                                        {formatSessionDate(locale, r.periodFrom)} →{' '}
+                                        {formatSessionDate(locale, r.periodTo)}
                                     </td>
                                     {/* `n` thô bị làm mờ có chủ ý: nó là con số to nhất trong hàng và là con số ít
                       nói lên nhất. Mẫu số thật đứng ngay sau nó, không bị làm mờ. */}
-                                    <td class="is-dim">{r.nForecasts}</td>
+                                    <td class="is-dim">{formatCount(locale, r.nForecasts)}</td>
                                     <td class="font-semibold">
                                         {r.independentSessions === null ? (
                                             <span class="font-normal is-dim">

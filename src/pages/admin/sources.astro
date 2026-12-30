@@ -338,7 +338,14 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                             <td>
                                                 {when(r.lastSuccessAt) ?? t('admin.sources.never')}
                                             </td>
-                                            <td class="wrap is-dim">{r.lastError ?? '—'}</td>
+                                            <td class="wrap is-dim">
+                                                <div
+                                                    class="line-clamp-2"
+                                                    title={r.lastError ?? undefined}
+                                                >
+                                                    {r.lastError ?? '—'}
+                                                </div>
+                                            </td>
                                         </tr>
                                     );
                                 })}

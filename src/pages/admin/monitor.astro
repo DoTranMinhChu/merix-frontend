@@ -8,7 +8,7 @@
  */
 import { errorMessage } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
-import { formatSessionDate } from '@core/i18n/format';
+import { formatCount, formatSessionDate } from '@core/i18n/format';
 import { codeName, vnTime } from '@modules/admin/labels';
 import AdminLayout from '@layouts/AdminLayout.astro';
 import {
@@ -19,6 +19,8 @@ import {
     formatPublished,
     reconciliationTone,
     type BadgeTone,
+    type DataSource,
+    type Page,
     type CoverageResponse,
     type NewsResponse,
     type ReconciliationResponse,
@@ -78,6 +80,18 @@ const newsRes =
               caller,
           )
         : null;
+
+// Tên nguồn để đọc; mã nguồn nằm ở `title`. Không tải được thì hiện mã.
+const sourcesRes =
+    view === 'coverage'
+        ? null
+        : await adminGet<Page<DataSource>>('/api/v1/admin/data-sources?limit=50', caller);
+const names = new Map(
+    sourcesRes?.kind === 'ok'
+        ? sourcesRes.data.edges.map((e) => [e.node.code, e.node.displayName])
+        : [],
+);
+const sourceName = (code: string) => names.get(code) ?? code;
 
 if ([coverageRes, reconRes, newsRes].some((r) => r?.kind === 'error' && r.status === 401)) {
     clearSession(Astro.cookies);
@@ -193,10 +207,14 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                     <td class="l" title={r.capability}>
                                         {codeName(locale, 'capability', r.capability)}
                                     </td>
-                                    <td>{r.rowsWritten}</td>
-                                    <td>{r.targetsAttempted}</td>
-                                    <td>{r.targetsFailed}</td>
-                                    <td>{r.expectedRowsLow ?? '—'}</td>
+                                    <td>{formatCount(locale, r.rowsWritten)}</td>
+                                    <td>{formatCount(locale, r.targetsAttempted)}</td>
+                                    <td>{formatCount(locale, r.targetsFailed)}</td>
+                                    <td>
+                                        {r.expectedRowsLow === null
+                                            ? '—'
+                                            : formatCount(locale, r.expectedRowsLow)}
+                                    </td>
                                     <td
                                         class:list={['l', TONE_CLASS[coverageTone(r.status)]]}
                                         title={r.status}
@@ -267,7 +285,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                     <span class={TONE_CLASS[reconciliationTone(c.status)]}>
                                         {t(`admin.monitor.recon.status.${c.status}`)}
                                     </span>{' '}
-                                    <b>{c.count}</b>
+                                    <b>{formatCount(locale, c.count)}</b>
                                 </li>
                             ))}
                         </ul>
@@ -304,11 +322,15 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                             {t(`admin.monitor.recon.check.${r.checkCode}`)}
                                         </td>
                                         <td>
-                                            <span class="is-dim">{r.leftSourceCode}</span>{' '}
+                                            <span class="is-dim" title={r.leftSourceCode}>
+                                                {sourceName(r.leftSourceCode)}
+                                            </span>{' '}
                                             {formatNumber(r.leftValue)}
                                         </td>
                                         <td>
-                                            <span class="is-dim">{r.rightSourceCode}</span>{' '}
+                                            <span class="is-dim" title={r.rightSourceCode}>
+                                                {sourceName(r.rightSourceCode)}
+                                            </span>{' '}
                                             {formatNumber(r.rightValue)}
                                         </td>
                                         <td>{formatNumber(r.relativeDiff)}</td>
@@ -422,11 +444,13 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                                 '—'
                                             )}
                                         </td>
-                                        <td class="l">{n.firstSourceCode}</td>
+                                        <td class="l" title={n.firstSourceCode}>
+                                            {sourceName(n.firstSourceCode)}
+                                        </td>
                                         <td class="l">
                                             {n.sightings.map((s) => (
-                                                <div>
-                                                    {s.sourceCode}{' '}
+                                                <div title={s.sourceCode}>
+                                                    {sourceName(s.sourceCode)}{' '}
                                                     <span class="is-dim">
                                                         {vnTime(locale, s.seenAt)}
                                                     </span>

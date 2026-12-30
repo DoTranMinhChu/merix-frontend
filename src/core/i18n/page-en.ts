@@ -168,17 +168,19 @@ export const pageEn: PageCatalog = {
     'admin.jobs.enqueueNote':
         'Clicking twice within the same minute creates one job — the deduplication key includes the current minute. Jobs run asynchronously; reload the page to see the status.',
     'admin.jobs.recentHeading': 'Recent job runs (problems first)',
-    'admin.jobs.runCount': (n: number) => `${n} runs`,
+    'admin.jobs.runCount': (n: number) => `${n.toLocaleString('en-US')} runs`,
     'admin.jobs.invalidType': (jobType: string) => `Not a valid job type: ${jobType}`,
     'admin.jobs.enqueued': (id: number, jobType: string) => `Enqueued job #${id} · ${jobType}`,
     'admin.jobs.alreadyEnqueued': (jobType: string) =>
         `${jobType} was already enqueued this minute; nothing further was created.`,
     'admin.alerts.heading': 'Unhandled alerts',
-    'admin.alerts.totalSevere': (n: number) => `${n} need attention`,
-    'admin.alerts.rowCount': (n: number) => `${n} rows`,
-    'admin.alerts.infoHidden': (n: number) => ` · ${n} informational, not shown here`,
+    'admin.alerts.totalSevere': (n: number) => `${n.toLocaleString('en-US')} need attention`,
+    'admin.alerts.rowCount': (n: number) => `${n.toLocaleString('en-US')} rows`,
+    'admin.alerts.infoHidden': (n: number) =>
+        ` · ${n.toLocaleString('en-US')} informational, not shown here`,
     'admin.alerts.noneWaiting': 'Nothing needs attention.',
-    'admin.alerts.infoRemaining': (n: number) => ` ${n} informational rows remain.`,
+    'admin.alerts.infoRemaining': (n: number) =>
+        ` ${n.toLocaleString('en-US')} informational rows remain.`,
     'admin.alerts.noneSelected': 'No alert was selected.',
     'admin.alerts.acknowledged': (n: number) => `Acknowledged ${n} alerts.`,
     'admin.alerts.nothingChanged': 'No row changed — these alerts were already acknowledged.',
@@ -209,13 +211,14 @@ export const pageEn: PageCatalog = {
     'jobType.CLEAN_ACCOUNT_DATA': 'Remove expired account tokens and old mail',
     'jobType.ARCHIVE_RAW_PAYLOADS': 'Archive old raw payloads to files',
 
+    'admin.alerts.acknowledgeAll': 'Seen, whole group',
     'admin.alerts.severity': 'Level',
     'admin.alerts.kind': 'Alert',
     'admin.alerts.message': 'Message',
     'admin.alerts.job': 'Job run',
     'admin.alerts.at': 'When (Vietnam time)',
     'admin.alerts.actions': 'Actions',
-    'admin.jobs.needAttention': (n: number) => `${n} runs to look at`,
+    'admin.jobs.needAttention': (n: number) => `${n.toLocaleString('en-US')} runs to look at`,
     'admin.validation.howToRead': 'How to read these numbers',
     'admin.sources.list': 'Sources',
     'severity.CRITICAL': 'Critical',
@@ -287,10 +290,11 @@ export const pageEn: PageCatalog = {
     'jobStatus.FAILED': 'Failed',
     'jobStatus.CANCELLED': 'Cancelled',
 
-    'jobWarning.failed': (n: number) => `${n} symbols failed`,
-    'jobWarning.empty': (n: number) => `${n} symbols came back empty`,
-    'jobWarning.skipped': (n: number) => `${n} symbols skipped`,
-    'jobWarning.allAbstained': (n: number) => `${n} rows without a forecast, 0 issued`,
+    'jobWarning.failed': (n: number) => `${n.toLocaleString('en-US')} symbols failed`,
+    'jobWarning.empty': (n: number) => `${n.toLocaleString('en-US')} symbols came back empty`,
+    'jobWarning.skipped': (n: number) => `${n.toLocaleString('en-US')} symbols skipped`,
+    'jobWarning.allAbstained': (n: number) =>
+        `${n.toLocaleString('en-US')} rows without a forecast, 0 issued`,
 
     'jobTable.empty': 'No job has run yet.',
     'jobTable.caption':

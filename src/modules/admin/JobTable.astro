@@ -12,6 +12,7 @@
 import { jobNeedsAttention, jobStatusLabel, type JobRun } from '@core/api/admin';
 import { usePageTranslations } from '@core/i18n/page';
 import { codeName, vnTime } from './labels';
+import { formatCount } from '@core/i18n/format';
 
 interface Props {
     jobs: JobRun[];
@@ -60,7 +61,7 @@ function statsSummary(j: JobRun): { raw: string; text: string } | null {
         .filter((k) => typeof j.stats?.[k] === 'number')
         .map((k) => ({
             raw: `${k}=${j.stats?.[k] as number}`,
-            text: `${codeName(locale, 'jobStat', k)} ${j.stats?.[k] as number}`,
+            text: `${codeName(locale, 'jobStat', k)} ${formatCount(locale, j.stats?.[k] as number)}`,
         }));
     return parts.length > 0
         ? { raw: parts.map((p) => p.raw).join(' '), text: parts.map((p) => p.text).join(' · ') }

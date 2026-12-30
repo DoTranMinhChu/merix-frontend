@@ -229,7 +229,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
             </p>
         ) : (
             <div
-                class="scroll-pane"
+                class="scroll-pane admin-stack"
                 tabindex="0"
                 role="region"
                 aria-label={t('admin.alerts.heading')}
@@ -294,10 +294,12 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                                         value={a.jobRunId}
                                                     />
                                                 )}
-                                                <button type="submit" class="btn btn-text">
-                                                    {t('admin.alerts.acknowledgeGroup', kind)}
-                                                    {a.jobRunId !== null &&
-                                                        t('admin.alerts.ofJob', a.jobRunId)}
+                                                <button
+                                                    type="submit"
+                                                    class="btn btn-text"
+                                                    title={`${t('admin.alerts.acknowledgeGroup', kind)}${a.jobRunId === null ? '' : t('admin.alerts.ofJob', a.jobRunId)}`}
+                                                >
+                                                    {t('admin.alerts.acknowledgeAll')}
                                                 </button>
                                             </form>
                                         )}
