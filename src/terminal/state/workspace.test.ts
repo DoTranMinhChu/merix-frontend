@@ -1,14 +1,16 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRoot } from 'solid-js';
+import { createEffect, createRoot, on } from 'solid-js';
 import { newInstance } from '../indicators/instance';
 import { quickInstance } from '../indicators/quick';
 import {
     DEFAULT_CHART_TYPE_PARAMS,
     DEFAULT_WORKSPACE,
-    LAST_SYMBOL_KEY,
     readWorkspace,
+    setLayout,
+    setSlot,
     WORKSPACE_KEY,
+    type TerminalWorkspace,
 } from '../workspace/storage';
 import { createWorkspaceStore, removeComparisonWithUndo } from './workspace';
 
@@ -41,7 +43,33 @@ const withStore = <T>(fn: (s: ReturnType<typeof createWorkspaceStore>) => T, opt
         }
     });
 
-afterEach(() => vi.restoreAllMocks());
+/** Store sống tới `dispose`, để effect chạy và sự kiện tới được. */
+function open(
+    storage: Storage,
+    initial = DEFAULT_WORKSPACE,
+    more: (s: ReturnType<typeof createWorkspaceStore>) => void = () => {},
+    replaying?: (index: number) => boolean,
+) {
+    return createRoot((dispose) => {
+        const store = createWorkspaceStore({ initial, storage, locale: 'vi', replaying });
+        more(store);
+        return { store, dispose };
+    });
+}
+
+/** Trang khác vừa ghi: trình duyệt đổi kho rồi mới báo. */
+function otherTab(storage: Storage, next: TerminalWorkspace | string, isTrusted = true) {
+    const newValue = typeof next === 'string' ? next : JSON.stringify(next);
+    storage.setItem(WORKSPACE_KEY, newValue);
+    const event = new StorageEvent('storage', { key: WORKSPACE_KEY, newValue });
+    Object.defineProperty(event, 'isTrusted', { value: isTrusted });
+    window.dispatchEvent(event);
+}
+
+afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
 
 describe('createWorkspaceStore', () => {
     it('setLayout writes the workspace', () => {
@@ -130,7 +158,7 @@ describe('createWorkspaceStore', () => {
         expect(replace).not.toHaveBeenCalled();
     });
 
-    it('a new symbol in the active slot moves the URL and merix.lastSymbol', () => {
+    it('a new symbol in the active slot moves the URL and the title', () => {
         const storage = memoryStorage();
         const replace = vi.spyOn(history, 'replaceState');
         withStore(
@@ -138,12 +166,26 @@ describe('createWorkspaceStore', () => {
                 actions.setSymbol(0, 'HPG');
                 expect(ws.slots[0]!.symbol).toBe('HPG');
                 expect(replace).toHaveBeenCalledWith(null, '', '/en/asset/HPG');
-                expect(storage.data.get(LAST_SYMBOL_KEY)).toBe('HPG');
                 expect(document.title).toMatch(/^HPG · /);
                 expect(ws.recentSymbols[0]).toBe('HPG');
             },
             { storage, locale: 'en' },
         );
+    });
+
+    it('the page names the company as the symbol changes, and that title stays', () => {
+        const { store, dispose } = open(memoryStorage(), DEFAULT_WORKSPACE, ({ ws }) =>
+            createEffect(
+                on(
+                    () => ws.slots[ws.activeSlot]!.symbol,
+                    (now) => (document.title = `${now} · Hoà Phát`),
+                    { defer: true },
+                ),
+            ),
+        );
+        store.actions.setSymbol(0, 'HPG');
+        expect(document.title).toBe('HPG · Hoà Phát');
+        dispose();
     });
 
     it('a new symbol in another slot leaves the URL alone', () => {
@@ -219,7 +261,7 @@ describe('createWorkspaceStore', () => {
                 expect(storage.data.get(WORKSPACE_KEY)).toBe(v1);
                 actions.addIndicator(0, 'macd');
                 const saved = JSON.parse(storage.data.get(WORKSPACE_KEY)!);
-                expect(saved.version).toBe(3);
+                expect(saved.version).toBe(4);
                 expect(saved.layout).toBe('two');
                 expect(saved.slots[0].quick).toBeUndefined();
                 expect(
@@ -417,12 +459,12 @@ describe('createWorkspaceStore', () => {
         storage.data.set(WORKSPACE_KEY, v2);
         withStore(
             ({ ws, actions }) => {
-                expect(ws.version).toBe(3);
+                expect(ws.version).toBe(4);
                 expect(ws.slots[0]!.chartType).toBe('regular');
                 expect(storage.setItem).not.toHaveBeenCalled();
                 expect(storage.data.get(WORKSPACE_KEY)).toBe(v2);
                 actions.setLayout('quad');
-                expect(JSON.parse(storage.data.get(WORKSPACE_KEY)!).version).toBe(3);
+                expect(JSON.parse(storage.data.get(WORKSPACE_KEY)!).version).toBe(4);
             },
             { storage, initial: readWorkspace(storage.getItem(WORKSPACE_KEY)) },
         );
@@ -584,6 +626,100 @@ describe('createWorkspaceStore', () => {
             },
             { storage },
         );
+    });
+
+    describe('another page wrote the workspace', () => {
+        const rsi = { id: 'rsi:a', defId: 'rsi' } as const;
+        /** Trang kia: bốn ô, ô đầu đang xem HPG với chỉ báo khác, thanh bên ở tin tức. */
+        const theirs: TerminalWorkspace = {
+            ...setSlot(setLayout(DEFAULT_WORKSPACE, 'quad'), 0, { indicators: [rsi] }),
+            favouriteSymbols: ['HPG'],
+            sidebar: { collapsed: false, width: 400, page: 'news' },
+        };
+
+        it('is taken over without a write; the symbol, the address and the title stay', () => {
+            const storage = memoryStorage();
+            const { store, dispose } = open(storage);
+            store.actions.setSymbol(0, 'FPT');
+            const title = document.title;
+            // Màn hẹp: thanh bên là ngăn kéo, trang khác không mở nó hộ được.
+            otherTab(storage, theirs);
+            expect(store.ws.sidebar).toEqual(DEFAULT_WORKSPACE.sidebar);
+            vi.stubGlobal('matchMedia', () => ({ matches: false }));
+            // Bản đã lưu của thanh bên giờ là của trang kia; mở đúng nó rồi mới tới lượt sau.
+            store.actions.setSidebar(theirs.sidebar);
+            const replace = vi.spyOn(history, 'replaceState');
+            storage.setItem.mockClear();
+            otherTab(storage, { ...theirs, sidebar: { ...theirs.sidebar, page: 'peers' } });
+            expect(store.ws).toMatchObject({ layout: 'quad', favouriteSymbols: ['HPG'] });
+            expect(store.ws.sidebar).toEqual({ ...theirs.sidebar, page: 'peers' });
+            expect(store.ws.slots[0]).toMatchObject({ symbol: 'FPT', indicators: [rsi] });
+            expect(storage.setItem).toHaveBeenCalledTimes(1); // chính trang kia
+            expect(replace).not.toHaveBeenCalled();
+            expect(document.title).toBe(title);
+            // Lần sửa sau ở đây giữ cả phần của trang kia.
+            store.actions.setTimeframe(0, '1W');
+            const saved = readWorkspace(storage.data.get(WORKSPACE_KEY)!);
+            expect(saved).toMatchObject({ layout: 'quad', favouriteSymbols: ['HPG'] });
+            expect(saved.slots[0]).toMatchObject({ timeframe: '1W', indicators: [rsi] });
+            dispose();
+            otherTab(storage, DEFAULT_WORKSPACE);
+            expect(store.ws.layout).toBe('quad');
+        });
+
+        it('is read when the page comes back from the back-forward cache', () => {
+            const storage = memoryStorage();
+            const { store, dispose } = open(storage);
+            storage.setItem(WORKSPACE_KEY, JSON.stringify(theirs));
+            const show = (persisted: boolean) =>
+                window.dispatchEvent(
+                    Object.assign(new Event('pageshow'), { persisted }) as PageTransitionEvent,
+                );
+            show(false);
+            expect(store.ws.layout).toBe('single');
+            show(true);
+            expect(store.ws.layout).toBe('quad');
+            dispose();
+        });
+
+        it('is left alone when unreadable, removed, or announced by the account sync', () => {
+            const storage = memoryStorage();
+            const { store, dispose } = open(storage);
+            otherTab(storage, 'x{');
+            otherTab(storage, '{"version":9,"layout":"quad"}');
+            otherTab(storage, theirs, false);
+            const gone = new StorageEvent('storage', { key: WORKSPACE_KEY, newValue: null });
+            Object.defineProperty(gone, 'isTrusted', { value: true });
+            window.dispatchEvent(gone);
+            expect(store.ws).toEqual(DEFAULT_WORKSPACE);
+            dispose();
+        });
+
+        it('leaves a cell in replay as it is, and what is shown only for now', () => {
+            const storage = memoryStorage();
+            const { store, dispose } = open(
+                storage,
+                setLayout(DEFAULT_WORKSPACE, 'two'),
+                undefined,
+                (index) => index === 1,
+            );
+            store.actions.setTransient([newInstance('macd')]);
+            store.actions.setPanel({ open: true }, false);
+            otherTab(storage, setSlot(theirs, 1, { chartType: 'renko' }));
+            expect(store.ws.layout).toBe('two');
+            expect(store.ws.slots[1]).toEqual(DEFAULT_WORKSPACE.slots[1]);
+            expect(store.ws.slots[0]!.indicators.map((each) => each.defId)).toEqual([
+                'rsi',
+                'macd',
+            ]);
+            expect(store.ws.panel.open).toBe(true);
+            // Lần ghi sau không mang theo thứ hiện tạm.
+            store.actions.setUiScale(1.3);
+            const saved = readWorkspace(storage.data.get(WORKSPACE_KEY)!);
+            expect(saved.slots[0]!.indicators).toEqual([rsi]);
+            expect(saved.panel.open).toBe(false);
+            dispose();
+        });
     });
 
     it('runs every action without storage', () => {

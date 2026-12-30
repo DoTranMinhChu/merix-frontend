@@ -15,7 +15,7 @@
  */
 import { fetchAdjustments } from '../terminal/data/merixBars';
 import { DRAFT_PREFIX, loadDrafts, readDraft, splitConflict } from '../terminal/indicators/drafts';
-import { WORKSPACE_VERSION } from '../terminal/workspace/storage';
+import { keepChosenPage, WORKSPACE_VERSION } from '../terminal/workspace/storage';
 import {
     browserStorage,
     LEGACY_WATCHLIST_KEY,
@@ -878,7 +878,9 @@ function createEngine(userId: number, deps: SyncDeps) {
                     ? merges.get(id)!.value
                     : splitting
                       ? withPublished(body.raw, old)
-                      : body.raw);
+                      : ref.kind === 'workspace'
+                        ? keepChosenPage(body.raw, old)
+                        : body.raw);
             if (!body || !value) {
                 // Chưa tải được hay chưa gộp được: giữ bản trên máy, lượt kéo sau làm lại.
                 if (wasThere) hold(null);

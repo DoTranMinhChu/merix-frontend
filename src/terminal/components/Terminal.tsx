@@ -66,9 +66,10 @@ import {
 import { ChartLink } from '../workspace/link';
 import type { ViewRange } from '../workspace/share';
 import {
+    ASSET_CHART_KEY,
     DEFAULT_PANEL_HEIGHT,
+    fromAssetChart,
     isSymbolPage,
-    LAST_SYMBOL_KEY,
     openSymbol,
     readWorkspace,
     setLayout,
@@ -195,7 +196,9 @@ export function Terminal(props: TerminalProps): JSX.Element {
     let storage = browserStorage();
     let raw: string | null = null;
     try {
-        raw = storage?.getItem(WORKSPACE_KEY) ?? null;
+        raw =
+            storage?.getItem(WORKSPACE_KEY) ??
+            fromAssetChart(storage?.getItem(ASSET_CHART_KEY) ?? null);
     } catch {
         storage = null;
     }
@@ -207,13 +210,8 @@ export function Terminal(props: TerminalProps): JSX.Element {
         storage: persist ? storage : null,
         locale: props.locale,
         address: persist,
+        replaying: (index) => cells.get(index)?.isReplaying() === true,
     });
-    try {
-        // Mở thẳng một URL cũng là "mã mở gần nhất" cho mục "Biểu đồ" trên thanh điều hướng.
-        if (persist) storage?.setItem(LAST_SYMBOL_KEY, ws.slots[ws.activeSlot]!.symbol);
-    } catch {
-        /* Không lưu được thì liên kết về mặc định. */
-    }
     const link = new ChartLink();
     const notices = createNotices();
     // Đồng bộ tài khoản: phần chọn câu báo ở chunk riêng, chỉ tải khi có sự kiện (đã đăng nhập).

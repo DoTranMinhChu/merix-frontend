@@ -1,13 +1,15 @@
 /**
  * Store không gian làm việc của terminal (`solid-js/store`). Mỗi action tính trạng thái mới bằng
  * hàm thuần của `workspace/storage.ts`, đưa vào store bằng `reconcile`, rồi ghi `merix.workspace`.
- * Mã của ô đang chọn đổi thì URL, `merix.lastSymbol` và tiêu đề trang đổi theo.
+ * Mã của ô đang chọn đổi thì URL và tiêu đề trang đổi theo. Trang khác ghi khoá đó thì store đọc theo
+ * mà không ghi lại; mã, ô đang chọn, thứ đang hiện tạm và ô đang phát lại vẫn là của trang này.
  */
 import { onCleanup } from 'solid-js';
 import { createStore, reconcile, unwrap } from 'solid-js/store';
 import type { ChartTimeframe } from '@merix/market';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
 import { localePath, type Locale } from '@core/i18n';
+import { leftBehind } from '../../account/boot';
 import {
     addInstance,
     fitList,
@@ -25,7 +27,8 @@ import { isUserDefId, type DefId } from '../indicators/user';
 import {
     addComparison,
     applySync,
-    LAST_SYMBOL_KEY,
+    DEFAULT_WORKSPACE,
+    readWorkspace,
     rememberSymbol,
     removeComparison,
     resetChartSettings,
@@ -37,6 +40,7 @@ import {
     SYMBOL_PATTERN,
     toggleComparisonHidden,
     toggleFavouriteSymbol,
+    WORKSPACE_KEY,
     writeWorkspace,
     type ChartSettings,
     type ChartSlot,
@@ -48,12 +52,13 @@ import {
     type ToolState,
     type UiScale,
 } from '../workspace/storage';
+import { currentLayoutMode, isDrawerMode } from '../workspace/layout-mode';
 import type { NoticeStore } from './notices';
 
 export interface WorkspaceActions {
     setLayout(layout: LayoutId): void;
     focusSlot(index: number): void;
-    /** `applySync` + `rememberSymbol`; ô đang chọn thì đổi URL và `merix.lastSymbol`. */
+    /** `applySync` + `rememberSymbol`; ô đang chọn thì đổi URL. */
     setSymbol(index: number, symbol: string): void;
     /** `applySync`. */
     setTimeframe(index: number, timeframe: ChartTimeframe): void;
@@ -128,6 +133,8 @@ export function createWorkspaceStore(opts: {
     locale: Locale;
     /** `false` khi terminal nằm trong một trang khác: không đụng địa chỉ và tiêu đề của trang ấy. */
     address?: boolean;
+    /** Ô đang phát lại: đổi nến của nó thì mất lượt phát. */
+    replaying?(index: number): boolean;
 }): { ws: TerminalWorkspace; actions: WorkspaceActions } {
     const { storage, locale } = opts;
     const address = opts.address ?? true;
@@ -167,21 +174,14 @@ export function createWorkspaceStore(opts: {
     const commit = (next: TerminalWorkspace, persist = true) => {
         const before = unwrap(ws);
         if (next === before) return;
-        const symbolBefore = activeSymbol(before);
+        const symbol = activeSymbol(next);
+        const moved = address && symbol !== undefined && symbol !== activeSymbol(before);
+        // Trước khi store đổi: `symbol/page.ts` chạy ngay lúc đó và đặt tiêu đề đủ, có tên công ty.
+        if (moved) document.title = `${symbol} · ${PUBLIC_APP_NAME}`;
         setWs(reconcile(next));
         if (persist) save(next);
-        const symbol = activeSymbol(next);
-        if (!address || symbol === undefined || symbol === symbolBefore) return;
-        const url = chartUrl(symbol);
         // Giữ trạng thái của mục hiện tại: mục `merixSheet` của ngăn "Thêm" vẫn nhận ra được.
-        history.replaceState(history.state, '', url);
-        // Tên công ty tới sau, cùng số liệu của mã (`symbol/page.ts`).
-        document.title = `${symbol} · ${PUBLIC_APP_NAME}`;
-        try {
-            storage?.setItem(LAST_SYMBOL_KEY, symbol);
-        } catch {
-            /* Kho đầy hay bị chặn: chỉ mất mã mở gần nhất, không sao. */
-        }
+        if (moved) history.replaceState(history.state, '', chartUrl(symbol));
     };
     const cur = () => unwrap(ws);
     /** Chỉ báo người dùng đang thấy, với đúng tham số ấy. */
@@ -194,6 +194,64 @@ export function createWorkspaceStore(opts: {
                 JSON.stringify(effectiveParams(each)) === params,
         );
     };
+
+    /** Bố cục trang khác vừa ghi. Không ghi lại: hai trang cùng mở sẽ ghi qua ghi lại mãi. */
+    const takeOver = (raw: string | null) => {
+        // Trình duyệt đã sang người khác: bố cục đó không phải của trang này.
+        if (raw === null || leftBehind()) return;
+        const stored = readWorkspace(raw);
+        // Hỏng, hay của ứng dụng mới hơn.
+        if (stored === DEFAULT_WORKSPACE) return;
+        const ours = cur();
+        const replaying = ours.slots.map((_, index) => opts.replaying?.(index) === true);
+        const layout = replaying.includes(true) ? ours.layout : stored.layout;
+        const fits = ours.activeSlot < SLOTS_PER_LAYOUT[layout];
+        const placed = applySync(
+            { ...stored, layout, activeSlot: fits ? ours.activeSlot : stored.activeSlot },
+            fits ? ours.activeSlot : stored.activeSlot,
+            { symbol: activeSymbol(ours) },
+        );
+        const slots = placed.slots.map((slot, index) => {
+            const mine = ours.slots[index]!;
+            if (replaying[index]) return mine;
+            const trying = mine.indicators.filter(({ id }) => transient.has(id));
+            return { ...slot, indicators: fitList([...slot.indicators, ...trying]) };
+        });
+        // Ngăn hay bảng mở tạm (và mọi ngăn kéo của màn hẹp) là của trang này.
+        const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+        const docked = !isDrawerMode(currentLayoutMode()) && same(ours.sidebar, savedSidebar);
+        const panel = same(ours.panel, savedPanel) ? stored.panel : ours.panel;
+        savedSidebar = stored.sidebar;
+        savedPanel = stored.panel;
+        const next = {
+            ...placed,
+            slots,
+            maximizedSlot: fits ? ours.maximizedSlot : null,
+            sidebar: docked ? stored.sidebar : ours.sidebar,
+            panel,
+        };
+        commit(detach(next), false);
+    };
+    if (storage !== null) {
+        const onStorage = (event: StorageEvent) => {
+            // Bộ đồng bộ tự phát sự kiện này khi kéo về bản của tài khoản, và tự mời tải lại trang.
+            if (event.isTrusted && event.key === WORKSPACE_KEY) takeOver(event.newValue);
+        };
+        // Trang trở lại từ bfcache đã lỡ các sự kiện `storage`.
+        const onShow = (event: PageTransitionEvent) => {
+            try {
+                if (event.persisted) takeOver(storage.getItem(WORKSPACE_KEY));
+            } catch {
+                /* Kho bị chặn: giữ bố cục trong bộ nhớ. */
+            }
+        };
+        window.addEventListener('storage', onStorage);
+        window.addEventListener('pageshow', onShow);
+        onCleanup(() => {
+            window.removeEventListener('storage', onStorage);
+            window.removeEventListener('pageshow', onShow);
+        });
+    }
     const shown = (index: number) => index >= 0 && index < SLOTS_PER_LAYOUT[cur().layout];
     const indicatorsOf = (index: number) => cur().slots[index]?.indicators;
     /** Ghi danh sách như đưa vào, không qua `fitList`: chỉ cho thao tác vốn giữ giới hạn. */

@@ -6,6 +6,8 @@ import {
     applySync,
     DEFAULT_CHART_TYPE_PARAMS,
     DEFAULT_WORKSPACE,
+    fromAssetChart,
+    keepChosenPage,
     MAX_COMPARE,
     openSymbol,
     readChartSettings,
@@ -31,7 +33,7 @@ const ws = (patch: Partial<TerminalWorkspace>): TerminalWorkspace => ({
 
 describe('readWorkspace', () => {
     it('mặc định khi thiếu, hỏng hoặc phiên bản lạ', () => {
-        for (const raw of [null, 'not json', '[]', '{"version":4}', '{']) {
+        for (const raw of [null, 'not json', '[]', '{"version":5}', '{']) {
             expect(readWorkspace(raw)).toEqual(DEFAULT_WORKSPACE);
         }
     });
@@ -89,12 +91,41 @@ describe('readWorkspace', () => {
     it('trang "details" cũ thành ngăn dự báo; người mới mở ở đó; trang đã chọn thì giữ', () => {
         const page = (page?: string) =>
             readWorkspace(JSON.stringify({ version: 1, sidebar: { page } })).sidebar.page;
-        expect([page('details'), page(), page('news'), page('watchlist')]).toEqual([
-            'forecast',
-            'forecast',
-            'news',
-            'watchlist',
-        ]);
+        expect([page('details'), page(), page('news')]).toEqual(['forecast', 'forecast', 'news']);
+    });
+
+    it('a watch list saved as the old default becomes the forecast once; chosen later, it stays', () => {
+        const page = (version: number) =>
+            readWorkspace(JSON.stringify({ version, sidebar: { page: 'watchlist' } })).sidebar.page;
+        expect([1, 2, 3, 4].map(page)).toEqual(['forecast', 'forecast', 'forecast', 'watchlist']);
+    });
+
+    it('an older document from another device does not undo a watch list chosen since', () => {
+        const doc = (version: number, page: string, layout = 'single') =>
+            JSON.stringify({ version, layout, sidebar: { page, width: 400 } });
+        const kept = readWorkspace(
+            keepChosenPage(doc(3, 'watchlist', 'quad'), doc(4, 'watchlist')),
+        );
+        expect(kept).toMatchObject({ layout: 'quad', sidebar: { page: 'watchlist', width: 400 } });
+        // Không có lựa chọn nào phải giữ, hay hai bản cùng đời: đúng nguyên bản máy chủ.
+        for (const [theirs, mine] of [
+            [doc(3, 'watchlist'), doc(3, 'watchlist')],
+            [doc(3, 'watchlist'), doc(4, 'news')],
+            [doc(3, 'watchlist'), null],
+            [doc(4, 'news'), doc(4, 'watchlist')],
+            ['{"a":1}', doc(4, 'watchlist')],
+        ] as const)
+            expect(keepChosenPage(theirs, mine)).toBe(theirs);
+    });
+
+    it('the settings of the old symbol page become the first cell', () => {
+        const old = { timeframe: '1W', seriesType: 'line', range: '1Y', quick: ['rsi14'] };
+        const r = readWorkspace(fromAssetChart(JSON.stringify(old)));
+        expect(r.slots[0]).toMatchObject({ timeframe: '1W', seriesType: 'line', range: '1Y' });
+        expect(r.slots[0]!.indicators).toEqual([quickInstance('rsi14')]);
+        expect(r.slots[1]).toEqual(DEFAULT_WORKSPACE.slots[1]);
+        expect(r.sidebar.page).toBe('forecast');
+        for (const raw of [null, 'x{', '[]', '3']) expect(fromAssetChart(raw)).toBeNull();
     });
 
     it('trang "objects" của thanh bên đọc lại được', () => {
@@ -121,7 +152,7 @@ describe('readWorkspace', () => {
             slots: [{ symbol: 'FPT', quick: ['volume', 'ma50', 'nope'] }, { symbol: 'HPG' }],
         });
         const r = readWorkspace(raw);
-        expect(r.version).toBe(3);
+        expect(r.version).toBe(4);
         expect(r.layout).toBe('two');
         expect(r.sidebar).toEqual(sidebar);
         expect(r.tools).toEqual(tools);
@@ -131,7 +162,7 @@ describe('readWorkspace', () => {
         expect(r.slots[1]!.symbol).toBe('HPG');
     });
 
-    it('v3 round trip', () => {
+    it('v4 round trip', () => {
         const indicators: IndicatorInstance[] = [
             { id: 'rsi:a', defId: 'rsi', params: { length: 9 }, pane: 'main', height: 0.3 },
             { id: 'sma:b', defId: 'sma', hidden: true, plots: { '0': { color: '#123456' } } },
@@ -140,7 +171,7 @@ describe('readWorkspace', () => {
         let raw: string | null = null;
         const storage = { setItem: (_k: string, v: string) => void (raw = v) } as Storage;
         writeWorkspace(saved, storage);
-        expect(JSON.parse(raw!).version).toBe(3);
+        expect(JSON.parse(raw!).version).toBe(4);
         expect(readWorkspace(raw)).toEqual(saved);
         // Danh sách rỗng là lựa chọn của người dùng, không phải hỏng.
         const empty = setSlot(saved, 0, { indicators: [] });
@@ -149,7 +180,7 @@ describe('readWorkspace', () => {
     });
 
     it('unknown version gives defaults', () => {
-        for (const version of [0, 4, '2', '3', null]) {
+        for (const version of [0, 5, '2', '3', null]) {
             const raw = JSON.stringify({ version, layout: 'quad', slots: [{ symbol: 'FPT' }] });
             expect(readWorkspace(raw)).toEqual(DEFAULT_WORKSPACE);
         }
@@ -184,7 +215,7 @@ describe('readWorkspace', () => {
     });
 
     // Phần "không ghi lại" kiểm ở mức store (`state/workspace.test.ts`): hàm đọc không có kho.
-    it('version 2 opens as 3 with defaults', () => {
+    it('version 2 opens as 4 with defaults', () => {
         const indicators = [{ id: 'rsi:a', defId: 'rsi' }];
         const r = readWorkspace(
             JSON.stringify({
@@ -193,7 +224,7 @@ describe('readWorkspace', () => {
                 slots: [{ symbol: 'FPT', timeframe: '1W', indicators }],
             }),
         );
-        expect(r.version).toBe(3);
+        expect(r.version).toBe(4);
         expect(r.layout).toBe('two');
         expect(r.slots[0]).toEqual({
             ...DEFAULT_WORKSPACE.slots[0],
