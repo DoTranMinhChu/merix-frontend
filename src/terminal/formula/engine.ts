@@ -315,8 +315,16 @@ function requestOf(
     const length = bars.time.length;
     const minutes = timeframe === undefined ? 0 : timeframeMinutes(timeframe);
     // Cột ngắn hơn `time` thì phần thiếu là khoảng trống, dài hơn thì bỏ.
-    const column = (name: keyof BarColumns) =>
-        Array.from({ length }, (_, i) => bars[name][i] ?? Number.NaN);
+    // Vòng lặp thường: `Array.from({ length })` chậm hơn nhiều lần, thấy rõ khi lọc cả thị trường.
+    const dense = (read: (index: number) => number) => {
+        const values: number[] = [];
+        for (let i = 0; i < length; i += 1) values.push(read(i));
+        return values;
+    };
+    const column = (name: keyof BarColumns) => {
+        const from = bars[name];
+        return dense((i) => from[i] ?? Number.NaN);
+    };
     // Không prototype: input được phép tên là `toString`. Chỉ nhận ba kiểu mà một tham số có thể là.
     const given = Object.create(null) as Record<string, ParameterValue>;
     for (const { name } of program.inputs) {
@@ -332,7 +340,7 @@ function requestOf(
             close: column('close'),
             volume: column('volume'),
             time: column('time'),
-            barIndex: Array.from({ length }, (_, i) => i),
+            barIndex: dense((i) => i),
         },
         params: given,
         imports,

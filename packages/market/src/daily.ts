@@ -48,10 +48,20 @@ export function timeframeMinutes(tf: ChartTimeframe): number {
 const VN_OFFSET_MS = 7 * 3600 * 1000;
 const DAY_MS = 86_400_000;
 
+/** Mọi mã chung ngày giao dịch, mà đọc chữ của ngày là phần chậm nhất của việc dựng nến. */
+const sessionTimes = new Map<string, number>();
+/** Hơn số phiên của mọi mã; trần để chữ lạ gửi tới không làm máy chủ nhớ mãi. */
+const MAX_SESSION_TIMES = 20_000;
+
 /** Nửa đêm giờ Việt Nam (UTC+7) của ngày giao dịch `YYYY-MM-DD`. */
 export function sessionTime(date: string): number {
+    const known = sessionTimes.get(date);
+    if (known !== undefined) return known;
     const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-    return Date.UTC(y, m - 1, d) - VN_OFFSET_MS;
+    const time = Date.UTC(y, m - 1, d) - VN_OFFSET_MS;
+    if (sessionTimes.size >= MAX_SESSION_TIMES) sessionTimes.clear();
+    sessionTimes.set(date, time);
+    return time;
 }
 
 /** Cổ phiếu API trả theo đồng, hiển thị theo nghìn đồng; chỉ số giữ nguyên điểm. */
