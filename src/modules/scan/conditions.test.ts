@@ -29,9 +29,9 @@ it.each(CONDITIONS)('$id takes only what it says', (condition) => {
 it('a number that decides is written so that it agrees with the condition', () => {
     const written = (id: string, over: Partial<BoardItem>) =>
         CONDITIONS.find((each) => each.id === id)!.figure.write(boardItem(over));
-    expect(written('rsi30', { rsi14: 29.88 })).toEqual({ text: '29.9' });
-    expect(written('roi', { sma20GapPct: -1.25 })).toEqual({ text: '\u22121.2%' });
-    expect(written('dinh', { monthPct: 12.34 })).toEqual({ text: '+12.3%', tone: 'tone-up' });
+    expect(written('rsi30', { rsi14: 29.88 })).toEqual({ text: '29.88' });
+    expect(written('roi', { sma20GapPct: -1.25 })).toEqual({ text: '\u22121.25%' });
+    expect(written('dinh', { monthPct: 12.34 })).toEqual({ text: '+12.34%', tone: 'tone-up' });
     expect(written('dinh', { monthPct: null })).toMatchObject({ text: '–' });
 });
 

@@ -4,17 +4,9 @@
  */
 import type { BoardItem } from '@core/api/marketBoard';
 import type { PageKey } from '@core/i18n/page';
-import { netFlow, signClass } from '@modules/workspace/board/boardTable';
+import { netFlow, points, signClass } from '@modules/workspace/board/boardTable';
 
 const NONE = '–';
-
-/** `1.23` là `+1.2%`. */
-function percent(points: number | null): string {
-    if (points === null) return NONE;
-    const tenths = Math.round(points * 10);
-    const text = `${(Math.abs(tenths) / 10).toFixed(1)}%`;
-    return tenths > 0 ? `+${text}` : tenths < 0 ? `\u2212${text}` : text;
-}
 
 /** Con số quyết định của một điều kiện. */
 interface Figure {
@@ -24,16 +16,16 @@ interface Figure {
 }
 const rsi: Figure = {
     head: 'screen.head.rsi',
-    // Một chữ số lẻ: 29.88 làm tròn thành 30 thì trái với "dưới 30".
-    write: ({ rsi14 }) => ({ text: rsi14 === null ? NONE : rsi14.toFixed(1) }),
+    // Như số ở chú giải của biểu đồ; làm tròn thành 30 thì trái với "dưới 30".
+    write: ({ rsi14 }) => ({ text: rsi14 === null ? NONE : rsi14.toFixed(2) }),
 };
 const average = (head: PageKey): Figure => ({
     head,
-    write: ({ sma20GapPct }) => ({ text: percent(sma20GapPct) }),
+    write: ({ sma20GapPct }) => ({ text: points(sma20GapPct) }),
 });
 const month: Figure = {
     head: 'board.head.month',
-    write: ({ monthPct }) => ({ text: percent(monthPct), tone: signClass(monthPct) }),
+    write: ({ monthPct }) => ({ text: points(monthPct), tone: signClass(monthPct) }),
 };
 const volume: Figure = { head: 'board.head.volume', write: () => 'volume' };
 const foreign: Figure = {
