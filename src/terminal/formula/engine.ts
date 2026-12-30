@@ -27,6 +27,7 @@ import {
     type ParameterValue,
     type RunRequest,
 } from '@merix/formula';
+import { timeframeMinutes } from '@merix/market';
 import { toColumns } from './columns';
 import {
     MAX_SOURCE_BYTES,
@@ -58,7 +59,13 @@ export type BarColumns = Readonly<
 export type EngineRequest =
     | { kind: 'check'; source: string }
     | { kind: 'describe'; bundle: ProgramBundle }
-    | { kind: 'run' | 'debugStart'; bundle: ProgramBundle; params: Params; bars: BarColumns }
+    | {
+          kind: 'run' | 'debugStart';
+          bundle: ProgramBundle;
+          params: Params;
+          bars: BarColumns;
+          timeframe?: string | undefined;
+      }
     | ({ kind: 'test'; bundle: ProgramBundle } & TestJob)
     | { kind: 'debugStep'; to: 'next' | 'end'; barIndex: number }
     | { kind: 'debugStop' };
@@ -303,8 +310,10 @@ function requestOf(
     { program, imports }: Pick<Linked, 'program' | 'imports'>,
     params: Params,
     bars: BarColumns,
+    timeframe: string | undefined,
 ): RunRequest {
     const length = bars.time.length;
+    const minutes = timeframe === undefined ? 0 : timeframeMinutes(timeframe);
     // Cột ngắn hơn `time` thì phần thiếu là khoảng trống, dài hơn thì bỏ.
     const column = (name: keyof BarColumns) =>
         Array.from({ length }, (_, i) => bars[name][i] ?? Number.NaN);
@@ -327,6 +336,8 @@ function requestOf(
         },
         params: given,
         imports,
+        // Thiếu thì `interval()` đo từ hai nến đầu, và đổi theo chỗ bắt đầu nạp nến.
+        ...(minutes > 0 ? { intervalMinutes: minutes } : {}),
         budget: {
             ...USER_LIMITS,
             allocations: Math.min(
@@ -347,6 +358,7 @@ export function runProgram(
     imports: ReadonlyMap<string, ImportedProgram>,
     params: Params,
     bars: BarColumns,
+    timeframe: string | undefined,
     onSealedCall?: RunRequest['onSealedCall'],
     /** Ngắn hơn khi máy chủ chạy một công thức trên nhiều mã. */
     milliseconds = USER_LIMITS.milliseconds!,
@@ -356,7 +368,7 @@ export function runProgram(
     /** Số cột công thức thật sự khai: `output` chỉ giữ những cột đầu. */
     columnCount: number;
 } {
-    const base = requestOf({ program, imports }, params, bars);
+    const base = requestOf({ program, imports }, params, bars, timeframe);
     const request = { ...base, budget: { ...base.budget, milliseconds } };
     const out = run(program, onSealedCall === undefined ? request : { ...request, onSealedCall });
     return {
@@ -366,19 +378,35 @@ export function runProgram(
     };
 }
 
-function runLinked({ program, imports }: Linked, params: Params, bars: BarColumns): Ran | Failure {
+function runLinked(
+    { program, imports }: Linked,
+    params: Params,
+    bars: BarColumns,
+    timeframe: string | undefined,
+): Ran | Failure {
     const started = Date.now();
-    const { output, diagnostics } = runProgram(program, imports, params, bars);
+    const { output, diagnostics } = runProgram(program, imports, params, bars, timeframe);
     const errors = diagnostics.filter((d) => d.severity === 'error');
-    if (errors.length > 0) return failure('budget', errors.map(safeDiagnostic));
+    // Có lỗi kiểu chỉ lộ ra lúc chạy: đó là lỗi trong mã, chạy nhẹ đi cũng không hết.
+    if (errors.length > 0)
+        return failure(
+            errors[0]!.code.startsWith('FL4') ? 'budget' : 'compile',
+            errors.map(safeDiagnostic),
+        );
     return { ok: true, output, elapsedMs: Math.max(0, Date.now() - started) };
 }
 
 export interface Engine {
     describe(bundle: ProgramBundle): Described | Failure;
-    run(bundle: ProgramBundle, params: Params, bars: BarColumns): Ran | Failure;
+    /** `timeframe`: khung của `bars`, cho `interval()`. */
+    run(bundle: ProgramBundle, params: Params, bars: BarColumns, timeframe?: string): Ran | Failure;
     test(bundle: ProgramBundle, job: TestJob): readonly TestPart[] | Failure;
-    debugStart(bundle: ProgramBundle, params: Params, bars: BarColumns): DebugStep | Failure;
+    debugStart(
+        bundle: ProgramBundle,
+        params: Params,
+        bars: BarColumns,
+        timeframe?: string,
+    ): DebugStep | Failure;
     debugStep(to: 'next' | 'end', barIndex: number): DebugStep | Failure;
     /** Bỏ phiên gỡ lỗi cùng mọi dãy của nó. */
     debugStop(): DebugStep;
@@ -416,13 +444,13 @@ export function createEngine(): Engine {
             guarded(() => {
                 const linked = open(bundle);
                 if (!linked.ok) return linked;
-                const sample = runLinked(linked, {}, SAMPLE);
+                const sample = runLinked(linked, {}, SAMPLE, '1D');
                 return sample.ok ? { ...linked.checked, sample: sample.output } : sample;
             }),
-        run: (bundle, params, bars) =>
+        run: (bundle, params, bars, timeframe) =>
             guarded(() => {
                 const linked = open(bundle);
-                return linked.ok ? runLinked(linked, params, bars) : linked;
+                return linked.ok ? runLinked(linked, params, bars, timeframe) : linked;
             }),
         test: (bundle, { params, bars, rules, timeframe, ranges, trades }) =>
             guarded(() => {
@@ -432,7 +460,7 @@ export function createEngine(): Engine {
                 if (!isCausal({ lowered: program.lowered, imports })) return failure('replay');
                 if (tested?.key !== bars.key) tested = { ...bars, columns: toColumns(bars.rows) };
                 const { rows, columns } = tested;
-                const ran = runLinked(linked, params, columns);
+                const ran = runLinked(linked, params, columns, timeframe);
                 if (!ran.ok) return ran;
                 const none = rows.map(() => false);
                 const { buy, sell } = ran.output;
@@ -444,7 +472,7 @@ export function createEngine(): Engine {
                     };
                 });
             }),
-        debugStart: (bundle, params, bars) =>
+        debugStart: (bundle, params, bars, timeframe) =>
             guarded(() => {
                 debugging = null;
                 const linked = open(bundle);
@@ -452,10 +480,10 @@ export function createEngine(): Engine {
                 // Phiên gỡ lỗi bị ngân sách chặn thì chỉ báo là đã xong, nên chạy thử cả công thức
                 // trước. Đã qua lần này thì đồng hồ của phiên thừa: nó tính cả lúc người đọc dừng
                 // lại xem, còn mỗi bước vẫn nằm dưới đồng hồ của `host.ts`.
-                const whole = runLinked(linked, params, bars);
+                const whole = runLinked(linked, params, bars, timeframe);
                 if (!whole.ok) return whole;
                 const { program } = linked;
-                const request = requestOf(linked, params, bars);
+                const request = requestOf(linked, params, bars, timeframe);
                 const budget = { ...request.budget, milliseconds: Number.POSITIVE_INFINITY };
                 debugging = { program, session: debug(program, { ...request, budget }) };
                 return {
@@ -497,11 +525,16 @@ export const answer = (engine: Engine, request: EngineRequest): EngineReply =>
             case 'describe':
                 return engine.describe(request.bundle);
             case 'run':
-                return engine.run(request.bundle, request.params, request.bars);
+                return engine.run(request.bundle, request.params, request.bars, request.timeframe);
             case 'test':
                 return engine.test(request.bundle, request);
             case 'debugStart':
-                return engine.debugStart(request.bundle, request.params, request.bars);
+                return engine.debugStart(
+                    request.bundle,
+                    request.params,
+                    request.bars,
+                    request.timeframe,
+                );
             case 'debugStep':
                 return engine.debugStep(request.to, request.barIndex);
             case 'debugStop':

@@ -372,7 +372,9 @@ describe('refusals', () => {
         ['EXTEND_PROTECTED', 400, 'argument'],
     ])('%s is reported once, and not remembered', async (code, status, reason) => {
         api.runVersion.mockResolvedValueOnce(refused(code, status, { retryAfter: 40 }));
-        expect(await run()).toMatchObject({ ok: false, reason, diagnostics: [] });
+        // Gọi sai chỉ báo ẩn thì mã lỗi đi kèm, để trình soạn chọn đúng câu.
+        const why = reason === 'argument' ? { code } : {};
+        expect(await run()).toMatchObject({ ok: false, reason, diagnostics: [], ...why });
         expect(await run()).toMatchObject({ ok: true });
         expect(api.runVersion).toHaveBeenCalledTimes(2);
     });

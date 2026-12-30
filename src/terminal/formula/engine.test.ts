@@ -153,7 +153,7 @@ describe('createEngine', () => {
     it('links nested libraries by alias', () => {
         // Gốc và `a` cùng dùng bí danh `x` cho hai chương trình khác nhau.
         const root = bundle(
-            'indicator("R")\nimport outer@1.0.0 as a\nimport ema@1.0.0 as x\nplot(a(close))\nplot(x(close))',
+            'indicator("R")\nimport outer@1.0.0 as a\nimport ema@1.0.0 as x\nplot(a(close))\nplot(x(5))',
             {
                 imports: [
                     { alias: 'a', versionId: 1 },
@@ -349,6 +349,28 @@ describe('createEngine', () => {
         });
     }, 15_000);
 
+    it('a fault only the run can see is a fault in the code, not a formula too heavy', () => {
+        const source = 'indicator("X")\nfn g(x) {\nif x > 0 {\nplot(x)\n}\nx\n}\nplot(g(close))';
+        expect(createEngine().run(bundle(source), {}, BARS)).toMatchObject({
+            ok: false,
+            reason: 'compile',
+            diagnostics: [{ code: 'FL3001' }],
+        });
+    });
+
+    it('interval() is the timeframe, in a run and in a debug session, even on one bar', () => {
+        const program = bundle('indicator("I")\nx = interval()\nplot(x)');
+        const engine = createEngine();
+        for (const bars of [BARS, barsOf(1)]) {
+            const out = engine.run(program, {}, bars, '1W');
+            expect(out.ok && new Set(out.output.plots[0]!.values)).toEqual(new Set([10_080]));
+            engine.debugStart(program, {}, bars, '1W');
+            expect(engine.debugStep('end', 0)).toMatchObject({
+                values: [{ name: 'x', value: 10_080 }],
+            });
+        }
+    });
+
     it('thousands of plots and shapes are cut', () => {
         const source = `indicator("X")\nup = close > 0\n${'plot(1)\n'.repeat(1_000)}${'plotShape(up)\n'.repeat(1_000)}`;
         const out = createEngine().run(bundle(source), {}, BARS);
@@ -362,7 +384,7 @@ describe('createEngine', () => {
     it('describe looks for foreign() in every program it linked', () => {
         const foreign = 'indicator("F")\nplot(foreign("VNM", close))';
         const root = (library: ProgramBundle['library']) =>
-            bundle('indicator("R")\nimport f@1.0.0 as f\nplot(f(close))', {
+            bundle('indicator("R")\nimport f@1.0.0 as f\nplot(f(5))', {
                 imports: [{ alias: 'f', versionId: 1 }],
                 library,
             });
@@ -396,7 +418,7 @@ describe('createEngine', () => {
 
     it('tries a failed program again only when the whole bundle comes back', () => {
         const engine = createEngine();
-        const broken = bundle('indicator("R")\nimport f@1.0.0 as f\nplot(f(close))', {
+        const broken = bundle('indicator("R")\nimport f@1.0.0 as f\nplot(f(5))', {
             imports: [{ alias: 'f', versionId: 1 }],
         });
         const bare = { ...broken, source: '', imports: [] };

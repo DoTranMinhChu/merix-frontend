@@ -71,6 +71,8 @@ export interface Failure {
     readonly ok: false;
     readonly reason: FailureReason;
     readonly diagnostics: readonly Diagnostic[];
+    /** Chỉ có khi `reason` là `argument`: gọi chỉ báo ẩn sai cách nào. */
+    readonly code?: 'PROTECTED_ARGUMENT' | 'PROTECTED_CALLS' | 'EXTEND_PROTECTED';
     /** Công thức phải do máy chủ tính, vì có gọi một bản ẩn. */
     readonly server?: boolean;
     /** Import không lấy được, từ bundle. */
@@ -171,7 +173,8 @@ export interface UserHost {
      * Chuỗi phải khác nhau giữa mọi ô biểu đồ dùng chung host này, không chỉ trong một ô: hai ô trùng
      * chuỗi sẽ thay việc của nhau, và ô thua chỉ thấy `superseded` nên không vẽ gì mà cũng không báo.
      *
-     * `ref`: `bars` là nến nào; chỉ công thức do máy chủ tính cần tới, thiếu thì nó trả `unsupported`.
+     * `ref`: `bars` là nến nào. Thiếu thì công thức do máy chủ tính trả `unsupported`, còn ở đây
+     * `interval()` phải đoán từ nến.
      */
     run(
         defId: UserDefId,
@@ -216,7 +219,13 @@ export interface Workbench extends UserHost {
     check(source: string): Promise<Checked | Failure>;
     /** Nạp import, gắn vào `PREVIEW_ID` rồi phát `onChange`. */
     setPreview(source: string): Promise<Described | Failure>;
-    debugStart(source: string, params: Params, bars: readonly Bar[]): Promise<DebugStep | Failure>;
+    /** `timeframe`: khung của `bars`. */
+    debugStart(
+        source: string,
+        params: Params,
+        bars: readonly Bar[],
+        timeframe: string,
+    ): Promise<DebugStep | Failure>;
     debugStep(to: 'next' | 'end', barIndex: number): Promise<DebugStep | Failure>;
     debugStop(): void;
     /**

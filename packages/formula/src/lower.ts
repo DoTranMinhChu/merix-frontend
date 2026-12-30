@@ -400,9 +400,10 @@ class Lowerer {
         const register = this.#materialize(test);
         const consequent = this.#body(statement.consequent);
         const alternate = this.#body(statement.alternate);
-        // The Branch instruction's own span is never read: a debugger steps
-        // into whichever side runs and pauses on that side's own statements,
-        // never on the `if` that chose between them.
+        // A debugger never pauses on the `if` itself, only inside the side that
+        // runs. The span is for a condition refused at run time, and the bodies
+        // have moved `#currentSpan` on by now.
+        this.#currentSpan = spanOf(statement.test);
         this.#emit({ op: OPCODES.Branch, test: register, consequent, alternate });
     }
 

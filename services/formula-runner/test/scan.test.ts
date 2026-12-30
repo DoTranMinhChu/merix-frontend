@@ -42,7 +42,8 @@ plot(close)`;
 
 describe('a scan', () => {
     it.each(['1D', '1W', '1M'])("row equals the chart's last bar on %s", (timeframe) => {
-        const source = 'indicator("C")\ncolumn("RSI", rsi(close, 14))\ncolumn("Low", low - open)';
+        const source =
+            'indicator("C")\ncolumn("RSI", rsi(close, 14))\ncolumn("Low", low - open)\ncolumn("Bar", interval())';
         const reply = accepted(scan({ ...draft(source), timeframe }));
 
         const bars = aggregateBars(toDailyBars(CHART_BARS), timeframe);
@@ -51,6 +52,7 @@ describe('a scan', () => {
             new Map(),
             {},
             toColumns(bars),
+            timeframe,
         );
         const bar = bars.at(-1)!;
         expect(reply.rows).toEqual([
@@ -73,6 +75,7 @@ describe('a scan', () => {
             new Map(),
             { n: 20 },
             toColumns(bars),
+            '1D',
         );
         const hit = scanHit(output, bars.length, 20)!;
         const bar = bars[hit.index]!;
@@ -152,7 +155,7 @@ describe('a scan', () => {
         const reply = accepted(scan(draft(source), { A: last(2), B: slow, C: last(2) }));
         expect(reply.rows.map((row) => row.symbol)).toEqual(['A', 'C']);
         expect(reply).toMatchObject({ failed: 0, heavy: 1 });
-        for (const call of vi.mocked(engine.runProgram).mock.calls) expect(call[5]).toBe(200);
+        for (const call of vi.mocked(engine.runProgram).mock.calls) expect(call[6]).toBe(200);
 
         const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
         vi.mocked(engine.runProgram).mockClear();
@@ -290,7 +293,7 @@ column("Gap", close - bimat_71c0)`;
                 'volume',
             ]);
         // Cùng bộ tham số ở mọi mã là một lần thử, không phải một lần mỗi mã.
-        expect(reply.sealedCalls).toEqual([{ id: 7, args: '[]' }]);
+        expect(reply.sealedCalls).toEqual([{ id: 7, args: '[["n",5],["src","close"]]' }]);
         expect(JSON.stringify(reply)).not.toMatch(/bimat|0\.7391|stats|elapsed|filter|plots/);
     });
 
@@ -315,6 +318,13 @@ filter(h(close, count) + h(close, lastValue(floor(sma(close, 200) / 10))) > 0)`;
                 { id: 7, args: '[["n",10],["src","close"]]' },
             ],
         });
+    });
+
+    it('a fault only the run can see costs its symbols, never the whole scan', () => {
+        // Backend coi `SOURCE` của một lô là hỏng cả lượt lọc.
+        const source =
+            'indicator("X")\nfn g(x) {\nif x > 0 {\nfilter(true)\n}\nx\n}\nplot(g(close))';
+        expect(scan(draft(source))).toMatchObject({ ok: true, rows: [], failed: 1, heavy: 0 });
     });
 
     it('every try is reported, whatever stopped the scan', () => {

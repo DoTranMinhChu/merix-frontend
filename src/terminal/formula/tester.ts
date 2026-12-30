@@ -148,6 +148,7 @@ const REFUSALS: Readonly<Record<string, TesterReason>> = {
 /** Lý do một tổ hợp hỏng ở máy chủ, nói như ở trình duyệt. */
 const CELL_FAILURES: Readonly<Record<string, TesterReason>> = {
     HEAVY: 'budget',
+    SOURCE: 'compile',
     PARAMS: 'params',
     ARGUMENT: 'argument',
     CALLS: 'argument',

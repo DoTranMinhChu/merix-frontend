@@ -1,5 +1,12 @@
 import { NA, isNA, normalize } from '../runtime/values.js';
-import { asLength, at, type Context, type Implementation, type Value } from './context.js';
+import {
+    asLength,
+    asScalar,
+    at,
+    type Context,
+    type Implementation,
+    type Value,
+} from './context.js';
 import { simple, wilder } from './smoothing.js';
 
 /**
@@ -216,7 +223,7 @@ export const STATISTICS_BUILTINS: Readonly<Record<string, Implementation>> = {
     bbands: (context, args) => {
         const source = args[0] ?? null;
         const length = asLength(args[1] ?? null, 20);
-        const multiple = at(args[2] ?? null, 0);
+        const multiple = asScalar(args[2] ?? null);
         const deviations = isNA(multiple) ? 2 : multiple;
 
         const middle = simple(context, source, length);

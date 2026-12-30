@@ -1,4 +1,5 @@
 import type { Bar } from '@merix/chart';
+import { stepMsFor } from './timeframes.js';
 
 /** Các khung thời gian MERIX có: chỉ có giá ngày, nên chỉ ngày/tuần/tháng. */
 export const DAILY_TIMEFRAMES = ['1D', '1W', '1M'] as const;
@@ -37,6 +38,11 @@ export function timeframeCount(tf: ChartTimeframe): number {
 /** Khung ngày/tuần/tháng mà khung tuỳ chỉnh gộp từ đó: `3D` → `1D`. */
 export function baseTimeframe(tf: ChartTimeframe): DailyTimeframe {
     return `1${timeframeUnit(tf)}` as DailyTimeframe;
+}
+
+/** Số phút danh nghĩa của một nến, tính cả giờ nghỉ: `1D` là 1440, một tháng coi là 30 ngày. */
+export function timeframeMinutes(tf: ChartTimeframe): number {
+    return (stepMsFor(baseTimeframe(tf)) / 60_000) * timeframeCount(tf);
 }
 
 const VN_OFFSET_MS = 7 * 3600 * 1000;

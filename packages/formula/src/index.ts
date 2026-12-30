@@ -34,6 +34,7 @@ export type { BudgetLimits, BudgetStats } from './runtime/budget.js';
 export type { ImportDeclaration, IndicatorDeclaration, InputDeclaration, Type } from './types.js';
 export { MAX_INPUT_TITLE, controlBounds, type ControlBounds } from './types.js';
 export type { BarField, EmitForm, LoweredProgram } from './ir.js';
+export { fullArguments } from './runtime/interpreter.js';
 export type { ImportedProgram, ParameterValue } from './runtime/interpreter.js';
 export type { DebugSession, DebugStepInfo } from './runtime/interpreter.js';
 export type { Span } from './ast.js';
@@ -152,8 +153,8 @@ export interface RunRequest {
     /**
      * Nghe mỗi lời gọi vào một chỉ báo ẩn, ở mọi độ sâu, ngay trước khi nó chạy.
      *
-     * `args` là JSON các cặp `[tên input, số | tên trường giá]` xếp theo tên, chỉ gồm input
-     * được truyền: cùng một bộ đối số thì luôn cùng một chuỗi, để nơi chạy đếm số bộ khác nhau.
+     * `args` là {@link fullArguments}: cùng một bộ đối số thì luôn cùng một chuỗi, để nơi chạy
+     * đếm số bộ khác nhau.
      */
     readonly onSealedCall?: (program: ImportedProgram, args: string) => void;
 }

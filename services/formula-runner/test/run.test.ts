@@ -32,6 +32,11 @@ input n = int(5, min = 1, max = 50)
 input on = bool(true)
 plot(iif(on, sma(src, n) * 0.7391, 0), title = "Line")`;
 const hidden = (id: number, over = {}) => stored(id, HIDDEN, { sealed: true, ...over });
+/** Một lượt gọi `HIDDEN`, đếm theo cả bộ tham số: chỗ không gửi là mặc định. */
+const tried = (given: object, id = 7) => ({
+    id,
+    args: JSON.stringify(Object.entries({ n: 5, on: 1, src: 'close', ...given })),
+});
 const CALLER = 'indicator("Mine")\nimport hidden@1.0.0 as h\n';
 const BIND = [{ alias: 'h', id: 7 }];
 
@@ -227,10 +232,7 @@ describe('errors', () => {
     it("point at the caller's own line, library errors at nothing", () => {
         const at = (code: string, line: number, column: number) => ({ at: { code, line, column } });
         const called = (count: number) =>
-            Array.from({ length: count }, (_, i) => ({
-                id: 7,
-                args: `[["n",${i + 1}],["src","close"]]`,
-            }));
+            Array.from({ length: count }, (_, i) => tried({ n: i + 1 }));
         const programs = [
             hidden(7),
             stored(
@@ -271,6 +273,13 @@ describe('errors', () => {
         });
     });
 
+    it("a fault only the run can see points at the caller's own line, a stored one at nothing", () => {
+        const source = 'indicator("X")\nfn g(x) {\nif x > 0 {\nplot(x)\n}\nx\n}\nplot(g(close))';
+        const reply = run(draft(source));
+        expect(reply).toMatchObject({ ok: false, reason: 'SOURCE', at: { code: 'FL3001' } });
+        expect(runStored(source)).toEqual(refused('FAILED'));
+    });
+
     it('a draft over the limit is refused before it is compiled', () => {
         const big = `indicator("X")\nplot(close)\n//${'ế'.repeat(MAX_SOURCE_BYTES / 2)}`;
         expect(run(draft(big))).toEqual(
@@ -286,7 +295,7 @@ describe('errors', () => {
 
         const after = `${CALLER}plot(h(close, 3))\n${lines.join('\n')}`;
         const own = { id: 1, args: '[]' };
-        const called = { id: 7, args: '[["n",3],["src","close"]]' };
+        const called = tried({ n: 3 });
         const programs = [hidden(7), stored(1, after, { sealed: true, imports: BIND })];
         expect(run({ ...draft(after, BIND), programs })).toEqual(
             refused('HEAVY', { sealedCalls: [called] }),
@@ -307,10 +316,19 @@ plot(h(high, 9, false))`;
         const programs = [stored(1, root, { sealed: true, imports: BIND }), hidden(7)];
         const reply = accepted(run({ programs, params: { src: 'low', on: false } }));
         expect(reply.sealedCalls).toEqual([
-            { id: 1, args: '[["on",0],["src","low"]]' },
-            { id: 7, args: '[["n",3],["src","low"]]' },
-            { id: 7, args: '[["n",9],["on",0],["src","high"]]' },
+            { id: 1, args: '[["n",3],["on",0],["src","low"]]' },
+            tried({ n: 3, src: 'low' }),
+            tried({ n: 9, on: 0, src: 'high' }),
         ]);
+    });
+
+    it('the same settings are one try, whether the defaults are sent or left out', () => {
+        const calls = (params: RunBody['params']) =>
+            run({ programs: [hidden(1)], params }).sealedCalls;
+        for (const params of [{}, { n: 5 }, { on: true }, { src: 'close', n: 5, on: true }])
+            expect(calls(params)).toEqual([tried({}, 1)]);
+        for (const params of [{ n: 9 }, { n: 9, src: 'close' }])
+            expect(calls(params)).toEqual([tried({ n: 9 }, 1)]);
     });
 
     it('are held to the same rules inside an open wrapper, and when the flag is missing', () => {

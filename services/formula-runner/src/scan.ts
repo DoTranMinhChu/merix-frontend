@@ -78,7 +78,7 @@ function scanJob(frame: Frame): ScanReply {
                 const bars = aggregateBars(frame.bars(index), timeframe);
                 // Mã chưa có nến thì không có gì để thoả, cũng không nói gì về công thức.
                 if (bars.length === 0) continue;
-                const ran = opened.run(params, toColumns(bars), sealedCalls, SYMBOL_MS);
+                const ran = opened.run(params, toColumns(bars), timeframe, sealedCalls, SYMBOL_MS);
                 if (!ran.ok) {
                     // Đối số có thể tính từ giá: mã này bị từ chối, mã khác thì không.
                     if (ran.reason === 'ARGUMENT' || ran.reason === 'CALLS') refused = ran.reason;

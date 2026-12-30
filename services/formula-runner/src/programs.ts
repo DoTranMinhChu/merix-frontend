@@ -3,6 +3,7 @@ import {
     controlBounds,
     decodeProgram,
     DIAGNOSTIC_CODES,
+    fullArguments,
     isCausal,
     positionAt,
     signalsOf,
@@ -160,21 +161,15 @@ function accepts(input: InputDeclaration, value: unknown): boolean {
     }
 }
 
-/** Đối số cùng dạng `onSealedCall` báo: xếp theo tên, đúng sai là 1 và 0. `null`: có cái bị từ chối. */
-function argumentsOf(
+const acceptsAll = (
     inputs: readonly InputDeclaration[],
     params: Readonly<Record<string, unknown>>,
-) {
-    const given: [string, unknown][] = [];
-    for (const name of Object.keys(params).sort()) {
-        const value = params[name];
+): boolean =>
+    Object.entries(params).every(([name, value]) => {
         // Hai input ở hai nhánh có thể trùng tên: giá trị phải hợp với cả hai.
         const declared = inputs.filter((input) => input.name === name);
-        if (declared.length === 0 || !declared.every((input) => accepts(input, value))) return null;
-        given.push([name, typeof value === 'boolean' ? Number(value) : value]);
-    }
-    return given;
-}
+        return declared.length > 0 && declared.every((input) => accepts(input, value));
+    });
 
 /** Không ném lỗi: thứ gì hỏng ngoài dự tính cũng là `FAILED`, không kèm lý do. */
 export function counted<T extends object>(
@@ -199,6 +194,8 @@ export interface Opened {
     run(
         params: Readonly<Record<string, unknown>>,
         bars: BarColumns,
+        /** Khung của `bars`, cho `interval()`. */
+        timeframe: string,
         sealedCalls: SealedCall[],
         milliseconds?: number,
     ): { readonly ok: true; readonly output: SafeOutput; readonly columnCount: number } | Refusal;
@@ -237,17 +234,20 @@ export function open(root: Root, { get, bind, idOf }: ReturnType<typeof linker>)
         sealed,
         signals: signalsOf(program.lowered),
         causal: isCausal({ lowered: program.lowered, imports }),
-        accepts: (params) => argumentsOf(program.inputs, params) !== null,
-        run(params, bars, sealedCalls, milliseconds) {
-            const given = argumentsOf(program.inputs, params);
-            if (given === null) return refuse('PARAMS');
+        accepts: (params) => acceptsAll(program.inputs, params),
+        run(params, bars, timeframe, sealedCalls, milliseconds) {
+            if (!acceptsAll(program.inputs, params)) return refuse('PARAMS');
             if (sealed && 'programId' in root)
-                sealedCalls.push({ id: root.programId, args: JSON.stringify(given) });
+                sealedCalls.push({
+                    id: root.programId,
+                    args: fullArguments(program.inputs, new Map(Object.entries(params))),
+                });
             const { output, diagnostics, columnCount } = runProgram(
                 program,
                 imports,
                 params as Params,
                 bars,
+                timeframe,
                 (called, args) => sealedCalls.push({ id: idOf(called), args }),
                 milliseconds,
             );
@@ -260,7 +260,8 @@ export function open(root: Root, { get, bind, idOf }: ReturnType<typeof linker>)
             const at = 'source' in root && error.end.offset > 0 ? problem(error) : undefined;
             if (error.code === DIAGNOSTIC_CODES.protectedArgument) return refuse('ARGUMENT', at);
             if (error.code === DIAGNOSTIC_CODES.protectedCalls) return refuse('CALLS', at);
-            return refuse('FAILED');
+            // Có lỗi kiểu chỉ lộ ra lúc chạy: người viết phải biết nó ở dòng nào.
+            return at === undefined ? refuse('FAILED') : refuse('SOURCE', at);
         },
     };
 }

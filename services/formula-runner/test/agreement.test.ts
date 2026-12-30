@@ -29,6 +29,7 @@ function inBrowser(timeframe: string, bundle: Partial<ProgramBundle>) {
         { key: 'k', source: '', imports: [], library: [], ...bundle },
         {},
         toColumns(bars),
+        timeframe,
     );
     if (!ran.ok) throw new Error(JSON.stringify(ran));
     return { times: bars.map((bar) => bar.time), output: ran.output };
@@ -47,6 +48,7 @@ describe('agrees with the browser on every timeframe', () => {
         Bollinger: BOLLINGER,
         Pivots: PIVOTS,
         signals: SIGNALS,
+        interval: 'indicator("I")\nplot(interval())',
     };
     for (const [name, source] of Object.entries(formulas)) {
         it.each(['1D', '3D', '1W', '2W', '1M', '6M'])(`${name} on %s`, (timeframe) => {
@@ -57,6 +59,23 @@ describe('agrees with the browser on every timeframe', () => {
             expect(onServer({ root: { source, imports: [] }, timeframe })).toEqual(expected);
         });
     }
+
+    it.each([
+        ['1D', 1440],
+        ['3D', 3 * 1440],
+        ['1W', 7 * 1440],
+        ['2W', 14 * 1440],
+        ['1M', 30 * 1440],
+        ['6M', 180 * 1440],
+    ])('interval() on %s is %i minutes, wherever the bars start', (timeframe, minutes) => {
+        const source = 'indicator("I")\nplot(interval())';
+        // Bỏ dần từng phiên đầu: có lần hai nến đầu cách nhau qua cuối tuần, có lần chỉ còn một nến.
+        for (const from of [0, 1, 2, 3, 4, CHART_BARS.bars.length - 1]) {
+            const bars = { ...CHART_BARS, bars: CHART_BARS.bars.slice(from) };
+            const { output } = onServer({ root: { source, imports: [] }, timeframe, bars });
+            expect(new Set(output.plots[0]!.values)).toEqual(new Set([minutes]));
+        }
+    });
 
     it('a hidden formula called from an open one gives the numbers an open one gives', () => {
         const caller = 'indicator("C")\nimport trend@1.0.0 as t\nplot(t(close, 9) - t(high, 21))';

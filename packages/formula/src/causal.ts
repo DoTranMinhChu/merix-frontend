@@ -25,8 +25,8 @@ function readsAhead(instructions: readonly Instruction[]): boolean {
  * Đúng thì phát lại chỉ cần cắt kết quả có sẵn, khỏi chạy lại ở từng nến. Nhánh không bao
  * giờ chạy và import không ai gọi vẫn tính: thà nói `false` thừa còn hơn để lộ nến sau.
  *
- * Ngoại lệ: `interval()` trên đúng một nến là khoảng trống, vì nó đo từ hai nến đầu. Chỉ phát
- * lại đứng ở nến đầu tiên mới gặp, và nơi chạy gửi `intervalMinutes` thì không còn.
+ * `interval()` chỉ giữ được điều đó khi nơi chạy gửi `intervalMinutes`: thiếu thì nó đo từ hai nến
+ * đầu, nên trên đúng một nến là khoảng trống.
  */
 export function isCausal(program: {
     readonly lowered: LoweredProgram;

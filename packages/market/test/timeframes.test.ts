@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { timeframeMinutes } from '../src/daily.js';
 import { TIMEFRAMES, stepMsFor, timeframeParts } from '../src/timeframes.js';
 
 const DAY = 86_400_000;
@@ -35,6 +36,11 @@ describe('timeframes', () => {
             expect(stepMsFor(timeframe), timeframe).toBe(0);
             expect(timeframeParts(timeframe), timeframe).toBeNull();
         }
+    });
+
+    it('counts the minutes of a chart bar from its name alone', () => {
+        const minutes = ['1D', '3D', '1W', '2W', '1M', '6M'].map(timeframeMinutes);
+        expect(minutes).toEqual([1_440, 4_320, 10_080, 20_160, 43_200, 259_200]);
     });
 
     it('reads nothing into nonsense', () => {

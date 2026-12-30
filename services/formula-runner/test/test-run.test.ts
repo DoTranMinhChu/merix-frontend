@@ -49,7 +49,8 @@ function accepted<K extends 'test' | 'sweep'>(reply: TestRunReply, kind: K) {
 /** Đúng việc của trình duyệt: cùng nến, gọi thẳng các gói. */
 function inBrowser(timeframe: DailyTimeframe, params: Record<string, number>) {
     const bars: readonly TestBar[] = aggregateBars(toDailyBars(CHART_BARS), timeframe);
-    const { output } = runProgram(compile(STRATEGY).program!, new Map(), params, toColumns(bars));
+    const { program } = compile(STRATEGY);
+    const { output } = runProgram(program!, new Map(), params, toColumns(bars), timeframe);
     const rules = rulesFor(timeframe, RULES);
     const first = bars.findIndex((bar) => bar.time >= sessionTime(FROM));
     const part = (from: number, to: number) => {

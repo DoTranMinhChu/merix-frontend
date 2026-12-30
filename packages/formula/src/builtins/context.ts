@@ -1,5 +1,6 @@
 import type { BarField } from '../ir.js';
-import type { Budget } from '../runtime/budget.js';
+import { DIAGNOSTIC_CODES } from '../diagnostics.js';
+import { BudgetExceeded, type Budget } from '../runtime/budget.js';
 import { createClock, type Clock } from '../runtime/clock.js';
 import { NA, createSeries, isNA, normalize } from '../runtime/values.js';
 
@@ -98,11 +99,16 @@ export function at(value: Value | null, index: number): number {
     return NA;
 }
 
-/** A scalar argument — a length, a multiplier — or absence if there is none. */
+/**
+ * A scalar argument — a length, a multiplier — or absence if there is none.
+ *
+ * A series only gets here through a helper function, past the checker. Taking its
+ * first bar would let the answer depend on how much history is loaded.
+ */
 export function asScalar(value: Value | null, fallback = NA): number {
     if (value === null) return fallback;
     if (typeof value === 'number') return normalize(value);
-    if (value instanceof Float64Array) return normalize(value[0] ?? NA);
+    if (value instanceof Float64Array) throw new BudgetExceeded(DIAGNOSTIC_CODES.typeMismatch);
     return fallback;
 }
 

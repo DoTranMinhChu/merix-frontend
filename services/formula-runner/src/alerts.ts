@@ -97,7 +97,7 @@ function firesOf(
     // Công thức biết nến cuối thì hôm nay nói một đằng, mai xét lại cùng phiên ấy nói một nẻo.
     if (!opened.ok || !opened.causal) return 'FAILED';
     // Vòng nền không tính vào hạn mức của ai: số lượt gọi chỉ báo ẩn ở đây không được báo lại.
-    const ran = opened.run(params, toColumns(bars), [], SYMBOL_MS);
+    const ran = opened.run(params, toColumns(bars), '1D', [], SYMBOL_MS);
     if (!ran.ok) return ran.reason === 'HEAVY' ? 'HEAVY' : 'FAILED';
 
     if (condition === null) {

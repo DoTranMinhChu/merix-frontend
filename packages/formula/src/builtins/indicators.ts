@@ -27,6 +27,20 @@ function weighted(context: Context, source: Value | null, length: number | null)
 }
 
 /**
+ * Where a recursive average may start: the bar that completes the first run of
+ * `length` values, or -1. Built on another indicator, a series opens with gaps.
+ */
+function firstWindow(context: Context, length: number, read: (bar: number) => number): number {
+    let run = 0;
+    for (let i = 0; i < context.length; i += 1) {
+        context.step(1);
+        run = isNA(read(i)) ? 0 : run + 1;
+        if (run === length) return i;
+    }
+    return -1;
+}
+
+/**
  * Wilder's relative strength.
  *
  * The two ends are stated rather than computed: a window of nothing but gains
@@ -39,24 +53,27 @@ function relativeStrength(
     length: number | null,
 ): Float64Array {
     const out = context.allocate();
-    if (length === null || context.length <= length) return out;
+    if (length === null) return out;
+
+    const changeAt = (i: number) => (i === 0 ? NA : at(source, i) - at(source, i - 1));
+    const seed = firstWindow(context, length, changeAt);
+    if (seed === -1) return out;
 
     let gains = 0;
     let losses = 0;
-    for (let i = 1; i <= length; i += 1) {
-        const change = at(source, i) - at(source, i - 1);
-        if (isNA(change)) return out;
+    for (let i = seed - length + 1; i <= seed; i += 1) {
+        const change = changeAt(i);
         gains += Math.max(change, 0);
         losses += Math.max(-change, 0);
     }
 
     let averageGain = gains / length;
     let averageLoss = losses / length;
-    out[length] = strengthIndex(averageGain, averageLoss);
+    out[seed] = strengthIndex(averageGain, averageLoss);
 
-    for (let i = length + 1; i < context.length; i += 1) {
+    for (let i = seed + 1; i < context.length; i += 1) {
         context.step(1);
-        const change = at(source, i) - at(source, i - 1);
+        const change = changeAt(i);
         if (isNA(change)) continue;
 
         averageGain = (averageGain * (length - 1) + Math.max(change, 0)) / length;
@@ -84,17 +101,16 @@ export function averageTrueRange(context: Context, length: number | null): Float
 
     const range = trueRange(context);
 
+    const seed = firstWindow(context, length, (i) => range[i]!);
+    if (seed === -1) return out;
+
     let total = 0;
-    for (let i = 0; i < length; i += 1) {
-        const value = range[i] ?? NA;
-        if (isNA(value)) return out;
-        total += value;
-    }
+    for (let i = seed - length + 1; i <= seed; i += 1) total += range[i]!;
 
     let average = total / length;
-    out[length - 1] = normalize(average);
+    out[seed] = normalize(average);
 
-    for (let i = length; i < context.length; i += 1) {
+    for (let i = seed + 1; i < context.length; i += 1) {
         context.step(1);
         const value = range[i] ?? NA;
         if (isNA(value)) continue;

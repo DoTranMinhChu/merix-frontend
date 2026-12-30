@@ -129,6 +129,30 @@ describe('relative strength', () => {
         // bar 2: gains 0.5, losses 0.5 -> 50. bar 3: gains 0.75, losses 0.25 -> 75.
         expect(rounded(run('rsi', [series([1, 2, 1, 2]), 2]))).toEqual([null, null, 50, 75]);
     });
+
+    it('starts at the first full window of a series that begins with gaps', () => {
+        const values = Array.from({ length: 40 }, (_, i) => 100 + 7 * Math.sin(i) + (i % 3));
+        const known = run('rsi', [series(values), 14]);
+        expect(known.filter((value) => value !== null)).toHaveLength(26);
+        for (const gaps of [1, 4, 20]) {
+            const later = series([...Array<number>(gaps).fill(NaN), ...values]);
+            expect(run('rsi', [later, 14])).toEqual([...Array<null>(gaps).fill(null), ...known]);
+        }
+    });
+
+    it('a gap inside the first window starts the count again', () => {
+        expect(run('rsi', [series([1, 2, NaN, 3, 4, 5, NaN, 6, 7]), 2])).toEqual([
+            null,
+            null,
+            null,
+            null,
+            null,
+            100,
+            null,
+            null,
+            100,
+        ]);
+    });
 });
 
 describe('true range', () => {
@@ -142,6 +166,11 @@ describe('true range', () => {
         const bars = { high: [10, 12, 13], low: [8, 9, 11], close: [9, 11, 12] };
         expect(run('atr', [3], bars)[0]).toBeNull();
         expect(run('atr', [3], bars)[1]).toBeNull();
+    });
+
+    it('starts at the first full window when the first bars are missing', () => {
+        const bars = { high: [NaN, 10, 12], low: [NaN, 8, 9], close: [NaN, 9, 11] };
+        expect(run('atr', [2], bars)).toEqual([null, null, 2.5]);
     });
 });
 

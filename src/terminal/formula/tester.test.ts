@@ -576,6 +576,14 @@ describe('hidden parts', () => {
         expect(await tester.test(INPUT)).toMatchObject({ reason: 'crashed' });
     });
 
+    it('a combination stopped by a fault in the code says so', async () => {
+        const { tester, runTest } = setup(STRATEGY, HIDDEN);
+        const cell = { params: { fast: 2 }, train: null, check: null, failure: 'SOURCE' };
+        runTest.mockResolvedValue({ ok: true, data: { ...swept, cells: [cell] } });
+        const result = await tester.sweep(INPUT, [FAST], vi.fn(), never);
+        expect(result).toMatchObject({ cells: [{ failure: 'compile' }] });
+    });
+
     it('prices that changed on the server are loaded again for the next try', async () => {
         const { tester, runTest } = setup(STRATEGY, HIDDEN);
         runTest.mockResolvedValue({ ok: false, status: 409, code: 'BARS_CHANGED' });

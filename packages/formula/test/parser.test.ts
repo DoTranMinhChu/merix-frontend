@@ -102,6 +102,16 @@ describe('comparison and logic precedence', () => {
         expect(shape('not a and b')).toBe('(and (not a) b)');
     });
 
+    it('compares before it negates, so not a > b is not (not a) > b', () => {
+        expect(shape('not a > b')).toBe('(not (> a b))');
+        expect(shape('not a == b')).toBe('(not (== a b))');
+        expect(shape('a and not b > c + d or e')).toBe('(or (and a (not (> b (+ c d)))) e)');
+        expect(shape('not not a > b')).toBe('(not (not (> a b)))');
+        expect(shape('(not a) > b')).toBe('(> (not a) b)');
+        expect(shape('a == not b')).toBe('(== a (not b))');
+        expect(shape('not -a > b')).toBe('(not (> (- a) b))');
+    });
+
     it('adds before it compares, so a + b > c is not a + (b > c)', () => {
         expect(shape('a + b > c')).toBe('(> (+ a b) c)');
     });

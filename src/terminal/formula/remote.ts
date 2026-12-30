@@ -109,9 +109,11 @@ export function failureOf(refusal: Refusal, target: RemoteTarget): Failure {
     if (busy(refusal)) return failure('busy');
     const reason =
         REASONS[refusal.code] ?? (refusal.status === 401 ? ('signIn' as const) : 'crashed');
-    return reason === 'argument' && 'source' in target
-        ? failure(reason, argumentError(target.source, refusal))
-        : failure(reason);
+    if (reason !== 'argument') return failure(reason);
+    return {
+        ...failure(reason, 'source' in target ? argumentError(target.source, refusal) : []),
+        code: refusal.code as NonNullable<Failure['code']>,
+    };
 }
 
 /**

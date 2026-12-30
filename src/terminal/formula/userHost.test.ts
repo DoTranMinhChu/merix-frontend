@@ -45,7 +45,7 @@ const SMA = 'indicator("S")\ninput n = int(2)\nplot(sma(close, n))';
 const PLAIN = 'indicator("P", overlay = true)\nplot(close)';
 const importing = (...refs: string[]) =>
     `indicator("I")\n${refs.map((ref, i) => `import ${ref} as l${i}\n`).join('')}` +
-    `plot(${refs.map((_, i) => `l${i}(close)`).join(' + ')})`;
+    `plot(${refs.map((_, i) => `l${i}()`).join(' + ')})`;
 const BARS: Bar[] = [1, 2, 3, 4].map((close, i) => ({
     time: i * 86_400_000,
     open: close,
@@ -540,7 +540,7 @@ describe('formulas the browser may not hold', () => {
             sample: { plots: [{ title: 'Secret' }] },
         });
         expect(await lastOf(host.run(PREVIEW_ID, {}, BARS, 'editor', REF))).toBe(9);
-        const debug = () => host.debugStart(CALLS_HIDDEN, {}, BARS);
+        const debug = () => host.debugStart(CALLS_HIDDEN, {}, BARS, '1D');
         expect(await debug()).toMatchObject({ reason: 'unsupported' });
         await host.setPreview(PLAIN);
         expect(await debug()).toMatchObject({ reason: 'unsupported' });
@@ -996,7 +996,7 @@ describe('debugging', () => {
     it('steps through a formula and tells the worker to stop once', async () => {
         await host.setPreview(SOURCE);
         const asked = workers[0]!.got.length;
-        expect(await host.debugStart(SOURCE, {}, BARS)).toMatchObject({ done: false });
+        expect(await host.debugStart(SOURCE, {}, BARS, '1D')).toMatchObject({ done: false });
         expect(await host.debugStep('end', 3)).toMatchObject({
             done: true,
             values: [{ name: 'a', value: 8 }],
@@ -1008,6 +1008,23 @@ describe('debugging', () => {
         expect(workers[0]!.kinds().slice(asked)).toEqual(['debugStart', 'debugStep', 'debugStop']);
     });
 
+    it('interval() is the timeframe of the chart, on the chart, in the preview and here', async () => {
+        const source = 'indicator("I")\na = interval()\nplot(a)';
+        const id = idOf(saved(source));
+        await readyOf(id);
+        await host.setPreview(source);
+        for (const [timeframe, minutes] of [
+            ['1W', 10_080],
+            ['3D', 4_320],
+        ] as const) {
+            const ref = { ...REF, timeframe };
+            expect(await lastOf(host.run(id, {}, BARS, 'cell', ref))).toBe(minutes);
+            expect(await lastOf(host.run(PREVIEW_ID, {}, BARS, 'editor', ref))).toBe(minutes);
+            await host.debugStart(source, {}, BARS, timeframe);
+            expect(await host.debugStep('end', 0)).toMatchObject({ values: [{ value: minutes }] });
+        }
+    });
+
     it('stopping or stepping without a session wakes no worker', async () => {
         host.debugStop();
         expect(await host.debugStep('next', 0)).toMatchObject({ reason: 'missing' });
@@ -1017,7 +1034,7 @@ describe('debugging', () => {
     it('a session stopped while its imports are loading never starts', async () => {
         let reply!: (value: LibResult<IndicatorBundle>) => void;
         api.bundleByRefs.mockReturnValue(new Promise((done) => (reply = done)));
-        const start = host.debugStart(importing('lib_1@1.0.0'), {}, BARS);
+        const start = host.debugStart(importing('lib_1@1.0.0'), {}, BARS, '1D');
         await vi.waitFor(() => expect(api.bundleByRefs).toHaveBeenCalled());
         host.debugStop();
         reply(bundle({ roots: [{ ref: 'lib_1@1.0.0', versionId: 1 }], versions: [version(1)] }));
@@ -1026,10 +1043,9 @@ describe('debugging', () => {
     });
 
     it('a formula that cannot start leaves no older session behind', async () => {
-        await host.debugStart(SOURCE, {}, BARS);
-        expect(await host.debugStart('indicator("X")\nplot(', {}, BARS)).toMatchObject({
-            reason: 'compile',
-        });
+        await host.debugStart(SOURCE, {}, BARS, '1D');
+        const broken = await host.debugStart('indicator("X")\nplot(', {}, BARS, '1D');
+        expect(broken).toMatchObject({ reason: 'compile' });
         expect(await host.debugStep('next', 0)).toMatchObject({ reason: 'missing' });
     });
 });

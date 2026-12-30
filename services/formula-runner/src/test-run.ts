@@ -105,7 +105,7 @@ export const testJob = ({
         ) => {
             const left = deadline - Date.now();
             if (left <= 0) return refuse('HEAVY');
-            const ran = opened.run(given, columns, sealedCalls, left);
+            const ran = opened.run(given, columns, timeframe, sealedCalls, left);
             if (!ran.ok) return ran;
             const none = grouped.map(() => false);
             const { buy, sell } = ran.output;

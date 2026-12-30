@@ -76,7 +76,8 @@ export const runJob = ({ root, programs, params, timeframe, bars }: RunBody): Ru
         const opened = open(root, linker(programs));
         if (!opened.ok) return opened;
         const grouped = bars === null ? [] : aggregateBars(toDailyBars(bars), timeframe);
-        const ran = opened.run(params, bars === null ? SAMPLE : toColumns(grouped), sealedCalls);
+        const columns = bars === null ? SAMPLE : toColumns(grouped);
+        const ran = opened.run(params, columns, timeframe, sealedCalls);
         if (!ran.ok) return ran;
 
         const shown = bars === null ? outline(ran.output) : ran.output;

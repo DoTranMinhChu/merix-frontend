@@ -39,6 +39,9 @@ const PRECEDENCE: Record<string, number> = {
     '%': 5,
 };
 
+/** `not a > b` is `not (a > b)`, and `not a and b` is `(not a) and b`, as in Pine and Python. */
+const NOT_OPERAND = PRECEDENCE['==']!;
+
 /**
  * How deep an expression may nest.
  *
@@ -495,7 +498,7 @@ class Parser {
 
         if (isMinus || isNot) {
             this.#advance();
-            const operand = this.#nested(() => this.#unary());
+            const operand = this.#nested(() => (isNot ? this.#binary(NOT_OPERAND) : this.#unary()));
             return this.#node(
                 {
                     kind: 'unary',

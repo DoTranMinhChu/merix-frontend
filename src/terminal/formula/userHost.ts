@@ -519,14 +519,21 @@ export function createUserHost(deps: {
             const place = slot === undefined ? undefined : `run ${slot}`;
             if ('key' in program) {
                 const columns = toColumns(bars);
+                const timeframe = ref?.timeframe;
                 const start = () =>
                     ask<Ran>(
                         defId === PREVIEW_ID ? editor : chart,
-                        { kind: 'run', bundle: program, params: { ...params }, bars: columns },
+                        {
+                            kind: 'run',
+                            bundle: program,
+                            params: { ...params },
+                            bars: columns,
+                            timeframe,
+                        },
                         place,
                     );
                 if (defId !== PREVIEW_ID) return start();
-                const asked = JSON.stringify(params);
+                const asked = JSON.stringify([params, timeframe]);
                 const last = previewed;
                 if (
                     last?.bundle === program &&
@@ -557,7 +564,7 @@ export function createUserHost(deps: {
             return turn === checks ? out : failure('superseded');
         },
         setPreview,
-        async debugStart(source, params, bars) {
+        async debugStart(source, params, bars, timeframe) {
             debugStop();
             const turn = debugTurn;
             const preview = entries.get(PREVIEW_ID)?.program;
@@ -575,6 +582,7 @@ export function createUserHost(deps: {
                 bundle: linked.program,
                 params: { ...params },
                 bars: toColumns(bars),
+                timeframe,
             });
             if (turn !== debugTurn) return failure('superseded');
             if ('ok' in out) debugging = false;

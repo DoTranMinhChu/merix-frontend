@@ -132,7 +132,7 @@ const PRICE_SERIES = new WeakMap<Float64Array, (typeof PRICE_FIELDS)[number]>();
  * Dãy tuỳ ý là cách đọc trộm công thức: đưa một xung vào `sma` thì kết quả là chính các
  * trọng số của nó. `barIndex` và `time` là dãy đều nên cũng dò được, vì vậy không có ở đây.
  */
-function sealedArgument(input: InputDeclaration, value: Value): number | string | null {
+function sealedArgument(input: InputDeclaration, value: Value | string): number | string | null {
     if (input.type.kind === 'series') {
         return value instanceof Float64Array ? (PRICE_SERIES.get(value) ?? null) : null;
     }
@@ -150,6 +150,30 @@ function sealedArgument(input: InputDeclaration, value: Value): number | string 
         default:
             return null;
     }
+}
+
+/**
+ * Một lần gọi chỉ báo ẩn thành chuỗi để đếm: JSON các cặp `[tên input, giá trị]` xếp theo tên, đủ
+ * mọi input đã khai, đúng sai là 1 và 0. `given` đè lên mặc định, nên gửi đúng mặc định hay để trống
+ * đều là một bộ.
+ *
+ * Mặc định không phải một giá trị viết sẵn (`1 + 1`, `-1`), hay hai input trùng tên khác mặc định,
+ * thì là `null`.
+ */
+export function fullArguments(
+    inputs: readonly InputDeclaration[],
+    given: ReadonlyMap<string, unknown>,
+): string {
+    const all = new Map<string, unknown>();
+    for (const { name, defaultValue } of inputs)
+        all.set(name, all.has(name) && all.get(name) !== defaultValue ? null : defaultValue);
+    for (const [name, value] of given) all.set(name, value);
+    return JSON.stringify(
+        [...all.keys()].sort().map((name) => {
+            const value = all.get(name);
+            return [name, typeof value === 'boolean' ? Number(value) : value];
+        }),
+    );
 }
 
 /**
@@ -182,7 +206,7 @@ export interface RunOptions {
     /** Được gọi trước mỗi lời gọi vào một chỉ báo ẩn; xem `RunRequest.onSealedCall`. */
     readonly onSealedCall?: (program: ImportedProgram, args: string) => void;
     /** Values bound by a caller, which take precedence over this program's own. */
-    readonly bound?: ReadonlyMap<string, Value>;
+    readonly bound?: ReadonlyMap<string, Value | string>;
     /** Series the host computed elsewhere, by name, for `source` inputs to read. */
     readonly series?: Readonly<Record<string, readonly (number | null)[]>>;
     readonly depth?: number;
@@ -293,6 +317,8 @@ class Interpreter {
     /** Inputs declared as series, whose param names a series rather than carrying a value. */
     readonly #seriesInputs: ReadonlySet<string>;
     readonly #places: ReadonlyMap<EmitInstruction, number>;
+    /** Where the instruction being run was written. */
+    #span: Span | undefined = undefined;
 
     constructor(program: LoweredProgram, options: RunOptions, budget: Budget) {
         this.#places = emitPlaces(program.instructions);
@@ -354,9 +380,12 @@ class Interpreter {
     *#steps(instructions: readonly Instruction[]): Generator<Instruction, void, void> {
         for (const instruction of instructions) {
             this.#budget.step(1);
+            this.#span = instruction.span;
 
             if (instruction.op === OPCODES.Branch) {
-                const taken = toBoolean(this.#scalar(instruction.test));
+                const taken = toBoolean(
+                    this.#scalar(instruction.test, 'a condition must be true or false, not series'),
+                );
                 yield* this.#steps(taken === true ? instruction.consequent : instruction.alternate);
                 continue;
             }
@@ -411,11 +440,22 @@ class Interpreter {
         return typeof slot === 'string' ? slot : null;
     }
 
-    #scalar(register: Register | null): number {
+    #scalar(register: Register | null, refusal?: string): number {
         const slot = this.#numeric(register);
         if (typeof slot === 'number') return slot;
-        if (slot instanceof Float64Array) return slot[0] ?? NA;
+        if (slot instanceof Float64Array) this.#refuseSeries(refusal);
         return NA;
+    }
+
+    /**
+     * Stop on a series standing where one value is needed.
+     *
+     * The checker refuses it when it can see the type; a helper's parameter or an
+     * import hides it until now. A place inside a library is not the caller's to see.
+     */
+    #refuseSeries(refusal = 'one value is needed here, not series'): never {
+        const at = this.#depth === 0 ? this.#span : undefined;
+        this.#budget.stop(DIAGNOSTIC_CODES.typeMismatch, at, refusal);
     }
 
     #instruction(instruction: Instruction): void {
@@ -498,13 +538,24 @@ class Interpreter {
                     this.#registers[instruction.dest] = NA;
                     return;
                 }
-                this.#registers[instruction.dest] = implementation(
-                    this.#context,
-                    instruction.args.map((register) => this.#numeric(register)),
-                    // The text arguments beside the numeric ones, for the builtins
-                    // that take words rather than values.
-                    instruction.args.map((register) => this.#text(register)),
-                );
+                try {
+                    this.#registers[instruction.dest] = implementation(
+                        this.#context,
+                        instruction.args.map((register) => this.#numeric(register)),
+                        // The text arguments beside the numeric ones, for the builtins
+                        // that take words rather than values.
+                        instruction.args.map((register) => this.#text(register)),
+                    );
+                } catch (error) {
+                    // `asScalar` does not know where the call was written.
+                    if (
+                        error instanceof BudgetExceeded &&
+                        error.code === DIAGNOSTIC_CODES.typeMismatch
+                    ) {
+                        this.#refuseSeries();
+                    }
+                    throw error;
+                }
                 return;
             }
 
@@ -581,6 +632,12 @@ class Interpreter {
     #binary(operator: string, left: Register, right: Register): Value {
         const apply = SCALAR_BINARY[operator];
         if (apply === undefined) return NA;
+
+        const [text, other] = [this.#text(left), this.#text(right)];
+        if (text !== null && other !== null) {
+            if (operator === '==') return fromBoolean(text === other);
+            if (operator === '!=') return fromBoolean(text !== other);
+        }
 
         const a = this.#numeric(left);
         const b = this.#numeric(right);
@@ -830,7 +887,7 @@ class Interpreter {
 
         const declared = new Set(program.inputs.map((input) => input.name));
         const named = new Set(argNames);
-        const bound = new Map<string, Value>();
+        const bound = new Map<string, Value | string>();
 
         // Named arguments bind to the input of that name; the unnamed fill the
         // remaining inputs in the order the callee declared them. An argument
@@ -844,7 +901,7 @@ class Interpreter {
 
         args.forEach((register, index) => {
             if (register === null) return;
-            const value = this.#numeric(register);
+            const value = this.#text(register) ?? this.#numeric(register);
             if (value === null) return;
 
             const given = argNames[index] ?? null;
@@ -894,7 +951,7 @@ class Interpreter {
     /** Đếm, kiểm đối số rồi báo cho nơi chạy; không đạt thì dừng cả lần chạy. */
     #sealedCall(
         program: ImportedProgram,
-        bound: ReadonlyMap<string, Value>,
+        bound: ReadonlyMap<string, Value | string>,
         span: Span | undefined,
     ): void {
         // Trong một chương trình thư viện, vị trí là của mã người khác: không nêu ra.
@@ -912,11 +969,7 @@ class Interpreter {
             accepted.set(input.name, argument);
         }
 
-        const names = [...accepted.keys()].sort();
-        this.#options.onSealedCall?.(
-            program,
-            JSON.stringify(names.map((name) => [name, accepted.get(name)])),
-        );
+        this.#options.onSealedCall?.(program, fullArguments(program.inputs, accepted));
     }
 
     /** A title the author gave, or a numbered one so nothing is nameless. */
@@ -1089,7 +1142,13 @@ export function execute(program: LoweredProgram, options: RunOptions): RunResult
             return {
                 ...emptyOutput(),
                 diagnostics: [
-                    diagnostic(error.code, options.source, error.span.start, error.span.end),
+                    diagnostic(
+                        error.code,
+                        options.source,
+                        error.span.start,
+                        error.span.end,
+                        error.detail,
+                    ),
                 ],
                 stats: budget.stats(),
             };

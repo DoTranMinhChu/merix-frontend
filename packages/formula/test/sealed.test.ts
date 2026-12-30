@@ -57,6 +57,10 @@ const WRAPPER = library(
     { h: HIDDEN },
 );
 
+/** Bộ tham số `HIDDEN` được đếm: thứ người gọi gửi, còn lại là mặc định. */
+const counted = (given: object = {}) =>
+    JSON.stringify(Object.entries({ k: 1, label: 'x', n: 1, on: 1, src: 'close', ...given }));
+
 const HEAD = 'indicator("Mine")\nimport hidden@1.0.0 as h\nimport open@1.0.0 as w\n';
 
 function call(body: string, request: Partial<RunRequest> = {}) {
@@ -125,7 +129,7 @@ describe('what a hidden indicator accepts as a series', () => {
             expectRefused(body);
         }
         const { codes, calls } = call('plot(h(h.raw(close)))');
-        expect({ codes, calls }).toEqual({ codes: ['FL5001'], calls: ['[["src","close"]]'] });
+        expect({ codes, calls }).toEqual({ codes: ['FL5001'], calls: [counted()] });
     });
 
     it('neither does an input of the caller', () => {
@@ -134,7 +138,7 @@ describe('what a hidden indicator accepts as a series', () => {
             expectRefused(input, { params: { s }, series: { '@other': BARS.close } });
         }
         expectRefused('input s = source(close + 0)\nplot(h(s))');
-        expect(call(input, { params: { s: 'high' } }).calls).toEqual(['[["src","high"]]']);
+        expect(call(input, { params: { s: 'high' } }).calls).toEqual([counted({ src: 'high' })]);
     });
 
     it("another instrument's price is refused, even this one's own read back", () => {
@@ -177,11 +181,11 @@ describe('what a hidden indicator accepts as a series', () => {
         expect(outcome.codes).toEqual([]);
         expect(outcome.plots.map((plot) => plot.values)).toEqual([BARS.low, BARS.open, BARS.high]);
         expect(outcome.calls).toEqual([
-            '[["src","low"]]',
+            counted({ src: 'low' }),
             '[["src","open"]]',
-            '[["src","open"]]',
-            '[]',
+            counted({ src: 'open' }),
             '[["src","high"]]',
+            counted({ src: 'high' }),
         ]);
     });
 });
@@ -394,14 +398,34 @@ buy(close > 0)`;
 });
 
 describe('what the host is told', () => {
-    it('each call reports sorted arguments', () => {
+    it('each call reports every input, sorted, the defaults filled in', () => {
         const { calls } = call(`plot(h(high, 3, 1.5))
-plot(h(on = true, n = 2, src = low, nosuch = 9))
+plot(h(on = false, n = 2, src = low, nosuch = 9))
 plot(h.raw())`);
         expect(calls).toEqual([
-            '[["k",1.5],["n",3],["src","high"]]',
-            '[["n",2],["on",1],["src","low"]]',
-            '[]',
+            '[["k",1.5],["label","x"],["n",3],["on",1],["src","high"]]',
+            '[["k",1],["label","x"],["n",2],["on",0],["src","low"]]',
+            '[["k",1],["label","x"],["n",1],["on",1],["src","close"]]',
+        ]);
+    });
+
+    it('a default sent by hand is the same set as one left out', () => {
+        const { calls } = call(
+            'plot(h())\nplot(h(close))\nplot(h(n = 1))\nplot(h(close, 1, 1, true))',
+        );
+        expect(new Set(calls)).toEqual(new Set([counted()]));
+    });
+
+    it('a default that is not one plain value counts as unknown', () => {
+        const odd = library(
+            'indicator("O")\ninput on = bool(true)\ninput k = float(1 + 1)\nif on {\ninput n = int(1)\nplot(n)\n} else {\ninput n = int(2)\nplot(n)\n}',
+            {},
+            true,
+        );
+        const imports = new Map([['h', odd]]);
+        expect(call('plot(h())\nplot(h(n = 2))', { imports }).calls).toEqual([
+            '[["k",null],["n",null],["on",1]]',
+            '[["k",null],["n",2],["on",1]]',
         ]);
     });
 

@@ -6,9 +6,14 @@ import { MAX_NEST, MAX_REGISTERS } from './lower.js';
 /**
  * Bằng `version` trong `package.json` của gói này (có test khớp).
  *
- * Lưu kèm mỗi chương trình đã đóng băng, để biết nó do bản biên dịch nào làm ra.
+ * Lưu kèm mỗi chương trình đã đóng băng, để biết nó do bản biên dịch nào làm ra. Đổi số này mỗi khi
+ * cùng một mã nguồn cho kết quả khác; `fixed-outputs.test.ts` đỏ là dấu hiệu.
+ *
+ * - 0.2.0: `not` lấy cả phép so sánh sau nó; so được hai chữ; `rsi` và `atr` bắt đầu được sau khoảng
+ *   trống; một dãy đứng ở chỗ cần một giá trị thì dừng. Bản ẩn đăng bằng 0.1.0 giữ nghĩa cũ của `not`
+ *   cho tới khi đăng lại.
  */
-export const COMPILER_VERSION = '0.1.0';
+export const COMPILER_VERSION = '0.2.0';
 
 /**
  * Chương trình ra JSON và ngược lại.

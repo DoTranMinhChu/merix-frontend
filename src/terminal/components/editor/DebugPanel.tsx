@@ -80,7 +80,10 @@ export function DebugPanel(props: {
         }
     };
     const start = () =>
-        void call((host) => host.debugStart(props.source, props.params, props.chart!.bars));
+        void call((host) => {
+            const { bars, timeframe } = props.chart!;
+            return host.debugStart(props.source, props.params, bars, timeframe);
+        });
     const go = (to: 'next' | 'end') => void call((host) => host.debugStep(to, barIndex()));
 
     return (

@@ -62,11 +62,15 @@ export class BudgetExceeded extends Error {
     /** Chỉ lời gọi bị từ chối trong chính công thức người chạy viết mới có vị trí. */
     readonly span: Span;
 
-    constructor(code: DiagnosticCode, span: Span = { start: 0, end: 0 }) {
+    /** Phần ghép vào câu lỗi, như `name` của `diagnostic`. */
+    readonly detail: string;
+
+    constructor(code: DiagnosticCode, span: Span = { start: 0, end: 0 }, detail = '') {
         super(`Budget exceeded: ${code}`);
         this.name = 'BudgetExceeded';
         this.code = code;
         this.span = span;
+        this.detail = detail;
     }
 }
 
@@ -161,12 +165,12 @@ export class Budget {
         if (this.#stopped !== null) throw new BudgetExceeded(this.#stopped);
     }
 
-    stop(code: DiagnosticCode, span?: Span): never {
+    stop(code: DiagnosticCode, span?: Span, detail?: string): never {
         // Chỉ báo ẩn hết bộ nhớ hay hết điểm vẽ thì chỉ nói "chạy quá lâu": trần nào là chuyện
         // bên trong nó. Hết giờ thì giữ nguyên, vì đồng hồ là của cả lần chạy.
         const inside =
             code === DIAGNOSTIC_CODES.allocationBudget || code === DIAGNOSTIC_CODES.outputBudget;
         this.#stopped = this.#sealed && inside ? DIAGNOSTIC_CODES.instructionBudget : code;
-        throw new BudgetExceeded(this.#stopped, span);
+        throw new BudgetExceeded(this.#stopped, span, detail);
     }
 }

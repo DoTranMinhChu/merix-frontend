@@ -253,6 +253,62 @@ describe('inputs', () => {
     });
 });
 
+describe('comparing two texts', () => {
+    const first = (body: string, m: string) =>
+        run(`input m = text("EMA")\n${body}`, { params: { m } }).plots[0]!.values[0];
+
+    it.each(['EMA', 'SMA'])('decides an if and an iif, with the input at %s', (m) => {
+        const [equal, unequal] = m === 'EMA' ? [101, 99] : [99, 101];
+        for (const [operator, value] of [
+            ['==', equal],
+            ['!=', unequal],
+        ] as const) {
+            const test = `m ${operator} "EMA"`;
+            expect(first(`if ${test} {\nplot(high)\n} else {\nplot(low)\n}`, m)).toBe(value);
+            expect(first(`plot(iif(${test}, high, low))`, m)).toBe(value);
+        }
+    });
+
+    it('two texts written out compare as well', () => {
+        expect(run('plot(iif("a" == "a", 1, 0))').plots[0]!.values[0]).toBe(1);
+        expect(run('plot(iif("a" != "a", 1, 0))').plots[0]!.values[0]).toBe(0);
+    });
+});
+
+describe('a series where one value is needed', () => {
+    const LINE = 'fn up(x) = x > 111\n';
+
+    it.each([
+        ['an if', 'if up(close) {\nplot(close)\n} else {\nplot(open)\n}', 'up(close)'],
+        ['a level', 'fn same(x) = x\nhline(same(close))', 'hline(same(close))'],
+        ['a length', 'fn average(n) = sma(close, n)\nplot(average(high))', 'plot(average(high))'],
+        [
+            'a multiplier',
+            'fn band(k) = bbands(close, 5, k)\nb = band(high)\nplot(b.upper)',
+            'b = band(high)',
+        ],
+    ])('%s stops the run and says where', (_name, body, at) => {
+        const source = HEADER + LINE + body;
+        const { diagnostics, plots, levels } = run(LINE + body);
+        expect({ plots, levels }).toEqual({ plots: [], levels: [] });
+        expect(diagnostics).toMatchObject([
+            { code: DIAGNOSTIC_CODES.typeMismatch, start: { offset: source.indexOf(at) } },
+        ]);
+    });
+
+    it('says what the checker says for the same line written directly', () => {
+        const source = `${HEADER}if close > 111 {\nplot(close)\n}`;
+        const direct = check(parse(source), source).diagnostics[0]!;
+        const helped = run(`${LINE}if up(close) {\nplot(close)\n}`).diagnostics[0]!;
+        expect([helped.code, helped.message]).toEqual([direct.code, direct.message]);
+    });
+
+    it('a helper that gives one value still decides', () => {
+        const body = `${LINE}if up(lastValue(close)) {\nplot(close, title = "yes")\n}`;
+        expect(run(body).plots.map((plot) => plot.title)).toEqual(['yes']);
+    });
+});
+
 describe('budgets', () => {
     it('stops a formula that allocates past its limit', () => {
         const result = run('plot(ema(close, 5))', {

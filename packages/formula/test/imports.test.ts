@@ -66,6 +66,18 @@ describe('calling an imported indicator', () => {
         expect(outcome.plots[0]!.values[2]).toBe(202);
     });
 
+    it('hands a text to a text input', () => {
+        const either = published(`indicator("Average")
+input kind = text("SMA")
+plot(iif(kind == "EMA", 1, 0))`);
+        const outcome = callWith(
+            'indicator("Mine")\nimport team.average@1.0.0 as average\nplot(average("EMA"))\nplot(average())',
+            { average: either },
+        );
+
+        expect(outcome.plots.map((plot) => plot.values[0])).toEqual([1, 0]);
+    });
+
     it("composes the result into the caller's own arithmetic", () => {
         const outcome = callWith(
             'indicator("Mine")\nimport team.trend@1.0.0 as trend\nplot(close - trend(close, 3))',
