@@ -764,6 +764,107 @@
         }
       }
     },
+    "/api/v1/admin/indicator-audit": {
+      "get": {
+        "tags": [
+          "indicator"
+        ],
+        "summary": "`GET /api/v1/admin/indicator-audit`",
+        "operationId": "list_audit_entries",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Only entries whose `sequence` is smaller.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 to 100, 50 by default.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What happened to published indicators, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`BAD_REQUEST`: the limit is invalid"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Requires one of these roles: admin."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/indicator-removals/{id}": {
+      "patch": {
+        "tags": [
+          "indicator"
+        ],
+        "summary": "`PATCH /api/v1/admin/indicator-removals/{id}`",
+        "operationId": "set_indicator_removal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The indicator to remove or put back.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemovalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Saved. While it is removed only its author and `/api/v1/admin/source-reads` get its source, and versions that import it do not load."
+          },
+          "400": {
+            "description": "`TEXT_INVALID`: the reason is missing or invalid"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "403": {
+            "description": "Requires one of these roles: admin. `ADMIN_REQUIRED` also when the caller was demoted after the token was issued."
+          },
+          "404": {
+            "description": "`INDICATOR_NOT_FOUND`"
+          }
+        }
+      }
+    },
     "/api/v1/admin/job-runs": {
       "get": {
         "tags": [
@@ -1098,6 +1199,52 @@
           },
           "403": {
             "description": "The caller is not an admin"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/source-reads": {
+      "post": {
+        "tags": [
+          "indicator"
+        ],
+        "summary": "`POST /api/v1/admin/source-reads`",
+        "operationId": "read_hidden_source",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceReadInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The hidden source. The read is recorded, and the author gets an email and a notification with the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HiddenSource"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`REASON_TOO_SHORT` or `TEXT_INVALID`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "403": {
+            "description": "Requires one of these roles: admin. `ADMIN_REQUIRED` also when the caller was demoted after the token was issued."
+          },
+          "404": {
+            "description": "`INDICATOR_NOT_FOUND`: no such version, or its source is not hidden"
+          },
+          "429": {
+            "description": "`SOURCE_READ_LIMIT`: 5 reads in 24 hours for an administrator; `Retry-After` says when the next one is allowed"
           }
         }
       }
@@ -2138,6 +2285,44 @@
         }
       }
     },
+    "/api/v1/authors/{handle}": {
+      "get": {
+        "tags": [
+          "community"
+        ],
+        "summary": "`GET /api/v1/authors/{handle}`",
+        "operationId": "get_author",
+        "parameters": [
+          {
+            "name": "handle",
+            "in": "path",
+            "description": "Handle of the account.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The public page of an account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorProfile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is invalid; send none to read as a visitor"
+          },
+          "404": {
+            "description": "`AUTHOR_NOT_FOUND` or `AUTHOR_LOCKED`"
+          }
+        }
+      }
+    },
     "/api/v1/chart/{symbol}/adjustments": {
       "get": {
         "tags": [
@@ -2380,6 +2565,376 @@
         }
       }
     },
+    "/api/v1/indicator-bundles": {
+      "get": {
+        "tags": [
+          "indicator"
+        ],
+        "summary": "`GET /api/v1/indicator-bundles`",
+        "operationId": "get_bundle",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "description": "A version identifier. Give either `id` or `refs`.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "refs",
+            "in": "query",
+            "description": "At most 20 references `slug@x.y.z`, separated by commas.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every version needed to run what was asked for; what a hidden version imports is left out. With `refs`, those that cannot be loaded are in `problems`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndicatorBundle"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`BAD_REQUEST` unless exactly one of `id` and `refs` is given; `IMPORT_TOO_LARGE` for more than 20 references or 50 versions"
+          },
+          "404": {
+            "description": "With `id`: `INDICATOR_NOT_FOUND` or `INDICATOR_REMOVED`"
+          }
+        }
+      }
+    },
+    "/api/v1/indicator-social/{indicatorId}": {
+      "get": {
+        "tags": [
+          "community"
+        ],
+        "summary": "`GET /api/v1/indicator-social/{indicatorId}`",
+        "operationId": "get_indicator_social",
+        "parameters": [
+          {
+            "name": "indicatorId",
+            "in": "path",
+            "description": "The indicator.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "`nextBefore` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "thread",
+            "in": "query",
+            "description": "Any comment: only its thread is returned, whole. No thread when there is no such comment.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Likes and 20 threads of an indicator, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is invalid; send none to read as a visitor"
+          },
+          "404": {
+            "description": "`INDICATOR_NOT_FOUND`, `INDICATOR_REMOVED` or `AUTHOR_LOCKED`"
+          }
+        }
+      }
+    },
+    "/api/v1/indicator-versions/{id}/run": {
+      "post": {
+        "tags": [
+          "indicator"
+        ],
+        "summary": "`POST /api/v1/indicator-versions/{id}/run`",
+        "operationId": "run_indicator_version",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A published version, hidden or not.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What the version draws on those bars",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`WINDOW_INVALID`, `PARAMS_INVALID`, `PROTECTED_ARGUMENT`, `PROTECTED_CALLS`, `RUN_TOO_HEAVY`, `RUN_FAILED`, or `BAD_REQUEST` for a body with other fields: bars are never accepted"
+          },
+          "401": {
+            "description": "The token is invalid or has expired; without a token the caller is a guest"
+          },
+          "403": {
+            "description": "`PARAMS_LIMIT`: 200 different settings of a hidden indicator in 24 hours, 50 for a guest; settings used before still work"
+          },
+          "404": {
+            "description": "`INDICATOR_NOT_FOUND`, `INDICATOR_REMOVED` also for a version it imports, or `NOT_FOUND` for the symbol"
+          },
+          "409": {
+            "description": "`BARS_CHANGED`: `from`, `to` or `priceBasis` no longer match the stored bars; load them again"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: in any minute 120 runs of a hidden indicator, 30 for a guest, where every started second of computing counts as a run; and 2 runs computing at once, results already known not included"
+          },
+          "503": {
+            "description": "`RUNNER_UNAVAILABLE`"
+          }
+        }
+      }
+    },
+    "/api/v1/indicator-versions/{id}/test": {
+      "post": {
+        "tags": [
+          "indicator"
+        ],
+        "summary": "`POST /api/v1/indicator-versions/{id}/test`",
+        "operationId": "test_indicator_version",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A hidden version, or one that calls a hidden version.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The report and the orders of one test, or the report of every combination",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`RUNS_IN_BROWSER` when nothing it uses is hidden, `NOTHING_TO_TEST`, `NOT_CAUSAL`, `TOO_MANY_COMBINATIONS`, `WINDOW_INVALID`, `PARAMS_INVALID` also for the rules and the grid, `PROTECTED_ARGUMENT`, `PROTECTED_CALLS`, `RUN_TOO_HEAVY`, `RUN_FAILED`, or `BAD_REQUEST` for a body with other fields"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone; the attempt does not count"
+          },
+          "403": {
+            "description": "`PARAMS_LIMIT`: 200 different settings of a hidden indicator in 24 hours, where every combination is one; settings used before still work"
+          },
+          "404": {
+            "description": "`INDICATOR_NOT_FOUND`, `INDICATOR_REMOVED` also for a version it imports, or `NOT_FOUND` for the symbol"
+          },
+          "409": {
+            "description": "`BARS_CHANGED`: `from`, `to` or `priceBasis` no longer match the stored bars; load them again"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: tests and runs share the limits of `/api/v1/indicator-versions/{id}/run`"
+          },
+          "503": {
+            "description": "`RUNNER_UNAVAILABLE`"
+          }
+        }
+      }
+    },
+    "/api/v1/indicators": {
+      "get": {
+        "tags": [
+          "indicator"
+        ],
+        "summary": "`GET /api/v1/indicators`",
+        "operationId": "list_indicators",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words of the name, the slug or the handle of the author; 2 to 80 characters. Accents and\ncase are ignored.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "`TREND`, `MOMENTUM`, `VOLATILITY`, `VOLUME` or `OTHER`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "author",
+            "in": "query",
+            "description": "Handle of an author; nothing is listed when there is no such account.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "signal",
+            "in": "query",
+            "description": "`FILTER`, `COLUMN` or `BUY`: only indicators whose latest version declares it.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "`popular` (default), `new` or `liked`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "`nextCursor` of the previous page, with the same `sort`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 to 50, 24 by default.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Listed indicators, most used, newest or most liked first; those of a locked account are left out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndicatorPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`BAD_REQUEST`: a filter, the cursor or the limit is invalid"
+          }
+        }
+      }
+    },
+    "/api/v1/indicators/{slug}": {
+      "get": {
+        "tags": [
+          "indicator"
+        ],
+        "summary": "`GET /api/v1/indicators/{slug}`",
+        "operationId": "get_indicator",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Permanent name of the indicator.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "`x.y.z`; the latest version by default.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The indicator, also when it is unlisted, with the source of the selected version unless it is hidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndicatorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`INDICATOR_NOT_FOUND`, `INDICATOR_REMOVED` or `AUTHOR_LOCKED`"
+          }
+        }
+      }
+    },
     "/api/v1/market-breadth": {
       "get": {
         "tags": [
@@ -2590,13 +3145,385 @@
             }
           },
           "400": {
-            "description": "`HANDLE_INVALID`, `HANDLE_RESERVED` or `DISPLAY_NAME_INVALID`"
+            "description": "`HANDLE_INVALID`, `HANDLE_RESERVED`, `DISPLAY_NAME_INVALID` or `BIO_INVALID`"
           },
           "401": {
             "description": "Authentication required, or the account is gone"
           },
           "409": {
             "description": "`HANDLE_TAKEN`"
+          }
+        }
+      }
+    },
+    "/api/v1/me/community/comments": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`POST /api/v1/me/community/comments`",
+        "operationId": "post_comment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Posted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`COMMENT_INVALID`, `LINKS_NOT_ALLOWED`, `TOO_MANY_LINKS`, `LINK_BLOCKED` or `BAD_REQUEST`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "404": {
+            "description": "`INDICATOR_NOT_FOUND`, `INDICATOR_REMOVED`, `AUTHOR_LOCKED`, or `NOT_FOUND`: the comment it answers is gone"
+          },
+          "409": {
+            "description": "`DUPLICATE_COMMENT` or `THREAD_FULL`"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: 5 comments in 10 minutes and 40 a day; `ACCOUNT_TOO_NEW`: 5 in the first 24 hours of an account"
+          }
+        }
+      }
+    },
+    "/api/v1/me/community/comments/{id}": {
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`DELETE /api/v1/me/community/comments/{id}`",
+        "operationId": "delete_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A comment of the caller.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Its text is erased; its place stays while it has replies"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "404": {
+            "description": "`NOT_FOUND`, also for a comment of someone else"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: 30 changes in 10 minutes"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PATCH /api/v1/me/community/comments/{id}`",
+        "operationId": "edit_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A comment of the caller.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Saved, and marked as edited when the text changed"
+          },
+          "400": {
+            "description": "`COMMENT_INVALID`, `LINKS_NOT_ALLOWED`, `TOO_MANY_LINKS` or `LINK_BLOCKED`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "404": {
+            "description": "`NOT_FOUND`, also for a comment of someone else, or a deleted or hidden one"
+          },
+          "409": {
+            "description": "`DUPLICATE_COMMENT`"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: 30 changes in 10 minutes"
+          }
+        }
+      }
+    },
+    "/api/v1/me/community/follows/{handle}": {
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PUT /api/v1/me/community/follows/{handle}`",
+        "operationId": "follow_author",
+        "parameters": [
+          {
+            "name": "handle",
+            "in": "path",
+            "description": "Handle of the author.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Followed, also when the account already was",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowerCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`OWN_ACCOUNT`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "404": {
+            "description": "`AUTHOR_NOT_FOUND` or `AUTHOR_LOCKED`"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: 30 changes in 10 minutes"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`DELETE /api/v1/me/community/follows/{handle}`",
+        "operationId": "unfollow_author",
+        "parameters": [
+          {
+            "name": "handle",
+            "in": "path",
+            "description": "Handle of the author.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Not followed any more, also when the account never was",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowerCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`OWN_ACCOUNT`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "404": {
+            "description": "`AUTHOR_NOT_FOUND` or `AUTHOR_LOCKED`"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: 30 changes in 10 minutes"
+          }
+        }
+      }
+    },
+    "/api/v1/me/community/likes/{indicatorId}": {
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PUT /api/v1/me/community/likes/{indicatorId}`",
+        "operationId": "like_indicator",
+        "parameters": [
+          {
+            "name": "indicatorId",
+            "in": "path",
+            "description": "The indicator.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Liked, also when it already was",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LikeCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`OWN_INDICATOR`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "404": {
+            "description": "`INDICATOR_NOT_FOUND`, `INDICATOR_REMOVED` or `AUTHOR_LOCKED`"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: 60 changes in 10 minutes"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`DELETE /api/v1/me/community/likes/{indicatorId}`",
+        "operationId": "unlike_indicator",
+        "parameters": [
+          {
+            "name": "indicatorId",
+            "in": "path",
+            "description": "The indicator.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Not liked any more, also when it never was",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LikeCount"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "404": {
+            "description": "`INDICATOR_NOT_FOUND`, `INDICATOR_REMOVED` or `AUTHOR_LOCKED`"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: 60 changes in 10 minutes"
+          }
+        }
+      }
+    },
+    "/api/v1/me/community/pins/{commentId}": {
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PUT /api/v1/me/community/pins/{commentId}`",
+        "operationId": "pin_comment",
+        "parameters": [
+          {
+            "name": "commentId",
+            "in": "path",
+            "description": "The first comment of a thread, under an indicator of the caller.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Pinned in place of the previous one"
+          },
+          "400": {
+            "description": "`REPLY_NOT_PINNABLE`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "404": {
+            "description": "`NOT_FOUND`, also under an indicator of someone else; `INDICATOR_REMOVED`"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: 30 changes in 10 minutes"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`DELETE /api/v1/me/community/pins/{commentId}`",
+        "operationId": "unpin_comment",
+        "parameters": [
+          {
+            "name": "commentId",
+            "in": "path",
+            "description": "The pinned comment.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Not pinned any more, also when it never was"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "404": {
+            "description": "`NOT_FOUND`, also under an indicator of someone else; `INDICATOR_REMOVED`"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: 30 changes in 10 minutes"
           }
         }
       }
@@ -2756,6 +3683,446 @@
           },
           "409": {
             "description": "`VERSION_CONFLICT`"
+          }
+        }
+      }
+    },
+    "/api/v1/me/formula-runs": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`POST /api/v1/me/formula-runs`",
+        "operationId": "run_formula",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftRunInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What the formula draws on those bars",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`WINDOW_INVALID`, `PARAMS_INVALID`, `RUN_TOO_HEAVY`, `RUN_FAILED`, `TEXT_INVALID`, `SOURCE_TOO_LARGE`, `SOURCE_INVALID`, `SOURCE_TOO_COMPLEX`, `FOREIGN_UNSUPPORTED`, `IMPORT_NOT_FOUND`, `IMPORT_REMOVED`, `IMPORT_TOO_LARGE`, `EXTEND_PROTECTED`, or `BAD_REQUEST` for a body with other fields; `PROTECTED_ARGUMENT` and `PROTECTED_CALLS` also carry `position`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone; the attempt does not count"
+          },
+          "403": {
+            "description": "`PARAMS_LIMIT`: 200 different settings of a hidden indicator in 24 hours; settings used before still work"
+          },
+          "404": {
+            "description": "`NOT_FOUND`: no such symbol"
+          },
+          "409": {
+            "description": "`BARS_CHANGED`: `from`, `to` or `priceBasis` no longer match the stored bars; load them again"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: in any minute 120 runs, also of each hidden indicator it calls, where every started second of computing counts as a run; and 2 runs computing at once"
+          },
+          "503": {
+            "description": "`RUNNER_UNAVAILABLE`"
+          }
+        }
+      }
+    },
+    "/api/v1/me/formula-tests": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`POST /api/v1/me/formula-tests`",
+        "operationId": "test_formula",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftTestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The report and the orders of one test, or the report of every combination",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`RUNS_IN_BROWSER` when it calls no hidden indicator, `NOTHING_TO_TEST`, `NOT_CAUSAL`, `TOO_MANY_COMBINATIONS`, `WINDOW_INVALID`, `PARAMS_INVALID` also for the rules and the grid, `RUN_TOO_HEAVY`, `RUN_FAILED`, `TEXT_INVALID`, `SOURCE_TOO_LARGE`, `SOURCE_INVALID`, `SOURCE_TOO_COMPLEX`, `FOREIGN_UNSUPPORTED`, `IMPORT_NOT_FOUND`, `IMPORT_REMOVED`, `IMPORT_TOO_LARGE`, `EXTEND_PROTECTED`, or `BAD_REQUEST` for a body with other fields; `PROTECTED_ARGUMENT` and `PROTECTED_CALLS` also carry `position`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone; the attempt does not count"
+          },
+          "403": {
+            "description": "`PARAMS_LIMIT`: 200 different settings of a hidden indicator in 24 hours, where every combination is one; settings used before still work"
+          },
+          "404": {
+            "description": "`NOT_FOUND`: no such symbol"
+          },
+          "409": {
+            "description": "`BARS_CHANGED`: `from`, `to` or `priceBasis` no longer match the stored bars; load them again"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: tests and runs share the limits of `/api/v1/me/formula-runs`"
+          },
+          "503": {
+            "description": "`RUNNER_UNAVAILABLE`"
+          }
+        }
+      }
+    },
+    "/api/v1/me/indicator-uses/{versionId}": {
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PUT /api/v1/me/indicator-uses/{versionId}`",
+        "operationId": "record_indicator_use",
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "description": "The version put on a chart.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Counted once for each account and indicator; the author is never counted"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "404": {
+            "description": "`INDICATOR_NOT_FOUND`"
+          }
+        }
+      }
+    },
+    "/api/v1/me/indicator-versions/{id}/source": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`GET /api/v1/me/indicator-versions/{id}/source`",
+        "operationId": "get_own_source",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A version of one of the caller's indicators.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The source, hidden or not, also when the indicator was removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnSource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "`INDICATOR_NOT_FOUND`, also for a version of someone else"
+          }
+        }
+      }
+    },
+    "/api/v1/me/indicators": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`GET /api/v1/me/indicators`",
+        "operationId": "list_own_indicators",
+        "responses": {
+          "200": {
+            "description": "Every indicator of the caller, also removed ones, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OwnIndicator"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`POST /api/v1/me/indicators`",
+        "operationId": "publish_indicator",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishNew"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Published",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Published"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`SLUG_INVALID`, `SLUG_RESERVED`, `VERSION_INVALID`, `TEXT_INVALID`, `SOURCE_TOO_LARGE`, `SOURCE_INVALID`, `SOURCE_TOO_COMPLEX`, `FOREIGN_UNSUPPORTED`, `VISIBILITY_INVALID`, `FORK_MUST_STAY_OPEN`, `EXTEND_PROTECTED`, `IMPORT_NOT_FOUND`, `IMPORT_REMOVED`, `IMPORT_TOO_LARGE`, `SOURCE_NOT_OPEN` or `BAD_REQUEST`; `PROTECTED_ARGUMENT` and `PROTECTED_CALLS` also carry `position`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone; the attempt does not count"
+          },
+          "409": {
+            "description": "`SOURCE_ALREADY_PUBLISHED`, `TOO_MANY_INDICATORS` or `SLUG_TAKEN`"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: 20 attempts an hour for an account; one that ends in 503 does not count"
+          },
+          "503": {
+            "description": "`COMPILER_UNAVAILABLE`; nothing was saved"
+          }
+        }
+      }
+    },
+    "/api/v1/me/indicators/{id}": {
+      "patch": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PATCH /api/v1/me/indicators/{id}`",
+        "operationId": "update_indicator",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The indicator.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IndicatorPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The indicator after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnIndicator"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`TEXT_INVALID` or `BAD_REQUEST`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          },
+          "404": {
+            "description": "`INDICATOR_NOT_FOUND`, also for an indicator of someone else, or `INDICATOR_REMOVED`"
+          }
+        }
+      }
+    },
+    "/api/v1/me/indicators/{id}/versions": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`POST /api/v1/me/indicators/{id}/versions`",
+        "operationId": "publish_indicator_version",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The indicator.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Published",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Published"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VERSION_INVALID`, `TEXT_INVALID`, `SOURCE_TOO_LARGE`, `SOURCE_INVALID`, `SOURCE_TOO_COMPLEX`, `FOREIGN_UNSUPPORTED`, `VISIBILITY_INVALID`, `FORK_MUST_STAY_OPEN`, `EXTEND_PROTECTED`, `IMPORT_NOT_FOUND`, `IMPORT_REMOVED`, `IMPORT_TOO_LARGE` or `SOURCE_NOT_OPEN`; `PROTECTED_ARGUMENT` and `PROTECTED_CALLS` also carry `position`"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone; the attempt does not count"
+          },
+          "404": {
+            "description": "`INDICATOR_NOT_FOUND`, also for an indicator of someone else, or `INDICATOR_REMOVED`"
+          },
+          "409": {
+            "description": "`SOURCE_ALREADY_PUBLISHED`, `TOO_MANY_VERSIONS`, `FORK_NEEDS_NEW_INDICATOR` or `VERSION_NOT_NEWER`"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: 20 attempts an hour for an account; one that ends in 503 does not count"
+          },
+          "503": {
+            "description": "`COMPILER_UNAVAILABLE`; nothing was saved"
+          }
+        }
+      }
+    },
+    "/api/v1/me/notifications": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`GET /api/v1/me/notifications`",
+        "operationId": "list_notifications",
+        "responses": {
+          "200": {
+            "description": "The latest 100 notifications of the caller, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/v1/me/notifications/read": {
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`PUT /api/v1/me/notifications/read`",
+        "operationId": "mark_notifications_read",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Everything up to that moment is read; what arrived later is not"
+          },
+          "400": {
+            "description": "`BAD_REQUEST`: `upTo` is not a moment"
+          },
+          "401": {
+            "description": "Authentication required, or the account is locked or gone"
+          }
+        }
+      }
+    },
+    "/api/v1/me/notifications/unread": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "`GET /api/v1/me/notifications/unread`",
+        "operationId": "count_unread_notifications",
+        "responses": {
+          "200": {
+            "description": "How many notifications are unread",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadCount"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
           }
         }
       }
@@ -3169,6 +4536,125 @@
         ]
       }
     },
+    "/api/v1/scans": {
+      "post": {
+        "tags": [
+          "indicator"
+        ],
+        "summary": "`POST /api/v1/scans`",
+        "operationId": "start_scan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "The scan; `DONE` at once when its result is already known. Ask for it again every second: it stops after 15 seconds without a question.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`NOTHING_TO_SCAN`, `NOT_CAUSAL` when `within` is over 1, `PARAMS_INVALID`, `TEXT_INVALID`, `SOURCE_TOO_LARGE`, `SOURCE_INVALID`, `SOURCE_TOO_COMPLEX`, `FOREIGN_UNSUPPORTED`, `IMPORT_NOT_FOUND`, `IMPORT_REMOVED`, `IMPORT_TOO_LARGE`, `EXTEND_PROTECTED`, or `BAD_REQUEST` for a body that does not follow the contract"
+          },
+          "401": {
+            "description": "`SIGN_IN_REQUIRED`: a guest used a hidden indicator. `UNAUTHORIZED`: the token is invalid or has expired, or the account is locked or gone"
+          },
+          "403": {
+            "description": "`PARAMS_LIMIT`: 200 different settings of a hidden indicator in 24 hours; settings used before still work"
+          },
+          "404": {
+            "description": "`INDICATOR_NOT_FOUND`, or `INDICATOR_REMOVED` also for a version it imports"
+          },
+          "409": {
+            "description": "`SCAN_BUSY`: the caller already has a scan"
+          },
+          "429": {
+            "description": "`RATE_LIMITED`: 20 new scans in ten minutes and 100 in 24 hours, 5 in ten minutes for a guest, 20 in 24 hours with a hidden indicator of someone else; and the limits of runs, where a scan is one run"
+          },
+          "503": {
+            "description": "`SCAN_QUEUE_FULL` or `RUNNER_UNAVAILABLE`"
+          }
+        }
+      }
+    },
+    "/api/v1/scans/{id}": {
+      "get": {
+        "tags": [
+          "indicator"
+        ],
+        "summary": "`GET /api/v1/scans/{id}`",
+        "operationId": "get_scan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "`scanId` of the scan.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its progress, or its result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`PROTECTED_ARGUMENT` or `PROTECTED_CALLS`: the formula calls a hidden indicator in a way that is not allowed, on every stock. `IMPORT_REMOVED`: an indicator that the source imports was removed since"
+          },
+          "403": {
+            "description": "`PARAMS_LIMIT`: the scan used more than 200 different settings of a hidden indicator in 24 hours"
+          },
+          "404": {
+            "description": "`NOT_FOUND`: no such scan, nobody asked for it for a while, or it ended half an hour ago. `INDICATOR_REMOVED`: the version or one it imports was removed since"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "indicator"
+        ],
+        "summary": "`DELETE /api/v1/scans/{id}`",
+        "operationId": "cancel_scan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "`scanId` of the scan.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Cancelled; other people waiting for the same scan still get it"
+          },
+          "404": {
+            "description": "`NOT_FOUND`"
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -3246,10 +4732,15 @@
           "email",
           "handle",
           "displayName",
+          "bio",
           "role",
           "createdAt"
         ],
         "properties": {
+          "bio": {
+            "type": "string",
+            "description": "Plain text, shown on the public page of the account."
+          },
           "createdAt": {
             "type": "string",
             "description": "RFC 3339."
@@ -3741,6 +5232,325 @@
           }
         }
       },
+      "AuditEntry": {
+        "type": "object",
+        "required": [
+          "sequence",
+          "at",
+          "action",
+          "slug",
+          "detail"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`PUBLISH`, `LISTING_CHANGED`, `REMOVAL_CHANGED`, `RUN_SUMMARY`, `SWEEP_SUSPECTED` or\n`SOURCE_READ`."
+          },
+          "actor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Handle of the account that did it; `null` for the server itself."
+          },
+          "at": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "object",
+            "description": "Strings and integers that depend on the action."
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int64",
+            "description": "1, 2, 3 and so on, without gaps."
+          },
+          "slug": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Version the entry is about; `null` for one about the whole indicator."
+          },
+          "versionId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Id of `version`, as `/api/v1/admin/source-reads` takes it."
+          }
+        }
+      },
+      "AuditPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "intact"
+        ],
+        "properties": {
+          "intact": {
+            "type": "boolean",
+            "description": "`false` when an entry of this page was changed after it was written, or does not follow the\none before it."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEntry"
+            },
+            "description": "Newest first."
+          },
+          "nextBefore": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Pass it as `before` for the next page."
+          }
+        }
+      },
+      "AuthorProfile": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Person"
+          },
+          {
+            "type": "object",
+            "required": [
+              "bio",
+              "followerCount"
+            ],
+            "properties": {
+              "bio": {
+                "type": "string",
+                "description": "Plain text."
+              },
+              "followerCount": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "viewer": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AuthorViewer",
+                    "description": "`null` for a visitor."
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "AuthorRef": {
+        "type": "object",
+        "required": [
+          "handle",
+          "displayName"
+        ],
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          }
+        }
+      },
+      "AuthorViewer": {
+        "type": "object",
+        "required": [
+          "following",
+          "self"
+        ],
+        "properties": {
+          "following": {
+            "type": "boolean"
+          },
+          "self": {
+            "type": "boolean",
+            "description": "Whether this is the caller's own page."
+          }
+        }
+      },
+      "BarWindow": {
+        "type": "object",
+        "description": "The daily sessions the chart has loaded.",
+        "required": [
+          "symbol",
+          "timeframe",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "First session, YYYY-MM-DD."
+          },
+          "priceBasis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`priceBasis` of the bars."
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "timeframe": {
+            "type": "string",
+            "description": "`1D` to `60D`, `1W` to `52W` or `1M` to `24M`."
+          },
+          "to": {
+            "type": "string",
+            "description": "Last session, YYYY-MM-DD."
+          }
+        },
+        "additionalProperties": false
+      },
+      "BundleImport": {
+        "type": "object",
+        "required": [
+          "alias",
+          "versionId"
+        ],
+        "properties": {
+          "alias": {
+            "type": "string"
+          },
+          "versionId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "BundleProblem": {
+        "type": "object",
+        "required": [
+          "ref",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "`INDICATOR_NOT_FOUND` or `INDICATOR_REMOVED`."
+          },
+          "ref": {
+            "type": "string"
+          }
+        }
+      },
+      "BundleRoot": {
+        "type": "object",
+        "required": [
+          "ref",
+          "versionId"
+        ],
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "The reference as asked: `slug@x.y.z` or a version identifier."
+          },
+          "versionId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "BundleVersion": {
+        "type": "object",
+        "required": [
+          "versionId",
+          "slug",
+          "name",
+          "version",
+          "author",
+          "visibility",
+          "runsOnServer",
+          "overlay",
+          "signals",
+          "inputs",
+          "imports",
+          "latest"
+        ],
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/AuthorRef"
+          },
+          "derivedFrom": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VersionRef"
+              }
+            ]
+          },
+          "imports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BundleImport"
+            },
+            "description": "Direct imports; each target is also in `versions`. Always empty when the version is\n`PROTECTED`."
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicInput"
+            }
+          },
+          "latest": {
+            "$ref": "#/components/schemas/LatestVersion",
+            "description": "The highest version of the same indicator."
+          },
+          "name": {
+            "type": "string"
+          },
+          "overlay": {
+            "type": "boolean",
+            "description": "Whether it draws on the price pane."
+          },
+          "runsOnServer": {
+            "type": "boolean",
+            "description": "Whether charts must ask the server to compute it."
+          },
+          "signals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the formula declares, any of `FILTER`, `COLUMN`, `BUY` and `SELL`: `FILTER` or `COLUMN` is\nneeded to scan with it, `BUY` to test it. Empty for versions published before this was recorded."
+          },
+          "slug": {
+            "type": "string"
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` when the version is `PROTECTED`."
+          },
+          "version": {
+            "type": "string"
+          },
+          "versionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "visibility": {
+            "type": "string",
+            "description": "`OPEN` or `PROTECTED`."
+          }
+        }
+      },
       "ChangePasswordInput": {
         "type": "object",
         "description": "Input for changing one's own password.",
@@ -3994,6 +5804,109 @@
         "properties": {
           "database": {
             "$ref": "#/components/schemas/DatabaseCheck"
+          }
+        }
+      },
+      "CommentCreated": {
+        "type": "object",
+        "required": [
+          "commentId"
+        ],
+        "properties": {
+          "commentId": {
+            "type": "string"
+          }
+        }
+      },
+      "CommentInput": {
+        "type": "object",
+        "description": "A comment to send. Ids are strings of digits.",
+        "required": [
+          "indicatorId",
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string",
+            "description": "Plain text, 1 to 2,000 characters."
+          },
+          "indicatorId": {
+            "type": "string"
+          },
+          "replyToId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The comment this answers; `null` starts a thread. A reply to a reply joins its thread."
+          }
+        },
+        "additionalProperties": false
+      },
+      "CommentPatch": {
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string",
+            "description": "Plain text, 1 to 2,000 characters."
+          }
+        },
+        "additionalProperties": false
+      },
+      "CommentView": {
+        "type": "object",
+        "required": [
+          "commentId",
+          "state",
+          "createdAt",
+          "mine",
+          "byIndicatorAuthor"
+        ],
+        "properties": {
+          "author": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Person",
+                "description": "`null` unless `state` is `VISIBLE`."
+              }
+            ]
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plain text; `null` unless `state` is `VISIBLE`."
+          },
+          "byIndicatorAuthor": {
+            "type": "boolean",
+            "description": "Whether the author of the indicator wrote it."
+          },
+          "commentId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "editedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mine": {
+            "type": "boolean",
+            "description": "Whether the caller wrote it."
+          },
+          "state": {
+            "type": "string",
+            "description": "`VISIBLE`, `DELETED` or `HIDDEN`."
           }
         }
       },
@@ -4334,6 +6247,77 @@
           }
         }
       },
+      "DraftRunInput": {
+        "type": "object",
+        "required": [
+          "source",
+          "params"
+        ],
+        "properties": {
+          "params": {
+            "type": "object",
+            "description": "Numbers, booleans and strings by input name; inputs left out keep their default."
+          },
+          "source": {
+            "type": "string",
+            "description": "The formula, at most 65,536 bytes."
+          },
+          "window": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BarWindow",
+                "description": "`null` asks only for the plots, their names and their types."
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "DraftTestInput": {
+        "type": "object",
+        "required": [
+          "source",
+          "window",
+          "params",
+          "rules",
+          "from"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Orders start on the first bar of this day or later, YYYY-MM-DD."
+          },
+          "grid": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/GridAxis"
+            },
+            "description": "`null` runs one test with `params`; otherwise every combination, at most 36."
+          },
+          "params": {
+            "type": "object",
+            "description": "Numbers, booleans and strings by input name; inputs left out keep their default."
+          },
+          "rules": {
+            "$ref": "#/components/schemas/TestRules"
+          },
+          "source": {
+            "type": "string",
+            "description": "The formula, at most 65,536 bytes."
+          },
+          "window": {
+            "$ref": "#/components/schemas/BarWindow",
+            "description": "The whole history the chart has loaded; `timeframe` is `1D`, `1W` or `1M`."
+          }
+        },
+        "additionalProperties": false
+      },
       "EmailInput": {
         "type": "object",
         "description": "Input carrying an email address.",
@@ -4410,6 +6394,22 @@
           },
           "message": {
             "type": "string"
+          },
+          "position": {
+            "type": "object",
+            "description": "Where the text sent by the caller has to change. Present only for codes documented to carry it; lines and columns start at 1.",
+            "required": [
+              "line",
+              "column"
+            ],
+            "properties": {
+              "column": {
+                "type": "integer"
+              },
+              "line": {
+                "type": "integer"
+              }
+            }
           }
         }
       },
@@ -4491,6 +6491,18 @@
             "type": "string"
           },
           "unchanged": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "FollowerCount": {
+        "type": "object",
+        "required": [
+          "followerCount"
+        ],
+        "properties": {
+          "followerCount": {
             "type": "integer",
             "format": "int32"
           }
@@ -4694,6 +6706,79 @@
           }
         }
       },
+      "FormulaTarget": {
+        "type": "object",
+        "description": "A published version or a formula being written: exactly one of the two.",
+        "properties": {
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "At most 65,536 bytes."
+          },
+          "versionId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GridAxis": {
+        "type": "object",
+        "description": "Values of one input, from `from` to `to` in steps of `step`.",
+        "required": [
+          "name",
+          "from",
+          "to",
+          "step"
+        ],
+        "properties": {
+          "from": {
+            "type": "number",
+            "format": "double"
+          },
+          "name": {
+            "type": "string"
+          },
+          "step": {
+            "type": "number",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "HiddenSource": {
+        "type": "object",
+        "required": [
+          "slug",
+          "version",
+          "author",
+          "source"
+        ],
+        "properties": {
+          "author": {
+            "type": "string",
+            "description": "Handle of the author."
+          },
+          "slug": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
       "HorizonEvidence": {
         "type": "object",
         "description": "Measured evidence for one `(horizon, target, level)`, taken from the `validation` period.",
@@ -4849,6 +6934,267 @@
           },
           "validationStatus": {
             "type": "string"
+          }
+        }
+      },
+      "ImportRef": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/VersionRef"
+          },
+          {
+            "type": "object",
+            "required": [
+              "alias",
+              "relation"
+            ],
+            "properties": {
+              "alias": {
+                "type": "string",
+                "description": "The name of the import inside the formula; empty when the formula is hidden."
+              },
+              "relation": {
+                "type": "string",
+                "description": "`IMPORT` or `EXTEND`."
+              }
+            }
+          }
+        ]
+      },
+      "IndicatorBundle": {
+        "type": "object",
+        "description": "The versions asked for and everything they import, each once.",
+        "required": [
+          "roots",
+          "versions",
+          "problems"
+        ],
+        "properties": {
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BundleProblem"
+            }
+          },
+          "roots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BundleRoot"
+            }
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BundleVersion"
+            }
+          }
+        }
+      },
+      "IndicatorCard": {
+        "type": "object",
+        "required": [
+          "indicatorId",
+          "slug",
+          "name",
+          "summary",
+          "category",
+          "visibility",
+          "author",
+          "latestVersionId",
+          "latestVersion",
+          "publishedAt",
+          "useCount",
+          "likeCount"
+        ],
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/AuthorRef"
+          },
+          "category": {
+            "type": "string",
+            "description": "`TREND`, `MOMENTUM`, `VOLATILITY`, `VOLUME` or `OTHER`."
+          },
+          "derivedFrom": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VersionRef",
+                "description": "The version this indicator was forked from."
+              }
+            ]
+          },
+          "indicatorId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "latestVersion": {
+            "type": "string"
+          },
+          "latestVersionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "likeCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Accounts that like it now."
+          },
+          "name": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "description": "When the latest version was published."
+          },
+          "slug": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string",
+            "description": "The first 160 characters of the description."
+          },
+          "useCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Accounts other than the author that ever used it."
+          },
+          "visibility": {
+            "type": "string",
+            "description": "`OPEN` or `PROTECTED`, of the latest version."
+          }
+        }
+      },
+      "IndicatorDetail": {
+        "type": "object",
+        "required": [
+          "card",
+          "description",
+          "state",
+          "selected",
+          "versions",
+          "lineage",
+          "importedBy",
+          "importedByCount",
+          "forks",
+          "forkCount"
+        ],
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/IndicatorCard"
+          },
+          "description": {
+            "type": "string",
+            "description": "Plain text."
+          },
+          "forkCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "forks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VersionRef"
+            },
+            "description": "Listed forks of any version of this one, at most 20."
+          },
+          "importedBy": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VersionRef"
+            },
+            "description": "Listed indicators that import any version of this one, at most 20."
+          },
+          "importedByCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lineage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VersionRef"
+            },
+            "description": "Where it was forked from, nearest first, at most 10."
+          },
+          "selected": {
+            "$ref": "#/components/schemas/VersionDetail"
+          },
+          "state": {
+            "type": "string",
+            "description": "`LISTED` or `UNLISTED`."
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VersionSummary"
+            },
+            "description": "Newest first, at most 100."
+          }
+        }
+      },
+      "IndicatorPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IndicatorCard"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass it as `after` for the next page."
+          }
+        }
+      },
+      "IndicatorPatch": {
+        "type": "object",
+        "description": "Fields left out keep their value.",
+        "properties": {
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "listed": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "`false` takes it out of the library; its versions keep working."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "InputType": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "`series`, `number`, `int`, `bool` or `string`."
           }
         }
       },
@@ -5022,6 +7368,34 @@
           "ARCHIVE_RAW_PAYLOADS",
           "CLEAN_ACCOUNT_DATA"
         ]
+      },
+      "LatestVersion": {
+        "type": "object",
+        "required": [
+          "versionId",
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "versionId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LikeCount": {
+        "type": "object",
+        "required": [
+          "likeCount"
+        ],
+        "properties": {
+          "likeCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "LivenessBody": {
         "type": "object",
@@ -5457,6 +7831,202 @@
           }
         }
       },
+      "NotificationDetail": {
+        "type": "object",
+        "description": "What depends on the kind; an absent field does not apply.",
+        "properties": {
+          "action": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`HIDE`, `RESTORE`, `LOCK` or `UNLOCK`, of `MODERATION`.",
+            "default": null
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plain text of the moderator.",
+            "default": null
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why an administrator read the hidden source.",
+            "default": null
+          },
+          "rule": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`SPAM`, `SCAM`, `ABUSE`, `COPIED`, `MISLEADING` or `OTHER`.",
+            "default": null
+          },
+          "targetKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`INDICATOR`, `COMMENT` or `USER`.",
+            "default": null
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`x.y.z`, of `NEW_VERSION` and `SOURCE_READ`.",
+            "default": null
+          }
+        }
+      },
+      "NotificationIndicator": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` when its page cannot be opened: it was removed, or its author is locked."
+          }
+        }
+      },
+      "NotificationItem": {
+        "type": "object",
+        "required": [
+          "notificationId",
+          "kind",
+          "count",
+          "at",
+          "read",
+          "detail"
+        ],
+        "properties": {
+          "actor": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Person",
+                "description": "The latest account that caused it; `null` when it is MERIX."
+              }
+            ]
+          },
+          "at": {
+            "type": "string",
+            "description": "The latest event, to the microsecond. Send it back unchanged as `upTo`."
+          },
+          "commentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many events it stands for."
+          },
+          "detail": {
+            "$ref": "#/components/schemas/NotificationDetail"
+          },
+          "indicator": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NotificationIndicator"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "description": "`COMMENT`, `REPLY`, `FOLLOW`, `NEW_VERSION`, `MODERATION` or `SOURCE_READ`."
+          },
+          "notificationId": {
+            "type": "string"
+          },
+          "read": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OwnIndicator": {
+        "type": "object",
+        "required": [
+          "card",
+          "state",
+          "description",
+          "sourceReads"
+        ],
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/IndicatorCard"
+          },
+          "derivedFromVersionId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "description": {
+            "type": "string"
+          },
+          "sourceReads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceRead"
+            },
+            "description": "Newest first, at most 20."
+          },
+          "state": {
+            "type": "string",
+            "description": "`LISTED`, `UNLISTED` or `REMOVED`."
+          }
+        }
+      },
+      "OwnSource": {
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "The formula as published."
+          }
+        }
+      },
+      "Person": {
+        "type": "object",
+        "required": [
+          "handle",
+          "displayName"
+        ],
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          }
+        }
+      },
       "PredictionStatus": {
         "type": "string",
         "description": "Status at the **horizon** level: an asset can have enough data for h=1 and not enough for\nh=252.",
@@ -5509,6 +8079,170 @@
               "null"
             ],
             "format": "double"
+          }
+        }
+      },
+      "PublicInput": {
+        "type": "object",
+        "description": "What a control for one declared input needs. Numbers keep the digits the compiler wrote.",
+        "required": [
+          "name",
+          "type",
+          "defaultValue"
+        ],
+        "properties": {
+          "defaultValue": {
+            "description": "A number, a string, a boolean, or `null` when the default is not a literal."
+          },
+          "max": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "min": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "name": {
+            "type": "string"
+          },
+          "step": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "$ref": "#/components/schemas/InputType"
+          }
+        }
+      },
+      "PublishNew": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "description",
+          "category",
+          "version",
+          "notes",
+          "source",
+          "visibility"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "`TREND`, `MOMENTUM`, `VOLATILITY`, `VOLUME` or `OTHER`."
+          },
+          "derivedFromVersionId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The version this is a fork of. Permanent; a fork is always `OPEN`."
+          },
+          "description": {
+            "type": "string",
+            "description": "Plain text, at most 2,000 characters."
+          },
+          "name": {
+            "type": "string",
+            "description": "1 to 60 characters."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Plain text, at most 500 characters."
+          },
+          "slug": {
+            "type": "string",
+            "description": "3 to 40 lowercase letters, digits or underscores, starting with a letter. Permanent."
+          },
+          "source": {
+            "type": "string",
+            "description": "The formula, at most 65,536 bytes."
+          },
+          "version": {
+            "type": "string",
+            "description": "`x.y.z`, each number from 0 to 9999."
+          },
+          "visibility": {
+            "type": "string",
+            "description": "`OPEN`: anyone reads the source. `PROTECTED`: only the author does, and an administrator who\ngives a reason. Permanent for this version."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublishVersion": {
+        "type": "object",
+        "required": [
+          "version",
+          "notes",
+          "source",
+          "visibility"
+        ],
+        "properties": {
+          "derivedFromVersionId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The origin of the draft; only the recorded origin or a version of this indicator is accepted."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Plain text, at most 500 characters."
+          },
+          "source": {
+            "type": "string",
+            "description": "The formula, at most 65,536 bytes."
+          },
+          "version": {
+            "type": "string",
+            "description": "Greater than every published version."
+          },
+          "visibility": {
+            "type": "string",
+            "description": "`OPEN` or `PROTECTED`, for this version only."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Published": {
+        "type": "object",
+        "required": [
+          "indicatorId",
+          "versionId",
+          "slug",
+          "version"
+        ],
+        "properties": {
+          "indicatorId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "versionId": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -5569,6 +8303,19 @@
             "type": "integer",
             "format": "int32",
             "description": "The version the sender holds; 0 creates the list."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReadInput": {
+        "type": "object",
+        "required": [
+          "upTo"
+        ],
+        "properties": {
+          "upTo": {
+            "type": "string",
+            "description": "`at` of the newest notification the page shows."
           }
         },
         "additionalProperties": false
@@ -5746,6 +8493,24 @@
           }
         }
       },
+      "RemovalInput": {
+        "type": "object",
+        "required": [
+          "removed",
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "1 to 500 characters; ignored when `removed` is `false`."
+          },
+          "removed": {
+            "type": "boolean",
+            "description": "`false` puts it back."
+          }
+        },
+        "additionalProperties": false
+      },
       "ResetInput": {
         "type": "object",
         "description": "Input for setting a new password from a reset link.",
@@ -5763,6 +8528,57 @@
         },
         "additionalProperties": false
       },
+      "RunInput": {
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "properties": {
+          "params": {
+            "type": "object",
+            "description": "Numbers, booleans and strings by input name; inputs left out keep their default."
+          },
+          "window": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BarWindow",
+                "description": "`null` asks only for the plots, their names and their types."
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "RunResult": {
+        "type": "object",
+        "description": "What a formula draws on the requested bars.",
+        "required": [
+          "times",
+          "causal",
+          "output"
+        ],
+        "properties": {
+          "causal": {
+            "type": "boolean",
+            "description": "`false` when a value may depend on later bars."
+          },
+          "output": {
+            "type": "object",
+            "description": "Plots, fills, shapes and columns; `filter`, `buy` and `sell` are `null` for a hidden\nindicator."
+          },
+          "times": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Time of every bar, in milliseconds; empty when `window` was `null`."
+          }
+        }
+      },
       "Saved": {
         "type": "object",
         "required": [
@@ -5776,6 +8592,201 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ScanColumn": {
+        "type": "object",
+        "required": [
+          "name",
+          "format",
+          "align"
+        ],
+        "properties": {
+          "align": {
+            "type": "string",
+            "description": "`left` or `right`."
+          },
+          "decimals": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "format": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ScanInput": {
+        "type": "object",
+        "required": [
+          "target",
+          "params",
+          "timeframe",
+          "within"
+        ],
+        "properties": {
+          "params": {
+            "type": "object",
+            "description": "Numbers, booleans and strings by input name; inputs left out keep their default."
+          },
+          "target": {
+            "$ref": "#/components/schemas/FormulaTarget"
+          },
+          "timeframe": {
+            "type": "string",
+            "description": "`1D`, `1W` or `1M`."
+          },
+          "within": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The condition holds on one of this many latest bars, 1 to 20.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "ScanRow": {
+        "type": "object",
+        "required": [
+          "symbol",
+          "date",
+          "close",
+          "values"
+        ],
+        "properties": {
+          "close": {
+            "type": "number",
+            "format": "double"
+          },
+          "date": {
+            "type": "string",
+            "description": "First session of the bar on which the condition holds, YYYY-MM-DD."
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "description": "One value for each of `columns`, on that bar."
+          },
+          "volume": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "ScanSkipped": {
+        "type": "object",
+        "required": [
+          "quiet",
+          "adjusting"
+        ],
+        "properties": {
+          "adjusting": {
+            "type": "integer",
+            "description": "Stocks whose price history is being recomputed.",
+            "minimum": 0
+          },
+          "quiet": {
+            "type": "integer",
+            "description": "Stocks without a trade in the last five sessions of the market.",
+            "minimum": 0
+          }
+        }
+      },
+      "ScanStatus": {
+        "type": "object",
+        "description": "A scan and, once it is done, the stocks found.",
+        "required": [
+          "scanId",
+          "state",
+          "ahead",
+          "done",
+          "total",
+          "current",
+          "columns",
+          "rows",
+          "skipped",
+          "failed"
+        ],
+        "properties": {
+          "ahead": {
+            "type": "integer",
+            "description": "Scans that start before this one.",
+            "minimum": 0
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScanColumn"
+            }
+          },
+          "current": {
+            "type": "integer",
+            "description": "Stocks that already have that session.",
+            "minimum": 0
+          },
+          "done": {
+            "type": "integer",
+            "description": "Stocks computed so far.",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "description": "Stocks on which the formula could not be computed.",
+            "minimum": 0
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it failed: `HEAVY`, `CRASHED`, `FAILED`, `UNAVAILABLE`, or `TOO_MANY_COLUMNS` for a formula\nwith more than 16 columns."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScanRow"
+            },
+            "description": "Empty until the scan is done; sorted by symbol."
+          },
+          "scanId": {
+            "type": "string",
+            "description": "Whoever has it can read the result."
+          },
+          "session": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Latest session of the market in these prices, YYYY-MM-DD; `null` until the scan runs."
+          },
+          "skipped": {
+            "$ref": "#/components/schemas/ScanSkipped"
+          },
+          "state": {
+            "type": "string",
+            "description": "`QUEUED`, `RUNNING`, `DONE` or `FAILED`."
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       },
@@ -5818,7 +8829,8 @@
         ],
         "properties": {
           "displayName": {
-            "type": "string"
+            "type": "string",
+            "description": "1 to 50 characters, without `@` and sites that comments may not mention."
           },
           "email": {
             "type": "string"
@@ -5942,6 +8954,117 @@
           }
         }
       },
+      "SocialPage": {
+        "type": "object",
+        "required": [
+          "indicatorId",
+          "likeCount",
+          "comments"
+        ],
+        "properties": {
+          "comments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThreadView"
+            },
+            "description": "Newest first, without the pinned one."
+          },
+          "indicatorId": {
+            "type": "string"
+          },
+          "likeCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nextBefore": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass it as `before` for the next page."
+          },
+          "pinned": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ThreadView"
+              }
+            ]
+          },
+          "viewer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SocialViewer",
+                "description": "`null` for a visitor."
+              }
+            ]
+          }
+        }
+      },
+      "SocialViewer": {
+        "type": "object",
+        "required": [
+          "liked",
+          "followsAuthor",
+          "isAuthor"
+        ],
+        "properties": {
+          "followsAuthor": {
+            "type": "boolean"
+          },
+          "isAuthor": {
+            "type": "boolean"
+          },
+          "liked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SourceRead": {
+        "type": "object",
+        "description": "An administrator read the hidden source of a version.",
+        "required": [
+          "version",
+          "reason",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why, in the words of the administrator."
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "SourceReadInput": {
+        "type": "object",
+        "required": [
+          "versionId",
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "20 to 500 characters; shown to the author."
+          },
+          "versionId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "A version whose source is hidden."
+          }
+        },
+        "additionalProperties": false
+      },
       "SourceRouteHealth": {
         "type": "object",
         "description": "One `(source, capability)` route together with its circuit-breaker state.",
@@ -6032,6 +9155,153 @@
           "LOG_RETURN_RELATIVE_TO_SECTOR"
         ]
       },
+      "TestInput": {
+        "type": "object",
+        "required": [
+          "window",
+          "params",
+          "rules",
+          "from"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Orders start on the first bar of this day or later, YYYY-MM-DD."
+          },
+          "grid": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/GridAxis"
+            },
+            "description": "`null` runs one test with `params`; otherwise every combination, at most 36."
+          },
+          "params": {
+            "type": "object",
+            "description": "Numbers, booleans and strings by input name; inputs left out keep their default."
+          },
+          "rules": {
+            "$ref": "#/components/schemas/TestRules"
+          },
+          "window": {
+            "$ref": "#/components/schemas/BarWindow",
+            "description": "The whole history the chart has loaded; `timeframe` is `1D`, `1W` or `1M`."
+          }
+        },
+        "additionalProperties": false
+      },
+      "TestResult": {
+        "type": "object",
+        "description": "`report` and `trades` for one test, `split` and `cells` for a sweep. Prices and money are in\nthousands of dong, as on the chart.",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "cells": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            },
+            "description": "One for each combination, best first."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`test` or `sweep`."
+          },
+          "report": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "split": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "First session of the part that checks what the first part found."
+          },
+          "trades": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "TestRules": {
+        "type": "object",
+        "description": "How orders are filled and what they cost.",
+        "required": [
+          "capital",
+          "size",
+          "fee",
+          "tax",
+          "slippage"
+        ],
+        "properties": {
+          "capital": {
+            "type": "number",
+            "format": "double",
+            "description": "In dong."
+          },
+          "fee": {
+            "type": "number",
+            "format": "double"
+          },
+          "size": {
+            "type": "number",
+            "format": "double",
+            "description": "Share of the equity in each order."
+          },
+          "slippage": {
+            "type": "number",
+            "format": "double"
+          },
+          "tax": {
+            "type": "number",
+            "format": "double",
+            "description": "On sales only."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ThreadView": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CommentView"
+          },
+          {
+            "type": "object",
+            "required": [
+              "replies",
+              "replyCount"
+            ],
+            "properties": {
+              "replies": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CommentView"
+                },
+                "description": "Oldest first: the first 20 that were not deleted, or all of them with `thread`."
+              },
+              "replyCount": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Replies that were not deleted."
+              }
+            }
+          }
+        ]
+      },
       "TokenPair": {
         "type": "object",
         "required": [
@@ -6051,6 +9321,19 @@
           },
           "refreshToken": {
             "type": "string"
+          }
+        }
+      },
+      "UnreadCount": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "At most 100."
           }
         }
       },
@@ -6193,11 +9476,19 @@
         "type": "object",
         "description": "Fields to change; an absent field keeps its value.",
         "properties": {
+          "bio": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "At most 300 characters, without links and sites that comments may not mention. An empty\nstring clears it."
+          },
           "displayName": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "1 to 50 characters, without `@` and sites that comments may not mention."
           },
           "handle": {
             "type": [
@@ -6487,6 +9778,125 @@
           }
         },
         "additionalProperties": false
+      },
+      "VersionDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/VersionSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "inputs",
+              "imports"
+            ],
+            "properties": {
+              "imports": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ImportRef"
+                }
+              },
+              "inputs": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "description": "The declared inputs, as the compiler reported them; without `span` when the version is\n`PROTECTED`."
+              },
+              "source": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "`null` when the version is `PROTECTED`."
+              }
+            }
+          }
+        ]
+      },
+      "VersionRef": {
+        "type": "object",
+        "required": [
+          "versionId",
+          "slug",
+          "name",
+          "version",
+          "author",
+          "authorLocked",
+          "state"
+        ],
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/AuthorRef"
+          },
+          "authorLocked": {
+            "type": "boolean",
+            "description": "Whether the account of the author is locked or gone: the page of the indicator answers\n`AUTHOR_LOCKED`, while its versions keep working."
+          },
+          "name": {
+            "type": "string",
+            "description": "Empty when `state` is `REMOVED`."
+          },
+          "slug": {
+            "type": "string",
+            "description": "Empty when `state` is `REMOVED`."
+          },
+          "state": {
+            "type": "string",
+            "description": "`LISTED`, `UNLISTED` or `REMOVED`."
+          },
+          "version": {
+            "type": "string",
+            "description": "`x.y.z`."
+          },
+          "versionId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "VersionSummary": {
+        "type": "object",
+        "required": [
+          "versionId",
+          "version",
+          "notes",
+          "publishedAt",
+          "visibility",
+          "runsOnServer",
+          "signals"
+        ],
+        "properties": {
+          "notes": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string"
+          },
+          "runsOnServer": {
+            "type": "boolean",
+            "description": "Whether charts must ask the server to compute it."
+          },
+          "signals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the formula declares, any of `FILTER`, `COLUMN`, `BUY` and `SELL`: `FILTER` or `COLUMN` is\nneeded to scan with it, `BUY` to test it. Empty for versions published before this was recorded."
+          },
+          "version": {
+            "type": "string"
+          },
+          "versionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "visibility": {
+            "type": "string",
+            "description": "`OPEN` or `PROTECTED`."
+          }
+        }
       },
       "WatchlistDto": {
         "type": "object",
