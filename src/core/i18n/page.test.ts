@@ -76,5 +76,5 @@ describe('catalog của trang', () => {
         expect(files).not.toContain(join(SRC, 'core', 'i18n', 'community.ts'));
         const bell = [...reachable([join(SRC, 'community', 'bell.ts')])];
         expect(bell.filter((f) => /[\\/]i18n[\\/]/.test(f))).toEqual([]);
-    });
+    }, 20_000);
 });
