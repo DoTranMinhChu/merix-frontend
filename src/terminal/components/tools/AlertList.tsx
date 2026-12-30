@@ -204,7 +204,6 @@ export function FireList(props: {
     fires: readonly { fire: AlertFire; alert: AlertView }[];
     openSymbol(symbol: string): void;
 }): JSX.Element {
-    const t = alertsT(props.locale);
     return (
         <ul class="alert-list">
             <For each={props.fires}>

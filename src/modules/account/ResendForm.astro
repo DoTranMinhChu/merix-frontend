@@ -14,7 +14,7 @@ const { email } = Astro.props;
 const t = usePageTranslations(Astro.locals.locale);
 ---
 
-<form method="post" class="acct-resend">
+<form method="post" class={email === undefined ? 'acct-form' : 'acct-resend'}>
     <CsrfField />
     <input type="hidden" name="action" value="resend" />
     {email === undefined ? (

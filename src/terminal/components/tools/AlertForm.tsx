@@ -410,8 +410,12 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
         const unit = loaded()?.unit;
         return kind === 'PRICE' && unit ? t(`alerts.form.level${unit}`) : t('alerts.form.level');
     };
-    const subjectName = () =>
-        alert ? describeAlert(alert, locale) : target ? target.name : 'name' in draft && draft.name;
+    /** Đặt trên gì. Điều kiện và mức đã nằm trong các ô, nên chỉ nêu tên; giá thì không cần tên. */
+    const subjectName = () => {
+        if (!alert) return target ? target.name : 'name' in draft && draft.name;
+        if (kind === 'PRICE') return null;
+        return levelled() ? alert.label : describeAlert(alert, locale);
+    };
 
     return (
         <form

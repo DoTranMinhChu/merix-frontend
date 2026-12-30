@@ -135,6 +135,7 @@
 }
 
 .alert-message {
+    margin-block: var(--sp-1);
     padding-left: var(--sp-2);
     border-left: 2px solid var(--color-line-strong);
     color: var(--color-ink2);
@@ -270,8 +271,14 @@
         min-width: 40px;
     }
 
+    /* Khoảng cách nằm trong nút, để các việc cách đều nhau mà vẫn đủ rộng cho ngón tay. */
+    .alert-actions {
+        gap: 0;
+        margin-left: calc(-1 * var(--sp-2));
+    }
+
     .alerts-panel .alert-act {
-        text-align: left;
+        padding-inline: var(--sp-2);
     }
 
     /* Ô mã cao cho ngón tay mà chữ vẫn ngang hàng với điều kiện. */

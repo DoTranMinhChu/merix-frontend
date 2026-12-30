@@ -277,12 +277,23 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
             .map(({ checkedSession }) => checkedSession)
             .sort()
             .at(-1) ?? null;
-    /** Cảnh báo đang được sửa ngay tại dòng của nó; `null` thì biểu mẫu đứng đầu trang. */
-    const inRow = () => {
-        const edited = form()?.alert?.alertId;
-        const here = props.signedIn && left() === null && tab() === 'list';
-        return here && alerts()?.some(({ alertId }) => alertId === edited) ? edited! : null;
-    };
+    /**
+     * Cảnh báo đang được sửa ngay tại dòng của nó; `null` thì biểu mẫu đứng đầu trang. Dòng đã mất (hết phiên,
+     * xoá ở thẻ khác, sang thẻ kia) thì biểu mẫu lên đầu trang và ở đó: đặt lại vào dòng thì chỗ cũ,
+     * dọn sau, gỡ mất nó.
+     */
+    const seat = createMemo<{ subject: FormSubject | null; row: string | null }>(
+        (was) => {
+            const subject = form();
+            const edited = subject?.alert?.alertId;
+            const moved = was.subject === subject && was.row === null;
+            const shown = props.signedIn && left() === null && tab() === 'list' && !moved;
+            const row = shown && alerts()?.some(({ alertId }) => alertId === edited);
+            return { subject, row: row ? edited! : null };
+        },
+        { subject: null, row: null },
+    );
+    const inRow = () => seat().row;
     const happened = () =>
         fires()?.flatMap((fire) => {
             const alert = alerts()?.find(({ alertId }) => alertId === fire.alertId);
@@ -316,7 +327,9 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
         <Switch fallback={<p class="alert-help">{t('alerts.loading')}</p>}>
             <Match when={own.count}>{own.children}</Match>
             <Match when={own.count === 0}>
-                <p class="alerts-say">{own.empty}</p>
+                <Show when={own.empty}>
+                    <p class="alerts-say">{own.empty}</p>
+                </Show>
             </Match>
             <Match when={own.failed}>
                 <p class="field-error" role="alert">
@@ -330,8 +343,8 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
     );
 
     /**
-     * Dựng một lần cho mỗi yêu cầu rồi đặt vào dòng hay đầu trang: dòng biến mất giữa chừng (hết phiên, bị
-     * xoá ở thẻ khác) thì vẫn là biểu mẫu ấy, cùng những gì đã điền.
+     * Dựng một lần cho mỗi yêu cầu rồi đặt vào dòng hay đầu trang: dòng biến mất giữa chừng thì vẫn là biểu
+     * mẫu ấy, cùng những gì đã điền.
      */
     const formView = createMemo(() => {
         const subject = form();
@@ -485,7 +498,8 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
                         <Loaded
                             failed={failed()}
                             count={alerts()?.length}
-                            empty={t('alerts.empty')}
+                            // Câu này chỉ vào nút ở trên; đang có biểu mẫu thì không còn nút ấy.
+                            empty={form() ? '' : t('alerts.empty')}
                         >
                             <p class="alert-help">
                                 {t('alerts.quota', counts()!)}{' '}

@@ -70,8 +70,9 @@
 
 /* Chỉ để đọc: không trông như một ô còn sửa được. */
 .acct input[readonly] {
-    padding-inline: 0;
-    border-color: transparent;
+    min-height: 0;
+    padding: 0;
+    border: 0;
     background: none;
     color: var(--color-ink2);
 }
@@ -101,13 +102,12 @@
     padding: 10px var(--sp-3);
     border-radius: var(--r-2);
     background: var(--color-panel);
-    box-shadow: inset 3px 0 var(--color-accent);
     line-height: 1.5;
     overflow-wrap: anywhere;
 }
 
 .acct-note[role='alert'] {
-    box-shadow: inset 3px 0 var(--color-warn);
+    box-shadow: inset 0 0 0 1px var(--color-warn);
     color: var(--color-warn);
     font-weight: 500;
 }
@@ -117,14 +117,7 @@
 }
 
 .acct-resend {
-    display: grid;
-    gap: var(--sp-3);
-    justify-items: start;
     margin-top: var(--sp-3);
-}
-
-.acct-resend > div {
-    width: 100%;
 }
 
 .acct-links {
@@ -170,7 +163,7 @@
     font-weight: 600;
 }
 
-.acct-sections section > p {
+:is(.acct-sections section, .acct-block) > p {
     color: var(--color-ink2);
     line-height: 1.5;
     text-wrap: pretty;
@@ -200,7 +193,9 @@
 .acct-save .acct-note {
     flex: 1 1 200px;
     margin: 0;
-    padding: 5px var(--sp-3);
+    padding: 0;
+    background: none;
+    box-shadow: none;
 }
 
 .acct-block {
@@ -212,6 +207,10 @@
     gap: var(--sp-1);
     margin-block: var(--sp-3);
     overflow-wrap: anywhere;
+}
+
+.acct-block > .btn {
+    margin-top: var(--sp-3);
 }
 
 /* Việc xoá đứng xa việc tải về, và chỉ mang màu nhắc khi đang chờ bấm lần hai. */
@@ -227,9 +226,9 @@
 @media (min-width: 1024px) {
     .acct-settings {
         display: grid;
-        grid-template-columns: 160px minmax(0, 440px);
-        column-gap: 64px;
-        max-width: calc(664px + 2 * var(--sp-5));
+        grid-template-columns: 180px minmax(0, 440px);
+        column-gap: 48px;
+        max-width: calc(668px + 2 * var(--sp-5));
     }
 
     .acct-settings > :not(.acct-toc) {
