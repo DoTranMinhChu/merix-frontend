@@ -165,6 +165,12 @@ export const editorVi = {
     'publish.error.VERSION_INVALID': 'Số phiên bản phải có dạng 1.0.0, mỗi số từ 0 đến 9999.',
     'publish.error.TEXT_INVALID':
         'Có ô chữ bỏ trống, quá dài hoặc chứa ký tự ẩn (tính cả công thức).',
+    'publish.error.NAME_LINK_BLOCKED':
+        'Tên có địa chỉ trang mà MERIX không cho đăng. Hãy bỏ địa chỉ đó rồi đăng lại.',
+    'publish.error.DESCRIPTION_LINK_BLOCKED':
+        'Mô tả có địa chỉ trang mà MERIX không cho đăng. Hãy bỏ địa chỉ đó rồi đăng lại.',
+    'publish.error.NOTES_LINK_BLOCKED':
+        'Ghi chú phiên bản có địa chỉ trang mà MERIX không cho đăng. Hãy bỏ địa chỉ đó rồi đăng lại.',
     'publish.error.SOURCE_TOO_LARGE': 'Công thức quá dài (tối đa 64 KB).',
     'publish.error.RATE_LIMITED': 'Bạn đã đăng thử quá nhiều lần. Đợi một giờ rồi thử lại.',
     'publish.error.COMPILER_UNAVAILABLE': 'Máy kiểm công thức đang bận. Thử lại sau ít phút.',
@@ -390,6 +396,12 @@ export const editorEn: Record<EditorKey, string> = {
     'publish.error.VERSION_INVALID': 'A version looks like 1.0.0, each number from 0 to 9999.',
     'publish.error.TEXT_INVALID':
         'A field is empty, too long or has hidden characters (the formula too).',
+    'publish.error.NAME_LINK_BLOCKED':
+        'The name mentions a site that MERIX does not allow. Remove it and publish again.',
+    'publish.error.DESCRIPTION_LINK_BLOCKED':
+        'The description mentions a site that MERIX does not allow. Remove it and publish again.',
+    'publish.error.NOTES_LINK_BLOCKED':
+        'The version notes mention a site that MERIX does not allow. Remove it and publish again.',
     'publish.error.SOURCE_TOO_LARGE': 'The formula is too long (64 KB at most).',
     'publish.error.RATE_LIMITED': 'Too many publish attempts. Wait an hour and try again.',
     'publish.error.COMPILER_UNAVAILABLE':

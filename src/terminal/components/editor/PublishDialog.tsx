@@ -104,7 +104,7 @@ interface Refusal {
 }
 /** Ô mà mã lỗi của máy chủ nói tới. */
 const fieldOf = (code: string): Refusal['at'] =>
-    code.startsWith('SLUG_') ? 'slug' : code.startsWith('VERSION_') ? 'version' : 'form';
+    (/^(NAME|SLUG|DESCRIPTION|VERSION|NOTES)_/.exec(code)?.[1]!.toLowerCase() as Field) ?? 'form';
 
 /** `extend` chép cả thân của chỉ báo gốc vào công thức. */
 const extendsOther = (source: string) =>

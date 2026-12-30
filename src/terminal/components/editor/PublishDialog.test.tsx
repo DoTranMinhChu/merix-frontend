@@ -280,6 +280,26 @@ describe('when the server refuses', () => {
         expect(onPublished).not.toHaveBeenCalled();
     });
 
+    it('a blocked site is shown at the field that mentions it', async () => {
+        open();
+        await settle();
+        const fields = [
+            ['NAME_LINK_BLOCKED', t('publish.name')],
+            ['DESCRIPTION_LINK_BLOCKED', t('publish.description')],
+            ['NOTES_LINK_BLOCKED', t('publish.notes')],
+        ] as const;
+        for (const [code, name] of fields) {
+            api.publishNew.mockResolvedValue(refuse(code, 400));
+            submit();
+            await settle();
+            expect(screen.getByRole('alert').textContent, code).toBe(t(`publish.error.${code}`));
+            const wrong = fields.filter(
+                ([, each]) => field(each).getAttribute('aria-invalid') === 'true',
+            );
+            expect(wrong, code).toEqual([[code, name]]);
+        }
+    });
+
     it('SOURCE_ALREADY_PUBLISHED suggests forking', async () => {
         api.publishNew.mockResolvedValue(refuse('SOURCE_ALREADY_PUBLISHED', 409));
         open();
