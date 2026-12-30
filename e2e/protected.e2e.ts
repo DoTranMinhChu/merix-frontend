@@ -297,7 +297,7 @@ for (const symbol of ['FPT', 'VNINDEX'])
             'input n = int(14, title = "N")\n' +
             'plot(ema(close, n), title = "Ema")\nplot(rsi(close, n), title = "Rsi")\n' +
             'plot(stdev(close, n), title = "Stdev")\n' +
-            'plot((high - low) / close * volume / sma(volume, n), title = "Mix")\n';
+            'plot((high - low) / close * volume / sma(volume, n) * iif(not close > open, 1, 2), title = "Mix")\n';
         const shown = await publishByApi(author, source, { slug: openSlug, name: openSlug });
         const hidden = await publishHidden(author, source, {
             slug: hiddenSlug,
