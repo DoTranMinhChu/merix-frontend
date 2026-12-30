@@ -174,6 +174,7 @@ export const alertsVi = {
         'Công thức trong trình soạn đã khác lúc bạn đưa sang đây. Mở trình soạn rồi bấm "Đặt cảnh báo" ở đó để dùng bản mới.',
     'alerts.error.broken':
         'Công thức trong trình soạn đang có lỗi. Mở trình soạn để sửa, rồi bấm "Đặt cảnh báo" ở đó.',
+    'alerts.error.DATABASE_BUSY': 'Máy chủ đang bận. Chờ một lát rồi thử lại.',
     'alerts.error.UNKNOWN': 'Chưa làm được việc này (mã {code}). Hãy thử lại sau.',
 };
 
@@ -354,6 +355,7 @@ export const alertsEn: Record<AlertsKey, string> = {
         'The formula in the editor is no longer the one you sent here. Open the editor and press "Set alert" there to use the new one.',
     'alerts.error.broken':
         'The formula in the editor has an error. Open the editor to fix it, then press "Set alert" there.',
+    'alerts.error.DATABASE_BUSY': 'The server is busy. Wait a moment, then try again.',
     'alerts.error.UNKNOWN': 'This could not be done (code {code}). Try again later.',
 };
 

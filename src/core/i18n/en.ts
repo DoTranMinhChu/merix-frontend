@@ -54,6 +54,7 @@ export const en: Catalog = {
     'error.NOT_FOUND': 'Not found.',
     'error.CONFLICT': 'The current state does not allow this operation.',
     'error.INTERNAL_ERROR': 'Something went wrong. Please try again later.',
+    'error.DATABASE_BUSY': 'The server is busy. Wait a moment, then try again.',
     'error.FORECAST_NOT_READY': (symbol: string) =>
         `\`${symbol}\` exists in the system but has no forecast yet.`,
     'error.BACKEND_UNREACHABLE': 'Could not reach the server.',

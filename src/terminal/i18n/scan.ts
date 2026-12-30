@@ -266,6 +266,7 @@ export const FAILURES: Readonly<Record<string, ScanKey | EditorKey>> = {
     RUN_FAILED: 'fail.failed',
     FAILED: 'fail.failed',
     RUNNER_UNAVAILABLE: 'fail.server',
+    DATABASE_BUSY: 'publish.error.DATABASE_BUSY',
     UNAVAILABLE: 'fail.server',
     BARS_CHANGED: 'fail.bars',
     RATE_LIMITED: 'fail.limited',

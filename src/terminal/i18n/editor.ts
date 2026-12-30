@@ -152,6 +152,7 @@ export const editorVi = {
     'publish.older': 'Các bản ẩn cũ hơn',
     'publish.noOlder': 'Không có bản ẩn nào cũ hơn.',
     'publish.sourceRead': 'Quản trị đã đọc mã {version} lúc {at}: {reason}',
+    'publish.error.DATABASE_BUSY': 'Máy chủ đang bận. Chờ một lát rồi thử lại.',
     'publish.error.UNKNOWN': 'Chưa làm được việc này (mã {code}). Hãy thử lại sau.',
     'publish.error.BAD_REQUEST': 'Máy chủ không nhận nội dung này. Tải lại trang rồi thử lại.',
     'publish.error.ACCOUNT_MISMATCH':
@@ -375,6 +376,7 @@ export const editorEn: Record<EditorKey, string> = {
     'publish.older': 'Older hidden versions',
     'publish.noOlder': 'There are no older hidden versions.',
     'publish.sourceRead': 'An administrator read {version} at {at}: {reason}',
+    'publish.error.DATABASE_BUSY': 'The server is busy. Wait a moment, then try again.',
     'publish.error.UNKNOWN': 'This could not be done (code {code}). Try again later.',
     'publish.error.BAD_REQUEST': 'The server did not accept this. Reload the page and try again.',
     'publish.error.ACCOUNT_MISMATCH':

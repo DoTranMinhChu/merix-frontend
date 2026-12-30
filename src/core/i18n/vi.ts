@@ -72,6 +72,7 @@ export const vi = {
     'error.NOT_FOUND': 'Không tìm thấy.',
     'error.CONFLICT': 'Trạng thái không cho phép thao tác này.',
     'error.INTERNAL_ERROR': 'Lỗi hệ thống. Vui lòng thử lại sau.',
+    'error.DATABASE_BUSY': 'Máy chủ đang bận. Chờ một lát rồi thử lại.',
     'error.FORECAST_NOT_READY': (symbol: string) =>
         `\`${symbol}\` có trong hệ thống nhưng chưa có dự báo.`,
     'error.BACKEND_UNREACHABLE': 'Không kết nối được máy chủ.',
