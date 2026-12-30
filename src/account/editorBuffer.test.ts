@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
+    ALERT_FORM_KEY,
     claimEditorBuffer,
     clearEditorBuffer,
     EDITOR_BUFFER_KEY,
@@ -82,6 +83,38 @@ it('a clean sign-out removes the text; written again while the page closes, it i
     type('mine');
     expect(open(null)).toBeNull();
     expect(open(OTHER)).toBeNull();
+});
+
+it('a clean sign-out also removes what was set aside, and leaves the text of others', () => {
+    open(OTHER);
+    type('theirs');
+    open(ME);
+    type('mine, older');
+    open(null);
+    type('visitor');
+    open(ME);
+    clearEditorBuffer();
+    expect(takeSetAsideText(ME)).toBeNull();
+    expect(open(OTHER)).toBe('theirs');
+});
+
+it('the unfinished alert goes at a clean sign-out and when the tab changes hands', () => {
+    const alert = () => sessionStorage.getItem(ALERT_FORM_KEY);
+    const fill = () => sessionStorage.setItem(ALERT_FORM_KEY, 'formula');
+    open(null);
+    fill();
+    // Khách điền rồi mới đăng nhập; tải lại trang cũng vẫn là người ấy.
+    open(ME);
+    open(ME);
+    expect(alert()).toBe('formula');
+    clearEditorBuffer();
+    expect(alert()).toBeNull();
+    for (const next of [null, OTHER]) {
+        open(ME);
+        fill();
+        open(next);
+        expect(alert()).toBeNull();
+    }
 });
 
 it('text stored by a page belongs to the account of that page', () => {

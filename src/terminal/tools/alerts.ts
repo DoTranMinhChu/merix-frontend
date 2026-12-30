@@ -5,6 +5,7 @@
 import { lineLevels, type AlertCondition, type LineGeometry } from '@merix/analysis';
 import type { Bar } from '@merix/chart';
 import type { Locale } from '@core/i18n';
+import { ALERT_FORM_KEY } from '../../account/editorBuffer';
 import { hasHidden } from '../../library/text';
 import type {
     AlertFire,
@@ -301,14 +302,12 @@ export interface KeptForm {
     readonly target?: FormulaTarget;
 }
 
-const KEPT_KEY = 'merix.alertForm';
-
 /** Trả chuỗi đã ghi, để người ghi nhận ra nó; `null` khi kho bị chặn hay đầy. */
 export function keepForm(kept: KeptForm): string | null {
     // Đọc cả các getter của `draft.target` trước khi đụng tới kho.
     const text = JSON.stringify(kept);
     try {
-        sessionStorage.setItem(KEPT_KEY, text);
+        sessionStorage.setItem(ALERT_FORM_KEY, text);
         return text;
     } catch {
         return null;
@@ -318,8 +317,8 @@ export function keepForm(kept: KeptForm): string | null {
 /** `written`: chỉ bỏ đúng bản này, vì một biểu mẫu khác có thể đã ghi đè. */
 export function dropForm(written?: string | null): void {
     try {
-        if (written === undefined || sessionStorage.getItem(KEPT_KEY) === written)
-            sessionStorage.removeItem(KEPT_KEY);
+        if (written === undefined || sessionStorage.getItem(ALERT_FORM_KEY) === written)
+            sessionStorage.removeItem(ALERT_FORM_KEY);
     } catch {
         // Kho bị chặn thì cũng không có gì trong đó.
     }
@@ -328,7 +327,9 @@ export function dropForm(written?: string | null): void {
 /** Bản đang điền của người này, hay của khách vừa đăng nhập. Bản của người khác thì xoá. */
 export function keptForm(owner: number | null): KeptForm | null {
     try {
-        const kept = JSON.parse(sessionStorage.getItem(KEPT_KEY) ?? 'null') as KeptForm | null;
+        const kept = JSON.parse(
+            sessionStorage.getItem(ALERT_FORM_KEY) ?? 'null',
+        ) as KeptForm | null;
         if (kept === null) return null;
         if ((kept.owner === null || kept.owner === owner) && kept.draft?.symbol && kept.form)
             return kept;

@@ -5,6 +5,8 @@
  */
 
 export const EDITOR_BUFFER_KEY = 'merix.editorBuffer';
+/** Cảnh báo đang điền dở (`terminal/tools/alerts.ts`): có khi mang cả công thức. */
+export const ALERT_FORM_KEY = 'merix.alertForm';
 const OWNER_KEY = `${EDITOR_BUFFER_KEY}.owner`;
 /** Như trong `OWNER_KEY`; `null` là khách. */
 type Owner = number | string | null;
@@ -42,6 +44,7 @@ function changeOwner(userId: number | null): void {
         const typed = sessionStorage.getItem(EDITOR_BUFFER_KEY);
         // Bỏ ra trước: hết chỗ để cất thì thà mất còn hơn để người khác thấy.
         sessionStorage.removeItem(EDITOR_BUFFER_KEY);
+        sessionStorage.removeItem(ALERT_FORM_KEY);
         sessionStorage.removeItem(OWNER_KEY);
         if (typed !== null) setAside(owner, typed);
     }
@@ -104,6 +107,9 @@ export function storeEditorBuffer(userId: number | null, text: string): boolean 
 export function clearEditorBuffer(): void {
     try {
         sessionStorage.removeItem(EDITOR_BUFFER_KEY);
+        sessionStorage.removeItem(ALERT_FORM_KEY);
+        const owner = sessionStorage.getItem(OWNER_KEY);
+        if (owner !== null) sessionStorage.removeItem(keptKeyOf(owner));
     } catch {
         // Như trên.
     }

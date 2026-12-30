@@ -11,7 +11,7 @@ import type { NamedWatchlist } from '../terminal/workspace/watchlists';
 import { LOCAL_BACKUP_KEY, LOCAL_WRITE_EVENT, SYNC_EVENT, SYNC_META_KEY } from './announce';
 import { backupEntries, type BackupEntry } from './backup';
 import type { ListInput, Result } from './client';
-import { claimEditorBuffer, EDITOR_BUFFER_KEY } from './editorBuffer';
+import { ALERT_FORM_KEY, claimEditorBuffer, EDITOR_BUFFER_KEY } from './editorBuffer';
 import { dropExpiredKept, KEPT_MAX_AGE_MS, keptKeyOf } from './keptAge';
 import { digest, emptyMeta, readMeta, type SyncMeta } from './meta';
 import { listDigest } from './plan';
@@ -2909,6 +2909,7 @@ describe('indicator drafts', () => {
         it('sign-out clears it in its own tab', async () => {
             await open(ME);
             sessionStorage.setItem(EDITOR_BUFFER_KEY, typed);
+            sessionStorage.setItem(ALERT_FORM_KEY, typed);
             expect(await sync.signOut()).toBe(true);
             expect(JSON.stringify(tabValues())).not.toContain('typing');
         });
