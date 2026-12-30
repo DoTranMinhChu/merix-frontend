@@ -111,8 +111,9 @@ const tabs = [
             maxlength="120"
         />
         <kbd aria-hidden="true">/</kbd>
+        <p class="sr-only" role="status"></p>
         <div class="suggest" hidden>
-            <p role="status"></p>
+            <p aria-hidden="true"></p>
             <ul id="suggest-list" role="listbox" aria-label={t('search.results')}></ul>
         </div>
     </form>

@@ -40,6 +40,13 @@ describe('cachedApiGet', () => {
         expect(calls).toHaveLength(2);
     });
 
+    it('an unreadable 2xx is an error and is asked again', async () => {
+        vi.stubGlobal('fetch', async () => new Response('<html>maintenance</html>'));
+        expect((await cachedApiGet('/p', { timeoutMs: 100 })).kind).toBe('error');
+        vi.stubGlobal('fetch', async () => Response.json({ n: 1 }));
+        expect((await cachedApiGet('/p', { timeoutMs: 100 })).kind).toBe('ok');
+    });
+
     it('evicts the oldest entry when full', async () => {
         for (let i = 0; i < 500; i++) await cachedApiGet(`/p${i}`, { timeoutMs: 100 });
         await cachedApiGet('/p0', { timeoutMs: 100 }); // still cached
