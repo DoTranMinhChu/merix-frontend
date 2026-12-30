@@ -62,6 +62,7 @@ function h(over: Partial<HorizonForecast>): HorizonForecast {
         probabilityUp: 0.62,
         probabilityNotUp: 0.38,
         targetDate: '2026-11-20',
+        targetDateProjected: false,
         abstainReason: null,
         validationStatus: 'VALIDATED_PROSPECTIVE',
         dataThrough: '2026-10-23',
@@ -468,6 +469,43 @@ describe('khung độ tin cậy', () => {
         const shown = text(reliabilityPanelHtml(t, fpt()[6]));
         expect(shown).toMatch(/^\s*So với ngành/);
         expect(text(reliabilityPanelHtml(t, h({})))).not.toContain('So với');
+    });
+    it('a projected target date says about', () => {
+        const shown = (over: Partial<HorizonForecast>) =>
+            text(reliabilityPanelHtml(t, h({ targetDate: '2027-01-04', ...over })));
+        expect(shown({ targetDateProjected: true })).toContain('Phiên mục tiêu khoảng 04/01/2027');
+        const certain = shown({ targetDateProjected: false });
+        expect(certain).toContain('Phiên mục tiêu 04/01/2027');
+        expect(certain).not.toContain('khoảng 04');
+        // Không có ngày thì không có gì để nói "khoảng".
+        expect(shown({ targetDate: null, targetDateProjected: true })).toContain(
+            'Phiên mục tiêu —',
+        );
+        expect(
+            text(
+                reliabilityPanelHtml(
+                    useTranslations('en'),
+                    h({ targetDate: '2027-01-04', targetDateProjected: true }),
+                ),
+            ),
+        ).toContain('Target session about 2027-01-04');
+    });
+    it('an asset without a price says why', () => {
+        const rows = [
+            h({
+                horizonSessions: 5,
+                predictionStatus: 'ABSTAINED',
+                probabilityUp: null,
+                probabilityNotUp: null,
+                abstainReason: 'NO_PRICE_AT_ORIGIN',
+            }),
+        ];
+        const why = 'mã không có giá ở phiên gần nhất';
+        expect(text(forecastSummaryHtml(t, rows, 5))).toContain(why);
+        expect(text(forecastBoardHtml(t, rows, 5))).toContain(why);
+        expect(text(forecastSummaryHtml(useTranslations('en'), rows, 5))).toContain(
+            'no price in the latest session',
+        );
     });
     it('nhãn mức theo bốn trạng thái', () => {
         expect(text(reliabilityPanelHtml(t, h({})))).toContain('Đã kiểm chứng');

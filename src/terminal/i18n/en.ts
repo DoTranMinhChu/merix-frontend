@@ -710,6 +710,7 @@ export const en: Record<TerminalKey, string> = {
     'panel.resize': 'Resize the bottom panel',
     'panel.raw': 'Unadjusted',
     'panel.real': 'Real price',
+    'panel.suspect': 'Open or close is outside the high–low range of the source',
     'panel.title': 'Panel below the chart',
     'panel.tab.editor': 'Formula',
     'panel.tab.data': 'Data',

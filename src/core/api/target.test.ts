@@ -61,6 +61,7 @@ function h(over: Partial<HorizonForecast>): HorizonForecast {
         probabilityUp: 0.6,
         probabilityNotUp: 0.4,
         targetDate: null,
+        targetDateProjected: false,
         abstainReason: null,
         validationStatus: 'VALIDATED_PROSPECTIVE',
         evidence: EVIDENCE,

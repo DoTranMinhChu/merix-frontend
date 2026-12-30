@@ -202,6 +202,16 @@ describe('the data window', () => {
         expect(value('C')).toBe('89.00');
     });
 
+    it('a suspect bar is explained', () => {
+        const note = 'Open or close is outside the high–low range of the source';
+        show();
+        expect(text()).not.toContain(note);
+        cleanup();
+        show({ readout: { ...READOUT, bar: { ...BAR, ohlcSuspect: true } } });
+        expect(text()).toContain(note);
+        expect(value('O')).toBe('88.10');
+    });
+
     it('real price row on renko', () => {
         show({ chartType: 'renko', readout: { ...READOUT, real: { ...BAR, close: 90.5 } } });
         expect(value('Real price')).toBe('90.50');

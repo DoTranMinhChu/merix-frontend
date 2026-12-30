@@ -47,6 +47,13 @@ describe('toDailyBars', () => {
         expect([bar!.high, bar!.low]).toEqual([45.2, 45]);
     });
 
+    it('a suspect bar keeps its mark, other bars carry none', () => {
+        expect(toDailyBars(one('VND', { ohlcSuspect: true }))[0]!.ohlcSuspect).toBe(true);
+        expect(toDailyBars(one('VND', { ohlcSuspect: false }))[0]).not.toHaveProperty(
+            'ohlcSuspect',
+        );
+    });
+
     it('index levels keep points', () => {
         const [bar] = toDailyBars(one('POINT'));
         expect([bar!.open, bar!.close, bar!.raw.open]).toEqual([45000, 45200, 50000]);

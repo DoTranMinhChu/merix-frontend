@@ -133,6 +133,8 @@ export interface HorizonForecast {
     /** PHAN BU cua `probabilityUp`, **gom ca gia di ngang**. Khong phai xac suat giam. */
     probabilityNotUp: number | null;
     targetDate: string | null;
+    /** `true` khi phiên đích chưa diễn ra: ngày là ước lượng, lịch nghỉ công bố sau có thể dời nó. */
+    targetDateProjected: boolean;
     abstainReason: AbstainReason | null;
     /** Bang chung cua CHINH ky han nay. `null` khi chua do duoc ky han nay. */
     evidence?: HorizonEvidence | null;
@@ -182,6 +184,8 @@ export interface ChartBarDto {
     lowRaw: number | null;
     closeRaw: number | null;
     ohlcFilled: boolean;
+    /** Giá mở hoặc đóng nằm ngoài khoảng cao–thấp của nguồn; vắng khi API chưa gửi cờ này. */
+    ohlcSuspect?: boolean;
 }
 
 /** Một trang nến ngày, cũ trước mới sau. Cổ phiếu tính bằng đồng, chỉ số và ngành bằng điểm. */

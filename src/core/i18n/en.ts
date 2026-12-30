@@ -105,8 +105,7 @@ export const en: Catalog = {
     'abstain.TARGET_SESSION_UNKNOWN': 'the upcoming trading calendar is not confirmed yet',
     'abstain.NO_PARENT_SERIES': 'there are no market or sector figures to compare against',
     'abstain.TARGET_AXIS_MISMATCH': 'the market or sector figures are on different dates',
-    'abstain.NO_PRICE_AT_ORIGIN':
-        'the latest session has no price for this symbol, or for the market or sector it is compared with',
+    'abstain.NO_PRICE_AT_ORIGIN': 'no price in the latest session',
     'abstain.unknown': 'the reason is not known',
 
     'target.absolute.name': 'Absolute price',
@@ -198,6 +197,7 @@ export const en: Catalog = {
     'reliability.tech.period': 'Measurement period',
     'reliability.tech.dataThrough': 'Data through',
     'reliability.tech.targetDate': 'Target session',
+    'reliability.tech.about': (date: string) => `about ${date}`,
 
     'evidence.binNoRate': (n: number) => `${n} scored, but no measurable rate`,
     'evidence.shortWarning': 'This evidence is not about this asset',

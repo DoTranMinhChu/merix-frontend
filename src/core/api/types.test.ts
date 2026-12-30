@@ -183,7 +183,8 @@ describe('kiểu dữ liệu biểu đồ khớp hai chiều với hợp đồng
             lowRaw: true,
             closeRaw: true,
             ohlcFilled: true,
-        } satisfies Record<keyof ChartBarDto, true>,
+            // `ohlcSuspect` chưa có trong hợp đồng; sinh lại hợp đồng xong thì thêm nó vào đây và bỏ `Exclude`.
+        } satisfies Record<Exclude<keyof ChartBarDto, 'ohlcSuspect'>, true>,
         ChartBars: {
             symbol: true,
             level: true,

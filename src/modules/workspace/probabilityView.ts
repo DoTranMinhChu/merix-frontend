@@ -36,7 +36,8 @@ import {
     type ValidationStatus,
 } from '../../core/api/types';
 import type { Translate } from '../../core/i18n';
-import { formatCount, formatDate, formatFixed, formatProbabilityInt } from '../../core/i18n/format';
+import { formatCount, formatFixed, formatProbabilityInt } from '../../core/i18n/format';
+import { writeDate } from '../../terminal/i18n/dates';
 
 /**
  * Ô xác suất gọn (hàng cổ phiếu, thẻ thị trường, ô ngành). `snapshot` chỉ mang mục tiêu tuyệt
@@ -263,7 +264,7 @@ export function reliabilityPanelHtml(t: Translate, f: HorizonForecast): string {
     const pct = (v: number | null | undefined) =>
         v == null ? t('common.emptyValue') : `${formatFixed(t.locale, v, 1)}%`;
     const date = (iso: string | null | undefined) =>
-        formatDate(t.locale, iso) ?? t('common.emptyValue');
+        iso ? writeDate(iso, t.locale) : t('common.emptyValue');
     const rows: [string, string][] = [
         [t('reliability.tech.skill'), pct(ev?.brierSkill)],
         [
@@ -287,7 +288,12 @@ export function reliabilityPanelHtml(t: Translate, f: HorizonForecast): string {
             ev ? `${date(ev.population.from)} → ${date(ev.population.to)}` : t('common.emptyValue'),
         ],
         [t('reliability.tech.dataThrough'), date(f.dataThrough)],
-        [t('reliability.tech.targetDate'), date(f.targetDate)],
+        [
+            t('reliability.tech.targetDate'),
+            f.targetDate && f.targetDateProjected
+                ? t('reliability.tech.about', date(f.targetDate))
+                : date(f.targetDate),
+        ],
     ];
     const body = rows
         .map(([k, v]) => `<tr><th scope="row" class="l">${e(k)}</th><td>${e(v)}</td></tr>`)

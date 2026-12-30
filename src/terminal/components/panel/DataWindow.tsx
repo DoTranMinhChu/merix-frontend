@@ -75,6 +75,7 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
                         row(`${tt('panel.raw')} ${tt(`chart.${key}`)}`, price(b.raw[key])),
                     )}
                 {b.ohlcFilled && <p class="data-note">{tt('legend.closeOnly')}</p>}
+                {b.ohlcSuspect && <p class="data-note">{tt('panel.suspect')}</p>}
                 {row(
                     tt('chart.change'),
                     points === null

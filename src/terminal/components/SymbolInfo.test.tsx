@@ -19,6 +19,7 @@ const row = (patch: Partial<HorizonForecast> = {}): HorizonForecast => ({
     probabilityUp: null,
     probabilityNotUp: null,
     targetDate: null,
+    targetDateProjected: false,
     abstainReason: 'CALIBRATION_DEGRADED',
     evidence: null,
     ...patch,

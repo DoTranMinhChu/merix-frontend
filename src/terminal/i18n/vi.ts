@@ -733,6 +733,7 @@ export const vi = {
     'panel.resize': 'Đổi chiều cao bảng dưới',
     'panel.raw': 'Giá gốc',
     'panel.real': 'Giá thực',
+    'panel.suspect': 'Giá mở hoặc đóng nằm ngoài khoảng cao–thấp của nguồn',
     'panel.title': 'Bảng dưới biểu đồ',
     'panel.tab.editor': 'Soạn công thức',
     'panel.tab.data': 'Dữ liệu',

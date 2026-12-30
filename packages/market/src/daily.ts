@@ -64,6 +64,7 @@ export interface DailyBarsPayload {
         close: number;
         volume: number | null;
         ohlcFilled: boolean;
+        ohlcSuspect?: boolean;
         openRaw?: number | null;
         highRaw?: number | null;
         lowRaw?: number | null;
@@ -73,6 +74,8 @@ export interface DailyBarsPayload {
 
 export interface DailyBar extends Bar {
     readonly ohlcFilled: boolean;
+    /** Có mặt khi giá mở hoặc đóng của nguồn nằm ngoài khoảng cao–thấp. */
+    readonly ohlcSuspect?: true;
     readonly raw: {
         open: number | null;
         high: number | null;
@@ -98,6 +101,7 @@ export function toDailyBars(payload: DailyBarsPayload): DailyBar[] {
         ...(b.volume != null ? { volume: b.volume } : {}),
         isClosed: true,
         ohlcFilled: b.ohlcFilled,
+        ...(b.ohlcSuspect ? { ohlcSuspect: true } : {}),
         raw: {
             open: raw(b.openRaw),
             high: raw(b.highRaw),
