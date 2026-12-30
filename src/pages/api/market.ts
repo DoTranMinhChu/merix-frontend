@@ -62,7 +62,7 @@ export const GET: APIRoute = async ({ url, clientAddress: clientIp }) => {
         ? await apiGet<unknown>(target, SSR_BUDGET_MS.core, clientIp)
         : await cachedApiGet<unknown>(target, { timeoutMs: SSR_BUDGET_MS.core, clientIp });
     const pick = route.pick;
-    // Backend trả `null` hay không phải đối tượng thì các trường là null, không ném thành lỗi 500.
+    // Backend trả thứ không phải đối tượng thì các trường là null, không ném thành lỗi 500.
     const source =
         result.kind === 'ok' && typeof result.data === 'object' && result.data !== null
             ? (result.data as Record<string, unknown>)
