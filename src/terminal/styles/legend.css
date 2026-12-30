@@ -174,6 +174,15 @@
     min-height: 22px;
 }
 
+/* Cảm ứng: các nút luôn hiện, dòng có nhiều giá trị thì xuống hàng thay vì đẩy nút ra trục giá. */
+@media (pointer: coarse) {
+    .legend-row {
+        flex-wrap: wrap;
+        height: auto;
+        min-height: 22px;
+    }
+}
+
 .legend-error {
     color: var(--color-notup);
 }

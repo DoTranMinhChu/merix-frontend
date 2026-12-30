@@ -515,6 +515,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                             chart={chart()}
                             request={editorRequest()}
                             addToChart={addFromEditor}
+                            reloadBars={async () => cells.get(ws.activeSlot)?.reload()}
                         />
                     </LazyPanel>
                 </div>

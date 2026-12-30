@@ -94,6 +94,8 @@ export interface EditorPanelProps {
     chart: EditorChart | null;
     request: EditorRequest | null;
     addToChart(defId: UserDefId): 'added' | 'present' | 'limit';
+    /** Tải lại nến của ô đang chọn. */
+    reloadBars(): Promise<void>;
 }
 
 const CHECK_WAIT = 300;
@@ -318,6 +320,11 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
     const canRetry = () =>
         hostFailed() ||
         (failure() !== null && !['compile', 'removed'].includes(failure()!.why.reason));
+    const retry = async () => {
+        // Nến đã đổi thì hỏi lại với nến cũ vẫn lệch, như nút của chú giải.
+        if (failure()?.why.reason === 'barsChanged') await props.reloadBars();
+        void check();
+    };
     const blocked = () => {
         // Không kiểm được ở đây thì để máy chủ kiểm.
         if (!current()) return hostFailed() || failure() ? null : 'checking';
@@ -846,7 +853,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
                                 onJump={({ start, end }) => code.select(start, end)}
                             />
                             <Show when={canRetry()}>
-                                <Action text={tt('legend.retry')} run={() => void check()} />
+                                <Action text={tt('legend.retry')} run={() => void retry()} />
                             </Show>
                             <Show when={checked()?.found.usesForeign}>
                                 <p class="editor-note warn">{t('editor.foreign')}</p>

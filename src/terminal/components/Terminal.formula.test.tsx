@@ -569,6 +569,14 @@ describe('the panel below the chart', () => {
         expect(editing().addToChart('custom:last')).toBe('limit');
     });
 
+    it('the editor can reload the bars of the active cell', async () => {
+        open([], { panel: { open: true, height: 240, tab: 'editor' } });
+        await vi.waitFor(() => expect(editor.mounts).toBe(1));
+        await vi.waitFor(() => expect(cells).toHaveLength(1));
+        await editing().reloadBars();
+        expect(cells[0]!.reload).toHaveBeenCalledOnce();
+    });
+
     it('an editor that cannot load goes back to the data tab and can be tried again', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         editor.fail = true;

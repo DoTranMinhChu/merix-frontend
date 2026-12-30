@@ -139,6 +139,7 @@ function fakeWorkbench() {
 let storage: ReturnType<typeof memoryStorage>;
 let bench: ReturnType<typeof fakeWorkbench>;
 let addToChart: ReturnType<typeof vi.fn<EditorPanelProps['addToChart']>>;
+const reloadBars = vi.fn<EditorPanelProps['reloadBars']>();
 
 function open(patch: Partial<EditorPanelProps> = {}) {
     const [props, setProps] = createStore<EditorPanelProps>({
@@ -149,6 +150,7 @@ function open(patch: Partial<EditorPanelProps> = {}) {
         chart: { symbol: 'FPT', timeframe: '1D', bars: bars(300) },
         request: null,
         addToChart,
+        reloadBars,
         ...patch,
     });
     render(() => <EditorPanel {...props} />);
@@ -192,7 +194,8 @@ beforeEach(() => {
     bench = fakeWorkbench();
     setUserHost(bench.workbench);
     addToChart = vi.fn<EditorPanelProps['addToChart']>(() => 'added');
-    for (const each of Object.values(library)) each.mockReset();
+    for (const each of [reloadBars, ...Object.values(library)]) each.mockReset();
+    reloadBars.mockResolvedValue();
     library.myIndicators.mockResolvedValue({ ok: true, data: [] });
 });
 afterEach(() => {
@@ -298,6 +301,27 @@ describe('checking what is typed', () => {
         await wait();
         await bench.accept();
         expect(bench.runs.map((run) => run.ref)).toEqual([ref]);
+    });
+
+    it('prices that changed are loaded again before the formula is', async () => {
+        const setProps = open();
+        await wait();
+        await bench.accept();
+        await answerRun(failed('barsChanged'));
+        reloadBars.mockImplementation(async () =>
+            setProps({ chart: { symbol: 'FPT', timeframe: '1D', bars: bars(301) } }),
+        );
+        fireEvent.click(button(tt('legend.retry')));
+        await tick();
+        expect(reloadBars).toHaveBeenCalledOnce();
+        expect(bench.runs.at(-1)!.bars).toHaveLength(301);
+        // Nến không đổi gì thì vẫn phải hỏi lại.
+        expect(bench.checks).toHaveLength(2);
+        await answerRun(failed('busy'));
+        fireEvent.click(button(tt('legend.retry')));
+        await tick();
+        expect(reloadBars).toHaveBeenCalledOnce();
+        expect(bench.checks).toHaveLength(3);
     });
 
     it('an import that is missing or removed is named at its line', async () => {
