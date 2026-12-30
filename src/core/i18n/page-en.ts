@@ -15,6 +15,16 @@ export const pageEn: PageCatalog = {
     'asset.notReadyExplanation':
         'This symbol exists in the system. Forecasts are computed in batches; insufficient data ' +
         'is never replaced with an assumed probability.',
+    'asset.noForecast': 'No forecast for this symbol',
+    'asset.needsRecentPrice': 'A forecast needs a price from the latest session.',
+    'asset.noPrice': 'This symbol has no price data.',
+    'asset.stoppedTrading': (date: string) =>
+        `Latest price: ${date}. This symbol has not traded recently.`,
+    'history.until': (date: string) => `to ${date}`,
+    'asset.metaNoForecast': (symbol: string) =>
+        `Adjusted prices and price history of ${symbol}; no forecast at the moment.`,
+
+    'home.indexSession': (date: string) => `Session ${date}`,
 
     'admin.jobsAndAlerts': 'Jobs & alerts',
     'admin.modelValidation': 'Model validation',

@@ -26,8 +26,10 @@ interface Props {
     prices: PricePoint[];
     /** Dòng cảnh báo ngắn khi dữ liệu đã cũ. */
     notice?: string | null;
+    /** Mã đã thôi giao dịch thì không mời theo dõi. */
+    watchable?: boolean;
 }
-const { symbol, name, level, exchange, prices, notice } = Astro.props;
+const { symbol, name, level, exchange, prices, notice, watchable = true } = Astro.props;
 const t = useTranslations(Astro.locals.locale);
 const q = boardQuote({ level, exchange, prices });
 const last = prices.at(-1);
@@ -83,7 +85,7 @@ const session = [
         <b class="num">{formatBoardVolume(t.locale, q.volume)}</b>
     </div>
     {/* Bảng theo dõi chỉ tải cổ phiếu, nên chỉ cổ phiếu mới có nút "Theo dõi". */}
-    {level === 'STOCK' && (
+    {level === 'STOCK' && watchable && (
         <button
             type="button"
             class="star"

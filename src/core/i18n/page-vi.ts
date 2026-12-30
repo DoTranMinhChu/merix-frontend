@@ -18,6 +18,17 @@ export const pageVi = {
     'asset.notReadyExplanation':
         'Mã này có trong hệ thống. Dự báo được tính theo lô; dữ liệu chưa đủ sẽ không được thay ' +
         'bằng một xác suất giả định.',
+    'asset.noForecast': 'Không có dự báo cho mã này',
+    'asset.needsRecentPrice': 'Dự báo cần có giá của phiên gần nhất.',
+    'asset.noPrice': 'Mã này không có dữ liệu giá.',
+    'asset.stoppedTrading': (date: string) =>
+        `Giá gần nhất: ngày ${date}. Mã này không còn giao dịch gần đây.`,
+    'history.until': (date: string) => `tới ${date}`,
+    'asset.metaNoForecast': (symbol: string) =>
+        `Giá điều chỉnh và lịch sử giá của ${symbol}; hiện không có dự báo.`,
+
+    // ── Trang chủ ──────────────────────────────────────────────────────────────────────────
+    'home.indexSession': (date: string) => `Phiên ${date}`,
 
     // ── Khu vực quản trị ───────────────────────────────────────────────────────────────────
     'admin.jobsAndAlerts': 'Job & cảnh báo',

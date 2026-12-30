@@ -8,7 +8,7 @@ import { errorMessage } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import { SSR_BUDGET_MS } from '@core/api/client';
 import { cachedApiGet } from '@core/api/cache';
-import type { ForecastResponse } from '@core/api/types';
+import type { DataStatus, ForecastResponse } from '@core/api/types';
 import type { MarketSeries, MarketSnapshot } from '@core/api/market';
 import { stale } from '@core/api/market';
 import { boardQuote, priceTone } from '@core/api/board';
@@ -23,6 +23,7 @@ import PriceBar from '@modules/workspace/PriceBar.astro';
 import CandleChart from '@modules/workspace/CandleChart.astro';
 import ForecastBoard from '@modules/workspace/ForecastBoard.astro';
 import { positiveOrNull, priceStats } from '@modules/workspace/candles';
+import { writeDate } from '../../terminal/i18n/dates';
 const t = usePageTranslations(Astro.locals.locale);
 const ma = (Astro.params.symbol ?? '').trim().toUpperCase();
 const core = { timeoutMs: SSR_BUDGET_MS.core, clientIp: Astro.clientAddress };
@@ -33,30 +34,45 @@ const [res, series] = await Promise.all([
         core,
     ),
 ]);
-// Backend trả 404 cả khi mã có thật mà chưa có dự báo; khi đó trang vẫn là trang của mã ấy.
-const notReady = res.kind === 'error' && res.code === 'FORECAST_NOT_READY';
-if (res.kind === 'error' && res.status === 404 && !notReady) Astro.response.status = 404;
 const forecast = res.kind === 'ok' ? res.data : null;
 const prices = series.kind === 'ok' ? series.data.prices : [];
+const valid = prices.filter((p) => positiveOrNull(p.close) !== null);
+const lastPriced = valid.at(-1)?.date;
 const level = forecast?.asset.level ?? (series.kind === 'ok' ? series.data.level : 'STOCK');
-// Chưa có dự báo thì tên và sàn của mã lấy từ bảng giá.
-const listed = notReady
-    ? await cachedApiGet<MarketSnapshot>(
-          `/api/v1/market-snapshot?level=${level}&symbols=${encodeURIComponent(ma)}&limit=1`,
-          { ...core, timeoutMs: SSR_BUDGET_MS.optional },
-      )
-    : null;
+// Backend trả 404 cả khi mã có thật mà chưa có dự báo: mã có giá thì trang vẫn là trang của mã ấy.
+const notReady = res.kind === 'error' && res.code === 'FORECAST_NOT_READY';
+const priceFailed = series.kind === 'error' && series.status !== 404;
+const noPrice = notReady && !lastPriced && !priceFailed;
+if (res.kind === 'error' && res.status === 404 && (!notReady || noPrice))
+    Astro.response.status = 404;
+// Chưa có dự báo thì tên và sàn lấy từ bảng giá, và giá cuối so với phiên cuối của thị trường: phần
+// lớn các mã này đã thôi giao dịch từ lâu.
+const optional = { ...core, timeoutMs: SSR_BUDGET_MS.optional };
+const [listed, status] = notReady
+    ? await Promise.all([
+          cachedApiGet<MarketSnapshot>(
+              `/api/v1/market-snapshot?level=${level}&symbols=${encodeURIComponent(ma)}&limit=1`,
+              optional,
+          ),
+          cachedApiGet<DataStatus>('/api/v1/data-status', optional),
+      ])
+    : [null, null];
+const marketDate = status?.kind === 'ok' ? Date.parse(status.data.latestTradingDate ?? '') : NaN;
+const trading = !stale(lastPriced, marketDate || Date.now());
+const stopped = notReady && lastPriced && !trading ? lastPriced : null;
 const asset = forecast?.asset ?? (listed?.kind === 'ok' ? listed.data.items[0] : undefined);
 const title = asset ? `${asset.symbol} — ${asset.name}` : ma || t('asset.lookup');
 const exchange = asset?.exchange ?? null;
 const { ref, limits } = boardQuote({ level, exchange, prices });
 // Không có cả dự báo lẫn giá thì không có gì để dựng khung: chỉ còn thông báo lỗi.
-const nothing = !forecast && series.kind === 'error';
-const staleNote =
-    forecast && stale(forecast.dataThrough) ? t('asset.staleForecast', forecast.dataThrough) : null;
+const nothing = noPrice || (!forecast && series.kind === 'error');
+const staleNote = stopped
+    ? t('asset.stoppedTrading', writeDate(stopped, t.locale))
+    : forecast && stale(forecast.dataThrough)
+      ? t('asset.staleForecast', forecast.dataThrough)
+      : null;
 
 // Lịch sử: 12 phiên mới nhất, mới nhất ở trên, so với phiên liền trước.
-const valid = prices.filter((p) => positiveOrNull(p.close) !== null);
 const history = valid
     .slice(-13)
     .map((p, i, rows) => {
@@ -96,8 +112,9 @@ const initial = { symbol: ma, level, ref, limits };
 
 <PublicLayout
     title={title}
-    description={t('asset.metaDescription', ma)}
+    description={t(notReady ? 'asset.metaNoForecast' : 'asset.metaDescription', ma)}
     dataThrough={prices.at(-1)?.date ?? forecast?.dataThrough ?? null}
+    noindex={notReady && !trading}
 >
     <div class="board asset-grid" id="asset-workspace" data-initial={JSON.stringify(initial)}>
         {!nothing && (
@@ -109,6 +126,7 @@ const initial = { symbol: ma, level, ref, limits };
                     exchange={exchange}
                     prices={prices}
                     notice={staleNote}
+                    watchable={!stopped}
                 />
                 <CandleChart symbol={ma} />
             </>
@@ -121,16 +139,31 @@ const initial = { symbol: ma, level, ref, limits };
                     <div class="ph">
                         <span class="dot" />
                         <h2 id="asset-error">
-                            {notReady
-                                ? t('asset.forecastNotReady')
-                                : res.status === 404
-                                  ? t('asset.symbolNotFound')
-                                  : t('asset.forecastUnavailable')}
+                            {stopped || noPrice
+                                ? t('asset.noForecast')
+                                : notReady
+                                  ? t('asset.forecastNotReady')
+                                  : res.status === 404
+                                    ? t('asset.symbolNotFound')
+                                    : t('asset.forecastUnavailable')}
                         </h2>
                     </div>
                     <div class="pb">
-                        <p>{errorMessage(t, res, { symbol: ma })}</p>
-                        {notReady && <p class="mute">{t('asset.notReadyExplanation')}</p>}
+                        <p>
+                            {stopped
+                                ? t('asset.needsRecentPrice')
+                                : noPrice
+                                  ? t('asset.noPrice')
+                                  : errorMessage(t, res, { symbol: ma })}
+                        </p>
+                        {notReady && trading && (
+                            <p class="mute">{t('asset.notReadyExplanation')}</p>
+                        )}
+                        {notReady && series.kind === 'error' && priceFailed && (
+                            <p>
+                                {t('load.failedPrices')} {errorMessage(t, series)}
+                            </p>
+                        )}
                     </div>
                 </section>
             )
@@ -141,6 +174,12 @@ const initial = { symbol: ma, level, ref, limits };
                     <div class="ph">
                         <span class="dot" />
                         <h2 id="hist-title">{t('history.heading')}</h2>
+                        {/* Dòng lịch sử chỉ có ngày và tháng: giá cũ thì phải nói năm nào. */}
+                        {stopped && (
+                            <span class="r mute num">
+                                {t('history.until', writeDate(stopped, t.locale))}
+                            </span>
+                        )}
                     </div>
                     <div class="scroll">
                         <table>

@@ -292,9 +292,12 @@ export function reliabilityPanelHtml(t: Translate, f: HorizonForecast): string {
         [t('reliability.tech.dataThrough'), date(f.dataThrough)],
         [
             t('reliability.tech.targetDate'),
-            f.targetDate && f.targetDateProjected
-                ? t('reliability.tech.about', date(f.targetDate))
-                : date(f.targetDate),
+            // Không có dự báo thì không có phiên mục tiêu, dù backend còn giữ ngày của dòng đó.
+            s.kind === 'refused' || !f.targetDate
+                ? t('common.emptyValue')
+                : f.targetDateProjected
+                  ? t('reliability.tech.about', date(f.targetDate))
+                  : date(f.targetDate),
         ],
     ];
     const body = rows

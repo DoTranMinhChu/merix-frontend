@@ -482,6 +482,10 @@ describe('khung độ tin cậy', () => {
         expect(shown({ targetDate: null, targetDateProjected: true })).toContain(
             'Phiên mục tiêu —',
         );
+        // Dòng không có dự báo thì không có phiên mục tiêu nào để nêu.
+        expect(shown({ predictionStatus: 'ABSTAINED', probabilityUp: null })).toContain(
+            'Phiên mục tiêu —',
+        );
         expect(
             text(
                 reliabilityPanelHtml(

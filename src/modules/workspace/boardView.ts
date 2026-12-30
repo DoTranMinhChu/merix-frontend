@@ -25,13 +25,13 @@ export function indexOrder<T extends { symbol: string }>(items: readonly T[]): T
 }
 
 /**
- * Bỏ chỉ số đã ngừng (HNX-Index sau 23/12/2026): giá trị cuối cũ hơn phiên áp cuối của thị trường.
- * Chậm đúng một phiên thì giữ, vì các chỉ số không được nạp cùng một lúc.
+ * Bỏ chỉ số đã ngừng (HNX-Index sau 23/12/2026): giá trị cuối nằm ngoài năm phiên mới nhất. Chậm
+ * vài phiên, hay chưa có giá, thì giữ: có thể chỉ là nạp dữ liệu hỏng, mất VN-Index còn tệ hơn.
  */
 export function currentIndices<T extends Pick<MarketAsset, 'prices'>>(items: readonly T[]): T[] {
     const sessions = [...new Set(items.flatMap((a) => a.prices.map((p) => p.date)))].sort();
-    const oldest = sessions.at(-2) ?? '';
-    return items.filter((a) => (a.prices.at(-1)?.date ?? '') >= oldest);
+    const oldest = sessions.at(-5) ?? '';
+    return items.filter((a) => !a.prices.length || a.prices.at(-1)!.date >= oldest);
 }
 
 /** Biểu đồ nhỏ của giá đóng cửa; dưới hai phiên thì "—". Màu theo phiên cuối so với phiên đầu. */

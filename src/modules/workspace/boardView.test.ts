@@ -17,17 +17,20 @@ describe('dải chỉ số', () => {
             'VN30',
         ]);
     });
-    it('an ended index is left out, one that is a session late stays', () => {
-        const index = (symbol: string, ...dates: string[]) =>
-            ({ symbol, prices: dates.map((date) => ({ date })) }) as MarketAsset;
-        const items = [
-            index('HNXINDEX', '2026-12-22', '2026-12-23'),
-            index('UPCOMINDEX', '2026-12-25', '2026-12-28'),
-            index('VNINDEX', '2026-12-25', '2026-12-28', '2026-12-29'),
-        ];
-        expect(currentIndices(items).map((a) => a.symbol)).toEqual(['UPCOMINDEX', 'VNINDEX']);
-        const empty = [index('VNINDEX')];
-        expect(currentIndices(empty)).toEqual(empty);
+    it('an ended index is left out, one that is late or has no price stays', () => {
+        const days = [21, 22, 23, 24, 25, 28, 29, 30].map((d) => `2026-12-${d}`);
+        /** Chỉ số thiếu `late` phiên cuối. */
+        const index = (symbol: string, late: number) =>
+            ({
+                symbol,
+                prices: days.slice(0, days.length - late).map((date) => ({ date })),
+            }) as MarketAsset;
+        const kept = (...items: MarketAsset[]) => currentIndices(items).map((a) => a.symbol);
+        expect(kept(index('HNXINDEX', 5), index('UPCOMINDEX', 0))).toEqual(['UPCOMINDEX']);
+        for (const late of [1, 2, 3, 4])
+            expect(kept(index('VNINDEX', late), index('UPCOMINDEX', 0))).toHaveLength(2);
+        expect(kept(index('VNINDEX', 8), index('UPCOMINDEX', 0))).toHaveLength(2);
+        expect(kept(index('VNINDEX', 8))).toEqual(['VNINDEX']);
     });
 });
 
