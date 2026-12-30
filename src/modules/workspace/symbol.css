@@ -127,8 +127,13 @@
         display: flex;
     }
 
-    .watch span {
+    .watch span,
+    .facts .wide {
         display: none;
+    }
+
+    .facts .narrow {
+        display: inline;
     }
 }
 
@@ -174,24 +179,28 @@
         white-space: normal;
     }
 
-    .facts .wide {
-        display: none;
-    }
-
+    /* Nút theo dõi đứng ở cuối hàng thẻ: dãy số cần cả bề ngang. */
     .watch {
+        position: absolute;
+        top: 80px;
+        right: var(--sp-1);
+        z-index: 1;
         width: 40px;
         height: 40px;
-        flex: none;
-    }
-
-    .facts .narrow {
-        display: inline;
+        padding: 0;
     }
 
     .symbol-tabs {
         display: flex;
         gap: 0;
         height: 48px;
+        margin-right: 44px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .symbol-tabs .tab {
+        padding-inline: var(--sp-2);
     }
 }
 

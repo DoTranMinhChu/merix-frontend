@@ -4,7 +4,10 @@
     flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
-    background: var(--color-surface);
+    /* Bảng và tiêu đề dính của nó cùng nền với các trang khác của thanh bên. */
+    --color-surface: var(--color-panel);
+    background: var(--color-panel);
+    container-type: inline-size;
     font-size: var(--fs-2);
     font-variant-numeric: tabular-nums;
 }
@@ -42,10 +45,6 @@
     opacity: 0.5;
 }
 
-.symbol-panels .grid-table {
-    table-layout: fixed;
-}
-
 .symbol-panels .grid-table :is(th, td) {
     padding: 0 6px;
 }
@@ -60,10 +59,23 @@
     padding-bottom: 6px;
     line-height: 1.25;
     vertical-align: bottom;
+    white-space: normal;
 }
 
-.symbol-panels [data-table='sessions'] th:first-child {
-    width: 64px;
+/* Thanh bên bị kéo hẹp: bỏ cột giá trị, số còn lại vẫn đọc trọn. */
+@container (max-width: 289px) {
+    .symbol-panels [data-table='sessions'] :is(th, td):nth-child(4) {
+        display: none;
+    }
+}
+
+/* Ngăn kéo máy tính bảng đã có tiêu đề ở thanh trên của nó. */
+.sidebar.drawer .symbol-panels h2:first-child {
+    display: none;
+}
+
+.symbol-panels .grid-table tbody tr:hover {
+    background: color-mix(in srgb, var(--color-panel), var(--color-ink) 5%);
 }
 
 .symbol-panels [data-table='peers'] tbody tr {
@@ -90,7 +102,7 @@
 }
 
 .symbol-panels .news a:hover {
-    background: var(--color-panel);
+    background: var(--color-panel2);
 }
 
 .symbol-panels .news a:hover span {

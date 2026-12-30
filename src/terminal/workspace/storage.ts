@@ -66,7 +66,7 @@ export const CURSOR_MODES = ['cross', 'dot', 'arrow', 'eraser'] as const;
 export type CursorMode = (typeof CURSOR_MODES)[number];
 export const MIN_SIDEBAR_WIDTH = 260;
 export const MAX_SIDEBAR_WIDTH = 560;
-const DEFAULT_SIDEBAR_WIDTH = 300;
+const DEFAULT_SIDEBAR_WIDTH = 354;
 const RECENT_LIMIT = 8;
 export const FAVOURITE_LIMIT = 50;
 
