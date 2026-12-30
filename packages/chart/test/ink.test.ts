@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { contrast, inkOn } from '../src/ink.js';
+import { DARK_THEME, LIGHT_THEME } from '../src/theme.js';
+
+const [DARK, LIGHT] = [DARK_THEME.background, LIGHT_THEME.background];
+
+describe('inkOn: a stored colour as it is drawn on a background', () => {
+    it.each([
+        ['blue on dark', '#60A5FA', DARK],
+        ['white on dark', '#F9FAFB', DARK],
+        ['the darkest default on dark', '#B71C1C', DARK],
+        ['grey on dark', '#64748B', DARK],
+        ['green on white', '#22C55E', LIGHT],
+        ['a theme colour in rgba()', 'rgba(255, 255, 255, 0.5)', LIGHT],
+        ['not a colour', '#12', LIGHT],
+    ])('%s stays exactly as chosen', (_name, color, background) => {
+        expect(inkOn(color, background)).toBe(color);
+    });
+
+    it.each([
+        ['white on white', '#FFFFFF', LIGHT],
+        ['yellow on white', '#FFEB3B', LIGHT],
+        ['amber on white', '#FBBF24', LIGHT],
+        ['three digits', '#fff', LIGHT],
+        ['black on dark', '#000000', DARK],
+        ['navy on dark', '#0B1B3A', DARK],
+    ])('%s is moved to at least 3:1', (_name, color, background) => {
+        const drawn = inkOn(color, background);
+        expect(contrast(color, background)).toBeLessThan(1.8);
+        expect(contrast(drawn, background)).toBeGreaterThanOrEqual(3);
+    });
+
+    it('keeps the hue and the transparency', () => {
+        expect(inkOn('#FFEB3B80', LIGHT)).toMatch(/^#[0-9a-f]{6}80$/);
+        const [r, g, b] = [1, 3, 5].map((i) =>
+            parseInt(inkOn('#FFEB3B', LIGHT).slice(i, i + 2), 16),
+        );
+        expect(r).toBeGreaterThan(g!);
+        expect(g).toBeGreaterThan(b! * 2);
+    });
+
+    it('takes a higher bar for text', () => {
+        expect(contrast(inkOn('#22C55E', LIGHT, 4.5), LIGHT)).toBeGreaterThanOrEqual(4.5);
+        expect(inkOn('#22C55E', DARK, 4.5)).toBe('#22C55E');
+    });
+});

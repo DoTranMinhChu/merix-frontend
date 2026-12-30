@@ -1,6 +1,7 @@
 /** Dò tham số: các dòng chọn khoảng dò, rồi bảng kết quả và bản đồ của hai tham số. */
 import { createSignal, createUniqueId, For, Index, Show, type JSX } from 'solid-js';
 import { LIMITS, type Axis, type Cell, type Report } from '@merix/analysis';
+import { numberFormat } from '@merix/chart';
 import { controlBounds, type InputDeclaration, type ParameterValue } from '@merix/formula';
 import type { Locale } from '@core/i18n';
 import type { Params } from '../../formula/protocol';
@@ -16,17 +17,13 @@ export type AxisDraft = Readonly<Record<'name' | 'from' | 'to' | 'step', string>
 /** Tên hiện ra của từng tham số. */
 export type Labels = Readonly<Record<string, string>>;
 
-export const axisOf = ({ name, from, to, step }: AxisDraft, locale: Locale): Axis => {
-    const read = (text: string) => parseNumber(text, locale) ?? NaN;
+export const axisOf = ({ name, from, to, step }: AxisDraft): Axis => {
+    const read = (text: string) => parseNumber(text) ?? NaN;
     return { name, from: read(from), to: read(to), step: read(step) };
 };
 
 /** Khoảng gợi ý: sáu giá trị quanh giá trị đang dùng, trong giới hạn đã khai. */
-export function suggest(
-    input: InputDeclaration,
-    value: ParameterValue | undefined,
-    locale: Locale,
-): AxisDraft {
+export function suggest(input: InputDeclaration, value: ParameterValue | undefined): AxisDraft {
     const { min, max = Infinity, step: unit } = controlBounds(input);
     const now = typeof value === 'number' ? value : (min ?? 1);
     const smallest = unit ?? (input.type.kind === 'int' ? 1 : 0);
@@ -36,7 +33,7 @@ export function suggest(
         : Number(wanted.toPrecision(1));
     // Không khai giới hạn mà đang dương (độ dài, hệ số) thì đừng gợi ý số không hay số âm.
     const low = min ?? (now > 0 ? step : -Infinity);
-    const write = (number: number) => writeNumber(Number(number.toPrecision(10)), locale);
+    const write = (number: number) => writeNumber(Number(number.toPrecision(10)));
     return {
         name: input.name,
         from: write(Math.max(low, now - 2 * step)),
@@ -70,7 +67,7 @@ export function SweepAxes(props: {
         put(index, { ...props.axes[index]!, [part]: text });
     /** Ghi lại số đã hiểu; chữ không đọc được thì để nguyên cho người dùng sửa. */
     const write = (index: number, part: (typeof PARTS)[number], value: number | null) => {
-        if (value !== null) type(index, part, writeNumber(value, props.locale));
+        if (value !== null) type(index, part, writeNumber(value));
     };
     return (
         <Show
@@ -93,7 +90,7 @@ export function SweepAxes(props: {
                                 onChange={(e) => {
                                     const input = props.inputs[e.currentTarget.selectedIndex]!;
                                     const value = props.params[input.name];
-                                    put(index, suggest(input, value, props.locale));
+                                    put(index, suggest(input, value));
                                 }}
                             >
                                 <For each={props.inputs}>
@@ -121,28 +118,17 @@ export function SweepAxes(props: {
                                         role="spinbutton"
                                         autocomplete="off"
                                         inputMode={keypad(boundsOf(axis().name, part), false)}
-                                        aria-valuenow={
-                                            parseNumber(axis()[part], props.locale) ?? undefined
-                                        }
+                                        aria-valuenow={parseNumber(axis()[part]) ?? undefined}
                                         value={axis()[part]}
                                         onInput={(e) => type(index, part, e.currentTarget.value)}
                                         onChange={(e) =>
-                                            write(
-                                                index,
-                                                part,
-                                                parseNumber(e.currentTarget.value, props.locale),
-                                            )
+                                            write(index, part, parseNumber(e.currentTarget.value))
                                         }
                                         onKeyDown={(e) =>
                                             write(
                                                 index,
                                                 part,
-                                                stepKey(
-                                                    e,
-                                                    0,
-                                                    boundsOf(axis().name, part),
-                                                    props.locale,
-                                                ),
+                                                stepKey(e, 0, boundsOf(axis().name, part)),
                                             )
                                         }
                                     />
@@ -171,7 +157,7 @@ export function SweepAxes(props: {
                         onClick={() =>
                             props.onAxes([
                                 ...props.axes,
-                                suggest(input(), props.params[input().name], props.locale),
+                                suggest(input(), props.params[input().name]),
                             ])
                         }
                     >
@@ -186,7 +172,7 @@ export function SweepAxes(props: {
 const few = (report: Report | null) => report !== null && report.trades < LIMITS.fewTrades;
 /** Đủ mọi chữ số: hai bộ khác nhau không được trông giống nhau. */
 const exact = (value: number, locale: Locale) =>
-    value.toLocaleString(locale, { maximumFractionDigits: 12 });
+    numberFormat(locale, { maximumFractionDigits: 12 }).format(value);
 export const paramsText = (params: Params, labels: Labels, locale: Locale) =>
     Object.entries(params)
         .map(

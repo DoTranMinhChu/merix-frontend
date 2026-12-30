@@ -21,6 +21,7 @@ import {
 import CsrfField from '@modules/admin/CsrfField.astro';
 import AuthCard from '@modules/account/AuthCard.astro';
 import Field from '@modules/account/Field.astro';
+import EnglishTexts from '@modules/account/EnglishTexts.astro';
 import Notice from '@modules/account/Notice.astro';
 import { LINK_CLASS, SUBMIT_CLASS } from '@modules/account/classes';
 import { errorFields, readProfile, readReset } from '@modules/account/forms';
@@ -304,6 +305,7 @@ const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(co
             {t('account.signOut')}
         </button>
     </form>
+    {locale === 'en' && <EnglishTexts />}
     <script src="../../account/page.ts"></script>
     <script src="../../account/signOut.ts"></script>
 </AuthCard>

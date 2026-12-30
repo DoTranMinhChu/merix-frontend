@@ -8,6 +8,7 @@ import type { Locale } from '@core/i18n';
 import type { BarsRef } from '../../formula/protocol';
 import type { IndicatorInstance } from '../../indicators/instance';
 import { createIndicatorLayer } from '../../indicators/layer';
+import { currentTheme, onTheme } from '../../theme';
 
 const NO_BARS: readonly Bar[] = [];
 
@@ -23,11 +24,12 @@ export function PreviewChart(props: {
     let el!: HTMLDivElement;
     onMount(() => {
         const chart = createChart(el, {
-            theme: 'dark',
+            theme: currentTheme(),
             locale: props.locale === 'vi' ? 'vi-VN' : 'en-US',
             timeZone: 'Asia/Ho_Chi_Minh',
             autoSize: true,
         });
+        onCleanup(onTheme((theme) => chart.setTheme(theme)));
         const candles = chart.addCandlestickSeries();
         const layer = createIndicatorLayer(chart, () => props.barsRef ?? null);
         createEffect(

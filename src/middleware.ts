@@ -18,6 +18,8 @@
 import type { MiddlewareHandler } from 'astro';
 import type { APIContext } from 'astro';
 import { localePath, resolveLocale } from '@core/i18n';
+import '@core/i18n/load-en';
+import '@core/i18n/load-page-en';
 import {
     clearSession,
     isDropped,

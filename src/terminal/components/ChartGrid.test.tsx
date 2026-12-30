@@ -471,7 +471,7 @@ describe('ChartGrid sync', () => {
             ),
         );
         const { host, dialog } = await openSettings(store, 0);
-        // Nến cuối: SMA chưa có giá trị (đang khởi động), RSI có, giá đóng cửa 23456,7.
+        // Nến cuối: SMA chưa có giá trị (đang khởi động), RSI có, giá đóng cửa 23456.7.
         let rsiValue: number | null = 12.345;
         const readout = cells[0]!.readout;
         readout.mockImplementation(() => ({
@@ -512,7 +512,7 @@ describe('ChartGrid sync', () => {
         expect(find('rsi').levels).toEqual([{ value: 12.35, color: '#64748B' }]);
         // Dao động chưa có giá trị: mức đầu của công thức, không bao giờ là giá.
         rsiValue = null;
-        fireEvent.click(within(rsi).getByRole('button', { name: 'Xoá mức 12,35' }));
+        fireEvent.click(within(rsi).getByRole('button', { name: 'Xoá mức 12.35' }));
         addLevel(rsi);
         expect(find('rsi').levels).toEqual([{ value: 70, color: '#64748B' }]);
     });

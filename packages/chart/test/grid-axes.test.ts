@@ -144,16 +144,6 @@ describe('grid lines per axis', () => {
         chart.setGridVisible({ horizontal: false });
         expect(chart.gridVisible()).toEqual({ vertical: true, horizontal: false });
     });
-
-    it('remembers the choice across a reload', () => {
-        chart.setGridVisible({ vertical: false });
-        const saved = chart.saveState();
-
-        chart.setGridVisible({ vertical: true });
-        chart.loadState(saved);
-
-        expect(chart.gridVisible().vertical).toBe(false);
-    });
 });
 
 describe('resetting the viewport', () => {

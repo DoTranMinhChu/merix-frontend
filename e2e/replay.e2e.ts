@@ -64,7 +64,7 @@ test('replay from the context menu starts on the picked bar', async ({ page, req
     // Số nến trên biểu đồ là chỉ số đã chọn cộng 1; tổng là cả lịch sử.
     await expect.poll(() => position(page)).toBe(index + 1);
     await expect(bar(page).locator('.replay-position')).toHaveText(
-        `Nến ${(index + 1).toLocaleString('vi-VN')} trên ${days.length.toLocaleString('vi-VN')}`,
+        `Nến ${(index + 1).toLocaleString('en-US')} trên ${days.length.toLocaleString('en-US')}`,
     );
     expect(csvDates(await visibleCsv(page)).at(-1)).toBe(flipDate(picked));
     // Con trỏ chuột rời biểu đồ: chú giải đọc nến con trỏ phát lại, không phải nến mới nhất.

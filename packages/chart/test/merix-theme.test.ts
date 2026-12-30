@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DARK_THEME, themeStyles } from '../src/theme.js';
+import { contrast } from '../src/ink.js';
+import { DARK_THEME, LIGHT_THEME, themeStyles } from '../src/theme.js';
+
 describe('màu MERIX', () => {
     it('nến tăng/giảm và nền theo token MERIX', () => {
         const s = themeStyles('dark');
@@ -15,5 +17,13 @@ describe('màu MERIX', () => {
         expect(s.grid.color).toBe('#181e2a');
         expect(s.axisLabel.background).toBe('#3a4357');
         expect(s.crosshair.color).toBe('#5f6a7e');
+    });
+
+    it('nền sáng: chữ trục, nến và chữ trong nhãn đủ tương phản', () => {
+        const s = themeStyles('light');
+        expect(s).toBe(LIGHT_THEME);
+        for (const color of [s.axis.textColor, s.candle.upColor, s.candle.downColor, s.line.color])
+            expect(contrast(color, s.background), color).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(s.crosshair.color, s.background)).toBeGreaterThanOrEqual(3);
     });
 });

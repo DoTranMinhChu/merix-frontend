@@ -5,19 +5,20 @@
  * **Mã chạy trong trình duyệt không được import file này** (`page.test.ts` kiểm): nó kéo cả hai
  * thứ tiếng của các khoá đó vào gói JS của `/chart` và `/asset`.
  */
-import { DEFAULT_LOCALE, translator, type Locale } from './index';
-import { en } from './en';
+import { translator, type Locale } from './index';
 import { vi, type Catalog } from './vi';
-import { pageEn } from './page-en';
 import { pageVi, type PageCatalog } from './page-vi';
 
-const CATALOGS: Record<Locale, Catalog & PageCatalog> = {
-    vi: { ...vi, ...pageVi },
-    en: { ...en, ...pageEn },
-};
+const pageCatalog: Catalog & PageCatalog = { ...vi, ...pageVi };
+const CATALOGS: Partial<Record<Locale, typeof pageCatalog>> = { vi: pageCatalog };
+
+/** Chỉ `load-page-en.ts` gọi. */
+export function addPageCatalog(locale: Locale, catalog: typeof pageCatalog): void {
+    CATALOGS[locale] = catalog;
+}
 
 export function usePageTranslations(locale: Locale) {
-    return translator(locale, CATALOGS[locale] ?? CATALOGS[DEFAULT_LOCALE]);
+    return translator(locale, CATALOGS[locale] ?? pageCatalog);
 }
 
 /** Truyền được vào mọi chỗ nhận `Translate`: nó biết nhiều khoá hơn. */

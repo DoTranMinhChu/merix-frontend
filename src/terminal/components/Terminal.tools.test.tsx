@@ -383,8 +383,8 @@ describe('the chart menu', () => {
         open();
         cells[0]!.ready();
         cells[0]!.menu({ y: 60 });
-        // 50,0049 − 50 × 0,059: làm tròn hai chữ số lẻ, và mức gửi đi đúng là số đã hiện.
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 47,05' }));
+        // 50.0049 − 50 × 0.059: làm tròn hai chữ số lẻ, và mức gửi đi đúng là số đã hiện.
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 47.05' }));
         await mounted('alerts');
         expect(alerts().draft).toEqual({
             kind: 'PRICE',
@@ -394,7 +394,7 @@ describe('the chart menu', () => {
             n: 1,
         });
         cells[0]!.menu({ y: 60 });
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 47,05' }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 47.05' }));
         expect(alerts().draft!.n).toBe(2);
         // Đóng trang rồi mở lại: yêu cầu cũ không quay về.
         fireEvent.click(screen.getByRole('button', { name: 'Cảnh báo' }));
@@ -408,8 +408,8 @@ describe('the chart menu', () => {
         cells[0]!.ready();
         cells[0]!.scale.setInverted(true);
         cells[0]!.menu({ y: 60 });
-        // Đáy khung thường lên đỉnh: 26,4049 + 50 × 0,059.
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 29,35' }));
+        // Đáy khung thường lên đỉnh: 26.4049 + 50 × 0.059.
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 29.35' }));
         await mounted('alerts');
         expect(alerts().draft).toMatchObject({ level: 29.35 });
     });
@@ -434,11 +434,11 @@ describe('the chart menu', () => {
         await vi.waitFor(() => expect(tester().chart!.symbol).toBe('HPG'));
 
         second.menu({ y: 60 });
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 47,05' }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 47.05' }));
         await mounted('alerts');
         expect(alerts().draft).toMatchObject({ kind: 'PRICE', symbol: 'HPG' });
         first.menu({ y: 60 });
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 47,05' }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 47.05' }));
         expect(alerts().draft).toMatchObject({ kind: 'PRICE', symbol: 'FPT' });
     });
 
@@ -450,7 +450,7 @@ describe('the chart menu', () => {
         // Ô đầu vừa tải lại giá đã điều chỉnh, ô kia còn vẽ giá cũ.
         first.ref = { ...first.ref, priceBasis: 'basis-2' };
         second.menu({ y: 60 });
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 47,05' }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 47.05' }));
         await mounted('alerts');
         expect(alerts().draft).toMatchObject({ symbol: 'FPT', priceBasis: 'basis-1' });
     });
@@ -493,7 +493,7 @@ describe('the chart menu', () => {
             symbol: 'FPT',
             priceBasis: 'basis-1',
             geometry: { anchors: shape().anchors, flat: false, log: true },
-            name: expect.stringContaining('40,00 → 44,00'),
+            name: expect.stringContaining('40.00 → 44.00'),
             daily: true,
             n: 1,
         });

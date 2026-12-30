@@ -43,11 +43,11 @@ export function NumberInput(props: {
     const number = () => (typeof props.value === 'number' ? props.value : undefined);
     const shown = () => {
         const value = number();
-        return value === undefined ? String(props.value) : writeNumber(value, props.locale);
+        return value === undefined ? String(props.value) : writeNumber(value);
     };
 
     const read = (text: string) =>
-        props.small ? parseNumber(text.replace(',', '.'), 'en') : parseNumber(text, props.locale);
+        props.small ? parseNumber(text.replace(',', '.')) : parseNumber(text);
 
     function commit(field: HTMLInputElement, value: number | null) {
         const checked = checkNumber(String(value ?? ''), props.bounds, props.t, props.locale);
@@ -55,8 +55,8 @@ export function NumberInput(props: {
             setError(checked);
             return;
         }
-        // Hiện số đã hiểu: "1.125" ở tiếng Việt là một nghìn một trăm hai mươi lăm.
-        field.value = writeNumber(checked, props.locale);
+        // Hiện số đã hiểu: "1,125" là một nghìn một trăm hai mươi lăm.
+        field.value = writeNumber(checked);
         const changed = checked !== props.value;
         const refused = (changed && props.refuse?.(checked)) || null;
         setError(refused);
@@ -84,7 +84,7 @@ export function NumberInput(props: {
                 onKeyDown={(e) => {
                     const { step = props.bounds.whole ? 1 : undefined, ...limits } = props.bounds;
                     const now = number() ?? 0;
-                    const next = stepKey(e, now, { ...limits, step }, props.locale, read);
+                    const next = stepKey(e, now, { ...limits, step }, read);
                     if (next !== null) commit(e.currentTarget, next);
                 }}
             />

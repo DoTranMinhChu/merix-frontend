@@ -36,7 +36,7 @@ describe('the numbers of a chart type', () => {
         expect(params().kagiReversal).toMatchObject({ kind: 'percent', value: 0.3 });
         type(input, '1.25');
         expect(params().kagiReversal.value).toBe(1.25);
-        expect(input.value).toBe(locale === 'vi' ? '1,25' : '1.25');
+        expect(input.value).toBe('1.25');
     });
 
     it('refuses a value outside its range and keeps the last good one', () => {

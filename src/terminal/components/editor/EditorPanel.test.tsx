@@ -1271,7 +1271,7 @@ describe('inputs, stepping and results', () => {
             .answer({ ...at, line: 1, names: ['a'], values: [{ name: 'a', value: 12.5 }] });
         const line = () => document.querySelector('.code-line.at-debug-line')?.textContent;
         expect(line()).toBe('1');
-        expect(screen.getByText('12,5')).toBeTruthy();
+        expect(screen.getByText('12.5')).toBeTruthy();
         bench.debugStop.mockClear();
         type('a = open\nplot(a)');
         expect(line()).toBeUndefined();
@@ -1313,8 +1313,8 @@ describe('inputs, stepping and results', () => {
         const rows = within(table).getAllByRole('row').slice(1);
         expect(rows).toHaveLength(250);
         const cells = (row: HTMLElement) => [...row.children].map((cell) => cell.textContent);
-        expect(cells(rows[0]!)).toEqual(['27/10/2026', '299,50', '74,75', '74,8%', 'Có']);
-        expect(cells(rows[1]!)).toEqual(['26/10/2026', '298,50', '74,50', '74,5%', '']);
+        expect(cells(rows[0]!)).toEqual(['27/10/2026', '299.50', '74.75', '74.8%', 'Có']);
+        expect(cells(rows[1]!)).toEqual(['26/10/2026', '298.50', '74.50', '74.5%', '']);
         expect(screen.getByText(t('results.latest', { count: 250, symbol: 'FPT' }))).toBeTruthy();
     });
 

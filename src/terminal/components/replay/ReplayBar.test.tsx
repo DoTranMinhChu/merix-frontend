@@ -39,7 +39,7 @@ describe('ReplayBar', () => {
 
         const speed = screen.getByRole('combobox', { name: t('replay.speed') });
         expect([...speed.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
-            '0,5×',
+            '0.5×',
             '1×',
             '2×',
             '4×',
@@ -73,12 +73,12 @@ describe('ReplayBar', () => {
 
     it('the position reads in the locale number format', () => {
         setup(800, startReplay(2000, 1234));
-        expect(screen.getByText('Nến 1.234 trên 2.000')).toBeTruthy();
+        expect(screen.getByText('Nến 1,234 trên 2,000')).toBeTruthy();
         expect(
             screen
                 .getByRole('slider', { name: t('replay.position') })
                 .getAttribute('aria-valuetext'),
-        ).toBe('Nến 1.234 trên 2.000');
+        ).toBe('Nến 1,234 trên 2,000');
     });
 
     it('a 320 px cell keeps only back, play, step and stop', () => {

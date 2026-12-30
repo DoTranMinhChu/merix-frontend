@@ -277,13 +277,13 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                 const first = numeric().slice(0, 1);
                 setSweepOf({
                     key,
-                    axes: first.map((each) => suggest(each, params()[each.name], props.locale)),
+                    axes: first.map((each) => suggest(each, params()[each.name])),
                 });
             },
         ),
     );
     const limit = () => (formula()?.server ? LIMITS.serverCells : LIMITS.browserCells);
-    const ranges = () => axes().map((axis) => axisOf(axis, props.locale));
+    const ranges = () => axes().map((axis) => axisOf(axis));
     const plan = createMemo(() => loaded()?.planSweep(inputs(), ranges(), limit()));
     const planText = () => {
         const now = plan();

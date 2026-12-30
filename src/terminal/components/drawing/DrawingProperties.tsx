@@ -26,7 +26,7 @@ import {
 } from '@merix/chart';
 import type { Locale } from '@core/i18n';
 import { drawingName } from '../../drawings/names';
-import { colourName, PALETTE } from '../../drawings/palette';
+import { colourName, palette } from '../../drawings/palette';
 import type { TerminalKey, TerminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import type { DrawingStore } from '../../state/drawing';
@@ -463,7 +463,7 @@ function TextStyle(props: {
                     disabled={props.off}
                     onClick={() => props.set({ style: { background: '' } })}
                 />
-                <For each={PALETTE}>
+                <For each={palette()}>
                     {(color) => (
                         <button
                             type="button"

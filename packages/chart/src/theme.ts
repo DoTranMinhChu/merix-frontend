@@ -7,8 +7,7 @@ import { DEFAULT_LINE_STYLE, type LineStyle } from './renderer/line.js';
 import type { VolumeStyle } from './renderer/volume.js';
 import { CHART_FONT } from './renderer/font.js';
 
-// MERIX chỉ có giao diện tối, nên bỏ "light" và LIGHT_THEME của BI.
-export type ChartTheme = 'dark';
+export type ChartTheme = 'dark' | 'light';
 
 /** Every style the renderers need, resolved for one theme. */
 export interface ChartStyleSet {
@@ -88,7 +87,39 @@ export const DARK_THEME: ChartStyleSet = {
     background: '#0a0d13',
 };
 
-// Giữ tham số để chỗ gọi của BI không đổi; chỉ còn một theme.
-export function themeStyles(_theme: ChartTheme): ChartStyleSet {
-    return DARK_THEME;
+/**
+ * Nền sáng, từ LIGHT_THEME của BI đổi sang token MERIX (`global.css`). Nến sáng hơn token chữ một
+ * chút, vẫn đủ 4,5:1 cho chữ trắng trên nhãn giá.
+ */
+const LIGHT_UP = '#0a8049';
+const LIGHT_DOWN = '#cc2434';
+
+export const LIGHT_THEME: ChartStyleSet = {
+    axis: { textColor: '#566b75', lineColor: '#d3dde0', font: SHARED_FONT, ...NO_TICKS },
+    crosshair: { ...DARK_THEME.crosshair, color: '#7a8f99' },
+    line: { ...LINE, color: '#1c4fc4', areaTopColor: 'rgba(28, 79, 196, 0.16)' },
+    candle: {
+        ...CANDLE,
+        upColor: LIGHT_UP,
+        downColor: LIGHT_DOWN,
+        wickUpColor: LIGHT_UP,
+        wickDownColor: LIGHT_DOWN,
+        borderUpColor: LIGHT_UP,
+        borderDownColor: LIGHT_DOWN,
+    },
+    volume: { upColor: 'rgba(10, 128, 73, 0.4)', downColor: 'rgba(204, 36, 52, 0.4)' },
+    grid: { color: '#ebf0f2', lineWidth: 1 },
+    axisLabel: {
+        ...DARK_THEME.axisLabel,
+        background: '#182e37',
+        textColor: '#ffffff',
+        // Nhãn mang màu của đường nó đọc: trên màu nhạt thì chữ đậm.
+        altTextColor: '#182e37',
+    },
+    previousClose: '#7d5a00',
+    background: '#ffffff',
+};
+
+export function themeStyles(theme: ChartTheme): ChartStyleSet {
+    return theme === 'light' ? LIGHT_THEME : DARK_THEME;
 }

@@ -63,7 +63,7 @@ export function CompareRows(props: CompareRowsProps): JSX.Element {
                                             </span>
                                         }
                                     >
-                                        <span class="legend-value" style={{ color: row().color }}>
+                                        <span class="legend-value" style={{ '--ink': row().color }}>
                                             {row().close === null ? '—' : price(row().close!)}
                                         </span>
                                         <Show when={row().percent !== null}>
