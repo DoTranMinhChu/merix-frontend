@@ -52,6 +52,9 @@ export interface IndicatorInstance {
     readonly colors?: Readonly<Record<string, string>>;
 }
 
+/** Chỉ báo mà trang chứa biểu đồ muốn cho xem: cái nào, với tham số nào. */
+export type WantedIndicator = Pick<IndicatorInstance, 'defId' | 'params'>;
+
 /** Khoá màu cho phép theo công thức. */
 export const COLOUR_KEYS = {
     volume: ['up', 'down'],

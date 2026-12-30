@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import { createSignal } from 'solid-js';
 import { createDrawingStore } from '../state/drawing';
 import { createNotices, type NoticeStore } from '../state/notices';
 import { createWatchlistStore } from '../state/watchlists';
@@ -237,6 +238,38 @@ describe('Sidebar', () => {
         expect(document.querySelector('.sidebar')).toBeNull();
         // Đổi mã thì không gian làm việc được ghi, nhưng thanh bên ghi theo bản đã lưu (mở).
         expect(savedSidebar()).toMatchObject({ collapsed: false });
+    });
+
+    it('tablet drawer: Tab stays inside, and it is a modal; a docked side bar is not', async () => {
+        const [mode, setMode] = createSignal<LayoutMode>('tablet');
+        setup(mode);
+        const opener = page('Danh mục theo dõi');
+        fireEvent.click(opener);
+        await row('VCB');
+        const aside = document.querySelector<HTMLElement>('.sidebar.drawer')!;
+        expect(aside.getAttribute('aria-modal')).toBe('true');
+        const close = screen.getByRole('button', { name: 'Đóng bảng bên' });
+        close.focus();
+        fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+        const last = document.activeElement as HTMLElement;
+        expect([aside.contains(last), last === close]).toEqual([true, false]);
+        expect(fireEvent.keyDown(last, { key: 'Tab' })).toBe(false);
+        expect(document.activeElement).toBe(close);
+        setMode('desktop');
+        const docked = document.querySelector('.sidebar')!;
+        expect(docked.hasAttribute('aria-modal')).toBe(false);
+        expect(fireEvent.keyDown(docked, { key: 'Tab' })).toBe(true);
+    });
+
+    it('a side bar another page closed stays closed after the window was narrow', () => {
+        const [mode, setMode] = createSignal<LayoutMode>('desktop');
+        const { setSidebar } = setup(mode);
+        expect(document.querySelector('.sidebar')).toBeTruthy();
+        // Như `takeOver`: không qua nút nào của thanh bên này.
+        setSidebar({ collapsed: true }, false);
+        setMode('tablet');
+        setMode('desktop');
+        expect(document.querySelector('.sidebar')).toBeNull();
     });
 
     it('tablet drawer: focus goes in on open and back to the opener on ✕, Esc and a pick', async () => {

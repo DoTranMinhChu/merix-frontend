@@ -21,7 +21,7 @@ import { loadBoard } from '../../tools/scan';
 import { downloadCsv, exportCsv } from '../../watchlist/io';
 import { nextSort, sortSymbols, type WatchlistSort } from '../../watchlist/sort';
 import { MAX_LIST_SYMBOLS } from '../../workspace/watchlists';
-import { createKept } from './kept';
+import { createLasting } from './kept';
 import type { ScanPanelProps } from './ScanPanel';
 
 const PAGE = 100;
@@ -42,6 +42,8 @@ interface Column {
     readonly fileOnly?: boolean;
     /** Chỉ có trên trang. */
     readonly onPage?: boolean;
+    /** Có biểu đồ bên cạnh thì ẩn: con số đọc được ở đó. */
+    readonly narrow?: boolean;
     tone?(row: Row): string;
     value(row: Row): string | number | null;
     text(row: Row): string | null;
@@ -51,7 +53,12 @@ interface Column {
 
 export interface ScanTableProps extends Pick<
     ScanPanelProps,
-    'onListed' | 'addToWatchlist' | 'removeFromWatchlist' | 'watchlist' | 'watchlistId'
+    | 'onListed'
+    | 'addToWatchlist'
+    | 'removeFromWatchlist'
+    | 'watchlist'
+    | 'watchlistId'
+    | 'watchlistName'
 > {
     locale: Locale;
     result: ScanStatus;
@@ -100,7 +107,9 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
         },
         {
             key: 'close',
-            fileOnly: props.result.columns.length > 0,
+            // Mẫu sẵn có khi tự nó đã mang cột này.
+            fileOnly: props.preset && props.result.columns.some(({ name }) => name === 'Close'),
+            narrow: props.within === 1 && props.result.columns.length > 0,
             name: t('scan.close'),
             value: (row) => row.close,
             text: (row) => blank(price)(row.close),
@@ -149,11 +158,11 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
 
     /* -------------------------------------------------------- xếp, tìm, lọc */
 
-    const [sort, setSort] = createKept<WatchlistSort | null>('sort', null);
-    const [query, setQuery] = createKept('query', '');
-    const [exchange, setExchange] = createKept<Exchange | ''>('exchange', '');
-    const [listOnly, setListOnly] = createKept('listOnly', false);
-    const [limit, setLimit] = createKept('limit', PAGE);
+    const [sort, setSort] = createLasting<WatchlistSort | null>('sort', null);
+    const [query, setQuery] = createLasting('query', '');
+    const [exchange, setExchange] = createLasting<Exchange | ''>('exchange', '');
+    const [listOnly, setListOnly] = createLasting('listOnly', false);
+    const [limit, setLimit] = createLasting('limit', PAGE);
     const [message, setMessage] = createSignal('');
     /** Các mã vừa thêm vào danh mục đang mở, còn bỏ ra được. */
     const [justAdded, setJustAdded] = createSignal<readonly string[]>([]);
@@ -240,7 +249,8 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
         const missing = rows()
             .map(({ symbol }) => symbol)
             .filter((symbol) => !before.has(symbol));
-        if (missing.length === 0) return void setMessage(t('scan.present'));
+        const list = props.watchlistName;
+        if (missing.length === 0) return void setMessage(t('scan.present', { list }));
         props.addToWatchlist(missing);
         const after = new Set(props.watchlist());
         const entered = missing.filter((symbol) => after.has(symbol));
@@ -249,7 +259,7 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
         if (added > 0) setJustAdded(entered);
         setMessage(
             [
-                ...(added > 0 ? [t('scan.added', { count: count(added) })] : []),
+                ...(added > 0 ? [t('scan.added', { count: count(added), list })] : []),
                 ...(left === 0
                     ? []
                     : after.size >= MAX_LIST_SYMBOLS
@@ -282,12 +292,17 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
         downloadCsv(`scan_${props.timeframe}_${day}.csv`, csv);
     };
 
-    const Heading = (head: { column: string; name: string; left?: boolean | undefined }) => {
+    const Heading = (head: {
+        column: string;
+        name: string;
+        left?: boolean | undefined;
+        narrow?: boolean | undefined;
+    }) => {
         const dir = () => (sort()?.column === head.column ? sort()!.dir : null);
         return (
             <th
                 scope="col"
-                classList={{ l: head.left }}
+                classList={{ l: head.left, 'scan-narrow': head.narrow }}
                 aria-sort={
                     dir() === null ? undefined : dir() === 'asc' ? 'ascending' : 'descending'
                 }
@@ -339,7 +354,7 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
                             checked={listOnly()}
                             onChange={(event) => setListOnly(event.currentTarget.checked)}
                         />
-                        {t('scan.listOnly')}
+                        {t('scan.listOnly', { list: props.watchlistName })}
                     </label>
                     <button
                         ref={(el) => (addButton = el)}
@@ -348,7 +363,7 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
                         disabled={rows().length === 0 || waiting()}
                         onClick={addAll}
                     >
-                        {t('scan.addAll')}
+                        {t('scan.addAll', { list: props.watchlistName })}
                     </button>
                     <button
                         type="button"
@@ -392,8 +407,13 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
                             <tr>
                                 <Heading column="symbol" name={tt('watchlist.symbol')} left />
                                 <For each={onPage()}>
-                                    {({ key, name, left }) => (
-                                        <Heading column={key} name={name} left={left} />
+                                    {({ key, name, left, narrow }) => (
+                                        <Heading
+                                            column={key}
+                                            name={name}
+                                            left={left}
+                                            narrow={narrow}
+                                        />
                                     )}
                                 </For>
                             </tr>
@@ -412,8 +432,11 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
                                             </a>
                                         </th>
                                         <For each={onPage()}>
-                                            {({ left, text, tone }) => (
-                                                <td class={left ? 'l' : tone?.(row)}>
+                                            {({ left, text, tone, narrow }) => (
+                                                <td
+                                                    class={left ? 'l' : tone?.(row)}
+                                                    classList={{ 'scan-narrow': narrow }}
+                                                >
                                                     {text(row)}
                                                 </td>
                                             )}

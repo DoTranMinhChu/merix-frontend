@@ -230,6 +230,13 @@
     max-width: 200px;
 }
 
+/* Có biểu đồ bên cạnh thì giá đóng cửa đọc ở đó. */
+@media (min-width: 1024px) {
+    .scan-narrow {
+        display: none;
+    }
+}
+
 .scan-more {
     margin: var(--sp-2) var(--sp-4);
 }

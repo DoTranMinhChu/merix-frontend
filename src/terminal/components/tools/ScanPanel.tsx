@@ -16,14 +16,14 @@ import { localePath, type Locale } from '@core/i18n';
 import { createToolsClient } from '../../../tools/client';
 import type { ScanRequest, ScanStatus } from '../../../tools/types';
 import type { Workbench } from '../../formula/protocol';
-import type { DefId } from '../../indicators/user';
+import type { IndicatorInstance, WantedIndicator } from '../../indicators/instance';
 import { writeDate } from '../../i18n/dates';
 import { editorT, type EditorKey } from '../../i18n/editor';
 import { formatNumber } from '../../i18n/numbers';
 import { FAILURES, scanT, scanVi, waitText, type ScanKey } from '../../i18n/scan';
 import { createScanRun, lastBarOpen, type ScanState } from '../../tools/scan';
 import { createFormulaPicker, withInputs } from './FormulaPicker';
-import { createKept } from './kept';
+import { createLasting } from './kept';
 import { onePress } from './press';
 import { ScanTable } from './ScanTable';
 import type { ToolTarget } from './types';
@@ -34,18 +34,21 @@ export interface ScanPanelProps {
     target: ToolTarget | null;
     signedIn: boolean;
     loadHost(): Promise<Workbench>;
+    /** Chỉ báo người dùng có ở biểu đồ bên cạnh; không có biểu đồ thì bỏ trống. */
+    chartIndicators?: (() => readonly IndicatorInstance[]) | undefined;
     /** Vào danh mục đang mở; mã đã có hay danh mục đầy thì bỏ qua, so `watchlist()` trước và sau. */
     addToWatchlist(symbols: readonly string[]): void;
     /** Khỏi danh mục đang mở. */
     removeFromWatchlist(symbols: readonly string[]): void;
     /** Mã của danh mục đang mở. */
     watchlist(): readonly string[];
-    /** Danh mục đang mở là cái nào. */
+    /** Danh mục đang mở là cái nào, và tên của nó. */
     watchlistId: string;
+    watchlistName: string;
     /** Bảng kết quả vừa có danh sách khác, theo thứ tự đang hiện. */
     onListed?(): void;
-    /** Vừa lọc xong bằng các chỉ báo này: biểu đồ bật chúng lên được. */
-    onRan?(ids: readonly DefId[]): void;
+    /** Kết quả đang hiện là của các chỉ báo này: biểu đồ bật chúng lên được. */
+    onRan?(indicators: readonly WantedIndicator[]): void;
 }
 
 const TIMEFRAMES = ['1D', '1W', '1M'] as const;
@@ -69,7 +72,7 @@ const PASSING = new Set([
 interface Asked {
     readonly name: string;
     readonly preset: boolean;
-    readonly indicators: readonly DefId[];
+    readonly indicators: readonly WantedIndicator[];
     readonly request: ScanRequest;
 }
 interface Problem {
@@ -84,8 +87,8 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
     const count = (value: number) => formatNumber(value, locale);
     let side!: HTMLDetailsElement;
 
-    const [timeframe, setTimeframe] = createKept<ScanRequest['timeframe']>('timeframe', '1D');
-    const [within, setWithin] = createKept<number>('within', 1);
+    const [timeframe, setTimeframe] = createLasting<ScanRequest['timeframe']>('timeframe', '1D');
+    const [within, setWithin] = createLasting<number>('within', 1);
     const picker = createFormulaPicker(
         mergeProps(props, {
             frame: () => ({ timeframe: timeframe(), within: within() }),
@@ -99,10 +102,12 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
     /** Đang mở công thức, trước khi gửi. */
     const [opening, setOpening] = createSignal(false);
     const [refused, setRefused] = createSignal<Problem | null>(null);
-    const [found, setFound] = createKept<{ asked: Asked; status: ScanStatus } | null>(
+    const [found, setFound] = createLasting<{ asked: Asked; status: ScanStatus } | null>(
         'found',
         null,
     );
+    // Kết quả của lần mở trước.
+    if (found()) props.onRan?.(found()!.asked.indicators);
     let asked: Asked | null = null;
     const run = createScanRun(createToolsClient(), (next) => {
         setState(next);
@@ -220,7 +225,7 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
     const summary = (status: ScanStatus, { request }: Asked): string => {
         const { session, total, rows, skipped, failed, current } = status;
         const numbers = {
-            session: session === null ? '—' : writeDate(session, locale),
+            session: session === null ? '–' : writeDate(session, locale),
             count: count(rows.length),
             total: count(total),
         };
@@ -247,10 +252,10 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
             : progress(SPOKEN_STEPS);
     });
 
-    /** Đăng nhập xong thì về đúng trang này, với chỉ báo thư viện đang chọn. */
+    /** Đăng nhập xong thì về đúng trang này, với công thức đang chọn. */
     const signInHref = () => {
-        const id = picker.source()?.versionId;
-        const next = `${location.pathname}${location.search}${id ? `#scan=${id}` : ''}`;
+        const link = picker.source()?.link;
+        const next = `${location.pathname}${location.search}${link ? `#scan=${link}` : ''}`;
         return `${localePath(locale, '/account/sign-in')}?next=${encodeURIComponent(next)}`;
     };
     const Notice = (notice: { problem: Problem }) => (
@@ -383,6 +388,7 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
                                 removeFromWatchlist={props.removeFromWatchlist}
                                 watchlist={props.watchlist}
                                 watchlistId={props.watchlistId}
+                                watchlistName={props.watchlistName}
                             />
                         </>
                     )}

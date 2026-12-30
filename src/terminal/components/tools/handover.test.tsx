@@ -172,6 +172,7 @@ function open(kind: keyof typeof PANELS) {
                 removeFromWatchlist={() => {}}
                 watchlist={() => []}
                 watchlistId=""
+                watchlistName=""
             />
         ) : (
             <TesterPanel

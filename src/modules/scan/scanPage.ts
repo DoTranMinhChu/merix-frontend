@@ -5,6 +5,7 @@
 import { DEFAULT_LOCALE, isLocale, localePath } from '@core/i18n';
 import type { PageContext } from '../../terminal/components/Terminal';
 import type { TerminalHandle } from '../../terminal/mount';
+import type { WantedIndicator } from '../../terminal/indicators/instance';
 import type { DefId } from '../../terminal/indicators/user';
 import type { MinePanel } from './mine';
 
@@ -35,8 +36,8 @@ function start(page: HTMLElement) {
     let now = page.dataset.now!;
     let symbol = '';
     let chart: TerminalHandle | null = null;
-    /** Chỉ báo mà điều kiện của tôi vừa chạy bằng. */
-    let own: readonly DefId[] = [];
+    /** Chỉ báo mà kết quả của điều kiện của tôi đã chạy bằng. */
+    let own: readonly WantedIndicator[] = [];
 
     /* ------------------------------------------------------------------ dòng */
 
@@ -71,8 +72,14 @@ function start(page: HTMLElement) {
     pane.addEventListener('click', (event) => {
         if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
             return;
-        const row = (event.target as Element).closest<HTMLElement>('tr[data-s]');
-        if (!row || !wide.matches) return;
+        const target = event.target as Element;
+        const row = target.closest<HTMLElement>('tr[data-s]');
+        if (!row) return;
+        // Không có biểu đồ: cả dòng là liên kết tới trang mã.
+        if (!wide.matches) {
+            if (!target.closest('a')) row.querySelector('a')!.click();
+            return;
+        }
         event.preventDefault();
         pick(row.dataset.s!);
     });
@@ -80,13 +87,10 @@ function start(page: HTMLElement) {
         const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
         if (!step || !wide.matches || event.defaultPrevented) return;
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        // Ô nhập, biểu đồ và danh sách điều kiện có việc riêng cho hai phím này.
-        if (
-            (event.target as Element).closest(
-                'input, select, textarea, .screen-list, .screen-chart',
-            )
-        )
-            return;
+        // Ngoài cột kết quả thì hai phím này có việc riêng: biểu đồ, các menu và hộp gắn thẳng vào `body`.
+        const target = event.target as Element;
+        if (target !== document.body && !target.closest('.screen-found')) return;
+        if (target.closest('input, select, textarea')) return;
         const list = rows();
         const at = list.findIndex((row) => row.dataset.s === symbol);
         const next = list[at < 0 ? 0 : at + step];
@@ -94,15 +98,17 @@ function start(page: HTMLElement) {
         event.preventDefault();
         if (!next) return;
         pick(next.dataset.s!);
+        // Tiêu điểm đi theo: Enter và trình đọc màn hình ở đúng dòng này.
+        if (pane.contains(target)) next.querySelector('a')!.focus({ preventScroll: true });
         next.scrollIntoView({ block: 'nearest' });
     });
 
     /* ------------------------------------------------------------- điều kiện */
 
-    const indicators = (): readonly DefId[] => {
+    const indicators = (): readonly WantedIndicator[] => {
         if (now === MINE) return own;
         const ids = sets.find((set) => set.dataset.set === now)?.dataset.indicators;
-        return ids ? (ids.split(' ') as DefId[]) : [];
+        return ids ? ids.split(' ').map((defId) => ({ defId: defId as DefId })) : [];
     };
     const show = (next: string) => {
         now = next;
@@ -137,16 +143,23 @@ function start(page: HTMLElement) {
     let context: PageContext | null = null;
     let mine: Promise<MinePanel> | null = null;
     const openMine = async () => {
-        mine ??= import('./mine').then((m) =>
-            m.mountMine(mineSet, {
+        mine ??= import('./mine').then((m) => {
+            // Lời báo của lần tải hỏng trước.
+            mineSet.textContent = '';
+            return m.mountMine(mineSet, {
                 locale,
-                onListed: () => now === MINE && pickFirst(),
-                onRan: (ids) => {
-                    own = ids;
+                onListed: () => {
+                    if (now !== MINE) return;
+                    pickFirst();
+                    if (top) pane.scrollTop = top;
+                    top = 0;
+                },
+                onRan: (ran) => {
+                    own = ran;
                     if (now === MINE) chart?.setIndicators(own);
                 },
-            }),
-        );
+            });
+        });
         try {
             const panel = await mine;
             // Màn rộng: chờ kho và danh mục của biểu đồ, kẻo trang có hai bản.
@@ -200,7 +213,6 @@ function start(page: HTMLElement) {
                 },
             });
             if (symbol === '') pick(first, true);
-            else if (symbol !== first) chart.setSymbol(symbol);
         } catch (error) {
             console.error(error);
             failed = true;
@@ -237,10 +249,12 @@ function start(page: HTMLElement) {
     // Quay lại hay tải lại thì về đúng dòng và chỗ cuộn cũ.
     const kept = (history.state as { scan?: Kept } | null)?.scan;
     if (kept) symbol = kept.symbol;
+    /** Chỗ cuộn cũ ở kết quả của tôi, chờ bảng ấy hiện ra. */
+    let top = now === MINE && kept ? kept.top : 0;
     window.addEventListener('pagehide', () =>
         history.replaceState({ scan: { symbol, top: pane.scrollTop } satisfies Kept }, ''),
     );
-    if (now === MINE || LINK.test(location.hash)) void (location.hash ? openLink() : show(MINE));
+    if (LINK.test(location.hash)) void openLink();
     else show(now);
     if (kept) pane.scrollTop = kept.top;
     // Bảng dùng được trước, biểu đồ sau.

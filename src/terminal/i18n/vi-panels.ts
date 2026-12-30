@@ -22,7 +22,6 @@ export const viPanels = {
     'compare.remove': 'Bỏ so sánh {symbol}',
     'compare.failed': 'Không tải được {symbol}',
     'compare.notDrawn': 'Trùng mã của biểu đồ nên không vẽ',
-    'toolbar.linkFailed': 'Không sao chép được liên kết',
     'toolbar.linkPrompt': 'Sao chép liên kết này',
 
     'template.save': 'Lưu mẫu biểu đồ…',

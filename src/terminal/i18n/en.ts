@@ -45,6 +45,7 @@ export const en: Record<TerminalKey, string> = {
         'Copied a link to the selected chart only; the whole layout was too long',
     'share.opened': 'Opened the chart from the link',
     'share.invalid': 'The link is not valid',
+    'share.notLoaded': 'Could not open this link. Check the connection, then reload the page.',
     'share.draftsLeftOut':
         'Link copied. {count} draft indicators were left out; publish them to share.',
 
@@ -168,6 +169,9 @@ export const en: Record<TerminalKey, string> = {
     'legend.alertOn': 'Set an alert: {name}',
     'legend.upgrade': 'Update to {version}',
     'legend.newVersion': 'New version',
+
+    'notice.unsaved': 'Changes to the chart on this page are not saved, except drawings.',
+    'notice.openSymbol': 'Open the stock page',
 
     'indicators.title': 'Indicators',
     'indicators.search': 'Search indicators…',

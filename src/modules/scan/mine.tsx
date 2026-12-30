@@ -11,9 +11,10 @@ import { toolTarget } from '../../terminal/components/tools/target';
 import type { ToolTarget } from '../../terminal/components/tools/types';
 import { loadBuffer } from '../../terminal/editor/session';
 import { PREVIEW_ID, type Workbench } from '../../terminal/formula/protocol';
-import { loadTerminalCatalog } from '../../terminal/i18n';
-import { scanT } from '../../terminal/i18n/scan';
-import { isUserDefId, type DefId } from '../../terminal/indicators/user';
+import { loadTerminalCatalog, terminalT } from '../../terminal/i18n';
+import { scanT, type ScanKey } from '../../terminal/i18n/scan';
+import type { IndicatorInstance, WantedIndicator } from '../../terminal/indicators/instance';
+import { isUserDefId } from '../../terminal/indicators/user';
 import { createUserIndicators } from '../../terminal/state/userIndicators';
 import { createWatchlistStore, type WatchlistStore } from '../../terminal/state/watchlists';
 import { browserStorage } from '../../terminal/workspace/watchlists';
@@ -23,6 +24,8 @@ import '../../terminal/mount';
 
 export interface MineContext {
     loadHost(): Promise<Workbench>;
+    /** Chỉ khi có biểu đồ. */
+    indicators?(): readonly IndicatorInstance[];
     readonly lists: Pick<WatchlistStore, 'state' | 'actions'>;
 }
 
@@ -42,8 +45,8 @@ export async function mountMine(
         locale: Locale;
         /** Bảng kết quả vừa có danh sách khác. */
         onListed(): void;
-        /** Vừa lọc xong bằng các chỉ báo này. */
-        onRan(ids: readonly DefId[]): void;
+        /** Kết quả đang hiện là của các chỉ báo này. */
+        onRan(indicators: readonly WantedIndicator[]): void;
     },
 ): Promise<MinePanel> {
     const { locale } = options;
@@ -51,7 +54,8 @@ export async function mountMine(
     await loadTerminalCatalog(locale).catch((error: unknown) => console.error(error));
     const [context, setContext] = createSignal<MineContext | null>(null);
     const [target, setTarget] = createSignal<ToolTarget | null>(null);
-    const [badLink, setBadLink] = createSignal(false);
+    /** Vì sao liên kết không dùng được. */
+    const [badLink, setBadLink] = createSignal<ScanKey | null>(null);
     let own: { context: MineContext; dispose(): void } | null = null;
     /** Công thức mang từ trang khác sang: phải gắn vào host trước lần chạy đầu. */
     let carried: string | null = null;
@@ -75,7 +79,7 @@ export async function mountMine(
         // Trước `setTarget`: bảng hỏi host ngay khi có công thức mới.
         carried = source;
         attached = null;
-        setBadLink(false);
+        setBadLink(null);
         setTarget(next);
     };
 
@@ -83,9 +87,11 @@ export async function mountMine(
         () => (
             <>
                 <Show when={badLink()}>
-                    <p class="screen-empty" role="alert">
-                        {t('fail.missing')}
-                    </p>
+                    {(why) => (
+                        <p class="screen-empty" role="alert">
+                            {t(why())}
+                        </p>
+                    )}
                 </Show>
                 <Show when={context()} fallback={<p class="screen-empty">{t('scan.loading')}</p>}>
                     {(now) => {
@@ -96,6 +102,7 @@ export async function mountMine(
                                 target={target()}
                                 signedIn={signedInUserId() !== null}
                                 loadHost={loadHost}
+                                chartIndicators={now().indicators}
                                 addToWatchlist={(symbols) =>
                                     symbols.forEach(now().lists.actions.add)
                                 }
@@ -104,6 +111,10 @@ export async function mountMine(
                                 }
                                 watchlist={() => list()?.symbols ?? []}
                                 watchlistId={list()?.id ?? ''}
+                                // Danh mục đầu có thể chưa ai đặt tên.
+                                watchlistName={
+                                    list()?.name || terminalT(locale)('watchlist.defaultName')
+                                }
                                 onListed={options.onListed}
                                 onRan={options.onRan}
                             />
@@ -144,7 +155,7 @@ export async function mountMine(
                     // Bị chặn: không có gì để mang sang.
                 }
                 const typed = loadBuffer(session);
-                if (typed === null) return;
+                if (typed === null) return void setBadLink('fail.noFormula');
                 const { source, params, name } = typed;
                 const live = toolTarget({ defId: PREVIEW_ID, params }, locale);
                 const handed: ToolTarget = {
@@ -161,7 +172,7 @@ export async function mountMine(
             }
             const defId = `lib:${link}`;
             if (isUserDefId(defId)) take(toolTarget({ defId, params: {} }, locale));
-            else setBadLink(true);
+            else setBadLink('fail.missing');
         },
     };
 }
