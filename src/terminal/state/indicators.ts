@@ -11,7 +11,6 @@ import {
     type IndicatorInstance,
 } from '../indicators/instance';
 import { isBuiltinId } from '../indicators/registry';
-import { effectiveParams } from '../indicators/resolve';
 import { SLOTS_PER_LAYOUT, type TerminalWorkspace } from '../workspace/storage';
 import type { NoticeStore } from './notices';
 import type { WorkspaceActions } from './workspace';
@@ -74,23 +73,16 @@ export function removeWithUndo(
 }
 
 /**
- * `sma:20,macd` của liên kết `#indicator=`: mỗi phần là id dựng sẵn, `:<số>` là tham số `length`. Trả các
- * phiên bản mà `list` chưa có với đúng tham số ấy; `null` khi liên kết sai.
+ * `sma:20,macd` của liên kết `#indicator=`: mỗi phần là id dựng sẵn, `:<số>` là tham số `length`.
+ * `null` khi liên kết sai.
  */
-export function fromLink(
-    text: string,
-    list: readonly IndicatorInstance[],
-): IndicatorInstance[] | null {
-    const key = (each: IndicatorInstance) => each.defId + JSON.stringify(effectiveParams(each));
-    const have = new Set(list.map(key));
+export function fromLink(text: string): IndicatorInstance[] | null {
     const out: IndicatorInstance[] = [];
     for (const part of text.split(',')) {
         const [, id, length] = /^([a-zA-Z]+)(?::(\d+))?$/.exec(part) ?? [];
         if (!isBuiltinId(id)) return null;
         const inst = newInstance(id);
-        const asked = length ? patchInstance(inst, { params: { length: Number(length) } }) : inst;
-        if (!have.has(key(asked))) out.push(asked);
-        have.add(key(asked));
+        out.push(length ? patchInstance(inst, { params: { length: Number(length) } }) : inst);
     }
     return out;
 }

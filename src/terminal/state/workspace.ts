@@ -11,7 +11,9 @@ import { localePath, type Locale } from '@core/i18n';
 import {
     addInstance,
     fitList,
+    MAX_INDICATORS,
     patchInstance,
+    restoreInstance,
     upgradeInstance,
     type AddOutcome,
     type IndicatorInstance,
@@ -98,8 +100,16 @@ export interface WorkspaceActions {
     setSidebar(patch: Partial<SidebarState>, persist?: boolean): void;
     toggleFavourite(symbol: string): void;
     setTools(patch: Partial<ToolState>): void;
-    /** Thay các chỉ báo hiện tạm ở ô đang chọn: thấy trên màn hình, không được lưu trừ khi người dùng chỉnh nó. */
-    setTransient(defIds: readonly DefId[]): void;
+    /**
+     * Thay các chỉ báo hiện tạm ở ô đang chọn: thấy trên màn hình, không được lưu cho tới khi người dùng
+     * chỉnh nó, tự thêm nó, hay `keepTransient`. `added` là những cái ô chưa có; `full` khi thiếu chỗ.
+     */
+    setTransient(wanted: readonly IndicatorInstance[]): {
+        added: readonly IndicatorInstance[];
+        full: boolean;
+    };
+    /** Giữ hẳn các chỉ báo đang hiện tạm. */
+    keepTransient(): void;
 }
 
 const activeSymbol = (ws: TerminalWorkspace) => ws.slots[ws.activeSlot]?.symbol;
@@ -174,6 +184,16 @@ export function createWorkspaceStore(opts: {
         }
     };
     const cur = () => unwrap(ws);
+    /** Chỉ báo người dùng đang thấy, với đúng tham số ấy. */
+    const seen = (list: readonly IndicatorInstance[], wanted: IndicatorInstance) => {
+        const params = JSON.stringify(effectiveParams(wanted));
+        return list.find(
+            (each) =>
+                each.defId === wanted.defId &&
+                !each.hidden &&
+                JSON.stringify(effectiveParams(each)) === params,
+        );
+    };
     const shown = (index: number) => index >= 0 && index < SLOTS_PER_LAYOUT[cur().layout];
     const indicatorsOf = (index: number) => cur().slots[index]?.indicators;
     /** Ghi danh sách như đưa vào, không qua `fitList`: chỉ cho thao tác vốn giữ giới hạn. */
@@ -195,6 +215,16 @@ export function createWorkspaceStore(opts: {
             const list = indicatorsOf(index);
             // Ô không tồn tại: không có chỗ để thêm, không được báo là đã thêm.
             if (list === undefined) return { ok: false, reason: 'limit' };
+            // Đang hiện tạm mà người dùng tự thêm: giữ chính nó, không thêm cái thứ hai.
+            const added = seen(
+                list.filter(({ id }) => transient.has(id)),
+                { id: '', defId },
+            );
+            if (added) {
+                transient.delete(added.id);
+                save(cur());
+                return { ok: true, list: [...list], added };
+            }
             const outcome = addInstance(list, defId);
             if (outcome.ok) writeIndicators(index, outcome.list);
             return outcome;
@@ -305,29 +335,34 @@ export function createWorkspaceStore(opts: {
             // Màn hình không đổi nhưng bản lưu đổi (đóng tạm rồi đóng thật): vẫn phải ghi.
             else if (savedPanel !== savedBefore) save(next);
         },
-        setTransient: (defIds) => {
+        setTransient: (wanted) => {
             const before = new Set(transient);
+            const added: IndicatorInstance[] = [];
+            let full = false;
             transient.clear();
             const slots = cur().slots.map((slot, index) => {
                 let list: readonly IndicatorInstance[] = slot.indicators.filter(
                     (each) => !before.has(each.id),
                 );
-                for (const defId of index === cur().activeSlot ? defIds : []) {
-                    // Đang ẩn hay chu kỳ khác thì chưa phải thứ trang chứa muốn cho thấy.
-                    const wanted = JSON.stringify(effectiveParams({ id: '', defId }));
-                    const seen = (each: IndicatorInstance) =>
-                        each.defId === defId &&
-                        !each.hidden &&
-                        JSON.stringify(effectiveParams(each)) === wanted;
-                    if (list.some(seen)) continue;
-                    const outcome = addInstance(list, defId);
-                    if (!outcome.ok) continue;
-                    list = outcome.list;
-                    transient.add(outcome.added.id);
+                for (const each of index === cur().activeSlot ? wanted : []) {
+                    if (seen(list, each)) continue;
+                    const next = restoreInstance(list, each, list.length);
+                    if (next.length === list.length) {
+                        full ||= list.length >= MAX_INDICATORS;
+                        continue;
+                    }
+                    list = next;
+                    transient.add(each.id);
+                    added.push(each);
                 }
                 return { ...slot, indicators: list };
             });
             commit({ ...cur(), slots }, false);
+            return { added, full };
+        },
+        keepTransient: () => {
+            transient.clear();
+            save(cur());
         },
         replaceWorkspace: (next) => commit(detach(next)),
     };

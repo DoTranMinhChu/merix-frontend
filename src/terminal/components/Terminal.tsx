@@ -39,7 +39,7 @@ import { createFreshnessWatch } from '../data/freshness';
 import { clearDailyHistory, fetchAdjustments, getMarket } from '../data/merixBars';
 import { createDrawingDocs } from '../drawings/docs';
 import { terminalT, type TerminalKey } from '../i18n';
-import { MAX_INDICATORS, type IndicatorInstance } from '../indicators/instance';
+import { MAX_INDICATORS, newInstance, type IndicatorInstance } from '../indicators/instance';
 import { indicatorName } from '../indicators/resolve';
 import type { Workbench } from '../formula/protocol';
 import { isUserDefId, userInfo, type DefId } from '../indicators/user';
@@ -382,7 +382,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
     createEffect(
         on(
             () => props.transientIndicators,
-            (ids) => ids && actions.setTransient(ids),
+            (ids) => ids && actions.setTransient(ids.map(newInstance)),
         ),
     );
 
@@ -886,26 +886,29 @@ export function Terminal(props: TerminalProps): JSX.Element {
             () => {},
         );
     };
-    /** `#indicator=sma:20,sma:50` của thư viện: thêm các chỉ báo dựng sẵn mà ô đang chọn chưa có. */
-    const addBuiltins = (text: string) => {
-        const slot = ws.activeSlot;
-        const list = unwrap(ws).slots[slot]!.indicators;
-        const added = fromLink(text, list);
-        if (added === null) return void notices.push('indicators.linkInvalid');
+    let trial: number | undefined;
+    /** `#indicator=sma:20,sma:50` của thư viện: xem tạm các chỉ báo dựng sẵn mà ô đang chọn chưa có. */
+    const tryBuiltins = (text: string) => {
+        const wanted = fromLink(text);
+        if (wanted === null) return void notices.push('indicators.linkInvalid');
+        const { added, full } = actions.setTransient(wanted);
+        // Nút của câu trước giờ sẽ giữ nhầm thứ khác.
+        if (trial !== undefined) notices.dismiss(trial);
+        if (full) notices.push('indicators.limit', { max: MAX_INDICATORS });
         if (added.length === 0) return;
-        if (list.length + added.length > MAX_INDICATORS)
-            return void notices.push('indicators.limit', { max: MAX_INDICATORS });
-        actions.setIndicators(slot, [...list, ...added]);
         const name = added.map((each) => indicatorName(each, props.locale, tt)).join(', ');
-        const undo = () => added.forEach(({ id }) => actions.removeIndicator(slot, id));
-        notices.push('indicators.addedOne', { name }, { labelKey: 'toast.undo', run: undo });
+        trial = notices.push(
+            'indicators.trying',
+            { name },
+            { labelKey: 'indicators.keep', run: actions.keepTransient },
+        );
     };
     /** Liên kết ở phần `#`: áp rồi xoá hash. `saved` là thứ nút hoàn tác của `#view=` trả về. */
     const openLink = (saved: () => TerminalWorkspace) => {
         const [, kind, id] = /^#(add|fork|scan|indicator)=(.*)$/.exec(location.hash) ?? [];
         if (!kind) return openShared(saved);
         history.replaceState(history.state, '', location.pathname + location.search);
-        if (kind === 'indicator') return addBuiltins(id!);
+        if (kind === 'indicator') return tryBuiltins(id!);
         // Cùng luật với kho: số lạ thì lần đọc sau sẽ bỏ chỉ báo.
         const defId = `lib:${id}`;
         if (!isUserDefId(defId))

@@ -4,7 +4,7 @@ import { call, forgetAccounts, newAccount, signIn, test } from './account';
 import { open, seed, workspace } from './chart';
 import { hasNumber, publishByApi, publishHidden, uniqueSlug } from './formulas';
 import { contains, listen, secretFormula } from './leaks';
-import { crossFormula, fieldPaths, openTool, te, testerPanel } from './tools';
+import { crossFormula, fieldPaths, openTester, te, testerPanel } from './tools';
 
 // Kiểm thử và dò tham số từ đầu tới cuối (project `desktop`): bản mở chạy trong trình duyệt, bản ẩn ở
 // máy chủ, và hai bên phải ra cùng những con số.
@@ -58,7 +58,7 @@ test('the open and the hidden version of a strategy give the same report and tra
     });
     await open(page);
     for (const slug of [openSlug, hiddenSlug]) await hasNumber(page, slug);
-    await openTool(page, 'tester');
+    await openTester(page);
     // Cả lịch sử: nhiều lệnh nhất, nên khác nhau ở đâu cũng lộ ra.
     await testerPanel(page).getByLabel(te('tester.years')).selectOption('all');
 
@@ -151,7 +151,7 @@ test('testing a hidden strategy tells its trades and nothing of the formula', as
     });
     await open(page);
     await hasNumber(page, name);
-    await openTool(page, 'tester');
+    await openTester(page);
     await run(page, 'test');
     expect((await cells(page, '.tester-trades')).length).toBeGreaterThan(0);
     await button(page, te('tester.mode.sweep')).click();
@@ -191,7 +191,7 @@ test('testing a hidden strategy tells its trades and nothing of the formula', as
     await seed(guest, items);
     await open(guest);
     await hasNumber(guest, name);
-    await openTool(guest, 'tester');
+    await openTester(guest);
     await expect(testerPanel(guest).locator('.tester-problem')).toContainText(te('tester.guest'));
     await expect(button(guest, te('tester.run'))).toBeDisabled();
     await expect(

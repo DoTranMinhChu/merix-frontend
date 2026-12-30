@@ -149,6 +149,8 @@ const first = {
     // Câu báo về chỉ báo; `indicators.limit` là của MERIX.
     'indicators.addedOne': 'Đã thêm {name}',
     'indicators.addedNameless': 'chỉ báo',
+    'indicators.trying': 'Đang xem tạm {name}',
+    'indicators.keep': 'Giữ lại',
     'indicators.templateApplied': 'Đã áp dụng “{name}”',
     'indicators.templateUndoStale':
         'Biểu đồ đã thay đổi sau đó, nên không hoàn tác được việc áp dụng bộ chỉ báo',

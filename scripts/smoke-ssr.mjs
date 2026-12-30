@@ -381,6 +381,18 @@ try {
         assert.equal(r.html.match(/<script(?![^>]*\bsrc=)[^>]*>/g), null, `${path} inline script`);
     }
     assert.ok(en['/asset/VCB'].html.includes('href="/library"'), 'top bar lacks /library');
+    // Lọc mã: chưa có phiên nào thì nói vậy, vẫn còn danh sách điều kiện; biểu đồ không tải ngay.
+    for (const [path, mark] of [
+        ['/scan', 'Chưa có số liệu phiên nào.'],
+        ['/en/scan?c=mine', 'href="?c=rsi30"'],
+    ]) {
+        const { status, html } = await get(path);
+        console.log(`${path} -> ${status}`);
+        assert.equal(status, 200, `${path} status`);
+        assert.ok(html.includes(mark), `${path} lacks ${mark}`);
+        assert.ok(html.includes('value="mine"'), `${path} lacks the own condition`);
+        assert.equal(html.match(/<script(?![^>]*\bsrc=)[^>]*>/g), null, `${path} inline script`);
+    }
 
     // Thông báo và kiểm duyệt cần đăng nhập.
     for (const path of ['/notifications', '/admin/moderation']) {

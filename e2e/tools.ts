@@ -15,14 +15,20 @@ export const al = alertsT('vi');
 /** Lượt lọc đầu sau khi có giá mới phải đọc giá của cả thị trường. */
 export const SCANNED = { timeout: 90_000 };
 
-/** Mở lọc mã hay kiểm thử từ menu "Thao tác khác", rồi chờ bảng vẽ xong. */
-export async function openTool(page: Page, tab: 'scan' | 'tester'): Promise<void> {
+/** Mở "Điều kiện của tôi" của trang Lọc mã. */
+export async function openScan(page: Page, path = '/scan?c=mine'): Promise<void> {
+    await page.goto(path);
+    await expect(scanPanel(page)).toBeVisible();
+}
+
+/** Mở kiểm thử từ menu "Thao tác khác", rồi chờ bảng vẽ xong. */
+export async function openTester(page: Page): Promise<void> {
     await page
         .locator('.top-bar')
         .getByRole('button', { name: tt('toolbar.more') })
         .click();
-    await page.getByRole('menuitem', { name: tt(`panel.tab.${tab}`), exact: true }).click();
-    await expect(tab === 'scan' ? scanPanel(page) : testerPanel(page)).toBeVisible();
+    await page.getByRole('menuitem', { name: tt('panel.tab.tester'), exact: true }).click();
+    await expect(testerPanel(page)).toBeVisible();
 }
 
 export const scanPanel = (page: Page) => page.locator('section.scan');
@@ -30,6 +36,11 @@ export const testerPanel = (page: Page) => page.locator('section.tester');
 export const alertsPanel = (page: Page) => page.locator('section.alerts-panel');
 
 const button = (root: Locator, name: string) => root.getByRole('button', { name, exact: true });
+/** Mở một phần gập của bảng lọc nếu nó đang đóng: cài đặt, hay tìm và tải về. */
+export const unfold = (page: Page, part: '.scan-side' | '.scan-more-tools') =>
+    scanPanel(page)
+        .locator(part)
+        .evaluate((el) => void ((el as HTMLDetailsElement).open = true));
 
 /** Bấm "Lọc mọi mã" và trả câu trả lời của lượt đó: của POST khi trúng bộ đệm, của lần hỏi cuối khi không. */
 export async function runScan(page: Page): Promise<{ status: ScanStatus; asked: number }> {
@@ -41,6 +52,7 @@ export async function runScan(page: Page): Promise<{ status: ScanStatus; asked: 
         last = (await response.json().catch(() => null)) as ScanStatus | null;
     };
     page.on('response', read);
+    await unfold(page, '.scan-side');
     await button(scanPanel(page), st('scan.run')).click();
     await expect.poll(() => last?.state, SCANNED).toMatch(/DONE|FAILED/);
     page.off('response', read);

@@ -10,12 +10,14 @@ import {
     al,
     alertsPanel,
     crossFormula,
+    openScan,
     runScan,
     scanPanel,
     scanRows,
     st,
     te,
     testerPanel,
+    unfold,
 } from './tools';
 
 // Lọc mã, kiểm thử và cảnh báo trên điện thoại 360 px (project `phone`): mở từ ngăn "Thêm", dùng được,
@@ -55,20 +57,23 @@ async function fits(page: Page): Promise<void> {
 test('screening works on a 360 px phone', async ({ page }) => {
     await seed(page, ITEMS);
     await open(page);
+    // Lọc mã là một trang riêng.
     await openFromMore(page, tt('panel.tab.scan'));
+    await expect(page).toHaveURL(/\/scan$/);
+    await page.locator('.screen-found select[name="c"]').selectOption('mine');
     await expect(scanPanel(page)).toBeVisible();
-    await fits(page);
+    expect(await horizontalOverflow(page, '.screen-page')).toEqual([]);
     const { status } = await runScan(page);
     expect(status.state).toBe('DONE');
     const [symbol] = (await scanRows(page))[0]!;
+    await unfold(page, '.scan-more-tools');
     await expect(scanPanel(page).getByRole('button', { name: st('scan.csv') })).toBeVisible();
     // Bảng rộng hơn màn hình thì chỉ khung của nó cuộn, không phải trang.
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
     const row = scanPanel(page).locator('.scan-table tbody tr').first();
     await row.scrollIntoViewIfNeeded();
-    await row.getByRole('button').tap();
-    // Đóng ngăn để thấy biểu đồ của mã vừa chọn.
-    await expect(drawer(page)).toHaveCount(0);
+    await row.getByRole('link').tap();
+    await expect(page).toHaveURL(new RegExp(`/asset/${symbol}$`));
     await expect(page.locator('[data-slot="0"]')).toHaveAttribute('data-symbol', symbol!);
 });
 
@@ -162,17 +167,12 @@ test('the three panels are in English on the English site', async ({ page }) => 
     });
     await open(page, '/en/asset/FPT');
     const tools: [TerminalKey, (page: Page) => ReturnType<Page['locator']>][] = [
-        ['panel.tab.scan', scanPanel],
         ['panel.tab.tester', testerPanel],
         ['widget.alerts', alertsPanel],
     ];
     for (const [key, panel] of tools) {
         await openFromMore(page, en(key));
         await expect(panel(page)).toBeVisible();
-        if (key === 'panel.tab.scan') {
-            await panel(page).getByRole('button', { name: 'Screen all stocks' }).tap();
-            await expect(panel(page).locator('.scan-table')).toBeVisible({ timeout: 90_000 });
-        }
         if (key === 'panel.tab.tester') {
             await panel(page).getByRole('button', { name: 'Run test' }).tap();
             await expect(panel(page).locator('.tester-figures')).toBeVisible();
@@ -182,6 +182,12 @@ test('the three panels are in English on the English site', async ({ page }) => 
         await page.goBack();
         await expect(drawer(page)).toHaveCount(0);
     }
+
+    await openScan(page, '/en/scan?c=mine');
+    await scanPanel(page).getByRole('button', { name: 'Screen all stocks' }).tap();
+    await expect(scanPanel(page).locator('.scan-table')).toBeVisible({ timeout: 90_000 });
+    expect(await frameText(page, '.screen-page')).not.toMatch(DIACRITIC);
+    expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
 
     // Khách chỉ thấy lời mời: form và danh sách cảnh báo cần đăng nhập.
     const acc = await newAccount();

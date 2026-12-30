@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot } from 'solid-js';
+import { newInstance } from '../indicators/instance';
 import { quickInstance } from '../indicators/quick';
 import {
     DEFAULT_CHART_TYPE_PARAMS,
@@ -65,8 +66,8 @@ describe('createWorkspaceStore', () => {
                         (each) => each.defId,
                     );
                 const own = shown();
-                actions.setTransient(['rsi']);
-                actions.setTransient(['macd']);
+                actions.setTransient([newInstance('rsi')]);
+                actions.setTransient([newInstance('macd')]);
                 expect(shown()).toEqual([...own, 'macd']);
                 actions.setLayout('quad');
                 expect(saved()).toEqual(own);
@@ -86,15 +87,41 @@ describe('createWorkspaceStore', () => {
             for (const { id } of [...list()]) actions.removeIndicator(0, id);
             const mine = actions.addIndicator(0, 'sma');
             if (!mine.ok) throw new Error('not added');
-            actions.setTransient(['sma']);
+            const show = () => actions.setTransient([newInstance('sma')]);
+            show();
             expect(added()).toBe(1);
             actions.updateIndicator(0, mine.added.id, { params: { length: 50 } });
-            actions.setTransient(['sma']);
+            show();
             expect(added()).toBe(2);
             actions.updateIndicator(0, mine.added.id, { params: { length: 20 }, hidden: true });
-            actions.setTransient(['sma']);
+            show();
             expect(added()).toBe(2);
         });
+    });
+
+    it('a temporary indicator the user adds, or keeps, is saved once', () => {
+        const storage = memoryStorage();
+        withStore(
+            ({ ws, actions }) => {
+                const ids = (list: readonly { defId: string }[]) => list.map((each) => each.defId);
+                const saved = () =>
+                    ids(readWorkspace(storage.data.get(WORKSPACE_KEY)!).slots[0]!.indicators);
+                for (const { id } of [...ws.slots[0]!.indicators]) actions.removeIndicator(0, id);
+                actions.setTransient([newInstance('volume'), newInstance('rsi')]);
+                expect(saved()).toEqual([]);
+                // Khối lượng chỉ có một trên mỗi biểu đồ: vẫn thêm được, vì cái đang có là tạm.
+                expect(actions.addIndicator(0, 'volume').ok).toBe(true);
+                expect(saved()).toEqual(['volume']);
+                actions.keepTransient();
+                expect(saved()).toEqual(['volume', 'rsi']);
+                expect(actions.setTransient([newInstance('rsi')])).toEqual({
+                    added: [],
+                    full: false,
+                });
+                expect(ids(ws.slots[0]!.indicators)).toEqual(['volume', 'rsi']);
+            },
+            { storage },
+        );
     });
 
     it('inside another page the address stays as it is', () => {

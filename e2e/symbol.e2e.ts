@@ -138,7 +138,9 @@ test.describe('desktop', () => {
         ['stochastic', ['Stoch']],
         ['volumeMa', ['Vol']],
     ] as const)
-        test(`#indicator=${list} adds to the chart and can be undone`, async ({ page }) => {
+        test(`#indicator=${list} shows on the chart and is saved only when kept`, async ({
+            page,
+        }) => {
             await seed(page, { 'merix.workspace': workspace({}) });
             await open(page, `/asset/FPT#indicator=${list}`);
             await expect(page).toHaveURL(/\/asset\/FPT$/);
@@ -146,17 +148,33 @@ test.describe('desktop', () => {
                 ((await stored(page)).slots[0]!.indicators as { defId: string }[]).map(
                     (each) => each.defId,
                 );
-            expect(await ids()).toEqual(list.split(',').map((part) => part.split(':')[0]));
             for (const name of names)
                 await expect(
                     page.locator('.chart-legend', { hasText: name }).first(),
                 ).toBeVisible();
+            expect(await ids()).toEqual([]);
             await page
                 .locator('.terminal-notices')
-                .getByRole('button', { name: 'Hoàn tác' })
+                .getByRole('button', { name: 'Giữ lại' })
                 .click();
-            expect(await ids()).toEqual([]);
+            expect(await ids()).toEqual(list.split(',').map((part) => part.split(':')[0]));
         });
+
+    test('two links of the library in turn leave nothing behind', async ({ page }) => {
+        const mine = [{ id: 'ema:a', defId: 'ema' }];
+        await seed(page, { 'merix.workspace': workspace({ indicators: mine }) });
+        const legend = (name: string) => page.locator('.chart-legend', { hasText: name }).first();
+        await open(page, '/asset/FPT#indicator=rsi');
+        await expect(legend('RSI')).toBeVisible();
+        await page.goto('/library');
+        await open(page, '/asset/FPT#indicator=macd');
+        await expect(legend('MACD')).toBeVisible();
+        await expect(page.locator('.chart-legend', { hasText: 'RSI' })).toHaveCount(0);
+        await page.reload();
+        await expect(legend('EMA')).toBeVisible();
+        await expect(page.locator('.chart-legend', { hasText: 'MACD' })).toHaveCount(0);
+        expect((await stored(page)).slots[0]!.indicators).toEqual(mine);
+    });
 
     test('nothing scrolls but the panel, from 1024 to 1920', async ({ page }) => {
         for (const width of [1024, 1100, 1366, 1920]) {
