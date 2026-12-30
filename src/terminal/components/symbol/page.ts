@@ -11,6 +11,7 @@ import { isSymbolPage } from '../../workspace/storage';
 import { MAX_LIST_SYMBOLS } from '../../workspace/watchlists';
 import type { PageContext } from '../Terminal';
 import { factsHtml, headingText, loadErrorHtml, pageTitle } from './facts';
+import { replaceHtml } from './overview';
 
 export function bindSymbolPage(ctx: PageContext): void {
     const page = document.querySelector<HTMLElement>('.symbol-page');
@@ -42,7 +43,7 @@ export function bindSymbolPage(ctx: PageContext): void {
                       marketDate: about.marketDate(),
                       stopped: about.stoppedOn(),
                   });
-        if (html && html !== shown) facts.innerHTML = shown = html;
+        if (html && html !== shown) replaceHtml(facts, (shown = html), group);
         title.textContent = o ? headingText(o) : about.symbol();
         if (!o) return;
         document.title = `${pageTitle(o)} · ${PUBLIC_APP_NAME}`;

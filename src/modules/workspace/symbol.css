@@ -85,6 +85,11 @@
     display: none;
 }
 
+/* Ngăn dự báo đang mở đã nói chính con số ấy. */
+.symbol-page[data-tab='forecast'] .f-up {
+    display: none;
+}
+
 .facts .f-now dt {
     color: inherit;
     font-weight: 600;
@@ -212,11 +217,12 @@
     }
 
     /*
-     * Nhiều nhất ba dòng ở mọi thẻ. Thẻ không có biểu đồ thêm mã, giá và % nên bớt khoảng 52 tuần của
-     * cổ phiếu; mã nghỉ phiên này có thêm ô "Phiên"; mã đã thôi giao dịch có thêm một câu dài.
+     * Nhiều nhất ba dòng ở mọi thẻ. Thiếu chỗ thì khoảng 52 tuần nhường trước, khả năng tăng ở lại: thẻ
+     * không có biểu đồ thêm mã, giá và %; mã nghỉ phiên này có thêm ô "Phiên"; mã đã thôi giao dịch có thêm
+     * một câu dài.
      */
     .symbol-page[data-tab]:not([data-tab='chart']) .facts dl:nth-of-type(3) > .f-year,
-    .facts dl:has(.f-session) ~ dl > .f-up,
+    .facts dl:has(.f-session) ~ dl > .f-year,
     .facts-row:has(p) :is(.f-ref, .f-ceil, .f-floor, .f-value, .f-foreign) {
         display: none;
     }
@@ -287,8 +293,17 @@
         flex-wrap: nowrap;
     }
 
+    /* Khả năng tăng đứng đầu, 52 tuần khuất trước. */
     .facts dl {
-        display: flex;
+        display: contents;
+    }
+
+    .facts .f-now {
+        order: -2;
+    }
+
+    .facts .f-up {
+        order: -1;
     }
 }
 
@@ -298,8 +313,7 @@
         display: flex;
     }
 
-    .symbol-page[data-tab]:not([data-tab='chart']) .f-change,
-    .symbol-page[data-tab='forecast'] .f-up {
+    .symbol-page[data-tab]:not([data-tab='chart']) .f-change {
         display: none;
     }
 }

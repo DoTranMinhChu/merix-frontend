@@ -31,6 +31,7 @@ beforeAll(async () => {
         import('./panel/DataWindow'),
         import('./CommandPalette'),
         import('./drawing/ContextMenu'),
+        import('./Watchlist'),
     ]);
 }, 30_000);
 
@@ -359,7 +360,9 @@ describe('the panels', () => {
         expect(scan().watchlist()).toEqual(['FPT', 'HPG', 'VCB']);
         // Danh mục ở thanh bên là cùng một danh mục.
         fireEvent.click(screen.getByRole('button', { name: 'Danh mục theo dõi' }));
-        expect(document.querySelector('.sidebar')!.textContent).toContain('HPG');
+        await vi.waitFor(() =>
+            expect(document.querySelector('.sidebar')!.textContent).toContain('HPG'),
+        );
         scan().openSymbol('HPG');
         expect(saved().slots[0]!.symbol).toBe('HPG');
     });

@@ -28,13 +28,20 @@ export const lacks = (level: string | undefined, page: string | null): boolean =
     (page === 'peers' && level !== undefined && level !== 'STOCK') ||
     (page === 'news' && level === 'MARKET');
 
+/**
+ * Phiên đầu tiên của một mã: máy chủ lấy chính giá đóng cửa làm tham chiếu, nên tham chiếu và mức thay đổi
+ * không phải số có thật.
+ */
+const debut = (o: SymbolOverview): boolean => o.sessions.length < 2;
+
 /** `FPT, Công ty Cổ phần FPT, 44.60, −1.76%`; chỉ số không nhắc mã vì tên đã là nó. */
 export function headingText(o: SymbolOverview): string {
     const { quote: q } = o;
     return [
         ...(o.level === 'STOCK' ? [o.symbol] : []),
         o.name,
-        ...(q ? [formatBoardPrice(q.close, o.level), formatBoardPct(q.changePct / 100)] : []),
+        ...(q ? [formatBoardPrice(q.close, o.level)] : []),
+        ...(q && !debut(o) ? [formatBoardPct(q.changePct / 100)] : []),
     ].join(', ');
 }
 
@@ -44,6 +51,7 @@ export function factsHtml(t: Translate, { overview: o, ...x }: FactsInput): stri
     const q = o.quote;
     if (!q) return `<p>${e(t('asset.noPrice'))}</p>`;
     const price = (v: number) => formatBoardPrice(v, o.level);
+    const first = debut(o);
     const item = (name: string, label: string, value: string, cls = '', title = '') =>
         `<div class="f-${name}"><dt${title && ` title="${e(title)}"`}>${label}</dt><dd${cls && ` class="${cls}"`}>${value}</dd></div>`;
     const limit =
@@ -55,7 +63,7 @@ export function factsHtml(t: Translate, { overview: o, ...x }: FactsInput): stri
     const groups: string[][] = [
         [
             // Chỉ hiện khi biểu đồ, nơi vẫn nói giá, không ở trên màn hình (`symbol.css`).
-            `<div class="f-now ${toneClass(q.tone)}"><dt>${e(o.symbol)}</dt><dd>${price(q.close)} ${formatBoardPct(q.changePct / 100)}</dd></div>`,
+            `<div class="f-now${first ? '' : ` ${toneClass(q.tone)}`}"><dt>${e(o.symbol)}</dt><dd>${price(q.close)}${first ? '' : ` ${formatBoardPct(q.changePct / 100)}`}</dd></div>`,
             ...(x.marketDate && q.tradingDate < x.marketDate && !x.stopped
                 ? [
                       item(
@@ -68,11 +76,18 @@ export function factsHtml(t: Translate, { overview: o, ...x }: FactsInput): stri
             item(
                 'change',
                 e(t('symbol.change')),
-                formatBoardChange(q.close - q.reference, o.level) +
-                    (limit && `<span class="sr-only"> ${e(limit)}</span>`),
-                toneClass(q.tone),
+                first
+                    ? '–'
+                    : formatBoardChange(q.close - q.reference, o.level) +
+                          (limit && `<span class="sr-only"> ${e(limit)}</span>`),
+                first ? '' : toneClass(q.tone),
             ),
-            item('ref', e(t('priceBar.ref')), price(q.reference), 'tone-flat'),
+            item(
+                'ref',
+                e(t('priceBar.ref')),
+                first ? '–' : price(q.reference),
+                first ? '' : 'tone-flat',
+            ),
             ...(q.ceiling === null
                 ? []
                 : [item('ceil', e(t('priceBar.ceil')), price(q.ceiling), 'tone-ceiling')]),
@@ -95,7 +110,7 @@ export function factsHtml(t: Translate, { overview: o, ...x }: FactsInput): stri
             item(
                 'value',
                 e(t('symbol.value')),
-                q.valueVnd === null ? '–' : `${billions(q.valueVnd)} ${unit}`,
+                q.valueVnd === null ? '–' : `${e(billions(q.valueVnd))} ${unit}`,
             ),
             item(
                 'foreign',
@@ -112,7 +127,19 @@ export function factsHtml(t: Translate, { overview: o, ...x }: FactsInput): stri
     groups.push([
         item('year', e(t('symbol.year')), `${price(q.yearLow)} – ${price(q.yearHigh)}`),
         ...(week && classify(week).kind !== 'refused'
-            ? [item('up', e(t('symbol.upWeek')), chance(week.probabilityUp))]
+            ? [
+                  item(
+                      'up',
+                      e(
+                          t(
+                              classify(week).kind === 'no-basis'
+                                  ? 'symbol.upWeekTrial'
+                                  : 'symbol.upWeek',
+                          ),
+                      ),
+                      chance(week.probabilityUp),
+                  ),
+              ]
             : []),
     ]);
     return (

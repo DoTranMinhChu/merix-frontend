@@ -10,19 +10,13 @@ import { fileURLToPath } from 'node:url';
 import {
     DEFAULT_HORIZON,
     TARGET_ABSOLUTE,
-    TARGET_KEYS,
     TARGET_RELATIVE_MARKET,
     TARGET_RELATIVE_SECTOR,
     classify,
-    describeHorizon,
     noSignalBand,
     pickHorizon,
 } from './target';
 import type { HorizonEvidence, HorizonForecast } from './types';
-import { useTranslations } from '@core/i18n';
-import { targetInfo } from './target';
-
-const t = useTranslations('vi');
 
 const openapi = JSON.parse(
     readFileSync(
@@ -133,53 +127,6 @@ describe('ba trạng thái hiển thị phân biệt được', () => {
             'refused',
         );
         expect(classify(h({ probabilityUp: null })).kind).toBe('refused');
-    });
-    it('ba nhãn hiển thị khác nhau từng đôi một', () => {
-        const a = describeHorizon(
-            t,
-            h({
-                predictionStatus: 'ABSTAINED',
-                abstainReason: 'LOW_COVERAGE',
-                probabilityUp: null,
-            }),
-        );
-        const b = describeHorizon(t, h({ validationStatus: 'NOT_VALIDATED', probabilityUp: 0.58 }));
-        const c = describeHorizon(
-            t,
-            h({ validationStatus: 'VALIDATED_EXPLORATORY', probabilityUp: 0.51 }),
-        );
-        expect(a.stateLabel).toMatch(/Chưa có dự báo/);
-        expect(b.stateLabel).toMatch(/Chưa đủ cơ sở/);
-        expect(c.stateLabel).toMatch(/Không khác đoán 50\/50/);
-        expect(new Set([a.stateLabel, b.stateLabel, c.stateLabel]).size).toBe(3);
-    });
-});
-
-describe('nhãn mục tiêu', () => {
-    it('mục tiêu tuyệt đối được gọi là xác suất tăng', () => {
-        expect(describeHorizon(t, h({})).headline).toBe('Xác suất tăng');
-    });
-    it('KHÔNG BAO GIỜ dùng chữ "tăng" cho mục tiêu tương đối', () => {
-        for (const target of [TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR]) {
-            const d = describeHorizon(t, h({ targetDefinition: target, probabilityUp: 0.6 }));
-            const all = JSON.stringify(d).toLowerCase();
-            expect(all).not.toContain('tăng');
-            expect(d.headline.toLowerCase()).not.toContain('xác suất tăng');
-        }
-    });
-    it('ba nhãn khác nhau', () => {
-        const names = [TARGET_ABSOLUTE, TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR].map(
-            (target) => targetInfo(t, target).name,
-        );
-        expect(new Set(names).size).toBe(3);
-        const css = [TARGET_ABSOLUTE, TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR].map(
-            (target) => TARGET_KEYS[target].css,
-        );
-        expect(new Set(css).size).toBe(3);
-    });
-    it('định nghĩa mục tiêu là một định nghĩa lạ không biết -> từ chối nói năng', () => {
-        const d = describeHorizon(t, h({ targetDefinition: 'MYSTERY' as never }));
-        expect(JSON.stringify(d).toLowerCase()).not.toContain('xác suất tăng');
     });
 });
 

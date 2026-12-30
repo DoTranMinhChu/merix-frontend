@@ -2,12 +2,13 @@
  * Các ngăn của mã đang xem trong thanh bên: dự báo kèm phiên gần đây, tin mới, cùng ngành. Nạp chậm.
  * Đổi mã thì số cũ mờ đi tới khi số mới về; hỏng thì một câu và nút thử lại.
  */
-import { createEffect, createMemo, on, Show, type JSX } from 'solid-js';
+import { createEffect, createMemo, createRenderEffect, on, Show, type JSX } from 'solid-js';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
 import type { MarketBoard } from '@core/api/marketBoard';
 import { localePath, useTranslations, type Locale } from '@core/i18n';
+import { formatSessionDate } from '@core/i18n/format';
 import type { SymbolPage } from '../../workspace/storage';
-import { createLoader, type SymbolAbout } from './overview';
+import { createLoader, replaceHtml, type SymbolAbout } from './overview';
 import { loadErrorHtml } from './facts';
 import { forecastHtml, newsHtml, peersHtml, sessionsHtml } from './panels';
 
@@ -28,8 +29,9 @@ export function SymbolPanels(props: {
     const peers = createLoader<MarketBoard>(sector, (code) => ({
         kind: 'board',
         sector: code,
-        limit: '100',
+        limit: '1000',
     }));
+    createEffect(on(about.reloads, () => peers.reload(), { defer: true }));
 
     const ofOverview = (
         view: (o: NonNullable<ReturnType<typeof about.overview.data>>) => string,
@@ -57,17 +59,26 @@ export function SymbolPanels(props: {
             if (o.sector === null) return `<p class="empty">${t('symbol.noPeers')}</p>`;
             return board ? peersHtml(t, board, o.symbol, o.sector) : '';
         });
-    const old = (busy: () => boolean) => ({ busy: busy() });
 
     let pane!: HTMLDivElement;
+    /** Một khối dựng bằng chuỗi; mờ đi khi `busy`. */
+    const Html = (block: { of: string; busy: boolean }): JSX.Element => (
+        <div
+            ref={(el) => createRenderEffect(() => replaceHtml(el, block.of, pane))}
+            classList={{ busy: block.busy }}
+        />
+    );
+    /** Điện thoại: tên công ty và phiên chưa có ở đâu khác. Dãy số đã nói phiên khi nó cũ hơn thị trường. */
+    const who = () => {
+        const o = about.overview.current();
+        const date = o?.quote?.tradingDate;
+        if (!o || !date || date < (about.marketDate() ?? date)) return o?.name;
+        return `${o.name} · ${t('shell.session', formatSessionDate(props.locale, date))}`;
+    };
     createEffect(on([page, about.symbol], () => (pane.scrollTop = 0), { defer: true }));
     const onClick = (event: MouseEvent) => {
         const at = event.target as HTMLElement;
-        if (at.closest('[data-retry]')) {
-            about.reload();
-            peers.reload();
-            return;
-        }
+        if (at.closest('[data-retry]')) return about.reload();
         const row = at.closest<HTMLElement>('tr[data-s]');
         // Mở thẻ mới (Ctrl, chuột giữa) là việc của liên kết.
         if (!row || event.ctrlKey || event.metaKey || event.shiftKey || event.button) return;
@@ -88,7 +99,10 @@ export function SymbolPanels(props: {
             >
                 <h2 classList={{ 'sr-only': props.phone }}>{title()}</h2>
                 <Show when={page() === 'forecast'}>
-                    <div classList={old(about.forecast.loading)} innerHTML={forecast()} />
+                    <Show when={props.phone && who()}>
+                        <p class="who">{who()}</p>
+                    </Show>
+                    <Html of={forecast()} busy={about.forecast.loading()} />
                     <Show when={props.phone}>
                         <p>
                             <a
@@ -101,20 +115,17 @@ export function SymbolPanels(props: {
                     </Show>
                     <Show when={!props.phone}>
                         <h2>{t('symbol.sessions')}</h2>
-                        <div classList={old(about.overview.loading)} innerHTML={sessions()} />
+                        <Html of={sessions()} busy={about.overview.loading()} />
                     </Show>
                 </Show>
                 <Show when={page() === 'sessions'}>
-                    <div classList={old(about.overview.loading)} innerHTML={sessions()} />
+                    <Html of={sessions()} busy={about.overview.loading()} />
                 </Show>
                 <Show when={page() === 'news'}>
-                    <div classList={old(about.overview.loading)} innerHTML={news()} />
+                    <Html of={news()} busy={about.overview.loading()} />
                 </Show>
                 <Show when={page() === 'peers'}>
-                    <div
-                        classList={old(() => about.overview.loading() || peers.loading())}
-                        innerHTML={peerRows()}
-                    />
+                    <Html of={peerRows()} busy={about.overview.loading() || peers.loading()} />
                 </Show>
             </div>
             <p class="foot-note">{t('common.notAdvice')}</p>

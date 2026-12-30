@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { createRoot, createSignal } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ForecastResponse } from '@core/api/types';
 import { useTranslations } from '@core/i18n';
 import { factsHtml, headingText } from './facts';
 import { INDEX, STOCK } from './fixture';
@@ -50,6 +51,49 @@ describe('dãy số', () => {
         // Không biết phiên của thị trường thì không kết luận.
         expect(stoppedOn(STOCK, null)).toBeNull();
     });
+    it('con số chưa có căn cứ thì nhãn nói là thử nghiệm', () => {
+        const forecast = (validationStatus: string) =>
+            ({
+                horizons: [
+                    {
+                        horizonSessions: 5,
+                        targetDefinition: 'LOG_RETURN_ABSOLUTE_TOTAL_RETURN',
+                        predictionStatus: 'LIVE',
+                        validationStatus,
+                        probabilityUp: 0.47,
+                        abstainReason: null,
+                        evidence: { ciLow: 1.5, ciHigh: 6.9 },
+                    },
+                ],
+            }) as unknown as ForecastResponse;
+        const trial = { forecast: forecast('NOT_VALIDATED') };
+        expect(text(facts(STOCK, trial))).toMatch(/Tăng 1 tuần tới \(thử nghiệm\) 47%$/);
+        expect(
+            text(
+                factsHtml(useTranslations('en'), {
+                    overview: STOCK,
+                    marketDate: null,
+                    stopped: null,
+                    ...trial,
+                }),
+            ),
+        ).toMatch(/Up within 1 week \(experimental\) 47%$/);
+        const validated = { forecast: forecast('VALIDATED_PROSPECTIVE') };
+        expect(text(facts(STOCK, validated))).toMatch(/Tăng 1 tuần tới 47%$/);
+    });
+    it('phiên đầu tiên của một mã: không có tham chiếu và mức thay đổi nào để nói', () => {
+        const quote = {
+            ...STOCK.quote!,
+            reference: 44600,
+            ceiling: null,
+            floor: null,
+            tone: 'FLAT' as const,
+            changePct: 0,
+        };
+        const first = { ...STOCK, quote, sessions: STOCK.sessions.slice(0, 1) };
+        expect(text(facts(first))).toMatch(/^FPT 44\.60 Thay đổi – Tham chiếu – Giá trị/);
+        expect(headingText(first)).toBe('FPT, Công ty Cổ phần FPT, 44.60');
+    });
     it('chưa có giá nào', () => {
         expect(text(facts({ ...STOCK, quote: null }))).toBe('Mã này không có dữ liệu giá.');
     });
@@ -64,6 +108,13 @@ describe('các ngăn', () => {
         expect(text(html)).not.toContain('Tự doanh');
         const sessions = STOCK.sessions.map((s, i) => ({ ...s, propNetVnd: i ? 0 : -2e9 }));
         expect(text(sessionsHtml(t, { ...STOCK, sessions }))).toContain('Tự doanh');
+    });
+    it('phiên khác năm với phiên mới nhất thì viết đủ ngày', () => {
+        const [last, ...rest] = STOCK.sessions;
+        const sessions = [last!, rest[0]!, { ...rest[1]!, date: '2025-09-04' }];
+        const html = text(sessionsHtml(t, { ...STOCK, sessions }));
+        expect(html).toContain(' 29/12 ');
+        expect(html).toContain(' 04/09/2025 ');
     });
     it('chỉ số: khối lượng thay cho giá trị và khối ngoại', () => {
         expect(text(sessionsHtml(t, INDEX))).toContain('Ngày Đóng cửa Thay đổi Khối lượng');

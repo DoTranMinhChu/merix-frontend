@@ -40,7 +40,6 @@ export const vi = {
     // ── Chung ──────────────────────────────────────────────────────────────────────────────
     'common.retry': 'Thử lại',
     'common.notAdvice': 'Thông tin nghiên cứu, không phải tư vấn đầu tư.',
-    'common.notAvailable': 'chưa có',
     'common.emptyValue': '—',
 
     // ── Trang chủ: phần đầu ────────────────────────────────────────────────────────────────
@@ -142,39 +141,6 @@ export const vi = {
     'abstain.noPriceRelative': 'mã hoặc chỉ số so sánh không có giá ở phiên gần nhất',
     'abstain.unknown': 'chưa rõ lý do',
 
-    // ── Mục tiêu: con số đang trả lời câu hỏi nào ──────────────────────────────────────────
-    //
-    // Bốn khoá cho mỗi mục tiêu vì bốn chỗ hiển thị khác nhau: huy hiệu (`name`), câu hỏi dưới
-    // tiêu đề (`question`), nhãn của chính con số (`headline`) và nhãn phần bù (`complement`).
-    // Gộp lại thành một sẽ buộc một trong bốn chỗ nói sai.
-    'target.absolute.name': 'Giá tuyệt đối',
-    'target.absolute.question': 'Giá có tăng không?',
-    'target.absolute.headline': 'Xác suất tăng',
-    'target.absolute.complement': 'Không tăng',
-    'target.market.name': 'So với thị trường',
-    'target.market.question': 'Có vượt thị trường không?',
-    'target.market.headline': 'Xác suất vượt thị trường',
-    'target.market.complement': 'Không vượt thị trường',
-    'target.sector.name': 'So với ngành',
-    'target.sector.question': 'Có vượt ngành không?',
-    'target.sector.headline': 'Xác suất vượt ngành',
-    'target.sector.complement': 'Không vượt ngành',
-    'target.unknown.name': 'Mục tiêu chưa rõ',
-    'target.unknown.question': 'Chưa rõ con số này trả lời câu hỏi nào',
-    'target.unknown.headline': 'Xác suất (mục tiêu chưa rõ)',
-    'target.unknown.complement': 'Phần bù',
-
-    // ── Trạng thái hiển thị của một con số ─────────────────────────────────────────────────
-    'state.refused': 'Chưa có dự báo',
-    'state.noBasis': 'Chưa đủ cơ sở',
-    'state.noSignal': 'Không khác đoán 50/50',
-    'state.noBandNote':
-        'Chưa đo được độ dao động của kết quả ở mức nắm giữ này, nên chưa biết con số phải cách 50% bao xa mới đáng kể.',
-    'state.weakValidationNote': (status: string) =>
-        `Hệ thống đang ở mức “${status}”, nên chưa đủ cơ sở để tin con số này.`,
-    'state.noSignalNote': (band: string) =>
-        `Con số nằm trong khoảng ±${band} điểm quanh 50%, nên chưa khác đoán 50/50.`,
-
     // ── Khung "Dự báo" của trang mã ────────────────────────────────────────────────────────
     //
     // Ba mục tiêu nói ba câu khác nhau. Cột và câu của mục tiêu so với thị trường hoặc ngành
@@ -195,14 +161,6 @@ export const vi = {
         `những lần trước đưa ra ${said} cho ${within}, mã mạnh hơn ngành thật ${real} số lần (${n} lần)`,
     'forecast.refused': (reasons: string) => `Ô “–” chưa có dự báo: ${reasons}.`,
     'forecast.because': (reason: string) => `Vì ${reason}.`,
-    'forecast.leanUp.absolute': 'Nghiêng về tăng',
-    'forecast.leanUp.market': 'Nghiêng về vượt thị trường',
-    'forecast.leanUp.sector': 'Nghiêng về vượt ngành',
-    'forecast.leanUp.unknown': 'Nghiêng lên trên 50/50 (chưa rõ so với gì)',
-    'forecast.leanNotUp.absolute': 'Nghiêng về không tăng',
-    'forecast.leanNotUp.market': 'Nghiêng về kém thị trường',
-    'forecast.leanNotUp.sector': 'Nghiêng về kém ngành',
-    'forecast.leanNotUp.unknown': 'Nghiêng xuống dưới 50/50 (chưa rõ so với gì)',
     'forecast.trial': 'Thử nghiệm',
     'forecast.empty': 'Chưa có dự báo nào cho mã này.',
 
@@ -216,11 +174,6 @@ export const vi = {
 
     // ── Bằng chứng đo được ─────────────────────────────────────────────────────────────────
     'evidence.shortWarning': 'Bằng chứng không nói về mã này',
-
-    // ── Khối xác suất ──────────────────────────────────────────────────────────────────────
-    'probability.noForecast': 'Chưa có dự báo',
-    'probability.noForecastTitle': 'Chưa có dòng dự báo tuyệt đối cho tài sản này',
-    'probability.unknownTarget': 'Không rõ mục tiêu',
 
     // ── Bảng danh sách ─────────────────────────────────────────────────────────────────────
     'table.watchAsset': (symbol: string) => `Theo dõi ${symbol}`,
@@ -243,6 +196,7 @@ export const vi = {
     'symbol.foreignNote': 'Khối ngoại mua trừ bán, chỉ tính khớp lệnh',
     'symbol.year': '52 tuần',
     'symbol.upWeek': 'Tăng 1 tuần tới',
+    'symbol.upWeekTrial': 'Tăng 1 tuần tới (thử nghiệm)',
     'symbol.session': 'Phiên',
     'symbol.billion': 'tỷ',
     'symbol.tabs': 'Thông tin về mã',
@@ -314,18 +268,7 @@ export const vi = {
     'priceBar.ref': 'Tham chiếu',
     'priceBar.ceil': 'Trần',
     'priceBar.floor': 'Sàn',
-    'board.code': 'Mã',
-    'board.ref': 'Tham chiếu',
-    'board.price': 'Giá',
-    'board.change': '+/−',
-    'board.pct': '%',
-    'board.volume': 'Khối lượng',
-    'board.spark': '8 phiên',
-    'board.forecast': 'Giá tăng · 1 tuần',
     'board.unit': 'Giá: nghìn đồng',
-    'watchBoard.empty':
-        'Chưa theo dõi mã nào. Bấm “Theo dõi” trên trang của một cổ phiếu để thêm vào bảng.',
-    'watchBoard.noData': 'Không có số liệu giá cho các mã đang theo dõi.',
 
     // ── Trang Thị trường: bảng mã ──────────────────────────────────────────────────────────
     'home.staleWarning': (date: string, days: number) =>

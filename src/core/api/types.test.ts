@@ -22,12 +22,7 @@ import {
     type ChartEvents,
     type ValidationStatus,
 } from './types';
-import {
-    TARGET_ABSOLUTE,
-    TARGET_KEYS,
-    TARGET_RELATIVE_MARKET,
-    TARGET_RELATIVE_SECTOR,
-} from './target';
+import { TARGET_ABSOLUTE, TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR } from './target';
 import { LOCALES, useTranslations } from '@core/i18n';
 import { vi } from '@core/i18n/vi';
 import { en } from '@core/i18n/en';
@@ -126,22 +121,10 @@ describe('đối chiếu với contracts/openapi.json', () => {
         // là chuỗi tự do, nên một lần đổi tên ở backend không làm gì đỏ — phép so hình dạng của
         // `check:contract` không thấy gì đổi, và ba literal dưới đây vẫn "hợp lệ" về kiểu.
         const want = enumValues('TargetDefinition').sort();
-        expect(Object.keys(TARGET_KEYS).sort(), 'TARGET_KEYS lệch hợp đồng').toEqual(want);
         expect(
             [TARGET_ABSOLUTE, TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR].sort(),
             'hạng mục tiêu trong target.ts lệch hợp đồng',
         ).toEqual(want);
-    });
-
-    it('mỗi mục tiêu có đủ bốn nhãn, ở mọi ngôn ngữ', () => {
-        for (const [code, catalog] of Object.entries(CATALOGS)) {
-            for (const { prefix } of Object.values(TARGET_KEYS)) {
-                for (const field of ['name', 'question', 'headline', 'complement']) {
-                    const key = `${prefix}.${field}`;
-                    expect(typeof catalog[key], `${code} thiếu khoá \`${key}\``).toBe('string');
-                }
-            }
-        }
     });
 });
 

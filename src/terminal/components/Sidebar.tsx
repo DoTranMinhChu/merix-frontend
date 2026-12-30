@@ -45,7 +45,6 @@ import { Icon } from './icons';
 import { LazyIndicatorBrowser as IndicatorBrowser, LazyPanel, OnArrive } from './LazyPanel';
 import { Resizer } from './Resizer';
 import type { SymbolAbout } from './symbol/overview';
-import { Watchlist } from './Watchlist';
 import { WidgetBar } from './WidgetBar';
 
 export interface SidebarProps {
@@ -76,6 +75,8 @@ export interface SidebarProps {
 const ObjectTree = lazy(() =>
     import('./drawing/ObjectTree').then((m) => ({ default: m.ObjectTree })),
 );
+
+const Watchlist = lazy(() => import('./Watchlist').then((m) => ({ default: m.Watchlist })));
 
 const SymbolPanels = lazy(() =>
     import('./symbol/SymbolPanels').then((m) => ({ default: m.SymbolPanels })),
@@ -136,6 +137,10 @@ export function Sidebar(props: SidebarProps): JSX.Element {
         props.actions.setSidebar(patch, !drawer());
     };
     const close = () => set({ collapsed: true });
+    // Một lần tải hỏng không phải lựa chọn của người dùng: không lưu. Điện thoại thì về biểu đồ, vì danh
+    // mục theo dõi ở đó che cả màn hình.
+    const fallBack = () =>
+        props.actions.setSidebar(phone() ? { collapsed: true } : { page: 'watchlist' }, false);
     // Nút cột icon đã mở ngăn kéo, giữ tường minh: chạm trên iPad không đặt tiêu điểm lên nút, nên
     // `document.activeElement` lúc mở chỉ là `body`.
     let opener: HTMLElement | null = null;
@@ -290,23 +295,27 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                     <div class="sidebar-page">
                         <Switch
                             fallback={
-                                <Watchlist
-                                    lists={lists}
-                                    quotes={quotes}
-                                    ws={props.ws}
-                                    actions={actions}
-                                    locale={props.locale}
-                                    mode={props.mode}
+                                <LazyPanel
+                                    onFail={() =>
+                                        props.actions.setSidebar({ collapsed: true }, false)
+                                    }
                                     notices={props.notices}
-                                />
+                                >
+                                    <Watchlist
+                                        lists={lists}
+                                        quotes={quotes}
+                                        ws={props.ws}
+                                        actions={actions}
+                                        locale={props.locale}
+                                        mode={props.mode}
+                                        notices={props.notices}
+                                    />
+                                </LazyPanel>
                             }
                         >
                             <Match when={symbolPage()}>
                                 {(shown) => (
-                                    <LazyPanel
-                                        onFail={() => set({ page: 'watchlist' })}
-                                        notices={props.notices}
-                                    >
+                                    <LazyPanel onFail={fallBack} notices={props.notices}>
                                         <SymbolPanels
                                             page={shown()}
                                             about={props.about}
@@ -326,10 +335,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                                 )}
                             </Match>
                             <Match when={page() === 'objects'}>
-                                <LazyPanel
-                                    onFail={() => set({ page: 'watchlist' })}
-                                    notices={props.notices}
-                                >
+                                <LazyPanel onFail={fallBack} notices={props.notices}>
                                     <ObjectTree
                                         store={props.drawing}
                                         t={tt}
@@ -343,10 +349,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                                 </LazyPanel>
                             </Match>
                             <Match when={page() === 'indicators'}>
-                                <LazyPanel
-                                    onFail={() => set({ page: 'watchlist' })}
-                                    notices={props.notices}
-                                >
+                                <LazyPanel onFail={fallBack} notices={props.notices}>
                                     <IndicatorBrowser
                                         variant="panel"
                                         indicators={props.ws.slots[props.ws.activeSlot]!.indicators}
@@ -375,7 +378,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                             <Match when={page() === 'alerts'}>
                                 {props.alerts?.({
                                     onPicked: () => drawer() && close(),
-                                    onFail: () => set({ page: 'watchlist' }),
+                                    onFail: fallBack,
                                 })}
                             </Match>
                         </Switch>

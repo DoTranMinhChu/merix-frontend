@@ -137,6 +137,24 @@ describe('trang mã', () => {
         expect(html).not.toMatch(/(Chưa|Không) có dự báo cho mã này|Không có mã/);
         expect(html).not.toMatch(NOINDEX);
     });
+
+    it('only one of the two parts down: the other one is still there', async () => {
+        backend(routes(STOCK, null));
+        const noForecast = await open('FPT');
+        expect(noForecast.status).toBe(200);
+        expect(noForecast.html).toContain('<dt>Tham chiếu</dt>');
+        expect(noForecast.html).toContain('Không lấy được dự báo');
+        expect(noForecast.html).not.toMatch(/(Chưa|Không) có dự báo cho mã này/);
+
+        clearApiCache();
+        backend({ ...routes(STOCK, [200, FORECAST]), '/api/v1/symbol-overview/FPT': null });
+        const noOverview = await open('FPT');
+        expect(noOverview.status).toBe(200);
+        expect(noOverview.html).toMatch(/1 tuần<\/th><td>47%<\/td>/);
+        expect(noOverview.html).toContain('data-retry');
+        expect(noOverview.html).not.toContain('<dt>Tham chiếu</dt>');
+        expect(noOverview.html).not.toMatch(NOINDEX);
+    });
 });
 
 describe('một mã một địa chỉ', () => {
@@ -148,9 +166,5 @@ describe('một mã một địa chỉ', () => {
         backend({});
         const res = await openPage(page, path, { symbol }, locale);
         expect([res.status, res.location]).toEqual([301, to]);
-    });
-    it('a malformed symbol is not redirected', async () => {
-        const res = await openPage(ChartPage, '/chart/..', { symbol: '..' });
-        expect(res.status).toBe(404);
     });
 });

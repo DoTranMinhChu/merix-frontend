@@ -36,6 +36,11 @@
     padding: var(--sp-1) var(--sp-4) var(--sp-4);
 }
 
+.symbol-panels .scroll-pane > .who {
+    padding: var(--sp-3) var(--sp-4) 0;
+    color: var(--color-ink2);
+}
+
 .symbol-panels p b {
     color: var(--color-ink);
     font-weight: 600;

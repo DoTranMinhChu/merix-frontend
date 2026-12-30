@@ -32,17 +32,22 @@ const TONE_CLASS: Record<SessionTone, string> = {
 /** Màu của mã, giá và phần trăm hôm nay. */
 export const toneClass = (tone: SessionTone): string => TONE_CLASS[tone];
 
-/** Xanh, đỏ cho các quãng dài và dòng tiền; bằng 0 hay không có số thì không tô. */
-export const signClass = (value: number | null): string =>
-    !value ? '' : value > 0 ? 'tone-up' : 'tone-down';
+/** Xanh, đỏ cho các quãng dài và dòng tiền; không có số hay số viết ra (hai số lẻ) là 0 thì không tô. */
+export function signClass(value: number | null): string {
+    if (value === null || Math.round(Math.abs(value) * 100) === 0) return '';
+    return value > 0 ? 'tone-up' : 'tone-down';
+}
 
 /** `1.23` là `+1.23%`. */
 export const points = (value: number | null): string =>
     value === null ? NONE : formatBoardPct(value / 100);
 
-/** Đồng → tỷ đồng, một chữ số lẻ (hay `digits`). */
-export const billions = (vnd: number | null, digits: 0 | 1 = 1): string =>
-    vnd === null ? NONE : fixed[digits]!.format(vnd / 1e9);
+/** Đồng → tỷ đồng, một chữ số lẻ (hay `digits`). Có tiền mà làm tròn ra 0 thì viết `<0.1`: chưa thoát HTML. */
+export function billions(vnd: number | null, digits: 0 | 1 = 1): string {
+    if (vnd === null) return NONE;
+    const least = digits ? 0.1 : 1;
+    return vnd > 0 && vnd / 1e9 < least / 2 ? `<${least}` : fixed[digits]!.format(vnd / 1e9);
+}
 
 /** Dòng tiền ròng, tỷ đồng có dấu. Dưới 0.05 tỷ viết là `0.0` nên cũng không tô màu. */
 export function netFlow(vnd: number | null): { text: string; tone: string } {
@@ -143,7 +148,7 @@ export function rowHtml(item: BoardItem, t: Translate): string {
         `<td${item.probabilityUp === null ? ' class="none"' : ''}>${chance(item.probabilityUp)}</td>` +
         toned(item.weekPct) +
         toned(item.monthPct) +
-        `<td>${billions(item.valueVnd)}</td>` +
+        `<td>${e(billions(item.valueVnd))}</td>` +
         `<td>${burst}${item.volume === null ? NONE : fixed[0]!.format(item.volume)}</td>` +
         `<td${net.tone && ` class="${net.tone}"`}>${net.text}</td>` +
         `<td>${spark && `<svg viewBox="0 0 ${SPARK.w} ${SPARK.h}" preserveAspectRatio="none" aria-hidden="true"><path d="${spark}"/></svg>`}</td></tr>`

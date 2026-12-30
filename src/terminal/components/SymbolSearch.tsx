@@ -211,7 +211,8 @@ export function SymbolSearch(props: SymbolSearchProps): JSX.Element {
                 initialQuery={props.initialQuery}
                 onChoose={(row) => {
                     // Tên đã có trong kết quả: nút mã khỏi phải hỏi lại.
-                    if (row.name) rememberName(row.id, row.name);
+                    const hit = found().hits.find((h) => h.symbol === row.id);
+                    if (hit) rememberName(hit);
                     setNotice(props.onPick(row.id.toUpperCase()) ?? '');
                 }}
                 onClose={props.onClose}

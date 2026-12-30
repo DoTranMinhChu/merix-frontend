@@ -21,6 +21,7 @@ import {
 } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { DAILY_TIMEFRAMES, isDailyTimeframe } from '@merix/market';
+import { exchangeLabel } from '@core/api/board';
 import { useTranslations, type Locale } from '@core/i18n';
 import { SERIES_TYPES } from '../assetChart';
 import { symbolName } from '../data/symbols';
@@ -519,13 +520,10 @@ export function TopBar(props: TopBarProps): JSX.Element {
     const index = () => props.ws.activeSlot;
     const slot = () => props.ws.slots[index()]!;
 
-    // Tên mã trên nút; không lấy được thì nút chỉ hiện mã. Kết quả mang theo mã của nó: lúc mã
+    // Tên và sàn của mã trên nút; không lấy được thì nút chỉ hiện mã. Kết quả mang theo mã của nó: lúc mã
     // mới còn đang hỏi, tên của mã cũ không được hiện cạnh mã mới.
-    const [named] = createResource(
-        () => slot().symbol,
-        async (symbol) => ({ symbol, name: await symbolName(symbol) }),
-    );
-    const name = () => (named.latest?.symbol === slot().symbol ? named.latest.name : '');
+    const [named] = createResource(() => slot().symbol, symbolName);
+    const known = () => (named.latest?.symbol === slot().symbol ? named.latest : undefined);
 
     // --- Gập nút vào "Thêm": đo từng nút rồi `planBar`. Nút đã gập vẫn dàn trang (ẩn, ngoài
     // dòng) nên bề rộng luôn biết được và thanh rộng ra là nó về.
@@ -837,8 +835,11 @@ export function TopBar(props: TopBarProps): JSX.Element {
             >
                 <Icon name="search" class="symbol-search-icon" />
                 <span class="ticker">{slot().symbol}</span>
-                <Show when={name()}>
-                    <span class="symbol-name">{name()}</span>
+                <Show when={known()?.name}>
+                    <span class="symbol-name">{known()!.name}</span>
+                </Show>
+                <Show when={exchangeLabel(known()?.exchange ?? null)}>
+                    {(exchange) => <span class="symbol-exchange">{exchange()}</span>}
                 </Show>
             </button>
 

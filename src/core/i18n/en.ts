@@ -26,7 +26,6 @@ export const en: Catalog = {
 
     'common.retry': 'Try again',
     'common.notAdvice': 'Research information, not investment advice.',
-    'common.notAvailable': 'not available',
     'common.emptyValue': '—',
 
     'home.title': 'Overview',
@@ -115,33 +114,6 @@ export const en: Catalog = {
     'abstain.noPriceRelative': 'no price for the stock or its benchmark in the latest session',
     'abstain.unknown': 'the reason is not known',
 
-    'target.absolute.name': 'Absolute price',
-    'target.absolute.question': 'Does the price go up?',
-    'target.absolute.headline': 'Probability of going up',
-    'target.absolute.complement': 'Not up',
-    'target.market.name': 'Against the market',
-    'target.market.question': 'Does it beat the market?',
-    'target.market.headline': 'Probability of beating the market',
-    'target.market.complement': 'Does not beat the market',
-    'target.sector.name': 'Against the sector',
-    'target.sector.question': 'Does it beat the sector?',
-    'target.sector.headline': 'Probability of beating the sector',
-    'target.sector.complement': 'Does not beat the sector',
-    'target.unknown.name': 'Unknown target',
-    'target.unknown.question': 'It is not clear which question this number answers',
-    'target.unknown.headline': 'Probability (unknown target)',
-    'target.unknown.complement': 'Complement',
-
-    'state.refused': 'No forecast yet',
-    'state.noBasis': 'Not enough basis',
-    'state.noSignal': 'No different from a 50/50 guess',
-    'state.noBandNote':
-        'How much the results vary has not been measured for this holding period, so there is no way to say how far from 50% the number must be to matter.',
-    'state.weakValidationNote': (status: string) =>
-        `The system is at “${status}”, so there is not enough basis to trust this number.`,
-    'state.noSignalNote': (band: string) =>
-        `The number is within ±${band} points of 50%, so it is no different from a 50/50 guess.`,
-
     'forecast.column.absoluteHtml': 'Chance the<br>price rises',
     'forecast.column.marketHtml': 'Chance to beat<br>the market',
     'forecast.column.sectorHtml': 'Chance to beat<br>its sector',
@@ -157,14 +129,6 @@ export const en: Catalog = {
         `past times it said ${said} for ${within}, the asset really beat its sector ${real} of the time (${n} times)`,
     'forecast.refused': (reasons: string) => `“–” means no forecast: ${reasons}.`,
     'forecast.because': (reason: string) => `Because ${reason}.`,
-    'forecast.leanUp.absolute': 'Leans towards up',
-    'forecast.leanUp.market': 'Leans towards beating the market',
-    'forecast.leanUp.sector': 'Leans towards beating the sector',
-    'forecast.leanUp.unknown': 'Leans above 50/50 (compared with what is unclear)',
-    'forecast.leanNotUp.absolute': 'Leans towards not up',
-    'forecast.leanNotUp.market': 'Leans towards trailing the market',
-    'forecast.leanNotUp.sector': 'Leans towards trailing the sector',
-    'forecast.leanNotUp.unknown': 'Leans below 50/50 (compared with what is unclear)',
     'forecast.trial': 'Experimental',
     'forecast.empty': 'There is no forecast for this asset yet.',
 
@@ -175,10 +139,6 @@ export const en: Catalog = {
         'So far only checked against past data, not yet confirmed by forecasts made before the outcome was known.',
 
     'evidence.shortWarning': 'This evidence is not about this asset',
-
-    'probability.noForecast': 'No forecast yet',
-    'probability.noForecastTitle': 'This asset has no absolute-target forecast row yet',
-    'probability.unknownTarget': 'Unknown target',
 
     'table.watchAsset': (symbol: string) => `Watch ${symbol}`,
 
@@ -198,6 +158,7 @@ export const en: Catalog = {
     'symbol.foreignNote': 'Foreign buying minus selling, matched orders only',
     'symbol.year': '52 weeks',
     'symbol.upWeek': 'Up within 1 week',
+    'symbol.upWeekTrial': 'Up within 1 week (experimental)',
     'symbol.session': 'Session',
     'symbol.billion': 'bn',
     'symbol.tabs': 'About this symbol',
@@ -267,18 +228,7 @@ export const en: Catalog = {
     'priceBar.ref': 'Reference',
     'priceBar.ceil': 'Ceiling',
     'priceBar.floor': 'Floor',
-    'board.code': 'Code',
-    'board.ref': 'Reference',
-    'board.price': 'Price',
-    'board.change': '+/−',
-    'board.pct': '%',
-    'board.volume': 'Volume',
-    'board.spark': '8 sessions',
-    'board.forecast': 'Price up · 1 week',
     'board.unit': 'Price: thousand VND',
-    'watchBoard.empty':
-        'You are not watching anything yet. Press “Watch” on a stock’s page to add it here.',
-    'watchBoard.noData': 'No price data for the assets you are watching.',
 
     'home.staleWarning': (date: string, days: number) =>
         `Prices only run to ${date}, more than ${days} days old. The board below is not today's prices.`,

@@ -45,7 +45,7 @@ export type AbstainReason =
  * phep doi chieu trong `types.test.ts` do. Truoc day hop dong khai `{"type":"string"}`: hinh dang
  * cua mot chuoi tu do khong doi khi gia tri doi, nen khong CI nao bat duoc.
  *
- * Gia tri la khong biet thi `describeHorizon` (target.ts) khong duoc noi "xac suat tang".
+ * Gia tri la khong biet thi `pickHorizon` (target.ts) khong chon dong do.
  */
 export type TargetDefinition =
     | 'LOG_RETURN_ABSOLUTE_TOTAL_RETURN'

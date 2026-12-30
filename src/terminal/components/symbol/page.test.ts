@@ -15,7 +15,7 @@ let stop: () => void;
 
 function setup() {
     document.body.innerHTML = `<div class="symbol-page"><h1></h1>
-        <div class="facts"><div class="facts-row"></div><button class="watch"></button></div>
+        <div class="facts" tabindex="-1"><div class="facts-row"></div><button class="watch"></button></div>
         <div class="symbol-tabs">${VIEWS.map((v) => `<button role="tab" data-view="${v}"></button>`).join('')}</div>
         <aside class="symbol-aside"></aside></div>`;
     const answers: Record<string, SymbolOverview> = { FPT: STOCK, VNINDEX: INDEX };
@@ -42,7 +42,7 @@ function setup() {
             notices: { push },
             locale: 'vi',
         } satisfies PageContext);
-        return { setSymbol, setView, setReady, view, lists };
+        return { setSymbol, setView, setReady, view, lists, answers };
     });
 }
 const $ = (selector: string) => document.querySelector<HTMLElement>(selector)!;
@@ -85,7 +85,7 @@ describe('trang mã theo ô đang chọn', () => {
     });
 
     it('tải hỏng: một câu và nút thử lại', async () => {
-        const { setSymbol } = setup();
+        const { setSymbol, answers } = setup();
         await settled();
         setSymbol('HPG');
         await settled();
@@ -93,6 +93,13 @@ describe('trang mã theo ô đang chọn', () => {
         expect($('.facts-row').textContent).not.toContain('48.55');
         expect($('.facts-row [data-retry]').textContent).toBe('Thử lại');
         expect($('h1').textContent).toBe('HPG');
+        // Nút biến mất cùng câu báo lỗi: tiêu điểm ở lại dãy số.
+        answers.HPG = { ...STOCK, symbol: 'HPG' };
+        $('.facts-row [data-retry]').focus();
+        $('.facts-row [data-retry]').click();
+        await settled();
+        expect($('.facts-row').textContent).toContain('48.55');
+        expect(document.activeElement).toBe($('.facts'));
     });
 
     it('nút sao đổi danh mục đang mở, và nêu tên nó khi có nhiều danh mục', async () => {
