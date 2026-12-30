@@ -33,7 +33,8 @@ export type AbstainReason =
     | 'CALIBRATION_DEGRADED'
     | 'TARGET_SESSION_UNKNOWN'
     | 'NO_PARENT_SERIES'
-    | 'TARGET_AXIS_MISMATCH';
+    | 'TARGET_AXIS_MISMATCH'
+    | 'NO_PRICE_AT_ORIGIN';
 
 /**
  * Con so `probabilityUp` tra loi cau hoi nao. Chuoi chinh xac cua backend

@@ -4910,7 +4910,8 @@
           "CALIBRATION_DEGRADED",
           "TARGET_SESSION_UNKNOWN",
           "NO_PARENT_SERIES",
-          "TARGET_AXIS_MISMATCH"
+          "TARGET_AXIS_MISMATCH",
+          "NO_PRICE_AT_ORIGIN"
         ]
       },
       "Account": {
@@ -7530,7 +7531,8 @@
           "dataThrough",
           "modelVersion",
           "validationStatus",
-          "predictionStatus"
+          "predictionStatus",
+          "targetDateProjected"
         ],
         "properties": {
           "abstainReason": {
@@ -7592,6 +7594,10 @@
               "string",
               "null"
             ]
+          },
+          "targetDateProjected": {
+            "type": "boolean",
+            "description": "`true` while the target session has not happened yet, so `targetDate` counts working days\nminus the holidays the exchange has announced. A holiday announced later moves it."
           },
           "targetDefinition": {
             "$ref": "#/components/schemas/TargetDefinition",
@@ -7664,13 +7670,13 @@
           "summary",
           "category",
           "visibility",
+          "signals",
           "author",
           "latestVersionId",
           "latestVersion",
           "publishedAt",
           "useCount",
-          "likeCount",
-          "signals"
+          "likeCount"
         ],
         "properties": {
           "author": {
@@ -7719,7 +7725,7 @@
             "items": {
               "type": "string"
             },
-            "description": "What the formula declares, any of `FILTER`, `COLUMN`, `BUY` and `SELL`: `FILTER` or `COLUMN` is\nneeded to scan with it, `BUY` to test it. Empty for versions published before this was recorded."
+            "description": "What the latest version declares, as in `VersionSummary`."
           },
           "slug": {
             "type": "string"
@@ -9681,6 +9687,7 @@
           "targetDefinition",
           "predictionStatus",
           "validationStatus",
+          "targetDateProjected",
           "dataThrough",
           "asOf",
           "modelVersion"
@@ -9732,6 +9739,10 @@
               "null"
             ],
             "format": "double"
+          },
+          "targetDateProjected": {
+            "type": "boolean",
+            "description": "`true` while the target session has not happened yet: its date is still an estimate."
           },
           "targetDefinition": {
             "$ref": "#/components/schemas/TargetDefinition",

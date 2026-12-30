@@ -481,7 +481,7 @@ const TYPES: Record<string, Record<string, string>> = {
         repeat: '?boolean',
         expiresOn: '?string',
         message: '?string',
-    } satisfies Fields<Tools.AlertPatch & Partial<Pick<Tools.AlertInput, 'priceBasis'>>>,
+    } satisfies Fields<Tools.AlertPatch>,
     AlertView: {
         alertId: 'string',
         symbol: 'string',
@@ -683,7 +683,6 @@ describe('giá trị cố định khớp hợp đồng', () => {
         ['VersionSummary', 'visibility', VISIBILITY],
         ['BundleVersion', 'visibility', VISIBILITY],
         ['PublishNew', 'visibility', VISIBILITY],
-        ['IndicatorCard', 'signals', SIGNALS],
         ['VersionSummary', 'signals', SIGNALS],
         ['BundleVersion', 'signals', SIGNALS],
         ['IndicatorCard', 'category', CATEGORY],

@@ -128,6 +128,8 @@ export const vi = {
     'abstain.TARGET_SESSION_UNKNOWN': 'lịch phiên tới chưa được xác nhận',
     'abstain.NO_PARENT_SERIES': 'chưa có số liệu thị trường hoặc ngành để so sánh',
     'abstain.TARGET_AXIS_MISMATCH': 'số liệu thị trường hoặc ngành lệch ngày với mã này',
+    'abstain.NO_PRICE_AT_ORIGIN':
+        'phiên mới nhất chưa có giá của mã này, hoặc của thị trường hay ngành dùng để so sánh',
     'abstain.unknown': 'chưa rõ lý do',
 
     // ── Mục tiêu: con số đang trả lời câu hỏi nào ──────────────────────────────────────────
