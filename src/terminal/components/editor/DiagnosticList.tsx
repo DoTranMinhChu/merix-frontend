@@ -75,6 +75,11 @@ export function DiagnosticList(props: {
     t: EditorT;
     onJump(range: Range): void;
 }): JSX.Element {
+    const kind = (warning?: boolean) => (
+        <Show when={warning}>
+            <strong>{props.t('editor.warning')}</strong>{' '}
+        </Show>
+    );
     return (
         <Show
             when={props.problems.length > 0}
@@ -88,18 +93,19 @@ export function DiagnosticList(props: {
                 <For each={props.problems}>
                     {({ text, at, warning }) => (
                         <li classList={{ warning: warning === true }}>
-                            <Show when={warning}>
-                                <strong>{props.t('editor.warning')}</strong>
-                            </Show>
                             {at ? (
                                 <button type="button" onClick={() => props.onJump(at)}>
+                                    {kind(warning)}
                                     <span class="editor-where">
                                         {props.t('editor.errorAt', { ...at })}
                                     </span>{' '}
                                     <bdi>{text}</bdi>
                                 </button>
                             ) : (
-                                text
+                                <>
+                                    {kind(warning)}
+                                    {text}
+                                </>
                             )}
                         </li>
                     )}

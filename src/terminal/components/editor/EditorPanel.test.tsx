@@ -257,6 +257,23 @@ describe('checking what is typed', () => {
         expect(screen.getAllByRole('button', { name: /^Dòng 1/ })).toHaveLength(2);
     });
 
+    it('a warning says that it is one, an error does not', async () => {
+        open();
+        type('plot(close)');
+        await wait();
+        await bench.checks.at(-1)!.answer(
+            checkedOk({
+                valid: false,
+                diagnostics: [
+                    { ...error('FL3002', 1, 1, 0), severity: 'warning' },
+                    error('FL3002', 1, 6, 5),
+                ],
+            }),
+        );
+        expect(button(/^Cảnh báo Dòng 1, cột 1/)).toBeTruthy();
+        expect(button(/^Dòng 1, cột 6/)).toBeTruthy();
+    });
+
     it('asks once typing stops, not on every key', async () => {
         open();
         await wait();

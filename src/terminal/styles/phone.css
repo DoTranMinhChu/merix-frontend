@@ -401,11 +401,22 @@
         height: 40px;
     }
 
+    /* Viền cùng màu nền: ô màu trông vẫn nhỏ. */
     .swatch,
     .swatch.small,
     .fib-swatches .swatch.small {
         width: 40px;
         height: 40px;
+        border: 7px solid var(--color-panel);
+    }
+
+    .swatch:is([aria-checked='true'], [aria-pressed='true']) {
+        outline-offset: -5px;
+    }
+
+    .props-row:has(> .swatch),
+    .fib-swatches {
+        gap: 0;
     }
 
     .swatch-grid {

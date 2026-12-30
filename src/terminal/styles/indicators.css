@@ -76,6 +76,7 @@
 /* Bảng ở thanh bên hẹp: hàng thẻ xuống dòng, không giấu thẻ nào sau thanh cuộn. */
 .tabs.indicator-tabs {
     flex-wrap: wrap;
+    row-gap: 0;
     overflow: visible;
 }
 
@@ -228,7 +229,7 @@
 /* Mục "Chỉ báo" của cây: dòng thường, không chọn được như hàng hình vẽ. */
 .object-tree-subtitle {
     margin: 0;
-    padding: 6px 14px 2px;
+    padding: 5px 14px 2px;
     color: var(--color-muted);
     font-size: calc(var(--fs-1) * var(--ui-scale));
     font-weight: 600;

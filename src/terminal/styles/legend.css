@@ -195,6 +195,7 @@
         flex-wrap: wrap;
         height: auto;
         min-height: 40px;
+        border: 0;
     }
 
     .chart-legend {
