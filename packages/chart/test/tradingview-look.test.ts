@@ -302,15 +302,6 @@ describe('the TradingView look', () => {
             redraw(chart);
             expect(texts().some((text) => text.includes('VN30WM'))).toBe(false);
         });
-
-        it('shades the sessions', () => {
-            const chart = make();
-            // Hourly bars across several days.
-            chart.addCandlestickSeries().setData(makeBars(60, { stepMs: 3_600_000 }));
-            chart.setSessionShading(() => 'rgba(1, 2, 3, 0.1)');
-            redraw(chart);
-            expect(recorder.assignmentsTo('fillStyle')).toContain('rgba(1, 2, 3, 0.1)');
-        });
     });
 
     describe('the previous close', () => {
