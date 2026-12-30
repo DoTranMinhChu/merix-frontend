@@ -8,9 +8,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createChart } from '../src/index.js';
 import type { IChart } from '../src/core/chart.js';
 import { DrawingStore } from '../src/drawings/store.js';
+import { inkOn } from '../src/ink.js';
 import { drawDrawings } from '../src/drawings/render.js';
 import type { DrawingProjection } from '../src/drawings/projection.js';
-import { DARK_THEME } from '../src/theme.js';
+import { DARK_THEME, LIGHT_THEME } from '../src/theme.js';
 import {
     CHART_SCHEMA_VERSION,
     deserializeChartState,
@@ -200,6 +201,11 @@ describe('on a chart', () => {
         const note = chart.drawings().all()[0]!;
         expect(note.style.fontSize).toBe(14);
         expect(note.style.color).toBe(DARK_THEME.axis.textColor);
+
+        chart.setTheme('light');
+        chart.drawings().activate('note');
+        click(400, 250);
+        expect(chart.drawings().all()[1]!.style.color).toBe(LIGHT_THEME.axis.textColor);
     });
 
     it('leaves a line its usual colour and size', () => {
@@ -298,7 +304,7 @@ describe('review round 1', () => {
         }
     }
 
-    function make(): void {
+    function make(theme: 'dark' | 'light' = 'dark'): void {
         container = document.createElement('div');
         document.body.append(container);
         raf = createFakeRaf();
@@ -313,6 +319,7 @@ describe('review round 1', () => {
             },
             width: 1000,
             height: 600,
+            theme,
         });
         chart.addCandlestickSeries().setData(makeBars(200));
         raf.tick();
@@ -326,13 +333,67 @@ describe('review round 1', () => {
         return drawingsLayer().assignmentsTo('fillStyle');
     }
 
-    // MERIX: chỉ còn theme tối, nên bỏ phần đổi theme và test "note lưu ở theme kia" của BI.
-    it("draws a note in the theme's foreground (I-1)", () => {
+    it("draws a note in the theme's foreground in whichever theme it is read (I-1)", () => {
         make();
         chart.drawings().activate('text');
         click(300, 200);
         chart.drawings().update(chart.drawings().all()[0]!.id, { text: 'Dark' });
         expect(painted()).toContain(DARK_THEME.axis.textColor);
+        chart.setTheme('light');
+        expect(painted()).toContain(LIGHT_THEME.axis.textColor);
+        expect(painted()).not.toContain(DARK_THEME.axis.textColor);
+        chart.setTheme('dark');
+        expect(painted()).toContain(DARK_THEME.axis.textColor);
+    });
+
+    it('does so for a note saved in the other theme and loaded again (I-1)', () => {
+        make('light');
+        chart.drawings().activate('text');
+        click(300, 200);
+        chart.drawings().update(chart.drawings().all()[0]!.id, { text: 'Light' });
+        const saved = chart.saveState();
+        container.remove();
+
+        make();
+        chart.loadState(saved);
+        raf.tick();
+        expect(chart.drawings().all()[0]!.style.color).toBe(LIGHT_THEME.axis.textColor);
+        expect(painted()).toContain(DARK_THEME.axis.textColor);
+        expect(painted()).not.toContain(LIGHT_THEME.axis.textColor);
+    });
+
+    it('draws a colour that would vanish in a readable one, and never rewrites it', () => {
+        make();
+        chart.drawings().activate('text');
+        click(300, 200);
+        const id = chart.drawings().all()[0]!.id;
+        chart.drawings().update(id, { text: 'White', style: { color: '#FFFFFF' } });
+        const range = chart.timeScale().visibleLogicalRange();
+        const saved = JSON.stringify(chart.saveState());
+        expect(painted()).toContain('#FFFFFF');
+        chart.setTheme('light');
+        expect(painted()).not.toContain('#FFFFFF');
+        expect(painted()).toContain(inkOn('#FFFFFF', LIGHT_THEME.background));
+        expect(JSON.stringify(chart.saveState())).toBe(saved);
+        expect(chart.timeScale().visibleLogicalRange()).toEqual(range);
+        // On a box of its own it is read against the box, not the chart.
+        chart.drawings().update(id, { style: { background: '#000000' } });
+        expect(painted()).toContain('#FFFFFF');
+    });
+
+    it('styles nobody set follow the theme, chosen ones stay', () => {
+        make();
+        chart.setCandleStyle({ upColor: '#112233' });
+        chart.addVolumePane();
+        chart.setTheme('light');
+        expect(chart.candleStyle()).toMatchObject({
+            upColor: '#112233',
+            downColor: LIGHT_THEME.candle.downColor,
+        });
+        expect(chart.volumeStyle()).toEqual(LIGHT_THEME.volume);
+        chart.setTheme('dark');
+        expect(chart.candleStyle()).toEqual({ ...DARK_THEME.candle, upColor: '#112233' });
+        expect(chart.volumeStyle()).toEqual(DARK_THEME.volume);
     });
 
     it('keeps a colour the analyst chose (I-1)', () => {

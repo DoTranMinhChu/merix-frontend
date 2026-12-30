@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createChart } from '../src/index.js';
 import type { IChart } from '../src/core/chart.js';
-import { DARK_THEME } from '../src/theme.js';
+import { DARK_THEME, LIGHT_THEME } from '../src/theme.js';
 import {
     createFakeRaf,
     createRecordingContext,
@@ -173,13 +173,18 @@ describe('the TradingView look', () => {
             chart.addCandlestickSeries().setData(makeBars(60));
             redraw(chart);
             expect(gridStrokes()).toContain(DARK_THEME.grid.color);
+
+            chart.setTheme('light');
+            redraw(chart);
+            expect(gridStrokes()).toContain(LIGHT_THEME.grid.color);
+            expect(gridStrokes()).not.toContain(DARK_THEME.grid.color);
         });
 
-        // MERIX: chỉ còn theme tối, nên không còn đổi theme; vẫn giữ màu lưới người đọc chọn.
-        it('keeps a grid colour the reader chose', () => {
+        it('keeps a grid colour the reader chose across a theme switch', () => {
             const chart = make();
             chart.addCandlestickSeries().setData(makeBars(60));
             chart.setGridStyle({ color: '#123456' });
+            chart.setTheme('light');
             redraw(chart);
 
             expect(gridStrokes()).toContain('#123456');

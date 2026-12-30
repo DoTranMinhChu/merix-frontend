@@ -49,16 +49,15 @@ describe('InputControl numbers', () => {
     });
 
     it('writes a value the way the same field reads it back', () => {
-        // "1.125" ở tiếng Việt là một nghìn một trăm hai mươi lăm.
         const { input, seen } = field({}, 1.125);
-        expect(input.value).toBe('1,125');
+        expect(input.value).toBe('1.125');
         fireEvent.change(input);
         expect(seen).toEqual([]);
         type(input, '0.0000001');
         expect(seen).toEqual([0.0000001]);
-        expect(input.value).toBe('0,0000001');
-        // Dấu chấm chia nghìn: ô hiện ngay số đã hiểu.
-        type(input, '1.125');
+        expect(input.value).toBe('0.0000001');
+        // Dấu phẩy chia nghìn: ô hiện ngay số đã hiểu.
+        type(input, '1,125');
         expect(input.value).toBe('1125');
     });
 

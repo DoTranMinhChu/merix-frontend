@@ -114,9 +114,9 @@ const removeRow = (symbol: string) =>
 describe('Watchlist', () => {
     it('shows prices in thousands with the locale marks and a signed change', () => {
         setup('vi');
-        expect(row('FPT').textContent).toContain('47,05');
-        expect(row('FPT').textContent).toContain('+0,35');
-        expect(row('FPT').textContent).toContain('+0,75%');
+        expect(row('FPT').textContent).toContain('47.05');
+        expect(row('FPT').textContent).toContain('+0.35');
+        expect(row('FPT').textContent).toContain('+0.75%');
         // Không có số liệu thì gạch ngang, không phải 0.
         expect(row('VCB').textContent).not.toMatch(/\d/);
         cleanup();
@@ -143,8 +143,8 @@ describe('Watchlist', () => {
         setup();
         expect(screen.queryByRole('button', { name: /^Thay đổi$/ })).toBeNull();
         expect(screen.getByRole('button', { name: /^Thay đổi %/ })).toBeTruthy();
-        expect(row('FPT').textContent).not.toContain('+0,35');
-        expect(row('FPT').textContent).toContain('+0,75%');
+        expect(row('FPT').textContent).not.toContain('+0.35');
+        expect(row('FPT').textContent).toContain('+0.75%');
         expect(row('FPT').style.gridTemplateColumns.split('minmax')).toHaveLength(4);
         width.mockRestore();
     });
@@ -159,7 +159,7 @@ describe('Watchlist', () => {
         const header = screen.getByRole('button', { name: /^Thay đổi\b(?! %)/ });
         expect(header.textContent).toContain('▼');
         expect(screen.queryByRole('button', { name: /^Thay đổi %/ })).toBeNull();
-        expect(row('FPT').textContent).toContain('+0,35');
+        expect(row('FPT').textContent).toContain('+0.35');
         expect(order()).toEqual(['FPT', 'VCB']);
         fireEvent.keyDown(row('VCB'), { key: 'ArrowUp', altKey: true });
         expect(order()).toEqual(['FPT', 'VCB']);
@@ -186,7 +186,7 @@ describe('Watchlist', () => {
             'change',
             'changePercent',
         ]);
-        // Chữ to hơn (tỉ lệ 1,25): cùng bề rộng giữ ít cột hơn; thứ tự của người dùng giữ nguyên.
+        // Chữ to hơn (tỉ lệ 1.25): cùng bề rộng giữ ít cột hơn; thứ tự của người dùng giữ nguyên.
         expect(fitColumns(['changePercent', 'name', 'last', 'volume'], 400, 1.25)).toEqual([
             'changePercent',
             'last',
@@ -206,7 +206,7 @@ describe('Watchlist', () => {
         fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /^Thay đổi$/ }));
         expect(spy).toHaveBeenCalledWith(['last', 'changePercent']);
         expect(screen.queryByRole('button', { name: /^Thay đổi$/ })).toBeNull();
-        expect(row('FPT').textContent).not.toContain('+0,35');
+        expect(row('FPT').textContent).not.toContain('+0.35');
     });
 
     it('a row opens its symbol in the active chart', () => {

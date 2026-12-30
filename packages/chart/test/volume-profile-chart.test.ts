@@ -316,11 +316,19 @@ describe('the volume profile on a chart', () => {
         const dark = profileColors('dark');
         expect(fills()).toEqual(expect.arrayContaining([dark.up, dark.down]));
 
-        // MERIX: chỉ còn theme tối, nên bỏ phần đổi sang theme sáng của BI.
-        chart.setVolumeProfile({ ...VPVR, colors: { up: '#112233', down: '#445566' } });
+        chart.setTheme('light');
+        raf.tick();
+        const light = profileColors('light');
+        expect(light).not.toEqual(dark);
+        expect(fills()).toEqual(expect.arrayContaining([light.up, light.down]));
+        chart.setTheme('dark');
+        raf.tick();
+        fills();
+
+        chart.setVolumeProfile({ ...VPVR, colors: { up: '#99AABB', down: '#445566' } });
         raf.tick();
         const picked = fills();
-        expect(picked).toEqual(expect.arrayContaining(['#112233', '#445566']));
+        expect(picked).toEqual(expect.arrayContaining(['#99AABB', '#445566']));
         expect(picked).not.toContain(dark.up);
 
         // POC và vùng giá trị là đường kẻ (`strokeStyle`).

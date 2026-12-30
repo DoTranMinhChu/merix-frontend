@@ -660,21 +660,59 @@ describe('mountChartCell', () => {
         const cell = mount();
         await cell.setState({});
         cell.applySettings({});
-        expect(cell.chart.formatPrice(55.71754)).toBe('55,72');
+        expect(cell.chart.formatPrice(55.71754)).toBe('55.72');
         cell.applySettings({ precision: 4 });
-        expect(cell.chart.formatPrice(55.71754)).toBe('55,7175');
+        expect(cell.chart.formatPrice(55.71754)).toBe('55.7175');
         cell.applySettings({ precision: 0 });
         expect(cell.chart.formatPrice(55.71754)).toBe('56');
         // Lượt nạp sau không trả lại nhãn "đủ chữ số" của giá thô.
         cell.applySettings({});
         await cell.setState({ symbol: 'HPG' });
-        expect(cell.chart.formatPrice(55.71754)).toBe('55,72');
+        expect(cell.chart.formatPrice(55.71754)).toBe('55.72');
         expect(cell.settingDefaults()).toMatchObject({
             upColor: cell.chart.candleStyle().upColor,
             watermark: false,
             events: true,
         });
         cell.destroy();
+    });
+
+    it('follows the page theme live: same bars, same view, chosen colours kept', async () => {
+        const cell = mount();
+        await cell.setState({});
+        cell.applySettings({ upColor: '#112233' });
+        const seen = () => ({
+            bars: cell.chart.bars(),
+            range: cell.chart.timeScale().visibleLogicalRange(),
+            sources: vi.mocked(cell.chart.setDataSource).mock.calls.length,
+        });
+        const before = seen();
+        const dark = cell.settingDefaults();
+        const turn = (theme: string) => {
+            document.documentElement.dataset['theme'] = theme;
+            document.dispatchEvent(new CustomEvent('merix:theme', { detail: theme }));
+        };
+        turn('light');
+        expect(cell.chart.theme()).toBe('light');
+        expect(seen()).toEqual(before);
+        const light = cell.settingDefaults();
+        expect(light.downColor).not.toBe(dark.downColor);
+        expect(cell.chart.candleStyle()).toMatchObject({
+            upColor: '#112233',
+            downColor: light.downColor,
+        });
+        // Bỏ màu đã chọn ở nền sáng thì về màu của nền sáng.
+        cell.applySettings({});
+        expect(cell.chart.candleStyle().upColor).toBe(light.upColor);
+        const other = mount();
+        expect(other.chart.theme()).toBe('light');
+        turn('dark');
+        expect(cell.settingDefaults()).toEqual(dark);
+        cell.destroy();
+        turn('light');
+        expect(cell.chart.theme()).toBe('dark');
+        other.destroy();
+        delete document.documentElement.dataset['theme'];
     });
 
     it('settings apply and missing fields return to the cell defaults', async () => {

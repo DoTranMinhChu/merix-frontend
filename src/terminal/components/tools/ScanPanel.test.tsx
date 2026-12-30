@@ -183,7 +183,7 @@ describe('scan panel', () => {
         });
         const about = document.querySelector('.scan-about p')!.textContent;
         expect(about).toContain(
-            'Phiên 29/12/2026: 2 trong 1.650 mã thoả. Bỏ qua 118 mã lâu không giao dịch.',
+            'Phiên 29/12/2026: 2 trong 1,650 mã thoả. Bỏ qua 118 mã lâu không giao dịch.',
         );
         expect(about).not.toContain('chưa kết thúc');
         expect(about).not.toContain('tính lại giá');
@@ -314,7 +314,7 @@ describe('scan panel', () => {
         pick('scan.within', '20');
         await run();
         expect(about()).toContain(
-            'Tính đến phiên 29/12/2026: 2 trong 1.650 mã thoả ít nhất một lần.',
+            'Tính đến phiên 29/12/2026: 2 trong 1,650 mã thoả ít nhất một lần.',
         );
     });
 
@@ -349,7 +349,7 @@ describe('scan panel', () => {
             client.scan.mockResolvedValueOnce(ok({ state: 'RUNNING', done, total: 1000 }));
             await answer(1);
             // Con số trên màn hình thì đổi mỗi giây.
-            screen.getByText(t('scan.progress', { done, total: '1.000' }), {
+            screen.getByText(t('scan.progress', { done, total: '1,000' }), {
                 selector: '.scan-progress span',
             });
         }
@@ -710,12 +710,12 @@ describe('where the formula comes from', () => {
         const select = screen.getByLabelText<HTMLSelectElement>(t('scan.indicator'));
         expect([...select.options].map((option) => option.textContent)).toEqual([
             'Breakout (14)',
-            'Breakout (0,5)',
+            'Breakout (0.5)',
         ]);
         pick('scan.indicator', '1');
         await run();
         expect(requests()[0]!.params).toEqual({ len: 0.5 });
-        const title = 'Breakout (0,5), khung ngày, trong 1 nến gần nhất';
+        const title = 'Breakout (0.5), khung ngày, trong 1 nến gần nhất';
         screen.getByRole('heading', { name: title });
         // Chọn cái kia mà chưa chạy: bảng vẫn là của cái đã chạy.
         pick('scan.indicator', '0');
@@ -777,7 +777,7 @@ describe('the table', () => {
         press('RSI');
         expect(symbols()).toEqual(['AAA', 'BBB', 'CCC', 'DDD']);
         expect(cells('AAA').at(-1)).toBe('');
-        expect(cells('CCC')).toEqual(['29/12/2026', '10,00', '1.000', '9,00']);
+        expect(cells('CCC')).toEqual(['29/12/2026', '10.00', '1,000', '9.00']);
     });
 
     it('a column title is shown as text', async () => {
@@ -831,7 +831,7 @@ describe('the table', () => {
         show();
         await run();
         expect(symbols()).toHaveLength(100);
-        fireEvent.click(screen.getByRole('button', { name: 'Hiện thêm 100 mã (còn 1.692)' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Hiện thêm 100 mã (còn 1,692)' }));
         expect(symbols()).toHaveLength(200);
         // Tìm ra danh sách khác thì về 100 dòng đầu, và tìm trong cả bảng.
         const box = screen.getByRole('searchbox', { name: t('scan.search') });
