@@ -6,6 +6,15 @@ import type { Params } from '../formula/protocol';
 import { newDraft, readDraft, type Draft, type DraftOrigin } from '../indicators/drafts';
 import { STARTER } from './starter';
 
+/** Một lần đăng đã gửi mà chưa có câu trả lời: máy chủ có thể đã đăng xong. */
+export interface LostTry {
+    readonly slug: string;
+    readonly version: string;
+    readonly source: string;
+    /** Nháp đã gửi, có thể không phải bản đang mở. `null`: chính chữ chưa lưu đang mở. */
+    readonly draftId: string | null;
+}
+
 export interface EditorBuffer {
     /** `null`: chưa lưu thành nháp nào. */
     readonly draftId: string | null;
@@ -19,6 +28,7 @@ export interface EditorBuffer {
     readonly savedParams: Params;
     /** `updatedAt` của nháp lúc mở hay lưu; `null` khi chưa từng lưu (`changedDraft`). */
     readonly openedAt: string | null;
+    readonly lost: LostTry | null;
 }
 
 export const newBuffer = (): EditorBuffer => ({
@@ -31,6 +41,7 @@ export const newBuffer = (): EditorBuffer => ({
     savedSource: null,
     savedParams: {},
     openedAt: null,
+    lost: null,
 });
 
 export const draftBuffer = (draft: Draft): EditorBuffer => ({
@@ -43,6 +54,7 @@ export const draftBuffer = (draft: Draft): EditorBuffer => ({
     savedSource: draft.source,
     savedParams: draft.params,
     openedAt: draft.updatedAt,
+    lost: null,
 });
 
 /** Nguồn gốc ghi ngay ở đây, để không lối lưu hay đăng nào làm mất nó. */
@@ -83,7 +95,10 @@ function parse(text: string | null): EditorBuffer | null {
         JSON.stringify({ ...blank, id: draftId ?? blank.id, params, derivedFrom, published }),
     );
     if (draft === null) return null;
-    const { savedSource, savedParams, openedAt } = raw;
+    const { savedSource, savedParams, openedAt, lost } = raw;
+    const known =
+        [lost?.slug, lost?.version, lost?.source].every((each) => typeof each === 'string') &&
+        (lost!.draftId === null || typeof lost!.draftId === 'string');
     return {
         draftId: draftId ?? null,
         name,
@@ -94,6 +109,7 @@ function parse(text: string | null): EditorBuffer | null {
         savedSource: typeof savedSource === 'string' ? savedSource : null,
         savedParams: savedParams ?? {},
         openedAt: typeof openedAt === 'string' ? openedAt : null,
+        lost: known ? lost! : null,
     };
 }
 

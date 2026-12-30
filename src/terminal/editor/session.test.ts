@@ -74,6 +74,16 @@ describe('chữ đang gõ', () => {
         expect(loadBuffer(sessionStorage)).toEqual(buffer);
     });
 
+    it('a publish without an answer survives a reload, a damaged one is dropped alone', () => {
+        const lost = { slug: 'my_line', version: '1.4.3', source: LINE, draftId: null };
+        storeBuffer(typed({ lost }));
+        expect(loadBuffer(sessionStorage)).toEqual(typed({ lost }));
+        for (const bad of [3, {}, { ...lost, slug: 1 }, { ...lost, draftId: 2 }]) {
+            sessionStorage.setItem(EDITOR_BUFFER_KEY, JSON.stringify({ ...typed(), lost: bad }));
+            expect(loadBuffer(sessionStorage)).toEqual(typed());
+        }
+    });
+
     it('a damaged or missing buffer is no buffer', () => {
         expect(loadBuffer(sessionStorage)).toBeNull();
         expect(loadBuffer(null)).toBeNull();

@@ -28,7 +28,7 @@ import {
     type Published,
     type PublishVersion,
 } from '../../../library/types';
-import { publishTarget, type EditorBuffer } from '../../editor/session';
+import { publishTarget, type EditorBuffer, type LostTry } from '../../editor/session';
 import { terminalT } from '../../i18n';
 import { editorT, editorVi, type EditorKey, type EditorT } from '../../i18n/editor';
 import { foldVi } from '../../i18n/fold';
@@ -41,6 +41,8 @@ export interface PublishDialogProps {
     blocked: 'checking' | 'errors' | 'foreign' | null;
     /** `sent`: bản đã gửi; tới lúc có câu trả lời thì bản đang mở có thể đã khác. */
     onPublished(published: Published, name: string, sent: EditorBuffer): void;
+    /** Ghi vào `buffer.lost`, để đóng form hay tải lại trang vẫn nhớ. */
+    onLost(lost: LostTry | null): void;
     onClose(): void;
 }
 
@@ -48,8 +50,6 @@ export interface PublishDialogProps {
 const [sending, setSending] = createSignal(false);
 export { sending };
 
-/** Lần gửi mà câu trả lời bị mất: máy chủ có thể đã đăng xong. Đóng form vẫn phải nhớ. */
-let lost: { readonly key: string; readonly sent: EditorBuffer } | null = null;
 const OUTCOME_UNKNOWN = 'OUTCOME_UNKNOWN';
 /** Hai mã 5xx là từ chối chắc chắn: chưa có gì được ghi. */
 const isLost = (status: number, code: string) =>
@@ -89,6 +89,9 @@ interface Refusal {
 const fieldOf = (code: string): Refusal['at'] =>
     code.startsWith('SLUG_') ? 'slug' : code.startsWith('VERSION_') ? 'version' : 'form';
 
+const findOwn = (list: readonly OwnIndicator[], slug: string, version: string) =>
+    list.find(({ card }) => card.slug === slug && card.latestVersion === version)?.card;
+
 export function PublishDialog(props: PublishDialogProps): JSX.Element {
     const t = editorT(props.locale);
     const tt = terminalT(props.locale);
@@ -106,12 +109,30 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
     const busy = () => sending() || listing();
     const [done, setDone] = createSignal<Published | null>(null);
 
+    /** Lần đăng chưa rõ kết quả của chính bản này mà có trong danh sách: đã đăng xong. */
+    const recover = (list: readonly OwnIndicator[], sent: EditorBuffer): boolean => {
+        const { lost } = sent;
+        if (lost?.draftId !== sent.draftId) return false;
+        const card = findOwn(list, lost.slug, lost.version);
+        if (!card) return false;
+        const published = {
+            indicatorId: card.indicatorId,
+            versionId: card.latestVersionId,
+            slug: lost.slug,
+            version: lost.version,
+        };
+        props.onPublished(published, card.name, sent);
+        // Đã sửa tiếp từ đó thì thứ vừa sửa chưa đăng: form ở lại, cho phiên bản kế tiếp.
+        if (sent.source === lost.source) setDone(published);
+        return true;
+    };
     const loadMine = async () => {
         setMineFailed(false);
         const res = await myIndicators();
-        if (res.ok) setMine(res.data);
-        else setMineFailed(true);
-        return res.ok ? res.data : null;
+        if (!res.ok) return void setMineFailed(true);
+        setMine(res.data);
+        if (!sending()) recover(res.data, props.buffer);
+        return res.data;
     };
     const signedIn = signedInUserId() !== null;
     if (signedIn) onMount(() => void loadMine());
@@ -131,7 +152,8 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
     const slug = () => typedSlug() ?? slugFrom(text().name);
     const version = () =>
         typedVersion() ?? (ownCard() ? nextVersion(ownCard()!.latestVersion) : '1.0.0');
-    const ready = () => props.blocked === null && target() !== null;
+    // Phải biết đang có gì thì về sau mới nhận ra được lần đăng mất câu trả lời.
+    const ready = () => props.blocked === null && mine() !== null;
 
     const badText = (field: keyof typeof MAX) => {
         const value = text()[field];
@@ -156,13 +178,13 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
     /** Mọi yêu cầu đăng đi qua đây. */
     const send = (): Promise<LibResult<Published>> => {
         const { source, derivedFrom } = props.buffer;
-        // Backend từ chối trường lạ và chưa biết `visibility`; kế hoạch 4a thêm nó ở đúng chỗ này.
-        const body = {
+        const body: PublishVersion = {
             version: version(),
             notes: text().notes,
             source,
             derivedFromVersionId: derivedFrom?.versionId ?? null,
-        } satisfies Omit<PublishVersion, 'visibility'> as PublishVersion;
+            visibility: 'OPEN',
+        };
         const card = ownCard();
         if (card) return publishVersion(card.indicatorId, body);
         const { name, description } = text();
@@ -185,47 +207,33 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
         setSending(true);
         const sent = props.buffer;
         const name = ownCard()?.name ?? text().name.trim();
-        const [sentSlug, sentVersion] = [ownCard()?.slug ?? slug(), version()];
-        const key = `${sentSlug}@${sentVersion}`;
-        const find = (list: readonly OwnIndicator[] | null) =>
-            list?.find(({ card }) => card.slug === sentSlug && card.latestVersion === sentVersion)
-                ?.card;
-        const before = find(mine());
-        const res = await send();
-        let published = res.ok ? res.data : null;
-        let code = res.ok ? '' : isLost(res.status, res.code) ? OUTCOME_UNKNOWN : res.code;
-        /** Đã sửa tiếp sau lần gửi bị mất: thứ vừa sửa thì chưa đăng. */
-        let edited = false;
-        if (code === OUTCOME_UNKNOWN) {
-            // Có sẵn từ trước khi gửi thì không phải do lần gửi này.
-            if (!before) lost = { key, sent };
-        } else if (
-            lost?.key === key &&
-            ['SLUG_TAKEN', 'VERSION_NOT_NEWER'].includes(code) &&
-            // Nháp khác trùng mã định danh thì không được nối vào chỉ báo của nháp kia.
-            (lost.sent.source === sent.source || [null, sent.draftId].includes(lost.sent.draftId))
-        ) {
-            const now = await loadMine();
-            const card = find(now);
-            if (now === null) code = OUTCOME_UNKNOWN;
-            else if (card) {
-                published = {
-                    indicatorId: card.indicatorId,
-                    versionId: card.latestVersionId,
-                    slug: sentSlug,
-                    version: sentVersion,
-                };
-                edited = lost.sent.source !== sent.source;
+        const { source, draftId } = sent;
+        const now = { slug: ownCard()?.slug ?? slug(), version: version(), source, draftId };
+        const earlier = sent.lost?.draftId === draftId ? sent.lost : null;
+        // Gửi lại đúng số ấy sau khi sửa: nhớ mã của lần đầu, kẻo báo nhầm là bản sửa đã đăng.
+        const again = earlier?.slug === now.slug && earlier.version === now.version;
+        const request = send();
+        // Ghi trước khi có câu trả lời: tải lại trang giữa chừng cũng là mất nó. Có sẵn từ trước khi
+        // gửi thì không phải do lần gửi này.
+        if (!again && !findOwn(mine()!, now.slug, now.version)) props.onLost(now);
+        const res = await request;
+        if (res.ok) {
+            setSending(false);
+            props.onPublished(res.data, name, sent);
+            setDone(res.data);
+            return void loadMine();
+        }
+        let code = isLost(res.status, res.code) ? OUTCOME_UNKNOWN : res.code;
+        if (code !== OUTCOME_UNKNOWN) {
+            props.onLost(sent.lost);
+            if (earlier && ['SLUG_TAKEN', 'VERSION_NOT_NEWER'].includes(code)) {
+                const list = await loadMine();
+                if (!list) code = OUTCOME_UNKNOWN;
+                else if (recover(list, sent)) code = 'VERSION_NOT_NEWER';
             }
         }
         setSending(false);
-        if (published) {
-            lost = null;
-            props.onPublished(published, name, sent);
-            if (!edited) setDone(published);
-            else setRefusal({ code: 'VERSION_NOT_NEWER', at: 'version' });
-            void loadMine();
-        } else setRefusal({ code, at: fieldOf(code) });
+        if (!done()) setRefusal({ code, at: fieldOf(code) });
     };
 
     const setListed = async (own: OwnIndicator) => {

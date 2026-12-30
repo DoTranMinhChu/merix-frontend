@@ -56,6 +56,7 @@ function open(patch: Partial<PublishDialogProps> = {}, buffer: Partial<EditorBuf
         buffer: { ...newBuffer(), name: 'Đường của tôi', source: 'plot(close)', ...buffer },
         blocked: null,
         onPublished,
+        onLost: (lost) => setProps({ buffer: { ...props.buffer, lost } }),
         onClose,
         ...patch,
     });
@@ -125,7 +126,6 @@ describe('a new indicator', () => {
         fill(t('publish.notes'), 'Bản đầu');
         submit();
         await settle();
-        // Backend của kế hoạch 3a từ chối trường lạ: chưa gửi mức chia sẻ.
         expect(api.publishNew.mock.calls).toEqual([
             [
                 {
@@ -137,6 +137,7 @@ describe('a new indicator', () => {
                     notes: 'Bản đầu',
                     source: 'plot(close)',
                     derivedFromVersionId: null,
+                    visibility: 'OPEN',
                 },
             ],
         ]);
@@ -209,7 +210,16 @@ describe('the next version', () => {
         submit();
         await settle();
         expect(api.publishVersion.mock.calls).toEqual([
-            [5, { version: '1.4.3', notes: '', source: 'plot(close)', derivedFromVersionId: null }],
+            [
+                5,
+                {
+                    version: '1.4.3',
+                    notes: '',
+                    source: 'plot(close)',
+                    derivedFromVersionId: null,
+                    visibility: 'OPEN',
+                },
+            ],
         ]);
     });
 
@@ -278,6 +288,7 @@ describe('when the answer is lost', () => {
     const first = {
         indicatorId: 9,
         slug: 'duong_cua_toi',
+        name: 'Đường của tôi',
         latestVersion: '1.0.0',
         latestVersionId: 30,
     };
@@ -349,12 +360,85 @@ describe('when the answer is lost', () => {
         expect(onPublished).not.toHaveBeenCalled();
     });
 
-    it('is remembered when the form closes, and what was typed since is not called published', async () => {
-        open();
-        await attempt(refuse('TIMEOUT', 504));
+    const lost = {
+        slug: 'my_line',
+        version: '1.4.3',
+        source: 'plot(close)',
+        draftId: null,
+    };
+    const next = { published: { indicatorId: 5, slug: 'my_line' }, lost };
+
+    it('is remembered before the answer, and forgotten when the server refuses', async () => {
+        const onLost = vi.fn();
+        let answer = (_: unknown) => {};
+        api.publishNew.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+        open({ onLost });
+        await settle();
+        submit();
+        const { slug, latestVersion: version } = first;
+        // Tải lại trang trong lúc chờ cũng là mất câu trả lời.
+        expect(onLost.mock.calls).toEqual([[{ ...lost, slug, version }]]);
+        answer(refuse('RATE_LIMITED', 429));
+        await settle();
+        expect(onLost).toHaveBeenLastCalledWith(null);
+    });
+
+    it('a next version that did arrive is not sent again under a new number', async () => {
+        api.myIndicators.mockResolvedValue(
+            done([own({ latestVersion: '1.4.3', latestVersionId: 12 })]),
+        );
+        open({}, next);
+        await settle();
+        expect(onPublished).toHaveBeenCalledWith(
+            { indicatorId: 5, versionId: 12, slug: 'my_line', version: '1.4.3' },
+            'Đường cũ',
+            expect.objectContaining({ source: 'plot(close)' }),
+        );
+        expect(
+            screen.getByText(t('publish.done', { slug: 'my_line', version: '1.4.3' })),
+        ).toBeTruthy();
+        expect(screen.queryByRole('button', { name: t('publish.send') })).toBeNull();
+    });
+
+    it('one that did not arrive, or was edited since, can be sent', async () => {
+        api.myIndicators.mockResolvedValue(done([own()]));
+        open({}, next);
+        await settle();
+        expect(field(t('publish.version')).value).toBe('1.4.3');
         cleanup();
+        api.myIndicators.mockResolvedValue(done([own({ latestVersion: '1.4.3' })]));
+        open({}, { ...next, source: 'plot(open)' });
+        await settle();
+        expect(field(t('publish.version')).value).toBe('1.4.4');
+        expect(send().disabled).toBe(false);
+    });
+
+    it('a try of another draft says nothing about this one', async () => {
+        api.myIndicators.mockResolvedValue(done([own({ latestVersion: '1.4.3' })]));
+        open({}, { lost: { ...lost, draftId: 'khac' } });
+        await settle();
+        expect(onPublished).not.toHaveBeenCalled();
+        expect(send().disabled).toBe(false);
+    });
+
+    it('nothing is sent before the own list is known', async () => {
+        api.myIndicators.mockResolvedValue(refuse('NETWORK', 0));
+        open();
+        expect(send().disabled).toBe(true);
+        await settle();
+        expect(send().disabled).toBe(true);
+        api.myIndicators.mockResolvedValue(done([]));
+        fireEvent.click(screen.getByRole('button', { name: tt('legend.retry') }));
+        await settle();
+        expect(send().disabled).toBe(false);
+    });
+
+    it('what was typed since is not called published', async () => {
+        const setProps = open();
+        await attempt(refuse('TIMEOUT', 504));
+        setProps('buffer', { source: 'plot(open)' });
+        await attempt(refuse('TIMEOUT', 504));
         api.myIndicators.mockResolvedValue(done([own(first)]));
-        const setProps = open({}, { source: 'plot(open)' });
         onPublished.mockImplementation(({ indicatorId, slug }) =>
             setProps('buffer', { published: { indicatorId, slug } }),
         );

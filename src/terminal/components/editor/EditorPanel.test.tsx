@@ -733,6 +733,70 @@ describe('publishing', () => {
         expect(stored()).toMatchObject([{ name: 'Bản A', published: link }]);
     });
 
+    const lostAnswer = { ok: false, status: 504, code: 'TIMEOUT' };
+    const card = { ...link, latestVersion: '1.0.0', latestVersionId: 30, name: 'Bản A' };
+    const arrived = () =>
+        library.myIndicators.mockResolvedValue({ ok: true, data: [{ card, state: 'LISTED' }] });
+
+    it('a lost try survives a reload and a visit to another draft', async () => {
+        const a = seed('Bản A', 'plot(close)');
+        const b = seed('Bản B', 'plot(open)');
+        const setProps = open({ request: { kind: 'draft', id: a.id, n: 1 } });
+        await send();
+        await answer(lostAnswer);
+        setProps('request', { kind: 'draft', id: b.id, n: 2 });
+        cleanup();
+        arrived();
+        const again = open();
+        fireEvent.click(toggle());
+        await tick();
+        expect([publishedOf(a.id), publishedOf(b.id)]).toEqual([null, null]);
+        again('request', { kind: 'draft', id: a.id, n: 1 });
+        fireEvent.click(toggle());
+        await tick();
+        expect([publishedOf(a.id), publishedOf(b.id)]).toEqual([link, null]);
+        expect(
+            screen.getByText(t('publish.done', { slug: 'ban_a', version: '1.0.0' })),
+        ).toBeTruthy();
+        expect(library.publishNew).toHaveBeenCalledOnce();
+    });
+
+    it('a lost try goes with unsaved text into its first draft, not into another formula', async () => {
+        const publishUnsaved = async () => {
+            open();
+            type('indicator("A")\nplot(close)');
+            await wait();
+            await bench.accept();
+            fireEvent.click(toggle());
+            await tick();
+            const name = screen.getByLabelText(t('publish.name'));
+            fireEvent.input(name, { target: { value: 'Bản A' } });
+            fireEvent.submit(document.querySelector('.editor-publish form')!);
+            await answer(lostAnswer);
+            // Đóng form: ô tên của nó trùng nhãn với ô tên nháp.
+            fireEvent.click(toggle());
+        };
+        await publishUnsaved();
+        saveAs('Bản A');
+        arrived();
+        fireEvent.click(toggle());
+        await tick();
+        expect(stored()).toMatchObject([{ name: 'Bản A', published: link }]);
+
+        cleanup();
+        sessionStorage.clear();
+        library.myIndicators.mockResolvedValue({ ok: true, data: [] });
+        await publishUnsaved();
+        fireEvent.click(button(t('editor.open')));
+        fireEvent.click(await screen.findByRole('menuitem', { name: t('editor.new') }));
+        fireEvent.click(button(t('editor.discard')));
+        arrived();
+        fireEvent.click(toggle());
+        await tick();
+        expect(stored()).toHaveLength(1);
+        expect(screen.queryByText(/^Đã đăng/)).toBeNull();
+    });
+
     it('format and find are off while the code is hidden', () => {
         open();
         const off = () =>

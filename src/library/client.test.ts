@@ -259,7 +259,7 @@ describe('library client', () => {
         expect(await draft).toEqual(network);
     });
 
-    it('a stalled bundle is a NETWORK result after ten seconds, a write is never cut off', async () => {
+    it('a stalled bundle or publish is a NETWORK result, other writes are never cut off', async () => {
         const limit = new AbortController();
         const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
         const fetch = vi.fn(
@@ -269,10 +269,22 @@ describe('library client', () => {
                 ),
         );
         vi.stubGlobal('fetch', fetch);
-        const waiting = [bundleById(1), bundleByRefs(['a'])];
+        const version = {
+            version: '1.0.0',
+            notes: '',
+            source: 'x',
+            derivedFromVersionId: null,
+            visibility: 'OPEN' as const,
+        };
+        const waiting = [
+            bundleById(1),
+            bundleByRefs(['a']),
+            publishVersion(1, version),
+            publishNew({ ...version, slug: 'a_b', name: 'A', description: '', category: 'OTHER' }),
+        ];
         void updateIndicator(1, {});
-        expect(timeout.mock.calls).toEqual([[10_000], [10_000]]);
-        expect(fetch.mock.calls[2]![1].signal).toBeUndefined();
+        expect(timeout.mock.calls).toEqual([[10_000], [10_000], [20_000], [20_000]]);
+        expect(fetch.mock.calls[4]![1].signal).toBeUndefined();
         limit.abort();
         for (const res of await Promise.all(waiting))
             expect(res).toEqual({ ok: false, status: 0, code: 'NETWORK' });

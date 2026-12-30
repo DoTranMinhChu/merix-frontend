@@ -129,7 +129,7 @@ function initialBuffer(): EditorBuffer {
  * Nơi nhận câu trả lời của lần đăng: trình soạn gắn gần nhất, vì bảng có thể đã đóng hay mở lại trong
  * lúc chờ.
  */
-let settle: PublishDialogProps['onPublished'] = () => {};
+let latest: Pick<PublishDialogProps, 'onPublished' | 'onLost'>;
 
 export function EditorPanel(props: EditorPanelProps): JSX.Element {
     const t = editorT(props.locale);
@@ -340,8 +340,10 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
     );
     const open = (next: EditorBuffer) => {
         if (locked()) return;
+        // Lần đăng chưa rõ kết quả của một nháp thì vẫn nhớ; của chữ chưa lưu thì chữ ấy vừa bị bỏ.
+        const { lost } = buffer();
         batch(() => {
-            setBuffer(next);
+            setBuffer({ ...next, lost: lost?.draftId ? lost : null });
             setAsk(null);
             setNotice(null);
             setPublishing(false);
@@ -399,20 +401,26 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
 
     /** Đang tự ghi: thông báo đổi nháp là của chính mình. */
     let writing = false;
+    /** Bản đang mở vừa lưu hay vừa mất nháp: lần đăng chưa rõ kết quả của nó đi theo. */
+    const become = (next: EditorBuffer) => {
+        const { draftId, lost } = buffer();
+        const moved = lost?.draftId === draftId && (draftId === null || next.draftId === null);
+        setBuffer({ ...next, lost: moved ? { ...lost!, draftId: next.draftId } : lost });
+    };
     /** Nháp đang mở có thể vừa đổi hay bị xoá ở nơi khác. */
     const follow = () => {
         const now = buffer();
         if (now.draftId === null || writing) return;
         const stored = getDraft(now.draftId, storage);
         if (stored === null)
-            setBuffer({
+            become({
                 ...now,
                 draftId: null,
                 savedSource: null,
                 savedParams: {},
                 openedAt: null,
             });
-        else if (!isDirty(now)) setBuffer(draftBuffer(stored));
+        else if (!isDirty(now)) become(draftBuffer(stored));
     };
     follow();
     onCleanup(
@@ -451,7 +459,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         });
         if (saved === null) return;
         // Đọc lại từ kho nên `openedAt` là giờ của lần lưu này.
-        setBuffer(draftBuffer(saved));
+        become(draftBuffer(saved));
         say('editor.saved');
         after?.();
     };
@@ -497,9 +505,10 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
 
     const link = ({ indicatorId, slug }: Published, name: string, sent: EditorBuffer) => {
         const published = { indicatorId, slug };
-        const now = buffer();
         // Lưu lần đầu trong lúc chờ thì nháp vừa có là của bản đã gửi; lưu thành bản khác thì không.
-        const target = sent.draftId ?? now.draftId;
+        const target = sent.draftId ?? buffer().draftId;
+        if (buffer().lost?.draftId === target) setBuffer({ ...buffer(), lost: null });
+        const now = buffer();
         const stored = target === null ? null : getDraft(target, storage);
         const same = now.draftId === target || now.draftId === null;
         if (same) setBuffer({ ...now, published });
@@ -514,10 +523,17 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         if (same && saved && stored.updatedAt === now.openedAt)
             setBuffer({ ...now, published, openedAt: saved.updatedAt });
     };
-    settle = (...answer) => {
-        link(...answer);
-        // Bảng đã đóng thì hiệu ứng tự cất không còn chạy.
-        setKept(storeBuffer(buffer()));
+    // Bảng đã đóng thì hiệu ứng tự cất không còn chạy.
+    const keep = () => setKept(storeBuffer(buffer()));
+    latest = {
+        onPublished: (...answer) => {
+            link(...answer);
+            keep();
+        },
+        onLost: (lost) => {
+            setBuffer({ ...buffer(), lost });
+            keep();
+        },
     };
 
     const format = () => {
@@ -778,7 +794,8 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
                         locale={props.locale}
                         buffer={buffer()}
                         blocked={blocked()}
-                        onPublished={(...answer) => settle(...answer)}
+                        onPublished={(...answer) => latest.onPublished(...answer)}
+                        onLost={(lost) => latest.onLost(lost)}
                         onClose={() => setPublishing(false)}
                     />
                 </Show>

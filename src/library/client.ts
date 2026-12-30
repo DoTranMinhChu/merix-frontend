@@ -94,11 +94,10 @@ async function send<T>(
     }
 }
 
-/**
- * Kết nối bị treo thì không tự báo lỗi, và chỉ báo sẽ "đang tải" mãi. Chỉ cho request đọc này: một lần
- * đăng bị cắt giữa chừng thì không biết đã xong hay chưa.
- */
+/** Kết nối bị treo thì không tự báo lỗi: chỉ báo sẽ "đang tải" mãi, và form đăng khoá mãi. */
 const BUNDLE_TIMEOUT_MS = 10_000;
+/** Lần đăng bị cắt thì chưa biết đã xong hay chưa; form đăng tự kiểm lại được. */
+const PUBLISH_TIMEOUT_MS = 20_000;
 
 async function bundle(query: string) {
     const signal = AbortSignal.timeout(BUNDLE_TIMEOUT_MS);
@@ -136,12 +135,15 @@ export function myIndicators() {
     return accountCall<OwnIndicator[]>('mine');
 }
 
+const publish = (path: string, input: PublishVersion) =>
+    accountCall<Published>(path, 'POST', input, AbortSignal.timeout(PUBLISH_TIMEOUT_MS));
+
 export function publishNew(input: PublishNew) {
-    return accountCall<Published>('mine', 'POST', input);
+    return publish('mine', input);
 }
 
 export function publishVersion(indicatorId: number, input: PublishVersion) {
-    return accountCall<Published>(`mine/${indicatorId}/versions`, 'POST', input);
+    return publish(`mine/${indicatorId}/versions`, input);
 }
 
 export function updateIndicator(indicatorId: number, patch: IndicatorPatchInput) {
