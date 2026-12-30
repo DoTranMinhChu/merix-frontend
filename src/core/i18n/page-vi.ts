@@ -522,6 +522,7 @@ export const pageVi = {
     'library.tile.stochastic.text': 'Giá đóng cửa gần đáy (0) hay gần đỉnh (100) của 14 phiên.',
     'library.tile.volume.name': 'Khối lượng so với 20 phiên',
     'library.tile.volume.text': 'Bằng 1 là giao dịch như thường lệ, bằng 2 là gấp đôi.',
+    'library.all': 'Xem tất cả chỉ báo',
     'library.next': 'Trang sau',
     'library.open': 'Mã nguồn mở',
     'library.protected': 'Ẩn công thức',
@@ -547,7 +548,6 @@ export const pageVi = {
     'indicatorPage.add': 'Thêm vào biểu đồ',
     'indicatorPage.fork': 'Tạo bản sửa',
     'indicatorPage.about': 'Mô tả',
-    'indicatorPage.noDescription': 'Chưa có mô tả.',
     'indicatorPage.params': 'Tham số',
     'indicatorPage.noParams': 'Không có tham số.',
     'indicatorPage.paramName': 'Tên',
@@ -570,7 +570,6 @@ export const pageVi = {
     'indicatorPage.imports': 'Đang gọi',
     'indicatorPage.importedBy': (shown: string) => `Đang được gọi bởi (${shown})`,
     'indicatorPage.forks': (shown: string) => `Các bản sửa (${shown})`,
-    'indicatorPage.none': 'Không có',
     'indicatorPage.removedRef': 'Chỉ báo đã bị gỡ',
 } as const;
 

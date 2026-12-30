@@ -1,8 +1,8 @@
 ---
 /**
- * Nguồn gốc của một chỉ báo: dựa trên, đang gọi, ai đang gọi nó, các bản sửa. Cả bốn phần luôn
- * hiện. Phiên bản đã bị gỡ chỉ hiện là đã gỡ: không tên, không liên kết. Tác giả bị khoá thì còn tên,
- * không liên kết.
+ * Nguồn gốc của một chỉ báo: dựa trên, đang gọi, ai đang gọi nó, các bản sửa. Phần nào trống thì
+ * không hiện, cả bốn trống thì không có mục này. Phiên bản đã bị gỡ chỉ hiện là đã gỡ: không tên,
+ * không liên kết. Tác giả bị khoá thì còn tên, không liên kết.
  */
 import { localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
@@ -16,32 +16,35 @@ const { detail } = Astro.props;
 const locale = Astro.locals.locale;
 const t = usePageTranslations(locale);
 const count = (n: number) => formatCount(locale, n);
-const parts: { title: string; refs: (VersionRef | ImportRef)[] }[] = [
+const { importedByCount, forkCount } = detail;
+const all: { title: string; refs: (VersionRef | ImportRef)[]; total?: number }[] = [
     { title: t('indicatorPage.basedOn'), refs: detail.lineage },
     { title: t('indicatorPage.imports'), refs: detail.selected.imports },
     {
-        title: t('indicatorPage.importedBy', count(detail.importedByCount)),
+        title: t('indicatorPage.importedBy', count(importedByCount)),
         refs: detail.importedBy,
+        total: importedByCount,
     },
-    { title: t('indicatorPage.forks', count(detail.forkCount)), refs: detail.forks },
+    {
+        title: t('indicatorPage.forks', count(forkCount)),
+        refs: detail.forks,
+        total: forkCount,
+    },
 ];
+const parts = all.filter(({ refs, total = 0 }) => refs.length > 0 || total > 0);
 ---
 
-<section>
-    <h2>{t('indicatorPage.lineage')}</h2>
-    {parts.map((part) => (
-        <>
-            <h3 class="lib-sub">{part.title}</h3>
-            {part.refs.length === 0 ? (
-                <p class="mute">{t('indicatorPage.none')}</p>
-            ) : (
+{parts.length > 0 && (
+    <section>
+        <h2>{t('indicatorPage.lineage')}</h2>
+        {parts.map((part) => (
+            <>
+                <h3 class="lib-sub">{part.title}</h3>
                 <ul class="lib-refs">
                     {part.refs.map((ref) => (
                         <li>
                             {'alias' in ref && (
-                                <code>
-                                    {ref.relation.toLowerCase()} {ref.alias}
-                                </code>
+                                <code>{`${ref.relation.toLowerCase()} ${ref.alias}`}</code>
                             )}
                             {ref.state === 'REMOVED' ? (
                                 <span class="mute">{t('indicatorPage.removedRef')}</span>
@@ -70,7 +73,7 @@ const parts: { title: string; refs: (VersionRef | ImportRef)[] }[] = [
                         </li>
                     ))}
                 </ul>
-            )}
-        </>
-    ))}
-</section>
+            </>
+        ))}
+    </section>
+)}

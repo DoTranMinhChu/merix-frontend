@@ -8,6 +8,7 @@ import Library from '../../pages/library.astro';
 import Indicator from '../../pages/indicator/[slug].astro';
 import LineageTrail from './LineageTrail.astro';
 import { usePageTranslations } from '@core/i18n/page';
+import { formatCount, formatDecimal } from '@core/i18n/format';
 import { CATEGORIES } from '../../library/types';
 import type { IndicatorCard, IndicatorDetail, VersionRef } from '../../library/types';
 import { editorT } from '../../terminal/i18n/editor';
@@ -147,7 +148,13 @@ describe('/library', () => {
         expect(calls).toEqual(['/api/v1/indicators?sort=popular']);
         expect(html).toContain('<h1');
         expect(html).toContain('href="/indicator/rsi_plus"');
-        for (const text of ['RSI plus', 'Short text', '@anh', '1,200 người dùng', 'Từ cộng đồng'])
+        for (const text of [
+            'RSI plus',
+            'Short text',
+            '@anh',
+            `${formatCount('vi', 1200)} người dùng`,
+            'Từ cộng đồng',
+        ])
             expect(shown).toContain(text);
         expect(html).toContain('href="/library?sort=popular&#38;after=5%3A2"');
         expect(html).not.toContain(NOINDEX);
@@ -237,7 +244,7 @@ describe('/library', () => {
         expect(main).toMatch(/<input[^>]*type="hidden"[^>]*name="sort"[^>]*value="liked"/);
         expect(main).toContain('sort=liked&#38;after=5%3A2"');
         expect(shown).toContain('Dùng nhiều');
-        stub({ items: [], nextCursor: null });
+        stub({ items: [card()], nextCursor: null });
         const english = await page(Library, '/en/library', 'en');
         expect(english.main).toContain('href="/en/library?sort=liked"');
         expect(english.shown).toContain('Most liked');
@@ -316,8 +323,8 @@ describe('/library', () => {
     it('likes and users are both labelled in words', async () => {
         stub({ items: [card({ useCount: 1200, likeCount: 3456 })], nextCursor: null });
         const { shown } = await page(Library, '/library');
-        expect(shown).toContain('1,200 người dùng');
-        expect(shown).toContain('3,456 lượt thích');
+        expect(shown).toContain(`${formatCount('vi', 1200)} người dùng`);
+        expect(shown).toContain(`${formatCount('vi', 3456)} lượt thích`);
         const english = await page(Library, '/en/library', 'en');
         expect(english.shown).toContain('Likes: 3,456');
     });
@@ -431,8 +438,8 @@ describe('/indicator/[slug]', () => {
             'nguon Chuỗi giá Giá đóng cửa — —',
             'bat Đúng/sai Đúng — —',
             'tat Đúng/sai Sai — —',
-            'he_so Số thực 0.5 -1.25 1,000',
-            'nho Số thực 0.0001 — —',
+            `he_so Số thực ${[0.5, -1.25, 1000].map((v) => formatDecimal('vi', v)).join(' ')}`,
+            `nho Số thực ${formatDecimal('vi', 0.0001, 12)} — —`,
             'nhan Chữ close — —',
             'la Số nguyên — — —',
         ])
@@ -691,9 +698,12 @@ describe('lineage', () => {
             expect(shown).toContain(text);
     });
 
-    it('always shows all four parts', async () => {
-        const { shown } = await render(detail());
-        expect(shown.match(/Không có/g)).toHaveLength(4);
+    it('an empty part is left out, and with all four empty so is the section', async () => {
+        const { shown } = await render(detail({ forks: [ref('forked')], forkCount: 1 }));
+        expect(shown).toMatch(/^Nguồn gốc Các bản sửa \(1\) Name of forked/);
+        expect((await render(detail())).shown).toBe('');
+        // Có bản sửa mà không bản nào kể tên được: vẫn nói con số.
+        expect((await render(detail({ forkCount: 3 }))).shown).toContain('Các bản sửa (3)');
     });
 
     it('a removed ancestor shows as removed without its name', async () => {

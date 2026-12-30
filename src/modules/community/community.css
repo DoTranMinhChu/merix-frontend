@@ -32,7 +32,12 @@
     color: var(--color-muted);
     font-size: var(--fs-1);
     line-height: 24px;
+    list-style: none;
     cursor: pointer;
+}
+
+.social-act::-webkit-details-marker {
+    display: none;
 }
 
 .social-act:hover,
@@ -43,6 +48,11 @@ details[open] > .social-act {
 
 a.social-act {
     display: inline-block;
+}
+
+/* Nút chữ đứng đầu hàng: chữ thẳng lề với phần trên và dưới nó. */
+:is(.social-bar, .author-actions) > .btn-text:first-child {
+    margin-left: calc(-1 * var(--sp-2));
 }
 
 .social-form {

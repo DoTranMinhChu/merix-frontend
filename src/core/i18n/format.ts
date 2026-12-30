@@ -20,14 +20,14 @@ export function intlTag(locale: Locale): string {
     return INTL_TAG[locale] ?? INTL_TAG[DEFAULT_LOCALE];
 }
 
-/** Số nguyên có phân cách hàng nghìn: `1,574` ở mọi ngôn ngữ, cùng kiểu với bảng giá. */
-export function formatCount(_locale: Locale, value: number): string {
-    return value.toLocaleString('en-US');
+/** Số nguyên có phân cách hàng nghìn. */
+export function formatCount(locale: Locale, value: number): string {
+    return value.toLocaleString(intlTag(locale));
 }
 
-/** Số thập phân, tối đa `digits` chữ số sau dấu chấm; cùng kiểu với bảng giá. */
-export function formatDecimal(_locale: Locale, value: number, digits = 2): string {
-    return value.toLocaleString('en-US', { maximumFractionDigits: digits });
+/** Số thập phân, tối đa `digits` chữ số sau dấu phẩy. */
+export function formatDecimal(locale: Locale, value: number, digits = 2): string {
+    return value.toLocaleString(intlTag(locale), { maximumFractionDigits: digits });
 }
 
 /**
@@ -76,8 +76,8 @@ export function formatDateTime(locale: Locale, iso: string | null | undefined): 
     dateTimes[locale] ??= new Intl.DateTimeFormat(intlTag(locale), {
         timeZone: 'Asia/Ho_Chi_Minh',
         year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
+        month: 'short',
+        day: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
     });
@@ -92,8 +92,8 @@ export function formatDate(locale: Locale, iso: string | null | undefined): stri
         ? iso
         : d.toLocaleDateString(intlTag(locale), {
               year: 'numeric',
-              month: '2-digit',
-              day: '2-digit',
+              month: 'short',
+              day: 'numeric',
           });
 }
 

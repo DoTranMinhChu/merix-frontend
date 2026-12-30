@@ -508,6 +508,7 @@ export const pageEn: PageCatalog = {
     'library.tile.stochastic.text': 'The close near the low (0) or the high (100) of 14 sessions.',
     'library.tile.volume.name': 'Volume against 20 sessions',
     'library.tile.volume.text': '1 is a usual session, 2 is twice the usual volume.',
+    'library.all': 'See all indicators',
     'library.next': 'Next page',
     'library.open': 'Open source',
     'library.protected': 'Hidden formula',
@@ -532,7 +533,6 @@ export const pageEn: PageCatalog = {
     'indicatorPage.add': 'Add to chart',
     'indicatorPage.fork': 'Make a copy to edit',
     'indicatorPage.about': 'Description',
-    'indicatorPage.noDescription': 'No description yet.',
     'indicatorPage.params': 'Parameters',
     'indicatorPage.noParams': 'No parameters.',
     'indicatorPage.paramName': 'Name',
@@ -556,6 +556,5 @@ export const pageEn: PageCatalog = {
     'indicatorPage.imports': 'Calls',
     'indicatorPage.importedBy': (shown: string) => `Called by (${shown})`,
     'indicatorPage.forks': (shown: string) => `Edited copies (${shown})`,
-    'indicatorPage.none': 'None',
     'indicatorPage.removedRef': 'Removed indicator',
 };

@@ -69,7 +69,8 @@ const name = author ? { name: author.displayName, handle: author.handle } : null
             <h1 class="lib-title">
                 {author ? (
                     <>
-                        <bdi>{author.displayName}</bdi> (@{author.handle})
+                        <bdi>{author.displayName}</bdi>
+                        <span class="lib-handle">(@{author.handle})</span>
                     </>
                 ) : (
                     t('author.pageTitle')

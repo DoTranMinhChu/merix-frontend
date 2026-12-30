@@ -131,17 +131,19 @@ if (page?.nextCursor) params.set('after', page.nextCursor);
             <section aria-labelledby="community">
                 <div class="lib-bar">
                     <h2 id="community">{t('library.community')}</h2>
-                    <nav class="tabs" aria-label={t('library.sortLabel')}>
-                        {sorts.map(({ value, label, href }) => (
-                            <a
-                                class="tab"
-                                href={href}
-                                aria-current={value === sort ? 'true' : undefined}
-                            >
-                                {label}
-                            </a>
-                        ))}
-                    </nav>
+                    {page && page.items.length > 0 && (
+                        <nav class="tabs" aria-label={t('library.sortLabel')}>
+                            {sorts.map(({ value, label, href }) => (
+                                <a
+                                    class="tab"
+                                    href={href}
+                                    aria-current={value === sort ? 'true' : undefined}
+                                >
+                                    {label}
+                                </a>
+                            ))}
+                        </nav>
+                    )}
                 </div>
                 {(tooShort || refused) && (
                     <p class="lib-note" role="alert">
@@ -155,7 +157,12 @@ if (page?.nextCursor) params.set('after', page.nextCursor);
                 )}
                 {page && page.items.length === 0 && (
                     <p class="lib-note">
-                        {t(narrowed ? 'library.empty' : 'library.communityEmpty')}
+                        {t(narrowed ? 'library.empty' : 'library.communityEmpty')}{' '}
+                        {narrowed && (
+                            <a class="lib-link" href={action}>
+                                {t('library.all')}
+                            </a>
+                        )}
                     </p>
                 )}
                 {page && page.items.length > 0 && (

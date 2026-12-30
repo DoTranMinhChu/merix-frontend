@@ -101,6 +101,15 @@
         line-height: 1.2;
     }
 
+    .social-bar > .btn-text {
+        justify-content: flex-start;
+        text-align: left;
+    }
+
+    .social-bar > .btn-text + .btn-text {
+        margin-left: calc(-1 * var(--sp-2));
+    }
+
     .social-bar > [open],
     .social-bar > .social-alert {
         grid-column: 1 / -1;

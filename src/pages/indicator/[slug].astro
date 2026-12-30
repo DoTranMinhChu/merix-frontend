@@ -96,9 +96,10 @@ const valueText = (value: unknown, kind?: string) => {
     return source ? t(`indicatorPage.value.${source}`) : String(value);
 };
 const signals = data?.selected.signals ?? [];
+const purposes = labelNames(locale, signals);
 const chart = data ? localePath(locale, '/asset/VNINDEX') : '';
 // Công thức dài và các bản cũ gập lại, để phần bình luận không bị đẩy xuống quá xa.
-const lines = data?.selected.source?.split('\n').length ?? 0;
+const lines = data?.selected.source?.trimEnd().split('\n').length ?? 0;
 const RECENT = 5;
 const versions = data?.versions ?? [];
 const olderSelected = versions.slice(RECENT).some((v) => v.versionId === data?.selected.versionId);
@@ -132,18 +133,24 @@ const olderSelected = versions.slice(RECENT).some((v) => v.versionId === data?.s
                         <code>
                             {data.card.slug}@{data.selected.version}
                         </code>
-                        <span>{categoryName(t, data.card.category)}</span>
+                        {data.card.category !== 'OTHER' && (
+                            <span>{categoryName(t, data.card.category)}</span>
+                        )}
                         <Level visibility={data.selected.visibility} />
-                        {labelNames(locale, signals).map((name) => (
-                            <span class="lib-signal">{name}</span>
-                        ))}
-                        <span>
-                            {t(
-                                'library.users',
-                                data.card.useCount,
-                                formatCount(locale, data.card.useCount),
-                            )}
-                        </span>
+                        {purposes.length > 0 && (
+                            <span class="lib-signal">
+                                {communityT(locale)('signal.label')}: {purposes.join(', ')}
+                            </span>
+                        )}
+                        {data.card.useCount > 0 && (
+                            <span>
+                                {t(
+                                    'library.users',
+                                    data.card.useCount,
+                                    formatCount(locale, data.card.useCount),
+                                )}
+                            </span>
+                        )}
                     </p>
                     {unlisted && <p class="stale-line">{t('indicatorPage.unlisted')}</p>}
                     <p class="ind-actions">
@@ -160,7 +167,7 @@ const olderSelected = versions.slice(RECENT).some((v) => v.versionId === data?.s
                         )}
                         {open && (
                             <a
-                                class="btn btn-secondary"
+                                class="btn btn-text"
                                 href={`${chart}#fork=${data.selected.versionId}`}
                             >
                                 {t('indicatorPage.fork')}
@@ -174,14 +181,12 @@ const olderSelected = versions.slice(RECENT).some((v) => v.versionId === data?.s
         {/* Ba phần rời, không bọc trong `<>`: Astro dựng xong cả một `<>` rồi mới gửi. */}
         {data && (
             <div class="ind-col">
-                <section>
-                    <h2>{t('indicatorPage.about')}</h2>
-                    {data.description ? (
+                {data.description && (
+                    <section>
+                        <h2>{t('indicatorPage.about')}</h2>
                         <p class="lib-long">{data.description}</p>
-                    ) : (
-                        <p class="mute">{t('indicatorPage.noDescription')}</p>
-                    )}
-                </section>
+                    </section>
+                )}
 
                 <section>
                     <h2>{t('indicatorPage.params')}</h2>
