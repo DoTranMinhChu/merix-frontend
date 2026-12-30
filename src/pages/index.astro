@@ -1,228 +1,229 @@
 ---
 /**
- * Trang Thị trường (thiết kế §5.4): lưới ba cột của bản mẫu `index.html` — dải chỉ số, bảng giá,
- * độ rộng thị trường và top tăng/giảm theo sàn. Mọi số liệu đến từ năm lượt gọi song song dưới.
+ * Trang Thị trường: dải số toàn thị trường, bảng 250 mã giao dịch nhiều nhất, bảng ngành. Trang không
+ * cuộn, hai bảng tự cuộn. Bản mẫu: `deep-analys/audits/ban-mau-giao-dien-2026-12-30/vong-2/`.
  */
 import PublicLayout from '@layouts/PublicLayout.astro';
-import { errorMessage, useTranslations } from '@core/i18n';
-import { formatDate } from '@core/i18n/format';
+import { errorMessage, localePath } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
+import { formatSessionDate, shortCompanyName } from '@core/i18n/format';
 import { SSR_BUDGET_MS } from '@core/api/client';
 import { cachedApiGet } from '@core/api/cache';
-import { STALE_LAG_DAYS, type DataStatus } from '@core/api/types';
-import { DEFAULT_HORIZON } from '@core/api/target';
-import {
-    stale,
-    type MarketBreadth,
-    type MarketSnapshot,
-    type WorkspaceData,
-} from '@core/api/market';
-import { exchangeLabel } from '@core/api/board';
-import IndexStrip from '@modules/workspace/IndexStrip.astro';
-import BoardRows from '@modules/workspace/BoardRows.astro';
-import Breadth from '@modules/workspace/Breadth.astro';
-import { moverExchanges, moversHtml } from '@modules/workspace/moversView';
+import { STALE_LAG_DAYS } from '@core/api/types';
+import { stale, type MarketSnapshot } from '@core/api/market';
+import type { MarketBoard } from '@core/api/marketBoard';
+import BoardTable from '@modules/workspace/board/BoardTable.astro';
+import MarketStrip from '@modules/workspace/board/MarketStrip.astro';
+import SectorTable from '@modules/workspace/board/SectorTable.astro';
+import { TABS, stateFromUrl, visibleRows } from '@modules/workspace/board/boardState';
 import '@modules/workspace/home.css';
-const locale = Astro.locals.locale;
-const t = useTranslations(locale);
+
+/** HNX-Index đã ngừng: không còn cổ phiếu nào ở sàn này. */
+const INDICES = ['VNINDEX', 'UPCOMINDEX'];
+const t = usePageTranslations(Astro.locals.locale);
+const opts = { timeoutMs: SSR_BUDGET_MS.core, clientIp: Astro.clientAddress };
+
+const loadBoard = (query = '') => cachedApiGet<MarketBoard>(`/api/v1/market-board${query}`, opts);
+/**
+ * Không có JS thì ô tìm mã gửi `?search=` về đây: tìm mã trước, rồi lấy dòng bảng giá của chúng. Bảng
+ * giá bỏ mã không giao dịch ở phiên cuối, nên giữ cả danh sách tìm được.
+ */
+async function searchBoard(search: string) {
+    const found = await cachedApiGet<MarketSnapshot>(
+        `/api/v1/market-snapshot?${new URLSearchParams({ level: 'STOCK', limit: '50', search })}`,
+        opts,
+    );
+    if (found.kind === 'error') return { result: found, found: [] };
+    const symbols = found.data.items.map((a) => a.symbol).join();
+    return {
+        result: await loadBoard(`?${new URLSearchParams({ symbols })}`),
+        found: found.data.items,
+    };
+}
+
 const search = (Astro.url.searchParams.get('search') ?? '').trim().slice(0, 120);
-const sector = (Astro.url.searchParams.get('sector') ?? '').trim().slice(0, 20);
-const watchlist = Astro.url.searchParams.get('view') === 'watchlist';
-const params = new URLSearchParams({
-    level: 'STOCK',
-    limit: '50',
-    horizon: String(DEFAULT_HORIZON),
-});
-if (search) params.set('search', search);
-if (sector) params.set('sector', sector);
-const clientIp = Astro.clientAddress;
-const core = { timeoutMs: SSR_BUDGET_MS.core, clientIp };
-const optional = { ...core, timeoutMs: SSR_BUDGET_MS.optional };
-// Mỗi lời gọi tự có hạn; `Promise.all` chỉ nối các lời gọi đã bị chặn thời gian.
-const [status, markets, sectors, stocks, breadthRes] = await Promise.all([
-    cachedApiGet<DataStatus>('/api/v1/data-status', optional),
+const [{ result, found }, markets] = await Promise.all([
+    search ? searchBoard(search) : loadBoard().then((result) => ({ result, found: [] })),
     cachedApiGet<MarketSnapshot>(
-        `/api/v1/market-snapshot?level=MARKET&limit=100&horizon=${DEFAULT_HORIZON}`,
-        core,
+        `/api/v1/market-snapshot?level=MARKET&symbols=${INDICES.join()}`,
+        opts,
     ),
-    // Chỉ để có danh sách ngành cho ô lọc.
-    cachedApiGet<MarketSnapshot>(
-        `/api/v1/market-snapshot?level=SECTOR&limit=100&horizon=${DEFAULT_HORIZON}`,
-        core,
-    ),
-    cachedApiGet<MarketSnapshot>(`/api/v1/market-snapshot?${params}`, core),
-    cachedApiGet<MarketBreadth>('/api/v1/market-breadth', core),
 ]);
-const state: WorkspaceData = {
-    stocks: stocks.kind === 'ok' ? stocks.data : null,
-    search,
-    sector,
-};
-const sectorItems = sectors.kind === 'ok' ? sectors.data.items : [];
-const breadth: MarketBreadth =
-    breadthRes.kind === 'ok' ? breadthRes.data : { items: [], refreshedAt: null };
-// Tải lỗi khác với "chưa có số liệu phiên": nói là lỗi, không nói là rỗng.
-const breadthError = breadthRes.kind === 'error' ? errorMessage(t, breadthRes) : undefined;
-const exchanges = moverExchanges(breadth);
-const latest = status.kind === 'ok' ? status.data.latestTradingDate : null;
-const staleData = status.kind === 'ok' && stale(latest);
-// Danh mục theo dõi nằm ở trình duyệt: máy chủ không biết, nên để `dashboard.ts` tải.
-const rows = watchlist ? [] : (state.stocks?.items ?? []);
-const emptyRow = watchlist
-    ? t('load.stocks')
-    : stocks.kind === 'error'
-      ? errorMessage(t, stocks)
-      : t('workspace.noMatch');
-const disclaimer = status.kind === 'ok' ? status.data.disclaimer : t('common.notAdvice');
+const board = result.kind === 'ok' ? result.data : null;
+const session = board?.tradingDate ?? null;
+const state = stateFromUrl(Astro.url.searchParams);
+const indices = markets.kind === 'ok' ? markets.data.items : [];
+const rows = board ? visibleRows(board.items, state).length : 0;
+const total = board?.items.length ?? 0;
+const priced = new Set(board?.items.map((i) => i.symbol));
+const unpriced = found.filter((a) => !priced.has(a.symbol));
+/** Danh mục nằm trong trình duyệt nên máy chủ không biết có mã nào. */
+const needsScript = !!session && !search && state.tab === 'watch';
+const message = !board
+    ? ''
+    : !session
+      ? t('home.noSession')
+      : search
+        ? unpriced.length
+            ? ''
+            : t('search.none')
+        : needsScript
+          ? ''
+          : t(state.sector ? 'board.noSector' : 'board.none');
 ---
 
 <PublicLayout
     title={t('home.title')}
     description={t('home.metaDescription')}
-    dataThrough={latest}
+    dataThrough={session}
     active="market"
+    frame="fixed"
 >
-    <div class="board home-grid" id="workspace-data" data-initial={JSON.stringify(state)}>
-        {staleData && (
-            <p class="stale-line" role="status">
-                {latest
-                    ? t(
-                          'home.staleWarning',
-                          formatDate(locale, latest) ?? t('common.notAvailable'),
-                          STALE_LAG_DAYS,
-                      )
-                    : t('chart.noPriceData')}
-            </p>
-        )}
-        <noscript>
-            <p class="stale-line">{t('home.noscriptNote')}</p>
-        </noscript>
-        <IndexStrip items={markets.kind === 'ok' ? markets.data.items : []} />
+    <div class="market">
+        <h1 class="sr-only">{t('home.heading')}</h1>
+        <MarketStrip
+            board={board}
+            indices={INDICES.flatMap((s) => indices.find((a) => a.symbol === s) ?? [])}
+        />
         {markets.kind === 'error' && (
-            <p class="stale-line">
+            <p class="market-note warn" role="status">
                 {t('load.marketIndices')}: {errorMessage(t, markets)}
             </p>
         )}
-        <section class="pn board-panel" id="stocks-section" aria-labelledby="stocks-title">
-            <div class="ph">
-                <span class="dot"></span>
-                <h2 id="stocks-title">{t('home.boardHeading')}</h2>
-                <span class="r mute">{t('board.unit')}</span>
-            </div>
-            <div class="tools">
-                <div class="chips">
-                    <button type="button" class="chip" data-filter="all" aria-pressed={!watchlist}>
-                        {t('home.allStocks')}
-                    </button>
-                    <button
-                        type="button"
-                        class="chip"
-                        data-filter="watchlist"
-                        aria-pressed={watchlist}
-                    >
-                        {t('home.watching')}
-                    </button>
-                </div>
-                <label>
-                    <span class="sr-only">{t('home.filterBySector')}</span>
-                    <select id="sector-filter">
-                        <option value="">{t('home.allSectors')}</option>
-                        {sectorItems.map((s) => (
-                            <option
-                                value={s.sector ?? s.symbol.replace(/^ICB/, '')}
-                                selected={sector === (s.sector ?? s.symbol.replace(/^ICB/, ''))}
+        {session && stale(session) && (
+            <p class="market-note warn" role="status">
+                {t('home.staleWarning', formatSessionDate(t.locale, session), STALE_LAG_DAYS)}
+            </p>
+        )}
+        <noscript>
+            <p class="market-note">{t('home.noscriptNote')}</p>
+        </noscript>
+        {board ? (
+            <>
+                <div class="market-bar">
+                    <div class="tabs" role="tablist" aria-label={t('home.tabs')}>
+                        {TABS.map((tab) => (
+                            <button
+                                type="button"
+                                class="tab"
+                                role="tab"
+                                id={`tab-${tab}`}
+                                data-tab={tab}
+                                aria-controls="board"
+                                aria-selected={String(tab === state.tab) as 'true' | 'false'}
+                                tabindex={tab === state.tab ? 0 : -1}
                             >
+                                {t(`home.tab.${tab}`)}
+                            </button>
+                        ))}
+                    </div>
+                    <select
+                        class="sel"
+                        id="sector-select"
+                        aria-label={t('home.filterBySector')}
+                        data-on={state.sector ? '' : undefined}
+                    >
+                        <option value="">{t('home.allSectors')}</option>
+                        {board.sectors.map((s) => (
+                            <option value={s.code} selected={s.code === state.sector}>
                                 {s.name}
                             </option>
                         ))}
                     </select>
-                </label>
-                <p class="mute" id="stocks-message" role="status">
-                    {search && t('home.searchResultsFor', search)}
-                </p>
-            </div>
-            <div class="scroll">
-                <table>
-                    <caption class="sr-only">{t('home.boardCaption')}</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col">
-                                <span class="sr-only">{t('table.watch')}</span>
-                            </th>
-                            <th scope="col" class="l">
-                                {t('board.code')}
-                            </th>
-                            <th scope="col" class="l">
-                                {t('board.name')}
-                            </th>
-                            <th scope="col">{t('board.ref')}</th>
-                            <th scope="col">{t('board.price')}</th>
-                            <th scope="col">{t('board.change')}</th>
-                            <th scope="col">{t('board.pct')}</th>
-                            <th scope="col">{t('board.volume')}</th>
-                            <th scope="col" class="l">
-                                {t('board.spark')}
-                            </th>
-                            <th scope="col" class="l">
-                                {t('board.forecast')}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody id="stocks-body">
-                        <BoardRows items={rows} empty={emptyRow} />
-                    </tbody>
-                </table>
-            </div>
-            <div class="board-foot mute">
-                <span id="results-count">{t('home.showingAssets', rows.length)}</span>
-                <button
-                    type="button"
-                    id="load-more"
-                    class="chip"
-                    hidden={watchlist || !state.stocks?.nextCursor}
-                >
-                    {t('home.showMore')}
-                </button>
-                <span class="r">{t('home.watchlistNote')}</span>
-            </div>
-        </section>
-        <div class="home-side">
-            <Breadth breadth={breadth} error={breadthError} />
-            <section
-                class="pn"
-                id="movers-panel"
-                aria-labelledby="movers-title"
-                data-breadth={JSON.stringify(breadth)}
-                data-breadth-error={breadthError}
-            >
-                <div class="ph">
-                    <span class="dot"></span>
-                    <h2 id="movers-title">{t('movers.heading')}</h2>
-                    <div class="chips r" role="tablist" aria-label={t('movers.exchange')}>
-                        {exchanges.map((x, i) => (
-                            <button
-                                type="button"
-                                role="tab"
-                                class="chip"
-                                id={`movers-tab-${x}`}
-                                data-exchange={x}
-                                aria-selected={i === 0}
-                                aria-controls="movers-body"
-                                tabindex={i === 0 ? 0 : -1}
-                            >
-                                {exchangeLabel(x)}
-                            </button>
-                        ))}
-                    </div>
+                    <span
+                        class="count"
+                        id="board-count"
+                        role="status"
+                        data-search={search || undefined}
+                    >
+                        {search
+                            ? t('home.searchResultsFor', search)
+                            : !rows
+                              ? ''
+                              : rows === total
+                                ? t('board.count', total)
+                                : t('board.countPart', rows, total)}
+                    </span>
                 </div>
-                <div
-                    id="movers-body"
-                    role="tabpanel"
-                    aria-labelledby={`movers-tab-${exchanges[0]}`}
-                    set:html={moversHtml(t, breadth, exchanges[0], breadthError)}
-                />
-            </section>
-        </div>
+                <div class="market-body">
+                    <div
+                        class="scroll-pane"
+                        id="board"
+                        data-main-pane
+                        role="tabpanel"
+                        tabindex="0"
+                        aria-label={t('home.board')}
+                    >
+                        <p class="board-note phone">
+                            {session &&
+                                `${t('home.indexSession', formatSessionDate(t.locale, session))}. `}
+                            {t('home.trialPhone')}
+                        </p>
+                        <p class="board-note" id="board-list" hidden />
+                        <p
+                            class="board-empty"
+                            id="board-empty"
+                            hidden={rows > 0 || !(message || needsScript)}
+                        >
+                            {needsScript ? <noscript>{t('home.noscriptWatch')}</noscript> : message}
+                        </p>
+                        <BoardTable board={board} state={state} />
+                        {unpriced.length > 0 && (
+                            <div class="board-note">
+                                <p>{t('home.noPrice')}</p>
+                                <ul>
+                                    {unpriced.map((a) => (
+                                        <li>
+                                            <a
+                                                href={localePath(
+                                                    t.locale,
+                                                    `/asset/${encodeURIComponent(a.symbol)}`,
+                                                )}
+                                            >
+                                                {a.symbol}
+                                            </a>{' '}
+                                            {shortCompanyName(a.name)}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+                        <p class="board-note" id="board-missing" hidden>
+                            <span role="status" />
+                            <button type="button" class="btn btn-text" hidden>
+                                {t('common.retry')}
+                            </button>
+                        </p>
+                        <p class="board-note phone">{t('common.notAdvice')}</p>
+                    </div>
+                    <aside class="sectors">
+                        <div
+                            class="scroll-pane"
+                            role="region"
+                            tabindex="0"
+                            aria-label={t('home.sectors')}
+                        >
+                            <SectorTable sectors={board.sectors} selected={state.sector} />
+                        </div>
+                        <p class="board-note">
+                            {session && (
+                                <span class="session">
+                                    {`${t('home.indexSession', formatSessionDate(t.locale, session))}. `}
+                                </span>
+                            )}
+                            {t('home.trial')} {t('common.notAdvice')}
+                        </p>
+                    </aside>
+                </div>
+            </>
+        ) : (
+            <div class="board-empty" role="alert">
+                <p>{result.kind === 'error' && errorMessage(t, result)}</p>
+                <a class="btn btn-secondary" href={Astro.url.pathname + Astro.url.search}>
+                    {t('home.reload')}
+                </a>
+            </div>
+        )}
     </div>
-    <p slot="disclaimer">{disclaimer}</p>
-    <script src="../modules/workspace/dashboard.ts"></script>
+    <script src="../modules/workspace/board/boardPage.ts"></script>
 </PublicLayout>

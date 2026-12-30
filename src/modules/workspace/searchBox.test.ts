@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssetLevel } from '@core/api/types';
+import { boardItem } from './board/fixture';
 import { bindSearch, recentSymbols, rememberSymbol } from './searchBox';
 
 const asset = (symbol: string, closes: number[], level: AssetLevel = 'STOCK') => ({
@@ -39,6 +40,8 @@ const type = (text: string) => {
 const enter = () =>
     input.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 const shown = () => vi.waitFor(() => expect(box.hidden).toBe(false));
+/** Kết quả của chữ vừa gõ, không phải danh sách của ô trống còn hiện lúc chờ. */
+const found = (text: string) => vi.waitFor(() => expect(box.textContent).toContain(text));
 
 beforeEach(() => {
     localStorage.clear();
@@ -95,11 +98,22 @@ describe('mã xem gần đây', () => {
         await vi.waitFor(() => expect(opened).toEqual(['/asset/HPG']));
     });
 
-    it('chưa xem mã nào thì không mở khung trống', async () => {
-        input.focus();
-        await new Promise((ok) => setTimeout(ok, 10));
-        expect(box.hidden).toBe(true);
+    it('chưa xem mã nào thì gợi ý tám mã giao dịch nhiều nhất, chỉ hỏi khi vào ô và một lần', async () => {
         expect(asked).toEqual([]);
+        answer = () => [boardItem(), boardItem({ symbol: 'VBB', tone: 'CEILING' })];
+        input.focus();
+        await shown();
+        expect(box.querySelector('p')!.textContent).toBe('Giao dịch nhiều nhất');
+        expect(asked[0]!.toString()).toBe('kind=board&limit=8');
+        expect(rows().map((r) => r.querySelector('b')!.className)).toEqual([
+            'tone-up',
+            'tone-ceiling',
+        ]);
+        expect(rows()[0]!.textContent).toBe('VICVingroup245.00+0.41%');
+        input.blur();
+        input.focus();
+        await shown();
+        expect(asked).toHaveLength(1);
     });
 });
 
@@ -113,7 +127,7 @@ describe('gợi ý', () => {
                   : [asset('BVN', [10_000, 9_300]), asset('DVN', [10_000, 10_000])];
         input.focus();
         type('vn');
-        await shown();
+        await found('BVN');
         expect(rows().map((r) => r.querySelector('b')!.textContent)).toEqual([
             'VN-Index',
             'VNM',
@@ -152,7 +166,7 @@ describe('gợi ý', () => {
             p.get('after') === 'GA:0' && p.get('search') === 'GA' ? [asset('GAS', [1, 2])] : [];
         input.focus();
         type('gá');
-        await shown();
+        await found('GAS');
         expect(rows().map((r) => r.querySelector('b')!.textContent)).toEqual(['GAS']);
     });
 
@@ -184,8 +198,8 @@ describe('gợi ý', () => {
     it('không khớp hay lỗi tải thì nói ra', async () => {
         input.focus();
         type('zzz');
-        await shown();
-        expect(box.querySelector('p')!.textContent).toBe('Không có mã hay công ty nào khớp.');
+        await found('Không có mã hay công ty nào khớp.');
+        expect(rows()).toEqual([]);
         expect(input.form!.querySelector('[role="status"]')!.textContent).toBe(
             'Không có mã hay công ty nào khớp.',
         );

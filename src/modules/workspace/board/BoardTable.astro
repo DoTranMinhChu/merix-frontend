@@ -1,0 +1,71 @@
+---
+/**
+ * Bảng mã dựng sẵn ở máy chủ. Dòng không thuộc thẻ hay ngành trong địa chỉ thì vẫn có mặt nhưng ẩn:
+ * trình duyệt lấy chính các dòng này để xếp và lọc (`boardPage.ts`).
+ */
+import type { MarketBoard } from '@core/api/marketBoard';
+import { formatBoardDate } from '@core/i18n/format';
+import { usePageTranslations } from '@core/i18n/page';
+import { visibleRows, type BoardState, type SortKey } from './boardState';
+import { lateForeignDate, rowHtml } from './boardTable';
+interface Props {
+    board: MarketBoard;
+    state: BoardState;
+}
+const { board, state } = Astro.props;
+const t = usePageTranslations(Astro.locals.locale);
+const foreignDate = lateForeignDate(board);
+const columns: [key: SortKey | null, title: string][] = [
+    ['symbol', t('board.head.symbol')],
+    [null, t('board.name')],
+    [null, t('board.head.price')],
+    ['changePct', t('board.head.today')],
+    ['probabilityUp', t('board.head.chance')],
+    ['weekPct', t('board.head.week')],
+    ['monthPct', t('board.head.month')],
+    ['valueVnd', t('board.head.value')],
+    ['volume', t('board.head.volume')],
+    [
+        'foreignNetVnd',
+        foreignDate
+            ? t('board.head.foreignOn', formatBoardDate(t.locale, foreignDate))
+            : t('board.head.foreign'),
+    ],
+    [null, t('board.head.quarter')],
+];
+const shown = new Set(visibleRows(board.items, state).map((i) => i.symbol));
+const rows = board.items
+    .map((item) => {
+        const row = rowHtml(item, t);
+        return shown.has(item.symbol) ? row : row.replace('<tr', '<tr hidden');
+    })
+    .join('');
+---
+
+<table
+    class="grid-table board-table"
+    hidden={!shown.size}
+    data-late={foreignDate ? '' : undefined}
+    data-session={board.tradingDate ?? ''}
+    data-foreign={board.foreignDate ?? ''}
+>
+    <caption class="sr-only">{t('home.board')}</caption>
+    <thead>
+        <tr>
+            <th scope="col">
+                <span class="sr-only">{t('table.watch')}</span>
+            </th>
+            {columns.map(([key, title]) => (
+                <th
+                    scope="col"
+                    aria-sort={
+                        key === state.sort ? (state.asc ? 'ascending' : 'descending') : undefined
+                    }
+                >
+                    {key ? <button type="button" data-sort={key} set:text={title} /> : title}
+                </th>
+            ))}
+        </tr>
+    </thead>
+    <tbody set:html={rows} />
+</table>

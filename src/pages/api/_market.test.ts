@@ -40,12 +40,12 @@ const get = (query: string) =>
 
 describe('GET /api/market', () => {
     it('snapshot vẫn qua cache phản hồi: hai lần gọi, một lần tới backend', async () => {
-        await get('kind=breadth');
-        await get('kind=breadth');
+        await get('kind=snapshot');
+        await get('kind=snapshot');
         expect(calls).toHaveLength(1);
     });
 
-    it.each(['bars', 'events', 'adjustments'])(
+    it.each(['board', 'bars', 'events', 'adjustments'])(
         '%s không vào cache phản hồi: mỗi lần gọi đều tới backend',
         async (kind) => {
             const first = await get(`kind=${kind}&symbol=FPT`);
@@ -56,6 +56,13 @@ describe('GET /api/market', () => {
             expect(second.headers.get('Cache-Control')).toBe('no-store');
         },
     );
+
+    it('board chỉ chuyển danh sách mã và số dòng', async () => {
+        await get('kind=board&symbols=FPT,VCB&limit=8&sector=8300');
+        expect(calls).toEqual([
+            'http://backend.test/api/v1/market-board?symbols=FPT%2CVCB&limit=8',
+        ]);
+    });
 
     it('status chỉ trả hai trường, qua cache phản hồi', async () => {
         const first = await get('kind=status');

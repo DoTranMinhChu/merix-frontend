@@ -1,9 +1,11 @@
 /**
  * Ô tìm mã trên thanh đầu trang: phím `/` để vào, gợi ý kèm giá tô theo phiên hôm nay, mũi tên và
- * Enter để mở, Esc để xoá rồi thoát. Để trống thì hiện các mã xem gần đây.
+ * Enter để mở, Esc để xoá rồi thoát. Để trống thì hiện các mã xem gần đây, chưa xem mã nào thì hiện
+ * các mã giao dịch nhiều nhất.
  */
 import { boardQuote, type PriceTone } from '@core/api/board';
 import { escapeHtml as e, type MarketAsset, type MarketSnapshot } from '@core/api/market';
+import type { MarketBoard, SessionTone } from '@core/api/marketBoard';
 import { clientTranslations, localePath } from '@core/i18n';
 import { formatBoardPct, formatBoardPrice, shortCompanyName } from '@core/i18n/format';
 import { foldVi } from '../../terminal/i18n/fold';
@@ -21,6 +23,14 @@ const TONE_CLASS: Record<PriceTone, string> = {
     ref: 'tone-flat',
     ceil: 'tone-ceiling',
     floor: 'tone-floor',
+};
+
+const SESSION_TONE: Record<SessionTone, PriceTone> = {
+    UP: 'up',
+    DOWN: 'down',
+    FLAT: 'ref',
+    CEILING: 'ceil',
+    FLOOR: 'floor',
 };
 
 export function recentSymbols(): string[] {
@@ -57,12 +67,39 @@ async function findRecent(symbols: string[], signal: AbortSignal): Promise<Marke
     return symbols.flatMap((s) => found.get(s) ?? []);
 }
 
+type Suggestion = Pick<MarketAsset, 'symbol' | 'name' | 'level' | 'exchange' | 'prices'> & {
+    /** Bảng giá đã biết màu, kể cả biên ±40% mà `boardQuote` không biết. */
+    tone?: PriceTone;
+};
+
+/** Hỏi một lần cho mỗi trang, ở lần đầu người xem vào ô tìm. */
+let traded: Suggestion[] | undefined;
+async function mostTraded(signal: AbortSignal): Promise<Suggestion[]> {
+    if (traded) return traded;
+    const board = await getData<MarketBoard>('board', { limit: String(SHOWN) }, signal);
+    const price = (date: string, close: number) => ({
+        date,
+        close,
+        open: null,
+        high: null,
+        low: null,
+        volume: null,
+    });
+    return (traded = board.items.map((i) => ({
+        symbol: i.symbol,
+        name: i.name,
+        level: 'STOCK',
+        exchange: i.exchange,
+        prices: [price('', i.reference), price(i.tradingDate, i.close)],
+        tone: SESSION_TONE[i.tone],
+    })));
+}
+
 /**
  * Mã gõ đúng, chỉ số, mã bắt đầu bằng chữ đã gõ, rồi mã khớp theo tên.
  *
  * Máy chủ xếp theo A–Z nên "vi" ra ABR, ACV… trước VIC cả trăm mã. Con trỏ `after` có dạng
  * `<mã>:<id>`, nên hỏi tiếp từ sau chữ đã gõ là ra đúng các mã bắt đầu bằng nó.
- * shortcut: tìm tên còn phân biệt dấu ("ngan hang" không ra ngân hàng) tới khi máy chủ bỏ dấu.
  */
 async function find(query: string, signal: AbortSignal): Promise<MarketAsset[]> {
     const search = query.slice(0, 120);
@@ -95,7 +132,7 @@ export function bindSearch(form: HTMLFormElement): void {
     const spoken = form.querySelector('[role="status"]')!;
     const list = box.querySelector('ul')!;
     if (window.innerWidth < 1024) input.placeholder = t('search.short');
-    let items: MarketAsset[] = [];
+    let items: Suggestion[] = [];
     let active = -1;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let request: AbortController | undefined;
@@ -126,14 +163,15 @@ export function bindSearch(form: HTMLFormElement): void {
         input.setAttribute('aria-expanded', 'false');
         input.removeAttribute('aria-activedescendant');
     };
-    const row = (a: MarketAsset) => {
+    const row = (a: Suggestion) => {
         const q = boardQuote(a);
-        const tone = q.tone ? TONE_CLASS[q.tone] : '';
+        const priceTone = a.tone ?? q.tone;
+        const tone = priceTone ? TONE_CLASS[priceTone] : '';
         const stock = a.level === 'STOCK';
         const limit =
-            q.tone === 'ceil'
+            priceTone === 'ceil'
                 ? t('search.atCeiling')
-                : q.tone === 'floor'
+                : priceTone === 'floor'
                   ? t('search.atFloor')
                   : '';
         return (
@@ -150,12 +188,13 @@ export function bindSearch(form: HTMLFormElement): void {
         const query = input.value.trim();
         const here = /\/(?:asset|chart)\/([^/]+)/.exec(location.pathname)?.[1];
         const recent = query ? [] : recentSymbols().filter((s) => s !== here);
-        if (!query && !recent.length) return close();
-        let message = query ? '' : t('search.recent');
+        let message = query ? '' : t(recent.length ? 'search.recent' : 'search.mostTraded');
         try {
             const found = await (query
                 ? find(query, signal)
-                : findRecent(recent.slice(0, SHOWN), signal));
+                : recent.length
+                  ? findRecent(recent.slice(0, SHOWN), signal)
+                  : mostTraded(signal));
             if (signal.aborted) return;
             items = found;
             if (query && !items.length) message = t('search.none');
@@ -177,7 +216,7 @@ export function bindSearch(form: HTMLFormElement): void {
         timer = undefined;
         loading = refresh();
     };
-    const open = (a: MarketAsset | undefined) => {
+    const open = (a: Suggestion | undefined) => {
         if (!a) return;
         input.value = '';
         close();

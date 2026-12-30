@@ -1,0 +1,46 @@
+---
+/** Bảng ngành: ngành nào kéo thị trường; bấm một dòng để lọc bảng mã. */
+import type { BoardSector } from '@core/api/marketBoard';
+import { shortSectorName } from '@core/i18n/format';
+import { usePageTranslations } from '@core/i18n/page';
+import { billions, points, signClass } from './boardTable';
+interface Props {
+    sectors: BoardSector[];
+    selected: string;
+}
+const { sectors, selected } = Astro.props;
+const t = usePageTranslations(Astro.locals.locale);
+---
+
+<table class="grid-table sector-table">
+    <caption class="sr-only">{t('home.sectors')}</caption>
+    <thead>
+        <tr>
+            <th scope="col" class="l">
+                {t('home.sectors')}
+            </th>
+            <th scope="col">{t('board.head.today')}</th>
+            <th scope="col">{t('board.head.month')}</th>
+            <th scope="col">{t('board.head.valueTall')}</th>
+        </tr>
+    </thead>
+    <tbody>
+        {sectors.map((s) => (
+            <tr>
+                <th scope="row" class="l">
+                    <button
+                        type="button"
+                        data-sector={s.code}
+                        aria-pressed={String(s.code === selected) as 'true' | 'false'}
+                        title={s.name}
+                    >
+                        {shortSectorName(s.name)}
+                    </button>
+                </th>
+                <td class={signClass(s.changePct)}>{points(s.changePct)}</td>
+                <td class={signClass(s.monthPct)}>{points(s.monthPct)}</td>
+                <td>{billions(s.valueVnd, 0)}</td>
+            </tr>
+        ))}
+    </tbody>
+</table>

@@ -160,6 +160,20 @@ export function shortCompanyName(name: string): string {
         .replace(/ [-–] (Công ty (Cổ phần|CP)|CTCP)$/i, '');
 }
 
+/** Tên ngành quá dài cho cột hẹp; tên đủ để ở `title`. Tên khác giữ nguyên. */
+const SHORT_SECTOR: Record<string, string> = {
+    'Thực phẩm và đồ uống': 'Thực phẩm',
+    'Tài nguyên Cơ bản': 'Tài nguyên cơ bản',
+    'Hàng & Dịch vụ Công nghiệp': 'Công nghiệp',
+    'Xây dựng và Vật liệu': 'Xây dựng',
+    'Công nghệ Thông tin': 'Công nghệ',
+    'Du lịch và Giải trí': 'Du lịch',
+    'Điện, nước & xăng dầu khí đốt': 'Điện, nước',
+    'Hàng cá nhân & Gia dụng': 'Hàng gia dụng',
+    'Ô tô và phụ tùng': 'Ô tô',
+};
+export const shortSectorName = (name: string): string => SHORT_SECTOR[name] ?? name;
+
 /** Xác suất làm tròn nguyên; không có thì `—`, không bao giờ 50%. */
 export function formatProbabilityInt(p: number | null): string {
     if (p === null || !Number.isFinite(p)) return '—';
