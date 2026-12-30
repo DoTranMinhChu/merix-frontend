@@ -179,7 +179,7 @@ describe('noticeView', () => {
             'Lan (@lan) and 1 more commented on RSI plus.',
         );
         expect(noticeView(item({ kind: 'FOLLOW', count: 1235 }), 'vi')!.text).toBe(
-            'Lan (@lan) và 1.234 lượt khác đã theo dõi bạn.',
+            'Lan (@lan) và 1,234 lượt khác đã theo dõi bạn.',
         );
         expect(noticeView(item({ kind: 'REPLY', count: 3 }), 'en')!.text).toBe(
             'Lan (@lan) and 2 more replied to your comment on RSI plus.',

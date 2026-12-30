@@ -46,7 +46,7 @@ const cards = (page: Page) => page.locator('.lib-item');
 async function addFromPage(page: Page, slug: string, name: string): Promise<void> {
     await page.goto(`/indicator/${slug}`);
     await page.getByRole('link', { name: t('indicatorPage.add') }).click();
-    await expect(page).toHaveURL(/\/chart\/VNINDEX$/);
+    await expect(page).toHaveURL(/\/asset\/VNINDEX$/);
     await hasNumber(page, name);
 }
 
@@ -74,7 +74,7 @@ test('a visitor finds a published indicator, reads its source and adds it', asyn
     expect(await visitor.locator('pre.ind-source').textContent()).toBe(source);
 
     await visitor.getByRole('link', { name: t('indicatorPage.add') }).click();
-    await expect(visitor).toHaveURL(/\/chart\/VNINDEX$/);
+    await expect(visitor).toHaveURL(/\/asset\/VNINDEX$/);
     await hasNumber(visitor, name);
     expect(await lastOffset(visitor)).toBe(2);
     await visitor

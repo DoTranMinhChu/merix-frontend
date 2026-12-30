@@ -99,6 +99,8 @@ function stub(body: unknown, status = 200) {
             // Phần bình luận có test riêng (`modules/community/comments.test.ts`).
             if (url.includes('/indicator-social/')) return Response.json({}, { status: 503 });
             // Ngày phiên trên thanh đầu trang: trang nào cũng hỏi, không phải lời gọi của trang này.
+            // Giá FPT cho hình của phần có sẵn cũng vậy (`previews.test.ts`).
+            if (url.includes('/chart/FPT/bars')) return Response.json({}, { status: 503 });
             if (!url.endsWith('/data-status')) calls.push(url.replace('http://backend.test', ''));
             return reply();
         }),
@@ -135,9 +137,9 @@ async function page(
 const NOINDEX = '<meta name="robots" content="noindex,nofollow">';
 
 describe('/library', () => {
-    it('lists cards with author, sharing level, users and base', async () => {
+    it('lists cards with author and users', async () => {
         stub({
-            items: [card({ derivedFrom: ref('rsi') }), card({ slug: 'other', useCount: 1200 })],
+            items: [card(), card({ slug: 'other', useCount: 1200 })],
             nextCursor: '5:2',
         });
         const { status, html, shown } = await page(Library, '/library');
@@ -145,28 +147,60 @@ describe('/library', () => {
         expect(calls).toEqual(['/api/v1/indicators?sort=popular']);
         expect(html).toContain('<h1');
         expect(html).toContain('href="/indicator/rsi_plus"');
-        for (const text of [
-            'RSI plus',
-            'Short text',
-            '@anh',
-            'Mã nguồn mở',
-            '1.200 người dùng',
-            'Dựa trên Name of rsi của Anh',
-        ])
+        for (const text of ['RSI plus', 'Short text', '@anh', '1,200 người dùng', 'Từ cộng đồng'])
             expect(shown).toContain(text);
         expect(html).toContain('href="/library?sort=popular&#38;after=5%3A2"');
         expect(html).not.toContain(NOINDEX);
         expect(html).toMatch(/href="\/library"[^>]*aria-current="page"/);
     });
 
-    it('cards tell open from hidden without relying on colour', async () => {
+    it('the built-in indicators come first and open the chart with themselves on', async () => {
+        stub({ items: [card()], nextCursor: null });
+        const { main, shown } = await page(Library, '/library');
+        const links = [...main.matchAll(/class="tile" href="([^"]*)"/g)].map((m) => m[1]);
+        expect(links).toHaveLength(9);
+        expect(links[0]).toBe('/asset/FPT#indicator=sma:20,sma:50');
+        expect(links).toContain('/asset/FPT#indicator=rsi');
+        expect(main.indexOf('class="tile"')).toBeLessThan(main.indexOf('lib-item'));
+        expect(shown).toContain('RSI 14 phiên Động lượng Dưới 30 là vừa giảm nhanh');
+        // Chưa lấy được giá: ô vẫn đứng đó, chỉ thiếu hình.
+        expect(main).not.toContain('class="pv-price"');
+        expect((await page(Library, '/en/library', 'en')).main).toContain('"/en/asset/FPT#');
+    });
+
+    it('a search narrows the built-in ones too, and hides them when none fits', async () => {
+        const tiles = async (path: string) => {
+            stub({ items: [], nextCursor: null });
+            const { main, shown } = await page(Library, path);
+            expect(shown.includes('Bấm một chỉ báo để mở')).toBe(main.includes('class="tile"'));
+            return [...main.matchAll(/#indicator=([^"]*)"/g)].map((m) => m[1]);
+        };
+        expect(await tiles('/library?q=bollinger')).toEqual(['bbands']);
+        // Bỏ dấu, và tìm được cả theo tên nhóm.
+        expect(await tiles('/library?q=khoi+luong')).toEqual(['volumeMa']);
+        expect(await tiles('/library?category=MOMENTUM')).toEqual(['rsi', 'macd', 'stochastic']);
+        expect(await tiles('/library?category=TREND&q=rsi')).toEqual([]);
+        expect(await tiles('/library?signal=BUY')).toEqual([]);
+        expect(await tiles('/library?after=5%3A2')).toEqual([]);
+    });
+
+    it('an empty community says how to share, an empty search says nothing was found', async () => {
+        stub({ items: [], nextCursor: null });
+        const all = await page(Library, '/library');
+        expect(all.shown).toContain('Chưa ai chia sẻ chỉ báo nào.');
+        expect(all.shown).not.toContain('Không tìm thấy');
+        const none = await page(Library, '/library?q=du');
+        expect(none.shown).toContain('Không tìm thấy chỉ báo nào.');
+        expect(none.shown).not.toContain('Chưa ai chia sẻ');
+    });
+
+    it('a hidden formula is said in words', async () => {
         stub({ items: [card(), card({ visibility: 'PROTECTED' })], nextCursor: null });
         const { main } = await page(Library, '/library');
         const [open, hidden] = main.split('<li class="lib-item">').slice(1);
-        expect(open).toContain('Mã nguồn mở');
+        expect(open).not.toContain('Ẩn công thức');
         expect(open).not.toContain('<svg');
         expect(hidden).toContain('Ẩn công thức');
-        expect(hidden).not.toContain('Mã nguồn mở');
         // Khoá chỉ để trang trí: chữ bên cạnh đã nói đủ.
         expect(hidden).toMatch(/<svg[^>]*aria-hidden="true"/);
     });
@@ -210,9 +244,8 @@ describe('/library', () => {
         expect(DIACRITIC.test(english.main)).toBe(false);
     });
 
-    it('signal labels are words and the filter keeps the search', async () => {
-        const all = card({ signals: ['FILTER', 'COLUMN', 'BUY', 'SELL'] });
-        stub({ items: [all, card()], nextCursor: '5:2' });
+    it('the purpose filter keeps the search', async () => {
+        stub({ items: [card()], nextCursor: '5:2' });
         const { main, shown } = await page(
             Library,
             '/library?q=du&category=TREND&signal=BUY&sort=new&after=1%3A2',
@@ -220,17 +253,11 @@ describe('/library', () => {
         expect(calls).toEqual([
             '/api/v1/indicators?q=du&category=TREND&signal=BUY&sort=new&after=1%3A2',
         ]);
-        const [labelled, plain] = main.split('<li class="lib-item">').slice(1);
-        for (const label of ['Lọc mã', 'Bảng số liệu', 'Chiến lược']) {
-            expect(labelled).toMatch(new RegExp(`class="lib-signal"[^>]*>\\s*${label}`));
-            expect(plain).not.toContain(label);
-        }
-        // Mua và bán là một nhãn; mã của backend không hiện ra.
-        expect(labelled!.match(/lib-signal/g)).toHaveLength(3);
+        // Mã của backend không hiện ra.
         expect(shown).not.toMatch(/FILTER|COLUMN|BUY|SELL/);
         // Cùng form với ô tìm, nên lọc theo nhãn vẫn giữ chữ đang tìm, loại và cách xếp.
         const form = /<form[\s\S]*?<\/form>/.exec(main)![0];
-        expect(form).toMatch(/<select name="signal" aria-label="Dùng để"/);
+        expect(form).toMatch(/<select[^>]* name="signal" aria-label="Dùng để"/);
         expect(form).toMatch(/<option value="BUY" selected[^>]*>\s*Chiến lược/);
         expect(form).toContain('value="du"');
         // Đổi cách xếp và sang trang sau thì giữ nhãn.
@@ -244,26 +271,25 @@ describe('/library', () => {
         expect(DIACRITIC.test(english.shown)).toBe(false);
     });
 
-    it('a label that cannot be filtered by is dropped, and a new one is not shown broken', async () => {
+    it('a purpose that cannot be filtered by is dropped', async () => {
         for (const signal of ['SELL', 'x', 'constructor']) {
-            stub({ items: [card({ signals: [signal] as never })], nextCursor: null });
-            const { main } = await page(Library, `/library?signal=${signal}`);
+            stub({ items: [card()], nextCursor: null });
+            await page(Library, `/library?signal=${signal}`);
             expect(calls).toEqual(['/api/v1/indicators?sort=popular']);
-            expect(main).not.toContain('lib-signal"');
         }
     });
 
     it('a card links to its author', async () => {
-        stub({ items: [card({ derivedFrom: ref('rsi') })], nextCursor: null });
+        stub({ items: [card()], nextCursor: null });
         const { main, shown } = await page(Library, '/en/library', 'en');
         const item = /<li class="lib-item">[\s\S]*?<\/li>/.exec(main)![0];
-        // Chỉ báo, tác giả, tác giả của bản gốc; không cái nào nằm trong cái nào.
+        // Không cái nào nằm trong cái nào.
         expect(
             item.match(/<a [^>]*href="[^"]*"/g)?.map((a) => /href="([^"]*)"/.exec(a)![1]),
-        ).toEqual(['/en/indicator/rsi_plus', '/en/u/anh', '/en/u/anh']);
+        ).toEqual(['/en/indicator/rsi_plus', '/en/u/anh']);
         expect(item).not.toMatch(/<a [^>]*>(?:(?!<\/a>)[\s\S])*<a /);
         // Handle luôn đứng cạnh tên: tên thì ai cũng đặt được.
-        expect(shown.split(/Anh \(@anh\)/)).toHaveLength(3);
+        expect(shown.split(/Anh \(@anh\)/)).toHaveLength(2);
         stub(detail({ lineage: [ref('base')] }));
         const lineage = await page(Indicator, '/indicator/rsi_plus');
         expect(lineage.main).toMatch(/href="\/u\/anh"[^>]*>\s*@anh/);
@@ -290,8 +316,8 @@ describe('/library', () => {
     it('likes and users are both labelled in words', async () => {
         stub({ items: [card({ useCount: 1200, likeCount: 3456 })], nextCursor: null });
         const { shown } = await page(Library, '/library');
-        expect(shown).toContain('1.200 người dùng');
-        expect(shown).toContain('3.456 lượt thích');
+        expect(shown).toContain('1,200 người dùng');
+        expect(shown).toContain('3,456 lượt thích');
         const english = await page(Library, '/en/library', 'en');
         expect(english.shown).toContain('Likes: 3,456');
     });
@@ -355,10 +381,9 @@ describe('names are isolated', () => {
 
     it('on the card, the indicator page and the lineage', async () => {
         const base = ref('rsi', { author: by, name: spoof });
-        stub({ items: [card({ author: by, derivedFrom: base })], nextCursor: null });
+        stub({ items: [card({ author: by })], nextCursor: null });
         const list = await page(Library, '/library');
-        // Tác giả, tên gốc, tác giả gốc.
-        expect(list.main.split(isolated)).toHaveLength(4);
+        expect(list.main.split(isolated)).toHaveLength(2);
         stub(detail({ card: card({ author: by, name: spoof }), lineage: [base] }));
         const one = await page(Indicator, '/indicator/rsi_plus');
         // Tiêu đề, tác giả, tên trong phả hệ.
@@ -406,8 +431,8 @@ describe('/indicator/[slug]', () => {
             'nguon Chuỗi giá Giá đóng cửa — —',
             'bat Đúng/sai Đúng — —',
             'tat Đúng/sai Sai — —',
-            'he_so Số thực 0,5 -1,25 1.000',
-            'nho Số thực 0,0001 — —',
+            'he_so Số thực 0.5 -1.25 1,000',
+            'nho Số thực 0.0001 — —',
             'nhan Chữ close — —',
             'la Số nguyên — — —',
         ])
@@ -446,8 +471,8 @@ describe('/indicator/[slug]', () => {
         expect(status).toBe(200);
         expect(calls).toEqual(['/api/v1/indicators/rsi_plus?version=1.1.0']);
         expect(html).toContain('Line one\nLine two');
-        expect(html).toContain('href="/chart/VNINDEX#add=11"');
-        expect(html).toContain('href="/chart/VNINDEX#fork=11"');
+        expect(html).toContain('href="/asset/VNINDEX#add=11"');
+        expect(html).toContain('href="/asset/VNINDEX#fork=11"');
         expect(html).toContain('href="/indicator/rsi_plus?version=1.0.0"');
         expect(html).toMatch(/<pre[^>]*>indicator\(&quot;x&quot;\)\nplot\(close\)<\/pre>/);
         for (const text of ['Length', 'Số nguyên', '14', 'newer']) expect(shown).toContain(text);
@@ -464,7 +489,7 @@ describe('/indicator/[slug]', () => {
             stub(data);
             const { html } = await page(Indicator, '/indicator/rsi_plus');
             expect(html).toMatch(/class="lib-signal"/);
-            expect(html.includes('href="/chart/VNINDEX#scan=11"')).toBe(linked);
+            expect(html.includes('href="/asset/VNINDEX#scan=11"')).toBe(linked);
         }
         data.selected.signals = ['FILTER'];
         stub(data);
@@ -472,7 +497,7 @@ describe('/indicator/[slug]', () => {
             'Lọc mã bằng chỉ báo này',
         );
         const english = await page(Indicator, '/en/indicator/rsi_plus', 'en');
-        expect(english.html).toContain('href="/en/chart/VNINDEX#scan=11"');
+        expect(english.html).toContain('href="/en/asset/VNINDEX#scan=11"');
         expect(DIACRITIC.test(english.shown)).toBe(false);
     });
 
@@ -488,7 +513,7 @@ describe('/indicator/[slug]', () => {
     it('is English on /en and keeps the prefix on its links', async () => {
         stub(detail());
         const { html, shown } = await page(Indicator, '/en/indicator/rsi_plus', 'en');
-        expect(html).toContain('href="/en/chart/VNINDEX#add=11"');
+        expect(html).toContain('href="/en/asset/VNINDEX#add=11"');
         expect(DIACRITIC.test(shown)).toBe(false);
         expect(html).not.toContain('undefined');
     });
@@ -508,7 +533,7 @@ describe('/indicator/[slug]', () => {
         expect(html).not.toContain('0.7391');
         expect(html).not.toContain('#fork=');
         expect(main).not.toContain('ind-source');
-        expect(html).toContain('href="/chart/VNINDEX#add=11"');
+        expect(html).toContain('href="/asset/VNINDEX#add=11"');
         for (const text of [
             'Tác giả giữ kín công thức này',
             'chỉ gửi về kết quả.',
@@ -680,18 +705,12 @@ describe('lineage', () => {
     });
 
     // Cả hai trang đó trả 410 và 404: liên kết tới chúng là liên kết hỏng.
-    it('an indicator of a locked author is named without links, here and on the card', async () => {
+    it('an indicator of a locked author is named without links', async () => {
         // Backend gửi handle ở chỗ tên của người bị khoá.
         const author = { handle: 'anh', displayName: 'anh' };
         const base = ref('base', { author, authorLocked: true });
         const { html, shown } = await render(detail({ lineage: [base] }));
         expect(shown).toContain('Name of base 1.0.0 @anh');
         expect(html).not.toContain('<a');
-        const minh = { handle: 'minh', displayName: 'Minh' };
-        stub({ items: [card({ author: minh, derivedFrom: base })], nextCursor: null });
-        const list = await page(Library, '/library');
-        expect(list.shown).toContain('Name of base của @anh');
-        expect(list.main).not.toContain('/u/anh');
-        expect(list.main).toContain('/u/minh');
     });
 });

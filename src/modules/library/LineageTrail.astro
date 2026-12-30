@@ -27,54 +27,50 @@ const parts: { title: string; refs: (VersionRef | ImportRef)[] }[] = [
 ];
 ---
 
-<section class="pn">
-    <div class="ph">
-        <h2>{t('indicatorPage.lineage')}</h2>
-    </div>
-    <div class="pb">
-        {parts.map((part) => (
-            <>
-                <h3 class="lib-sub">{part.title}</h3>
-                {part.refs.length === 0 ? (
-                    <p class="mute">{t('indicatorPage.none')}</p>
-                ) : (
-                    <ul class="lib-refs">
-                        {part.refs.map((ref) => (
-                            <li>
-                                {'alias' in ref && (
-                                    <code>
-                                        {ref.relation.toLowerCase()} {ref.alias}
-                                    </code>
-                                )}
-                                {ref.state === 'REMOVED' ? (
-                                    <span class="mute">{t('indicatorPage.removedRef')}</span>
-                                ) : ref.authorLocked ? (
-                                    <>
+<section>
+    <h2>{t('indicatorPage.lineage')}</h2>
+    {parts.map((part) => (
+        <>
+            <h3 class="lib-sub">{part.title}</h3>
+            {part.refs.length === 0 ? (
+                <p class="mute">{t('indicatorPage.none')}</p>
+            ) : (
+                <ul class="lib-refs">
+                    {part.refs.map((ref) => (
+                        <li>
+                            {'alias' in ref && (
+                                <code>
+                                    {ref.relation.toLowerCase()} {ref.alias}
+                                </code>
+                            )}
+                            {ref.state === 'REMOVED' ? (
+                                <span class="mute">{t('indicatorPage.removedRef')}</span>
+                            ) : ref.authorLocked ? (
+                                <>
+                                    <bdi>{ref.name}</bdi>
+                                    <span class="mute">{ref.version}</span>
+                                    <span>@{ref.author.handle}</span>
+                                </>
+                            ) : (
+                                <>
+                                    <a
+                                        href={localePath(
+                                            locale,
+                                            `/indicator/${ref.slug}?version=${ref.version}`,
+                                        )}
+                                    >
                                         <bdi>{ref.name}</bdi>
-                                        <span class="mute">{ref.version}</span>
-                                        <span>@{ref.author.handle}</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <a
-                                            href={localePath(
-                                                locale,
-                                                `/indicator/${ref.slug}?version=${ref.version}`,
-                                            )}
-                                        >
-                                            <bdi>{ref.name}</bdi>
-                                        </a>
-                                        <span class="mute">{ref.version}</span>
-                                        <a href={localePath(locale, `/u/${ref.author.handle}`)}>
-                                            @{ref.author.handle}
-                                        </a>
-                                    </>
-                                )}
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </>
-        ))}
-    </div>
+                                    </a>
+                                    <span class="mute">{ref.version}</span>
+                                    <a href={localePath(locale, `/u/${ref.author.handle}`)}>
+                                        @{ref.author.handle}
+                                    </a>
+                                </>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </>
+    ))}
 </section>

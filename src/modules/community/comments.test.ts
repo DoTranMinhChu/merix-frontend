@@ -141,7 +141,7 @@ describe('the bar under the name', () => {
         expect(put).toContain('aria-pressed="false"');
         expect(put).toContain(' disabled');
         expect(shown(/<button[^>]*likes\/12[\s\S]*?<\/button>/.exec(off.bar)![0])).toBe(
-            'Thích 1.200',
+            'Thích 1,200',
         );
         const on = await open(social({ viewer: { ...reader, liked: true } }), { signedIn: true });
         expect(action(on.bar, 'DELETE', 'likes/12')).toContain('aria-pressed="true"');
@@ -154,7 +154,7 @@ describe('the bar under the name', () => {
             signedIn: true,
         });
         expect(bar).not.toContain('likes/');
-        expect(shown(bar)).toContain('1.200 lượt thích');
+        expect(shown(bar)).toContain('1,200 lượt thích');
         // Cũng không theo dõi hay báo cáo được chính mình.
         expect(bar).not.toContain('follows/');
         expect(bar).not.toContain('Báo cáo');
@@ -454,7 +454,7 @@ describe('comments', () => {
         while (await read());
         expect(html).toContain('Text 5');
         // Khung thích là con trực tiếp của lưới, đứng cạnh phần bình luận: CSS mới đưa được nó lên dưới tên.
-        expect(html).toMatch(/<\/section>\s*<\/div>\s*<section class="pn social-panel"/);
+        expect(html).toMatch(/<\/section>\s*<\/div>\s*<section class="social-panel"/);
     });
 
     it.each([

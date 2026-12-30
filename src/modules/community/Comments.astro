@@ -45,97 +45,93 @@ const roots = [
 );
 ---
 
-<section class="pn comments" id="comments">
-    <div class="ph">
-        <h2>{t('comment.title')}</h2>
-    </div>
-    <div class="pb">
-        {!social && <p class="stale-line">{t('comment.unavailable')}</p>}
-        {(thread || older) && (
-            <p>
-                {roots.length > 0 && thread && t('comment.threadOnly')}
-                <a class="social-act" href={at(null, '#comments')}>
-                    {t(thread ? 'comment.all' : 'comment.newest')}
-                </a>
-            </p>
-        )}
-        {social && !signedIn && (
-            <p>
-                <a class="lib-btn" href={loginUrl(Astro.url, locale)}>
-                    {t('comment.signIn')}
-                </a>
-            </p>
-        )}
-        {social && signedIn && (
-            <noscript>
-                <p>{t('needsScript')}</p>
-            </noscript>
-        )}
-        {social && signedIn && !thread && (
-            <CommentForm
-                method="POST"
-                path="comments"
-                fixed={{ indicatorId: social.indicatorId, replyToId: null }}
-                goto={at(null, '#comment-{id}')}
-                label={t('comment.write')}
-                hint={t('comment.hint')}
-                submit={t('comment.send')}
-            />
-        )}
-        {social && roots.length === 0 && (thread || !older) && (
-            <p class="mute">{t(thread ? 'comment.threadGone' : 'comment.empty')}</p>
-        )}
-        {social && roots.length > 0 && (
-            <ol class="comment-list">
-                {roots.map((root) => {
-                    const open = (id: string) => at(`thread=${id}`, `#comment-${id}`);
-                    // Câu trả lời mới đứng cuối: quá 20 thì chỉ thấy nó khi mở cả chuỗi.
-                    const replyGoto =
-                        thread || root.replyCount < FIRST_REPLIES ? undefined : open('{id}');
-                    return (
-                        <li>
-                            <CommentItem
-                                comment={root}
-                                indicatorId={social.indicatorId}
-                                href={open(root.commentId)}
-                                replyGoto={replyGoto}
-                                pinned={root === pinned}
-                                canPin={signedIn && !!social.viewer?.isAuthor}
-                            />
-                            {root.replies.length > 0 && (
-                                <ol class="comment-replies" aria-label={t('comment.replies')}>
-                                    {root.replies.map((reply) => (
-                                        <li>
-                                            <CommentItem
-                                                comment={reply}
-                                                indicatorId={social.indicatorId}
-                                                href={open(reply.commentId)}
-                                                replyGoto={replyGoto}
-                                            />
-                                        </li>
-                                    ))}
-                                </ol>
-                            )}
-                            {!thread && root.replyCount > root.replies.length && (
-                                <p>
-                                    <a class="social-act" href={open(root.commentId)}>
-                                        {t('comment.wholeThread', {
-                                            n: formatCount(locale, root.replyCount),
-                                        })}
-                                    </a>
-                                </p>
-                            )}
-                        </li>
-                    );
-                })}
-            </ol>
-        )}
-        {!thread && social?.nextBefore && (
-            <p>
-                <a class="lib-btn" href={at(`comments=${social.nextBefore}`, '#comments')}>
-                    {t('comment.older')}
-                </a>
-            </p>
-        )}
-    </div>
+<section class="comments" id="comments">
+    <h2>{t('comment.title')}</h2>
+    {!social && <p class="stale-line">{t('comment.unavailable')}</p>}
+    {(thread || older) && (
+        <p>
+            {roots.length > 0 && thread && t('comment.threadOnly')}
+            <a class="social-act" href={at(null, '#comments')}>
+                {t(thread ? 'comment.all' : 'comment.newest')}
+            </a>
+        </p>
+    )}
+    {social && !signedIn && (
+        <p>
+            <a class="btn btn-secondary" href={loginUrl(Astro.url, locale)}>
+                {t('comment.signIn')}
+            </a>
+        </p>
+    )}
+    {social && signedIn && (
+        <noscript>
+            <p>{t('needsScript')}</p>
+        </noscript>
+    )}
+    {social && signedIn && !thread && (
+        <CommentForm
+            method="POST"
+            path="comments"
+            fixed={{ indicatorId: social.indicatorId, replyToId: null }}
+            goto={at(null, '#comment-{id}')}
+            label={t('comment.write')}
+            hint={t('comment.hint')}
+            submit={t('comment.send')}
+        />
+    )}
+    {social && roots.length === 0 && (thread || !older) && (
+        <p class="mute">{t(thread ? 'comment.threadGone' : 'comment.empty')}</p>
+    )}
+    {social && roots.length > 0 && (
+        <ol class="comment-list">
+            {roots.map((root) => {
+                const open = (id: string) => at(`thread=${id}`, `#comment-${id}`);
+                // Câu trả lời mới đứng cuối: quá 20 thì chỉ thấy nó khi mở cả chuỗi.
+                const replyGoto =
+                    thread || root.replyCount < FIRST_REPLIES ? undefined : open('{id}');
+                return (
+                    <li>
+                        <CommentItem
+                            comment={root}
+                            indicatorId={social.indicatorId}
+                            href={open(root.commentId)}
+                            replyGoto={replyGoto}
+                            pinned={root === pinned}
+                            canPin={signedIn && !!social.viewer?.isAuthor}
+                        />
+                        {root.replies.length > 0 && (
+                            <ol class="comment-replies" aria-label={t('comment.replies')}>
+                                {root.replies.map((reply) => (
+                                    <li>
+                                        <CommentItem
+                                            comment={reply}
+                                            indicatorId={social.indicatorId}
+                                            href={open(reply.commentId)}
+                                            replyGoto={replyGoto}
+                                        />
+                                    </li>
+                                ))}
+                            </ol>
+                        )}
+                        {!thread && root.replyCount > root.replies.length && (
+                            <p>
+                                <a class="social-act" href={open(root.commentId)}>
+                                    {t('comment.wholeThread', {
+                                        n: formatCount(locale, root.replyCount),
+                                    })}
+                                </a>
+                            </p>
+                        )}
+                    </li>
+                );
+            })}
+        </ol>
+    )}
+    {!thread && social?.nextBefore && (
+        <p>
+            <a class="btn btn-secondary" href={at(`comments=${social.nextBefore}`, '#comments')}>
+                {t('comment.older')}
+            </a>
+        </p>
+    )}
 </section>

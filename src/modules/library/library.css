@@ -1,26 +1,6 @@
-/* `/library` và `/indicator/[slug]`. Khung `.pn/.ph/.pb`, `.chip`, `.tools` dùng của terminal. */
+/* Thư viện, trang chỉ báo và danh sách ở trang tác giả. Khung trang và nút dùng của `shell.css`. */
 
-.lib {
-    max-width: 980px;
-}
-
-.ph h1 {
-    margin: 0;
-    font-size: 13.5px;
-    font-weight: 600;
-}
-
-.lib .tools input {
-    flex: 1 1 200px;
-    min-width: 0;
-    height: 24px;
-    padding: 0 8px;
-    border: 1px solid var(--color-control);
-    border-radius: 4px;
-    background: var(--color-panel2);
-    color: var(--color-ink);
-    font-size: 12px;
-}
+/* ── Chung ───────────────────────────────────────────────────────────────────────────────── */
 
 /* Chữ của người dùng: một chuỗi dài không dấu cách không được đẩy trang rộng ra. */
 .lib-item,
@@ -32,58 +12,32 @@
     overflow-wrap: anywhere;
 }
 
-.lib-item {
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--color-line);
-}
-
-.lib-item:last-child {
-    border-bottom: 0;
-}
-
-.lib-name {
-    font-size: 14px;
-    font-weight: 600;
-}
-
-.lib-name a,
-.lib-link,
-.lib-author,
-.lib-refs a,
-.ind-versions a {
-    color: var(--color-accent);
-}
-
-.lib-sorts .chip[aria-current] {
-    border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 25%, var(--color-panel));
-}
-
-.lib-text {
-    margin-top: 2px;
+/* Tên của chỉ báo hay tác giả: thứ nổi nhất của trang. */
+.lib-title {
+    font-size: var(--fs-5);
+    font-weight: 650;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
 }
 
 .lib-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px 12px;
-    margin-top: 4px;
-    color: var(--color-muted);
-    font-size: 12px;
+    align-items: baseline;
+    gap: 2px var(--sp-4);
+    color: var(--color-ink2);
+}
+
+.lib-meta code {
+    font-size: var(--fs-1);
 }
 
 .lib-level {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    color: var(--color-muted);
-}
-
-.lib-signal {
-    padding: 0 6px;
-    border: 1px solid var(--color-control);
-    border-radius: 4px;
-    color: var(--color-ink);
+    gap: var(--sp-1);
+    white-space: nowrap;
 }
 
 .lib-level svg {
@@ -95,77 +49,401 @@
     stroke-width: 2;
 }
 
-.lib-title {
-    font-size: 20px;
-    font-weight: 700;
+.lib-link,
+.lib-author,
+.lib-refs a,
+.ind-versions a {
+    color: var(--color-accent);
 }
 
-.ind {
-    grid-template-columns: minmax(0, 1fr) 340px;
-    align-items: start;
-}
-
-.ind-head {
-    grid-column: 1 / -1;
-}
-
-.ind-col {
-    display: grid;
-    gap: 6px;
-    min-width: 0;
-}
-
-.ind-head .stale-line {
-    margin-top: 8px;
-}
-
-.ind-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 10px;
-}
-
-.lib-btn {
-    display: inline-flex;
-    align-items: center;
-    min-height: 32px;
-    padding: 0 14px;
-    border: 1px solid var(--color-control);
-    border-radius: 6px;
-    background: var(--color-panel2);
-    color: var(--color-ink);
-    font-weight: 600;
-}
-
-.lib-btn.primary {
-    border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 25%, var(--color-panel));
+:is(.lib-link, .lib-author, .lib-refs a, .ind-versions a):hover {
+    text-decoration: underline;
 }
 
 .lib-long {
     white-space: pre-line;
 }
 
-.ind-source {
-    max-height: 70vh;
-    margin: 0;
-    padding: 10px 12px;
-    overflow: auto;
-    font-size: 12px;
+.lib-note {
+    max-width: 72ch;
+    color: var(--color-ink2);
+}
+
+/* ── `/library` ──────────────────────────────────────────────────────────────────────────── */
+.lib {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100%;
+}
+
+.lib-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2) var(--sp-4);
+    padding: 10px var(--sp-4);
+}
+
+.lib-head h1 {
+    font-size: var(--fs-4);
+    font-weight: 600;
+}
+
+.lib-head p {
+    color: var(--color-ink2);
+}
+
+.lib-search {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+    margin-left: auto;
+}
+
+.lib-search input {
+    flex: 1 1 220px;
+    min-width: 0;
+    height: var(--ctl);
+    padding: 0 var(--sp-2) 0 var(--sp-3);
+    border: 1px solid var(--color-control);
+    border-radius: var(--r-2);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font: inherit;
+}
+
+.lib-search input::placeholder {
+    color: var(--color-muted);
+    opacity: 1;
+}
+
+.lib-pane {
+    container-type: size;
+    padding: 0 var(--sp-4);
+}
+
+/* Ba hàng vừa khung nhìn và chừa chỗ cho tiêu đề phần cộng đồng, để người xem biết còn phần dưới. */
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: max(180px, (100cqh - 112px) / 3);
+    gap: var(--sp-2);
+}
+
+.tile {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 2px var(--sp-2);
+    align-items: baseline;
+    padding: var(--sp-3) var(--sp-4);
+    border-radius: var(--r-3);
+    background: var(--color-panel);
+    color: var(--color-ink2);
+}
+
+.tile:hover {
+    background: var(--color-panel2);
+}
+
+.tile h3 {
+    color: var(--color-ink);
+    font-size: var(--fs-3);
+    font-weight: 600;
+}
+
+.tile:hover h3 {
+    color: var(--color-accent);
+}
+
+.tile-group {
+    color: var(--color-muted);
+    font-size: var(--fs-1);
+}
+
+.tile p,
+.tile svg {
+    grid-column: 1 / -1;
+}
+
+.tile svg {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin-top: var(--sp-2);
+    overflow: visible;
+}
+
+/* Hình bị kéo giãn theo ô, nét thì không. */
+.tile path {
+    fill: none;
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.tile .pv-price {
+    stroke: var(--color-ink);
+    stroke-width: 1.6;
+}
+
+.tile .pv-one {
+    stroke: var(--color-accent);
+}
+
+.tile .pv-two {
+    stroke: var(--color-ink2);
+    stroke-dasharray: 4 3;
+}
+
+.tile .pv-band {
+    fill: var(--color-accent);
+    opacity: 0.1;
+}
+
+.tile .pv-level {
+    stroke: var(--color-line-strong);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+}
+
+.tile .pv-bars {
+    stroke: var(--color-muted);
+    stroke-width: 3;
+    opacity: 0.75;
+}
+
+/* Chấm cắt lên đặc, chấm cắt xuống rỗng. */
+.tile :is(.pv-up, .pv-down, .pv-hole) {
+    stroke: var(--color-accent);
+    stroke-width: 8;
+    stroke-linecap: round;
+}
+
+.tile .pv-hole {
+    stroke: var(--color-panel);
+    stroke-width: 4.5;
+}
+
+.tile:hover .pv-hole {
+    stroke: var(--color-panel2);
+}
+
+.lib-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-1) var(--sp-5);
+    padding: var(--sp-5) 0 var(--sp-2);
+}
+
+/* Không có ô nào phía trên thì không cần khoảng cách. */
+.lib-pane > section:first-child > .lib-bar {
+    padding-top: 0;
+}
+
+.lib-bar h2,
+.author-list > h2 {
+    font-size: var(--fs-3);
+    font-weight: 600;
+}
+
+.lib-bar .tab {
+    display: inline-flex;
+    align-items: center;
+}
+
+.lib-more {
+    margin-top: var(--sp-3);
+}
+
+.lib .foot {
+    margin-top: var(--sp-5);
+    padding-inline: 0;
+}
+
+/* Một dòng: tên, câu mô tả, rồi ai viết và bao nhiêu người dùng. Cả dòng bấm được. */
+.lib-item {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) minmax(0, 5fr);
+    gap: 0 var(--sp-5);
+    align-items: center;
+    min-height: 40px;
+    padding: var(--sp-1) var(--sp-2);
+    border-radius: var(--r-2);
+    box-shadow: inset 0 -1px var(--color-line);
+}
+
+.lib-item:hover {
+    background: var(--color-panel);
+}
+
+.lib-name {
+    font-weight: 600;
+}
+
+.lib-name,
+.lib-item .lib-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lib-item .lib-text {
+    color: var(--color-ink2);
+}
+
+.lib-name a::after {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--r-2);
+    content: '';
+}
+
+.lib-name a:focus-visible {
+    outline: none;
+}
+
+.lib-name a:focus-visible::after {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+
+.lib-item:hover .lib-name {
+    color: var(--color-accent);
+}
+
+.lib-item .lib-meta {
+    justify-content: flex-end;
+}
+
+.lib-item .lib-author {
+    position: relative;
+    margin-right: auto;
+}
+
+/* ── `/indicator/[slug]` ───────────────────────────────────────────────────────────────────
+   Cột trái để đọc, cột phải để tra; không khung, chỉ mã nguồn có nền. */
+.ind,
+.lib-page {
+    padding: var(--sp-6) var(--sp-5);
+}
+
+.lib-page {
+    max-width: 960px;
+    margin-inline: auto;
+}
+
+.ind {
+    display: grid;
+    grid-template-columns: minmax(0, 720px) 272px;
+    column-gap: 56px;
+    align-items: start;
+    justify-content: center;
+}
+
+.ind-head {
+    grid-column: 1 / -1;
+}
+
+.ind-head .lib-meta,
+.lib-page .lib-title + .lib-meta {
+    margin-top: var(--sp-2);
+}
+
+.ind-head .stale-line {
+    width: fit-content;
+    margin-top: var(--sp-3);
+}
+
+.ind-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    margin-top: var(--sp-4);
+}
+
+.ind-col {
+    display: grid;
+    gap: var(--sp-6);
+    min-width: 0;
+}
+
+.ind section h2 {
+    font-size: var(--fs-3);
+    font-weight: 600;
+}
+
+.ind section > h2 {
+    margin-bottom: var(--sp-2);
+}
+
+.ind .lib-long {
+    max-width: 72ch;
+    line-height: 1.6;
+}
+
+.ind-col > section > .lib-long {
+    font-size: var(--fs-3);
+}
+
+.ind-params {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.ind-params :is(th, td) {
+    height: var(--row);
+    padding: var(--sp-1) var(--sp-4) var(--sp-1) 0;
+    box-shadow: inset 0 -1px var(--color-line);
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.ind-params :is(th, td):last-child {
+    padding-right: 0;
+}
+
+.ind-params :is(th, td):nth-child(-n + 2) {
+    text-align: left;
+}
+
+.ind-params th {
+    color: var(--color-muted);
+    font-size: var(--fs-1);
+    font-weight: 500;
+}
+
+.ind summary {
+    width: fit-content;
+    color: var(--color-ink2);
+    cursor: pointer;
+}
+
+.ind summary h2 {
+    display: inline;
+    margin-right: var(--sp-2);
+    color: var(--color-ink);
+}
+
+/* Chỉ cuộn ngang: khung cuộn dọc duy nhất là cả trang. */
+.ind-source,
+.ind-call {
+    margin: var(--sp-2) 0 0;
+    padding: var(--sp-3) var(--sp-4);
+    overflow-x: auto;
+    border-radius: var(--r-2);
+    background: var(--color-panel);
+    font-size: var(--fs-1);
     line-height: 1.55;
     tab-size: 4;
 }
 
 /* Một dòng để chép: bấm là chọn cả dòng, dài thì cuộn trong khung của nó. */
 .ind-call {
-    margin: 6px 0 0;
-    padding: 8px 10px;
-    overflow-x: auto;
-    border: 1px solid var(--color-line);
-    border-radius: 4px;
-    background: var(--color-panel2);
-    font-size: 12px;
     -webkit-user-select: all; /* Safari chỉ hiểu tên này. */
     user-select: all;
 }
@@ -176,98 +454,139 @@
     outline-offset: -3px;
 }
 
-.ind-versions {
-    max-height: 320px;
-    overflow-y: auto;
+.lib-sub {
+    margin-top: var(--sp-3);
+    color: var(--color-muted);
+    font-size: var(--fs-1);
+    font-weight: 500;
 }
 
-.ind-versions li {
+.ind-versions li,
+.lib-refs li {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 10px;
-    padding: 6px 12px;
-    border-bottom: 1px solid var(--color-line);
+    align-items: baseline;
+    gap: 0 var(--sp-2);
+    padding: var(--sp-1) 0;
 }
 
-.ind-versions li:last-child {
-    border-bottom: 0;
+.ind-versions .lib-level {
+    color: var(--color-muted);
 }
 
 .ind-versions p {
     flex-basis: 100%;
-    font-size: 12px;
+    color: var(--color-ink2);
 }
 
 .ind-versions a[aria-current] {
     color: var(--color-ink);
-    font-weight: 700;
-}
-
-.lib-sub {
-    margin-top: 10px;
-    font-size: 12px;
     font-weight: 600;
 }
 
-.lib-sub:first-child {
-    margin-top: 0;
-}
+/* ── Dưới 1024 px ────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 1023px) {
+    /* Đầu trang cuộn theo danh sách, nên cả trang vẫn là một khung cuộn. */
+    .lib {
+        display: block;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
 
-.lib-refs li {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 8px;
-    padding: 2px 0;
-}
+    .lib-pane {
+        container-type: normal;
+        overflow: visible;
+    }
 
-/* Điện thoại: cho ô xuống dòng để cả năm cột nằm trong khung. */
-@media (max-width: 480px) {
-    .pn .ind-params th,
-    .pn .ind-params td {
-        padding-inline: 6px;
-        white-space: normal;
+    .lib-head {
+        padding-block: var(--sp-3);
+    }
+
+    .lib-head p {
+        flex-basis: 100%;
+    }
+
+    .lib-search {
+        flex: 1 1 100%;
+    }
+
+    .tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-rows: 188px;
+    }
+
+    .lib-item {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2px;
+        min-height: 56px;
+        padding: 10px 0;
+        border-radius: 0;
+    }
+
+    .lib-text:empty {
+        display: none;
+    }
+
+    .lib-item .lib-meta {
+        justify-content: flex-start;
+        font-size: var(--fs-1);
+    }
+
+    .lib-item .lib-author {
+        margin-right: 0;
+    }
+
+    .ind {
+        grid-template-columns: minmax(0, 720px);
+        row-gap: var(--sp-6);
+    }
+
+    .ind,
+    .lib-page {
+        padding: var(--sp-5) var(--sp-4);
     }
 }
 
-/* Màn cảm ứng: mọi đích bấm của hai trang cao ít nhất 44px; chuột giữ cỡ cũ. */
+@media (max-width: 639px) {
+    .tiles {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .lib-search {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    }
+
+    .lib-search input {
+        grid-column: 1 / -1;
+        /* Dưới 16px thì Safari trên iPhone tự phóng to trang khi bấm vào ô. */
+        font-size: 16px;
+    }
+
+    .ind-params :is(th, td) {
+        padding-right: var(--sp-2);
+    }
+}
+
+/* Màn cảm ứng: mọi đích bấm cao ít nhất 40 px. */
 @media (pointer: coarse) {
-    .lib .tools input,
-    .lib .tools select,
-    .lib .chip,
-    .lib-btn {
-        height: auto;
-        min-width: 44px;
-        min-height: 44px;
+    .lib-author,
+    .lib-back,
+    .lib-refs a,
+    .ind-versions a,
+    .ind summary {
+        display: inline-block;
+        min-width: 40px;
+        min-height: 40px;
+        align-content: center;
     }
 
     .ind-call {
-        min-height: 44px;
+        min-height: 40px;
         align-content: center;
     }
 
-    .lib-meta:has(.lib-author) {
-        align-items: center;
-    }
-
-    /* Tên và handle là một khối: dài thì xuống dòng trong khối, không tách thành hai cột. */
-    .lib-author {
-        display: inline-block;
-        min-height: 44px;
-        align-content: center;
-    }
-
-    .lib-name a,
-    .lib-back,
-    .lib-refs a,
-    .ind-versions a {
-        display: inline-flex;
-        align-items: center;
-        min-width: 44px;
-        min-height: 44px;
-    }
-
-    .lib-refs li,
-    .ind-versions li {
+    :is(.lib-meta, .lib-refs li, .ind-versions li) {
         align-items: center;
     }
 }
