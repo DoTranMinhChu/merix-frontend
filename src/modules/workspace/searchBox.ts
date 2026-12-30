@@ -57,7 +57,7 @@ async function findRecent(symbols: string[], signal: AbortSignal): Promise<Marke
 }
 
 /**
- * Mã bắt đầu bằng chữ đã gõ, rồi chỉ số, rồi mã khớp theo tên.
+ * Mã gõ đúng, chỉ số, mã bắt đầu bằng chữ đã gõ, rồi mã khớp theo tên.
  *
  * Máy chủ xếp theo A–Z nên "vi" ra ABR, ACV… trước VIC cả trăm mã. Con trỏ `after` có dạng
  * `<mã>:<id>`, nên hỏi tiếp từ sau chữ đã gõ là ra đúng các mã bắt đầu bằng nó.
@@ -75,9 +75,10 @@ async function find(query: string, signal: AbortSignal): Promise<MarketAsset[]> 
         snapshot({ level: 'STOCK', search, limit }, signal),
     ]);
     const all = [
-        ...byCode.filter((a) => a.symbol.startsWith(code)),
+        ...byCode.filter((a) => a.symbol === code),
         // Sàn HNX không còn cổ phiếu nào; chỉ số của nó đã đứng.
         ...indices.filter((a) => a.symbol !== 'HNXINDEX'),
+        ...byCode.filter((a) => a.symbol.startsWith(code)),
         ...byName,
     ];
     return [...new Map(all.map((a) => [a.symbol, a])).values()].slice(0, SHOWN);
@@ -89,6 +90,7 @@ export function bindSearch(form: HTMLFormElement): void {
     const box = form.querySelector<HTMLElement>('.suggest')!;
     const note = box.querySelector('p')!;
     const list = box.querySelector('ul')!;
+    if (window.innerWidth < 1024) input.placeholder = t('search.short');
     let items: MarketAsset[] = [];
     let active = -1;
     let timer: ReturnType<typeof setTimeout> | undefined;

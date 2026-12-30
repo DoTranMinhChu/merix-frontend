@@ -29,6 +29,8 @@ export const vi = {
     'theme.dark': 'Nền tối',
 
     // ── Ô tìm mã ───────────────────────────────────────────────────────────────────────────
+    // Chữ gợi ý trong ô tìm trên điện thoại, nơi ô hẹp hơn.
+    'search.short': 'Tìm mã, tên',
     'search.recent': 'Xem gần đây',
     'search.none': 'Không có mã hay công ty nào khớp.',
     'search.atCeiling': 'giá trần',

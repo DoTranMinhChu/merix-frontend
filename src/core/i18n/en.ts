@@ -17,6 +17,7 @@ export const en: Catalog = {
     'theme.light': 'Light theme',
     'theme.dark': 'Dark theme',
 
+    'search.short': 'Ticker, name',
     'search.recent': 'Recently viewed',
     'search.none': 'No ticker or company matches.',
     'search.atCeiling': 'ceiling price',
