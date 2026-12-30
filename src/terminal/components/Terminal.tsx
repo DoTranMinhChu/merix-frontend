@@ -444,7 +444,11 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         if (!ws.panel.open) panelOpener = document.activeElement as HTMLElement | null;
         // Chưa ai kéo bảng: trình soạn, lọc mã và kiểm thử cần cao hơn bảng dữ liệu.
         const grow = (tab === 'editor' || isTool(tab)) && ws.panel.height === DEFAULT_PANEL_HEIGHT;
+        const panel = root()?.querySelector('.bottom-panel');
+        // Nút vừa bấm nằm trong thẻ sắp bị giấu ("Kiểm thử" của trình soạn): tiêu điểm sang thẻ mới.
+        const leaving = ws.panel.tab !== tab && panel?.contains(document.activeElement);
         actions.setPanel({ open: true, tab, ...(grow && { height: 360 }) });
+        if (leaving) panel!.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus();
     };
 
     // --- Chỉ báo do người dùng viết: host nạp chậm và trình soạn.
@@ -479,11 +483,16 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                 ...now,
                 [kind]: kind === 'alerts' ? { ...ask, n: ++alertAsks } : ask,
             }));
-        if (mode() === 'phone') openDrawer(kind);
-        else if (kind !== 'alerts') openPanel(kind);
+        if (mode() === 'phone') {
+            toolFromEditor = formulaDrawer() !== undefined;
+            openDrawer(kind);
+        } else if (kind !== 'alerts') openPanel(kind);
         else actions.setSidebar({ page: kind, collapsed: false }, !isDrawerMode(mode()));
     };
+    /** Điện thoại: đóng ngăn thì về chỗ đã mở nó, trình soạn hay thẻ "Thêm". */
+    let toolFromEditor = false;
     const closeTool = () => {
+        if (toolFromEditor) return openDrawer('formula');
         setToolDrawer(undefined);
         moreTab()?.focus();
     };
@@ -1103,7 +1112,15 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                     label={barAction(toolDrawer() ?? 'scan', tt).label}
                     onClose={closeTool}
                 >
-                    <ToolView show={toolDrawer()} onPicked={closeTool} onFail={closeTool} />
+                    <ToolView
+                        show={toolDrawer()}
+                        onPicked={() => {
+                            // Để thấy biểu đồ của mã vừa chọn.
+                            toolFromEditor = false;
+                            closeTool();
+                        }}
+                        onFail={closeTool}
+                    />
                 </MoreDrawer>
                 <MoreDrawer
                     open={palette()}

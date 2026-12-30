@@ -5,6 +5,7 @@ import { onCleanup, onMount } from 'solid-js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import type { ContextMenuEvent, Drawing } from '@merix/chart';
+import { PriceScale } from '../../../packages/chart/src/scales/price-scale';
 import type { CellStatus } from '../chartCell';
 import type { BarsRef, UserInfo } from '../formula/protocol';
 import { terminalT } from '../i18n';
@@ -80,7 +81,12 @@ const editor = vi.hoisted(() => ({ props: undefined as unknown }));
 vi.mock('./editor/EditorPanel', () => ({
     EditorPanel: (props: EditorPanelProps) => {
         editor.props = props;
-        return <p>fake editor</p>;
+        return (
+            <>
+                <p>fake editor</p>
+                <button>fake send</button>
+            </>
+        );
     },
 }));
 
@@ -90,7 +96,8 @@ interface FakeCell {
     draw(drawing: Drawing): void;
     ref: BarsRef;
     close: number;
-    scale: 'linear' | 'logarithmic';
+    /** Trục giá thật của engine, khung cao 400: 50,0049 ở đỉnh, mỗi điểm ảnh 0,059 nghìn đồng. */
+    scale: PriceScale;
     replaying: boolean;
     readings: Partial<IndicatorReading>[];
 }
@@ -136,10 +143,12 @@ vi.mock('../chartCell', async () => {
                     plain: true,
                 },
                 close: 47.1,
-                scale: 'linear',
+                scale: new PriceScale({ topMarginRatio: 0, bottomMarginRatio: 0 }),
                 replaying: false,
                 readings: [],
             };
+            cell.scale.setHeight(400);
+            cell.scale.setManualRange(50.0049 - 400 * 0.059, 50.0049);
             cells.push(cell);
             return {
                 chart: {
@@ -150,12 +159,7 @@ vi.mock('../chartCell', async () => {
                     setCrosshairStyle() {},
                     subscribeMeasure: off,
                     subscribeContextMenu: on(menus),
-                    // Mỗi điểm ảnh 0,1 nghìn đồng, 50 ở đỉnh khung.
-                    priceScale: () => ({
-                        isAutoScaled: () => true,
-                        yToPrice: (y: number) => 50.0049 - y * 0.059,
-                        effectiveMode: () => cell.scale,
-                    }),
+                    priceScale: () => cell.scale,
                     bars: () => [],
                     barCount: () => 0,
                     barAt: () => undefined,
@@ -252,12 +256,18 @@ const dataTab = { open: true, height: 240, tab: 'data' as const };
 
 function open(
     indicators: readonly IndicatorInstance[] = [],
-    { hash = '', panel = DEFAULT_WORKSPACE.panel } = {},
+    {
+        hash = '',
+        panel = DEFAULT_WORKSPACE.panel,
+        /** Có thì hai biểu đồ cạnh nhau; ô đầu đang chọn. */
+        second = undefined as
+            { symbol: string; indicators: readonly IndicatorInstance[] } | undefined,
+    } = {},
 ) {
-    const slots = DEFAULT_WORKSPACE.slots.map((slot, i) =>
-        i === 0 ? { ...slot, symbol: 'FPT', indicators } : slot,
-    );
-    data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, slots, panel }));
+    const shown = [{ symbol: 'FPT', indicators }, second];
+    const slots = DEFAULT_WORKSPACE.slots.map((slot, i) => ({ ...slot, ...shown[i] }));
+    const layout = second ? 'two' : 'single';
+    data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, layout, slots, panel }));
     history.replaceState(null, '', `/chart/FPT${hash}`);
     render(() => <Terminal symbol="FPT" locale="vi" />);
 }
@@ -388,6 +398,45 @@ describe('the chart menu', () => {
         expect(alerts().draft).toBeNull();
     });
 
+    it('an inverted scale still proposes the price under the pointer', async () => {
+        open();
+        cells[0]!.ready();
+        cells[0]!.scale.setInverted(true);
+        cells[0]!.menu({ y: 60 });
+        // Đáy khung thường lên đỉnh: 26,4049 + 50 × 0,059.
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 29,35' }));
+        await mounted('alerts');
+        expect(alerts().draft).toMatchObject({ level: 29.35 });
+    });
+
+    it('with two charts, each menu speaks of its own symbol', async () => {
+        host.infos = { 'lib:7': ready({ name: 'Sóng', signals: ['BUY'] }) };
+        const inst: IndicatorInstance = { id: 'lib:7:a', defId: 'lib:7' };
+        open([], { second: { symbol: 'HPG', indicators: [inst] } });
+        const [first, second] = [cells[0]!, cells[1]!];
+        second.readings = [{ id: inst.id }];
+        first.ready();
+        second.ready();
+        await vi.waitFor(() => expect(host.made).toBe(1));
+        await settle();
+        // Ô đầu đang chọn; bấm vào ô kia thì trình duyệt đưa tiêu điểm vào nó.
+        const button = document.querySelector<HTMLElement>('.legend-row [aria-haspopup]')!;
+        button.focus();
+        fireEvent.click(button);
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Kiểm thử' }));
+        await mounted('tester');
+        expect(tester().target!.defId).toBe('lib:7');
+        await vi.waitFor(() => expect(tester().chart!.symbol).toBe('HPG'));
+
+        second.menu({ y: 60 });
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 47,05' }));
+        await mounted('alerts');
+        expect(alerts().draft).toMatchObject({ kind: 'PRICE', symbol: 'HPG' });
+        first.menu({ y: 60 });
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Cảnh báo tại 47,05' }));
+        expect(alerts().draft).toMatchObject({ kind: 'PRICE', symbol: 'FPT' });
+    });
+
     it('a click below the price pane proposes nothing', async () => {
         open();
         cells[0]!.ready();
@@ -409,7 +458,7 @@ describe('the chart menu', () => {
     it('a line carries its shape, the scale it was drawn on, and whether the candles were daily', async () => {
         open();
         cells[0]!.ready();
-        cells[0]!.scale = 'logarithmic';
+        cells[0]!.scale.setMode('logarithmic');
         // Tài liệu hình vẽ nạp xong mới vẽ, kẻo nó thay mất hình.
         await settle();
         cells[0]!.draw(shape());
@@ -552,6 +601,23 @@ describe('the formula editor and the command list', () => {
     });
 
     it.each([
+        ['scan', 'Lọc mã'],
+        ['tester', 'Kiểm thử'],
+    ] as const)('sending it to the %s moves the focus to that tab', async (kind, name) => {
+        open([], { panel: { ...dataTab, tab: 'editor' } });
+        const send = await screen.findByRole('button', { name: 'fake send' });
+        const target = { defId: 'custom:preview', params: {}, name: 'Nháp' } as const;
+        send.focus();
+        // Cảnh báo mở bên cạnh, nút không bị giấu: tiêu điểm ở nguyên chỗ.
+        (editor.props as EditorPanelProps).onTool!('alerts');
+        expect(document.activeElement).toBe(send);
+        (editor.props as EditorPanelProps).onTool!(kind, target);
+        expect(document.activeElement).toBe(screen.getByRole('tab', { name }));
+        await mounted(kind);
+        expect(document.activeElement).toBe(screen.getByRole('tab', { name }));
+    });
+
+    it.each([
         ['Lọc mã', 'scan'],
         ['Kiểm thử', 'tester'],
         ['Cảnh báo', 'alerts'],
@@ -647,6 +713,44 @@ describe('on a phone', () => {
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(tools[kind].unmounts).toBe(1);
         expect(document.activeElement).toBe(more());
+    });
+
+    const drawers = () =>
+        screen.queryAllByRole('dialog').map((each) => each.getAttribute('aria-label'));
+    const fromEditor = async () => {
+        layoutIs('phone');
+        open();
+        fireEvent.click(more());
+        fireEvent.click(screen.getByRole('button', { name: tt('toolbar.formulaEditor') }));
+        await screen.findByText('fake editor');
+        (editor.props as EditorPanelProps).onTool!('scan', {
+            defId: 'custom:preview',
+            params: {},
+            name: 'Nháp',
+        });
+        await mounted('scan');
+        expect(drawers()).toEqual(['Lọc mã']);
+    };
+
+    it('Back from a panel opened in the editor returns to the editor', async () => {
+        await fromEditor();
+        fireEvent(window, new PopStateEvent('popstate'));
+        expect(drawers()).toEqual([tt('toolbar.formulaEditor')]);
+        expect(await screen.findByText('fake editor')).toBeTruthy();
+        fireEvent(window, new PopStateEvent('popstate'));
+        expect(drawers()).toEqual([]);
+        // Mở lại từ "Thêm" thì Back về biểu đồ, không về trình soạn.
+        fireEvent.click(more());
+        fireEvent.click(screen.getByRole('button', { name: 'Lọc mã' }));
+        await mounted('scan', 2);
+        fireEvent(window, new PopStateEvent('popstate'));
+        expect(drawers()).toEqual([]);
+    });
+
+    it('picking a result of a formula from the editor shows the chart', async () => {
+        await fromEditor();
+        scan().openSymbol('HPG');
+        expect(drawers()).toEqual([]);
     });
 
     it('picking a result closes the drawer, to show the chart', async () => {
