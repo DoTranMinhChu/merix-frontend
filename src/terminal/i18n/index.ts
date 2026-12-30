@@ -21,11 +21,14 @@ export async function loadTerminalCatalog(locale: Locale): Promise<void> {
     CATALOGS.en = (await import('./en')).en;
 }
 
-/** Hàm dịch của terminal. Tham số thiếu thì giữ nguyên `{name}` để lỗi lộ ra. */
+/**
+ * Hàm dịch của terminal. Tham số thiếu thì giữ nguyên `{name}` để lỗi lộ ra; chữ thiếu (phần nạp chậm
+ * quên nhập `vi-panels.ts`) thì hiện khoá, không làm hỏng cả khung.
+ */
 export function terminalT(locale: Locale): TerminalT {
     const catalog = CATALOGS[locale] ?? vi;
     return (key, params) =>
-        catalog[key].replace(/\{(\w+)\}/g, (m, name: string) =>
+        (catalog[key] ?? key).replace(/\{(\w+)\}/g, (m, name: string) =>
             params && name in params ? String(params[name]) : m,
         );
 }

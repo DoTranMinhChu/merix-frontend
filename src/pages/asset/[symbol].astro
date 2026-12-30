@@ -58,7 +58,8 @@ const [listed, status] = notReady
       ])
     : [null, null];
 const marketDate = status?.kind === 'ok' ? Date.parse(status.data.latestTradingDate ?? '') : NaN;
-const trading = !stale(lastPriced, marketDate || Date.now());
+// Không biết phiên cuối của thị trường thì không nói mã nào đã thôi giao dịch.
+const trading = !!lastPriced && (!marketDate || !stale(lastPriced, marketDate));
 const stopped = notReady && lastPriced && !trading ? lastPriced : null;
 const asset = forecast?.asset ?? (listed?.kind === 'ok' ? listed.data.items[0] : undefined);
 const title = asset ? `${asset.symbol} — ${asset.name}` : ma || t('asset.lookup');

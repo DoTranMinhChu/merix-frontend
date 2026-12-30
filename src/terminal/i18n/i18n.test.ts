@@ -144,6 +144,10 @@ describe('catalog terminal', () => {
         expect(terminalT('en')('phone.slot', { n: 2 })).toBe('Chart 2/{count}');
     });
 
+    it('a missing text shows its key instead of throwing', () => {
+        expect(terminalT('vi')('no.such' as TerminalKey)).toBe('no.such');
+    });
+
     it('no hard-coded text in the terminal', () => {
         const files = terminalSources(TERMINAL);
         expect(files.length).toBeGreaterThan(3);

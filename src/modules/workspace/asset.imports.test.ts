@@ -103,10 +103,15 @@ describe('chart page imports', () => {
     const panelKeysIn = (file: string) => {
         const code = readFileSync(resolve(ROOT, file), 'utf8').replace(/^\s*(\/\/|\/?\*).*$/gm, '');
         const heads = [...code.matchAll(/`([a-zA-Z]+\.[a-zA-Z.]*)\$\{/g)].map((m) => m[1]!);
+        // `indicators/registry.ts` ghép `indicator.${id}`, mà `id` không có dấu chấm: nó không đọc
+        // `indicator.input.*`. File khác thì khoá ghép có thể còn dấu chấm phía sau.
+        const flat = file.endsWith('indicators/registry.ts');
         return Object.keys(viPanels).filter(
             (key) =>
                 code.includes(`'${key}'`) ||
-                heads.some((h) => key.startsWith(h) && !key.slice(h.length).includes('.')),
+                heads.some(
+                    (h) => key.startsWith(h) && !(flat && key.slice(h.length).includes('.')),
+                ),
         );
     };
 

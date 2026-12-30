@@ -87,6 +87,14 @@ describe('trang mã chưa có dự báo', () => {
         expect(html).toContain('id="asset-watch"');
     });
 
+    it('without the last session of the market, no stock is said to have stopped trading', async () => {
+        backend({ ...withoutForecast(DAR), '/api/v1/data-status': null });
+        const { status, html } = await open('DAR');
+        expect(status).toBe(200);
+        expect(html).not.toContain('không còn giao dịch');
+        expect(html).toContain('id="asset-watch"');
+    });
+
     it('a stock without a forecast and without a price is still a 404', async () => {
         backend(withoutForecast({ ...DAR, symbol: 'BLU', name: 'BLU', prices: [] }));
         const { status, html } = await open('BLU');
