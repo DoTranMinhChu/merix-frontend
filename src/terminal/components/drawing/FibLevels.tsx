@@ -2,7 +2,7 @@
  * Bảng mức của một hình Fibonacci. Dựa trên broker_intelligence `components/FibLevels.tsx`
  * (`750b1eb`); đã sửa: viết lại bằng Solid, nằm ngay trong bảng thuộc tính thay vì cổng ra `body`
  * (Esc của bảng thuộc tính đóng cả hai), ghi qua `onLevels` (store `setLevels`, kiểm `ready`), giá
- * hai chữ số lẻ và nhãn theo `formatNumber`, mọi nút tắt khi `disabled`.
+ * hai chữ số lẻ và nhãn theo `formatNumber`, ô tỉ lệ là `NumberInput`, mọi nút tắt khi `disabled`.
  *
  * Custom ratios can be added beyond the defaults, and switching a level off
  * keeps its value rather than deleting it.
@@ -14,6 +14,7 @@ import { colourName, PALETTE } from '../../drawings/palette';
 import type { TerminalT } from '../../i18n';
 import { formatNumber } from '../../i18n/numbers';
 import { Icon } from '../icons';
+import { NumberInput } from '../NumberInput';
 
 /** Where a new level lands, in the middle of nothing in particular. */
 const NEW_RATIO = 0.5;
@@ -117,17 +118,16 @@ export function FibLevels(props: FibLevelsProps): JSX.Element {
                             >
                                 <Icon name={level().visible ? 'eye' : 'eyeOff'} />
                             </button>
-                            <input
+                            <NumberInput
                                 class="fib-ratio"
-                                type="number"
-                                step="any"
                                 value={level().ratio}
-                                aria-label={`${t('fib.ratio')} ${num(level().ratio)}`}
+                                bounds={{}}
+                                small
+                                t={t}
+                                locale={props.locale}
+                                label={`${t('fib.ratio')} ${num(level().ratio)}`}
                                 disabled={props.disabled}
-                                onChange={(e) => {
-                                    const raw = e.currentTarget.value;
-                                    const next = Number(raw);
-                                    if (raw === '' || !Number.isFinite(next)) return;
+                                onValue={(next) => {
                                     moved = { ratio: next, from: index };
                                     patch(level().ratio, { ratio: next });
                                 }}

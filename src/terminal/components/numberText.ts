@@ -7,8 +7,10 @@ import { parseNumber } from '../i18n/numbers';
 
 interface Bounds {
     readonly min?: number;
+    /** Cận dưới không lấy. */
+    readonly above?: number;
     readonly max?: number;
-    readonly step?: number;
+    readonly step?: number | undefined;
 }
 
 /** Viết để `parseNumber` đọc lại đúng số ấy, nên không chia nghìn. */
@@ -16,7 +18,7 @@ export const writeNumber = (value: number, locale: string): string =>
     value.toLocaleString(locale, { useGrouping: false, maximumFractionDigits: 20 });
 
 /** Vài bàn phím số của điện thoại không có dấu trừ. */
-export const keypad = ({ min = -1 }: Bounds, whole: boolean) =>
+export const keypad = ({ above = -1, min = above }: Bounds, whole: boolean) =>
     min < 0 ? 'text' : whole ? 'numeric' : 'decimal';
 
 /** Có `step` thì về đúng nấc, tính từ `min`, như ô số của trình duyệt; không thì cộng trừ 1. */
@@ -31,7 +33,12 @@ function stepped(value: number, by: 1 | -1, { min, max, step }: Bounds): number 
     return base + Math.min(last, Math.max(min === undefined ? -Infinity : 0, next)) * step;
 }
 
-/** Số sau khi bấm mũi tên lên hay xuống; `null` là phím khác. `value`: khi chữ trong ô không đọc được. */
+/**
+ * Số sau khi bấm mũi tên lên hay xuống; `null` là phím khác. `value`: khi chữ trong ô không đọc được.
+ *
+ * Viết số ấy vào ô rồi phát `input`, như ô số của trình duyệt: nơi nào nghe người dùng sửa thì nghe
+ * được cả mũi tên.
+ */
 export function stepKey(
     event: KeyboardEvent & { currentTarget: HTMLInputElement },
     value: number,
@@ -41,6 +48,12 @@ export function stepKey(
     const by = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : null;
     if (by === null || event.altKey || event.ctrlKey || event.metaKey) return null;
     event.preventDefault();
-    const now = parseNumber(event.currentTarget.value, locale) ?? value;
-    return Number(stepped(now, by, bounds).toPrecision(12));
+    const field = event.currentTarget;
+    const now = parseNumber(field.value, locale) ?? value;
+    // shortcut: 12 chữ số, để bỏ số lẻ rác của phép cộng; giá trị và nấc cần nhiều hơn thì mũi tên
+    // đứng yên (1234567 với nấc 0,000001), gõ vẫn được. Có chỉ báo như thế thì làm tròn theo nấc.
+    const next = Number(stepped(now, by, bounds).toPrecision(12));
+    field.value = writeNumber(next, locale);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    return next;
 }

@@ -267,6 +267,9 @@ describe('settings', () => {
         expect(tests).toHaveLength(0);
         expect(document.activeElement).toBe(field('fast'));
         expect(words()).toContain(t('tester.fixFirst'));
+        // Mũi tên sửa số cũng như gõ.
+        fireEvent.keyDown(field('fast'), { key: 'ArrowDown' });
+        expect(words()).not.toContain(t('tester.fixFirst'));
     });
 
     it('a formula without buy explains how to add it', async () => {
@@ -639,6 +642,12 @@ describe('the sweep', () => {
         // Kết quả dò không cũ đi vì chính giá trị đang được dò.
         fireEvent.click(button(t('tester.mode.sweep')));
         expect(screen.queryByText(t('tester.stale'))).toBeNull();
+        // Mũi tên cũng là sửa.
+        fireEvent.click(button('fast 6, slow 20'));
+        expect(words()).toContain(t('sweep.used', { params: 'fast 6, slow 20' }));
+        fireEvent.keyDown(field('fast'), { key: 'ArrowUp' });
+        expect(field('fast').value).toBe('7');
+        expect(words()).not.toContain(t('sweep.used', { params: 'fast 6, slow 20' }));
     });
 
     it('stopping keeps the finished rows', async () => {

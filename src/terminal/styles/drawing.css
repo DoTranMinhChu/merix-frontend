@@ -711,8 +711,15 @@
     text-align: right;
 }
 
+/* Câu báo xuống dòng riêng, dưới các ô của hàng. */
+.fib-level .field-error {
+    grid-column: 2 / -1;
+    order: 1;
+}
+
 .fib-swatches {
     display: flex;
+    order: 1;
     grid-column: 2 / -1;
     flex-wrap: wrap;
     gap: 6px;

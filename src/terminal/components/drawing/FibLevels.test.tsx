@@ -55,7 +55,7 @@ describe('the fib level editor', () => {
 
     const rows = () => [...document.querySelectorAll('.fib-level')];
     const ratios = () =>
-        rows().map((row) => row.querySelector<HTMLInputElement>('input[type="number"]')!.value);
+        rows().map((row) => row.querySelector<HTMLInputElement>('.fib-ratio')!.value);
     const byLabel = (label: string) => screen.getByLabelText(label);
 
     it('opens on the levels the drawing is actually using', () => {
@@ -77,25 +77,47 @@ describe('the fib level editor', () => {
     });
 
     it('changes a ratio', () => {
-        const field = rows()[4]!.querySelector<HTMLInputElement>('input[type="number"]')!;
+        const field = rows()[4]!.querySelector<HTMLInputElement>('.fib-ratio')!;
         field.value = '0.705';
         fireEvent.change(field);
         expect(written.at(-1)?.map((level) => level.ratio)).toContain(0.705);
-        // Không phải số: không ghi.
+        // Không phải số: không ghi, và nói vì sao.
         field.value = '';
         fireEvent.change(field);
         expect(written).toHaveLength(1);
+        expect(screen.getByRole('alert').id).toBe(field.getAttribute('aria-describedby'));
+    });
+
+    it('0,618 typed key by key is a ratio, not 618', () => {
+        const field = rows()[3]!.querySelector<HTMLInputElement>('.fib-ratio')!;
+        field.value = '';
+        for (const key of '0,65') fireEvent.input(field, { target: { value: field.value + key } });
+        fireEvent.change(field);
+        expect(ratios()).toEqual(['0', '0.236', '0.382', '0.618', '0.65', '0.786', '1']);
+        // Mức trên 1 và mức âm đều dùng được.
+        const last = rows()[6]!.querySelector<HTMLInputElement>('.fib-ratio')!;
+        last.value = '-0,272';
+        fireEvent.change(last);
+        expect(ratios()[0]).toBe('-0.272');
+    });
+
+    it('an arrow key moves the level and focus goes with it', () => {
+        const field = rows()[1]!.querySelector<HTMLInputElement>('.fib-ratio')!;
+        field.focus();
+        fireEvent.keyDown(field, { key: 'ArrowUp' });
+        expect(ratios()).toEqual(['0', '0.382', '0.5', '0.618', '0.786', '1', '1.236']);
+        expect(document.activeElement).toBe(rows()[6]!.querySelector('.fib-ratio'));
     });
 
     it('a ratio that moves the level keeps focus on that level', () => {
-        const field = rows()[4]!.querySelector<HTMLInputElement>('input[type="number"]')!;
+        const field = rows()[4]!.querySelector<HTMLInputElement>('.fib-ratio')!;
         field.focus();
         field.value = '0.1';
         fireEvent.change(field);
         expect(ratios()).toEqual(['0', '0.1', '0.236', '0.382', '0.5', '0.786', '1']);
-        expect(document.activeElement).toBe(rows()[1]!.querySelector('input[type="number"]'));
+        expect(document.activeElement).toBe(rows()[1]!.querySelector('.fib-ratio'));
         // Tab sang ô nhãn rồi mới đổi (`change` khi rời ô): tiêu điểm sang ô nhãn của hàng mới.
-        const again = rows()[1]!.querySelector<HTMLInputElement>('input[type="number"]')!;
+        const again = rows()[1]!.querySelector<HTMLInputElement>('.fib-ratio')!;
         again.value = '0.9';
         rows()[1]!.querySelector<HTMLInputElement>('.fib-label')!.focus();
         fireEvent.change(again);
@@ -119,7 +141,7 @@ describe('the fib level editor', () => {
     });
 
     it('labels one level', () => {
-        const field = rows()[4]!.querySelector<HTMLInputElement>('input[type="text"]')!;
+        const field = rows()[4]!.querySelector<HTMLInputElement>('.fib-label')!;
         field.value = 'Golden';
         fireEvent.change(field);
         const level = written.at(-1)?.find((candidate) => candidate.ratio === 0.618);
@@ -156,6 +178,26 @@ describe('the fib level editor', () => {
         expect(rows()).toHaveLength(1);
         expect(screen.queryByLabelText(`${en['fib.remove']} 1`)).toBeNull();
     });
+});
+
+it.each(['vi', 'en'] as const)('1.618 and 1,618 are the same ratio in %s', (locale) => {
+    const seen: number[][] = [];
+    for (const text of ['1.618', '1,618']) {
+        render(() => (
+            <FibLevels
+                drawing={FIB}
+                locale={locale}
+                t={terminalT(locale)}
+                disabled={false}
+                onLevels={(levels) => seen.push(levels!.map((level) => level.ratio))}
+            />
+        ));
+        const field = document.querySelectorAll<HTMLInputElement>('.fib-ratio')[6]!;
+        field.value = text;
+        fireEvent.change(field);
+        expect(seen.at(-1)).toContain(1.618);
+        cleanup();
+    }
 });
 
 describe('a locked fib', () => {
