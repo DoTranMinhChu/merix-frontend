@@ -3,11 +3,12 @@
  *
  * KHÔNG được dùng cho request mang cookie phiên hay Authorization: khoá chỉ là `path`, nên một
  * phản hồi theo người dùng sẽ bị trả cho người khác. Admin dùng `request`, không qua đây.
- * Chỉ lưu `kind: 'ok'`; lỗi luôn được gọi lại. Các lần miss đồng thời cùng khoá dùng chung một
+ * Chỉ lưu `kind: 'ok'`; lỗi luôn được gọi lại, và 2xx mà thân không đọc được (trang bảo trì của
+ * proxy) cũng là lỗi: trang nào cũng đọc thẳng vào `data`. Các lần miss đồng thời cùng khoá dùng chung một
  * lời gọi (không dồn dập backend); khi đầy thì bỏ mục cũ nhất theo thứ tự chèn của Map.
  * Chỉ giới hạn số mục, không giới hạn cỡ: đừng dùng cho phản hồi lớn như trang nến của biểu đồ.
  */
-import { apiGet, type FetchState } from './client';
+import { apiGet, checked, type FetchState } from './client';
 
 const MAX_ENTRIES = 500;
 const store = new Map<string, { at: number; value: FetchState<unknown> }>();
@@ -29,7 +30,8 @@ export async function cachedApiGet<T>(
     if (pending) return pending as Promise<FetchState<T>>;
 
     const call = apiGet<T>(path, opts.timeoutMs, opts.clientIp)
-        .then((value) => {
+        .then((answer) => {
+            const value = checked(answer, (data) => data !== null);
             if (value.kind === 'ok') {
                 store.delete(path); // đưa khoá về cuối thứ tự chèn
                 if (store.size >= MAX_ENTRIES) store.delete(store.keys().next().value as string);

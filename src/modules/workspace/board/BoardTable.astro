@@ -42,7 +42,13 @@ const rows = board.items
     .join('');
 ---
 
-<table class="grid-table board-table" hidden={!shown.size} data-late={foreignDate ? '' : undefined}>
+<table
+    class="grid-table board-table"
+    hidden={!shown.size}
+    data-late={foreignDate ? '' : undefined}
+    data-session={board.tradingDate ?? ''}
+    data-foreign={board.foreignDate ?? ''}
+>
     <caption class="sr-only">{t('home.board')}</caption>
     <thead>
         <tr>

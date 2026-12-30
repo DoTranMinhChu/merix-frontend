@@ -6,7 +6,8 @@ import { gzipSync } from 'node:zlib';
 
 const PORT = 4411;
 const PAGES = [
-    { path: '/', budget: 120 * 1024 },
+    // 250 dòng dựng sẵn: HTML thô tới 300 kB, nén tới 60 kB (proxy nén, `server.mjs` thì không).
+    { path: '/', budget: 120 * 1024, html: [300_000, 60_000] },
     { path: '/asset/FPT', budget: 180 * 1024 },
 ];
 const base = `http://[::1]:${PORT}`;
@@ -57,7 +58,7 @@ function staticFiles(html) {
 }
 
 let over = false;
-for (const { path, budget } of PAGES) {
+for (const { path, budget, html: limits } of PAGES) {
     const html = pages.get(path);
     if (!html) {
         console.error(`Không tải được ${path}`);
@@ -73,5 +74,12 @@ for (const { path, budget } of PAGES) {
     }
     console.log(`Tổng ${path}: ${(total / 1024).toFixed(1)} kB gzip / ${budget / 1024} kB\n`);
     if (total > budget) over = true;
+    if (limits) {
+        const sizes = [Buffer.byteLength(html), gzipSync(html).length];
+        console.log(
+            `HTML ${path}: ${sizes.join(' / ')} byte (thô / gzip), tối đa ${limits.join(' / ')}\n`,
+        );
+        if (sizes.some((size, i) => size > limits[i])) over = true;
+    }
 }
 process.exit(over ? 1 : 0);

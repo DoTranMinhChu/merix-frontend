@@ -38,6 +38,7 @@ export const vi = {
     'search.atFloor': 'giá sàn',
 
     // ── Chung ──────────────────────────────────────────────────────────────────────────────
+    'common.retry': 'Thử lại',
     'common.notAdvice': 'Thông tin nghiên cứu, không phải tư vấn đầu tư.',
     'common.notAvailable': 'chưa có',
     'common.emptyValue': '—',
@@ -339,6 +340,9 @@ export const vi = {
     'board.missing': (symbols: string) => `Không có giá cổ phiếu ở phiên này: ${symbols}.`,
     'board.noWatched':
         'Bạn chưa theo dõi mã nào. Bấm ngôi sao cạnh một mã, hoặc nút Theo dõi ở trang của mã, để đưa mã đó vào đây.',
+    'board.defaultList': 'Danh mục của tôi',
+    'board.noWatchedList': (list: string) =>
+        `Danh mục “${list}” chưa có mã nào. Bấm ngôi sao cạnh một mã, hoặc nút Theo dõi ở trang của mã, để đưa mã đó vào đây.`,
     'board.noSector': 'Không có mã nào của ngành này trong danh sách đang xem.',
     'board.none': 'Không có mã nào trong danh sách này.',
 

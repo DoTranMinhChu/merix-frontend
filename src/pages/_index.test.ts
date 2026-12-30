@@ -92,12 +92,53 @@ describe('trang Thị trường', () => {
         expect(bank).toContain('1 trong 2 mã giao dịch nhiều nhất');
         const watch = (await open([200, board], '/?view=watchlist')).html;
         expect(watch).toMatch(/data-tab="watch"[^>]*aria-selected="true"/);
-        expect(text(watch)).toContain('Đang tải dữ liệu');
+        // Không có script thì danh mục không bao giờ hiện: nói vậy thay vì "Đang tải".
+        expect(watch).toMatch(/<noscript>Danh mục theo dõi nằm trong trình duyệt này/);
+        expect(text(watch)).not.toContain('Đang tải dữ liệu');
+    });
+
+    it('a search lists the stocks found that did not trade in the session, as links', async () => {
+        const found = [
+            { ...index('VIC', '2026-12-30'), level: 'STOCK', name: 'Vingroup' },
+            { ...index('VIX', '2026-12-20'), level: 'STOCK', name: 'Chứng khoán <VIX>' },
+        ];
+        const search = (items: unknown[], board: unknown) => {
+            clearApiCache();
+            backend({
+                '/api/v1/market-snapshot': [200, { items }],
+                '/api/v1/market-board': [200, board],
+            });
+            return openPage(HomePage, '/?search=vi', {}, 'vi');
+        };
+        const part = (await search(found, marketBoard())).html;
+        expect(row(part, 'VIC')).not.toContain('hidden');
+        expect(text(part)).toContain('không có giá ở phiên này: VIX Chứng khoán &lt;VIX&gt;');
+        expect(part).toMatch(/<a[^>]* href="\/asset\/VIX"/);
+        const none = (await search([found[1]], marketBoard({ items: [] }))).html;
+        expect(none).toMatch(/<a[^>]* href="\/asset\/VIX"/);
+        expect(none).not.toContain('Không có mã');
+        expect(text((await search([], marketBoard({ items: [] }))).html)).toContain(
+            'Không có mã hay công ty nào khớp.',
+        );
+    });
+
+    it('writes the session in full on the note, and in the warning about old figures', async () => {
+        expect(text((await open([200, marketBoard()])).html)).toContain(
+            'Phiên 30/12/2026. Số nhỏ bên phải',
+        );
+        clearApiCache();
+        const old = marketBoard({ tradingDate: '2026-12-10', foreignDate: '2026-12-10' });
+        const warning = /<p class="market-note warn"[^>]*>([^<]*)/.exec(
+            (await open([200, old])).html,
+        );
+        expect(warning![1]).toContain('10/12/2026');
     });
 
     it('says so when there is no session yet, no sector match, or no answer', async () => {
         const none = marketBoard({ tradingDate: null, foreignDate: null, items: [], sectors: [] });
-        expect(text((await open([200, none])).html)).toContain('Chưa có số liệu phiên nào.');
+        const empty = text((await open([200, none])).html);
+        expect(empty).toContain('Chưa có số liệu phiên nào.');
+        expect(empty).not.toContain('0 mã');
         clearApiCache();
         expect(text((await open([200, marketBoard()], '/?sector=1')).html)).toContain(
             'Không có mã nào của ngành này',

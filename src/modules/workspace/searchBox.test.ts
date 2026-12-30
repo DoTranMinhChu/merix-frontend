@@ -48,7 +48,7 @@ beforeEach(() => {
     document.documentElement.lang = 'vi';
     history.replaceState(null, '', '/');
     document.body.innerHTML =
-        '<form class="search"><input><div class="suggest" hidden><p></p><ul></ul></div></form>';
+        '<form class="search"><input><p role="status"></p><div class="suggest" hidden><p></p><ul></ul></div></form>';
     input = document.querySelector('input')!;
     box = document.querySelector('.suggest')!;
     asked = [];
@@ -100,7 +100,7 @@ describe('mã xem gần đây', () => {
 
     it('chưa xem mã nào thì gợi ý tám mã giao dịch nhiều nhất, chỉ hỏi khi vào ô và một lần', async () => {
         expect(asked).toEqual([]);
-        answer = () => [boardItem(), boardItem({ symbol: 'VBB', close: 261_000 })];
+        answer = () => [boardItem(), boardItem({ symbol: 'VBB', tone: 'CEILING' })];
         input.focus();
         await shown();
         expect(box.querySelector('p')!.textContent).toBe('Giao dịch nhiều nhất');
@@ -145,7 +145,7 @@ describe('gợi ý', () => {
         expect(rows()[1]!.querySelector('.name')!.innerHTML).toBe('VNM &lt;b&gt;');
         expect(rows()[0]!.getAttribute('aria-selected')).toBe('true');
         key('ArrowDown');
-        expect(input.getAttribute('aria-activedescendant')).toBe('suggest-1');
+        expect(input.getAttribute('aria-activedescendant')).toBe('suggest-VNM');
         enter();
         await vi.waitFor(() => expect(opened).toEqual(['/asset/VNM']));
     });
@@ -161,11 +161,48 @@ describe('gợi ý', () => {
         await vi.waitFor(() => expect(opened).toEqual(['/asset/HPG']));
     });
 
+    it('chữ có dấu do bộ gõ Telex vẫn tìm ra mã', async () => {
+        answer = (p) =>
+            p.get('after') === 'GA:0' && p.get('search') === 'GA' ? [asset('GAS', [1, 2])] : [];
+        input.focus();
+        type('gá');
+        await found('GAS');
+        expect(rows().map((r) => r.querySelector('b')!.textContent)).toEqual(['GAS']);
+    });
+
+    it('Enter rồi đổi ý trước khi có kết quả thì không mở dòng của danh sách cũ', async () => {
+        rememberSymbol('HPG');
+        answer = (p) => (p.get('level') === 'STOCK' ? [asset('HPG', [1, 2])] : []);
+        input.focus();
+        type('hp');
+        await vi.waitFor(() => expect(rows()[0]?.getAttribute('aria-selected')).toBe('true'));
+        vi.stubGlobal(
+            'fetch',
+            (_url: string, { signal }: RequestInit) =>
+                new Promise((_ok, fail) =>
+                    signal!.addEventListener('abort', () => fail(signal!.reason)),
+                ),
+        );
+        type('hpgx');
+        enter();
+        key('Escape');
+        await new Promise((ok) => setTimeout(ok, 20));
+        expect(opened).toEqual([]);
+        type('fpt');
+        enter();
+        type('fptx');
+        await new Promise((ok) => setTimeout(ok, 200));
+        expect(opened).toEqual([]);
+    });
+
     it('không khớp hay lỗi tải thì nói ra', async () => {
         input.focus();
         type('zzz');
         await found('Không có mã hay công ty nào khớp.');
         expect(rows()).toEqual([]);
+        expect(input.form!.querySelector('[role="status"]')!.textContent).toBe(
+            'Không có mã hay công ty nào khớp.',
+        );
         vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
         type('zz');
         await vi.waitFor(() =>
@@ -182,6 +219,12 @@ describe('gợi ý', () => {
         await new Promise((ok) => setTimeout(ok, 20));
         expect(box.hidden).toBe(true);
         expect(opened).toEqual([]);
+    });
+
+    it('phím / không kéo con trỏ ra khỏi hộp thoại của biểu đồ', () => {
+        document.body.insertAdjacentHTML('beforeend', '<div role="dialog" aria-modal="true">');
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }));
+        expect(document.activeElement).not.toBe(input);
     });
 
     it('Esc xoá chữ trước, rồi mới rời ô; phím / đưa con trỏ vào', async () => {

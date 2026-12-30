@@ -64,12 +64,12 @@ test('at 1440 px no button is folded', async ({ page }) => {
 });
 
 test('the account box never widens the site bar', async ({ page }) => {
-    // Một tài khoản, một lần đăng nhập và tám lần mở trang.
+    // Một tài khoản, một lần đăng nhập và mười hai lần mở trang.
     test.setTimeout(90_000);
     const acc = await newAccount();
     for (const user of [null, acc]) {
         if (user) await signIn(page, user);
-        for (const width of [390, 768]) {
+        for (const width of [360, 390, 768]) {
             await page.setViewportSize({ width, height: 900 });
             for (const path of ['/', '/asset/FPT']) {
                 await page.goto(path);

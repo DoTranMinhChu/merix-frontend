@@ -24,6 +24,7 @@ export const en: Catalog = {
     'search.atCeiling': 'ceiling price',
     'search.atFloor': 'floor price',
 
+    'common.retry': 'Try again',
     'common.notAdvice': 'Research information, not investment advice.',
     'common.notAvailable': 'not available',
     'common.emptyValue': '—',
@@ -291,6 +292,9 @@ export const en: Catalog = {
     'board.missing': (symbols: string) => `No stock price in this session: ${symbols}.`,
     'board.noWatched':
         'You are not watching any stock yet. Press the star next to a stock, or Watch on its page, to add it here.',
+    'board.defaultList': 'My watchlist',
+    'board.noWatchedList': (list: string) =>
+        `The list “${list}” is empty. Press the star next to a stock, or Watch on its page, to add it here.`,
     'board.noSector': 'No stock of this sector in the list you are viewing.',
     'board.none': 'No stock in this list.',
 

@@ -140,7 +140,7 @@
 
 /* Bình luận mà địa chỉ đang trỏ tới. */
 .comment:target {
-    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-panel));
+    background: var(--color-panel2);
 }
 
 .comment .lib-meta {

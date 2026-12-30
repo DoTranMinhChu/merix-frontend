@@ -28,6 +28,9 @@ import {
 import { SORT_KEYS, rowHtml } from './boardTable';
 
 const STATE_KEY = 'merix.board';
+const RELOAD_KEY = 'merix.board.reloaded';
+/** Máy chủ giữ bảng giá chừng ấy lâu (`cachedApiGet`): tải lại sớm hơn vẫn ra trang cũ. */
+const SERVER_CACHE_MS = 60_000;
 type Row = BoardRow & { el: HTMLTableRowElement };
 
 function readRow(el: HTMLTableRowElement): Row {
@@ -41,6 +44,18 @@ function readRow(el: HTMLTableRowElement): Row {
     };
 }
 
+/** Tải lại trang, tối đa một lần trong thời gian máy chủ còn giữ bảng cũ để không lặp mãi. */
+function reloadPage(): boolean {
+    try {
+        if (Date.now() - Number(sessionStorage.getItem(RELOAD_KEY)) < SERVER_CACHE_MS) return false;
+        sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+    } catch {
+        return false;
+    }
+    location.reload();
+    return true;
+}
+
 function start(pane: HTMLElement) {
     const t = clientTranslations();
     const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -49,10 +64,14 @@ function start(pane: HTMLElement) {
     const body = table.tBodies[0]!;
     const empty = $('#board-empty');
     const missing = $('#board-missing');
+    const retry = missing.querySelector('button')!;
+    const listNote = $('#board-list');
     const count = $('#board-count');
     const select = $<HTMLSelectElement>('#sector-select');
     const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-tab]')];
     const searching = count.dataset.search !== undefined;
+    /** Câu của máy chủ khi bảng không có dòng nào (chưa có phiên, tìm không ra), và tiêu đề kết quả tìm. */
+    const said = { empty: empty.textContent!.trim(), count: count.textContent };
 
     const rows = [...body.rows].map(readRow);
     const known = new Set(rows.map((r) => r.symbol));
@@ -90,32 +109,48 @@ function start(pane: HTMLElement) {
         body.replaceChildren(...shown.map((r) => r.el));
         table.hidden = !shown.length;
 
+        // Có từ hai danh mục trở lên thì phải nói đang xem danh mục nào.
+        const name =
+            watching && lists.lists.length > 1
+                ? lists.lists[lists.active]!.name || t('board.defaultList')
+                : '';
         const waiting = watching && list.some((s) => !known.has(s) && !extra.has(s));
-        empty.hidden = shown.length > 0;
+        const stuck = waiting && failed;
         empty.textContent =
             watching && !list.length
-                ? t('board.noWatched')
+                ? name
+                    ? t('board.noWatchedList', name)
+                    : t('board.noWatched')
                 : waiting
-                  ? t(failed ? 'load.failedData' : 'load.stocks')
-                  : t(state.sector ? 'board.noSector' : 'board.none');
+                  ? t('load.stocks')
+                  : !rows.length && !watching
+                    ? said.empty
+                    : t(state.sector ? 'board.noSector' : 'board.none');
+        empty.hidden = shown.length > 0 || stuck || !empty.textContent;
         const absent = watching ? list.filter((s) => extra.get(s) === null) : [];
-        missing.hidden = !absent.length && !(waiting && failed && shown.length > 0);
-        missing.textContent = absent.length
-            ? t('board.missing', absent.join(', '))
-            : t('load.failedData');
+        missing.hidden = !absent.length && !stuck;
+        missing.querySelector('span')!.textContent = [
+            absent.length ? t('board.missing', absent.join(', ')) : '',
+            stuck ? t('load.failedData') : '',
+        ]
+            .join(' ')
+            .trim();
+        retry.hidden = !stuck;
 
-        if (!searching) {
-            const name = lists.lists[lists.active]?.name;
-            count.textContent = !shown.length
-                ? '' // Câu trong khung bảng đã nói.
-                : watching
-                  ? name
-                      ? t('board.countList', shown.length, name)
-                      : t('board.countWatched', shown.length)
-                  : shown.length === rows.length
-                    ? t('board.count', rows.length)
-                    : t('board.countPart', shown.length, rows.length);
-        }
+        count.textContent =
+            searching && !watching
+                ? said.count
+                : !shown.length
+                  ? '' // Câu trong khung bảng đã nói.
+                  : watching
+                    ? name
+                        ? t('board.countList', shown.length, name)
+                        : t('board.countWatched', shown.length)
+                    : shown.length === rows.length
+                      ? t('board.count', rows.length)
+                      : t('board.countPart', shown.length, rows.length);
+        listNote.hidden = !name || !shown.length;
+        listNote.textContent = count.textContent;
         for (const tab of tabs) {
             const on = tab.dataset.tab === state.tab;
             tab.setAttribute('aria-selected', String(on));
@@ -143,6 +178,14 @@ function start(pane: HTMLElement) {
         failed = false;
         try {
             const board = await getData<MarketBoard>('board', { symbols: wanted.join() }, signal);
+            // Trang mở từ trước khi có phiên mới, hay có số khối ngoại mới: hai phiên không đứng chung.
+            if (
+                (board.tradingDate ?? '') !== table.dataset.session ||
+                (board.foreignDate ?? '') !== table.dataset.foreign
+            ) {
+                if (reloadPage()) return;
+                throw new Error('board of another session');
+            }
             for (const symbol of wanted) extra.set(symbol, null);
             const holder = document.createElement('tbody');
             holder.innerHTML = board.items.map((item) => rowHtml(item, t)).join('');
@@ -227,6 +270,11 @@ function start(pane: HTMLElement) {
             if (link && !getSelection()?.toString())
                 link.dispatchEvent(new MouseEvent('click', event)); // Giữ Ctrl để mở thẻ mới.
         }
+    });
+    retry.addEventListener('click', () => {
+        void loadExtra();
+        draw();
+        pane.focus({ preventScroll: true }); // Nút vừa ẩn.
     });
     window.addEventListener('storage', (event) => {
         if (event.key === WATCHLISTS_KEY || event.key === null) reloadLists();

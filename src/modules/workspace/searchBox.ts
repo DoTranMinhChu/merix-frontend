@@ -5,7 +5,7 @@
  */
 import { boardQuote, type PriceTone } from '@core/api/board';
 import { escapeHtml as e, type MarketAsset, type MarketSnapshot } from '@core/api/market';
-import type { MarketBoard } from '@core/api/marketBoard';
+import type { MarketBoard, SessionTone } from '@core/api/marketBoard';
 import { clientTranslations, localePath } from '@core/i18n';
 import { formatBoardPct, formatBoardPrice, shortCompanyName } from '@core/i18n/format';
 import { SYMBOL_PATTERN } from '../../terminal/workspace/watchlists';
@@ -22,6 +22,14 @@ const TONE_CLASS: Record<PriceTone, string> = {
     ref: 'tone-flat',
     ceil: 'tone-ceiling',
     floor: 'tone-floor',
+};
+
+const SESSION_TONE: Record<SessionTone, PriceTone> = {
+    UP: 'up',
+    DOWN: 'down',
+    FLAT: 'ref',
+    CEILING: 'ceil',
+    FLOOR: 'floor',
 };
 
 export function recentSymbols(): string[] {
@@ -58,7 +66,10 @@ async function findRecent(symbols: string[], signal: AbortSignal): Promise<Marke
     return symbols.flatMap((s) => found.get(s) ?? []);
 }
 
-type Suggestion = Pick<MarketAsset, 'symbol' | 'name' | 'level' | 'exchange' | 'prices'>;
+type Suggestion = Pick<MarketAsset, 'symbol' | 'name' | 'level' | 'exchange' | 'prices'> & {
+    /** Bảng giá đã biết màu, kể cả biên ±40% mà `boardQuote` không biết. */
+    tone?: PriceTone;
+};
 
 /** Hỏi một lần cho mỗi trang, ở lần đầu người xem vào ô tìm. */
 let traded: Suggestion[] | undefined;
@@ -79,8 +90,13 @@ async function mostTraded(signal: AbortSignal): Promise<Suggestion[]> {
         level: 'STOCK',
         exchange: i.exchange,
         prices: [price('', i.reference), price(i.tradingDate, i.close)],
+        tone: SESSION_TONE[i.tone],
     })));
 }
+
+/** Mã trong chữ đã gõ, bỏ dấu: bộ gõ Telex biến GAS thành "gá", HAX thành "hã". */
+const plainCode = (text: string) =>
+    text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toUpperCase();
 
 /**
  * Mã gõ đúng, chỉ số, mã bắt đầu bằng chữ đã gõ, rồi mã khớp theo tên.
@@ -91,11 +107,11 @@ async function mostTraded(signal: AbortSignal): Promise<Suggestion[]> {
  */
 async function find(query: string, signal: AbortSignal): Promise<MarketAsset[]> {
     const search = query.slice(0, 120);
-    const code = search.toUpperCase();
+    const code = plainCode(search);
     const limit = String(SHOWN);
     const [byCode, indices, byName] = await Promise.all([
         /^[A-Z0-9]+$/.test(code)
-            ? snapshot({ level: 'STOCK', search, limit, after: `${code}:0` }, signal)
+            ? snapshot({ level: 'STOCK', search: code, limit, after: `${code}:0` }, signal)
             : [],
         snapshot({ level: 'MARKET', search, limit }, signal),
         snapshot({ level: 'STOCK', search, limit }, signal),
@@ -115,6 +131,8 @@ export function bindSearch(form: HTMLFormElement): void {
     const input = form.querySelector('input')!;
     const box = form.querySelector<HTMLElement>('.suggest')!;
     const note = box.querySelector('p')!;
+    // Nằm ngoài khung ẩn: trình đọc màn hình bỏ qua câu xuất hiện cùng lúc với vùng chứa nó.
+    const spoken = form.querySelector('[role="status"]')!;
     const list = box.querySelector('ul')!;
     if (window.innerWidth < 1024) input.placeholder = t('search.short');
     let items: Suggestion[] = [];
@@ -132,26 +150,35 @@ export function bindSearch(form: HTMLFormElement): void {
         if (active < 0) input.removeAttribute('aria-activedescendant');
         else input.setAttribute('aria-activedescendant', list.children[active]!.id);
     };
+    /** Bàn phím ảo che phần dưới mà không đổi chiều cao trang: khung chỉ dài tới mép trên của nó. */
+    const fit = () => {
+        const seen = window.visualViewport;
+        if (!seen || box.hidden) return;
+        const room = seen.offsetTop + seen.height - box.getBoundingClientRect().top - 8;
+        box.style.maxHeight = `${Math.max(room, 120)}px`;
+    };
     const close = () => {
         clearTimeout(timer);
         timer = undefined;
         request?.abort();
         box.hidden = true;
+        spoken.textContent = '';
         input.setAttribute('aria-expanded', 'false');
         input.removeAttribute('aria-activedescendant');
     };
-    const row = (a: Suggestion, index: number) => {
+    const row = (a: Suggestion) => {
         const q = boardQuote(a);
-        const tone = q.tone ? TONE_CLASS[q.tone] : '';
+        const priceTone = a.tone ?? q.tone;
+        const tone = priceTone ? TONE_CLASS[priceTone] : '';
         const stock = a.level === 'STOCK';
         const limit =
-            q.tone === 'ceil'
+            priceTone === 'ceil'
                 ? t('search.atCeiling')
-                : q.tone === 'floor'
+                : priceTone === 'floor'
                   ? t('search.atFloor')
                   : '';
         return (
-            `<li role="option" id="suggest-${index}" aria-selected="false">` +
+            `<li role="option" id="suggest-${e(a.symbol)}" aria-selected="false">` +
             `<b class="${tone}">${e(stock ? a.symbol : a.name)}</b>` +
             `<span class="name">${stock ? e(shortCompanyName(a.name)) : ''}</span>` +
             `<span class="${tone}">${formatBoardPrice(q.price, a.level)}${limit && `<span class="sr-only"> ${e(limit)}</span>`}</span>` +
@@ -179,10 +206,11 @@ export function bindSearch(form: HTMLFormElement): void {
             items = [];
             message = t('load.failedData');
         }
-        note.textContent = message;
+        note.textContent = spoken.textContent = message;
         list.innerHTML = items.map(row).join('');
         box.hidden = false;
         input.setAttribute('aria-expanded', 'true');
+        fit();
         // Đang gõ thì chọn sẵn dòng đầu để Enter mở nó; danh sách gần đây thì chờ người dùng chọn.
         mark(query ? 0 : -1);
     };
@@ -198,6 +226,7 @@ export function bindSearch(form: HTMLFormElement): void {
         location.assign(localePath(t.locale, `/asset/${encodeURIComponent(a.symbol)}`));
     };
 
+    window.visualViewport?.addEventListener('resize', fit);
     input.addEventListener('focus', run);
     input.addEventListener('blur', close);
     input.addEventListener('click', () => {
@@ -231,8 +260,10 @@ export function bindSearch(form: HTMLFormElement): void {
         event.preventDefault();
         // Gõ xong bấm Enter ngay: chờ kết quả của đúng chữ vừa gõ, không mở dòng của chữ trước.
         if (timer !== undefined) run();
-        await loading;
-        if (timer === undefined && !box.hidden) open(items[active]);
+        const mine = loading;
+        await mine;
+        // Trong lúc chờ mà đã gõ tiếp hay bấm Esc thì cú Enter này hết hiệu lực.
+        if (mine === loading && timer === undefined && !box.hidden) open(items[active]);
     });
     document.addEventListener('keydown', (event) => {
         const at = event.target as HTMLElement;
@@ -244,7 +275,7 @@ export function bindSearch(form: HTMLFormElement): void {
             event.defaultPrevented ||
             at.isContentEditable ||
             at.matches?.('input, textarea, select') ||
-            document.querySelector('dialog[open]')
+            document.querySelector('dialog[open], [aria-modal="true"]')
         )
             return;
         event.preventDefault();

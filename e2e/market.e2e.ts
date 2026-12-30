@@ -49,6 +49,16 @@ test('the page stands still while the board scrolls', async ({ page }) => {
     }
 });
 
+test('the session date is on the screen at every width', async ({ page }) => {
+    const sizes = wide(page) ? [1440, 1101, 1100, 1024, 768] : [390];
+    await page.goto('/');
+    const date = page.getByText(/Phiên \d\d\/\d\d\/\d{4}/).filter({ visible: true });
+    for (const width of sizes) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect(date, `at ${width}`).toHaveCount(1);
+    }
+});
+
 test('each tab keeps its own stocks in its own order', async ({ page }) => {
     await page.goto('/');
     const all = await rows(page).count();
@@ -128,9 +138,12 @@ test('the watch tab shows the open list, stars change it', async ({ page }) => {
     await expect(rows(page).locator('th')).toHaveText(['FPT']);
     // Chỉ số có thể nằm trong danh mục nhưng không có dòng trong bảng cổ phiếu.
     await expect(page.locator('#board-missing')).toContainText('VNINDEX');
+    // Điện thoại không có ô đếm, nên tên danh mục nằm ở đầu bảng.
+    await expect(page.locator(wide(page) ? '#board-count' : '#board-list')).toHaveText(
+        '1 mã trong danh mục “Riêng”',
+    );
     if (!wide(page)) return;
 
-    await expect(page.locator('#board-count')).toHaveText('1 mã trong danh mục “Riêng”');
     await tab(page, 'Giao dịch nhiều').click();
     await page.locator('[data-star="VCB"]').click();
     await tab(page, 'Đang theo dõi').click();
