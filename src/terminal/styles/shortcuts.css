@@ -101,7 +101,7 @@
 
 .shortcut-conflict {
     flex-basis: 100%;
-    color: var(--color-notup);
+    color: var(--color-warn);
     font-size: 12px;
 }
 

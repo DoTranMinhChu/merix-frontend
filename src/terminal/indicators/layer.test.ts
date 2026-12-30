@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     createChart,
     type Bar,
+    type ChartTheme,
     type IChart,
     type LinePoint,
     type SeriesMarker,
@@ -21,6 +22,7 @@ import { failed, fakeUserHost, level, output, plot, ran, ready } from './fakeUse
 import type { IndicatorInstance } from './instance';
 import { createIndicatorLayer, paneIdOf, type IndicatorLayer } from './layer';
 import type { BuiltinId } from './registry';
+import { defaultColour } from '../theme';
 import { setUserHost } from './user';
 
 // Bọc `run` để một test giả lỗi lúc chạy (như vượt ngân sách) hay đếm số lần chạy; mặc định vẫn
@@ -1066,6 +1068,41 @@ describe('user indicators', () => {
         show(bars);
         await runs[0]!.answer(closes(bars));
         expect(drawn()).toEqual([5]);
+    });
+
+    it('a line without a colour follows the page theme, without another run', async () => {
+        const { chart, layer, runs, bars } = setup();
+        layer.set([MINE, of('sma')]);
+        const values = bars.map((b) => b.close);
+        await runs[0]!.answer(ran(output({ plots: [plot('Line', values, null)] })));
+        const colours = (from = layer) =>
+            from.valuesAt(40).map((each) => each.values.map(({ color }) => color));
+        const dark = colours();
+        const asked = runs.length;
+        const turn = (theme: ChartTheme) => {
+            document.documentElement.dataset['theme'] = theme;
+            chart.setTheme(theme);
+            document.dispatchEvent(new CustomEvent('merix:theme'));
+        };
+        try {
+            turn('light');
+            const light = colours();
+            expect(light[0]).toEqual([defaultColour()]);
+            expect(light[0]).not.toEqual(dark[0]);
+            // Màu do công thức nêu thì giữ.
+            expect(light[1]).toEqual(dark[1]);
+            expect(runs).toHaveLength(asked);
+            // Tải lại trang ở nền sáng cho đúng những màu ấy.
+            const again = createIndicatorLayer(makeChart(bars).chart);
+            open.push(again);
+            again.set([MINE, of('sma')]);
+            await runs.at(-1)!.answer(ran(output({ plots: [plot('Line', values, null)] })));
+            expect(colours(again)).toEqual(light);
+            turn('dark');
+            expect(colours()).toEqual(dark);
+        } finally {
+            delete document.documentElement.dataset['theme'];
+        }
     });
 
     it('a reading carries the last real output, for the style tab', async () => {

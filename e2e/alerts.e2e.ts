@@ -189,7 +189,7 @@ test('alerts set in four places ring once, with the exact sentence', async ({ pa
     for (const sentence of [
         `${SYMBOL}: giá đóng cửa ${close} đã cắt lên mức ${number(atPrice.level!)} ở phiên ${on}. ${once}`,
         `${SYMBOL}: giá đóng cửa ${close} ${above ? 'đã cao hơn' : 'đã thấp hơn'} “${atLine.label}” (mức ${number(atLine.lastFire!.level!)}) ở phiên ${on}. ${once}`,
-        `${SYMBOL}: “RSI 14” ở ${rsi}, đã cao hơn mức 5,00 ở phiên ${on}. Giá đóng cửa ${close}.`,
+        `${SYMBOL}: “RSI 14” ở ${rsi}, đã cao hơn mức 5.00 ở phiên ${on}. Giá đóng cửa ${close}.`,
         `${SYMBOL}: “${atFormula.label}” đã thoả điều kiện ở phiên ${on}. Giá đóng cửa ${close}. ${once}`,
     ])
         expect(texts).toContain(sentence);

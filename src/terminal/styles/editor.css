@@ -49,7 +49,7 @@
 }
 
 .formula-editor :is(input, .editor-form textarea)[aria-invalid='true'] {
-    border-color: var(--color-notup);
+    border-color: var(--color-warn);
 }
 
 .editor-row,

@@ -12,7 +12,6 @@ import {
     defaultLevels,
     definitionInputs,
     effectiveParams,
-    FALLBACK_COLOR,
     indicatorName,
     levelTitle,
     placementOf,
@@ -21,6 +20,7 @@ import {
     shortLabel,
     styled,
 } from './resolve';
+import { defaultColour } from '../theme';
 import { fakeUserHost, level, output, plot, ready } from './fakeUserHost';
 import { setUserHost } from './user';
 
@@ -322,8 +322,8 @@ describe('user indicators', () => {
         const inst = { ...user, fills: { '1:Cloud': { color: '#222222' } } };
         const colours = (...titles: string[]) =>
             styled(inst, output({ fills: titles.map(fill) })).fills.map((each) => each.color);
-        expect(colours('Band', 'Cloud')).toEqual([FALLBACK_COLOR, '#222222']);
-        expect(colours('Cloud', 'Cloud')).toEqual(['#222222', FALLBACK_COLOR]);
+        expect(colours('Band', 'Cloud')).toEqual([defaultColour(), '#222222']);
+        expect(colours('Cloud', 'Cloud')).toEqual(['#222222', defaultColour()]);
     });
 });
 

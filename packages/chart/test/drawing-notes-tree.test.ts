@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createChart } from '../src/index.js';
 import type { IChart } from '../src/core/chart.js';
 import { DrawingStore } from '../src/drawings/store.js';
+import { KIND_STYLES, type Drawing } from '../src/drawings/types.js';
 import { inkOn } from '../src/ink.js';
 import { drawDrawings } from '../src/drawings/render.js';
 import type { DrawingProjection } from '../src/drawings/projection.js';
@@ -370,6 +371,46 @@ describe('review round 1', () => {
         // On a box of its own it is read against the box, not the chart.
         chart.drawings().update(id, { style: { background: '#000000' } });
         expect(painted()).toContain('#FFFFFF');
+    });
+
+    it('writes words in a readable shade of the drawing colour, in the light theme only', () => {
+        make();
+        chart.drawings().activate('infoLine');
+        click(300, 200);
+        click(500, 260);
+        const { color } = chart.drawings().all()[0]!.style;
+        const words = inkOn(color, LIGHT_THEME.background, 5.3);
+        expect(words).not.toBe(color);
+        expect(painted()).toContain(color);
+        expect(painted()).not.toContain(words);
+        chart.setTheme('light');
+        expect(painted()).toContain(words);
+    });
+
+    it('a default highlighter stays yellow in the light theme', () => {
+        make('light');
+        const add = (color: string) =>
+            chart.drawings().replaceAll([
+                {
+                    id: 'h',
+                    kind: 'highlighter',
+                    anchors: chart
+                        .bars()
+                        .slice(150, 153)
+                        .map((bar) => ({ time: bar.time, price: bar.close })),
+                    style: { ...KIND_STYLES.highlighter!, color },
+                    locked: false,
+                    visible: true,
+                } as Drawing,
+            ]);
+        const strokes = () => {
+            painted();
+            return drawingsLayer().assignmentsTo('strokeStyle');
+        };
+        add(KIND_STYLES.highlighter!.color!);
+        expect(strokes()).toContain('#FBBF24');
+        add('#FFFFFF');
+        expect(strokes()).not.toContain('#FFFFFF');
     });
 
     it('styles nobody set follow the theme, chosen ones stay', () => {

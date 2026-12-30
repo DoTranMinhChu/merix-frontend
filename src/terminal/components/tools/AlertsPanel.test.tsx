@@ -125,7 +125,8 @@ const text = () => document.body.textContent;
 
 beforeEach(() => {
     for (const each of [...Object.values(api), serverTarget, openSymbol]) each.mockReset();
-    api.alerts.mockResolvedValue(ok([VIEW]));
+    // Bản sao: kho của Solid sửa thẳng vào đối tượng nhận được.
+    api.alerts.mockResolvedValue(ok([{ ...VIEW }]));
     api.fires.mockResolvedValue(ok([]));
     api.deleteAlert.mockResolvedValue(ok(null));
     serverTarget.mockResolvedValue({ target: { source: 'plot(close)' }, hidden: false });
@@ -159,7 +160,12 @@ describe('setting an alert', () => {
         expect(text()).not.toContain('hơn 50%');
         fireEvent.input(level(), { target: { value: '47,050' } });
         expect(text()).toContain('hơn 50%');
+        // Rời ô: phẩy đã đọc là dấu chia nghìn thì viết lại cho thấy.
+        fireEvent.change(level());
+        expect(level().value).toBe('47050');
         fireEvent.input(level(), { target: { value: '38,5' } });
+        fireEvent.change(level());
+        expect(level().value).toBe('38.5');
 
         api.createAlert.mockResolvedValue(
             ok({ ...VIEW, alertId: '6', symbol: 'FPT', level: 38.5 }),
@@ -652,6 +658,61 @@ describe('the list', () => {
         expect(text()).toContain('48.00');
         fireEvent.click(button('Mở FPT trên biểu đồ'));
         expect(openSymbol).toHaveBeenCalledWith('FPT');
+    });
+
+    it('an alert is edited in its own row, and the typed text outlives the list', async () => {
+        const other = { ...VIEW, alertId: '6', symbol: 'HPG' };
+        api.alerts.mockResolvedValue(ok([VIEW, other]));
+        open();
+        await settle();
+        const row = (at: number) => screen.getAllByRole('listitem')[at]!;
+        const form = () => document.querySelector('form');
+        fireEvent.click(onRow('Sửa', 'HPG'));
+        await settle();
+        expect(row(1).contains(form())).toBe(true);
+        expect(row(0).textContent).toContain('Đang theo dõi');
+        fireEvent.click(button(t('alerts.form.close')));
+        expect(form()).toBeNull();
+        expect(row(1).contains(document.activeElement)).toBe(true);
+
+        fireEvent.click(onRow('Sửa', 'HPG'));
+        await settle();
+        fireEvent.input(level(), { target: { value: '51' } });
+        api.updateAlert.mockResolvedValueOnce(refuse('signIn', 401));
+        save();
+        await settle();
+        expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+        expect(level().value).toBe('51');
+        document.dispatchEvent(new Event('visibilitychange'));
+        await settle();
+        expect(screen.getAllByRole('listitem')).toHaveLength(2);
+        expect(level().value).toBe('51');
+        api.updateAlert.mockResolvedValueOnce(ok({ ...other, level: 51 }));
+        save();
+        await settle();
+        expect(form()).toBeNull();
+        expect(row(1).textContent).toContain('51.00');
+
+        fireEvent.click(onRow('Sửa', 'HPG'));
+        await settle();
+        fireEvent.input(level(), { target: { value: '52' } });
+        fireEvent.click(screen.getByRole('tab', { name: t('alerts.tab.fires') }));
+        await settle();
+        fireEvent.click(screen.getByRole('tab', { name: t('alerts.tab.list') }));
+        await settle();
+        expect(level().value).toBe('52');
+    });
+
+    it('the head of the list says how many and up to which session, once', async () => {
+        const late = { ...VIEW, alertId: '7', symbol: 'HPG', checkedSession: '2026-12-25' };
+        api.alerts.mockResolvedValue(
+            ok([VIEW, { ...VIEW, alertId: '6', kind: 'FORMULA', condition: null }, late]),
+        );
+        open();
+        await settle();
+        expect(text()).toContain('3/50 cảnh báo, 1/20 có chỉ báo hoặc công thức.');
+        expect(text().split('Đã xét tới phiên 29/12/2026.')).toHaveLength(2);
+        expect(screen.getAllByRole('listitem')[2]!.textContent).toContain('phiên 25/12/2026');
     });
 
     it('what happened is listed with its session and price', async () => {

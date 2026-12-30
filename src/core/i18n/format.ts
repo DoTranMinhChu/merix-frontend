@@ -19,17 +19,21 @@ export function intlTag(locale: Locale): string {
     return INTL_TAG[locale] ?? INTL_TAG[DEFAULT_LOCALE];
 }
 
+/** Dấu trừ thật (U+2212), như bảng giá và biểu đồ. */
+const MINUS = '\u2212';
+
 /** Kiểu số chung; các hàm dưới vẫn nhận `locale` cùng chỗ với hàm ngày nhưng số không đổi theo nó. */
-const NUMBER_TAG = 'en-US';
+const write = (value: number, options?: Intl.NumberFormatOptions): string =>
+    value.toLocaleString('en-US', options).replace('-', MINUS);
 
 /** Số nguyên có phân cách hàng nghìn. */
 export function formatCount(_locale: Locale, value: number): string {
-    return value.toLocaleString(NUMBER_TAG);
+    return write(value);
 }
 
 /** Số thập phân, tối đa `digits` chữ số sau dấu chấm. */
 export function formatDecimal(_locale: Locale, value: number, digits = 2): string {
-    return value.toLocaleString(NUMBER_TAG, { maximumFractionDigits: digits });
+    return write(value, { maximumFractionDigits: digits });
 }
 
 /**
@@ -43,7 +47,7 @@ export function formatDecimal(_locale: Locale, value: number, digits = 2): strin
  */
 export function formatFixed(_locale: Locale, value: number | null | undefined, digits = 2): string {
     if (value === null || value === undefined || !Number.isFinite(value)) return '—';
-    return value.toLocaleString(NUMBER_TAG, {
+    return write(value, {
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
     });
@@ -56,7 +60,7 @@ export function formatFixed(_locale: Locale, value: number | null | undefined, d
  * hiện ra dưới dạng một con số *trông hợp lý* nên không ai nghi ngờ.
  */
 export function formatPercent(_locale: Locale, ratio: number, digits = 1): string {
-    return `${(ratio * 100).toLocaleString(NUMBER_TAG, {
+    return `${write(ratio * 100, {
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
     })}%`;
@@ -89,8 +93,6 @@ export function formatDate(locale: Locale, iso: string | null | undefined): stri
 
 // ── Định dạng bảng giá: chỉ hậu tố khối lượng đổi theo locale.
 
-const MINUS = '\u2212';
-
 function boardScaled(value: number, level: AssetLevel): number {
     return level === 'STOCK' ? value / 1000 : value;
 }
@@ -98,7 +100,7 @@ function boardScaled(value: number, level: AssetLevel): number {
 function boardFixed(value: number, level: AssetLevel): string {
     const scaled = boardScaled(value, level);
     // Cổ phiếu: không phân cách nghìn (47.05); chỉ số thì có (1,643.33).
-    return scaled.toLocaleString(NUMBER_TAG, {
+    return write(scaled, {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
         useGrouping: level !== 'STOCK',
@@ -144,7 +146,8 @@ export function formatBoardDate(locale: Locale, iso: string): string {
 
 /** Ngày đủ năm từ chuỗi ISO, không đổi múi giờ: `30/12/2026` ở `vi`, `12/30/2026` ở `en`. */
 export function formatSessionDate(locale: Locale, iso: string): string {
-    return `${formatBoardDate(locale, iso)}/${iso.slice(0, 4)}`;
+    const day = formatBoardDate(locale, iso);
+    return day === iso ? iso : `${day}/${iso.slice(0, 4)}`;
 }
 
 /** Tên gọn cho hàng hẹp: bỏ phần pháp lý mà công ty nào cũng có; tên đủ để ở `title`. */

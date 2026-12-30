@@ -395,4 +395,6 @@ test('the account pages fit a narrow phone', async ({ page }) => {
     await signIn(page, await newAccount());
     await expect(page.locator('[data-sync-status]')).not.toHaveText('');
     expect(await horizontalOverflow(page, 'main')).toEqual([]);
+    await page.goto('/en/account');
+    await expect(page.locator('[data-sync-status]')).toHaveText(/^Synced at/);
 });

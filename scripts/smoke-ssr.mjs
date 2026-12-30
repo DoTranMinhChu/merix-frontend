@@ -405,7 +405,10 @@ try {
         assert.equal(nope.status, 404, `${path} status`);
         const missing = nope.html.match(/<div class="chart-missing"[\s\S]*?<\/div>/);
         assert.ok(missing?.[0].includes(`href="${href}"`), `${path} lacks a ${href} link`);
-        const loaded = scripts(nope.html).filter((src) => terminalChunks[page].includes(src));
+        // Chữ tiếng Anh nằm ở mọi trang tiếng Anh, kể cả trang báo lỗi.
+        const loaded = scripts(nope.html).filter(
+            (src) => terminalChunks[page].includes(src) && !src.includes('/EnglishTexts.'),
+        );
         assert.deepEqual(loaded, [], `${path} loads the terminal bundle`);
     }
     const bad = await get('/asset/%3Cx%3E');

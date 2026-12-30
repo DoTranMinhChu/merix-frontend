@@ -894,6 +894,8 @@ interface LineEntry {
     readonly id: number;
     readonly paneId: string;
     style: LineStyle;
+    /** What the caller set; the rest of `style` is the theme's and follows it. */
+    chosen: Partial<LineStyle>;
     points: readonly LinePoint[];
     /** How to draw it. Absent means a plain line. */
     shape: PlotShape | 'line' | 'area';
@@ -1390,6 +1392,7 @@ class Chart implements IChart {
         const entry: LineEntry = {
             id: this.#nextLineId,
             paneId: options.paneId ?? MAIN_PANE,
+            chosen: options.style ?? {},
             style: { ...this.#styles.line, ...options.style },
             points: [],
             shape: options.shape ?? 'line',
@@ -1416,6 +1419,7 @@ class Chart implements IChart {
                 this.#invalidateContent();
             },
             setStyle: (style) => {
+                entry.chosen = { ...entry.chosen, ...style };
                 entry.style = { ...entry.style, ...style };
                 this.#invalidateContent();
             },
@@ -2407,7 +2411,9 @@ class Chart implements IChart {
     }
 
     setGridStyle(style: Partial<GridStyle>): void {
-        if (style.color !== undefined) this.#gridColorChosen = true;
+        // Setting the theme's own colour is how a caller resets it.
+        if (style.color !== undefined)
+            this.#gridColorChosen = style.color !== this.#styles.grid.color;
         this.#gridStyle = { ...this.#gridStyle, ...style };
         this.#invalidateContent();
     }
@@ -2467,7 +2473,7 @@ class Chart implements IChart {
         this.#volumeStyle = follow(this.#volumeStyle, old.volume, volume);
         for (const layer of this.#volumeLayers)
             layer.style = follow(layer.style, old.volume, volume);
-        for (const entry of this.#lines) entry.style = follow(entry.style, old.line, line);
+        for (const entry of this.#lines) entry.style = { ...line, ...entry.chosen };
         if (!this.#gridColorChosen) {
             this.#gridStyle = { ...this.#gridStyle, color: this.#styles.grid.color };
         }
@@ -3718,13 +3724,6 @@ class Chart implements IChart {
     }
 
     /**
-     * Runs of visible bars that share a tint.
-     *
-     * Runs rather than one fill per bar: a five-minute chart holds hundreds of
-     * bars in a session, and a fill each would be hundreds of draw calls a
-     * frame to paint four stripes.
-     */
-    /**
      * Events placed on the time axis.
      *
      * Matched to the bar that covers each event rather than to an exact
@@ -4115,6 +4114,9 @@ class Chart implements IChart {
             const { style, kind } = drawing;
             const box = (style.backgroundOpacity ?? 1) >= 0.5 && style.background;
             const text = TEXT_KINDS.has(kind);
+            // The marker's own yellow is meant to be pale: it lies over the bars.
+            if (kind === 'highlighter' && style.color === KIND_STYLES.highlighter?.color)
+                return drawing;
             const color = inkOn(
                 text && THEME_FOREGROUNDS.has(style.color) ? foreground : style.color,
                 // A note is read against its own box, when it has one.
@@ -4349,20 +4351,20 @@ class Chart implements IChart {
     }
 
     /**
-     * "Wed 06 Nov '24", and "Wed 06 Nov '24  14:30" on an intraday chart —
-     * TradingView's shape, assembled from parts so it holds in every locale
-     * instead of being whatever order the locale's own date pattern prefers.
+     * "Wed 11/06/2024", "T4 06/11/2024" in Vietnamese, and the time of day after
+     * it on an intraday chart: the site's own date, assembled from parts so it
+     * does not depend on the browser's date data.
      */
     #formatCrosshairTime(time: number): string {
         let formats = this.#crosshairTimeFormat;
         if (formats === null || formats.zone !== this.#timeZone) {
             formats = {
                 zone: this.#timeZone,
-                date: new Intl.DateTimeFormat(this.#locale, {
+                date: new Intl.DateTimeFormat('en-US', {
                     weekday: 'short',
                     day: '2-digit',
-                    month: 'short',
-                    year: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
                     timeZone: this.#timeZone,
                 }),
                 clock: new Intl.DateTimeFormat(this.#locale, {
@@ -4379,8 +4381,8 @@ class Chart implements IChart {
         const part = (type: Intl.DateTimeFormatPartTypes): string =>
             parts.find((entry) => entry.type === type)?.value ?? '';
         const date = this.#locale.toLowerCase().startsWith('vi')
-            ? vietnameseDate(time, this.#timeZone)
-            : `${part('weekday')} ${part('day')} ${part('month')} '${part('year')}`;
+            ? `${VI_WEEKDAYS[part('weekday')]} ${part('day')}/${part('month')}/${part('year')}`
+            : `${part('weekday')} ${part('month')}/${part('day')}/${part('year')}`;
         return this.#intraday() ? `${date}  ${formats.clock.format(time)}` : date;
     }
 
@@ -4434,30 +4436,6 @@ const VI_WEEKDAYS: Readonly<Record<string, string>> = {
     Fri: 'T6',
     Sat: 'T7',
 };
-
-const viDateFormats = new Map<string, Intl.DateTimeFormat>();
-
-/**
- * "T6 08/05/26": the crosshair date in Vietnamese. The locale's own pattern,
- * "Thứ 6 08 thg 5 '26", is long and reads awkwardly beside the axis.
- */
-function vietnameseDate(time: number, timeZone: string): string {
-    let format = viDateFormats.get(timeZone);
-    if (format === undefined) {
-        format = new Intl.DateTimeFormat('en-US', {
-            weekday: 'short',
-            day: '2-digit',
-            month: '2-digit',
-            year: '2-digit',
-            timeZone,
-        });
-        viDateFormats.set(timeZone, format);
-    }
-    const parts = format.formatToParts(time);
-    const part = (type: Intl.DateTimeFormatPartTypes): string =>
-        parts.find((entry) => entry.type === type)?.value ?? '';
-    return `${VI_WEEKDAYS[part('weekday')] ?? part('weekday')} ${part('day')}/${part('month')}/${part('year')}`;
-}
 
 /**
  * Create a chart inside `container`.

@@ -216,6 +216,21 @@ describe('scan panel', () => {
         );
     });
 
+    it('a finished value is written back as the number it was read as', () => {
+        show();
+        const level = screen.getByLabelText<HTMLInputElement>(t('scan.value.rsi'));
+        for (const [typed, read] of [
+            ['1,250', '1250'],
+            ['27,5', '27.5'],
+            ['abc', 'abc'],
+        ] as const) {
+            fireEvent.input(level, { target: { value: typed } });
+            expect(level.value).toBe(typed);
+            fireEvent.change(level);
+            expect(level.value).toBe(read);
+        }
+    });
+
     it('an empty value is refused, never read as 0', async () => {
         show();
         const level = screen.getByLabelText<HTMLInputElement>(t('scan.value.rsi'));

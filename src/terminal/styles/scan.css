@@ -50,7 +50,7 @@
 }
 
 .scan input[aria-invalid='true'] {
-    border-color: var(--color-notup);
+    border-color: var(--color-warn);
 }
 
 /* Hai cột: điều kiện bên trái với nút chạy luôn thấy, kết quả bên phải. */

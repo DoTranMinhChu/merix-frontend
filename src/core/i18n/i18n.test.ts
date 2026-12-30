@@ -14,7 +14,14 @@ import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_LOCALE, LOCALES, errorMessage, resolveLocale, useTranslations } from './index';
 import { en as commonEn } from './en';
-import { formatDate, formatDateTime } from './format';
+import {
+    formatCount,
+    formatDate,
+    formatDateTime,
+    formatDecimal,
+    formatFixed,
+    formatPercent,
+} from './format';
 import { DIACRITIC, hardcodedLines } from './hardcoded';
 import { usePageTranslations } from './page';
 import { pageEn } from './page-en';
@@ -24,6 +31,18 @@ import { vi as commonVi } from './vi';
 // Mọi phép kiểm catalog chạy trên cả hai cặp file.
 const vi = { ...commonVi, ...pageVi };
 const en = { ...commonEn, ...pageEn };
+
+describe('số', () => {
+    it('số âm viết bằng dấu trừ thật, ở cả hai ngôn ngữ', () => {
+        for (const locale of LOCALES) {
+            expect(formatCount(locale, -1234)).toBe('−1,234');
+            expect(formatDecimal(locale, -1.5)).toBe('−1.5');
+            expect(formatFixed(locale, -1.5)).toBe('−1.50');
+            expect(formatPercent(locale, -0.0734)).toBe('−7.3%');
+            expect(formatFixed(locale, 1234.5)).toBe('1,234.50');
+        }
+    });
+});
 
 describe('ngày và giờ', () => {
     it('hiện giờ Việt Nam, không phải giờ UTC của máy chủ', () => {

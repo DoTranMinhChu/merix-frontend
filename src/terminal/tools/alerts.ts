@@ -114,8 +114,11 @@ export function describeFire(
         : t('alerts.fireLevel', { close, level: levelText(fire.level, locale) });
 }
 
-/** Cảnh báo đang thế nào và làm gì tiếp; từ trạng thái đứng riêng ở `alerts.state.*`. */
-export function explainState(alert: AlertView, locale: Locale): string {
+/**
+ * Cảnh báo đang thế nào và làm gì tiếp; từ trạng thái đứng riêng ở `alerts.state.*`. `said`: phiên đã xét mà
+ * đầu danh sách nói rồi, nên dòng nào cũng xét tới đó thì không nhắc lại.
+ */
+export function explainState(alert: AlertView, locale: Locale, said?: string | null): string {
     const t = alertsT(locale);
     const day = (iso: string) => writeDate(iso, locale);
     const { symbol, lastFire, state } = alert;
@@ -132,7 +135,8 @@ export function explainState(alert: AlertView, locale: Locale): string {
     const parts = {
         ACTIVE: () => [
             alert.waitingForPrices && t('alerts.waiting', { symbol }),
-            t('alerts.checked', { session: day(alert.checkedSession) }),
+            alert.checkedSession !== said &&
+                t('alerts.checked', { session: day(alert.checkedSession) }),
             last,
         ],
         PAUSED: () => [t('alerts.paused'), last],

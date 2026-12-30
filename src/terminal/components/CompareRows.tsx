@@ -8,6 +8,7 @@ import type { CompareReading } from '../chartCell';
 import { terminalT } from '../i18n';
 import { formatNumber } from '../i18n/numbers';
 import '../i18n/vi-panels';
+import { drawnColour } from '../themeSignal';
 import { Icon } from './icons';
 
 export interface CompareRowsProps {
@@ -52,7 +53,10 @@ export function CompareRows(props: CompareRowsProps): JSX.Element {
                                 classList={{ 'is-hidden': row().hidden }}
                                 data-symbol={symbol}
                             >
-                                <span class="legend-swatch" style={{ background: row().color }} />
+                                <span
+                                    class="legend-swatch"
+                                    style={{ background: drawnColour(row().color) }}
+                                />
                                 <span class="legend-name">{symbol}</span>
                                 <Show when={!row().hidden}>
                                     <Show

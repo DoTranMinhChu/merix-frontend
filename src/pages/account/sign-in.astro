@@ -18,7 +18,6 @@ import AuthCard from '@modules/account/AuthCard.astro';
 import Field from '@modules/account/Field.astro';
 import Notice from '@modules/account/Notice.astro';
 import ResendForm from '@modules/account/ResendForm.astro';
-import { LINK_CLASS, SUBMIT_CLASS } from '@modules/account/classes';
 import { errorFields, focusField, withNext } from '@modules/account/forms';
 
 const locale = Astro.locals.locale;
@@ -74,7 +73,7 @@ const focus = focusField(['email', 'password'], invalid, { email });
     {resent && <Notice>{t('account.resent')}</Notice>}
     {code === 'EMAIL_NOT_VERIFIED' && <ResendForm email={email} />}
 
-    <form method="post" class="space-y-4">
+    <form method="post" class="acct-form">
         <CsrfField />
         <input type="hidden" name="next" value={next} />
         <Field
@@ -94,20 +93,22 @@ const focus = focusField(['email', 'password'], invalid, { email });
             autofocus={focus === 'password'}
             invalid={invalid.includes('password')}
         />
-        <button type="submit" class={SUBMIT_CLASS}>
+        <button type="submit" class="btn btn-primary">
             {t('auth.signIn')}
         </button>
     </form>
 
-    <p class="mt-4">
-        <a class={LINK_CLASS} href={withNext(localePath(locale, '/account/forgot'), rawNext)}>
-            {t('account.forgotLink')}
-        </a>
-    </p>
-    <p class="mt-2">
-        {t('account.noAccount')}{' '}
-        <a class={LINK_CLASS} href={withNext(localePath(locale, '/account/sign-up'), rawNext)}>
-            {t('account.signUp')}
-        </a>
-    </p>
+    <div class="acct-links">
+        <p>
+            <a href={withNext(localePath(locale, '/account/forgot'), rawNext)}>
+                {t('account.forgotLink')}
+            </a>
+        </p>
+        <p>
+            {t('account.noAccount')}{' '}
+            <a href={withNext(localePath(locale, '/account/sign-up'), rawNext)}>
+                {t('account.signUp')}
+            </a>
+        </p>
+    </div>
 </AuthCard>
