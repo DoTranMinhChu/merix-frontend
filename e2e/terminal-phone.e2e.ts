@@ -77,6 +77,7 @@ test('More lists the viewing features of 1e', async ({ page }) => {
         'Chép biểu đồ thành ảnh',
         'Sao chép liên kết',
         'Xuất các nến đang xem',
+        'Soạn công thức',
         'Cài đặt biểu đồ',
         'Tìm lệnh',
     ])

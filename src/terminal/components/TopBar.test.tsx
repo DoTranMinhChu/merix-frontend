@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
@@ -15,6 +15,9 @@ import { Terminal } from './Terminal';
 import { TopBar, type PopoverApi } from './TopBar';
 
 vi.mock('./ChartGrid', () => ({ ChartGrid: () => null }));
+
+// Biên dịch sẵn: lần biên dịch đầu lúc cả bộ chạy song song có thể quá hạn chờ của menu.
+beforeAll(() => import('./LayoutPicker'), 30_000);
 
 beforeEach(() => {
     // Tên mã trên nút: không có mạng thì nút chỉ hiện mã.

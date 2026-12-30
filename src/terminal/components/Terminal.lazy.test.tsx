@@ -7,7 +7,7 @@
  * chạm một chunk khác nhau (bảng thuộc tính, trình duyệt chỉ báo, menu chuột phải, ô sửa chữ, ô lưới), nên
  * chạy theo thứ tự nào cũng được (`--sequence.shuffle`).
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import type { ContextMenuEvent, Drawing } from '@merix/chart';
 import { SYNC_EVENT } from '../../account/announce';
@@ -208,6 +208,19 @@ vi.mock('../chartCell', async () => {
         },
     };
 });
+
+// Biên dịch sẵn, như ở `Sidebar.test`: `importActual` không qua mock nên không tính lần nạp.
+beforeAll(async () => {
+    await Promise.all([
+        vi.importActual('./drawing/DrawingProperties'),
+        vi.importActual('./drawing/ContextMenu'),
+        vi.importActual('./drawing/NoteEditor'),
+        vi.importActual('./settings/PriceScaleMenu'),
+        vi.importActual('./indicators/IndicatorBrowser'),
+        vi.importActual('./CommandPalette'),
+        vi.importActual('./GoToDate'),
+    ]);
+}, 30_000);
 
 let data: Map<string, string>;
 

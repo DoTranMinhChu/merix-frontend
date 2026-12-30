@@ -1,12 +1,15 @@
 import { defineConfig } from '@playwright/test';
 
+const PORT = process.env.E2E_PORT ?? '4410';
+const SITE = `http://[::1]:${PORT}`;
+
 // Chạy trên Edge có sẵn (máy không tải Chromium); phục vụ bản `dist/` đã build, nên chạy `npm run build` trước.
 export default defineConfig({
     testDir: 'e2e',
     testMatch: '**/*.e2e.ts',
     workers: 1,
     // Trang không tiền tố theo Accept-Language: đặt tiếng Việt, `/en/...` mới là tiếng Anh.
-    use: { baseURL: 'http://[::1]:4410', locale: 'vi-VN' },
+    use: { baseURL: SITE, locale: 'vi-VN' },
     projects: [
         {
             name: 'desktop',
@@ -35,6 +38,8 @@ export default defineConfig({
                 '**/top-bar.e2e.ts',
                 '**/account.e2e.ts',
                 '**/account-sync.e2e.ts',
+                '**/formula.e2e.ts',
+                '**/library.e2e.ts',
             ],
             use: {
                 channel: 'msedge',
@@ -46,10 +51,10 @@ export default defineConfig({
     ],
     webServer: {
         command: 'node server.mjs',
-        url: 'http://[::1]:4410/',
+        url: SITE,
         reuseExistingServer: false,
         env: {
-            PORT: '4410',
+            PORT,
             HOST: '::1',
             BACKEND_URL: process.env.BACKEND_URL ?? 'http://127.0.0.1:8080',
         },

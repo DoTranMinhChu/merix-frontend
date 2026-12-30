@@ -27,6 +27,7 @@ vi.mock('./indicators/IndicatorBrowser', async (importOriginal) => {
 // đầu lúc cả bộ chạy song song có thể quá hạn chờ của `findBy…`.
 beforeAll(async () => {
     await Promise.all([
+        vi.importActual('./SymbolInfo'),
         vi.importActual('./drawing/ObjectTree'),
         vi.importActual('./indicators/IndicatorBrowser'),
     ]);

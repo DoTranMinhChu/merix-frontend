@@ -1,11 +1,17 @@
 import os from 'node:os';
-import { expect, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { forgetAccounts, newAccount, test } from './account';
+import { seed, workspace } from './chart';
+import { draftItem, hasNumber, offsetFormula, publishByApi, uniqueSlug } from './formulas';
 
 // Chồng 8 chỉ báo cùng 2 mã so sánh (VNINDEX, HPG) trên `/chart/FPT` mốc "Tất cả" (spec §7.6, kế
 // hoạch 1e task 14): trung vị thời gian xử lý mỗi khung hình khi kéo và phóng to phải dưới 16 ms.
 // `requestAnimationFrame` chạy đều 60 Hz nên khoảng cách giữa hai khung không nói gì: đo thời gian
 // các callback của một khung (engine vẽ trong đó), cộng thời gian các trình nghe `pointermove`,
 // `mousemove`, `wheel` (con trỏ → chú giải, PF18) vào khung kế tiếp.
+//
+// Cùng phép đo cho 8 chỉ báo do người dùng viết, và khung biểu đồ đầu tiên khi có một chỉ báo của thư
+// viện (kế hoạch 3a task 12).
 
 const EIGHT = [
     { id: 'sma:p1', defId: 'sma' },
@@ -85,19 +91,72 @@ function probe() {
 
 const COMPARE = [{ symbol: 'VNINDEX' }, { symbol: 'HPG' }];
 
+/** Tám công thức khác nhau, mỗi cái vài đường: chạy trong worker, vẽ như chỉ báo có sẵn. */
+const DRAFTS = Array.from({ length: 8 }, (_, i) => ({
+    id: `${i + 1}`.repeat(8) + '-0000-4000-8000-000000000000',
+    name: `Nháp ${i + 1}`,
+    source:
+        `indicator("D${i}", overlay = ${i < 5})\n` +
+        `fast = ema(close, ${5 + i})\nslow = sma(close, ${20 + 10 * i})\n` +
+        (i < 5 ? 'plot(fast)\nplot(slow)\n' : 'plot(fast - slow)\nplot(stdev(close, 20))\n'),
+}));
+
+test.afterAll(forgetAccounts);
+
 test('eight indicators and two comparisons keep the median frame under 16 ms', async ({ page }) => {
+    await measure(page, 'eight-indicators', { indicators: EIGHT, compare: COMPARE });
+});
+
+test('eight formulas of the user keep the median frame under 16 ms', async ({ page }) => {
+    await seed(page, Object.assign({}, ...DRAFTS.map((d) => draftItem(d.id, d.name, d.source))));
+    const indicators = DRAFTS.map(({ id }) => ({ id: `custom:${id}:a`, defId: `custom:${id}` }));
+    await measure(page, 'eight-user-formulas', { indicators, compare: [] }, async () => {
+        for (const { name } of DRAFTS) await hasNumber(page, name);
+    });
+});
+
+test('one indicator of the library keeps the first chart frame under 1.5 s', async ({ device }) => {
+    test.setTimeout(90_000);
+    const slug = uniqueSlug();
+    const name = `Khung ${slug}`;
+    const { versionId } = await publishByApi(await newAccount(), offsetFormula(0, slug), {
+        slug,
+        name,
+    });
+    const defId = `lib:${versionId}`;
+    // Lượt đầu làm nóng server và Edge, không tính.
+    for (const [label, indicators] of [
+        ['warm-up', []],
+        ['without', []],
+        ['with one library indicator', [{ id: `${defId}:a`, defId }]],
+    ] as const) {
+        const page = await device();
+        await seed(page, { 'merix.workspace': workspace({ indicators }) });
+        await page.goto('/chart/FPT');
+        const first = () =>
+            page.evaluate(
+                () => performance.getEntriesByName('merix:first-chart-frame')[0]?.startTime ?? null,
+            );
+        await expect.poll(first, { timeout: 15_000 }).not.toBeNull();
+        const startTime = (await first())!;
+        if (indicators.length > 0) await hasNumber(page, name);
+        const summary = `${label}: ${startTime.toFixed(0)} ms`;
+        test.info().annotations.push({ type: 'first-chart-frame', description: summary });
+        console.log(`first-chart-frame ${summary}`);
+        if (label !== 'warm-up') expect(startTime, label).toBeLessThan(1500);
+    }
+});
+
+/** Đo trung vị thời gian mỗi khung khi kéo và phóng to cả lịch sử của FPT. */
+async function measure(
+    page: Page,
+    label: string,
+    slot: { indicators: { id: string }[]; compare: { symbol: string }[] },
+    settled = async () => {},
+): Promise<void> {
     test.setTimeout(180_000);
     await page.addInitScript(probe);
-    await page.addInitScript(
-        (workspace) => {
-            localStorage.setItem('merix.workspace', workspace);
-        },
-        JSON.stringify({
-            version: 3,
-            layout: 'single',
-            slots: [{ symbol: 'FPT', range: 'ALL', indicators: EIGHT, compare: COMPARE }],
-        }),
-    );
+    await seed(page, { 'merix.workspace': workspace({ range: 'ALL', ...slot }) });
     let bars = 0;
     let lastPage = false;
     page.on('response', async (res) => {
@@ -118,9 +177,10 @@ test('eight indicators and two comparisons keep the median frame under 16 ms', a
     await expect(cell).toHaveAttribute('data-ready', 'true');
     await expect.poll(() => lastPage, { timeout: 60_000 }).toBe(true);
     expect(bars).toBeGreaterThanOrEqual(4500);
-    await expect(cell.locator('.legend-row:not(.compare-row)')).toHaveCount(8);
-    // Hai đường so sánh đã có số (đã nạp lịch sử tới nến đầu của FPT).
-    for (const { symbol } of COMPARE)
+    await expect(cell.locator('.legend-row:not(.compare-row)')).toHaveCount(slot.indicators.length);
+    await settled();
+    // Đường so sánh đã có số (đã nạp lịch sử tới nến đầu của FPT).
+    for (const { symbol } of slot.compare)
         await expect(
             cell.locator(`.compare-row[data-symbol="${symbol}"] .legend-value`).first(),
         ).not.toHaveText('—');
@@ -163,9 +223,9 @@ test('eight indicators and two comparisons keep the median frame under 16 ms', a
         { type: 'frame-time', description: summary },
         { type: 'machine', description: machine },
     );
-    console.log(`eight-indicators ${summary} — ${machine}`);
+    console.log(`${label} ${summary} — ${machine}`);
     // Để người làm xem bằng mắt: chú giải khung con ở đỉnh khung, không đè trục giá. Không commit.
-    await cell.screenshot({ path: test.info().outputPath('eight-indicators.png') });
+    await cell.screenshot({ path: test.info().outputPath(`${label}.png`) });
     expect(kept.length).toBeGreaterThan(20);
     expect(median).toBeLessThan(16);
-});
+}

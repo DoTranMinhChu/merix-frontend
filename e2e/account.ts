@@ -9,6 +9,7 @@ import { accountTranslations } from '../src/account/i18n';
 import type { ServerList, SyncSnapshot } from '../src/account/plan';
 import type { DocKind } from '../src/account/units';
 import { usePageTranslations } from '../src/core/i18n/page';
+import type { OwnIndicator } from '../src/library/types';
 import { terminalT } from '../src/terminal/i18n';
 
 // Helper của các spec tài khoản. Mỗi test tự tạo tài khoản của nó; máy chủ phải chạy với
@@ -52,7 +53,12 @@ export function uniqueAccount(): TestAccount {
 }
 
 /** Gọi backend; lỗi chỉ nêu mã, không nêu thân hay token. */
-async function call<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
+export async function call<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    token?: string,
+): Promise<T> {
     const res = await fetch(`${API}/${path}`, {
         method,
         headers: {
@@ -125,7 +131,12 @@ export async function newAccount(): Promise<TestAccount> {
     return acc;
 }
 
-async function me<T>(acc: TestAccount, method: string, path: string, body?: unknown): Promise<T> {
+export async function me<T>(
+    acc: TestAccount,
+    method: string,
+    path: string,
+    body?: unknown,
+): Promise<T> {
     const { email, password } = acc;
     acc.token ??= (
         await call<{ accessToken: string }>('POST', 'auth/login', { email, password })
@@ -183,6 +194,10 @@ export async function forgetAccounts(): Promise<void> {
         try {
             // Token của lúc đăng ký có thể đã quá hạn 15 phút.
             acc.token = undefined;
+            const own = await me<OwnIndicator[]>(acc, 'GET', '/indicators');
+            for (const { card, state } of own)
+                if (state === 'LISTED')
+                    await me(acc, 'PATCH', `/indicators/${card.indicatorId}`, { listed: false });
             const { watchlists, documents } = await snapshot(acc);
             for (const { kind, key, version } of documents)
                 await me(acc, 'DELETE', `/documents/${kind}/${key}?version=${version}`);

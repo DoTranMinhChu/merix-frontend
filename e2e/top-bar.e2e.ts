@@ -47,8 +47,17 @@ test('at 1440 px no button is folded', async ({ page }) => {
     // "Thêm" chỉ còn các việc luôn ở đó, không có nút gập nào.
     await bar(page).getByRole('button', { name: 'Thao tác khác' }).click();
     const menu = page.getByRole('menu', { name: 'Thao tác khác' });
-    await expect(menu.getByRole('menuitem', { name: 'Sao chép liên kết' })).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: 'Lưới biểu đồ' })).toHaveCount(0);
+    await expect(menu.getByRole('menuitem')).toHaveText([
+        /^Tìm lệnh/,
+        'Lưu ảnh chụp',
+        'Chép biểu đồ thành ảnh',
+        'Sao chép liên kết',
+        'Xuất các nến đang xem',
+        'Cửa sổ dữ liệu',
+        'Soạn công thức',
+        'Cài đặt biểu đồ',
+        'Phím tắt',
+    ]);
 });
 
 test('the account box never widens the site bar', async ({ page }) => {

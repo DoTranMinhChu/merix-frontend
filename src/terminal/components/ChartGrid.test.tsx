@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { createRoot } from 'solid-js';
 import { createSettingsChannel } from '../state/indicators';
@@ -14,6 +14,9 @@ vi.mock('./indicators/IndicatorSettings', async (importOriginal) => {
     settingsLoads.count++;
     return importOriginal();
 });
+
+// Biên dịch sẵn, như ở `Sidebar.test`: `importActual` không qua mock nên không tính lần nạp.
+beforeAll(() => vi.importActual('./indicators/IndicatorSettings'), 30_000);
 
 type Range = { from: number; to: number };
 interface FakeCell {
