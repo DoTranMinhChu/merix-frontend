@@ -93,13 +93,16 @@ function memoryStorage(): Storage {
 let storage: Storage;
 let workers: EngineWorker[];
 /** Thay câu trả lời của worker cho một yêu cầu; `undefined` thì engine trả lời. */
-let intercept: ((message: ToWorker) => Promise<EngineReply> | EngineReply | undefined) | null;
+let intercept:
+    ((message: ToWorker) => Promise<EngineReply | undefined> | EngineReply | undefined) | null;
 let host: Workbench;
 const api = {
     bundleById: vi.fn<(id: number) => Promise<LibResult<IndicatorBundle>>>(),
     bundleByRefs: vi.fn<(refs: readonly string[]) => Promise<LibResult<IndicatorBundle>>>(),
 };
 const changed = vi.fn<(id: UserDefId) => void>();
+/** Biểu đồ còn vẽ các chỉ báo: như `layer.ts`, nó đọc lại `info` ngay khi được báo. */
+let onChart: boolean;
 
 const draftOf = (source: string, over: Partial<Draft> = {}): Draft => ({
     ...newDraft({ name: 'My line', source }),
@@ -129,18 +132,29 @@ beforeEach(() => {
     changed.mockReset();
     api.bundleById.mockReset().mockResolvedValue(OFFLINE);
     api.bundleByRefs.mockReset().mockResolvedValue(OFFLINE);
+    onChart = true;
+    openHost(api);
+});
+/** Không đưa `library` thì host dùng client thật. */
+function openHost(library?: typeof api) {
     host = createUserHost({
         storage,
-        api,
+        ...(library && { api: library }),
         spawn: () => {
             const worker = new EngineWorker();
             workers.push(worker);
             return worker as unknown as Worker;
         },
     });
-    host.onChange(changed);
+    host.onChange((id) => {
+        changed(id);
+        if (onChart) host.info(id);
+    });
+}
+afterEach(() => {
+    host.dispose();
+    vi.unstubAllGlobals();
 });
-afterEach(() => host.dispose());
 
 describe('drafts', () => {
     it('loads a draft on first sight and never notifies from inside info()', async () => {
@@ -194,8 +208,49 @@ describe('drafts', () => {
         saveDraft({ ...draft, source: 'indicator("P")\nplot(close * 2)' }, storage);
         expect(host.info(id)).toMatchObject({ state: 'ready', rev });
         await vi.waitFor(() => expect(host.info(id).rev).toBeGreaterThan(rev));
-        expect(changed.mock.calls).toEqual([[id]]);
+        // Lần đầu, `rev` còn cũ, chỉ để hỏi xem biểu đồ nào còn dùng.
+        expect(changed.mock.calls).toEqual([[id], [id]]);
         expect(await lastOf(host.run(id, {}, BARS))).toBe(8);
+    });
+
+    it('a draft that left every chart is not loaded again when it is saved', async () => {
+        const draft = saved(PLAIN);
+        const id = idOf(draft);
+        await readyOf(id);
+        const asked = workers[0]!.got.length;
+        onChart = false;
+        saveDraft({ ...draft, source: SMA }, storage);
+        await settle();
+        expect(workers[0]!.got).toHaveLength(asked);
+        // Đặt lại lên biểu đồ thì có bản mới nhất.
+        expect(host.info(id).state).toBe('loading');
+        expect((await readyOf(id)).inputs).toMatchObject([{ name: 'n' }]);
+    });
+
+    it('retry while a saved text is still loading loads that text, not the old formula', async () => {
+        const draft = saved(PLAIN);
+        const id = idOf(draft);
+        await readyOf(id);
+        api.bundleByRefs.mockReturnValue(new Promise(() => {}));
+        saveDraft({ ...draft, source: importing('lib_1@1.0.0') }, storage);
+        await vi.waitFor(() => expect(api.bundleByRefs).toHaveBeenCalledTimes(1));
+        host.retry(id);
+        expect(host.info(id).state).toBe('loading');
+        await vi.waitFor(() => expect(api.bundleByRefs).toHaveBeenCalledTimes(2));
+    });
+
+    it('says what a draft is based on, cleaned and cut like a name', async () => {
+        const dirty = `\u202ea${'b'.repeat(100)}`;
+        const from = { versionId: 3, slug: 'rsi', version: dirty, name: dirty, author: dirty };
+        const draft = saved(PLAIN, { derivedFrom: from });
+        const clean = `a${'b'.repeat(59)}`;
+        const basedOn = { name: clean, version: clean, author: clean };
+        expect((await readyOf(idOf(draft))).basedOn).toEqual(basedOn);
+        const { rev } = host.info(idOf(draft));
+        saveDraft({ ...draft, source: SMA }, storage);
+        await vi.waitFor(() => expect(host.info(idOf(draft)).rev).toBeGreaterThan(rev));
+        expect((await readyOf(idOf(draft))).basedOn).toEqual(basedOn);
+        expect((await readyOf(idOf(saved(PLAIN)))).basedOn).toBeNull();
     });
 
     it('saving a formula that is broken says so', async () => {
@@ -319,6 +374,7 @@ describe('library versions', () => {
         ['NETWORK', 0, 'offline'],
         ['BAD_GATEWAY', 503, 'offline'],
         ['RATE_LIMITED', 429, 'offline'],
+        ['UNKNOWN', 408, 'offline'],
         ['UNAUTHORIZED', 401, 'offline'],
         ['ACCOUNT_MISMATCH', 401, 'offline'],
     ])('removed, missing and offline are told apart: %s', async (code, status, reason) => {
@@ -357,6 +413,34 @@ describe('library versions', () => {
         expect(host.info(id)).toMatchObject({ reason: 'unsupported' });
         // Không một mã nào được gửi đi kiểm khi biết trước là không chạy được.
         expect(workers[0]!.kinds()).toEqual(['check']);
+    });
+
+    it('cuts and cleans where a version comes from', async () => {
+        const dirty = `\u202ea${'b'.repeat(100)}`;
+        const author = { handle: dirty, displayName: 'An' };
+        const base = { versionId: 3, slug: 'rsi', name: dirty, version: dirty, author };
+        const latest = { versionId: 9, version: dirty };
+        const derivedFrom = { ...base, state: 'LISTED' } as const;
+        api.bundleById.mockResolvedValue(
+            byId(version(7, { slug: dirty, version: dirty, author, latest, derivedFrom })),
+        );
+        const clean = `a${'b'.repeat(59)}`;
+        expect(await readyOf('lib:7')).toMatchObject({
+            origin: { slug: clean, version: clean, author: clean },
+            basedOn: { name: clean, version: clean, author: clean },
+            newer: { versionId: 9, version: clean },
+        });
+    });
+
+    it('a version based on a removed one is based on nothing', async () => {
+        const author = { handle: 'an', displayName: 'An' };
+        const gone = { versionId: 3, slug: '', name: '', version: '1.0.0', author } as const;
+        api.bundleById.mockResolvedValue(
+            byId(version(7, { derivedFrom: { ...gone, state: 'REMOVED' } })),
+        );
+        expect((await readyOf('lib:7')).basedOn).toBeNull();
+        api.bundleById.mockResolvedValue(byId(version(8)));
+        expect((await readyOf('lib:8')).basedOn).toBeNull();
     });
 
     it('an answer without the version asked for is a failure, not an endless wait', async () => {
@@ -399,6 +483,80 @@ describe('recovering', () => {
         await settle();
         expect(api.bundleById).toHaveBeenCalledTimes(2);
         expect(host.info('lib:8').rev).toBe(rev);
+    });
+
+    it.each([400, 403, 414, 431])(
+        'a request refused for good is not asked again: %i',
+        async (status) => {
+            api.bundleById.mockResolvedValue(refused('UNKNOWN', status));
+            api.bundleByRefs.mockResolvedValue(refused('UNKNOWN', status));
+            const id = idOf(saved(importing('lib_1@1.0.0')));
+            host.info(id);
+            await reach('lib:7', 'failed');
+            await reach(id, 'failed');
+            expect(host.info('lib:7')).toMatchObject({ reason: 'crashed' });
+            expect(host.info(id)).toMatchObject({ reason: 'crashed' });
+            document.dispatchEvent(new Event('visibilitychange'));
+            window.dispatchEvent(new Event('online'));
+            await settle();
+            expect(api.bundleById).toHaveBeenCalledTimes(1);
+            expect(api.bundleByRefs).toHaveBeenCalledTimes(1);
+            host.retry('lib:7');
+            expect(api.bundleById).toHaveBeenCalledTimes(2);
+        },
+    );
+
+    it('a stalled request ends as offline, also for a saved draft whose old line is shown', async () => {
+        host.dispose();
+        openHost();
+        const limits: AbortController[] = [];
+        const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+            const limit = new AbortController();
+            limits.push(limit);
+            return limit.signal;
+        });
+        const stalled = vi.fn(
+            (_url: string, init: RequestInit) =>
+                new Promise((_ok, fail) =>
+                    init.signal?.addEventListener('abort', () => fail(new Error('stop'))),
+                ),
+        );
+        vi.stubGlobal('fetch', stalled);
+        const draft = saved(PLAIN);
+        const id = idOf(draft);
+        await readyOf(id);
+        host.info('lib:7');
+        saveDraft({ ...draft, source: importing('lib_1@1.0.0') }, storage);
+        await vi.waitFor(() => expect(stalled).toHaveBeenCalledTimes(2));
+        for (const limit of limits) limit.abort();
+        await reach(id, 'failed');
+        await reach('lib:7', 'failed');
+        expect(host.info(id)).toMatchObject({ reason: 'offline' });
+        expect(host.info('lib:7')).toMatchObject({ reason: 'offline' });
+        window.dispatchEvent(new Event('online'));
+        await vi.waitFor(() => expect(stalled).toHaveBeenCalledTimes(4));
+        timeout.mockRestore();
+    });
+
+    it('coming back to the tab releases what no chart uses any more', async () => {
+        api.bundleById.mockImplementation(async (id) => byId(version(id)));
+        await readyOf('lib:7');
+        await host.setPreview(PLAIN);
+        const draft = idOf(saved(importing('lib_1@1.0.0')));
+        await reach(draft, 'failed');
+        document.dispatchEvent(new Event('visibilitychange'));
+        await reach(draft, 'failed');
+        expect(api.bundleById).toHaveBeenCalledTimes(1);
+        expect(api.bundleByRefs).toHaveBeenCalledTimes(2);
+
+        onChart = false;
+        document.dispatchEvent(new Event('visibilitychange'));
+        await settle();
+        expect(api.bundleByRefs).toHaveBeenCalledTimes(2);
+        expect(host.info(PREVIEW_ID).state).toBe('ready');
+        expect(host.info('lib:7').state).toBe('loading');
+        await readyOf('lib:7');
+        expect(api.bundleById).toHaveBeenCalledTimes(2);
     });
 
     it('a worker that cannot load without a network is offline, not broken', async () => {
@@ -525,6 +683,27 @@ describe('the editor', () => {
         reply(bundle({ roots: [{ ref: 'lib_1@1.0.0', versionId: 1 }], versions: [version(1)] }));
         expect(await loading).toMatchObject({ ok: false, reason: 'superseded' });
         expect(host.info(PREVIEW_ID)).toMatchObject({ name: 'P' });
+    });
+
+    it('an older preview never takes the place of the newest one waiting', async () => {
+        // Như lúc gõ: A vừa kiểm xong thì B còn chờ sau một lần kiểm khác.
+        await host.check(PLAIN);
+        intercept = () => settle().then(() => undefined);
+        const older = host.setPreview(PLAIN);
+        const checking = host.check(SMA);
+        const newest = host.setPreview(SMA);
+        expect(await older).toMatchObject({ ok: false, reason: 'superseded' });
+        expect(await checking).toMatchObject({ ok: true });
+        expect(await newest).toMatchObject({ ok: true, title: 'S' });
+        expect(host.info(PREVIEW_ID)).toMatchObject({ state: 'ready', name: 'S' });
+    });
+
+    it('coming online does not cancel a preview the editor is waiting for', async () => {
+        const source = importing('lib_1@1.0.0');
+        expect(await host.setPreview(source)).toMatchObject({ reason: 'offline' });
+        const waiting = host.setPreview(PLAIN);
+        window.dispatchEvent(new Event('online'));
+        expect(await waiting).toMatchObject({ ok: true, title: 'P' });
     });
 
     it('says which imports are gone', async () => {

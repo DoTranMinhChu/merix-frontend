@@ -106,6 +106,12 @@ export type UserInfo = { readonly rev: number; readonly name: string | null } & 
               readonly version: string;
               readonly author: string;
           } | null;
+          /** Bản gốc khi đây là bản sửa; bản gốc đã bị gỡ hẳn thì coi như không có. */
+          readonly basedOn?: {
+              readonly name: string;
+              readonly version: string;
+              readonly author: string;
+          } | null;
           readonly newer: { readonly versionId: number; readonly version: string } | null;
       }
 );

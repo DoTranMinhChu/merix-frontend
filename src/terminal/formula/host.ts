@@ -48,7 +48,11 @@ export const spawnFormulaWorker = () =>
 
 export function createFormulaHost(spawn: () => Worker): FormulaHost {
     const queue: Job[] = [];
-    /** Chương trình đã làm chết worker, và lý do. */
+    /**
+     * Chương trình đã làm chết worker, và lý do. Cố ý từ chối nó với mọi tham số tới khi người đọc bấm
+     * thử lại: nếu tính theo từng bộ tham số thì kéo một tham số sẽ làm treo worker hết lần này tới lần
+     * khác, và các công thức khác phải chờ.
+     */
     const bad = new Map<string, Failure>();
     /** Các gói worker hiện tại đang giữ, theo câu trả lời gần nhất của nó. */
     let held: ReadonlySet<string> = new Set();

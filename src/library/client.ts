@@ -94,8 +94,15 @@ async function send<T>(
     }
 }
 
+/**
+ * Kết nối bị treo thì không tự báo lỗi, và chỉ báo sẽ "đang tải" mãi. Chỉ cho request đọc này: một lần
+ * đăng bị cắt giữa chừng thì không biết đã xong hay chưa.
+ */
+const BUNDLE_TIMEOUT_MS = 10_000;
+
 async function bundle(query: string) {
-    const res = await call<IndicatorBundle>(`bundle?${query}`);
+    const signal = AbortSignal.timeout(BUNDLE_TIMEOUT_MS);
+    const res = await call<IndicatorBundle>(`bundle?${query}`, undefined, undefined, signal);
     if (!res.ok) return res;
     const { versions } = res.data;
     if (!Array.isArray(versions) || !versions.every((v) => typeof v === 'object' && v !== null))

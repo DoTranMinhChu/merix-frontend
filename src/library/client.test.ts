@@ -259,6 +259,26 @@ describe('library client', () => {
         expect(await draft).toEqual(network);
     });
 
+    it('a stalled bundle is a NETWORK result after ten seconds, a write is never cut off', async () => {
+        const limit = new AbortController();
+        const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+        const fetch = vi.fn(
+            (_url: string, init: RequestInit) =>
+                new Promise((_ok, fail) =>
+                    init.signal?.addEventListener('abort', () => fail(new Error('stop'))),
+                ),
+        );
+        vi.stubGlobal('fetch', fetch);
+        const waiting = [bundleById(1), bundleByRefs(['a'])];
+        void updateIndicator(1, {});
+        expect(timeout.mock.calls).toEqual([[10_000], [10_000]]);
+        expect(fetch.mock.calls[2]![1].signal).toBeUndefined();
+        limit.abort();
+        for (const res of await Promise.all(waiting))
+            expect(res).toEqual({ ok: false, status: 0, code: 'NETWORK' });
+        timeout.mockRestore();
+    });
+
     it('recordUse never rejects', async () => {
         const fetch = stub(() => Promise.reject(new TypeError('down')));
         expect(recordUse(9)).toBeUndefined();

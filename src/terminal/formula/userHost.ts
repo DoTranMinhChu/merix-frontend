@@ -24,7 +24,8 @@ import {
 import { cleanText, MAX_TITLE } from './sanitise';
 
 type Ready = Extract<UserInfo, { state: 'ready' }>;
-type About = Pick<Ready, 'name' | 'origin' | 'newer'>;
+type BasedOn = NonNullable<Ready['basedOn']>;
+type About = Pick<Ready, 'name' | 'origin' | 'basedOn' | 'newer'>;
 interface Linked {
     readonly ok: true;
     readonly bundle: ProgramBundle;
@@ -37,6 +38,8 @@ interface Entry {
     bundle: ProgramBundle | null;
     /** Mã nguồn của lần nạp gần nhất, có thể mới hơn `bundle`; `null` với phiên bản thư viện. */
     source: string | null;
+    /** Bản gốc của nháp; `null` với phiên bản thư viện, vì bundle mới nói. */
+    basedOn: BasedOn | null;
     /** Lần nạp gần nhất dừng vì mạng: tự thử lại khi có mạng. */
     offline: boolean;
     /** Tăng mỗi lần nạp: kết quả của lần cũ về trễ thì bỏ. */
@@ -50,9 +53,24 @@ const failure = (reason: Failure['reason'], more?: Partial<Failure>): Failure =>
     diagnostics: [],
     ...more,
 });
-/** Chỉ khi có lỗi lập trình hay câu trả lời sai dạng; không để chỉ báo "đang tải" mãi. */
+/** Khi có lỗi lập trình hay câu trả lời sai dạng: không để chỉ báo "đang tải" mãi. */
 const crashed = () => failure('crashed');
-const nameOf = (raw: string) => cleanText(raw, MAX_TITLE) || null;
+const clean = (raw: string) => cleanText(raw, MAX_TITLE);
+const nameOf = (raw: string) => clean(raw) || null;
+/** Bản gốc đã bị gỡ hẳn thì không còn tên: coi như không có. */
+const basedOnOf = (from: BasedOn | null): BasedOn | null =>
+    from && nameOf(from.name)
+        ? { name: clean(from.name), version: clean(from.version), author: clean(from.author) }
+        : null;
+
+/**
+ * `offline` là mọi lỗi có thể tự hết, kể cả phiên đã hết hay đã sang tài khoản khác. Các mã 4xx còn
+ * lại là từ chối hẳn: hỏi lại cũng vậy, nên không tự thử lại.
+ */
+const refusedFor = (status: number): Failure =>
+    failure(
+        status >= 400 && status < 500 && ![401, 408, 429].includes(status) ? 'crashed' : 'offline',
+    );
 
 /** `null`: có phiên bản không kèm mã (công thức ẩn), nên không chạy được ở trình duyệt. */
 function sourcesOf(versions: readonly BundleVersion[]): ProgramBundle['library'] | null {
@@ -73,6 +91,8 @@ export function createUserHost(deps: {
     const editor = createFormulaHost(spawn);
     const entries = new Map<UserDefId, Entry>();
     const listeners = new Set<(defId: UserDefId) => void>();
+    /** Vừa báo mà chưa ai đọc lại, xem `stillUsed`. */
+    const unread = new Set<UserDefId>();
     let disposed = false;
     let revs = 0;
     let keys = 0;
@@ -83,6 +103,18 @@ export function createUserHost(deps: {
 
     const tell = (defId: UserDefId) => {
         for (const listener of listeners) listener(defId);
+    };
+    /**
+     * Báo, rồi thả chỉ báo không còn trên biểu đồ nào: lớp biểu đồ luôn đọc lại `info` ngay trong lúc
+     * được báo. Thả nhầm thì lần đọc sau nạp lại từ đầu.
+     */
+    const stillUsed = (defId: UserDefId, entry: Entry): boolean => {
+        unread.add(defId);
+        tell(defId);
+        if (!unread.delete(defId)) return true;
+        entry.turn += 1;
+        entries.delete(defId);
+        return false;
     };
     const ask = <T extends EngineReply>(host: FormulaHost, request: EngineRequest, slot?: string) =>
         host.call(request, slot) as Promise<T | Failure>;
@@ -108,7 +140,7 @@ export function createUserHost(deps: {
         }));
         const res = await api.bundleByRefs([...new Set(wanted.map(({ ref }) => ref))]);
         if (!res.ok) {
-            if (res.code !== 'IMPORT_TOO_LARGE') return failure('offline');
+            if (res.code !== 'IMPORT_TOO_LARGE') return refusedFor(res.status);
             // Cùng lỗi mà engine báo khi các import cộng lại quá nặng (`editor/diagnostics.ts`).
             const diagnostic = {
                 code: 'FL2004',
@@ -150,23 +182,28 @@ export function createUserHost(deps: {
     async function fromLibrary(versionId: number): Promise<{ built: Built; about?: About }> {
         const res = await api.bundleById(versionId);
         if (!res.ok) {
-            // `offline` là mọi lỗi thử lại được, kể cả phiên đã hết hay đã sang tài khoản khác.
-            const reason =
-                res.code === 'INDICATOR_REMOVED'
-                    ? 'removed'
-                    : res.code === 'INDICATOR_NOT_FOUND'
-                      ? 'missing'
-                      : 'offline';
-            return { built: failure(reason) };
+            if (res.code === 'INDICATOR_REMOVED') return { built: failure('removed') };
+            if (res.code === 'INDICATOR_NOT_FOUND') return { built: failure('missing') };
+            return { built: refusedFor(res.status) };
         }
         const { versions } = res.data;
         const root = versions.find((each) => each.versionId === versionId);
         if (root === undefined) return { built: failure('offline') };
-        const { slug, version, latest } = root;
+        const { latest, derivedFrom } = root;
         const about = {
             name: nameOf(root.name),
-            origin: { slug, version, author: root.author.handle },
-            newer: latest.versionId === versionId ? null : latest,
+            origin: {
+                slug: clean(root.slug),
+                version: clean(root.version),
+                author: clean(root.author.handle),
+            },
+            basedOn: basedOnOf(
+                derivedFrom && { ...derivedFrom, author: derivedFrom.author.handle },
+            ),
+            newer:
+                latest.versionId === versionId
+                    ? null
+                    : { versionId: latest.versionId, version: clean(latest.version) },
         };
         const sources = sourcesOf(versions);
         if (sources === null || root.source === null)
@@ -178,7 +215,12 @@ export function createUserHost(deps: {
 
     /** Ghi kết quả của một lần nạp rồi báo. */
     function settle(defId: UserDefId, entry: Entry, built: Built, about?: About): void {
-        const { name, origin, newer } = about ?? { ...entry.info, origin: null, newer: null };
+        const { name } = about ?? entry.info;
+        const { origin, basedOn, newer } = about ?? {
+            origin: null,
+            basedOn: entry.basedOn,
+            newer: null,
+        };
         const rev = ++revs;
         if (built.ok) {
             const { overlay, inputs, sample } = built.described;
@@ -191,6 +233,7 @@ export function createUserHost(deps: {
                 inputs,
                 sample,
                 origin,
+                basedOn,
                 newer,
             };
         } else {
@@ -235,6 +278,7 @@ export function createUserHost(deps: {
         if (defId.startsWith(DRAFT)) {
             const draft = getDraft(defId.slice(DRAFT.length), storage);
             entry.source = draft?.source ?? null;
+            entry.basedOn = basedOnOf(draft?.derivedFrom ?? null);
             if (draft === null) {
                 entry.turn += 1;
                 entry.info = { state: 'failed', rev, name, reason: 'missing' };
@@ -247,12 +291,14 @@ export function createUserHost(deps: {
     }
 
     function open(defId: UserDefId): Entry {
+        unread.delete(defId);
         const known = entries.get(defId);
         if (known !== undefined) return known;
         const entry: Entry = {
             info: { state: 'loading', rev: 0, name: null },
             bundle: null,
             source: null,
+            basedOn: null,
             offline: false,
             turn: 0,
         };
@@ -266,49 +312,57 @@ export function createUserHost(deps: {
         const entry = entries.get(defId);
         if (entry === undefined || defId === PREVIEW_ID) return;
         const draft = getDraft(id, storage);
-        if (draft === null || entry.source === null) {
+        if (draft === null) {
             // Vẫn không có thì không có gì mới để báo.
-            if (draft === null && entry.source === null) return;
+            if (entry.source === null) return;
             begin(defId, entry);
-            return tell(defId);
+            return void stillUsed(defId, entry);
         }
         const name = nameOf(draft.name);
-        const renamed = name !== entry.info.name;
-        if (renamed) entry.info = { ...entry.info, name };
-        if (draft.source !== entry.source) {
-            entry.source = draft.source;
+        const edited = draft.source !== entry.source;
+        if (!edited && name === entry.info.name) return;
+        entry.info = { ...entry.info, name };
+        if (!stillUsed(defId, entry) || !edited) return;
+        if (entry.info.state === 'ready') {
             // Đường cũ ở lại tới khi bản mới sẵn sàng, kẻo mỗi lần lưu là một lần chớp.
-            if (entry.info.state === 'ready') load(defId, entry);
-            else {
-                begin(defId, entry);
-                return tell(defId);
-            }
+            entry.source = draft.source;
+            entry.basedOn = basedOnOf(draft.derivedFrom);
+            load(defId, entry);
+        } else {
+            begin(defId, entry);
+            tell(defId);
         }
-        if (renamed) tell(defId);
     }
 
     async function setPreview(source: string): Promise<Described | Failure> {
         const entry = open(PREVIEW_ID);
         entry.source = source;
+        // Lần này đã là lần thử lại: có mạng lúc nó đang chạy thì không chạy đè lên nó.
+        entry.offline = false;
         const turn = ++entry.turn;
         const slot = 'preview';
         const built = await linkSource(editor, source, slot)
-            .then((linked) => describe(editor, linked, slot))
+            .then((linked) =>
+                // Cùng `slot`: bước hai của bản cũ sẽ đẩy bản mới đang chờ ra khỏi hàng.
+                entry.turn === turn ? describe(editor, linked, slot) : failure('superseded'),
+            )
             .catch(crashed);
         if (disposed || entry.turn !== turn) return failure('superseded');
         const out = checkedFailure(entry, built);
         // Mã đang gõ dở thì giữ bản chạy được gần nhất.
         if (out.ok || entry.info.state !== 'ready') {
             const name = out.ok ? out.described.title : null;
-            settle(PREVIEW_ID, entry, out, { name, origin: null, newer: null });
+            settle(PREVIEW_ID, entry, out, { name, origin: null, basedOn: null, newer: null });
         }
         return out.ok ? out.described : out;
     }
 
     function retry(defId: UserDefId): void {
         const entry = open(defId);
-        const { info, bundle } = entry;
-        if (info.state === 'ready' && bundle !== null) {
+        const { info, bundle, source } = entry;
+        /** Nháp vừa lưu còn đang nạp: nạp lại chính nó, không chạy lại bản cũ. */
+        const reloading = defId !== PREVIEW_ID && source !== null && source !== bundle?.source;
+        if (info.state === 'ready' && bundle !== null && !reloading) {
             // Chỉ lần chạy hỏng: khoá mới để hộp cát không từ chối nó như chương trình đã hỏng.
             entry.bundle = { ...bundle, key: newKey() };
             entry.info = { ...info, rev: ++revs };
@@ -322,6 +376,7 @@ export function createUserHost(deps: {
     /** Có mạng lại, hay người đọc quay lại thẻ (có thể vừa đăng nhập ở thẻ khác). */
     function recover(): void {
         for (const [defId, entry] of entries) {
+            if (defId !== PREVIEW_ID && !stillUsed(defId, entry)) continue;
             if (!entry.offline) continue;
             if (defId === PREVIEW_ID) void setPreview(entry.source!);
             else retry(defId);
