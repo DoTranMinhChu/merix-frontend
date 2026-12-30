@@ -205,6 +205,16 @@ describe('alertGeometry', () => {
         );
     });
 
+    it('anchors placed freely are sent in whole milliseconds', () => {
+        const free = [
+            { time: 1787491440211.8503, price: 50.86555559623296 },
+            { time: 1794204720282.4673, price: 50.9 },
+        ];
+        for (const kind of ['trendline', 'horizontal', 'horizontalRay'])
+            for (const { time } of alertGeometry({ kind, anchors: free }, false)!.anchors)
+                expect(Number.isInteger(time), kind).toBe(true);
+    });
+
     it('numbers that can never fire are refused', () => {
         const bad = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
         for (const kind of ['horizontal', 'horizontalRay', 'trendline', 'ray', 'extended'])

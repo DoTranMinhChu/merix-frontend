@@ -83,7 +83,8 @@ export function alertGeometry(
     drawing: { readonly kind: string; readonly anchors: LineGeometry['anchors'] },
     log: boolean,
 ): LineGeometry | null {
-    const [from, to] = drawing.anchors;
+    // Điểm đặt giữa hai nến có giờ lẻ tới phần nghìn mili giây; máy chủ chỉ nhận mili giây nguyên.
+    const [from, to] = drawing.anchors.map((each) => ({ ...each, time: Math.round(each.time) }));
     if (!isPlaced(from)) return null;
     if (drawing.kind === 'horizontal' || drawing.kind === 'horizontalRay') {
         if (!(from.price > 0)) return null;
