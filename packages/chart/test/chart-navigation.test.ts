@@ -217,15 +217,6 @@ describe('chart navigation', () => {
         });
     });
 
-    describe('restoring a saved view', () => {
-        it('says whether the saved viewport could be put back', () => {
-            chart.timeScale().pan(-300);
-            const saved = chart.saveState();
-            expect(chart.loadState(saved)).toBe(true);
-            expect(chart.loadState(saved, { viewport: false })).toBe(false);
-        });
-    });
-
     describe('range presets (K-37)', () => {
         it('pages until the span is covered and frames it to the newest bar', async () => {
             attachSource();
@@ -285,23 +276,7 @@ describe('chart navigation', () => {
             chart.setRightMargin(12);
             chart.scrollToRealtime();
             expect(chart.timeScale().visibleLogicalRange().to).toBeCloseTo(INITIAL - 1 + 12, 6);
-            expect(chart.display().rightMargin).toBe(12);
-        });
-
-        it('is saved with the chart and comes back', () => {
-            chart.setRightMargin(9);
-            chart.setSessionBreaks(true);
-            chart.setPreviousCloseLine(false);
-            const saved = chart.saveState();
-            chart.setRightMargin(5);
-            chart.setSessionBreaks(false);
-            chart.setPreviousCloseLine(true);
-            chart.loadState(saved);
-            expect(chart.display()).toMatchObject({
-                rightMargin: 9,
-                sessionBreaks: true,
-                previousCloseLine: false,
-            });
+            expect(chart.rightMargin()).toBe(12);
         });
     });
 

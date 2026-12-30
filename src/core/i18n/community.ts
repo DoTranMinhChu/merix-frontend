@@ -52,7 +52,7 @@ const vi = {
     'comment.unavailable': 'Chưa tải được bình luận. Tải lại trang để thử lại.',
     'comment.signIn': 'Đăng nhập để bình luận',
     'comment.write': 'Viết bình luận',
-    'comment.hint': 'Tối đa 2.000 ký tự. Địa chỉ gõ đủ https:// sẽ thành liên kết.',
+    'comment.hint': 'Tối đa 2,000 ký tự. Địa chỉ gõ đủ https:// sẽ thành liên kết.',
     'comment.send': 'Gửi bình luận',
     'comment.reply': 'Trả lời',
     'comment.replyTo': 'Trả lời {name}',

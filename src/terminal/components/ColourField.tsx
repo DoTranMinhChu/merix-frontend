@@ -13,7 +13,7 @@ import {
     Show,
     type JSX,
 } from 'solid-js';
-import { colourName, PALETTE } from '../drawings/palette';
+import { colourName, palette } from '../drawings/palette';
 import type { TerminalT } from '../i18n';
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -35,7 +35,7 @@ export function ColourField(props: {
     return (
         <>
             <div class="props-row" role="group" aria-label={props.label}>
-                <For each={PALETTE}>
+                <For each={palette()}>
                     {(colour) => (
                         <button
                             type="button"

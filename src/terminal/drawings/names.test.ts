@@ -86,7 +86,7 @@ describe('what the object tree calls a drawing (K-87)', () => {
             'Trend line · 1,292.78 → 1,310.20',
         );
         expect(drawingLabel(drawing('trendline', [1292.78, 1310.2]), 'vi')).toBe(
-            'Đường xu hướng · 1.292,78 → 1.310,20',
+            'Đường xu hướng · 1,292.78 → 1,310.20',
         );
     });
 

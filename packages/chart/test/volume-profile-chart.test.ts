@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createChart, profileColors } from '../src/index.js';
 import type { Drawing, IChart, ICandlestickSeries, VolumeProfileOptions } from '../src/index.js';
 import { DEFAULT_DRAWING_STYLE } from '../src/drawings/types.js';
-import { deserializeChartState } from '../src/serialization/schema.js';
+import { readDrawings } from '../src/serialization/schema.js';
 import {
     createFakeRaf,
     createRecordingContext,
@@ -289,7 +289,7 @@ describe('the volume profile on a chart', () => {
     it("keeps a fixed-range profile's value area through a save, held to 10..100 (WP-25)", () => {
         const drawing = frvp(10, 20);
         const read = (): number | undefined =>
-            deserializeChartState(chart.saveState()).drawings[0]!.style.profileValueArea;
+            readDrawings(chart.drawings().all()).drawings[0]!.style.profileValueArea;
         chart.drawings().update(drawing.id, { style: { profileValueArea: 55 } });
         expect(read()).toBe(55);
         chart.drawings().update(drawing.id, { style: { profileValueArea: 5 } });
@@ -316,11 +316,19 @@ describe('the volume profile on a chart', () => {
         const dark = profileColors('dark');
         expect(fills()).toEqual(expect.arrayContaining([dark.up, dark.down]));
 
-        // MERIX: chỉ còn theme tối, nên bỏ phần đổi sang theme sáng của BI.
-        chart.setVolumeProfile({ ...VPVR, colors: { up: '#112233', down: '#445566' } });
+        chart.setTheme('light');
+        raf.tick();
+        const light = profileColors('light');
+        expect(light).not.toEqual(dark);
+        expect(fills()).toEqual(expect.arrayContaining([light.up, light.down]));
+        chart.setTheme('dark');
+        raf.tick();
+        fills();
+
+        chart.setVolumeProfile({ ...VPVR, colors: { up: '#99AABB', down: '#445566' } });
         raf.tick();
         const picked = fills();
-        expect(picked).toEqual(expect.arrayContaining(['#112233', '#445566']));
+        expect(picked).toEqual(expect.arrayContaining(['#99AABB', '#445566']));
         expect(picked).not.toContain(dark.up);
 
         // POC và vùng giá trị là đường kẻ (`strokeStyle`).
@@ -333,7 +341,7 @@ describe('the volume profile on a chart', () => {
     it("keeps a fixed-range profile's rows and auction switch through a save", () => {
         const drawing = frvp(10, 20);
         chart.drawings().update(drawing.id, { style: { profileRows: 500, excludeAuction: true } });
-        const read = deserializeChartState(chart.saveState()).drawings[0]!;
+        const read = readDrawings(chart.drawings().all()).drawings[0]!;
         expect(read.kind).toBe('fixedRangeVolumeProfile');
         // Out of bounds on the way in is held to the most a profile may have.
         expect(read.style.profileRows).toBe(200);

@@ -231,10 +231,8 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
     const levelled = () =>
         kind === 'PRICE' || (kind === 'INDICATOR' && state().against === 'level');
     const condition = () =>
-        draft
-            ? conditionOf(draft, state(), prices(), locale)
-            : (state().condition ?? CONDITIONS[0]);
-    const far = () => kind === 'PRICE' && isFar(parseNumber(state().level, locale), prices().last);
+        draft ? conditionOf(draft, state(), prices()) : (state().condition ?? CONDITIONS[0]);
+    const far = () => kind === 'PRICE' && isFar(parseNumber(state().level), prices().last);
 
     // ── Giữ bản đang điền ──────────────────────────────────────────────────────────────────────
 

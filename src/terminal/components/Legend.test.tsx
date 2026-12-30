@@ -121,8 +121,8 @@ describe('Legend', () => {
         expect(vi).toContain('FPT');
         // Ngày đủ năm theo mẫu của ngôn ngữ (`datePattern`): kéo về năm cũ vẫn biết nến năm nào.
         expect(vi).toContain('18/12/2026');
-        expect(vi).toContain('47,05');
-        expect(vi).toMatch(/1,2\sTr/);
+        expect(vi).toContain('47.05');
+        expect(vi).toContain('1.2tr');
         cleanup();
         const en = show({}, { locale: 'en' });
         expect(en).toContain('47.05');
@@ -130,7 +130,7 @@ describe('Legend', () => {
     });
 
     it('shows the change against the previous close', () => {
-        expect(show({})).toContain('+1,18%');
+        expect(show({})).toContain('+1.18%');
     });
 
     it('names a transformed chart type after the timeframe, never the plain one', () => {
@@ -147,8 +147,8 @@ describe('Legend', () => {
     it('the change on a transformed chart is the real move, not the brick’s', () => {
         const brick: MerixBar = { ...bar(), open: 49, high: 50, low: 49, close: 50 };
         const text = show({ bar: brick, real: bar(), prevClose: 46.5 }, { chartType: 'renko' });
-        expect(text).toContain('+1,18%');
-        expect(text).toContain('50,00');
+        expect(text).toContain('+1.18%');
+        expect(text).toContain('50.00');
     });
 
     it('says close only for a filled session, without the O/H/L labels', () => {
@@ -162,7 +162,7 @@ describe('Legend', () => {
     it('shows the raw close when it differs from the adjusted one', () => {
         const text = show({ bar: bar({ raw: { open: 48, high: 48.5, low: 47.9, close: 48.2 } }) });
         expect(text).toContain(terminalT('vi')('legend.rawClose'));
-        expect(text).toContain('48,2');
+        expect(text).toContain('48.2');
         cleanup();
         expect(show({})).not.toContain(terminalT('vi')('legend.rawClose'));
     });
@@ -179,7 +179,7 @@ describe('Legend', () => {
             { onRemove, indicators: [SMA_50, VOLUME] },
         );
         expect(text).toContain('SMA 50');
-        expect(text).toContain('46,91');
+        expect(text).toContain('46.91');
         // Khối lượng không có tên tắt: tên trong catalog terminal.
         expect(text).toContain(terminalT('vi')('indicator.volume'));
         fireEvent.click(screen.getByRole('button', { name: 'Gỡ bỏ SMA 50' }));
@@ -213,10 +213,10 @@ describe('Legend', () => {
         const t = terminalT('vi');
         expect(text).toContain('FPT');
         expect(labels()).toEqual([t('chart.close')]);
-        expect(text).toContain('47,05');
-        expect(text).toContain('+1,18%');
+        expect(text).toContain('47.05');
+        expect(text).toContain('+1.18%');
         expect(text).not.toContain('18/12');
-        expect(text).not.toContain('47,1');
+        expect(text).not.toContain('47.1');
     });
 
     it('a volume row hides the header volume field at any size', () => {
@@ -266,7 +266,7 @@ describe('Legend', () => {
         expect(document.activeElement).toBe(button);
         // Hình con mắt không đổi thì không dựng lại SVG (mỗi lần rê chuột, mỗi dòng).
         expect(document.querySelector('.legend-eye path')).toBe(eye);
-        expect(document.querySelector('.chart-legend')!.textContent).toContain('47,30');
+        expect(document.querySelector('.chart-legend')!.textContent).toContain('47.30');
     });
 
     it('a crosshair move rewrites the header fields, not their nodes', () => {
@@ -312,7 +312,7 @@ describe('Legend', () => {
         const after = values();
         expect(after).toHaveLength(before.length);
         after.forEach((node, i) => expect(node).toBe(before[i]));
-        expect(after[0]!.textContent).toBe('48,20');
+        expect(after[0]!.textContent).toBe('48.20');
         expect(after[0]!.className).toContain('down');
         expect(after[0]!.className).not.toContain('up');
     });
@@ -340,7 +340,7 @@ describe('Legend', () => {
         );
         const row = document.querySelector('.legend-row')!;
         expect(row.classList.contains('is-hidden')).toBe(true);
-        expect(row.textContent).not.toContain('55,5');
+        expect(row.textContent).not.toContain('55.5');
         expect(row.querySelector('.legend-value')).toBeNull();
         // Ô màu vẫn giữ màu của đường (CSS làm mờ): màu người chọn, không thì màu của danh mục.
         const swatch = () => row.querySelector<HTMLElement>('.legend-swatch')!.style.background;
@@ -702,8 +702,8 @@ describe('Legend', () => {
         );
         const rows = await compareRows(2);
         expect(rows.map((row) => row.dataset.symbol)).toEqual(['HPG', 'NOPE']);
-        expect(rows[0]!.textContent).toContain('20,5');
-        expect(rows[0]!.textContent).toContain('+1,25%');
+        expect(rows[0]!.textContent).toContain('20.5');
+        expect(rows[0]!.textContent).toContain('+1.25%');
         expect(rows[0]!.querySelector<HTMLElement>('.legend-swatch')!.style.background).toBe(
             '#FF9800',
         );
@@ -717,7 +717,7 @@ describe('Legend', () => {
         show({ compare: [{ ...hpg, hidden: true }] }, { onCompareToggle, onCompareRemove });
         const [hidden] = await compareRows(1);
         expect(hidden!.classList.contains('is-hidden')).toBe(true);
-        expect(hidden!.textContent).not.toContain('20,5');
+        expect(hidden!.textContent).not.toContain('20.5');
         expect(screen.getByRole('button', { name: 'Hiện HPG' })).toBeTruthy();
     });
 

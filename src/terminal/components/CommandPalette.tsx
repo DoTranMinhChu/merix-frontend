@@ -224,7 +224,10 @@ export function CommandPaletteHost(props: {
     // Lệnh tìm được bằng tên ở mọi ngôn ngữ, mà trang tiếng Việt không nạp catalog `en`: nạp ở đây
     // (chunk này đã nạp chậm), tới thì dựng lại; trong lúc chờ, hay tải hỏng, chỉ tìm theo tên Việt.
     const [catalogs, setCatalogs] = createSignal(0);
-    const catalogSettled = loadTerminalCatalog('en').then(
+    const catalogSettled = Promise.all([
+        loadTerminalCatalog('en'),
+        import('../../core/i18n/load-en'),
+    ]).then(
         () => setCatalogs(1),
         () => {},
     );

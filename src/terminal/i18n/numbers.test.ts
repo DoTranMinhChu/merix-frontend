@@ -1,87 +1,81 @@
-// Chép nguyên từ broker_intelligence `frontend/test/numbers.test.ts` ở commit `750b1eb`.
+// Dựa trên broker_intelligence `frontend/test/numbers.test.ts` ở commit `750b1eb`; đã sửa: một luật
+// đọc và một kiểu viết ở mọi ngôn ngữ.
 import { describe, expect, it } from 'vitest';
 import { formatNumber, parseNumber } from './numbers';
 
-// A price box a broker types into has to read the number the way they wrote
-// it — "1.300,5" in Hanoi and "1,300.5" in London are the same price.
 describe('parseNumber', () => {
-    it("reads each locale's grouped form", () => {
-        expect(parseNumber('1.300,5', 'vi')).toBe(1300.5);
-        expect(parseNumber('1,300.5', 'en')).toBe(1300.5);
-        expect(parseNumber('1.300.000', 'vi')).toBe(1_300_000);
-        expect(parseNumber('1,300,000', 'en')).toBe(1_300_000);
-    });
-
-    it('reads a plain number with either decimal mark in either locale', () => {
-        for (const locale of ['vi', 'en']) {
-            expect(parseNumber('1300.5', locale)).toBe(1300.5);
-            expect(parseNumber('1300,5', locale)).toBe(1300.5);
-            expect(parseNumber('0,25', locale)).toBe(0.25);
-            expect(parseNumber('42', locale)).toBe(42);
-        }
-    });
-
-    it('reads a lone locale group mark before three digits as grouping', () => {
-        // A VND price typed the Vietnamese way: twenty-one thousand five hundred.
-        expect(parseNumber('21.500', 'vi')).toBe(21_500);
-        expect(parseNumber('21,500', 'en')).toBe(21_500);
-        // The same text in the other locale is a decimal.
-        expect(parseNumber('21.500', 'en')).toBe(21.5);
-        expect(parseNumber('21,500', 'vi')).toBe(21.5);
-    });
-
-    it('keeps a sign and ignores surrounding and grouping spaces', () => {
-        expect(parseNumber(' -12,5 ', 'vi')).toBe(-12.5);
-        expect(parseNumber('+3', 'en')).toBe(3);
-        expect(parseNumber('\u22127.25', 'en')).toBe(-7.25);
-        // A plain space, then a no-break space: both group thousands.
-        expect(parseNumber('1 300,5', 'vi')).toBe(1300.5);
-        expect(parseNumber('1 300,5', 'vi')).toBe(1300.5);
+    it.each([
+        // Dấu thập phân: cả chấm và phẩy.
+        ['44.6', 44.6],
+        ['44,6', 44.6],
+        ['0,25', 0.25],
+        ['1300,5', 1300.5],
+        ['1,25', 1.25],
+        ['1,5000', 1.5],
+        ['42', 42],
+        // Một dấu phẩy trước đúng ba chữ số là hàng nghìn, như trang viết; chấm thì luôn là thập phân.
+        ['1,574', 1574],
+        ['21,500', 21_500],
+        ['21.500', 21.5],
+        ['1.574', 1.574],
+        ['0,500', 0.5],
+        ['1574,250', 1574.25],
+        // Đủ hai dấu: dấu sau là thập phân.
+        ['1,574.46', 1574.46],
+        ['1.574,46', 1574.46],
+        // Một dấu nhiều lần chỉ có thể là hàng nghìn.
+        ['1,300,000', 1_300_000],
+        ['1.300.000', 1_300_000],
+        // Dấu cộng trừ, khoảng trắng quanh số và giữa hàng nghìn.
+        [' -12,5 ', -12.5],
+        ['+3', 3],
+        ['\u22127.25', -7.25],
+        ['\u22121,574', -1574],
+        ['1 300,5', 1300.5],
+        ['1\u00a0300,5', 1300.5],
+    ])('%s is %d', (text, value) => {
+        expect(parseNumber(text)).toBe(value);
     });
 
     it('reads minus zero as zero', () => {
-        expect(Object.is(parseNumber('-0', 'en'), 0)).toBe(true);
-        expect(Object.is(parseNumber('-0,0', 'vi'), 0)).toBe(true);
+        expect(Object.is(parseNumber('-0'), 0)).toBe(true);
+        expect(Object.is(parseNumber('-0,0'), 0)).toBe(true);
     });
 
-    it('refuses what is not a number rather than guessing', () => {
-        for (const text of [
-            '',
-            '   ',
-            '-',
-            '+',
-            '.',
-            ',',
-            'abc',
-            '12a',
-            '1.2.3,4,5',
-            '1,30.5',
-            '--1',
-        ]) {
-            expect(parseNumber(text, 'vi'), text).toBeNull();
-            expect(parseNumber(text, 'en'), text).toBeNull();
-        }
-        expect(parseNumber('1e5', 'en')).toBeNull();
-        expect(parseNumber('Infinity', 'en')).toBeNull();
-    });
-
-    it('reads a misplaced group mark as an error, not a different number', () => {
-        expect(parseNumber('1.30,5', 'vi')).toBeNull();
-        expect(parseNumber('12,34.5', 'en')).toBeNull();
+    it.each([
+        '',
+        '   ',
+        '-',
+        '+',
+        '.',
+        ',',
+        'abc',
+        '12a',
+        '1.2.3,4,5',
+        '1,30.5',
+        '1.30,5',
+        '12,34.5',
+        '--1',
+        '1e5',
+        'Infinity',
+    ])('refuses "%s" rather than guessing', (text) => {
+        expect(parseNumber(text)).toBeNull();
     });
 });
 
 describe('formatNumber', () => {
-    it("writes each locale's own marks", () => {
-        expect(formatNumber(1300.5, 'vi', { precision: 2 })).toBe('1.300,50');
-        expect(formatNumber(1300.5, 'en', { precision: 2 })).toBe('1,300.50');
+    it.each(['vi', 'en'])('writes a price like the price board in %s', (locale) => {
+        expect(formatNumber(44.6, locale, { precision: 2 })).toBe('44.60');
+        expect(formatNumber(1574.46, locale, { precision: 2 })).toBe('1,574.46');
+        expect(formatNumber(-1300.5, locale, { precision: 2 })).toBe('\u22121,300.50');
+        expect(parseNumber(formatNumber(-1574, locale))).toBe(-1574);
     });
 
     it('shortens only large numbers when asked to be compact', () => {
-        expect(formatNumber(100_700_000, 'vi', { compact: true })).toBe('100,7\u00a0Tr');
+        expect(formatNumber(3_800_000, 'vi', { compact: true })).toBe('3.8tr');
         expect(formatNumber(100_700_000, 'en', { compact: true })).toBe('100.7M');
         expect(formatNumber(999_999, 'en', { compact: true, precision: 0 })).toBe('999,999');
-        expect(formatNumber(-2_345_000_000, 'en', { compact: true })).toBe('-2.3B');
+        expect(formatNumber(-2_345_000_000, 'en', { compact: true })).toBe('\u22122.3B');
     });
 
     it('keeps a precision Intl would refuse inside its range', () => {

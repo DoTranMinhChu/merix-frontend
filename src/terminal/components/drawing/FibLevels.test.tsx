@@ -260,7 +260,7 @@ describe('a locked fib', () => {
             />
         ));
         // Nhãn theo số của tiếng Việt.
-        expect(screen.getByLabelText('Bỏ mức 0,5')).toBeDefined();
+        expect(screen.getByLabelText('Bỏ mức 0.5')).toBeDefined();
         const controls = [...document.querySelectorAll<HTMLButtonElement>('button, input')];
         expect(controls.length).toBeGreaterThan(10);
         expect(controls.every((c) => c.disabled)).toBe(true);

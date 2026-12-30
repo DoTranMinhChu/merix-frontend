@@ -211,7 +211,7 @@ describe('DrawingProperties', () => {
                 .getAllByRole('button')
                 .map((b) => b.getAttribute('aria-label'));
         await open(s, 'a');
-        expect(widths()).toEqual(['1', '1,5', '2', '3', '4']);
+        expect(widths()).toEqual(['1', '1.5', '2', '3', '4']);
         s.store.actions.openProperties('h');
         expect(widths()).toEqual(['6', '12', '18', '24']);
         fireEvent.click(screen.getByRole('button', { name: '18' }));
@@ -311,7 +311,7 @@ describe('DrawingProperties', () => {
         expect(document.querySelectorAll('.fib-level')).toHaveLength(7);
 
         // Tắt một mức bằng phím: tiêu điểm ở lại nút, Esc vẫn đóng bảng.
-        const eye = screen.getByRole('button', { name: `${t('fib.visible')} 0,236` });
+        const eye = screen.getByRole('button', { name: `${t('fib.visible')} 0.236` });
         eye.focus();
         fireEvent.click(eye);
         await settle();

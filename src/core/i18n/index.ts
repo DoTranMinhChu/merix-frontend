@@ -14,7 +14,6 @@
  * thiếu tham số, hay truyền chuỗi vào chỗ cần số, là lỗi lúc `astro check` — không phải
  * `undefined` hiện ra giữa trang.
  */
-import { en } from './en';
 import { vi, type Catalog, type MessageKey } from './vi';
 
 export type { MessageKey } from './vi';
@@ -31,7 +30,12 @@ export type Locale = (typeof LOCALES)[number];
  */
 export const DEFAULT_LOCALE: Locale = 'vi';
 
-const CATALOGS: Record<Locale, Catalog> = { vi, en };
+const CATALOGS: Partial<Record<Locale, Catalog>> = { vi };
+
+/** Chỉ `load-en.ts` gọi. Chưa nạp tiếng Anh thì `useTranslations('en')` cho chữ tiếng Việt. */
+export function addCatalog(locale: Locale, catalog: Catalog): void {
+    CATALOGS[locale] = catalog;
+}
 
 export function isLocale(value: string | undefined | null): value is Locale {
     return !!value && (LOCALES as readonly string[]).includes(value);
@@ -65,16 +69,15 @@ type Args<V> = V extends (...args: infer P) => string ? P : [];
  *
  * # Vì sao `t.locale` tồn tại
  *
- * Chữ và **số** phải cùng một locale: một câu tiếng Anh kèm `0,5` (dấu phẩy thập phân) là sai ở
- * cả hai phía. Nhưng những chỗ cần định dạng số lại nằm sâu trong các hàm dựng HTML thuần, và
- * chuyền thêm một tham số `locale` song song với `t` xuống mọi tầng là mở đường cho hai thứ lệch
+ * Chữ và **ngày** phải cùng một locale. Nhưng những chỗ cần định dạng ngày lại nằm sâu trong các
+ * hàm dựng HTML thuần, và chuyền thêm một tham số `locale` song song với `t` xuống mọi tầng là mở đường cho hai thứ lệch
  * nhau — một chỗ quên đổi là đủ.
  *
  * Nên locale đi **cùng** hàm dịch, không đi cạnh nó. Mọi chỗ đã có `t` thì đã có
- * `formatDecimal(t.locale, …)`.
+ * `formatDate(t.locale, …)`.
  */
 export function useTranslations(locale: Locale) {
-    return translator(locale, CATALOGS[locale] ?? CATALOGS[DEFAULT_LOCALE]);
+    return translator(locale, CATALOGS[locale] ?? vi);
 }
 
 /** Hàm `t` trên một catalog; `page.ts` dùng lại nó cho cả hai cặp catalog. */

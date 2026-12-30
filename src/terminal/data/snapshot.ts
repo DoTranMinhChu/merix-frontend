@@ -26,12 +26,11 @@ export function snapshotCanvas(
     canvas.height = chartImage.height + strip;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('canvas 2d unavailable');
-    ctx.fillStyle =
-        getComputedStyle(document.documentElement).getPropertyValue('--color-panel').trim() ||
-        '#121621';
+    const theme = getComputedStyle(document.documentElement);
+    ctx.fillStyle = theme.getPropertyValue('--color-panel').trim() || '#131b26';
     ctx.fillRect(0, 0, canvas.width, strip);
     ctx.drawImage(chartImage, 0, strip);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = theme.getPropertyValue('--color-ink').trim() || '#e9eef5';
     ctx.font = `${13 * scale}px system-ui, sans-serif`;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';

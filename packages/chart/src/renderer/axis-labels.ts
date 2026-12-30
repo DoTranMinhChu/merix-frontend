@@ -1,9 +1,12 @@
 import type { Rect } from '../types.js';
+import { contrast } from '../ink.js';
 import { CHART_FONT, CHART_FONT_FAMILY } from './font.js';
 
 export interface AxisLabelStyle {
     readonly background: string;
     readonly textColor: string;
+    /** Dùng thay `textColor` khi đọc rõ hơn trên nền của ô. */
+    readonly altTextColor?: string;
     readonly font: string;
     readonly paddingX: number;
     readonly paddingY: number;
@@ -16,6 +19,12 @@ export const DEFAULT_AXIS_LABEL_STYLE: AxisLabelStyle = {
     paddingX: 8,
     paddingY: 2,
 };
+
+const labelText = ({ background, textColor, altTextColor }: AxisLabelStyle): string =>
+    altTextColor !== undefined &&
+    contrast(altTextColor, background) > contrast(textColor, background)
+        ? altTextColor
+        : textColor;
 
 /** The height of one line of label text, before padding. */
 const LINE_HEIGHT = 16;
@@ -189,7 +198,7 @@ export function drawPriceLabel(ctx: CanvasRenderingContext2D, args: PriceLabelAr
     ctx.fillStyle = style.background;
     fillBox(ctx, rect.x, top, boxWidth, boxHeight);
 
-    ctx.fillStyle = style.textColor;
+    ctx.fillStyle = labelText(style);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, rect.x + style.paddingX, top + firstLine / 2);
@@ -226,7 +235,7 @@ export function drawTimeLabel(ctx: CanvasRenderingContext2D, args: TimeLabelArgs
     ctx.fillStyle = style.background;
     fillBox(ctx, left, rect.y, boxWidth, boxHeight);
 
-    ctx.fillStyle = style.textColor;
+    ctx.fillStyle = labelText(style);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, left + boxWidth / 2, rect.y + boxHeight / 2);

@@ -40,6 +40,13 @@ export interface LineDrawArgs {
     readonly overscan?: number;
     /** Tỉ lệ điểm ảnh thiết bị của canvas; thiếu là 1. Cột giảm điểm tính theo điểm ảnh thiết bị. */
     readonly dpr?: number;
+    /** Màu riêng của điểm, lúc vẽ trên nền đang mở; `style` thì nơi gọi đã đổi sẵn. */
+    readonly ink?: (color: string) => string;
+}
+
+/** Màu của một điểm: màu riêng của nó, không thì của cả đường. */
+export function pointColor({ ink, style }: LineDrawArgs, { color }: LinePoint): string {
+    return color === undefined ? style.color : (ink?.(color) ?? color);
 }
 
 const DEFAULT_OVERSCAN = 2;
@@ -190,7 +197,7 @@ export function drawLine(ctx: CanvasRenderingContext2D, args: LineDrawArgs): voi
         for (const run of runs) {
             // A run that shares one colour draws as a single stroke; a run with
             // mixed colours draws one stroke per segment.
-            const colors = new Set(run.map((point) => point.color ?? style.color));
+            const colors = new Set(run.map((point) => pointColor(args, point)));
             if (colors.size === 1) {
                 ctx.strokeStyle = [...colors][0] ?? style.color;
                 tracePath(ctx, run, args);
@@ -199,7 +206,7 @@ export function drawLine(ctx: CanvasRenderingContext2D, args: LineDrawArgs): voi
             }
 
             for (let i = 1; i < run.length; i += 1) {
-                ctx.strokeStyle = run[i]!.color ?? style.color;
+                ctx.strokeStyle = pointColor(args, run[i]!);
                 tracePath(ctx, [run[i - 1]!, run[i]!], args);
                 ctx.stroke();
             }

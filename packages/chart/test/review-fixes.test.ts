@@ -63,7 +63,7 @@ describe('I2 — theme actually applies', () => {
     let raf: FakeRaf;
     let recordings: RecordingContext[];
 
-    function mount(theme: 'dark'): IChart {
+    function mount(theme: 'dark' | 'light'): IChart {
         recordings = [];
         const chart = createChart(container, {
             theme,
@@ -88,10 +88,9 @@ describe('I2 — theme actually applies', () => {
         raf = createFakeRaf();
     });
 
-    // MERIX: chỉ còn theme tối, nên bỏ test "light và dark vẽ khác nhau" của BI.
-    it('still reports the theme it was given', () => {
-        const chart = mount('dark');
-        expect(chart.theme()).toBe('dark');
+    it.each(['dark', 'light'] as const)('reports the theme it was given: %s', (theme) => {
+        const chart = mount(theme);
+        expect(chart.theme()).toBe(theme);
         chart.destroy();
     });
 });

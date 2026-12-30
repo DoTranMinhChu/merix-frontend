@@ -310,12 +310,12 @@ describe('the legend of a user indicator', () => {
 
     it('is read again when an answer from the worker arrives', async () => {
         const legend = await legendOf(LIB, ready({ name: 'Sóng' }), { pending: true });
-        expect(legend.textContent).not.toContain('77,00');
+        expect(legend.textContent).not.toContain('77.00');
         cells[0]!.readings = [
             { id: LIB.id, values: [{ title: 'Line', color: '#fff', value: 77 }] },
         ];
         cells[0]!.async();
-        expect(legend.textContent).toContain('77,00');
+        expect(legend.textContent).toContain('77.00');
     });
 
     it('updates to the new version in place, with an undo', async () => {

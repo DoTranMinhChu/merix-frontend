@@ -221,7 +221,7 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
                     </Show>
                     <Index each={props.reading.values}>
                         {(each) => (
-                            <span class="legend-value" style={{ color: each().color }}>
+                            <span class="legend-value" style={{ '--ink': each().color }}>
                                 {value(each().value)}
                             </span>
                         )}

@@ -251,7 +251,7 @@ describe('settings', () => {
     it('the sweep uses the costs of the test', async () => {
         mount();
         const summary = await screen.findByRole('button', {
-            name: /Phí 0,15%, thuế bán 0,1%, trượt giá 0,1%/,
+            name: /Phí 0.15%, thuế bán 0.1%, trượt giá 0.1%/,
         });
         fireEvent.click(summary);
         change(t('tester.fee'), '0.3');
@@ -264,11 +264,11 @@ describe('settings', () => {
         // Mở lại bảng thì còn nhớ; dữ liệu hỏng thì về mặc định.
         cleanup();
         mount();
-        await screen.findByRole('button', { name: /Phí 0,3%/ });
+        await screen.findByRole('button', { name: /Phí 0.3%/ });
         cleanup();
         localStorage.setItem('merix.testRules', '{"version":1,"rules":{"fee":null}}');
         mount();
-        await screen.findByRole('button', { name: /Phí 0,15%/ });
+        await screen.findByRole('button', { name: /Phí 0.15%/ });
     });
 
     it('does not run while a field holds a wrong number', async () => {
@@ -336,7 +336,7 @@ describe('settings', () => {
         // Nút vừa bấm đã mất cùng lời mời.
         expect(document.activeElement).toBe(button(t('sweep.stop')));
         tests[0]!.answer(tested());
-        await waitFor(() => expect(words()).toContain('+12,34%'));
+        await waitFor(() => expect(words()).toContain('+12.34%'));
         expect(words()).not.toContain(t('tester.empty'));
         setUserHost(null);
     });
@@ -488,7 +488,7 @@ describe('the report', () => {
         await runTest();
         for (const key of ['tester.past', 'tester.notModelled'] as const)
             expect(screen.getByText(t(key)).closest('.tester-report')).toBeNull();
-        expect(container.querySelector('.tester-report')!.textContent).toContain('+12,34%');
+        expect(container.querySelector('.tester-report')!.textContent).toContain('+12.34%');
     });
 
     it('shows dates, buy and hold, signs, and a dash for what has no number', async () => {
@@ -499,17 +499,17 @@ describe('the report', () => {
         const value = (key: Parameters<typeof t>[0]) =>
             screen.getByText(t(key), { selector: 'dt' }).nextElementSibling!.textContent;
         expect(words()).toContain('Từ 29/12/2021 đến 29/12/2026');
-        expect(value('tester.hold')).toBe('−10,00%');
-        expect(value('tester.drawdown')).toBe('−20,00%');
-        expect(value('tester.winRate')).toBe('40,0%');
+        expect(value('tester.hold')).toBe('−10.00%');
+        expect(value('tester.drawdown')).toBe('−20.00%');
+        expect(value('tester.winRate')).toBe('40.0%');
         expect(value('tester.profitFactor')).toBe('—');
-        expect(value('tester.sharpe')).toBe('−0,40');
+        expect(value('tester.sharpe')).toBe('−0.40');
         const table = screen.getByRole('table', { name: t('tester.tradeList') });
         expect(
             within(table)
                 .getAllByRole('cell')
                 .map((c) => c.textContent),
-        ).toEqual(['05/01/2026', '100,00', '12/01/2026', '110,00', '900', '+9,67%', '+8.700.000']);
+        ).toEqual(['05/01/2026', '100.00', '12/01/2026', '110.00', '900', '+9.67%', '+8,700,000']);
     });
 
     it('says what the figures and prices are, in plain words', async () => {
@@ -554,19 +554,19 @@ describe('the report', () => {
         await runTest(tested({ ...held, unit: 'POINT' }));
         expect(words()).toContain(t('tester.fewTradesNote', { count: 10 }));
         expect(words()).toContain(t('tester.openTradeOnly', { date: '29/12/2026' }));
-        expect(words()).not.toContain('90.000.000');
+        expect(words()).not.toContain('90,000,000');
     });
 
     it('an old result says which inputs and costs it had', async () => {
         mount();
         await runTest();
-        fireEvent.click(button('Phí 0,15%, thuế bán 0,1%, trượt giá 0,1%'));
+        fireEvent.click(button('Phí 0.15%, thuế bán 0.1%, trượt giá 0.1%'));
         typeKeys(field(t('tester.fee')), '0,3');
         fireEvent.change(field(t('tester.fee')));
         change('fast', '9');
         const old = document.querySelector('.tester-outcome')!.textContent;
         expect(old).toContain('fast 5, slow 20');
-        expect(old).toContain('Phí 0,15%, thuế bán 0,1%, trượt giá 0,1%');
+        expect(old).toContain('Phí 0.15%, thuế bán 0.1%, trượt giá 0.1%');
         expect(old).toContain(t('tester.capitalUsed', { capital: 100, size: 100 }));
         await runTest();
         expect(tests[1]!.input.rules.fee).toBe(0.003);
@@ -591,9 +591,9 @@ describe('the report', () => {
         );
         expect(words()).toContain(t('tester.filledOpens', { count: 3 }));
         expect(words()).toContain(
-            t('tester.openTrade', { profit: '+1.500.000', date: '29/12/2026' }),
+            t('tester.openTrade', { profit: '+1,500,000', date: '29/12/2026' }),
         );
-        expect(words()).toContain('+1.500.000 đồng');
+        expect(words()).toContain('+1,500,000 đồng');
     });
 
     it('an index says it cannot be traded', async () => {
@@ -654,7 +654,7 @@ describe('the sweep', () => {
         fireEvent.input(slowStep!, { target: { value: '1' } });
         const [fastTo] = screen.getAllByLabelText(t('sweep.to'));
         fireEvent.input(fastTo!, { target: { value: '14' } });
-        expect(words()).toContain(t('sweep.tooMany', { total: '1.810', max: 500 }));
+        expect(words()).toContain(t('sweep.tooMany', { total: '1,810', max: 500 }));
         expect(sweepButton().disabled).toBe(true);
         fireEvent.input(fastTo!, { target: { value: '' } });
         expect(words()).toContain(t('tester.fail.stepInvalid'));
@@ -683,7 +683,7 @@ describe('the sweep', () => {
         typeKeys(field(t('sweep.step')), '0,50');
         expect(screen.queryByText(t('tester.stale'))).toBeNull();
         fireEvent.change(field(t('sweep.step')));
-        expect(field(t('sweep.step')).value).toBe('0,5');
+        expect(field(t('sweep.step')).value).toBe('0.5');
         fireEvent.keyDown(field(t('sweep.from')), { key: 'ArrowUp' });
         expect(field(t('sweep.from')).value).toBe('-4');
         typeKeys(field(t('sweep.from')), '-');
@@ -697,11 +697,11 @@ describe('the sweep', () => {
         expect(
             [...row.querySelectorAll('td')].map((c) => [c.dataset.label, c.textContent]),
         ).toEqual([
-            ['Dò (70% đầu): Lãi sau phí', '+30,00%'],
-            ['Giảm sâu nhất', '−20,00%'],
+            ['Dò (70% đầu): Lãi sau phí', '+30.00%'],
+            ['Giảm sâu nhất', '−20.00%'],
             ['Số lệnh', '24'],
-            ['Kiểm lại (30% cuối): Lãi sau phí', '−5,00%'],
-            ['Giảm sâu nhất', '−20,00%'],
+            ['Kiểm lại (30% cuối): Lãi sau phí', '−5.00%'],
+            ['Giảm sâu nhất', '−20.00%'],
             ['Số lệnh', '12'],
         ]);
     });
@@ -770,7 +770,7 @@ describe('the sweep', () => {
         expect(table.querySelectorAll('[aria-sort]')).toHaveLength(1);
         const first = within(table).getAllByRole('row')[2]!;
         expect(first.textContent).toContain('fast 6, slow 20');
-        expect(first.textContent).toContain('+30,00%');
+        expect(first.textContent).toContain('+30.00%');
     });
 
     it('a chosen row sets the parameters of the test and runs nothing', async () => {
@@ -798,7 +798,7 @@ describe('the sweep', () => {
         await runSweep();
         const here = t('sweep.chosenHere', { params: 'fast 6, slow 20' });
         const check =
-            'Ở phần kiểm lại của lượt dò trên FPT, từ 27/06/2025, lãi sau phí của bộ này là −5,00% (số lệnh: 12).';
+            'Ở phần kiểm lại của lượt dò trên FPT, từ 27/06/2025, lãi sau phí của bộ này là −5.00% (số lệnh: 12).';
         expect(words()).not.toContain(here);
         fireEvent.click(button('fast 6, slow 20'));
         const note = () => screen.queryByText(`${here} ${check}`);
@@ -867,8 +867,8 @@ describe('the sweep', () => {
             .map((row) => [...row.children].map((c) => c.textContent));
         expect(rows).toEqual([
             ['fast \\ slow', '20', '30'],
-            ['5', '+10,0%', '−20,0%*'],
-            ['6', '+30,0%', '×'],
+            ['5', '+10.0%', '−20.0%*'],
+            ['6', '+30.0%', '×'],
         ]);
         expect(words()).toContain(t('sweep.mapNote', { count: 10 }));
     });

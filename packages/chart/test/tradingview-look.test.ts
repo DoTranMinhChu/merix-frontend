@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createChart } from '../src/index.js';
 import type { IChart } from '../src/core/chart.js';
-import { DARK_THEME } from '../src/theme.js';
+import { DARK_THEME, LIGHT_THEME } from '../src/theme.js';
 import {
     createFakeRaf,
     createRecordingContext,
@@ -173,13 +173,18 @@ describe('the TradingView look', () => {
             chart.addCandlestickSeries().setData(makeBars(60));
             redraw(chart);
             expect(gridStrokes()).toContain(DARK_THEME.grid.color);
+
+            chart.setTheme('light');
+            redraw(chart);
+            expect(gridStrokes()).toContain(LIGHT_THEME.grid.color);
+            expect(gridStrokes()).not.toContain(DARK_THEME.grid.color);
         });
 
-        // MERIX: chỉ còn theme tối, nên không còn đổi theme; vẫn giữ màu lưới người đọc chọn.
-        it('keeps a grid colour the reader chose', () => {
+        it('keeps a grid colour the reader chose across a theme switch', () => {
             const chart = make();
             chart.addCandlestickSeries().setData(makeBars(60));
             chart.setGridStyle({ color: '#123456' });
+            chart.setTheme('light');
             redraw(chart);
 
             expect(gridStrokes()).toContain('#123456');
@@ -298,26 +303,13 @@ describe('the TradingView look', () => {
             expect(texts().some((text) => text.includes('VN30WM'))).toBe(false);
         });
 
-        it('always shades the sessions, and draws day-start lines only when breaks are on', () => {
+        it('shades the sessions', () => {
             const chart = make();
             // Hourly bars across several days.
             chart.addCandlestickSeries().setData(makeBars(60, { stepMs: 3_600_000 }));
             chart.setSessionShading(() => 'rgba(1, 2, 3, 0.1)');
             redraw(chart);
-            const tinted = (): boolean =>
-                recorder.assignmentsTo('fillStyle').includes('rgba(1, 2, 3, 0.1)');
-            const dashes = (): number =>
-                recorder.callsTo('setLineDash').filter((call) => String(call.args[0]) === '4,4')
-                    .length;
-            // The lunch and auction shading is on whatever the switch says.
-            expect(tinted()).toBe(true);
-            const without = dashes();
-
-            chart.setSessionBreaks(true);
-            redraw(chart);
-            expect(tinted()).toBe(true);
-            // One more dashed stroke: the breaks where each new day starts.
-            expect(dashes()).toBe(without + 1);
+            expect(recorder.assignmentsTo('fillStyle')).toContain('rgba(1, 2, 3, 0.1)');
         });
     });
 

@@ -1,33 +1,8 @@
-// Chép nguyên từ broker_intelligence `frontend/src/i18n/numbers.ts` ở commit `750b1eb`.
+// Dựa trên broker_intelligence `frontend/src/i18n/numbers.ts` ở commit `750b1eb`; đã sửa: một luật cho
+// mọi ngôn ngữ, vì trang viết số một kiểu (`44.60`, `1,574.46`).
 /** Tách khỏi `numbers.ts`: chỉ các ô nhập nạp chậm cần đọc số, gói chính của `/chart` thì không. */
-interface Marks {
-    readonly group: string;
-    readonly decimal: string;
-}
 
-const marksCache = new Map<string, Marks>();
-
-/** The grouping and decimal marks a locale prints, as Intl reports them. */
-function marksOf(locale: string): Marks {
-    const cached = marksCache.get(locale);
-    if (cached !== undefined) return cached;
-
-    let group = ',';
-    let decimal = '.';
-    try {
-        for (const part of new Intl.NumberFormat(locale).formatToParts(1000.5)) {
-            if (part.type === 'group') group = part.value;
-            if (part.type === 'decimal') decimal = part.value;
-        }
-    } catch {
-        // An unknown locale tag: English marks, the same fallback as t().
-    }
-    const marks = { group, decimal };
-    marksCache.set(locale, marks);
-    return marks;
-}
-
-/** Spaces of every width a locale (or a paste from one) groups digits with. */
+/** Spaces of every width a paste groups digits with. */
 const SPACES = /[\s\u00a0\u202f]/gu;
 
 function count(text: string, mark: string): number {
@@ -35,8 +10,8 @@ function count(text: string, mark: string): number {
 }
 
 /**
- * Digits split into groups of three: "1.300.000" or "1 300". The first group
- * has one to three digits and no leading zero, so "0.500" is not a grouping.
+ * Digits split into groups of three: "1,300,000" or "1 300". The first group
+ * has one to three digits and no leading zero, so "0,500" is not a grouping.
  */
 function readGroupedInteger(text: string, group: string | null): string | null {
     const spaced = text.replace(SPACES, ' ');
@@ -51,18 +26,17 @@ function readGroupedInteger(text: string, group: string | null): string | null {
 /**
  * Read a number the reader typed, or null when it is not one.
  *
- * Accepts both decimal marks in either locale (`1300.5`, `1300,5`), each
- * locale's grouped form (`1.300,5` in vi, `1,300.5` in en) and spaces as
- * grouping. When both marks appear, the last one is the decimal. A lone mark
- * is grouping only when it is the locale's group mark followed by exactly
- * three digits — `21.500` is twenty-one thousand five hundred in vi and
- * twenty-one and a half in en, which is what each reader means by it.
+ * Both decimal marks are read (`44.6`, `44,6`), and spaces as grouping. When
+ * both marks appear, the last one is the decimal; one mark several times is
+ * grouping. A lone point is always the decimal. A lone comma is the decimal
+ * too, except before exactly three digits: `1,574` is how the site itself
+ * writes 1574 (but `0,500` is a half, no grouped number starts with 0).
  *
  * Null, not zero or NaN, for empty input, a bare sign, a misplaced group mark,
  * exponents and words: a guessed number is worse than a refused one when
  * somebody is about to trade on it.
  */
-export function parseNumber(text: string, locale: string): number | null {
+export function parseNumber(text: string): number | null {
     const match = /^([+\-\u2212])?(.*)$/su.exec(text.trim());
     const negative = match?.[1] === '-' || match?.[1] === '\u2212';
     const body = match?.[2] ?? '';
@@ -80,15 +54,10 @@ export function parseNumber(text: string, locale: string): number | null {
     } else if (dots + commas > 1) {
         // One mark, several times: it can only be grouping.
         group = dots > 0 ? '.' : ',';
+    } else if (/^[1-9]\d{0,2},\d{3}$/u.test(body)) {
+        group = ',';
     } else if (dots + commas === 1) {
-        const mark = dots === 1 ? '.' : ',';
-        const [before, after] = body.split(mark) as [string, string];
-        const grouping =
-            mark === marksOf(locale).group &&
-            /^[1-9]\d{0,2}$/u.test(before) &&
-            /^\d{3}$/u.test(after);
-        if (grouping) group = mark;
-        else decimal = mark;
+        decimal = dots === 1 ? '.' : ',';
     }
 
     let integer = body;
