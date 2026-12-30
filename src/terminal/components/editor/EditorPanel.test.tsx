@@ -126,6 +126,8 @@ function fakeWorkbench() {
         debugStart: (source) => later(debugs, source),
         debugStep: (to, bar) => later(debugs, '', { to, bar }),
         debugStop,
+        serverTarget: async () => failed('unsupported'),
+        testRun: async () => failed('unsupported'),
     };
     return {
         workbench,
@@ -139,7 +141,7 @@ function fakeWorkbench() {
             const checked = checkedOk(patch);
             await checks.at(-1)!.answer(checked);
             infos[PREVIEW_ID] = ready({ inputs: checked.inputs, rev: previews.length, ...info });
-            await previews.at(-1)!.answer({ ...checked, sample: output() });
+            await previews.at(-1)!.answer({ ...checked, sample: output(), signals: [] });
         },
     };
 }
