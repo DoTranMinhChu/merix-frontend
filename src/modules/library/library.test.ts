@@ -500,14 +500,14 @@ describe('/indicator/[slug]', () => {
             'nguon Chuỗi giá Giá đóng cửa — —',
             'bat Đúng/sai Đúng — —',
             'tat Đúng/sai Sai — —',
-            'he_so Số thực 0.5 -1.25 1,000',
+            'he_so Số thực 0.5 −1.25 1,000',
             'nho Số thực 0.0001 — —',
             'nhan Chữ close — —',
             'la Số nguyên — — —',
         ])
             expect(shown).toContain(text);
         const english = await page(Indicator, '/en/indicator/rsi_plus', 'en');
-        for (const text of ['Closing price', 'Yes/no Yes', 'Yes/no No', '0.5 -1.25 1,000'])
+        for (const text of ['Closing price', 'Yes/no Yes', 'Yes/no No', '0.5 −1.25 1,000'])
             expect(english.shown).toContain(text);
     });
 

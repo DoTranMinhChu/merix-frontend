@@ -124,37 +124,37 @@ const KINDS: [string, NotificationItem, string, string][] = [
         'ALERT.PRICE',
         alerted(),
         'FPT: giá đóng cửa 47.05 đã cắt lên mức 47.00 ở phiên 29/12/2026.',
-        'FPT: the close, 47.05, crossed above 47.00 in the session of 2026-12-29.',
+        'FPT: the close, 47.05, crossed above 47.00 in the session of 12/29/2026.',
     ],
     [
         'ALERT.DRAWING',
         alerted({ kind: 'DRAWING', condition: 'BELOW', label: 'H1', level: 47.1234 }),
         'FPT: giá đóng cửa 47.05 đã thấp hơn “H1” (mức 47.1234) ở phiên 29/12/2026.',
-        'FPT: the close, 47.05, was below “H1” (at 47.1234) in the session of 2026-12-29.',
+        'FPT: the close, 47.05, was below “H1” (at 47.1234) in the session of 12/29/2026.',
     ],
     [
         'ALERT.INDICATOR',
         alerted({ kind: 'INDICATOR', label: 'RSI 14', level: 71.3, alertLevel: 70 }),
         'FPT: “RSI 14” ở 71.30, đã cắt lên mức 70.00 ở phiên 29/12/2026. Giá đóng cửa 47.05.',
-        'FPT: “RSI 14”, at 71.30, crossed above 70.00 in the session of 2026-12-29. The close was 47.05.',
+        'FPT: “RSI 14”, at 71.30, crossed above 70.00 in the session of 12/29/2026. The close was 47.05.',
     ],
     [
         'ALERT.INDICATOR, the close against its line',
         alerted({ kind: 'INDICATOR', label: 'SMA 20', level: 46.2, alertLevel: null }),
         'FPT: giá đóng cửa 47.05 đã cắt lên “SMA 20” (mức 46.20) ở phiên 29/12/2026.',
-        'FPT: the close, 47.05, crossed above “SMA 20” (at 46.20) in the session of 2026-12-29.',
+        'FPT: the close, 47.05, crossed above “SMA 20” (at 46.20) in the session of 12/29/2026.',
     ],
     [
         'ALERT.INDICATOR, sent before the notice had the level of the alert',
         alerted({ kind: 'INDICATOR', label: 'RSI 14', level: 71.3 }),
         'FPT: “RSI 14” đã thoả điều kiện ở phiên 29/12/2026, chỉ báo ở 71.30. Giá đóng cửa 47.05.',
-        'FPT: “RSI 14” met its condition in the session of 2026-12-29, at 71.30. The close was 47.05.',
+        'FPT: “RSI 14” met its condition in the session of 12/29/2026, at 71.30. The close was 47.05.',
     ],
     [
         'ALERT.FORMULA',
         alerted({ kind: 'FORMULA', condition: undefined, level: undefined, label: 'Breakout' }),
         'FPT: “Breakout” đã thoả điều kiện ở phiên 29/12/2026. Giá đóng cửa 47.05.',
-        'FPT: “Breakout” met its condition in the session of 2026-12-29. The close was 47.05.',
+        'FPT: “Breakout” met its condition in the session of 12/29/2026. The close was 47.05.',
     ],
     [
         'ALERT.stopped',
@@ -303,7 +303,7 @@ describe('noticeView', () => {
             /2026\. Đã xảy ra 3 lần, đây là lần gần nhất\.$/,
         );
         expect(noticeView(alerted({}, { count: 3 }), 'en')!.text).toMatch(
-            /29\. It happened 3 times; this is the latest\.$/,
+            /2026\. It happened 3 times; this is the latest\.$/,
         );
     });
 
