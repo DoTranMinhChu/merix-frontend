@@ -24,6 +24,7 @@ import {
 } from '../indicators/instance';
 import { hasOwnPane } from '../indicators/layer';
 import { effectiveParams } from '../indicators/resolve';
+import { builtinById } from '../indicators/registry';
 import { isUserDefId, type DefId } from '../indicators/user';
 import {
     addComparison,
@@ -105,6 +106,8 @@ export interface WorkspaceActions {
     setUiScale(scale: UiScale): void;
     /** `persist=false`: chế độ ngăn kéo (task 10), mở/đóng không được lưu. */
     setSidebar(patch: Partial<SidebarState>, persist?: boolean): void;
+    /** Hết chế độ ngăn kéo: thanh bên về trạng thái đã lưu, ở trang đang xem. */
+    dockSidebar(): void;
     toggleFavourite(symbol: string): void;
     setTools(patch: Partial<ToolState>): void;
     /**
@@ -123,6 +126,19 @@ export interface WorkspaceActions {
 }
 
 const activeSymbol = (ws: TerminalWorkspace) => ws.slots[ws.activeSlot]?.symbol;
+
+/** Màu của `PALETTE` cho đường trung bình hiện tạm, trừ màu của nến. */
+const SPARE_COLOURS = ['#A78BFA', '#F472B6', '#2DD4BF', '#FBBF24'];
+const lineColour = ({ defId, plots }: IndicatorInstance) =>
+    (plots?.['0']?.color ?? builtinById(defId)?.color)?.toUpperCase();
+/** Đường trung bình trùng màu với một đường đang thấy thì mang màu khác. */
+function recolour(each: IndicatorInstance, list: readonly IndicatorInstance[]): IndicatorInstance {
+    const taken = list.filter(({ hidden }) => !hidden).map(lineColour);
+    if (!['sma', 'ema', 'wma', 'wilders'].includes(each.defId) || !taken.includes(lineColour(each)))
+        return each;
+    const color = SPARE_COLOURS.find((spare) => !taken.includes(spare));
+    return color ? { ...each, plots: { '0': { color } } } : each;
+}
 
 /**
  * Bản sao không còn tham chiếu chung nào. `reconcile` sửa tại chỗ: một đối tượng hai ô cùng trỏ tới
@@ -166,31 +182,19 @@ export function createWorkspaceStore(opts: {
         onCleanup(() => window.removeEventListener('popstate', onPop));
     }
 
-    // Phiên bản chỉ báo hiện tạm, theo id; mọi lần ghi bỏ chúng ra. Cái đã gỡ vẫn ở đây: hoàn tác lần gỡ
-    // đưa nó về là đồ tạm.
-    const transient = new Set<string>();
-    // Khối lượng hay VPVR mà người dùng đã ẩn, đang cho thấy tạm: lần ghi nào cũng ghi là ẩn. Theo ô và id:
-    // Khối lượng ban đầu của mọi ô mang cùng một id.
-    const revealed = new Set<string>();
-    const at = (index: number, id: string) => `${index} ${id}`;
+    // Id của chỉ báo hiện tạm → thứ được ghi thay nó: không gì cả, hay Khối lượng (VPVR) người dùng đã ẩn mà
+    // nó đứng thay, vì mỗi biểu đồ chỉ có một. Cái đã gỡ vẫn ở đây: hoàn tác đưa nó về là đồ tạm.
+    const transient = new Map<string, IndicatorInstance | null>();
     const [marks, touchMarks] = createSignal(undefined, { equals: false });
     /** Từ đây là chỉ báo của người dùng, như đang thấy. */
-    const makeOwn = (index: number, id: string) => {
+    const makeOwn = (id: string) => {
         transient.delete(id);
-        revealed.delete(at(index, id));
         touchMarks();
     };
-    const kept = (list: readonly IndicatorInstance[], index: number) =>
-        list
-            .filter(({ id }) => !transient.has(id))
-            .map((each) =>
-                revealed.has(at(index, each.id)) ? { ...each, hidden: true as const } : each,
-            );
+    const kept = (list: readonly IndicatorInstance[]) =>
+        list.flatMap((each) => (transient.has(each.id) ? (transient.get(each.id) ?? []) : each));
     const save = (next: TerminalWorkspace) => {
-        const slots = next.slots.map((slot, i) => ({
-            ...slot,
-            indicators: kept(slot.indicators, i),
-        }));
+        const slots = next.slots.map((slot) => ({ ...slot, indicators: kept(slot.indicators) }));
         writeWorkspace({ ...next, slots, sidebar: savedSidebar, panel: savedPanel }, storage);
     };
     let { onUnsaved } = opts;
@@ -205,11 +209,7 @@ export function createWorkspaceStore(opts: {
     }: TerminalWorkspace) =>
         JSON.stringify([
             [layout, sync, uiScale, chartSettings, favouriteSymbols],
-            slots.map((slot, i) => ({
-                ...slot,
-                symbol: '',
-                indicators: kept(slot.indicators, i),
-            })),
+            slots.map((slot) => ({ ...slot, symbol: '', indicators: kept(slot.indicators) })),
         ]);
     const untouched = onUnsaved && work(opts.initial);
 
@@ -240,11 +240,7 @@ export function createWorkspaceStore(opts: {
     };
     const show = (each: IndicatorInstance) => patchInstance(each, { hidden: undefined });
     /** Thêm tạm vào `list` những cái người dùng chưa thấy trên đó. */
-    const tryOn = (
-        index: number,
-        list: readonly IndicatorInstance[],
-        wanted: readonly IndicatorInstance[],
-    ) => {
+    const tryOn = (list: readonly IndicatorInstance[], wanted: readonly IndicatorInstance[]) => {
         const added: IndicatorInstance[] = [];
         let full = false;
         for (const each of wanted) {
@@ -260,16 +256,18 @@ export function createWorkspaceStore(opts: {
                 ? list.find(({ defId, hidden }) => defId === each.defId && hidden)
                 : undefined;
             if (only) {
-                revealed.add(at(index, only.id));
-                list = list.map((other) => (other === only ? show(other) : other));
-                added.push(only);
+                // Bản sao: store sửa đối tượng tại chỗ.
+                transient.set(each.id, structuredClone(only));
+                const stand = { ...show(only), id: each.id };
+                list = list.map((other) => (other === only ? stand : other));
+                added.push(stand);
                 continue;
             }
-            const next = restoreInstance(list, each, list.length);
+            const next = restoreInstance(list, recolour(each, list), list.length);
             if (next.length === list.length) full ||= list.length >= MAX_INDICATORS;
             else {
                 list = next;
-                transient.add(each.id);
+                transient.set(each.id, null);
                 added.push(each);
             }
         }
@@ -298,15 +296,7 @@ export function createWorkspaceStore(opts: {
             const mine = ours.slots[index]!;
             if (replaying[index]) return mine;
             const trying = mine.indicators.filter(({ id }) => transient.has(id));
-            const theirs = slot.indicators.map((each) => {
-                if (!revealed.has(at(index, each.id))) return each;
-                // Trang kia đã cho nó hiện hẳn.
-                if (!each.hidden) revealed.delete(at(index, each.id));
-                return mine.indicators.some(({ id, hidden }) => id === each.id && !hidden)
-                    ? show(each)
-                    : each;
-            });
-            return { ...slot, indicators: tryOn(index, theirs, trying).list };
+            return { ...slot, indicators: tryOn(slot.indicators, trying).list };
         });
         // Ngăn hay bảng mở tạm (và mọi ngăn kéo của màn hẹp) là của trang này.
         const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -370,11 +360,11 @@ export function createWorkspaceStore(opts: {
             if (list === undefined) return { ok: false, reason: 'limit' };
             // Đang hiện tạm mà người dùng tự thêm: giữ chính nó, không thêm cái thứ hai.
             const added = twin(
-                list.filter(({ id }) => transient.has(id) || revealed.has(at(index, id))),
+                list.filter(({ id }) => transient.has(id)),
                 { id: '', defId },
             );
             if (added) {
-                makeOwn(index, added.id);
+                makeOwn(added.id);
                 writeIndicators(
                     index,
                     list.map((each) => (each === added ? show(each) : each)),
@@ -389,8 +379,8 @@ export function createWorkspaceStore(opts: {
             const list = indicatorsOf(index);
             if (!list?.some((each) => each.id === id)) return;
             // Người dùng đã chỉnh nó: từ đây là chỉ báo của họ. Con mắt chỉ cất một thứ tạm đi.
-            if (revealed.has(at(index, id)) || Object.keys(patch).some((key) => key !== 'hidden'))
-                makeOwn(index, id);
+            if (transient.get(id) || Object.keys(patch).some((key) => key !== 'hidden'))
+                makeOwn(id);
             writeIndicators(
                 index,
                 list.map((each) => (each.id === id ? patchInstance(each, patch) : each)),
@@ -470,6 +460,8 @@ export function createWorkspaceStore(opts: {
             if (persist) savedSidebar = { ...savedSidebar, ...patch };
             commit({ ...cur(), sidebar: { ...cur().sidebar, ...patch } }, persist);
         },
+        dockSidebar: () =>
+            commit({ ...cur(), sidebar: { ...savedSidebar, page: cur().sidebar.page } }, false),
         toggleFavourite: (symbol) => commit(toggleFavouriteSymbol(cur(), symbol)),
         setTools: (patch) => commit({ ...cur(), tools: { ...cur().tools, ...patch } }),
         addComparison: (index, symbol, at) => {
@@ -495,32 +487,25 @@ export function createWorkspaceStore(opts: {
         setTransient: (wanted) => {
             const now = cur();
             const { list, added, full } = tryOn(
-                now.activeSlot,
-                kept(now.slots[now.activeSlot]!.indicators, now.activeSlot),
+                kept(now.slots[now.activeSlot]!.indicators),
                 wanted,
             );
             const slots = now.slots.map((slot, i) => ({
                 ...slot,
-                indicators: i === now.activeSlot ? list : kept(slot.indicators, i),
+                indicators: i === now.activeSlot ? list : kept(slot.indicators),
             }));
             commit({ ...now, slots }, false);
             return { added, full };
         },
         keepTransient: () => {
-            cur().slots.forEach(({ indicators }, index) =>
-                indicators.forEach(({ id }) => makeOwn(index, id)),
-            );
+            cur().slots.forEach(({ indicators }) => indicators.forEach(({ id }) => makeOwn(id)));
             save(cur());
         },
         ownIndicators: (index) => {
             marks();
-            return kept(ws.slots[index]?.indicators ?? [], index);
+            return kept(ws.slots[index]?.indicators ?? []);
         },
-        replaceWorkspace: (next) => {
-            // Id của bố cục mới có thể trùng mà không phải là nó.
-            revealed.clear();
-            commit(detach(next));
-        },
+        replaceWorkspace: (next) => commit(detach(next)),
     };
     return { ws, actions };
 }

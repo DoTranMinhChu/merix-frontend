@@ -124,21 +124,11 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     const modal = () => drawer() && !phone();
     /** Trang của mã trên điện thoại: hàng thẻ của trang điều khiển nó. */
     const tabbed = () => phone() && symbolPage() !== undefined;
-    // Trạng thái thu gọn ở màn rộng, chọn ở đây hay ở trang khác; ngăn kéo không chạm tới nó.
-    let docked = props.ws.sidebar.collapsed;
     createEffect(
         on(drawer, (isDrawer, was) => {
             if (isDrawer) props.actions.setSidebar({ collapsed: true }, false);
-            else if (was) props.actions.setSidebar({ collapsed: docked }, false);
+            else if (was) props.actions.dockSidebar();
         }),
-    );
-    createEffect(
-        on(
-            () => sb().collapsed,
-            (collapsed) => {
-                if (!drawer()) docked = collapsed;
-            },
-        ),
     );
     // Trang "Phiên" chỉ có trên điện thoại; nơi khác nó nằm dưới dự báo.
     createEffect(() => {

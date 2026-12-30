@@ -263,13 +263,34 @@ describe('Sidebar', () => {
 
     it('a side bar another page closed stays closed after the window was narrow', () => {
         const [mode, setMode] = createSignal<LayoutMode>('desktop');
-        const { setSidebar } = setup(mode);
-        expect(document.querySelector('.sidebar')).toBeTruthy();
-        // Như `takeOver`: không qua nút nào của thanh bên này.
-        setSidebar({ collapsed: true }, false);
-        setMode('tablet');
-        setMode('desktop');
-        expect(document.querySelector('.sidebar')).toBeNull();
+        let query = '';
+        vi.stubGlobal('matchMedia', (asked: string) => ({ matches: asked === query }));
+        const resize = (next: 'desktop' | 'tablet') => {
+            query = next === 'tablet' ? LAYOUT_QUERIES.tablet : '';
+            setMode(next);
+        };
+        const otherPage = (collapsed: boolean) => {
+            const sidebar = { ...DEFAULT_WORKSPACE.sidebar, page: 'watchlist', collapsed };
+            data.set(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, sidebar }));
+            const event = new StorageEvent('storage', { key: WORKSPACE_KEY });
+            Object.defineProperty(event, 'isTrusted', { value: true });
+            window.dispatchEvent(event);
+        };
+        const open = () => document.querySelector('.sidebar') !== null;
+        setup(mode);
+        expect(open()).toBe(true);
+        otherPage(true);
+        resize('tablet');
+        resize('desktop');
+        expect(open()).toBe(false);
+        // Trang kia mở nó trong lúc cửa sổ này hẹp; rộng lại thì theo, và còn theo tiếp.
+        resize('tablet');
+        otherPage(false);
+        expect(open()).toBe(false);
+        resize('desktop');
+        expect(open()).toBe(true);
+        otherPage(true);
+        expect(open()).toBe(false);
     });
 
     it('tablet drawer: focus goes in on open and back to the opener on ✕, Esc and a pick', async () => {

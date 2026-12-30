@@ -567,6 +567,26 @@ describe('scan panel', () => {
     });
 });
 
+it('a new formula opens the settings above the results of the last one', async () => {
+    client.startScan.mockResolvedValue(ok());
+    const side = () => document.querySelector<HTMLDetailsElement>('.scan-side')!;
+    const [target, setTarget] = createSignal<ScanPanelProps['target']>(null);
+    const props = {
+        get target() {
+            return target();
+        },
+    };
+    const first = show(props);
+    await run();
+    expect(side().open).toBe(false);
+    setTarget({ defId: 'lib:7', params: {}, name: 'Của An' });
+    expect(side().open).toBe(true);
+    first.unmount();
+    // Từ thư viện tới: kết quả của lần trước còn đó.
+    show(props);
+    expect([symbols().length, side().open]).toEqual([2, true]);
+});
+
 describe('where the formula comes from', () => {
     it('a linked formula is sent only once it has loaded, with the inputs it has then', async () => {
         const live = { name: '', params: {} };

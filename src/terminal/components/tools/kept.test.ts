@@ -54,6 +54,18 @@ it.each(['{', '{"owner":1}', '7'])('an unreadable store is an empty one: %s', as
     expect((await visit(1)).found()).toBeNull();
 });
 
+it('what another release or another language left is not read', async () => {
+    (await visit(1)).setFound(['FPT']);
+    leave();
+    const stored = sessionStorage.getItem(SCAN_KEY)!;
+    document.documentElement.lang = 'en';
+    expect((await visit(1)).found()).toBeNull();
+    document.documentElement.lang = '';
+    expect((await visit(1)).found()).toEqual(['FPT']);
+    sessionStorage.setItem(SCAN_KEY, stored.replace('"stamp":"1 ', '"stamp":"0 '));
+    expect((await visit(1)).found()).toBeNull();
+});
+
 it('a full or blocked store loses the result and nothing else', async () => {
     const { setFound, found } = await visit(1);
     setFound(['FPT']);
