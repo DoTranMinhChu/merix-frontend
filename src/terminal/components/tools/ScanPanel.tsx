@@ -12,7 +12,7 @@ import { editorT, type EditorKey } from '../../i18n/editor';
 import { formatNumber } from '../../i18n/numbers';
 import { FAILURES, scanT, scanVi, waitText, type ScanKey } from '../../i18n/scan';
 import { createScanRun, lastBarOpen, type ScanState } from '../../tools/scan';
-import { createFormulaPicker } from './FormulaPicker';
+import { createFormulaPicker, withInputs } from './FormulaPicker';
 import { createKept } from './kept';
 import { ScanTable } from './ScanTable';
 import type { ToolTarget } from './types';
@@ -116,7 +116,7 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
             setRefused(got.ok ? guest() : { text: got.text });
         } else
             begin({
-                name: source.name(),
+                name: withInputs(source.name(), got.params, locale),
                 preset: source.preset,
                 request: { target: got.target, params: got.params, ...settings },
             });

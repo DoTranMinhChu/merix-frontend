@@ -114,7 +114,8 @@ async function saved(press: () => void): Promise<string> {
     });
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     press();
-    return blobs[0]!.text();
+    // happy-dom giữ dấu UTF-8 ở đầu, trình duyệt thì bỏ.
+    return (await blobs[0]!.text()).replace(/^\uFEFF/u, '');
 }
 
 /** Người khác đăng nhập: bảng quên lần mở trước. */
@@ -140,7 +141,7 @@ beforeEach(() => {
     vi.mocked(searchLibrary)
         .mockReset()
         .mockResolvedValue({ ok: true, data: { items: [], nextCursor: null } });
-    vi.mocked(getMarket).mockReset();
+    vi.mocked(getMarket).mockReset().mockResolvedValue({ items: [] });
 });
 afterEach(() => {
     cleanup();
@@ -173,7 +174,7 @@ describe('scan panel', () => {
         show();
         await run();
         screen.getByRole('heading', {
-            name: 'RSI 14 dưới 30 (khung ngày, trong 1 nến gần nhất)',
+            name: 'RSI 14 dưới 30, khung ngày, trong 1 nến gần nhất',
         });
         const about = document.querySelector('.scan-about p')!.textContent;
         expect(about).toContain(
@@ -204,8 +205,9 @@ describe('scan panel', () => {
         client.startScan.mockResolvedValue(ok({ total: 3, current: 3, failed: 1 }));
         show();
         await run();
+        // Một mã hỏng thì bảng có 2 chứ không phải 3.
         expect(document.querySelector('.scan-about')!.textContent).toContain(
-            t('scan.matchedAll', { session: '29/12/2026', total: 3 }),
+            'Phiên 29/12/2026: bảng có mọi mã tính được (2)',
         );
     });
 
@@ -434,7 +436,7 @@ describe('where the formula comes from', () => {
         expect(requests()).toEqual([
             { target: { versionId: 7 }, params: { length: 9 }, timeframe: '1D', within: 1 },
         ]);
-        screen.getByRole('heading', { name: /^Của An \(/ });
+        screen.getByRole('heading', { name: /^Của An \(9\), khung/ });
 
         // Bảng gỡ thì terminal bỏ `target`; mở lại vẫn lọc được đúng công thức đó.
         unmount();
@@ -571,7 +573,7 @@ describe('where the formula comes from', () => {
             params: { length: 9 },
         });
         expect(requests()[0]!.params).not.toHaveProperty('gone');
-        screen.getByRole('heading', { name: /^Nháp A \(/ });
+        screen.getByRole('heading', { name: /^Nháp A \(9\), khung/ });
 
         serverTarget.mockResolvedValue(failed('compile'));
         await run();
@@ -598,6 +600,37 @@ describe('where the formula comes from', () => {
         pick('scan.source', 'chart');
         const options = within(screen.getByLabelText(t('scan.indicator'))).getAllByRole('option');
         expect(options.map((option) => option.textContent)).toEqual(['Lọc được']);
+    });
+
+    it('the result names the inputs that were sent', async () => {
+        const indicators = [
+            { id: 'lib:2:a', defId: 'lib:2', params: { len: 14 } },
+            { id: 'lib:2:b', defId: 'lib:2', params: { len: 0.5 } },
+        ];
+        const slots = DEFAULT_WORKSPACE.slots.map((slot, i) =>
+            i === 0 ? { ...slot, indicators } : slot,
+        );
+        localStorage.setItem(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, slots }));
+        const len = {
+            name: 'len',
+            type: { kind: 'number' },
+            defaultValue: 20,
+        } as unknown as Extract<UserInfo, { state: 'ready' }>['inputs'][number];
+        show({}, { 'lib:2': ready({ name: 'Breakout', signals: ['FILTER'], inputs: [len] }) });
+        pick('scan.source', 'chart');
+        const select = screen.getByLabelText<HTMLSelectElement>(t('scan.indicator'));
+        expect([...select.options].map((option) => option.textContent)).toEqual([
+            'Breakout (14)',
+            'Breakout (0,5)',
+        ]);
+        pick('scan.indicator', '1');
+        await run();
+        expect(requests()[0]!.params).toEqual({ len: 0.5 });
+        const title = 'Breakout (0,5), khung ngày, trong 1 nến gần nhất';
+        screen.getByRole('heading', { name: title });
+        // Chọn cái kia mà chưa chạy: bảng vẫn là của cái đã chạy.
+        pick('scan.indicator', '0');
+        screen.getByRole('heading', { name: title });
     });
 
     it('what the editor or a link brings is chosen, and its name may come later', () => {
@@ -745,30 +778,59 @@ describe('the table', () => {
         screen.getByText(t('scan.present'));
     });
 
-    it('filtering by exchange asks for the exchanges once', async () => {
+    // Sàn được nhớ cho cả trang, nên mã ở đây không trùng với ca khác.
+    const offered = () =>
+        [...screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sàn' }).options].map(
+            (option) => option.textContent,
+        );
+    const onExchange = (exchanges: Record<string, string>) => ({
+        items: Object.entries(exchanges).map(([symbol, exchange]) => ({ symbol, exchange })),
+    });
+
+    it('only the exchanges in the result are offered, and one that is gone lets go', async () => {
         const market = vi.mocked(getMarket);
-        market.mockRejectedValueOnce(new Error('offline'));
+        market.mockResolvedValue(onExchange({ EA: 'HSX', EB: 'UPCOM', EC: 'HSX' }));
+        client.startScan.mockResolvedValue(
+            ok({ rows: [row('EA', 1), row('EB', 2), row('EC', 3)] }),
+        );
         show();
         await run();
+        expect(offered()).toEqual(['Mọi sàn', 'HOSE', 'UPCoM']);
         const exchange = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sàn' });
-        expect(market).not.toHaveBeenCalled();
-        fireEvent.change(exchange, { target: { value: 'HNX' } });
-        await answer();
-        screen.getByText(t('scan.exchangeFailed'));
-        expect([exchange.value, symbols()]).toEqual(['', ['AAA', 'FPT']]);
-
-        market.mockResolvedValue({
-            items: [
-                { symbol: 'AAA', exchange: 'HSX' },
-                { symbol: 'FPT', exchange: 'HNX' },
-            ],
-        });
-        fireEvent.change(exchange, { target: { value: 'HNX' } });
-        await answer();
-        expect(symbols()).toEqual(['FPT']);
         fireEvent.change(exchange, { target: { value: 'UPCOM' } });
+        expect(symbols()).toEqual(['EB']);
+        expect(market).toHaveBeenCalledTimes(1);
+
+        let reply!: (page: unknown) => void;
+        market.mockReturnValue(new Promise((resolve) => (reply = resolve)));
+        client.startScan.mockResolvedValue(ok({ rows: [row('EC', 1), row('ED', 2)] }));
+        await run();
+        // Ô vẫn ghi UPCoM mà bảng chưa lọc được: hai nút làm việc trên bảng thì phải chờ.
+        screen.getByText(t('scan.exchangeLoading'));
+        expect([button('scan.addAll').disabled, button('scan.csv').disabled]).toEqual([true, true]);
+        reply(onExchange({ ED: 'HSX' }));
         await answer();
-        screen.getByText(t('scan.noneLeft'));
-        expect(market).toHaveBeenCalledTimes(2);
+        expect([exchange.value, offered()]).toEqual(['', ['Mọi sàn', 'HOSE']]);
+        expect(symbols()).toEqual(['EC', 'ED']);
+        expect([button('scan.addAll').disabled, button('scan.csv').disabled]).toEqual([
+            false,
+            false,
+        ]);
+    });
+
+    it('exchanges that did not load are asked for again from the box', async () => {
+        const market = vi.mocked(getMarket);
+        market.mockRejectedValueOnce(new Error('offline'));
+        client.startScan.mockResolvedValue(ok({ rows: [row('FA', 1), row('FB', 2)] }));
+        show();
+        await run();
+        screen.getByText(t('scan.exchangeFailed'));
+        expect(symbols()).toEqual(['FA', 'FB']);
+        expect(button('scan.csv').disabled).toBe(false);
+        market.mockResolvedValue(onExchange({ FA: 'HSX', FB: 'HNX' }));
+        fireEvent.focus(screen.getByRole('combobox', { name: 'Sàn' }));
+        await answer();
+        expect(offered()).toEqual(['Mọi sàn', 'HOSE', 'HNX']);
+        expect(screen.queryByText(t('scan.exchangeFailed'))).toBeNull();
     });
 });

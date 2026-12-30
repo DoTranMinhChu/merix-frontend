@@ -22,6 +22,7 @@ import { LOCAL_WRITE_EVENT } from '../../../account/announce';
 import { searchLibrary } from '../../../library/client';
 import type { IndicatorCard } from '../../../library/types';
 import type { FormulaTarget } from '../../../tools/types';
+import { handedProblem } from '../../editor/handover';
 import type { FailureReason, Params, UserDefId, Workbench } from '../../formula/protocol';
 import { terminalT } from '../../i18n';
 import { editorT } from '../../i18n/editor';
@@ -67,6 +68,16 @@ export interface ScanSource {
     /** Đã biết là không mở được, và vì sao. */
     problem?(): string | null;
     formula(): Promise<Formula>;
+}
+
+/** "Breakout (50; 0,5)": dấu chấm phẩy vì dấu phẩy là của số thập phân. */
+export function withInputs(name: string, params: Params, locale: Locale): string {
+    const values = Object.values(params).map((value) =>
+        typeof value === 'number'
+            ? value.toLocaleString(locale, { maximumFractionDigits: 12 })
+            : value,
+    );
+    return values.length > 0 ? `${name} (${values.join('; ')})` : name;
 }
 
 const WAIT = 300;
@@ -175,7 +186,9 @@ export function createFormulaPicker(props: {
             },
             problem: () => {
                 const now = info();
-                return now?.state === 'failed' ? failed(now.reason) : null;
+                if (now?.state === 'failed') return failed(now.reason);
+                const why = handedProblem(target.source);
+                return why && t(`fail.${why}`);
             },
             async formula() {
                 const host = await props.loadHost().catch(() => null);
@@ -185,6 +198,8 @@ export function createFormulaPicker(props: {
                 // Tới đây công thức mới chắc chắn đã nạp: trước đó `target.params` có thể còn rỗng.
                 if (!got) return { ok: false, text: t('fail.host') };
                 if ('reason' in got) return { ok: false, text: failed(got.reason) };
+                const why = handedProblem(target.source, got);
+                if (why) return { ok: false, text: t(`fail.${why}`) };
                 return { ok: true, ...got, params: { ...target.params } };
             },
         };
@@ -280,7 +295,7 @@ export function createFormulaPicker(props: {
         const optionName = ({ name, params }: ToolTarget) => {
             const shown = name || tt('indicator.user.unnamed');
             return list().filter((other) => other.name === name).length > 1
-                ? `${shown} (${Object.values(params).join(', ')})`
+                ? withInputs(shown, params, locale)
                 : shown;
         };
         return {

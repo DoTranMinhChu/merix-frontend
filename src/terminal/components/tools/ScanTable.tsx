@@ -15,7 +15,7 @@ import { editorT } from '../../i18n/editor';
 import { formatNumber } from '../../i18n/numbers';
 import { scanT } from '../../i18n/scan';
 import { loadExchanges } from '../../tools/scan';
-import { download, exportCsv } from '../../watchlist/io';
+import { downloadCsv, exportCsv } from '../../watchlist/io';
 import { nextSort, sortSymbols, type WatchlistSort } from '../../watchlist/sort';
 import { MAX_LIST_SYMBOLS } from '../../workspace/watchlists';
 import { createKept } from './kept';
@@ -105,35 +105,49 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
     const [limit, setLimit] = createKept('limit', PAGE);
     const [message, setMessage] = createSignal('');
 
-    /** Sàn của các mã, tải khi có người lọc theo sàn; `null` là chưa có. */
-    const [exchangeOf, setExchangeOf] = createSignal<ReadonlyMap<string, string | null> | null>(
-        null,
-    );
-    const [exchangeNote, setExchangeNote] = createSignal('');
+    /** Sàn của các mã trong kết quả, để ô chọn chỉ có sàn lọc ra được gì đó. */
+    const [exchangeOf, setExchangeOf] = createSignal<
+        ReadonlyMap<string, string | null> | 'loading' | 'failed'
+    >('loading');
+    const known = () => {
+        const now = exchangeOf();
+        return typeof now === 'string' ? null : now;
+    };
+    /** Trong lúc tải thì chỉ có sàn đang chọn. */
+    const offered = createMemo(() => {
+        const now = known();
+        const here = new Set(props.result.rows.map(({ symbol }) => now?.get(symbol)));
+        return EXCHANGES.filter((each) => (now ? here.has(each) : each === exchange()));
+    });
     let asking = 0;
-    createEffect(
-        on([exchange, () => props.result], async ([wanted, { rows }]) => {
-            const mine = ++asking;
-            if (wanted === '') return;
-            setExchangeOf(null);
-            setExchangeNote(t('scan.exchangeLoading'));
-            const found = await loadExchanges(rows.map(({ symbol }) => symbol)).catch(() => null);
-            if (mine !== asking) return;
-            setExchangeOf(found);
-            setExchangeNote(found === null ? t('scan.exchangeFailed') : '');
-            if (found === null) setExchange('');
-        }),
-    );
+    const askExchanges = async () => {
+        const mine = ++asking;
+        setExchangeOf('loading');
+        const symbols = props.result.rows.map(({ symbol }) => symbol);
+        const found = await loadExchanges(symbols).catch(() => 'failed' as const);
+        if (mine !== asking) return;
+        // Bản riêng: kho nhớ chung là một `Map` duy nhất, đặt lại nó thì không có gì được tính lại.
+        setExchangeOf(typeof found === 'string' ? found : new Map(found));
+        if (!known() || !offered().some((each) => each === exchange())) setExchange('');
+    };
+    const askAgain = () => exchangeOf() === 'failed' && void askExchanges();
+    createEffect(on(() => props.result, askExchanges));
+    /** Ô đang ghi một sàn mà bảng chưa lọc theo nó được. */
+    const waiting = () => exchange() !== '' && exchangeOf() === 'loading';
+    const exchangeNote = () => {
+        if (exchangeOf() === 'failed') return t('scan.exchangeFailed');
+        return waiting() ? t('scan.exchangeLoading') : '';
+    };
 
     const bySymbol = createMemo(() => new Map(props.result.rows.map((row) => [row.symbol, row])));
     const rows = createMemo(() => {
         const text = query().trim().toUpperCase();
-        const wanted = exchangeOf() && exchange();
+        const wanted = known() && exchange();
         const listed = listOnly() ? new Set(props.watchlist()) : null;
         const kept = [...bySymbol().keys()].filter(
             (symbol) =>
                 symbol.includes(text) &&
-                (!wanted || exchangeOf()!.get(symbol) === wanted) &&
+                (!wanted || known()!.get(symbol) === wanted) &&
                 (listed === null || listed.has(symbol)),
         );
         const by = columns().find(({ key }) => key === sort()?.column);
@@ -201,7 +215,7 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
             ],
         );
         const day = (props.result.session ?? '').replaceAll('-', '');
-        download(`scan_${props.timeframe}_${day}.csv`, csv, 'text/csv');
+        downloadCsv(`scan_${props.timeframe}_${day}.csv`, csv);
     };
 
     const Heading = (head: { column: string; name: string; left?: boolean | undefined }) => {
@@ -240,15 +254,15 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
                 />
                 <select
                     aria-label={tt('watchlist.columnExchange')}
-                    onChange={(event) => {
-                        setExchangeNote('');
-                        setExchange(event.currentTarget.value as Exchange | '');
-                    }}
+                    onFocus={askAgain}
+                    // Ô đang có tiêu điểm thì bấm lại không sinh `focus`.
+                    onPointerDown={askAgain}
+                    onChange={(event) => setExchange(event.currentTarget.value as Exchange | '')}
                 >
                     <option value="" selected={exchange() === ''}>
                         {t('scan.everyExchange')}
                     </option>
-                    <For each={EXCHANGES}>
+                    <For each={offered()}>
                         {(each) => (
                             <option value={each} selected={exchange() === each}>
                                 {exchangeLabel(each)}
@@ -270,7 +284,7 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
                 <button
                     type="button"
                     class="props-text-button"
-                    disabled={rows().length === 0}
+                    disabled={rows().length === 0 || waiting()}
                     onClick={addAll}
                 >
                     {t('scan.addAll')}
@@ -278,7 +292,7 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
                 <button
                     type="button"
                     class="props-text-button"
-                    disabled={rows().length === 0}
+                    disabled={rows().length === 0 || waiting()}
                     onClick={toCsv}
                 >
                     {t('scan.csv')}

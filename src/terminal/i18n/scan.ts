@@ -52,14 +52,15 @@ export const scanVi = {
     'scan.ahead': 'Đang chờ: còn {count} lượt lọc chạy trước.',
     'scan.progress': 'Đã tính {done}/{total} mã',
 
-    'scan.result': '{name} (khung {timeframe}, trong {within} nến gần nhất)',
+    'scan.result': '{name}, khung {timeframe}, trong {within} nến gần nhất',
     'scan.matched': 'Phiên {session}: {count} trong {total} mã thoả.',
     'scan.matchedAll':
-        'Phiên {session}: bảng có đủ {total} mã, vì mã nào cũng thoả hoặc công thức không có filter().',
+        'Phiên {session}: bảng có mọi mã tính được ({count}), vì mã nào cũng thoả hoặc công thức không có filter().',
     'scan.quiet': 'Bỏ qua {count} mã lâu không giao dịch.',
     'scan.adjusting': 'Bỏ qua {count} mã đang được tính lại giá.',
     'scan.broken': '{count} mã không tính được.',
-    'scan.behind': '{count} mã không có phiên này; số của các mã đó là ở phiên gần nhất chúng có.',
+    'scan.behind':
+        '{count} mã không có giá ở phiên này, nên được tính theo phiên gần nhất của mã đó.',
     'scan.openBar': 'Nến cuối chưa kết thúc nên kết quả còn đổi được.',
     'scan.units': 'Giá là nghìn đồng, đã điều chỉnh.',
 
@@ -70,7 +71,7 @@ export const scanVi = {
     'scan.everyExchange': 'Mọi sàn',
     'scan.exchangeLoading': 'Đang tải sàn của các mã…',
     'scan.exchangeFailed':
-        'Chưa tải được sàn của các mã nên vẫn hiện mọi sàn. Chọn lại để thử lại.',
+        'Chưa tải được sàn của các mã nên chưa lọc theo sàn được. Bấm vào ô chọn sàn để thử lại.',
     'scan.listOnly': 'Chỉ mã trong danh mục',
     'scan.count': '{count} mã',
     'scan.none': 'Không có mã nào thoả điều kiện này.',
@@ -116,6 +117,10 @@ export const scanVi = {
     'fail.complex': 'Công thức quá phức tạp. Hãy rút gọn rồi lọc lại.',
     'fail.foreign': 'Chưa lọc mã được bằng công thức có dùng hàm foreign.',
     'fail.host': 'Chưa mở được công thức này. Kiểm tra mạng rồi thử lại.',
+    'fail.edited':
+        'Công thức trong trình soạn đã khác lúc bạn đưa sang đây. Mở trình soạn rồi bấm "Lọc mọi mã" ở đó để dùng bản mới.',
+    'fail.broken':
+        'Công thức trong trình soạn đang có lỗi. Mở trình soạn để sửa, rồi bấm "Lọc mọi mã" ở đó.',
     'fail.unknown': 'Chưa lọc được (mã {code}). Hãy thử lại sau.',
 };
 
@@ -170,15 +175,15 @@ export const scanEn: Record<ScanKey, string> = {
     'scan.ahead': 'Waiting. Scans ahead of yours: {count}.',
     'scan.progress': '{done}/{total} stocks done',
 
-    'scan.result': '{name} ({timeframe} bars, latest bars checked: {within})',
+    'scan.result': '{name}, {timeframe} bars, latest bars checked: {within}',
     'scan.matched': 'Session {session}: {count} of {total} stocks match.',
     'scan.matchedAll':
-        'Session {session}: the table has all {total} stocks, because every one matches or the formula has no filter().',
+        'Session {session}: the table has every stock that could be computed ({count}), because all of them match or the formula has no filter().',
     'scan.quiet': 'Left out, no recent trading: {count}.',
     'scan.adjusting': 'Left out, prices being recomputed: {count}.',
     'scan.broken': 'Could not be computed: {count}.',
     'scan.behind':
-        'Stocks without this session: {count}; their numbers are from the latest session they have.',
+        'Stocks with no price in this session, computed at their own latest session: {count}.',
     'scan.openBar': 'The last bar has not ended, so the result can still change.',
     'scan.units': 'Prices are adjusted and in thousands of VND.',
 
@@ -189,7 +194,7 @@ export const scanEn: Record<ScanKey, string> = {
     'scan.everyExchange': 'All exchanges',
     'scan.exchangeLoading': 'Loading the exchange of each stock…',
     'scan.exchangeFailed':
-        'The exchanges could not be loaded, so all of them are shown. Choose again to retry.',
+        'The exchanges could not be loaded, so they cannot be filtered yet. Press the exchange box to try again.',
     'scan.listOnly': 'Only the open watchlist',
     'scan.count': 'Stocks: {count}',
     'scan.none': 'No stock matches this condition.',
@@ -237,6 +242,10 @@ export const scanEn: Record<ScanKey, string> = {
     'fail.complex': 'The formula is too complex. Simplify it and screen again.',
     'fail.foreign': 'A formula that uses foreign cannot screen stocks yet.',
     'fail.host': 'This formula could not be opened. Check your network and try again.',
+    'fail.edited':
+        'The formula in the editor is no longer the one you sent here. Open the editor and press "Screen all stocks" there to use the new one.',
+    'fail.broken':
+        'The formula in the editor has an error. Open the editor to fix it, then press "Screen all stocks" there.',
     'fail.unknown': 'The scan did not run (code {code}). Try again later.',
 };
 
