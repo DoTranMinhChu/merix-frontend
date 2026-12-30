@@ -40,8 +40,8 @@ const get = (query: string) =>
 
 describe('GET /api/market', () => {
     it('snapshot vẫn qua cache phản hồi: hai lần gọi, một lần tới backend', async () => {
-        await get('kind=breadth');
-        await get('kind=breadth');
+        await get('kind=snapshot');
+        await get('kind=snapshot');
         expect(calls).toHaveLength(1);
     });
 

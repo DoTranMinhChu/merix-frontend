@@ -1,0 +1,71 @@
+---
+/**
+ * Bảng mã dựng sẵn ở máy chủ. Dòng không thuộc thẻ hay ngành trong địa chỉ thì vẫn có mặt nhưng ẩn:
+ * trình duyệt lấy chính các dòng này để xếp và lọc (`boardPage.ts`).
+ */
+import type { MarketBoard } from '@core/api/marketBoard';
+import { formatBoardDate } from '@core/i18n/format';
+import { usePageTranslations } from '@core/i18n/page';
+import { visibleRows, type BoardState, type SortKey } from './boardState';
+import { rowHtml } from './boardTable';
+interface Props {
+    board: MarketBoard;
+    state: BoardState;
+}
+const { board, state } = Astro.props;
+const t = usePageTranslations(Astro.locals.locale);
+const { foreignDate } = board;
+const columns: [key: SortKey | null, title: string, left?: true][] = [
+    ['symbol', t('board.head.symbol'), true],
+    [null, t('board.name'), true],
+    [null, t('board.head.price')],
+    ['changePct', t('board.head.today')],
+    ['probabilityUp', t('board.head.chance')],
+    ['weekPct', t('board.head.week')],
+    ['monthPct', t('board.head.month')],
+    ['valueVnd', t('board.head.value')],
+    ['volume', t('board.head.volume')],
+    [
+        'foreignNetVnd',
+        foreignDate && foreignDate !== board.tradingDate
+            ? t('board.head.foreignOn', formatBoardDate(t.locale, foreignDate))
+            : t('board.head.foreign'),
+    ],
+    [null, t('board.head.quarter'), true],
+];
+const shown = new Set(visibleRows(board.items, state).map((i) => i.symbol));
+const rows = board.items
+    .map((item) => {
+        const row = rowHtml(item, t);
+        return shown.has(item.symbol) ? row : row.replace('<tr', '<tr hidden');
+    })
+    .join('');
+---
+
+<table class="grid-table board-table" hidden={!shown.size}>
+    <thead>
+        <tr>
+            <th>
+                <span class="sr-only">{t('table.watch')}</span>
+            </th>
+            {columns.map(([key, title, left]) => (
+                <th
+                    scope="col"
+                    class={left && 'l'}
+                    aria-sort={
+                        key === state.sort ? (state.asc ? 'ascending' : 'descending') : undefined
+                    }
+                >
+                    {key ? (
+                        <button type="button" data-sort={key}>
+                            {title}
+                        </button>
+                    ) : (
+                        title
+                    )}
+                </th>
+            ))}
+        </tr>
+    </thead>
+    <tbody set:html={rows} />
+</table>

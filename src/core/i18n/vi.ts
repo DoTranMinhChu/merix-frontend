@@ -55,16 +55,11 @@ export const vi = {
 
     // ── Bổ sung cho trang chủ và bảng cổ phiếu ─────────────────────────────────────────────
     'home.noscriptNote':
-        'Bật JavaScript để đổi sàn của bảng tăng/giảm, xem thêm mã và lưu danh sách theo dõi. Không có JavaScript vẫn tìm được mã bằng ô tìm kiếm.',
-    'home.allStocks': 'Tất cả cổ phiếu',
-    'home.watching': 'Đang theo dõi',
+        'Bật JavaScript để đổi thẻ, xếp bảng và theo dõi mã. Không có JavaScript vẫn tìm được mã bằng ô tìm kiếm.',
     'home.filterBySector': 'Lọc theo ngành',
     'home.allSectors': 'Tất cả ngành',
-    'home.showMore': 'Xem thêm',
-    'home.watchlistNote': 'Danh sách theo dõi được lưu trên trình duyệt này, tối đa 100 mã.',
     'table.watch': 'Theo dõi',
     'home.searchResultsFor': (q: string) => `Kết quả cho “${q}”`,
-    'home.showingAssets': (n: number) => `Hiển thị ${n} tài sản`,
     'load.coverage': 'Không đọc được độ phủ',
     'load.reconciliation': 'Không đọc được kết quả đối chiếu',
     'load.news': 'Không đọc được kho tin',
@@ -256,21 +251,13 @@ export const vi = {
 
     // ── Bảng danh sách ─────────────────────────────────────────────────────────────────────
     'table.watchAsset': (symbol: string) => `Theo dõi ${symbol}`,
-    'table.unwatchAsset': (symbol: string) => `Bỏ theo dõi ${symbol}`,
 
     // ── Không gian làm việc (chạy trong trình duyệt) ───────────────────────────────────────
     'load.stocks': 'Đang tải dữ liệu…',
     'load.priceShort': 'Đang tải giá…',
     'load.failedData': 'Không tải được dữ liệu.',
     'load.failedPrices': 'Không tải được giá.',
-    'load.failedListHtml':
-        'Không thể tải danh sách. <button type="button" class="chip" id="retry-stocks">Thử lại</button>',
-    'workspace.savedOnDevice': 'Danh sách được lưu trên thiết bị này.',
-    'workspace.watchlistEmpty': 'Chưa theo dõi mã nào. Nhấn ngôi sao cạnh cổ phiếu để lưu.',
-    'workspace.noMatch': 'Không có tài sản khớp bộ lọc.',
     'workspace.watchlistFull': 'Danh sách theo dõi tối đa 100 mã.',
-    'workspace.watchlistAdded': (symbol: string) => `Đã thêm ${symbol} vào danh sách theo dõi.`,
-    'workspace.watchlistRemoved': (symbol: string) => `Đã bỏ ${symbol} khỏi danh sách theo dõi.`,
     'workspace.watchlistNotSaved':
         'Trình duyệt không cho lưu; lựa chọn chỉ tồn tại trong phiên này.',
     'workspace.watching': '★ Đang theo dõi',
@@ -340,28 +327,21 @@ export const vi = {
         'Chưa theo dõi mã nào. Bấm “Theo dõi” trên trang của một cổ phiếu để thêm vào bảng.',
     'watchBoard.noData': 'Không có số liệu giá cho các mã đang theo dõi.',
 
-    // ── Trang Thị trường: dải chỉ số, bảng giá, độ rộng, top tăng/giảm ─────────────────────
-    'home.nextWeek': '1 tuần tới',
-    'home.chanceUp': 'khả năng tăng',
+    // ── Trang Thị trường: bảng mã ──────────────────────────────────────────────────────────
     'home.staleWarning': (date: string, days: number) =>
         `Dữ liệu giá mới đến ${date}, cũ hơn ${days} ngày. Bảng dưới không phải giá hôm nay.`,
-    'home.boardHeading': 'Bảng giá',
-    'home.boardCaption':
-        'Cổ phiếu: giá phiên gần nhất theo nghìn đồng, thay đổi so với tham chiếu, khối lượng và khả năng giá tăng trong 1 tuần',
     'board.name': 'Công ty',
     'board.burst': 'Khối lượng từ 2 lần trung bình 20 phiên trước trở lên',
-    'breadth.heading': 'Độ rộng thị trường',
-    'breadth.scope': (exchanges: number, date: string) => `${exchanges} sàn · ${date}`,
-    'breadth.up': 'Tăng',
-    'breadth.unchanged': 'Đứng giá',
-    'breadth.down': 'Giảm',
-    'breadth.bar': (up: number, same: number, down: number) =>
-        `${up} mã tăng, ${same} mã đứng giá, ${down} mã giảm`,
-    'breadth.empty': 'Chưa có số liệu phiên',
-    'movers.heading': 'Biến động mạnh nhất',
-    'movers.exchange': 'Chọn sàn',
-    'movers.gainers': (exchange: string) => `Tăng mạnh nhất · ${exchange}`,
-    'movers.losers': (exchange: string) => `Giảm mạnh nhất · ${exchange}`,
+    'board.count': (total: number) => `${total} mã giao dịch nhiều nhất`,
+    'board.countPart': (shown: number, total: number) =>
+        `${shown} trong ${total} mã giao dịch nhiều nhất`,
+    'board.countWatched': (shown: number) => `${shown} mã đang theo dõi`,
+    'board.countList': (shown: number, list: string) => `${shown} mã trong danh mục “${list}”`,
+    'board.missing': (symbols: string) => `Không có giá cổ phiếu ở phiên này: ${symbols}.`,
+    'board.noWatched':
+        'Bạn chưa theo dõi mã nào. Bấm ngôi sao cạnh một mã, hoặc nút Theo dõi ở trang của mã, để đưa mã đó vào đây.',
+    'board.noSector': 'Không có mã nào của ngành này trong danh sách đang xem.',
+    'board.none': 'Không có mã nào trong danh sách này.',
 
     // ── Thư viện chỉ báo (`/library`, `/indicator/[slug]`) ─────────────────────────────────
     'shell.library': 'Thư viện',

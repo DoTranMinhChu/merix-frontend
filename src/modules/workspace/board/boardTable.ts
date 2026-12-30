@@ -131,12 +131,12 @@ export function rowHtml(item: BoardItem, t: Translate): string {
     };
     return (
         `<tr data-s="${symbol}" data-k="${keys.join()},${e(item.sector)}">` +
-        `<td><button class="star" aria-pressed="false" title="${e(t('table.watchAsset', item.symbol))}"></button></td>` +
+        `<td><button class="star" data-star="${symbol}" aria-pressed="false" title="${e(t('table.watchAsset', item.symbol))}"></button></td>` +
         `<th scope="row" class="l"><a class="${tone}" href="${localePath(t.locale, `/asset/${encodeURIComponent(item.symbol)}`)}">${symbol}</a></th>` +
         `<td class="l" title="${e(item.name)}">${e(shortCompanyName(item.name))}</td>` +
         `<td class="${tone}">${formatBoardPrice(item.close, 'STOCK')}${limit && `<span class="sr-only"> ${e(limit)}</span>`}</td>` +
         `<td class="${tone}">${points(item.changePct)}</td>` +
-        `<td>${chance(item.probabilityUp)}</td>` +
+        `<td${item.probabilityUp === null ? ' class="none"' : ''}>${chance(item.probabilityUp)}</td>` +
         toned(item.weekPct) +
         toned(item.monthPct) +
         `<td>${billions(item.valueVnd)}</td>` +

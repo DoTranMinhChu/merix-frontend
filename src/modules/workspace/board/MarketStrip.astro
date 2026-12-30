@@ -1,0 +1,75 @@
+---
+/** Dải trên cùng của trang Thị trường: hai chỉ số, độ rộng, giá trị giao dịch và khối ngoại ròng. */
+import { boardQuote } from '@core/api/board';
+import type { MarketAsset } from '@core/api/market';
+import type { MarketBoard } from '@core/api/marketBoard';
+import { localePath } from '@core/i18n';
+import {
+    formatBoardChange,
+    formatBoardDate,
+    formatBoardPct,
+    formatBoardPrice,
+} from '@core/i18n/format';
+import { usePageTranslations } from '@core/i18n/page';
+import { billions, netFlow, signClass } from './boardTable';
+interface Props {
+    board: MarketBoard | null;
+    indices: MarketAsset[];
+}
+const { board, indices } = Astro.props;
+const t = usePageTranslations(Astro.locals.locale);
+const session = board?.tradingDate ?? null;
+const market = session ? board!.market : null;
+const net = netFlow(market?.foreignNetVnd ?? null);
+const foreignDate = board?.foreignDate;
+---
+
+<section class="strip" aria-label={t('home.strip')}>
+    {indices.map((a) => {
+        const q = boardQuote(a);
+        const tone = signClass(q.change);
+        const date = a.prices.at(-1)?.date;
+        return (
+            <a href={localePath(t.locale, `/asset/${encodeURIComponent(a.symbol)}`)}>
+                <span>{a.name}</span>
+                <b class={tone}>{formatBoardPrice(q.price, a.level)}</b>
+                <span class={tone}>{formatBoardChange(q.change, a.level)}</span>
+                <span class={tone}>{formatBoardPct(q.changePct)}</span>
+                {/* Chỉ số chậm hơn bảng giá thì phải nói là của phiên nào. */}
+                {date && session && date < session && (
+                    <span>{t('home.indexSession', formatBoardDate(t.locale, date))}</span>
+                )}
+            </a>
+        );
+    })}
+    {market && (
+        <>
+            <div class="breadth">
+                <span class="tone-up">{t('home.advancers', market.advancers)}</span>
+                <i aria-hidden="true">
+                    <s class="tone-up" style={`flex:${market.advancers}`} />
+                    <s class="tone-flat" style={`flex:${market.unchanged}`} />
+                    <s class="tone-down" style={`flex:${market.decliners}`} />
+                </i>
+                <span class="tone-down">{t('home.decliners', market.decliners)}</span>
+                <span class="tone-flat">{t('home.unchanged', market.unchanged)}</span>
+            </div>
+            <div>
+                <span>
+                    {t('home.value')} <span class="wide">{t('home.valueRest')}</span>
+                </span>
+                <b>{billions(market.valueVnd)}</b>
+                <span>{t('home.billion')}</span>
+            </div>
+            <div>
+                <span>
+                    {foreignDate && foreignDate !== session
+                        ? t('home.foreignOn', formatBoardDate(t.locale, foreignDate))
+                        : t('home.foreign')}
+                </span>
+                <b class={net.tone}>{net.text}</b>
+                <span>{t('home.billion')}</span>
+            </div>
+        </>
+    )}
+</section>

@@ -1,56 +1,110 @@
-/** Trang chủ: chỉ số đã ngừng và sàn không còn mã nào không hiện. */
+/** Trang Thị trường dựng ở máy chủ, với bảng giá đủ, thiếu, trống và lỗi. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearApiCache } from '@core/api/cache';
+import { boardItem, marketBoard } from '@modules/workspace/board/fixture';
 import { backend, openPage } from './_openPage';
 import HomePage from './index.astro';
 
-const DAYS = [18, 21, 22, 23, 24, 25, 28, 29, 30].map((d) => `2026-12-${d}`);
-/** Chỉ số có giá tới phiên thứ `last` của `DAYS`. */
-const index = (symbol: string, last: number) => ({
+const index = (symbol: string, date: string) => ({
     symbol,
     name: symbol,
     level: 'MARKET',
     exchange: null,
-    prices: DAYS.slice(0, last).map((date) => ({ date, close: 1600, volume: null })),
+    prices: [
+        { date: '2026-12-25', close: 1500, volume: null },
+        { date, close: 1600, volume: null },
+    ],
     forecast: null,
 });
-const exchange = (code: string) => ({
-    exchange: code,
-    tradingDate: '2026-12-30',
-    prevTradingDate: '2026-12-29',
-    advancers: 1,
-    decliners: 1,
-    unchanged: 1,
-    gainers: [],
-    losers: [],
+const indices = [
+    200,
+    { items: [index('UPCOMINDEX', '2026-12-30'), index('VNINDEX', '2026-12-28')] },
+];
+const open = (board: [number, unknown] | null, path = '/', locale: 'vi' | 'en' = 'vi') => {
+    backend({
+        '/api/v1/market-snapshot': indices as [number, unknown],
+        '/api/v1/market-board': board,
+    });
+    return openPage(HomePage, path, {}, locale);
+};
+const text = (html: string) =>
+    html
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+const row = (html: string, symbol: string) =>
+    new RegExp(`<tr[^>]*data-s="${symbol}"`).exec(html)?.[0];
+
+beforeEach(() => {
+    clearApiCache();
+    // Bảng ghi sẵn là của phiên 30/12/2026: giữ giờ ở đó để nó không thành số liệu cũ.
+    vi.useFakeTimers({ now: new Date('2026-12-31T02:00:00Z'), toFake: ['Date'] });
+});
+afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
 });
 
-beforeEach(clearApiCache);
-afterEach(() => vi.unstubAllGlobals());
-
-describe('trang chủ', () => {
-    it('leaves an ended index and an exchange without stocks out, and dates a late index', async () => {
-        backend({
-            '/api/v1/market-snapshot': [
-                200,
-                {
-                    items: [index('HNXINDEX', 4), index('UPCOMINDEX', 9), index('VNINDEX', 7)],
-                    nextCursor: null,
-                },
-            ],
-            '/api/v1/market-breadth': [
-                200,
-                { items: [exchange('HSX'), exchange('UPCOM')], refreshedAt: null },
-            ],
-        });
-        const { html } = await openPage(HomePage, '/');
-        const strip = [...html.matchAll(/<a class="pn ix"[\s\S]*?<\/a>/g)].map((m) => m[0]);
-        expect(strip.map((s) => /\/asset\/(\w+)/.exec(s)![1])).toEqual(['VNINDEX', 'UPCOMINDEX']);
-        expect(strip[0]).toContain('Phiên 28/12');
-        expect(strip[1]).not.toContain('Phiên');
-        expect([...html.matchAll(/data-exchange="(\w+)"/g)].map((m) => m[1])).toEqual([
-            'HSX',
-            'UPCOM',
+describe('trang Thị trường', () => {
+    it('readable without a script: both indices, the market figures, the board and the sectors', async () => {
+        const { html } = await open([200, marketBoard()]);
+        const strip = html.slice(html.indexOf('class="strip"'), html.indexOf('</section>'));
+        expect([...strip.matchAll(/\/asset\/(\w+)/g)].map((m) => m[1])).toEqual([
+            'VNINDEX',
+            'UPCOMINDEX',
         ]);
+        // Chỉ số chậm hơn bảng giá ghi phiên của nó.
+        expect(text(strip).match(/Phiên/g)).toHaveLength(1);
+        expect(text(strip)).toContain('Phiên 28/12');
+        expect(text(strip)).toContain('308 mã tăng 345 giảm 178 đứng giá');
+        expect(text(strip)).toContain('7,325.5 tỷ Khối ngoại ròng +68.1 tỷ');
+        expect(row(html, 'VIC')).toBeDefined();
+        expect(html).toMatch(/data-sector="8300"/);
+        expect(html).toContain('1 mã giao dịch nhiều nhất');
+        expect(html.match(/chưa đủ cơ sở để tin hơn đoán 50\/50/g)).toHaveLength(2); // Một cho mỗi khổ màn hình.
+        expect(html).not.toContain('NaN');
+    });
+
+    it('dates the foreign figures while they are still of the day before', async () => {
+        const same = text((await open([200, marketBoard()])).html);
+        expect(same).toContain('Khối ngoại ròng (tỷ)');
+        clearApiCache();
+        const late = text((await open([200, marketBoard({ foreignDate: '2026-12-29' })])).html);
+        expect(late).toContain('Khối ngoại ròng 29/12 (tỷ)');
+        expect(late).toContain('Khối ngoại ròng 29/12 +68.1 tỷ');
+    });
+
+    it('old links open a sector or the watched stocks', async () => {
+        const board = marketBoard({
+            items: [boardItem(), boardItem({ symbol: 'TCB', sector: '8300' })],
+        });
+        const bank = (await open([200, board], '/?sector=8300')).html;
+        expect(row(bank, 'VIC')).toContain('hidden');
+        expect(row(bank, 'TCB')).not.toContain('hidden');
+        expect(bank).toContain('1 trong 2 mã giao dịch nhiều nhất');
+        const watch = (await open([200, board], '/?view=watchlist')).html;
+        expect(watch).toMatch(/data-tab="watch"[^>]*aria-selected="true"/);
+        expect(text(watch)).toContain('Đang tải dữ liệu');
+    });
+
+    it('says so when there is no session yet, no sector match, or no answer', async () => {
+        const none = marketBoard({ tradingDate: null, foreignDate: null, items: [], sectors: [] });
+        expect(text((await open([200, none])).html)).toContain('Chưa có số liệu phiên nào.');
+        clearApiCache();
+        expect(text((await open([200, marketBoard()], '/?sector=1')).html)).toContain(
+            'Không có mã nào của ngành này',
+        );
+        clearApiCache();
+        const { status, html } = await open(null);
+        expect(status).toBe(200);
+        expect(html).toContain('role="alert"');
+        expect(html).toContain('/asset/VNINDEX');
+        expect(html).not.toContain('board-table');
+    });
+
+    it('the English page has English figures and links', async () => {
+        const { html } = await open([200, marketBoard()], '/en/', 'en');
+        expect(html).toContain('href="/en/asset/VIC"');
+        expect(text(html)).toContain('308 up 345 down 178 unchanged');
     });
 });
