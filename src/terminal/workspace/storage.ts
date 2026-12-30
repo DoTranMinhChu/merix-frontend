@@ -61,7 +61,7 @@ export type RangeId = (typeof RANGES)[number];
 export const MAX_COMPARE = 5;
 export const MIN_PANEL_HEIGHT = 140;
 export const MAX_PANEL_HEIGHT = 720;
-const DEFAULT_PANEL_HEIGHT = 240;
+export const DEFAULT_PANEL_HEIGHT = 240;
 /** Thẻ của bảng dưới, theo thứ tự hiện. */
 export const PANEL_TABS = ['editor', 'data', 'results'] as const;
 export type PanelTab = (typeof PANEL_TABS)[number];

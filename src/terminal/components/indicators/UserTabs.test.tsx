@@ -24,6 +24,7 @@ const card = (n: number, patch: Partial<IndicatorCard> = {}): IndicatorCard => (
     latestVersion: '1.0.0',
     publishedAt: '2026-12-01T00:00:00Z',
     useCount: 1234,
+    likeCount: 0,
     derivedFrom: null,
     ...patch,
 });

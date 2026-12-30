@@ -27,7 +27,11 @@ const tt = terminalT('vi');
 
 vi.mock('./PreviewChart', () => ({ PreviewChart: () => <p class="fake-preview" /> }));
 
-const library = vi.hoisted(() => ({ bundleById: vi.fn(), myIndicators: vi.fn() }));
+const library = vi.hoisted(() => ({
+    bundleById: vi.fn(),
+    myIndicators: vi.fn(),
+    publishNew: vi.fn(),
+}));
 vi.mock('../../../library/client', async (importOriginal) => ({
     ...(await importOriginal<object>()),
     ...library,
@@ -150,7 +154,9 @@ function open(patch: Partial<EditorPanelProps> = {}) {
     render(() => <EditorPanel {...props} />);
     return setProps;
 }
-const code = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: t('editor.code') });
+/** `hidden`: form đăng che ô mã. */
+const code = () =>
+    screen.getByRole<HTMLTextAreaElement>('textbox', { name: t('editor.code'), hidden: true });
 function type(text: string, init: InputEventInit = {}) {
     const el = code();
     el.value = text;
@@ -186,8 +192,8 @@ beforeEach(() => {
     bench = fakeWorkbench();
     setUserHost(bench.workbench);
     addToChart = vi.fn<EditorPanelProps['addToChart']>(() => 'added');
-    library.bundleById.mockReset();
-    library.myIndicators.mockReset();
+    for (const each of Object.values(library)) each.mockReset();
+    library.myIndicators.mockResolvedValue({ ok: true, data: [] });
 });
 afterEach(() => {
     cleanup();
@@ -610,6 +616,135 @@ describe('drafts', () => {
     });
 });
 
+describe('publishing', () => {
+    const link = { indicatorId: 9, slug: 'ban_a' };
+    let answer: (reply: unknown) => Promise<void>;
+    beforeEach(() => {
+        document.documentElement.dataset.account = '3';
+        library.publishNew.mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    answer = async (reply) => {
+                        resolve(reply);
+                        await tick();
+                    };
+                }),
+        );
+    });
+    afterEach(() => {
+        delete document.documentElement.dataset.account;
+    });
+    const published = { ok: true, data: { ...link, versionId: 30, version: '1.0.0' } };
+    const toggle = () => button(t('publish.open')) as HTMLButtonElement;
+    async function send() {
+        await wait();
+        await bench.accept();
+        fireEvent.click(toggle());
+        await tick();
+        fireEvent.submit(document.querySelector('.editor-publish form')!);
+        await tick();
+        expect(library.publishNew).toHaveBeenCalledOnce();
+    }
+    const publishedOf = (id: string) => getDraft(id, storage as unknown as Storage)!.published;
+
+    it('links the draft that was sent, and opens no other one meanwhile', async () => {
+        const a = seed('Bản A', 'plot(close)');
+        const b = seed('Bản B', 'plot(open)');
+        const setProps = open({ request: { kind: 'draft', id: a.id, n: 1 } });
+        await send();
+        // Thư viện và nút bút chì trên biểu đồ cũng yêu cầu mở được.
+        setProps('request', { kind: 'draft', id: b.id, n: 2 });
+        expect(code().value).toBe('plot(close)');
+        expect(screen.getByText(t('publish.wait'))).toBeTruthy();
+        for (const name of [t('editor.open'), t('publish.open'), tt('settings.close')])
+            expect((button(name) as HTMLButtonElement).disabled, name).toBe(true);
+
+        await answer(published);
+        expect(publishedOf(a.id)).toEqual(link);
+        expect(publishedOf(b.id)).toBeNull();
+        expect(screen.queryByText(t('publish.wait'))).toBeNull();
+        expect(toggle().disabled).toBe(false);
+        setProps('request', { kind: 'draft', id: b.id, n: 3 });
+        expect(code().value).toBe('plot(open)');
+    });
+
+    it('a question asked before sending cannot open another draft either', async () => {
+        const a = seed('Bản A', 'plot(close)');
+        const b = seed('Bản B', 'plot(open)');
+        const setProps = open({ request: { kind: 'draft', id: a.id, n: 1 } });
+        type('plot(close + 1)');
+        setProps('request', { kind: 'draft', id: b.id, n: 2 });
+        await send();
+        fireEvent.click(button(t('editor.discard')));
+        expect(code().value).toBe('plot(close + 1)');
+        await answer(published);
+        expect([publishedOf(a.id), publishedOf(b.id)]).toEqual([link, null]);
+    });
+
+    it('a copy saved meanwhile is not linked', async () => {
+        const a = seed('Bản A', 'plot(close)');
+        open({ request: { kind: 'draft', id: a.id, n: 1 } });
+        await send();
+        fireEvent.click(button(t('editor.saveAs')));
+        const field = screen.getByRole('textbox', { name: t('editor.name') });
+        fireEvent.input(field, { target: { value: 'Bản C' } });
+        fireEvent.submit(field.closest('form')!);
+        await answer(published);
+        const links = stored().map((each) => [each.name, each.published]);
+        expect(Object.fromEntries(links)).toEqual({ 'Bản A': link, 'Bản C': null });
+        fireEvent.click(button(t('editor.save')));
+        expect(stored().find(({ name }) => name === 'Bản C')!.published).toBeNull();
+    });
+
+    it('closing and opening the panel does not allow a second request', async () => {
+        open();
+        type('indicator("A")\nplot(close)');
+        await wait();
+        await bench.accept();
+        fireEvent.click(toggle());
+        await tick();
+        fireEvent.input(screen.getByLabelText(t('publish.name')), { target: { value: 'Bản A' } });
+        fireEvent.submit(document.querySelector('.editor-publish form')!);
+        cleanup();
+        open();
+        expect(toggle().disabled).toBe(true);
+        await answer(published);
+        expect(toggle().disabled).toBe(false);
+        expect(stored()).toMatchObject([{ name: 'Bản A', published: link }]);
+        expect(screen.queryByText(t('editor.unsaved'))).toBeNull();
+        fireEvent.click(button(t('editor.save')));
+        expect(stored()).toHaveLength(1);
+    });
+
+    it('an answer that arrives while the panel is closed is there when it opens', async () => {
+        open();
+        type('indicator("A")\nplot(close)');
+        await wait();
+        await bench.accept();
+        fireEvent.click(toggle());
+        await tick();
+        fireEvent.input(screen.getByLabelText(t('publish.name')), { target: { value: 'Bản A' } });
+        fireEvent.submit(document.querySelector('.editor-publish form')!);
+        cleanup();
+        await answer(published);
+        open();
+        expect(screen.queryByText(t('editor.unsaved'))).toBeNull();
+        fireEvent.click(button(t('editor.save')));
+        expect(stored()).toMatchObject([{ name: 'Bản A', published: link }]);
+    });
+
+    it('format and find are off while the code is hidden', () => {
+        open();
+        const off = () =>
+            [t('editor.format'), t('editor.find')].map(
+                (name) => (button(name) as HTMLButtonElement).disabled,
+            );
+        expect(off()).toEqual([false, false]);
+        fireEvent.click(toggle());
+        expect(off()).toEqual([true, true]);
+    });
+});
+
 describe('inputs, stepping and results', () => {
     const LENGTH = {
         name: 'length',
@@ -705,8 +840,10 @@ describe('inputs, stepping and results', () => {
         await bench.checks
             .at(-1)!
             .answer(checkedOk({ valid: false, diagnostics: [error('FL2006', 1, 1, 0)] }));
+        expect(screen.queryByText(t('results.stale'))).toBeNull();
         setProps('view', 'results');
         expect(screen.getByRole('table')).toBeTruthy();
+        expect(screen.getByText(t('results.stale'))).toBeTruthy();
         // Cả đối tượng: `setProps('chart', …)` sửa ngay trên đối tượng cũ.
         setProps({ chart: { symbol: 'VNM', timeframe: '1D', bars: bars(3) } });
         expect(screen.queryByRole('table')).toBeNull();

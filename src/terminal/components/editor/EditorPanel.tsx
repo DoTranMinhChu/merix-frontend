@@ -68,7 +68,7 @@ import { FindBar } from './FindBar';
 import { FunctionReference } from './FunctionReference';
 import { ParameterPanel } from './ParameterPanel';
 import { PreviewChart } from './PreviewChart';
-import { libraryErrorText, PublishDialog } from './PublishDialog';
+import { libraryErrorText, PublishDialog, sending, type PublishDialogProps } from './PublishDialog';
 import { ResultsTable, type Result } from './ResultsTable';
 
 export type EditorTarget =
@@ -124,6 +124,12 @@ function initialBuffer(): EditorBuffer {
     const kept = loadBuffer(session) ?? newBuffer();
     return isDirty(kept) ? kept : (takeSetAsideBuffer() ?? kept);
 }
+
+/**
+ * Nơi nhận câu trả lời của lần đăng: trình soạn gắn gần nhất, vì bảng có thể đã đóng hay mở lại trong
+ * lúc chờ.
+ */
+let settle: PublishDialogProps['onPublished'] = () => {};
 
 export function EditorPanel(props: EditorPanelProps): JSX.Element {
     const t = editorT(props.locale);
@@ -322,7 +328,18 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
 
     // --- Mở, lưu -----------------------------------------------------------------------------------
 
+    /** Đang đăng thì chưa mở bản khác: câu trả lời phải về đúng bản đã gửi. */
+    const locked = () => {
+        if (sending()) say('publish.wait');
+        return sending();
+    };
+    createEffect(
+        on(sending, (now, before) => {
+            if (before && !now && notice()?.text === t('publish.wait')) setNotice(null);
+        }),
+    );
     const open = (next: EditorBuffer) => {
+        if (locked()) return;
         batch(() => {
             setBuffer(next);
             setAsk(null);
@@ -339,6 +356,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         queueMicrotask(focusCode);
     };
     const leave = (go: () => void) => {
+        if (locked()) return;
         if (isDirty(buffer())) setAsk({ kind: 'discard', go });
         else go();
     };
@@ -477,20 +495,29 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         else add();
     };
 
-    const onPublished = ({ indicatorId, slug }: Published, name: string) => {
+    const link = ({ indicatorId, slug }: Published, name: string, sent: EditorBuffer) => {
         const published = { indicatorId, slug };
         const now = buffer();
-        const stored = now.draftId === null ? null : getDraft(now.draftId, storage);
-        setBuffer({ ...now, published });
+        // Lưu lần đầu trong lúc chờ thì nháp vừa có là của bản đã gửi; lưu thành bản khác thì không.
+        const target = sent.draftId ?? now.draftId;
+        const stored = target === null ? null : getDraft(target, storage);
+        const same = now.draftId === target || now.draftId === null;
+        if (same) setBuffer({ ...now, published });
         if (stored === null) {
+            if (!same) return;
             const taken = takenNames();
             const clash = taken.some((each) => nameKey(each) === nameKey(name));
             return write(null, clash ? copyName(name, taken) : name, published);
         }
         const saved = saveTo({ ...stored, published });
         // Bản đã đổi ở nơi khác thì vẫn phải hỏi ở lần lưu sau.
-        if (saved && stored.updatedAt === now.openedAt)
+        if (same && saved && stored.updatedAt === now.openedAt)
             setBuffer({ ...now, published, openedAt: saved.updatedAt });
+    };
+    settle = (...answer) => {
+        link(...answer);
+        // Bảng đã đóng thì hiệu ứng tự cất không còn chạy.
+        setKept(storeBuffer(buffer()));
     };
 
     const format = () => {
@@ -531,12 +558,14 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         run: () => void;
         primary?: boolean;
         pressed?: boolean;
+        disabled?: boolean;
     }) => (
         <button
             type="button"
             class="props-text-button"
             classList={{ primary: own.primary }}
             aria-pressed={own.pressed}
+            disabled={own.disabled}
             onClick={() => own.run()}
         >
             {own.text}
@@ -628,6 +657,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
             <MenuButton
                 class="props-text-button"
                 label={t('editor.open')}
+                disabled={sending()}
                 menu={(close) => {
                     const item = (name: string, target: EditorTarget, active = false) => (
                         <button
@@ -669,17 +699,20 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
             <Show when={buffer().draftId !== null}>
                 <Action text={t('editor.saveAs')} run={askName} />
             </Show>
-            <Action text={t('editor.format')} run={format} />
+            {/* Form đăng che ô mã: không sửa thứ không nhìn thấy. */}
+            <Action text={t('editor.format')} run={format} disabled={publishing()} />
             <Action
                 text={t('editor.find')}
                 run={() => setFinding(!finding())}
                 pressed={finding()}
+                disabled={publishing()}
             />
             <Action text={t('editor.addToChart')} run={addToChart} primary />
             <Action
                 text={t('publish.open')}
                 run={() => setPublishing(!publishing())}
                 pressed={publishing()}
+                disabled={sending()}
             />
         </div>
     );
@@ -693,6 +726,11 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
     };
     const results = () => (
         <div class="editor-results-view">
+            <Show when={shown() && hasError()}>
+                <p class="editor-note warn" role="status">
+                    {t('results.stale')}
+                </p>
+            </Show>
             <Show when={shown()?.output.truncated}>
                 <p class="editor-note warn">{t('editor.truncated')}</p>
             </Show>
@@ -740,7 +778,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
                         locale={props.locale}
                         buffer={buffer()}
                         blocked={blocked()}
-                        onPublished={onPublished}
+                        onPublished={(...answer) => settle(...answer)}
                         onClose={() => setPublishing(false)}
                     />
                 </Show>

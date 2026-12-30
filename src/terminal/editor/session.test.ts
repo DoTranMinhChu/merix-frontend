@@ -46,6 +46,7 @@ const own = (patch: Partial<OwnIndicator> = {}): OwnIndicator => ({
         latestVersion: '1.4.2',
         publishedAt: '2026-12-01T00:00:00Z',
         useCount: 0,
+        likeCount: 0,
         derivedFrom: null,
     },
     state: 'LISTED',

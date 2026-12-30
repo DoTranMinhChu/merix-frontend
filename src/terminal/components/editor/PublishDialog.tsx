@@ -39,9 +39,21 @@ export interface PublishDialogProps {
     buffer: EditorBuffer;
     /** Vì sao công thức đang có chưa đăng được. */
     blocked: 'checking' | 'errors' | 'foreign' | null;
-    onPublished(published: Published, name: string): void;
+    /** `sent`: bản đã gửi; tới lúc có câu trả lời thì bản đang mở có thể đã khác. */
+    onPublished(published: Published, name: string, sent: EditorBuffer): void;
     onClose(): void;
 }
+
+/** Đang chờ câu trả lời của một lần đăng. Ở ngoài form: đóng mở bảng cũng không được gửi lần hai. */
+const [sending, setSending] = createSignal(false);
+export { sending };
+
+/** Lần gửi mà câu trả lời bị mất: máy chủ có thể đã đăng xong. Đóng form vẫn phải nhớ. */
+let lost: { readonly key: string; readonly sent: EditorBuffer } | null = null;
+const OUTCOME_UNKNOWN = 'OUTCOME_UNKNOWN';
+/** Hai mã 5xx là từ chối chắc chắn: chưa có gì được ghi. */
+const isLost = (status: number, code: string) =>
+    (status === 0 || status >= 500) && !['COMPILER_UNAVAILABLE', 'SESSION_UNKNOWN'].includes(code);
 
 const BLOCKED = {
     checking: 'publish.checking',
@@ -90,7 +102,8 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
     const [mine, setMine] = createSignal<readonly OwnIndicator[] | null>(null);
     const [mineFailed, setMineFailed] = createSignal(false);
     const [refusal, setRefusal] = createSignal<Refusal | null>(null);
-    const [busy, setBusy] = createSignal(false);
+    const [listing, setListing] = createSignal(false);
+    const busy = () => sending() || listing();
     const [done, setDone] = createSignal<Published | null>(null);
 
     const loadMine = async () => {
@@ -98,7 +111,7 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
         const res = await myIndicators();
         if (res.ok) setMine(res.data);
         else setMineFailed(true);
-        return res.ok ? res.data : [];
+        return res.ok ? res.data : null;
     };
     const signedIn = signedInUserId() !== null;
     if (signedIn) onMount(() => void loadMine());
@@ -162,8 +175,6 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
         });
     };
 
-    /** Lần gửi mà câu trả lời bị mất: máy chủ có thể đã đăng xong. */
-    let lost = '';
     const publish = async (event: Event) => {
         event.preventDefault();
         if (busy() || done() || !ready()) return;
@@ -171,40 +182,59 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
         setRefusal(wrong);
         if (wrong) return void document.getElementById(`${id}-${wrong.at}`)?.focus();
 
-        setBusy(true);
+        setSending(true);
+        const sent = props.buffer;
         const name = ownCard()?.name ?? text().name.trim();
         const [sentSlug, sentVersion] = [ownCard()?.slug ?? slug(), version()];
-        const sent = `${sentSlug}@${sentVersion}`;
+        const key = `${sentSlug}@${sentVersion}`;
+        const find = (list: readonly OwnIndicator[] | null) =>
+            list?.find(({ card }) => card.slug === sentSlug && card.latestVersion === sentVersion)
+                ?.card;
+        const before = find(mine());
         const res = await send();
         let published = res.ok ? res.data : null;
-        if (!res.ok && lost === sent && ['SLUG_TAKEN', 'VERSION_NOT_NEWER'].includes(res.code)) {
-            const card = (await loadMine()).find(({ card }) => card.slug === sentSlug)?.card;
-            if (card?.latestVersion === sentVersion)
+        let code = res.ok ? '' : isLost(res.status, res.code) ? OUTCOME_UNKNOWN : res.code;
+        /** Đã sửa tiếp sau lần gửi bị mất: thứ vừa sửa thì chưa đăng. */
+        let edited = false;
+        if (code === OUTCOME_UNKNOWN) {
+            // Có sẵn từ trước khi gửi thì không phải do lần gửi này.
+            if (!before) lost = { key, sent };
+        } else if (
+            lost?.key === key &&
+            ['SLUG_TAKEN', 'VERSION_NOT_NEWER'].includes(code) &&
+            // Nháp khác trùng mã định danh thì không được nối vào chỉ báo của nháp kia.
+            (lost.sent.source === sent.source || [null, sent.draftId].includes(lost.sent.draftId))
+        ) {
+            const now = await loadMine();
+            const card = find(now);
+            if (now === null) code = OUTCOME_UNKNOWN;
+            else if (card) {
                 published = {
                     indicatorId: card.indicatorId,
                     versionId: card.latestVersionId,
                     slug: sentSlug,
                     version: sentVersion,
                 };
+                edited = lost.sent.source !== sent.source;
+            }
         }
-        setBusy(false);
+        setSending(false);
         if (published) {
-            setDone(published);
-            props.onPublished(published, name);
+            lost = null;
+            props.onPublished(published, name, sent);
+            if (!edited) setDone(published);
+            else setRefusal({ code: 'VERSION_NOT_NEWER', at: 'version' });
             void loadMine();
-        } else if (!res.ok) {
-            if (res.code === 'NETWORK') lost = sent;
-            setRefusal({ code: res.code, at: fieldOf(res.code) });
-        }
+        } else setRefusal({ code, at: fieldOf(code) });
     };
 
     const setListed = async (own: OwnIndicator) => {
         if (busy()) return;
-        setBusy(true);
+        setListing(true);
         setRefusal(null);
         const listed = own.state !== 'LISTED';
         const res = await updateIndicator(own.card.indicatorId, { listed });
-        setBusy(false);
+        setListing(false);
         if (!res.ok) return void setRefusal({ code: res.code, at: 'mine' });
         setMine((all) =>
             all!.map((each) => (each.card.indicatorId === own.card.indicatorId ? res.data : each)),
@@ -361,6 +391,7 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
                     class="props-icon"
                     title={tt('settings.close')}
                     aria-label={tt('settings.close')}
+                    disabled={sending()}
                     onClick={() => props.onClose()}
                 >
                     <Icon name="close" />

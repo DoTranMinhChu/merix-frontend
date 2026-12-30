@@ -35,6 +35,7 @@ const own = (over: Partial<OwnIndicator['card']> = {}, state = 'LISTED'): OwnInd
         latestVersion: '1.4.2',
         publishedAt: '2026-12-01T00:00:00Z',
         useCount: 0,
+        likeCount: 0,
         derivedFrom: null,
         ...over,
     },
@@ -142,6 +143,7 @@ describe('a new indicator', () => {
         expect(onPublished).toHaveBeenCalledWith(
             { indicatorId: 9, versionId: 30, slug: 'duong_cua_toi', version: '1.0.0' },
             'Đà hai nến',
+            expect.objectContaining({ source: 'plot(close)' }),
         );
         const link = screen.getByRole<HTMLAnchorElement>('link', { name: t('library.page') });
         expect(link.getAttribute('href')).toBe('/indicator/duong_cua_toi');
@@ -269,22 +271,99 @@ describe('when the server refuses', () => {
         submit();
         expect(api.publishNew).toHaveBeenCalledTimes(2);
     });
+});
 
-    it('a try whose answer was lost is recognised as published', async () => {
-        api.publishNew.mockResolvedValueOnce(refuse('NETWORK', 0));
-        api.publishNew.mockResolvedValueOnce(refuse('SLUG_TAKEN', 409));
+describe('when the answer is lost', () => {
+    const unknown = t('publish.error.OUTCOME_UNKNOWN');
+    const first = {
+        indicatorId: 9,
+        slug: 'duong_cua_toi',
+        latestVersion: '1.0.0',
+        latestVersionId: 30,
+    };
+    const published = { indicatorId: 9, versionId: 30, slug: 'duong_cua_toi', version: '1.0.0' };
+    const alertText = () => screen.getByRole('alert').textContent;
+    async function attempt(answer: unknown) {
+        api.publishNew.mockResolvedValueOnce(answer);
+        await settle();
+        submit();
+        await settle();
+    }
+
+    it.each([
+        ['NETWORK', 0],
+        ['TIMEOUT', 504],
+        ['BACKEND_UNREACHABLE', 503],
+        ['BAD_GATEWAY', 502],
+        ['INTERNAL', 500],
+    ])('%s is not known yet, and the next try finds it published', async (code, status) => {
         open();
-        await settle();
-        submit();
-        await settle();
-        const card = { indicatorId: 9, slug: 'duong_cua_toi', latestVersion: '1.0.0' };
-        api.myIndicators.mockResolvedValue(done([own({ ...card, latestVersionId: 30 })]));
-        submit();
-        await settle();
+        await attempt(refuse(code, status));
+        expect(alertText()).toBe(unknown);
+        api.myIndicators.mockResolvedValue(done([own(first)]));
+        await attempt(refuse('SLUG_TAKEN', 409));
         expect(onPublished).toHaveBeenCalledWith(
-            { indicatorId: 9, versionId: 30, slug: 'duong_cua_toi', version: '1.0.0' },
+            published,
             'Đường của tôi',
+            expect.objectContaining({ source: 'plot(close)' }),
         );
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it.each(['COMPILER_UNAVAILABLE', 'SESSION_UNKNOWN'])(
+        '%s is a refusal, not a lost answer',
+        async (code) => {
+            open({}, { name: `Đường ${code}` });
+            await attempt(refuse(code, 503));
+            expect(alertText()).not.toBe(unknown);
+            await attempt(refuse('SLUG_TAKEN', 409));
+            expect(alertText()).toBe(t('publish.error.SLUG_TAKEN'));
+        },
+    );
+
+    it('stays not known while the own list cannot be read', async () => {
+        open();
+        await attempt(refuse('TIMEOUT', 504));
+        api.myIndicators.mockResolvedValue(refuse('NETWORK', 0));
+        await attempt(refuse('SLUG_TAKEN', 409));
+        expect(alertText()).toBe(unknown);
+        api.myIndicators.mockResolvedValue(done([own(first)]));
+        await attempt(refuse('SLUG_TAKEN', 409));
+        expect(onPublished).toHaveBeenCalledOnce();
+    });
+
+    it('an ID of someone else is still said to be taken', async () => {
+        open();
+        await attempt(refuse('TIMEOUT', 504));
+        await attempt(refuse('SLUG_TAKEN', 409));
+        expect(alertText()).toBe(t('publish.error.SLUG_TAKEN'));
+        expect(onPublished).not.toHaveBeenCalled();
+    });
+
+    it('an indicator that was there before the try is not taken for it', async () => {
+        api.myIndicators.mockResolvedValue(done([own({ ...first, slug: 'duong_co_san' })]));
+        open({}, { name: 'Đường có sẵn' });
+        await attempt(refuse('TIMEOUT', 504));
+        await attempt(refuse('SLUG_TAKEN', 409));
+        expect(alertText()).toBe(t('publish.error.SLUG_TAKEN'));
+        expect(onPublished).not.toHaveBeenCalled();
+    });
+
+    it('is remembered when the form closes, and what was typed since is not called published', async () => {
+        open();
+        await attempt(refuse('TIMEOUT', 504));
+        cleanup();
+        api.myIndicators.mockResolvedValue(done([own(first)]));
+        const setProps = open({}, { source: 'plot(open)' });
+        onPublished.mockImplementation(({ indicatorId, slug }) =>
+            setProps('buffer', { published: { indicatorId, slug } }),
+        );
+        await attempt(refuse('SLUG_TAKEN', 409));
+        expect(onPublished).toHaveBeenCalledOnce();
+        expect(alertText()).toBe(t('publish.error.VERSION_NOT_NEWER'));
+        // Form chuyển sang phiên bản kế tiếp, chờ người dùng bấm.
+        expect(field(t('publish.version')).value).toBe('1.0.1');
+        expect(send().disabled).toBe(false);
     });
 });
 

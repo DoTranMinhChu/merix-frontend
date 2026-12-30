@@ -418,7 +418,7 @@ describe('links that name an indicator', () => {
         const first = editing().request!.n;
         paste('#fork=12');
         expect(editing().request!.n).toBeGreaterThan(first);
-        expect(saved().panel).toMatchObject({ open: true, tab: 'editor' });
+        expect(saved().panel).toEqual({ open: true, height: 360, tab: 'editor' });
     });
 
     it('copying a link with a draft says so', async () => {
@@ -459,6 +459,17 @@ describe('the panel below the chart', () => {
         fireEvent.click(screen.getByRole('button', { name: tt('panel.close') }));
         expect(editor.unmounts).toBe(1);
         expect(saved().panel).toMatchObject({ open: false, tab: 'editor' });
+    });
+
+    it('the editor opens taller, unless the height was chosen', async () => {
+        open([], { panel: { open: true, height: 240, tab: 'data' } });
+        fireEvent.click(await tab(tt('panel.tab.editor')));
+        expect(saved().panel).toMatchObject({ height: 360, tab: 'editor' });
+        cleanup();
+        open([], { panel: { open: false, height: 200, tab: 'data' } });
+        command(tt('toolbar.formulaEditor'));
+        await vi.waitFor(() => expect(saved().panel.tab).toBe('editor'));
+        expect(saved().panel.height).toBe(200);
     });
 
     it('closing the panel forgets the request, so reopening does not repeat it', async () => {

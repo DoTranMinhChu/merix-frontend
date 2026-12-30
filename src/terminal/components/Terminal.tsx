@@ -60,6 +60,7 @@ import { currentLayoutMode, watchLayoutMode } from '../workspace/layout-mode';
 import { ChartLink } from '../workspace/link';
 import { decodeView, encodeView, type ViewRange } from '../workspace/share';
 import {
+    DEFAULT_PANEL_HEIGHT,
     LAST_SYMBOL_KEY,
     openSymbol,
     readWorkspace,
@@ -432,7 +433,9 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     };
     const openPanel = (tab: PanelTab) => {
         if (!ws.panel.open) panelOpener = document.activeElement as HTMLElement | null;
-        actions.setPanel({ open: true, tab });
+        // Chưa ai kéo bảng: trình soạn cần cao hơn bảng dữ liệu.
+        const grow = tab === 'editor' && ws.panel.height === DEFAULT_PANEL_HEIGHT;
+        actions.setPanel({ open: true, tab, ...(grow && { height: 360 }) });
     };
 
     // --- Chỉ báo do người dùng viết: host nạp chậm và trình soạn.
@@ -870,7 +873,7 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                                     actions.setPanel({ height }, persist)
                                 }
                                 tab={ws.panel.tab}
-                                onTab={(next) => actions.setPanel({ tab: next })}
+                                onTab={openPanel}
                                 onClose={closePanel}
                             >
                                 <Show when={ws.panel.tab === 'data'}>
