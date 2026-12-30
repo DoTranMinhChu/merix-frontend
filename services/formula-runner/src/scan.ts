@@ -14,6 +14,7 @@ import {
     type Refusal,
     type Root,
 } from './programs';
+import { encodeWithin, MAX_REPLY_BYTES } from './run';
 
 export interface ScanHead extends FrameHead {
     readonly root: Root;
@@ -50,6 +51,8 @@ export type ScanReply = (Scanned | Refusal) & Counted;
 export const SYMBOL_MS = 200;
 /** Quá ngần này mã nặng thì dừng: chạy tiếp là giữ tiến trình cho một công thức sẽ bị từ chối. */
 const MAX_HEAVY = 5;
+/** Cùng số với `MAX_COLUMNS` của `scan_jobs.rs` ở backend. */
+const MAX_COLUMNS = 16;
 const MAX_WITHIN = 20;
 
 function scanJob(frame: Frame): ScanReply {
@@ -84,6 +87,7 @@ function scanJob(frame: Frame): ScanReply {
                     if (heavy > MAX_HEAVY) return refuse('HEAVY');
                     continue;
                 }
+                if (ran.columnCount > MAX_COLUMNS) return refuse('TOO_MANY_COLUMNS');
                 anyRan = true;
                 const own = ran.output.columns.map(({ name, format, decimals, align }) => ({
                     name,
@@ -128,5 +132,8 @@ export function scanBytes(bytes: Uint8Array): Buffer | null {
         Number.isInteger(within) &&
         (within as number) >= 1 &&
         (within as number) <= MAX_WITHIN;
-    return valid ? Buffer.from(JSON.stringify(scanJob(frame))) : null;
+    if (!valid) return null;
+    const reply = scanJob(frame);
+    const tooLong: ScanReply = { ...refuse('HEAVY'), sealedCalls: reply.sealedCalls };
+    return encodeWithin(reply, MAX_REPLY_BYTES) ?? Buffer.from(JSON.stringify(tooLong));
 }

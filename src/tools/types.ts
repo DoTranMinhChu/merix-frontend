@@ -13,7 +13,7 @@ export interface ScanRequest {
     within: number;
 }
 
-export type ScanFailure = 'HEAVY' | 'CRASHED' | 'FAILED' | 'UNAVAILABLE';
+export type ScanFailure = 'HEAVY' | 'CRASHED' | 'FAILED' | 'UNAVAILABLE' | 'TOO_MANY_COLUMNS';
 
 export interface ScanStatus {
     scanId: string;

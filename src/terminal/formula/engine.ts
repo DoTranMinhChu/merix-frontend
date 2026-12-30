@@ -340,11 +340,20 @@ export function runProgram(
     onSealedCall?: RunRequest['onSealedCall'],
     /** Ngắn hơn khi máy chủ chạy một công thức trên nhiều mã. */
     milliseconds = USER_LIMITS.milliseconds!,
-): { output: SafeOutput; diagnostics: readonly Diagnostic[] } {
+): {
+    output: SafeOutput;
+    diagnostics: readonly Diagnostic[];
+    /** Số cột công thức thật sự khai: `output` chỉ giữ những cột đầu. */
+    columnCount: number;
+} {
     const base = requestOf({ program, imports }, params, bars);
     const request = { ...base, budget: { ...base.budget, milliseconds } };
     const out = run(program, onSealedCall === undefined ? request : { ...request, onSealedCall });
-    return { output: sanitise(out), diagnostics: out.diagnostics };
+    return {
+        output: sanitise(out),
+        diagnostics: out.diagnostics,
+        columnCount: out.columns.length,
+    };
 }
 
 function runLinked({ program, imports }: Linked, params: Params, bars: BarColumns): Ran | Failure {

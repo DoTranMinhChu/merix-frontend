@@ -4,6 +4,7 @@ import { aggregateBars, sessionDate, toDailyBars, type DailyBarsPayload } from '
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toColumns } from '../../../src/terminal/formula/columns';
 import * as engine from '../../../src/terminal/formula/engine';
+import { MAX_REPLY_BYTES } from '../src/run';
 import { scanBytes, type ScanReply } from '../src/scan';
 import { CHART_BARS, frame, longHistory, stored } from './fixtures/programs';
 
@@ -192,6 +193,41 @@ if lastValue(close) > 100 {
             ['D', [null]],
         ]);
         expect(reply.failed).toBe(0);
+    });
+
+    it('more than 16 columns stop the scan at the first symbol that shows them', () => {
+        const columns = (count: number) =>
+            Array.from({ length: count }, (_, i) => `column("C${i}", close)`).join('\n');
+        const symbols = { A: last(3), B: last(3), C: last(3) };
+        const full = accepted(scan(draft(`indicator("C")\n${columns(16)}`), symbols));
+        expect(full.columns).toHaveLength(16);
+        expect(full.rows).toHaveLength(3);
+
+        const tooMany = { ok: false, reason: 'TOO_MANY_COLUMNS', sealedCalls: [] };
+        vi.mocked(engine.runProgram).mockClear();
+        expect(scan(draft(`indicator("C")\n${columns(17)}`), symbols)).toEqual(tooMany);
+        expect(engine.runProgram).toHaveBeenCalledTimes(1);
+
+        // Mã đầu ít cột, mã sau nhiều cột: vẫn dừng, không phải bỏ riêng mã sau.
+        const some = `indicator("C")\nif lastValue(close) > 100 {\n${columns(17)}\n} else {\n${columns(1)}\n}`;
+        const dear = last(3, (bar) => ({ close: bar.close * 10, high: bar.high * 10 }));
+        vi.mocked(engine.runProgram).mockClear();
+        expect(scan(draft(some), { A: last(3), B: dear, C: last(3) })).toEqual(tooMany);
+        expect(engine.runProgram).toHaveBeenCalledTimes(2);
+    });
+
+    it('a reply over the limit is refused, and still reports the tries', () => {
+        const programs = [stored(7, 'indicator("H")\ncolumn("C", close)', { sealed: true })];
+        const body = { root: { programId: 7 }, programs };
+        const sealedCalls = [{ id: 7, args: '[]' }];
+        // Tên mã dài là cách rẻ nhất để có một câu trả lời lớn.
+        const named = (length: number) => ({ ['A'.repeat(length)]: last(2) });
+        expect(accepted(scan(body, named(MAX_REPLY_BYTES - 1_000))).rows).toHaveLength(1);
+        expect(scan(body, named(MAX_REPLY_BYTES))).toEqual({
+            ok: false,
+            reason: 'HEAVY',
+            sealedCalls,
+        });
     });
 });
 

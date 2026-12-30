@@ -54,6 +54,8 @@ export interface Refusal {
         | 'NOTHING'
         | 'NOT_CAUSAL'
         | 'TOO_MANY_COMBINATIONS'
+        /** Lọc mã bằng công thức có quá 16 cột. */
+        | 'TOO_MANY_COLUMNS'
         /** Tiến trình con chết giữa một lô; chỉ `server.ts` trả. */
         | 'CRASHED';
     /** Chỉ có khi lỗi nằm trong mã nguồn người gọi vừa gửi. */
@@ -199,7 +201,7 @@ export interface Opened {
         bars: BarColumns,
         sealedCalls: SealedCall[],
         milliseconds?: number,
-    ): { readonly ok: true; readonly output: SafeOutput } | Refusal;
+    ): { readonly ok: true; readonly output: SafeOutput; readonly columnCount: number } | Refusal;
 }
 
 /** Ném lỗi khi chương trình đã lưu bị hỏng; lỗi trong mã nguồn vừa gửi là `SOURCE`. */
@@ -241,7 +243,7 @@ export function open(root: Root, { get, bind, idOf }: ReturnType<typeof linker>)
             if (given === null) return refuse('PARAMS');
             if (sealed && 'programId' in root)
                 sealedCalls.push({ id: root.programId, args: JSON.stringify(given) });
-            const { output, diagnostics } = runProgram(
+            const { output, diagnostics, columnCount } = runProgram(
                 program,
                 imports,
                 params as Params,
@@ -251,7 +253,7 @@ export function open(root: Root, { get, bind, idOf }: ReturnType<typeof linker>)
             );
 
             const error = diagnostics.find(({ severity }) => severity === 'error');
-            if (error === undefined) return { ok: true, output };
+            if (error === undefined) return { ok: true, output, columnCount };
             // Vượt trần của chỉ báo ẩn cũng là `HEAVY`: nói khác đi mới là để lộ.
             if (error.code.startsWith('FL4')) return refuse('HEAVY');
             // Lỗi trong một chương trình đã lưu mang vị trí rỗng: đó không phải mã của người gọi.
