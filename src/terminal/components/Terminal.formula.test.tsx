@@ -303,7 +303,7 @@ describe('the legend of a user indicator', () => {
     it('is read again when an answer from the worker arrives', async () => {
         const legend = await legendOf(LIB, ready({ name: 'Sóng' }), { pending: true });
         expect(legend.textContent).not.toContain('77,00');
-        cells[0]!.readings = [{ id: LIB.id, values: [{ color: '#fff', value: 77 }] }];
+        cells[0]!.readings = [{ id: LIB.id, values: [{ title: 'Line', color: '#fff', value: 77 }] }];
         cells[0]!.async();
         expect(legend.textContent).toContain('77,00');
     });
@@ -436,9 +436,14 @@ describe('the panel below the chart', () => {
         const view = await screen.findByText('editor');
         fireEvent.click(await tab(tt('panel.tab.results')));
         expect(view.textContent).toBe('results');
-        fireEvent.click(await tab(tt('panel.tab.data')));
+        // Bằng bàn phím: bảng không được rời trang dù chỉ một nhịp, kẻo mất tiêu điểm và chữ đang gõ.
+        const results = await tab(tt('panel.tab.results'));
+        results.focus();
+        fireEvent.keyDown(results, { key: 'ArrowLeft' });
+        expect(view.isConnected).toBe(true);
+        expect(document.activeElement).toBe(await tab(tt('panel.tab.data')));
         expect(view.closest('[hidden]')).not.toBeNull();
-        expect(document.querySelector('.data-window')).not.toBeNull();
+        await vi.waitFor(() => expect(document.querySelector('.data-window')).not.toBeNull());
         fireEvent.click(await tab(tt('panel.tab.editor')));
         expect(view.closest('[hidden]')).toBeNull();
         expect(document.querySelector('.data-window')).toBeNull();
@@ -540,6 +545,11 @@ describe('the panel below the chart', () => {
         fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight' });
         expect(view.textContent).toBe('results');
         expect(document.querySelector('.bottom-panel')).toBeNull();
+        // Yêu cầu tới lúc ngăn đang mở: vẫn trình soạn ấy, về thẻ soạn, và nhận được yêu cầu.
+        paste('#fork=12');
+        expect(view.textContent).toBe('editor');
+        expect(editor.mounts).toBe(1);
+        expect(editing().request).toMatchObject({ kind: 'fork', versionId: 12 });
         fireEvent.click(within(drawer).getByRole('button', { name: tt('phone.back') }));
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(editor.unmounts).toBe(1);

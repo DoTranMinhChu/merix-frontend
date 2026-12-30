@@ -328,18 +328,17 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
         settings.set(null);
         drawing.actions.openProperties(null);
     };
-    const closeDrawers = () => {
+    /** Mỗi lúc một ngăn. Đặt thẳng trạng thái cuối: ngăn đang mở mà được mở lại thì không dựng lại. */
+    const openDrawer = (next?: 'more' | 'indicators' | 'data' | 'formula') => {
         closeSheets();
-        setMore(false);
+        setMore(next === 'more');
         setPalette(false);
-        setIndicatorsOpen(false);
-        setDataDrawer(false);
-        setFormulaDrawer(undefined);
+        setIndicatorsOpen(next === 'indicators');
+        setDataDrawer(next === 'data');
+        setFormulaDrawer(next === 'formula' ? 'editor' : undefined);
     };
     const onTab = (next: PhoneTab) => {
-        closeDrawers();
-        setMore(next === 'more');
-        setIndicatorsOpen(next === 'indicators');
+        openDrawer(next === 'more' || next === 'indicators' ? next : undefined);
         // Như ngăn kéo máy tính bảng: mở đóng trang "Theo dõi" không được lưu.
         actions.setSidebar(
             next === 'watchlist' ? { page: 'watchlist', collapsed: false } : { collapsed: true },
@@ -426,11 +425,8 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                 'toolbar.csvFailed',
             ),
         dataWindow: () => {
-            if (mode() === 'phone') {
-                const open = !dataDrawer();
-                closeDrawers();
-                setDataDrawer(open);
-            } else if (ws.panel.open && ws.panel.tab === 'data') closePanel();
+            if (mode() === 'phone') openDrawer(dataDrawer() ? undefined : 'data');
+            else if (ws.panel.open && ws.panel.tab === 'data') closePanel();
             else openPanel('data');
         },
     };
@@ -456,9 +452,8 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
     /** Không có `target` thì mở đúng thứ đang soạn dở. */
     const openEditor = (target?: EditorTarget) => {
         if (target) setEditorRequest({ ...target, n: ++editorAsks });
-        if (mode() !== 'phone') return openPanel('editor');
-        closeDrawers();
-        setFormulaDrawer('editor');
+        if (mode() === 'phone') openDrawer('formula');
+        else openPanel('editor');
     };
     const addFromEditor = (defId: DefId) => {
         if (ws.slots[ws.activeSlot]!.indicators.some((each) => each.defId === defId))
@@ -875,7 +870,13 @@ export function Terminal(props: { symbol: string; locale: Locale }): JSX.Element
                                 onTab={(next) => actions.setPanel({ tab: next })}
                                 onClose={closePanel}
                             >
-                                <Show when={ws.panel.tab === 'data'}>{dataWindow(true)}</Show>
+                                <Show when={ws.panel.tab === 'data'}>
+                                    {/* Khung riêng: `lazy()` tải lại sau mỗi lần gỡ, và treo cả bảng
+                                        thì tiêu điểm ở hàng thẻ rơi mất. */}
+                                    <LazyPanel onFail={closePanel} notices={notices}>
+                                        {dataWindow(true)}
+                                    </LazyPanel>
+                                </Show>
                                 <FormulaView
                                     tab={ws.panel.tab}
                                     onFail={() => actions.setPanel({ tab: 'data' })}

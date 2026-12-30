@@ -1385,7 +1385,9 @@ describe('Terminal data window and chart actions', () => {
         expect(alt('d')).toBe(false);
         expect(saved().panel.open).toBe(true);
         const close = await screen.findByRole('button', { name: 'Đóng bảng dưới' });
-        expect(panel()!.textContent).toContain('Trỏ vào một nến để xem số liệu.');
+        await vi.waitFor(() =>
+            expect(panel()!.textContent).toContain('Trỏ vào một nến để xem số liệu.'),
+        );
         close.focus();
         fireEvent.click(close);
         expect(saved().panel.open).toBe(false);
