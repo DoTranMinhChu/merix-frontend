@@ -482,7 +482,7 @@
 
 .code-completion li[aria-selected='true'] {
     --color-muted: var(--color-ink2);
-    background: color-mix(in srgb, var(--color-accent) 25%, var(--color-panel));
+    background: color-mix(in srgb, var(--color-accent) 22%, var(--color-panel));
 }
 
 .code-completion-detail {
