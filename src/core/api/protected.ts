@@ -31,6 +31,8 @@ export interface AuditEntry {
     action: string;
     slug: string;
     version: string | null;
+    /** Mã số của `version`, thứ `SourceReadInput` nhận. `null`: dòng về cả chỉ báo. */
+    versionId: number | null;
     detail: Record<string, unknown>;
 }
 

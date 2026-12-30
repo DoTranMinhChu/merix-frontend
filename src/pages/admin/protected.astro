@@ -43,8 +43,9 @@ if (!token) return Astro.redirect(loginUrl(Astro.url, locale), 303);
 const caller = { token, clientIp: Astro.clientAddress };
 
 const typed = { versionId: '', reason: '' };
-let wrong: string | null = null;
+let wrong: { text: string; field?: 'version' | 'reason' } | null = null;
 let hidden: HiddenSource | null = null;
+const VERSION_ID = /^[1-9]\d{0,14}$/;
 
 if (Astro.request.method === 'POST') {
     if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
@@ -53,14 +54,12 @@ if (Astro.request.method === 'POST') {
     typed.versionId = String(form.get('versionId') ?? '').trim();
     typed.reason = String(form.get('reason') ?? '');
     const checkedReason = checkReason(typed.reason);
-    if (!/^[1-9]\d{0,14}$/.test(typed.versionId)) {
-        wrong = t('admin.protected.versionInvalid');
+    const reasonShort = { text: t('admin.protected.reasonShort'), field: 'reason' } as const;
+    const reasonInvalid = { text: t('admin.protected.reasonInvalid'), field: 'reason' } as const;
+    if (!VERSION_ID.test(typed.versionId)) {
+        wrong = { text: t('admin.protected.versionInvalid'), field: 'version' };
     } else if ('wrong' in checkedReason) {
-        wrong = t(
-            checkedReason.wrong === 'short'
-                ? 'admin.protected.reasonShort'
-                : 'admin.protected.reasonInvalid',
-        );
+        wrong = checkedReason.wrong === 'short' ? reasonShort : reasonInvalid;
     } else {
         const read = await readHiddenSource(
             { versionId: Number(typed.versionId), reason: checkedReason.reason },
@@ -72,23 +71,25 @@ if (Astro.request.method === 'POST') {
         } else if (read.status === 401) {
             return signIn();
         } else if (read.code === 'REASON_TOO_SHORT') {
-            wrong = t('admin.protected.reasonShort');
+            wrong = reasonShort;
         } else if (read.code === 'TEXT_INVALID') {
-            wrong = t('admin.protected.reasonInvalid');
+            wrong = reasonInvalid;
         } else if (read.status === 404) {
-            wrong = t('admin.protected.notFound');
-        } else if (read.status === 429 && (read.retryAfter ?? 0) > 60) {
-            // Giới hạn chung chờ dưới một phút; chờ lâu hơn là hết 5 lượt đọc trong 24 giờ.
-            const at = new Date(Date.now() + read.retryAfter! * 1000).toISOString();
-            wrong = t('admin.protected.limit', formatDateTime(locale, at) ?? '');
+            wrong = { text: t('admin.protected.notFound'), field: 'version' };
+        } else if (read.code === 'SOURCE_READ_LIMIT') {
+            const at =
+                read.retryAfter && new Date(Date.now() + read.retryAfter * 1000).toISOString();
+            wrong = { text: t('admin.protected.limit', at ? formatDateTime(locale, at) : null) };
         } else {
-            wrong = say(read);
             // Backend ghi sổ trước khi trả mã nguồn, nên câu trả lời mất không có nghĩa là chưa đọc.
-            if (read.status === 0 || read.status >= 500) {
-                wrong += ` ${t('admin.protected.maybeRead')}`;
-            }
+            const lost = read.status === 0 || read.status >= 500;
+            wrong = { text: say(read) + (lost ? ` ${t('admin.protected.maybeRead')}` : '') };
         }
     }
+} else {
+    // Liên kết trong sổ chỉ điền sẵn mã số; đọc vẫn phải có lý do và một lần bấm.
+    const linked = Astro.url.searchParams.get('versionId') ?? '';
+    if (VERSION_ID.test(linked)) typed.versionId = linked;
 }
 
 const asked = Astro.url.searchParams.get('before') ?? '';
@@ -106,65 +107,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
 <AdminLayout title={t('admin.protected.title')}>
-    <section class="mb-8">
-        <h2 class="font-semibold mb-2">{t('admin.protected.readHeading')}</h2>
-        <p class="text-sm text-[var(--color-muted)] mb-4 max-w-3xl">{t('admin.protected.intro')}</p>
-
-        {wrong && (
-            <p role="alert" class="text-sm mb-4 text-[var(--color-notup)]">
-                {wrong}
-            </p>
-        )}
-
-        <form
-            method="post"
-            action={localePath(locale, '/admin/protected')}
-            class="flex flex-col items-start gap-4 text-sm max-w-3xl"
-        >
-            <CsrfField />
-            <label class="flex flex-col gap-1 w-full">
-                <span>{t('admin.protected.version')}</span>
-                <input
-                    type="text"
-                    name="versionId"
-                    value={typed.versionId}
-                    inputmode="numeric"
-                    pattern="[1-9][0-9]*"
-                    maxlength="15"
-                    required
-                    autocomplete="off"
-                    aria-describedby="version-hint"
-                    class={`${FIELD} max-w-40`}
-                />
-                <span id="version-hint" class="text-xs text-[var(--color-muted)]">
-                    {t('admin.protected.versionHint')}
-                </span>
-            </label>
-            <label class="flex flex-col gap-1 w-full">
-                <span>{t('admin.protected.reason')}</span>
-                <textarea
-                    name="reason"
-                    rows="3"
-                    minlength={REASON_MIN}
-                    maxlength={REASON_MAX}
-                    required
-                    aria-describedby="reason-hint"
-                    class={FIELD}
-                    set:text={typed.reason}
-                />
-                <span id="reason-hint" class="text-xs text-[var(--color-muted)]">
-                    {t('admin.protected.reasonHint')}
-                </span>
-            </label>
-            <button
-                type="submit"
-                class="border border-[var(--color-control)] rounded px-3 py-1 whitespace-nowrap"
-            >
-                {t('admin.protected.read')}
-            </button>
-        </form>
-    </section>
-
+    {/* Đứng trước form: ở điện thoại, form trống nằm trên cùng trông như chưa đọc được gì. */}
     {hidden && (
         <section class="mb-8">
             <h2 class="font-semibold mb-2 break-words">
@@ -181,6 +124,72 @@ Astro.response.headers.set('Cache-Control', 'no-store');
             >{hidden.source}</pre>
         </section>
     )}
+
+    <section id="read-source" class="mb-8">
+        <h2 class="font-semibold mb-2">{t('admin.protected.readHeading')}</h2>
+        <p class="text-sm text-[var(--color-muted)] mb-4 max-w-3xl">{t('admin.protected.intro')}</p>
+
+        {wrong && (
+            <p id="form-error" role="alert" class="text-sm mb-4 text-[var(--color-notup)]">
+                {wrong.text}
+            </p>
+        )}
+
+        <form
+            method="post"
+            action={localePath(locale, '/admin/protected')}
+            data-submit-once={t('admin.protected.reading')}
+            class="flex flex-col items-start gap-4 text-sm max-w-3xl"
+        >
+            <CsrfField />
+            <label class="flex flex-col gap-1 w-full">
+                <span>{t('admin.protected.version')}</span>
+                <input
+                    type="text"
+                    name="versionId"
+                    value={typed.versionId}
+                    inputmode="numeric"
+                    pattern="[1-9][0-9]*"
+                    maxlength="15"
+                    required
+                    autocomplete="off"
+                    aria-describedby={
+                        wrong?.field === 'version' ? 'form-error version-hint' : 'version-hint'
+                    }
+                    aria-invalid={wrong?.field === 'version' ? 'true' : undefined}
+                    class={`${FIELD} max-w-40`}
+                />
+                <span id="version-hint" class="text-xs text-[var(--color-muted)]">
+                    {t('admin.protected.versionHint')}
+                </span>
+            </label>
+            <label class="flex flex-col gap-1 w-full">
+                <span>{t('admin.protected.reason')}</span>
+                <textarea
+                    name="reason"
+                    rows="3"
+                    minlength={REASON_MIN}
+                    maxlength={REASON_MAX}
+                    required
+                    aria-describedby={
+                        wrong?.field === 'reason' ? 'form-error reason-hint' : 'reason-hint'
+                    }
+                    aria-invalid={wrong?.field === 'reason' ? 'true' : undefined}
+                    class={FIELD}
+                    set:text={typed.reason}
+                />
+                <span id="reason-hint" class="text-xs text-[var(--color-muted)]">
+                    {t('admin.protected.reasonHint')}
+                </span>
+            </label>
+            <button
+                type="submit"
+                class="border border-[var(--color-control)] rounded px-3 py-1 whitespace-nowrap"
+            >
+                {t('admin.protected.read')}
+            </button>
+        </form>
+    </section>
 
     <section>
         <h2 class="font-semibold mb-2">{t('admin.protected.ledgerHeading')}</h2>
@@ -233,6 +242,14 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                 <td class={CELL}>{actionLabel(t, entry.action)}</td>
                                 <td class={`${CELL} font-mono text-xs`}>
                                     {[entry.slug, entry.version].filter(Boolean).join(' ')}
+                                    {entry.versionId && (
+                                        <a
+                                            class="block font-sans whitespace-nowrap text-[var(--color-accent)] underline"
+                                            href={`?versionId=${entry.versionId}#read-source`}
+                                        >
+                                            {t('admin.protected.versionLink', entry.versionId)}
+                                        </a>
+                                    )}
                                 </td>
                                 <td class={`${CELL} whitespace-pre-line break-words max-w-md`}>
                                     {detailLines(t, entry).join('\n')}
@@ -243,12 +260,21 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                 </table>
             </div>
         )}
-        {page?.nextBefore && (
-            <p class="mt-4 text-sm">
+        <p class="mt-4 text-sm flex flex-wrap gap-x-6 gap-y-2">
+            {before && (
+                <a
+                    class="text-[var(--color-accent)] underline"
+                    href={localePath(locale, '/admin/protected')}
+                >
+                    {t('admin.protected.newest')}
+                </a>
+            )}
+            {page?.nextBefore && (
                 <a class="text-[var(--color-accent)] underline" href={`?before=${page.nextBefore}`}>
                     {t('admin.protected.older')}
                 </a>
-            </p>
-        )}
+            )}
+        </p>
     </section>
+    <script src="../../modules/admin/submitOnce.ts"></script>
 </AdminLayout>

@@ -392,20 +392,22 @@ export const pageVi = {
     'admin.protected.title': 'Công thức ẩn',
     'admin.protected.readHeading': 'Đọc mã nguồn ẩn',
     'admin.protected.intro':
-        'Mỗi lần đọc được ghi vào sổ bên dưới, và tác giả nhận thư báo kèm lý do bạn viết. Mỗi quản trị viên đọc được tối đa 5 lượt trong 24 giờ. Mã nguồn chỉ hiện một lần: mở lại trang là mất.',
-    'admin.protected.version': 'Số của phiên bản',
+        'Mỗi lần đọc được ghi vào sổ bên dưới, và tác giả nhận thư báo kèm lý do bạn viết. Mỗi quản trị viên đọc được tối đa 5 lượt trong 24 giờ. Mã nguồn chỉ hiện một lần: mở lại trang là mất. Tải lại trang (F5) ngay sau khi đọc là đọc thêm một lượt.',
+    'admin.protected.version': 'Mã số phiên bản',
+    'admin.protected.versionLink': (id: number) => `Mã số ${id}`,
     'admin.protected.versionHint':
-        'Là số ở cuối liên kết “Thêm vào biểu đồ” trên trang của chỉ báo, sau #add=. Đây không phải số dạng 1.0.0.',
-    'admin.protected.versionInvalid': 'Số của phiên bản phải là một số nguyên lớn hơn 0.',
+        'Bấm mã số trong sổ bên dưới để điền sẵn, hoặc lấy số ở cuối liên kết “Thêm vào biểu đồ” trên trang của chỉ báo, sau #add=. Đây không phải số dạng 1.0.0.',
+    'admin.protected.versionInvalid': 'Mã số phiên bản phải là một số nguyên lớn hơn 0.',
     'admin.protected.reason': 'Lý do đọc',
     'admin.protected.reasonHint': 'Từ 20 đến 500 ký tự. Tác giả sẽ đọc được lý do này.',
     'admin.protected.reasonShort': 'Lý do cần ít nhất 20 ký tự.',
     'admin.protected.reasonInvalid': 'Lý do dài quá 500 ký tự hoặc có ký tự ẩn.',
     'admin.protected.read': 'Ghi sổ và đọc mã nguồn',
+    'admin.protected.reading': 'Đang đọc…',
     'admin.protected.notFound':
-        'Không có phiên bản nào mang số này, hoặc phiên bản này không có mã nguồn ẩn.',
-    'admin.protected.limit': (at: string) =>
-        `Bạn đã dùng hết 5 lượt đọc trong 24 giờ. Đọc tiếp được từ ${at}.`,
+        'Không có phiên bản nào mang mã số này, hoặc phiên bản này không có mã nguồn ẩn.',
+    'admin.protected.limit': (at: string | null) =>
+        `Bạn đã dùng hết 5 lượt đọc trong 24 giờ.${at ? ` Đọc tiếp được từ ${at}.` : ''}`,
     'admin.protected.maybeRead': 'Lượt đọc có thể đã được ghi: xem sổ bên dưới trước khi thử lại.',
     'admin.protected.sourceOf': (slug: string, version: string, author: string) =>
         `${slug} ${version}, tác giả @${author}`,
@@ -413,12 +415,12 @@ export const pageVi = {
     'admin.protected.source': 'Mã nguồn',
     'admin.protected.ledgerHeading': 'Sổ ghi',
     'admin.protected.caption': 'Các việc đã làm với chỉ báo, mới nhất đứng đầu',
-    'admin.protected.intact':
-        'Các dòng trên trang này còn nguyên: không dòng nào bị sửa và không thiếu dòng nào ở giữa.',
+    'admin.protected.intact': 'Không thấy dòng nào trên trang này bị sửa hay bị thiếu ở giữa.',
     'admin.protected.broken':
-        'Sổ ghi đã bị sửa: trên trang này có dòng bị đổi sau khi ghi, hoặc có dòng bị xoá. Đừng dựa vào nội dung bên dưới cho tới khi tìm ra nguyên nhân.',
+        'Sổ ghi không còn khớp: có dòng trên trang này, hoặc dòng ngay trước đó, đã bị sửa hay bị xoá. Đừng dựa vào nội dung bên dưới cho tới khi tìm ra nguyên nhân.',
     'admin.protected.empty': 'Không có dòng nào.',
     'admin.protected.older': 'Các dòng cũ hơn',
+    'admin.protected.newest': 'Về các dòng mới nhất',
     'admin.protected.sequence': 'Số',
     'admin.protected.at': 'Lúc',
     'admin.protected.actor': 'Người làm',

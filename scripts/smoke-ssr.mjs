@@ -176,6 +176,7 @@ const stub = http.createServer((req, res) => {
                     action: 'SOURCE_READ',
                     slug: 'song_lon',
                     version: '1.0.0',
+                    versionId: 12,
                     detail: { reason: 'Kiểm tra báo cáo sao chép số 12' },
                 },
             ],
@@ -651,8 +652,17 @@ try {
     assert.ok(!read.html.includes('<script>bimat_smoke'), 'hidden source not escaped');
     const reopened = await text('/admin/protected');
     assert.ok(!reopened.includes('bimat_smoke'), 'a GET shows hidden source');
-    assert.ok(reopened.includes('Sổ ghi đã bị sửa'), 'a broken ledger is not announced');
+    assert.ok(reopened.includes('Sổ ghi không còn khớp'), 'a broken ledger is not announced');
     assert.ok(reopened.includes('before=8'), '/admin/protected lacks the older entries link');
+    assert.ok(
+        reopened.includes('?versionId=12#read-source'),
+        'no link from the ledger to the form',
+    );
+    assert.equal(
+        reopened.match(/<script(?![^>]*\bsrc=)[^>]*>/g),
+        null,
+        '/admin/protected inline script',
+    );
     jar.clear();
 
     // Cách viết đường dẫn lạ: hoặc không phục vụ, hoặc đi đủ các cổng. `http.request` gửi nguyên

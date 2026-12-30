@@ -379,10 +379,11 @@ export const pageEn: PageCatalog = {
     'admin.protected.title': 'Hidden formulas',
     'admin.protected.readHeading': 'Read hidden source',
     'admin.protected.intro':
-        'Every read is written to the ledger below, and the author gets an email with the reason you give. Each admin can read at most 5 times in 24 hours. The source is shown once: opening the page again does not bring it back.',
+        'Every read is written to the ledger below, and the author gets an email with the reason you give. Each admin can read at most 5 times in 24 hours. The source is shown once: opening the page again does not bring it back. Reloading (F5) right after a read uses another read.',
     'admin.protected.version': 'Version number',
+    'admin.protected.versionLink': (id: number) => `Number ${id}`,
     'admin.protected.versionHint':
-        'The number at the end of the “Add to chart” link on the indicator page, after #add=. It is not the 1.0.0 kind of number.',
+        'Press a number in the ledger below to fill it in, or take the number at the end of the “Add to chart” link on the indicator page, after #add=. It is not the 1.0.0 kind of number.',
     'admin.protected.versionInvalid': 'The version number must be a whole number above 0.',
     'admin.protected.reason': 'Reason for reading',
     'admin.protected.reasonHint': '20 to 500 characters. The author will see this reason.',
@@ -390,9 +391,10 @@ export const pageEn: PageCatalog = {
     'admin.protected.reasonInvalid':
         'The reason is longer than 500 characters or has hidden characters.',
     'admin.protected.read': 'Record and read the source',
+    'admin.protected.reading': 'Reading…',
     'admin.protected.notFound': 'No version has this number, or this version has no hidden source.',
-    'admin.protected.limit': (at: string) =>
-        `You have used all 5 reads in 24 hours. You can read again from ${at}.`,
+    'admin.protected.limit': (at: string | null) =>
+        `You have used all 5 reads in 24 hours.${at ? ` You can read again from ${at}.` : ''}`,
     'admin.protected.maybeRead':
         'The read may already be recorded: check the ledger below before you try again.',
     'admin.protected.sourceOf': (slug: string, version: string, author: string) =>
@@ -401,12 +403,12 @@ export const pageEn: PageCatalog = {
     'admin.protected.source': 'Source',
     'admin.protected.ledgerHeading': 'Ledger',
     'admin.protected.caption': 'What was done with indicators, newest first',
-    'admin.protected.intact':
-        'The entries on this page are intact: none was changed and none is missing in between.',
+    'admin.protected.intact': 'No changed or missing entry was found on this page.',
     'admin.protected.broken':
-        'The ledger was tampered with: an entry on this page was changed after it was written, or an entry was deleted. Do not rely on what is below until the cause is found.',
+        'The ledger no longer adds up: an entry on this page, or the one just before it, was changed or deleted. Do not rely on what is below until the cause is found.',
     'admin.protected.empty': 'No entries.',
     'admin.protected.older': 'Older entries',
+    'admin.protected.newest': 'Back to the newest entries',
     'admin.protected.sequence': 'No.',
     'admin.protected.at': 'When',
     'admin.protected.actor': 'Who',

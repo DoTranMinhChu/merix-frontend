@@ -20,6 +20,7 @@ const entry = (over: Partial<AuditEntry> = {}): AuditEntry => ({
     action: 'SOURCE_READ',
     slug: 'song_lon',
     version: '1.0.0',
+    versionId: 12,
     detail: { reason: 'Kiểm tra <b>báo cáo</b> số 12 của bạn đọc' },
     ...over,
 });
@@ -71,6 +72,11 @@ async function page(form: Record<string, string> | null, setup: Setup = {}) {
 }
 const reads = () => calls.filter((c) => c.url.endsWith('/source-reads'));
 const leaked = (text: string) => text.includes(NAME) || text.includes('0.7391');
+/** Tên các ô vừa bị đánh dấu sai vừa trỏ tới dòng báo lỗi. */
+const marked = (html: string) =>
+    (html.match(/<(?:input|textarea)[^>]*>/g) ?? [])
+        .filter((tag) => tag.includes('aria-invalid="true"') && tag.includes('"form-error '))
+        .map((tag) => /name="(\w+)"/.exec(tag)?.[1]);
 
 describe('/admin/protected', () => {
     it('the source is rendered as text', async () => {
@@ -87,6 +93,8 @@ describe('/admin/protected', () => {
         expect(html).toContain('content="noindex, nofollow"');
         // Đọc xong thì ô nhập trống: gửi lại phải là một lý do mới.
         expect(html).not.toContain(REASON);
+        expect(html.indexOf('<pre')).toBeLessThan(html.indexOf('name="versionId"'));
+        expect(html).toContain('data-submit-once="Đang đọc…"');
     });
 
     it('a GET never shows source', async () => {
@@ -98,6 +106,11 @@ describe('/admin/protected', () => {
         expect(html).not.toContain('<pre');
         expect(leaked(html)).toBe(false);
         expect(res.headers.get('Cache-Control')).toBe('no-store');
+        // Liên kết trong sổ điền sẵn mã số, không điền lý do.
+        expect(html).toContain('value="12"');
+        expect(html).not.toContain(REASON);
+        const odd = await page(null, { path: '/admin/protected?versionId=12abc' });
+        expect(odd.html).not.toContain('12abc');
     });
 
     it('a short reason keeps what was typed', async () => {
@@ -107,20 +120,21 @@ describe('/admin/protected', () => {
         expect(html).toContain('ít nhất 20 ký tự');
         expect(html).toContain('value="12"');
         expect(html).toContain('>ngắn &lt;/textarea&gt;&lt;i&gt;</textarea>');
+        expect(marked(html)).toEqual(['reason']);
     });
 
     it('a broken chain is announced in words', async () => {
         const broken = await page(null, { audit: { ...ledger, intact: false } });
-        expect(broken.html).toMatch(/role="alert"[^>]*color-notup[^>]*>[^<]*Sổ ghi đã bị sửa/);
+        expect(broken.html).toMatch(/role="alert"[^>]*color-notup[^>]*>[^<]*Sổ ghi không còn khớp/);
         const whole = await page(null);
         expect(whole.html).not.toContain('role="alert"');
-        expect(whole.html).toContain('còn nguyên');
+        expect(whole.html).toContain('Không thấy dòng nào');
         const empty = await page(null, { audit: { ...ledger, items: [] } });
-        expect(empty.html).not.toContain('còn nguyên');
+        expect(empty.html).not.toContain('Không thấy dòng nào');
         // Câu trả lời thiếu `intact` không được coi là sổ còn nguyên.
-        const unknown = await page(null, { audit: { items: [], nextBefore: null } });
+        const unknown = await page(null, { audit: { items: [entry()], nextBefore: null } });
         expect(unknown.html).toContain('role="alert"');
-        expect(unknown.html).not.toContain('còn nguyên');
+        expect(unknown.html).not.toContain('Không thấy dòng nào');
     });
 
     it('no source reaches the URL', async () => {
@@ -145,6 +159,7 @@ describe('/admin/protected', () => {
             expect(reads(), versionId).toEqual([]);
             expect(html).toContain(REASON);
             expect(html).toContain('role="alert"');
+            expect(marked(html), versionId).toEqual(['versionId']);
         }
     });
 
@@ -168,8 +183,11 @@ describe('/admin/protected', () => {
         expect(await refused(400, 'REASON_TOO_SHORT')).toContain('ít nhất 20 ký tự');
         expect(await refused(400, 'TEXT_INVALID')).toContain('ký tự ẩn');
         expect(await refused(403, 'ADMIN_REQUIRED')).toBe('Không đủ quyền.');
-        expect(await refused(429, 'RATE_LIMITED', { 'Retry-After': '7200' })).toContain('5 lượt');
-        expect(await refused(429, 'RATE_LIMITED', { 'Retry-After': '5' })).not.toContain('5 lượt');
+        const limit = await refused(429, 'SOURCE_READ_LIMIT', { 'Retry-After': '5' });
+        expect(limit).toMatch(/5 lượt đọc trong 24 giờ\. Đọc tiếp được từ .*\d{4}/);
+        expect(await refused(429, 'SOURCE_READ_LIMIT')).toMatch(/trong 24 giờ\.$/);
+        const busy = await refused(429, 'RATE_LIMITED', { 'Retry-After': '7200' });
+        expect(busy).not.toContain('5 lượt');
         // Đứt giữa chừng: lượt đọc có thể đã vào sổ, đừng để người quản trị tưởng là chưa.
         expect(await refused(500, 'INTERNAL')).toContain('có thể đã được ghi');
         expect(await refused(500, 'INTERNAL', undefined, 'en')).toContain('may already');
@@ -192,8 +210,15 @@ describe('/admin/protected', () => {
         expect(calls[0]?.url).toBe('/api/v1/admin/indicator-audit?limit=50&before=58');
         expect(html).toContain('Kiểm tra &lt;b&gt;báo cáo&lt;/b&gt; số 12');
         expect(html).toContain('href="?before=8"');
-        await page(null, { path: '/admin/protected?before=1%26limit=9' });
+        expect(html).toContain('Về các dòng mới nhất');
+        expect(html).toMatch(/href="\?versionId=12#read-source"[^>]*>\s*Mã số 12\s*</);
+        const first = await page(null, {
+            path: '/admin/protected?before=1%26limit=9',
+            audit: { ...ledger, items: [entry({ version: null, versionId: null })] },
+        });
         expect(calls[0]?.url).toBe('/api/v1/admin/indicator-audit?limit=50');
+        expect(first.html).not.toContain('Về các dòng mới nhất');
+        expect(first.html).not.toContain('#read-source');
     });
 });
 

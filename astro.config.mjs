@@ -49,6 +49,11 @@ export default defineConfig({
 
     vite: {
         plugins: [tailwindcss()],
+        build: {
+            // Astro nhúng script dưới 4 kB thẳng vào HTML, và CSP (`script-src 'self'`) chặn nó mà
+            // không báo gì trên trang. `undefined`: tài nguyên khác giữ cách mặc định.
+            assetsInlineLimit: (file) => (file.endsWith('.js') ? false : undefined),
+        },
         resolve: {
             // `vitest.config.ts` dựng cấu hình của nó từ chính file này qua `getViteConfig`,
             // nên bí danh chỉ khai một lần và test resolve giống hệt ứng dụng.
