@@ -12,7 +12,6 @@ import AuthCard from '@modules/account/AuthCard.astro';
 import Field from '@modules/account/Field.astro';
 import Notice from '@modules/account/Notice.astro';
 import ResendForm from '@modules/account/ResendForm.astro';
-import { LINK_CLASS, SUBMIT_CLASS } from '@modules/account/classes';
 import { errorFields, focusField, readSignUp, withNext } from '@modules/account/forms';
 
 const locale = Astro.locals.locale;
@@ -51,11 +50,13 @@ if (Astro.request.method === 'POST') {
     }
 }
 const invalid = errorFields(code);
+// Lỗi của đúng một ô thì nằm ngay dưới ô đó.
+const beside = invalid.length === 1 ? error : null;
 const focus = focusField(['email', 'handle', 'displayName', 'password'], invalid, values);
 ---
 
 <AuthCard title={t('account.signUp')}>
-    {error && (
+    {error && !beside && (
         <Notice kind="alert" id="form-error">
             {error}
         </Notice>
@@ -68,7 +69,7 @@ const focus = focusField(['email', 'handle', 'displayName', 'password'], invalid
             <ResendForm email={sentTo} />
         </>
     ) : (
-        <form method="post" class="space-y-4">
+        <form method="post" class="acct-form">
             <CsrfField />
             <input type="hidden" name="locale" value={locale} />
             <Field
@@ -79,6 +80,7 @@ const focus = focusField(['email', 'handle', 'displayName', 'password'], invalid
                 autocomplete="username"
                 autofocus={focus === 'email'}
                 invalid={invalid.includes('email')}
+                error={beside}
             />
             <Field
                 name="handle"
@@ -91,6 +93,7 @@ const focus = focusField(['email', 'handle', 'displayName', 'password'], invalid
                 spellcheck="false"
                 autofocus={focus === 'handle'}
                 invalid={invalid.includes('handle')}
+                error={beside}
             />
             <Field
                 name="displayName"
@@ -100,6 +103,7 @@ const focus = focusField(['email', 'handle', 'displayName', 'password'], invalid
                 autocomplete="name"
                 autofocus={focus === 'displayName'}
                 invalid={invalid.includes('displayName')}
+                error={beside}
             />
             <Field
                 name="password"
@@ -109,17 +113,20 @@ const focus = focusField(['email', 'handle', 'displayName', 'password'], invalid
                 autocomplete="new-password"
                 autofocus={focus === 'password'}
                 invalid={invalid.includes('password')}
+                error={beside}
             />
-            <button type="submit" class={SUBMIT_CLASS}>
+            <button type="submit" class="btn btn-primary">
                 {t('account.signUp')}
             </button>
         </form>
     )}
 
-    <p class="mt-4">
-        {t('account.haveAccount')}{' '}
-        <a class={LINK_CLASS} href={withNext(localePath(locale, '/account/sign-in'), rawNext)}>
-            {t('auth.signIn')}
-        </a>
+    <p class="acct-links">
+        <span>
+            {t('account.haveAccount')}{' '}
+            <a href={withNext(localePath(locale, '/account/sign-in'), rawNext)}>
+                {t('auth.signIn')}
+            </a>
+        </span>
     </p>
 </AuthCard>

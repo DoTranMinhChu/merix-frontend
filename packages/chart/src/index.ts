@@ -57,6 +57,8 @@ export {
 
 export type { SeriesMarker } from './core/chart.js';
 
+export { inkOn } from './ink.js';
+
 export { themeStyles, type ChartTheme, type ChartStyleSet } from './theme.js';
 
 export { numberFormat } from './renderer/intl.js';

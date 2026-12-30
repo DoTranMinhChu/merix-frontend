@@ -490,10 +490,15 @@ export const pageVi = {
     'account.title': 'Tài khoản',
     'account.menu': (handle: string) => `Tài khoản: @${handle}`,
     'account.profile': 'Hồ sơ',
+    'account.profileIntro':
+        'Tên của bạn hiện cạnh chỉ báo và bình luận bạn đăng; tiểu sử hiện ở trang tác giả.',
+    'account.sections': 'Các phần của trang',
+    'account.role': (role: string) => `Quyền: ${role}.`,
     'account.save': 'Lưu',
     'account.saved': 'Đã lưu.',
     'account.emailReadOnly': 'Email (chưa đổi được)',
     'account.changePassword': 'Đổi mật khẩu',
+    'account.passwordIntro': 'Đổi xong, mọi thiết bị khác bị đăng xuất.',
     'account.currentPassword': 'Mật khẩu hiện tại',
     'account.passwordChanged': 'Đã đổi mật khẩu. Mọi thiết bị khác đã bị đăng xuất.',
     'account.passwordConflict': 'Mật khẩu vừa được đổi ở nơi khác. Hãy thử lại.',
@@ -505,7 +510,7 @@ export const pageVi = {
     'account.signOutNote': 'Đăng xuất sẽ xoá dữ liệu tài khoản khỏi trình duyệt này.',
     'account.signingOut': 'Đang đăng xuất…',
     // Chỉ `/account`; chữ của đồng bộ mà biểu đồ cũng nạp thì ở `src/account/i18n.ts`.
-    'account.sync': 'Đồng bộ',
+    'account.syncAndSignOut': 'Đồng bộ và đăng xuất',
     'account.syncIntro':
         'Danh mục theo dõi, bố cục biểu đồ, hình vẽ, mẫu, bộ chỉ báo, phím tắt và cài đặt được lưu vào tài khoản. Mã và lệnh dùng gần đây chỉ ở máy này.',
     'account.syncIdle': (time: string) => `Đã đồng bộ lúc ${time}.`,

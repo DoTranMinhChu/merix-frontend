@@ -28,6 +28,7 @@ import type { FailureReason, Params, UserDefId, Workbench } from '../../formula/
 import { terminalT } from '../../i18n';
 import { editorT } from '../../i18n/editor';
 import { formatNumber, parseNumber } from '../../i18n/numbers';
+import { echoNumber } from '../numberText';
 import { scanT, type ScanKey } from '../../i18n/scan';
 import { loadDrafts, onDraftsChange } from '../../indicators/drafts';
 import type { IndicatorInstance } from '../../indicators/instance';
@@ -285,6 +286,7 @@ export function createFormulaPicker(props: {
                     aria-invalid={wrong() !== null}
                     aria-describedby={`${id}-wrong`}
                     onInput={(event) => setText(event.currentTarget.value)}
+                    onChange={(event) => setText(echoNumber(event.currentTarget.value))}
                     onKeyDown={(event) => event.key === 'Enter' && props.onEnter()}
                 />
                 <span class="field-error" id={`${id}-wrong`} role="status">

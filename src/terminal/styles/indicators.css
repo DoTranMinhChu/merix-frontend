@@ -231,8 +231,9 @@
     accent-color: var(--color-accent);
 }
 
+/* Màu giá (đỏ, xanh) không dùng cho lỗi nhập. */
 .field-error {
-    color: var(--color-notup);
+    color: var(--color-warn);
     font-size: 12px;
 }
 

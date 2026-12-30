@@ -15,8 +15,10 @@ import type { FailureReason } from '../../formula/protocol';
 import type { IndicatorReading } from '../../indicators/layer';
 import { failureText, partName } from '../../indicators/lines';
 import { builtinById } from '../../indicators/registry';
-import { FALLBACK_COLOR, placementOf, resolveSample } from '../../indicators/resolve';
+import { placementOf, resolveSample } from '../../indicators/resolve';
 import { isUserDefId, userInfo } from '../../indicators/user';
+import { defaultColour } from '../../theme';
+import { drawnColour, theme } from '../../themeSignal';
 import { Icon } from '../icons';
 import { MenuButton } from '../MenuButton';
 
@@ -87,10 +89,12 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
     // hay kiểu đổi, không mỗi lần rê chuột (chú giải đọc lại mỗi lần).
     const valueless = createMemo(() => props.reading.values.length === 0);
     const sampleColour = createMemo(() =>
-        valueless() ? resolveSample(props.instance).plots[0]?.color : undefined,
+        valueless() ? (theme(), resolveSample(props.instance).plots[0]?.color) : undefined,
     );
     const swatch = () =>
-        props.reading.values[0]?.color ?? sampleColour() ?? def()?.color ?? FALLBACK_COLOR;
+        drawnColour(
+            props.reading.values[0]?.color ?? sampleColour() ?? def()?.color ?? defaultColour(),
+        );
     let row: HTMLDivElement | undefined;
     /**
      * Chạy `fn` (ẩn hiện, gỡ) khi tiêu điểm đang ở dòng này. Dòng có thể bị dựng lại ở khối khác hay

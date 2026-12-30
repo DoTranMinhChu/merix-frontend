@@ -8,7 +8,6 @@ import CsrfField from '@modules/admin/CsrfField.astro';
 import AuthCard from '@modules/account/AuthCard.astro';
 import Field from '@modules/account/Field.astro';
 import Notice from '@modules/account/Notice.astro';
-import { LINK_CLASS, SUBMIT_CLASS } from '@modules/account/classes';
 import { withNext } from '@modules/account/forms';
 
 const locale = Astro.locals.locale;
@@ -40,7 +39,7 @@ if (Astro.request.method === 'POST') {
     {sent ? (
         <Notice>{t('account.forgotSent')}</Notice>
     ) : (
-        <form method="post" class="space-y-4">
+        <form method="post" class="acct-form">
             <CsrfField />
             <Field
                 name="email"
@@ -50,14 +49,12 @@ if (Astro.request.method === 'POST') {
                 autocomplete="email"
                 autofocus
             />
-            <button type="submit" class={SUBMIT_CLASS}>
+            <button type="submit" class="btn btn-primary">
                 {t('account.sendLink')}
             </button>
         </form>
     )}
-    <p class="mt-4">
-        <a class={LINK_CLASS} href={withNext(localePath(locale, '/account/sign-in'), rawNext)}>
-            {t('auth.signIn')}
-        </a>
+    <p class="acct-links">
+        <a href={withNext(localePath(locale, '/account/sign-in'), rawNext)}>{t('auth.signIn')}</a>
     </p>
 </AuthCard>

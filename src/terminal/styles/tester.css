@@ -47,7 +47,7 @@
 }
 
 .tester input[aria-invalid='true'] {
-    border-color: var(--color-notup);
+    border-color: var(--color-warn);
 }
 
 /* Hai cột: cài đặt bên trái với nút chạy luôn thấy, kết quả bên phải với lời cảnh báo đứng yên. */

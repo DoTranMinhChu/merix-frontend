@@ -100,7 +100,7 @@ describe('the data window', () => {
     it("starts with the bar's date in Vietnam time", () => {
         show();
         expect(rows()[0]!.querySelector('.data-label')!.textContent).toBe('Time');
-        expect(value('Time')).toBe('2026-01-05');
+        expect(value('Time')).toBe('01/05/2026');
     });
 
     it('writes numbers and dates the reader way', () => {

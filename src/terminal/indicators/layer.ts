@@ -25,13 +25,13 @@ import type {
     SafeOutput,
     UserDefId,
 } from '../formula/protocol';
+import { defaultColour, onTheme } from '../theme';
 import { MAX_OFFSET } from './catalogue';
 import type { IndicatorInstance } from './instance';
 import { builtinById } from './registry';
 import {
     effectiveParams,
     EMPTY,
-    FALLBACK_COLOR,
     placementOf,
     resolveInstance,
     resolveSample,
@@ -247,7 +247,7 @@ function markersOf({ resolved, onPrice }: Built, bars: readonly Bar[]): SeriesMa
                 price: at,
                 shape,
                 size,
-                color: color ?? FALLBACK_COLOR,
+                color: color ?? defaultColour(),
                 text: text ?? '',
                 location: at !== null || pinned ? location : below ? 'bottom' : 'top',
             };
@@ -648,6 +648,15 @@ export function createIndicatorLayer(
         }
     }
 
+    // Màu dự phòng theo nền: áp lại kiểu trên kết quả đang có, không chạy lại gì ở worker hay máy chủ.
+    const offTheme = onTheme(() => {
+        for (const entry of built.values()) {
+            if (entry.resolved === null) continue;
+            if (isUserDefId(entry.inst.defId)) refreshUser(entry);
+            else apply(entry, resolveInstance(entry.inst, bars));
+        }
+    });
+
     function valuesAt(index: number): readonly IndicatorReading[] {
         return current.map((inst): IndicatorReading => {
             const entry = built.get(inst.id);
@@ -701,6 +710,7 @@ export function createIndicatorLayer(
         dispose() {
             unsubscribe();
             offUserInfo();
+            offTheme();
             clearTimeout(settle);
             listeners.clear();
             asyncListeners.clear();

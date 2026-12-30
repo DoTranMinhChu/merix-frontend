@@ -117,6 +117,9 @@ const DEFAULT_LABEL_COLOR = '#9CA3AF';
 /** Chữ mà công cụ tự chọn màu: đọc được ở nền nào cũng vậy. */
 const TEXT_CONTRAST = 4.5;
 
+/** Words in a drawing's own colour may stand on its 12% tint, which costs them about a fifth. */
+const WORD_CONTRAST = 5.3;
+
 /** Tint applied to a filled shape, relative to its stroke opacity. */
 const FILL_ALPHA = 0.12;
 
@@ -160,6 +163,14 @@ function arrowHead(ctx: CanvasRenderingContext2D, from: Point, tip: Point, size:
     ctx.fill();
 }
 
+/**
+ * What a drawing writes in its own colour, in the light theme dark enough to read: the default blue
+ * is a fine line on white but 2.5:1 as text. The dark theme shows every colour as picked.
+ */
+function wordColor({ ink, theme }: DrawingRenderArgs, color: string): string {
+    return theme === 'light' && ink ? ink(color, WORD_CONTRAST) : color;
+}
+
 function levelLabel(level: number, price: number, locale: string): string {
     const format = numberFormat(locale, { maximumFractionDigits: 2 });
     return `${(level * 100).toFixed(1)}%  ${format.format(price)}`;
@@ -175,6 +186,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
 
     ctx.globalAlpha = style.opacity;
     ctx.lineWidth = hovered ? style.lineWidth + HOVER_WIDTH_BOOST : style.lineWidth;
+    const words = wordColor(args, style.color);
     ctx.strokeStyle = style.color;
     ctx.fillStyle = style.color;
     ctx.lineWidth = style.lineWidth;
@@ -231,6 +243,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             ctx.textAlign = 'center';
             ctx.textBaseline = 'bottom';
             ctx.setLineDash([]);
+            ctx.fillStyle = words;
             points.forEach((point, index) => {
                 ctx.fillText(labels[index] ?? '', point.x, point.y - 6);
             });
@@ -272,6 +285,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             strokeSegment(ctx, x, c);
             strokeSegment(ctx, b, d);
             ctx.setLineDash([]);
+            ctx.fillStyle = words;
             for (const [from, to, ratio] of [
                 [x, b, ratios.ab],
                 [x, c, ratios.xc],
@@ -316,6 +330,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             ctx.font = font;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'bottom';
+            ctx.fillStyle = words;
             points.forEach((point, index) => {
                 ctx.fillText(TURNING_POINT_LABELS.trianglePattern![index]!, point.x, point.y - 6);
             });
@@ -339,6 +354,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             ctx.font = font;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'bottom';
+            ctx.fillStyle = words;
             points.forEach((point, index) => {
                 ctx.fillText(labels[index] ?? '', point.x, point.y - 6);
             });
@@ -357,6 +373,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             ctx.textAlign = 'center';
             ctx.textBaseline = 'bottom';
             ctx.setLineDash([]);
+            ctx.fillStyle = words;
             ctx.fillText(
                 infoLineReadout(from, to, projection, locale),
                 (first.x + end.x) / 2,
@@ -460,7 +477,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
                     ? ink(REWARD_COLOR, TEXT_CONTRAST)
                     : outcome === 'failure'
                       ? ink(RISK_COLOR, TEXT_CONTRAST)
-                      : style.color;
+                      : words;
             ctx.font = font;
             ctx.textAlign = 'center';
             ctx.textBaseline = to.price >= from.price ? 'bottom' : 'top';
@@ -493,6 +510,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             ctx.textAlign = 'center';
             ctx.textBaseline = 'bottom';
             ctx.setLineDash([]);
+            ctx.fillStyle = words;
             ctx.fillText(
                 rangeReadout(drawing.kind, from, to, projection, locale),
                 (left + right) / 2,
@@ -536,6 +554,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             ctx.font = font;
             ctx.textAlign = 'left';
             ctx.textBaseline = 'bottom';
+            ctx.fillStyle = words;
             ctx.fillText(
                 readout.ratio === null
                     ? '—'
@@ -619,6 +638,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             ctx.textAlign = 'center';
             ctx.textBaseline = 'bottom';
             ctx.setLineDash([]);
+            ctx.fillStyle = words;
             ctx.fillText(
                 `${angleDegrees(first, end)}°`,
                 (first.x + end.x) / 2,
@@ -1247,6 +1267,7 @@ function drawLineOptions(
     if (style.showPriceLabels !== true && !stats && text === '') return;
 
     ctx.font = font;
+    ctx.fillStyle = wordColor(args, style.color);
     ctx.setLineDash([]);
     const [left, right] = a.x <= b.x ? [a, b] : [b, a];
 

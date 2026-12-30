@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import type { Rect } from '@merix/chart';
+import { inkOn, themeStyles, type Rect } from '@merix/chart';
 import type { Locale } from '@core/i18n';
 import type { CellReadout } from '../chartCell';
 import type { MerixBar } from '../data/merixBars';
@@ -10,7 +10,9 @@ import type { FailureReason } from '../formula/protocol';
 import { terminalT } from '../i18n';
 import type { IndicatorInstance } from '../indicators/instance';
 import type { IndicatorReading } from '../indicators/layer';
-import { FALLBACK_COLOR, resolveSample } from '../indicators/resolve';
+import { resolveSample } from '../indicators/resolve';
+import { palette } from '../drawings/palette';
+import { defaultColour } from '../theme';
 import { fakeUserHost, ready } from '../indicators/fakeUserHost';
 import { setUserHost } from '../indicators/user';
 import { Legend, type LegendProps } from './Legend';
@@ -126,7 +128,7 @@ describe('Legend', () => {
         cleanup();
         const en = show({}, { locale: 'en' });
         expect(en).toContain('47.05');
-        expect(en).toContain('2026-12-18');
+        expect(en).toContain('12/18/2026');
     });
 
     it('shows the change against the previous close', () => {
@@ -801,16 +803,35 @@ describe('Legend', () => {
         };
         // Chưa tải: có tên tạm và ô màu, gỡ được.
         expect(row({ pending: true })).toContain(terminalT('vi')('indicator.user.loading'));
-        expect(swatch()).toBe(FALLBACK_COLOR);
+        expect(swatch()).toBe(defaultColour());
         expect(document.querySelector('.legend-button.danger')).not.toBeNull();
 
         setUserHost(fakeUserHost({ 'lib:42': ready() }).host);
         try {
             expect(row({ hidden: true })).toContain('My line');
-            expect(swatch()).toBe('#112233');
+            // Màu gần như chìm vào nền tối: ô màu sáng lên như đường trên biểu đồ.
+            expect(swatch()).toBe(inkOn('#112233', themeStyles('dark').background));
         } finally {
             setUserHost(null);
         }
+    });
+
+    it('a swatch shows the colour as the chart draws it, and follows the theme', () => {
+        show({ indicators: [reading('sma:a', 46, '#FFFFFF')] }, { indicators: [SMA_50] });
+        const swatch = () =>
+            document.querySelector<HTMLElement>('.legend-swatch')!.style.background;
+        expect(swatch()).toBe('#FFFFFF');
+        try {
+            document.documentElement.dataset['theme'] = 'light';
+            document.dispatchEvent(new CustomEvent('merix:theme'));
+            expect(swatch()).toBe(inkOn('#FFFFFF', themeStyles('light').background));
+            expect(palette()).not.toContain('#F9FAFB');
+        } finally {
+            delete document.documentElement.dataset['theme'];
+            document.dispatchEvent(new CustomEvent('merix:theme'));
+        }
+        expect(swatch()).toBe('#FFFFFF');
+        expect(palette()).toContain('#F9FAFB');
     });
 
     it('a known indicator says it is loading; an unknown one says it once', () => {

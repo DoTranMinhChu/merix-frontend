@@ -17,6 +17,12 @@ interface Bounds {
 export const writeNumber = (value: number): string =>
     value.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 });
 
+/** Chữ của ô viết lại thành số đã hiểu ("1,250" thành "1250"), để thấy nó được đọc là bao nhiêu. */
+export const echoNumber = (text: string): string => {
+    const value = parseNumber(text);
+    return value === null ? text : writeNumber(value);
+};
+
 /** Vài bàn phím số của điện thoại không có dấu trừ. */
 export const keypad = ({ above = -1, min = above }: Bounds, whole: boolean) =>
     min < 0 ? 'text' : whole ? 'numeric' : 'decimal';
