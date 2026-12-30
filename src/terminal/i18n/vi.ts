@@ -30,11 +30,13 @@ const first = {
     'compare.pick': 'Chọn mã để so sánh',
     'toolbar.shareLink': 'Sao chép liên kết',
     'toolbar.linkCopied': 'Đã sao chép liên kết',
+    'toolbar.linkFailed': 'Không sao chép được liên kết',
     'toolbar.linkTrimmed': 'Đã sao chép liên kết, bỏ bớt kiểu chỉ báo vì quá dài',
     'toolbar.linkTrimmedCharts':
         'Đã sao chép liên kết chỉ gồm biểu đồ đang chọn, vì cả lưới biểu đồ quá dài',
     'share.opened': 'Đã mở biểu đồ từ liên kết',
     'share.invalid': 'Liên kết không hợp lệ',
+    'share.notLoaded': 'Chưa mở được liên kết này. Kiểm tra mạng rồi tải lại trang.',
     'share.draftsLeftOut':
         'Đã chép liên kết. {count} chỉ báo nháp không đi kèm; hãy đăng lên thư viện để chia sẻ.',
 
@@ -82,6 +84,9 @@ const first = {
 
     // Nút của thông báo đồng bộ tài khoản; câu báo ở catalog nạp chậm `accountSync.ts`.
     'notice.reload': 'Tải lại',
+    // Biểu đồ nằm trong trang Lọc mã.
+    'notice.unsaved': 'Thay đổi trên biểu đồ ở trang này không được lưu, trừ hình vẽ.',
+    'notice.openSymbol': 'Mở trang mã',
     // Thay cho câu báo đó khi chunk của nó không tải được.
     'notice.syncNotLoaded':
         'Không tải được thông báo về tài khoản. Thay đổi ở trang này có thể không được lưu. Hãy tải lại trang.',
@@ -149,6 +154,8 @@ const first = {
     // Câu báo về chỉ báo; `indicators.limit` là của MERIX.
     'indicators.addedOne': 'Đã thêm {name}',
     'indicators.addedNameless': 'chỉ báo',
+    'indicators.trying': 'Đang xem tạm {name}',
+    'indicators.keep': 'Giữ lại',
     'indicators.templateApplied': 'Đã áp dụng “{name}”',
     'indicators.templateUndoStale':
         'Biểu đồ đã thay đổi sau đó, nên không hoàn tác được việc áp dụng bộ chỉ báo',

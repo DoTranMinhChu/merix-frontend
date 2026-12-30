@@ -39,8 +39,14 @@ import { createFreshnessWatch } from '../data/freshness';
 import { clearDailyHistory, fetchAdjustments, getMarket } from '../data/merixBars';
 import { createDrawingDocs } from '../drawings/docs';
 import { terminalT, type TerminalKey } from '../i18n';
-import { MAX_INDICATORS, type IndicatorInstance } from '../indicators/instance';
+import {
+    MAX_INDICATORS,
+    newInstance,
+    type IndicatorInstance,
+    type WantedIndicator,
+} from '../indicators/instance';
 import { indicatorName } from '../indicators/resolve';
+import type { Workbench } from '../formula/protocol';
 import { isUserDefId, userInfo, type DefId } from '../indicators/user';
 import { bindKeyboard, type ChartActions } from '../shortcuts/keyboard';
 import {
@@ -63,7 +69,7 @@ import {
     type LayoutMode,
 } from '../workspace/layout-mode';
 import { ChartLink } from '../workspace/link';
-import { decodeView, encodeView, type ViewRange } from '../workspace/share';
+import type { ViewRange } from '../workspace/share';
 import {
     ASSET_CHART_KEY,
     DEFAULT_PANEL_HEIGHT,
@@ -94,7 +100,6 @@ import { closeOnBack, MoreDrawer } from './MoreDrawer';
 import { NoticeRegion } from './NoticeRegion';
 import { Sidebar } from './Sidebar';
 import { createSymbolAbout, type SymbolAbout, type SymbolSeed } from './symbol/overview';
-import { toolTarget } from './tools/target';
 import type { AlertDraft, OpenTool, ToolAsks, ToolKind, ToolTarget } from './tools/types';
 import {
     ActionButton,
@@ -110,6 +115,13 @@ import {
     type PopoverApi,
 } from './TopBar';
 
+let shareCode: typeof import('../workspace/share') | undefined;
+/** `undefined` khi không tải được. `mount.ts` gọi trước khi gắn, nếu địa chỉ có `#view=`. */
+export const loadShare = async () =>
+    (shareCode ??= await import('../workspace/share').catch((error: unknown) => {
+        console.error(error);
+        return undefined;
+    }));
 const LinkPrompt = lazy(() => import('./LinkPrompt').then((m) => ({ default: m.LinkPrompt })));
 // Hộp phím tắt (tải lần đầu bấm `?`), bảng lệnh (Ctrl/Cmd+K, cả danh sách lệnh nằm trong chunk)
 // và hộp "Cài đặt biểu đồ": mỗi thứ một chunk riêng, tải lần đầu mở.
@@ -147,8 +159,7 @@ const SYNC_NOTICE_MS = 5000;
 const FORMULA_TABS = ['editor', 'results'] as const satisfies readonly PanelTab[];
 const isFormulaTab = (tab: PanelTab): tab is (typeof FORMULA_TABS)[number] =>
     tab === 'editor' || tab === 'results';
-const isTool = (id: string | undefined): id is ToolKind =>
-    id === 'scan' || id === 'tester' || id === 'alerts';
+const isTool = (id: string | undefined): id is ToolKind => id === 'tester' || id === 'alerts';
 
 /** Không gian làm việc khi nằm trong trang khác: một ô, các bảng đóng, còn lại như người dùng đã chọn. */
 const embedded = (ws: TerminalWorkspace): TerminalWorkspace => ({
@@ -170,6 +181,10 @@ export interface PageContext {
     panelReady(): boolean;
     lists: WatchlistStore;
     notices: Pick<NoticeStore, 'push'>;
+    /** Nơi chạy công thức của người dùng, nạp lần đầu được hỏi. */
+    loadHost(): Promise<Workbench>;
+    /** Chỉ báo của ô đang chọn, trừ những cái trang này cho hiện tạm. */
+    indicators(): readonly IndicatorInstance[];
     locale: Locale;
 }
 
@@ -179,10 +194,12 @@ export interface TerminalProps {
     /** Người dùng đổi mã của ô đang chọn. */
     onSymbol?(symbol: string): void;
     /** Chỉ báo hiện tạm ở ô đang chọn, không bao giờ được lưu. */
-    transientIndicators?: readonly DefId[];
+    transientIndicators?: readonly WantedIndicator[];
     /** `false`: nằm trong trang khác. Một ô, không ghi không gian làm việc, không đụng địa chỉ. */
     persist?: boolean;
     seed?: SymbolSeed;
+    /** Mở lọc mã, có khi kèm một công thức. Không có thì sang trang Lọc mã. */
+    onScan?(target?: ToolTarget): void;
     /** Chạy trong phạm vi của terminal, một lần. */
     page?(context: PageContext): void;
 }
@@ -207,6 +224,13 @@ export function Terminal(props: TerminalProps): JSX.Element {
         locale: props.locale,
         address: persist,
         replaying: (index) => cells.get(index)?.isReplaying() === true,
+        ...(!persist && {
+            onUnsaved: () =>
+                notices.push('notice.unsaved', undefined, {
+                    labelKey: 'notice.openSymbol',
+                    run: () => location.assign(localePath(props.locale, '/asset/' + active())),
+                }),
+        }),
     });
     const link = new ChartLink();
     const notices = createNotices();
@@ -255,11 +279,28 @@ export function Terminal(props: TerminalProps): JSX.Element {
             };
         },
     };
+    let gone = false;
+    onCleanup(() => (gone = true));
+    // Safari chỉ cho chép ngay trong cú bấm: phần mã hoá phải có sẵn trước lần bấm đầu.
+    const early = setTimeout(() => void loadShare(), 3000);
+    onCleanup(() => clearTimeout(early));
+    const snapshot = () => JSON.parse(JSON.stringify(unwrap(ws))) as TerminalWorkspace;
     // Liên kết chia sẻ `#view=`: áp rồi xoá hash. `saved` là thứ nút hoàn tác trả về.
-    const openShared = (saved: () => TerminalWorkspace) => {
-        if (!location.hash.startsWith('#view=')) return;
-        const decoded = decodeView(location.hash, unwrap(ws));
+    const openShared = async (saved: () => TerminalWorkspace) => {
+        const { hash } = location;
+        if (!hash.startsWith('#view=')) return;
+        let share = shareCode;
+        if (!share) {
+            share = await loadShare();
+            // Trong lúc chờ, trang đã đóng, đã sang mã khác hay đã nhận liên kết khác.
+            if (gone || location.hash !== hash) return;
+            // Hash còn đó: tải lại trang là thử lại.
+            if (!share) return void notices.push('share.notLoaded');
+            // Biểu đồ đã dùng được trong lúc chờ: hoàn tác về đúng lúc này.
+            saved = snapshot;
+        }
         history.replaceState(history.state, '', location.pathname + location.search);
+        const decoded = share.decodeView(hash, unwrap(ws));
         if (decoded === null) return void notices.push('share.invalid');
         const before = saved();
         const off = SYNC_AXES.filter((axis) => unwrap(ws).sync[axis] && !decoded.ws.sync[axis]);
@@ -289,7 +330,9 @@ export function Terminal(props: TerminalProps): JSX.Element {
     };
     const share = async (opener: HTMLElement) => {
         const range = cellViews.get(ws.activeSlot)?.read() ?? null;
-        const { link, trimmed, dropped } = encodeView(unwrap(ws), range);
+        const encoder = await loadShare();
+        if (!encoder) return void notices.push('toolbar.linkFailed');
+        const { link, trimmed, dropped } = encoder.encodeView(unwrap(ws), range);
         const url = location.origin + localePath(props.locale, '/asset/' + active()) + link;
         try {
             await navigator.clipboard.writeText(url);
@@ -377,20 +420,27 @@ export function Terminal(props: TerminalProps): JSX.Element {
     createEffect(
         on(
             () => props.transientIndicators,
-            (ids) => ids && actions.setTransient(ids),
+            (wanted) => {
+                if (!wanted) return;
+                const { full } = actions.setTransient(
+                    wanted.map((each) => ({ ...newInstance(each.defId), ...each })),
+                );
+                if (full) notices.push('indicators.limit', { max: MAX_INDICATORS });
+            },
         ),
     );
 
     // --- Số liệu của mã đang xem: dãy số của trang và các ngăn của mã.
     const symbolPage = (): SymbolPage | undefined =>
         !ws.sidebar.collapsed && isSymbolPage(ws.sidebar.page) ? ws.sidebar.page : undefined;
+    /** Trang mã có dãy số; trang chỉ nhúng biểu đồ thì không. */
+    const hasFacts = persist && props.page !== undefined;
     const about = createSymbolAbout(
         active,
         {
-            overview: () => props.page !== undefined || symbolPage() !== undefined,
+            overview: () => hasFacts || symbolPage() !== undefined,
             // Màn hẹp: khả năng tăng 1 tuần nằm ngay ở dãy số.
-            forecast: () =>
-                symbolPage() !== undefined || (props.page !== undefined && isDrawerMode(mode())),
+            forecast: () => symbolPage() !== undefined || (hasFacts && isDrawerMode(mode())),
         },
         props.seed,
     );
@@ -522,7 +572,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
     };
     const openPanel = (tab: PanelTab) => {
         if (!ws.panel.open) panelOpener = document.activeElement as HTMLElement | null;
-        // Chưa ai kéo bảng: trình soạn, lọc mã và kiểm thử cần cao hơn bảng dữ liệu.
+        // Chưa ai kéo bảng: trình soạn và kiểm thử cần cao hơn bảng dữ liệu.
         const grow = (tab === 'editor' || isTool(tab)) && ws.panel.height === DEFAULT_PANEL_HEIGHT;
         const panel = root()?.querySelector('.bottom-panel');
         // Nút vừa bấm nằm trong thẻ sắp bị giấu ("Kiểm thử" của trình soạn): tiêu điểm sang thẻ mới.
@@ -552,7 +602,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
         else openPanel('editor');
     };
 
-    // --- Lọc mã và kiểm thử ở bảng dưới, cảnh báo ở thanh bên; điện thoại thì mỗi thứ một ngăn.
+    // --- Kiểm thử ở bảng dưới, cảnh báo ở thanh bên; điện thoại thì mỗi thứ một ngăn.
     const lists = createWatchlistStore(storage, props.locale);
     const [toolDrawer, setToolDrawer] = createSignal<ToolKind>();
     const [asks, setAsks] = createSignal<ToolAsks>({});
@@ -568,6 +618,17 @@ export function Terminal(props: TerminalProps): JSX.Element {
             openDrawer(kind);
         } else if (kind !== 'alerts') openPanel(kind);
         else actions.setSidebar({ page: kind, collapsed: false }, !isDrawerMode(mode()));
+    };
+    /**
+     * Sang trang Lọc mã. Công thức đang soạn không cần mang theo: nó ở kho của thẻ, trang kia đọc lại.
+     * `replace`: mục lịch sử đang đứng là của một ngăn hay một liên kết, quay lại không được rơi vào nó.
+     */
+    const openScan = (target?: ToolTarget, replace = history.state?.merixSheet !== undefined) => {
+        if (props.onScan) return props.onScan(target);
+        const what = target?.defId.startsWith('lib:') ? target.defId.slice(4) : 'formula';
+        const url = localePath(props.locale, '/scan') + (target ? `#scan=${what}` : '');
+        if (replace) location.replace(url);
+        else location.assign(url);
     };
     /** Điện thoại: đóng ngăn thì về chỗ đã mở nó, trình soạn hay thẻ "Thêm". */
     let toolFromEditor = false;
@@ -599,7 +660,6 @@ export function Terminal(props: TerminalProps): JSX.Element {
                         locale={props.locale}
                         ws={ws}
                         actions={actions}
-                        lists={lists}
                         cells={cells}
                         reading={reading()}
                         notices={notices}
@@ -673,6 +733,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
                             addToChart={addFromEditor}
                             reloadBars={async () => cells.get(ws.activeSlot)?.reload()}
                             onTool={openTool}
+                            onScan={openScan}
                         />
                     </LazyPanel>
                 </div>
@@ -790,7 +851,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
         exportCsv: chartActions.exportCsv,
         dataWindow: chartActions.dataWindow,
         formulaEditor: () => openEditor(),
-        scan: () => openTool('scan'),
+        scan: () => openScan(),
         tester: () => openTool('tester'),
         alerts: () => openTool('alerts'),
         chartSettings: openChartSettings,
@@ -869,40 +930,42 @@ export function Terminal(props: TerminalProps): JSX.Element {
             () => {},
         );
     };
-    /** `#indicator=sma:20,sma:50` của thư viện: thêm các chỉ báo dựng sẵn mà ô đang chọn chưa có. */
-    const addBuiltins = (text: string) => {
-        const slot = ws.activeSlot;
-        const list = unwrap(ws).slots[slot]!.indicators;
-        const added = fromLink(text, list);
-        if (added === null) return void notices.push('indicators.linkInvalid');
+    let trial: number | undefined;
+    /** `#indicator=sma:20,sma:50` của thư viện: xem tạm các chỉ báo dựng sẵn mà ô đang chọn chưa có. */
+    const tryBuiltins = (text: string) => {
+        const wanted = fromLink(text);
+        if (wanted === null) return void notices.push('indicators.linkInvalid');
+        const { added, full } = actions.setTransient(wanted);
+        // Nút của câu trước giờ sẽ giữ nhầm thứ khác.
+        if (trial !== undefined) notices.dismiss(trial);
+        if (full) notices.push('indicators.limit', { max: MAX_INDICATORS });
         if (added.length === 0) return;
-        if (list.length + added.length > MAX_INDICATORS)
-            return void notices.push('indicators.limit', { max: MAX_INDICATORS });
-        actions.setIndicators(slot, [...list, ...added]);
         const name = added.map((each) => indicatorName(each, props.locale, tt)).join(', ');
-        const undo = () => added.forEach(({ id }) => actions.removeIndicator(slot, id));
-        notices.push('indicators.addedOne', { name }, { labelKey: 'toast.undo', run: undo });
+        trial = notices.push(
+            'indicators.trying',
+            { name },
+            { labelKey: 'indicators.keep', run: actions.keepTransient },
+        );
     };
     /** Liên kết ở phần `#`: áp rồi xoá hash. `saved` là thứ nút hoàn tác của `#view=` trả về. */
     const openLink = (saved: () => TerminalWorkspace) => {
         const [, kind, id] = /^#(add|fork|scan|indicator)=(.*)$/.exec(location.hash) ?? [];
-        if (!kind) return openShared(saved);
+        if (!kind) return void openShared(saved);
         history.replaceState(history.state, '', location.pathname + location.search);
-        if (kind === 'indicator') return addBuiltins(id!);
+        if (kind === 'indicator') return tryBuiltins(id!);
         // Cùng luật với kho: số lạ thì lần đọc sau sẽ bỏ chỉ báo.
         const defId = `lib:${id}`;
         if (!isUserDefId(defId))
             notices.push(kind === 'add' ? 'indicators.linkInvalid' : 'share.invalid');
         else if (kind === 'add') addVersion(Number(id));
         else if (kind === 'fork') openEditor({ kind, versionId: Number(id) });
-        else openTool('scan', toolTarget({ defId }, props.locale));
+        else openScan({ defId, params: {}, name: '' }, true);
     };
     // Lúc mở trang, trước khi ô nào được gắn: hoàn tác về bố cục đã lưu, không phải bản đã mang mã
     // trên URL của liên kết.
     if (persist) openLink(() => readWorkspace(raw));
     // Dán liên kết vào tab đang mở chỉ đổi hash, không tải lại trang.
-    const onHash = () =>
-        openLink(() => JSON.parse(JSON.stringify(unwrap(ws))) as TerminalWorkspace);
+    const onHash = () => openLink(snapshot);
     if (persist) window.addEventListener('hashchange', onHash);
     onCleanup(() => window.removeEventListener('hashchange', onHash));
 
@@ -924,6 +987,8 @@ export function Terminal(props: TerminalProps): JSX.Element {
         panelReady: () => panelArrived() || symbolPage() === undefined,
         lists,
         notices,
+        loadHost: userIndicators.load,
+        indicators: () => actions.ownIndicators(ws.activeSlot),
         locale: props.locale,
     });
 
@@ -998,6 +1063,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
                             chartSettings: openChartSettings,
                             formulaEditor: tools.formulaEditor,
                             openTool,
+                            openScan: tools.scan,
                         }}
                         held={heldCommands}
                         onClose={closeCommands}
@@ -1168,6 +1234,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
                                 // Các mục này tự đóng ngăn. Nút của ngăn sắp bị gỡ: hộp chép liên kết
                                 // tay trả tiêu điểm về thẻ "Thêm".
                                 isTool(id) ||
+                                id === 'scan' ||
                                 id === 'dataWindow' ||
                                 id === 'formulaEditor' ||
                                 id === 'chartSettings'
@@ -1220,7 +1287,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
                 <MoreDrawer
                     open={toolDrawer() !== undefined}
                     t={tt}
-                    label={barAction(toolDrawer() ?? 'scan', tt).label}
+                    label={barAction(toolDrawer() ?? 'tester', tt).label}
                     onClose={closeTool}
                 >
                     <ToolView

@@ -1,4 +1,4 @@
-// Ngân sách tải (gzip, chỉ import tĩnh): `/` không quá 120 kB, `/asset/FPT` (trang mã kèm biểu đồ) không quá 180 kB.
+// Ngân sách tải (gzip, chỉ import tĩnh): `/` không quá 120 kB, `/asset/FPT` (trang mã kèm biểu đồ) và `/scan` không quá 180 kB.
 // Chạy sau `npm run build`; phục vụ `dist/` ở cổng 4411 rồi dừng server của chính mình.
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -9,6 +9,8 @@ const PAGES = [
     // 250 dòng dựng sẵn: HTML thô tới 300 kB, nén tới 60 kB (proxy nén, `server.mjs` thì không).
     { path: '/', budget: 120 * 1024, html: [300_000, 60_000] },
     { path: '/asset/FPT', budget: 180 * 1024 },
+    // Biểu đồ nạp chậm, sau khi bảng dùng được.
+    { path: '/scan', budget: 180 * 1024 },
 ];
 const base = `http://[::1]:${PORT}`;
 

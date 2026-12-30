@@ -1,12 +1,8 @@
 /*
- * Bảng lọc mã. Nạp cùng chunk của `ScanPanel`. Đổi bố cục theo bề rộng của khung, không của màn hình.
+ * "Điều kiện của tôi" của trang Lọc mã: một cột, cuộn cùng khung chứa nó. Nạp cùng chunk của `ScanPanel`.
  */
-
 .scan {
-    position: relative;
-    height: 100%;
-    font-size: 13px;
-    container: scan / inline-size;
+    font-size: var(--fs-2);
 }
 
 .scan :is(p, h3) {
@@ -14,102 +10,105 @@
 }
 
 .scan h3 {
-    font-size: 13px;
+    font-size: var(--fs-3);
     font-weight: 600;
     overflow-wrap: anywhere;
 }
 
-.scan :focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
+.scan summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    min-height: var(--row);
+    color: var(--color-ink2);
+    cursor: pointer;
+    list-style: none;
 }
 
-.scan :disabled,
+.scan summary::-webkit-details-marker {
+    display: none;
+}
+
+.scan summary::before {
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    content: '';
+    transform: translateY(-1px) rotate(-45deg);
+}
+
+.scan details[open] > summary::before {
+    transform: translateY(-2px) rotate(45deg);
+}
+
+.scan summary > span {
+    margin-left: auto;
+}
+
+.scan summary:hover {
+    color: var(--color-ink);
+}
+
+.scan .scan-side > summary {
+    justify-content: flex-start;
+    min-height: 40px;
+    font-weight: 600;
+}
+
 .scan [aria-disabled='true'] {
     cursor: default;
     opacity: 0.45;
 }
 
-.scan :is(input[inputmode='decimal'], input[type='search'], select) {
+.scan :is(input:not([type='checkbox']), select) {
+    width: 100%;
     min-width: 0;
-    padding: 4px 6px;
+    height: var(--ctl);
+    padding: 0 var(--sp-2);
     background: var(--color-surface);
     border: 1px solid var(--color-control);
-    border-radius: 4px;
+    border-radius: var(--r-2);
     color: var(--color-ink);
     font: inherit;
 }
 
-.scan-settings :is(input, select) {
-    width: 100%;
-}
-
 .scan input[inputmode='decimal'] {
     text-align: right;
-    font-variant-numeric: tabular-nums;
 }
 
 .scan input[aria-invalid='true'] {
     border-color: var(--color-warn);
 }
 
-/* Hai cột: điều kiện bên trái với nút chạy luôn thấy, kết quả bên phải. */
-.scan-side,
-.scan-results {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    display: flex;
-    flex-direction: column;
-}
-
 .scan-side {
-    left: 0;
-    width: 280px;
-    border-right: 1px solid var(--color-line);
-}
-
-.scan-results {
-    right: 0;
-    left: 281px;
-    gap: 6px;
-    padding: 8px 0 0 12px;
+    padding: 0 var(--sp-4);
+    border-bottom: 1px solid var(--color-line-strong);
 }
 
 .scan-settings {
     display: flex;
-    flex: 1 1 0;
     flex-direction: column;
-    gap: 8px;
-    min-height: 0;
-    padding: 8px 10px;
-    overflow-y: auto;
-}
-
-.scan-settings > * {
-    flex: none;
+    gap: var(--sp-3);
 }
 
 .scan-pair {
     display: grid;
     grid-template-columns: 1fr 1.4fr;
-    gap: 8px;
+    gap: var(--sp-2);
 }
 
 .scan-run {
-    flex: none;
-    padding: 8px 10px;
-    border-top: 1px solid var(--color-line);
-}
-
-.scan-run .primary {
-    width: 100%;
-    font-weight: 600;
+    display: grid;
+    gap: var(--sp-2);
+    padding: var(--sp-3) 0;
 }
 
 .scan-note {
     color: var(--color-muted);
-    font-size: 12px;
+    font-size: var(--fs-1);
+    line-height: 1.5;
     overflow-wrap: anywhere;
 }
 
@@ -117,22 +116,20 @@
     display: none;
 }
 
-/* ------------------------------------------------------------- thư viện */
+.scan-link {
+    color: var(--color-accent);
+}
 
-.scan-library {
+/* ------------------------------------------------------------- thư viện */
+.scan-library,
+.scan-card {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--sp-2);
 }
 
 .scan-library .search-options {
     max-height: 220px;
-}
-
-.scan-card {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
 }
 
 .scan-card .scan-note {
@@ -140,31 +137,28 @@
 }
 
 /* -------------------------------------------------------------- kết quả */
-
-.scan-results > * {
-    flex: none;
-    padding-right: 12px;
+.scan-results > :not(.scan-found, .sr-only) {
+    padding: var(--sp-3) var(--sp-4) 0;
 }
 
 .scan-progress {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-variant-numeric: tabular-nums;
+    display: grid;
+    gap: var(--sp-2);
 }
 
 .scan-progress progress {
-    flex: 1 1 120px;
-    max-width: 320px;
+    width: 100%;
     height: 6px;
-    background: var(--color-line);
+    overflow: hidden;
+    background: var(--color-panel2);
     border: 0;
+    border-radius: var(--r-1);
     appearance: none;
 }
 
 /* Hai trình duyệt, hai tên: gộp một luật thì cả hai cùng bỏ nó. */
 .scan-progress ::-webkit-progress-bar {
-    background: var(--color-line);
+    background: var(--color-panel2);
 }
 
 .scan-progress ::-webkit-progress-value {
@@ -183,60 +177,46 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 10px;
+    gap: var(--sp-2) var(--sp-3);
     color: var(--color-warn);
 }
 
-.scan-problem .props-text-button {
-    align-self: auto;
-}
-
-.scan-link {
-    color: var(--color-accent);
-    text-decoration: underline;
-}
-
 .scan-empty {
-    color: var(--color-muted);
+    color: var(--color-ink2);
 }
 
 .scan-about {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    line-height: 1.4;
+    display: grid;
+    gap: var(--sp-1);
+    line-height: 1.5;
 }
 
-.scan-results > .scan-found {
-    display: flex;
-    flex: 1 1 0;
-    flex-direction: column;
-    gap: 6px;
-    min-height: 0;
-    padding-right: 0;
+.scan-found > :not(.scan-frame) {
+    padding: var(--sp-1) var(--sp-4);
 }
 
 .scan-tools {
-    display: flex;
-    flex: none;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 6px 10px;
-    padding-right: 12px;
+    gap: var(--sp-2);
+    padding-bottom: var(--sp-2);
 }
 
-.scan-tools input[type='search'] {
-    width: 130px;
-}
-
-.scan-tools .props-text-button {
-    align-self: auto;
+/* Tên danh mục do người dùng đặt, dài bao nhiêu cũng được. */
+.scan-tools .btn {
+    height: auto;
+    min-height: var(--ctl);
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 
 .scan-check {
     display: flex;
+    grid-column: 1 / -1;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-2);
+    min-height: var(--ctl);
     cursor: pointer;
 }
 
@@ -245,160 +225,33 @@
     accent-color: var(--color-accent);
 }
 
-.scan-count {
-    margin-left: auto;
-    color: var(--color-muted);
-    font-variant-numeric: tabular-nums;
-}
-
-/* Bảng cuộn trong khung của nó; hàng tên cột và cột mã đứng yên. */
-.scan-frame {
-    flex: 1 1 0;
-    min-height: 0;
-    overflow: auto;
-}
-
-.scan-table {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    font-variant-numeric: tabular-nums;
-}
-
-.scan-table :is(th, td) {
-    padding: 3px 10px;
-    border-bottom: 1px solid var(--color-line);
-    font-weight: 400;
-    text-align: right;
-    white-space: nowrap;
-}
-
-.scan-table .left,
-.scan-table tbody th {
-    text-align: left;
-}
-
-.scan-table thead th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    max-width: 200px;
-    overflow: hidden;
-    background: var(--color-panel);
-    text-overflow: ellipsis;
-}
-
-.scan-table :is(thead th:first-child, tbody th) {
-    position: sticky;
-    left: 0;
-    padding-left: 0;
-    background: var(--color-panel);
-}
-
-.scan-table thead th:first-child {
-    z-index: 2;
-}
-
-.scan-table button {
-    max-width: 100%;
-    padding: 0;
-    overflow: hidden;
-    background: none;
-    border: 0;
-    color: inherit;
-    font: inherit;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    cursor: pointer;
+.scan-table :is(th, td):first-child {
+    padding-left: var(--sp-4);
 }
 
 .scan-table thead button {
-    color: var(--color-muted);
+    max-width: 160px;
+    white-space: nowrap;
 }
 
-.scan-table thead button:hover,
-.scan-table [aria-sort] button {
-    color: var(--color-ink);
+.scan-table td {
+    max-width: 200px;
 }
 
-/* Nút cắt chữ dài nên vòng tiêu điểm nằm trong nút. */
-.scan-table button:focus-visible {
-    outline-offset: -2px;
-}
-
-.scan-table tbody button {
-    font-weight: 600;
-}
-
-.scan-table tbody tr {
-    cursor: pointer;
-}
-
-.scan-table tbody tr:hover :is(th, td) {
-    background: var(--color-line);
-}
-
-/* Dòng vừa mở trên biểu đồ còn giữ tiêu điểm: thấy đang xem tới đâu. */
-.scan-table tbody tr:focus-within :is(th, td) {
-    background: color-mix(in srgb, var(--color-accent) 15%, var(--color-panel));
+/* Có biểu đồ bên cạnh thì giá đóng cửa đọc ở đó. */
+@media (min-width: 1024px) {
+    .scan-narrow {
+        display: none;
+    }
 }
 
 .scan-more {
-    margin: 8px 0;
+    margin: var(--sp-2) var(--sp-4);
 }
 
-/* -------------------------------------------------------------- một cột */
-
-@container scan (width < 720px) {
-    /* Năm cột của mẫu sẵn vừa màn hình 360px: cuộn vài pixel thì cột mã che mất số đầu của ngày. */
-    .scan-table :is(th, td) {
-        padding-inline: 5px;
-    }
-
-    .scan-side,
-    .scan-results {
-        position: static;
-        width: auto;
-    }
-
-    .scan-side {
-        border-right: 0;
-        border-bottom: 1px solid var(--color-line);
-    }
-
-    .scan-settings {
-        flex: none;
-        overflow: visible;
-    }
-
-    .scan-results {
-        padding-left: 10px;
-    }
-
-    .scan-results > .scan-found {
-        flex: none;
-    }
-
-    /* Trang của ngăn đã cuộn dọc: bảng chỉ cuộn ngang, cao vừa một màn hình. */
-    .scan-frame {
-        flex: none;
-        max-height: 70dvh;
-    }
-}
-
+/* Dưới 16px thì iOS phóng to cả trang khi ô nhận tiêu điểm. */
 @media (pointer: coarse) {
-    .scan :is(.props-text-button, .scan-table button, .scan-check) {
-        min-height: 40px;
-    }
-
-    .scan-table tbody button {
-        min-width: 40px;
-        text-align: left;
-    }
-
-    /* Dưới 16px thì iOS phóng to cả trang khi ô nhận tiêu điểm. */
-    .scan :is(input[inputmode='decimal'], input[type='search'], select) {
-        min-height: 40px;
+    .scan :is(input:not([type='checkbox']), select) {
         font-size: 16px;
     }
 }

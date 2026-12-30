@@ -52,7 +52,7 @@ describe('BottomPanel', () => {
         expect(handle.getAttribute('aria-valuenow')).toBe('240');
     });
 
-    it('five tabs are reachable with arrow keys and scroll at 360 px', () => {
+    it('four tabs are reachable with arrow keys and scroll at 360 px', () => {
         show();
         const chosen = () => screen.getByRole('tab', { selected: true });
         expect(chosen().textContent).toBe('Dữ liệu');
@@ -64,9 +64,8 @@ describe('BottomPanel', () => {
         };
         chosen().focus();
         // Hết hàng thì vòng lại; Tab chỉ dừng ở thẻ đang chọn.
-        expect(Array.from({ length: 5 }, () => press('ArrowRight'))).toEqual([
+        expect(Array.from({ length: 4 }, () => press('ArrowRight'))).toEqual([
             'Kết quả',
-            'Lọc mã',
             'Kiểm thử',
             'Soạn công thức',
             'Dữ liệu',
@@ -75,7 +74,7 @@ describe('BottomPanel', () => {
         expect(press('ArrowLeft')).toBe('Kiểm thử');
         press('ArrowRight');
         press('ArrowRight');
-        expect(screen.getAllByRole('tab').map((tab) => tab.tabIndex)).toEqual([-1, 0, -1, -1, -1]);
+        expect(screen.getAllByRole('tab').map((tab) => tab.tabIndex)).toEqual([-1, 0, -1, -1]);
         // happy-dom không dựng khung: hàng thẻ cuộn được là do CSS này.
         const css = readFileSync('src/terminal/styles/panel.css', 'utf8');
         const row = /\.panel-tabs \{([^}]*)\}/.exec(css)![1];

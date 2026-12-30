@@ -558,7 +558,7 @@ describe('/indicator/[slug]', () => {
             stub(data);
             const { html } = await page(Indicator, '/indicator/rsi_plus');
             expect(html).toMatch(/class="lib-signal"/);
-            expect(html.includes('href="/asset/VNINDEX#scan=11"')).toBe(linked);
+            expect(html.includes('href="/scan#scan=11"')).toBe(linked);
         }
         data.selected.signals = ['FILTER'];
         stub(data);
@@ -566,7 +566,7 @@ describe('/indicator/[slug]', () => {
             'Lọc mã bằng chỉ báo này',
         );
         const english = await page(Indicator, '/en/indicator/rsi_plus', 'en');
-        expect(english.html).toContain('href="/en/asset/VNINDEX#scan=11"');
+        expect(english.html).toContain('href="/en/scan#scan=11"');
         expect(DIACRITIC.test(english.shown)).toBe(false);
     });
 

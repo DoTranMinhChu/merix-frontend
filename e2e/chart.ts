@@ -93,7 +93,8 @@ export async function plot(page: Page, slot = 0) {
 /** Rê chuột tới điểm theo tỷ lệ của khung giá chính. */
 export async function hover(page: Page, fx: number, fy = 0.4, slot = 0) {
     const box = await plot(page, slot);
-    await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy);
+    // `contextmenu` chỉ mang điểm ảnh nguyên; ở mốc "Tất cả" một điểm ảnh chứa vài nến.
+    await page.mouse.move(Math.round(box.x + box.width * fx), box.y + box.height * fy);
 }
 
 /** Kéo khung giá chính sang phải `dx` px (lùi về quá khứ). */

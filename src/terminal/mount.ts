@@ -5,15 +5,15 @@
 import { createSignal } from 'solid-js';
 import { createComponent, render } from 'solid-js/web';
 import { waitForAccount } from '../account/boot';
-import { Terminal, type TerminalProps } from './components/Terminal';
+import { loadShare, Terminal, type TerminalProps } from './components/Terminal';
 import { loadTerminalCatalog } from './i18n';
-import type { DefId } from './indicators/user';
+import type { WantedIndicator } from './indicators/instance';
 
 export interface TerminalHandle {
     /** Đổi mã của ô đang chọn; `onSymbol` cũng được gọi. */
     setSymbol(symbol: string): void;
     /** Thay các chỉ báo hiện tạm. */
-    setIndicators(ids: readonly DefId[]): void;
+    setIndicators(wanted: readonly WantedIndicator[]): void;
     dispose(): void;
 }
 
@@ -27,9 +27,11 @@ export function mountTerminal(el: HTMLElement, options: TerminalProps): Terminal
     const catalog = loadTerminalCatalog(options.locale).catch((error: unknown) =>
         console.error(error),
     );
+    // Có trước lần vẽ đầu: người mở liên kết không thấy biểu đồ cũ của mình thoáng qua.
+    const share = location.hash.startsWith('#view=') && loadShare();
     let dead = false;
     let dispose = () => {};
-    void Promise.all([catalog, account]).then(() => {
+    void Promise.all([catalog, account, share]).then(() => {
         if (dead) return;
         dispose = render(
             () =>

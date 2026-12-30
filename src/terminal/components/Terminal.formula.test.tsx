@@ -390,17 +390,44 @@ describe('links that name an indicator', () => {
         expect(inSlot()).toEqual([]);
     });
 
-    it('#indicator adds the built-in ones that are missing, with one undo', () => {
-        open([{ id: 'sma:a', defId: 'sma' }], { hash: '#indicator=sma:20,sma:50,macd' });
+    it('#indicator shows the missing built-in ones for now, and saves none of them', () => {
+        const mine = { id: 'sma:a', defId: 'sma' as const, params: { length: 20 } };
+        open([mine], { hash: '#indicator=sma:20,sma:50,macd' });
         expect(location.hash).toBe('');
-        // SMA 20 là mặc định, đã có trên biểu đồ.
-        expect(inSlot()).toEqual(['sma', 'sma', 'macd']);
-        expect(saved().slots[0]!.indicators[1]!.params).toEqual({ length: 50 });
-        expect(notices().textContent).toContain('SMA 50, MACD');
-        paste('#indicator=macd');
-        expect(inSlot()).toHaveLength(3);
-        fireEvent.click(within(notices()).getByRole('button', { name: tt('toast.undo') }));
-        expect(inSlot()).toEqual(['sma']);
+        // SMA 20 đã có trên biểu đồ.
+        expect(notices().textContent).toContain('Đang xem tạm SMA 50, MACD');
+        const before = saved().slots[0]!.indicators;
+        paste('#indicator=rsi');
+        expect(notices().textContent).toContain('Đang xem tạm RSI 14');
+        expect(notices().textContent).not.toContain('MACD');
+        // Một lần lưu khác không kéo chúng theo.
+        fireEvent.click(screen.getByRole('button', { name: 'Nến tuần' }));
+        expect(saved().slots[0]).toMatchObject({ timeframe: '1W', indicators: before });
+
+        cleanup();
+        history.replaceState(null, '', '/asset/FPT');
+        render(() => <Terminal symbol="FPT" locale="vi" />);
+        expect(saved().slots[0]!.indicators).toEqual([mine]);
+        expect(notices().textContent).toBe('');
+    });
+
+    it('an indicator of a link is saved when the user keeps it', () => {
+        open([], { hash: '#indicator=ema:12' });
+        expect(inSlot()).toEqual([]);
+        fireEvent.click(within(notices()).getByRole('button', { name: tt('indicators.keep') }));
+        expect(saved().slots[0]!.indicators).toMatchObject([
+            { defId: 'ema', params: { length: 12 } },
+        ]);
+    });
+
+    it('#indicator says so when the chart is full', () => {
+        const full = Array.from({ length: 12 }, (_, i) => ({
+            id: `sma:${i}`,
+            defId: 'sma' as const,
+        }));
+        open(full, { hash: '#indicator=rsi' });
+        expect(notices().textContent).toContain(tt('indicators.limit', { max: 12 }));
+        expect(inSlot()).toHaveLength(12);
     });
 
     it.each(['', '__proto__', 'constructor', 'sma:x', 'rsi,khong', 'lib:4'])(

@@ -100,6 +100,8 @@ export interface EditorPanelProps {
     reloadBars(): Promise<void>;
     /** Đưa công thức đang soạn sang bảng khác; không có thì không có ba nút ấy. */
     onTool?: OpenTool;
+    /** Lọc mã bằng công thức đang soạn; luôn đi cùng `onTool`. */
+    onScan?(target: HandedTarget): void;
 }
 
 const CHECK_WAIT = 300;
@@ -739,7 +741,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
             <Show when={can('FILTER') || can('COLUMN')}>
                 <Action
                     text={t('editor.scan')}
-                    run={() => props.onTool!('scan', toolTarget())}
+                    run={() => props.onScan!(toolTarget())}
                     disabled={!fine()}
                 />
             </Show>

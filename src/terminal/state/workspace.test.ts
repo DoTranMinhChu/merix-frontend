@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createEffect, createRoot, on } from 'solid-js';
+import { newInstance } from '../indicators/instance';
 import { quickInstance } from '../indicators/quick';
 import {
     DEFAULT_CHART_TYPE_PARAMS,
@@ -93,15 +94,143 @@ describe('createWorkspaceStore', () => {
                         (each) => each.defId,
                     );
                 const own = shown();
-                actions.setTransient(['rsi']);
-                actions.setTransient(['macd']);
+                actions.setTransient([newInstance('rsi')]);
+                actions.setTransient([newInstance('macd')]);
                 expect(shown()).toEqual([...own, 'macd']);
                 actions.setLayout('quad');
                 expect(saved()).toEqual(own);
-                actions.updateIndicator(0, ws.slots[0]!.indicators.at(-1)!.id, { hidden: true });
+                // Con mắt chỉ cất nó đi; mở lại đúng liên kết ấy thì vẫn chỉ có một.
+                const last = () => ws.slots[0]!.indicators.at(-1)!;
+                actions.updateIndicator(0, last().id, { hidden: true });
+                expect(saved()).toEqual(own);
+                actions.setTransient([newInstance('macd')]);
+                expect(shown()).toEqual([...own, 'macd']);
+                expect(last().hidden).toBeUndefined();
+                actions.updateIndicator(0, last().id, { params: { fast: 10 } });
                 expect(saved()).toEqual([...own, 'macd']);
                 actions.setTransient([]);
                 expect(shown()).toEqual([...own, 'macd']);
+            },
+            { storage },
+        );
+    });
+
+    it('undoing the removal of a temporary indicator does not make it the user’s', () => {
+        const storage = memoryStorage();
+        withStore(
+            ({ ws, actions }) => {
+                const own = ws.slots[0]!.indicators.map((each) => each.defId);
+                actions.setTransient([newInstance('rsi')]);
+                const { removed } = actions.removeIndicator(0, ws.slots[0]!.indicators.at(-1)!.id)!;
+                actions.setTransient([newInstance('macd')]);
+                actions.setIndicators(0, [...ws.slots[0]!.indicators, removed]);
+                expect(ws.slots[0]!.indicators.map((each) => each.defId)).toEqual([
+                    ...own,
+                    'macd',
+                    'rsi',
+                ]);
+                const saved = readWorkspace(storage.data.get(WORKSPACE_KEY)!).slots[0]!.indicators;
+                expect(saved.map((each) => each.defId)).toEqual(own);
+                expect(actions.ownIndicators(0).map((each) => each.defId)).toEqual(own);
+                actions.setTransient([]);
+                expect(ws.slots[0]!.indicators.map((each) => each.defId)).toEqual(own);
+            },
+            { storage },
+        );
+    });
+
+    it('a hidden one-per-chart indicator is shown for now, and stays hidden in the layout', () => {
+        const storage = memoryStorage();
+        withStore(
+            ({ ws, actions }) => {
+                const id = 'volume:volume';
+                const now = () => ws.slots[0]!.indicators.find((each) => each.id === id)!.hidden;
+                const saved = () =>
+                    readWorkspace(storage.data.get(WORKSPACE_KEY)!).slots[0]!.indicators.find(
+                        (each) => each.id === id,
+                    )!.hidden;
+                actions.updateIndicator(0, id, { hidden: true });
+                const { added, full } = actions.setTransient([newInstance('volume')]);
+                expect([added.map((each) => each.id), full, now()]).toEqual([
+                    [id],
+                    false,
+                    undefined,
+                ]);
+                actions.setTimeframe(0, '1W');
+                expect(saved()).toBe(true);
+                expect(actions.ownIndicators(0).find((each) => each.id === id)!.hidden).toBe(true);
+                actions.setTransient([]);
+                expect(now()).toBe(true);
+                // Người dùng tự bật lại, hay bấm "Giữ lại": từ đó là của họ.
+                actions.updateIndicator(0, id, { hidden: undefined });
+                expect([now(), saved()]).toEqual([undefined, undefined]);
+                actions.updateIndicator(0, id, { hidden: true });
+                actions.setTransient([newInstance('volume')]);
+                actions.keepTransient();
+                expect([now(), saved()]).toEqual([undefined, undefined]);
+            },
+            { storage },
+        );
+    });
+
+    it('says once that the work on a chart that is not saved is lost', () => {
+        const onUnsaved = vi.fn();
+        withStore(
+            ({ ws, actions }) => {
+                actions.setSymbol(0, 'HPG');
+                actions.setPanel({ open: true });
+                actions.setSidebar({ collapsed: true });
+                actions.setTools({ magnet: true });
+                actions.setTransient([newInstance('rsi')]);
+                actions.updateIndicator(0, ws.slots[0]!.indicators.at(-1)!.id, { hidden: true });
+                expect(onUnsaved).not.toHaveBeenCalled();
+                actions.setTimeframe(0, '1W');
+                actions.addIndicator(0, 'macd');
+                expect(onUnsaved).toHaveBeenCalledOnce();
+            },
+            { onUnsaved },
+        );
+    });
+
+    it('a hidden indicator, or one with other inputs, does not stand in for the temporary one', () => {
+        withStore(({ ws, actions }) => {
+            const list = () => ws.slots[0]!.indicators;
+            const added = () => list().filter((each) => each.defId === 'sma').length;
+            for (const { id } of [...list()]) actions.removeIndicator(0, id);
+            const mine = actions.addIndicator(0, 'sma');
+            if (!mine.ok) throw new Error('not added');
+            const show = () => actions.setTransient([newInstance('sma')]);
+            show();
+            expect(added()).toBe(1);
+            actions.updateIndicator(0, mine.added.id, { params: { length: 50 } });
+            show();
+            expect(added()).toBe(2);
+            actions.updateIndicator(0, mine.added.id, { params: { length: 20 }, hidden: true });
+            show();
+            expect(added()).toBe(2);
+        });
+    });
+
+    it('a temporary indicator the user adds, or keeps, is saved once', () => {
+        const storage = memoryStorage();
+        withStore(
+            ({ ws, actions }) => {
+                const ids = (list: readonly { defId: string }[]) => list.map((each) => each.defId);
+                const saved = () =>
+                    ids(readWorkspace(storage.data.get(WORKSPACE_KEY)!).slots[0]!.indicators);
+                for (const { id } of [...ws.slots[0]!.indicators]) actions.removeIndicator(0, id);
+                actions.setTransient([newInstance('volume'), newInstance('rsi')]);
+                expect(saved()).toEqual([]);
+                // Khối lượng chỉ có một trên mỗi biểu đồ: vẫn thêm được, vì cái đang có là tạm.
+                expect(actions.addIndicator(0, 'volume').ok).toBe(true);
+                expect(saved()).toEqual(['volume']);
+                actions.keepTransient();
+                expect(saved()).toEqual(['volume', 'rsi']);
+                expect(actions.setTransient([newInstance('rsi')])).toEqual({
+                    added: [],
+                    full: false,
+                });
+                expect(ids(ws.slots[0]!.indicators)).toEqual(['volume', 'rsi']);
             },
             { storage },
         );
@@ -643,10 +772,65 @@ describe('createWorkspaceStore', () => {
             otherTab(storage, 'x{');
             otherTab(storage, '{"version":9,"layout":"quad"}');
             otherTab(storage, theirs, false);
+            storage.data.delete(WORKSPACE_KEY);
             const gone = new StorageEvent('storage', { key: WORKSPACE_KEY, newValue: null });
             Object.defineProperty(gone, 'isTrusted', { value: true });
             window.dispatchEvent(gone);
             expect(store.ws).toEqual(DEFAULT_WORKSPACE);
+            dispose();
+        });
+
+        it('two pages that write at once both end up with the last one', () => {
+            const storage = memoryStorage();
+            const { store, dispose } = open(storage);
+            const { data } = storage;
+            // Trang này ghi sau, rồi lời báo về lần ghi trước của trang kia mới tới.
+            store.actions.setTimeframe(0, '1M');
+            const ours = data.get(WORKSPACE_KEY)!;
+            const late = new StorageEvent('storage', {
+                key: WORKSPACE_KEY,
+                newValue: JSON.stringify(theirs),
+            });
+            Object.defineProperty(late, 'isTrusted', { value: true });
+            window.dispatchEvent(late);
+            expect(store.ws.layout).toBe('single');
+            store.actions.setUiScale(1.3);
+            expect(readWorkspace(data.get(WORKSPACE_KEY)!).slots[0]!.timeframe).toBe('1M');
+            expect(ours).not.toBe(data.get(WORKSPACE_KEY));
+            dispose();
+        });
+
+        it('a page of the previous site does not undo the choice of the watchlist', () => {
+            const storage = memoryStorage();
+            vi.stubGlobal('matchMedia', () => ({ matches: false }));
+            const { store, dispose } = open(storage);
+            store.actions.setSidebar({ page: 'watchlist', collapsed: false });
+            const old = {
+                ...theirs,
+                version: 3,
+                sidebar: { ...theirs.sidebar, page: 'watchlist' },
+            };
+            otherTab(storage, JSON.stringify(old));
+            expect(store.ws).toMatchObject({ layout: 'quad', sidebar: { page: 'watchlist' } });
+            dispose();
+        });
+
+        it('keeps a hidden volume in sight while it is shown for now, until the other page shows it', () => {
+            const storage = memoryStorage();
+            const { store, dispose } = open(storage);
+            const volume = { id: 'volume:volume', defId: 'volume' as const };
+            const hidden = setSlot(theirs, 0, { indicators: [{ ...volume, hidden: true }] });
+            store.actions.updateIndicator(0, volume.id, { hidden: true });
+            store.actions.setTransient([newInstance('volume')]);
+            otherTab(storage, hidden);
+            const saved = () =>
+                readWorkspace(storage.data.get(WORKSPACE_KEY)!).slots[0]!.indicators;
+            expect(store.ws.slots[0]!.indicators).toEqual([volume]);
+            store.actions.setUiScale(1.3);
+            expect(saved()).toEqual([{ ...volume, hidden: true }]);
+            otherTab(storage, setSlot(theirs, 0, { indicators: [volume] }));
+            store.actions.setUiScale(1.15);
+            expect(saved()).toEqual([volume]);
             dispose();
         });
 
@@ -658,7 +842,7 @@ describe('createWorkspaceStore', () => {
                 undefined,
                 (index) => index === 1,
             );
-            store.actions.setTransient(['macd']);
+            store.actions.setTransient([newInstance('macd')]);
             store.actions.setPanel({ open: true }, false);
             otherTab(storage, setSlot(theirs, 1, { chartType: 'renko' }));
             expect(store.ws.layout).toBe('two');

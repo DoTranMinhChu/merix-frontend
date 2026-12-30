@@ -2,6 +2,8 @@
 import { cleanup, createEvent, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BoardItem } from '@core/api/marketBoard';
+import { boardItem } from '@modules/workspace/board/fixture';
 import { getMarket } from '../../data/merixBars';
 import { searchLibrary, type LibResult } from '../../../library/client';
 import type { IndicatorCard } from '../../../library/types';
@@ -76,26 +78,27 @@ function show(patch: Partial<ScanPanelProps> = {}, infos: Record<string, UserInf
     }));
     const [list, setList] = createSignal<readonly string[]>([]);
     const [listId, setListId] = createSignal('a');
-    const openSymbol = vi.fn();
     const view = render(() => (
         <ScanPanel
             locale="vi"
             target={null}
             signedIn={false}
             loadHost={async () => ({ ...host, serverTarget }) as unknown as Workbench}
-            openSymbol={openSymbol}
             addToWatchlist={(symbols) => setList([...list(), ...symbols].slice(0, 100))}
             removeFromWatchlist={(symbols) =>
                 setList(list().filter((symbol) => !symbols.includes(symbol)))
             }
             watchlist={list}
             watchlistId={listId()}
+            watchlistName="Danh mục của tôi"
             {...patch}
         />
     ));
-    return { ...view, serverTarget, openSymbol, list, setList, setListId };
+    return { ...view, serverTarget, list, setList, setListId };
 }
-const button = (key: ScanKey) => screen.getByRole<HTMLButtonElement>('button', { name: t(key) });
+const list = 'Danh mục của tôi';
+const button = (key: ScanKey) =>
+    screen.getByRole<HTMLButtonElement>('button', { name: t(key, { list }) });
 const run = async () => {
     fireEvent.click(button('scan.run'));
     await answer();
@@ -104,7 +107,6 @@ const pick = (label: ScanKey, value: string) =>
     fireEvent.change(screen.getByLabelText(t(label)), { target: { value } });
 const symbols = () =>
     [...document.querySelectorAll('.scan-table tbody th')].map((cell) => cell.textContent);
-const cellOf = (symbol: string) => screen.getByText(symbol).closest('tr')!.querySelector('td')!;
 const cells = (symbol: string) =>
     [...screen.getByText(symbol).closest('tr')!.querySelectorAll('td')].map(
         (cell) => cell.textContent,
@@ -320,11 +322,10 @@ describe('scan panel', () => {
         expect(screen.queryByText('Chọn một chỉ báo trước.')).toBeNull();
     });
 
-    it('the result says it is no advice, and how far back a match may lie', async () => {
+    it('the result says how far back a match may lie', async () => {
         show();
         await run();
         const about = () => document.querySelector('.scan-about')!.textContent;
-        expect(about()).toContain('không phải lời khuyên mua bán');
         expect(about()).not.toContain('ít nhất một lần');
         pick('scan.within', '20');
         await run();
@@ -433,6 +434,62 @@ describe('scan panel', () => {
         expect(screen.queryByRole('alert')).toBeNull();
     });
 
+    it.each([
+        ['RUNNER_UNAVAILABLE', 503],
+        ['UNAVAILABLE', 503],
+        ['RATE_LIMITED', 429],
+        ['SCAN_QUEUE_FULL', 503],
+    ] as const)('a server that is busy can be asked again: %s', async (code, http) => {
+        client.startScan.mockResolvedValueOnce(no(code, http));
+        show();
+        await run();
+        fireEvent.click(within(screen.getByRole('alert')).getByRole('button'));
+        await answer();
+        expect(requests()[1]).toEqual(requests()[0]);
+        expect(symbols()).toEqual(['AAA', 'FPT']);
+    });
+
+    it('a formula that is wrong is not offered again as it is', async () => {
+        client.startScan.mockResolvedValue(no('TOO_MANY_COLUMNS'));
+        show();
+        await run();
+        expect(within(screen.getByRole('alert')).queryByRole('button')).toBeNull();
+    });
+
+    it('guests read what signing in gives, once', async () => {
+        const { unmount } = show();
+        screen.getByText(new RegExp(t('scan.signInGives').slice(0, 20)));
+        expect(screen.getAllByRole('link', { name: t('scan.signIn') })).toHaveLength(1);
+        client.startScan.mockResolvedValue(no('signIn', 401));
+        await run();
+        expect(screen.getAllByRole('link', { name: t('scan.signIn') })).toHaveLength(1);
+        unmount();
+        show({ signedIn: true });
+        expect(screen.queryByRole('link', { name: t('scan.signIn') })).toBeNull();
+    });
+
+    it('the page hears which indicators ran and when the list changed', async () => {
+        const [onRan, onListed] = [vi.fn(), vi.fn()];
+        show({ onRan, onListed });
+        await run();
+        expect(onRan).toHaveBeenCalledExactlyOnceWith([{ defId: 'rsi' }]);
+        expect(onListed).toHaveBeenCalled();
+        onListed.mockClear();
+        fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'F' } });
+        expect(onListed).toHaveBeenCalled();
+        // Có kết quả thì phần cài đặt nhường chỗ.
+        expect(document.querySelector<HTMLDetailsElement>('.scan-side')!.open).toBe(false);
+    });
+
+    it('an average is handed over with the bars that were asked for', async () => {
+        const onRan = vi.fn();
+        show({ onRan });
+        pick('scan.preset', 'belowSma');
+        fireEvent.input(screen.getByLabelText(t('scan.value.sma')), { target: { value: '50' } });
+        await run();
+        expect(onRan).toHaveBeenLastCalledWith([{ defId: 'sma', params: { length: 50 } }]);
+    });
+
     it('one button starts and stops; the second half of a double click does neither', async () => {
         client.startScan.mockResolvedValue(ok({ state: 'RUNNING' }));
         client.scan.mockResolvedValue(ok({ state: 'RUNNING' }));
@@ -478,7 +535,7 @@ describe('scan panel', () => {
         const rows = [row('AAA', 5), row('ABB', 9), row('FPT', 7)];
         client.startScan.mockResolvedValue(ok({ rows }));
         // Trên điện thoại, mở một mã là gỡ bảng.
-        const { unmount } = show({ openSymbol: () => unmount() });
+        const { unmount } = show();
         pick('scan.preset', 'aboveSma');
         fireEvent.input(screen.getByLabelText(t('scan.value.sma')), { target: { value: '50' } });
         pick('scan.timeframe', '1W');
@@ -489,12 +546,14 @@ describe('scan panel', () => {
         fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'A' } });
         expect(symbols()).toEqual(['ABB', 'AAA']);
         const title = screen.getByRole('heading').textContent;
-        fireEvent.click(cellOf('ABB'));
-        expect(document.querySelector('.scan')).toBeNull();
+        unmount();
 
-        const again = show();
+        const onRan = vi.fn();
+        const again = show({ onRan });
         await answer();
         expect(symbols()).toEqual(['ABB', 'AAA']);
+        // Biểu đồ cạnh kết quả cũ cũng phải cho thấy đúng chỉ báo ấy.
+        expect(onRan).toHaveBeenCalledExactlyOnceWith([{ defId: 'sma', params: { length: 50 } }]);
         expect(screen.getByRole('heading').textContent).toBe(title);
         expect(client.startScan).toHaveBeenCalledTimes(1);
         await run();
@@ -706,6 +765,45 @@ describe('where the formula comes from', () => {
         expect(options.map((option) => option.textContent)).toEqual(['Lọc được']);
     });
 
+    it('beside a chart it offers what is on that chart, not what is saved, and hands over its inputs', async () => {
+        const len = {
+            name: 'len',
+            type: { kind: 'number' },
+            defaultValue: 20,
+        } as unknown as Extract<UserInfo, { state: 'ready' }>['inputs'][number];
+        const [onChart, setOnChart] = createSignal([
+            { id: 'lib:2:a', defId: 'lib:2' as const, params: { len: 50 } },
+        ]);
+        const saved = { id: 'lib:2:a', defId: 'lib:2', params: { len: 20 } };
+        const slots = DEFAULT_WORKSPACE.slots.map((slot) => ({ ...slot, indicators: [saved] }));
+        localStorage.setItem(WORKSPACE_KEY, JSON.stringify({ ...DEFAULT_WORKSPACE, slots }));
+        const onRan = vi.fn();
+        show(
+            { chartIndicators: onChart, onRan },
+            {
+                'lib:2': ready({ name: 'Breakout', signals: ['FILTER'], inputs: [len] }),
+                'lib:3': ready({ name: 'Mới thêm', signals: ['FILTER'] }),
+            },
+        );
+        pick('scan.source', 'chart');
+        await run();
+        expect(requests()[0]!.params).toEqual({ len: 50 });
+        expect(onRan).toHaveBeenCalledExactlyOnceWith([{ defId: 'lib:2', params: { len: 50 } }]);
+        setOnChart([...onChart(), { id: 'lib:3:a', defId: 'lib:3' as never, params: { len: 1 } }]);
+        const options = within(screen.getByLabelText(t('scan.indicator'))).getAllByRole('option');
+        expect(options.map((option) => option.textContent)).toEqual(['Breakout', 'Mới thêm']);
+    });
+
+    it('signing in keeps the formula of the editor', async () => {
+        const target = { defId: 'custom:preview' as const, params: {}, name: 'Nháp' };
+        const { serverTarget } = show({ target });
+        serverTarget.mockResolvedValue({ target: { source: 'x' }, hidden: true });
+        await run();
+        expect(screen.getByRole('link', { name: t('scan.signIn') }).getAttribute('href')).toMatch(
+            /%23scan%3Dformula$/,
+        );
+    });
+
     it('the result names the inputs that were sent', async () => {
         const indicators = [
             { id: 'lib:2:a', defId: 'lib:2', params: { len: 14 } },
@@ -747,11 +845,11 @@ describe('where the formula comes from', () => {
                 target={target()}
                 signedIn={false}
                 loadHost={async () => host as Workbench}
-                openSymbol={() => {}}
                 addToWatchlist={() => {}}
                 removeFromWatchlist={() => {}}
                 watchlist={() => []}
                 watchlistId=""
+                watchlistName=""
             />
         ));
         const source = screen.getByLabelText<HTMLSelectElement>(t('scan.source'));
@@ -773,6 +871,7 @@ describe('where the formula comes from', () => {
 });
 
 describe('the table', () => {
+    const board = (items: Partial<BoardItem>[]) => ({ items: items.map(boardItem) });
     const press = (name: string) =>
         fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name }));
 
@@ -791,8 +890,8 @@ describe('the table', () => {
         expect(symbols()).toEqual(['DDD', 'BBB', 'CCC', 'AAA']);
         press('RSI');
         expect(symbols()).toEqual(['AAA', 'BBB', 'CCC', 'DDD']);
-        expect(cells('AAA').at(-1)).toBe('');
-        expect(cells('CCC')).toEqual(['29/12/2026', '10.00', '1,000', '9.00']);
+        expect(cells('AAA')[1]).toBe('');
+        expect(cells('CCC')[1]).toBe('9.00');
     });
 
     it('a column title is shown as text', async () => {
@@ -804,12 +903,29 @@ describe('the table', () => {
         expect(document.querySelector('.scan img')).toBeNull();
     });
 
-    it('a ready-made condition shows the close and the volume once', async () => {
+    const heads = () => screen.getAllByRole('columnheader').map((head) => head.textContent);
+
+    it('a ready-made condition shows the close once, on the page and in the file', async () => {
         client.startScan.mockResolvedValue(ok({ columns: [column('Close')] }));
         show();
         await run();
-        const heads = screen.getAllByRole('columnheader').map((head) => head.textContent);
-        expect(heads).toEqual(['Mã', 'Ngày', 'Đóng cửa', 'Khối lượng']);
+        expect(heads()).toEqual(['Mã', 'Đóng cửa', 'Hôm nay', 'Giá trị (tỷ)']);
+        const csv = await saved(() => fireEvent.click(button('scan.csv')));
+        expect(csv.split('\n')[0]).toBe('Mã,Ngày,Đóng cửa,Khối lượng');
+    });
+
+    it('the date is a column only where rows can differ in it; the close too, or where no chart is', async () => {
+        show();
+        await run();
+        expect(heads()).not.toContain('Ngày');
+        const close = () => screen.getByRole('columnheader', { name: 'Đóng cửa' });
+        expect(close().className).toContain('scan-narrow');
+        expect(cells('FPT')[0]).toBe('10.00');
+        pick('scan.within', '5');
+        await run();
+        expect(heads().slice(1, 3)).toEqual(['Ngày', 'Đóng cửa']);
+        expect(close().className).not.toContain('scan-narrow');
+        expect(cells('FPT')[0]).toBe('29/12/2026');
     });
 
     it('a formula cell cannot run in a spreadsheet', async () => {
@@ -858,13 +974,31 @@ describe('the table', () => {
         expect(csv.trimEnd().split('\n')).toHaveLength(1793);
     });
 
-    it('a row opens its stock, by mouse or by key, once', async () => {
-        const { openSymbol } = show();
+    it('a row links to its stock and names it for the page around', async () => {
+        show();
         await run();
-        fireEvent.click(cellOf('AAA'));
-        expect(openSymbol.mock.calls).toEqual([['AAA']]);
-        fireEvent.click(screen.getByRole('button', { name: 'FPT' }));
-        expect(openSymbol.mock.calls).toEqual([['AAA'], ['FPT']]);
+        const link = screen.getByRole('link', { name: 'FPT' });
+        expect(link.getAttribute('href')).toBe('/asset/FPT');
+        expect(link.closest('tr')!.dataset['s']).toBe('FPT');
+    });
+
+    it('today comes from the price board, and the most traded stand first', async () => {
+        vi.mocked(getMarket).mockResolvedValue(
+            board([
+                { symbol: 'TA', valueVnd: 2e9, changePct: -1.25, tone: 'DOWN' },
+                { symbol: 'TB', valueVnd: 1_234.5e9, changePct: 6.9, tone: 'CEILING' },
+            ]),
+        );
+        client.startScan.mockResolvedValue(
+            ok({ rows: [row('TA', 1), row('TB', 2), row('TC', 3)] }),
+        );
+        show();
+        await run();
+        expect(symbols()).toEqual(['TB', 'TA', 'TC']);
+        const tone = (symbol: string) => screen.getByRole('link', { name: symbol }).className;
+        expect([tone('TA'), tone('TB'), tone('TC')]).toEqual(['tone-down', 'tone-ceiling', '']);
+        expect(cells('TA')[2]).toContain('\u22121.25');
+        expect(cells('TB')[3]).toMatch(/^1,23[45]/);
     });
 
     it('adding all says how many did not fit', async () => {
@@ -876,12 +1010,12 @@ describe('the table', () => {
         fireEvent.click(button('scan.addAll'));
         expect(list()).toHaveLength(100);
         screen.getByText(
-            'Đã thêm 98 mã vào danh mục đang xem. 6 mã không thêm được: mỗi danh mục có tối đa 100 mã.',
+            'Đã thêm 98 mã vào danh mục "Danh mục của tôi". 6 mã không thêm được: mỗi danh mục có tối đa 100 mã.',
         );
-        fireEvent.click(screen.getByLabelText(t('scan.listOnly')));
+        fireEvent.click(screen.getByLabelText(t('scan.listOnly', { list: 'Danh mục của tôi' })));
         expect(symbols()).toHaveLength(99);
         fireEvent.click(button('scan.addAll'));
-        screen.getByText(t('scan.present'));
+        screen.getByText(t('scan.present', { list: 'Danh mục của tôi' }));
     });
 
     it('adding all can be undone, and takes out only what it added', async () => {
@@ -907,14 +1041,12 @@ describe('the table', () => {
         expect(screen.queryByText(/^Đã thêm/)).toBeNull();
     });
 
-    // Sàn được nhớ cho cả trang, nên mã ở đây không trùng với ca khác.
     const offered = () =>
         [...screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sàn' }).options].map(
             (option) => option.textContent,
         );
-    const onExchange = (exchanges: Record<string, string>) => ({
-        items: Object.entries(exchanges).map(([symbol, exchange]) => ({ symbol, exchange })),
-    });
+    const onExchange = (exchanges: Record<string, BoardItem['exchange']>) =>
+        board(Object.entries(exchanges).map(([symbol, exchange]) => ({ symbol, exchange })));
 
     it('only the exchanges in the result are offered, and one that is gone lets go', async () => {
         const market = vi.mocked(getMarket);
@@ -935,9 +1067,8 @@ describe('the table', () => {
         client.startScan.mockResolvedValue(ok({ rows: [row('EC', 1), row('ED', 2)] }));
         await run();
         // Ô vẫn ghi UPCoM mà bảng chưa lọc được: hai nút làm việc trên bảng thì phải chờ.
-        screen.getByText(t('scan.exchangeLoading'));
         expect([button('scan.addAll').disabled, button('scan.csv').disabled]).toEqual([true, true]);
-        reply(onExchange({ ED: 'HSX' }));
+        reply(onExchange({ EC: 'HSX', ED: 'HSX' }));
         await answer();
         expect([exchange.value, offered()]).toEqual(['', ['Mọi sàn', 'HOSE']]);
         expect(symbols()).toEqual(['EC', 'ED']);
@@ -947,19 +1078,19 @@ describe('the table', () => {
         ]);
     });
 
-    it('exchanges that did not load are asked for again from the box', async () => {
+    it('a price board that did not load leaves the result, and is asked for again', async () => {
         const market = vi.mocked(getMarket);
         market.mockRejectedValueOnce(new Error('offline'));
         client.startScan.mockResolvedValue(ok({ rows: [row('FA', 1), row('FB', 2)] }));
         show();
         await run();
-        screen.getByText(t('scan.exchangeFailed'));
+        const again = within(screen.getByRole('alert')).getByRole('button');
         expect(symbols()).toEqual(['FA', 'FB']);
         expect(button('scan.csv').disabled).toBe(false);
         market.mockResolvedValue(onExchange({ FA: 'HSX', FB: 'HNX' }));
-        fireEvent.focus(screen.getByRole('combobox', { name: 'Sàn' }));
+        fireEvent.click(again);
         await answer();
         expect(offered()).toEqual(['Mọi sàn', 'HOSE', 'HNX']);
-        expect(screen.queryByText(t('scan.exchangeFailed'))).toBeNull();
+        expect(screen.queryByRole('alert')).toBeNull();
     });
 });

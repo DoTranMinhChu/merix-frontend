@@ -160,7 +160,7 @@ const olderSelected = versions.slice(RECENT).some((v) => v.versionId === data?.s
                         {(signals.includes('FILTER') || signals.includes('COLUMN')) && (
                             <a
                                 class="btn btn-secondary"
-                                href={`${chart}#scan=${data.selected.versionId}`}
+                                href={`${localePath(locale, '/scan')}#scan=${data.selected.versionId}`}
                             >
                                 {communityT(locale)('signal.scan')}
                             </a>

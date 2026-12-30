@@ -40,6 +40,7 @@ import {
     type SymbolPage,
     type TerminalWorkspace,
 } from '../workspace/storage';
+import { trapTab } from './dialogFocus';
 import type { EditorTarget } from './editor/EditorPanel';
 import { Icon } from './icons';
 import { LazyIndicatorBrowser as IndicatorBrowser, LazyPanel, OnArrive } from './LazyPanel';
@@ -82,6 +83,9 @@ const SymbolPanels = lazy(() =>
     import('./symbol/SymbolPanels').then((m) => ({ default: m.SymbolPanels })),
 );
 
+const STOPS =
+    'a[href], button:not([disabled], [tabindex="-1"]), input:not([disabled], [hidden]), select, textarea, [tabindex="0"]';
+
 const TITLES: Record<SidebarPage, TerminalKey> = {
     watchlist: 'widget.watchlist',
     objects: 'widget.objects',
@@ -116,9 +120,11 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     const drawer = () => isDrawerMode(props.mode());
     // Điện thoại: ngăn kéo là trang "Theo dõi" toàn màn hình, mở từ thanh thẻ (`phone.css`).
     const phone = () => props.mode() === 'phone';
+    /** Ngăn kéo phủ lên biểu đồ, có nền tối; của điện thoại thì thanh thẻ bên dưới vẫn dùng được. */
+    const modal = () => drawer() && !phone();
     /** Trang của mã trên điện thoại: hàng thẻ của trang điều khiển nó. */
     const tabbed = () => phone() && symbolPage() !== undefined;
-    // Trạng thái thu gọn người dùng chọn ở màn rộng; ngăn kéo không chạm tới nó.
+    // Trạng thái thu gọn ở màn rộng, chọn ở đây hay ở trang khác; ngăn kéo không chạm tới nó.
     let docked = props.ws.sidebar.collapsed;
     createEffect(
         on(drawer, (isDrawer, was) => {
@@ -126,16 +132,21 @@ export function Sidebar(props: SidebarProps): JSX.Element {
             else if (was) props.actions.setSidebar({ collapsed: docked }, false);
         }),
     );
+    createEffect(
+        on(
+            () => sb().collapsed,
+            (collapsed) => {
+                if (!drawer()) docked = collapsed;
+            },
+        ),
+    );
     // Trang "Phiên" chỉ có trên điện thoại; nơi khác nó nằm dưới dự báo.
     createEffect(() => {
         if (!phone() && sb().page === 'sessions')
             props.actions.setSidebar({ page: 'forecast' }, false);
     });
 
-    const set = (patch: Partial<SidebarState>) => {
-        if (!drawer() && patch.collapsed !== undefined) docked = patch.collapsed;
-        props.actions.setSidebar(patch, !drawer());
-    };
+    const set = (patch: Partial<SidebarState>) => props.actions.setSidebar(patch, !drawer());
     const close = () => set({ collapsed: true });
     // Một lần tải hỏng không phải lựa chọn của người dùng: không lưu. Điện thoại thì về biểu đồ, vì danh
     // mục theo dõi ở đó che cả màn hình.
@@ -276,7 +287,13 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                     style={{ '--sidebar-shown': `${sb().width}px` }}
                     role={tabbed() ? 'tabpanel' : drawer() ? 'dialog' : undefined}
                     tabIndex={drawer() ? -1 : undefined}
+                    aria-modal={modal() ? 'true' : undefined}
                     aria-label={title()}
+                    onKeyDown={(event) => {
+                        // Phím từ một menu mở trong ngăn cũng nổi lên tới đây: nó đã tự lo.
+                        if (event.key === 'Tab' && modal() && !event.defaultPrevented)
+                            trapTab(event, panel!, STOPS);
+                    }}
                 >
                     <Show when={drawer() && !tabbed()}>
                         <div class="drawer-bar">

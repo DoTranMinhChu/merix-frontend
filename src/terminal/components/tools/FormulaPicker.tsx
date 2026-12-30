@@ -24,14 +24,20 @@ import { searchLibrary } from '../../../library/client';
 import type { IndicatorCard } from '../../../library/types';
 import type { FormulaTarget } from '../../../tools/types';
 import { handedProblem } from '../../editor/handover';
-import type { FailureReason, Params, UserDefId, Workbench } from '../../formula/protocol';
+import {
+    PREVIEW_ID,
+    type FailureReason,
+    type Params,
+    type UserDefId,
+    type Workbench,
+} from '../../formula/protocol';
 import { terminalT } from '../../i18n';
 import { editorT } from '../../i18n/editor';
 import { formatNumber, parseNumber } from '../../i18n/numbers';
 import { echoNumber } from '../numberText';
 import { scanT, type ScanKey } from '../../i18n/scan';
 import { loadDrafts, onDraftsChange } from '../../indicators/drafts';
-import type { IndicatorInstance } from '../../indicators/instance';
+import type { IndicatorInstance, WantedIndicator } from '../../indicators/instance';
 import { failureText } from '../../indicators/lines';
 import { effectiveParams } from '../../indicators/resolve';
 import { isUserDefId, userInfo, type DefId } from '../../indicators/user';
@@ -39,7 +45,8 @@ import { readWorkspace, WORKSPACE_KEY } from '../../workspace/storage';
 import { browserStorage } from '../../workspace/watchlists';
 import { checkNumber } from '../checkNumber';
 import { SearchPicker } from '../SearchPicker';
-import { createKept } from './kept';
+import { createKept, createLasting } from './kept';
+import { toolTarget } from './target';
 import type { ToolTarget } from './types';
 
 type Kind = 'given' | 'preset' | 'mine' | 'chart' | 'library';
@@ -51,6 +58,14 @@ const VALUE_LABEL: Record<PresetId, ScanKey> = {
     aboveSma: 'scan.value.sma',
     belowSma: 'scan.value.sma',
     volumeSpike: 'scan.value.volume',
+};
+
+/** Chỉ báo cho thấy mẫu sẵn trên biểu đồ; `value` là số người dùng gõ. */
+const presetIndicators = (preset: PresetId, value: number): readonly WantedIndicator[] => {
+    if (preset === 'volumeSpike') return [{ defId: 'volume' }, { defId: 'volumeMa' }];
+    if (preset === 'aboveSma' || preset === 'belowSma')
+        return [{ defId: 'sma', params: { length: value } }];
+    return [{ defId: 'rsi' }];
 };
 
 export type Formula =
@@ -65,8 +80,13 @@ export type Formula =
 export interface ScanSource {
     name(): string;
     readonly preset: boolean;
-    /** Bản trong thư viện, khi là nó. */
-    readonly versionId?: number | undefined;
+    /**
+     * Chỉ báo cho thấy điều kiện này trên biểu đồ, với tham số sẽ gửi đi: đọc sau `formula()`. Công thức
+     * chưa lưu ở đâu thì không có.
+     */
+    readonly indicators: readonly WantedIndicator[];
+    /** Phần sau `#scan=` dẫn lại đúng nó: bản trong thư viện, hay `formula` là chữ trong trình soạn. */
+    readonly link?: string | undefined;
     /** Đã biết là có phần ẩn; `false` thì có thể chưa biết. */
     hidden(): boolean;
     /** Đã biết là không mở được, và vì sao. */
@@ -153,6 +173,8 @@ export function createFormulaPicker(props: {
     readonly locale: Locale;
     readonly target: ToolTarget | null;
     loadHost(): Promise<Workbench>;
+    /** Chỉ báo của ô đang chọn ở biểu đồ bên cạnh; không có biểu đồ thì đọc bố cục đã lưu. */
+    chartIndicators?: (() => readonly IndicatorInstance[]) | undefined;
     /** Các nến sẽ xét. */
     frame(): PresetFrame;
     /** Nhấn Enter ở ô số. */
@@ -167,17 +189,37 @@ export function createFormulaPicker(props: {
     const id = createUniqueId();
     const storage = browserStorage();
 
-    const [kind, setKind] = createKept<Kind>('kind', 'preset');
-    // Terminal bỏ `target` khi bảng gỡ, nên bảng tự nhớ nó cho lần mở sau.
+    const [kind, setKind] = createLasting<Kind>('kind', 'preset');
+    // Terminal bỏ `target` khi bảng gỡ, nên bảng tự nhớ nó cho lần mở sau. Rời trang thì không: tên và
+    // tham số của nó đọc sống từ host.
     const [given, setGiven] = createKept<ToolTarget | null>('given', null);
+    // Phần để dựng lại nó sau khi rời trang. Công thức đang soạn thì địa chỉ của trang mang.
+    const [givenId, setGivenId] = createLasting<Pick<ToolTarget, 'defId' | 'params'> | null>(
+        'givenId',
+        null,
+    );
+    createEffect(() => {
+        const now = given();
+        const lasts = now && now.defId !== PREVIEW_ID;
+        setGivenId(lasts ? { defId: now.defId, params: { ...now.params } } : null);
+    });
     const take = (target: ToolTarget | null) =>
         batch(() => {
             setGiven(target);
             setKind((now) => (target ? 'given' : now === 'given' ? 'preset' : now));
         });
     if (props.target) take(props.target);
+    else if (kind() === 'given' && !given()) {
+        const last = givenId();
+        if (last) setGiven(toolTarget(last, locale));
+        else setKind('preset');
+    }
     // Vừa đưa vào thứ khác thì chọn nó; thứ đó bị rút lại thì về mẫu sẵn.
     createEffect(on(() => props.target, take, { defer: true }));
+    // Tên, tham số và việc lọc được hay không chỉ có sau khi host nạp công thức.
+    createEffect(() => {
+        if (kind() === 'given' || kind() === 'chart') void props.loadHost().catch(() => {});
+    });
 
     /** Qua host: tham số cũ không còn hợp bị bỏ, và biết có phần ẩn hay không. */
     const fromHost = (target: ToolTarget): ScanSource => {
@@ -188,7 +230,16 @@ export function createFormulaPicker(props: {
         return {
             name,
             preset: false,
-            versionId: target.defId.startsWith('lib:') ? Number(target.defId.slice(4)) : undefined,
+            get indicators() {
+                const { defId, params } = target;
+                return defId === PREVIEW_ID ? [] : [{ defId, params: { ...params } }];
+            },
+            link:
+                target.defId === PREVIEW_ID
+                    ? 'formula'
+                    : target.defId.startsWith('lib:')
+                      ? target.defId.slice(4)
+                      : undefined,
             hidden: () => {
                 const now = info();
                 return now?.state === 'ready' && now.server;
@@ -228,9 +279,9 @@ export function createFormulaPicker(props: {
 
     /* ------------------------------------------------------------- mẫu sẵn */
 
-    const [presetId, setPresetId] = createKept<PresetId>('preset', PRESETS[0]!.id);
+    const [presetId, setPresetId] = createLasting<PresetId>('preset', PRESETS[0]!.id);
     const preset = () => PRESETS.find((each) => each.id === presetId())!;
-    const [text, setText] = createKept('value', formatNumber(PRESETS[0]!.defaultValue, locale));
+    const [text, setText] = createLasting('value', formatNumber(PRESETS[0]!.defaultValue, locale));
     const value = createMemo(() => {
         const { min, max } = preset();
         const whole = presetId() === 'aboveSma' || presetId() === 'belowSma';
@@ -302,7 +353,7 @@ export function createFormulaPicker(props: {
     const listOf = (own: Kind, read: () => readonly ToolTarget[]) => {
         const [stale, setStale] = createSignal(0);
         const list = createMemo(() => (stale(), kind() === own ? read() : []));
-        const [chosen, setChosen] = createKept<{ at: number; defId: DefId } | null>(own, null);
+        const [chosen, setChosen] = createLasting<{ at: number; defId: DefId } | null>(own, null);
         /** Danh sách đổi chỗ thì theo chỉ báo; một chỉ báo nằm hai lần thì theo vị trí. */
         const at = createMemo(() => {
             const want = chosen();
@@ -354,8 +405,7 @@ export function createFormulaPicker(props: {
     );
     onCleanup(onDraftsChange(mine.reread));
 
-    // Bảng không nhận danh sách chỉ báo của ô đang chọn: đọc từ bố cục mà terminal vừa ghi.
-    const chart = listOf('chart', () => {
+    const inWorkspace = () => {
         let raw: string | null = null;
         try {
             raw = storage?.getItem(WORKSPACE_KEY) ?? null;
@@ -363,13 +413,19 @@ export function createFormulaPicker(props: {
             // Kho bị chặn: như không có chỉ báo nào.
         }
         const { slots, activeSlot } = readWorkspace(raw);
-        return slots[activeSlot]!.indicators.filter(({ defId }) => {
-            const info = isUserDefId(defId) ? userInfo(defId) : null;
-            return (
-                info?.state === 'ready' && SIGNALS.some((signal) => info.signals.includes(signal))
-            );
-        }).map((inst) => targetOf(inst));
-    });
+        return slots[activeSlot]!.indicators;
+    };
+    const chart = listOf('chart', () =>
+        (props.chartIndicators?.() ?? inWorkspace())
+            .filter(({ defId }) => {
+                const info = isUserDefId(defId) ? userInfo(defId) : null;
+                return (
+                    info?.state === 'ready' &&
+                    SIGNALS.some((signal) => info.signals.includes(signal))
+                );
+            })
+            .map((inst) => targetOf(inst)),
+    );
     const onWrite = (event: Event) =>
         (event as CustomEvent<string>).detail === WORKSPACE_KEY && chart.reread();
     globalThis.addEventListener(LOCAL_WRITE_EVENT, onWrite);
@@ -377,7 +433,7 @@ export function createFormulaPicker(props: {
 
     /* ------------------------------------------------------------ thư viện */
 
-    const [card, setCard] = createKept<IndicatorCard | null>('card', null);
+    const [card, setCard] = createLasting<IndicatorCard | null>('card', null);
     const library = createLibrary(() => kind() === 'library' && card() === null);
     const items = createMemo(() =>
         library.cards().map((each) => ({
@@ -423,7 +479,7 @@ export function createFormulaPicker(props: {
                     <Show when={library.state() === 'failed' || library.more()}>
                         <button
                             type="button"
-                            class="props-text-button"
+                            class="btn btn-secondary"
                             aria-disabled={library.state() === 'loading'}
                             onClick={() => library.state() !== 'loading' && void library.load()}
                         >
@@ -442,7 +498,7 @@ export function createFormulaPicker(props: {
                     <button
                         ref={(el) => (other = el)}
                         type="button"
-                        class="props-text-button"
+                        class="btn btn-secondary"
                         onClick={() => {
                             returning = true;
                             setCard(null);
@@ -474,7 +530,8 @@ export function createFormulaPicker(props: {
                     now && {
                         name: () => now.name,
                         preset: false,
-                        versionId: now.latestVersionId,
+                        indicators: [{ defId: `lib:${now.latestVersionId}` }],
+                        link: String(now.latestVersionId),
                         hidden: () => now.visibility === 'PROTECTED',
                         formula: async () => ({
                             ok: true,
@@ -492,6 +549,7 @@ export function createFormulaPicker(props: {
                 return {
                     name: () => t(`scan.name.${which}`, { value: formatNumber(now, locale) }),
                     preset: true,
+                    indicators: presetIndicators(which, now),
                     hidden: () => false,
                     formula: async () => ({
                         ok: true,

@@ -16,7 +16,7 @@ import { encodeView } from '../workspace/share';
 import { createWorkspaceStore } from '../state/workspace';
 import { ChartGrid } from './ChartGrid';
 import { fakeMarket } from './symbol/fixture';
-import { Terminal } from './Terminal';
+import { loadShare, Terminal } from './Terminal';
 
 interface FakeCell {
     symbol: string;
@@ -1660,6 +1660,7 @@ describe('Terminal view link', () => {
     afterEach(() => history.replaceState(null, '', '/'));
 
     it('a #view link replaces the layout, clears the hash and can be undone', async () => {
+        await loadShare();
         data.set(WORKSPACE_KEY, JSON.stringify(DEFAULT_WORKSPACE));
         const shared = {
             ...DEFAULT_WORKSPACE,
@@ -1667,6 +1668,7 @@ describe('Terminal view link', () => {
             slots: DEFAULT_WORKSPACE.slots.map((s, i) => (i === 0 ? { ...s, symbol: 'HPG' } : s)),
         };
         open(encodeView(shared, null).link);
+        await vi.dynamicImportSettled();
         expect(slots()).toHaveLength(2);
         expect(location.hash).toBe('');
         expect(stored().layout).toBe('two');
@@ -1793,6 +1795,7 @@ describe('Terminal view link in an open tab', () => {
     it('applies a pasted link and its time range, and clears the hash', async () => {
         mount();
         paste(encodeView(two, { from: 5, to: 9 }).link);
+        await vi.dynamicImportSettled();
         expect(slots()).toHaveLength(2);
         expect(location.hash).toBe('');
         await vi.waitFor(() =>
@@ -1800,16 +1803,17 @@ describe('Terminal view link in an open tab', () => {
         );
     });
 
-    it('undo restores the charts only, keeping what changed meanwhile', () => {
+    it('undo restores the charts only, keeping what changed meanwhile', async () => {
         mount();
         paste(encodeView(two, null).link);
+        await vi.dynamicImportSettled();
         fireEvent.click(screen.getByRole('button', { name: 'Ẩn bảng bên' }));
         undo();
         expect(slots()).toHaveLength(1);
         expect(stored()).toMatchObject({ layout: 'single', sidebar: { collapsed: true } });
     });
 
-    it('undo puts back a sync flag the link turned off', () => {
+    it('undo puts back a sync flag the link turned off', async () => {
         history.replaceState(null, '', '/asset/HPG');
         data.set(
             WORKSPACE_KEY,
@@ -1820,6 +1824,7 @@ describe('Terminal view link in an open tab', () => {
         );
         render(() => <Terminal symbol="HPG" locale="vi" />);
         paste(encodeView(two, null).link);
+        await vi.dynamicImportSettled();
         expect(stored().sync.symbol).toBe(false);
         undo();
         expect(stored().sync.symbol).toBe(true);

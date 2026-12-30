@@ -1,0 +1,285 @@
+---
+/**
+ * Trang Lọc mã: điều kiện có sẵn, các mã thoả, và biểu đồ thật của mã đang chọn. Máy chủ dựng sẵn bảng
+ * của mọi điều kiện, trình duyệt chỉ đổi bảng nào hiện (`modules/scan/scanPage.ts`). Bản mẫu:
+ * `deep-analys/audits/ban-mau-giao-dien-2026-12-30/vong-2/loc-ma.html`.
+ */
+import PublicLayout from '@layouts/PublicLayout.astro';
+import { errorMessage, localePath } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
+import {
+    formatBoardDate,
+    formatBoardPrice,
+    formatBoardVolume,
+    formatSessionDate,
+    shortCompanyName,
+} from '@core/i18n/format';
+import { SSR_BUDGET_MS } from '@core/api/client';
+import { cachedApiGet } from '@core/api/cache';
+import { escapeHtml } from '@core/api/market';
+import type { BoardItem, MarketBoard } from '@core/api/marketBoard';
+import {
+    BURST_RATIO,
+    billions,
+    lateForeignDate,
+    points,
+    toneClass,
+} from '@modules/workspace/board/boardTable';
+import {
+    CONDITIONS,
+    GROUPS,
+    MINE,
+    conditionOf,
+    matches,
+    type Condition,
+} from '@modules/scan/conditions';
+import { DEFAULT_SYMBOL } from '../terminal/workspace/storage';
+import '../terminal/styles/index.css';
+import '../terminal/components/symbol/symbol-panels.css';
+import '@modules/scan/scan-page.css';
+
+const { locale } = Astro.locals;
+const t = usePageTranslations(locale);
+const result = await cachedApiGet<MarketBoard>('/api/v1/market-board?limit=250', {
+    timeoutMs: SSR_BUDGET_MS.core,
+    clientIp: Astro.clientAddress,
+});
+const board = result.kind === 'ok' ? result.data : null;
+const session = board?.tradingDate ?? null;
+const late = board && lateForeignDate(board);
+const current = conditionOf(Astro.url.searchParams.get('c'));
+const sets = CONDITIONS.map((condition) => ({
+    condition,
+    items: matches(condition, board?.items ?? []),
+}));
+const countOf = (id: string) => sets.find(({ condition }) => condition.id === id)!.items.length;
+const pageOf = (symbol: string) => localePath(locale, `/asset/${encodeURIComponent(symbol)}`);
+const first = sets.find(({ condition }) => condition.id === current)?.items[0]?.symbol;
+const burst =
+    `<svg class="burst" viewBox="0 0 9 10" role="img"><title>${escapeHtml(t('board.burst'))}</title>` +
+    '<path d="M0 7h2v3H0zM3.5 6h2v4h-2zM7 0h2v10H7z"/></svg>';
+const burstOf = (item: BoardItem) => ((item.volumeRatio ?? 0) >= BURST_RATIO ? burst : '');
+const volumeOf = (item: BoardItem) =>
+    item.volume === null ? '–' : item.volume.toLocaleString('en-US');
+
+/** Tiêu đề và chữ của con số quyết định; khối ngoại còn của phiên trước thì tiêu đề ghi ngày. */
+const headOf = ({ figure }: Condition) =>
+    figure.head === 'screen.head.net' && late
+        ? t('screen.head.netOn', formatBoardDate(locale, late))
+        : t(figure.head);
+const notes = [
+    ['session', session && `${t('home.indexSession', formatSessionDate(locale, session))}.`],
+    ['scope', session && t('screen.scope')],
+];
+---
+
+<PublicLayout
+    title={t('screen.title')}
+    description={t('screen.metaDescription')}
+    dataThrough={session}
+    active="scan"
+    frame="fixed"
+>
+    <div class="screen-page" data-now={current} data-symbol={DEFAULT_SYMBOL}>
+        <h1 class="sr-only">{t('screen.title')}</h1>
+        <aside class="screen-list">
+            <div class="screen-bar">
+                <h2>{t('screen.conditions')}</h2>
+                <button type="button" class="btn btn-text" data-list="closed">
+                    {t('screen.hide')}
+                </button>
+            </div>
+            <nav class="scroll-pane" aria-label={t('screen.condition')}>
+                {GROUPS.map(({ name, items }) => (
+                    <ul aria-label={t(name)}>
+                        {items.map((condition) => (
+                            <li>
+                                <a
+                                    href={`?c=${condition.id}`}
+                                    data-c={condition.id}
+                                    aria-current={condition.id === current ? 'true' : undefined}
+                                >
+                                    {t(condition.name)}
+                                    {board && <span>{countOf(condition.id)}</span>}
+                                </a>
+                            </li>
+                        ))}
+                    </ul>
+                ))}
+                <ul aria-label={t('screen.group.mine')}>
+                    <li>
+                        <a
+                            href={`?c=${MINE}`}
+                            data-c={MINE}
+                            aria-current={current === MINE ? 'true' : undefined}
+                        >
+                            {t('screen.mine')}
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </aside>
+        <section class="screen-found" aria-label={t('screen.results')}>
+            <form class="screen-bar" method="get">
+                <select class="sel" name="c" aria-label={t('screen.condition')}>
+                    {GROUPS.map(({ name, items }) => (
+                        <optgroup label={t(name)}>
+                            {items.map((condition) => (
+                                <option value={condition.id} selected={condition.id === current}>
+                                    {t(condition.name)}
+                                    {board && ` (${countOf(condition.id)})`}
+                                </option>
+                            ))}
+                        </optgroup>
+                    ))}
+                    <optgroup label={t('screen.group.mine')}>
+                        <option value={MINE} selected={current === MINE}>
+                            {t('screen.mine')}
+                        </option>
+                    </optgroup>
+                </select>
+                <noscript>
+                    <button class="btn btn-secondary">{t('screen.apply')}</button>
+                </noscript>
+                <button
+                    type="button"
+                    class="btn btn-text"
+                    data-list="open"
+                    title={t('screen.showAllTitle')}
+                >
+                    {t('screen.showAll')}
+                </button>
+            </form>
+            <div
+                class="scroll-pane"
+                id="screen-pane"
+                data-main-pane
+                role="region"
+                tabindex="0"
+                aria-label={t('screen.resultsKeys')}
+            >
+                {!board ? (
+                    <div class="screen-empty" role="alert" data-common>
+                        <p>{result.kind === 'error' && errorMessage(t, result)}</p>
+                        <a class="btn btn-secondary" href={Astro.url.pathname + Astro.url.search}>
+                            {t('home.reload')}
+                        </a>
+                    </div>
+                ) : !session ? (
+                    <p class="screen-empty" data-common>
+                        {t('home.noSession')}
+                    </p>
+                ) : (
+                    sets.map(({ condition, items }) => (
+                        <div
+                            data-set={condition.id}
+                            data-indicators={condition.indicators}
+                            hidden={condition.id !== current}
+                        >
+                            {items.length === 0 ? (
+                                <p class="screen-empty">{t('screen.empty')}</p>
+                            ) : (
+                                <table class="grid-table screen-table">
+                                    <caption class="sr-only">{t(condition.name)}</caption>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">{t('board.head.symbol')}</th>
+                                            <th scope="col">{headOf(condition)}</th>
+                                            <th scope="col">{t('board.head.today')}</th>
+                                            <th scope="col">{t('board.head.value')}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {items.map((item) => {
+                                            const shown = condition.figure.write(item);
+                                            const tone = toneClass(item.tone);
+                                            const mark = shown === 'volume' ? burstOf(item) : '';
+                                            return (
+                                                <tr data-s={item.symbol}>
+                                                    <th scope="row">
+                                                        <a
+                                                            class={tone}
+                                                            href={pageOf(item.symbol)}
+                                                            title={item.name}
+                                                        >
+                                                            {item.symbol}
+                                                        </a>
+                                                        <small>{shortCompanyName(item.name)}</small>
+                                                    </th>
+                                                    <td>
+                                                        <span class={`price ${tone}`}>
+                                                            {formatBoardPrice(item.close, 'STOCK')}
+                                                        </span>
+                                                        <small>
+                                                            {headOf(condition)}{' '}
+                                                            <Fragment set:html={mark} />
+                                                            {shown === 'volume'
+                                                                ? formatBoardVolume(
+                                                                      locale,
+                                                                      item.volume,
+                                                                  )
+                                                                : shown.text}
+                                                        </small>
+                                                        <span
+                                                            class:list={[
+                                                                'figure',
+                                                                shown !== 'volume' && shown.tone,
+                                                            ]}
+                                                        >
+                                                            <Fragment set:html={mark} />
+                                                            {shown === 'volume'
+                                                                ? volumeOf(item)
+                                                                : shown.text}
+                                                        </span>
+                                                    </td>
+                                                    <td class={tone}>{points(item.changePct)}</td>
+                                                    <td>{billions(item.valueVnd)}</td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            )}
+                        </div>
+                    ))
+                )}
+                <div
+                    data-set={MINE}
+                    data-locale={locale}
+                    data-failed={t('screen.mineFailed')}
+                    hidden={current !== MINE}
+                >
+                    <noscript>
+                        <p class="screen-empty">{t('screen.mineNoscript')}</p>
+                    </noscript>
+                </div>
+                <p class="screen-note phone">
+                    {notes.map(([name, text]) => text && <span class={name}>{text} </span>)}
+                    {t('common.notAdvice')}
+                </p>
+            </div>
+            <div class="screen-foot">
+                <a
+                    class="btn btn-secondary"
+                    data-open={t('screen.open', '{symbol}')}
+                    href={first && pageOf(first)}
+                    hidden={!first}
+                >
+                    {first && t('screen.open', first)}
+                </a>
+                <p class="screen-note">
+                    {notes.map(([name, text]) => text && <span class={name}>{text} </span>)}
+                    {t('common.notAdvice')}
+                </p>
+            </div>
+        </section>
+        <section class="screen-chart" aria-label={t('screen.chart')}>
+            <div class="screen-terminal"></div>
+            <p class="screen-empty" role="alert" hidden>
+                {t('screen.chartFailed')}
+                <a href={Astro.url.pathname + Astro.url.search}>{t('home.reload')}</a>
+            </p>
+        </section>
+    </div>
+    <script src="../modules/scan/scanPage.ts"></script>
+</PublicLayout>

@@ -209,6 +209,8 @@ export interface PaletteDeps {
     /** Mở trình soạn công thức. */
     formulaEditor?(): void;
     openTool: OpenTool;
+    /** Sang trang Lọc mã. */
+    openScan(): void;
 }
 
 /** Dựng danh sách lệnh một lần mỗi lần mở. */
@@ -265,7 +267,7 @@ export function CommandPaletteHost(props: {
             onCompare: props.deps.compare,
             onChartSettings: props.deps.chartSettings,
             onFormulaEditor: props.deps.formulaEditor,
-            onScan: () => props.deps.openTool('scan'),
+            onScan: props.deps.openScan,
             onTester: () => props.deps.openTool('tester'),
             onLayout: (layout) => actions.setLayout(layout),
             onTemplate: (template) => applyTemplate(template, { ws, actions, notices }),

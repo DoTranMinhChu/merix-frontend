@@ -40,6 +40,8 @@ function setup() {
             panelReady: ready,
             lists,
             notices: { push },
+            loadHost: () => Promise.reject(new Error('unused')),
+            indicators: () => [],
             locale: 'vi',
         } satisfies PageContext);
         return { setSymbol, setView, setReady, view, lists, answers };

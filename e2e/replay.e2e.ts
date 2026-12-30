@@ -32,7 +32,9 @@ const position = (page: Page) =>
 /** Bấm phải lên khung giá chính ở `fx` rồi chọn "Phát lại từ đây". */
 async function replayFrom(page: Page, fx: number) {
     const box = await plot(page);
-    await page.mouse.click(box.x + box.width * fx, box.y + box.height * 0.4, { button: 'right' });
+    await page.mouse.click(Math.round(box.x + box.width * fx), box.y + box.height * 0.4, {
+        button: 'right',
+    });
     await page.getByRole('menuitem', { name: 'Phát lại từ đây' }).click();
     await expect(bar(page)).toBeVisible();
 }

@@ -147,6 +147,7 @@ function open(kind: keyof typeof PANELS) {
                 addToChart={() => 'added'}
                 reloadBars={async () => {}}
                 onTool={onTool as never}
+                onScan={(target) => onTool('scan', target)}
             />
         ));
     let editor = openEditor();
@@ -167,11 +168,11 @@ function open(kind: keyof typeof PANELS) {
                 target={state.target}
                 signedIn={false}
                 loadHost={async () => host}
-                openSymbol={() => {}}
                 addToWatchlist={() => {}}
                 removeFromWatchlist={() => {}}
                 watchlist={() => []}
                 watchlistId=""
+                watchlistName=""
             />
         ) : (
             <TesterPanel

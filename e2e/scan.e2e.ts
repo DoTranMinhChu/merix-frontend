@@ -24,9 +24,19 @@ import {
     write,
 } from './formulas';
 import { contains, listen, secretFormula } from './leaks';
-import { fieldPaths, openTool, runScan, scanPanel, scanRows, SCANNED, st, viNumber } from './tools';
+import {
+    fieldPaths,
+    openScan,
+    runScan,
+    scanPanel,
+    scanRows,
+    SCANNED,
+    st,
+    unfold,
+    viNumber,
+} from './tools';
 
-// Lọc mã từ đầu tới cuối (project `desktop`). Khách chỉ chạy mẫu mặc định: mọi khách của máy này chung
+// "Điều kiện của tôi" của trang Lọc mã từ đầu tới cuối (project `desktop`). Khách chỉ chạy mẫu mặc định: mọi khách của máy này chung
 // một IP, chỉ có 5 lượt mới trong 10 phút, còn lượt trúng bộ đệm thì không tính. Công thức riêng thì
 // chạy bằng một tài khoản mới.
 
@@ -62,10 +72,8 @@ async function scanByApi(acc: TestAccount, request: ScanRequest): Promise<ScanSt
 }
 
 test('a guest runs the RSI preset; its number is the one on the chart', async ({ page }) => {
-    // Khởi điểm khác hẳn các mã tìm ra được: bấm dòng phải đổi mã thật.
     await seed(page, { 'merix.workspace': workspace({ symbol: 'VNINDEX', range: 'ALL' }) });
-    await open(page, '/asset/VNINDEX');
-    await openTool(page, 'scan');
+    await openScan(page);
     const first = await runScan(page);
     expect(first.status.state).toBe('DONE');
     expect(first.status.rows.length).toBeGreaterThan(0);
@@ -74,14 +82,10 @@ test('a guest runs the RSI preset; its number is the one on the chart', async ({
 
     const [symbol] = (await scanRows(page))[0]!;
     await scanPanel(page).locator('.scan-table tbody tr').first().locator('td').nth(1).click();
+    await expect(scanPanel(page).locator('.scan-table [aria-current]')).toHaveCount(1);
     await expect(cell(page)).toHaveAttribute('data-symbol', symbol!);
     await expect(cell(page)).toHaveAttribute('data-ready', 'true');
-    // Thêm RSI bằng tay rồi chờ biểu đồ tải đủ 1.500 phiên như bản ở máy chủ: RSI nhớ cả quá khứ.
-    await page.locator('.top-bar').getByRole('button', { name: 'Chỉ báo', exact: true }).click();
-    const search = page.locator('.indicator-browser.dialog').getByRole('combobox');
-    await search.fill('rsi');
-    await search.press('Enter');
-    await search.press('Escape');
+    // RSI tự bật theo điều kiện. Chờ biểu đồ tải đủ 1.500 phiên như bản ở máy chủ: RSI nhớ cả quá khứ.
     await hasNumber(page, 'RSI 14');
     await page.waitForLoadState('networkidle');
     await page.mouse.move(5, 5);
@@ -115,6 +119,8 @@ test('a draft with only column() lists every symbol, sorts by it and saves a CSV
     await editor(page)
         .getByRole('button', { name: et('editor.scan'), exact: true })
         .click();
+    // Sang trang Lọc mã, với đúng công thức đang soạn dở.
+    await expect(page).toHaveURL(/\/scan\?c=mine#scan=formula$/);
     await expect(scanPanel(page)).toBeVisible();
     const { status } = await runScan(page);
     expect(status.state).toBe('DONE');
@@ -138,6 +144,7 @@ test('a draft with only column() lists every symbol, sorts by it and saves a CSV
     }
     expect([...seen].sort()).toEqual(['ascending', 'descending']);
 
+    await unfold(page, '.scan-more-tools');
     const [download] = await Promise.all([
         page.waitForEvent('download'),
         button(page, st('scan.csv')).click(),
@@ -146,6 +153,14 @@ test('a draft with only column() lists every symbol, sorts by it and saves a CSV
     const lines = await readCsv(download);
     expect(lines).toHaveLength(status.rows.length + 1);
     expect(lines[0]).toContain('Biên độ');
+
+    // Mẫu sẵn với số khác: biểu đồ cho thấy đúng đường đã lọc.
+    await unfold(page, '.scan-side');
+    await scanPanel(page).getByLabel(st('scan.source')).selectOption('preset');
+    await scanPanel(page).getByLabel(st('scan.preset')).selectOption('belowSma');
+    await scanPanel(page).getByLabel(st('scan.value.sma')).fill('50');
+    expect((await runScan(page)).status.state).toBe('DONE');
+    await hasNumber(page, 'SMA 50');
 });
 
 /** 512 dãy sống cùng lúc, nhiều nhất mà bộ kiểm công thức còn nhận: tốn bộ nhớ nhất trong mức cho phép. */
@@ -323,8 +338,7 @@ test('a hidden indicator scans for others without telling what is in it', async 
     await signIn(page, caller);
     const ear = listen(page);
     await ear.settle();
-    await openChart(page);
-    await openTool(page, 'scan');
+    await openScan(page);
     await scanPanel(page).getByLabel(st('scan.source')).selectOption('library');
     await scanPanel(page)
         .getByRole('combobox', { name: st('scan.source.library') })
@@ -361,7 +375,7 @@ test('a hidden indicator scans for others without telling what is in it', async 
     });
     await open(guest);
     await hasNumber(guest, name);
-    await openTool(guest, 'scan');
+    await openScan(guest);
     await scanPanel(guest).getByLabel(st('scan.source')).selectOption('chart');
     await expect(scanPanel(guest).locator('.scan-problem')).toContainText(st('scan.guest'));
     await expect(button(guest, st('scan.run'))).toBeDisabled();

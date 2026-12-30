@@ -81,7 +81,7 @@ export const MIN_PANEL_HEIGHT = 140;
 export const MAX_PANEL_HEIGHT = 720;
 export const DEFAULT_PANEL_HEIGHT = 240;
 /** Thẻ của bảng dưới, theo thứ tự hiện. */
-export const PANEL_TABS = ['editor', 'data', 'results', 'scan', 'tester'] as const;
+export const PANEL_TABS = ['editor', 'data', 'results', 'tester'] as const;
 export type PanelTab = (typeof PANEL_TABS)[number];
 
 export const CHART_DATA_TYPES = [
@@ -452,7 +452,8 @@ export function readWorkspace(raw: string | null): TerminalWorkspace {
         chartSettings: readChartSettings(saved.chartSettings),
         panel: {
             open: panel.open === true,
-            tab: oneOf(PANEL_TABS, panel.tab, d.panel.tab),
+            // Thẻ lọc mã đã thành trang riêng `/scan`.
+            tab: oneOf(PANEL_TABS, panel.tab === 'scan' ? 'tester' : panel.tab, d.panel.tab),
             // Ngoài miền là hỏng, về mặc định (khác `setPanel`, nơi kẹp giá trị người dùng kéo).
             height:
                 typeof height === 'number' &&
