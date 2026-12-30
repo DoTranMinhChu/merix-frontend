@@ -33,7 +33,7 @@ async function copyQuadLink(page: Page): Promise<string> {
     await page.getByRole('menuitem', { name: 'Sao chép liên kết' }).click();
     await expect(page.locator('.terminal-notices')).toContainText('Đã sao chép liên kết');
     const url = await page.evaluate(() => navigator.clipboard.readText());
-    expect(url).toMatch(/\/chart\/FPT#view=1\.[A-Za-z0-9_-]+$/);
+    expect(url).toMatch(/\/asset\/FPT#view=1\.[A-Za-z0-9_-]+$/);
     return url;
 }
 
@@ -108,7 +108,7 @@ test('undo after a link gives back the store that was there, not the defaults', 
     await expect(fresh.locator('[data-slot]')).toHaveCount(1);
     await expect(ready(fresh)).toHaveCount(1);
     await expect(cell(fresh, 0)).toHaveAttribute('data-symbol', 'MWG');
-    await expect(fresh).toHaveURL(/\/chart\/MWG$/);
+    await expect(fresh).toHaveURL(/\/asset\/MWG$/);
     await expect(legendNames(fresh, 0)).toHaveText([/^MACD/]);
     const undone = await stored(fresh);
     expect(undone.layout).toBe('single');

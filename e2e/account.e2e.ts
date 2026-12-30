@@ -7,6 +7,7 @@ import {
     button,
     chartReady,
     drawHorizontal,
+    expectWatched,
     field,
     fillSignIn,
     forgetAccounts,
@@ -33,7 +34,6 @@ import {
     test,
     tt,
     uniqueAccount,
-    watchRows,
     wholeStorage,
 } from './account';
 import { horizontalOverflow } from './overflow';
@@ -56,7 +56,7 @@ const watching = (page: Page, count: number) =>
 test('sign up, verify, and the watchlist of this browser reaches the account', async ({ page }) => {
     const acc = uniqueAccount();
     await page.goto('/asset/FPT');
-    await page.locator('#asset-watch').click();
+    await page.locator('.facts .watch').click();
     await watching(page, 1);
     expect(await stored(page, 'merix.watchlists')).toContain('FPT');
 
@@ -91,7 +91,7 @@ test('a second device gets the account, and its change reaches the first one', a
     const second = await device();
     await signIn(second, acc);
     await openChart(second);
-    await expect(watchRows(second)).toHaveText(['FPT']);
+    await expectWatched(second, ['FPT']);
     await addToWatchlist(second, 'HPG');
     await expect.poll(() => serverSymbols(acc), SYNCED).toEqual(['FPT', 'HPG']);
 
@@ -106,7 +106,7 @@ test('the account wins over the data of this browser, which is kept as a copy', 
     const acc = await newAccount();
     await putServerSymbols(acc, ['FPT', 'HPG']);
     await page.goto('/asset/VNM');
-    await page.locator('#asset-watch').click();
+    await page.locator('.facts .watch').click();
     await watching(page, 1);
 
     await signIn(page, acc);
@@ -160,7 +160,7 @@ test('signing out clears this browser and leaves the account alone', async ({ pa
     await putServerSymbols(acc, ['FPT', 'HPG']);
     await signIn(page, acc);
     await openChart(page);
-    await expect(watchRows(page)).toHaveText(['FPT', 'HPG']);
+    await expectWatched(page, ['FPT', 'HPG']);
     await drawHorizontal(page);
     await expect.poll(() => serverDrawings(acc), SYNCED).toBe(1);
 
@@ -185,7 +185,7 @@ test('the next account on the same browser starts without the data of the last o
 
     await signIn(page, second);
     await openChart(page);
-    await expect(watchRows(page)).toHaveCount(0);
+    await expectWatched(page, []);
     expect(await wholeStorage(page)).not.toContain('HPG');
     expect((await stored(page, 'merix.localBackup')) ?? '').not.toContain('FPT');
     // Một việc của chính người này lên tới máy chủ: mọi thứ gửi trước nó cũng đã tới.

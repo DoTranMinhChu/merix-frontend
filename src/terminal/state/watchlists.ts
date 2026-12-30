@@ -125,9 +125,9 @@ export function createWatchlistStore(
             i === 0 && l.name === '' ? tt('watchlist.defaultName') : l.name,
         );
 
-    const onStorage = (event: StorageEvent) => {
-        if (event.key !== WATCHLISTS_KEY || event.newValue === null) return;
-        const { state: next, source } = readWatchlists(event.newValue, null);
+    const takeOver = (raw: string | null) => {
+        if (raw === null) return;
+        const { state: next, source } = readWatchlists(raw, null);
         if (source !== 'stored') return;
         // Hoàn tác sau thay đổi của tab kia sẽ ghi đè lên thay đổi đó.
         offer(null);
@@ -135,10 +135,23 @@ export function createWatchlistStore(
         const open = next.lists.findIndex((l) => l.id === cur().lists[cur().active]?.id);
         setState(reconcile({ ...next, active: Math.max(0, open), columns: cur().columns }));
     };
+    const onStorage = (event: StorageEvent) => {
+        if (event.key === WATCHLISTS_KEY) takeOver(event.newValue);
+    };
+    // Trang trở lại từ bfcache đã lỡ các sự kiện `storage`: đọc lại, kẻo lần sửa sau ghi đè trang khác.
+    const onShow = (event: PageTransitionEvent) => {
+        try {
+            if (event.persisted) takeOver(storage?.getItem(WATCHLISTS_KEY) ?? null);
+        } catch {
+            /* Kho bị chặn: giữ danh mục trong bộ nhớ. */
+        }
+    };
     window.addEventListener('storage', onStorage);
+    window.addEventListener('pageshow', onShow);
     if (getOwner())
         onCleanup(() => {
             window.removeEventListener('storage', onStorage);
+            window.removeEventListener('pageshow', onShow);
             clearTimeout(timer);
         });
 

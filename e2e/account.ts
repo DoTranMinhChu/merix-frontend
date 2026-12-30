@@ -13,6 +13,7 @@ import type { OwnIndicator } from '../src/library/types';
 import { terminalT } from '../src/terminal/i18n';
 import '../src/terminal/i18n/vi-panels';
 import type { AlertView } from '../src/tools/types';
+import { showWatchlist } from './chart';
 
 // Helper của các spec tài khoản. Mỗi test tự tạo tài khoản của nó; máy chủ phải chạy với
 // `DEV_MAIL_INBOX=1` (đọc thư) và `AUTH_RATE_LIMITS=off`. Dữ liệu của tài khoản đọc thẳng từ backend
@@ -350,10 +351,17 @@ export const pickRange = (page: Page, range: Range) => rangeButton(page, range).
 export const rangeOf = (workspace: unknown): unknown =>
     (workspace as { slots?: { range?: unknown }[] } | null)?.slots?.[0]?.range;
 
-export const watchRows = (page: Page) => page.locator('.watchlist-row .ticker');
+const watchRows = (page: Page) => page.locator('.watchlist-row .ticker');
+
+/** Mở danh mục ở thanh bên, và nó có đúng các mã này. */
+export async function expectWatched(page: Page, symbols: string[]): Promise<void> {
+    await showWatchlist(page);
+    await expect(watchRows(page)).toHaveText(symbols);
+}
 
 /** Thêm mã vào danh mục từ bảng bên của terminal. */
 export async function addToWatchlist(page: Page, symbol: string): Promise<void> {
+    await showWatchlist(page);
     await page
         .locator('.watchlist')
         .getByRole('button', { name: tt('watchlist.add') })

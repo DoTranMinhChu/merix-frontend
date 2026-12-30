@@ -50,7 +50,7 @@ test('Back closes More', async ({ page }) => {
     await expect(drawer).toBeVisible();
     await page.goBack();
     await expect(drawer).toHaveCount(0);
-    await expect(page).toHaveURL(/\/chart\/FPT$/);
+    await expect(page).toHaveURL(/\/asset\/FPT$/);
 });
 
 /** Hộp nằm trọn trong khung nhìn 390×844 và không có gì tràn ngang. */
@@ -140,5 +140,5 @@ test('the indicators tab adds an indicator and Back closes it', async ({ page })
     await expect(drawer).toBeVisible();
     await page.goBack();
     await expect(drawer).toHaveCount(0);
-    await expect(page).toHaveURL(/\/chart\/FPT$/);
+    await expect(page).toHaveURL(/\/asset\/FPT$/);
 });

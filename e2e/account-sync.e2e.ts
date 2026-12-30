@@ -10,6 +10,7 @@ import {
     button,
     chartReady,
     drawHorizontal,
+    expectWatched,
     expireSession,
     field,
     fillSignIn,
@@ -40,7 +41,6 @@ import {
     SYNCED,
     t,
     test,
-    watchRows,
     wholeStorage,
     type TestAccount,
 } from './account';
@@ -61,7 +61,7 @@ async function accountWithData(page: Page): Promise<TestAccount> {
     await putServerSymbols(acc, ['FPT', 'HPG']);
     await signIn(page, acc);
     await openChart(page);
-    await expect(watchRows(page)).toHaveText(['FPT', 'HPG']);
+    await expectWatched(page, ['FPT', 'HPG']);
     await drawHorizontal(page, 0.3);
     await pickRange(page, '1Y');
     await expect.poll(() => serverDrawings(acc), SYNCED).toBe(1);
@@ -107,7 +107,7 @@ test('two tabs change the account at the same time, one push at a time', async (
     await expect.poll(() => serverSymbols(acc), SYNCED).toEqual(['FPT', 'HPG', 'VNM']);
     // Cả hai thẻ thấy đủ, không thẻ nào báo gì.
     for (const tab of [page, other]) {
-        await expect(watchRows(tab)).toHaveText(['FPT', 'HPG', 'VNM']);
+        await expectWatched(tab, ['FPT', 'HPG', 'VNM']);
         await expect(notices(tab)).toHaveCount(0);
     }
 });
@@ -131,7 +131,7 @@ test('signing out in one tab: an open chart brings nothing back and gives nothin
     for (const key of ['merix.workspace', 'merix.drawings.FPT'])
         expect(await stored(page, key), key).toBeNull();
     await openChart(other);
-    await expect(watchRows(other)).toHaveCount(0);
+    await expectWatched(other, []);
     await addToWatchlist(other, 'VNM');
     await expect.poll(() => serverSymbols(second), SYNCED).toEqual(['VNM']);
     expect(await serverDrawings(second)).toBe(0);
@@ -141,7 +141,7 @@ test('signing out in one tab: an open chart brings nothing back and gives nothin
     await reloadNotice(page).click();
     await chartReady(page);
     await expect(accountBox(page)).toContainText(`@${second.handle}`);
-    await expect(watchRows(page)).toHaveText(['VNM']);
+    await expectWatched(page, ['VNM']);
     expect(await localDrawings(page)).toBe(0);
     // Tài khoản đầu còn nguyên những gì đã có lúc đăng xuất.
     expect(await serverSymbols(first)).toEqual(['FPT', 'HPG']);
@@ -162,7 +162,7 @@ test('another account signs in while a chart of the first one is open', async ({
     await pickRange(page, '3M');
     // Đợt đẩy của người mới đi sau các lần sửa đó.
     await openChart(other);
-    await expect(watchRows(other)).toHaveCount(0);
+    await expectWatched(other, []);
     await addToWatchlist(other, 'VNM');
     await expect.poll(() => serverSymbols(second), SYNCED).toEqual(['VNM']);
     expect(await serverDrawings(second)).toBe(0);
@@ -173,7 +173,7 @@ test('another account signs in while a chart of the first one is open', async ({
     await setHidden(page, true);
     await expect(accountBox(page)).toContainText(`@${second.handle}`);
     await chartReady(page);
-    await expect(watchRows(page)).toHaveText(['VNM']);
+    await expectWatched(page, ['VNM']);
     expect(await serverDrawings(first)).toBe(1);
     expect(await layoutOf(first)).toBe('1Y');
 });
@@ -316,7 +316,7 @@ test('unsent work at sign-out: stay, sign out anyway, and it comes back', async 
 
     // Khách và người kế tiếp không thấy và không nhận gì.
     await openChart(page);
-    await expect(watchRows(page)).toHaveCount(0);
+    await expectWatched(page, []);
     expect(await localDrawings(page)).toBe(0);
     await signIn(page, next);
     await openChart(page);
@@ -393,7 +393,7 @@ test('the same person signs in again in a second tab: the first one goes on sync
     await signIn(other, acc);
 
     // Không tải lại, không rời thẻ: hai cửa sổ cạnh nhau. Thẻ đầu không gọi gì trong lúc mất phiên.
-    await page.locator('#asset-watch').click();
+    await page.locator('.facts .watch').click();
     await expect.poll(() => serverSymbols(acc), SYNCED).toEqual(['FPT']);
     await expect(pageReload(page)).toHaveCount(0);
 });
@@ -412,7 +412,7 @@ test('signing out and in again in a second tab restarts the first one in place',
 
     await signIn(other, acc);
     await expect(pageReload(page)).toHaveCount(0);
-    await page.locator('#asset-watch').click();
+    await page.locator('.facts .watch').click();
     await expect.poll(() => serverSymbols(acc), SYNCED).toEqual(['FPT']);
     await expect(pageReload(page)).toHaveCount(0);
     expect(loads).toEqual([]);
@@ -458,7 +458,7 @@ test('the chart of the next person never shows the layout left behind, even befo
     await signIn(other, second);
     await openChart(other);
     await expect(rangeButton(other, '1Y')).toHaveAttribute('aria-pressed', 'false');
-    await expect(watchRows(other)).toHaveCount(0);
+    await expectWatched(other, []);
     expect(await localDrawings(other)).toBe(0);
     await expect(reloadNotice(page)).toBeVisible();
 
@@ -534,7 +534,7 @@ test('a backend that does not answer when the session is due signs nobody out', 
         await page.context().clearCookies({ name: 'merix_at' });
         await openChart(page);
         expect(await localDrawings(page)).toBe(1);
-        await expect(watchRows(page)).toHaveText(['FPT', 'HPG']);
+        await expectWatched(page, ['FPT', 'HPG']);
         await drawHorizontal(page, 0.6);
 
         site.release();
@@ -579,7 +579,7 @@ test('browser storage nearly full: nothing is lost and it recovers', async ({ pa
     await signIn(page, acc);
     await openChart(page);
     // Phần vừa chỗ thì vào, phần không vừa thì ở lại máy chủ, và người dùng được biết.
-    await expect(watchRows(page)).toHaveText(['FPT', 'HPG']);
+    await expectWatched(page, ['FPT', 'HPG']);
     await expect(notices(page).filter({ hasText: at('data.chartTemplates') })).toBeVisible();
     expect(await stored(page, 'merix.chartTemplates')).toBeNull();
     await drawHorizontal(page);
@@ -633,7 +633,7 @@ for (const cached of [false, true])
                 await expect(async () => {
                     expect(await loads()).toBeGreaterThan(before);
                 }).toPass(SYNCED);
-                await expect(page).toHaveURL(/\/chart\/FPT$/);
+                await expect(page).toHaveURL(/\/asset\/FPT$/);
             };
             const acc = await newAccount();
             await putServerSymbols(acc, ['FPT', 'HPG']);
@@ -649,11 +649,11 @@ for (const cached of [false, true])
             await fillSignIn(page, acc.email, acc.password);
             await expect(accountBox(page)).toContainText(`@${acc.handle}`);
             await chartReady(page);
-            await expect(watchRows(page)).toHaveText(['FPT', 'HPG']);
+            await expectWatched(page, ['FPT', 'HPG']);
             await backToChart();
             await expect(accountBox(page)).toContainText(`@${acc.handle}`);
             await chartReady(page);
-            await expect(watchRows(page)).toHaveText(['FPT', 'HPG']);
+            await expectWatched(page, ['FPT', 'HPG']);
             const restored = await page.evaluate(() => sessionStorage.getItem('e2e.restored'));
             expect(restored).toBe(cached ? '1' : null);
             // Trang của khách không ghi bố cục của nó lên tài khoản.
@@ -666,7 +666,7 @@ for (const cached of [false, true])
             await backToChart();
             await expect(accountBox(page)).toHaveText(t('auth.signIn'));
             await chartReady(page);
-            await expect(watchRows(page)).toHaveCount(0);
+            await expectWatched(page, []);
             expect(await stored(page, 'merix.sync')).toBeNull();
             expect((await stored(page, 'merix.workspace')) ?? '').not.toContain('1Y');
             await pickRange(page, '3M');

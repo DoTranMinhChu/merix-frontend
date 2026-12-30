@@ -1,0 +1,177 @@
+import { expect, test, type Page } from '@playwright/test';
+import { legendField, open, ready, searchSymbol, seed, stored, workspace } from './chart';
+import { horizontalOverflow } from './overflow';
+
+// Trang mã `/asset/[symbol]` ngoài phần biểu đồ: dãy số, các ngăn của mã, địa chỉ cũ, điện thoại.
+// Cần backend có `/api/v1/symbol-overview` và `/api/v1/market-board`.
+
+const facts = (page: Page) => page.locator('.facts');
+const panels = (page: Page) => page.locator('.sidebar .symbol-panels');
+const button = (page: Page, name: string) =>
+    page.locator('.widget-bar').getByRole('button', { name, exact: true });
+const tab = (page: Page, name: string) =>
+    page.getByRole('tablist', { name: 'Thông tin về mã' }).getByRole('tab', { name, exact: true });
+
+test('old chart addresses move here and keep query and hash', async ({ page, request }) => {
+    for (const [from, to] of [
+        ['/chart/fpt?x=1', '/asset/FPT?x=1'],
+        ['/en/chart/FPT', '/en/asset/FPT'],
+    ]) {
+        const res = await request.get(from!, { maxRedirects: 0 });
+        expect(res.status()).toBe(301);
+        expect(res.headers().location).toBe(to);
+    }
+    // Trình duyệt mang phần `#` sang địa chỉ mới; terminal nhận nó và báo liên kết hỏng.
+    await page.goto('/chart/FPT#view=hong');
+    await expect(page).toHaveURL(/\/asset\/FPT$/);
+    await expect(ready(page)).toHaveCount(1);
+    await expect(page.locator('.terminal-notices')).toContainText('Liên kết');
+});
+
+test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+    test('the page still tells the price, the forecast, the sessions and the news', async ({
+        page,
+    }) => {
+        await page.goto('/asset/FPT');
+        await expect(page.locator('h1')).toHaveText(/^FPT, .+, \d+\.\d\d, [+−]?\d+\.\d\d%$/);
+        await expect(facts(page)).toContainText('Tham chiếu');
+        const aside = page.locator('.symbol-aside');
+        await expect(aside).toBeVisible();
+        for (const name of ['Dự báo', 'Phiên gần đây', 'Tin mới'])
+            await expect(aside.getByRole('heading', { name })).toBeVisible();
+        await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+        await expect(page.locator('h1')).toHaveCount(1);
+    });
+});
+
+test.describe('desktop', () => {
+    test.skip(({ isMobile }) => isMobile, 'cột icon chỉ có trên máy tính');
+
+    test('a new visitor sees the forecast and the sessions; the bar opens the other panels', async ({
+        page,
+    }) => {
+        await open(page);
+        await expect(page.locator('.symbol-aside')).toHaveCount(0);
+        await expect(panels(page).getByRole('heading')).toHaveText(['Dự báo', 'Phiên gần đây']);
+        await expect(panels(page).locator('[data-table="forecast"] tbody th').first()).toHaveText(
+            '1 phiên',
+        );
+        await button(page, 'Tin mới').click();
+        await expect(panels(page).getByRole('heading')).toHaveText(['Tin mới']);
+        await button(page, 'Cùng ngành').click();
+        const peer = panels(page).locator('[data-table="peers"] tbody tr').first();
+        const symbol = (await peer.getAttribute('data-s'))!;
+        await peer.click();
+        // Biểu đồ, địa chỉ, dãy số và tiêu đề cùng sang mã đó.
+        await expect(page.locator(`[data-slot][data-symbol="${symbol}"]`)).toHaveCount(1);
+        await expect(page).toHaveURL(new RegExp(`/asset/${symbol}$`));
+        await expect(facts(page)).toHaveAttribute('aria-label', `Số liệu của ${symbol}`);
+        await expect(page).toHaveTitle(new RegExp(`^${symbol}`));
+        await expect(page.locator('h1')).toHaveText(new RegExp(`^${symbol}, `));
+        await expect(facts(page)).not.toHaveClass(/busy/);
+    });
+
+    test('the last session of the figures is the last bar of the chart', async ({ page }) => {
+        await open(page);
+        const price = /, (\d[\d,]*\.\d\d), /.exec((await page.locator('h1').textContent())!)![1]!;
+        await expect(legendField(page, 'C')).toHaveText(price);
+    });
+
+    test('an index has no ceiling, no foreign flow, no news and no sector', async ({ page }) => {
+        await open(page);
+        await searchSymbol(page, 'VNINDEX');
+        await expect(page.locator('h1')).toHaveText(/^VN-Index, 1,/);
+        for (const label of ['Trần', 'Sàn', 'Khối ngoại'])
+            await expect(facts(page)).not.toContainText(label);
+        await expect(button(page, 'Tin mới')).toHaveCount(0);
+        await expect(button(page, 'Cùng ngành')).toHaveCount(0);
+        await expect(page.locator('.facts .watch')).toBeHidden();
+    });
+
+    test('a late answer never replaces the figures of the symbol on screen', async ({ page }) => {
+        await open(page);
+        await page.route(/kind=overview&symbol=VCB/, async (route) => {
+            await new Promise((done) => setTimeout(done, 1500));
+            await route.continue().catch(() => {});
+        });
+        await searchSymbol(page, 'VCB');
+        await searchSymbol(page, 'HPG');
+        await expect(page.locator('h1')).toHaveText(/^HPG, /);
+        await page.waitForTimeout(1800);
+        await expect(page.locator('h1')).toHaveText(/^HPG, /);
+    });
+
+    test('a failed answer is one line with a retry that works', async ({ page }) => {
+        await open(page);
+        await page.route(/kind=overview&symbol=HPG/, (route) => route.abort());
+        await searchSymbol(page, 'HPG');
+        const retry = facts(page).getByRole('button', { name: 'Thử lại' });
+        await expect(retry).toBeVisible();
+        await page.unroute(/kind=overview&symbol=HPG/);
+        await retry.click();
+        await expect(facts(page)).toContainText('Tham chiếu');
+    });
+
+    test('the saved "details" page opens the forecast; another saved page stays', async ({
+        page,
+    }) => {
+        const sidebar = (name: string) =>
+            workspace({}, { sidebar: { collapsed: false, width: 320, page: name } });
+        await seed(page, { 'merix.workspace': sidebar('details') });
+        await open(page);
+        await expect(button(page, 'Dự báo')).toHaveAttribute('aria-pressed', 'true');
+        await page.evaluate((v) => localStorage.setItem('merix.workspace', v), sidebar('objects'));
+        await page.reload();
+        await expect(button(page, 'Cây đối tượng')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    test('#indicator= shows a built-in indicator that is not saved', async ({ page }) => {
+        await seed(page, { 'merix.workspace': workspace({}) });
+        await open(page, '/asset/FPT#indicator=rsi');
+        await expect(page.locator('.chart-legend', { hasText: 'RSI' }).first()).toBeVisible();
+        await page.getByRole('button', { name: 'Lưới biểu đồ' }).click();
+        await page.getByRole('menuitemradio', { name: '4 biểu đồ' }).click();
+        await expect(ready(page)).toHaveCount(4);
+        expect((await stored(page)).slots[0]!.indicators).toEqual([]);
+    });
+
+    test('nothing scrolls but the panel, from 1024 to 1920', async ({ page }) => {
+        for (const width of [1024, 1100, 1366, 1920]) {
+            await page.setViewportSize({ width, height: 768 });
+            await open(page);
+            const size = await page.evaluate(() => {
+                const { scrollWidth, scrollHeight } = document.documentElement;
+                return [scrollWidth, scrollHeight];
+            });
+            expect(size, `${width}`).toEqual([width, 768]);
+            expect(await horizontalOverflow(page, '.facts'), `${width}`).toEqual([]);
+        }
+    });
+});
+
+test('phone: tabs above the chart, back button, star', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'chỉ project phone');
+    await open(page);
+    await expect(tab(page, 'Biểu đồ')).toHaveAttribute('aria-selected', 'true');
+    expect(await horizontalOverflow(page, '.facts')).toEqual([]);
+    for (const [name, table] of [
+        ['Dự báo', 'forecast'],
+        ['Phiên', 'sessions'],
+        ['Cùng ngành', 'peers'],
+    ]) {
+        await tab(page, name!).tap();
+        await expect(tab(page, name!)).toHaveAttribute('aria-selected', 'true');
+        await expect(page.locator(`[data-table="${table}"]`)).toBeVisible();
+        expect(await horizontalOverflow(page, '.symbol-panels')).toEqual([]);
+    }
+    await tab(page, 'Biểu đồ').tap();
+    await expect(page.locator('.sidebar')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+    const star = page.locator('.facts .watch');
+    const box = (await star.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40);
+    await star.tap();
+    await expect(star).toHaveAttribute('aria-pressed', 'true');
+});

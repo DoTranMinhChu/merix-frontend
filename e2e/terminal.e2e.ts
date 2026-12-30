@@ -1,7 +1,7 @@
 import os from 'node:os';
 import { expect, test, type Page } from '@playwright/test';
 import { DIACRITIC } from '../src/core/i18n/hardcoded';
-import { searchSymbol } from './chart';
+import { searchSymbol, showWatchlist } from './chart';
 
 // Terminal `/asset/[symbol]` trên máy tính (project `desktop`). Chỉ đọc DOM và `localStorage`.
 
@@ -63,7 +63,7 @@ test('symbol sync and URL', async ({ page }) => {
     await expect(page.locator('[data-slot="1"]')).toHaveAttribute('data-active', 'true');
     await searchSymbol(page, 'HPG');
     await expect(page.locator('[data-slot][data-symbol="HPG"]')).toHaveCount(4);
-    await expect(page).toHaveURL(/\/chart\/HPG$/);
+    await expect(page).toHaveURL(/\/asset\/HPG$/);
 });
 
 test('linked crosshair', async ({ page }) => {
@@ -94,7 +94,7 @@ test('corrupt storage opens defaults', async ({ page }) => {
     });
     await page.goto('/asset/FPT');
     await expect(ready(page)).toHaveCount(1);
-    await expect(page.locator('.watchlist-row .ticker')).toHaveText(['FPT']);
+    await expect(page.locator('.facts .watch')).toHaveAttribute('aria-pressed', 'true');
     // Khoá mới hỏng: danh mục từ khoá cũ chỉ nằm trong bộ nhớ; không khoá nào bị ghi đè hay xoá
     // chỉ vì vừa đọc (quyết định ở task 3).
     const stored = await page.evaluate(() => [
@@ -113,6 +113,7 @@ test('home star reaches the terminal', async ({ page }) => {
     await star.click();
     await expect(page.locator(`[data-star="${symbol}"]`)).toHaveAttribute('aria-pressed', 'true');
     await page.goto('/asset/FPT');
+    await showWatchlist(page);
     await expect(page.locator('.watchlist-row .ticker', { hasText: symbol })).toHaveCount(1);
 });
 
@@ -139,16 +140,10 @@ test('home star keeps symbols the terminal added meanwhile', async ({ page }) =>
     expect(await defaultList(page)).toEqual(['ZZZ1', symbol]);
 });
 
-test('asset watch button keeps symbols the terminal added meanwhile', async ({ page }) => {
-    await page.goto('/asset/FPT');
-    await page.evaluate((v) => localStorage.setItem('merix.watchlists', v), DEFAULT_LIST(['ZZZ1']));
-    await page.locator('#asset-watch').click();
-    expect(await defaultList(page)).toEqual(['ZZZ1', 'FPT']);
-});
-
 test('Alt+ArrowUp keeps moving the focused watchlist row', async ({ page }) => {
     await seed(page, { 'merix-watchlist': '["FPT","VCB","HPG"]' });
     await page.goto('/asset/FPT');
+    await showWatchlist(page);
     const hpg = page
         .locator('.watchlist-row')
         .filter({ has: page.locator('.ticker', { hasText: /^HPG$/ }) });
@@ -211,19 +206,16 @@ test('english', async ({ page }) => {
     expect(bar).not.toMatch(DIACRITIC);
     const sidebar = page.locator('aside.sidebar');
     expect(await sidebar.getAttribute('aria-label')).not.toMatch(DIACRITIC);
-    expect(await sidebar.locator('h2').textContent()).not.toMatch(DIACRITIC);
+    expect(await sidebar.locator('h2').first().textContent()).not.toMatch(DIACRITIC);
     await searchSymbol(page, 'HPG');
-    await expect(page).toHaveURL(/\/en\/chart\/HPG$/);
-    await page.getByRole('button', { name: 'Symbol details' }).click();
-    await expect(page.locator('a.detail-link')).toHaveAttribute('href', '/en/asset/HPG');
+    await expect(page).toHaveURL(/\/en\/asset\/HPG$/);
 });
 
-test('noindex and no CSP errors', async ({ page }) => {
+test('no CSP errors', async ({ page }) => {
     const messages: string[] = [];
     page.on('console', (m) => messages.push(m.text()));
     await page.goto('/asset/FPT');
     await expect(ready(page)).toHaveCount(1);
-    await expect(page.locator('meta[name="robots"][content="noindex,nofollow"]')).toHaveCount(1);
     expect(messages.filter((m) => m.includes('Content Security Policy'))).toEqual([]);
     expect(await page.locator('#terminal-root > *').count()).toBeGreaterThan(0);
 });
@@ -252,6 +244,7 @@ test('tablet portrait eight', async ({ page }) => {
 test('watchlist txt round trip', async ({ page }) => {
     await seed(page, { 'merix-watchlist': '["FPT","HPG"]' });
     await page.goto('/asset/FPT');
+    await showWatchlist(page);
     await expect(page.locator('.watchlist-row .ticker')).toHaveText(['FPT', 'HPG']);
     const menu = page.getByRole('button', { name: 'Thao tác danh mục' });
     await menu.click();
