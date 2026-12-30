@@ -1,0 +1,491 @@
+/*
+ * Bảng kiểm thử và dò tham số. Nạp cùng chunk của `TesterPanel`. Đổi bố cục theo bề rộng của khung,
+ * không của màn hình.
+ */
+
+.tester {
+    height: 100%;
+    font-size: 13px;
+    container: tester / inline-size;
+}
+
+.tester p,
+.tester h3 {
+    margin: 0;
+}
+
+.tester h3 {
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.tester :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+}
+
+.tester :disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
+.tester :is(input[type='text'], input[type='number'], select) {
+    width: 100%;
+    min-width: 0;
+    padding: 4px 6px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-control);
+    border-radius: 4px;
+    color: var(--color-ink);
+    font: inherit;
+}
+
+.tester input[type='number'] {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.tester input[aria-invalid='true'] {
+    border-color: var(--color-notup);
+}
+
+/* Hai cột: cài đặt bên trái với nút chạy luôn thấy, kết quả bên phải với lời cảnh báo đứng yên. */
+.tester-side,
+.tester-results {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.tester {
+    position: relative;
+}
+
+.tester-side {
+    left: 0;
+    width: 300px;
+    border-right: 1px solid var(--color-line);
+}
+
+.tester-results {
+    right: 0;
+    left: 301px;
+}
+
+.tester-settings,
+.tester-report {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+}
+
+.tester-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 10px;
+}
+
+.tester-settings > * {
+    flex: none;
+}
+
+.tester-run {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 10px;
+    border-top: 1px solid var(--color-line);
+}
+
+.tester-run p:empty {
+    display: none;
+}
+
+.tester-run .primary {
+    align-self: stretch;
+    font-weight: 600;
+}
+
+.tester progress {
+    width: 100%;
+    height: 6px;
+    accent-color: var(--color-accent);
+}
+
+.tester-choice {
+    display: flex;
+    gap: 4px;
+}
+
+/* Bảng dưới thường chỉ cao vài dòng: gộp được dòng nào thì gộp. */
+.tester-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+}
+
+.tester-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.tester-market {
+    font-weight: 600;
+}
+
+.tester-note {
+    color: var(--color-muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.tester-note.warn {
+    color: var(--color-warn);
+}
+
+.tester-rules-line {
+    padding: 2px 0;
+    background: none;
+    border: 0;
+    color: var(--color-ink);
+    font: inherit;
+    text-align: left;
+    text-decoration: underline;
+    text-decoration-color: var(--color-control);
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.tester-rules-line::after {
+    content: ' ▾';
+    color: var(--color-muted);
+}
+
+.tester-rules-line[aria-expanded='true']::after {
+    content: ' ▴';
+}
+
+.tester-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 6px 8px;
+    padding: 4px 0;
+}
+
+.tester-params {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.tester-axis {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr auto;
+    align-items: end;
+    gap: 4px 6px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--color-line);
+}
+
+.tester-axis-name {
+    grid-column: 1 / -1;
+}
+
+/* -------------------------------------------------------------- kết quả */
+
+.tester-warnings {
+    flex: none;
+    padding: 6px 12px;
+    background: var(--color-panel2);
+    border-bottom: 1px solid var(--color-line);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+/* Nối thành một đoạn: bốn câu bốn dòng thì hết chỗ của kết quả. */
+.tester-warnings p {
+    display: inline;
+    margin-right: 4px;
+}
+
+.tester-report {
+    padding: 8px 12px 12px;
+}
+
+.tester-stale,
+.tester-problem {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.tester-stale {
+    flex-flow: row wrap;
+    align-items: center;
+    color: var(--color-warn);
+}
+
+.tester-stale .props-text-button {
+    align-self: auto;
+    color: var(--color-ink);
+}
+
+.tester-problem pre {
+    max-width: 100%;
+    margin: 0;
+    padding: 6px 8px;
+    overflow-x: auto;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: 4px;
+}
+
+.tester-link {
+    color: var(--color-accent);
+    text-decoration: underline;
+}
+
+.tester-outcome {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.tester-outcome.old {
+    opacity: 0.65;
+}
+
+.tester-figures {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    margin: 0;
+    background: var(--color-line);
+    border: 1px solid var(--color-line);
+}
+
+.tester-figures > div {
+    padding: 5px 8px;
+    background: var(--color-panel);
+}
+
+.tester-figures dt {
+    color: var(--color-muted);
+    font-size: 12px;
+}
+
+.tester-figures dd {
+    margin: 0;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    text-align: right;
+}
+
+.tester .gain {
+    color: var(--color-up);
+}
+
+.tester .loss {
+    color: var(--color-notup);
+}
+
+/* Bảng rộng cuộn trong khung của nó, không kéo cả trang. */
+.tester-frame {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.tester-table {
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.tester-table caption {
+    padding: 4px 0;
+    color: var(--color-muted);
+    font-size: 12px;
+    text-align: left;
+}
+
+.tester-table :is(th, td) {
+    padding: 3px 10px;
+    border-bottom: 1px solid var(--color-line);
+    font-weight: 400;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.tester-table thead th {
+    color: var(--color-muted);
+}
+
+.tester-table .left,
+.tester-sweep :is(thead tr:first-child, tbody) th:first-child,
+.tester-map th:first-child {
+    text-align: left;
+}
+
+/* Vạch ngăn phần dò và phần kiểm lại. */
+.tester-sweep .part {
+    border-left: 1px solid var(--color-line);
+}
+
+.tester-sweep [colspan].part {
+    color: var(--color-ink);
+    text-align: center;
+}
+
+.tester-sweep .pickable {
+    cursor: pointer;
+}
+
+.tester-sweep .pickable:hover {
+    background: var(--color-line);
+}
+
+.tester-sweep th button {
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--color-accent);
+    font: inherit;
+    cursor: pointer;
+}
+
+.tester-few {
+    color: var(--color-warn);
+    font-size: 12px;
+}
+
+.tester-map td {
+    border: 1px solid var(--color-line);
+}
+
+/* Cuộn ngang vẫn thấy đang xem bộ nào. */
+.tester-map :is(tbody th, thead th:first-child),
+.tester-sweep :is(tbody th, thead tr:first-child th:first-child) {
+    position: sticky;
+    left: 0;
+    background: var(--color-panel);
+}
+
+.tester-sweep .pickable:hover th {
+    background: var(--color-line);
+}
+
+/* Chữ giữ màu mực để đọc được trên nền đậm; dấu của số nói lãi hay lỗ. */
+.tester .tester-map td {
+    color: var(--color-ink);
+}
+
+.tester-map .gain {
+    background: color-mix(in srgb, var(--color-up) var(--heat), var(--color-panel));
+}
+
+.tester-map .loss {
+    background: color-mix(in srgb, var(--color-notup) var(--heat), var(--color-panel));
+}
+
+@container tester (width >= 1200px) {
+    .tester-figures {
+        grid-template-columns: repeat(8, 1fr);
+    }
+}
+
+/* -------------------------------------------------------------- một cột */
+
+@container tester (width < 720px) {
+    .tester-side,
+    .tester-results {
+        position: static;
+        width: auto;
+    }
+
+    .tester-side {
+        border-right: 0;
+        border-bottom: 1px solid var(--color-line);
+    }
+
+    .tester-settings,
+    .tester-report {
+        flex: none;
+        overflow: visible;
+    }
+
+    .tester-figures {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@container tester (width < 560px) {
+    /* Đọc từng câu dễ hơn, và cả bảng đã cuộn theo trang. */
+    .tester-warnings p {
+        display: block;
+        margin: 0 0 2px;
+    }
+
+    .tester-trades,
+    .tester-trades :is(caption, tbody) {
+        display: block;
+    }
+
+    .tester-trades thead {
+        display: none;
+    }
+
+    .tester-trades tr {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2px 16px;
+        margin-bottom: 8px;
+        padding: 6px 8px;
+        border: 1px solid var(--color-line);
+        border-radius: 4px;
+    }
+
+    .tester-trades td {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 0;
+        border: 0;
+    }
+
+    .tester-trades td::before {
+        color: var(--color-muted);
+        content: attr(data-label);
+    }
+
+    /* Số tiền dài: cả dòng. */
+    .tester-trades td:last-child {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (pointer: coarse) {
+    .tester :is(.props-text-button, .props-icon, .tester-rules-line, .tester-sweep th button) {
+        min-height: 40px;
+    }
+
+    .tester .props-icon {
+        min-width: 40px;
+    }
+
+    /* Dưới 16px thì iOS phóng to cả trang khi ô nhận tiêu điểm. */
+    .tester :is(input, select) {
+        min-height: 40px;
+        font-size: 16px;
+    }
+}

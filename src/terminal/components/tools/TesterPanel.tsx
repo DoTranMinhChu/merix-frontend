@@ -1,8 +1,43 @@
-/** Bảng kiểm thử và tối ưu: chỗ giữ, task 10 của kế hoạch 6a thay thân. */
-import type { JSX } from 'solid-js';
-import type { Locale } from '@core/i18n';
-import type { Workbench } from '../../formula/protocol';
+/**
+ * Bảng kiểm thử và dò tham số. Không bao giờ tự chạy: đổi cài đặt thì kết quả cũ mờ đi và có nút
+ * chạy lại. Mỗi việc giữ kết quả riêng, chuyển qua lại không mất.
+ */
+import {
+    createEffect,
+    createMemo,
+    createSignal,
+    For,
+    on,
+    onCleanup,
+    Show,
+    type JSX,
+} from 'solid-js';
+import { LIMITS } from '@merix/analysis';
+import { controlBounds, type ParameterValue } from '@merix/formula';
+import { isDailyTimeframe, type DailyTimeframe } from '@merix/market';
+import { localePath, type Locale } from '@core/i18n';
+import { createToolsClient } from '../../../tools/client';
+import type { Params, Workbench } from '../../formula/protocol';
+import type { SweepResult, TesterFailure, TesterInput, TestResult } from '../../formula/tester';
+import { terminalT, type TerminalT } from '../../i18n';
+import { writeDate } from '../../i18n/dates';
+import { formatNumber } from '../../i18n/numbers';
+import { failureKey, testerT, type TesterT } from '../../i18n/tester';
+import { isUserDefId } from '../../indicators/user';
+import { InputControl } from '../indicators/InputControl';
+import { loadRules, RulesForm, saveRules } from './RulesForm';
+import {
+    axisOf,
+    paramsText,
+    suggest,
+    SweepAxes,
+    SweepTable,
+    type AxisDraft,
+    type Labels,
+} from './SweepTable';
+import { TestReport } from './TestReport';
 import type { ToolTarget } from './types';
+import '../../styles/tester.css';
 
 export interface TesterPanelProps {
     locale: Locale;
@@ -15,6 +50,626 @@ export interface TesterPanelProps {
     choices(): readonly ToolTarget[];
 }
 
-export function TesterPanel(_props: TesterPanelProps): JSX.Element {
-    return null;
+type Mode = 'test' | 'sweep';
+const MODES: readonly Mode[] = ['test', 'sweep'];
+const YEARS = { '1': 1, '3': 3, '5': 5, '10': 10, all: null } as const;
+type Years = keyof typeof YEARS;
+
+/** Cài đặt của một lần chạy; `rev` đổi khi công thức bị sửa. */
+interface Settings {
+    readonly name: string;
+    /** Nhãn của các tham số có `title`. */
+    readonly labels: Labels;
+    readonly rev: number;
+    readonly input: TesterInput;
+}
+interface Done<Result> {
+    readonly key: string;
+    readonly settings: Settings;
+    readonly result: Result | TesterFailure;
+}
+interface Problem {
+    readonly text: string;
+    readonly example?: boolean;
+    readonly signIn?: boolean;
+}
+
+const EXAMPLE = `buy(crossover(ema(close, 10), ema(close, 30)))
+sell(crossunder(ema(close, 10), ema(close, 30)))`;
+
+const keyOf = ({ defId, params }: ToolTarget) => JSON.stringify([defId, params]);
+
+export function TesterPanel(props: TesterPanelProps): JSX.Element {
+    const t: TesterT = (key, params) => testerT(props.locale)(key, params);
+    const tt: TerminalT = (key, params) => terminalT(props.locale)(key, params);
+    let root!: HTMLElement;
+    let runButton!: HTMLButtonElement;
+
+    /* ------------------------------------------------ nạp host và bộ kiểm thử */
+
+    const [loaded, setLoaded] = createSignal<Awaited<ReturnType<typeof load>> | null>(null);
+    const [loadFailed, setLoadFailed] = createSignal(false);
+    const [changes, countChange] = createSignal(0);
+    let closed = false;
+    let unsubscribe = () => {};
+    async function load() {
+        const [host, { createTester, planSweep }] = await Promise.all([
+            props.loadHost(),
+            import('../../formula/tester'),
+        ]);
+        return { host, planSweep, tester: createTester({ host, tools: createToolsClient() }) };
+    }
+    async function open() {
+        setLoadFailed(false);
+        try {
+            const parts = await load();
+            if (closed) return;
+            unsubscribe = parts.host.onChange(() => countChange((n) => n + 1));
+            setLoaded(parts);
+        } catch {
+            if (!closed) setLoadFailed(true);
+        }
+    }
+    void open();
+
+    /* ------------------------------------------------------------- cài đặt */
+
+    const [mode, setMode] = createSignal<Mode>('test');
+    const [picked, setPicked] = createSignal<{ key: string; defId: string } | null>(null);
+    const [years, setYears] = createSignal<Years>('5');
+    const [rules, setRules] = createSignal(loadRules());
+    const [overrides, setOverrides] = createSignal<Params>({});
+    /** Lời báo vừa lấy tham số từ một dòng của lượt dò. */
+    const [used, setUsed] = createSignal<string | null>(null);
+    const [axes, setAxes] = createSignal<readonly AxisDraft[]>([]);
+
+    const options = createMemo(() => {
+        const byKey = new Map<string, ToolTarget>();
+        for (const target of [props.target, ...props.choices()])
+            if (target && !byKey.has(keyOf(target))) byKey.set(keyOf(target), target);
+        return [...byKey].map(([key, target]) => ({ key, target }));
+    });
+    const selected = createMemo(() => {
+        const want = picked();
+        const all = options();
+        return (
+            all.find(({ key }) => key === want?.key) ??
+            // Tham số trên biểu đồ vừa đổi: vẫn là chỉ báo đang chọn.
+            all.find(({ target }) => target.defId === want?.defId) ??
+            all[0]
+        );
+    });
+    const selectedKey = createMemo(() => selected()?.key);
+    createEffect(
+        on(
+            () => props.target && keyOf(props.target),
+            () => setPicked(null),
+            { defer: true },
+        ),
+    );
+    createEffect(
+        on(
+            selectedKey,
+            () => {
+                setOverrides({});
+                setUsed(null);
+            },
+            { defer: true },
+        ),
+    );
+
+    const info = createMemo(() => {
+        changes();
+        const defId = selected()?.target.defId;
+        return isUserDefId(defId) ? loaded()?.host.info(defId) : undefined;
+    });
+    const formula = () => {
+        const now = info();
+        return now?.state === 'ready' ? now : undefined;
+    };
+    const inputs = () => formula()?.inputs ?? [];
+    const labels = createMemo((): Labels =>
+        Object.fromEntries(
+            inputs().map((input) => [input.name, controlBounds(input).title ?? input.name]),
+        ),
+    );
+    const labelOf = (name = '') => labels()[name] ?? name;
+    const numeric = () =>
+        inputs().filter(({ type: { kind } }) => kind === 'int' || kind === 'number');
+    /** Tham số giữ một giá trị; lúc dò thì trừ các tham số đang dò. */
+    const fixed = () =>
+        inputs().filter(
+            ({ name }) => mode() === 'test' || !axes().some((axis) => axis.name === name),
+        );
+    /** Đủ mọi tham số công thức khai, trừ tham số mà mặc định của nó là một biểu thức. */
+    const params = createMemo((): Params => {
+        const given = { ...selected()?.target.params, ...overrides() };
+        return Object.fromEntries(
+            inputs()
+                .map(({ name, defaultValue }) => [name, given[name] ?? defaultValue] as const)
+                .filter((pair): pair is [string, ParameterValue] => pair[1] !== null),
+        );
+    });
+    const nameOf = (target: ToolTarget) => target.name || info()?.name || t('tester.formula');
+    /** Một chỉ báo nằm hai lần trên biểu đồ thì phân biệt bằng tham số. */
+    const optionName = ({ target }: { target: ToolTarget }) =>
+        options().filter((other) => other.target.name === target.name).length > 1
+            ? `${nameOf(target)} (${Object.values(target.params).join(', ')})`
+            : nameOf(target);
+
+    const settings = createMemo((): Settings | null => {
+        const [option, chart, now] = [selected(), props.chart, formula()];
+        if (!option || !chart || !now || !isUserDefId(option.target.defId)) return null;
+        return {
+            name: nameOf(option.target),
+            labels: labels(),
+            rev: now.rev,
+            input: {
+                defId: option.target.defId,
+                params: params(),
+                symbol: chart.symbol,
+                timeframe: chart.timeframe as DailyTimeframe,
+                years: YEARS[years()],
+                rules: rules(),
+            },
+        };
+    });
+
+    // Công thức khác, hay vừa thêm bớt tham số: gợi ý lại từ đầu.
+    createEffect(
+        on(
+            () => JSON.stringify([selected()?.target.defId, numeric().map(({ name }) => name)]),
+            () =>
+                setAxes(
+                    numeric()
+                        .slice(0, 1)
+                        .map((input) => suggest(input, params()[input.name])),
+                ),
+        ),
+    );
+    const limit = () => (formula()?.server ? LIMITS.serverCells : LIMITS.browserCells);
+    const plan = createMemo(() => loaded()?.planSweep(inputs(), axes().map(axisOf), limit()));
+    const planText = () => {
+        const now = plan();
+        const count = (value: number) => formatNumber(value, props.locale);
+        if (now === undefined) return '';
+        if (now.ok) {
+            const total = t('sweep.count', { total: count(now.total) });
+            return now.skipped === 0
+                ? total
+                : `${total}. ${t('sweep.skipped', { count: count(now.skipped) })}`;
+        }
+        return now.reason === 'tooManyCombinations'
+            ? t('sweep.tooMany', { total: count(now.total!), max: limit() })
+            : t(failureKey(now.reason), { name: labelOf(now.name) });
+    };
+
+    const explain = (reason: string, more: Partial<TesterFailure> = {}): Problem => ({
+        text: [
+            t(failureKey(reason), { name: labelOf(more.name) }),
+            ...(more.retryAfter ? [t('tester.retryAfter', { seconds: more.retryAfter })] : []),
+        ].join(' '),
+        example: reason === 'noBuy',
+        signIn: reason === 'signIn',
+    });
+    /** Vì sao chưa chạy được; biết trước khi bấm. */
+    const problem = createMemo((): Problem | null => {
+        const now = info();
+        const option = selected();
+        if (!option) return { text: t('tester.empty') };
+        if (!props.chart) return { text: t('tester.noChart') };
+        if (!isUserDefId(option.target.defId)) return explain('noBuy');
+        if (now === undefined || now.state === 'loading') return { text: t('tester.loading') };
+        if (now.state === 'failed') return explain(now.reason);
+        if (!now.signals.includes('BUY')) return explain('noBuy');
+        if (now.server && !props.signedIn) return { text: t('tester.guest'), signIn: true };
+        return isDailyTimeframe(props.chart.timeframe) ? null : explain('timeframe');
+    });
+
+    /* ---------------------------------------------------------------- chạy */
+
+    const [running, setRunning] = createSignal<{ mode: Mode; done: number; total: number } | null>(
+        null,
+    );
+    const [tested, setTested] = createSignal<Done<TestResult> | null>(null);
+    const [swept, setSwept] = createSignal<Done<SweepResult> | null>(null);
+    const [fixFirst, setFixFirst] = createSignal(false);
+    let turn = 0;
+    let stopper = new AbortController();
+
+    /** Giống nhau thì chắc chắn cùng kết quả. Lượt dò không phụ thuộc giá trị gốc của tham số đang dò. */
+    function runKey(of: Mode, { input, rev }: Settings): string {
+        const ranges = of === 'sweep' ? axes() : [];
+        const fixed = Object.entries(input.params).filter(
+            ([name]) => !ranges.some((axis) => axis.name === name),
+        );
+        return JSON.stringify([rev, { ...input, params: fixed }, ranges]);
+    }
+    const last = () => (mode() === 'test' ? tested() : swept());
+    const stale = () => {
+        const now = settings();
+        return now === null || last()?.key !== runKey(mode(), now);
+    };
+    const canRun = () =>
+        settings() !== null && problem() === null && (mode() === 'test' || plan()?.ok === true);
+
+    async function start() {
+        const [now, parts, doing] = [settings(), loaded(), mode()];
+        if (now === null || parts === null || !canRun()) return;
+        const wrong = root.querySelector<HTMLElement>('[aria-invalid="true"]');
+        setFixFirst(wrong !== null);
+        if (wrong) return wrong.focus();
+
+        const mine = ++turn;
+        const key = runKey(doing, now);
+        stopper = new AbortController();
+        setUsed(null);
+        setRunning({ mode: doing, done: 0, total: 0 });
+        const finish = <Result extends { ok: true }>(
+            result: Result | TesterFailure,
+            keep: (done: Done<Result>) => void,
+        ) => {
+            if (mine !== turn) return;
+            setRunning(null);
+            // Dừng trước khi có kết quả nào: không phải lỗi, kết quả cũ còn nguyên.
+            if (result.ok || result.reason !== 'superseded') keep({ key, settings: now, result });
+        };
+        const crashed = (): TesterFailure => ({ ok: false, reason: 'crashed', diagnostics: [] });
+        if (doing === 'test') finish(await parts.tester.test(now.input).catch(crashed), setTested);
+        else
+            finish(
+                await parts.tester
+                    .sweep(
+                        now.input,
+                        axes().map(axisOf),
+                        (done, total) => {
+                            if (mine === turn) setRunning({ mode: doing, done, total });
+                        },
+                        stopper.signal,
+                    )
+                    .catch(crashed),
+                setSwept,
+            );
+    }
+    function stop() {
+        stopper.abort();
+        // Kiểm thử không huỷ được giữa chừng: bỏ câu trả lời tới muộn.
+        if (running()?.mode === 'test') {
+            turn += 1;
+            setRunning(null);
+        }
+    }
+    onCleanup(() => {
+        closed = true;
+        turn += 1;
+        stopper.abort();
+        unsubscribe();
+    });
+
+    function pick(params: Readonly<Record<string, number>>) {
+        setOverrides({ ...overrides(), ...params });
+        setMode('test');
+        setUsed(t('sweep.used', { params: paramsText(params, labels(), props.locale) }));
+        // Dòng vừa bấm đã mất cùng bảng.
+        runButton.focus();
+    }
+
+    /* ----------------------------------------------------------------- vẽ */
+
+    const day = (iso: string) => writeDate(iso, props.locale);
+    const ProblemNote = (own: { problem: Problem }) => (
+        <div class="tester-problem">
+            <p>{own.problem.text}</p>
+            <Show when={own.problem.example}>
+                <pre>{EXAMPLE}</pre>
+            </Show>
+            <Show when={own.problem.signIn}>
+                <a
+                    class="tester-link"
+                    href={`${localePath(props.locale, '/account/sign-in')}?next=${encodeURIComponent(location.pathname + location.search)}`}
+                >
+                    {t('tester.signIn')}
+                </a>
+            </Show>
+        </div>
+    );
+    /** Tên, khoảng ngày và phần thân của một kết quả, mờ đi khi cài đặt đã khác. */
+    const Outcome = <Result extends TestResult | SweepResult>(own: {
+        done: Done<Result>;
+        dates(result: Result): string;
+        children(result: Result): JSX.Element;
+    }) => (
+        <>
+            <Show when={stale() && running() === null}>
+                <div class="tester-stale" role="status">
+                    <p>{t('tester.stale')}</p>
+                    <button
+                        type="button"
+                        class="props-text-button"
+                        disabled={!canRun()}
+                        onClick={() => {
+                            // Nút này biến mất khi chạy.
+                            runButton.focus();
+                            void start();
+                        }}
+                    >
+                        {t('tester.again')}
+                    </button>
+                </div>
+            </Show>
+            <div class="tester-outcome" classList={{ old: stale() || running() !== null }}>
+                <div class="tester-line">
+                    <h3>
+                        {t('tester.result', {
+                            name: own.done.settings.name,
+                            symbol: own.done.settings.input.symbol,
+                            timeframe: own.done.settings.input.timeframe,
+                        })}
+                    </h3>
+                    <Show when={own.done.result.ok && own.done.result}>
+                        {(result) => <p class="tester-note">{own.dates(result() as Result)}</p>}
+                    </Show>
+                </div>
+                {own.done.result.ok ? (
+                    <>
+                        <Show when={own.done.result.unit === 'POINT'}>
+                            <p class="tester-note warn">{t('tester.notTradable')}</p>
+                        </Show>
+                        {own.children(own.done.result)}
+                    </>
+                ) : (
+                    <ProblemNote problem={explain(own.done.result.reason, own.done.result)} />
+                )}
+            </div>
+        </>
+    );
+
+    return (
+        <section
+            ref={root}
+            class="tester"
+            aria-label={t('tester.title')}
+            onInput={() => {
+                setFixFirst(false);
+                setUsed(null);
+            }}
+        >
+            <div class="tester-side">
+                <div class="tester-settings">
+                    <div class="tester-line">
+                        <div class="tester-choice" role="group" aria-label={t('tester.mode')}>
+                            <For each={MODES}>
+                                {(each) => (
+                                    <button
+                                        type="button"
+                                        class="props-text-button"
+                                        aria-pressed={mode() === each}
+                                        onClick={() => setMode(each)}
+                                    >
+                                        {t(`tester.mode.${each}`)}
+                                    </button>
+                                )}
+                            </For>
+                        </div>
+                        <Show when={props.chart}>
+                            {(chart) => (
+                                <p class="tester-market">
+                                    {t('tester.market', {
+                                        symbol: chart().symbol,
+                                        timeframe: chart().timeframe,
+                                    })}
+                                </p>
+                            )}
+                        </Show>
+                    </div>
+                    <div class="tester-pair">
+                        <Show when={selected()}>
+                            <label class="props-field">
+                                <span class="props-label">{t('tester.formula')}</span>
+                                <select
+                                    onChange={(e) => {
+                                        const option = options()[e.currentTarget.selectedIndex]!;
+                                        setPicked({ key: option.key, defId: option.target.defId });
+                                    }}
+                                >
+                                    <For each={options()}>
+                                        {(option) => (
+                                            <option
+                                                value={option.key}
+                                                selected={option.key === selectedKey()}
+                                            >
+                                                {optionName(option)}
+                                            </option>
+                                        )}
+                                    </For>
+                                </select>
+                            </label>
+                        </Show>
+                        <label class="props-field">
+                            <span class="props-label">{t('tester.years')}</span>
+                            <select
+                                value={years()}
+                                onChange={(e) => setYears(e.currentTarget.value as Years)}
+                            >
+                                <For each={['1', '3', '5', '10', 'all'] as const}>
+                                    {(each) => (
+                                        <option value={each} selected={each === years()}>
+                                            {t(`tester.years.${each}`)}
+                                        </option>
+                                    )}
+                                </For>
+                            </select>
+                        </label>
+                    </div>
+                    <RulesForm
+                        locale={props.locale}
+                        t={t}
+                        tt={tt}
+                        rules={rules()}
+                        onRules={(next) => {
+                            setRules(next);
+                            saveRules(next);
+                        }}
+                    />
+                    <Show when={mode() === 'sweep' && formula()}>
+                        <SweepAxes
+                            t={t}
+                            inputs={numeric()}
+                            labels={labels()}
+                            params={params()}
+                            axes={axes()}
+                            onAxes={setAxes}
+                        />
+                    </Show>
+                    <Show when={selectedKey()} keyed>
+                        <Show when={fixed().length > 0}>
+                            <fieldset class="tester-params">
+                                <legend class="props-label">{t('tester.params')}</legend>
+                                <div class="tester-fields">
+                                    <For each={fixed()}>
+                                        {(input) => (
+                                            <InputControl
+                                                input={input}
+                                                value={params()[input.name] ?? ''}
+                                                label={labelOf(input.name)}
+                                                locale={props.locale}
+                                                t={tt}
+                                                onValue={(value) =>
+                                                    setOverrides({
+                                                        ...overrides(),
+                                                        [input.name]: value,
+                                                    })
+                                                }
+                                            />
+                                        )}
+                                    </For>
+                                </div>
+                                <p class="tester-note">{t('tester.paramsNote')}</p>
+                            </fieldset>
+                        </Show>
+                    </Show>
+                    <p class="tester-note">{t('tester.fullHistory')}</p>
+                </div>
+                <div class="tester-run">
+                    <Show when={mode() === 'sweep' && formula() && running() === null}>
+                        <p class="tester-note" classList={{ warn: plan()?.ok === false }}>
+                            {planText()}
+                        </p>
+                        <Show when={formula()?.server}>
+                            <p class="tester-note">
+                                {t('tester.server', { max: LIMITS.serverCells })}
+                            </p>
+                        </Show>
+                    </Show>
+                    <Show when={running()?.total ? running() : null}>
+                        {(now) => (
+                            <>
+                                <progress max={now().total} value={now().done} />
+                                <p class="tester-note">
+                                    {t('sweep.progress', {
+                                        done: now().done,
+                                        total: now().total,
+                                    })}
+                                </p>
+                            </>
+                        )}
+                    </Show>
+                    <p class="tester-note" role="status">
+                        {running()
+                            ? t('tester.running')
+                            : fixFirst()
+                              ? t('tester.fixFirst')
+                              : used()}
+                    </p>
+                    {/* Một nút cho cả hai việc, để tiêu điểm không mất khi đổi chữ. */}
+                    <button
+                        ref={runButton}
+                        type="button"
+                        class="props-text-button primary"
+                        disabled={running() === null && !canRun()}
+                        onClick={(e) => {
+                            // Bấm đúp là một lần bấm: lần thứ hai sẽ dừng việc vừa chạy.
+                            if (e.detail > 1) return;
+                            if (running()) stop();
+                            else void start();
+                        }}
+                    >
+                        {running()
+                            ? t('sweep.stop')
+                            : t(mode() === 'test' ? 'tester.run' : 'sweep.run')}
+                    </button>
+                </div>
+            </div>
+            <div class="tester-results">
+                <div class="tester-warnings">
+                    <p>{t('tester.past')}</p>
+                    <p>{t('tester.notModelled')}</p>
+                    <Show when={mode() === 'sweep'}>
+                        <p>{t('sweep.best')}</p>
+                        <p>{t('sweep.repeat')}</p>
+                    </Show>
+                </div>
+                <div class="tester-report">
+                    <Show
+                        when={!loadFailed()}
+                        fallback={
+                            <div class="tester-problem">
+                                <p role="alert">{t('tester.loadFailed')}</p>
+                                <button
+                                    type="button"
+                                    class="props-text-button"
+                                    onClick={() => void open()}
+                                >
+                                    {t('tester.retry')}
+                                </button>
+                            </div>
+                        }
+                    >
+                        <Show when={problem()}>{(now) => <ProblemNote problem={now()} />}</Show>
+                        <Show when={problem() === null && last() === null && running() === null}>
+                            <p class="tester-note">{t('tester.none')}</p>
+                        </Show>
+                        <Show when={mode() === 'test' && tested()}>
+                            {(done) => (
+                                <Outcome
+                                    done={done()}
+                                    dates={({ from, to }) =>
+                                        t('tester.range', { from: day(from), to: day(to) })
+                                    }
+                                >
+                                    {(result) => (
+                                        <TestReport locale={props.locale} t={t} result={result} />
+                                    )}
+                                </Outcome>
+                            )}
+                        </Show>
+                        <Show when={mode() === 'sweep' && swept()}>
+                            {(done) => (
+                                <Outcome
+                                    done={done()}
+                                    dates={({ from, to, split }) =>
+                                        t('sweep.split', {
+                                            from: day(from),
+                                            to: day(to),
+                                            split: day(split),
+                                        })
+                                    }
+                                >
+                                    {(result) => (
+                                        <SweepTable
+                                            locale={props.locale}
+                                            t={t}
+                                            result={result}
+                                            labels={done().settings.labels}
+                                            onPick={pick}
+                                        />
+                                    )}
+                                </Outcome>
+                            )}
+                        </Show>
+                    </Show>
+                </div>
+            </div>
+        </section>
+    );
 }
