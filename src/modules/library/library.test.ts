@@ -8,7 +8,7 @@ import Library from '../../pages/library.astro';
 import Indicator from '../../pages/indicator/[slug].astro';
 import LineageTrail from './LineageTrail.astro';
 import { usePageTranslations } from '@core/i18n/page';
-import { formatCount, formatDecimal } from '@core/i18n/format';
+import type { ChartBarDto } from '@core/api/types';
 import { CATEGORIES } from '../../library/types';
 import type { IndicatorCard, IndicatorDetail, VersionRef } from '../../library/types';
 import { editorT } from '../../terminal/i18n/editor';
@@ -91,6 +91,8 @@ const detail = (over: Partial<IndicatorDetail> = {}): IndicatorDetail => ({
 
 let calls: string[] = [];
 let reply: () => Response;
+/** Nến FPT cho hình của phần có sẵn; `null` là backend không trả. */
+let fpt: ChartBarDto[] | null = null;
 function stub(body: unknown, status = 200) {
     calls = [];
     reply = () => Response.json(body, { status });
@@ -100,8 +102,9 @@ function stub(body: unknown, status = 200) {
             // Phần bình luận có test riêng (`modules/community/comments.test.ts`).
             if (url.includes('/indicator-social/')) return Response.json({}, { status: 503 });
             // Ngày phiên trên thanh đầu trang: trang nào cũng hỏi, không phải lời gọi của trang này.
-            // Giá FPT cho hình của phần có sẵn cũng vậy (`previews.test.ts`).
-            if (url.includes('/chart/FPT/bars')) return Response.json({}, { status: 503 });
+            // Giá FPT cho hình của phần có sẵn cũng vậy.
+            if (url.includes('/chart/FPT/bars'))
+                return fpt ? Response.json({ bars: fpt }) : Response.json({}, { status: 503 });
             if (!url.endsWith('/data-status')) calls.push(url.replace('http://backend.test', ''));
             return reply();
         }),
@@ -148,13 +151,7 @@ describe('/library', () => {
         expect(calls).toEqual(['/api/v1/indicators?sort=popular']);
         expect(html).toContain('<h1');
         expect(html).toContain('href="/indicator/rsi_plus"');
-        for (const text of [
-            'RSI plus',
-            'Short text',
-            '@anh',
-            `${formatCount('vi', 1200)} người dùng`,
-            'Từ cộng đồng',
-        ])
+        for (const text of ['RSI plus', 'Short text', '@anh', '1,200 người dùng', 'Từ cộng đồng'])
             expect(shown).toContain(text);
         expect(html).toContain('href="/library?sort=popular&#38;after=5%3A2"');
         expect(html).not.toContain(NOINDEX);
@@ -170,21 +167,59 @@ describe('/library', () => {
         expect(links).toContain('/asset/FPT#indicator=rsi');
         expect(main.indexOf('class="tile"')).toBeLessThan(main.indexOf('lib-item'));
         expect(shown).toContain('RSI 14 phiên Động lượng Dưới 30 là vừa giảm nhanh');
+        // Nhóm là nhóm của trình duyệt chỉ báo trên biểu đồ.
+        expect(shown).toContain('Kênh đỉnh đáy 20 phiên Biến động');
         // Chưa lấy được giá: ô vẫn đứng đó, chỉ thiếu hình.
         expect(main).not.toContain('class="pv-price"');
         expect((await page(Library, '/en/library', 'en')).main).toContain('"/en/asset/FPT#');
+    });
+
+    it('with prices every built-in indicator has its picture', async () => {
+        fpt = Array.from({ length: 250 }, (_, i) => {
+            const close = 50_000 + Math.round(8000 * Math.sin(i / 9));
+            const raw = { openRaw: null, highRaw: null, lowRaw: null, closeRaw: null };
+            const band = { open: close, high: close + 300, low: close - 300, close };
+            return {
+                date: `d${i}`,
+                ...band,
+                volume: 1000 + i,
+                value: null,
+                ...raw,
+                ohlcFilled: false,
+            };
+        });
+        stub({ items: [], nextCursor: null });
+        const { main } = await page(Library, '/library');
+        fpt = null;
+        const tiles = main.split('class="tile"').slice(1);
+        expect(tiles).toHaveLength(9);
+        for (const tile of tiles)
+            expect(tile).toMatch(/<svg[^>]*aria-hidden="true"[\s\S]*class="pv-price" d="M\d/);
+        expect(main).not.toMatch(/NaN|undefined/);
     });
 
     it('a search narrows the built-in ones too, and hides them when none fits', async () => {
         const tiles = async (path: string) => {
             stub({ items: [], nextCursor: null });
             const { main, shown } = await page(Library, path);
-            expect(shown.includes('Bấm một chỉ báo để mở')).toBe(main.includes('class="tile"'));
+            expect(/Bấm một chỉ báo để mở|Pick an indicator/.test(shown)).toBe(
+                main.includes('class="tile"'),
+            );
             return [...main.matchAll(/#indicator=([^"]*)"/g)].map((m) => m[1]);
         };
         expect(await tiles('/library?q=bollinger')).toEqual(['bbands']);
         // Bỏ dấu, và tìm được cả theo tên nhóm.
         expect(await tiles('/library?q=khoi+luong')).toEqual(['volumeMa']);
+        // Tên người giao dịch hay gõ, ở cả hai ngôn ngữ.
+        const averages = 'sma:20,sma:50';
+        for (const path of ['/library', '/en/library']) {
+            for (const q of ['sma', 'SMA+20', 'ma20', 'đường+trung+bình+động'])
+                expect(await tiles(`${path}?q=${q}`), q).toEqual([averages]);
+            expect(await tiles(`${path}?q=ma`)).toContain(averages);
+            expect(await tiles(`${path}?q=donchian`)).toEqual(['donchian']);
+            expect(await tiles(`${path}?q=volume`)).toEqual(['volumeMa']);
+            expect(await tiles(`${path}?q=bollinger+bands`)).toEqual(['bbands']);
+        }
         expect(await tiles('/library?category=MOMENTUM')).toEqual(['rsi', 'macd', 'stochastic']);
         expect(await tiles('/library?category=TREND&q=rsi')).toEqual([]);
         expect(await tiles('/library?signal=BUY')).toEqual([]);
@@ -196,9 +231,36 @@ describe('/library', () => {
         const all = await page(Library, '/library');
         expect(all.shown).toContain('Chưa ai chia sẻ chỉ báo nào.');
         expect(all.shown).not.toContain('Không tìm thấy');
-        const none = await page(Library, '/library?q=du');
+        const none = await page(Library, '/library?q=khongco');
         expect(none.shown).toContain('Không tìm thấy chỉ báo nào.');
         expect(none.shown).not.toContain('Chưa ai chia sẻ');
+        // Có ô khớp ở trên thì chỉ nói về phần cộng đồng.
+        const some = await page(Library, '/library?q=rsi');
+        expect(some.shown).toContain('Chưa có chỉ báo nào của cộng đồng khớp');
+        expect(some.shown).not.toContain('Không tìm thấy');
+    });
+
+    it('a row names its category and credits the indicator it was made from', async () => {
+        const minh = { handle: 'minh', displayName: 'Minh' };
+        const locked = ref('base', { authorLocked: true });
+        const items = [
+            card({ derivedFrom: ref('rsi') }),
+            card({ category: 'OTHER' }),
+            card({ derivedFrom: ref('rsi', { state: 'REMOVED' }) }),
+            card({ author: minh, derivedFrom: locked }),
+        ];
+        stub({ items, nextCursor: null });
+        const { main } = await page(Library, '/library');
+        const rows = main.split('<li class="lib-item">').slice(1);
+        const text = rows.map((row) => row.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '));
+        expect(text[0]).toContain('Động lượng Dựa trên Name of rsi của Anh (@anh)');
+        expect(rows[0]!.match(/href="[^"]*"/g)).toHaveLength(3);
+        expect(rows[1]).not.toContain('lib-more-facts');
+        expect(text[2]).toContain('Dựa trên một chỉ báo đã bị gỡ');
+        expect(text[2]).not.toContain('Name of rsi');
+        // Tác giả bị khoá không còn trang.
+        expect(text[3]).toContain('Name of base của @anh');
+        expect(rows[3]).not.toContain('/u/anh');
     });
 
     it('a hidden formula is said in words', async () => {
@@ -323,8 +385,8 @@ describe('/library', () => {
     it('likes and users are both labelled in words', async () => {
         stub({ items: [card({ useCount: 1200, likeCount: 3456 })], nextCursor: null });
         const { shown } = await page(Library, '/library');
-        expect(shown).toContain(`${formatCount('vi', 1200)} người dùng`);
-        expect(shown).toContain(`${formatCount('vi', 3456)} lượt thích`);
+        expect(shown).toContain('1,200 người dùng');
+        expect(shown).toContain('3,456 lượt thích');
         const english = await page(Library, '/en/library', 'en');
         expect(english.shown).toContain('Likes: 3,456');
     });
@@ -438,8 +500,8 @@ describe('/indicator/[slug]', () => {
             'nguon Chuỗi giá Giá đóng cửa — —',
             'bat Đúng/sai Đúng — —',
             'tat Đúng/sai Sai — —',
-            `he_so Số thực ${[0.5, -1.25, 1000].map((v) => formatDecimal('vi', v)).join(' ')}`,
-            `nho Số thực ${formatDecimal('vi', 0.0001, 12)} — —`,
+            'he_so Số thực 0.5 -1.25 1,000',
+            'nho Số thực 0.0001 — —',
             'nhan Chữ close — —',
             'la Số nguyên — — —',
         ])

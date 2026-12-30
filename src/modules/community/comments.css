@@ -7,10 +7,6 @@
     gap: var(--sp-2);
 }
 
-.like {
-    gap: 6px;
-}
-
 .like svg {
     width: 14px;
     height: 14px;

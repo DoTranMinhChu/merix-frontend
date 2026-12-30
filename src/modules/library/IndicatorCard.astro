@@ -9,6 +9,7 @@ import { usePageTranslations } from '@core/i18n/page';
 import { formatCount } from '@core/i18n/format';
 import AuthorLink from './AuthorLink.astro';
 import Level from './Level.astro';
+import { categoryName } from './names';
 import type { IndicatorCard } from '../../library/types';
 
 interface Props {
@@ -19,7 +20,8 @@ interface Props {
 const { card, byline = true } = Astro.props;
 const locale = Astro.locals.locale;
 const t = usePageTranslations(locale);
-const { useCount, likeCount } = card;
+const { useCount, likeCount, derivedFrom: base } = card;
+const group = card.category !== 'OTHER' && categoryName(t, card.category);
 ---
 
 <li class="lib-item">
@@ -37,4 +39,22 @@ const { useCount, likeCount } = card;
             <span>{communityT(locale)('like.count', { n: formatCount(locale, likeCount) })}</span>
         )}
     </p>
+    {(group || base) && (
+        <p class="lib-meta lib-more-facts">
+            {group && <span>{group}</span>}
+            {base?.state === 'REMOVED' && <span>{t('library.basedOnRemoved')}</span>}
+            {base && base.state !== 'REMOVED' && (
+                // Một phần tử duy nhất: hàng flex không được tách câu thành từng mảnh.
+                <span>
+                    {t('library.basedOn')} <bdi>{base.name}</bdi> {t('library.by')}{' '}
+                    {/* Tác giả bị khoá thì không còn trang. */}
+                    {base.authorLocked ? (
+                        `@${base.author.handle}`
+                    ) : (
+                        <AuthorLink author={base.author} />
+                    )}
+                </span>
+            )}
+        </p>
+    )}
 </li>

@@ -3,7 +3,7 @@
 .essay {
     max-width: calc(72ch + 2 * var(--sp-5));
     margin-inline: auto;
-    padding: 48px var(--sp-5) var(--sp-6);
+    padding: var(--sp-6) var(--sp-5);
     font-size: var(--fs-3);
     line-height: 1.7;
 }
@@ -22,7 +22,7 @@
 }
 
 .essay h2 {
-    margin: 40px 0 var(--sp-2);
+    margin: var(--sp-6) 0 var(--sp-2);
     font-size: var(--fs-4);
     font-weight: 600;
     line-height: 1.35;
@@ -34,7 +34,7 @@
 }
 
 .essay ul {
-    padding-left: 20px;
+    padding-left: var(--sp-5);
     list-style: disc;
 }
 
@@ -53,9 +53,5 @@
 @media (max-width: 1023px) {
     .essay {
         padding: var(--sp-5) var(--sp-4);
-    }
-
-    .essay h2 {
-        margin-top: var(--sp-6);
     }
 }

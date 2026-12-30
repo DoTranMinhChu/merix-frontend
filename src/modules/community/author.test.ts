@@ -7,7 +7,6 @@ vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
 import Author from '../../pages/u/[handle].astro';
 import type { Locale } from '@core/i18n';
 import { DIACRITIC } from '@core/i18n/hardcoded';
-import { formatCount } from '@core/i18n/format';
 import type { AuthorProfile } from '../../community/types';
 
 const NOINDEX = '<meta name="robots" content="noindex,nofollow">';
@@ -89,12 +88,7 @@ describe('/u/[handle]', () => {
             { url: 'authors/lan', auth: undefined },
             { url: 'indicators?author=lan&sort=liked', auth: undefined },
         ]);
-        for (const text of [
-            'Lan Anh',
-            '@lan',
-            `${formatCount('vi', 1234)} người theo dõi`,
-            'Name of other',
-        ])
+        for (const text of ['Lan Anh', '@lan', '1,234 người theo dõi', 'Name of other'])
             expect(shown).toContain(text);
         expect(main).toContain('Line one\nLine two');
         expect(html).toContain('<title>Lan Anh (@lan)');

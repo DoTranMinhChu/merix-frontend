@@ -513,6 +513,8 @@ export const pageVi = {
     'library.apply': 'Tìm',
     'library.tooShort': 'Nhập ít nhất 2 ký tự để tìm.',
     'library.empty': 'Không tìm thấy chỉ báo nào.',
+    // Phần có sẵn ở trên có kết quả, phần cộng đồng thì không.
+    'library.communityNoMatch': 'Chưa có chỉ báo nào của cộng đồng khớp với tìm kiếm này.',
     'library.note': (symbol: string) =>
         `Hình vẽ trên ${symbol}, 4 tháng gần nhất. Bấm một chỉ báo để mở nó trên biểu đồ ${symbol}.`,
     'library.builtins': 'Có sẵn trên MERIX',
@@ -522,7 +524,8 @@ export const pageVi = {
     'library.tile.ma.name': 'Trung bình 20, 50 phiên',
     'library.tile.ma.text': 'Giá đang trên hay dưới mức trung bình của 20 và 50 phiên.',
     'library.tile.ema.name': 'Giao cắt EMA 12 và 26',
-    'library.tile.ema.text': 'Đường nhanh cắt lên (chấm đặc) hay cắt xuống (chấm rỗng).',
+    'library.tile.ema.text':
+        'EMA 12 là đường nhanh, EMA 26 (nét đứt) là đường chậm. Nhanh cắt lên chậm là giá đang mạnh lên, cắt xuống là đang yếu đi.',
     'library.tile.donchian.name': 'Kênh đỉnh đáy 20 phiên',
     'library.tile.donchian.text': 'Giá vừa lập đỉnh hay đáy của 20 phiên khi chạm mép kênh.',
     'library.tile.bbands.name': 'Dải Bollinger',
@@ -535,14 +538,17 @@ export const pageVi = {
     'library.tile.macd.text': 'Đà đang mạnh lên khi cột nằm trên vạch 0, yếu đi khi nằm dưới.',
     'library.tile.stochastic.name': 'Stochastic',
     'library.tile.stochastic.text': 'Giá đóng cửa gần đáy (0) hay gần đỉnh (100) của 14 phiên.',
-    'library.tile.volume.name': 'Khối lượng so với 20 phiên',
-    'library.tile.volume.text': 'Bằng 1 là giao dịch như thường lệ, bằng 2 là gấp đôi.',
+    'library.tile.volume.name': 'Khối lượng và trung bình 20 phiên',
+    'library.tile.volume.text': 'Cột cao hơn đường là giao dịch nhiều hơn thường lệ.',
     'library.all': 'Xem tất cả chỉ báo',
     'library.next': 'Trang sau',
     'library.open': 'Mã nguồn mở',
     'library.protected': 'Ẩn công thức',
     'library.users': (_n: number, shown: string) => `${shown} người dùng`,
     // Hai nửa của "Dựa trên <tên> của <tác giả>": tên nằm trong `<bdi>` riêng.
+    'library.basedOn': 'Dựa trên',
+    'library.by': 'của',
+    'library.basedOnRemoved': 'Dựa trên một chỉ báo đã bị gỡ',
     'indicatorPage.kind.series': 'Chuỗi giá',
     'indicatorPage.kind.number': 'Số thực',
     'indicatorPage.kind.int': 'Số nguyên',

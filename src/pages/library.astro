@@ -8,7 +8,7 @@ import { errorMessage, localePath } from '@core/i18n';
 import { communityT } from '@core/i18n/community';
 import { usePageTranslations } from '@core/i18n/page';
 import { listIndicators } from '@core/api/library';
-import { previews, PREVIEW_SYMBOL, TILES } from '@modules/library/previews';
+import { previews, PREVIEW_SYMBOL, tileCategory, TILES } from '@modules/library/previews';
 import IndicatorCard from '@modules/library/IndicatorCard.astro';
 import Tile from '@modules/library/Tile.astro';
 import { categoryName, isCategory, LABELS } from '@modules/library/names';
@@ -40,9 +40,12 @@ const tiles =
     signal || after
         ? []
         : TILES.filter((tile) => {
-              const group = categoryName(t, tile.category);
-              const words = foldVi(`${t(`library.tile.${tile.id}.name`)} ${group}`);
-              return (!category || tile.category === category) && words.includes(foldVi(q));
+              const group = tileCategory(tile);
+              const name = t(`library.tile.${tile.id}.name`);
+              const words = foldVi(`${name} ${categoryName(t, group)} ${tile.also}`);
+              // Từng từ một: "bollinger dải" hay "sma 20" đều ra, không cần đúng thứ tự.
+              const asked = foldVi(q).split(/\s+/);
+              return (!category || group === category) && asked.every((w) => words.includes(w));
           });
 
 const [res, pictures] = await Promise.all([
@@ -157,7 +160,13 @@ if (page?.nextCursor) params.set('after', page.nextCursor);
                 )}
                 {page && page.items.length === 0 && (
                     <p class="lib-note">
-                        {t(narrowed ? 'library.empty' : 'library.communityEmpty')}{' '}
+                        {t(
+                            !narrowed
+                                ? 'library.communityEmpty'
+                                : tiles.length > 0
+                                  ? 'library.communityNoMatch'
+                                  : 'library.empty',
+                        )}{' '}
                         {narrowed && (
                             <a class="lib-link" href={action}>
                                 {t('library.all')}

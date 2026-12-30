@@ -7,8 +7,8 @@ lede: Before using a number, know which question it answers.
 
 ## Two outcomes, five horizons
 
-MERIX computes the chance of the price going **up** and of **not going up** over 1, 5, 21, 63 or 252
-trading sessions. "Not up" includes a flat price. Trading sessions are not calendar days: 21 sessions
+For the question "does the price go up", MERIX computes the chance of **up** and of **not up** over 1,
+5, 21, 63 or 252 trading sessions. "Not up" includes a flat price. Trading sessions are not calendar days: 21 sessions
 is usually about one month.
 
 ## Three numbers, three different questions
@@ -22,7 +22,7 @@ A symbol can carry up to three numbers. Do not read them as if they were the sam
 - **Against the sector:** "Is it stronger than its sector?". The same again, measured only against
   that symbol's sector.
 
-The two comparisons are extra information: they stand apart, carry their own label, and are never
+The two comparisons are extra information: they have their own column and their own name, and are never
 called the chance of going up. For market and sector indices the data to compare with may be missing
 or on different dates; MERIX then gives no number and records the reason.
 
@@ -41,37 +41,44 @@ and the model follow the same rule, so the number you see is exactly the number 
 
 The number you see comes from the **equal_ensemble** model: it combines several component models at
 equal weight. MERIX also has the history, ewma_history, conditional_momentum, conditional_regime,
-logistic and shrink50 models. Every result carries its model version and its validation level.
+logistic and shrink50 models.
 
 **The model in use has proven nothing.** Over the 2018–2020 validation period, across 100 heavily
 traded symbols and 523,985 scored forecasts, **not one** of the seven models was shown to guess better
 than the historical rate of going up. The measure is Brier skill, corrected for the number of
-configurations tried, and the confidence interval of all seven includes zero. equal_ensemble is kept
+configurations tried, and no model has a confidence interval that excludes zero. equal_ensemble is kept
 because **no model is better**, not because it has been shown to be good. Read every number with that
 in mind.
 
 ## Validation levels
 
+MERIX puts its own model at one of five levels. Only at "Exploratory validation" and "Validated" can a
+number stop being experimental.
+
 - **Not validated:** not enough evaluation yet to say the model can guess.
-- **No better than the past rate of rises:** guessing from that rate alone does just as well.
+- **No better than the past rate of rises:** not shown to guess better than that rate.
 - **Exploratory validation:** evaluated only on past data that was itself used to build the model.
 - **Validated:** forecasts were issued before the outcome was known, then scored; error remains.
-- **Drifting away from what happens:** the stated chance and the real outcome no longer agree.
+- **Drifting away from what happens:** the stated chance and the real outcome agree less well than before.
 
 ## Three cases when reading a number
 
-- **No forecast:** MERIX declines and says why. There is no number.
-- **No basis yet:** there is a number, but the model is not validated enough to trust it.
-- **No signal:** the model is validated, but the number sits close to 50%, no different from a coin
-  flip. How wide "close to 50%" is was not set by hand: it comes from how certain the measurement is,
-  and the less certain it is, the wider the band. When nothing has been measured there is **no band**,
-  and the number belongs to "no basis yet" instead of being called a signal.
+- **No forecast yet:** MERIX declines and says why. There is no number, only “–” in the cell.
+- **Not enough basis:** there is a number, but not enough basis to trust it over a 50/50 guess. On the
+  pages these numbers are called **"Experimental"**. Each one looks like any other number and is not
+  dimmed; the page says once, close to the table, that the figures are experimental.
+- **No different from a 50/50 guess:** the model is validated, but the number sits close to 50%, no
+  different from a coin flip. How wide "close to 50%" is was not set by hand: it comes from the
+  confidence interval measured for the very model in use, and the less certain the measurement, the
+  wider the band. When nothing has been measured there is **no band**, and the number is experimental
+  instead of being called different from 50/50.
 
 ## When there is no forecast
 
 A horizon can lack a forecast because of too little price history, too few independent observations,
 thin coverage, missing data to compare with, or corporate actions that are not up to date. The cause
-is always stated. An empty cell is never replaced by 0% or 50%.
+is stated right under the forecast table on the symbol's page; only the 252 session horizon is left out
+while it has no number. An empty cell is never replaced by 0% or 50%.
 
 ## Your watchlist
 
@@ -82,4 +89,4 @@ own tracking, not a portfolio or a recommendation.
 ## Reading it right
 
 A 60% chance of going up does not mean the price will certainly rise, nor that it will rise by 60%.
-Read it together with the horizon, the data date, the model version and the validation level.
+Read it together with the horizon, the data date, and whether it is still experimental.
