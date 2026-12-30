@@ -648,6 +648,8 @@ describe('Terminal lazy panels', () => {
     it('sync messages that cannot load still say so, once, and come back after the reload', async () => {
         const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
         const replace = vi.spyOn(location, 'replace').mockImplementation(() => {});
+        // Như trang biểu đồ: thiếu gốc của terminal thì `accountChanged` làm `account/boot` nạp `./prompts`.
+        document.body.id = 'terminal-root';
         render(() => <Terminal symbol="FPT" locale="vi" />);
         const notices = document.querySelector<HTMLElement>('.terminal-notices')!;
         const labels = () =>
