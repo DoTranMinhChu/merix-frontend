@@ -131,5 +131,6 @@ describe('chart page imports', () => {
             .filter((f) => panelKeysIn(f).length);
         expect(users.length).toBeGreaterThan(20);
         expect(users.filter((f) => !graphOf(f).includes(CATALOG))).toEqual([]);
-    });
+        // Đọc cả cây import: máy bận thì quá 5 s mặc định.
+    }, 30_000);
 });

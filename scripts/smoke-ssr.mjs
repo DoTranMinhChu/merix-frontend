@@ -577,7 +577,7 @@ try {
     const keepsNext = (await get('/account/sign-up?next=%2Fmethodology')).html;
     assert.match(
         keepsNext,
-        /class="account signin"[^>]*href="\/account\/sign-in\?next=%2Fmethodology"/,
+        /class="btn btn-secondary account"[^>]*href="\/account\/sign-in\?next=%2Fmethodology"/,
         'top bar drops next on account pages',
     );
     const anon = await fetch(`${site}/account`, { redirect: 'manual' });
