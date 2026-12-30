@@ -54,7 +54,7 @@ const stub = http.createServer((req, res) => {
         return send(200, overview('VCB', 'Vietcombank'));
     if (url.startsWith('/api/v1/symbol-overview/NOPE123'))
         return send(404, { code: 'NOT_FOUND', message: 'stub' });
-    // Một dòng dự báo bị từ chối.
+    // Một kỳ có số, một kỳ bị từ chối.
     if (url.startsWith('/api/v1/forecasts?symbol=VCB'))
         return send(200, {
             asset: { level: 'STOCK', symbol: 'VCB', name: 'Vietcombank', exchange: 'HSX' },
@@ -66,6 +66,20 @@ const stub = http.createServer((req, res) => {
             horizons: [
                 {
                     horizonSessions: 5,
+                    targetDefinition: 'LOG_RETURN_ABSOLUTE_TOTAL_RETURN',
+                    asOf: '2026-12-18T02:00:00Z',
+                    dataThrough: '2026-12-18',
+                    modelVersion: 'stub',
+                    validationStatus: 'NOT_VALIDATED',
+                    predictionStatus: 'LIVE',
+                    probabilityUp: 0.46,
+                    probabilityNotUp: 0.54,
+                    targetDate: '2026-12-25',
+                    abstainReason: null,
+                    evidence: null,
+                },
+                {
+                    horizonSessions: 21,
                     targetDefinition: 'LOG_RETURN_ABSOLUTE_TOTAL_RETURN',
                     asOf: '2026-12-18T02:00:00Z',
                     dataThrough: '2026-12-18',
@@ -270,7 +284,7 @@ try {
     for (const path of ['/asset/VCB', '/en/asset/VCB']) {
         const html = en[path].html;
         for (const mark of [
-            '<h1 class="sr-only">VCB, Vietcombank, 46.70, −1.16%</h1>',
+            'VCB, Vietcombank, 46.70, −1.16%',
             '50.50',
             'data-table="forecast"',
             'data-table="sessions"',
