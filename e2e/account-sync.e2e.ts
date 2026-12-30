@@ -403,7 +403,8 @@ test('signing out and in again in a second tab restarts the first one in place',
 }) => {
     const acc = await newAccount();
     await signIn(page, acc);
-    await openPulled(page, '/asset/FPT');
+    // Trang không có biểu đồ: trang có biểu đồ giữ cả bố cục trong bộ nhớ nên phải tải lại.
+    await openPulled(page, '/');
     const loads: string[] = [];
     page.on('request', (r) => r.isNavigationRequest() && loads.push(r.url()));
     const other = await page.context().newPage();
@@ -412,7 +413,7 @@ test('signing out and in again in a second tab restarts the first one in place',
 
     await signIn(other, acc);
     await expect(pageReload(page)).toHaveCount(0);
-    await page.locator('.facts .watch').click();
+    await page.locator('[data-star="FPT"]').click();
     await expect.poll(() => serverSymbols(acc), SYNCED).toEqual(['FPT']);
     await expect(pageReload(page)).toHaveCount(0);
     expect(loads).toEqual([]);
@@ -421,7 +422,7 @@ test('signing out and in again in a second tab restarts the first one in place',
 test('a mark that never synced does not restart the first tab', async ({ page }) => {
     const acc = await newAccount();
     await signIn(page, acc);
-    await openPulled(page, '/asset/FPT');
+    await openPulled(page, '/');
     const pulls: number[] = [];
     page.on('response', (r) => r.url().endsWith('/api/account/sync') && pulls.push(r.status()));
     const other = await page.context().newPage();

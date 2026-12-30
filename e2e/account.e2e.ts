@@ -176,7 +176,8 @@ test('the next account on the same browser starts without the data of the last o
     page,
 }) => {
     const [first, second] = [await newAccount(), await newAccount()];
-    await putServerSymbols(first, ['FPT', 'HPG']);
+    // Không phải HPG: bố cục mặc định có sẵn mã ấy.
+    await putServerSymbols(first, ['FPT', 'SSI']);
     await signIn(page, first);
     await openChart(page);
     await drawHorizontal(page);
@@ -186,7 +187,7 @@ test('the next account on the same browser starts without the data of the last o
     await signIn(page, second);
     await openChart(page);
     await expectWatched(page, []);
-    expect(await wholeStorage(page)).not.toContain('HPG');
+    expect(await wholeStorage(page)).not.toContain('SSI');
     expect((await stored(page, 'merix.localBackup')) ?? '').not.toContain('FPT');
     // Một việc của chính người này lên tới máy chủ: mọi thứ gửi trước nó cũng đã tới.
     await addToWatchlist(page, 'VNM');
