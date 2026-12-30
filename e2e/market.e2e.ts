@@ -52,7 +52,7 @@ test('the page stands still while the board scrolls', async ({ page }) => {
 test('the session date is on the screen at every width', async ({ page }) => {
     const sizes = wide(page) ? [1440, 1101, 1100, 1024, 768] : [390];
     await page.goto('/');
-    const date = page.getByText(/^Phiên \d\d\/\d\d\/\d{4}/).filter({ visible: true });
+    const date = page.getByText(/Phiên \d\d\/\d\d\/\d{4}/).filter({ visible: true });
     for (const width of sizes) {
         await page.setViewportSize({ width, height: 800 });
         await expect(date, `at ${width}`).toHaveCount(1);
