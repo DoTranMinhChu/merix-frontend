@@ -88,7 +88,7 @@ describe('/u/[handle]', () => {
             { url: 'authors/lan', auth: undefined },
             { url: 'indicators?author=lan&sort=liked', auth: undefined },
         ]);
-        for (const text of ['Lan Anh', '@lan', '1.234 người theo dõi', 'Name of other'])
+        for (const text of ['Lan Anh', '@lan', '1,234 người theo dõi', 'Name of other'])
             expect(shown).toContain(text);
         expect(main).toContain('Line one\nLine two');
         expect(html).toContain('<title>Lan Anh (@lan)');

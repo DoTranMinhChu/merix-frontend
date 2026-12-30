@@ -1,29 +1,23 @@
-/* Khung thích và phần bình luận của `/indicator/[slug]`. Form và liên kết nhỏ dùng `community.css`. */
+/* Hàng thích và phần bình luận của `/indicator/[slug]`. Form và liên kết nhỏ dùng `community.css`. */
 
 .social-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: var(--sp-2);
 }
 
 .like svg {
     width: 14px;
     height: 14px;
-    margin-right: 6px;
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
 }
 
-.like span {
-    margin-left: 6px;
-}
-
 /* Đã thích: hình đặc, không chỉ khác màu. */
 .like[aria-pressed='true'] {
-    border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 25%, var(--color-panel));
+    color: var(--color-accent);
 }
 
 .like[aria-pressed='true'] svg {
@@ -31,23 +25,23 @@
 }
 
 /*
- * Hàng 2 là khung thích. Nó tới sau cùng (chờ backend cộng đồng) nên hàng này giữ sẵn chiều cao, và mọi
- * phần có hàng cố định: khung hiện ra thì không gì nhảy. Bình luận ở cột trái, dưới phần mã nguồn; cột
+ * Hàng 2 là hàng thích. Nó tới sau cùng (chờ backend cộng đồng) nên hàng này giữ sẵn chiều cao, và mọi
+ * phần có hàng cố định: nó hiện ra thì không gì nhảy. Bình luận ở cột trái, dưới phần mã nguồn; cột
  * phải dài hơn thì hàng cuối giãn, không tạo khoảng trống.
  */
 .ind {
-    /* Một hàng nút cộng lề và viền của khung. */
-    --social-height: 54px;
     grid-template-rows: auto minmax(var(--social-height), auto) auto 1fr;
     /* Phím Tab đi theo thứ tự nhìn thấy; trình duyệt chưa có thì theo thứ tự trong HTML. */
     reading-flow: grid-rows;
+
+    /* Một hàng nút cộng khoảng cách tới phần dưới; khoảng cách tới nút phía trên là lề của chính nó. */
+    --social-height: calc(var(--ctl) + var(--sp-2) + var(--sp-6));
 }
 
 .ind > .social-panel {
     grid-row: 2;
     grid-column: 1 / -1;
-    /* Tác giả chỉ thấy một con số: khung vẫn lấp đủ hàng, không để khe trống. */
-    align-self: stretch;
+    padding: var(--sp-2) 0 var(--sp-6);
 }
 
 .ind > .ind-col {
@@ -63,37 +57,31 @@
 .ind > .comments {
     grid-row: 4;
     grid-column: 1;
+    margin-top: var(--sp-6);
 }
 
-@media (pointer: coarse) {
+/* Một cột: phiên bản và nguồn gốc đứng trước bình luận. */
+@media (max-width: 1023px) {
     .ind {
-        --social-height: 66px;
-    }
-}
-
-/* Một cột. `terminal.css` bỏ mọi vị trí trong lưới bằng `!important`, nên ở đây cũng phải dùng. */
-@media (max-width: 1180px) {
-    .ind > .social-panel {
-        grid-row: 2 !important;
-    }
-
-    .ind > .ind-col {
-        grid-row: 3 !important;
+        grid-template-rows: auto minmax(var(--social-height), auto);
+        row-gap: 0;
     }
 
     .ind > .ind-col + .ind-col {
-        grid-row: 4 !important;
+        grid-row: 4;
+        grid-column: 1;
+        margin-top: var(--sp-6);
     }
 
     .ind > .comments {
-        grid-row: 5 !important;
+        grid-row: 5;
     }
 }
 
 /* Điện thoại: luôn đúng hai hàng, hai nút bằng nhau, nên chiều cao giữ sẵn đúng với mọi người xem. */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
     .ind {
-        --social-height: 118px;
+        --social-height: calc(2 * var(--ctl) + 2 * var(--sp-2) + var(--sp-6));
     }
 
     .social-bar {
@@ -102,9 +90,20 @@
         align-content: start;
     }
 
-    .social-bar .lib-btn {
-        justify-content: center;
+    .social-bar .btn {
+        padding-inline: var(--sp-2);
+        white-space: normal;
         text-align: center;
+        line-height: 1.2;
+    }
+
+    .social-bar > .btn-text {
+        justify-content: flex-start;
+        text-align: left;
+    }
+
+    .social-bar > .btn-text + .btn-text {
+        margin-left: calc(-1 * var(--sp-2));
     }
 
     .social-bar > [open],
@@ -113,29 +112,32 @@
     }
 }
 
-.comments .pb {
+.comments {
     display: grid;
-    gap: 10px;
+    gap: var(--sp-3);
+    min-width: 0;
 }
 
 .comments .comment-form {
-    max-width: 640px;
+    max-width: 72ch;
 }
 
 .comment-list > li {
-    padding: 6px 0;
-    border-top: 1px solid var(--color-line);
+    padding: var(--sp-3) 0;
+    box-shadow: inset 0 1px var(--color-line);
 }
 
 .comment-replies {
-    margin-left: 6px;
-    padding-left: 12px;
-    border-left: 1px solid var(--color-line);
+    margin: var(--sp-2) 0 0 var(--sp-2);
+    padding-left: var(--sp-3);
+    border-left: 1px solid var(--color-line-strong);
 }
 
 .comment {
-    padding: 4px 6px;
-    border-radius: 4px;
+    max-width: calc(72ch + 2 * var(--sp-2));
+    padding: var(--sp-1) var(--sp-2);
+    margin-inline: calc(-1 * var(--sp-2));
+    border-radius: var(--r-2);
 }
 
 /* Bình luận mà địa chỉ đang trỏ tới. */
@@ -144,18 +146,28 @@
 }
 
 .comment .lib-meta {
-    align-items: center;
-    margin-top: 0;
+    gap: 0 var(--sp-3);
+    color: var(--color-muted);
+    font-size: var(--fs-1);
 }
 
 .comment .lib-meta bdi {
     font-weight: 600;
 }
 
+.comment-role {
+    color: var(--color-ink2);
+    font-weight: 600;
+}
+
+.comment .rich-text {
+    line-height: 1.55;
+}
+
 .comment-acts {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 12px;
+    gap: 0 var(--sp-4);
 }
 
 /* Khung đang mở chiếm trọn hàng, các nút khác xuống dưới nó. */
@@ -165,5 +177,5 @@
 }
 
 .comment-acts details > p {
-    margin: 4px 0 8px;
+    margin: var(--sp-1) 0 var(--sp-2);
 }

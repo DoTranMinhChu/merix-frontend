@@ -319,8 +319,8 @@ try {
         ['/en/library', 200, 'href="/en/indicator/rsi_plus"'],
         ['/library?q=khongco', 200, 'Không tìm thấy chỉ báo nào.'],
         ['/library?q=loi', 503, 'role="alert"'],
-        ['/indicator/rsi_plus', 200, 'href="/chart/VNINDEX#add=11"'],
-        ['/en/indicator/rsi_plus', 200, 'href="/en/chart/VNINDEX#fork=11"'],
+        ['/indicator/rsi_plus', 200, 'href="/asset/VNINDEX#add=11"'],
+        ['/en/indicator/rsi_plus', 200, 'href="/en/asset/VNINDEX#fork=11"'],
         [
             '/indicator/dong_tien_lon_theo_phien_va_khoi_luong_a',
             200,

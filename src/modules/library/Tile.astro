@@ -1,0 +1,32 @@
+---
+/** Một chỉ báo có sẵn: bấm là mở biểu đồ với nó đã bật. Chưa lấy được giá thì ô không có hình. */
+import { localePath } from '@core/i18n';
+import { usePageTranslations } from '@core/i18n/page';
+import { categoryName } from './names';
+import { PREVIEW_SYMBOL, tileCategory, VIEW, type Stroke, type TILES } from './previews';
+
+interface Props {
+    tile: (typeof TILES)[number];
+    strokes?: Stroke[];
+}
+const { tile, strokes } = Astro.props;
+const locale = Astro.locals.locale;
+const t = usePageTranslations(locale);
+---
+
+<a class="tile" href={localePath(locale, `/asset/${PREVIEW_SYMBOL}#indicator=${tile.link}`)}>
+    <h3>{t(`library.tile.${tile.id}.name`)}</h3>
+    <span class="tile-group">{categoryName(t, tileCategory(tile))}</span>
+    <p>{t(`library.tile.${tile.id}.text`)}</p>
+    {strokes && (
+        <svg
+            viewBox={`0 0 ${VIEW.width} ${VIEW.height}`}
+            preserveAspectRatio="none"
+            aria-hidden="true"
+        >
+            {strokes.map(({ kind, d }) => (
+                <path class={`pv-${kind}`} d={d} />
+            ))}
+        </svg>
+    )}
+</a>

@@ -123,37 +123,37 @@ const KINDS: [string, NotificationItem, string, string][] = [
     [
         'ALERT.PRICE',
         alerted(),
-        'FPT: giá đóng cửa 47,05 đã cắt lên mức 47,00 ở phiên 29/12/2026.',
+        'FPT: giá đóng cửa 47.05 đã cắt lên mức 47.00 ở phiên 29/12/2026.',
         'FPT: the close, 47.05, crossed above 47.00 in the session of 2026-12-29.',
     ],
     [
         'ALERT.DRAWING',
         alerted({ kind: 'DRAWING', condition: 'BELOW', label: 'H1', level: 47.1234 }),
-        'FPT: giá đóng cửa 47,05 đã thấp hơn “H1” (mức 47,1234) ở phiên 29/12/2026.',
+        'FPT: giá đóng cửa 47.05 đã thấp hơn “H1” (mức 47.1234) ở phiên 29/12/2026.',
         'FPT: the close, 47.05, was below “H1” (at 47.1234) in the session of 2026-12-29.',
     ],
     [
         'ALERT.INDICATOR',
         alerted({ kind: 'INDICATOR', label: 'RSI 14', level: 71.3, alertLevel: 70 }),
-        'FPT: “RSI 14” ở 71,30, đã cắt lên mức 70,00 ở phiên 29/12/2026. Giá đóng cửa 47,05.',
+        'FPT: “RSI 14” ở 71.30, đã cắt lên mức 70.00 ở phiên 29/12/2026. Giá đóng cửa 47.05.',
         'FPT: “RSI 14”, at 71.30, crossed above 70.00 in the session of 2026-12-29. The close was 47.05.',
     ],
     [
         'ALERT.INDICATOR, the close against its line',
         alerted({ kind: 'INDICATOR', label: 'SMA 20', level: 46.2, alertLevel: null }),
-        'FPT: giá đóng cửa 47,05 đã cắt lên “SMA 20” (mức 46,20) ở phiên 29/12/2026.',
+        'FPT: giá đóng cửa 47.05 đã cắt lên “SMA 20” (mức 46.20) ở phiên 29/12/2026.',
         'FPT: the close, 47.05, crossed above “SMA 20” (at 46.20) in the session of 2026-12-29.',
     ],
     [
         'ALERT.INDICATOR, sent before the notice had the level of the alert',
         alerted({ kind: 'INDICATOR', label: 'RSI 14', level: 71.3 }),
-        'FPT: “RSI 14” đã thoả điều kiện ở phiên 29/12/2026, chỉ báo ở 71,30. Giá đóng cửa 47,05.',
+        'FPT: “RSI 14” đã thoả điều kiện ở phiên 29/12/2026, chỉ báo ở 71.30. Giá đóng cửa 47.05.',
         'FPT: “RSI 14” met its condition in the session of 2026-12-29, at 71.30. The close was 47.05.',
     ],
     [
         'ALERT.FORMULA',
         alerted({ kind: 'FORMULA', condition: undefined, level: undefined, label: 'Breakout' }),
-        'FPT: “Breakout” đã thoả điều kiện ở phiên 29/12/2026. Giá đóng cửa 47,05.',
+        'FPT: “Breakout” đã thoả điều kiện ở phiên 29/12/2026. Giá đóng cửa 47.05.',
         'FPT: “Breakout” met its condition in the session of 2026-12-29. The close was 47.05.',
     ],
     [
@@ -179,7 +179,7 @@ describe('noticeView', () => {
             'Lan (@lan) and 1 more commented on RSI plus.',
         );
         expect(noticeView(item({ kind: 'FOLLOW', count: 1235 }), 'vi')!.text).toBe(
-            'Lan (@lan) và 1.234 lượt khác đã theo dõi bạn.',
+            'Lan (@lan) và 1,234 lượt khác đã theo dõi bạn.',
         );
         expect(noticeView(item({ kind: 'REPLY', count: 3 }), 'en')!.text).toBe(
             'Lan (@lan) and 2 more replied to your comment on RSI plus.',
@@ -293,7 +293,7 @@ describe('noticeView', () => {
         // Chỉ số: đơn vị là điểm, và có phân cách nghìn.
         const index = { symbol: 'VNINDEX', close: 1643.33, level: 1600 };
         expect(text(index)).toBe(
-            'VNINDEX: giá đóng cửa 1.643,33 đã cắt lên mức 1.600,00 ở phiên 29/12/2026.',
+            'VNINDEX: giá đóng cửa 1,643.33 đã cắt lên mức 1,600.00 ở phiên 29/12/2026.',
         );
         expect(noticeView(alerted(), 'vi')!.href).toBe('/chart/FPT');
         expect(noticeView(alerted(), 'en')!.href).toBe('/en/chart/FPT');
@@ -350,7 +350,7 @@ describe('noticeView', () => {
         );
         expect(noticeView(alerted({ message }), 'en')!.note).toContain('Your note: <img');
         expect(noticeView(alerted({ kind: 'FORMULA', label: '\u202e{close}' }), 'vi')!.text).toBe(
-            'FPT: “{close}” đã thoả điều kiện ở phiên 29/12/2026. Giá đóng cửa 47,05.',
+            'FPT: “{close}” đã thoả điều kiện ở phiên 29/12/2026. Giá đóng cửa 47.05.',
         );
     });
 
@@ -542,7 +542,7 @@ describe('/notifications', () => {
             Response.json([alerted(over, { count: 3 }), stopped('FAILED', { indicator: rsi })]),
         );
         const { main, shown } = await page();
-        expect(shown).toContain('đã cắt lên mức 70,00');
+        expect(shown).toContain('đã cắt lên mức 70.00');
         expect(shown).toContain('Đã xảy ra 3 lần, đây là lần gần nhất.');
         expect(shown).toContain('vào trang Cảnh báo để xem cách xử lý');
         expect(main.match(/href="\/chart\/FPT"/g)).toHaveLength(2);

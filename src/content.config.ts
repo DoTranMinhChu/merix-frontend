@@ -28,14 +28,10 @@ const methodology = defineCollection({
         title: z.string(),
         /** Mô tả meta. */
         description: z.string(),
-        /** Dòng nhỏ phía trên tiêu đề. */
-        eyebrow: z.string(),
         /** Tiêu đề lớn trên đầu trang. */
         heading: z.string(),
         /** Câu dẫn dưới tiêu đề. */
         lede: z.string(),
-        /** Chữ của liên kết quay lại ở cuối bài. */
-        backLink: z.string(),
     }),
 });
 

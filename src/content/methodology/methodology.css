@@ -1,0 +1,57 @@
+/* `/methodology`: một bài để đọc, một cột giữa trang. */
+
+.essay {
+    max-width: calc(72ch + 2 * var(--sp-5));
+    margin-inline: auto;
+    padding: var(--sp-6) var(--sp-5);
+    font-size: var(--fs-3);
+    line-height: 1.7;
+}
+
+.essay h1 {
+    font-size: var(--fs-5);
+    font-weight: 650;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+}
+
+.essay h1 + p {
+    margin-top: var(--sp-2);
+    color: var(--color-ink2);
+}
+
+.essay h2 {
+    margin: var(--sp-6) 0 var(--sp-2);
+    font-size: var(--fs-4);
+    font-weight: 600;
+    line-height: 1.35;
+    text-wrap: balance;
+}
+
+.essay :is(p, ul) + :is(p, ul) {
+    margin-top: var(--sp-3);
+}
+
+.essay ul {
+    padding-left: var(--sp-5);
+    list-style: disc;
+}
+
+.essay li + li {
+    margin-top: var(--sp-2);
+}
+
+.essay li::marker {
+    color: var(--color-muted);
+}
+
+.essay strong {
+    font-weight: 600;
+}
+
+@media (max-width: 1023px) {
+    .essay {
+        padding: var(--sp-5) var(--sp-4);
+    }
+}

@@ -72,7 +72,7 @@ test('a like counts once, survives a reload and moves the indicator up', async (
     await expect(likeButton(page)).toHaveText(/ 1\s*$/);
 
     // Bài chưa ai thích đăng sau: cách xếp khác đưa nó lên trước.
-    const names = page.locator('.lib-item h2');
+    const names = page.locator('.lib-item h3');
     await page.goto(`/library?q=${word}&sort=new`);
     await expect(names).toHaveText([plain.name, liked.name]);
     await page.getByRole('link', { name: ct('library.sort.liked') }).click();

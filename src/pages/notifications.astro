@@ -35,29 +35,21 @@ const groups = [
 ---
 
 <PublicLayout title={t('notice.title')} noindex>
-    <div class="board notices">
-        <section class="pn">
-            <div class="ph">
-                <h1>{t('notice.title')}</h1>
-            </div>
-            {!items && (
-                <p class="pb" role="alert">
-                    {t('notice.unavailable')}
-                </p>
-            )}
-            {items && groups.length === 0 && <p class="pb">{t('notice.empty')}</p>}
-            {groups.map(({ key, title, notices }) => (
-                <div class={`notices-${key}`}>
-                    <h2>{title}</h2>
-                    <ul>
-                        {notices.map((notice) => (
-                            <NotificationItem notice={notice} />
-                        ))}
-                    </ul>
-                </div>
-            ))}
-            {groups.length > 0 && <p class="pb mute">{t('notice.retention')}</p>}
-        </section>
+    <div class="notices">
+        <h1>{t('notice.title')}</h1>
+        {!items && <p role="alert">{t('notice.unavailable')}</p>}
+        {items && groups.length === 0 && <p>{t('notice.empty')}</p>}
+        {groups.map(({ key, title, notices }) => (
+            <section class={`notices-${key}`}>
+                <h2>{title}</h2>
+                <ul>
+                    {notices.map((notice) => (
+                        <NotificationItem notice={notice} />
+                    ))}
+                </ul>
+            </section>
+        ))}
+        {groups.length > 0 && <p class="mute">{t('notice.retention')}</p>}
         {upTo && (
             <div
                 hidden

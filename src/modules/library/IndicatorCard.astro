@@ -1,49 +1,58 @@
 ---
-/** Một dòng của danh sách thư viện. Mọi chữ của người dùng đi qua `{…}`, không `set:html`. */
+/**
+ * Một dòng của danh sách thư viện: bấm chỗ nào trên dòng cũng mở trang của chỉ báo, trừ tên tác giả.
+ * Mọi chữ của người dùng đi qua `{…}`, không `set:html`.
+ */
 import { localePath } from '@core/i18n';
 import { communityT } from '@core/i18n/community';
 import { usePageTranslations } from '@core/i18n/page';
 import { formatCount } from '@core/i18n/format';
 import AuthorLink from './AuthorLink.astro';
 import Level from './Level.astro';
-import { categoryName, labelNames } from './names';
+import { categoryName } from './names';
 import type { IndicatorCard } from '../../library/types';
 
 interface Props {
     card: IndicatorCard;
+    /** Trang của chính tác giả thì không nhắc lại tên ở từng dòng. */
+    byline?: boolean;
 }
-const { card } = Astro.props;
+const { card, byline = true } = Astro.props;
 const locale = Astro.locals.locale;
 const t = usePageTranslations(locale);
-const base = card.derivedFrom;
+const { useCount, likeCount, derivedFrom: base } = card;
+const group = card.category !== 'OTHER' && categoryName(t, card.category);
 ---
 
 <li class="lib-item">
-    <h2 class="lib-name">
+    <h3 class="lib-name">
         <a href={localePath(locale, `/indicator/${card.slug}`)}>
             <bdi>{card.name}</bdi>
         </a>
-    </h2>
-    {card.summary && <p class="lib-text">{card.summary}</p>}
+    </h3>
+    <p class="lib-text">{card.summary}</p>
     <p class="lib-meta">
-        <AuthorLink author={card.author} />
-        <span>{categoryName(t, card.category)}</span>
-        <Level visibility={card.visibility} />
-        {labelNames(locale, card.signals).map((name) => (
-            <span class="lib-signal">{name}</span>
-        ))}
-        <span>{t('library.users', card.useCount, formatCount(locale, card.useCount))}</span>
-        <span>{communityT(locale)('like.count', { n: formatCount(locale, card.likeCount) })}</span>
+        {byline && <AuthorLink author={card.author} />}
+        {card.visibility !== 'OPEN' && <Level visibility={card.visibility} />}
+        {useCount > 0 && <span>{t('library.users', useCount, formatCount(locale, useCount))}</span>}
+        {likeCount > 0 && (
+            <span>{communityT(locale)('like.count', { n: formatCount(locale, likeCount) })}</span>
+        )}
     </p>
-    {base && (
-        <p class="lib-meta">
-            {base.state === 'REMOVED' ? (
-                t('library.basedOnRemoved')
-            ) : (
+    {(group || base) && (
+        <p class="lib-meta lib-more-facts">
+            {group && <span>{group}</span>}
+            {base?.state === 'REMOVED' && <span>{t('library.basedOnRemoved')}</span>}
+            {base && base.state !== 'REMOVED' && (
                 // Một phần tử duy nhất: hàng flex không được tách câu thành từng mảnh.
                 <span>
                     {t('library.basedOn')} <bdi>{base.name}</bdi> {t('library.by')}{' '}
-                    <AuthorLink author={base.author} locked={base.authorLocked} />
+                    {/* Tác giả bị khoá thì không còn trang. */}
+                    {base.authorLocked ? (
+                        `@${base.author.handle}`
+                    ) : (
+                        <AuthorLink author={base.author} />
+                    )}
                 </span>
             )}
         </p>

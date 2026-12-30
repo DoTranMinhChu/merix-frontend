@@ -1,16 +1,21 @@
 ---
 /**
- * `/library` — thư viện chỉ báo công khai. Form GET, không cần JS.
+ * `/library` — thư viện chỉ báo: chín cái có sẵn kèm hình, rồi các bài người dùng chia sẻ. Form GET,
+ * không cần JS. Trang không cuộn, khung danh sách thì cuộn; điện thoại cuộn cả đầu trang theo.
  */
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, localePath } from '@core/i18n';
 import { communityT } from '@core/i18n/community';
 import { usePageTranslations } from '@core/i18n/page';
 import { listIndicators } from '@core/api/library';
+import { previews, PREVIEW_SYMBOL, tileCategory, TILES } from '@modules/library/previews';
 import IndicatorCard from '@modules/library/IndicatorCard.astro';
+import Tile from '@modules/library/Tile.astro';
 import { categoryName, isCategory, LABELS } from '@modules/library/names';
 import '@modules/library/library.css';
 import { CATEGORIES } from '../library/types';
+import { foldVi } from '../terminal/i18n/fold';
+import { PUBLIC_APP_NAME } from 'astro:env/client';
 
 const locale = Astro.locals.locale;
 const t = usePageTranslations(locale);
@@ -28,7 +33,25 @@ const params = new URLSearchParams();
 for (const [name, value] of Object.entries({ q, category, signal, sort, after }))
     if (value) params.set(name, value);
 
-const res = tooShort ? null : await listIndicators(params, Astro.clientAddress);
+const narrowed = !!(q || category || signal || after);
+
+// Tìm và lọc nhóm áp cả cho phần có sẵn. Phần này không có nhãn "Dùng để", và chỉ đứng ở trang đầu.
+const tiles =
+    signal || after
+        ? []
+        : TILES.filter((tile) => {
+              const group = tileCategory(tile);
+              const name = t(`library.tile.${tile.id}.name`);
+              const words = foldVi(`${name} ${categoryName(t, group)} ${tile.also}`);
+              // Từng từ một: "bollinger dải" hay "sma 20" đều ra, không cần đúng thứ tự.
+              const asked = foldVi(q).split(/\s+/);
+              return (!category || group === category) && asked.every((w) => words.includes(w));
+          });
+
+const [res, pictures] = await Promise.all([
+    tooShort ? null : listIndicators(params, Astro.clientAddress),
+    tiles.length > 0 ? previews(Astro.clientAddress) : new Map(),
+]);
 if (res?.kind === 'error')
     Astro.response.status = res.status >= 400 && res.status < 500 ? res.status : 503;
 const page = res?.kind === 'ok' ? res.data : null;
@@ -49,13 +72,17 @@ const sorts = [
 if (page?.nextCursor) params.set('after', page.nextCursor);
 ---
 
-<PublicLayout title={t('library.title')} description={t('library.description')} active="library">
-    <div class="board lib">
-        <section class="pn">
-            <div class="ph">
-                <h1>{t('library.title')}</h1>
-            </div>
-            <form class="tools" method="get" action={action} role="search">
+<PublicLayout
+    title={t('library.title')}
+    description={t('library.description')}
+    active="library"
+    frame="fixed"
+>
+    <div class="lib">
+        <header class="lib-head">
+            <h1>{t('library.title')}</h1>
+            {tiles.length > 0 && <p>{t('library.note', PREVIEW_SYMBOL)}</p>}
+            <form class="lib-search" method="get" action={action} role="search">
                 <input
                     type="search"
                     name="q"
@@ -64,7 +91,7 @@ if (page?.nextCursor) params.set('after', page.nextCursor);
                     placeholder={t('library.searchLabel')}
                     aria-label={t('library.searchLabel')}
                 />
-                <select name="category" aria-label={t('library.categoryLabel')}>
+                <select class="sel" name="category" aria-label={t('library.categoryLabel')}>
                     <option value="">{t('library.allCategories')}</option>
                     {CATEGORIES.map((value) => (
                         <option value={value} selected={value === category}>
@@ -72,7 +99,7 @@ if (page?.nextCursor) params.set('after', page.nextCursor);
                         </option>
                     ))}
                 </select>
-                <select name="signal" aria-label={ct('signal.label')}>
+                <select class="sel" name="signal" aria-label={ct('signal.label')}>
                     <option value="">{ct('signal.all')}</option>
                     {LABELS.map((value) => (
                         <option value={value} selected={value === signal}>
@@ -81,42 +108,92 @@ if (page?.nextCursor) params.set('after', page.nextCursor);
                     ))}
                 </select>
                 <input type="hidden" name="sort" value={sort} />
-                <button type="submit" class="chip">
+                <button type="submit" class="btn btn-secondary">
                     {t('library.apply')}
                 </button>
             </form>
-            <nav class="tools lib-sorts" aria-label={t('library.sortLabel')}>
-                {sorts.map(({ value, label, href }) => (
-                    <a class="chip" href={href} aria-current={value === sort ? 'true' : undefined}>
-                        {label}
-                    </a>
-                ))}
-            </nav>
-            {(tooShort || refused) && (
-                <p class="pb" role="alert">
-                    {t('library.tooShort')}
-                </p>
+        </header>
+        <div
+            class="scroll-pane lib-pane"
+            tabindex="0"
+            role="region"
+            aria-label={t('library.title')}
+        >
+            {tiles.length > 0 && (
+                <section aria-labelledby="builtins">
+                    <h2 id="builtins" class="sr-only">
+                        {t('library.builtins')}
+                    </h2>
+                    <div class="tiles">
+                        {tiles.map((tile) => (
+                            <Tile tile={tile} strokes={pictures.get(tile.id)} />
+                        ))}
+                    </div>
+                </section>
             )}
-            {res?.kind === 'error' && !refused && (
-                <p class="pb" role="alert">
-                    {errorMessage(t, res)}
-                </p>
-            )}
-            {page && page.items.length === 0 && <p class="pb">{t('library.empty')}</p>}
-            {page && page.items.length > 0 && (
-                <ul>
-                    {page.items.map((card) => (
-                        <IndicatorCard card={card} />
-                    ))}
-                </ul>
-            )}
-            {page?.nextCursor && (
-                <p class="pb">
-                    <a class="chip" href={`${action}?${params}`} rel="next">
+            <section aria-labelledby="community">
+                <div class="lib-bar">
+                    <h2 id="community">{t('library.community')}</h2>
+                    {page && page.items.length > 0 && (
+                        <nav class="tabs" aria-label={t('library.sortLabel')}>
+                            {sorts.map(({ value, label, href }) => (
+                                <a
+                                    class="tab"
+                                    href={href}
+                                    aria-current={value === sort ? 'true' : undefined}
+                                >
+                                    {label}
+                                </a>
+                            ))}
+                        </nav>
+                    )}
+                </div>
+                {(tooShort || refused) && (
+                    <p class="lib-note" role="alert">
+                        {t('library.tooShort')}
+                    </p>
+                )}
+                {res?.kind === 'error' && !refused && (
+                    <p class="lib-note" role="alert">
+                        {errorMessage(t, res)}
+                    </p>
+                )}
+                {page && page.items.length === 0 && (
+                    <p class="lib-note">
+                        {t(
+                            !narrowed
+                                ? 'library.communityEmpty'
+                                : tiles.length > 0
+                                  ? 'library.communityNoMatch'
+                                  : 'library.empty',
+                        )}{' '}
+                        {narrowed && (
+                            <a class="lib-link" href={action}>
+                                {t('library.all')}
+                            </a>
+                        )}
+                    </p>
+                )}
+                {page && page.items.length > 0 && (
+                    <ul>
+                        {page.items.map((card) => (
+                            <IndicatorCard card={card} />
+                        ))}
+                    </ul>
+                )}
+                {page?.nextCursor && (
+                    <a class="btn btn-secondary lib-more" href={`${action}?${params}`} rel="next">
                         {t('library.next')}
                     </a>
-                </p>
-            )}
-        </section>
+                )}
+            </section>
+            <footer class="foot">
+                <span>{t('common.notAdvice')}</span>
+                {/* Điện thoại không có mục này ở thanh dưới. */}
+                <a href={localePath(locale, '/methodology')}>
+                    {t('shell.method', PUBLIC_APP_NAME)}
+                </a>
+            </footer>
+        </div>
     </div>
 </PublicLayout>

@@ -7,7 +7,7 @@
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
-import { formatCount, formatDate, formatDecimal } from '@core/i18n/format';
+import { formatCount, formatDecimal } from '@core/i18n/format';
 import { getSocial } from '@core/api/community';
 import { getIndicator } from '@core/api/library';
 import { readSession } from '@core/api/session';
@@ -17,6 +17,7 @@ import SocialBar from '@modules/community/SocialBar.astro';
 import AuthorLink from '@modules/library/AuthorLink.astro';
 import Level from '@modules/library/Level.astro';
 import LineageTrail from '@modules/library/LineageTrail.astro';
+import VersionList from '@modules/library/VersionList.astro';
 import { categoryName, labelNames } from '@modules/library/names';
 import '@modules/library/library.css';
 import { controlBounds } from '@merix/formula';
@@ -95,7 +96,13 @@ const valueText = (value: unknown, kind?: string) => {
     return source ? t(`indicatorPage.value.${source}`) : String(value);
 };
 const signals = data?.selected.signals ?? [];
-const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
+const purposes = labelNames(locale, signals);
+const chart = data ? localePath(locale, '/asset/VNINDEX') : '';
+// Công thức dài và các bản cũ gập lại, để phần bình luận không bị đẩy xuống quá xa.
+const lines = data?.selected.source?.trimEnd().split('\n').length ?? 0;
+const RECENT = 5;
+const versions = data?.versions ?? [];
+const olderSelected = versions.slice(RECENT).some((v) => v.versionId === data?.selected.versionId);
 ---
 
 <PublicLayout
@@ -104,34 +111,38 @@ const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
     active="library"
     noindex={unlisted}
 >
-    <div class={data ? 'board ind' : 'board lib'}>
-        <section class="pn ind-head">
-            <div class="pb">
-                <h1 class="lib-title">
-                    <bdi>{data ? data.card.name : t('indicatorPage.title')}</bdi>
-                </h1>
-                {!data && (
-                    <>
-                        <p role="alert">{problem}</p>
-                        <p>
-                            <a class="lib-link lib-back" href={localePath(locale, '/library')}>
-                                {t('indicatorPage.back')}
-                            </a>
-                        </p>
-                    </>
-                )}
-                {data && (
-                    <>
-                        <p class="lib-meta">
-                            <AuthorLink author={data.card.author} />
-                            <code>
-                                {data.card.slug}@{data.selected.version}
-                            </code>
+    <div class={data ? 'ind' : 'lib-page'}>
+        <section class="ind-head">
+            <h1 class="lib-title">
+                <bdi>{data ? data.card.name : t('indicatorPage.title')}</bdi>
+            </h1>
+            {!data && (
+                <>
+                    <p role="alert">{problem}</p>
+                    <p>
+                        <a class="lib-link lib-back" href={localePath(locale, '/library')}>
+                            {t('indicatorPage.back')}
+                        </a>
+                    </p>
+                </>
+            )}
+            {data && (
+                <>
+                    <p class="lib-meta">
+                        <AuthorLink author={data.card.author} />
+                        <code>
+                            {data.card.slug}@{data.selected.version}
+                        </code>
+                        {data.card.category !== 'OTHER' && (
                             <span>{categoryName(t, data.card.category)}</span>
-                            <Level visibility={data.selected.visibility} />
-                            {labelNames(locale, signals).map((name) => (
-                                <span class="lib-signal">{name}</span>
-                            ))}
+                        )}
+                        <Level visibility={data.selected.visibility} />
+                        {purposes.length > 0 && (
+                            <span class="lib-signal">
+                                {communityT(locale)('signal.label')}: {purposes.join(', ')}
+                            </span>
+                        )}
+                        {data.card.useCount > 0 && (
                             <span>
                                 {t(
                                     'library.users',
@@ -139,122 +150,104 @@ const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
                                     formatCount(locale, data.card.useCount),
                                 )}
                             </span>
-                        </p>
-                        {unlisted && <p class="stale-line">{t('indicatorPage.unlisted')}</p>}
-                        <p class="ind-actions">
+                        )}
+                    </p>
+                    {unlisted && <p class="stale-line">{t('indicatorPage.unlisted')}</p>}
+                    <p class="ind-actions">
+                        <a class="btn btn-primary" href={`${chart}#add=${data.selected.versionId}`}>
+                            {t('indicatorPage.add')}
+                        </a>
+                        {(signals.includes('FILTER') || signals.includes('COLUMN')) && (
                             <a
-                                class="lib-btn primary"
-                                href={`${chart}#add=${data.selected.versionId}`}
+                                class="btn btn-secondary"
+                                href={`${chart}#scan=${data.selected.versionId}`}
                             >
-                                {t('indicatorPage.add')}
+                                {communityT(locale)('signal.scan')}
                             </a>
-                            {(signals.includes('FILTER') || signals.includes('COLUMN')) && (
-                                <a
-                                    class="lib-btn"
-                                    href={`${chart}#scan=${data.selected.versionId}`}
-                                >
-                                    {communityT(locale)('signal.scan')}
-                                </a>
-                            )}
-                            {open && (
-                                <a
-                                    class="lib-btn"
-                                    href={`${chart}#fork=${data.selected.versionId}`}
-                                >
-                                    {t('indicatorPage.fork')}
-                                </a>
-                            )}
-                        </p>
-                    </>
-                )}
-            </div>
+                        )}
+                        {open && (
+                            <a
+                                class="btn btn-text"
+                                href={`${chart}#fork=${data.selected.versionId}`}
+                            >
+                                {t('indicatorPage.fork')}
+                            </a>
+                        )}
+                    </p>
+                </>
+            )}
         </section>
 
         {/* Ba phần rời, không bọc trong `<>`: Astro dựng xong cả một `<>` rồi mới gửi. */}
         {data && (
             <div class="ind-col">
-                <section class="pn">
-                    <div class="ph">
+                {data.description && (
+                    <section>
                         <h2>{t('indicatorPage.about')}</h2>
-                    </div>
-                    <div class="pb">
-                        {data.description ? (
-                            <p class="lib-long">{data.description}</p>
-                        ) : (
-                            <p class="mute">{t('indicatorPage.noDescription')}</p>
-                        )}
-                    </div>
-                </section>
+                        <p class="lib-long">{data.description}</p>
+                    </section>
+                )}
 
-                <section class="pn">
-                    <div class="ph">
-                        <h2>{t('indicatorPage.params')}</h2>
-                    </div>
+                <section>
+                    <h2>{t('indicatorPage.params')}</h2>
                     {inputs.length === 0 ? (
-                        <p class="pb mute">{t('indicatorPage.noParams')}</p>
+                        <p class="mute">{t('indicatorPage.noParams')}</p>
                     ) : (
-                        <div class="scroll">
-                            <table class="ind-params">
-                                <caption class="sr-only">{t('indicatorPage.params')}</caption>
-                                <thead>
+                        <table class="ind-params">
+                            <caption class="sr-only">{t('indicatorPage.params')}</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">{t('indicatorPage.paramName')}</th>
+                                    <th scope="col">{t('indicatorPage.paramType')}</th>
+                                    <th scope="col">{t('indicatorPage.paramDefault')}</th>
+                                    <th scope="col">{t('indicatorPage.paramMin')}</th>
+                                    <th scope="col">{t('indicatorPage.paramMax')}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {inputs.map((input) => (
                                     <tr>
-                                        <th scope="col">{t('indicatorPage.paramName')}</th>
-                                        <th scope="col">{t('indicatorPage.paramType')}</th>
-                                        <th scope="col">{t('indicatorPage.paramDefault')}</th>
-                                        <th scope="col">{t('indicatorPage.paramMin')}</th>
-                                        <th scope="col">{t('indicatorPage.paramMax')}</th>
+                                        <td>{input.bounds.title ?? input.name}</td>
+                                        <td>{kindName(input.type?.kind)}</td>
+                                        <td>{valueText(input.defaultValue, input.type?.kind)}</td>
+                                        <td>{valueText(input.bounds.min)}</td>
+                                        <td>{valueText(input.bounds.max)}</td>
                                     </tr>
-                                </thead>
-                                <tbody>
-                                    {inputs.map((input) => (
-                                        <tr>
-                                            <td>{input.bounds.title ?? input.name}</td>
-                                            <td>{kindName(input.type?.kind)}</td>
-                                            <td>
-                                                {valueText(input.defaultValue, input.type?.kind)}
-                                            </td>
-                                            <td>{valueText(input.bounds.min)}</td>
-                                            <td>{valueText(input.bounds.max)}</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
+                                ))}
+                            </tbody>
+                        </table>
                     )}
                 </section>
 
                 {open ? (
-                    <section class="pn">
-                        <div class="ph">
-                            <h2 id="source-heading">{t('indicatorPage.source')}</h2>
-                        </div>
-                        {data.selected.runsOnServer && (
-                            <p class="pb">{t('indicatorPage.runsOnServer')}</p>
-                        )}
-                        <pre
-                            class="ind-source"
-                            tabindex="0"
-                            role="region"
-                            aria-labelledby="source-heading"
-                        >{data.selected.source}</pre>
-                    </section>
-                ) : (
-                    <section class="pn">
-                        <div class="ph">
-                            <h2>{t('indicatorPage.protectedTitle')}</h2>
-                        </div>
-                        <div class="pb">
-                            <p>{t('indicatorPage.protectedBody')}</p>
-                            <h3 class="lib-sub" id="call-heading">
-                                {t('indicatorPage.protectedCall')}
-                            </h3>
+                    <section>
+                        <details open={lines <= 40}>
+                            <summary>
+                                <h2 id="source-heading">{t('indicatorPage.source')}</h2>
+                                {t('indicatorPage.lines', formatCount(locale, lines))}
+                            </summary>
+                            {data.selected.runsOnServer && <p>{t('indicatorPage.runsOnServer')}</p>}
                             <pre
-                                class="ind-call"
+                                class="ind-source"
                                 tabindex="0"
                                 role="region"
-                                aria-labelledby="call-heading"
-                            >{`import ${data.card.slug}@${data.selected.version} as ${data.card.slug}`}</pre>
-                        </div>
+                                aria-labelledby="source-heading"
+                            >{data.selected.source}</pre>
+                        </details>
+                    </section>
+                ) : (
+                    <section>
+                        <h2>{t('indicatorPage.protectedTitle')}</h2>
+                        <p>{t('indicatorPage.protectedBody')}</p>
+                        <h3 class="lib-sub" id="call-heading">
+                            {t('indicatorPage.protectedCall')}
+                        </h3>
+                        <pre
+                            class="ind-call"
+                            tabindex="0"
+                            role="region"
+                            aria-labelledby="call-heading"
+                        >{`import ${data.card.slug}@${data.selected.version} as ${data.card.slug}`}</pre>
                     </section>
                 )}
             </div>
@@ -262,30 +255,28 @@ const chart = data ? localePath(locale, '/chart/VNINDEX') : '';
 
         {data && (
             <div class="ind-col">
-                <section class="pn">
-                    <div class="ph">
-                        <h2>{t('indicatorPage.versions')}</h2>
-                    </div>
-                    <ul class="ind-versions">
-                        {data.versions.map((v) => (
-                            <li>
-                                <a
-                                    href={localePath(
-                                        locale,
-                                        `/indicator/${data.card.slug}?version=${v.version}`,
-                                    )}
-                                    aria-current={
-                                        v.versionId === data.selected.versionId ? 'true' : undefined
-                                    }
-                                >
-                                    {v.version}
-                                </a>
-                                <span class="mute">{formatDate(locale, v.publishedAt)}</span>
-                                <Level visibility={v.visibility} />
-                                {v.notes && <p class="lib-long">{v.notes}</p>}
-                            </li>
-                        ))}
-                    </ul>
+                <section>
+                    <h2>{t('indicatorPage.versions')}</h2>
+                    <VersionList
+                        slug={data.card.slug}
+                        versions={versions.slice(0, RECENT)}
+                        selected={data.selected.versionId}
+                    />
+                    {versions.length > RECENT && (
+                        <details open={olderSelected}>
+                            <summary>
+                                {t(
+                                    'indicatorPage.olderVersions',
+                                    formatCount(locale, versions.length - RECENT),
+                                )}
+                            </summary>
+                            <VersionList
+                                slug={data.card.slug}
+                                versions={versions.slice(RECENT)}
+                                selected={data.selected.versionId}
+                            />
+                        </details>
+                    )}
                 </section>
                 <LineageTrail detail={data} />
             </div>
