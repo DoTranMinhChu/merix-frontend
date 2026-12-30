@@ -113,8 +113,7 @@ describe('asset page imports', () => {
 
 describe('page texts', () => {
     it.each([
-        'modules/workspace/asset.ts',
-        'modules/workspace/dashboard.ts',
+        'modules/workspace/board/boardPage.ts',
         'modules/workspace/shell.ts',
         'terminal/main.ts',
         'account/page.ts',
