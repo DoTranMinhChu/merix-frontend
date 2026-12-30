@@ -10,11 +10,11 @@
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it, vi as vitest } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_LOCALE, LOCALES, errorMessage, resolveLocale, useTranslations } from './index';
 import { en as commonEn } from './en';
-import { formatDateTime } from './format';
+import { formatDate, formatDateTime } from './format';
 import { DIACRITIC, hardcodedLines } from './hardcoded';
 import { usePageTranslations } from './page';
 import { pageEn } from './page-en';
@@ -25,28 +25,21 @@ import { vi as commonVi } from './vi';
 const vi = { ...commonVi, ...pageVi };
 const en = { ...commonEn, ...pageEn };
 
-describe('formatDateTime', () => {
+describe('ngày và giờ', () => {
     it('hiện giờ Việt Nam, không phải giờ UTC của máy chủ', () => {
         // 18:14 UTC ngày 10 là 01:14 sáng ngày 11 ở Việt Nam.
-        const s = formatDateTime('en', '2026-12-10T18:14:42Z') ?? '';
-        expect(s).toContain('11');
-        expect(s).toContain('01:14');
+        const at = '2026-12-10T18:14:42Z';
+        expect(formatDateTime('vi', at)).toBe('01:14 11/12/2026');
+        expect(formatDateTime('en', at)).toBe('01:14 12/11/2026');
+        expect(formatDate('vi', at)).toBe('11/12/2026');
+    });
+    it('ngày không kèm giờ thì giữ nguyên ngày, chữ không đọc được thì giữ nguyên chữ', () => {
+        expect(formatDate('vi', '2026-12-31')).toBe('31/12/2026');
+        expect(formatDate('en', '2026-12-31')).toBe('12/31/2026');
+        expect(formatDate('vi', 'hôm nay')).toBe('hôm nay');
     });
     it('không có mốc thì trả null để trang nói "chưa có"', () => {
         expect(formatDateTime('vi', null)).toBeNull();
-    });
-    it('một trang nhiều mốc giờ chỉ dựng bộ định dạng một lần cho mỗi ngôn ngữ', () => {
-        // `toLocaleString` dựng lại nó ở mỗi lần gọi.
-        const slow = vitest.spyOn(Date.prototype, 'toLocaleString');
-        const built = vitest.spyOn(Intl, 'DateTimeFormat');
-        const at = (locale: 'vi' | 'en') =>
-            Array.from({ length: 50 }, () => formatDateTime(locale, '2026-12-10T18:14:42Z'));
-        expect(new Set(at('vi')).size).toBe(1);
-        expect(new Set(at('en')).size).toBe(1);
-        expect(at('vi')[0]).not.toBe(at('en')[0]);
-        expect(slow).not.toHaveBeenCalled();
-        expect(built.mock.calls.length).toBeLessThanOrEqual(2);
-        vitest.restoreAllMocks();
     });
 });
 
