@@ -124,7 +124,7 @@ test('the CSV export starts with the header row', async ({ page }) => {
     await seed(page, { 'merix.workspace': workspace({}) });
     await open(page);
     const lines = await visibleCsv(page);
-    expect(lines[0]).toBe('date,open,high,low,close,volume');
+    expect(lines[0]).toBe('\uFEFFdate,open,high,low,close,volume');
     expect(lines.length).toBeGreaterThan(20);
     expect(lines[1]).toMatch(/^\d{4}-\d{2}-\d{2},/);
 });

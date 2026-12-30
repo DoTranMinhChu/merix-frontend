@@ -55,6 +55,9 @@ test('at 1440 px no button is folded', async ({ page }) => {
         'Xuất các nến đang xem',
         'Cửa sổ dữ liệu',
         'Soạn công thức',
+        'Lọc mã',
+        'Kiểm thử',
+        'Cảnh báo',
         'Cài đặt biểu đồ',
         'Phím tắt',
     ]);
