@@ -289,10 +289,11 @@ describe('phone layout', () => {
         expect(tab(tt('phone.tab.more')).hasAttribute('aria-current')).toBe(false);
     });
 
-    it('picking VCB on the watchlist page goes back to the chart with VCB', () => {
+    it('picking VCB on the watchlist page goes back to the chart with VCB', async () => {
         open();
         fireEvent.click(tab(tt('phone.tab.watchlist')));
         expect(tab(tt('phone.tab.watchlist')).getAttribute('aria-current')).toBe('page');
+        await vi.waitFor(() => expect(document.querySelector('.watchlist-row')).toBeTruthy());
         const row = [...document.querySelectorAll<HTMLElement>('.watchlist-row')].find(
             (r) => r.querySelector('.ticker')?.textContent === 'VCB',
         )!;
@@ -304,7 +305,7 @@ describe('phone layout', () => {
 
     it.each(['button', 'escape', 'pick'] as const)(
         'the watchlist page takes focus and gives it back to its tab (%s)',
-        (how) => {
+        async (how) => {
             open();
             const watch = tab(tt('phone.tab.watchlist'));
             // Chạm trên điện thoại thường không đặt tiêu điểm lên nút: không focus trước.
@@ -315,6 +316,9 @@ describe('phone layout', () => {
                 fireEvent.click(within(page).getByRole('button', { name: tt('phone.back') }));
             else if (how === 'escape') fireEvent.keyDown(page, { key: 'Escape' });
             else {
+                await vi.waitFor(() =>
+                    expect(document.querySelector('.watchlist-row')).toBeTruthy(),
+                );
                 const vcb = [...page.querySelectorAll<HTMLElement>('.watchlist-row')].find(
                     (r) => r.querySelector('.ticker')?.textContent === 'VCB',
                 )!;

@@ -116,7 +116,7 @@ const savedSidebar = () =>
 describe('Sidebar', () => {
     it('the open page button folds the panel; another page shows the forecast', async () => {
         const { setSidebar } = setup(() => 'desktop');
-        expect(document.querySelector('.watchlist')).toBeTruthy();
+        await vi.waitFor(() => expect(document.querySelector('.watchlist')).toBeTruthy());
         fireEvent.click(page('Dự báo'));
         // Ngăn của mã nạp chậm: lần đầu nạp module thật, máy bận có thể quá 1 giây mặc định.
         await vi.waitFor(() => expect(document.querySelector('.symbol-panels')).toBeTruthy(), {
@@ -192,7 +192,7 @@ describe('Sidebar', () => {
         expect(savedSidebar()).toMatchObject({ width: 560 });
     });
 
-    it('tablet: a drawer that starts folded, is never saved folded, and closes on a pick', () => {
+    it('tablet: a drawer that starts folded, is never saved folded, and closes on a pick', async () => {
         vi.stubGlobal('matchMedia', (query: string) => ({
             matches: query === LAYOUT_QUERIES.tablet,
             addEventListener() {},
@@ -210,6 +210,7 @@ describe('Sidebar', () => {
         expect(document.querySelector('.sidebar')).toBeNull();
 
         fireEvent.click(page('Danh mục theo dõi'));
+        await vi.waitFor(() => expect(document.querySelector('.watchlist-row')).toBeTruthy());
         const vcb = [...document.querySelectorAll<HTMLElement>('.watchlist-row')].find(
             (r) => r.querySelector('.ticker')?.textContent === 'VCB',
         )!;
@@ -220,7 +221,7 @@ describe('Sidebar', () => {
         expect(savedSidebar()).toMatchObject({ collapsed: false });
     });
 
-    it('tablet drawer: focus goes in on open and back to the opener on ✕, Esc and a pick', () => {
+    it('tablet drawer: focus goes in on open and back to the opener on ✕, Esc and a pick', async () => {
         setup(() => 'tablet');
         const opener = page('Danh mục theo dõi');
         const openDrawer = () => {
@@ -241,6 +242,7 @@ describe('Sidebar', () => {
         expect(document.activeElement).toBe(opener);
 
         openDrawer();
+        await vi.waitFor(() => expect(document.querySelector('.watchlist-row')).toBeTruthy());
         const vcb = [...document.querySelectorAll<HTMLElement>('.watchlist-row')].find(
             (r) => r.querySelector('.ticker')?.textContent === 'VCB',
         )!;

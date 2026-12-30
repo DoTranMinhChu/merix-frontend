@@ -45,7 +45,6 @@ import { Icon } from './icons';
 import { LazyIndicatorBrowser as IndicatorBrowser, LazyPanel, OnArrive } from './LazyPanel';
 import { Resizer } from './Resizer';
 import type { SymbolAbout } from './symbol/overview';
-import { Watchlist } from './Watchlist';
 import { WidgetBar } from './WidgetBar';
 
 export interface SidebarProps {
@@ -72,7 +71,8 @@ export interface SidebarProps {
     alerts?(on: { onPicked(): void; onFail(): void }): JSX.Element;
 }
 
-// Cây đối tượng luôn nạp chậm: chunk riêng, tải lần đầu mở trang (ngân sách tải của `/chart`).
+// Mọi trang của thanh bên nạp chậm: chunk riêng, tải lần đầu mở (ngân sách tải của trang mã).
+const Watchlist = lazy(() => import('./Watchlist').then((m) => ({ default: m.Watchlist })));
 const ObjectTree = lazy(() =>
     import('./drawing/ObjectTree').then((m) => ({ default: m.ObjectTree })),
 );
@@ -290,15 +290,20 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                     <div class="sidebar-page">
                         <Switch
                             fallback={
-                                <Watchlist
-                                    lists={lists}
-                                    quotes={quotes}
-                                    ws={props.ws}
-                                    actions={actions}
-                                    locale={props.locale}
-                                    mode={props.mode}
+                                <LazyPanel
+                                    onFail={() => set({ collapsed: true })}
                                     notices={props.notices}
-                                />
+                                >
+                                    <Watchlist
+                                        lists={lists}
+                                        quotes={quotes}
+                                        ws={props.ws}
+                                        actions={actions}
+                                        locale={props.locale}
+                                        mode={props.mode}
+                                        notices={props.notices}
+                                    />
+                                </LazyPanel>
                             }
                         >
                             <Match when={symbolPage()}>
