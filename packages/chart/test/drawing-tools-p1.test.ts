@@ -281,6 +281,8 @@ describe('the second set of drawing tools', () => {
             draw('trendAngle', [at(1_000, 100), at(3_000, 100)]);
             expect(drew('stroke')).toBe(true);
             expect(textsDrawn().some((text) => text.endsWith('°'))).toBe(true);
+            draw('trendAngle', [at(1_000, 300), at(3_000, 100)]);
+            expect(textsDrawn()).toContain('−45°');
         });
 
         it('reads a rising line as a positive angle', () => {

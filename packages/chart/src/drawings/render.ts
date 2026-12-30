@@ -640,7 +640,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             ctx.setLineDash([]);
             ctx.fillStyle = words;
             ctx.fillText(
-                `${angleDegrees(first, end)}°`,
+                `${numberFormat(locale, {}).format(angleDegrees(first, end))}°`,
                 (first.x + end.x) / 2,
                 Math.min(first.y, end.y) - 4,
             );
