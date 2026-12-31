@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET, POST } from './sign-out';
-import { refreshOnce, resetRefreshCache } from '@core/api/session';
+import { isSignedOut, resetRefreshCache } from '@core/api/session';
 
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
 
 const ORIGIN = 'http://localhost:4321';
-const RT = 'a'.repeat(64);
-const NEXT = 'b'.repeat(64);
+const RT = 'b'.repeat(64);
 
 function ctx(origin = ORIGIN) {
     const deleted: string[] = [];
@@ -18,7 +17,7 @@ function ctx(origin = ORIGIN) {
         locals: { locale: 'en' },
         clientAddress: '203.0.113.7',
         cookies: {
-            get: (name: string) => (name === 'merix_rt' ? { value: NEXT } : undefined),
+            get: (name: string) => (name === 'merix_rt' ? { value: RT } : undefined),
             delete: (name: string) => void deleted.push(name),
         },
     };
@@ -78,15 +77,9 @@ describe('POST /account/sign-out', () => {
         }
     });
 
-    it('bỏ cặp token đang nhớ, để request song song không đặt lại cookie', async () => {
-        const call = vi.fn(async () => ({
-            kind: 'ok' as const,
-            data: { accessToken: 'x', refreshToken: NEXT, expiresIn: 900 },
-        }));
-        await refreshOnce(RT, call);
+    it('đánh dấu token đã đăng xuất, để request song song không đặt lại cookie', async () => {
         await post(ctx());
-        await refreshOnce(RT, call);
-        expect(call).toHaveBeenCalledTimes(2);
+        expect(isSignedOut(RT)).toBe(true);
     });
 
     it('GET trả 405', async () => {
