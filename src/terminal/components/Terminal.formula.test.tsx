@@ -686,6 +686,19 @@ describe('where an indicator can be opened for editing', () => {
         await vi.waitFor(() => expect(editing()?.request).toMatchObject({ kind: 'new' }));
     });
 
+    it('on the phone the editor drawer takes the place of the browser drawer', async () => {
+        layoutIs('phone');
+        open();
+        fireEvent.click(document.querySelector('.mobile-tab-bar [data-tab="indicators"]')!);
+        const drawer = await screen.findByRole('dialog', { name: tt('phone.tab.indicators') });
+        fireEvent.click(await within(drawer).findByRole('tab', { name: 'Của tôi' }));
+        fireEvent.click(within(drawer).getByRole('button', { name: /mới/i }));
+        await vi.waitFor(() => expect(editor.mounts).toBe(1));
+        expect(
+            screen.getAllByRole('dialog').map((each) => each.getAttribute('aria-label')),
+        ).toEqual([tt('toolbar.formulaEditor')]);
+    });
+
     it('the object tree shows a failure that only the chart knows', async () => {
         host.infos = { 'lib:7': ready({ name: 'Sóng' }) };
         const slots = DEFAULT_WORKSPACE.slots.map((slot, i) =>

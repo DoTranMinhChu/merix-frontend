@@ -16,7 +16,8 @@ import { encodeView } from '../workspace/share';
 import { createWorkspaceStore } from '../state/workspace';
 import { ChartGrid } from './ChartGrid';
 import { fakeMarket } from './symbol/fixture';
-import { loadShare, Terminal } from './Terminal';
+import { loadShare } from './pageLinks';
+import { Terminal } from './Terminal';
 
 interface FakeCell {
     symbol: string;
@@ -1640,11 +1641,13 @@ describe('ChartGrid', () => {
         );
         render(() => (
             <ChartGrid
-                ws={store.ws}
-                actions={store.actions}
-                link={new ChartLink()}
-                mode={() => 'desktop'}
-                locale="vi"
+                page={{
+                    ws: store.ws,
+                    actions: store.actions,
+                    link: new ChartLink(),
+                    mode: () => 'desktop',
+                    locale: 'vi',
+                }}
             />
         ));
         expect(slots()).toHaveLength(4);

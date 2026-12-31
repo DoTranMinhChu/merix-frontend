@@ -150,22 +150,22 @@ function grid(
     const channel = createSettingsChannel();
     render(() => (
         <ChartGrid
-            ws={store.ws}
-            actions={store.actions}
-            link={new ChartLink()}
-            mode={() => (phone ? 'phone' : 'desktop')}
-            locale="vi"
-            settings={channel}
-            phone={
-                phone
+            page={{
+                ws: store.ws,
+                actions: store.actions,
+                link: new ChartLink(),
+                mode: () => (phone ? 'phone' : 'desktop'),
+                locale: 'vi',
+                settings: channel,
+                phone: phone
                     ? {
                           paletteOpen: () => false,
                           openPalette() {},
                           erasing: () => false,
                           stopErasing() {},
                       }
-                    : undefined
-            }
+                    : undefined,
+            }}
         />
     ));
     return { ...store, settings: channel.target };

@@ -8,7 +8,6 @@
 import {
     createChart,
     themeStyles,
-    type Bar,
     type CrosshairPosition,
     type IChart,
     type NavigationResult,
@@ -45,6 +44,8 @@ import type {
     ChartTypeParams,
     SlotScale,
 } from './workspace/storage';
+import { createFraming, type Keep } from './chartFraming';
+import { createReplay, lastAtOrBefore, type DrawnShape } from './chartReplay';
 import type { CompareLayer, CompareStatus } from './data/compare';
 import { currentTheme, onTheme } from './theme';
 
@@ -74,7 +75,7 @@ export interface CellReadout {
     bar: MerixBar | null;
     /**
      * Nến thật mà nến vẽ đại diện: nến thật cuối có `time <=` nến vẽ; nến vẽ mới nhất là nến thật
-     * cuối (thị trường hôm nay, như BI). Kiểu `regular` thì là chính `bar`.
+     * cuối (thị trường hôm nay). Kiểu `regular` thì là chính `bar`.
      */
     real: MerixBar | null;
     /** Giá đóng cửa của nến thật liền trước `real`. */
@@ -163,13 +164,6 @@ export interface ChartCell {
     destroy(): void;
 }
 
-/** Khung người dùng đang xem (chỉ số nến logic) và số nến lúc ấy, để nạp lại giữ nguyên. */
-interface Keep {
-    count: number;
-    from: number;
-    to: number;
-}
-
 /** Màu tham chiếu của MERIX, cho dấu sự kiện. */
 const EVENT_COLOR = '#f2b705';
 /** Máy chủ thấy nến khác: tự tải lại nhiều nhất một lần trong khoảng này. */
@@ -180,13 +174,12 @@ const DISPLAY_PRECISION = 2;
 /** Trang mã không truyền thang giá. */
 const DEFAULT_SCALE: SlotScale = { mode: 'linear', inverted: false, side: 'right' };
 
-type TimeRange = { from: number; to: number };
-/** Các lần đổi khung trong lúc lượt đặt khung thứ hai chờ engine tải trang (theo thời gian nến). */
-interface Flight {
-    moves: number;
-    before: TimeRange | null;
-    last: TimeRange | null;
+interface CellShape extends DrawnShape<MerixBar> {
+    /** Nến vẽ giữ thời gian của nến thật: chỉ khi ấy mới đặt được dấu sự kiện. */
+    readonly keepsTime: boolean;
 }
+/** Nến đang vẽ là nến thật. */
+const PLAIN: CellShape = { real: null, keepsTime: true, drawnUpTo: null };
 /** Tham số mà từng kiểu biến đổi đọc (`transformBars`). */
 const SHAPE_PARAMS: Readonly<
     Record<Exclude<ChartDataType, 'regular'>, readonly (keyof ChartTypeParams)[]>
@@ -209,19 +202,6 @@ export const shapeKey = ({
     chartType && chartType !== 'regular'
         ? JSON.stringify([chartType, ...SHAPE_PARAMS[chartType].map((k) => chartTypeParams?.[k])])
         : '';
-/** Chỉ số cuối có `timeAt(i) <= time` trong dãy tăng dần (tìm nhị phân); -1 khi không có. */
-function lastAtOrBefore(count: number, timeAt: (i: number) => number, time: number): number {
-    let found = -1;
-    for (let lo = 0, hi = count - 1; lo <= hi;) {
-        const mid = (lo + hi) >> 1;
-        if (timeAt(mid) <= time) {
-            found = mid;
-            lo = mid + 1;
-        } else hi = mid - 1;
-    }
-    return found;
-}
-
 /** Huỷ khi đổi mã hay gỡ ô là việc của chính ô, không phải lỗi để báo. */
 const isAbort = (error: unknown) =>
     (error as { name?: unknown } | null | undefined)?.name === 'AbortError';
@@ -279,7 +259,7 @@ export function mountChartCell(
     let history: DailyHistory = dailyHistory(state.symbol);
     const ready = () => {
         // Kiểu biến đổi: ngày của nến thật (viên Renko cuối có thể từ nhiều phiên trước).
-        const bars = real ?? chart.bars();
+        const bars = shape.real ?? chart.bars();
         if (bars.length === 0) return;
         emit({
             kind: 'ready',
@@ -362,28 +342,32 @@ export function mountChartCell(
         lastAtOrBefore(chart.barCount(), (i) => chart.barAt(i)!.time, time);
 
     let dead = false;
-    /** Mảng nến chụp lúc bắt đầu phát lại; null khi không phát lại. */
-    let captured: readonly Bar[] | null = null;
-    /** Có lần nạp lại xin trong lúc phát lại (tự làm mới, đổi basis): chạy một lần khi thoát. */
-    let deferred = false;
-    /** Số bước đang hiện khi phát lại (xem `replayUnits`). */
-    let cursor = 0;
-    /** Nến vẽ khi chỉ biết `count` phiên thật đầu (`shapeHistory`); null: phát lại cắt nến vẽ. */
-    let drawnUpTo: ((count: number) => Bar[]) | null = null;
+    let shape = PLAIN;
     /** Gắn (lại) nguồn tải lùi của lượt nạp gần nhất; null khi lượt ấy chưa có nến. */
     let resume: (() => void) | null = null;
+    /** Đổi mỗi khi một lượt nạp mới bắt đầu: lượt cũ thấy số khác thì dừng. */
+    let ticket = 0;
+    const view = createFraming(chart, {
+        barIndexAt,
+        isReplaying: () => replay.isOn(),
+        loadId: () => ticket,
+    });
+    const replay = createReplay(chart, series, {
+        shape: () => shape,
+        barIndexAt,
+        silently: (run) => view.silently(run),
+        showReal: () => showReal(),
+        forgetIndicators: () => layer.forget(),
+        cutCompare: (last) => compare?.cutAfter(last),
+    });
     let events: ChartEventDto[] = [];
-    /** Nến thật đã gộp theo khung dưới một kiểu biến đổi; null với kiểu `regular`. */
-    let real: readonly MerixBar[] | null = null;
-    /** Nến vẽ giữ thời gian của nến thật (`KEEPS_TIME`): chỉ khi ấy mới đặt được dấu sự kiện. */
-    let keepsTime = true;
     // Sự kiện nằm trên nến cuối có `time <= ngày sự kiện`, đúng với mọi khung. Trước nến đầu (trang
     // cũ chưa tải) hay sau phiên cuối (chưa tới ngày) thì giữ nguyên ngày: engine bỏ mốc ngoài dải nến.
     const showEvents = () => {
-        if (!keepsTime) return chart.setEvents([]);
+        if (!shape.keepsTime) return chart.setEvents([]);
         const lastSession = history.bars().at(-1)?.time ?? -Infinity;
         // Đang phát lại: sự kiện từ nến kế sau con trỏ trở đi là tương lai, không hiện.
-        const next = (captured && replayUnits()?.[cursor]?.time) ?? Infinity;
+        const next = replay.nextTime();
         chart.setEvents(
             (settings?.events === false ? [] : events).flatMap((each) => {
                 const day = sessionTime(each.exDate);
@@ -462,7 +446,7 @@ export function mountChartCell(
                     for (const cb of compareListeners) cb(s);
                 });
                 // Thêm mã so sánh giữa lúc phát lại: cắt ngay theo con trỏ.
-                if (captured) hideCompareAfterCursor(chart.barCount() - 1);
+                if (replay.isOn()) compare.cutAfter(chart.barCount() - 1);
                 syncCompare();
             },
             // Chunk không tải được: lần đổi danh sách sau thử lại.
@@ -474,18 +458,7 @@ export function mountChartCell(
     };
     syncCompare();
 
-    let ticket = 0;
     let controller: AbortController | null = null;
-    /** Số lượt đặt khung theo mốc đang chờ engine tải trang cũ hơn. */
-    let framing = 0;
-    const frame = async () => {
-        framing++;
-        try {
-            await chart.applyRangePreset(state.range);
-        } finally {
-            framing--;
-        }
-    };
     /**
      * Nến thật dưới nến vẽ: hình vẽ đọc giá thật, nhãn giá thực (khi bật `realPrices`) và đường đóng
      * cửa trước theo nến thật. Kiểu `regular` thì trả mọi thứ về nến vẽ.
@@ -494,7 +467,7 @@ export function mountChartCell(
         const shown = realShown();
         chart.setSourceBars(shown);
         // Terminal (đã `applySettings`) in đúng số lẻ đã chọn; trang mã giữ đủ chữ số của giá.
-        chart.setExactPrices(settings === null && real === null);
+        chart.setExactPrices(settings === null && shape.real === null);
         const last = shown?.at(-1);
         chart.setRealPrice(
             last && state.realPrices !== false ? { open: last.open, close: last.close } : null,
@@ -503,8 +476,8 @@ export function mountChartCell(
     };
     /** Nến thật tới nến vẽ cuối: đang phát lại thì nhãn giá thực không lộ giá sau con trỏ. */
     const realShown = (): readonly MerixBar[] | null => {
-        // Heikin Ashi một nến vẽ mỗi phiên, kiểu khác bước theo phiên: con trỏ là số phiên.
-        return real && captured ? real.slice(0, cursor) : real;
+        const shown = replay.shown();
+        return shown === null ? shape.real : (shape.real?.slice(0, shown) ?? null);
     };
     /**
      * Tải trang đầu của mã và khung hiện tại bằng một nguồn mới, rồi cho engine tải lùi tiếp.
@@ -531,8 +504,8 @@ export function mountChartCell(
         const base = { instrumentId: symbol, timeframe };
         history = dailyHistory(symbol);
         // Nguồn xin thêm một nến cho nhóm cũ nhất bị bỏ: trừ nến ấy để lượt đầu không quá
-        // `FIRST_PAGE_SESSIONS` phiên (trước đây 1D xin 501).
-        // Khung rất dài (`52W`, `24M`) có nến dài hơn cả trang đầu: vẫn xin ít nhất một nến.
+        // `FIRST_PAGE_SESSIONS` phiên. Khung rất dài (`52W`, `24M`) có nến dài hơn cả trang đầu: vẫn
+        // xin ít nhất một nến.
         const count = Math.max(1, Math.floor(FIRST_PAGE_SESSIONS / perBar) - 1);
         // Kiểu biến đổi cần tham số và bộ nạp `chartTypes`; trang mã không có cả hai nên luôn là
         // nến thường. Mọi việc của kiểu biến đổi (nạp sẵn lịch sử, gộp, biến đổi) nằm trong
@@ -569,7 +542,11 @@ export function mountChartCell(
             loaded = await first;
             if (mine !== ticket) return;
             // Trước `setData`: lần đổi dữ liệu đặt lại dấu sự kiện theo `keepsTime` mới.
-            ({ real, keepsTime, drawnUpTo } = loaded);
+            shape = {
+                real: loaded.real,
+                keepsTime: loaded.keepsTime,
+                drawnUpTo: loaded.drawnUpTo,
+            };
             showReal();
             // `keep` là tải lại cùng mã, khung và kiểu nến: đường đang vẽ ở lại tới khi có kết quả mới.
             if (!keep) layer.forget();
@@ -583,9 +560,7 @@ export function mountChartCell(
                 return;
             }
             // Không để nhãn giá thực, đường đóng cửa trước của lần nạp cũ đứng lại.
-            real = null;
-            keepsTime = true;
-            drawnUpTo = null;
+            shape = PLAIN;
             showReal();
             series.setData([]);
             // Mã không có trên API nến (404) cũng là "chưa có dữ liệu giá" với người xem.
@@ -599,12 +574,12 @@ export function mountChartCell(
         }
         if (chart.bars().length === 0) {
             // Biểu đồ rỗng (kể cả kiểu biến đổi không vẽ được): không giữ giá thực, đóng cửa trước.
-            real = null;
+            shape = PLAIN;
             showReal();
             emit({ kind: 'empty', reason: loaded.reason });
             return;
         }
-        // Mốc cho phép đo khung đầu tiên (task 12), một lần mỗi trang dù có tám ô.
+        // Mốc cho phép đo khung đầu tiên, một lần mỗi trang dù có tám ô.
         requestAnimationFrame(() => {
             if (performance.getEntriesByName(FIRST_FRAME).length === 0)
                 performance.mark(FIRST_FRAME);
@@ -627,212 +602,42 @@ export function mountChartCell(
             return;
         }
         // Kiểu biến đổi đã nạp đủ lịch sử ở trên: không gắn nguồn, chạm đầu lịch sử thì thôi.
-        if (!source) return frame();
+        if (!source) return view.frame(state.range);
         // Đặt khung theo mốc trước khi gắn nguồn: `setData` vừa phủ cả trang đầu lên khung, gắn
         // nguồn lúc ấy thì engine thấy khung chạm mép trái và xin ngay trang `PAGE_SIZE` phiên.
-        await frame();
+        await view.frame(state.range);
         if (mine !== ticket) return;
         attach();
-        // Engine tự tải thêm trang tới khi phủ mốc; `ALL` thì tới hết lịch sử. Trong lúc chờ, người
-        // dùng có thể kéo: engine chỉ đặt khung theo mốc ở cuối lượt, nên lần đổi khung cuối là của
-        // engine và lần ngay trước nó là chỗ người dùng kéo tới. Trả khung ấy lại.
-        // shortcut: người dùng kéo trúng đúng khung của mốc thì không nhận ra lần kéo; nâng cấp
-        // khi engine phân biệt khung do lệnh đặt với khung do người dùng kéo.
-        const watch: Flight = { moves: 0, before: null, last: visibleTimeRange() };
-        flight = watch;
-        try {
-            await frame();
-        } finally {
-            if (flight === watch) flight = null;
-        }
-        if (mine !== ticket || watch.moves < 2 || watch.before === null) return;
-        showTimeRange(watch.before);
-        dragged = true;
+        await view.framePaging(state.range);
     }
-    let flight: Flight | null = null;
-    /** Lần nạp đang chạy đã trả lại khung người dùng kéo: phát khung ấy một lần khi xong. */
-    let dragged = false;
-    // Khung mà lần tải đặt (nến đầu, rồi mốc đã lưu) là việc của ô, không phải người dùng kéo:
-    // `onVisibleRange` im lặng tới khi lượt tải mới nhất xong, kẻo ô vừa gắn kéo cả nhóm theo mốc
-    // của nó. Người dùng kéo trong lúc ấy thì phát khung một lần khi xong.
-    let quiet = false;
     const load = async (clear: boolean, keep: Keep | null = null) => {
-        quiet = true;
-        dragged = false;
+        view.loadStarted();
         const done = loadBars(clear, keep);
         const mine = ticket;
         try {
             await done;
         } finally {
-            if (mine === ticket) {
-                quiet = false;
-                if (dragged) publishView();
-            }
+            if (mine === ticket) view.loadEnded();
         }
     };
     let loading = load(false);
-    /**
-     * Khung người dùng đang xem. null khi ô đang tự tải (nến trên màn hình có thể của khung cũ)
-     * hay đang đặt khung theo mốc: nạp lại khi ấy đặt lại mốc.
-     */
-    const userView = (): Keep | null => {
-        if (quiet || framing > 0 || chart.barCount() === 0) return null;
-        const { from, to } = chart.timeScale().visibleLogicalRange();
-        return { count: chart.barCount(), from, to };
-    };
-    const rangeListeners = new Set<(range: { from: number; to: number }) => void>();
-    /** Số lượt "tới ngày" đang chạy: engine dời khung nhiều lần, chỉ khung cuối được phát. */
-    let going = 0;
-    /** Số lần bấm mốc (`setState({ range })`): mốc bấm trong lúc "tới ngày" thắng khoảng của nó. */
-    let presets = 0;
-    /** Phát khung đang thấy theo thời gian nến: mép trái làm tròn lên, mép phải làm tròn xuống. */
-    const publishView = () => {
-        // Phát mỗi khung hình khi kéo: đọc hai nến mép, không chép cả mảng.
-        const range = visibleTimeRange();
-        if (range) for (const cb of rangeListeners) cb(range);
-    };
-    /** Đặt khung theo thời gian nến; mốc trước nến đầu thì lấy nến đầu. */
-    const showTimeRange = ({ from, to }: TimeRange) => {
-        if (chart.barCount() === 0) return;
-        // Phát mỗi khung hình khi ô khác kéo: tìm nhị phân, không chép cả mảng như `bars()`.
-        const at = (time: number) => Math.max(0, barIndexAt(time));
-        chart.timeScale().setVisibleLogicalRange({ from: at(from) - 0.5, to: at(to) + 0.5 });
-    };
-    const offView = chart.timeScale().onChange((cause) => {
-        // Nối trang cũ chỉ đánh số lại nến, đổi cỡ ô chỉ đổi bề rộng: cả hai không phải người dùng
-        // chọn khoảng khác, và đổi cỡ phát mỗi khung hình.
-        if (cause !== 'view') return;
-        if (flight) {
-            // Đổi lề phải (cài đặt) cũng báo 'view' mà không đổi khoảng: không phải lần kéo.
-            const now = visibleTimeRange();
-            if (now?.from === flight.last?.from && now?.to === flight.last?.to) return;
-            flight.before = flight.last;
-            flight.last = now;
-            flight.moves++;
-        } else if (!quiet && going === 0) publishView();
-    });
-    /**
-     * Lệnh đi tới chỗ khác trong lúc nạp thắng lần kéo trước đó: không trả khung kéo lại. Lệnh ấy
-     * cũng thay lượt đặt khung theo mốc, nên khung lúc nạp xong (lệnh, hay lần kéo sau nó) là của
-     * người dùng: phát một lần khi xong.
-     */
-    const dropFlight = () => {
-        if (!flight) return;
-        flight.before = null;
-        flight = null;
-        dragged = true;
-    };
     /** Bỏ lịch sử ngày đang dùng (ô khác cùng mã đã bỏ thì thôi) và tải lại từ trang đầu. */
-    function reloadBars(keep = userView()): Promise<void> {
-        // Nến mới trong lúc phát lại sẽ lộ tương lai và đánh số lại con trỏ: hoãn tới khi thoát.
-        if (captured) {
-            deferred = true;
-            return Promise.resolve();
-        }
+    function reloadBars(keep = view.userView()): Promise<void> {
+        if (replay.deferReload()) return Promise.resolve();
         forgetDailyHistory(history);
         loading = load(false, keep);
         return loading;
     }
 
-    /**
-     * Mã so sánh bỏ điểm sau nến vẽ `last` (null: hiện lại hết). Lớp so sánh canh theo nến vẽ, nên
-     * với kiểu bước theo phiên thì đây là nến vẽ cuối, không phải chỉ số phiên.
-     */
-    const hideCompareAfterCursor = (last: number | null) => compare?.cutAfter(last);
-    /** Vẽ `bars` thay nến đang có, giữ khoảng nhìn theo chỉ số; không phát khung cho ô liên kết. */
-    const redraw = (bars: readonly Bar[]) => {
-        const view = chart.timeScale().visibleLogicalRange();
-        const was = quiet;
-        quiet = true;
-        try {
-            series.setData(bars);
-            chart.timeScale().setVisibleLogicalRange(view);
-        } finally {
-            quiet = was;
-        }
-        showReal();
-    };
-    /**
-     * Bước của phát lại: phiên thật với kiểu không giữ thời gian (nến vẽ dựng lại mỗi bước, không
-     * lộ giá sau con trỏ), không thì nến vẽ đã chụp. null: chưa phát lại, đọc nến đang vẽ.
-     */
-    const replayUnits = (): readonly Bar[] | null => (drawnUpTo && real ? real : captured);
-    const replayTotal = () => replayUnits()?.length ?? chart.barCount();
-    const replayIndexAt = (time: number): number => {
-        const units = replayUnits();
-        return units ? lastAtOrBefore(units.length, (j) => units[j]!.time, time) : barIndexAt(time);
-    };
-    /** Vẽ tới `count` bước đầu; `step`: tiến đúng một bước từ chỗ đang đứng. */
-    const showUpTo = (count: number, step: boolean) => {
-        // Tiến một bước: đang ở nến mới nhất thì khung đi theo.
-        const following = step && chart.isAtRealtime();
-        cursor = count;
-        if (drawnUpTo) redraw(drawnUpTo(count));
-        else if (step) {
-            series.update(captured![count - 1]!);
-            if (real) showReal();
-        } else redraw(captured!.slice(0, count));
-        hideCompareAfterCursor(chart.barCount() - 1);
-        if (!following) return;
-        const was = quiet;
-        quiet = true;
-        try {
-            chart.scrollToRealtime();
-        } finally {
-            quiet = was;
-        }
-    };
-    const replayCount = (index: number) =>
-        Math.min(Math.max(Math.trunc(index), 0), replayTotal() - 1) + 1;
-    function replayTo(index: number): void {
-        if (!captured || !Number.isFinite(index)) return;
-        const count = replayCount(index);
-        // Lùi về: nến cuối của Kagi, Renko có thể giữ nguyên giờ mà chỉ lùi giá, lớp chỉ báo không tự
-        // nhận ra kết quả đang có đã biết các phiên sau con trỏ.
-        if (count < cursor) layer.forget();
-        if (count !== cursor) showUpTo(count, count === cursor + 1);
-    }
-    function startReplay(index: number): void {
-        if (captured) return replayTo(index);
-        if (status.kind !== 'ready' || !Number.isFinite(index)) return;
-        // Lượt nạp còn chạy (đặt khung theo mốc, tải trang cũ) dừng ở đây; gỡ nguồn dưới đây thì
-        // engine bỏ lượt đặt khung đang chờ trang. Thoát thì gắn lại nguồn của lượt ấy.
-        if (quiet) {
-            ticket++;
-            flight = null;
-            quiet = false;
-        }
-        captured = chart.bars();
-        chart.setDataSource(null);
-        layer.forget();
-        showUpTo(replayCount(index), false);
-    }
     /** `reattach = false`: người gọi tự nạp lại ngay (đổi mã, khung), không gắn lại nguồn cũ. */
     function stopReplay(reattach = true): void {
-        if (!captured) return;
-        const all = captured;
-        captured = null;
-        redraw(all);
-        hideCompareAfterCursor(null);
-        const reload = deferred;
-        deferred = false;
-        if (!reattach) {
-            // Người gọi tự nạp lại: lần nạp đã hoãn nhập vào lượt ấy, chỉ cần bỏ lịch sử ngày cũ.
-            if (reload) forgetDailyHistory(history);
-            return;
-        }
-        if (reload) void reloadBars();
-        else resume?.();
-    }
-
-    /** Phát mỗi khung hình khi kéo: đọc hai nến mép, không chép cả mảng. */
-    function visibleTimeRange(): { from: number; to: number } | null {
-        const count = chart.barCount();
-        if (count === 0) return null;
-        const { from, to } = chart.timeScale().visibleLogicalRange();
-        const at = (i: number) => chart.barAt(Math.min(Math.max(i, 0), count - 1))!.time;
-        // Nến có tâm nằm trong khung: mép trái làm tròn lên, mép phải làm tròn xuống.
-        return { from: at(Math.ceil(from)), to: at(Math.floor(to)) };
+        const stopped = replay.stop();
+        if (!stopped) return;
+        if (reattach) {
+            if (stopped.reload) void reloadBars();
+            else resume?.();
+            // Lần nạp đã hoãn nhập vào lượt của người gọi: chỉ cần bỏ lịch sử ngày cũ.
+        } else if (stopped.reload) forgetDailyHistory(history);
     }
 
     return {
@@ -863,7 +668,7 @@ export function mountChartCell(
                 loading = load(newSymbol);
                 return loading;
             }
-            if (patch.range !== undefined) presets++;
+            if (patch.range !== undefined) view.presetChosen();
             // Đổi kiểu, hay đổi tham số của kiểu biến đổi: dựng lại, khung nhìn về mặc định của mốc.
             if (shapeKey(state) !== shapeKey(before)) {
                 loading = load(false);
@@ -872,7 +677,7 @@ export function mountChartCell(
             if (state.realPrices !== before.realPrices) showReal();
             await loading;
             // Mốc là một thao tác: kéo hay phóng xong, bấm lại mốc đang chọn vẫn đặt lại khung.
-            if (patch.range !== undefined) await frame();
+            if (patch.range !== undefined) await view.frame(state.range);
         },
         reload: () => {
             compare?.retry();
@@ -894,7 +699,8 @@ export function mountChartCell(
                 index === null ? count - 1 : Math.min(Math.max(Math.round(index), 0), count - 1);
             const bar = asMerix(chart.barAt(i)!);
             const rows = compare?.readout(i) ?? [];
-            if (real === null)
+            const source = shape.real;
+            if (source === null)
                 return {
                     bar,
                     real: bar,
@@ -903,12 +709,11 @@ export function mountChartCell(
                     compare: rows,
                 };
             // Nến thật cuối có `time <=` nến vẽ; nến vẽ mới nhất là nến thật cuối (Chg của BI).
-            const source = real;
             // Đang phát lại thì nến thật mới nhất là phiên ở con trỏ.
             const at =
                 i < count - 1
                     ? lastAtOrBefore(source.length, (j) => source[j]!.time, bar.time)
-                    : (captured ? cursor : source.length) - 1;
+                    : (replay.shown() ?? source.length) - 1;
             return {
                 bar,
                 real: source[at] ?? null,
@@ -933,11 +738,8 @@ export function mountChartCell(
         onCrosshairPin(cb) {
             return chart.subscribeCrosshairPin(cb);
         },
-        visibleTimeRange,
-        onVisibleRange(cb) {
-            rangeListeners.add(cb);
-            return () => void rangeListeners.delete(cb);
-        },
+        visibleTimeRange: view.timeRange,
+        onVisibleRange: view.onVisibleRange,
         onView(cb) {
             let seen = '';
             const tell = () => {
@@ -996,56 +798,24 @@ export function mountChartCell(
             watermark: false,
             events: true,
         }),
-        async goTo(time, range) {
-            const clicked = presets;
-            await loading;
-            const mine = ticket;
-            // Cùng chốt với mốc: nạp lại giữa chừng thì đặt lại theo mốc, không giữ khung dở dang.
-            framing++;
-            going++;
-            try {
-                const result = await chart.goToTime(time);
-                // Đổi mã hay khung trong lúc đi thì khoảng ấy không còn là của nến đang nạp; mốc
-                // được bấm trong lúc đi thì mốc thắng.
-                // Phát lại bắt đầu trong lúc đi thì khung là của phát lại.
-                if (range && mine === ticket && clicked === presets && !captured)
-                    showTimeRange(range);
-                return result;
-            } finally {
-                framing--;
-                going--;
-                // Mốc được bấm trong lúc đi (lượt đặt khung còn chạy) thì khung của mốc được phát.
-                if (!quiet && framing === 0 && !captured) publishView();
-            }
+        goTo: (time, range) => view.goTo(time, range, loading),
+        toLatest: view.toLatest,
+        resetView: view.resetView,
+        toStart: view.toStart,
+        startReplay(index) {
+            if (replay.isOn()) return replay.to(index);
+            if (status.kind !== 'ready' || !Number.isFinite(index)) return;
+            // Lượt nạp còn chạy (đặt khung theo mốc, tải trang cũ) dừng ở đây; thoát thì gắn lại nguồn
+            // của lượt ấy.
+            if (view.abandonLoad()) ticket++;
+            replay.start(index);
         },
-        toLatest() {
-            dropFlight();
-            chart.scrollToRealtime();
-        },
-        resetView() {
-            dropFlight();
-            chart.resetViewport();
-        },
-        async toStart() {
-            dropFlight();
-            // Cùng chốt với mốc: nạp lại giữa chừng thì đặt khung theo mốc, không giữ khung dở dang.
-            framing++;
-            try {
-                await chart.scrollToStart();
-            } finally {
-                framing--;
-            }
-        },
-        startReplay,
-        replayTo,
+        replayTo: replay.to,
         stopReplay: () => stopReplay(),
-        isReplaying: () => captured !== null,
-        replayTotal,
-        replayTimeAt: (index) => {
-            const units = replayUnits();
-            return (units ? units[index] : chart.barAt(index))?.time ?? null;
-        },
-        replayIndexAt,
+        isReplaying: replay.isOn,
+        replayTotal: replay.total,
+        replayTimeAt: replay.timeAt,
+        replayIndexAt: replay.indexAt,
         indexAtX(clientX) {
             const count = chart.barCount();
             if (count === 0) return -1;
@@ -1053,22 +823,21 @@ export function mountChartCell(
             const i = Math.round(chart.timeScale().xToIndex(x));
             const at = Number.isFinite(i) ? Math.min(Math.max(i, 0), count - 1) : count - 1;
             // Kiểu phát lại theo phiên: phiên thật cuối không sau nến vẽ dưới con trỏ.
-            return Math.max(0, replayIndexAt(chart.barAt(at)!.time));
+            return Math.max(0, replay.indexAt(chart.barAt(at)!.time));
         },
         showLinkedCrosshair(time) {
             chart.setLinkedCrosshair(time);
         },
         barIndexAt,
-        setVisibleTimeRange: showTimeRange,
+        setVisibleTimeRange: view.showTimeRange,
         destroy() {
             dead = true;
             ticket++;
             controller?.abort();
             statusListeners.clear();
-            rangeListeners.clear();
             compareListeners.clear();
             compare?.dispose();
-            offView();
+            view.dispose();
             offData();
             offHistory();
             offTheme();

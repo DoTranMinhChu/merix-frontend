@@ -57,7 +57,7 @@ import {
 } from '../shortcuts/overrides';
 import type { ShortcutId } from '../shortcuts/registry';
 import { createDrawingStore } from '../state/drawing';
-import { applySetWithUndo, createSettingsChannel, fromLink } from '../state/indicators';
+import { applySetWithUndo, createSettingsChannel } from '../state/indicators';
 import { createNotices, type NoticeAction, type NoticeStore } from '../state/notices';
 import { createUserIndicators } from '../state/userIndicators';
 import { createWatchlistStore, type WatchlistStore } from '../state/watchlists';
@@ -69,7 +69,6 @@ import {
     type LayoutMode,
 } from '../workspace/layout-mode';
 import { ChartLink } from '../workspace/link';
-import type { ViewRange } from '../workspace/share';
 import {
     ASSET_CHART_KEY,
     DEFAULT_PANEL_HEIGHT,
@@ -78,7 +77,6 @@ import {
     openSymbol,
     readWorkspace,
     setLayout,
-    SYNC_AXES,
     type ChartSettingsDefaults,
     type ChartSlot,
     type SymbolPage,
@@ -87,7 +85,7 @@ import {
     type TerminalWorkspace,
 } from '../workspace/storage';
 import { browserStorage } from '../workspace/watchlists';
-import type { ActiveReading, CellView, CellViews } from './ChartCell';
+import type { ActiveReading, ChartPage } from './ChartCell';
 import type { ChartCell } from '../chartCell';
 import { ChartGrid } from './ChartGrid';
 import { DrawingRail } from './drawing/DrawingRail';
@@ -98,6 +96,7 @@ import { focusBack } from './dialogFocus';
 import { holdKeys } from './holdKeys';
 import { closeOnBack, MoreDrawer } from './MoreDrawer';
 import { NoticeRegion } from './NoticeRegion';
+import { createPageLinks } from './pageLinks';
 import { Sidebar } from './Sidebar';
 import { createSymbolAbout, type SymbolAbout, type SymbolSeed } from './symbol/overview';
 import type { AlertDraft, OpenTool, ToolAsks, ToolKind, ToolTarget } from './tools/types';
@@ -115,13 +114,6 @@ import {
     type PopoverApi,
 } from './TopBar';
 
-let shareCode: typeof import('../workspace/share') | undefined;
-/** `undefined` khi không tải được. `mount.ts` gọi trước khi gắn, nếu địa chỉ có `#view=`. */
-export const loadShare = async () =>
-    (shareCode ??= await import('../workspace/share').catch((error: unknown) => {
-        console.error(error);
-        return undefined;
-    }));
 const LinkPrompt = lazy(() => import('./LinkPrompt').then((m) => ({ default: m.LinkPrompt })));
 // Hộp phím tắt (tải lần đầu bấm `?`), bảng lệnh (Ctrl/Cmd+K, cả danh sách lệnh nằm trong chunk)
 // và hộp "Cài đặt biểu đồ": mỗi thứ một chunk riêng, tải lần đầu mở.
@@ -159,6 +151,8 @@ const SYNC_NOTICE_MS = 5000;
 const FORMULA_TABS = ['editor', 'results'] as const satisfies readonly PanelTab[];
 const isFormulaTab = (tab: PanelTab): tab is (typeof FORMULA_TABS)[number] =>
     tab === 'editor' || tab === 'results';
+/** Ngăn của điện thoại: mỗi lúc một. */
+type Drawer = 'more' | 'palette' | 'indicators' | PanelTab | ToolKind;
 const isTool = (id: string | undefined): id is ToolKind => id === 'tester' || id === 'alerts';
 
 /** Không gian làm việc khi nằm trong trang khác: một ô, các bảng đóng, còn lại như người dùng đã chọn. */
@@ -266,94 +260,6 @@ export function Terminal(props: TerminalProps): JSX.Element {
     takeEarlyEvents().forEach(onSync);
     window.addEventListener(SYNC_EVENT, listenSync);
     onCleanup(() => window.removeEventListener(SYNC_EVENT, listenSync));
-    // Khoảng thời gian của từng ô đang gắn, và khoảng của liên kết đang chờ ô đang chọn.
-    const cellViews = new Map<number, CellView>();
-    let sharedRange: ViewRange | null = null;
-    const views: CellViews = {
-        take: (index) => {
-            if (sharedRange === null || index !== ws.activeSlot) return undefined;
-            const range = sharedRange;
-            sharedRange = null;
-            return range;
-        },
-        register: (index, view) => {
-            cellViews.set(index, view);
-            return () => {
-                if (cellViews.get(index) === view) cellViews.delete(index);
-            };
-        },
-    };
-    let gone = false;
-    onCleanup(() => (gone = true));
-    // Safari chỉ cho chép ngay trong cú bấm: phần mã hoá phải có sẵn trước lần bấm đầu.
-    const early = setTimeout(() => void loadShare(), 3000);
-    onCleanup(() => clearTimeout(early));
-    const snapshot = () => JSON.parse(JSON.stringify(unwrap(ws))) as TerminalWorkspace;
-    // Liên kết chia sẻ `#view=`: áp rồi xoá hash. `saved` là thứ nút hoàn tác trả về.
-    const openShared = async (saved: () => TerminalWorkspace) => {
-        const { hash } = location;
-        if (!hash.startsWith('#view=')) return;
-        let share = shareCode;
-        if (!share) {
-            share = await loadShare();
-            // Trong lúc chờ, trang đã đóng, đã sang mã khác hay đã nhận liên kết khác.
-            if (gone || location.hash !== hash) return;
-            // Hash còn đó: tải lại trang là thử lại.
-            if (!share) return void notices.push('share.notLoaded');
-            // Biểu đồ đã dùng được trong lúc chờ: hoàn tác về đúng lúc này.
-            saved = snapshot;
-        }
-        history.replaceState(history.state, '', location.pathname + location.search);
-        const decoded = share.decodeView(hash, unwrap(ws));
-        if (decoded === null) return void notices.push('share.invalid');
-        const before = saved();
-        const off = SYNC_AXES.filter((axis) => unwrap(ws).sync[axis] && !decoded.ws.sync[axis]);
-        sharedRange = decoded.range;
-        actions.replaceWorkspace(decoded.ws);
-        // Ô đang chọn đã gắn sẵn thì không gọi `take` nữa: đặt thẳng.
-        const mounted = cellViews.get(ws.activeSlot);
-        if (sharedRange !== null && mounted) {
-            mounted.show(sharedRange);
-            sharedRange = null;
-        }
-        // Chỉ trả lại phần liên kết đã thay; thanh bên, ưa thích, cài đặt đổi sau đó được giữ.
-        const undo = () => {
-            const now = unwrap(ws);
-            const { layout, activeSlot, maximizedSlot, slots } = before;
-            const sync = { ...now.sync };
-            for (const axis of off) sync[axis] = true;
-            actions.replaceWorkspace({ ...now, layout, activeSlot, maximizedSlot, slots, sync });
-        };
-        notices.push('share.opened', undefined, { labelKey: 'toast.undo', run: undo });
-    };
-    // Liên kết phải chép tay (clipboard bị từ chối), và nút đã mở để trả tiêu điểm.
-    const [linkPrompt, setLinkPrompt] = createSignal<{ url: string; opener: HTMLElement }>();
-    const closePrompt = () => {
-        linkPrompt()?.opener.focus();
-        setLinkPrompt(undefined);
-    };
-    const share = async (opener: HTMLElement) => {
-        const range = cellViews.get(ws.activeSlot)?.read() ?? null;
-        const encoder = await loadShare();
-        if (!encoder) return void notices.push('toolbar.linkFailed');
-        const { link, trimmed, dropped } = encoder.encodeView(unwrap(ws), range);
-        const url = location.origin + localePath(props.locale, '/asset/' + active()) + link;
-        try {
-            await navigator.clipboard.writeText(url);
-            // Câu về nháp cũng nói "đã chép": chỉ thêm câu kia khi nó còn nói điều khác.
-            if (dropped > 0) notices.push('share.draftsLeftOut', { count: dropped });
-            if (trimmed || dropped === 0)
-                notices.push(
-                    trimmed === 'charts'
-                        ? 'toolbar.linkTrimmedCharts'
-                        : trimmed === 'styles'
-                          ? 'toolbar.linkTrimmed'
-                          : 'toolbar.linkCopied',
-                );
-        } catch {
-            setLinkPrompt({ url, opener });
-        }
-    };
     // Một bộ tài liệu hình vẽ cho cả trang: mọi ô cùng mã dùng chung một tài liệu.
     const docs = createDrawingDocs({ storage, fetchAdjustments, notify: notices.push });
     onCleanup(() => docs.dispose());
@@ -370,7 +276,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
         setBrowser(false);
         browserOpener?.focus();
     };
-    // Hộp cài đặt chỉ báo đang mở (ô, phiên bản, nút đã mở): chú giải và cây đối tượng cùng đặt (PF6).
+    // Hộp cài đặt chỉ báo đang mở (ô, phiên bản, nút đã mở): chú giải và cây đối tượng cùng đặt.
     // Hộp này và bảng thuộc tính hình vẽ cùng chỗ trong ô (cùng tấm đáy trên điện thoại): mở cái
     // này thì đóng cái kia, không bao giờ chồng lên nhau.
     const settings = createSettingsChannel(() => drawing.actions.openProperties(null));
@@ -384,11 +290,19 @@ export function Terminal(props: TerminalProps): JSX.Element {
         ),
     );
     const [mode, setMode] = createSignal(currentLayoutMode());
-    // --- Điện thoại: thẻ đang mở, ngăn "Thêm" và giá cho phần chi tiết mã trong ngăn.
-    const [more, setMore] = createSignal(false);
-    // Ngăn bảng công cụ vẽ (nút bút) và ngăn trình duyệt chỉ báo (thẻ "Chỉ báo").
-    const [palette, setPalette] = createSignal(false);
-    const [indicatorsOpen, setIndicatorsOpen] = createSignal(false);
+    /** Ngăn đang mở của điện thoại. */
+    const [drawer, setDrawer] = createSignal<Drawer>();
+    const formulaDrawer = () => {
+        const now = drawer();
+        return now === 'editor' || now === 'results' ? now : undefined;
+    };
+    const toolDrawer = () => {
+        const now = drawer();
+        return isTool(now) ? now : undefined;
+    };
+    /** Chỉ đóng ngăn của người gọi: lệnh vừa chạy trong ngăn ấy có thể đã mở ngăn khác thế chỗ. */
+    const closeDrawer = (...own: Drawer[]) =>
+        setDrawer((now) => (now !== undefined && own.includes(now) ? undefined : now));
     // Tẩy của điện thoại: bật từ bảng công cụ, chỉ sống trong trang (không như kiểu con trỏ đã lưu
     // của máy tính, mà điện thoại không có chỗ tắt). Cầm công cụ vẽ thì thôi tẩy.
     const [erasing, setErasing] = createSignal(false);
@@ -400,13 +314,8 @@ export function Terminal(props: TerminalProps): JSX.Element {
             setMode(next);
             // Rời bố cục điện thoại thì các ngăn đóng theo, không tự mở lại khi quay về.
             if (next !== 'phone') {
-                setMore(false);
-                setPalette(false);
-                setIndicatorsOpen(false);
+                setDrawer(undefined);
                 setErasing(false);
-                setDataDrawer(false);
-                setFormulaDrawer(undefined);
-                setToolDrawer(undefined);
             }
         }),
     );
@@ -450,31 +359,23 @@ export function Terminal(props: TerminalProps): JSX.Element {
     );
     const [panelArrived, setPanelArrived] = createSignal(false);
 
-    const tab = (): PhoneTab | null =>
-        more() || dataDrawer() || formulaDrawer() || toolDrawer()
-            ? 'more'
-            : indicatorsOpen()
-              ? 'indicators'
-              : ws.sidebar.collapsed
-                ? 'chart'
-                : symbolPage()
-                  ? null
-                  : 'watchlist';
+    const tab = (): PhoneTab | null => {
+        const now = drawer();
+        if (now === 'indicators') return now;
+        // Bảng công cụ vẽ mở từ nút bút trên ô, không thuộc thẻ nào.
+        if (now !== undefined && now !== 'palette') return 'more';
+        if (ws.sidebar.collapsed) return 'chart';
+        return symbolPage() ? null : 'watchlist';
+    };
     // Tấm cài đặt chỉ báo và tấm thuộc tính hình vẽ cũng tính là ngăn: nằm ngang, thanh thẻ vẫn chạm
     // được khi tấm mở, và ngăn mới không được nằm dưới tấm cũ (một Back sẽ đóng cả hai).
     const closeSheets = () => {
         settings.set(null);
         drawing.actions.openProperties(null);
     };
-    /** Mỗi lúc một ngăn. Đặt thẳng trạng thái cuối: ngăn đang mở mà được mở lại thì không dựng lại. */
-    const openDrawer = (next?: 'more' | 'indicators' | 'data' | 'formula' | ToolKind) => {
+    const openDrawer = (next?: Drawer) => {
         closeSheets();
-        setMore(next === 'more');
-        setPalette(false);
-        setIndicatorsOpen(next === 'indicators');
-        setDataDrawer(next === 'data');
-        setFormulaDrawer(next === 'formula' ? 'editor' : undefined);
-        setToolDrawer(isTool(next) ? next : undefined);
+        setDrawer(next);
     };
     const onTab = (next: PhoneTab) => {
         openDrawer(next === 'more' || next === 'indicators' ? next : undefined);
@@ -507,7 +408,6 @@ export function Terminal(props: TerminalProps): JSX.Element {
     onCleanup(() => freshness.dispose());
 
     // --- Cửa sổ dữ liệu, ảnh chụp và CSV của ô đang chọn.
-    const [dataDrawer, setDataDrawer] = createSignal(false);
     const [reading, setReading] = createSignal<ActiveReading>();
     // Con trỏ rê phát nhiều lần mỗi khung hình: cửa sổ dữ liệu vẽ lại tối đa một lần.
     let latest: ActiveReading | undefined;
@@ -570,7 +470,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
                 'toolbar.csvFailed',
             ),
         dataWindow: () => {
-            if (mode() === 'phone') openDrawer(dataDrawer() ? undefined : 'data');
+            if (mode() === 'phone') openDrawer(drawer() === 'data' ? undefined : 'data');
             else if (ws.panel.open && ws.panel.tab === 'data') closePanel();
             else openPanel('data');
         },
@@ -596,20 +496,17 @@ export function Terminal(props: TerminalProps): JSX.Element {
     );
     // Tải hỏng thì chú giải đã nói và có nút thử lại.
     createEffect(() => needsHost() && void userIndicators.load().catch(() => {}));
-    /** Ngăn soạn công thức của điện thoại: thẻ đang mở, không có là đóng. */
-    const [formulaDrawer, setFormulaDrawer] = createSignal<PanelTab>();
     const [editorRequest, setEditorRequest] = createSignal<EditorRequest | null>(null);
     let editorAsks = 0;
     /** Không có `target` thì mở đúng thứ đang soạn dở. */
     const openEditor = (target?: EditorTarget) => {
         if (target) setEditorRequest({ ...target, n: ++editorAsks });
-        if (mode() === 'phone') openDrawer('formula');
+        if (mode() === 'phone') openDrawer('editor');
         else openPanel('editor');
     };
 
     // --- Kiểm thử ở bảng dưới, cảnh báo ở thanh bên; điện thoại thì mỗi thứ một ngăn.
     const lists = createWatchlistStore(storage, props.locale);
-    const [toolDrawer, setToolDrawer] = createSignal<ToolKind>();
     const [asks, setAsks] = createSignal<ToolAsks>({});
     let alertAsks = 0;
     const openTool: OpenTool = (kind: ToolKind, ask?: ToolTarget | AlertDraft) => {
@@ -639,8 +536,8 @@ export function Terminal(props: TerminalProps): JSX.Element {
     let toolFromEditor = false;
     const closeTool = () => {
         // Đóng trước khi mở trình soạn: Back đã bỏ mục lịch sử, và mục mới chỉ thêm khi không còn ngăn mở.
-        setToolDrawer(undefined);
-        if (toolFromEditor) openDrawer('formula');
+        closeDrawer('tester', 'alerts');
+        if (toolFromEditor) openDrawer('editor');
         else moreTab()?.focus();
     };
     const ToolView = (view: {
@@ -777,9 +674,9 @@ export function Terminal(props: TerminalProps): JSX.Element {
         settingsOpener = document.activeElement as HTMLElement | null;
         if (mode() === 'phone') {
             // Mở từ ngăn "Thêm" (nút sắp bị gỡ): đóng thì về thẻ "Thêm", như các mục khác của ngăn.
-            if (more()) settingsOpener = moreTab();
+            if (drawer() === 'more') settingsOpener = moreTab();
             closeSheets();
-            setMore(false);
+            closeDrawer('more');
         }
         setSettingsDefaults(cell.settingDefaults());
     };
@@ -864,7 +761,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
     };
     // Điện thoại: việc trong ngăn "Thêm" đóng ngăn trước.
     const fromDrawer = (run: () => void) => () => {
-        setMore(false);
+        closeDrawer('more');
         run();
     };
     const moreTab = () =>
@@ -873,18 +770,13 @@ export function Terminal(props: TerminalProps): JSX.Element {
     // Thanh trên cần chính phần tử `.terminal` (toàn màn hình): dựng nó sau khi phần tử có.
     const [root, setRoot] = createSignal<HTMLElement>();
     const phoneDrawing = {
-        paletteOpen: palette,
-        openPalette: () => {
-            closeSheets();
-            setMore(false);
-            setIndicatorsOpen(false);
-            setPalette(true);
-        },
+        paletteOpen: () => drawer() === 'palette',
+        openPalette: () => openDrawer('palette'),
         erasing,
         stopErasing: () => setErasing(false),
     };
     const closePalette = () => {
-        setPalette(false);
+        closeDrawer('palette');
         root()?.querySelector<HTMLElement>('.draw-fab')?.focus();
     };
     // Bật tẩy thì đặt công cụ xuống và đóng ngăn, để còn chạm vào hình trên biểu đồ.
@@ -896,7 +788,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
         closePalette();
     };
     const closeIndicators = () => {
-        setIndicatorsOpen(false);
+        closeDrawer('indicators');
         root()?.querySelector<HTMLElement>('.mobile-tab-bar [data-tab="indicators"]')?.focus();
     };
     /** Tên của chỉ báo người dùng tới sau khi tải: đọc qua getter nên thông báo đang hiện đổi theo. */
@@ -921,58 +813,18 @@ export function Terminal(props: TerminalProps): JSX.Element {
     };
     const applySet = (list: readonly IndicatorInstance[], name: string) =>
         applySetWithUndo({ ws, actions }, notices, ws.activeSlot, list, name);
-    /** `#add=<versionId>` của trang chỉ báo và thư viện: ghim đúng phiên bản ấy vào ô đang chọn. */
-    const addVersion = (versionId: number) => {
-        const slot = ws.activeSlot;
-        const outcome = actions.addIndicator(slot, `lib:${versionId}`);
-        if (!outcome.ok) return void notices.push('indicators.limit', { max: MAX_INDICATORS });
-        const { added } = outcome;
-        const undo = () => void actions.removeIndicator(slot, added.id);
-        announceAdded(added, { labelKey: 'toast.undo', run: undo });
-        // Không đếm được thì thôi.
-        import('../../library/client').then(
-            (library) => library.recordUse(versionId),
-            () => {},
-        );
-    };
-    let trial: number | undefined;
-    /** `#indicator=sma:20,sma:50` của thư viện: xem tạm các chỉ báo dựng sẵn mà ô đang chọn chưa có. */
-    const tryBuiltins = (text: string) => {
-        const wanted = fromLink(text);
-        if (wanted === null) return void notices.push('indicators.linkInvalid');
-        const { added, full } = actions.setTransient(wanted);
-        // Nút của câu trước giờ sẽ giữ nhầm thứ khác.
-        if (trial !== undefined) notices.dismiss(trial);
-        if (full) notices.push('indicators.limit', { max: MAX_INDICATORS });
-        if (added.length === 0) return;
-        const name = added.map((each) => indicatorName(each, props.locale, tt)).join(', ');
-        trial = notices.push(
-            'indicators.trying',
-            { name },
-            { labelKey: 'indicators.keep', run: actions.keepTransient },
-        );
-    };
-    /** Liên kết ở phần `#`: áp rồi xoá hash. `saved` là thứ nút hoàn tác của `#view=` trả về. */
-    const openLink = (saved: () => TerminalWorkspace) => {
-        const [, kind, id] = /^#(add|fork|scan|indicator)=(.*)$/.exec(location.hash) ?? [];
-        if (!kind) return void openShared(saved);
-        history.replaceState(history.state, '', location.pathname + location.search);
-        if (kind === 'indicator') return tryBuiltins(id!);
-        // Cùng luật với kho: số lạ thì lần đọc sau sẽ bỏ chỉ báo.
-        const defId = `lib:${id}`;
-        if (!isUserDefId(defId))
-            notices.push(kind === 'add' ? 'indicators.linkInvalid' : 'share.invalid');
-        else if (kind === 'add') addVersion(Number(id));
-        else if (kind === 'fork') openEditor({ kind, versionId: Number(id) });
-        else openScan({ defId, params: {}, name: '' }, true);
-    };
+    const links = createPageLinks({
+        ws,
+        actions,
+        notices,
+        locale: props.locale,
+        announceAdded,
+        openEditor,
+        openScan,
+    });
     // Lúc mở trang, trước khi ô nào được gắn: hoàn tác về bố cục đã lưu, không phải bản đã mang mã
     // trên URL của liên kết.
-    if (persist) openLink(() => readWorkspace(raw));
-    // Dán liên kết vào tab đang mở chỉ đổi hash, không tải lại trang.
-    const onHash = () => openLink(snapshot);
-    if (persist) window.addEventListener('hashchange', onHash);
-    onCleanup(() => window.removeEventListener('hashchange', onHash));
+    if (persist) links.listen(() => readWorkspace(raw));
 
     props.page?.({
         about,
@@ -997,6 +849,31 @@ export function Terminal(props: TerminalProps): JSX.Element {
         locale: props.locale,
     });
 
+    const chartPage: ChartPage = {
+        ws,
+        actions,
+        link,
+        mode,
+        locale: props.locale,
+        docs,
+        drawing,
+        notices,
+        get phone() {
+            return mode() === 'phone' ? phoneDrawing : undefined;
+        },
+        settings,
+        views: links.views,
+        cells,
+        onReadout,
+        goToDateAsks,
+        onGoingTo: setGoingTo,
+        replayAsks,
+        onCompare: (from) => popovers?.openCompare(from),
+        onChartSettings: openChartSettings,
+        onEdit: openEditor,
+        onTool: openTool,
+    };
+
     return (
         <div
             ref={setRoot}
@@ -1015,7 +892,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
                         drawing={drawing}
                         onIndicators={openBrowser}
                         templates={{ storage, notices }}
-                        onShare={share}
+                        onShare={links.share}
                         onReplay={openReplay}
                         // `unit` chỉ có khi ô đang chọn `ready`.
                         replayReady={reading()?.unit != null}
@@ -1024,10 +901,10 @@ export function Terminal(props: TerminalProps): JSX.Element {
                     />
                 )}
             </Show>
-            <Show when={linkPrompt()}>
+            <Show when={links.prompt()}>
                 {(prompt) => (
-                    <LazyPanel onFail={closePrompt} notices={notices}>
-                        <LinkPrompt url={prompt().url} t={tt} onClose={closePrompt} />
+                    <LazyPanel onFail={links.closePrompt} notices={notices}>
+                        <LinkPrompt url={prompt().url} t={tt} onClose={links.closePrompt} />
                     </LazyPanel>
                 )}
             </Show>
@@ -1063,7 +940,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
                             onTab,
                             addIndicator: addFromDrawer,
                             screenshot: chartActions.screenshot,
-                            share,
+                            share: links.share,
                             compare: () => popovers?.openCompare(),
                             chartSettings: openChartSettings,
                             formulaEditor: tools.formulaEditor,
@@ -1115,28 +992,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
                     <DrawingRail store={drawing} t={tt} />
                 </Show>
                 <div class="terminal-main">
-                    <ChartGrid
-                        ws={ws}
-                        actions={actions}
-                        link={link}
-                        mode={mode}
-                        locale={props.locale}
-                        docs={docs}
-                        drawing={drawing}
-                        notices={notices}
-                        phone={mode() === 'phone' ? phoneDrawing : undefined}
-                        settings={settings}
-                        views={views}
-                        cells={cells}
-                        onReadout={onReadout}
-                        goToDateAsks={goToDateAsks}
-                        onGoingTo={setGoingTo}
-                        replayAsks={replayAsks}
-                        onCompare={(from) => popovers?.openCompare(from)}
-                        onChartSettings={openChartSettings}
-                        onEdit={openEditor}
-                        onTool={openTool}
-                    />
+                    <ChartGrid page={chartPage} />
                     <Show when={mode() !== 'phone' && ws.panel.open}>
                         <LazyPanel onFail={closePanel} notices={notices}>
                             <BottomPanel
@@ -1187,10 +1043,10 @@ export function Terminal(props: TerminalProps): JSX.Element {
             </div>
             <Show when={mode() === 'phone'}>
                 <MoreDrawer
-                    open={more()}
+                    open={drawer() === 'more'}
                     t={tt}
                     onClose={() => {
-                        setMore(false);
+                        closeDrawer('more');
                         moreTab()?.focus();
                     }}
                 >
@@ -1246,7 +1102,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
                                     ? tools[id]
                                     : fromDrawer(
                                           id === 'shareLink'
-                                              ? () => void share(moreTab()!)
+                                              ? () => void links.share(moreTab()!)
                                               : tools[id],
                                       )
                             }
@@ -1254,15 +1110,15 @@ export function Terminal(props: TerminalProps): JSX.Element {
                     ))}
                 </MoreDrawer>
                 <MoreDrawer
-                    open={dataDrawer()}
+                    open={drawer() === 'data'}
                     t={tt}
                     label={tt('panel.dataWindow')}
                     onClose={() => {
-                        setDataDrawer(false);
+                        closeDrawer('data');
                         moreTab()?.focus();
                     }}
                 >
-                    <LazyPanel onFail={() => setDataDrawer(false)} notices={notices}>
+                    <LazyPanel onFail={() => closeDrawer('data')} notices={notices}>
                         {dataWindow(false)}
                     </LazyPanel>
                 </MoreDrawer>
@@ -1271,20 +1127,20 @@ export function Terminal(props: TerminalProps): JSX.Element {
                     t={tt}
                     label={tt('toolbar.formulaEditor')}
                     onClose={() => {
-                        setFormulaDrawer(undefined);
+                        closeDrawer(...FORMULA_TABS);
                         moreTab()?.focus();
                     }}
                 >
-                    <LazyPanel onFail={() => setFormulaDrawer(undefined)} notices={notices}>
+                    <LazyPanel onFail={() => closeDrawer(...FORMULA_TABS)} notices={notices}>
                         <TabbedPanel
                             locale={props.locale}
                             tabs={FORMULA_TABS}
                             tab={formulaDrawer()!}
-                            onTab={setFormulaDrawer}
+                            onTab={setDrawer}
                         >
                             <FormulaView
                                 tab={formulaDrawer()!}
-                                onFail={() => setFormulaDrawer(undefined)}
+                                onFail={() => closeDrawer(...FORMULA_TABS)}
                             />
                         </TabbedPanel>
                     </LazyPanel>
@@ -1306,7 +1162,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
                     />
                 </MoreDrawer>
                 <MoreDrawer
-                    open={palette()}
+                    open={drawer() === 'palette'}
                     t={tt}
                     label={tt('toolbar.drawing')}
                     onClose={closePalette}
@@ -1322,7 +1178,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
                     </LazyPanel>
                 </MoreDrawer>
                 <MoreDrawer
-                    open={indicatorsOpen()}
+                    open={drawer() === 'indicators'}
                     t={tt}
                     label={tt('phone.tab.indicators')}
                     onClose={closeIndicators}
