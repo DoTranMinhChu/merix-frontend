@@ -610,6 +610,10 @@
         color: var(--color-accent);
     }
 
+    .board-table[data-old] .sig {
+        color: var(--color-muted);
+    }
+
     /* Nền chỉ ôm con số, không trải hết ô của lưới. */
     .board-table .sig.hot {
         justify-self: end;

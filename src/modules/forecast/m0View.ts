@@ -91,7 +91,8 @@ export function forecastPanelHtml(
             ? `<tbody><tr class="group"><th scope="rowgroup" colspan="4" class="l">${e(label)}</th></tr>${rows.map(row).join('')}${note && `<tr class="group"><td colspan="4" class="l">${e(note)}</td></tr>`}</tbody>`
             : '';
 
-    const failed = given.find((i) => i.evidence?.stage0 === 'NOT_PASSED')?.evidence;
+    const failed =
+        trust === 'base' && given.find((i) => i.evidence?.stage0 === 'NOT_PASSED')?.evidence;
     const notes = [
         ...(trust === 'mixed'
             ? [e(m('mixed'))]
