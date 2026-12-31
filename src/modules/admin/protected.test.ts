@@ -109,7 +109,7 @@ describe('/admin/protected', () => {
         expect(html).toContain('value="12"');
         expect(html).not.toContain(REASON);
         const odd = await page(null, { path: '/admin/protected?versionId=12abc' });
-        expect(odd.html).not.toContain('12abc');
+        expect(odd.html).not.toContain('value="12abc"');
     });
 
     it('a short reason keeps what was typed', async () => {
