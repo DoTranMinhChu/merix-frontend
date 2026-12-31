@@ -1,13 +1,4 @@
-import type { Translate } from '@core/i18n';
-
 export type AssetLevel = 'MARKET' | 'SECTOR' | 'STOCK';
-
-export type ValidationStatus =
-    | 'NOT_VALIDATED'
-    | 'BASELINE_ONLY'
-    | 'VALIDATED_EXPLORATORY'
-    | 'VALIDATED_PROSPECTIVE'
-    | 'DEGRADED';
 
 export interface AssetRef {
     level: AssetLevel;
@@ -21,12 +12,8 @@ export interface DataStatus {
     lagDays: number | null;
     assetsWithPrices: number;
     priceRows: number;
-    latestForecastAt: string | null;
-    liveForecasts: number;
-    abstainedForecasts: number;
     /** Dạng `"229/1754"`. */
     corporateActionCoverage: string;
-    featureSetVersion: string;
     /** Lúc tính các số đếm; null khi chưa tính lần nào. */
     refreshedAt: string | null;
     disclaimer: string;
@@ -94,8 +81,3 @@ export interface ChartAdjustments {
 }
 
 export const STALE_LAG_DAYS = 5;
-
-/** Dựng khoá từ mã: thêm trạng thái mà thiếu nhãn thì `MessageKey` báo lỗi biên dịch. */
-export function validationLabel(t: Translate, s: ValidationStatus): string {
-    return t(`validation.${s}`);
-}

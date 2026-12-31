@@ -22,7 +22,6 @@ import {
     jobTypeDescription,
     routeState,
     singleSourceCapabilities,
-    skillLabel,
     type JobRun,
     type SourceRouteHealth,
 } from './admin-types';
@@ -224,7 +223,7 @@ describe('singleSourceCapabilities', () => {
 
 describe('safeRedirectPath', () => {
     it('nhận đường dẫn nội bộ', () => {
-        expect(safeRedirectPath('/admin/validation')).toBe('/admin/validation');
+        expect(safeRedirectPath('/admin/sources')).toBe('/admin/sources');
         expect(safeRedirectPath('/admin?x=1')).toBe('/admin?x=1');
     });
 
@@ -274,18 +273,8 @@ describe('jobNeedsAttention', () => {
         expect(c).toContain('1,433');
     });
 
-    it('kêu lên khi mọi dự báo đều abstain', () => {
-        // 105/105 abstain từng là một job "thành công" không ra sản phẩm nào.
-        const c = jobNeedsAttention(
-            t,
-            job({ jobType: 'COMPUTE_FORECAST', stats: { abstained: 105, live: 0 } }),
-        );
-        expect(c).toContain('chưa có dự báo');
-    });
-
     it('im lặng khi job thật sự ổn', () => {
         expect(jobNeedsAttention(t, job({ stats: { inserted: 4918306, failed: 0 } }))).toBeNull();
-        expect(jobNeedsAttention(t, job({ stats: { live: 2674, abstained: 105 } }))).toBeNull();
     });
 
     it('không kêu thêm khi job đã FAILED', () => {
@@ -300,24 +289,6 @@ describe('jobNeedsAttention', () => {
     it('bỏ qua giá trị không phải số trong stats', () => {
         // `stats` là JSON tự do; một chuỗi ở chỗ số không được thành "NaN mà lỗi".
         expect(jobNeedsAttention(t, job({ stats: { failed: 'nhieu' } }))).toBeNull();
-    });
-});
-
-describe('skillLabel', () => {
-    it('giữ dấu của skill âm — đó là kết luận, không phải lỗi', () => {
-        // `logistic` đo được -2,67%: tệ hơn dự báo khí hậu.
-        expect(skillLabel(-2.67)).toBe('\u22122.67%');
-        expect(skillLabel(0.22)).toBe('+0.22%');
-    });
-
-    it('null thì trả null, KHÔNG trả 0%', () => {
-        // 0% nghĩa là "không hơn khí hậu" — một kết luận thật, khác hẳn "chưa đo được".
-        expect(skillLabel(null)).toBeNull();
-        expect(skillLabel(Number.NaN)).toBeNull();
-    });
-
-    it('0 vẫn hiện thành 0%', () => {
-        expect(skillLabel(0)).toBe('0.00%');
     });
 });
 

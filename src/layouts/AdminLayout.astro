@@ -22,7 +22,6 @@ const moderation = { href: '/admin/moderation', label: communityT(locale)('moder
 const MENU: { href: string; label: string }[] = Astro.locals.user?.roles.includes('admin')
     ? [
           { href: '/admin', label: t('admin.jobsAndAlerts') },
-          { href: '/admin/validation', label: t('admin.modelValidation') },
           { href: '/admin/sources', label: t('admin.dataSources') },
           { href: '/admin/users', label: t('admin.users') },
           moderation,

@@ -10,11 +10,6 @@ import {
     type ChartEventDto,
     type ChartEvents,
 } from './types';
-import { LOCALES } from '@core/i18n';
-import { vi } from '@core/i18n/vi';
-import { en } from '@core/i18n/en';
-
-const CATALOGS: Record<(typeof LOCALES)[number], Record<string, unknown>> = { vi, en };
 
 const openapi = JSON.parse(
     readFileSync(
@@ -35,24 +30,6 @@ function enumValues(name: string): string[] {
 }
 
 describe('đối chiếu với contracts/openapi.json', () => {
-    function expectLabelled(prefix: string, values: string[]) {
-        for (const [code, catalog] of Object.entries(CATALOGS)) {
-            for (const value of values) {
-                const key = `${prefix}.${value}`;
-                const entry = catalog[key];
-                expect(typeof entry, `${code} thiếu khoá \`${key}\``).toBe('string');
-                expect(
-                    (entry as string).trim().length,
-                    `${code}: \`${key}\` để trống`,
-                ).toBeGreaterThan(0);
-            }
-        }
-    }
-
-    it('ValidationStatus khớp hợp đồng và có nhãn ở mọi ngôn ngữ', () => {
-        expectLabelled('validation', enumValues('ValidationStatus'));
-    });
-
     it('AssetLevel khớp hợp đồng', () => {
         expect(enumValues('AssetLevel').sort()).toEqual(['MARKET', 'SECTOR', 'STOCK']);
     });

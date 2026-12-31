@@ -86,12 +86,6 @@ export const vi = {
         'Đây là quản trị viên đang hoạt động cuối cùng nên không khoá hay hạ vai trò được.',
     'error.CANNOT_CHANGE_SELF': 'Bạn không đổi vai trò hay khoá chính mình được.',
 
-    'validation.NOT_VALIDATED': 'Chưa kiểm chứng',
-    'validation.BASELINE_ONLY': 'Không hơn tần suất tăng trong quá khứ',
-    'validation.VALIDATED_EXPLORATORY': 'Kiểm chứng sơ bộ',
-    'validation.VALIDATED_PROSPECTIVE': 'Đã kiểm chứng',
-    'validation.DEGRADED': 'Đang lệch so với thực tế',
-
     'table.watchAsset': (symbol: string) => `Theo dõi ${symbol}`,
 
     'load.stocks': 'Đang tải dữ liệu…',

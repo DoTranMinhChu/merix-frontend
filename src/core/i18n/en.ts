@@ -84,12 +84,6 @@ export const en: Catalog = {
         'This is the last active administrator, so it cannot be locked or demoted.',
     'error.CANNOT_CHANGE_SELF': 'You cannot change your own role or lock yourself.',
 
-    'validation.NOT_VALIDATED': 'Not validated',
-    'validation.BASELINE_ONLY': 'No better than the past rate of rises',
-    'validation.VALIDATED_EXPLORATORY': 'Exploratory validation',
-    'validation.VALIDATED_PROSPECTIVE': 'Validated',
-    'validation.DEGRADED': 'Drifting away from what happens',
-
     'table.watchAsset': (symbol: string) => `Watch ${symbol}`,
 
     'load.stocks': 'Loading data…',
