@@ -1,4 +1,3 @@
-/** Câu của từng thông báo, và trang `/notifications` render thật với backend giả. */
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -39,7 +38,6 @@ const FIRED = {
     session: '2026-12-29',
     label: 'Close',
 } as const satisfies NotificationItem['detail'];
-/** Backend gửi thông báo của cảnh báo không kèm ai và chỉ báo nào. */
 const alerted = (
     detail: Partial<Record<keyof NotificationItem['detail'], unknown>> = {},
     over: Partial<NotificationItem> = {},
@@ -207,17 +205,14 @@ describe('noticeView', () => {
     });
 
     it('a notification about something gone has no dead link', () => {
-        // Đã ẩn: trang chỉ báo trả 410, bình luận không ai đọc được.
         for (const targetKind of ['INDICATOR', 'COMMENT', 'USER'] as const)
             expect(noticeView(moderated({ action: 'HIDE', targetKind }), 'vi')!.href).toBeNull();
-        // Chỉ báo đã gỡ: còn tên, không còn đường tới.
         for (const slug of [null, '', '..', 'null/x', '//evil.vn'])
             expect(noticeView(item({ indicator: { slug, name: 'RSI plus' } }), 'vi')).toEqual({
                 text: 'Lan (@lan) đã bình luận về RSI plus.',
                 href: null,
                 note: null,
             });
-        // Bình luận đã mất: trang chỉ báo thì còn.
         for (const commentId of [null, '', '0', '3"><b>'])
             expect(noticeView(item({ commentId }), 'vi')!.href).toBe('/indicator/rsi_plus');
         for (const actor of [null, { handle: '../admin', displayName: 'Lan' }])
@@ -240,7 +235,6 @@ describe('noticeView', () => {
         );
     });
 
-    // Chỉ báo bị gỡ thì chỉ tác giả của nó còn thấy tên.
     it.each(KINDS)('%s reads as a sentence without its indicator', (_name, notice) => {
         for (const locale of ['vi', 'en'] as const) {
             const seen = noticeView({ ...notice, indicator: null }, locale)!;
@@ -268,7 +262,6 @@ describe('noticeView', () => {
                     expect(noticeView(item({ kind, actor, count }), locale)!.text).toContain(
                         `${fake} (@ke_xau) `,
                     );
-        // Tên chỉ báo cũng do người dùng đặt: câu không được bắt đầu bằng nó.
         const indicator = { slug: 'ke_xau', name: fake };
         for (const [, notice] of KINDS)
             for (const locale of ['vi', 'en'] as const)
@@ -290,7 +283,6 @@ describe('noticeView', () => {
             expect(text({ condition })).toContain(vn);
             expect(text({ condition }, 'en')).toContain(en);
         }
-        // Chỉ số: đơn vị là điểm, và có phân cách nghìn.
         const index = { symbol: 'VNINDEX', close: 1643.33, level: 1600 };
         expect(text(index)).toBe(
             'VNINDEX: giá đóng cửa 1,643.33 đã cắt lên mức 1,600.00 ở phiên 29/12/2026.',
@@ -298,7 +290,6 @@ describe('noticeView', () => {
         expect(noticeView(alerted(), 'vi')!.href).toBe('/asset/FPT');
         expect(noticeView(alerted(), 'en')!.href).toBe('/en/asset/FPT');
         expect(noticeView(alerted(), 'vi')!.note).toBeNull();
-        // Gộp nhiều lần: câu nói về lần gần nhất.
         expect(noticeView(alerted({}, { count: 3 }), 'vi')!.text).toMatch(
             /2026\. Đã xảy ra 3 lần, đây là lần gần nhất\.$/,
         );
@@ -319,7 +310,6 @@ describe('noticeView', () => {
             expect(noticeView(stopped(reason), 'vi')!.note).toContain(words);
             expect(noticeView(stopped(reason), 'en')!.note).toMatch(/^Reason: /);
         }
-        // Lý do của backend mới hơn: vẫn báo là đã dừng.
         expect(noticeView(stopped('NEW'), 'vi')).toEqual({
             text: expect.stringContaining('Cảnh báo “RSI 14” trên FPT đã dừng.'),
             href: '/asset/FPT',
@@ -338,7 +328,6 @@ describe('noticeView', () => {
     it('an alert that told its owner once says it is no longer watching', () => {
         const text = (detail: object) => noticeView(alerted(detail), 'vi')!.text;
         expect(text({ repeat: false })).toMatch(/2026\. Cảnh báo này .*thôi theo dõi\.$/);
-        // Thông báo cũ không ghi: không nói gì.
         for (const repeat of [true, null, undefined])
             expect(text({ repeat })).not.toContain('thôi theo dõi');
     });
@@ -466,7 +455,6 @@ describe('/notifications', () => {
             'fetch',
             vi.fn(async (url: string, init: RequestInit) => {
                 const { Authorization } = init.headers as Record<string, string>;
-                // Ngày phiên trên thanh đầu trang: trang nào cũng hỏi, không phải lời gọi của trang này.
                 if (!url.endsWith('/data-status'))
                     calls.push({
                         url: url.replace('http://backend.test', ''),

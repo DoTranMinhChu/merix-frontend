@@ -1,4 +1,3 @@
-/** Render thật `/u/[handle]` với backend giả. */
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -50,7 +49,6 @@ function stub(
         vi.fn(async (url: string, init: RequestInit) => {
             const auth = (init.headers as Record<string, string>).Authorization;
             const path = url.replace('http://backend.test/api/v1/', '');
-            // Ngày phiên trên thanh đầu trang: trang nào cũng hỏi, không phải lời gọi của trang này.
             if (path !== 'data-status') calls.push({ url: path, auth });
             const answer = path.startsWith('authors/') ? author : list;
             return typeof answer === 'function' ? answer(auth) : Response.json(answer);

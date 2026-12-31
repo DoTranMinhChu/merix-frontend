@@ -28,11 +28,9 @@ describe('cách viết số của bảng giá', () => {
         expect(points(-0.97)).toBe('\u22120.97%');
         expect(billions(null)).toBe('–');
         expect(billions(7_325_498_203_600)).toBe('7,325.5');
-        // Có tiền thì không viết ra số 0; không có đồng nào thì đúng là 0.
         expect([0, 40_000_000, 60_000_000].map((v) => billions(v))).toEqual(['0.0', '<0.1', '0.1']);
         expect([0, 400_000_000, 600_000_000].map((v) => billions(v, 0))).toEqual(['0', '<1', '1']);
         expect(cells(row({ valueVnd: 1_000_000 }))).toContain('<0.1');
-        // Màu theo số viết ra: 0.00% không xanh cũng không đỏ.
         expect([null, 0, 0.004, -0.004, 0.01, -0.01].map(signClass)).toEqual([
             '',
             '',

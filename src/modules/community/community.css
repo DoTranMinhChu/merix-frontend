@@ -1,5 +1,3 @@
-/* Các phần chung của khu cộng đồng: chữ của người dùng, form, và câu lỗi mà `community/social.ts` chèn. */
-
 /* Một chuỗi dài không dấu cách không được đẩy trang rộng ra. */
 .rich-text {
     overflow-wrap: anywhere;
@@ -18,14 +16,12 @@
     text-decoration: underline;
 }
 
-/* Chiếm trọn một hàng khi nằm trong một hàng nút. */
 .social-alert {
     flex-basis: 100%;
     margin-top: var(--sp-2);
     color: var(--color-warn);
 }
 
-/* Giờ của một bình luận, cũng là địa chỉ của nó. Việc làm được thì dùng `.btn-text`. */
 .social-act {
     display: inline-block;
     min-height: 24px;
@@ -43,7 +39,6 @@ details[open] > .btn-text {
     background: var(--color-panel2);
 }
 
-/* Nút chữ đứng đầu hàng: chữ thẳng lề với phần trên và dưới nó. */
 :is(.social-bar, .author-actions) > .btn-text:first-child,
 .social-bar > details:first-child > .btn-text {
     margin-left: calc(-1 * var(--sp-2));

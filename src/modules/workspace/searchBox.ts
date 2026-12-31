@@ -1,8 +1,3 @@
-/**
- * Ô tìm mã trên thanh đầu trang: phím `/` để vào, gợi ý kèm giá tô theo phiên hôm nay, mũi tên và
- * Enter để mở, Esc để xoá rồi thoát. Để trống thì hiện các mã xem gần đây, chưa xem mã nào thì hiện
- * các mã giao dịch nhiều nhất.
- */
 import { boardQuote, type PriceTone } from '@core/api/board';
 import { escapeHtml as e, type MarketAsset, type MarketSnapshot } from '@core/api/market';
 import type { MarketBoard, SessionTone } from '@core/api/marketBoard';
@@ -44,7 +39,6 @@ export function recentSymbols(): string[] {
     }
 }
 
-/** Trang mã gọi khi mở hay đổi mã; mã mới nhất đứng đầu, giữ tối đa 9 mã. */
 export function rememberSymbol(symbol: string): void {
     if (!SYMBOL_PATTERN.test(symbol)) return;
     const next = [symbol, ...recentSymbols().filter((s) => s !== symbol)].slice(0, MAX_RECENT);
@@ -96,10 +90,9 @@ async function mostTraded(signal: AbortSignal): Promise<Suggestion[]> {
 }
 
 /**
- * Mã gõ đúng, chỉ số, mã bắt đầu bằng chữ đã gõ, rồi mã khớp theo tên.
- *
- * Máy chủ xếp theo A–Z nên "vi" ra ABR, ACV… trước VIC cả trăm mã. Con trỏ `after` có dạng
- * `<mã>:<id>`, nên hỏi tiếp từ sau chữ đã gõ là ra đúng các mã bắt đầu bằng nó.
+ * Thứ tự: mã gõ đúng, chỉ số, mã bắt đầu bằng chữ đã gõ, rồi mã khớp theo tên.
+ * Máy chủ xếp theo A–Z; con trỏ `after` có dạng `<mã>:<id>`, nên hỏi tiếp từ sau chữ đã gõ là ra đúng các mã
+ * bắt đầu bằng nó.
  */
 async function find(query: string, signal: AbortSignal): Promise<MarketAsset[]> {
     const search = query.slice(0, 120);
@@ -115,7 +108,6 @@ async function find(query: string, signal: AbortSignal): Promise<MarketAsset[]> 
     ]);
     const all = [
         ...byCode.filter((a) => a.symbol === code),
-        // Sàn HNX không còn cổ phiếu nào; chỉ số của nó đã đứng.
         ...indices.filter((a) => a.symbol !== 'HNXINDEX'),
         ...byCode.filter((a) => a.symbol.startsWith(code)),
         ...byName,

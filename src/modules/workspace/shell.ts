@@ -1,11 +1,9 @@
-/** Script của mọi trang: đổi nền, ô tìm mã, nút quay lại, chỗ cuộn, và nạp phần tài khoản. */
 import { accountReady } from '../../account/boot';
 import { bindSearch } from './searchBox';
 import { startTheme } from './themeToggle';
 
 startTheme();
 void accountReady();
-// Phần cộng đồng chỉ nạp khi trang có chuông (người đã đăng nhập) hay có nút của nó.
 const bell = document.querySelector<HTMLAnchorElement>('a[data-bell]');
 if (bell) import('../../community/bell').then((m) => m.startBell(bell), console.warn);
 if (document.querySelector('[data-social]'))
@@ -19,8 +17,7 @@ if (document.querySelector('[data-social]'))
 const search = document.querySelector<HTMLFormElement>('form.search');
 if (search) bindSearch(search);
 document.querySelector('[data-back]')?.addEventListener('click', (event) => {
-    // Vào thẳng từ nơi khác (thư, máy tìm kiếm) hay mở trong thẻ mới thì không có trang trước:
-    // theo liên kết về trang Thị trường.
+    // Vào thẳng từ nơi khác hay mở trong thẻ mới thì không có trang trước: theo liên kết.
     if (history.length < 2 || !document.referrer.startsWith(location.origin + '/')) return;
     event.preventDefault();
     history.back();
@@ -29,9 +26,8 @@ document.querySelector('[data-back]')?.addEventListener('click', (event) => {
 // chỉ và lịch sử. Nằm ở đây vì một script riêng nhỏ sẽ bị Astro nhúng nội tuyến, CSP chặn.
 if (location.search.includes('token=') && document.querySelector('input[name="token"]'))
     history.replaceState(history.state, '', location.pathname);
-// Trang không cuộn nữa nên phím cuộn bấm lúc chưa focus vào đâu sẽ rơi mất: đưa focus vào khung
-// cuộn chính, trình duyệt cuộn tiếp ngay trong cú bấm đó. Trang `fixed` đánh dấu khung chính của
-// nó bằng `data-main-pane` (và `tabindex`); không đánh dấu thì phím giữ nguyên nghĩa cũ.
+// Trang không cuộn nên phím cuộn bấm lúc chưa focus vào đâu sẽ rơi mất: đưa focus vào khung cuộn chính,
+// trình duyệt cuộn tiếp ngay trong cú bấm đó. Trang `fixed` đánh dấu khung ấy bằng `data-main-pane` (và `tabindex`).
 const SCROLL_KEYS = ['PageDown', 'PageUp', ' ', 'Home', 'End', 'ArrowDown', 'ArrowUp'];
 document.addEventListener('keydown', (event) => {
     if (

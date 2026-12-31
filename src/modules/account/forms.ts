@@ -1,4 +1,3 @@
-/** Đọc và kiểm form tài khoản. Thuần: trang gọi nó rồi mới gọi backend. */
 import { displayNameError, handleError, passwordError } from '@core/api/account-types';
 import { loginUrl } from '@core/api/session';
 import { localePath, type Locale } from '@core/i18n';
@@ -29,8 +28,8 @@ export function readSignUp(form: FormData) {
 }
 
 /**
- * Hồ sơ vừa gõ (`typed`), hồ sơ lúc form được mở (`was`, các ô ẩn `was.*`) và phần đã đổi (`patch`).
- * So với lúc mở, không so với hồ sơ hiện tại: một tab cũ không được ghi đè chỗ người dùng không sửa.
+ * `typed` là hồ sơ vừa gõ, `was` là lúc form được mở (các ô ẩn `was.*`), `patch` là phần đã đổi so với `was`:
+ * một tab cũ không được ghi đè chỗ người dùng không sửa.
  */
 export function readProfile(form: FormData) {
     const read = (prefix: string) => ({
@@ -57,7 +56,6 @@ export function readReset(form: FormData) {
     return { password, error };
 }
 
-/** Ô nhận con trỏ: ô lỗi đầu tiên, nếu không thì ô trống đầu tiên. */
 export function focusField(
     order: string[],
     invalid: string[],
@@ -70,22 +68,17 @@ export function focusField(
     );
 }
 
-/** Liên kết giữa các trang tài khoản giữ `next`; trang đích tự kiểm nó. */
 export function withNext(href: string, next: string | null): string {
     return next ? `${href}?next=${encodeURIComponent(next)}` : href;
 }
 
-/**
- * Liên kết đăng nhập của khung trang, quay lại đúng trang đang xem. Trang tài khoản chỉ giữ `next`
- * sẵn có: địa chỉ của trang xác minh và đặt lại mang token.
- */
+/** Quay lại đúng trang đang xem. Trang tài khoản chỉ giữ `next` sẵn có: địa chỉ của trang xác minh và đặt lại mang token. */
 export function signInUrl(url: URL, locale: Locale): string {
     return /^(\/en)?\/account(\/|$)/.test(url.pathname)
         ? withNext(localePath(locale, '/account/sign-in'), url.searchParams.get('next'))
         : loginUrl(url, locale);
 }
 
-/** Token trong liên kết của thư: 64 ký tự hex. */
 export function isToken(value: string): boolean {
     return /^[0-9a-f]{64}$/.test(value);
 }
@@ -106,7 +99,7 @@ const FIELDS: Record<string, string[]> = {
     'account.passwordMismatch': ['confirm'],
 };
 
-/** Ô nhập mà một mã lỗi nói tới; lỗi chung (giới hạn tần suất, mất kết nối) không thuộc ô nào. */
+/** Lỗi chung (giới hạn tần suất, mất kết nối) không thuộc ô nào. */
 export function errorFields(code: string | null): string[] {
     return (code && FIELDS[code]) || [];
 }

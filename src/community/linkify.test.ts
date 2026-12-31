@@ -76,7 +76,6 @@ describe('linkify', () => {
         ['https://x.vn/a?!', 'https://x.vn/a'],
         ['https://x.vn/a…', 'https://x.vn/a'],
         ['<https://x.vn/a>', 'https://x.vn/a'],
-        // Ngoặc mở nằm trong địa chỉ thì ngoặc đóng thuộc về nó.
         ['https://x.vn/a_(b)', 'https://x.vn/a_(b)'],
         ['(https://x.vn/a_(b)).', 'https://x.vn/a_(b)'],
         ['https://x.vn/a/', 'https://x.vn/a/'],

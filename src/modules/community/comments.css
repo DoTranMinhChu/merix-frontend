@@ -1,5 +1,3 @@
-/* Hàng thích và phần bình luận của `/indicator/[slug]`. Form và liên kết nhỏ dùng `community.css`. */
-
 .social-bar {
     display: flex;
     flex-wrap: wrap;
@@ -15,7 +13,6 @@
     stroke-width: 2;
 }
 
-/* Đã thích: hình đặc, không chỉ khác màu. */
 .like[aria-pressed='true'] {
     color: var(--color-accent);
 }
@@ -24,17 +21,13 @@
     fill: currentColor;
 }
 
-/*
- * Hàng 2 là hàng thích. Nó tới sau cùng (chờ backend cộng đồng) nên hàng này giữ sẵn chiều cao, và mọi
- * phần có hàng cố định: nó hiện ra thì không gì nhảy. Bình luận ở cột trái, dưới phần mã nguồn; cột
- * phải dài hơn thì hàng cuối giãn, không tạo khoảng trống.
- */
+/* Hàng 2 là hàng thích: nó tới sau cùng nên giữ sẵn chiều cao và mọi phần có hàng cố định, để không gì nhảy.
+   Cột phải dài hơn thì hàng cuối giãn, không tạo khoảng trống. */
 .ind {
     grid-template-rows: auto minmax(var(--social-height), auto) auto 1fr;
     /* Phím Tab đi theo thứ tự nhìn thấy; trình duyệt chưa có thì theo thứ tự trong HTML. */
     reading-flow: grid-rows;
 
-    /* Một hàng nút cộng khoảng cách tới phần dưới; khoảng cách tới nút phía trên là lề của chính nó. */
     --social-height: calc(var(--ctl) + var(--sp-2) + var(--sp-6));
 }
 
@@ -60,7 +53,6 @@
     margin-top: var(--sp-6);
 }
 
-/* Một cột: phiên bản và nguồn gốc đứng trước bình luận. */
 @media (max-width: 1023px) {
     .ind {
         grid-template-rows: auto minmax(var(--social-height), auto);
@@ -78,7 +70,7 @@
     }
 }
 
-/* Điện thoại: luôn đúng hai hàng, hai nút bằng nhau, nên chiều cao giữ sẵn đúng với mọi người xem. */
+/* Luôn đúng hai hàng, nên chiều cao giữ sẵn đúng với mọi người xem. */
 @media (max-width: 639px) {
     .ind {
         --social-height: calc(2 * var(--ctl) + 2 * var(--sp-2) + var(--sp-6));
@@ -141,7 +133,6 @@
     border-radius: var(--r-2);
 }
 
-/* Bình luận mà địa chỉ đang trỏ tới. */
 .comment:target {
     background: var(--color-panel2);
 }
@@ -171,12 +162,10 @@
     gap: 0 var(--sp-2);
 }
 
-/* Chữ của nút thẳng lề với bình luận ở trên nó. */
 .comment-acts .btn-text {
     margin-left: calc(-1 * var(--sp-2));
 }
 
-/* Khung đang mở chiếm trọn hàng, các nút khác xuống dưới nó. */
 .comment-acts > [open],
 .social-bar > [open] {
     flex-basis: 100%;

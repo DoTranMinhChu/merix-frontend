@@ -1,12 +1,5 @@
 ---
-/**
- * Khung trang admin: thanh đầu trang chung, các mục ở cột trái (điện thoại: hàng tab), `main` là
- * khung cuộn duy nhất của trang. Bảng lớn đặt trong `.admin-fill` để cuộn trong khung riêng.
- *
- * Khac PublicLayout o mot diem co y: **khong** co disclaimer du bao, nhung co nhan noi ro day la
- * khu vuc noi bo. Disclaimer la rang buoc cho trang hien xac suat cho nguoi dung; trang admin
- * khong hien xac suat cho ai ca.
- */
+/** `main` là khung cuộn duy nhất; bảng lớn đặt trong `.admin-fill` để cuộn trong khung riêng. */
 import '@core/styles/global.css';
 import '@core/styles/shell.css';
 import '@core/styles/workspace.css';
@@ -26,7 +19,6 @@ const locale = Astro.locals.locale;
 const t = usePageTranslations(locale);
 
 const moderation = { href: '/admin/moderation', label: communityT(locale)('moderation.title') };
-// Người kiểm duyệt chỉ vào được một trang (`gate` của middleware).
 const MENU: { href: string; label: string }[] = Astro.locals.user?.roles.includes('admin')
     ? [
           { href: '/admin', label: t('admin.jobsAndAlerts') },
@@ -53,7 +45,6 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/admin';
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <Meta title={`${title} · Admin`} noindex={true} />
-        <!-- Khu vuc noi bo: khong de search engine danh chi muc. -->
         <meta name="robots" content="noindex, nofollow" />
     </head>
     <body class="admin-shell" data-frame="page">
@@ -93,13 +84,7 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/admin';
         </div>
 
         <main id="main-content" tabindex="-1">
-            {/*
-        h1 dung o layout chu khong o tung trang.
-
-        Ba trang admin truoc day khong co h1 nao - chung nhay thang vao h2, nen cay tieu de vo
-        va nguoi dung screen reader khong biet dang o trang nao (ten trang chi nam trong <title>).
-        Dat o day thi khong trang nao quen duoc.
-      */}
+            {/* h1 ở layout, để không trang nào quên. */}
             <h1>{title}</h1>
             <slot />
         </main>

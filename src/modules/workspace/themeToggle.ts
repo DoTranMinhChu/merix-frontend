@@ -1,7 +1,6 @@
 /**
- * Đổi nền sáng, tối. Lựa chọn nằm ở `localStorage['merix.theme']` và cookie `merix_theme`: máy chủ
- * đọc cookie để dựng đúng nền ngay lần vẽ đầu (CSP cấm script nhúng). Ai vẽ bằng màu tính sẵn
- * (biểu đồ) thì nghe sự kiện `merix:theme` trên `document`.
+ * Lựa chọn nằm ở `localStorage` và cookie: máy chủ đọc cookie để dựng đúng nền ngay lần vẽ đầu (CSP cấm script nhúng).
+ * Ai vẽ bằng màu tính sẵn (biểu đồ) thì nghe sự kiện `merix:theme` trên `document`.
  */
 import { clientTranslations } from '@core/i18n';
 

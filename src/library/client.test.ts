@@ -97,7 +97,6 @@ describe('library client', () => {
             stub(unknown);
             const failed = runVersion(1, run);
             await vi.advanceTimersByTimeAsync(600);
-            // Câu lỗi có sẵn: "Không kết nối được máy chủ".
             expect(await failed).toEqual({ ok: false, status: 503, code: 'BACKEND_UNREACHABLE' });
         });
 
@@ -196,7 +195,6 @@ describe('library client', () => {
         const network = { ok: false, status: 0, code: 'NETWORK' };
         stub(() => Promise.reject(new TypeError('Failed to fetch')));
         expect(await bundleById(1)).toEqual(network);
-        // Thân đứt giữa chừng cũng là lỗi mạng, không phải dữ liệu rỗng.
         stub(() => new Response('{"items":'));
         expect(await searchLibrary({})).toEqual(network);
     });
@@ -232,7 +230,6 @@ describe('library client', () => {
     it('an aborted run is a NETWORK result', async () => {
         const network = { ok: false, status: 0, code: 'NETWORK' };
         const stopped = () => new DOMException('stop', 'AbortError');
-        // Huỷ khi đang chờ trả lời.
         vi.stubGlobal(
             'fetch',
             (_url: string, init: RequestInit) =>
@@ -244,7 +241,6 @@ describe('library client', () => {
         const run = runVersion(5, input, waiting.signal);
         waiting.abort();
         expect(await run).toEqual(network);
-        // Huỷ khi đang đọc thân của một phản hồi lỗi.
         const reading = new AbortController();
         vi.stubGlobal('fetch', async () => ({
             ok: false,

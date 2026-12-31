@@ -1,13 +1,8 @@
-/**
- * Mười một điều kiện có sẵn của trang Lọc mã. Mỗi điều kiện chọn mã từ bảng giá tính sẵn và nói con số
- * nào quyết định; số viết thế nào và biểu đồ bật chỉ báo gì cũng ở đây. Chỉ máy chủ dùng.
- */
 import type { BoardItem } from '@core/api/marketBoard';
 import { NO_VALUE } from '@core/i18n/format';
 import type { PageKey } from '@core/i18n/page';
 import { netFlow, points, signClass } from '@modules/workspace/board/boardTable';
 
-/** Con số quyết định của một điều kiện. */
 interface Figure {
     readonly head: PageKey;
     /** `volume`: trang tự viết, kèm dấu bùng nổ và chữ rút gọn cho điện thoại. */
@@ -32,7 +27,6 @@ const foreign: Figure = {
     write: ({ foreignNetVnd }) => netFlow(foreignNetVnd),
 };
 
-/** Từ mức này khối ngoại mua hay bán ròng là đáng kể: 5 tỷ đồng. */
 const LARGE_NET = 5e9;
 
 export interface Condition {
@@ -44,7 +38,6 @@ export interface Condition {
     readonly indicators?: 'rsi' | 'sma' | 'volume volumeMa';
 }
 
-/** Từng nhóm, theo thứ tự trên trang. */
 export const GROUPS: readonly { readonly name: PageKey; readonly items: readonly Condition[] }[] = [
     {
         name: 'screen.group.momentum',
@@ -139,9 +132,7 @@ export const GROUPS: readonly { readonly name: PageKey; readonly items: readonly
     },
 ];
 export const CONDITIONS = GROUPS.flatMap(({ items }) => items);
-/** Điều kiện của trang khi địa chỉ không nói gì. */
 export const DEFAULT_CONDITION = 'kl';
-/** Mục "Điều kiện của tôi". */
 export const MINE = 'mine';
 
 /** Các mã thoả, giữ thứ tự của bảng giá (giá trị giao dịch giảm dần). */

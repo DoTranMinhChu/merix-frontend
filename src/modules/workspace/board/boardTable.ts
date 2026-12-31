@@ -1,7 +1,4 @@
-/**
- * Dòng bảng giá dựng bằng chuỗi: máy chủ dựng 250 dòng đầu, trình duyệt dựng thêm mã đang theo dõi
- * nằm ngoài 250, cùng một hàm nên hai bên không lệch. Cột và màu ở `home.css` (`.board-table`).
- */
+/** Máy chủ dựng 250 dòng đầu, trình duyệt dựng thêm mã đang theo dõi nằm ngoài 250, bằng cùng một hàm. */
 import { chanceClass } from '@core/api/m0';
 import { escapeHtml as e } from '@core/api/market';
 import type { BoardItem, MarketBoard, SessionTone } from '@core/api/marketBoard';
@@ -30,10 +27,9 @@ const TONE_CLASS: Record<SessionTone, string> = {
     FLOOR: 'tone-floor',
 };
 
-/** Màu của mã, giá và phần trăm hôm nay. */
 export const toneClass = (tone: SessionTone): string => TONE_CLASS[tone];
 
-/** Xanh, đỏ cho các quãng dài và dòng tiền; không có số hay số viết ra (hai số lẻ) là 0 thì không tô. */
+/** Không có số hay số viết ra (hai số lẻ) là 0 thì không tô. */
 export function signClass(value: number | null): string {
     if (value === null || Math.round(Math.abs(value) * 100) === 0) return '';
     return value > 0 ? 'tone-up' : 'tone-down';
@@ -50,7 +46,6 @@ export function billions(vnd: number | null, digits: 0 | 1 = 1): string {
     return vnd > 0 && vnd / 1e9 < least / 2 ? `<${least}` : fixed[digits]!.format(vnd / 1e9);
 }
 
-/** Dòng tiền ròng, tỷ đồng có dấu. Dưới 0.05 tỷ viết là `0.0` nên cũng không tô màu. */
 export function netFlow(vnd: number | null): { text: string; tone: string } {
     if (vnd === null) return { text: NO_VALUE, tone: '' };
     const tenths = Math.round(vnd / 1e8);
@@ -65,14 +60,10 @@ export function netFlow(vnd: number | null): { text: string; tone: string } {
 export const lateForeignDate = ({ foreignDate, tradingDate }: MarketBoard): string | null =>
     foreignDate !== tradingDate ? foreignDate : null;
 
-/** Phần trăm nguyên; không có dự báo thì `–`, không bao giờ 50%. */
 export const chance = (probability: number | null): string =>
     probability === null ? NO_VALUE : formatProbabilityInt(probability);
 
-/**
- * Thuộc tính `d` của đường giá trong khung `w`×`h`, toạ độ nguyên và tương đối nên 63 phiên chỉ dài
- * khoảng 200 ký tự. Dưới hai giá thì rỗng.
- */
+/** Thuộc tính `d` trong khung `w`×`h`; toạ độ nguyên và tương đối cho ngắn. Dưới hai giá thì rỗng. */
 export function sparkPath(values: number[], w: number, h: number): string {
     if (values.length < 2) return '';
     const lo = Math.min(...values);
@@ -94,7 +85,6 @@ export function sparkPath(values: number[], w: number, h: number): string {
 /** Khung toạ độ của đường giá; CSS co nó về đúng ô. Rộng 124 để 63 phiên cách đều 2 đơn vị. */
 const SPARK = { w: 124, h: 54 };
 
-/** Từ mức này (so với trung bình 20 phiên trước) khối lượng có dấu bùng nổ. */
 export const BURST_RATIO = 2;
 
 /**
@@ -112,7 +102,6 @@ export const SORT_KEYS = [
     'volumeRatio',
 ] as const satisfies readonly (keyof BoardItem)[];
 
-/** Một dòng `<tr>`: sao, mã, tên, giá, hôm nay, khả năng tăng, 1 tuần, 1 tháng, giá trị, khối lượng, khối ngoại, 3 tháng. */
 export function rowHtml(item: BoardItem, t: Translate): string {
     const tone = toneClass(item.tone);
     const symbol = e(item.symbol);

@@ -1,8 +1,4 @@
 ---
-/**
- * Khung trang mã `/asset/[symbol]`: thanh đầu trang của MERIX, phần còn lại của màn hình cho dãy số
- * và terminal, không chân trang.
- */
 import '@core/styles/global.css';
 import '@core/styles/shell.css';
 import '@core/styles/terminal.css';
@@ -17,7 +13,7 @@ interface Props {
     title: string;
     description?: string;
     noindex?: boolean;
-    /** Ngày dữ liệu giá mới nhất (`YYYY-MM-DD`) cho thanh trên. */
+    /** Ngày dữ liệu giá mới nhất (`YYYY-MM-DD`). */
     dataThrough?: string | null;
 }
 const { title, description, noindex = false, dataThrough } = Astro.props;

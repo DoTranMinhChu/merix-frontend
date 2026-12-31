@@ -1,7 +1,4 @@
-/**
- * "Điều kiện của tôi" của trang Lọc mã: bảng lọc bằng công thức, nạp khi mở mục này. Kho chỉ báo và danh
- * mục là của biểu đồ bên cạnh; không có biểu đồ (điện thoại, tải hỏng) thì tự tạo.
- */
+/** Kho chỉ báo và danh mục là của biểu đồ bên cạnh; không có biểu đồ (điện thoại, tải hỏng) thì tự tạo. */
 import { createRoot, createSignal, Show } from 'solid-js';
 import { render } from 'solid-js/web';
 import type { Locale } from '@core/i18n';
@@ -18,13 +15,11 @@ import { isUserDefId } from '../../terminal/indicators/user';
 import { createUserIndicators } from '../../terminal/state/userIndicators';
 import { createWatchlistStore, type WatchlistStore } from '../../terminal/state/watchlists';
 import { browserStorage } from '../../terminal/workspace/watchlists';
-// Cùng một gói với biểu đồ: tách phần dùng chung ra thì trang mã phải tải thêm 3 kB ngay lúc đầu. Điện
-// thoại tải cả gói ở mục này, và dùng lại nó khi bấm một mã.
+// Cùng một gói với biểu đồ: tách phần dùng chung ra thì trang mã phải tải thêm ngay lúc đầu.
 import '../../terminal/mount';
 
 export interface MineContext {
     loadHost(): Promise<Workbench>;
-    /** Chỉ khi có biểu đồ. */
     indicators?(): readonly IndicatorInstance[];
     readonly lists: Pick<WatchlistStore, 'state' | 'actions'>;
 }
@@ -33,7 +28,6 @@ export interface MinePanel {
     /** `null`: kho cũ sắp bị thay, bảng chờ kho mới. */
     setContext(context: MineContext | null): void;
     useOwnContext(): void;
-    /** Công thức từ trình soạn ở biểu đồ bên cạnh. */
     take(target: ToolTarget): void;
     /** Phần sau `#scan=`: số phiên bản của thư viện, hay `formula` là công thức đang soạn. */
     open(link: string): void;
@@ -43,9 +37,7 @@ export async function mountMine(
     el: HTMLElement,
     options: {
         locale: Locale;
-        /** Bảng kết quả vừa có danh sách khác. */
         onListed(): void;
-        /** Kết quả đang hiện là của các chỉ báo này. */
         onRan(indicators: readonly WantedIndicator[]): void;
     },
 ): Promise<MinePanel> {
@@ -54,7 +46,6 @@ export async function mountMine(
     await loadTerminalCatalog(locale).catch((error: unknown) => console.error(error));
     const [context, setContext] = createSignal<MineContext | null>(null);
     const [target, setTarget] = createSignal<ToolTarget | null>(null);
-    /** Vì sao liên kết không dùng được. */
     const [badLink, setBadLink] = createSignal<ScanKey | null>(null);
     let own: { context: MineContext; dispose(): void } | null = null;
     /** Công thức mang từ trang khác sang: phải gắn vào host trước lần chạy đầu. */
@@ -111,7 +102,6 @@ export async function mountMine(
                                 }
                                 watchlist={() => list()?.symbols ?? []}
                                 watchlistId={list()?.id ?? ''}
-                                // Danh mục đầu có thể chưa ai đặt tên.
                                 watchlistName={
                                     list()?.name || terminalT(locale)('watchlist.defaultName')
                                 }
@@ -152,7 +142,7 @@ export async function mountMine(
                 try {
                     session = sessionStorage;
                 } catch {
-                    // Bị chặn: không có gì để mang sang.
+                    /* Bị chặn: không có gì để mang sang. */
                 }
                 const typed = loadBuffer(session);
                 if (typed === null) return void setBadLink('fail.noFormula');

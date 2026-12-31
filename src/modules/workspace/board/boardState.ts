@@ -1,4 +1,3 @@
-/** Bảy thẻ của bảng giá, cách lọc và xếp dòng. Hàm thuần: máy chủ và trình duyệt cùng dùng. */
 import type { BoardItem } from '@core/api/marketBoard';
 import { BURST_RATIO, SORT_KEYS } from './boardTable';
 
@@ -15,7 +14,6 @@ interface TabRule {
     has(row: BoardRow, watched: ReadonlySet<string>): boolean;
 }
 
-/** Thẻ là một bộ lọc kèm thứ tự có sẵn; bấm tiêu đề cột để đổi thứ tự trong thẻ đó. */
 const RULES: Record<BoardTab, TabRule> = {
     active: { sort: 'valueVnd', asc: false, has: () => true },
     up: { sort: 'changePct', asc: false, has: (r) => r.changePct > 0 },
@@ -41,7 +39,6 @@ export const openTab = (tab: BoardTab, sector = ''): BoardState => ({
     sector,
 });
 
-/** Bấm lại cột đang xếp thì đảo chiều; cột mới bắt đầu từ lớn tới nhỏ, riêng mã thì A tới Z. */
 export const sortBy = (state: BoardState, key: SortKey): BoardState => ({
     ...state,
     sort: key,
@@ -65,14 +62,12 @@ export function visibleRows<R extends BoardRow>(
         });
 }
 
-/** Trạng thái theo địa chỉ: `?view=watchlist`, `?sector=8300`. */
 export const stateFromUrl = (params: URLSearchParams): BoardState =>
     openTab(
         params.get('view') === 'watchlist' ? 'watch' : 'active',
         (params.get('sector') ?? '').trim().slice(0, 20),
     );
 
-/** Trạng thái đã nhớ khi rời trang, kèm chỗ cuộn; dữ liệu lạ thì `null`. */
 export function parseSaved(raw: string | null): (BoardState & { top: number }) | null {
     let saved: Partial<Record<string, unknown>> | null;
     try {

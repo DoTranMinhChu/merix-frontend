@@ -132,7 +132,6 @@ describe('bindSocial', () => {
             <select name="rule"><option value="">?</option><option value="SCAM">x</option></select>
             <textarea name="note"></textarea><button disabled>Gửi</button></form></details>`;
         const main = () => $<HTMLTextAreaElement>('form textarea').value;
-        /** Gõ dở ở ô đầu, chọn lý do báo cáo, rồi gửi câu trả lời. */
         const replyWithDrafts = async () => {
             page(FORM.replace('Chữ đã gõ', '') + REPLY + REPORT);
             $<HTMLTextAreaElement>('textarea').value = 'half';
@@ -145,7 +144,6 @@ describe('bindSocial', () => {
 
         it('waits for a page that has it, and comes back once', async () => {
             await replyWithDrafts();
-            // Chuỗi riêng: không có ô viết bình luận mới, nhưng có form báo cáo.
             document.body.innerHTML = REPORT;
             bindSocial(document);
             expect($<HTMLSelectElement>('select').value).toBe('SCAM');
@@ -214,7 +212,6 @@ describe('bindSocial', () => {
         document.body.innerHTML = `${FORM}<p id="comment-34"></p>`;
         bindSocial(document);
         expect(scrolled.mock.contexts).toEqual([$('#comment-34')]);
-        // Từ đây nút Quay lại phải về đúng chỗ đang đọc.
         await vi.waitFor(() => expect(history.scrollRestoration).toBe('auto'));
         // Người dùng tự nạp lại thì trình duyệt giữ chỗ đang đọc.
         bindSocial(document);
@@ -342,7 +339,6 @@ describe('bindSocial', () => {
         document.dispatchEvent(new Event('visibilitychange'));
         await settle();
         expect(calls).toHaveLength(1);
-        // Đủ micro giây, đúng từng ký tự.
         expect(calls[0]!.body).toEqual({ upTo: '2026-12-30T01:02:03.123456Z' });
         expect(refreshBell).toHaveBeenCalledOnce();
         expect(reload).not.toHaveBeenCalled();

@@ -1,4 +1,3 @@
-/** Ngăn dự báo và câu dưới bảng giá: con số nói đúng việc của nó, ở mọi trạng thái và mọi tuổi. */
 import { describe, expect, it } from 'vitest';
 import { awaited, type M0Forecast, type M0State } from '@core/api/m0';
 import { formatProbabilityInt } from '@core/i18n/format';
@@ -15,7 +14,6 @@ const text = (html: string) =>
         .replace(/\s+/g, ' ')
         .trim();
 const panel = (f = forecasts(), now = NOW) => forecastPanelHtml('vi', f, now);
-/** Lớp của các ô khả năng tăng, theo thứ tự dòng. */
 const classes = (html: string) =>
     [...html.matchAll(/<\/th><td(?: class="([^"]*)")?>/g)].map((m) => m[1] ?? '');
 
@@ -25,14 +23,12 @@ it('three parts add up to one hundred', () => {
             const split = parts({ up, flat });
             expect(split.reduce((a, b) => a + b)).toBe(100);
             expect(Math.min(...split)).toBeGreaterThanOrEqual(0);
-            // Phần tăng là con số mà bảng giá viết.
             expect(`${split[0]}%`).toBe(formatProbabilityInt(up));
         }
     expect(text(panel(forecasts({ up: 0.475, flat: 0.065 })))).toContain('1 tuần 48% 7% 45%');
 });
 
 it('an unvalidated cell never shows a signal', () => {
-    // Cả khi backend lỡ gửi khoảng tin cậy hay một mức nền từ 70%.
     const html = panel(forecasts({ up: 0.8, flat: 0.1, low: null, high: null }));
     expect(classes(html)).toEqual(['', '', '', '']);
     expect(text(html)).toContain('Thử nghiệm. Mức nền, chưa kiểm chứng: tỉ lệ tăng trung bình');
@@ -54,7 +50,6 @@ it("yesterday's forecast is not shown as today's", () => {
     const fresh = text(panel());
     expect(fresh).toMatch(/^Phát lúc 08:41, trước phiên 30\/12\/2026\. Trong/);
 
-    // 10:00 ngày 31/12 mà chưa có lượt phát của 31/12.
     const next = NOW + 24 * 3_600_000;
     const missed = panel(forecasts(SIGNAL), next);
     expect(text(missed)).toMatch(
@@ -64,7 +59,6 @@ it("yesterday's forecast is not shown as today's", () => {
     expect(text(missed)).toContain('Thử nghiệm. Dự báo đã cũ nên không còn được coi là tín hiệu.');
     expect(missed).not.toContain('<small>');
 
-    // Trước 09:00 thì lượt của hôm nay còn có thể tới. Sau ngày ấy thì hôm nay không có gì đáng lẽ phải phát.
     expect(text(panel(undefined, Date.parse('2026-12-31T01:59:00Z')))).toMatch(/^Phát lúc/);
     expect(text(panel(undefined, Date.parse('2026-12-31T16:59:00Z')))).toMatch(/^Hôm nay/);
     const after = text(panel(undefined, Date.parse('2026-12-31T17:00:00Z')));
@@ -123,7 +117,6 @@ it('a forecast above 70% is highlighted only in a passed cell', () => {
         'sig hot',
         '',
     ]);
-    // Đã kiểm chứng nhưng không khác mức nền; dưới 70%; và số so với giá đóng cửa.
     expect(classes(panel(forecasts(only('T2', { ...NO_SIGNAL, up: 0.75, flat: 0 }))))[0]).toBe(
         'ok',
     );
@@ -169,7 +162,6 @@ it('a refused forecast says why and leaves no number', () => {
     expect(text(panel(forecasts(ABSTAIN)))).toBe(
         'Không có dự báo cho mã này: mã chưa đủ 250 phiên giá.',
     );
-    // Lý do của phiên cũ không được đọc như của hôm nay.
     expect(text(panel(forecasts(ABSTAIN), Date.parse('2027-01-01T03:00:00Z')))).toBe(
         'Chưa có dự báo mới hơn. Phiên 30/12/2026: không có dự báo cho mã này vì mã chưa đủ 250 phiên giá.',
     );
@@ -180,7 +172,6 @@ it('every state has vi and en', () => {
     expect(Object.keys(en).sort()).toEqual(Object.keys(vi).sort());
     const said = (v: unknown) => (typeof v === 'function' ? String(v(1, 'x')) : String(v));
     for (const v of Object.values(en)) expect(said(v)).not.toMatch(/[À-ỹđĐ]/);
-    // Chữ của trang không có thuật ngữ nội bộ.
     for (const v of [...Object.values(vi), ...Object.values(en)])
         expect(said(v)).not.toMatch(/\b(M0|B2|T1|T2|baseline|Brier|horizon|abstain)\b/i);
     for (const over of [{}, SIGNAL, NO_SIGNAL, ABSTAIN])
@@ -231,14 +222,12 @@ describe('câu dưới bảng giá', () => {
         expect(say(board([[null, null]], null))).toMatchObject({ age: null, ...none });
         const refused = board([['ABSTAIN', null]]);
         expect(say(refused)).toMatchObject({ age: 'fresh', ...none });
-        // Không mã nào có số thì trang vẫn phải biết dự báo đã cũ.
         expect(say(refused, '2026-12-31T02:00:00Z')).toMatchObject({ age: 'missed', ...none });
         expect(say(marketBoard({ items: [] })).note).toBe('');
     });
 
     it('from 09:00 of the next session the figures are old, whatever prices have arrived', () => {
         const b = board([['SIGNAL', 0.72]]);
-        // Cả đêm và trước giờ mở cửa: chưa thể có dự báo mới hơn.
         expect(say(b, '2026-12-31T01:59:00Z').age).toBe('fresh');
         const missed = say(b, '2026-12-31T02:00:00Z');
         expect(missed.age).toBe('missed');
