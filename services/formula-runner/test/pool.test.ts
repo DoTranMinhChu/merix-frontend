@@ -25,7 +25,7 @@ function pool(size: number) {
         },
     });
     const run = (job: string) => made.run(job).catch((error: Error) => error.message);
-    return { members, run };
+    return { members, run, close: () => made.close() };
 }
 
 describe('a member that fails to start', () => {
@@ -55,6 +55,15 @@ describe('a member that fails to start', () => {
         members[0]!.exit();
         members[1]!.exit();
         expect(await waiting).toBe('BUSY');
+    });
+
+    it('is not started again after close', async () => {
+        const { members, close } = pool(2);
+        members[0]!.exit();
+        members[1]!.exit();
+        await close();
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(members).toHaveLength(2);
     });
 });
 

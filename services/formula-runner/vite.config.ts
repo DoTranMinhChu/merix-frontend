@@ -20,7 +20,6 @@ export default defineConfig({
         rollupOptions: {
             input: {
                 main: at('src/main.ts'),
-                worker: at('src/worker.ts'),
                 child: at('src/child.ts'),
             },
         },

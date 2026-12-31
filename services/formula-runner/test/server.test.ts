@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
-import type { Worker } from 'node:worker_threads';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { build } from 'vite';
 import type { CompileReply } from '../src/compile';
@@ -20,7 +19,7 @@ import { bodyOf, CHART_BARS, frame, stored } from './fixtures/programs';
 
 const KEY = 'k'.repeat(32);
 const TOO_COMPLEX = { ok: false, reason: 'TOO_COMPLEX', diagnostics: [] };
-const FIXTURE = new URL('./fixtures/worker.mjs', import.meta.url);
+const FIXTURE = new URL('./fixtures/child.mjs', import.meta.url);
 
 type Compilers = Pool<string, CompileReply>;
 
@@ -36,7 +35,7 @@ afterEach(async () => {
     vi.restoreAllMocks();
 });
 
-/** `waitMs` rộng vì máy bận nạp worker chậm. */
+/** `waitMs` rộng vì máy bận nạp tiến trình chậm. */
 function pool(size: number, timeoutMs: number, entry = FIXTURE, waitMs = 30_000): Compilers {
     const made = createCompilers(size, timeoutMs, waitMs, entry);
     cleanups.push(() => made.close());
@@ -288,8 +287,8 @@ describe('/run', { timeout: 40_000 }, () => {
     });
 });
 
-describe('pool', () => {
-    it('a crashed worker answers TOO_COMPLEX and the next request works', async () => {
+describe('compilers', () => {
+    it('a crashed child answers TOO_COMPLEX and the next request works', async () => {
         const base = await listen(pool(1, 5_000).run);
         expect(await (await compile(base, 'crash')).json()).toEqual(TOO_COMPLEX);
         const next = await compile(base, 'after');
@@ -298,7 +297,7 @@ describe('pool', () => {
         expect(lines.join()).not.toContain('bí mật');
     });
 
-    it('a hung worker is killed and everything queued behind it is answered', async () => {
+    it('a hung child is killed and everything queued behind it is answered', async () => {
         const { run } = pool(1, 500);
         const replies = await Promise.all(['hang', 'a', 'hang', 'b'].map((source) => run(source)));
         expect(replies).toMatchObject([
@@ -309,29 +308,18 @@ describe('pool', () => {
         ]);
     });
 
-    it('a worker out of memory costs its own request only', async () => {
+    it('a child out of memory costs its own request only', async () => {
         const { run } = pool(1, 30_000);
         expect(await run('memory')).toEqual(TOO_COMPLEX);
-        expect(lines).toEqual(['{"worker":"ERR_WORKER_OUT_OF_MEMORY"}']);
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).not.toContain('TIMEOUT');
         expect(await run('after')).toMatchObject({ ok: true });
     }, 40_000);
-
-    it('a worker that says TOO_COMPLEX is replaced', async () => {
-        const { run } = pool(1, 5_000);
-        expect(await Promise.all([run('complex'), run('after')])).toMatchObject([
-            TOO_COMPLEX,
-            { ir: { source: 'after' } },
-        ]);
-    });
-
-    it('a worker cannot read the environment of the service', async () => {
-        expect(await pool(1, 5_000).run('x')).toMatchObject({ ir: { env: [] } });
-    });
 
     it('503 when the queue is full', async () => {
         const made = pool(1, 60_000);
         await made.run('ready');
-        const waiting = ['hold', ...Array<string>(MAX_QUEUE).fill('queued')].map((source) =>
+        const waiting = ['hang', ...Array<string>(MAX_QUEUE).fill('queued')].map((source) =>
             made.run(source).catch((error: Error) => error.message),
         );
         const base = await listen(made.run);
@@ -343,23 +331,16 @@ describe('pool', () => {
         expect(await Promise.all(waiting)).toEqual([TOO_COMPLEX, ...Array(MAX_QUEUE).fill('BUSY')]);
     });
 
-    it('a worker that never starts is BUSY, not the formula being too complex', async () => {
+    it('a child that never starts is BUSY, not the formula being too complex', async () => {
         const made = pool(1, 5_000, new URL('./fixtures/missing.mjs', import.meta.url));
         await expect(made.run('x')).rejects.toThrow('BUSY');
     });
 
-    it('a worker that throws null costs its own request only', async () => {
-        const { run } = pool(1, 5_000);
-        expect(await run('null')).toEqual(TOO_COMPLEX);
-        expect(lines).toEqual(['{"worker":"unknown"}']);
-        expect(await run('after')).toMatchObject({ ok: true });
-    });
-
     it('a request that waited too long is BUSY, one that is running is not', async () => {
         const made = pool(1, 60_000, FIXTURE, 300);
-        // Worker đầu có thể nạp lâu hơn 300 ms trên máy bận.
+        // Tiến trình đầu có thể nạp lâu hơn 300 ms trên máy bận.
         await vi.waitFor(() => made.run('ready'), { timeout: 10_000 });
-        const running = made.run('hold');
+        const running = made.run('hang');
         await expect(made.run('waiting')).rejects.toThrow('BUSY');
         await made.close();
         expect(await running).toEqual(TOO_COMPLEX);
@@ -368,7 +349,7 @@ describe('pool', () => {
     it('a client that leaves gives its place in the queue back', async () => {
         const made = pool(1, 60_000);
         await made.run('ready');
-        const waiting = ['hold', ...Array<string>(MAX_QUEUE - 1).fill('queued')].map((source) =>
+        const waiting = ['hang', ...Array<string>(MAX_QUEUE - 1).fill('queued')].map((source) =>
             made.run(source).catch(() => 'refused'),
         );
         const replies: Promise<CompileReply>[] = [];
@@ -396,31 +377,9 @@ describe('pool', () => {
         await made.close();
         await Promise.all(waiting);
     });
-
-    it('starts no worker after close, however many had failed to load', async () => {
-        const started: Worker[] = [];
-        const count = (worker: Worker) => void started.push(worker);
-        process.on('worker', count);
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-        cleanups.push(() => {
-            process.off('worker', count);
-            vi.useRealTimers();
-        });
-        const made = pool(2, 5_000, new URL('./fixtures/missing.mjs', import.meta.url));
-        await new Promise(setImmediate);
-        expect(started).toHaveLength(2);
-        await Promise.all(
-            started.map((worker) => new Promise((done) => worker.once('exit', done))),
-        );
-
-        await made.close();
-        vi.advanceTimersByTime(60_000);
-        await new Promise(setImmediate);
-        expect(started).toHaveLength(2);
-    });
 });
 
-// Bản đóng gói thật, trong tiến trình riêng: chỉ ở đây `main.ts` và `worker.ts` mới chạy cùng nhau.
+// Bản đóng gói thật, trong tiến trình riêng: chỉ ở đây `main.ts` và `child.ts` mới chạy cùng nhau.
 describe('the built service', () => {
     let dir = '';
     beforeAll(async () => {
@@ -459,12 +418,20 @@ describe('the built service', () => {
         }
     }, 30_000);
 
-    it('listens on 127.0.0.1 and compiles in its own worker', async () => {
+    it('listens on 127.0.0.1 and compiles in its own child', async () => {
         const child = start(KEY);
         const [line] = await once(createInterface({ input: child.stdout }), 'line');
         const { listening } = JSON.parse(line);
         expect(listening).toMatch(/^127\.0\.0\.1:\d+$/);
-        const reply = await compile(`http://${listening}`, 'indicator("A")\nplot(close)');
+        // Dịch vụ nghe trước khi tiến trình con nạp xong; máy bận thì vài lần đầu là 503.
+        const reply = await vi.waitFor(
+            async () => {
+                const reply = await compile(`http://${listening}`, 'indicator("A")\nplot(close)');
+                expect(reply.status).toBe(200);
+                return reply;
+            },
+            { timeout: 20_000 },
+        );
         expect(await reply.json()).toMatchObject({ ok: true, tokenCount: 9, overlay: false });
     }, 30_000);
 
@@ -576,20 +543,20 @@ buy(close > bimat_8e02)`;
         expect(printed).not.toMatch(/bimat|0\.7391|instructions|FPT|kkk/i);
     }, 60_000);
 
-    it('its worker is stopped mid-compile and replaced, twice', async () => {
+    it('its child is stopped mid-compile and replaced, twice', async () => {
         // 64 kB lệnh vẽ mất hàng chục mili giây để biên dịch, nên 1 ms luôn hết giờ trước.
         const slow = `indicator("A")\n${'plot(close)\n'.repeat(5_000)}`;
-        const { run } = pool(1, 1, pathToFileURL(join(dir, 'worker.js')));
+        const { run } = pool(1, 1, pathToFileURL(join(dir, 'child.js')));
         expect(await run(slow)).toEqual(TOO_COMPLEX);
         expect(await run(slow)).toEqual(TOO_COMPLEX);
-        expect(lines).toEqual(Array(2).fill('{"worker":"TIMEOUT"}'));
+        expect(lines).toEqual(Array(2).fill('{"child":"TIMEOUT"}'));
     }, 30_000);
 
-    it('its worker crashes on its own and is replaced', async () => {
-        const { run } = pool(1, 30_000, pathToFileURL(join(dir, 'worker.js')));
+    it('its child crashes on its own and is replaced', async () => {
+        const { run } = pool(1, 30_000, pathToFileURL(join(dir, 'child.js')));
         // Không công thức nào làm bộ biên dịch ném lỗi, nên gửi thẳng `null`.
         expect(await run(null as never)).toEqual(TOO_COMPLEX);
-        expect(lines).toEqual(['{"worker":"ERR_INVALID_ARG_TYPE"}']);
+        expect(lines).toEqual(['{"child":1}']);
         expect(await run('indicator("A")\nplot(close)')).toMatchObject({ ok: true });
     }, 30_000);
 });

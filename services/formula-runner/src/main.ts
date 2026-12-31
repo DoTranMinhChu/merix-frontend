@@ -20,10 +20,10 @@ if (key.length < 32) {
     console.error(`${wrong[0]} phải là số nguyên từ 1 tới 32.`);
     process.exitCode = 2;
 } else {
-    // Bản build đặt `worker.js` và `child.js` cạnh `main.js`.
+    // Bản build đặt `child.js` cạnh `main.js`.
     const at = (file: string) => pathToFileURL(join(import.meta.dirname, file));
-    // Backend chờ 3 giây: 0,8 giây trong hàng, 0,2 giây thay worker, 2 giây biên dịch.
-    const compilers = createCompilers(2, 2_000, 800, at('worker.js'));
+    // Backend chờ 3 giây: 0,8 giây trong hàng, 0,3 giây thay tiến trình, 1,9 giây biên dịch.
+    const compilers = createCompilers(2, 1_900, 800, at('child.js'));
     // Nhóm riêng để hàng chạy đầy không cản việc biên dịch. Backend chờ 4,3 giây: 1,5 giây trong
     // hàng, 0,3 giây thay tiến trình, 2,5 giây chạy (ngân sách trong công thức là 2 giây).
     const children = createChildren({
