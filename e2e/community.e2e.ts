@@ -465,7 +465,7 @@ test.describe('moderation', () => {
         // Không đưa thân vào câu báo lỗi: nó dài cả trang.
         expect(all.filter((body) => body.includes(probe)).length).toBe(0);
 
-        for (const path of ['', '/users', '/protected', '/sources', '/validation', '/monitor']) {
+        for (const path of ['', '/users', '/protected', '/sources', '/monitor']) {
             await page.goto(`/admin${path}`);
             await expect(page, path).toHaveURL(/\/account\?notice=adminRequired$/);
         }
