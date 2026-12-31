@@ -1,13 +1,6 @@
-/*
- * Thanh bên phải, từ các mục "sidebar", "widget bar", "the sidebar as a drawer" và "resizers" của
- * broker_intelligence `styles.css` (`750b1eb`), đổi biến sang token MERIX, bỏ chủ đề sáng.
- */
-
 .terminal-body {
     --widgetbar-width: calc(42px * var(--ui-scale));
 }
-
-/* ------------------------------------------------------------- sidebar */
 
 .sidebar {
     display: flex;
@@ -20,7 +13,7 @@
     background: var(--color-panel);
 }
 
-/* Một trang của bảng mỗi lúc; trang dài hơn bảng thì cuộn bên trong. */
+/* Trang dài hơn bảng thì cuộn bên trong. */
 .sidebar-page {
     display: flex;
     flex: 1 1 auto;
@@ -29,8 +22,7 @@
     overflow-y: auto;
 }
 
-/* ------------------------------------------------------------ widget bar
-   Cột icon dọc mép phải như TradingView: mỗi lúc một bảng, bảng đang mở tô màu nhấn. */
+/* Mỗi lúc một bảng, bảng đang mở tô màu nhấn. */
 
 .widget-bar {
     display: flex;
@@ -71,10 +63,8 @@
     background: color-mix(in srgb, var(--color-accent) 14%, transparent);
 }
 
-/* --------------------------------------------- the sidebar as a drawer
-   Máy tính bảng và điện thoại: phủ lên biểu đồ, sát cột icon, cao hết vùng làm việc. Độ rộng đã
-   lưu vẫn dùng nhưng luôn chừa 160px biểu đồ bên cạnh; giá trị đã lưu không bị sửa. Không có mép
-   kéo: ngăn kéo rộng hết mức màn hình cho phép. */
+/* Phủ lên biểu đồ, sát cột icon. Dùng độ rộng đã lưu nhưng luôn chừa 160px biểu đồ bên cạnh; giá
+   trị đã lưu không bị sửa. */
 
 .sidebar.drawer {
     position: absolute;
@@ -91,7 +81,7 @@
     outline: none;
 }
 
-/* Tiêu đề riêng của ngăn kéo: trang nào, và một lối ra không cần tìm cột icon. */
+/* Một lối ra không cần tìm cột icon. */
 .drawer-bar {
     display: flex;
     flex: none;
@@ -127,7 +117,7 @@
     background: var(--color-line);
 }
 
-/* Làm tối biểu đồ dưới ngăn kéo đang mở; chạm vào đó thì đóng. */
+/* Chạm vào lớp tối thì đóng ngăn kéo. */
 .sidebar-backdrop {
     position: absolute;
     top: 0;
@@ -138,9 +128,8 @@
     background: rgb(var(--shade) / calc(35% * var(--shade-strength)));
 }
 
-/* ---------------------------------------------------------- resizers
-   Kéo bằng ngón tay phải vẫn là đổi rộng: thiếu dòng này trình duyệt coi nó là cuộn và huỷ lượt
-   kéo sau vài điểm ảnh. Mép nằm trong khe 4px giữa lưới và thanh bên. */
+/* Thiếu `touch-action: none` thì trình duyệt coi kéo bằng ngón tay là cuộn và huỷ lượt kéo sau vài
+   điểm ảnh. Mép nằm trong khe giữa lưới và thanh bên. */
 
 .sidebar-resizer {
     flex: none;

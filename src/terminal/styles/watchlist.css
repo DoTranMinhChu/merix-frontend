@@ -1,16 +1,10 @@
-/*
- * Danh mục theo dõi, từ các mục "sidebar" (phần watchlist) và "editing the watchlist" của
- * broker_intelligence `styles.css` (`750b1eb`), đổi biến sang token MERIX, bỏ chủ đề sáng và phần
- * kéo thả.
- */
-
 .watchlist {
     display: flex;
     flex-direction: column;
     min-height: 0;
 }
 
-/* Ô chọn danh mục là tiêu đề của bảng, như TradingView: đậm, không viền, có mũi tên riêng. */
+/* Ô chọn danh mục là tiêu đề của bảng: không viền, có mũi tên riêng. */
 .watchlist-lists {
     display: flex;
     flex: none;
@@ -86,7 +80,6 @@
     opacity: 0.45;
 }
 
-/* Ô đặt tên danh mục và lý do tên không dùng được, ngay dưới nó. */
 .name-field {
     display: flex;
     flex-wrap: wrap;
@@ -143,7 +136,6 @@
     display: none;
 }
 
-/* Tiêu đề cột bấm để sắp: tăng, giảm, rồi về thứ tự của người dùng. */
 .watchlist-head {
     display: grid;
     flex: none;
@@ -187,7 +179,7 @@
     list-style: none;
 }
 
-/* Nút gỡ phủ lên mép phải dòng thay vì chiếm một cột: giá mới là thứ bảng này dùng để đọc. */
+/* Nút gỡ phủ lên mép phải dòng thay vì chiếm một cột. */
 .watchlist-rows li {
     position: relative;
 }
@@ -213,14 +205,14 @@
     background: var(--color-line);
 }
 
-/* Nền nhạt để màu giá đủ tương phản trên nền sáng; vạch bên trái mới là dấu chọn. */
+/* Nền nhạt để màu giá đủ tương phản; vạch bên trái mới là dấu chọn. */
 .watchlist-row.selected {
     background: color-mix(in srgb, var(--color-accent) 8%, transparent);
     box-shadow: inset 2px 0 var(--color-accent);
 }
 
-/* Số căn phải; cột chật (thanh bên hẹp) thì số tràn sang trái, vào khe và phần trống của cột bên
-   trái, thay vì đè lên số của cột bên phải: flex-end tràn về phía đầu, `text-align` thì không. */
+/* Cột chật thì số tràn sang trái, vào khe và phần trống của cột bên trái, thay vì đè lên cột bên
+   phải: flex-end tràn về phía đầu, `text-align` thì không. */
 .watchlist-row .num {
     display: flex;
     justify-content: flex-end;
@@ -270,7 +262,7 @@
     opacity: 1;
 }
 
-/* Chỉ hiện dưới con trỏ chuột; màn cảm ứng thì luôn hiện, vì không có "rê". */
+/* Màn cảm ứng thì luôn hiện, vì không có "rê". */
 @media (hover: hover) {
     .watchlist-rows li:hover .watchlist-remove {
         opacity: 1;
@@ -294,7 +286,6 @@
     color: var(--color-muted);
 }
 
-/* Lượt hoàn tác của lần xoá vừa rồi: câu báo và nút, trên một dòng. */
 .watchlist-undo {
     display: flex;
     align-items: center;

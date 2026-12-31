@@ -1,6 +1,4 @@
-/*
- * "Điều kiện của tôi" của trang Lọc mã: một cột, cuộn cùng khung chứa nó. Nạp cùng chunk của `ScanPanel`.
- */
+/* Cuộn cùng khung chứa nó. Nạp cùng chunk của `ScanPanel`. */
 .scan {
     font-size: var(--fs-2);
 }
@@ -120,7 +118,6 @@
     color: var(--color-accent);
 }
 
-/* ------------------------------------------------------------- thư viện */
 .scan-library,
 .scan-card {
     display: flex;
@@ -136,7 +133,6 @@
     display: block;
 }
 
-/* -------------------------------------------------------------- kết quả */
 .scan-results > :not(.scan-found, .sr-only) {
     padding: var(--sp-3) var(--sp-4) 0;
 }

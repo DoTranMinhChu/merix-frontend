@@ -1,7 +1,4 @@
-/*
- * Bảng kiểm thử và dò tham số. Nạp cùng chunk của `TesterPanel`. Đổi bố cục theo bề rộng của khung,
- * không của màn hình.
- */
+/* Nạp cùng chunk của `TesterPanel`. Đổi bố cục theo bề rộng của khung, không của màn hình. */
 
 .tester {
     height: 100%;
@@ -54,7 +51,7 @@
     border-color: var(--color-warn);
 }
 
-/* Hai cột: cài đặt bên trái với nút chạy luôn thấy, kết quả bên phải với lời cảnh báo đứng yên. */
+/* Cài đặt bên trái với nút chạy luôn thấy, kết quả bên phải với lời cảnh báo đứng yên. */
 .tester-side,
 .tester-results {
     position: absolute;
@@ -198,8 +195,6 @@
 .tester-axis-name {
     grid-column: 1 / -1;
 }
-
-/* -------------------------------------------------------------- kết quả */
 
 .tester-warnings {
     flex: none;
@@ -403,8 +398,6 @@
     }
 }
 
-/* -------------------------------------------------------------- một cột */
-
 @container tester (width < 720px) {
     .tester-side,
     .tester-results {
@@ -520,7 +513,7 @@
         content: attr(data-label);
     }
 
-    /* Lãi của hai phần: tên phần một dòng, số một dòng, để đặt cạnh nhau mà so. */
+    /* Tên phần một dòng, số một dòng, để đặt cạnh nhau mà so. */
     .tester-sweep td.part {
         flex-direction: column;
         justify-content: space-between;

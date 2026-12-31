@@ -1,12 +1,6 @@
-/*
- * Bố cục điện thoại, từ các mục "phone" ("the top bar", "the chart", "the pages", "the tab bar",
- * "sheets and panels on a phone") và "touch" của broker_intelligence `styles.css` (`750b1eb`), đổi
- * biến sang token MERIX. Khác BI: terminal nằm dưới thanh trên 48px của MERIX nên các trang và
- * thanh thẻ đặt theo `.terminal` (absolute) chứ không theo màn hình (fixed).
- *
- * Dọc: thanh thẻ 56px ở mép dưới. Nằm ngang: cột icon 44px ở mép phải, vì lúc đó chiều cao mới
- * là thứ biểu đồ thiếu.
- */
+/* Terminal nằm dưới thanh trên của trang nên các trang và thanh thẻ đặt theo `.terminal` (absolute)
+   chứ không theo màn hình (fixed).
+   Dọc: thanh thẻ ở mép dưới. Nằm ngang: cột icon ở mép phải, vì lúc đó biểu đồ thiếu chiều cao. */
 
 .terminal[data-layout='phone'] {
     --phone-tab-bottom: calc(56px + env(safe-area-inset-bottom));
@@ -21,8 +15,6 @@
         padding-right: var(--phone-tab-right);
     }
 }
-
-/* ---------------------------------------------------- the top bar */
 
 .terminal[data-layout='phone'] .top-bar {
     gap: 0;
@@ -52,16 +44,14 @@
     color: var(--color-muted);
 }
 
-/* ------------------------------------------------------- the chart
-   Một ô, rộng hết màn hình; các trang dưới đây đặt theo `.terminal`, không theo thân. */
+/* Các trang dưới đây đặt theo `.terminal`, không theo thân. */
 
 .terminal[data-layout='phone'] .terminal-body {
     position: static;
 }
 
-/* Nút bút ("draw-fab" của BI): góc dưới trái khung giá chính, trên trục thời gian. Như BI, tránh
-   các nến mới nhất (chỗ hay đặt điểm nhất) và trục giá (`ChartCell` đặt `top`, `left`). Cạnh 48px
-   khớp hằng `PENCIL`. */
+/* Góc dưới trái khung giá, tránh các nến mới nhất và trục giá (`ChartCell` đặt `top`, `left`). Cạnh
+   48px khớp hằng `PENCIL`. */
 .draw-fab {
     position: absolute;
     z-index: 6;
@@ -83,7 +73,7 @@
     color: var(--color-accent);
 }
 
-/* Dải "Đang vẽ: …" ("armed-chip" của BI): chỗ của nút "Xong · Huỷ", đứng thay nhau. */
+/* Chỗ của nút "Xong · Huỷ", đứng thay nhau. */
 .drawing-chip {
     position: absolute;
     top: 6px;
@@ -98,14 +88,14 @@
     background: var(--color-accent);
     border-radius: 22px;
     box-shadow: 0 4px 12px rgb(var(--shade) / calc(45% * var(--shade-strength)));
-    /* Chữ tối trên nền nhấn (đạt AA), như nút "Xong". */
+    /* Chữ tối trên nền nhấn cho đủ tương phản AA. */
     color: var(--color-surface);
     font-weight: 600;
     white-space: nowrap;
     transform: translateX(-50%);
 }
 
-/* Dải (hay nút "Xong · Huỷ") đang hiện: chú giải lùi xuống 46px như BI (`ARMED_CHIP_CLEARANCE`). */
+/* Dải (hay nút "Xong · Huỷ") đang hiện: chú giải lùi xuống. */
 .chart-overlay.chip-clear {
     padding-top: 52px;
 }
@@ -128,21 +118,19 @@
     cursor: pointer;
 }
 
-/* Cột icon và lớp làm tối của ngăn kéo không dùng trên điện thoại: thanh thẻ thay chúng. */
+/* Trên điện thoại thanh thẻ thay cột icon và lớp làm tối của ngăn kéo. */
 .terminal[data-layout='phone'] .widget-bar,
 .terminal[data-layout='phone'] .sidebar-backdrop {
     display: none;
 }
 
-/* Một thông báo mỗi lúc, mới nhất trước; đóng nó thì hiện cái kế. Xếp chồng thì che nửa biểu đồ. Cái
-   đang giữ focus thì ở lại, kẻo focus rơi xuống `<body>`. */
+/* Một thông báo mỗi lúc, mới nhất trước: xếp chồng thì che nửa biểu đồ. Cái đang giữ focus thì ở
+   lại, kẻo focus rơi xuống `<body>`. */
 .terminal[data-layout='phone'] .terminal-notices p:not(:last-child, :focus-within) {
     display: none;
 }
 
-/* --------------------------------------------------------- the pages
-   "Theo dõi" (thanh bên ở dạng ngăn kéo) và "Thêm": cả vùng terminal phía trên thanh thẻ, che
-   luôn thanh trên. */
+/* Cả vùng terminal phía trên thanh thẻ, che luôn thanh trên. */
 
 .terminal[data-layout='phone'] .sidebar.drawer,
 .phone-page {
@@ -202,8 +190,6 @@
     color: var(--color-accent);
 }
 
-/* --------------------------------------------------------- the tab bar */
-
 .mobile-tab-bar {
     display: flex;
     flex: none;
@@ -212,7 +198,7 @@
     background: var(--color-panel);
 }
 
-/* Cùng dáng với thanh dưới của các trang khác (`.tabbar a` ở `shell.css`). */
+/* Cùng dáng với `.tabbar a` ở `shell.css`. */
 .mobile-tab {
     display: flex;
     flex: 1 1 0;
@@ -242,7 +228,7 @@
     white-space: nowrap;
 }
 
-/* Nằm ngang: cột icon ở mép phải; tên nằm trong `aria-label` và tooltip của nút. */
+/* Cột icon ở mép phải; tên nằm trong `aria-label` và tooltip của nút. */
 @media (orientation: landscape) {
     .mobile-tab-bar {
         position: absolute;
@@ -266,8 +252,7 @@
     }
 }
 
-/* ------------------------------------------------------------- touch
-   Ngón tay không nhỏ đi theo cỡ giao diện: nút chạm ít nhất 40px. */
+/* Ngón tay không nhỏ đi theo cỡ giao diện: nút chạm ít nhất 40px. */
 
 @media (pointer: coarse) {
     /* Nút, thẻ và ô chọn dùng chung (`shell.css`), cả ở máy tính bảng rộng hơn 1024px. */
@@ -305,7 +290,7 @@
         height: 44px;
     }
 
-    /* Nút icon: hình giữ nguyên cỡ, ô bấm rộng ra và sát nhau chứ không chồng. */
+    /* Hình giữ nguyên cỡ, ô bấm rộng ra và sát nhau chứ không chồng. */
     .row-button,
     .legend-button,
     .panel-action,
@@ -379,7 +364,7 @@
         height: 40px;
     }
 
-    /* Điện thoại: mười nút chia đều bề ngang (390 px: 39 px mỗi nút) để không nút nào phải cuộn. */
+    /* Mười nút chia đều bề ngang để không nút nào phải cuộn. */
     @media (max-width: 430px) {
         .range-bar {
             padding: 0;

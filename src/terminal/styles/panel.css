@@ -1,8 +1,5 @@
-/*
- * Bảng dưới và cửa sổ dữ liệu, từ mục "bottom panel" và "data window" của broker_intelligence
- * `styles.css` (`750b1eb`). Nạp cùng chunk của `BottomPanel` và `DataWindow`, không nằm trong
- * `index.css`; cột `.terminal-main` chứa chúng ở `frame.css`.
- */
+/* Nạp cùng chunk của `BottomPanel` và `DataWindow`, không nằm trong `index.css`; cột
+   `.terminal-main` chứa chúng ở `frame.css`. */
 
 .bottom-panel {
     position: relative;
@@ -77,8 +74,7 @@
     overflow-y: auto;
 }
 
-/* Khung của trình soạn và của ba bảng lọc mã, kiểm thử, cảnh báo cao bằng thân thẻ; ẩn bằng `hidden`
-   nên không đặt `display`. */
+/* Ẩn bằng `hidden` nên không đặt `display`. */
 .panel-formula,
 .tool-view {
     height: 100%;

@@ -1,8 +1,4 @@
-/*
- * Thanh trên và menu của terminal, từ các mục "top bar", "menus" và "interface size" của
- * broker_intelligence `styles.css` (`750b1eb`), đổi biến sang token MERIX. Nút không vừa thì gập
- * vào "Thêm"; menu gắn ra `body` nên không bị thanh cắt.
- */
+/* Nút không vừa thì gập vào "Thêm"; menu gắn ra `body` nên không bị thanh cắt. */
 
 .top-bar {
     position: relative;
@@ -18,7 +14,6 @@
     font-size: calc(var(--fs-2) * var(--ui-scale));
 }
 
-/* Vạch mảnh giữa các cụm nút không liên quan nhau. */
 .top-bar-divider {
     flex: none;
     width: 1px;
@@ -32,7 +27,6 @@
     min-width: 8px;
 }
 
-/* Mọi nút trên thanh một dáng: mặt không viền, sáng lên khi rê, như TradingView. */
 .top-bar .tb-button,
 .top-bar .symbol-select {
     display: inline-flex;
@@ -95,7 +89,7 @@
     font-size: calc(var(--fs-1) * var(--ui-scale));
 }
 
-/* Tên ngắn sau mã: cắt bằng dấu ba chấm; màn hẹp thì chỉ còn mã. */
+/* Cắt bằng dấu ba chấm; màn hẹp thì chỉ còn mã. */
 .symbol-select .symbol-name {
     max-width: 18ch;
     overflow: hidden;
@@ -113,8 +107,6 @@
         display: none;
     }
 }
-
-/* ----------------------------------------------------------------- menus */
 
 .tool-flyout {
     z-index: 60;
@@ -190,7 +182,7 @@
     text-align: center;
 }
 
-/* Lưới: sáu ô chọn, mỗi ô vẽ chính lưới nó tạo ra. */
+/* Sáu ô chọn, mỗi ô vẽ chính lưới nó tạo ra. */
 .layout-options {
     display: grid;
     grid-template-columns: repeat(6, 1fr);
@@ -280,7 +272,6 @@
     color: var(--color-muted);
 }
 
-/* Hộp chép liên kết bằng tay. */
 .link-prompt {
     position: fixed;
     z-index: 60;
@@ -312,8 +303,6 @@
     font: inherit;
 }
 
-/* ------------------------------------------------------- gập vào "Thêm" */
-
 .top-bar .tb-item {
     display: flex;
     flex: none;
@@ -338,7 +327,7 @@
     padding-left: 16px;
 }
 
-/* Nút "⋯" cạnh chữ thập đã ghim (chỉ cảm ứng ghim được), như BI. */
+/* Chỉ cảm ứng ghim được chữ thập nên nút này chỉ có khi đó. */
 .crosshair-actions {
     position: absolute;
     z-index: 5;
