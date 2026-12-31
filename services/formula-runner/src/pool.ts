@@ -23,7 +23,7 @@ export interface Pool<Job, Reply> {
     close(): Promise<void>;
 }
 
-/** Một worker thread hay một tiến trình con, mỗi lúc một việc. */
+/** Một tiến trình con, mỗi lúc một việc. */
 export interface Member<Job> {
     post(job: Job): void;
     /** Xong khi nó đã thoát hẳn. */
